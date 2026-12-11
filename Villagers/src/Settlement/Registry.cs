@@ -1,0 +1,272 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using HarmonyLib;
+using UnityEngine;
+
+namespace Villagers
+{
+    /// <summary>
+    /// Phase 3: what each settlement holds, kept in one place so every villager doesn't scan for it again.
+    /// The building pieces inside a banner's radius are listed once and refreshed when a piece is built or
+    /// removed nearby (or every 30 s anyway). Chests, cooking stations, smelters and role signs come from
+    /// that list. Each game keeps its own copy; nothing here is saved or sent.
+    /// </summary>
+    internal class Settlement
+    {
+        private static readonly Dictionary<Vector3Int, Settlement> s_all = new Dictionary<Vector3Int, Settlement>();
+        private static float s_sweep;
+
+        public readonly Vector3 Center;
+        public readonly float Radius;
+        public readonly List<Piece> Pieces = new List<Piece>();
+        public readonly List<Container> AllChests = new List<Container>();
+        public readonly List<RoleSign> Signs = new List<RoleSign>();
+        public int Refreshes;
+
+        private bool m_dirty = true;
+        private float m_refreshAt;
+        private float m_minNext;
+        private float m_lastUsed;
+
+        private Settlement(Vector3 center, float radius)
+        {
+            Center = center;
+            Radius = radius;
+        }
+
+        private static Vector3Int Key(Vector3 c, float r) =>
+            new Vector3Int(Mathf.RoundToInt(c.x), Mathf.RoundToInt(c.z), Mathf.RoundToInt(r));
+
+        /// <summary>The settlement around a villager's home (the banner position) with its radius.</summary>
+        public static Settlement For(Vector3 center, float radius)
+        {
+            Vector3Int key = Key(center, radius);
+            if (!s_all.TryGetValue(key, out Settlement s))
+            {
+                s = new Settlement(center, radius);
+                s_all[key] = s;
+            }
+            s.m_lastUsed = Time.time;
+            s.RefreshIfNeeded();
+            Sweep();
+            return s;
+        }
+
+        public static IEnumerable<Settlement> Loaded => s_all.Values;
+
+        /// <summary>A piece was built or removed here: settlements that cover it list their pieces again.</summary>
+        public static void PieceChanged(Vector3 pos)
+        {
+            foreach (Settlement s in s_all.Values)
+                if (Vector3.Distance(s.Center, pos) <= s.Radius + 20f) s.m_dirty = true;
+        }
+
+        private static void Sweep()
+        {
+            if (Time.time < s_sweep) return;
+            s_sweep = Time.time + 60f;
+            foreach (Vector3Int k in s_all.Where(kv => Time.time - kv.Value.m_lastUsed > 120f).Select(kv => kv.Key).ToList())
+                s_all.Remove(k);
+        }
+
+        private void RefreshIfNeeded()
+        {
+            if (!m_dirty && Time.time < m_refreshAt) return;
+            if (Time.time < m_minNext) return; // pieces loading in can mark it often: list at most every 2 s
+            m_minNext = Time.time + 2f;
+            m_dirty = false;
+            m_refreshAt = Time.time + 30f;
+            Refreshes++;
+
+            Pieces.Clear();
+            Piece.GetAllPiecesInRadius(Center, Radius, Pieces);
+            Pieces.RemoveAll(p => p == null || p.m_nview == null || !p.m_nview.IsValid());
+
+            AllChests.Clear();
+            Signs.Clear();
+            foreach (Piece p in Pieces)
+            {
+                Container c = p.GetComponent<Container>();
+                if (c != null) AllChests.Add(c);
+                RoleSign rs = p.GetComponent<RoleSign>();
+                if (rs != null) Signs.Add(rs);
+            }
+            foreach (RoleSign rs in Signs) rs.MarkStale();
+        }
+
+        // ---------- buildings ----------
+
+        public bool HasSigns => Signs.Count > 0;
+
+        public bool HasRole(RoleSign.Role role) => Signs.Any(s => s && s.CurrentRole == role);
+
+        /// <summary>The sign whose building holds this point, or null.</summary>
+        public RoleSign BuildingAt(Vector3 pos) => RoleSign.Owning(pos);
+
+        /// <summary>
+        /// Chests villagers may use. With no role signs in the settlement, every usable chest counts (as before).
+        /// With signs, only chests inside a signed building count, and never a House's.
+        /// </summary>
+        public List<Container> Chests()
+        {
+            var list = new List<Container>();
+            foreach (Container c in AllChests)
+            {
+                if (!ChestUtil.IsUsableChest(c)) continue;
+                if (HasSigns)
+                {
+                    RoleSign b = BuildingAt(c.transform.position);
+                    if (b == null || b.CurrentRole == RoleSign.Role.House) continue;
+                }
+                // A chest that is a villager's own (phase 4) is theirs, not the settlement's.
+                if (VillagerConfig.Houses.Value && Houses.OwnerOfChest(Houses.IdOf(c)) != null) continue;
+                list.Add(c);
+            }
+            return list;
+        }
+
+        /// <summary>Chests inside buildings with one of these roles, in the order given.</summary>
+        public List<Container> ChestsIn(params RoleSign.Role[] roles)
+        {
+            return Chests().Where(c =>
+            {
+                RoleSign b = BuildingAt(c.transform.position);
+                return b != null && roles.Contains(b.CurrentRole);
+            }).ToList();
+        }
+
+        public List<T> PiecesWith<T>() where T : Component
+        {
+            var list = new List<T>();
+            foreach (Piece p in Pieces)
+            {
+                if (p == null) continue;
+                T c = p.GetComponentInChildren<T>();
+                if (c != null && !list.Contains(c)) list.Add(c);
+            }
+            return list;
+        }
+
+        // ---------- stock (for the scheduler) ----------
+
+        private readonly Dictionary<string, int> m_stock = new Dictionary<string, int>();
+        private float m_stockAt;
+
+        /// <summary>
+        /// How much of each item (by prefab name) the settlement has: in its chests, plus what is on its way
+        /// (ore in smelters and kilns counts as the bar it becomes, raw food on a cooking station as the cooked food).
+        /// Counted at most every 5 s.
+        /// </summary>
+        public Dictionary<string, int> Stock()
+        {
+            if (Time.time < m_stockAt) return m_stock;
+            m_stockAt = Time.time + 5f;
+            m_stock.Clear();
+            foreach (Container c in Chests())
+                foreach (ItemDrop.ItemData it in c.GetInventory().GetAllItems())
+                    Add(ItemUtil.PrefabName(it), it.m_stack);
+
+            foreach (Smelter s in PiecesWith<Smelter>())
+            {
+                if (!s.m_nview || !s.m_nview.IsValid()) continue;
+                try
+                {
+                    ZDO z = s.m_nview.GetZDO();
+                    int queued = z.GetInt("queued", 0);
+                    for (int i = 0; i < queued; i++)
+                    {
+                        string from = z.GetString("item" + i, "");
+                        Smelter.ItemConversion conv = s.m_conversion.FirstOrDefault(x => x.m_from && x.m_from.gameObject.name == from);
+                        if (conv != null && conv.m_to) Add(conv.m_to.gameObject.name, 1);
+                    }
+                }
+                catch (Exception e) { VLog.Once("stock-smelter", "couldn't read a smelter's queue: " + e.Message); }
+            }
+
+            foreach (CookingStation st in PiecesWith<CookingStation>())
+            {
+                if (!st.m_nview || !st.m_nview.IsValid()) continue;
+                try
+                {
+                    ZDO z = st.m_nview.GetZDO();
+                    for (int i = 0; i < st.m_slots.Length; i++)
+                    {
+                        string item = z.GetString("slot" + i, "");
+                        if (item.Length == 0) continue;
+                        CookingStation.ItemConversion conv = st.m_conversion.FirstOrDefault(x => x.m_from && x.m_from.gameObject.name == item);
+                        Add(conv != null && conv.m_to ? conv.m_to.gameObject.name : item, 1);
+                    }
+                }
+                catch (Exception e) { VLog.Once("stock-cook", "couldn't read a cooking station: " + e.Message); }
+            }
+            return m_stock;
+        }
+
+        private void Add(string name, int n)
+        {
+            m_stock.TryGetValue(name, out int have);
+            m_stock[name] = have + n;
+        }
+
+        /// <summary>Stock targets: the Storehouse sign's list if there is one, else the config default.</summary>
+        public Dictionary<string, int> Targets(out string from)
+        {
+            RoleSign store = Signs.FirstOrDefault(s => s && s.CurrentRole == RoleSign.Role.Storehouse && s.TargetsText.Length > 0);
+            if (store != null)
+            {
+                string named = store.BuildingName;
+                from = named.Length > 0 ? "the Storehouse sign " + named : "the Storehouse sign";
+                return VillagerConfig.ParseTargets(store.TargetsText);
+            }
+            from = "the config default";
+            return VillagerConfig.DefaultTargets;
+        }
+    }
+
+    /// <summary>Phase 3: caps how many area searches all villagers together start in one frame.</summary>
+    internal static class SearchBudget
+    {
+        private static int s_frame = -1;
+        private static int s_used;
+        public static int Granted, Deferred;
+
+        public static bool TryTake()
+        {
+            if (Time.frameCount != s_frame) { s_frame = Time.frameCount; s_used = 0; }
+            if (s_used >= Mathf.Max(1, VillagerConfig.SearchesPerFrame.Value)) { Deferred++; return false; }
+            s_used++;
+            Granted++;
+            return true;
+        }
+    }
+
+    /// <summary>
+    /// Marks settlements stale when a building piece appears or goes. Patched by hand, so a game update that
+    /// renames these methods only costs the quick refresh (settlements still refresh every 30 s), not the whole mod.
+    /// </summary>
+    internal static class PieceWatch
+    {
+        public static void Patch(Harmony h)
+        {
+            TryPatch(h, "Awake");
+            TryPatch(h, "OnDestroy");
+        }
+
+        private static void TryPatch(Harmony h, string method)
+        {
+            try
+            {
+                var m = AccessTools.Method(typeof(Piece), method);
+                if (m == null) { Plugin.Log.LogWarning($"Piece.{method} not found; settlements refresh every 30 s instead"); return; }
+                h.Patch(m, postfix: new HarmonyMethod(typeof(PieceWatch), nameof(Changed)));
+            }
+            catch (Exception e) { Plugin.Log.LogWarning($"Couldn't watch Piece.{method}: {e.Message}"); }
+        }
+
+        private static void Changed(Piece __instance)
+        {
+            if (__instance != null) Settlement.PieceChanged(__instance.transform.position);
+        }
+    }
+}

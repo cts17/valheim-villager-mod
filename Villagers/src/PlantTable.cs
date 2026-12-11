@@ -154,7 +154,7 @@ namespace Villagers
             Piece piece = go.GetComponent<Piece>();
             if (piece != null)
             {
-                // The game now also stores the creator's platform ID; a villager doesn't have the owner's, so leave it empty.
+                // The game also stores the creator's platform ID; a villager doesn't have the owner's, so leave it empty.
                 piece.SetCreator(creator, Splatform.PlatformUserID.None);
                 piece.m_placeEffect.Create(pos, rot, go.transform);
             }

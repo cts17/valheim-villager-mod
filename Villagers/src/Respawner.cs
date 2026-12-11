@@ -1,6 +1,8 @@
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using Jotunn.Entities;
+using Jotunn.Managers;
 using UnityEngine;
 
 namespace Villagers
@@ -24,23 +26,28 @@ namespace Villagers
 
         public static DeathRecord Parse(string s)
         {
+            if (string.IsNullOrEmpty(s)) return null;
             string[] f = s.Split('|');
             if (f.Length < 12) return null;
-            return new DeathRecord
+            try
             {
-                Name = f[0],
-                Model = int.Parse(f[1], CI),
-                Hair = f[2],
-                Beard = f[3],
-                Skin = PV(f[4]),
-                HairColor = PV(f[5]),
-                Job = int.Parse(f[6], CI),
-                HasHome = f[7] == "1",
-                Home = PV(f[8]),
-                OwnerId = long.Parse(f[9], CI),
-                OwnerName = f[10],
-                RespawnAt = double.Parse(f[11], CI)
-            };
+                return new DeathRecord
+                {
+                    Name = f[0],
+                    Model = int.Parse(f[1], CI),
+                    Hair = f[2],
+                    Beard = f[3],
+                    Skin = PV(f[4]),
+                    HairColor = PV(f[5]),
+                    Job = int.Parse(f[6], CI),
+                    HasHome = f[7] == "1",
+                    Home = PV(f[8]),
+                    OwnerId = long.Parse(f[9], CI),
+                    OwnerName = f[10],
+                    RespawnAt = double.Parse(f[11], CI)
+                };
+            }
+            catch { return null; }
         }
 
         private static string Clean(string s) => (s ?? "").Replace("|", "").Replace("\n", " ");
@@ -54,86 +61,151 @@ namespace Villagers
     }
 
     /// <summary>
-    /// Keeps a list of fallen villagers on the owning player's character and brings them back
-    /// after a delay, at their settlement banner if they had one, otherwise next to the owner.
+    /// Brings fallen villagers back, on the server.
+    ///
+    /// When a hired villager dies, whoever ran it tells the server. The server leaves a small invisible
+    /// marker (a "spirit") holding the villager's record and the time it may come back. Every few seconds the
+    /// server looks through the spirits, even in areas nobody has loaded. A villager with a settlement comes
+    /// back at its banner once a player is within 80 m of it; one without comes back next to its owner,
+    /// whenever the owner is in the game. Version 2 kept this list on your character and your PC did the respawn.
     /// </summary>
     internal static class Respawner
     {
-        public const string RpcName = "VLG_VillagerDied";
-        private const string DataKey = "Villagers.Fallen";
+        public const string FallenRpc = "VLG_Fallen";
+        public const string SpiritPrefab = "VLG_VillagerSpirit";
+
+        private const string K_Record = "vlg_rec";
+        private const string K_Due = "vlg_due";
+        private const string LegacyKey = "Villagers.Fallen";
+
+        private static ZdoScan s_spirits;
+        private static ZdoScan s_banners;
+        private static readonly HashSet<ZDOID> s_done = new HashSet<ZDOID>();
         private static float s_timer;
+        private static float s_legacyTimer;
+
+        public static void RegisterSpiritPrefab()
+        {
+            GameObject go = PrefabManager.Instance.CreateEmptyPrefab(SpiritPrefab, true);
+            VillagerPack.StripVisuals(go);
+            ZNetView nview = go.GetComponent<ZNetView>();
+            if (nview == null) nview = go.AddComponent<ZNetView>();
+            nview.m_persistent = true;
+            nview.m_distant = false;
+            nview.m_type = ZDO.ObjectType.Default;
+            PrefabManager.Instance.AddPrefab(new CustomPrefab(go, false));
+        }
 
         public static void RegisterRpc()
         {
-            ZRoutedRpc.instance.Register<long, string>(RpcName, RPC_Died);
+            ZRoutedRpc.instance.Register<string, Vector3>(FallenRpc, RPC_Fallen);
         }
 
-        private static void RPC_Died(long sender, long ownerId, string data)
+        /// <summary>Called on whoever ran the villager when it dies.</summary>
+        public static void ReportDeath(DeathRecord rec, Vector3 where)
         {
-            Player p = Player.m_localPlayer;
-            if (p == null || p.GetPlayerID() != ownerId) return;
+            ZRoutedRpc.instance.InvokeRoutedRPC(ZRoutedRpc.instance.GetServerPeerID(), FallenRpc, rec.Serialize(), where);
+        }
+
+        private static void RPC_Fallen(long sender, string data, Vector3 where)
+        {
+            if (!Net.IsServer) return;
             DeathRecord rec = DeathRecord.Parse(data);
             if (rec == null) return;
-            rec.RespawnAt = ZNet.instance.GetTimeSeconds() + VillagerConfig.RespawnMinutes.Value * 60.0;
-            List<DeathRecord> list = Load(p);
-            list.Add(rec);
-            Save(p, list);
-            p.Message(MessageHud.MessageType.TopLeft,
-                $"{rec.Name} has fallen. Their gear is in a tombstone. They'll be back in about {VillagerConfig.RespawnMinutes.Value:0} minutes.");
+            GameObject prefab = ZNetScene.instance.GetPrefab(SpiritPrefab);
+            if (prefab == null) { Plugin.Log.LogError("The villager spirit prefab is missing; this villager won't come back."); return; }
+
+            GameObject go = Object.Instantiate(prefab, where, Quaternion.identity);
+            ZDO z = go.GetComponent<ZNetView>().GetZDO();
+            double due = ZNet.instance.GetTimeSeconds() + VillagerConfig.RespawnMinutes.Value * 60.0;
+            z.Set(K_Record, rec.Serialize());
+            z.Set(K_Due, (long)due);
+            Plugin.Log.LogInfo($"{rec.Name} fell; back in about {VillagerConfig.RespawnMinutes.Value:0} minutes");
+            Net.Tell(rec.OwnerId,
+                $"{rec.Name} has fallen. Their gear is in a tombstone where they fell. They'll be back in about {VillagerConfig.RespawnMinutes.Value:0} minutes.");
         }
 
-        public static void Tick(Player p)
+        /// <summary>Runs every frame on the server.</summary>
+        public static void ServerTick()
         {
+            if (ZDOMan.instance == null || ZNetScene.instance == null) return;
+            if (s_spirits == null) s_spirits = new ZdoScan(SpiritPrefab);
+            if (s_banners == null) s_banners = new ZdoScan(SettlementBanner.PrefabName);
+            s_spirits.Step();
+            s_banners.Step();
+
             s_timer += Time.deltaTime;
-            if (s_timer < 5f) return;
+            if (s_timer < 5f || !s_spirits.Ready || !s_banners.Ready) return;
             s_timer = 0f;
-            if (ZNet.instance == null || ZNetScene.instance == null) return;
 
-            List<DeathRecord> list = Load(p);
-            if (list.Count == 0) return;
             double now = ZNet.instance.GetTimeSeconds();
-            bool changed = false;
-
-            for (int i = list.Count - 1; i >= 0; i--)
+            foreach (ZDO z in s_spirits.Last)
             {
-                DeathRecord r = list[i];
-                if (now < r.RespawnAt) continue;
-
-                Vector3 pos;
-                if (r.HasHome && SettlementBanner.FindAtHome(r.Home) != null)
-                {
-                    // Only come back home while the owner is close enough for the area to be loaded.
-                    if (Vector3.Distance(p.transform.position, r.Home) > 60f) continue;
-                    pos = r.Home + new Vector3(Random.Range(-2f, 2f), 0.5f, Random.Range(-2f, 2f));
-                }
-                else
-                {
-                    r.HasHome = false;
-                    pos = p.transform.position - p.transform.forward * 2f + Vector3.up * 0.5f;
-                }
-
-                GameObject prefab = ZNetScene.instance.GetPrefab(VillagerPrefab.PrefabName);
-                if (prefab == null) continue;
-                GameObject go = Object.Instantiate(prefab, pos, Quaternion.identity);
-                go.GetComponent<Villager>().ApplyRecord(r);
-                p.Message(MessageHud.MessageType.TopLeft, $"{r.Name} is back");
-                list.RemoveAt(i);
-                changed = true;
+                if (z == null || s_done.Contains(z.m_uid) || ZDOMan.instance.GetZDO(z.m_uid) == null) continue;
+                if (now < z.GetLong(K_Due, 0L)) continue;
+                DeathRecord rec = DeathRecord.Parse(z.GetString(K_Record, ""));
+                if (rec == null) { Remove(z); continue; }
+                if (TryBringBack(rec)) Remove(z);
             }
-            if (changed) Save(p, list);
         }
 
-        private static List<DeathRecord> Load(Player p)
+        private static bool TryBringBack(DeathRecord rec)
         {
-            if (!p.m_customData.TryGetValue(DataKey, out string data) || string.IsNullOrEmpty(data))
-                return new List<DeathRecord>();
-            return data.Split('\n').Select(DeathRecord.Parse).Where(r => r != null).ToList();
+            Vector3 pos;
+            if (rec.HasHome && BannerAt(rec.Home))
+            {
+                if (!Players.AnyWithin(rec.Home, 80f)) return false;
+                pos = rec.Home + new Vector3(Random.Range(-2f, 2f), 0.5f, Random.Range(-2f, 2f));
+            }
+            else
+            {
+                if (!Players.TryFind(rec.OwnerId, out Vector3 ownerPos)) return false;
+                rec.HasHome = false;
+                pos = ownerPos + new Vector3(Random.Range(-2.5f, 2.5f), 0.5f, Random.Range(-2.5f, 2.5f));
+            }
+
+            GameObject prefab = ZNetScene.instance.GetPrefab(VillagerPrefab.PrefabName);
+            if (prefab == null) return false;
+            GameObject go = Object.Instantiate(prefab, pos, Quaternion.identity);
+            go.GetComponent<Villager>().ApplyRecord(rec);
+            Plugin.Log.LogInfo($"{rec.Name} is back");
+            Net.Tell(rec.OwnerId, $"{rec.Name} is back{(rec.HasHome ? " at the settlement" : "")}");
+            return true;
         }
 
-        private static void Save(Player p, List<DeathRecord> list)
+        private static bool BannerAt(Vector3 home)
         {
-            if (list.Count == 0) p.m_customData.Remove(DataKey);
-            else p.m_customData[DataKey] = string.Join("\n", list.Select(r => r.Serialize()));
+            foreach (ZDO b in s_banners.Last)
+                if (b != null && (b.GetPosition() - home).sqrMagnitude < 4f && ZDOMan.instance.GetZDO(b.m_uid) != null)
+                    return true;
+            return false;
+        }
+
+        private static void Remove(ZDO z)
+        {
+            s_done.Add(z.m_uid);
+            z.SetOwner(Net.MyUid);
+            GameObject inst = ZNetScene.instance.FindInstance(z.m_uid);
+            if (inst) ZNetScene.instance.Destroy(inst);
+            else ZDOMan.instance.DestroyZDO(z);
+        }
+
+        /// <summary>
+        /// Version 2 kept fallen villagers on your character. Hands any of those to the server once.
+        /// Runs on your PC.
+        /// </summary>
+        public static void MigrateLegacy(Player p)
+        {
+            s_legacyTimer += Time.deltaTime;
+            if (s_legacyTimer < 10f) return;
+            s_legacyTimer = 0f;
+            if (!p.m_customData.TryGetValue(LegacyKey, out string data) || string.IsNullOrEmpty(data)) return;
+            if (ZRoutedRpc.instance == null) return;
+
+            foreach (DeathRecord rec in data.Split('\n').Select(DeathRecord.Parse).Where(r => r != null))
+                ReportDeath(rec, p.transform.position);
+            p.m_customData.Remove(LegacyKey);
+            Plugin.Log.LogInfo("Handed version 2's fallen villagers to the server");
         }
     }
 }

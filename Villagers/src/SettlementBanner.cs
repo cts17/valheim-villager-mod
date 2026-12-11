@@ -128,7 +128,7 @@ namespace Villagers
             foreach (Villager v in workers)
             {
                 string status = v.Status;
-                sb.AppendLine($"{v.VName}: {Villager.JobName(v.Job)}{(status.Length > 0 ? ", " + status : "")}");
+                sb.AppendLine($"{v.VName}: {Villager.JobName(v.ActiveJob)}{(status.Length > 0 ? ", " + status : "")}");
             }
             user.Message(MessageHud.MessageType.Center, sb.ToString().TrimEnd());
             return true;

@@ -33,8 +33,7 @@ namespace Villagers
         {
             if (!PlantTable.Ready)
             {
-                V.SetStatus("doesn't know any crops");
-                V.IdleNearHome(dt);
+                Idle("doesn't know any crops", dt);
                 return;
             }
 
@@ -45,12 +44,14 @@ namespace Villagers
             if (PlantInAreas(dt, AreaMarker.Kind.Field)) return;
             if (HandleStore(dt, IsProduce, true)) return;
 
-            V.SetStatus(AreaMarker.In(AreaMarker.Kind.Field, V.Center, V.Radius).Count > 0
-                ? "crops are growing" : "crops are growing (build a field marker for more)");
-            V.IdleNearHome(dt);
+            if (Waiting) return;
+            Idle(AreaMarker.In(AreaMarker.Kind.Field, V.Center, V.Radius).Count > 0
+                ? "crops are growing" : "crops are growing (build a field marker for more)", dt);
         }
 
         // ---------- harvesting ----------
+
+        protected override RoleSign.Role[] StoreIn => new[] { RoleSign.Role.Farm, RoleSign.Role.Storehouse };
 
         private bool Ripe(Pickable p)
         {
@@ -64,10 +65,12 @@ namespace Villagers
             if (!Ripe(m_harvest))
             {
                 m_harvest = null;
-                if (Time.time < m_scanAt) return false;
+                if (Time.time < m_scanAt || !TakeSearch()) return false;
                 m_scanAt = Time.time + 3f;
-                m_harvest = Scan.Nearest<Pickable>(V.Center, V.Radius, V.transform.position, Ripe, out _);
+                m_harvest = Scan.Nearest<Pickable>(V.Center, V.Radius, V.transform.position, p => Ripe(p) && Free(p), out _);
                 if (m_harvest == null) return false;
+                Claims.Claim(V, m_harvest);
+                Progress();
             }
 
             V.SetStatus("harvesting");
@@ -82,6 +85,7 @@ namespace Villagers
                     m_replant.Add(new Replant { Pos = pos, Rot = rot, Info = info, NotBefore = Time.time + 2f });
                 Ignore(m_harvest, 10f);
                 m_harvest = null;
+                Progress();
             }
             return true;
         }
@@ -110,6 +114,7 @@ namespace Villagers
             {
                 PlantTable.Place(r.Info, pos, r.Rot, V.OwnerId);
                 V.Pack.RemoveItem(r.Info.SeedShared, 1);
+                Progress();
             }
             m_replant.Remove(r);
             return true;

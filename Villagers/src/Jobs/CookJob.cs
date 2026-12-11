@@ -7,6 +7,8 @@ namespace Villagers
     /// <summary>
     /// Runs the cooking stations and ovens inside the settlement: takes cooked food off before it burns,
     /// puts raw food from the chests on free spots, keeps ovens fuelled, and stores what comes off.
+    /// Phase 5: between stations it makes meals at the cauldron (in the Tavern if there is one) with the game's recipes,
+    /// keeping the Tavern sign's "meals to keep" list (or the config's) stocked, and stores them in the Tavern.
     /// </summary>
     internal class CookJob : VillagerJob
     {
@@ -35,6 +37,7 @@ namespace Villagers
         {
             if (HandleStore(dt, IsOutput, false)) return;
             if (HandlePickup(dt, n => m_outputs.Contains(n))) return;
+            if (Crafting && CraftTick(dt, PlanMeal)) return;
 
             if (m_task == null || !m_task.Station)
             {
@@ -43,13 +46,15 @@ namespace Villagers
                 {
                     m_planAt = Time.time + 2f;
                     m_task = Plan();
+                    if (m_task != null) { Claims.Claim(V, m_task.Station); Progress(); }
                 }
             }
             if (m_task == null)
             {
                 if (HandleStore(dt, IsOutput, true)) return;
-                V.SetStatus(m_hadStation ? "waiting for food to cook" : "needs a cooking station here");
-                V.IdleNearHome(dt);
+                if (CraftTick(dt, PlanMeal)) return;
+                Idle(m_hadStation ? "waiting for food to cook"
+                    : m_tavernOnly ? "needs a cooking station in the Tavern" : "needs a cooking station here", dt);
                 return;
             }
 
@@ -73,7 +78,7 @@ namespace Villagers
             if (g == Go.GaveUp) { m_fetchChest = null; m_task = null; return; }
             if (g == Go.Arrived)
             {
-                ChestUtil.Take(m_fetchChest, V.Pack, it => it.m_shared.m_name == m_task.SharedName, m_task.Amount);
+                if (ChestUtil.Take(m_fetchChest, V.Pack, it => it.m_shared.m_name == m_task.SharedName, m_task.Amount) > 0) Progress();
                 m_fetchChest = null;
                 if (V.Pack.CountItems(m_task.SharedName) <= 0) m_task = null;
             }
@@ -116,10 +121,62 @@ namespace Villagers
                 }
             }
             m_task = null;
+            Progress();
+            Claims.Release(V);
             m_planAt = Time.time + 1f; // let the station's owner apply the change before planning again
         }
 
         private bool m_hadStation;
+        private bool m_tavernOnly;
+
+        protected override bool Busy => m_task != null || Crafting;
+        protected override string BusyWith => m_task != null && m_task.Station ? m_task.Station.name : "a cooking station";
+        protected override RoleSign.Role[] StoreIn => new[] { RoleSign.Role.Tavern, RoleSign.Role.Storehouse };
+
+        protected override void Abandon()
+        {
+            if (m_task != null && m_task.Station) Ignore(m_task.Station, 120f);
+            m_task = null;
+            m_fetchChest = null;
+            DropCraft(60f);
+            base.Abandon();
+        }
+
+        // ---------- cauldron meals (phase 5) ----------
+
+        /// <summary>The meals to keep: the Tavern sign's list, else the config's.</summary>
+        private static Dictionary<string, int> MealsToKeep(Settlement s)
+        {
+            RoleSign tavern = s.Signs.FirstOrDefault(x => x && x.CurrentRole == RoleSign.Role.Tavern && x.TargetsText.Length > 0);
+            return tavern != null ? tavern.ListOrDefault() : VillagerConfig.DefaultMeals;
+        }
+
+        private CraftPlan PlanMeal()
+        {
+            if (!VillagerConfig.CookUsesCauldron.Value || !V.PackReady) return null;
+            Settlement s = Settlement.For(V.Center, V.Radius);
+            Dictionary<string, int> keep = MealsToKeep(s);
+            if (keep.Count == 0) return null;
+            Dictionary<string, int> stock = s.Stock();
+            Dictionary<string, int> have = CraftUtil.Available(s, V.Pack);
+
+            // The meal furthest below what to keep goes first.
+            foreach (var kv in keep.OrderBy(x => { stock.TryGetValue(x.Key, out int have0); return (float)have0 / Mathf.Max(1, x.Value); }))
+            {
+                stock.TryGetValue(kv.Key, out int n);
+                if (n >= kv.Value) continue;
+                Recipe r = CraftUtil.RecipeFor(kv.Key);
+                if (r == null || !CraftUtil.Affordable(r, have)) continue;
+                CraftingStation st = CraftUtil.StationFor(s, r, V.transform.position, RoleSign.Role.Tavern);
+                if (st == null || !Free(st)) continue;
+                return new CraftPlan
+                {
+                    Recipe = r, Station = st, Why = $"{n} of {kv.Value} {kv.Key} kept",
+                    Done = it => m_outputs.Add(ItemUtil.PrefabName(it))
+                };
+            }
+            return null;
+        }
 
         private Task Plan()
         {
@@ -129,7 +186,13 @@ namespace Villagers
                 CookingStation s = col.GetComponentInParent<CookingStation>();
                 if (s && !stations.Contains(s) && s.m_nview && s.m_nview.IsValid()) stations.Add(s);
             }
+            // Phase 3: once the settlement has a Tavern sign, cooks only use stations inside the Tavern.
+            Settlement here = Settlement.For(V.Center, V.Radius);
+            m_tavernOnly = here.HasRole(RoleSign.Role.Tavern);
+            if (m_tavernOnly)
+                stations.RemoveAll(s => { RoleSign b = here.BuildingAt(s.transform.position); return b == null || b.CurrentRole != RoleSign.Role.Tavern; });
             m_hadStation = stations.Count > 0;
+            stations.RemoveAll(s => !Free(s)); // skipped for now, or another cook has it
 
             foreach (CookingStation s in stations)
             {

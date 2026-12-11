@@ -1,4 +1,6 @@
 using System.Collections.Generic;
+using System.Reflection;
+using HarmonyLib;
 using System.Globalization;
 using System.Linq;
 using UnityEngine;
@@ -7,7 +9,9 @@ namespace Villagers
 {
     /// <summary>
     /// Three food slots like a player's. Each slot adds max health and healing until it runs out.
-    /// Runs only on the client that simulates the villager; saved to the villager's ZDO.
+    /// Phase 4 adds stamina (base plus each food's stamina; running and tool swings use it), being rested after a night
+    /// in bed (faster stamina and health regen), and meads picked by need.
+    /// Runs only on the client that simulates the villager; everything is saved to the villager's ZDO.
     /// </summary>
     internal class VillagerFood
     {
@@ -15,10 +19,12 @@ namespace Villagers
         {
             public string Item;     // prefab name
             public string Display;  // localized name
-            public float Time, Burn, Health, Regen;
+            public float Time, Burn, Health, Regen, Stamina;
         }
 
         private const string K_Food = "vlg_food";
+        private const string K_Stamina = "vlg_stam";
+        private const string K_RestedUntil = "vlg_rested_until"; // ZNet time in ticks
         private const int MaxSlots = 3;
 
         private readonly Villager m_v;
@@ -26,10 +32,13 @@ namespace Villagers
         private float m_regenTimer;
         private float m_meadTimer;
         private float m_saveTimer;
+        private float m_stamina = -1f;   // -1 = not read from the ZDO yet
+        private float m_lastStaminaUse;
+        private bool m_winded;           // ran out: walks until stamina is back to 30%
 
         public VillagerFood(Villager v) { m_v = v; }
 
-        public void ForgetCache() { m_slots = null; }
+        public void ForgetCache() { m_slots = null; m_stamina = -1f; }
 
         public bool IsHungry => Load().Count == 0;
         public int SlotCount => Load().Count;
@@ -58,14 +67,17 @@ namespace Villagers
             {
                 m_regenTimer = 0f;
                 float regen = slots.Sum(s => s.Regen) * VillagerConfig.RegenMultiplier.Value;
+                if (Rested) regen *= 1.25f;
                 if (regen > 0f && h.GetHealth() < max) h.Heal(regen, true);
             }
+
+            RegenStamina(dt);
 
             m_meadTimer += dt;
             if (m_meadTimer >= 2f)
             {
                 m_meadTimer = 0f;
-                TryDrinkHealingMead();
+                TryDrinkMead();
             }
 
             m_saveTimer += dt;
@@ -78,6 +90,7 @@ namespace Villagers
 
         private bool TryEat(List<Slot> slots)
         {
+            if (!m_v.PackReady) return false; // the pack is open or not loaded: wait, don't eat from a stand-in
             Inventory inv = m_v.Pack;
             bool ate = false;
 
@@ -107,7 +120,8 @@ namespace Villagers
                     Burn = best.m_shared.m_foodBurnTime,
                     Time = best.m_shared.m_foodBurnTime,
                     Health = best.m_shared.m_food,
-                    Regen = best.m_shared.m_foodRegen
+                    Regen = best.m_shared.m_foodRegen,
+                    Stamina = best.m_shared.m_foodStamina
                 });
                 inv.RemoveOneItem(best);
                 ate = true;
@@ -115,23 +129,134 @@ namespace Villagers
             return ate;
         }
 
-        private void TryDrinkHealingMead()
+        // ---------- stamina and rest (phase 4) ----------
+
+        private static bool StaminaOn => VillagerConfig.Stamina.Value;
+        public float MaxStamina => VillagerConfig.BaseStamina.Value + Load().Sum(x => x.Stamina);
+
+        public float Stamina
+        {
+            get
+            {
+                if (m_stamina < 0f) m_stamina = m_v.IsValid ? m_v.Zdo.GetFloat(K_Stamina, MaxStamina) : MaxStamina;
+                return m_stamina;
+            }
+        }
+
+        /// <summary>Takes stamina for a tool swing. False when too tired (the worker waits a moment).</summary>
+        public bool UseStamina(float amount)
+        {
+            if (!StaminaOn) return true;
+            if (Stamina < amount) { m_winded = true; return false; }
+            m_stamina -= amount;
+            m_lastStaminaUse = UnityEngine.Time.time;
+            return true;
+        }
+
+        /// <summary>Called by the mover each frame it wants to run. Running uses stamina; a winded villager walks.</summary>
+        public bool CanRun(float dt)
+        {
+            if (!StaminaOn) return true;
+            if (m_winded && Stamina < MaxStamina * 0.3f) return false;
+            m_winded = false;
+            float cost = VillagerConfig.RunStaminaPerSecond.Value * dt;
+            if (Stamina < cost + 1f) { m_winded = true; return false; }
+            m_stamina -= cost;
+            m_lastStaminaUse = UnityEngine.Time.time;
+            return true;
+        }
+
+        private void RegenStamina(float dt)
+        {
+            if (!StaminaOn) return;
+            float max = MaxStamina;
+            if (UnityEngine.Time.time - m_lastStaminaUse < 1f) { m_stamina = Mathf.Min(Stamina, max); return; }
+            float rate = VillagerConfig.StaminaRegen.Value * (Rested ? 1.5f : 1f);
+            m_stamina = Mathf.Min(max, Stamina + rate * dt);
+        }
+
+        public bool Rested => m_v.IsValid && ZNet.instance != null && m_v.Zdo.GetLong(K_RestedUntil, 0L) > ZNet.instance.GetTime().Ticks;
+
+        /// <summary>After a night in bed: rested for RestedMinutes of game time.</summary>
+        public void MakeRested()
+        {
+            if (!m_v.IsRunHere || ZNet.instance == null) return;
+            long until = ZNet.instance.GetTime().AddSeconds(VillagerConfig.RestedMinutes.Value * 60f).Ticks;
+            m_v.Zdo.Set(K_RestedUntil, until);
+            VLog.Job(m_v, "routine", "woke up rested");
+        }
+
+        // ---------- meads by need (phase 4) ----------
+
+        private static readonly Dictionary<string, FieldInfo> s_fields = new Dictionary<string, FieldInfo>();
+
+        /// <summary>Reads a float field of a status effect by name, so a field missing in some game version can't break the mod.</summary>
+        private static float Field(object o, string name, float fallback)
+        {
+            if (o == null) return fallback;
+            string key = o.GetType().FullName + "." + name;
+            if (!s_fields.TryGetValue(key, out FieldInfo f)) s_fields[key] = f = AccessTools.Field(o.GetType(), name);
+            if (f == null) return fallback;
+            object val = f.GetValue(o);
+            return val is float x ? x : fallback;
+        }
+
+        private static bool Heals(SE_Stats se) => Field(se, "m_healthOverTime", 0f) > 0f || Field(se, "m_healthUpFront", 0f) > 0f;
+        private static bool RestoresStamina(SE_Stats se) => Field(se, "m_staminaOverTime", 0f) > 0f || Field(se, "m_staminaUpFront", 0f) > 0f;
+        private static bool BoostsAttack(SE_Stats se) => Field(se, "m_damageModifier", 1f) > 1.01f;
+
+        private static bool Resists(SE_Stats se, HitData.DamageType type)
+        {
+            if (se.m_mods == null) return false;
+            foreach (HitData.DamageModPair m in se.m_mods)
+            {
+                if (m.m_type != type) continue;
+                if (m.m_modifier == HitData.DamageModifier.Resistant || m.m_modifier == HitData.DamageModifier.VeryResistant
+                    || m.m_modifier == HitData.DamageModifier.Immune) return true;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// Every 2 s: drinks the mead that fits what is going on, reading what each mead does from the mead itself.
+        /// Healing when hurt, a resistance mead against the element it was just hurt by, stamina when nearly out,
+        /// and an attack mead in a fight. Never two of one kind at once.
+        /// </summary>
+        private void TryDrinkMead()
         {
             Humanoid h = m_v.m_humanoid;
-            if (h.GetMaxHealth() <= 0f || h.GetHealth() / h.GetMaxHealth() > VillagerConfig.MeadHealthThreshold.Value) return;
+            if (!m_v.PackReady || h.GetMaxHealth() <= 0f) return;
+
+            bool hurt = h.GetHealth() / h.GetMaxHealth() <= VillagerConfig.MeadHealthThreshold.Value;
+            bool tired = StaminaOn && MaxStamina > 0f && Stamina / MaxStamina < 0.25f && m_v.CurrentMode == Villager.Mode.Work;
+            bool burning = UnityEngine.Time.time - m_v.LastElementAt < 8f;
+            bool fighting = m_v.InCombat && VillagerConfig.FightMeads.Value;
+            if (!hurt && !tired && !burning && !fighting) return;
 
             SEMan seman = h.GetSEMan();
+            ItemDrop.ItemData pick = null;
+            SE_Stats pickSe = null;
+            int pickScore = 0;
+            string why = "";
             foreach (ItemDrop.ItemData it in m_v.Pack.GetAllItems())
             {
                 if (!(it.m_shared.m_consumeStatusEffect is SE_Stats se)) continue;
-                if (se.m_healthOverTime <= 0f && se.m_healthUpFront <= 0f) continue;
                 if (seman.HaveStatusEffect(se.NameHash())) continue;
                 if (!string.IsNullOrEmpty(se.m_category) && seman.HaveStatusEffectCategory(se.m_category)) continue;
 
-                seman.AddStatusEffect(se, true);
-                m_v.Pack.RemoveOneItem(it);
-                return;
+                int score = 0; string w = "";
+                if (hurt && Heals(se)) { score = 4; w = "hurt"; }
+                else if (burning && Resists(se, m_v.LastElement)) { score = 3; w = $"taking {m_v.LastElement} damage"; }
+                else if (fighting && BoostsAttack(se)) { score = 2; w = "fighting"; }
+                else if (tired && RestoresStamina(se)) { score = 1; w = "out of stamina"; }
+                if (score > pickScore) { pick = it; pickSe = se; pickScore = score; why = w; }
             }
+            if (pick == null) return;
+
+            seman.AddStatusEffect(pickSe, true);
+            if (pickScore == 1) m_stamina = Mathf.Min(MaxStamina, Stamina + Field(pickSe, "m_staminaUpFront", 0f));
+            VLog.Job(m_v, "mead", $"drank {Localization.instance.Localize(pick.m_shared.m_name)} ({why})");
+            m_v.Pack.RemoveOneItem(pick);
         }
 
         public string Describe()
@@ -139,6 +264,15 @@ namespace Villagers
             List<Slot> slots = ReadZdo();
             if (slots.Count == 0) return "<color=#ff8080>hungry</color>";
             return string.Join(", ", slots.Select(s => s.Display));
+        }
+
+        /// <summary>Stamina and rest, for the hover text.</summary>
+        public string DescribeStamina()
+        {
+            string rest = Rested ? ", <color=#88dd88>rested</color>" : "";
+            if (!StaminaOn) return Rested ? "Rested" : "";
+            float st = m_v.IsValid ? m_v.Zdo.GetFloat(K_Stamina, MaxStamina) : 0f;
+            return $"{st:0}/{MaxStamina:0} stamina{rest}";
         }
 
         // ---------- storage ----------
@@ -157,7 +291,7 @@ namespace Villagers
             foreach (string line in data.Split('\n'))
             {
                 string[] f = line.Split('\t');
-                if (f.Length < 6) continue;
+                if (f.Length < 6) continue; // 7th field (stamina) added in 0.6.0
                 list.Add(new Slot
                 {
                     Item = f[0],
@@ -165,7 +299,8 @@ namespace Villagers
                     Time = ParseF(f[2]),
                     Burn = ParseF(f[3]),
                     Health = ParseF(f[4]),
-                    Regen = ParseF(f[5])
+                    Regen = ParseF(f[5]),
+                    Stamina = f.Length > 6 ? ParseF(f[6]) : 0f
                 });
             }
             return list;
@@ -174,8 +309,9 @@ namespace Villagers
         private void Save(List<Slot> slots)
         {
             string data = string.Join("\n", slots.Select(s => string.Join("\t",
-                s.Item, s.Display, F(s.Time), F(s.Burn), F(s.Health), F(s.Regen))));
+                s.Item, s.Display, F(s.Time), F(s.Burn), F(s.Health), F(s.Regen), F(s.Stamina))));
             m_v.Zdo.Set(K_Food, data);
+            if (m_stamina >= 0f) m_v.Zdo.Set(K_Stamina, m_stamina);
         }
 
         private static string F(float x) => x.ToString("0.###", CultureInfo.InvariantCulture);
@@ -196,8 +332,22 @@ namespace Villagers
 
         public bool Needed()
         {
-            if (m_v.m_food.SlotCount >= 3) return false;
+            if (m_v.m_food.SlotCount >= 3 || !m_v.PackReady) return false;
             return !m_v.Pack.GetAllItems().Any(Wanted);
+        }
+
+        /// <summary>Its own chest first (phase 4), then the Tavern's, then any settlement chest.</summary>
+        private Container PickChest()
+        {
+            Container own = Houses.ChestOf(m_v);
+            if (own != null && own.GetInventory().GetAllItems().Any(Wanted)) return own;
+            Settlement s = Settlement.For(m_v.Center, m_v.Radius);
+            Container tavern = s.ChestsIn(RoleSign.Role.Tavern)
+                .Where(c => c.GetInventory().GetAllItems().Any(Wanted))
+                .OrderBy(c => Vector3.Distance(c.transform.position, m_v.transform.position))
+                .FirstOrDefault();
+            if (tavern != null) return tavern;
+            return ChestUtil.FindChestWith(m_v.Center, m_v.Radius, Wanted, m_v.transform.position);
         }
 
         /// <summary>Returns true while busy with the errand.</summary>
@@ -206,7 +356,7 @@ namespace Villagers
             if (m_chest == null)
             {
                 if (Time.time < m_retry) return false;
-                m_chest = ChestUtil.FindChestWith(m_v.Center, m_v.Radius, Wanted, m_v.transform.position);
+                m_chest = PickChest();
                 m_since = Time.time;
                 if (m_chest == null) { m_retry = Time.time + 20f; return false; }
             }

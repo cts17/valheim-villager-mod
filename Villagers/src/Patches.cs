@@ -35,7 +35,23 @@ namespace Villagers
     {
         private static void Postfix()
         {
+            Net.RegisterRpcs();
             Respawner.RegisterRpc();
+            ZRoutedRpc.instance.Register<long, UnityEngine.Vector3, UnityEngine.Vector3>(Villager.RecallRpc, Villager.RPC_Recall);
+            Ownership.RegisterRpcs();
+            Plugin.Log.LogInfo($"Villagers: server = {Net.IsServer}, Serverbound = {Net.ServerboundLoaded}, " +
+                               $"server can run villagers = {Net.ServerCanRun}, this PC is willing = {Ownership.WillingHere}");
+        }
+    }
+
+    /// <summary>Tells a villager pack when you open or close it, so the server can hand it back afterwards.</summary>
+    [HarmonyPatch(typeof(Container), nameof(Container.SetInUse))]
+    internal static class Container_SetInUse_Patch
+    {
+        private static void Postfix(Container __instance, bool inUse)
+        {
+            VillagerPack pack = __instance.GetComponent<VillagerPack>();
+            if (pack != null) pack.OnUseChanged(inUse);
         }
     }
 }

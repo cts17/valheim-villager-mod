@@ -55,10 +55,11 @@ namespace Villagers
             if (m_pick == null || !CanPick(m_pick))
             {
                 m_pick = null;
-                if (Time.time >= m_scan)
+                if (Time.time >= m_scan && TakeSearch())
                 {
                     m_scan = Time.time + 3f;
-                    m_pick = Scan.Nearest<Pickable>(V.Center, V.Radius, V.transform.position, CanPick, out m_pickCollider);
+                    m_pick = Scan.Nearest<Pickable>(V.Center, V.Radius, V.transform.position, p => CanPick(p) && Free(p), out m_pickCollider);
+                    if (m_pick != null) { Claims.Claim(V, m_pick); Progress(); }
                     if (m_pick != null)
                         VLog.Job(V, "gather", $"going to pick {m_pick.name} {Vector3.Distance(V.transform.position, m_pick.transform.position):0.0} m away");
                     else if (VLog.On) LogWhyNothing();
@@ -66,9 +67,9 @@ namespace Villagers
             }
             if (m_pick == null)
             {
+                if (Waiting) return;
                 if (HandleStore(dt, IsGathered, true)) return;
-                V.SetStatus("nothing left to gather");
-                V.IdleNearHome(dt);
+                Idle("nothing left to gather", dt);
                 return;
             }
 

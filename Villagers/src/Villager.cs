@@ -8,8 +8,8 @@ namespace Villagers
     public class Villager : MonoBehaviour, Interactable
     {
         public enum Mode { Wild = 0, Follow = 1, Wait = 2, Work = 3 }
-        public enum JobType { Guard = 0, Woodcutter = 1, Miner = 2, Gatherer = 3, Stoker = 4, Trader = 5, Farmer = 6, Cook = 7, Repairer = 8 }
-        public const int JobCount = 9;
+        public enum JobType { Guard = 0, Woodcutter = 1, Miner = 2, Gatherer = 3, Stoker = 4, Trader = 5, Farmer = 6, Cook = 7, Repairer = 8, Blacksmith = 9 }
+        public const int JobCount = 10;
 
         public static readonly List<Villager> Instances = new List<Villager>();
 
@@ -28,19 +28,33 @@ namespace Villagers
         private const string K_Skin = "vlg_skin";
         private const string K_HairColor = "vlg_haircolor";
         private const string K_Status = "vlg_status";
+        private const string K_Pack = "vlg_pack";          // link to the pack object (phase 1)
+        private const string K_CoinsDue = "vlg_coinsdue";  // trade coins waiting while the pack is open
+        private const string K_Job2 = "vlg_job2";           // second and third jobs (phase 3), -1 = none
+        private const string K_Job3 = "vlg_job3";
 
         internal ZNetView m_nview;
         internal Humanoid m_humanoid;
         internal MonsterAI m_ai;
-        internal Container m_pack;
+        internal Container m_legacyPack;   // the built-in pack: wanderers carry their things here until hired
+        private VillagerPack m_packObj;    // a hired villager's own pack object
+        private Inventory m_hookedInv;
+        private Inventory m_placeholder;
+        private float m_packCheck;
+        private bool m_packWasReady;
+        private int m_packMissing;
+        private long m_lastOwnerSeen = -1L;
+        internal int m_ownerChanges;
         private VisEquipment m_vis;
         internal VillagerFood m_food;
 
         private VillagerJob m_job;
-        private FoodErrand m_foodErrand;
+        internal FoodErrand m_foodErrand;
+        internal Mover m_mover;
+        internal Brain m_brain;
+        internal JobScheduler m_scheduler;
         private float m_slowTick;
         private float m_equipTimer;
-        private float m_enemyCheck;
         private bool m_packDirty;
         private bool m_wasOwner;
 
@@ -53,10 +67,65 @@ namespace Villagers
         public string OwnerName => Zdo.GetString(K_OwnerName, "someone");
         public Mode CurrentMode => (Mode)Zdo.GetInt(K_Mode, 0);
         public JobType Job => (JobType)Zdo.GetInt(K_Job, 0);
+
+        /// <summary>Main job first, then the second and third jobs if set (phase 3).</summary>
+        public List<JobType> JobList
+        {
+            get
+            {
+                var list = new List<JobType> { Job };
+                if (!IsValid) return list;
+                foreach (string k in new[] { K_Job2, K_Job3 })
+                {
+                    int j = Zdo.GetInt(k, -1);
+                    if (j >= 0 && j < JobCount && !list.Contains((JobType)j)) list.Add((JobType)j);
+                }
+                return list;
+            }
+        }
+
+        /// <summary>The job being done right now: the scheduler's pick when there's more than one.</summary>
+        public JobType ActiveJob
+        {
+            get
+            {
+                List<JobType> jobs = JobList;
+                int a = IsValid ? Zdo.GetInt(JobScheduler.K_Active, -1) : -1;
+                return a >= 0 && jobs.Contains((JobType)a) ? (JobType)a : jobs[0];
+            }
+        }
+
+        internal bool IsRunHere => IsValid && m_nview.IsOwner();
+
+        /// <summary>When the current job ran out of things to do (-1 while busy). Read by the scheduler.</summary>
+        internal float IdleSince = -1f;
+        /// <summary>The last element it was hurt by, and when (for picking a resistance mead). Phase 4.</summary>
+        internal HitData.DamageType LastElement;
+        internal float LastElementAt = -100f;
+        private float m_houseTimer = 5f;
         public bool HasHome => Zdo.GetBool(K_HasHome, false);
         public Vector3 HomePos => Zdo.GetVec3(K_Home, transform.position);
         public string Status => Zdo.GetString(K_Status, "");
-        public Inventory Pack => m_pack.GetInventory();
+        /// <summary>True once the villager has its own pack object (hired villagers).</summary>
+        public bool HasPackLink => IsValid && !ZdoLinks.Get(Zdo, K_Pack).IsNone();
+
+        /// <summary>
+        /// The pack can be used by this game right now: it's loaded, this game runs it, and nobody has it open.
+        /// Everything that takes from or adds to the pack waits while this is false.
+        /// </summary>
+        public bool PackReady => !HasPackLink || (m_packObj != null && m_packObj.OwnedHere && !m_packObj.IsOpen);
+
+        /// <summary>The villager's things. While the pack isn't ready this is an empty stand-in, so nothing is lost.</summary>
+        public Inventory Pack
+        {
+            get
+            {
+                if (!HasPackLink) return m_legacyPack.GetInventory();
+                if (PackReady) return m_packObj.Inventory;
+                return m_placeholder ?? (m_placeholder = new Inventory("Pack", null, 8, 4));
+            }
+        }
+        public bool PackOpen => m_packObj != null && m_packObj.IsOpen;
         public Vector3 Center => HasHome ? HomePos : transform.position;
         public float Radius => VillagerConfig.SettlementRadius.Value;
         public bool InCombat => m_ai.GetTargetCreature() != null || m_ai.IsAlerted();
@@ -71,9 +140,12 @@ namespace Villagers
             m_humanoid = GetComponent<Humanoid>();
             m_ai = GetComponent<MonsterAI>();
             m_vis = GetComponent<VisEquipment>();
-            m_pack = GetComponentInChildren<Container>(true);
+            m_legacyPack = GetComponentInChildren<Container>(true);
             m_food = new VillagerFood(this);
             m_foodErrand = new FoodErrand(this);
+            m_mover = new Mover(this, m_ai, m_humanoid);
+            m_brain = new Brain(this);
+            m_scheduler = new JobScheduler(this);
 
             if (m_nview == null || m_nview.GetZDO() == null) return;
             Instances.Add(this);
@@ -81,8 +153,12 @@ namespace Villagers
             m_nview.Register<long, string>("VLG_Hire", RPC_Hire);
             m_nview.Register<int, Vector3>("VLG_SetMode", RPC_SetMode);
             m_nview.Register<int>("VLG_SetJob", RPC_SetJob);
+            m_nview.Register<int, int>("VLG_SetExtraJob", RPC_SetExtraJob);
             m_nview.Register<int>("VLG_TradeIncome", RPC_TradeIncome);
             m_nview.Register<Vector3, float>("VLG_Repair", RPC_Repair);
+            m_nview.Register<long, long>("VLG_SetBed", RPC_SetBed);
+            m_nview.Register<long, long>("VLG_SetSeat", RPC_SetSeat);
+            m_nview.Register<string, string>("VLG_TraderSold", RPC_TraderSold);
             m_humanoid.m_onDeath += OnDeath;
         }
 
@@ -93,16 +169,15 @@ namespace Villagers
 
         private void Start()
         {
-            if (!IsValid || m_pack == null || m_pack.GetInventory() == null) return;
+            if (!IsValid || m_legacyPack == null || m_legacyPack.GetInventory() == null) return;
 
-            // The villager fights and dresses from the pack, so both use the same inventory.
-            // m_inventory is readonly in the game's code, so set it through reflection.
-            HarmonyLib.AccessTools.Field(typeof(Humanoid), "m_inventory").SetValue(m_humanoid, m_pack.GetInventory());
-            m_pack.GetInventory().m_onChanged += () => m_packDirty = true;
+            // The villager fights and dresses from its pack, so both use the same inventory.
+            // Wanderers use the built-in pack; a hired villager switches to its own pack object once it's loaded.
+            Hook(m_legacyPack.GetInventory());
 
             if (m_nview.IsOwner() && !Zdo.GetBool(K_Init, false)) FirstTimeSetup();
             ApplyLooks();
-            m_pack.m_name = VName;
+            m_legacyPack.m_name = VName;
 
             if (m_nview.IsOwner())
             {
@@ -116,6 +191,7 @@ namespace Villagers
         private void Update()
         {
             if (!IsValid) return;
+            TrackOwner();
             bool owner = m_nview.IsOwner();
             if (!owner)
             {
@@ -126,11 +202,20 @@ namespace Villagers
             {
                 // We just became the one simulating this villager.
                 m_wasOwner = true;
+                m_brain.Reset();
+                m_scheduler.Reset();
                 ApplyLooks();
                 EquipBest();
                 ApplyModeToAI();
             }
             if (m_humanoid.IsDead()) return;
+
+            m_packCheck -= Time.deltaTime;
+            if (m_packCheck <= 0f)
+            {
+                m_packCheck = 1f;
+                UpdatePack();
+            }
 
             m_slowTick += Time.deltaTime;
             if (m_slowTick >= 1f)
@@ -144,7 +229,14 @@ namespace Villagers
         {
             m_food.Tick(1f);
 
-            if (m_packDirty)
+            m_houseTimer -= 1f;
+            if (m_houseTimer <= 0f)
+            {
+                m_houseTimer = 10f;
+                Houses.Tick(this);
+            }
+
+            if (m_packDirty && PackReady)
             {
                 m_packDirty = false;
                 ValidateEquipment();
@@ -152,7 +244,7 @@ namespace Villagers
             }
 
             m_equipTimer += 1f;
-            if (m_equipTimer >= 10f && !InCombat)
+            if (m_equipTimer >= 10f && !InCombat && PackReady)
             {
                 m_equipTimer = 0f;
                 EquipBest();
@@ -163,6 +255,147 @@ namespace Villagers
                 Player owner = FindOwnerPlayer();
                 GameObject want = owner ? owner.gameObject : null;
                 if (m_ai.GetFollowTarget() != want) m_ai.SetFollowTarget(want);
+            }
+        }
+
+        // ---------- who runs it ----------
+        // The server decides who runs each villager (see Ownership.cs). A villager keeps everything that matters
+        // in its saved data and its pack, so it can change hands at any time; it only has to pick its job target again.
+
+        /// <summary>The server's last reason for who runs this villager, for villager_debug.</summary>
+        public string RunnerWhy => IsValid ? Zdo.GetString(Ownership.K_Why, "not decided yet") : "";
+        public string RunnerLabel => IsValid ? Net.RunnerLabel(Zdo.GetOwner()) : "nobody";
+
+        private void TrackOwner()
+        {
+            long owner = Zdo.GetOwner();
+            if (owner == m_lastOwnerSeen) return;
+            if (m_lastOwnerSeen != -1L)
+            {
+                m_ownerChanges++;
+                VLog.Job(this, "owner", $"now run by {Net.RunnerLabel(owner)}");
+            }
+            m_lastOwnerSeen = owner;
+        }
+
+        // ---------- the pack ----------
+
+        private static readonly System.Reflection.FieldInfo s_invField = HarmonyLib.AccessTools.Field(typeof(Humanoid), "m_inventory");
+
+        private void Hook(Inventory inv)
+        {
+            if (inv == null || m_hookedInv == inv) return;
+            m_hookedInv = inv;
+            inv.m_onChanged += () => { if (m_hookedInv == inv) m_packDirty = true; };
+            // m_inventory is readonly in the game's code, so set it through reflection (fix found in the first real build of 0.2.1).
+            s_invField.SetValue(m_humanoid, inv);
+            m_packDirty = true;
+        }
+
+        /// <summary>Once a second on whoever runs the villager: finds, makes or waits for its pack.</summary>
+        private void UpdatePack()
+        {
+            if (!HasPackLink)
+            {
+                if (CurrentMode != Mode.Wild) CreatePack();
+                return;
+            }
+
+            if (m_packObj == null || !m_packObj.IsValid)
+            {
+                m_packObj = null;
+                ZDOID id = ZdoLinks.Get(Zdo, K_Pack);
+                GameObject go = ZNetScene.instance.FindInstance(id);
+                if (go) m_packObj = go.GetComponent<VillagerPack>();
+                if (m_packObj != null)
+                {
+                    m_packMissing = 0;
+                    Hook(m_packObj.Inventory);
+                }
+                else if (ZDOMan.instance.GetZDO(id) == null && ++m_packMissing >= 30)
+                {
+                    // The pack has been gone for 30 seconds (not just loading). Make a new, empty one.
+                    Plugin.Log.LogWarning($"{VName}'s pack is missing. Giving them a new, empty one.");
+                    ZdoLinks.Clear(Zdo, K_Pack);
+                    m_packMissing = 0;
+                    return;
+                }
+            }
+
+            bool ready = PackReady;
+            if (ready && !m_packWasReady)
+            {
+                // Back in our hands (first load, or you closed it). Fix stale equip marks, then dress again.
+                foreach (ItemDrop.ItemData it in Pack.GetAllItems())
+                    if (it.m_equipped && !m_humanoid.IsItemEquiped(it)) it.m_equipped = false;
+                m_packDirty = true;
+                int due = Zdo.GetInt(K_CoinsDue, 0);
+                if (due > 0)
+                {
+                    ItemUtil.Add(Pack, "Coins", due);
+                    Zdo.Set(K_CoinsDue, 0);
+                }
+                VLog.Job(this, "pack", "pack ready");
+            }
+            else if (!ready && m_packWasReady)
+                VLog.Job(this, "pack", m_packObj != null && m_packObj.IsOpen ? "pack opened by a player; waiting" : "pack not usable here; waiting");
+            m_packWasReady = ready;
+        }
+
+        /// <summary>Gives a hired villager its own pack object and moves its things into it.</summary>
+        private void CreatePack()
+        {
+            GameObject prefab = ZNetScene.instance.GetPrefab(VillagerPack.PrefabName);
+            if (prefab == null) return;
+            GameObject go = Instantiate(prefab, transform.position + Vector3.up, Quaternion.identity);
+            VillagerPack vp = go.GetComponent<VillagerPack>();
+            if (vp == null || !vp.IsValid) { Plugin.Log.LogError("The villager pack prefab is broken"); return; }
+            vp.Link(this);
+            ZdoLinks.Set(Zdo, K_Pack, vp.ZdoId);
+
+            Inventory old = m_legacyPack.GetInventory();
+            m_humanoid.UnequipAllItems();
+            vp.Inventory.MoveAll(old);
+            m_packObj = vp;
+            Hook(vp.Inventory);
+            m_packWasReady = false;
+            VLog.Job(this, "pack", $"got its own pack object ({vp.Inventory.NrOfItems()} stacks moved in, {old.NrOfItems()} left behind)");
+        }
+
+        /// <summary>Opens the pack for you. The server hands the pack (not the villager) to your PC while it's open.</summary>
+        private bool OpenPack(Player p)
+        {
+            if (!HasPackLink)
+            {
+                p.Message(MessageHud.MessageType.Center, $"{VName} is still packing their things. Try again in a moment.");
+                return true;
+            }
+            if (m_packObj == null || !m_packObj.IsValid)
+            {
+                GameObject go = ZNetScene.instance.FindInstance(ZdoLinks.Get(Zdo, K_Pack));
+                m_packObj = go ? go.GetComponent<VillagerPack>() : null;
+            }
+            if (m_packObj == null)
+            {
+                p.Message(MessageHud.MessageType.Center, $"{VName}'s pack hasn't loaded yet. Try again in a moment.");
+                return true;
+            }
+            m_packObj.SetTitle(VName);
+            return m_packObj.Container.Interact(p, false, false);
+        }
+
+        internal string PackLabel
+        {
+            get
+            {
+                if (!HasPackLink) return "built-in (not hired yet)";
+                if (m_packObj == null || !m_packObj.IsValid)
+                {
+                    GameObject go = ZNetScene.instance.FindInstance(ZdoLinks.Get(Zdo, K_Pack));
+                    m_packObj = go ? go.GetComponent<VillagerPack>() : null;
+                }
+                if (m_packObj == null) return "not loaded here";
+                return $"{(m_packObj.IsOpen ? "open" : "closed")}, run by {Net.RunnerLabel(m_packObj.Owner)}, {m_packObj.Inventory.NrOfItems()} stacks";
             }
         }
 
@@ -207,7 +440,7 @@ namespace Villagers
             m_humanoid.m_beardItem = Zdo.GetString(K_Beard, "");
             if (!m_nview.IsOwner() || m_vis == null) return;
             m_vis.SetModel(Zdo.GetInt(K_Model, 0));
-            // VisEquipment now takes item name hashes, not names.
+            // VisEquipment takes item name hashes, not names.
             m_vis.SetHairItem(string.IsNullOrEmpty(m_humanoid.m_hairItem) ? 0 : m_humanoid.m_hairItem.GetStableHashCode());
             m_vis.SetBeardItem(string.IsNullOrEmpty(m_humanoid.m_beardItem) ? 0 : m_humanoid.m_beardItem.GetStableHashCode());
             m_vis.SetSkinColor(Zdo.GetVec3(K_Skin, Vector3.one));
@@ -225,7 +458,10 @@ namespace Villagers
             Zdo.Set(K_HairColor, r.HairColor);
             Zdo.Set(K_Owner, r.OwnerId);
             Zdo.Set(K_OwnerName, r.OwnerName);
-            Zdo.Set(K_Job, r.Job);
+            // Phase 3 packs the second and third jobs into the same number (older records have none).
+            Zdo.Set(K_Job, r.Job % 16);
+            Zdo.Set(K_Job2, (r.Job / 16) % 16 - 1);
+            Zdo.Set(K_Job3, (r.Job / 256) % 16 - 1);
             Zdo.Set(K_HasHome, r.HasHome);
             Zdo.Set(K_Home, r.Home);
             Zdo.Set(K_Mode, (int)(r.HasHome ? Mode.Work : Mode.Follow));
@@ -241,7 +477,7 @@ namespace Villagers
                 Beard = Zdo.GetString(K_Beard, ""),
                 Skin = Zdo.GetVec3(K_Skin, Vector3.one),
                 HairColor = Zdo.GetVec3(K_HairColor, Vector3.one),
-                Job = (int)Job,
+                Job = (int)Job + 16 * (Zdo.GetInt(K_Job2, -1) + 1) + 256 * (Zdo.GetInt(K_Job3, -1) + 1),
                 HasHome = HasHome,
                 Home = HomePos,
                 OwnerId = OwnerId,
@@ -292,7 +528,7 @@ namespace Villagers
                 RequestNextMode(p);
                 return true;
             }
-            return m_pack.Interact(user, false, false);
+            return OpenPack(p);
         }
 
         public bool UseItem(Humanoid user, ItemDrop.ItemData item)
@@ -407,6 +643,31 @@ namespace Villagers
             p.Message(MessageHud.MessageType.Center, $"{VName} is now a {JobName((JobType)next)}{extra}");
         }
 
+        /// <summary>Cycles the second (slot 2) or third (slot 3) job through none and the jobs that make things.</summary>
+        internal void RequestExtraJob(Player p, int slot)
+        {
+            if (!IsMine(p) || CurrentMode == Mode.Wild) return;
+            string key = slot == 3 ? K_Job3 : K_Job2;
+            int cur = Zdo.GetInt(key, -1);
+            JobType[] extras = JobScheduler.Extras;
+            int idx = System.Array.IndexOf(extras, (JobType)cur);
+            int next = cur < 0 || idx < 0 ? (int)extras[0] : (idx + 1 < extras.Length ? (int)extras[idx + 1] : -1);
+            m_nview.InvokeRPC("VLG_SetExtraJob", slot, next);
+            string which = slot == 3 ? "third" : "second";
+            string extra = Extras(Job) ? "" : $" (only used while their main job is one that makes things, not {JobName(Job)})";
+            p.Message(MessageHud.MessageType.Center, next < 0 ? $"{VName} has no {which} job" : $"{VName}'s {which} job: {JobName((JobType)next)}{extra}");
+        }
+
+        private static bool Extras(JobType j) => System.Array.IndexOf(JobScheduler.Extras, j) >= 0;
+
+        private void RPC_SetExtraJob(long sender, int slot, int job)
+        {
+            if (!m_nview.IsOwner()) return;
+            Zdo.Set(slot == 3 ? K_Job3 : K_Job2, job);
+            m_scheduler.Reset();
+            m_job = null;
+        }
+
         private void RPC_SetMode(long sender, int mode, Vector3 home)
         {
             if (!m_nview.IsOwner()) return;
@@ -429,6 +690,7 @@ namespace Villagers
         private void RPC_TradeIncome(long sender, int coins)
         {
             if (!m_nview.IsOwner() || coins <= 0) return;
+            if (!PackReady) { Zdo.Set(K_CoinsDue, Zdo.GetInt(K_CoinsDue, 0) + coins); return; }
             ItemUtil.Add(Pack, "Coins", coins);
         }
 
@@ -439,8 +701,50 @@ namespace Villagers
 
         private void RPC_Repair(long sender, Vector3 center, float radius)
         {
-            if (!m_nview.IsOwner()) return;
+            if (!m_nview.IsOwner() || !PackReady) return;
             RepairUtil.RepairInventory(Pack, center, radius);
+        }
+
+        /// <summary>Move to: asks whoever runs this villager to give it this bed (phase 4).</summary>
+        internal void RequestBed(ZDOID bed)
+        {
+            if (IsValid) m_nview.InvokeRPC("VLG_SetBed", bed.UserID, (long)bed.ID);
+        }
+
+        private void RPC_SetBed(long sender, long user, long id)
+        {
+            if (!m_nview.IsOwner()) return;
+            GameObject go = ZNetScene.instance != null ? ZNetScene.instance.FindInstance(new ZDOID(user, (uint)id)) : null;
+            Bed bed = go ? go.GetComponentInChildren<Bed>() : null;
+            if (bed == null || !Houses.IsVillagerBed(bed)) return;
+            Houses.SetHome(this, bed, true);
+        }
+
+        /// <summary>Phase 5: the trader's seat, a chair in the Market.</summary>
+        internal const string K_Seat = "vlg_seat";
+
+        internal void RequestSeat(ZDOID chair)
+        {
+            if (IsValid) m_nview.InvokeRPC("VLG_SetSeat", chair.UserID, (long)chair.ID);
+        }
+
+        private void RPC_SetSeat(long sender, long user, long id)
+        {
+            if (!m_nview.IsOwner()) return;
+            ZdoLinks.Set(Zdo, K_Seat, new ZDOID(user, (uint)id));
+            VLog.Job(this, "trader", "got a seat in the Market");
+        }
+
+        /// <summary>Phase 5: a purchase from this trader, for its sales book (daily stock, rising prices).</summary>
+        internal void RequestRecordSale(string key, string prefab)
+        {
+            if (IsValid) m_nview.InvokeRPC("VLG_TraderSold", key, prefab);
+        }
+
+        private void RPC_TraderSold(long sender, string key, string prefab)
+        {
+            if (!m_nview.IsOwner()) return;
+            TraderBook.Record(this, key, prefab);
         }
 
         private void RPC_SetJob(long sender, int job)
@@ -448,6 +752,7 @@ namespace Villagers
             if (!m_nview.IsOwner()) return;
             Zdo.Set(K_Job, job);
             m_job = null;
+            m_scheduler.Reset();
             SetStatus("");
             ApplyModeToAI();
         }
@@ -487,23 +792,70 @@ namespace Villagers
             return null;
         }
 
+        public const string RecallRpc = "VLG_Recall";
+
+        /// <summary>
+        /// The call key. Your PC only sends the request; whoever runs each follower moves it,
+        /// and the server also moves followers in areas nobody has loaded.
+        /// </summary>
         public static void RecallAll(Player p)
+        {
+            p.Message(MessageHud.MessageType.TopLeft, "Calling your followers");
+            ZRoutedRpc.instance.InvokeRoutedRPC(ZRoutedRpc.Everybody, RecallRpc,
+                p.GetPlayerID(), p.transform.position, p.transform.forward);
+        }
+
+        internal static void RPC_Recall(long sender, long playerId, Vector3 pos, Vector3 forward)
         {
             int n = 0;
             foreach (Villager v in Instances.ToList())
             {
-                if (!v.IsMine(p) || v.CurrentMode != Mode.Follow) continue;
-                if (Vector3.Distance(v.transform.position, p.transform.position) < 12f) continue;
-                v.m_nview.ClaimOwnership();
-                Vector3 pos = p.transform.position - p.transform.forward * 2f + Random.insideUnitSphere * 1.5f;
-                pos.y = p.transform.position.y + 0.5f;
-                v.transform.position = pos;
-                Rigidbody body = v.GetComponent<Rigidbody>();
-                if (body) body.position = pos;
-                v.ApplyModeToAI();
+                if (!v || !v.IsValid || !v.m_nview.IsOwner()) continue;
+                if (v.OwnerId != playerId || v.CurrentMode != Mode.Follow) continue;
+                if (Vector3.Distance(v.transform.position, pos) < 12f) continue;
+                v.TeleportTo(SpotBehind(pos, forward));
                 n++;
             }
-            p.Message(MessageHud.MessageType.TopLeft, n > 0 ? $"Called {n} villager{(n == 1 ? "" : "s")} to you" : "Your followers are already here");
+            if (Net.IsServer) n += MoveUnloadedFollowers(playerId, pos, forward);
+            if (n > 0) Net.Tell(playerId, $"{n} villager{(n == 1 ? "" : "s")} came to you");
+        }
+
+        private static Vector3 SpotBehind(Vector3 pos, Vector3 forward)
+        {
+            Vector3 to = pos - forward * 2f + Random.insideUnitSphere * 1.5f;
+            to.y = pos.y + 0.5f;
+            return to;
+        }
+
+        internal void TeleportTo(Vector3 to)
+        {
+            transform.position = to;
+            Rigidbody body = GetComponent<Rigidbody>();
+            if (body) body.position = to;
+            if (m_packObj != null && m_packObj.OwnedHere) m_packObj.transform.position = to + Vector3.up;
+            ApplyModeToAI();
+        }
+
+        /// <summary>Server only: followers whose area isn't loaded are moved in the save data, pack and all.</summary>
+        private static int MoveUnloadedFollowers(long playerId, Vector3 pos, Vector3 forward)
+        {
+            int n = 0;
+            foreach (ZDO z in ZdoScan.All(VillagerPrefab.PrefabName))
+            {
+                if (z == null || ZNetScene.instance.FindInstance(z.m_uid) != null) continue;
+                if (z.GetLong(K_Owner, 0L) != playerId || z.GetInt(K_Mode, 0) != (int)Mode.Follow) continue;
+                Vector3 to = SpotBehind(pos, forward);
+                z.SetOwner(Net.MyUid);
+                z.SetPosition(to);
+                ZDO pack = ZDOMan.instance.GetZDO(ZdoLinks.Get(z, K_Pack));
+                if (pack != null)
+                {
+                    pack.SetOwner(Net.MyUid);
+                    pack.SetPosition(to + Vector3.up);
+                }
+                n++;
+            }
+            return n;
         }
 
         // ---------- hover text ----------
@@ -525,10 +877,15 @@ namespace Villagers
             if (CurrentMode == Mode.Work)
             {
                 string status = Status;
-                sb.Append($"\n{JobName(Job)}{(status.Length > 0 ? ": " + status : "")}");
+                sb.Append($"\n{JobName(ActiveJob)}{(status.Length > 0 ? ": " + status : "")}");
+                List<JobType> jobs = JobList;
+                if (jobs.Count > 1) sb.Append($"\n<color=#bbbbbb>Jobs: {string.Join(", ", jobs.Select(JobName))}</color>");
             }
             sb.Append($"\n{m_humanoid.GetHealth():0}/{m_humanoid.GetMaxHealth():0} health");
             sb.Append($"\nFood: {m_food.Describe()}");
+            string stam = m_food.DescribeStamina();
+            if (stam.Length > 0) sb.Append($"\n{stam}");
+            if (CurrentMode == Mode.Work && VillagerConfig.Houses.Value) sb.Append($"\n{Houses.HomeLine(this)}");
 
             Player local = Player.m_localPlayer;
             bool serving = CurrentMode == Mode.Work && (Job == JobType.Trader || Job == JobType.Repairer);
@@ -542,6 +899,9 @@ namespace Villagers
                 else sb.Append("\n[<color=yellow><b>$KEY_Use</b></color>] Open pack");
                 sb.Append("\n[<color=yellow><b>$KEY_AltPlace + $KEY_Use</b></color>] Follow, wait or work");
                 sb.Append($"\n[<color=yellow><b>{VillagerConfig.JobKey.Value}</b></color>] Change job");
+                sb.Append($"\n[<color=yellow><b>{VillagerConfig.Job2Key.Value}</b></color>] / [<color=yellow><b>{VillagerConfig.Job3Key.Value}</b></color>] Second / third job");
+                if (CurrentMode == Mode.Work && VillagerConfig.Houses.Value)
+                    sb.Append($"\n[<color=yellow><b>{VillagerConfig.MoveKey.Value}</b></color>] Move to another bed");
             }
             else sb.Append($"\nWorks for {OwnerName}");
             return Localization.instance.Localize(sb.ToString());
@@ -570,6 +930,7 @@ namespace Villagers
                 case JobType.Farmer: return "Farmer";
                 case JobType.Cook: return "Cook";
                 case JobType.Repairer: return "Repairer";
+                case JobType.Blacksmith: return "Blacksmith";
                 default: return "Guard";
             }
         }
@@ -596,7 +957,7 @@ namespace Villagers
 
         internal void EquipBest()
         {
-            if (!m_nview.IsOwner()) return;
+            if (!m_nview.IsOwner() || !PackReady) return;
             List<ItemDrop.ItemData> items = Pack.GetAllItems();
             if (!HoldingJobTool) GearUtil.EquipBestWeapon(m_humanoid, items);
             GearUtil.EquipBestArmor(m_humanoid, items);
@@ -631,9 +992,10 @@ namespace Villagers
             return Pack.GetAllItems().Any(it => !it.m_equipped && pred(it));
         }
 
-        internal bool MoveTo(Vector3 pos, float dist, float dt) => m_ai.MoveTo(dt, pos, dist, false);
+        /// <summary>Every trip goes through the mover (phase 2): path budget, fire, stuck check, doors.</summary>
+        internal bool MoveTo(Vector3 pos, float dist, float dt) => m_mover.MoveTo(pos, dist, dt);
 
-        internal void StopMoving() => m_ai.StopMoving();
+        internal void StopMoving() => m_mover.Stop();
 
         internal void SwingAt(Vector3 point)
         {
@@ -641,7 +1003,15 @@ namespace Villagers
             Vector3 dir = point - transform.position;
             dir.y = 0f;
             if (dir.sqrMagnitude > 0.01f && Vector3.Angle(transform.forward, dir) > 20f) return;
-            if (!m_humanoid.InAttack()) m_humanoid.StartAttack(null, false);
+            if (m_humanoid.InAttack()) return;
+            // Phase 4: each swing uses stamina; when out, the villager waits for it to come back.
+            float cost = VillagerConfig.SwingStamina.Value;
+            if (VillagerConfig.Stamina.Value && m_food.Stamina < cost)
+            {
+                SetStatus("catching their breath");
+                return;
+            }
+            if (m_humanoid.StartAttack(null, false)) m_food.UseStamina(cost);
         }
 
         internal float Reach()
@@ -680,33 +1050,12 @@ namespace Villagers
         internal bool LetVanillaAIRun(float dt)
         {
             if (!IsValid || !m_nview.IsOwner()) return true;
-            if (CurrentMode != Mode.Work || Job == JobType.Guard) return true;
             if (m_humanoid.IsDead()) return true;
-            if (InCombat)
-            {
-                Character t = m_ai.GetTargetCreature();
-                VLog.Job(this, "combat", $"not working: fighting {(t ? t.m_name : "nothing")} (alerted {m_ai.IsAlerted()})", 10f);
-                return true;
-            }
-
-            m_enemyCheck -= dt;
-            if (m_enemyCheck <= 0f)
-            {
-                m_enemyCheck = 1f;
-                Character enemy = m_ai.FindEnemy();
-                if (enemy != null)
-                {
-                    m_ai.m_targetCreature = enemy;
-                    m_ai.SetAlerted(true);
-                    return true;
-                }
-            }
-
-            WorkTick(dt);
-            return false;
+            return m_brain.Tick(dt);
         }
 
-        private void WorkTick(float dt)
+        /// <summary>The work itself, called by the brain's work layer.</summary>
+        internal void WorkTick(float dt)
         {
             if (SettlementBanner.FindAtHome(HomePos) == null)
             {
@@ -715,21 +1064,15 @@ namespace Villagers
                 return;
             }
 
-            if (VillagerConfig.WorkersNeedFood.Value && m_foodErrand.Needed())
+            JobType now = m_scheduler.Choose();
+            if (m_job == null || m_job.Type != now)
             {
-                if (m_foodErrand.Tick(dt)) return;
-                if (m_food.IsHungry)
-                {
-                    VLog.Job(this, "hungry", "not working: out of food and none in the settlement chests", 30f);
-                    SetStatus("hungry, no food in the chests");
-                    IdleNearHome(dt);
-                    return;
-                }
+                m_job?.Leave();
+                m_job = VillagerJob.Create(this, now);
+                IdleSince = -1f;
             }
-
-            if (m_job == null || m_job.Type != Job) m_job = VillagerJob.Create(this, Job);
             if (m_job == null) { IdleNearHome(dt); return; }
-            m_job.Tick(dt);
+            m_job.Run(dt);
         }
 
         // ---------- death ----------
@@ -737,21 +1080,31 @@ namespace Villagers
         private void OnDeath()
         {
             if (!IsValid || CurrentMode == Mode.Wild) return;
-            Inventory inv = Pack;
             m_humanoid.UnequipAllItems();
 
-            if (inv.NrOfItems() > 0)
+            if (HasPackLink)
             {
-                GameObject prefab = ZNetScene.instance.GetPrefab("Player_tombstone");
-                if (prefab)
+                // If this game holds the pack, it becomes a tombstone now. If not (someone has it open),
+                // the pack turns itself into one about 15 seconds after it notices the villager is gone.
+                if (m_packObj != null && m_packObj.OwnedHere) m_packObj.TurnIntoTombstone();
+            }
+            else
+            {
+                Inventory inv = m_legacyPack.GetInventory();
+                if (inv.NrOfItems() > 0)
                 {
-                    GameObject tomb = Instantiate(prefab, transform.position + Vector3.up, transform.rotation);
-                    tomb.GetComponent<Container>().GetInventory().MoveInventoryToGrave(inv);
-                    tomb.GetComponent<TombStone>().Setup(VName, OwnerId);
+                    GameObject prefab = ZNetScene.instance.GetPrefab("Player_tombstone");
+                    if (prefab)
+                    {
+                        GameObject tomb = Instantiate(prefab, transform.position + Vector3.up, transform.rotation);
+                        tomb.GetComponent<Container>().GetInventory().MoveInventoryToGrave(inv);
+                        tomb.GetComponent<TombStone>().Setup(VName, OwnerId);
+                    }
                 }
             }
 
-            ZRoutedRpc.instance.InvokeRoutedRPC(ZRoutedRpc.Everybody, Respawner.RpcName, OwnerId, ToRecord().Serialize());
+            // The server keeps the record and brings the villager back.
+            Respawner.ReportDeath(ToRecord(), transform.position);
         }
     }
 }

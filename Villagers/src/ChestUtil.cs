@@ -20,15 +20,13 @@ namespace Villagers
             return true;
         }
 
+        /// <summary>
+        /// Usable chests of the settlement around center. Phase 3: comes from the settlement registry (no physics scan),
+        /// and once the settlement has building signs, only chests in signed buildings other than Houses count.
+        /// </summary>
         public static List<Container> ChestsAround(Vector3 center, float radius)
         {
-            var list = new List<Container>();
-            foreach (Collider col in Scan.Around(center, radius))
-            {
-                Container c = col.GetComponentInParent<Container>();
-                if (c != null && !list.Contains(c) && IsUsableChest(c)) list.Add(c);
-            }
-            return list;
+            return Settlement.For(center, radius).Chests();
         }
 
         public static Container FindChestWith(Vector3 center, float radius, Func<ItemDrop.ItemData, bool> pred, Vector3 from)
@@ -39,15 +37,27 @@ namespace Villagers
                 .FirstOrDefault();
         }
 
-        public static Container FindChestWithRoom(Vector3 center, float radius, Inventory from, Func<ItemDrop.ItemData, bool> pred, Vector3 near)
+        public static Container FindChestWithRoom(Vector3 center, float radius, Inventory from, Func<ItemDrop.ItemData, bool> pred, Vector3 near,
+            RoleSign.Role[] prefer = null)
         {
             List<ItemDrop.ItemData> toStore = from.GetAllItems().Where(it => !it.m_equipped && pred(it)).ToList();
             if (toStore.Count == 0) return null;
-            List<Container> chests = ChestsAround(center, radius);
+            Settlement s = Settlement.For(center, radius);
+            List<Container> chests = s.Chests();
+            // Phase 3: buildings named for this job first (for example the Farm for a farmer), then the Storehouse.
+            int Rank(Container c)
+            {
+                if (prefer == null || !s.HasSigns) return 0;
+                RoleSign b = s.BuildingAt(c.transform.position);
+                int i = b == null ? -1 : Array.IndexOf(prefer, b.CurrentRole);
+                if (i >= 0) return i;
+                return b != null && b.CurrentRole == RoleSign.Role.Storehouse ? prefer.Length : prefer.Length + 1;
+            }
             // Prefer a chest that already holds the same kind of item, then the nearest with room.
             return chests
                 .Where(c => toStore.Any(it => c.GetInventory().CanAddItem(it)))
-                .OrderByDescending(c => toStore.Any(it => c.GetInventory().GetAllItems().Any(x => x.m_shared.m_name == it.m_shared.m_name)))
+                .OrderBy(Rank)
+                .ThenByDescending(c => toStore.Any(it => c.GetInventory().GetAllItems().Any(x => x.m_shared.m_name == it.m_shared.m_name)))
                 .ThenBy(c => Vector3.Distance(near, c.transform.position))
                 .FirstOrDefault();
         }
@@ -83,6 +93,33 @@ namespace Villagers
                 moved += amount;
             }
             return moved;
+        }
+
+        /// <summary>Takes one of an item (by prefab name) out of the first of these chests that has one. Phase 5.</summary>
+        public static bool TakeOne(IEnumerable<Container> chests, string prefab)
+        {
+            foreach (Container c in chests)
+            {
+                ItemDrop.ItemData it = c.GetInventory().GetAllItems().FirstOrDefault(i => ItemUtil.PrefabName(i) == prefab);
+                if (it == null || !Claim(c)) continue;
+                c.GetInventory().RemoveItem(it, 1);
+                return true;
+            }
+            return false;
+        }
+
+        /// <summary>Puts new items (for example coins) into a chest. Phase 5.</summary>
+        public static bool AddTo(Container c, string prefab, int amount)
+        {
+            if (!Claim(c) || amount <= 0) return false;
+            bool ok = true;
+            while (amount > 0 && ok)
+            {
+                int n = Mathf.Min(amount, 999);
+                ok = ItemUtil.Add(c.GetInventory(), prefab, n);
+                amount -= n;
+            }
+            return ok;
         }
 
         /// <summary>Moves every unequipped item that matches pred into the chest, as far as it fits.</summary>
@@ -133,15 +170,35 @@ namespace Villagers
             return new List<Collider>(hits);
         }
 
+        private struct CachedScan { public float Until; public List<Collider> Hits; }
+        private static readonly Dictionary<Vector3Int, CachedScan> s_cache = new Dictionary<Vector3Int, CachedScan>();
+        public static int CacheHits, CacheMisses;
+
+        /// <summary>
+        /// Phase 3: the same area scan reused for 10 s, for things that don't move (trees, rocks, stumps).
+        /// Villagers of one settlement share it. Entries can be destroyed meanwhile, so callers skip nulls.
+        /// </summary>
+        public static List<Collider> AroundCached(Vector3 center, float radius)
+        {
+            var key = new Vector3Int(Mathf.RoundToInt(center.x), Mathf.RoundToInt(center.z), Mathf.RoundToInt(radius));
+            if (s_cache.TryGetValue(key, out CachedScan c) && Time.time < c.Until) { CacheHits++; return c.Hits; }
+            CacheMisses++;
+            if (s_cache.Count > 64) s_cache.Clear();
+            List<Collider> hits = Around(center, radius);
+            s_cache[key] = new CachedScan { Until = Time.time + 10f, Hits = hits };
+            return hits;
+        }
+
         /// <summary>Nearest component of type T (found on a collider or its parents) that passes the filter.</summary>
-        public static T Nearest<T>(Vector3 center, float radius, Vector3 from, Func<T, bool> ok, out Collider hitCollider) where T : Component
+        public static T Nearest<T>(Vector3 center, float radius, Vector3 from, Func<T, bool> ok, out Collider hitCollider, bool cached = false) where T : Component
         {
             T best = null;
             hitCollider = null;
             float bestDist = float.MaxValue;
             var verdict = new Dictionary<int, bool>();
-            foreach (Collider col in Around(center, radius))
+            foreach (Collider col in cached ? AroundCached(center, radius) : Around(center, radius))
             {
+                if (col == null) continue; // destroyed since a cached scan
                 T comp = col.GetComponentInParent<T>();
                 if (comp == null) continue;
                 int id = comp.GetInstanceID();

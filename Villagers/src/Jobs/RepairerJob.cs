@@ -26,8 +26,7 @@ namespace Villagers
             }
             if (m_visit == null)
             {
-                V.SetStatus(RepairUtil.StationsIn(V.Center, V.Radius).Count == 0 ? "needs a workbench or forge here" : "ready to repair");
-                V.IdleNearHome(dt);
+                Idle(RepairUtil.StationsIn(V.Center, V.Radius).Count == 0 ? "needs a workbench or forge here" : "ready to repair", dt);
                 return;
             }
 

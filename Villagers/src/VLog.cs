@@ -17,13 +17,21 @@ namespace Villagers
         /// Logs a line for a villager. 'topic' groups lines so a repeating one (same topic, same villager)
         /// is written at most once every 'every' seconds; 0 writes every time.
         /// </summary>
+        private static readonly HashSet<string> s_once = new HashSet<string>();
+
+        /// <summary>A warning written once per game session, whether or not DetailedLog is on.</summary>
+        public static void Once(string key, string message)
+        {
+            if (s_once.Add(key)) Plugin.Log.LogWarning(message);
+        }
+
         public static void Job(Villager v, string topic, string message, float every = 0f)
         {
             if (!On || v == null) return;
             string key = v.GetInstanceID() + "|" + topic;
             if (every > 0f && s_last.TryGetValue(key, out float last) && Time.time - last < every) return;
             s_last[key] = Time.time;
-            Plugin.Log.LogInfo($"[{v.VName}, {Villager.JobName(v.Job)}] {message}");
+            Plugin.Log.LogInfo($"[{v.VName}, {Villager.JobName(v.ActiveJob)}] {message}");
         }
     }
 }

@@ -54,6 +54,66 @@ namespace Villagers
         public static ConfigEntry<float> ForestRadius;
         public static ConfigEntry<bool> RepairerFixesChests;
 
+        // Server (phase 1)
+        public enum ServerRunMode { Auto, On, Off }
+        public static ConfigEntry<ServerRunMode> ServerCanRun;
+        public static ConfigEntry<float> ClaimRange;
+        public static ConfigEntry<float> KeepRange;
+        public static ConfigEntry<float> MinHoldSeconds;
+        public static ConfigEntry<bool> RunOnThisPC;
+
+        // Movement (phase 2)
+        public static ConfigEntry<int> PathSearchesPerFrame;
+        public static ConfigEntry<float> FireMargin;
+        public static ConfigEntry<float> TeleportMinPlayerDistance;
+
+        // Jobs v3 (phase 3)
+        public static ConfigEntry<int> SearchesPerFrame;
+        public static ConfigEntry<float> GiveUpSeconds;
+        public static ConfigEntry<float> ClaimSeconds;
+        public static ConfigEntry<string> StockTargets;
+        public static ConfigEntry<string> JobProducts;
+        public static ConfigEntry<float> ShortageMargin;
+        public static ConfigEntry<float> JobHoldSeconds;
+        public static ConfigEntry<KeyboardShortcut> Job2Key;
+        public static ConfigEntry<KeyboardShortcut> Job3Key;
+
+        // Phase 4: homes, routine, stamina
+        public static ConfigEntry<bool> Houses;
+        public static ConfigEntry<bool> DailyRoutine;
+        public static ConfigEntry<float> WakeAt;
+        public static ConfigEntry<float> StopWorkAt;
+        public static ConfigEntry<float> BedAt;
+        public static ConfigEntry<bool> ShelterFromRain;
+        public static ConfigEntry<float> RestedAfterSleep;
+        public static ConfigEntry<float> RestedMinutes;
+        public static ConfigEntry<int> FoodCarried;
+        public static ConfigEntry<bool> Stamina;
+        public static ConfigEntry<float> BaseStamina;
+        public static ConfigEntry<float> StaminaRegen;
+        public static ConfigEntry<float> RunStaminaPerSecond;
+        public static ConfigEntry<float> SwingStamina;
+        public static ConfigEntry<bool> FightMeads;
+        public static ConfigEntry<KeyboardShortcut> MoveKey;
+
+        // Phase 5: crafting and the trader
+        public static ConfigEntry<float> CraftSeconds;
+        public static ConfigEntry<bool> CookUsesCauldron;
+        public static ConfigEntry<string> CauldronMeals;
+        public static ConfigEntry<bool> BlacksmithRepairs;
+        public static ConfigEntry<bool> BlacksmithMakesGear;
+        public static ConfigEntry<float> GearCooldownSeconds;
+        public static ConfigEntry<bool> TraderSkipsOwnGoods;
+        public static ConfigEntry<int> TraderDailyStock;
+        public static ConfigEntry<bool> TraderItemOfTheWeek;
+        public static ConfigEntry<int> TraderWeeklyStock;
+        public static ConfigEntry<float> TraderRisePerBuy;
+        public static ConfigEntry<float> TraderMaxRise;
+        public static ConfigEntry<bool> TraderSellsStorehouse;
+        public static ConfigEntry<float> StorehouseMarkup;
+        public static ConfigEntry<bool> TraderBuysValuables;
+        public static ConfigEntry<int> TrophyPrice;
+
         // Keys (local, not synced)
         public static ConfigEntry<bool> DebugLog;
         public static ConfigEntry<KeyboardShortcut> JobKey;
@@ -115,10 +175,110 @@ namespace Villagers
             FarmerSeedFetch = Admin(cfg, "6 - Jobs v2", "FarmerSeedFetch", 10, "How many seeds a farmer takes from a chest at a time.");
             RepairerFixesChests = Admin(cfg, "6 - Jobs v2", "RepairerFixesChests", true, "Repairers also repair worn gear stored in settlement chests.");
 
+            ServerCanRun = Admin(cfg, "8 - Server", "ServerRunsVillagers", ServerRunMode.Auto,
+                "Whether a dedicated server runs villagers itself when no willing PC is near. Auto: yes when Serverbound is installed on it. " +
+                "On: yes. Off: no, the game picks a nearby PC (use this if the server has no mod that runs creatures). A local world always can.");
+            ClaimRange = Admin(cfg, "8 - Server", "ClaimRange", 40f,
+                "A willing PC takes over a villager when its player comes this close (metres), if nobody nearer already runs it.");
+            KeepRange = Admin(cfg, "8 - Server", "KeepRange", 64f,
+                "A willing PC keeps running a villager until its player is this far away. Keep it larger than ClaimRange so villagers don't flip back and forth.");
+            MinHoldSeconds = Admin(cfg, "8 - Server", "MinHoldSeconds", 10f,
+                "After a villager changes hands, it stays put for at least this long.");
+            RunOnThisPC = cfg.Bind("8 - Server", "RunVillagersOnThisPC", true,
+                "Whether this PC is willing to run villagers near you (moving them, their fights and jobs). Turn off on a weaker PC: " +
+                "the server, or a willing friend, runs them instead. Only this PC's setting counts for this PC.");
+
+            PathSearchesPerFrame = Admin(cfg, "9 - Movement", "PathSearchesPerFrame", 2,
+                "How many new path searches all villagers together may start in one frame. Others wait a frame (they don't give up).");
+            FireMargin = Admin(cfg, "9 - Movement", "FireMargin", 0.8f,
+                "How far (metres) villagers keep from the edge of campfires, hearths and other fires that hurt. Torches don't count.");
+            TeleportMinPlayerDistance = Admin(cfg, "9 - Movement", "TeleportMinPlayerDistance", 40f,
+                "A villager stuck for 20 seconds teleports to where it was going only when no player is this close (metres) to it or its goal.");
+
+            SearchesPerFrame = Admin(cfg, "10 - Jobs v3", "SearchesPerFrame", 2,
+                "How many area searches (for a tree, a rock, a bush, a dropped item) all villagers together may start in one frame. Others wait a frame.");
+            GiveUpSeconds = Admin(cfg, "10 - Jobs v3", "GiveUpSeconds", 40f,
+                "A villager that makes no progress on a target for this long (no swing landed, nothing picked up or stored) drops it and leaves it alone for 2 minutes.");
+            ClaimSeconds = Admin(cfg, "10 - Jobs v3", "ClaimSeconds", 60f,
+                "How long a villager's claim on a tree, rock, bush or station lasts without being renewed. Other villagers leave claimed targets alone.");
+            StockTargets = Admin(cfg, "10 - Jobs v3", "StockTargets",
+                "Wood:100, Stone:50, Coal:50, CopperOre:20, TinOre:20, Copper:20, Tin:20, Bronze:20, Iron:25, Raspberry:20, Blueberries:20, Mushroom:20, CookedMeat:20, Carrot:20, Turnip:20",
+                "How much of each item a settlement wants, as Item:amount. Villagers with more than one job do the job whose products are furthest below target. " +
+                "A Storehouse sign can set its own list, which then replaces this one for its settlement.");
+            JobProducts = Admin(cfg, "10 - Jobs v3", "JobProducts",
+                "Woodcutter: Wood FineWood RoundLog ElderBark; Miner: Stone CopperOre TinOre IronScrap SilverOre; " +
+                "Gatherer: Raspberry Blueberries Cloudberry Mushroom MushroomYellow Thistle Dandelion; " +
+                "Stoker: Coal Copper Tin Bronze Iron Silver BlackMetal; Farmer: Carrot Turnip Onion Barley Flax; " +
+                "Cook: CookedMeat CookedDeerMeat CookedLoxMeat SerpentMeatCooked CookedWolfMeat CookedChickenMeat CookedHareMeat QueensJam CarrotSoup Sausages TurnipStew",
+                "Which items each job makes, for choosing between a villager's jobs. Job: items separated by spaces; jobs separated by semicolons.");
+            ShortageMargin = Admin(cfg, "10 - Jobs v3", "ShortageMargin", 0.15f,
+                "A villager only switches to a later job on their list when its shortage is this much bigger (0 to 1) than the earlier job's. Stops flip-flopping.");
+            JobHoldSeconds = Admin(cfg, "10 - Jobs v3", "JobHoldSeconds", 30f,
+                "A villager keeps a job at least this long before switching to another of their jobs, unless the job has nothing to do.");
+
+            Houses = Admin(cfg, "11 - Homes and routine", "Houses", true,
+                "Working villagers get a bed of their own in a House (guards prefer a Guardhouse) and the nearest free chest in that building.");
+            DailyRoutine = Admin(cfg, "11 - Homes and routine", "DailyRoutine", true,
+                "Workers stop at dusk, spend the evening at the Tavern, sleep in their bed and start again at dawn. Off = they work around the clock as before.");
+            WakeAt = Admin(cfg, "11 - Homes and routine", "WakeAt", 0.25f,
+                "When villagers get up, as a part of the day (0 = midnight, 0.25 = dawn, 0.5 = noon).");
+            StopWorkAt = Admin(cfg, "11 - Homes and routine", "StopWorkAt", 0.70f,
+                "When villagers stop work for the evening, as a part of the day.");
+            BedAt = Admin(cfg, "11 - Homes and routine", "BedAt", 0.76f,
+                "When villagers go to bed, as a part of the day. Each villager goes a little later than this (up to 0.02).");
+            ShelterFromRain = Admin(cfg, "11 - Homes and routine", "ShelterFromRain", true,
+                "Woodcutters, miners, gatherers and farmers go indoors in rain and thunderstorms (not light rain or mist).");
+            RestedAfterSleep = Admin(cfg, "11 - Homes and routine", "RestedAfterSleep", 30f,
+                "Seconds a villager must spend in bed to wake up rested.");
+            RestedMinutes = Admin(cfg, "11 - Homes and routine", "RestedMinutes", 10f,
+                "How long being rested lasts (minutes). Rested villagers get back stamina 50% faster and health 25% faster.");
+            FoodCarried = Admin(cfg, "11 - Homes and routine", "FoodCarried", 10,
+                "How much food a villager carries. At bedtime it puts the rest in its own chest, or takes more from it.");
+            Stamina = Admin(cfg, "11 - Homes and routine", "Stamina", true,
+                "Villagers have stamina like a player: running and tool swings use it, and food adds to it.");
+            BaseStamina = Admin(cfg, "11 - Homes and routine", "BaseStamina", 50f, "Stamina with no food.");
+            StaminaRegen = Admin(cfg, "11 - Homes and routine", "StaminaRegen", 6f, "Stamina back per second after a second of rest.");
+            RunStaminaPerSecond = Admin(cfg, "11 - Homes and routine", "RunStaminaPerSecond", 8f, "Stamina used per second of running.");
+            SwingStamina = Admin(cfg, "11 - Homes and routine", "SwingStamina", 6f, "Stamina used per swing of an axe, pickaxe or weapon at work.");
+            FightMeads = Admin(cfg, "11 - Homes and routine", "FightMeads", true,
+                "Villagers drink a mead that raises their attack when they're in a fight.");
+
+            CraftSeconds = Admin(cfg, "12 - Crafting and trade", "CraftSeconds", 3f, "Seconds a villager works at a station to make one thing.");
+            CookUsesCauldron = Admin(cfg, "12 - Crafting and trade", "CookUsesCauldron", true,
+                "Cooks make meals at the cauldron (in the Tavern if there is one) when the ingredients are in the chests.");
+            CauldronMeals = Admin(cfg, "12 - Crafting and trade", "CauldronMeals",
+                "QueensJam:10, CarrotSoup:10, Sausages:10, TurnipStew:10, BlackSoup:10, OnionSoup:10, ShocklateSmoothie:10, MinceMeatSauce:10",
+                "Meals the cook keeps made, as Item:amount. A Tavern sign's list (Shift+E on it) replaces this for its settlement.");
+            BlacksmithRepairs = Admin(cfg, "12 - Crafting and trade", "BlacksmithRepairs", true, "The Blacksmith repairs the worn gear of the settlement's workers.");
+            BlacksmithMakesGear = Admin(cfg, "12 - Crafting and trade", "BlacksmithMakesGear", true,
+                "The Blacksmith makes better armor, or a missing axe or pickaxe, for workers who need it when the materials are in the chests.");
+            GearCooldownSeconds = Admin(cfg, "12 - Crafting and trade", "GearCooldownSeconds", 300f,
+                "After making something for a villager, the Blacksmith waits this long before making them something else.");
+            TraderSkipsOwnGoods = Admin(cfg, "12 - Crafting and trade", "TraderSkipsOwnGoods", true,
+                "The trader doesn't sell what the settlement already has in its chests or what its workers make.");
+            TraderDailyStock = Admin(cfg, "12 - Crafting and trade", "TraderDailyStock", 5,
+                "How many times each item can be bought a day. Refilled every morning. 0 = no limit.");
+            TraderItemOfTheWeek = Admin(cfg, "12 - Crafting and trade", "TraderItemOfTheWeek", true,
+                "The trader also offers one item from the next biome (the first boss not yet beaten) at double price, a different one every 7 days.");
+            TraderWeeklyStock = Admin(cfg, "12 - Crafting and trade", "TraderWeeklyStock", 2, "How many times the item of the week can be bought that week.");
+            TraderRisePerBuy = Admin(cfg, "12 - Crafting and trade", "TraderRisePerBuy", 0.1f,
+                "How much an item's price goes up each time it's bought (0.1 = 10%). It eases back one step a day.");
+            TraderMaxRise = Admin(cfg, "12 - Crafting and trade", "TraderMaxRise", 0.5f, "The most a price can go up (0.5 = 50%).");
+            TraderSellsStorehouse = Admin(cfg, "12 - Crafting and trade", "TraderSellsStorehouse", true,
+                "Other players can buy the Storehouse's surplus (above the stock targets) from your trader. The coins go into the treasury chest (a Market chest, else a Storehouse chest).");
+            StorehouseMarkup = Admin(cfg, "12 - Crafting and trade", "StorehouseMarkup", 2f,
+                "Storehouse goods sell for this many times what the trader would pay for them (TraderBuys, or the game's value).");
+            TraderBuysValuables = Admin(cfg, "12 - Crafting and trade", "TraderBuysValuables", true,
+                "The trader also buys anything with a value in the game (gems, amber, necklaces...) at that value, and trophies at TrophyPrice.");
+            TrophyPrice = Admin(cfg, "12 - Crafting and trade", "TrophyPrice", 10, "What the trader pays for a trophy, falling as you sell more.");
+
             DebugLog = cfg.Bind("7 - Debug", "DetailedLog", false, "Writes what each working villager scans for, targets and gives up on to the BepInEx log (LogOutput.log). Turn on when something doesn't work and send the log.");
 
             JobKey = cfg.Bind("5 - Keys", "JobKey", new KeyboardShortcut(KeyCode.J), "Look at your villager and press this to change their job.");
             RecallKey = cfg.Bind("5 - Keys", "RecallKey", new KeyboardShortcut(KeyCode.G), "Calls your following villagers to you.");
+            Job2Key = cfg.Bind("5 - Keys", "SecondJobKey", new KeyboardShortcut(KeyCode.H), "Look at your villager and press this to change their second job (or clear it).");
+            MoveKey = cfg.Bind("5 - Keys", "MoveToBedKey", new KeyboardShortcut(KeyCode.K), "Look at your villager and press this, then press E on a bed in a House to make it theirs.");
+            Job3Key = cfg.Bind("5 - Keys", "ThirdJobKey", new KeyboardShortcut(KeyCode.H, KeyCode.LeftShift), "Look at your villager and press this to change their third job (or clear it).");
 
             SettingChanged();
             cfg.SettingChanged += (_, __) => SettingChanged();
@@ -135,6 +295,9 @@ namespace Villagers
         public static HashSet<string> GatherSet = new HashSet<string>();
         public static List<string> MineTargetParts = new List<string>();
         public static List<string> GatherExcludeParts = new List<string>();
+        public static Dictionary<string, int> DefaultTargets = new Dictionary<string, int>();
+        public static Dictionary<string, int> DefaultMeals = new Dictionary<string, int>();
+        public static Dictionary<Villager.JobType, List<string>> Products = new Dictionary<Villager.JobType, List<string>>();
 
         private static void SettingChanged()
         {
@@ -143,6 +306,9 @@ namespace Villagers
             GatherSet = ToSet(GatherItems.Value);
             MineTargetParts = Split(MineTargets.Value).Select(s => s.ToLowerInvariant()).ToList();
             GatherExcludeParts = Split(GatherExclude.Value).Select(s => s.ToLowerInvariant()).ToList();
+            DefaultTargets = ParseTargets(StockTargets.Value);
+            DefaultMeals = ParseTargets(CauldronMeals.Value);
+            Products = ParseProducts(JobProducts.Value);
         }
 
         public static IEnumerable<string> Split(string s)
@@ -235,6 +401,33 @@ namespace Villagers
                 });
             }
             return list;
+        }
+
+        /// <summary>Item:amount list (comma, semicolon or new line between entries). Item names match prefab names, any case.</summary>
+        public static Dictionary<string, int> ParseTargets(string s)
+        {
+            var d = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            foreach (string part in (s ?? "").Split(new[] { ',', ';', '\n', '\r' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                string[] kv = part.Split(':');
+                if (kv.Length < 2 || !int.TryParse(kv[1].Trim(), out int amount) || kv[0].Trim().Length == 0) continue;
+                d[kv[0].Trim()] = Mathf.Max(0, amount);
+            }
+            return d;
+        }
+
+        public static string TargetsToText(Dictionary<string, int> d) => string.Join(", ", d.Select(kv => kv.Key + ":" + kv.Value));
+
+        private static Dictionary<Villager.JobType, List<string>> ParseProducts(string s)
+        {
+            var d = new Dictionary<Villager.JobType, List<string>>();
+            foreach (string part in (s ?? "").Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                string[] kv = part.Split(':');
+                if (kv.Length < 2 || !Enum.TryParse(kv[0].Trim(), true, out Villager.JobType job)) continue;
+                d[job] = kv[1].Split(new[] { ' ', ',' }, StringSplitOptions.RemoveEmptyEntries).Select(x => x.Trim()).ToList();
+            }
+            return d;
         }
 
         public static IEnumerable<KeyValuePair<string, int>> ParseAmounts(string s)

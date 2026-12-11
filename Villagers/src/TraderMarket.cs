@@ -13,6 +13,7 @@ namespace Villagers
     /// uses up one unit of demand, and the price of the next unit is base x (1 - used / demand), so after
     /// 'demand' units it's worth nothing. Used demand recovers in a straight line over MarketRecoveryDays.
     /// The record is kept per player and per world, in the character file.
+    /// Phase 5: items not on TraderBuys sell at the game's own value, and trophies at TrophyPrice.
     /// </summary>
     internal static class TraderMarket
     {
@@ -53,6 +54,16 @@ namespace Villagers
                 .Where(l => l.Prefab.Equals(prefab, System.StringComparison.OrdinalIgnoreCase))
                 .Select(l => (VillagerConfig.StockLine?)l).FirstOrDefault();
             string itemName = Localization.instance.Localize(item.m_shared.m_name);
+
+            // Phase 5: anything with a value sells too, at the game's own value (gems, amber, necklaces...),
+            // and trophies at TrophyPrice, with the default demand.
+            if (line == null && VillagerConfig.TraderBuysValuables.Value)
+            {
+                int price = item.m_shared.m_value;
+                if (price <= 0 && item.m_shared.m_itemType == ItemDrop.ItemData.ItemType.Trophy) price = VillagerConfig.TrophyPrice.Value;
+                if (price > 0)
+                    line = new VillagerConfig.StockLine { Prefab = prefab, Price = price, Stack = VillagerConfig.MarketDefaultDemand.Value, GlobalKey = "" };
+            }
 
             if (line == null || !Progression.Has(line.Value.GlobalKey))
             {

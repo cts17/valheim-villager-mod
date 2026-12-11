@@ -1,0 +1,253 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using HarmonyLib;
+using UnityEngine;
+
+namespace Villagers
+{
+    /// <summary>
+    /// Phase 4: the daily routine. Workers stop at dusk, eat, spend a little time at the Tavern, and go to bed.
+    /// They get up at dawn and go back to work. Outdoor workers shelter indoors in heavy rain.
+    /// Guards keep their post (the orders layer runs them). Meals themselves come from the needs layer: a villager with
+    /// an empty food slot and nothing to eat goes to its own chest, then the Tavern, then any settlement chest.
+    /// </summary>
+    internal static class Routine
+    {
+        public enum Phase { Work, Evening, Sleep }
+
+        public static bool Enabled => VillagerConfig.DailyRoutine.Value;
+
+        public static float DayFraction()
+        {
+            try { return EnvMan.instance != null ? EnvMan.instance.GetDayFraction() : 0.5f; }
+            catch { return 0.5f; }
+        }
+
+        /// <summary>Where in its day this villager is. Each villager goes to bed at a slightly different time.</summary>
+        public static Phase PhaseOf(Villager v)
+        {
+            if (!Enabled) return Phase.Work;
+            float f = DayFraction();
+            float wake = VillagerConfig.WakeAt.Value;
+            float dusk = VillagerConfig.StopWorkAt.Value;
+            float bed = VillagerConfig.BedAt.Value + Spread(v);
+            if (f >= bed || f < wake) return Phase.Sleep;
+            if (f >= dusk) return Phase.Evening;
+            return Phase.Work;
+        }
+
+        // 0 to 0.02 of a day (about 0 to 36 s of a default 30-minute day), from the villager's id.
+        private static float Spread(Villager v)
+        {
+            if (!v.IsValid) return 0f;
+            uint id = v.Zdo.m_uid.ID;
+            return (id % 100) / 100f * 0.02f;
+        }
+
+        public static bool IsSleepTime(Villager v) => PhaseOf(v) == Phase.Sleep;
+
+        /// <summary>Rain or a thunderstorm, not light rain or mist.</summary>
+        public static bool HeavyRain()
+        {
+            if (!VillagerConfig.ShelterFromRain.Value) return false;
+            try
+            {
+                EnvSetup env = EnvMan.instance != null ? EnvMan.instance.GetCurrentEnvironment() : null;
+                if (env == null || !env.m_isWet) return false;
+                string n = env.m_name ?? "";
+                return n.IndexOf("Light", StringComparison.OrdinalIgnoreCase) < 0 && n.IndexOf("Mist", StringComparison.OrdinalIgnoreCase) < 0;
+            }
+            catch { return false; }
+        }
+
+        public static bool WorksOutdoors(Villager.JobType j) =>
+            j == Villager.JobType.Woodcutter || j == Villager.JobType.Miner || j == Villager.JobType.Gatherer || j == Villager.JobType.Farmer;
+
+        /// <summary>Somewhere with a roof: the villager's own house, else the Tavern, else any roofed building.</summary>
+        public static Vector3? Shelter(Villager v)
+        {
+            Bed bed = Houses.BedOf(v);
+            if (bed != null) return bed.transform.position;
+            Settlement s = Settlement.For(v.Center, v.Radius);
+            RoleSign best = s.Signs.Where(x => x && x.IsValid && x.NeedsRoof)
+                .OrderBy(x => x.CurrentRole == RoleSign.Role.Tavern ? 0 : 1)
+                .ThenBy(x => Vector3.Distance(x.transform.position, v.transform.position))
+                .FirstOrDefault();
+            return best != null ? best.transform.position : (Vector3?)null;
+        }
+
+        /// <summary>A free chair in the Tavern, else the Tavern sign.</summary>
+        public static Vector3? TavernSpot(Villager v, out string what)
+        {
+            what = "";
+            Settlement s = Settlement.For(v.Center, v.Radius);
+            RoleSign tavern = s.Signs.Where(x => x && x.IsValid && x.CurrentRole == RoleSign.Role.Tavern)
+                .OrderBy(x => Vector3.Distance(x.transform.position, v.transform.position)).FirstOrDefault();
+            if (tavern == null) return null;
+
+            List<Chair> chairs = s.PiecesWith<Chair>().Where(c => c && RoleSign.Owning(c.transform.position) == tavern).ToList();
+            if (chairs.Count > 0)
+            {
+                // Spread villagers over the chairs, each keeping the same one.
+                Chair chair = chairs[(int)(v.Zdo.m_uid.ID % (uint)chairs.Count)];
+                what = "chair";
+                return chair.transform.position;
+            }
+            what = "sign";
+            return tavern.transform.position;
+        }
+    }
+
+    /// <summary>The routine's brain layer, between needs and work.</summary>
+    internal class RoutineLayer : BrainLayer
+    {
+        public RoutineLayer(Villager v) : base(v) { }
+        public override string Name => "routine";
+
+        private const string K_Routine = "vlg_routine";
+        private enum Doing { None, Evening, Sleep, Shelter }
+        private Doing m_doing;
+        private float m_asleepFor;
+        private bool m_tidied;
+        private string m_said = "";
+
+        public override bool Wants()
+        {
+            m_doing = Doing.None;
+            if (V.CurrentMode != Villager.Mode.Work || V.Job == Villager.JobType.Guard) return false;
+            switch (Routine.PhaseOf(V))
+            {
+                case Routine.Phase.Sleep: m_doing = Doing.Sleep; return true;
+                case Routine.Phase.Evening: m_doing = Doing.Evening; return true;
+            }
+            if (Routine.WorksOutdoors(V.ActiveJob) && Routine.HeavyRain() && Routine.Shelter(V) != null)
+            {
+                m_doing = Doing.Shelter;
+                return true;
+            }
+            return false;
+        }
+
+        public override bool Tick(float dt)
+        {
+            switch (m_doing)
+            {
+                case Doing.Sleep: Sleep(dt); break;
+                case Doing.Evening: Evening(dt); break;
+                case Doing.Shelter: Shelter(dt); break;
+            }
+            return false;
+        }
+
+        private void Say(string status, string routine)
+        {
+            V.SetStatus(status);
+            if (m_said == routine) return;
+            m_said = routine;
+            if (V.IsRunHere) V.Zdo.Set(K_Routine, routine);
+            VLog.Job(V, "routine", status);
+        }
+
+        private void Sleep(float dt)
+        {
+            Bed bed = Houses.BedOf(V);
+            Vector3 where = bed != null ? bed.transform.position : V.Center;
+            float reach = bed != null ? 1.6f : 5f;
+            if (Vector3.Distance(V.transform.position, where) > reach + 0.5f)
+            {
+                Say(bed != null ? "going to bed" : "no bed, going home to rest", "bed");
+                V.MoveTo(where, reach, dt);
+                return;
+            }
+            V.StopMoving();
+            if (bed != null) V.m_ai.LookAt(bed.transform.position);
+            if (!m_tidied) { m_tidied = true; Houses.TidyAtHome(V); }
+            m_asleepFor += dt;
+            Say(bed != null ? "asleep" : "resting (no bed of their own)", "asleep");
+        }
+
+        private void Evening(float dt)
+        {
+            Vector3? spot = Routine.TavernSpot(V, out string what);
+            if (spot == null)
+            {
+                Say("evening: done for the day", "evening");
+                V.IdleNearHome(dt);
+                return;
+            }
+            if (Vector3.Distance(V.transform.position, spot.Value) > 2.5f)
+            {
+                Say("evening: going to the tavern", "evening");
+                V.MoveTo(spot.Value, 1.8f, dt);
+                return;
+            }
+            V.StopMoving();
+            V.m_ai.LookAt(spot.Value);
+            Say(what == "chair" ? "evening: sitting at the tavern" : "evening: at the tavern", "tavern");
+        }
+
+        private void Shelter(float dt)
+        {
+            Vector3? s = Routine.Shelter(V);
+            if (s == null) return;
+            if (Vector3.Distance(V.transform.position, s.Value) > 2.5f)
+            {
+                Say("going indoors out of the rain", "shelter");
+                V.MoveTo(s.Value, 2f, dt);
+                return;
+            }
+            V.StopMoving();
+            Say("sheltering from the rain", "shelter");
+        }
+
+        public override void Leave()
+        {
+            V.StopMoving();
+            if (m_asleepFor >= VillagerConfig.RestedAfterSleep.Value) V.m_food.MakeRested();
+            m_asleepFor = 0f;
+            m_tidied = false;
+            m_said = "";
+            if (V.IsRunHere) V.Zdo.Set(K_Routine, "");
+        }
+    }
+
+    /// <summary>Remembers the last element (fire, frost, poison, lightning, spirit) a villager was hurt by, for meads.</summary>
+    internal static class DamageWatch
+    {
+        public static void Patch(Harmony h)
+        {
+            try
+            {
+                var m = AccessTools.Method(typeof(Character), "RPC_Damage");
+                if (m == null) { Plugin.Log.LogWarning("Character.RPC_Damage not found; villagers won't pick resistance meads"); return; }
+                h.Patch(m, prefix: new HarmonyMethod(typeof(DamageWatch), nameof(Prefix)));
+            }
+            catch (Exception e) { Plugin.Log.LogWarning($"Could not watch villager damage: {e.Message}"); }
+        }
+
+        // Positional: __instance and the hit (second argument).
+        private static void Prefix(Character __instance, HitData __1)
+        {
+            try
+            {
+                if (__1 == null || !(__instance is Humanoid)) return;
+                Villager v = __instance.GetComponent<Villager>();
+                if (v == null) return;
+                HitData.DamageTypes d = __1.m_damage;
+                HitData.DamageType best = HitData.DamageType.Fire;
+                float most = 0f;
+                void Check(HitData.DamageType t, float x) { if (x > most) { most = x; best = t; } }
+                Check(HitData.DamageType.Fire, d.m_fire);
+                Check(HitData.DamageType.Frost, d.m_frost);
+                Check(HitData.DamageType.Poison, d.m_poison);
+                Check(HitData.DamageType.Lightning, d.m_lightning);
+                Check(HitData.DamageType.Spirit, d.m_spirit);
+                if (most <= 0f) return;
+                v.LastElement = best;
+                v.LastElementAt = Time.time;
+            }
+            catch { }
+        }
+    }
+}

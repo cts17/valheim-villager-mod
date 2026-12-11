@@ -24,10 +24,10 @@ namespace Villagers
 
             if (!FindTree())
             {
+                if (Waiting) return;
                 if (PlantInAreas(dt, AreaMarker.Kind.Forest)) return;
                 if (HandleStore(dt, IsWood, true)) return;
-                V.SetStatus("nothing left to chop");
-                V.IdleNearHome(dt);
+                Idle("nothing left to chop", dt);
                 return;
             }
 
@@ -36,10 +36,9 @@ namespace Villagers
                 ? it.m_shared.m_damages.m_chop + it.m_shared.m_toolTier : 0f);
             if (!hasAxe)
             {
-                V.SetStatus(tier > 0 ? "needs a better axe" : "needs an axe in their pack");
                 Ignore(m_target, 60f);
                 m_target = null;
-                V.IdleNearHome(dt);
+                Idle(tier > 0 ? "needs a better axe" : "needs an axe in their pack", dt);
                 return;
             }
             WorkOnTarget(dt, "chopping");
@@ -65,9 +64,10 @@ namespace Villagers
             return KeepOrFindTarget(StillThere, () =>
             {
                 // Felled logs and stumps first: they're already down and in the way.
-                var log = Nearest<TreeLog>(l => l.m_nview && l.m_nview.IsValid());
+                // Logs and stumps appear when a tree falls, so look for them fresh; standing trees come from the shared scan.
+                var log = Nearest<TreeLog>(l => l.m_nview && l.m_nview.IsValid(), false);
                 if (log != null) return log;
-                var stump = Nearest<Destructible>(d => d.m_nview && d.m_nview.IsValid() && d.m_destructibleType == DestructibleType.Tree);
+                var stump = Nearest<Destructible>(d => d.m_nview && d.m_nview.IsValid() && d.m_destructibleType == DestructibleType.Tree, false);
                 if (stump != null) return stump;
                 return Nearest<TreeBase>(t => t.m_nview && t.m_nview.IsValid() && MayFell(t));
             });

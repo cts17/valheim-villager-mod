@@ -1,0 +1,334 @@
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using HarmonyLib;
+using Jotunn.Configs;
+using Jotunn.Entities;
+using Jotunn.Managers;
+using UnityEngine;
+
+namespace Villagers
+{
+    /// <summary>
+    /// Phase 3: a building sign. Hang it in a building and press E to say what the building is for.
+    /// The building is every piece within the sign's reach that is under a roof (Farm and Market skip the roof check)
+    /// and closer to this sign than to any other. Once a settlement has signs, villagers only use chests in signed
+    /// buildings (never a House's), cooks cook in the Tavern, the trader stands at the Market, farmers store in the Farm,
+    /// and the Storehouse sign holds the settlement's stock targets.
+    /// It is a copy of the game's wooden sign, so the role and name show on its face.
+    /// </summary>
+    public class RoleSign : MonoBehaviour, TextReceiver
+    {
+        public const string PrefabName = "VLG_RoleSign";
+        public enum Role { House = 0, Tavern = 1, Blacksmith = 2, Market = 3, Farm = 4, Storehouse = 5, Guardhouse = 6 }
+        private const int RoleCount = 7;
+        private static readonly float[] s_reach = { 6f, 10f, 15f };
+        private static readonly string[] s_reachName = { "small", "medium", "large" };
+
+        private const string K_Role = "vlg_role";
+        private const string K_Name = "vlg_bname";
+        private const string K_Reach = "vlg_reach";
+        private const string K_Targets = "vlg_targets";
+
+        public static readonly List<RoleSign> All = new List<RoleSign>();
+
+        private ZNetView m_nview;
+        private Sign m_sign;
+        private bool m_ghost;
+        private bool m_editingTargets;
+
+        public bool IsValid => m_nview != null && m_nview.IsValid();
+        private ZDO Zdo => m_nview.GetZDO();
+        public Role CurrentRole => IsValid ? (Role)Mathf.Clamp(Zdo.GetInt(K_Role, 0), 0, RoleCount - 1) : Role.House;
+        public string BuildingName => IsValid ? Zdo.GetString(K_Name, "") : "";
+        public string TargetsText => IsValid ? Zdo.GetString(K_Targets, "") : "";
+        private int ReachIndex => IsValid ? Mathf.Clamp(Zdo.GetInt(K_Reach, 1), 0, 2) : 1;
+        public float Reach => s_reach[ReachIndex];
+        public bool NeedsRoof => CurrentRole != Role.Farm && CurrentRole != Role.Market;
+
+        public static void RegisterPiece()
+        {
+            GameObject go = PrefabManager.Instance.CreateClonedPrefab(PrefabName, "sign");
+            go.AddComponent<RoleSign>();
+            var config = new PieceConfig
+            {
+                Name = "Building sign",
+                Description = "Hang it in a building and press E to say what it's for: House, Tavern, Blacksmith, Market, Farm, Storehouse or Guardhouse. " +
+                              "Villagers then use that building's chests and stations for the right jobs.",
+                PieceTable = "Hammer",
+                Category = "Misc",
+                Requirements = new[] { new RequirementConfig { Item = "Wood", Amount = 2, Recover = true } }
+            };
+            PieceManager.Instance.AddPiece(new CustomPiece(go, false, config));
+            Plugin.Log.LogInfo("Building sign registered");
+        }
+
+        private void Awake()
+        {
+            m_nview = GetComponent<ZNetView>();
+            m_sign = GetComponent<Sign>();
+            m_ghost = m_nview == null || m_nview.GetZDO() == null;
+            if (!m_ghost) All.Add(this);
+        }
+
+        private void Start()
+        {
+            if (!m_ghost) Invoke(nameof(WriteLabelIfMissing), 1f);
+            Settlement.PieceChanged(transform.position);
+        }
+
+        private void OnDestroy()
+        {
+            All.Remove(this);
+            Settlement.PieceChanged(transform.position);
+        }
+
+        // ---------- which building a point belongs to ----------
+
+        private static readonly Dictionary<Vector3Int, KeyValuePair<float, bool>> s_roof = new Dictionary<Vector3Int, KeyValuePair<float, bool>>();
+
+        /// <summary>Under a roof? Asked of the game's own cover check (the one beds and fires use), remembered for 30 s.</summary>
+        public static bool UnderRoof(Vector3 pos)
+        {
+            var key = new Vector3Int(Mathf.RoundToInt(pos.x), Mathf.RoundToInt(pos.y), Mathf.RoundToInt(pos.z));
+            if (s_roof.TryGetValue(key, out var hit) && Time.time < hit.Key) return hit.Value;
+            bool roof = false;
+            try { Cover.GetCoverForPoint(pos + Vector3.up * 0.5f, out float _, out roof); }
+            catch (System.Exception e) { VLog.Once("roof", "The roof check failed, so every piece counts as under a roof: " + e.Message); roof = true; }
+            if (s_roof.Count > 4000) s_roof.Clear();
+            s_roof[key] = new KeyValuePair<float, bool>(Time.time + 30f, roof);
+            return roof;
+        }
+
+        /// <summary>Within reach, and under a roof where this role needs one.</summary>
+        public bool Covers(Vector3 pos)
+        {
+            if (!IsValid || Vector3.Distance(transform.position, pos) > Reach) return false;
+            return !NeedsRoof || UnderRoof(pos);
+        }
+
+        /// <summary>The sign whose building holds this point: the nearest sign that covers it.</summary>
+        public static RoleSign Owning(Vector3 pos)
+        {
+            RoleSign best = null;
+            float bestDist = float.MaxValue;
+            foreach (RoleSign s in All)
+            {
+                if (!s || !s.IsValid) continue;
+                float d = Vector3.Distance(s.transform.position, pos);
+                if (d < bestDist && d <= s.Reach && s.Covers(pos)) { best = s; bestDist = d; }
+            }
+            return best;
+        }
+
+        // ---------- what the building holds (for the hover text) ----------
+
+        private float m_scanAt;
+        private int m_pieces, m_chests, m_beds, m_cooking, m_crafting, m_smelters, m_fires;
+
+        public void MarkStale() => m_scanAt = 0f;
+
+        private void ScanContents()
+        {
+            if (Time.time < m_scanAt) return;
+            m_scanAt = Time.time + 5f;
+            m_pieces = m_chests = m_beds = m_cooking = m_crafting = m_smelters = m_fires = 0;
+            var list = new List<Piece>();
+            Piece.GetAllPiecesInRadius(transform.position, Reach, list);
+            foreach (Piece p in list)
+            {
+                if (p == null || p.gameObject == gameObject) continue;
+                if (Owning(p.transform.position) != this) continue;
+                m_pieces++;
+                if (p.GetComponent<Container>()) m_chests++;
+                if (p.GetComponent<Bed>()) m_beds++;
+                if (p.GetComponentInChildren<CookingStation>()) m_cooking++;
+                if (p.GetComponent<CraftingStation>()) m_crafting++;
+                if (p.GetComponent<Smelter>()) m_smelters++;
+                if (p.GetComponent<Fireplace>()) m_fires++;
+            }
+        }
+
+        public static string RoleName(Role r) => r.ToString();
+
+        private string Label() => BuildingName.Length > 0 ? $"{RoleName(CurrentRole)}\n{BuildingName}" : RoleName(CurrentRole);
+
+        public string HoverText()
+        {
+            if (!IsValid) return "";
+            ScanContents();
+            var sb = new StringBuilder();
+            sb.Append($"Building sign: {RoleName(CurrentRole)}");
+            if (BuildingName.Length > 0) sb.Append($" \"{BuildingName}\"");
+            sb.Append($"\nReach {s_reachName[ReachIndex]} ({Reach:0} m){(NeedsRoof ? ", pieces under a roof" : ", roof not needed")}");
+            if (m_pieces == 0) sb.Append("\n<color=#ffaa55>Found no pieces. Hang it inside a building with a roof.</color>");
+            else
+            {
+                var parts = new List<string>();
+                void Add(int n, string one, string many) { if (n > 0) parts.Add($"{n} {(n == 1 ? one : many)}"); }
+                Add(m_chests, "chest", "chests"); Add(m_beds, "bed", "beds"); Add(m_cooking, "cooking station", "cooking stations");
+                Add(m_crafting, "workbench or forge", "workbenches or forges"); Add(m_smelters, "smelter or kiln", "smelters or kilns");
+                Add(m_fires, "fire", "fires");
+                sb.Append($"\nFound {m_pieces} pieces{(parts.Count > 0 ? ": " + string.Join(", ", parts) : "")}");
+            }
+            if (Houses.IsHomeRole(CurrentRole))
+            {
+                if (VillagerConfig.Houses.Value) sb.Append("\n" + Villagers.Houses.Residents(this));
+                if (m_chests > 0) sb.Append("\n<color=#bbbbbb>Chests here belong to the villagers who sleep here</color>");
+            }
+            if (HasList(CurrentRole)) sb.Append("\n" + TargetsSummary());
+
+            sb.Append("\n[<color=yellow><b>$KEY_Use</b></color>] Change role");
+            sb.Append(HasList(CurrentRole)
+                ? $"\n[<color=yellow><b>$KEY_AltPlace + $KEY_Use</b></color>] {ListAction(CurrentRole)}"
+                : "\n[<color=yellow><b>$KEY_AltPlace + $KEY_Use</b></color>] Name it");
+            sb.Append($"\n[<color=yellow><b>{VillagerConfig.JobKey.Value}</b></color>] Change reach");
+            return Localization.instance.Localize(sb.ToString());
+        }
+
+        /// <summary>
+        /// Signs that hold a list (Shift+E): the Storehouse's stock targets (phase 3), the Tavern's meals to keep
+        /// and the Blacksmith's orders (phase 5). All are Item:amount lists, counted against the settlement's stock.
+        /// </summary>
+        public static bool HasList(Role r) => r == Role.Storehouse || r == Role.Tavern || r == Role.Blacksmith;
+
+        private static string ListAction(Role r) =>
+            r == Role.Tavern ? "Set meals to keep" : r == Role.Blacksmith ? "Set orders" : "Set stock targets";
+
+        private static string ListPrompt(Role r) =>
+            r == Role.Tavern ? "Meals to keep made, as Item:amount (for example CarrotSoup:10, QueensJam:10)"
+            : r == Role.Blacksmith ? "Orders, as Item:amount (for example ArmorBronzeChest:2, AxeBronze:1)"
+            : "Stock targets, as Item:amount, Item:amount";
+
+        /// <summary>This sign's list. The Storehouse falls back to the config's stock targets, the Tavern to its meals; the Blacksmith has none.</summary>
+        public Dictionary<string, int> ListOrDefault()
+        {
+            if (TargetsText.Length > 0) return VillagerConfig.ParseTargets(TargetsText);
+            if (CurrentRole == Role.Storehouse) return VillagerConfig.DefaultTargets;
+            if (CurrentRole == Role.Tavern) return VillagerConfig.DefaultMeals;
+            return new Dictionary<string, int>();
+        }
+
+        private string TargetsSummary()
+        {
+            SettlementBanner banner = SettlementBanner.FindCovering(transform.position);
+            Dictionary<string, int> targets = ListOrDefault();
+            string what = CurrentRole == Role.Tavern ? "Meals to keep" : CurrentRole == Role.Blacksmith ? "Orders" : "Stock targets";
+            string head = TargetsText.Length > 0 ? $"{what} (this sign):" : CurrentRole == Role.Blacksmith ? "No orders" : $"{what} (config default):";
+            if (targets.Count == 0) return head;
+            if (banner == null) return head + " " + VillagerConfig.TargetsToText(targets) + "\n<color=#ffaa55>Not inside a settlement banner's area</color>";
+            Dictionary<string, int> stock = Settlement.For(banner.transform.position, SettlementBanner.Radius).Stock();
+            var lines = targets.Take(8).Select(kv =>
+            {
+                stock.TryGetValue(kv.Key, out int have);
+                string col = have >= kv.Value ? "#88dd88" : "#ffaa55";
+                return $"<color={col}>{kv.Key} {have}/{kv.Value}</color>";
+            });
+            return head + "\n" + string.Join(", ", lines) + (targets.Count > 8 ? $" and {targets.Count - 8} more" : "");
+        }
+
+        // ---------- using it ----------
+
+        public bool Interact(Humanoid user, bool hold, bool alt)
+        {
+            if (hold || !IsValid) return false;
+            if (!PrivateArea.CheckAccess(transform.position)) return true;
+            if (alt)
+            {
+                m_editingTargets = HasList(CurrentRole);
+                TextInput.instance.RequestText(this, m_editingTargets ? ListPrompt(CurrentRole) : "Building name", m_editingTargets ? 400 : 40);
+                return true;
+            }
+            Role next = (Role)(((int)CurrentRole + 1) % RoleCount);
+            Write(K_Role, (int)next);
+            WriteLabel();
+            user.Message(MessageHud.MessageType.Center, $"This building is now a {RoleName(next)}");
+            return true;
+        }
+
+        public void CycleReach(Player p)
+        {
+            if (!IsValid || !PrivateArea.CheckAccess(transform.position)) return;
+            int next = (ReachIndex + 1) % s_reach.Length;
+            Write(K_Reach, next);
+            MarkStale();
+            Settlement.PieceChanged(transform.position);
+            p.Message(MessageHud.MessageType.Center, $"Building reach: {s_reachName[next]} ({s_reach[next]:0} m)");
+        }
+
+        public string GetText() => m_editingTargets ? VillagerConfig.TargetsToText(ListOrDefault()) : BuildingName;
+
+        public void SetText(string text)
+        {
+            if (!IsValid) return;
+            text = (text ?? "").Trim();
+            if (m_editingTargets)
+            {
+                Dictionary<string, int> parsed = VillagerConfig.ParseTargets(text);
+                string clean = parsed.Count > 0 ? VillagerConfig.TargetsToText(parsed) : "";
+                Write(K_Targets, clean);
+                string what = CurrentRole == Role.Tavern ? "meals to keep" : CurrentRole == Role.Blacksmith ? "orders" : "stock targets";
+                Player.m_localPlayer?.Message(MessageHud.MessageType.Center,
+                    parsed.Count > 0 ? $"{parsed.Count} {what} set" : CurrentRole == Role.Blacksmith ? "Orders cleared" : $"Cleared; the config default {what} apply");
+            }
+            else
+            {
+                Write(K_Name, text);
+                WriteLabel();
+            }
+        }
+
+        private void Write(string key, int value) { m_nview.ClaimOwnership(); Zdo.Set(key, value); }
+        private void Write(string key, string value) { m_nview.ClaimOwnership(); Zdo.Set(key, value); }
+
+        private void WriteLabelIfMissing()
+        {
+            if (IsValid && m_nview.IsOwner() && m_sign != null && string.IsNullOrEmpty(Zdo.GetString("text", ""))) WriteLabel();
+        }
+
+        /// <summary>Shows the role and name on the sign's face, through the game's own sign.</summary>
+        private void WriteLabel()
+        {
+            if (m_sign == null) return;
+            try { m_sign.SetText(Label()); }
+            catch (System.Exception e) { VLog.Once("signlabel", "Couldn't write the building sign's label: " + e.Message); }
+        }
+    }
+
+    // The building sign is the game's sign with our component added: these hand its hover text and E to ours.
+    [HarmonyPatch(typeof(Sign), nameof(Sign.GetHoverText))]
+    internal static class Sign_GetHoverText_Patch
+    {
+        private static bool Prefix(Sign __instance, ref string __result)
+        {
+            RoleSign rs = __instance.GetComponent<RoleSign>();
+            if (rs == null) return true;
+            __result = rs.HoverText();
+            return false;
+        }
+    }
+
+    [HarmonyPatch(typeof(Sign), nameof(Sign.GetHoverName))]
+    internal static class Sign_GetHoverName_Patch
+    {
+        private static bool Prefix(Sign __instance, ref string __result)
+        {
+            if (__instance.GetComponent<RoleSign>() == null) return true;
+            __result = "Building sign";
+            return false;
+        }
+    }
+
+    [HarmonyPatch(typeof(Sign), nameof(Sign.Interact))]
+    internal static class Sign_Interact_Patch
+    {
+        // Arguments by position (__0, __1, __2), so a renamed parameter in a game update can't break the patch.
+        private static bool Prefix(Sign __instance, Humanoid __0, bool __1, bool __2, ref bool __result)
+        {
+            RoleSign rs = __instance.GetComponent<RoleSign>();
+            if (rs == null) return true;
+            __result = rs.Interact(__0, __1, __2);
+            return false;
+        }
+    }
+}

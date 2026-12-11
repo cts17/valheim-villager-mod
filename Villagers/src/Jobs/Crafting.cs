@@ -1,0 +1,237 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using HarmonyLib;
+using UnityEngine;
+
+namespace Villagers
+{
+    /// <summary>
+    /// Phase 5: making things at the game's own crafting stations (cauldron, workbench, forge...) with the game's own recipes.
+    /// The villager fetches every ingredient from the settlement chests into its pack, walks to the station, works at it for
+    /// a few seconds, and the ingredients turn into the item. Stations that need a fire under them (the cauldron) only
+    /// count while it burns.
+    /// </summary>
+    internal static class CraftUtil
+    {
+        public static string Prefab(ItemDrop d) => d ? d.gameObject.name : "";
+
+        /// <summary>The game's recipe that makes this item at a station, or null.</summary>
+        public static Recipe RecipeFor(string prefab)
+        {
+            if (ObjectDB.instance == null) return null;
+            return ObjectDB.instance.m_recipes.FirstOrDefault(r => r && r.m_enabled && r.m_item && r.m_craftingStation && Prefab(r.m_item) == prefab);
+        }
+
+        public static IEnumerable<Recipe> RecipesAtStation(string stationName)
+        {
+            if (ObjectDB.instance == null) return Enumerable.Empty<Recipe>();
+            return ObjectDB.instance.m_recipes.Where(r => r && r.m_enabled && r.m_item && r.m_craftingStation && r.m_craftingStation.m_name == stationName);
+        }
+
+        public static int Level(CraftingStation st)
+        {
+            try { return st.GetLevel(); }
+            catch { return 1; }
+        }
+
+        private static FieldInfo s_haveFire;
+
+        /// <summary>A cauldron needs a lit fire under it, like for a player.</summary>
+        public static bool HasFire(CraftingStation st)
+        {
+            if (!st.m_craftRequireFire) return true;
+            if (s_haveFire == null) s_haveFire = AccessTools.Field(typeof(CraftingStation), "m_haveFire");
+            if (s_haveFire == null) return true;
+            return s_haveFire.GetValue(st) is bool b && b;
+        }
+
+        public static bool CanMakeAt(Recipe r, CraftingStation st) =>
+            st && r.m_craftingStation && st.m_name == r.m_craftingStation.m_name && Level(st) >= r.m_minStationLevel && HasFire(st);
+
+        /// <summary>
+        /// A station for this recipe in the settlement: in a building with one of these roles when the settlement has one,
+        /// else anywhere in the settlement. Nearest to the given point.
+        /// </summary>
+        public static CraftingStation StationFor(Settlement s, Recipe r, Vector3 near, params RoleSign.Role[] roles)
+        {
+            List<CraftingStation> all = s.PiecesWith<CraftingStation>().Where(st => CanMakeAt(r, st)).ToList();
+            if (roles.Length > 0 && roles.Any(s.HasRole))
+                all = all.Where(st => { RoleSign b = RoleSign.Owning(st.transform.position); return b != null && roles.Contains(b.CurrentRole); }).ToList();
+            return all.OrderBy(st => Vector3.Distance(st.transform.position, near)).FirstOrDefault();
+        }
+
+        /// <summary>What the settlement's chests hold, by item name ($name), plus what is already in the pack.</summary>
+        public static Dictionary<string, int> Available(Settlement s, Inventory pack)
+        {
+            var have = new Dictionary<string, int>();
+            void Count(ItemDrop.ItemData it)
+            {
+                string n = it.m_shared.m_name;
+                have.TryGetValue(n, out int x);
+                have[n] = x + it.m_stack;
+            }
+            foreach (Container c in s.Chests()) foreach (ItemDrop.ItemData it in c.GetInventory().GetAllItems()) Count(it);
+            foreach (ItemDrop.ItemData it in pack.GetAllItems()) if (!it.m_equipped) Count(it);
+            return have;
+        }
+
+        public static bool Affordable(Recipe r, Dictionary<string, int> have, int times = 1)
+        {
+            foreach (Piece.Requirement req in r.m_resources)
+            {
+                if (req == null || !req.m_resItem) continue;
+                int need = req.GetAmount(1) * times;
+                if (need <= 0) continue;
+                have.TryGetValue(req.m_resItem.m_itemData.m_shared.m_name, out int x);
+                if (x < need) return false;
+            }
+            return true;
+        }
+
+        /// <summary>The first ingredient the pack is short of: its $name and how many more are needed. Null when it has everything.</summary>
+        public static Piece.Requirement Missing(Recipe r, Inventory pack, out int more)
+        {
+            more = 0;
+            foreach (Piece.Requirement req in r.m_resources)
+            {
+                if (req == null || !req.m_resItem) continue;
+                int need = req.GetAmount(1);
+                int has = pack.CountItems(req.m_resItem.m_itemData.m_shared.m_name);
+                if (has < need) { more = need - has; return req; }
+            }
+            return null;
+        }
+
+        public static void Consume(Recipe r, Inventory pack)
+        {
+            foreach (Piece.Requirement req in r.m_resources)
+            {
+                if (req == null || !req.m_resItem) continue;
+                int need = req.GetAmount(1);
+                if (need > 0) pack.RemoveItem(req.m_resItem.m_itemData.m_shared.m_name, need);
+            }
+        }
+
+        /// <summary>The finished item, quality 1, at full durability, with the maker's name on it.</summary>
+        public static ItemDrop.ItemData Make(Recipe r, string maker)
+        {
+            ItemDrop.ItemData it = r.m_item.m_itemData.Clone();
+            it.m_dropPrefab = r.m_item.gameObject;
+            it.m_quality = 1;
+            it.m_stack = Mathf.Max(1, r.m_amount);
+            it.m_durability = it.GetMaxDurability();
+            it.m_crafterName = maker;
+            return it;
+        }
+
+        public static string Name(Recipe r) => r && r.m_item ? Localization.instance.Localize(r.m_item.m_itemData.m_shared.m_name) : "something";
+    }
+
+    internal abstract partial class VillagerJob
+    {
+        /// <summary>One thing to make: the recipe, the station, and what happens to the item afterwards (null = keep it in the pack).</summary>
+        protected class CraftPlan
+        {
+            public Recipe Recipe;
+            public CraftingStation Station;
+            public string Why = "";
+            public Action<ItemDrop.ItemData> Done;
+        }
+
+        private CraftPlan m_craft;
+        private float m_craftPlanAt;
+        private float m_craftStarted = -1f;
+        private Container m_craftChest;
+        public int Crafted;
+
+        protected bool Crafting => m_craft != null;
+
+        protected void DropCraft(float retryIn)
+        {
+            if (m_craft != null && m_craft.Station) Claims.Release(V);
+            m_craft = null;
+            m_craftChest = null;
+            m_craftStarted = -1f;
+            m_craftPlanAt = Time.time + retryIn;
+        }
+
+        /// <summary>
+        /// Runs a craft from start to end: plan (every 5 s while there's nothing to make), fetch each ingredient from the
+        /// settlement chests, walk to the station, work at it, make the item. True while busy.
+        /// </summary>
+        protected bool CraftTick(float dt, Func<CraftPlan> plan)
+        {
+            if (m_craft == null)
+            {
+                if (Time.time < m_craftPlanAt) return false;
+                m_craftPlanAt = Time.time + 5f;
+                m_craft = plan();
+                if (m_craft == null) return false;
+                m_craftStarted = -1f;
+                Claims.Claim(V, m_craft.Station);
+                Progress();
+                VLog.Job(V, "craft", $"making {CraftUtil.Name(m_craft.Recipe)} at {m_craft.Station.name} ({m_craft.Why})");
+            }
+            if (!m_craft.Station || !CraftUtil.CanMakeAt(m_craft.Recipe, m_craft.Station)) { DropCraft(5f); return false; }
+
+            // 1. Ingredients into the pack, one kind at a time.
+            Piece.Requirement missing = CraftUtil.Missing(m_craft.Recipe, V.Pack, out int more);
+            if (missing != null)
+            {
+                string shared = missing.m_resItem.m_itemData.m_shared.m_name;
+                if (m_craftChest == null || !ChestUtil.IsUsableChest(m_craftChest))
+                {
+                    m_craftChest = Settlement.For(V.Center, V.Radius).Chests()
+                        .Where(c => c.GetInventory().CountItems(shared) > 0)
+                        .OrderBy(c => Vector3.Distance(c.transform.position, V.transform.position))
+                        .FirstOrDefault();
+                    if (m_craftChest == null)
+                    {
+                        VLog.Job(V, "craft", $"no {shared} in the chests for {CraftUtil.Name(m_craft.Recipe)}; giving up for now");
+                        DropCraft(30f);
+                        return false;
+                    }
+                }
+                V.SetStatus($"fetching {Localization.instance.Localize(shared)} for {CraftUtil.Name(m_craft.Recipe)}");
+                Go g = GoTo(m_craftChest, m_craftChest.transform.position, 2f, dt);
+                if (g == Go.GaveUp) { DropCraft(20f); return false; }
+                if (g == Go.Arrived)
+                {
+                    if (ChestUtil.Take(m_craftChest, V.Pack, it => it.m_shared.m_name == shared, more) > 0) Progress();
+                    m_craftChest = null;
+                }
+                return true;
+            }
+
+            // 2. To the station.
+            CraftingStation st = m_craft.Station;
+            Go at = GoTo(st, st.transform.position, 2.5f, dt);
+            if (at == Go.GaveUp) { DropCraft(20f); return false; }
+            if (at != Go.Arrived) return true;
+
+            // 3. Work at it for a few seconds, then make it.
+            if (m_craftStarted < 0f) m_craftStarted = Time.time;
+            V.m_ai.LookAt(st.transform.position);
+            V.SetStatus($"making {CraftUtil.Name(m_craft.Recipe)}");
+            Claims.Claim(V, st);
+            if (Time.time - m_craftStarted < VillagerConfig.CraftSeconds.Value) return true;
+
+            CraftUtil.Consume(m_craft.Recipe, V.Pack);
+            ItemDrop.ItemData made = CraftUtil.Make(m_craft.Recipe, V.VName);
+            if (!V.Pack.AddItem(made))
+            {
+                // Pack full: drop it at the station rather than lose it.
+                ItemDrop.DropItem(made, made.m_stack, st.transform.position + Vector3.up, Quaternion.identity);
+            }
+            Crafted++;
+            Progress();
+            VLog.Job(V, "craft", $"made {made.m_stack} {CraftUtil.Name(m_craft.Recipe)}");
+            Action<ItemDrop.ItemData> done = m_craft.Done;
+            DropCraft(1f);
+            done?.Invoke(made);
+            return true;
+        }
+    }
+}

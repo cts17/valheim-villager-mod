@@ -33,9 +33,9 @@ namespace Villagers
             });
             if (!found)
             {
+                if (Waiting) return;
                 if (HandleStore(dt, IsMined, true)) return;
-                V.SetStatus("nothing left to mine");
-                V.IdleNearHome(dt);
+                Idle("nothing left to mine", dt);
                 return;
             }
 
@@ -44,10 +44,9 @@ namespace Villagers
                 ? it.m_shared.m_damages.m_pickaxe + it.m_shared.m_toolTier : 0f);
             if (!hasPick)
             {
-                V.SetStatus(tier > 0 ? "needs a better pickaxe" : "needs a pickaxe in their pack");
                 Ignore(m_target, 60f);
                 m_target = null;
-                V.IdleNearHome(dt);
+                Idle(tier > 0 ? "needs a better pickaxe" : "needs a pickaxe in their pack", dt);
                 return;
             }
             WorkOnTarget(dt, "mining");

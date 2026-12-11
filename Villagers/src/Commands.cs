@@ -36,22 +36,43 @@ namespace Villagers
         public override string Name => "villager_debug";
         public override string Help => "Prints what the villagers within 15 m are doing and why, to the console and the log.";
 
+        private static string SettlementLine(Villager v)
+        {
+            if (v.CurrentMode != Villager.Mode.Work || !v.HasHome) return "not working at one";
+            Settlement s = Settlement.For(v.Center, v.Radius);
+            var roles = s.Signs.Where(x => x).GroupBy(x => x.CurrentRole).Select(g => $"{g.Count()} {g.Key}");
+            return $"{s.Pieces.Count} pieces, {s.Chests().Count} usable chests of {s.AllChests.Count}, " +
+                   $"signs: {(s.HasSigns ? string.Join(", ", roles) : "none (every chest counts)")}, listed {s.Refreshes} times";
+        }
+
         public override void Run(string[] args)
         {
             Player p = Player.m_localPlayer;
             if (p == null) return;
             var near = Villager.Instances.Where(v => v && v.IsValid && Vector3.Distance(v.transform.position, p.transform.position) < 15f).ToList();
+            string self = $"This PC runs villagers: {(Ownership.WillingHere ? "yes" : "no")} (RunVillagersOnThisPC).";
+            global::Console.instance.Print(self);
+            Plugin.Log.LogInfo("[villager_debug] " + self);
             if (near.Count == 0) { global::Console.instance.Print("No villagers within 15 m."); return; }
             foreach (Villager v in near)
             {
                 Character target = v.m_ai.GetTargetCreature();
                 SettlementBanner banner = v.HasHome ? SettlementBanner.FindAtHome(v.HomePos) : null;
                 string line =
-                    $"{v.VName}: {v.CurrentMode}, {Villager.JobName(v.Job)}, status '{v.Status}'. " +
-                    $"Run by this game: {v.m_nview.IsOwner()}. Home: {(v.HasHome ? v.HomePos.ToString() : "none")}, banner there: {banner != null}. " +
+                    $"{v.VName}: {v.CurrentMode}, {Villager.JobName(v.ActiveJob)}, status '{v.Status}'. " +
+                    $"Run by: {v.RunnerLabel} because {v.RunnerWhy}; runner changed {v.m_ownerChanges} times since it loaded here. Home: {(v.HasHome ? v.HomePos.ToString() : "none")}, banner there: {banner != null}. " +
                     $"Fighting: {(target ? target.m_name : "no")}, alerted: {v.m_ai.IsAlerted()}. " +
                     $"Food: {v.m_food.Describe()}, hungry: {v.m_food.IsHungry}. " +
-                    $"Pack: {v.Pack.NrOfItems()} stacks, {v.Pack.GetEmptySlots()} free slots, {v.Pack.GetTotalWeight():0} weight.";
+                    $"Pack: {v.PackLabel}. " +
+                    $"Brain: {v.m_brain.ActiveName} ({v.m_brain.Thinks} decisions). Mover: {v.m_mover.State}, stuck {v.m_mover.StuckEvents} times, " +
+                    $"teleported {v.m_mover.Teleports} times, doors held open {v.m_mover.OpenDoors}. " +
+                    $"Village path searches: {PathBudget.Searches} made, {PathBudget.Hits} reused, {PathBudget.Waits} waited a frame. " +
+                    $"Jobs: {v.m_scheduler.Describe()}. Idle: {(v.IdleSince < 0f ? "no" : $"{UnityEngine.Time.time - v.IdleSince:0} s")}. " +
+                    $"Claim: {Claims.Describe(v)}. Area searches: {SearchBudget.Granted} made, {SearchBudget.Deferred} waited a frame; " +
+                    $"shared scans reused {Scan.CacheHits} times, fresh {Scan.CacheMisses}; claims kept others off {Claims.Blocked} times. " +
+                    $"Settlement: {SettlementLine(v)}. " +
+                    $"Home: {Houses.HomeLine(v)}. Day: {Routine.DayFraction():0.00} ({Routine.PhaseOf(v)}), heavy rain: {Routine.HeavyRain()}. " +
+                    $"Stamina: {v.m_food.DescribeStamina()}";
                 global::Console.instance.Print(line);
                 Plugin.Log.LogInfo("[villager_debug] " + line);
             }
@@ -71,7 +92,7 @@ namespace Villagers
             {
                 string owner = v.CurrentMode == Villager.Mode.Wild ? "wild" : v.OwnerName;
                 global::Console.instance.Print(
-                    $"{v.VName}: {v.CurrentMode}, {Villager.JobName(v.Job)}, {owner}, " +
+                    $"{v.VName}: {v.CurrentMode}, {Villager.JobName(v.ActiveJob)}, {owner}, " +
                     $"{v.m_humanoid.GetHealth():0}/{v.m_humanoid.GetMaxHealth():0} hp, food {v.m_food.Describe()}, {v.Status}");
             }
         }

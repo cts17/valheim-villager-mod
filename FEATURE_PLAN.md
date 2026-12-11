@@ -1,3 +1,41 @@
+# Feature plan
+
+## Version 3 (0.7.0): phases 1 to 5 of the new design
+
+0.3.1: took the seven build fixes from the 0.2.1 build that compiled (repo cts17/valheim-villager-mod).
+
+- 0.3.2: dynamic runner. The server picks: willing PC within ClaimRange (40 m) takes over, keeps it to KeepRange (64 m), MinHoldSeconds 10,
+  else the server if it can (ServerRunsVillagers Auto/On/Off), else the game's rule. Per-PC RunVillagersOnThisPC. Pause 5 min after 6 hand-offs a minute.
+  Pack goes with the villager unless open; freed if its opener leaves.
+- Requests from the PC: hire, mode, job, trade, and call followers (routed message; the server also moves unloaded followers).
+- Messages from the server back to the owner (fallen, back, came to you).
+- Pack as its own object (VLG_VillagerPack), linked both ways, follows the villager, handed to the opener only while open, taken back on close.
+  Wanderers keep the built-in pack until hired; 0.2.1 villagers move their things over on first load.
+- Death record and respawn on the server (spirit marker object), with 0.2.1 character-file records moved over.
+- villager_debug: this PC willing, runner and why, runner changes, pack state.
+
+- 0.4.0 (phase 2, written before phase 1 was tested): brain with layers (safety, combat, orders, needs, work, idle), thinks 2/s or every 2 s far
+  from players; one mover with path budget (2 searches a frame, 3 s reuse), fire avoidance (torches excluded), stuck check (jump, sidestep, step back),
+  doors opened and closed behind, teleport after 20 s only with no player within 40 m. Fire's Companions source wasn't reachable, so own code from its idea.
+- 0.5.0 (phase 3): settlement registry, claims (60 s, saved per villager, work across PCs), search budget (2 a frame), shared 10 s tree and rock scan,
+  40 s give-up, idle reasons, building signs (7 roles, reach 6/10/15 m, roof check, nearest-sign rule), chests and stations follow signs,
+  up to three jobs with shortage-first choice against stock targets (config or Storehouse sign).
+  Left for later: settlement pushing a job to the front, a reach ring on signs, Guardhouse beds, a Blacksmith job.
+
+- 0.6.0 (phase 4): own bed and chest per worker in a House (guards prefer the Guardhouse), player-claimed beds skipped, Move to (K then E on a bed),
+  bed, chest and sign hovers, own chest left out of settlement storage, tidy-up at bedtime; routine layer (dusk 0.70 to the Tavern chairs,
+  bed 0.76 plus up to 0.02 each, wake 0.25, only real hunger gets them up at night, outdoor jobs shelter in heavy rain);
+  stamina (base 50 plus food, run 8/s, swing 6, regen 6/s), rested 10 min after 30 s in bed, meads by need read from each mead.
+  Left for later: lying in bed and sitting on chairs, eitr meads, the raid alarm (phase 6).
+
+- 0.7.0 (phase 5): crafting for any worker at a station in its building (fetch ingredients, 3 s, quality 1), cook keeps cauldron meals stocked
+  (Tavern sign list or CauldronMeals), Blacksmith job (stoker work, repairs other villagers' gear, sign orders, better tools and armor as gifts),
+  trader sales book (no own goods, daily limit, item of the week, +10 % a purchase up to +50 %), valuables and trophies bought, Storehouse
+  surplus sold to other players with coins to the treasury, trader seat on a Market chair.
+  Left for later: gifts across PCs, Blacksmith respecting Storehouse targets.
+
+Next: phase 6 (combat roles and the raid alarm), then phases 7 and 8 as in the design.
+
 # Valheim villager mod: feature plan (revised 2026-12-10 after Cody's answer)
 
 Working name: **Villagers** (rename any time; "Hearthfolk" and "Hird" are taken on Thunderstore).

@@ -9,7 +9,7 @@ namespace Villagers
     /// Base for settlement jobs. Ticked from the AI hook while the villager is set to Work and not fighting.
     /// Shared pieces: walking with a give-up timer, picking up drops, and storing the haul in chests.
     /// </summary>
-    internal abstract class VillagerJob
+    internal abstract partial class VillagerJob
     {
         protected readonly Villager V;
         protected VillagerJob(Villager v) { V = v; }
@@ -17,6 +17,79 @@ namespace Villagers
         public abstract Villager.JobType Type { get; }
         public virtual bool HoldsTool => false;
         public abstract void Tick(float dt);
+
+        // ---------- phase 3: running a job (give-up timer, idle reasons, search budget) ----------
+
+        private float m_lastProgress = Time.time;
+        private bool m_idled;
+        private int m_waitFrame = -1;
+        public int GiveUps;
+
+        /// <summary>Called by the villager instead of Tick: watches for a job stuck on one target.</summary>
+        public void Run(float dt)
+        {
+            m_idled = false;
+            if (Busy && Time.time - m_lastProgress > VillagerConfig.GiveUpSeconds.Value)
+            {
+                GiveUps++;
+                VLog.Job(V, "giveup", $"no progress for {VillagerConfig.GiveUpSeconds.Value:0} s on {BusyWith}; dropping it for 2 minutes");
+                Abandon();
+                Progress();
+            }
+            Tick(dt);
+            if (!m_idled) V.IdleSince = -1f;
+        }
+
+        /// <summary>Called when the villager switches to another job or stops working.</summary>
+        public virtual void Leave()
+        {
+            Claims.Release(V);
+            V.StopMoving();
+        }
+
+        /// <summary>Something got done (a hit landed, an item picked up, stored, fetched or delivered).</summary>
+        protected void Progress() => m_lastProgress = Time.time;
+
+        /// <summary>True while the job is working toward a target (so the give-up timer applies).</summary>
+        protected virtual bool Busy => m_target != null;
+        protected virtual string BusyWith => m_target ? m_target.name : "a target";
+
+        /// <summary>Drops whatever the job is stuck on and leaves it alone for 2 minutes.</summary>
+        protected virtual void Abandon()
+        {
+            if (m_target) Ignore(m_target, 120f);
+            m_target = null;
+            m_targetCollider = null;
+            Claims.Release(V);
+        }
+
+        /// <summary>
+        /// Nothing to do: says why on the hover text, records when idling started (the scheduler reads it) and waits near home.
+        /// Does nothing on a frame where a search was only put off by the search budget.
+        /// </summary>
+        protected void Idle(string reason, float dt)
+        {
+            if (Waiting) return;
+            m_idled = true;
+            V.SetStatus(reason);
+            if (V.IdleSince < 0f) V.IdleSince = Time.time;
+            Progress();
+            V.IdleNearHome(dt);
+        }
+
+        /// <summary>Asks the search budget for one area search this frame.</summary>
+        protected bool TakeSearch()
+        {
+            if (SearchBudget.TryTake()) return true;
+            m_waitFrame = Time.frameCount;
+            return false;
+        }
+
+        /// <summary>True on a frame where this job's search had to wait for the budget: not a reason to give up or idle.</summary>
+        protected bool Waiting => m_waitFrame == Time.frameCount;
+
+        /// <summary>Not ignored and not claimed by another villager.</summary>
+        protected bool Free(Component c) => c != null && !IsIgnored(c) && !Claims.TakenByOther(V, c);
 
         public static VillagerJob Create(Villager v, Villager.JobType type)
         {
@@ -30,6 +103,7 @@ namespace Villagers
                 case Villager.JobType.Farmer: return new FarmerJob(v);
                 case Villager.JobType.Cook: return new CookJob(v);
                 case Villager.JobType.Repairer: return new RepairerJob(v);
+                case Villager.JobType.Blacksmith: return new BlacksmithJob(v);
                 default: return null; // Guard uses the game's own patrol AI
             }
         }
@@ -93,7 +167,7 @@ namespace Villagers
             if (m_pickTarget == null || !m_pickTarget.m_nview || !m_pickTarget.m_nview.IsValid())
             {
                 m_pickTarget = null;
-                if (Time.time < m_pickScan) return false;
+                if (Time.time < m_pickScan || !TakeSearch()) return false;
                 m_pickScan = Time.time + 2f;
                 m_pickTarget = Scan.Nearest<ItemDrop>(V.Center, V.Radius, V.transform.position,
                     d => d.m_nview && d.m_nview.IsValid() && !IsIgnored(d) && wanted(ItemUtil.PrefabName(d)), out _);
@@ -107,7 +181,7 @@ namespace Villagers
             if (g == Go.GaveUp) { m_pickTarget = null; return false; }
             if (g == Go.Arrived)
             {
-                if (V.TryPickup(m_pickTarget)) m_pickTarget = null;
+                if (V.TryPickup(m_pickTarget)) { m_pickTarget = null; Progress(); }
                 else if (++m_pickTries > 40)
                 {
                     VLog.Job(V, "pickup", $"couldn't pick up {m_pickTarget.name} after 40 tries; skipping it for 2 minutes");
@@ -141,7 +215,7 @@ namespace Villagers
 
             if (m_storeChest == null || !ChestUtil.IsUsableChest(m_storeChest))
             {
-                m_storeChest = ChestUtil.FindChestWithRoom(V.Center, V.Radius, V.Pack, pred, V.transform.position);
+                m_storeChest = ChestUtil.FindChestWithRoom(V.Center, V.Radius, V.Pack, pred, V.transform.position, StoreIn);
                 if (m_storeChest == null)
                 {
                     VLog.Job(V, "store", "no chest with room inside the settlement");
@@ -159,11 +233,15 @@ namespace Villagers
             {
                 int stored = ChestUtil.Deposit(m_storeChest, V.Pack, pred);
                 VLog.Job(V, "store", $"stored {stored} items in a chest");
+                if (stored > 0) Progress();
                 m_storeChest = null;
                 if (!V.HasItems(pred)) m_storing = false;
             }
             return true;
         }
+
+        /// <summary>Building roles whose chests this job stores in first (then the Storehouse, then any usable chest).</summary>
+        protected virtual RoleSign.Role[] StoreIn => new[] { RoleSign.Role.Storehouse };
 
         // ---------- shared tool work (chopping and mining) ----------
 
@@ -178,8 +256,22 @@ namespace Villagers
             Vector3 p = m_targetCollider ? m_targetCollider.ClosestPointOnBounds(V.transform.position) : m_target.transform.position;
             Go g = GoTo(m_target, p, V.Reach(), dt);
             if (g == Go.GaveUp) { m_target = null; return; }
-            if (g == Go.Arrived) V.SwingAt(p);
+            if (g == Go.Arrived)
+            {
+                V.SwingAt(p);
+                Claims.Claim(V, m_target);
+                // A target with saved health counts as progress only when the health goes down;
+                // one without (some rocks keep it per piece) counts every swing.
+                ZNetView nv = m_target ? m_target.GetComponentInParent<ZNetView>() : null;
+                float health = nv != null && nv.IsValid() ? nv.GetZDO().GetFloat("health", -12345f) : -12345f;
+                if (health == -12345f || health < m_lastHealth || m_lastHealthOf != m_target) Progress();
+                m_lastHealth = health;
+                m_lastHealthOf = m_target;
+            }
         }
+
+        private float m_lastHealth;
+        private Component m_lastHealthOf;
 
         /// <summary>
         /// Keeps the current target while stillOk says so; otherwise runs scan right away.
@@ -187,23 +279,32 @@ namespace Villagers
         /// </summary>
         protected bool KeepOrFindTarget(Func<Component, bool> stillOk, Func<Component> scan)
         {
-            if (m_target != null && m_target && !IsIgnored(m_target) && stillOk(m_target)) return true;
+            if (m_target != null && m_target && !IsIgnored(m_target) && stillOk(m_target) && !LostClaim(m_target)) return true;
+            if (m_target != null) Claims.Release(V);
             m_target = null;
             m_targetCollider = null;
-            if (Time.time < m_targetScan) return false;
+            if (Time.time < m_targetScan || !TakeSearch()) return false;
             m_scanCollider = null;
             m_target = scan();
             m_targetCollider = m_target != null ? m_scanCollider : null;
             if (m_target == null) m_targetScan = Time.time + 3f;
+            else { Claims.Claim(V, m_target); Progress(); }
             return m_target != null;
         }
 
         private Collider m_scanCollider;
 
+        /// <summary>
+        /// Two villagers run on different PCs can claim the same target in the same moment.
+        /// Then the one with the lower id keeps it and the other looks for another.
+        /// </summary>
+        private bool LostClaim(Component target) => Claims.TakenByOther(V, target) && Claims.OtherWins(V, target);
+
         /// <summary>Nearest matching T in the settlement; remembers its collider for KeepOrFindTarget.</summary>
-        protected Component Nearest<T>(Func<T, bool> ok) where T : Component
+        /// <summary>cached: reuse the settlement's 10 s scan (fine for standing trees and rocks, not for things that just appeared).</summary>
+        protected Component Nearest<T>(Func<T, bool> ok, bool cached = true) where T : Component
         {
-            T found = Scan.Nearest(V.Center, V.Radius, V.transform.position, (T c) => !IsIgnored(c) && ok(c), out Collider col);
+            T found = Scan.Nearest(V.Center, V.Radius, V.transform.position, (T c) => Free(c) && ok(c), out Collider col, cached);
             if (found != null) m_scanCollider = col;
             return found;
         }
@@ -228,7 +329,7 @@ namespace Villagers
             if (g == Go.GaveUp) { m_fetchFrom = null; return false; }
             if (g == Go.Arrived)
             {
-                ChestUtil.Take(m_fetchFrom, V.Pack, it => it.m_shared.m_name == sharedName, amount);
+                if (ChestUtil.Take(m_fetchFrom, V.Pack, it => it.m_shared.m_name == sharedName, amount) > 0) Progress();
                 m_fetchFrom = null;
                 return V.Pack.CountItems(sharedName) > 0;
             }
@@ -259,7 +360,7 @@ namespace Villagers
             if (m_spot == null || !m_spot.Marker)
             {
                 m_spot = null;
-                if (Time.time < m_spotScan) return false;
+                if (Time.time < m_spotScan || !TakeSearch()) return false;
                 m_spotScan = Time.time + 5f;
                 m_spot = FindSpot(kind);
                 if (m_spot == null) return false;
@@ -303,6 +404,7 @@ namespace Villagers
             {
                 PlantTable.Place(info, pos, Quaternion.Euler(0f, UnityEngine.Random.Range(0f, 360f), 0f), V.OwnerId);
                 V.Pack.RemoveItem(info.SeedShared, 1);
+                Progress();
             }
             m_spot = null;
             return true;

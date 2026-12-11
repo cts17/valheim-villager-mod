@@ -41,13 +41,13 @@ namespace Villagers
                 {
                     m_planAt = Time.time + 4f;
                     m_task = Plan();
+                    if (m_task != null) { Claims.Claim(V, m_task.Station); Progress(); }
                 }
             }
             if (m_task == null)
             {
                 if (HandleStore(dt, IsOutput, true)) return;
-                V.SetStatus("everything is fed");
-                V.IdleNearHome(dt);
+                NothingToStoke(dt);
                 return;
             }
 
@@ -55,6 +55,9 @@ namespace Villagers
             if (carried <= 0) { Fetch(dt); return; }
             Deliver(dt, carried);
         }
+
+        /// <summary>Every smelter is fed. The Blacksmith (phase 5) does its smithing here.</summary>
+        protected virtual void NothingToStoke(float dt) => Idle("everything is fed", dt);
 
         private void Fetch(float dt)
         {
@@ -68,7 +71,7 @@ namespace Villagers
             if (g == Go.GaveUp) { m_fetchChest = null; m_task = null; return; }
             if (g == Go.Arrived)
             {
-                ChestUtil.Take(m_fetchChest, V.Pack, it => it.m_shared.m_name == m_task.SharedName, m_task.Amount);
+                if (ChestUtil.Take(m_fetchChest, V.Pack, it => it.m_shared.m_name == m_task.SharedName, m_task.Amount) > 0) Progress();
                 m_fetchChest = null;
                 if (V.Pack.CountItems(m_task.SharedName) <= 0) m_task = null;
             }
@@ -91,6 +94,20 @@ namespace Villagers
             }
             if (m_task.Station is Smelter s && s.m_emptyOreSwitch != null) nview.InvokeRPC("RPC_EmptyProcessed");
             m_task = null;
+            Progress();
+            Claims.Release(V);
+        }
+
+        protected override bool Busy => m_task != null;
+        protected override string BusyWith => m_task != null && m_task.Station ? m_task.Station.name : "a station";
+        protected override RoleSign.Role[] StoreIn => new[] { RoleSign.Role.Blacksmith, RoleSign.Role.Storehouse };
+
+        protected override void Abandon()
+        {
+            if (m_task != null && m_task.Station) Ignore(m_task.Station, 120f);
+            m_task = null;
+            m_fetchChest = null;
+            base.Abandon();
         }
 
         private static string StationName(Component c)
@@ -122,6 +139,7 @@ namespace Villagers
 
             foreach (Smelter s in smelters.OrderBy(x => Vector3.Distance(V.transform.position, x.transform.position)))
             {
+                if (!Free(s)) continue;
                 if (s.m_fuelItem != null && s.m_maxFuel > 0)
                 {
                     int need = Mathf.FloorToInt(s.m_maxFuel - s.GetFuel());
@@ -146,7 +164,7 @@ namespace Villagers
             {
                 foreach (Fireplace f in fires.OrderBy(x => Vector3.Distance(V.transform.position, x.transform.position)))
                 {
-                    if (f.m_fuelItem == null) continue;
+                    if (f.m_fuelItem == null || !Free(f)) continue;
                     float fuel = f.m_nview.GetZDO().GetFloat(ZDOVars.s_fuel, 0f);
                     int need = Mathf.FloorToInt(f.m_maxFuel - fuel);
                     string name = f.m_fuelItem.m_itemData.m_shared.m_name;

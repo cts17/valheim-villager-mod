@@ -1,0 +1,426 @@
+using System.Collections.Generic;
+using System.Linq;
+using HarmonyLib;
+using UnityEngine;
+
+namespace Villagers
+{
+    /// <summary>
+    /// Phase 4: homes. Every working villager gets a bed of its own in a House (guards prefer a Guardhouse),
+    /// paired with the nearest free chest in the same building. The bed and chest are saved on the villager, so they
+    /// stay its own until you move it or the bed is gone. Beds a player has claimed are never given to a villager.
+    ///
+    /// Whoever runs the villager hands out the bed. If two villagers ever hold the same bed (two games gave it out at
+    /// once), the one moved there most recently keeps it, and the other looks for a new one.
+    ///
+    /// "Move to": look at your villager and press the move key, then press E on a bed in a House.
+    /// </summary>
+    internal static class Houses
+    {
+        public const string K_Bed = "vlg_bed";
+        public const string K_Chest = "vlg_hchest";
+        private const string K_BedAt = "vlg_bedat"; // when the bed was given (ticks), to settle two villagers holding one bed
+
+        // ---------- lookups ----------
+
+        public static ZDOID IdOf(Component c)
+        {
+            ZNetView nv = c ? c.GetComponentInParent<ZNetView>() : null;
+            return nv != null && nv.GetZDO() != null ? nv.GetZDO().m_uid : ZDOID.None;
+        }
+
+        private static T Find<T>(ZDOID id) where T : Component
+        {
+            if (id.IsNone() || ZNetScene.instance == null) return null;
+            GameObject go = ZNetScene.instance.FindInstance(id);
+            return go ? go.GetComponentInChildren<T>() : null;
+        }
+
+        public static ZDOID BedId(Villager v) => v.IsValid ? ZdoLinks.Get(v.Zdo, K_Bed) : ZDOID.None;
+        public static ZDOID ChestId(Villager v) => v.IsValid ? ZdoLinks.Get(v.Zdo, K_Chest) : ZDOID.None;
+        public static Bed BedOf(Villager v) => Find<Bed>(BedId(v));
+        public static Container ChestOf(Villager v)
+        {
+            Container c = Find<Container>(ChestId(v));
+            return c != null && ChestUtil.IsUsableChest(c) ? c : null;
+        }
+
+        public static Villager OwnerOfBed(ZDOID bed)
+        {
+            if (bed.IsNone()) return null;
+            Villager best = null;
+            foreach (Villager v in Villager.Instances)
+            {
+                if (!v || !v.IsValid || BedId(v) != bed) continue;
+                if (best == null || Wins(v, best)) best = v;
+            }
+            return best;
+        }
+
+        public static Villager OwnerOfChest(ZDOID chest)
+        {
+            if (chest.IsNone()) return null;
+            return Villager.Instances.FirstOrDefault(v => v && v.IsValid && ChestId(v) == chest);
+        }
+
+        /// <summary>a keeps the bed over b: moved there more recently, or the lower id when given at the same moment.</summary>
+        private static bool Wins(Villager a, Villager b)
+        {
+            long ta = a.Zdo.GetLong(K_BedAt, 0L), tb = b.Zdo.GetLong(K_BedAt, 0L);
+            if (ta != tb) return ta > tb;
+            ZDOID ia = a.Zdo.m_uid, ib = b.Zdo.m_uid;
+            return ia.UserID != ib.UserID ? ia.UserID < ib.UserID : ia.ID < ib.ID;
+        }
+
+        private static long Now() => ZNet.instance != null ? ZNet.instance.GetTime().Ticks : System.DateTime.UtcNow.Ticks;
+
+        public static bool IsHomeRole(RoleSign.Role r) => r == RoleSign.Role.House || r == RoleSign.Role.Guardhouse;
+
+        /// <summary>The House or Guardhouse sign whose building holds this point, or null.</summary>
+        public static RoleSign HomeBuildingAt(Vector3 pos)
+        {
+            RoleSign s = RoleSign.Owning(pos);
+            return s != null && IsHomeRole(s.CurrentRole) ? s : null;
+        }
+
+        private static bool PlayerOwned(Bed b)
+        {
+            try { return b.GetOwner() != 0L; }
+            catch { return false; }
+        }
+
+        /// <summary>A bed villagers may sleep in: in a House or Guardhouse, and not claimed by a player.</summary>
+        public static bool IsVillagerBed(Bed b) => b != null && HomeBuildingAt(b.transform.position) != null && !PlayerOwned(b);
+
+        // ---------- keeping each villager housed (runs on whoever runs the villager) ----------
+
+        /// <summary>Checks the villager's bed and chest, and finds new ones when they're gone. Every 10 s or so.</summary>
+        public static void Tick(Villager v)
+        {
+            if (!v.IsRunHere || v.CurrentMode != Villager.Mode.Work || !VillagerConfig.Houses.Value) return;
+
+            ZDOID bedId = BedId(v);
+            Bed bed = BedOf(v);
+            if (!bedId.IsNone())
+            {
+                // Only judge a bed that is loaded. An unloaded one may simply be out of range;
+                // gone from the world while the villager is at its settlement means it was broken.
+                if (bed != null)
+                {
+                    Villager holder = OwnerOfBed(bedId);
+                    bool lost = !IsVillagerBed(bed) || (holder != null && holder != v);
+                    if (lost)
+                    {
+                        VLog.Job(v, "house", "lost my bed (moved, taken by a player, or no longer in a House)");
+                        ClearHome(v);
+                        bed = null;
+                        bedId = ZDOID.None;
+                    }
+                }
+                else if (ZDOMan.instance != null && Vector3.Distance(v.transform.position, v.Center) < v.Radius && ZDOMan.instance.GetZDO(bedId) == null)
+                {
+                    VLog.Job(v, "house", "my bed is gone");
+                    ClearHome(v);
+                    bedId = ZDOID.None;
+                }
+            }
+
+            if (bedId.IsNone())
+            {
+                Bed free = FindFreeBed(v);
+                if (free != null) SetHome(v, free, false);
+                return;
+            }
+
+            if (bed != null && ChestOf(v) == null) PairChest(v, bed);
+        }
+
+        public static Bed FindFreeBed(Villager v)
+        {
+            Settlement s = Settlement.For(v.Center, v.Radius);
+            bool guard = v.Job == Villager.JobType.Guard;
+            return s.PiecesWith<Bed>()
+                .Where(b => b != null && IsVillagerBed(b) && OwnerOfBed(IdOf(b)) == null)
+                .OrderBy(b =>
+                {
+                    RoleSign home = HomeBuildingAt(b.transform.position);
+                    bool guardhouse = home != null && home.CurrentRole == RoleSign.Role.Guardhouse;
+                    return guard == guardhouse ? 0 : 1; // guards to the Guardhouse, everyone else to a House
+                })
+                .ThenBy(b => Vector3.Distance(b.transform.position, v.transform.position))
+                .FirstOrDefault();
+        }
+
+        public static void SetHome(Villager v, Bed bed, bool moved)
+        {
+            if (!v.IsRunHere) return;
+            ZdoLinks.Set(v.Zdo, K_Bed, IdOf(bed));
+            ZdoLinks.Clear(v.Zdo, K_Chest);
+            v.Zdo.Set(K_BedAt, Now());
+            RoleSign home = HomeBuildingAt(bed.transform.position);
+            VLog.Job(v, "house", $"{(moved ? "moved to" : "was given")} a bed in {Describe(home)}");
+            PairChest(v, bed);
+        }
+
+        public static void ClearHome(Villager v)
+        {
+            if (!v.IsRunHere) return;
+            ZdoLinks.Clear(v.Zdo, K_Bed);
+            ZdoLinks.Clear(v.Zdo, K_Chest);
+        }
+
+        /// <summary>The nearest chest in the bed's building that no other villager has.</summary>
+        private static void PairChest(Villager v, Bed bed)
+        {
+            RoleSign home = HomeBuildingAt(bed.transform.position);
+            if (home == null) return;
+            Settlement s = Settlement.For(v.Center, v.Radius);
+            Container chest = s.AllChests
+                .Where(c => c != null && ChestUtil.IsUsableChest(c) && RoleSign.Owning(c.transform.position) == home)
+                .Where(c => { Villager o = OwnerOfChest(IdOf(c)); return o == null || o == v; })
+                .OrderBy(c => Vector3.Distance(c.transform.position, bed.transform.position))
+                .FirstOrDefault();
+            if (chest == null) return;
+            ZdoLinks.Set(v.Zdo, K_Chest, IdOf(chest));
+        }
+
+        public static string Describe(RoleSign home)
+        {
+            if (home == null) return "a house";
+            string role = home.CurrentRole == RoleSign.Role.Guardhouse ? "the Guardhouse" : "a House";
+            return home.BuildingName.Length > 0 ? $"{role} \"{home.BuildingName}\"" : role;
+        }
+
+        /// <summary>For the villager's hover text.</summary>
+        public static string HomeLine(Villager v)
+        {
+            if (BedId(v).IsNone()) return "<color=#ffaa55>No bed (put beds in a House)</color>";
+            Bed b = BedOf(v);
+            string where = b != null ? Describe(HomeBuildingAt(b.transform.position)) : "a house";
+            return $"Home: bed in {where}{(ChestId(v).IsNone() ? ", no chest of their own" : ", with a chest")}";
+        }
+
+        /// <summary>For a House or Guardhouse sign: who lives there and how many beds are free.</summary>
+        public static string Residents(RoleSign sign)
+        {
+            var list = new List<Piece>();
+            Piece.GetAllPiecesInRadius(sign.transform.position, sign.Reach, list);
+            var names = new List<string>();
+            int free = 0, players = 0;
+            foreach (Piece p in list)
+            {
+                if (!p) continue;
+                Bed b = p.GetComponent<Bed>();
+                if (b == null || RoleSign.Owning(b.transform.position) != sign) continue;
+                if (PlayerOwned(b)) { players++; continue; }
+                Villager o = OwnerOfBed(IdOf(b));
+                if (o != null) names.Add(o.VName); else free++;
+            }
+            string who = names.Count > 0 ? "Lives here: " + string.Join(", ", names) : "Nobody lives here yet";
+            string beds = free == 1 ? "1 free bed" : $"{free} free beds";
+            string pl = players > 0 ? $", {players} bed{(players == 1 ? "" : "s")} claimed by players" : "";
+            return $"{who}\n{beds}{pl}";
+        }
+
+        // ---------- the villager's own chest ----------
+
+        private static bool IsArmor(ItemDrop.ItemData it)
+        {
+            var t = it.m_shared.m_itemType;
+            return t == ItemDrop.ItemData.ItemType.Helmet || t == ItemDrop.ItemData.ItemType.Chest || t == ItemDrop.ItemData.ItemType.Legs
+                || t == ItemDrop.ItemData.ItemType.Shoulder || t == ItemDrop.ItemData.ItemType.Shield;
+        }
+
+        /// <summary>
+        /// At bedtime, by its bed: spare armor and shields (not worn) go into its chest, food beyond what it carries goes in too,
+        /// and it tops its food back up from the chest. Its worn gear, tools and weapons stay in the pack.
+        /// </summary>
+        public static void TidyAtHome(Villager v)
+        {
+            Container chest = ChestOf(v);
+            if (chest == null || !v.PackReady || Vector3.Distance(chest.transform.position, v.transform.position) > 6f) return;
+            Inventory pack = v.Pack;
+            int keep = VillagerConfig.FoodCarried.Value;
+
+            int stored = ChestUtil.Deposit(chest, pack, it => !it.m_equipped && IsArmor(it));
+
+            int food = pack.GetAllItems().Where(ItemUtil.IsFood).Sum(it => it.m_stack);
+            if (food > keep)
+            {
+                int extra = food - keep;
+                // The food it has least of goes first, so it keeps its best few kinds.
+                foreach (ItemDrop.ItemData it in pack.GetAllItems().Where(ItemUtil.IsFood).OrderBy(i => i.m_shared.m_food).ToList())
+                {
+                    if (extra <= 0) break;
+                    int n = Mathf.Min(extra, it.m_stack);
+                    ItemDrop.ItemData copy = it.Clone();
+                    copy.m_stack = n;
+                    if (!chest.GetInventory().CanAddItem(copy) || !chest.GetInventory().AddItem(copy)) continue;
+                    pack.RemoveItem(it, n);
+                    extra -= n;
+                    stored += n;
+                }
+            }
+            else if (food < keep)
+            {
+                ChestUtil.Take(chest, pack, ItemUtil.IsFood, keep - food);
+            }
+            if (stored > 0) VLog.Job(v, "house", $"put {stored} things away in my chest");
+        }
+
+        // ---------- Move to ----------
+
+        private static Villager s_moving;
+        private static float s_movingUntil;
+
+        public static Villager Moving => s_moving != null && Time.time < s_movingUntil ? s_moving : null;
+        public static void ClearMoving() => s_moving = null;
+
+        /// <summary>The move key on your villager: the next E on a bed in a House gives it that bed.</summary>
+        public static void StartMove(Player p, Villager v)
+        {
+            if (!v.IsMine(p) || v.CurrentMode == Villager.Mode.Wild) return;
+            s_moving = v;
+            s_movingUntil = Time.time + 30f;
+            p.Message(MessageHud.MessageType.Center, v.Job == Villager.JobType.Trader
+                ? $"Press E on a chair in the Market for {v.VName}'s seat, or on a bed in a House"
+                : $"Press E on a bed in a House to give it to {v.VName}");
+        }
+
+        /// <summary>Called from the bed's Interact. True when the press was used for Move to.</summary>
+        public static bool TryMoveHere(Bed bed, Humanoid who)
+        {
+            Villager v = Moving;
+            if (v == null || !(who is Player p) || p != Player.m_localPlayer) return false;
+            s_moving = null;
+            if (!v || !v.IsValid) return true;
+            if (HomeBuildingAt(bed.transform.position) == null)
+            {
+                p.Message(MessageHud.MessageType.Center, "That bed isn't in a House. Hang a building sign set to House in that room.");
+                return true;
+            }
+            if (PlayerOwned(bed))
+            {
+                p.Message(MessageHud.MessageType.Center, "A player has claimed that bed");
+                return true;
+            }
+            ZDOID id = IdOf(bed);
+            v.RequestBed(id);
+            Villager old = OwnerOfBed(id);
+            string note = old != null && old != v ? $" ({old.VName} will find another bed)" : "";
+            p.Message(MessageHud.MessageType.Center, $"{v.VName} now sleeps here{note}");
+            return true;
+        }
+    }
+
+    /// <summary>Phase 5: the trader's seat. K on your trader, then E on a chair in the Market.</summary>
+    internal static class Seats
+    {
+        public static Chair SeatOf(Villager v)
+        {
+            if (!v.IsValid) return null;
+            ZDOID id = ZdoLinks.Get(v.Zdo, Villager.K_Seat);
+            if (id.IsNone() || ZNetScene.instance == null) return null;
+            GameObject go = ZNetScene.instance.FindInstance(id);
+            return go ? go.GetComponentInChildren<Chair>() : null;
+        }
+
+        public static bool InMarket(Component c)
+        {
+            RoleSign s = RoleSign.Owning(c.transform.position);
+            return s != null && s.CurrentRole == RoleSign.Role.Market;
+        }
+
+        public static Villager OwnerOf(Chair c)
+        {
+            ZDOID id = Houses.IdOf(c);
+            if (id.IsNone()) return null;
+            return Villager.Instances.FirstOrDefault(v => v && v.IsValid && v.Job == Villager.JobType.Trader && ZdoLinks.Get(v.Zdo, Villager.K_Seat) == id);
+        }
+
+        /// <summary>From the chair's Interact. True when the press set a seat.</summary>
+        public static bool TrySeatHere(Chair chair, Humanoid who)
+        {
+            Villager v = Houses.Moving;
+            if (v == null || !(who is Player p) || p != Player.m_localPlayer) return false;
+            Houses.ClearMoving();
+            if (!v || !v.IsValid) return true;
+            if (v.Job != Villager.JobType.Trader)
+            {
+                p.Message(MessageHud.MessageType.Center, $"Only a trader takes a seat. {v.VName} is a {Villager.JobName(v.Job)}.");
+                return true;
+            }
+            if (!InMarket(chair))
+            {
+                p.Message(MessageHud.MessageType.Center, "That chair isn't in the Market. Hang a building sign set to Market next to it.");
+                return true;
+            }
+            v.RequestSeat(Houses.IdOf(chair));
+            p.Message(MessageHud.MessageType.Center, $"{v.VName} will trade from this seat from morning to dusk");
+            return true;
+        }
+    }
+
+    [HarmonyPatch(typeof(Chair), nameof(Chair.Interact))]
+    internal static class Chair_Interact_Patch
+    {
+        private static bool Prefix(Chair __instance, Humanoid __0, bool __1, ref bool __result)
+        {
+            if (__1 || Houses.Moving == null) return true;
+            if (!Seats.TrySeatHere(__instance, __0)) return true;
+            __result = true;
+            return false;
+        }
+    }
+
+    [HarmonyPatch(typeof(Chair), nameof(Chair.GetHoverText))]
+    internal static class Chair_GetHoverText_Patch
+    {
+        private static void Postfix(Chair __instance, ref string __result)
+        {
+            Villager o = Seats.OwnerOf(__instance);
+            if (o != null) __result += $"\n<color=#bbbbbb>{o.VName}'s trading seat</color>";
+            Villager moving = Houses.Moving;
+            if (moving != null && moving.Job == Villager.JobType.Trader && Seats.InMarket(__instance))
+                __result += $"\n[<color=yellow><b>{Localization.instance.Localize("$KEY_Use")}</b></color>] Make this {moving.VName}'s seat";
+        }
+    }
+
+    [HarmonyPatch(typeof(Bed), nameof(Bed.Interact))]
+    internal static class Bed_Interact_Patch
+    {
+        // Arguments by position, so a renamed parameter in a game update can't break the patch.
+        private static bool Prefix(Bed __instance, Humanoid __0, bool __1, ref bool __result)
+        {
+            if (__1 || Houses.Moving == null) return true;
+            if (!Houses.TryMoveHere(__instance, __0)) return true;
+            __result = true;
+            return false;
+        }
+    }
+
+    [HarmonyPatch(typeof(Bed), nameof(Bed.GetHoverText))]
+    internal static class Bed_GetHoverText_Patch
+    {
+        private static void Postfix(Bed __instance, ref string __result)
+        {
+            if (!VillagerConfig.Houses.Value || Houses.HomeBuildingAt(__instance.transform.position) == null) return;
+            Villager o = Houses.OwnerOfBed(Houses.IdOf(__instance));
+            string line = o != null ? $"\n<color=#bbbbbb>{o.VName}'s bed</color>" : "\n<color=#bbbbbb>Free villager bed</color>";
+            Villager moving = Houses.Moving;
+            if (moving != null) line += $"\n[<color=yellow><b>{Localization.instance.Localize("$KEY_Use")}</b></color>] Give this bed to {moving.VName}";
+            __result += line;
+        }
+    }
+
+    [HarmonyPatch(typeof(Container), nameof(Container.GetHoverText))]
+    internal static class Container_GetHoverText_Patch
+    {
+        private static void Postfix(Container __instance, ref string __result)
+        {
+            if (!VillagerConfig.Houses.Value) return;
+            Villager o = Houses.OwnerOfChest(Houses.IdOf(__instance));
+            if (o != null) __result += $"\n<color=#bbbbbb>{o.VName}'s chest</color>";
+        }
+    }
+}
