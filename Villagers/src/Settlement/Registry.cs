@@ -99,6 +99,12 @@ namespace Villagers
 
         public bool HasSigns => Signs.Count > 0;
 
+        /// <summary>
+        /// True once the settlement has a sign for a work or storage building (anything but a House or Guardhouse).
+        /// Only then do chests have to be inside a signed building; a House sign alone leaves every other chest usable.
+        /// </summary>
+        public bool HasWorkSigns => Signs.Any(s => s && !Houses.IsHomeRole(s.CurrentRole));
+
         public bool HasRole(RoleSign.Role role) => Signs.Any(s => s && s.CurrentRole == role);
 
         /// <summary>The sign whose building holds this point, or null.</summary>
@@ -106,18 +112,21 @@ namespace Villagers
 
         /// <summary>
         /// Chests villagers may use. With no role signs in the settlement, every usable chest counts (as before).
-        /// With signs, only chests inside a signed building count, and never a House's.
+        /// A chest in a House never counts (those are homes). Once there are signs for work or storage buildings,
+        /// only chests inside a signed building count. (0.7.1: a House sign alone used to switch every other chest off.)
         /// </summary>
         public List<Container> Chests()
         {
             var list = new List<Container>();
+            bool workSigns = HasWorkSigns;
             foreach (Container c in AllChests)
             {
                 if (!ChestUtil.IsUsableChest(c)) continue;
                 if (HasSigns)
                 {
                     RoleSign b = BuildingAt(c.transform.position);
-                    if (b == null || b.CurrentRole == RoleSign.Role.House) continue;
+                    if (b != null && b.CurrentRole == RoleSign.Role.House) continue;
+                    if (b == null && workSigns) continue;
                 }
                 // A chest that is a villager's own (phase 4) is theirs, not the settlement's.
                 if (VillagerConfig.Houses.Value && Houses.OwnerOfChest(Houses.IdOf(c)) != null) continue;

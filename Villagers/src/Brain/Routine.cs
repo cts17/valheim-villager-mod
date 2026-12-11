@@ -9,7 +9,7 @@ namespace Villagers
     /// <summary>
     /// Phase 4: the daily routine. Workers stop at dusk, eat, spend a little time at the Tavern, and go to bed.
     /// They get up at dawn and go back to work. Outdoor workers shelter indoors in heavy rain.
-    /// Guards keep their post (the orders layer runs them). Meals themselves come from the needs layer: a villager with
+    /// Guards keep their post (the orders layer runs them), unless they work a day or night shift (phase 6). Meals themselves come from the needs layer: a villager with
     /// an empty food slot and nothing to eat goes to its own chest, then the Tavern, then any settlement chest.
     /// </summary>
     internal static class Routine
@@ -78,9 +78,12 @@ namespace Villagers
         }
 
         /// <summary>A free chair in the Tavern, else the Tavern sign.</summary>
-        public static Vector3? TavernSpot(Villager v, out string what)
+        public static Vector3? TavernSpot(Villager v, out string what) => TavernSpot(v, out what, out _);
+
+        public static Vector3? TavernSpot(Villager v, out string what, out Chair seat)
         {
             what = "";
+            seat = null;
             Settlement s = Settlement.For(v.Center, v.Radius);
             RoleSign tavern = s.Signs.Where(x => x && x.IsValid && x.CurrentRole == RoleSign.Role.Tavern)
                 .OrderBy(x => Vector3.Distance(x.transform.position, v.transform.position)).FirstOrDefault();
@@ -89,10 +92,17 @@ namespace Villagers
             List<Chair> chairs = s.PiecesWith<Chair>().Where(c => c && RoleSign.Owning(c.transform.position) == tavern).ToList();
             if (chairs.Count > 0)
             {
-                // Spread villagers over the chairs, each keeping the same one.
-                Chair chair = chairs[(int)(v.Zdo.m_uid.ID % (uint)chairs.Count)];
-                what = "chair";
-                return chair.transform.position;
+                // Spread villagers over the chairs, each starting from the same one; a chair someone already sits on
+                // (another villager, or a trader's own seat) is skipped (0.7.1).
+                int start = (int)(v.Zdo.m_uid.ID % (uint)chairs.Count);
+                for (int i = 0; i < chairs.Count; i++)
+                {
+                    Chair chair = chairs[(start + i) % chairs.Count];
+                    if (Pose.Taken(chair, v) || Seats.OwnerOf(chair) != null) continue;
+                    what = "chair";
+                    seat = chair;
+                    return chair.transform.position;
+                }
             }
             what = "sign";
             return tavern.transform.position;
@@ -115,7 +125,25 @@ namespace Villagers
         public override bool Wants()
         {
             m_doing = Doing.None;
-            if (V.CurrentMode != Villager.Mode.Work || V.Job == Villager.JobType.Guard) return false;
+            if (V.CurrentMode != Villager.Mode.Work) return false;
+            if (V.Job == Villager.JobType.Guard)
+            {
+                // Phase 6: guard shifts. All day = always on duty (as before); day = the usual evening and night;
+                // night = sleeps through the working day and is on duty from the evening to dawn.
+                Patrol.Shift shift = Patrol.ShiftOf(V);
+                Routine.Phase phase = Routine.PhaseOf(V);
+                if (shift == Patrol.Shift.Day)
+                {
+                    if (phase == Routine.Phase.Sleep) { m_doing = Doing.Sleep; return true; }
+                    if (phase == Routine.Phase.Evening) { m_doing = Doing.Evening; return true; }
+                }
+                else if (shift == Patrol.Shift.Night && Routine.Enabled && phase == Routine.Phase.Work)
+                {
+                    m_doing = Doing.Sleep;
+                    return true;
+                }
+                return false;
+            }
             switch (Routine.PhaseOf(V))
             {
                 case Routine.Phase.Sleep: m_doing = Doing.Sleep; return true;
@@ -154,37 +182,43 @@ namespace Villagers
             Bed bed = Houses.BedOf(V);
             Vector3 where = bed != null ? bed.transform.position : V.Center;
             float reach = bed != null ? 1.6f : 5f;
-            if (Vector3.Distance(V.transform.position, where) > reach + 0.5f)
+            if (!(bed != null && V.m_pose.On == bed) && Vector3.Distance(V.transform.position, where) > reach + 0.5f)
             {
+                if (V.m_pose.Active) V.m_pose.Release(true);
                 Say(bed != null ? "going to bed" : "no bed, going home to rest", "bed");
                 V.MoveTo(where, reach, dt);
                 return;
             }
             V.StopMoving();
-            if (bed != null) V.m_ai.LookAt(bed.transform.position);
             if (!m_tidied) { m_tidied = true; Houses.TidyAtHome(V); }
+            // 0.7.1: lie down in the bed (they used to stand beside it).
+            bool lying = bed != null && V.m_pose.HoldBed(bed);
+            if (bed != null && !lying) V.m_ai.LookAt(bed.transform.position);
             m_asleepFor += dt;
-            Say(bed != null ? "asleep" : "resting (no bed of their own)", "asleep");
+            Say(lying ? "asleep in bed" : bed != null ? "resting by the bed" : "resting (no bed of their own)", "asleep");
         }
 
         private void Evening(float dt)
         {
-            Vector3? spot = Routine.TavernSpot(V, out string what);
+            Vector3? spot = Routine.TavernSpot(V, out string what, out Chair seat);
             if (spot == null)
             {
                 Say("evening: done for the day", "evening");
                 V.IdleNearHome(dt);
                 return;
             }
-            if (Vector3.Distance(V.transform.position, spot.Value) > 2.5f)
+            if ((seat == null || V.m_pose.On != seat) && Vector3.Distance(V.transform.position, spot.Value) > 2.5f)
             {
+                if (V.m_pose.Active) V.m_pose.Release(true);
                 Say("evening: going to the tavern", "evening");
                 V.MoveTo(spot.Value, 1.8f, dt);
                 return;
             }
             V.StopMoving();
-            V.m_ai.LookAt(spot.Value);
-            Say(what == "chair" ? "evening: sitting at the tavern" : "evening: at the tavern", "tavern");
+            // 0.7.1: sit on the chair instead of standing next to it.
+            bool sitting = seat != null && V.m_pose.HoldChair(seat);
+            if (!sitting) V.m_ai.LookAt(spot.Value);
+            Say(sitting ? "evening: sitting at the tavern" : "evening: at the tavern", "tavern");
         }
 
         private void Shelter(float dt)
@@ -203,6 +237,7 @@ namespace Villagers
 
         public override void Leave()
         {
+            V.m_pose.Release(true);
             V.StopMoving();
             if (m_asleepFor >= VillagerConfig.RestedAfterSleep.Value) V.m_food.MakeRested();
             m_asleepFor = 0f;

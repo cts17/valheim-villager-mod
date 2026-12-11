@@ -115,6 +115,55 @@ namespace Villagers
         public static ConfigEntry<int> TrophyPrice;
 
         // Keys (local, not synced)
+        // 13 - Combat (phase 6)
+        public static ConfigEntry<bool> SmartCombat;
+        public static ConfigEntry<int> CombatDecisionsPerFrame;
+        public static ConfigEntry<float> FollowerEngageRange;
+        public static ConfigEntry<float> CorneredRange;
+        public static ConfigEntry<float> RangedDistance;
+        public static ConfigEntry<float> BlockChance;
+        public static ConfigEntry<float> EitrRegen;
+        public static ConfigEntry<float> HealerHelpsBelow;
+        public static ConfigEntry<float> SupportStaffSeconds;
+        public static ConfigEntry<bool> FocusFire;
+        public static ConfigEntry<bool> KnockOut;
+        public static ConfigEntry<float> DownSeconds;
+        public static ConfigEntry<float> ReviveHealth;
+        public static ConfigEntry<bool> Formations;
+        public static ConfigEntry<bool> RaidAlarm;
+        public static ConfigEntry<int> RaidEnemyCount;
+        public static ConfigEntry<KeyboardShortcut> RoleKey;
+
+        // 14 - Guards and patrols (phase 6)
+        public static ConfigEntry<float> GuardEngageRange;
+        public static ConfigEntry<int> MaxPatrolPoints;
+        public static ConfigEntry<float> PatrolPause;
+        public static ConfigEntry<float> PatrolLoopDistance;
+        public static ConfigEntry<bool> GuardFuelTopUp;
+        public static ConfigEntry<KeyboardShortcut> PatrolKey;
+        public static ConfigEntry<KeyboardShortcut> ShiftKey;
+
+        // 15 - While away (phase 7)
+        public static ConfigEntry<bool> CatchUp;
+        // Phase 8: settlement panel
+        public static ConfigEntry<bool> ShowSettlementPanel;
+        public static ConfigEntry<float> AlarmMinutes;
+        public static ConfigEntry<KeyboardShortcut> PanelKey;
+        // Phase 9: companion wheel
+        public static ConfigEntry<bool> CompanionWheel;
+        public static ConfigEntry<KeyboardShortcut> WheelKey;
+        public static ConfigEntry<float> WheelReach;
+        public static ConfigEntry<float> WheelAttackRange;
+        // Phase 10: route memory
+        public static ConfigEntry<bool> RouteMemory;
+        public static ConfigEntry<int> MaxRoutes;
+        public static ConfigEntry<float> MinRouteLength;
+        public static ConfigEntry<int> TroubleCount;
+        public static ConfigEntry<float> CatchUpMinDays;
+        public static ConfigEntry<float> CatchUpMaxDays;
+        public static ConfigEntry<string> CatchUpOutput;
+        public static ConfigEntry<float> CatchUpMealsPerDay;
+
         public static ConfigEntry<bool> DebugLog;
         public static ConfigEntry<KeyboardShortcut> JobKey;
         public static ConfigEntry<KeyboardShortcut> RecallKey;
@@ -272,12 +321,71 @@ namespace Villagers
                 "The trader also buys anything with a value in the game (gems, amber, necklaces...) at that value, and trophies at TrophyPrice.");
             TrophyPrice = Admin(cfg, "12 - Crafting and trade", "TrophyPrice", 10, "What the trader pays for a trophy, falling as you sell more.");
 
+            const string c13 = "13 - Combat";
+            SmartCombat = Admin(cfg, c13, "SmartCombat", true,
+                "Villagers fight like players (roles, blocking, bursts of swings) instead of with the monster AI. Off = the old way.");
+            CombatDecisionsPerFrame = Admin(cfg, c13, "CombatDecisionsPerFrame", 2, "The most combat decisions made in one frame, across all villagers.");
+            FollowerEngageRange = Admin(cfg, c13, "FollowerEngageRange", 20f, "How far from themselves following and waiting villagers go after enemies.");
+            CorneredRange = Admin(cfg, c13, "CorneredRange", 6f,
+                "Workers don't fight unless an enemy that is after them gets this close; otherwise they run for shelter.");
+            RangedDistance = Admin(cfg, c13, "RangedDistance", 12f, "How far archers and mages try to stay from their target.");
+            BlockChance = Admin(cfg, c13, "BlockChance", 0.85f, "How often a villager reacts in time to block a swing at them (0 to 1).");
+            EitrRegen = Admin(cfg, c13, "EitrRegen", 2f, "Eitr a villager gets back per second, when its food gives eitr.");
+            HealerHelpsBelow = Admin(cfg, c13, "HealerHelpsBelow", 0.5f, "Healers give a healing mead to you or a villager below this much health (0 to 1).");
+            SupportStaffSeconds = Admin(cfg, c13, "SupportStaffSeconds", 20f, "How often a healer casts a support staff (shield or summons) while friends fight.");
+            FocusFire = Admin(cfg, c13, "FocusFire", true, "When you hit something, your companions nearby go for it first.");
+            KnockOut = Admin(cfg, c13, "KnockOut", true, "Hired villagers are knocked out instead of killed, and can be helped up.");
+            DownSeconds = Admin(cfg, c13, "DownSeconds", 90f, "How long a knocked-out villager can lie there before it dies.");
+            ReviveHealth = Admin(cfg, c13, "ReviveHealth", 0.25f, "The share of their health a villager gets back when helped up.");
+            Formations = Admin(cfg, c13, "Formations", true, "Followers walk in a column on paths, a wedge in the open, and stand in a ring when you stop.");
+            RaidAlarm = Admin(cfg, c13, "RaidAlarm", true, "A raid, or a crowd of enemies in the settlement, sends workers indoors and guards to the trouble.");
+            RaidEnemyCount = Admin(cfg, c13, "RaidEnemyCount", 4, "How many enemies inside the settlement sound the raid alarm.");
+
+            const string c14 = "14 - Guards and patrols";
+            GuardEngageRange = Admin(cfg, c14, "GuardEngageRange", 25f, "How far a guard leaves its route or post to go after an enemy.");
+            MaxPatrolPoints = Admin(cfg, c14, "MaxPatrolPoints", 12, "The most lights in one patrol route.");
+            PatrolPause = Admin(cfg, c14, "PatrolPause", 3f, "Seconds a guard stops at each patrol point.");
+            PatrolLoopDistance = Admin(cfg, c14, "PatrolLoopDistance", 15f,
+                "A route whose last point is this close to its first is walked as a loop; otherwise there and back.");
+            const string c15 = "15 - While away";
+            CatchUp = Admin(cfg, c15, "CatchUp", true,
+                "When a settlement loads again after a long time with nobody near, its workers' work for that time is added to the chests.");
+            CatchUpMinDays = Admin(cfg, c15, "CatchUpMinDays", 0.25f, "The least time away (in game days) that counts.");
+            CatchUpMaxDays = Admin(cfg, c15, "CatchUpMaxDays", 3f, "The most game days of work added at once.");
+            CatchUpOutput = Admin(cfg, c15, "CatchUpOutput",
+                "Woodcutter=Wood:30; Miner=Stone:20; Gatherer=Raspberry:8; Farmer=auto:6; Cook=CookedMeat:4<RawMeat:4",
+                "What one worker adds per game day while away: Job=Item:amount, with <Input:amount for a job that uses something up. " +
+                "Farmer=auto picks the crop your chests hold most of. Stokers and Blacksmiths refill fires and lights instead.");
+            CatchUpMealsPerDay = Admin(cfg, c15, "CatchUpMealsPerDay", 2f, "Food each worker eats from the chests per game day while away.");
+            const string c16 = "16 - Settlement panel";
+            ShowSettlementPanel = cfg.Bind(c16, "SettlementPanel", true,
+                "E on the settlement banner (or the panel key inside a settlement) opens the settlement panel. Off: E lists the workers as before.");
+            AlarmMinutes = Admin(cfg, c16, "AlarmMinutes", 2f, "How long the raid alarm sounded from the panel lasts, in real minutes.");
+            const string c18 = "18 - Route memory";
+            RouteMemory = Admin(cfg, c18, "RouteMemory", true,
+                "Each settlement remembers routes its villagers walked well and reuses them, with no path search, until something blocks them.");
+            MaxRoutes = Admin(cfg, c18, "MaxRoutes", 40, "The most routes one settlement remembers (the least used go first).");
+            MinRouteLength = Admin(cfg, c18, "MinRouteLength", 12f, "Only trips at least this long (in metres) are remembered.");
+            TroubleCount = Admin(cfg, c18, "TroubleCount", 5, "A spot where villagers got stuck this many times is listed as a trouble spot.");
+            const string c17 = "17 - Companion wheel";
+            CompanionWheel = cfg.Bind(c17, "CompanionWheel", true, "Hold the wheel key for a wheel of orders for the villagers with you.");
+            WheelReach = cfg.Bind(c17, "WheelReach", 40f, "Your villagers waiting within this many metres count as with you on the wheel (followers always do).");
+            WheelAttackRange = Admin(cfg, c17, "WheelAttackRange", 40f, "How far a villager goes after a creature you pointed at with \"Attack my target\".");
+            WheelKey = cfg.Bind("5 - Keys", "WheelKey", new KeyboardShortcut(KeyCode.T),
+                "Hold for the companion wheel, point at a slice and let go. A slice with > opens more; then click. Look at a villager first for their own slices.");
+            PanelKey = cfg.Bind("5 - Keys", "PanelKey", new KeyboardShortcut(KeyCode.Y), "Opens or closes the panel of the settlement you're standing in.");
+            GuardFuelTopUp = Admin(cfg, c14, "GuardFuelTopUp", true, "Guards top up a light on their route when it is below 30% fuel.");
+
             DebugLog = cfg.Bind("7 - Debug", "DetailedLog", false, "Writes what each working villager scans for, targets and gives up on to the BepInEx log (LogOutput.log). Turn on when something doesn't work and send the log.");
 
             JobKey = cfg.Bind("5 - Keys", "JobKey", new KeyboardShortcut(KeyCode.J), "Look at your villager and press this to change their job.");
             RecallKey = cfg.Bind("5 - Keys", "RecallKey", new KeyboardShortcut(KeyCode.G), "Calls your following villagers to you.");
             Job2Key = cfg.Bind("5 - Keys", "SecondJobKey", new KeyboardShortcut(KeyCode.H), "Look at your villager and press this to change their second job (or clear it).");
             MoveKey = cfg.Bind("5 - Keys", "MoveToBedKey", new KeyboardShortcut(KeyCode.K), "Look at your villager and press this, then press E on a bed in a House to make it theirs.");
+            RoleKey = cfg.Bind("5 - Keys", "RoleKey", new KeyboardShortcut(KeyCode.U), "Look at your villager and press this to change their fighting role.");
+            PatrolKey = cfg.Bind("5 - Keys", "PatrolKey", new KeyboardShortcut(KeyCode.L),
+                "Look at your guard and press this, then E on lights in order and E on the guard to set their patrol route. Again to cancel.");
+            ShiftKey = cfg.Bind("5 - Keys", "ShiftKey", new KeyboardShortcut(KeyCode.L, KeyCode.LeftShift), "Look at your guard and press this to change their shift (all day, day, night).");
             Job3Key = cfg.Bind("5 - Keys", "ThirdJobKey", new KeyboardShortcut(KeyCode.H, KeyCode.LeftShift), "Look at your villager and press this to change their third job (or clear it).");
 
             SettingChanged();

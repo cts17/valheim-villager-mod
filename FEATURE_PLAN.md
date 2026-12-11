@@ -1,6 +1,6 @@
 # Feature plan
 
-## Version 3 (0.7.0): phases 1 to 5 of the new design
+## Version 3 (0.12.0): all 10 phases of the new design
 
 0.3.1: took the seven build fixes from the 0.2.1 build that compiled (repo cts17/valheim-villager-mod).
 
@@ -34,7 +34,69 @@
   surplus sold to other players with coins to the treasury, trader seat on a Market chair.
   Left for later: gifts across PCs, Blacksmith respecting Storehouse targets.
 
-Next: phase 6 (combat roles and the raid alarm), then phases 7 and 8 as in the design.
+- 0.7.1 (fixes after the first play of 0.7.0): gatherers fill their pack before storing, villagers lie in bed and sit on Tavern chairs
+  and the trader's seat, a House sign alone no longer switches off every other chest, winded until 75 % stamina, ZInput for the Shift check.
+
+- 0.8.0 (phase 6): own combat code past the game's AI within 60 m of a player: shared enemy list (2/s, whom each is after), at most 2 decisions
+  a frame, decisions every 0.5 to 1.5 s or at once on a hit, target death or low health, swing bursts of 1 to 3, block after 0.1 to 0.35 s with
+  about 15 % misses (parry when timed), hold back on low stamina, back off under 25 % health. Roles by gear (U): Melee, Tank (shield, pulls
+  attention), Archer (bow or crossbow and ammo, 12 m), Mage (elemental staff, eitr from food), Healer (healing meads given out, support staff).
+  Focus fire (10 s), knocked out instead of killed (90 s, helped up by a friend or E, monsters ignore them), formations (column, wedge, ring),
+  raid alarm (game raid nearby or 4+ enemies, 30 s; workers hide, guards go to the trouble), guard patrol routes through up to 12 lights
+  (L, E on lights, E on guard; curve, pause, loop or there and back, guards spread out, missing points skipped, fuel top-up, drawn with the hammer),
+  day and night shifts (Shift+L).
+  Left for later: dodging, healing villagers run on other games, tank pulls on enemies run elsewhere, a menu for roles and formations.
+
+- 0.9.0 (phase 7): catch-up while away (banner notes the time every 10 s; on loading after 0.25 day or more, up to 3 days of set output per
+  worker per day into the chests with room, inputs used for jobs that need them, fires refuelled by stokers, 2 meals a day eaten, strays brought
+  home, summary message and hover). Distance slowdown and idle reasons were already in (phases 2 and 3); far villagers also fight with the game's AI.
+  Left for later: catch-up on games that don't hold the banner, crops growing while away, trade while away.
+
+- 0.10.0 (phase 8): the settlement panel (E on the banner or Y inside): Overview with alarms, problems, sound or clear the alarm and call
+  everyone; Villagers with a row and buttons each (jobs, role, call, work or stop, bed, shift and route for guards); Stock against targets with
+  editing of the Storehouse, Tavern and Blacksmith lists; Buildings. Left for later: unloaded villagers, scrolling, icons.
+
+- 0.11.0 (phase 9): the companion wheel (hold T): follow, wait, work here, gather, attack my target (30 s, 40 m), hold back, call back,
+  formation (auto, wedge, column, ring, spread out), and for the villager you look at: mode, role, pack, healing mead, help up, stop attacking;
+  health, stamina and eitr under it. Left for later: drawn pie slices, orders to followers left far behind.
+
+- 0.12.0 (phase 10, the design's route memory): each settlement remembers routes walked well (12 m+, inside it, both ways round, up to 40),
+  reuses them with no path search, checks them for a clear line first (doors excepted) and drops them when blocked or stuck on; trouble spots
+  (stuck 5+ times in a 4 m square) listed in the panel; kept on the banner; villager_routes. Left for later: routes between settlements,
+  steering around trouble spots.
+
+All 10 phases are written; none of 0.7.1 to 0.12.0 has been compiled yet. Next is Cody's build and test of everything at once.
+
+## Next: two control screens (asked for on 2026-12-11) (built as phases 8 and 9)
+
+Both use what phases 1 to 7 already keep on each villager and building, so they need no new simulation, only screens and the requests
+behind their buttons (most requests exist already: job, mode, role, shift, bed, recall). I suggest building them next, before route memory,
+since they don't depend on it and route memory is mostly a speed-up. Both screens are Unity UI made with Jötunn's GUI helpers.
+
+### Settlement control panel (phase 8, built in 0.10.0)
+
+Opened by pressing E on the settlement banner (today that lists the workers as a message) or a key while inside the settlement.
+- **Shows:**
+  - every villager there: name, jobs, what they're doing now (the status line), health and food, role and shift, whether they're asleep,
+    knocked out, far, idle and why;
+  - stock against targets: each Storehouse target with what the chests hold, shortages first, and what the jobs make per day;
+  - buildings: each sign's building, beds taken and free, chests, stations, and what's missing (no Tavern, no free bed, a station without fire);
+  - alarms: raid alarm on, knocked-out villagers with time left, hungry workers, a missing patrol point, full chests;
+  - the treasury (Market coins), the trader's sales today and the last catch-up summary.
+- **Controls:** change a villager's first, second and third job, role and shift; call one villager to the banner; sound or clear the raid alarm
+  (send everyone indoors); edit stock targets and the Tavern and Blacksmith lists in place instead of on the signs; start setting a guard's patrol route.
+
+### Companion radial menu (phase 9, built in 0.11.0)
+
+A wheel you hold a key for (the key to be picked so it doesn't clash with the game's own; a mouse button works well), for the villagers
+following you. Release over a slice to pick it.
+- **For everyone following:** follow, wait here, go back to work, gather around me, attack what I'm looking at (focus fire on demand),
+  hold back (block and don't chase), call back (as G does), and the formation (auto, wedge, column, ring, spread out).
+- **Aimed at one companion:** their mode, role (Melee, Tank, Archer, Mage, Healer), open their pack, drink a healing mead now, help up
+  (when knocked out).
+- **Shows** around the wheel each companion's health, stamina and eitr, and who is knocked out.
+
+Route memory (the design's phase 8) became phase 10, built in 0.12.0.
 
 # Valheim villager mod: feature plan (revised 2026-12-10 after Cody's answer)
 

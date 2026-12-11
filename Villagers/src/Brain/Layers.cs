@@ -3,7 +3,7 @@ using UnityEngine;
 namespace Villagers
 {
     // The brain's layers, in the order the brain checks them (phase 2).
-    // Combat, following and waiting still use the game's own AI; phase 6 brings in player-like fighting.
+    // Phase 6: fighting, formations and patrols are the villager's own; wandering and waiting still use the game's AI.
 
     /// <summary>Safety: standing in fire, or swimming while at work. Gets out first, whatever else is going on.</summary>
     internal class SafetyLayer : BrainLayer
@@ -40,15 +40,31 @@ namespace Villagers
         }
     }
 
-    /// <summary>Combat: a threat to the villager, you or the settlement. The game's AI fights for now.</summary>
+    /// <summary>
+    /// Combat: a threat to the villager, you or the settlement. Phase 6: the villager's own combat driver fights
+    /// (roles, blocking, focus fire, the raid alarm). Past 60 m from every player, or with SmartCombat off,
+    /// the game's own AI fights as before.
+    /// </summary>
     internal class CombatLayer : BrainLayer
     {
         public CombatLayer(Villager v) : base(v) { }
         public override string Name => "combat";
 
+        private bool m_vanilla;
+
+        private bool UseDriver => VillagerConfig.SmartCombat.Value && V.CurrentMode != Villager.Mode.Wild
+                                  && Players.AnyWithin(V.transform.position, 60f);
+
         public override bool Wants()
         {
-            if (V.m_humanoid.IsDead()) return false;
+            if (V.m_humanoid.IsDead() || V.IsDown) return false;
+            if (UseDriver)
+            {
+                m_vanilla = false;
+                return V.m_combat.Think();
+            }
+            m_vanilla = true;
+            V.m_combat.Reset();
             if (V.InCombat) return true;
             // Workers look up from their work for enemies (the game's AI does this itself in other modes).
             if (V.CurrentMode == Villager.Mode.Work && V.Job != Villager.JobType.Guard)
@@ -65,12 +81,30 @@ namespace Villagers
             return false;
         }
 
-        public override bool Tick(float dt) => true;
+        public override bool Urgent() => !m_vanilla && V.m_combat.WantsThinkNow;
+
+        public override bool Tick(float dt)
+        {
+            if (m_vanilla) return true;
+            V.m_combat.SupportTick();
+            return V.m_combat.Tick(dt);
+        }
+
+        public override void Leave()
+        {
+            V.m_combat.Leave();
+            if (V.m_combat.Target == null)
+            {
+                V.m_ai.m_targetCreature = null;
+                V.m_ai.SetAlerted(false);
+            }
+        }
     }
 
     /// <summary>
-    /// Orders: follow, wait, wander (not hired) and guard use the game's AI. Any hired villager whose pack is open
-    /// or still loading stands still, so nothing is lost or moved away.
+    /// Orders: follow, wait, wander (not hired) and guard. Phase 6: followers keep a formation near you and guards with a
+    /// patrol route walk it; the rest uses the game's AI. Any hired villager whose pack is open or still loading stands
+    /// still, so nothing is lost or moved away.
     /// </summary>
     internal class OrdersLayer : BrainLayer
     {
@@ -82,6 +116,7 @@ namespace Villagers
         public override bool Wants()
         {
             if (PackWait) return true;
+            if (V.CurrentMode != Villager.Mode.Wild && Orders.GatherActive(V, out _)) return true; // phase 8: called over
             return V.CurrentMode != Villager.Mode.Work || V.Job == Villager.JobType.Guard;
         }
 
@@ -93,8 +128,25 @@ namespace Villagers
                 if (V.CurrentMode == Villager.Mode.Work) V.SetStatus(V.PackOpen ? "waiting while you look in my pack" : "waiting for my pack");
                 return false;
             }
+            // Phase 8: "come here" from the panel or the wheel, for 20 s.
+            if (V.CurrentMode != Villager.Mode.Wild && Orders.GatherActive(V, out Vector3 called))
+            {
+                if (V.MoveTo(called, 2.5f, dt))
+                {
+                    V.StopMoving();
+                    if (V.CurrentMode == Villager.Mode.Work) V.SetStatus("came when called");
+                }
+                else if (V.CurrentMode == Villager.Mode.Work) V.SetStatus("coming, I was called");
+                return false;
+            }
+            if (V.CurrentMode == Villager.Mode.Follow && Formation.Tick(V, dt)) return false;
+            if (V.CurrentMode == Villager.Mode.Work && V.Job == Villager.JobType.Guard && Patrol.HasRoute(V) && V.m_patrol.Tick(dt)) return false;
+            if (V.CurrentMode == Villager.Mode.Work && V.Job == Villager.JobType.Guard)
+                V.SetStatus(Patrol.HasRoute(V) ? "guarding (every patrol point is missing)" : "guarding the settlement");
             return true;
         }
+
+        public override void Leave() => V.StopMoving();
     }
 
     /// <summary>Needs: fetching food when it has none: its own chest first, then the Tavern, then any settlement chest.</summary>

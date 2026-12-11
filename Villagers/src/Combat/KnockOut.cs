@@ -1,0 +1,231 @@
+using System;
+using System.Collections.Generic;
+using System.Reflection;
+using HarmonyLib;
+using UnityEngine;
+
+namespace Villagers
+{
+    /// <summary>
+    /// Phase 6: knocked out instead of killed. A hit that would kill a hired villager leaves it on the ground at 1 health
+    /// instead. Monsters lose interest in it, and a friend (another of your villagers within 20 m) or you (press E) can
+    /// help it up, at a quarter of its health. Lying there too long (DownSeconds), or being hit by a creature again
+    /// once the first few seconds are over, kills it as before: tombstone, and back at the banner later.
+    /// Only the game that runs the villager decides any of this; everyone else reads it from the villager's saved data.
+    /// </summary>
+    internal static class KnockOut
+    {
+        internal const string K_DownAt = "vlg_down_at";
+        private const float Grace = 3f;
+
+        private static MethodInfo s_applyDamage;
+        private static bool s_finishing;
+        private static readonly HashSet<Character> s_down = new HashSet<Character>();
+
+        public static bool Enabled => VillagerConfig.KnockOut.Value;
+
+        public static void Patch(Harmony h)
+        {
+            try
+            {
+                foreach (MethodInfo m in AccessTools.GetDeclaredMethods(typeof(Character)))
+                    if (m.Name == "ApplyDamage" && m.GetParameters().Length > 0 && m.GetParameters()[0].ParameterType == typeof(HitData)) { s_applyDamage = m; break; }
+                if (s_applyDamage == null) Plugin.Log.LogWarning("Character.ApplyDamage not found; villagers will die instead of being knocked out");
+                else h.Patch(s_applyDamage, prefix: new HarmonyMethod(typeof(KnockOut), nameof(DamagePrefix)));
+
+                MethodInfo enemy = AccessTools.Method(typeof(BaseAI), "IsEnemy", new[] { typeof(Character), typeof(Character) });
+                if (enemy == null) Plugin.Log.LogWarning("BaseAI.IsEnemy not found; monsters may keep hitting knocked-out villagers");
+                else h.Patch(enemy, prefix: new HarmonyMethod(typeof(KnockOut), nameof(EnemyPrefix)));
+            }
+            catch (Exception e) { Plugin.Log.LogWarning($"Could not set up knock-outs: {e.Message}"); }
+        }
+
+        private static long Now => ZNet.instance != null ? ZNet.instance.GetTime().Ticks : 0L;
+
+        public static bool IsDown(Villager v) => v.IsValid && v.Zdo.GetLong(K_DownAt, 0L) != 0L;
+
+        public static float DownFor(Villager v)
+        {
+            if (!IsDown(v)) return 0f;
+            return (float)TimeSpan.FromTicks(Now - v.Zdo.GetLong(K_DownAt, 0L)).TotalSeconds;
+        }
+
+        public static float SecondsLeft(Villager v) => Mathf.Max(0f, VillagerConfig.DownSeconds.Value - DownFor(v));
+
+        /// <summary>Keeps the list that the enemy check reads up to date (on every game).</summary>
+        public static void Track(Villager v)
+        {
+            if (v.IsDown) s_down.Add(v.m_humanoid);
+            else s_down.Remove(v.m_humanoid);
+        }
+
+        public static void Forget(Villager v) { if (v.m_humanoid != null) s_down.Remove(v.m_humanoid); }
+
+        // Positional arguments: __0 is the hit.
+        private static bool DamagePrefix(Character __instance, HitData __0)
+        {
+            try
+            {
+                if (!Enabled || s_finishing || __0 == null) return true;
+                Villager v = __instance.GetComponent<Villager>();
+                if (v == null || !v.IsRunHere || v.CurrentMode == Villager.Mode.Wild || __instance.IsDead()) return true;
+
+                if (v.IsDown)
+                {
+                    if (DownFor(v) < Grace) return false;
+                    Character a = __0.GetAttacker();
+                    // Burning, poison and a player's stray swing don't finish a villager that is down; a creature does.
+                    if (a == null || a is Player) return false;
+                    VLog.Job(v, "down", $"hit again by {Localization.instance.Localize(a.m_name)} while down");
+                    return true; // at 1 health this kills
+                }
+
+                if (__instance.GetHealth() - __0.GetTotalDamage() > 0f) return true;
+                GoDown(v, __0.GetAttacker());
+                return false;
+            }
+            catch (Exception e)
+            {
+                Plugin.Log.LogWarning($"Knock-out check failed: {e.Message}");
+                return true;
+            }
+        }
+
+        // Positional: __0 and __1 are the two characters.
+        private static bool EnemyPrefix(Character __0, Character __1, ref bool __result)
+        {
+            if (s_down.Count == 0) return true;
+            if ((__0 != null && s_down.Contains(__0)) || (__1 != null && s_down.Contains(__1)))
+            {
+                __result = false;
+                return false;
+            }
+            return true;
+        }
+
+        private static void GoDown(Villager v, Character by)
+        {
+            v.m_humanoid.SetHealth(1f);
+            v.Zdo.Set(K_DownAt, Now);
+            Track(v);
+            v.m_combat.Reset();
+            v.m_brain.Reset();
+            v.StopMoving();
+            string who = by != null ? Localization.instance.Localize(by.m_name) : "something";
+            VLog.Job(v, "down", $"knocked out by {who}");
+            v.SetStatus("knocked out");
+            Player local = Player.m_localPlayer;
+            if (local != null && Vector3.Distance(local.transform.position, v.transform.position) < 60f)
+                local.Message(MessageHud.MessageType.Center, $"{v.VName} is down! Help them up (E) within {VillagerConfig.DownSeconds.Value:0} s");
+        }
+
+        /// <summary>Gets a downed villager back up (on the game that runs it).</summary>
+        public static void Revive(Villager v, string by)
+        {
+            if (!v.IsRunHere || !v.IsDown) return;
+            v.Zdo.Set(K_DownAt, 0L);
+            Track(v);
+            v.m_pose.Release(true);
+            float max = v.m_humanoid.GetMaxHealth();
+            v.m_humanoid.SetHealth(Mathf.Max(1f, max * VillagerConfig.ReviveHealth.Value));
+            v.m_brain.Reset();
+            VLog.Job(v, "down", $"helped up by {by}");
+            v.SetStatus($"back on their feet (thanks to {by})");
+        }
+
+        /// <summary>Down too long: dies as before.</summary>
+        public static void Finish(Villager v)
+        {
+            if (!v.IsRunHere) return;
+            VLog.Job(v, "down", "was down too long");
+            v.m_pose.Release(false);
+            v.Zdo.Set(K_DownAt, 0L);
+            Track(v);
+            var hit = new HitData();
+            hit.m_damage.m_damage = 1e6f;
+            hit.m_point = v.transform.position;
+            if (s_applyDamage != null)
+            {
+                object[] args = new object[s_applyDamage.GetParameters().Length];
+                ParameterInfo[] ps = s_applyDamage.GetParameters();
+                args[0] = hit;
+                for (int i = 1; i < ps.Length; i++)
+                    args[i] = ps[i].ParameterType == typeof(bool) ? (object)true : (ps[i].HasDefaultValue ? ps[i].DefaultValue : Activator.CreateInstance(ps[i].ParameterType));
+                s_finishing = true;
+                try { s_applyDamage.Invoke(v.m_humanoid, args); }
+                catch (Exception e) { Plugin.Log.LogWarning($"Could not finish a downed villager: {e.Message}"); }
+                finally { s_finishing = false; }
+            }
+            else v.m_humanoid.Damage(hit);
+        }
+    }
+
+    /// <summary>Phase 6: lying on the ground, knocked out. Comes before everything else.</summary>
+    internal class DownLayer : BrainLayer
+    {
+        public DownLayer(Villager v) : base(v) { }
+        public override string Name => "knocked out";
+
+        public override bool Wants() => V.IsDown;
+
+        public override bool Tick(float dt)
+        {
+            V.StopMoving();
+            V.m_pose.HoldGround();
+            float left = KnockOut.SecondsLeft(V);
+            V.SetStatus($"knocked out ({left:0} s left)");
+            if (left <= 0f) KnockOut.Finish(V);
+            return false;
+        }
+
+        public override void Leave() => V.m_pose.Release(true);
+    }
+
+    /// <summary>Phase 6: a friend is down nearby: go and help them up.</summary>
+    internal class HelpLayer : BrainLayer
+    {
+        public HelpLayer(Villager v) : base(v) { }
+        public override string Name => "help a friend";
+
+        private Villager m_friend;
+        private float m_with;
+
+        public override bool Wants()
+        {
+            m_friend = null;
+            if (!KnockOut.Enabled || V.CurrentMode == Villager.Mode.Wild || V.IsDown) return false;
+            float best = 20f;
+            foreach (Villager o in Villager.Instances)
+            {
+                if (o == null || o == V || !o.IsValid || o.OwnerId != V.OwnerId || !o.IsDown) continue;
+                float d = Vector3.Distance(o.transform.position, V.transform.position);
+                if (d < best) { best = d; m_friend = o; }
+            }
+            return m_friend != null;
+        }
+
+        public override bool Tick(float dt)
+        {
+            if (m_friend == null || !m_friend || !m_friend.IsDown) { m_with = 0f; return false; }
+            if (Vector3.Distance(V.transform.position, m_friend.transform.position) > 1.6f)
+            {
+                V.SetStatus($"running to help {m_friend.VName} up");
+                V.MoveTo(m_friend.transform.position, 1.3f, dt);
+                m_with = 0f;
+                return false;
+            }
+            V.StopMoving();
+            V.m_ai.LookAt(m_friend.transform.position);
+            m_with += dt;
+            V.SetStatus($"helping {m_friend.VName} up");
+            if (m_with >= 3f)
+            {
+                m_with = 0f;
+                m_friend.RequestRevive(V.VName);
+            }
+            return false;
+        }
+
+        public override void Leave() { m_with = 0f; V.StopMoving(); }
+    }
+}

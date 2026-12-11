@@ -34,7 +34,10 @@ namespace Villagers
         private float m_saveTimer;
         private float m_stamina = -1f;   // -1 = not read from the ZDO yet
         private float m_lastStaminaUse;
-        private bool m_winded;           // ran out: walks until stamina is back to 30%
+        private float m_eitr = -1f;      // phase 6: eitr from food, for mages (not saved: it refills quickly)
+        private float m_lastEitrUse;
+        private static readonly Dictionary<string, float> s_foodEitr = new Dictionary<string, float>();
+        private bool m_winded;           // ran out: walks until stamina is back to 75%
 
         public VillagerFood(Villager v) { m_v = v; }
 
@@ -68,10 +71,11 @@ namespace Villagers
                 m_regenTimer = 0f;
                 float regen = slots.Sum(s => s.Regen) * VillagerConfig.RegenMultiplier.Value;
                 if (Rested) regen *= 1.25f;
-                if (regen > 0f && h.GetHealth() < max) h.Heal(regen, true);
+                if (regen > 0f && h.GetHealth() < max && !m_v.IsDown) h.Heal(regen, true); // phase 6: no healing while knocked out
             }
 
             RegenStamina(dt);
+            RegenEitr(dt);
 
             m_meadTimer += dt;
             if (m_meadTimer >= 2f)
@@ -132,6 +136,49 @@ namespace Villagers
         // ---------- stamina and rest (phase 4) ----------
 
         private static bool StaminaOn => VillagerConfig.Stamina.Value;
+        // ---------- eitr (phase 6) ----------
+
+        /// <summary>Eitr from the foods eaten, like a player's. A mage casts only while it has some.</summary>
+        public float MaxEitr => Load().Sum(x => FoodEitr(x.Item));
+
+        public float Eitr
+        {
+            get
+            {
+                if (m_eitr < 0f) m_eitr = MaxEitr;
+                return Mathf.Min(m_eitr, MaxEitr);
+            }
+        }
+
+        public bool UseEitr(float amount)
+        {
+            if (amount <= 0f) return true;
+            if (Eitr < amount) return false;
+            m_eitr = Eitr - amount;
+            m_lastEitrUse = UnityEngine.Time.time;
+            return true;
+        }
+
+        private void RegenEitr(float dt)
+        {
+            float max = MaxEitr;
+            if (max <= 0f) { m_eitr = 0f; return; }
+            if (UnityEngine.Time.time - m_lastEitrUse < 1f) return;
+            m_eitr = Mathf.Min(max, Eitr + VillagerConfig.EitrRegen.Value * dt);
+        }
+
+        private static float FoodEitr(string prefab)
+        {
+            if (string.IsNullOrEmpty(prefab)) return 0f;
+            if (s_foodEitr.TryGetValue(prefab, out float e)) return e;
+            e = 0f;
+            GameObject go = ObjectDB.instance != null ? ObjectDB.instance.GetItemPrefab(prefab) : null;
+            ItemDrop d = go != null ? go.GetComponent<ItemDrop>() : null;
+            if (d != null) e = d.m_itemData.m_shared.m_foodEitr;
+            if (ObjectDB.instance != null) s_foodEitr[prefab] = e;
+            return e;
+        }
+
         public float MaxStamina => VillagerConfig.BaseStamina.Value + Load().Sum(x => x.Stamina);
 
         public float Stamina
@@ -157,7 +204,7 @@ namespace Villagers
         public bool CanRun(float dt)
         {
             if (!StaminaOn) return true;
-            if (m_winded && Stamina < MaxStamina * 0.3f) return false;
+            if (m_winded && Stamina < MaxStamina * 0.75f) return false; // 0.7.1: was 30 %, which had them run dry over and over
             m_winded = false;
             float cost = VillagerConfig.RunStaminaPerSecond.Value * dt;
             if (Stamina < cost + 1f) { m_winded = true; return false; }
@@ -201,7 +248,7 @@ namespace Villagers
             return val is float x ? x : fallback;
         }
 
-        private static bool Heals(SE_Stats se) => Field(se, "m_healthOverTime", 0f) > 0f || Field(se, "m_healthUpFront", 0f) > 0f;
+        internal static bool Heals(SE_Stats se) => Field(se, "m_healthOverTime", 0f) > 0f || Field(se, "m_healthUpFront", 0f) > 0f;
         private static bool RestoresStamina(SE_Stats se) => Field(se, "m_staminaOverTime", 0f) > 0f || Field(se, "m_staminaUpFront", 0f) > 0f;
         private static bool BoostsAttack(SE_Stats se) => Field(se, "m_damageModifier", 1f) > 1.01f;
 
@@ -222,12 +269,22 @@ namespace Villagers
         /// Healing when hurt, a resistance mead against the element it was just hurt by, stamina when nearly out,
         /// and an attack mead in a fight. Never two of one kind at once.
         /// </summary>
+        private float m_forceHealUntil;
+
+        /// <summary>Phase 9: the wheel's "drink a healing mead": the next mead check counts the villager as hurt.</summary>
+        public void DrinkHealingSoon()
+        {
+            m_forceHealUntil = Time.time + 3f;
+            m_meadTimer = 2f;
+        }
+
         private void TryDrinkMead()
         {
             Humanoid h = m_v.m_humanoid;
-            if (!m_v.PackReady || h.GetMaxHealth() <= 0f) return;
+            if (!m_v.PackReady || h.GetMaxHealth() <= 0f || m_v.IsDown) return;
 
-            bool hurt = h.GetHealth() / h.GetMaxHealth() <= VillagerConfig.MeadHealthThreshold.Value;
+            bool hurt = h.GetHealth() / h.GetMaxHealth() <= VillagerConfig.MeadHealthThreshold.Value
+                || (Time.time < m_forceHealUntil && h.GetHealth() < h.GetMaxHealth());
             bool tired = StaminaOn && MaxStamina > 0f && Stamina / MaxStamina < 0.25f && m_v.CurrentMode == Villager.Mode.Work;
             bool burning = UnityEngine.Time.time - m_v.LastElementAt < 8f;
             bool fighting = m_v.InCombat && VillagerConfig.FightMeads.Value;

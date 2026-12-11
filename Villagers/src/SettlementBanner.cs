@@ -69,11 +69,16 @@ namespace Villagers
         private void OnDestroy()
         {
             All.Remove(this);
+            CatchUp.Forget(this);
+            RouteMemory.Forget(this);   // phase 10: writes any new routes first
         }
 
         private void Update()
         {
-            if (m_ghost || m_marker == null) return;
+            if (m_ghost) return;
+            CatchUp.Tick(this, m_nview); // phase 7: notes the time, and catches up after a long time away
+            RouteMemory.SaveTick(this);  // phase 10: keeps remembered routes on the banner
+            if (m_marker == null) return;
             Player p = Player.m_localPlayer;
             GameObject hover = p ? p.GetHoverObject() : null;
             bool show = hover != null && hover.GetComponentInParent<SettlementBanner>() == this;
@@ -83,6 +88,23 @@ namespace Villagers
                 m_marker.gameObject.SetActive(show);
             }
         }
+
+        // ---------- phase 8: the raid alarm sounded by hand from the settlement panel ----------
+
+        internal const string K_AlarmUntil = "vlg_alarm_until";
+
+        /// <summary>True while the alarm someone sounded from the panel is on (it lasts AlarmMinutes).</summary>
+        public bool ManualAlarm => m_nview != null && m_nview.IsValid() && m_nview.GetZDO().GetLong(K_AlarmUntil, 0L) > Orders.Now;
+
+        public void SetAlarm(bool on)
+        {
+            if (m_nview == null || !m_nview.IsValid()) return;
+            m_nview.ClaimOwnership();
+            long until = on ? Orders.Now + System.TimeSpan.FromMinutes(VillagerConfig.AlarmMinutes.Value).Ticks : 0L;
+            m_nview.GetZDO().Set(K_AlarmUntil, until);
+        }
+
+        internal ZNetView NView => m_nview;
 
         public static SettlementBanner FindCovering(Vector3 pos)
         {
@@ -107,7 +129,8 @@ namespace Villagers
             int n = Workers().Count;
             return Localization.instance.Localize(
                 $"Settlement banner\nRadius {Radius:0} m, {n} villager{(n == 1 ? "" : "s")} working here" +
-                "\n[<color=yellow><b>$KEY_Use</b></color>] List workers");
+                (CatchUp.Summary(m_nview).Length > 0 ? $"\n<color=#bbbbbb>{CatchUp.Summary(m_nview)}</color>" : "") +
+                "\n[<color=yellow><b>$KEY_Use</b></color>] Open the settlement panel");
         }
 
         public string GetHoverName() => "Settlement banner";
@@ -118,6 +141,8 @@ namespace Villagers
         public bool Interact(Humanoid user, bool hold, bool alt)
         {
             if (hold) return false;
+            // Phase 8: the settlement panel; the old list below is what you get if the panel can't open.
+            if (user == Player.m_localPlayer && SettlementPanel.Open(this)) return true;
             var workers = Workers();
             if (workers.Count == 0)
             {

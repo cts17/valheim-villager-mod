@@ -246,6 +246,15 @@ namespace Villagers
             return true;
         }
 
+        /// <summary>Phase 8: opens the list editor (stock targets, meals or orders) from the settlement panel.</summary>
+        public bool EditList()
+        {
+            if (!IsValid || !HasList(CurrentRole) || !PrivateArea.CheckAccess(transform.position)) return false;
+            m_editingTargets = true;
+            TextInput.instance.RequestText(this, ListPrompt(CurrentRole), 400);
+            return true;
+        }
+
         public void CycleReach(Player p)
         {
             if (!IsValid || !PrivateArea.CheckAccess(transform.position)) return;

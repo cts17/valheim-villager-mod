@@ -12,6 +12,9 @@ namespace Villagers
         private Pickable m_pick;
         private Collider m_pickCollider;
         private float m_scan;
+        // 0.7.1: true only after a real search came back empty. Before, the gap between two searches (3 s, or a frame
+        // without search budget) also counted as "nothing left", so a gatherer ran to a chest after every single pick.
+        private bool m_foundNothing;
 
         private static bool IsGathered(ItemDrop.ItemData it) => VillagerConfig.GatherSet.Contains(ItemUtil.PrefabName(it));
 
@@ -59,6 +62,7 @@ namespace Villagers
                 {
                     m_scan = Time.time + 3f;
                     m_pick = Scan.Nearest<Pickable>(V.Center, V.Radius, V.transform.position, p => CanPick(p) && Free(p), out m_pickCollider);
+                    m_foundNothing = m_pick == null;
                     if (m_pick != null) { Claims.Claim(V, m_pick); Progress(); }
                     if (m_pick != null)
                         VLog.Job(V, "gather", $"going to pick {m_pick.name} {Vector3.Distance(V.transform.position, m_pick.transform.position):0.0} m away");
@@ -67,7 +71,13 @@ namespace Villagers
             }
             if (m_pick == null)
             {
-                if (Waiting) return;
+                if (Waiting || !m_foundNothing)
+                {
+                    // Between searches: keep what's in the pack and look again shortly. Storing waits until the pack
+                    // is nearly full (top of Tick) or a search finds nothing left to pick.
+                    V.SetStatus("gathering");
+                    return;
+                }
                 if (HandleStore(dt, IsGathered, true)) return;
                 Idle("nothing left to gather", dt);
                 return;
@@ -84,6 +94,7 @@ namespace Villagers
                 VLog.Job(V, "gather", $"picked {m_pick.name} (game answered {ok})");
                 Ignore(m_pick, 10f); // give the drop a moment to appear before looking again
                 m_pick = null;
+                m_scan = Time.time + 0.5f; // look for the next one soon, after the drop is picked up
             }
         }
     }

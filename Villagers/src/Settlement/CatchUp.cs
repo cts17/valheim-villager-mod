@@ -1,0 +1,259 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
+
+namespace Villagers
+{
+    /// <summary>
+    /// Phase 7: catch-up while away. A settlement only runs while someone is near enough for the game to load it.
+    /// The game that holds the banner notes the time every 10 s. When the banner loads again after at least
+    /// CatchUpMinDays of game time, it waits 10 s for the villagers to load, then turns the time away into a set amount
+    /// of work per in-game day (CatchUpOutput, at most CatchUpMaxDays):
+    ///   - each worker's job adds its daily output to the settlement chests, as far as they have room
+    ///     (a job with an input, like the cook, uses that input from the chests and makes no more than it allows);
+    ///   - stokers top the settlement's fires and smelters' fuel back up from the chests;
+    ///   - every worker eats CatchUpMealsPerDay food a day from the chests;
+    ///   - workers found outside the settlement (stuck somewhere odd) are moved back to the banner.
+    /// The banner's hover and villager_debug show what happened. Only villagers run on the banner's game can be moved.
+    /// </summary>
+    internal static class CatchUp
+    {
+        internal const string K_LastSeen = "vlg_lastseen";
+        internal const string K_Summary = "vlg_catchup";
+
+        private class State { public float LoadedAt; public bool Checked; public long Before; public float StampAt; }
+        private static readonly Dictionary<int, State> s_states = new Dictionary<int, State>();
+
+        private static long Now => ZNet.instance != null ? ZNet.instance.GetTime().Ticks : 0L;
+
+        /// <summary>Called every frame by each banner.</summary>
+        public static void Tick(SettlementBanner b, ZNetView nv)
+        {
+            if (nv == null || !nv.IsValid() || !nv.IsOwner() || ZNet.instance == null) return;
+            int key = b.GetInstanceID();
+            if (!s_states.TryGetValue(key, out State st))
+            {
+                st = new State { LoadedAt = Time.time, Before = nv.GetZDO().GetLong(K_LastSeen, 0L) };
+                s_states[key] = st;
+                nv.GetZDO().Set(K_LastSeen, Now);
+                st.StampAt = Time.time + 10f;
+            }
+            if (Time.time >= st.StampAt)
+            {
+                st.StampAt = Time.time + 10f;
+                nv.GetZDO().Set(K_LastSeen, Now);
+            }
+            if (!st.Checked && Time.time - st.LoadedAt >= 10f)
+            {
+                st.Checked = true;
+                if (VillagerConfig.CatchUp.Value && st.Before > 0L) Run(b, nv, st.Before);
+            }
+        }
+
+        public static void Forget(SettlementBanner b) => s_states.Remove(b.GetInstanceID());
+
+        private static float DayLength()
+        {
+            try { return EnvMan.instance != null && EnvMan.instance.m_dayLengthSec > 0 ? EnvMan.instance.m_dayLengthSec : 1800f; }
+            catch { return 1800f; }
+        }
+
+        private static void Run(SettlementBanner b, ZNetView nv, long before)
+        {
+            double away = TimeSpan.FromTicks(Now - before).TotalSeconds;
+            float days = (float)(away / DayLength());
+            if (days < VillagerConfig.CatchUpMinDays.Value) return;
+            days = Mathf.Min(days, VillagerConfig.CatchUpMaxDays.Value);
+
+            Vector3 at = b.transform.position;
+            float radius = SettlementBanner.Radius;
+            List<Villager> workers = Villager.Instances.Where(v => v != null && v.IsValid && v.CurrentMode == Villager.Mode.Work
+                && v.HasHome && Vector3.Distance(v.HomePos, at) < 3f).ToList();
+            if (workers.Count == 0) return;
+
+            Settlement s = Settlement.For(at, radius);
+            List<Container> chests = s.Chests();
+            var made = new Dictionary<string, int>();
+            var used = new Dictionary<string, int>();
+            Dictionary<Villager.JobType, Output> outputs = ParseOutputs(VillagerConfig.CatchUpOutput.Value);
+
+            int stokers = 0;
+            foreach (Villager v in workers)
+            {
+                if (v.Job == Villager.JobType.Stoker || v.Job == Villager.JobType.Blacksmith) stokers++;
+                if (!outputs.TryGetValue(v.Job, out Output o)) continue;
+                string item = o.Item == "auto" ? BestCrop(chests) : o.Item;
+                if (string.IsNullOrEmpty(item)) continue;
+                int want = Mathf.RoundToInt(o.PerDay * days);
+                if (o.Input != null)
+                {
+                    int have = chests.Sum(c => c.GetInventory().GetAllItems().Where(i => ItemUtil.PrefabName(i) == o.Input).Sum(i => i.m_stack));
+                    want = Mathf.Min(want, have * o.PerDay / Mathf.Max(1, o.InputPerDay));
+                    int needIn = Mathf.CeilToInt(want * o.InputPerDay / (float)Mathf.Max(1, o.PerDay));
+                    int took = Remove(chests, i => ItemUtil.PrefabName(i) == o.Input, needIn);
+                    if (took > 0) Add(used, o.Input, took);
+                }
+                int put = Store(chests, item, want);
+                if (put > 0) Add(made, item, put);
+                if (put < want) VLog.Job(v, "catch-up", $"chests full: stored {put} of {want} {item}");
+            }
+
+            int fuelled = stokers > 0 ? RefuelAll(s, chests) : 0;
+
+            int meals = 0;
+            int perVillager = Mathf.RoundToInt(VillagerConfig.CatchUpMealsPerDay.Value * days);
+            if (VillagerConfig.WorkersNeedFood.Value && perVillager > 0)
+                meals = Remove(chests, i => i.m_shared.m_food > 0f && i.m_shared.m_itemType == ItemDrop.ItemData.ItemType.Consumable, perVillager * workers.Count);
+
+            int moved = 0;
+            foreach (Villager v in workers)
+            {
+                if (!v.IsRunHere || Vector3.Distance(v.transform.position, at) <= radius) continue;
+                Vector2 off = UnityEngine.Random.insideUnitCircle * 3f;
+                Vector3 to = at + new Vector3(off.x, 0f, off.y);
+                if (ZoneSystem.instance != null && ZoneSystem.instance.GetSolidHeight(to, out float h)) to.y = h + 0.2f;
+                v.TeleportTo(to);
+                moved++;
+            }
+
+            var parts = new List<string>();
+            foreach (var kv in made) parts.Add($"{Display(kv.Key)} +{kv.Value}");
+            foreach (var kv in used) parts.Add($"{Display(kv.Key)} -{kv.Value}");
+            if (fuelled > 0) parts.Add($"fuel added {fuelled}");
+            if (meals > 0) parts.Add($"meals eaten {meals}");
+            if (moved > 0) parts.Add($"{moved} brought home");
+            string summary = $"While you were away ({days:0.0} days): " + (parts.Count > 0 ? string.Join(", ", parts) : "nothing to add");
+            nv.GetZDO().Set(K_Summary, summary);
+            Plugin.Log.LogInfo($"Villagers: settlement at {at:F0}: {summary}");
+            Player local = Player.m_localPlayer;
+            if (local != null && Vector3.Distance(local.transform.position, at) < radius + 80f)
+                local.Message(MessageHud.MessageType.TopLeft, summary);
+        }
+
+        // ---------- output table ----------
+
+        private class Output { public string Item; public int PerDay; public string Input; public int InputPerDay; }
+
+        /// <summary>"Woodcutter=Wood:30; Cook=CookedMeat:4&lt;RawMeat:4; Farmer=auto:6" (auto = the crop the chests hold most of).</summary>
+        private static Dictionary<Villager.JobType, Output> ParseOutputs(string text)
+        {
+            var map = new Dictionary<Villager.JobType, Output>();
+            if (string.IsNullOrEmpty(text)) return map;
+            foreach (string entry in text.Split(';'))
+            {
+                string[] kv = entry.Split('=');
+                if (kv.Length != 2) continue;
+                Villager.JobType job;
+                if (!Enum.TryParse(kv[0].Trim(), true, out job)) continue;
+                string[] io = kv[1].Split('<');
+                if (!ParseItem(io[0], out string item, out int n)) continue;
+                var o = new Output { Item = item, PerDay = n };
+                if (io.Length > 1 && ParseItem(io[1], out string input, out int m)) { o.Input = input; o.InputPerDay = m; }
+                map[job] = o;
+            }
+            return map;
+        }
+
+        private static bool ParseItem(string s, out string item, out int n)
+        {
+            item = ""; n = 0;
+            string[] f = s.Trim().Split(':');
+            if (f.Length != 2 || !int.TryParse(f[1].Trim(), out n) || n <= 0) return false;
+            item = f[0].Trim();
+            return item.Length > 0;
+        }
+
+        private static readonly string[] Crops = { "Carrot", "Turnip", "Onion", "Barley", "Flax" };
+
+        private static string BestCrop(List<Container> chests)
+        {
+            string best = "";
+            int most = 0;
+            foreach (string crop in Crops)
+            {
+                int n = chests.Sum(c => c.GetInventory().GetAllItems().Where(i => ItemUtil.PrefabName(i) == crop).Sum(i => i.m_stack));
+                if (n > most) { most = n; best = crop; }
+            }
+            return best;
+        }
+
+        // ---------- chests ----------
+
+        private static void Add(Dictionary<string, int> d, string k, int n) { d.TryGetValue(k, out int x); d[k] = x + n; }
+
+        private static string Display(string prefab)
+        {
+            GameObject go = ObjectDB.instance != null ? ObjectDB.instance.GetItemPrefab(prefab) : null;
+            ItemDrop d = go != null ? go.GetComponent<ItemDrop>() : null;
+            return d != null ? Localization.instance.Localize(d.m_itemData.m_shared.m_name) : prefab;
+        }
+
+        /// <summary>Puts up to amount of an item into the chests, a stack at a time. Returns how many fitted.</summary>
+        private static int Store(List<Container> chests, string prefab, int amount)
+        {
+            GameObject go = ObjectDB.instance != null ? ObjectDB.instance.GetItemPrefab(prefab) : null;
+            ItemDrop d = go != null ? go.GetComponent<ItemDrop>() : null;
+            if (d == null) { Plugin.Log.LogWarning($"CatchUpOutput: unknown item {prefab}"); return 0; }
+            int stack = Mathf.Max(1, d.m_itemData.m_shared.m_maxStackSize);
+            int left = amount;
+            foreach (Container c in chests)
+            {
+                if (left <= 0) break;
+                if (!ChestUtil.Claim(c)) continue;
+                Inventory inv = c.GetInventory();
+                while (left > 0)
+                {
+                    int n = Mathf.Min(left, stack);
+                    if (!inv.CanAddItem(go, n) || !ItemUtil.Add(inv, prefab, n)) break;
+                    left -= n;
+                }
+            }
+            return amount - left;
+        }
+
+        /// <summary>Takes up to max items matching pred out of the chests. Returns how many.</summary>
+        private static int Remove(List<Container> chests, Func<ItemDrop.ItemData, bool> pred, int max)
+        {
+            int took = 0;
+            foreach (Container c in chests)
+            {
+                if (took >= max) break;
+                Inventory inv = c.GetInventory();
+                List<ItemDrop.ItemData> items = inv.GetAllItems().Where(pred).ToList();
+                if (items.Count == 0 || !ChestUtil.Claim(c)) continue;
+                foreach (ItemDrop.ItemData it in items)
+                {
+                    int n = Mathf.Min(it.m_stack, max - took);
+                    if (n <= 0) break;
+                    inv.RemoveItem(it, n);
+                    took += n;
+                }
+            }
+            return took;
+        }
+
+        /// <summary>Fills the settlement's fires and lights back up from the chests (what a stoker would have done).</summary>
+        private static int RefuelAll(Settlement s, List<Container> chests)
+        {
+            int added = 0;
+            foreach (Fireplace f in s.PiecesWith<Fireplace>())
+            {
+                if (f == null || f.m_infiniteFuel || f.m_fuelItem == null || f.m_maxFuel <= 0f) continue;
+                ZNetView nv = f.GetComponent<ZNetView>();
+                if (nv == null || !nv.IsValid()) continue;
+                int need = Mathf.FloorToInt(f.m_maxFuel - nv.GetZDO().GetFloat(ZDOVars.s_fuel, 0f));
+                string prefab = f.m_fuelItem.gameObject.name;
+                for (int i = 0; i < need; i++)
+                {
+                    if (!ChestUtil.TakeOne(chests, prefab)) break;
+                    nv.InvokeRPC("RPC_AddFuel");
+                    added++;
+                }
+            }
+            return added;
+        }
+
+        public static string Summary(ZNetView nv) => nv != null && nv.IsValid() ? nv.GetZDO().GetString(K_Summary, "") : "";
+    }
+}

@@ -1,0 +1,610 @@
+using System.Collections.Generic;
+using System.Linq;
+using HarmonyLib;
+using UnityEngine;
+
+namespace Villagers
+{
+    /// <summary>
+    /// Phase 6: player-like fighting, instead of the game's monster AI.
+    ///
+    /// Decisions (whom to fight, where to stand, whether to back off) are made every 0.5 to 1.5 s, or at once when the
+    /// villager is hit, its target dies or its health drops low, and at most a few per frame across all villagers.
+    /// Reactions run every frame but only while an enemy that is after this villager is swinging within reach: the villager
+    /// raises its shield after a short, varied reaction time, and now and then misses the moment.
+    /// Attacks come in bursts of 1 to 3 swings with a pause after, so they don't swing like a machine.
+    ///
+    /// Past 60 m from every player the game's own AI fights, as before (see CombatLayer).
+    /// </summary>
+    internal class CombatDriver
+    {
+        public enum Stance { None, Fight, HoldBack, Retreat, Flee, Alarm }
+
+        private readonly Villager V;
+        public Character Target { get; private set; }
+        public Stance Now { get; private set; }
+        public CombatRole.Role Role { get; private set; }
+        public string RoleWhy { get; private set; } = "";
+        public string Why { get; private set; } = "";
+
+        private float m_nextDecide;
+        private bool m_hitFlag;
+        private Character m_lastAttacker;
+        private float m_lastHitAt = -100f;
+        private bool m_lowHealth;
+
+        // stand position, refreshed at most twice a second (a fight path at most twice a second)
+        private Vector3 m_goal;
+        private bool m_hasGoal;
+        private float m_goalAt;
+        private Vector3 m_alarmGoal;
+
+        // attack bursts
+        private int m_burstLeft;
+        private float m_nextSwing;
+
+        // reactions
+        private Character m_watching;
+        private bool m_watchWasSwinging;
+        private float m_reactAt = -1f;
+        private bool m_willBlock;
+        private bool m_blocking;
+        private float m_blockUntil;
+
+        // role extras
+        private float m_tauntAt;
+        private float m_healAt;
+        private float m_supportAt;
+        private float m_reequipAt = -1f;
+        private Character m_healTarget;
+
+        public CombatDriver(Villager v) { V = v; }
+
+        public bool Engaged => Target != null || Now == Stance.Flee || Now == Stance.Alarm;
+
+        /// <summary>Something that can't wait for the next decision.</summary>
+        public bool WantsThinkNow =>
+            m_hitFlag
+            || (Target != null && (Target.IsDead() || !Target))
+            || (!m_lowHealth && V.m_humanoid.GetMaxHealth() > 0f && V.m_humanoid.GetHealth() / V.m_humanoid.GetMaxHealth() < 0.25f);
+
+        /// <summary>Phase 9: an order came in; decide again at once.</summary>
+        public void Nudge() => m_hitFlag = true;
+
+        /// <summary>Called from the damage watch when this villager is hit by someone.</summary>
+        public void OnHit(Character attacker)
+        {
+            if (attacker == null || attacker == V.m_humanoid) return;
+            if (attacker is Player) return; // a stray hit from a player is not a reason to fight them
+            m_lastAttacker = attacker;
+            m_lastHitAt = Time.time;
+            m_hitFlag = true;
+        }
+
+        // ---------- deciding ----------
+
+        /// <summary>Called by the combat layer twice a second. True = the driver wants control.</summary>
+        public bool Think()
+        {
+            if (!m_hitFlag && Time.time < m_nextDecide && !WantsThinkNow) return Engaged;
+            if (!CombatBudget.Take()) return Engaged; // keep the last decision until there is room this frame
+            m_hitFlag = false;
+            m_nextDecide = Time.time + Random.Range(0.5f, 1.5f);
+            Decide();
+            return Engaged;
+        }
+
+        private void Decide()
+        {
+            Role = CombatRole.Effective(V, out string why);
+            RoleWhy = why;
+            Vector3 me = V.transform.position;
+            Villager.Mode mode = V.CurrentMode;
+            bool guard = mode == Villager.Mode.Work && V.Job == Villager.JobType.Guard;
+            bool worker = mode == Villager.Mode.Work && !guard;
+
+            float range = guard ? VillagerConfig.GuardEngageRange.Value : VillagerConfig.FollowerEngageRange.Value;
+            bool holdBack = Orders.HoldBack(V) && mode == Villager.Mode.Follow;   // phase 9: block and don't chase
+            if (holdBack) range = Mathf.Min(range, VillagerConfig.CorneredRange.Value);
+            List<Threats.Entry> near = new List<Threats.Entry>(Threats.Near(me, Mathf.Max(range, 15f)));
+            Character owner = OwnerCharacter();
+
+            Character pick = null;
+            string reason = "";
+
+            // 0. What you told them to attack from the wheel (phase 9), even if it's not something that attacks.
+            Character ordered = worker ? null : Orders.AttackTarget(V);
+            if (ordered != null && Dist(ordered) <= Mathf.Max(range, VillagerConfig.WheelAttackRange.Value))
+            {
+                pick = ordered;
+                reason = "you said attack";
+            }
+
+            // 1. Your focus: the thing you hit last, within 10 s.
+            if (pick == null && VillagerConfig.FocusFire.Value && !worker)
+                foreach (Threats.Entry e in near)
+                    if (FocusFire.IsFocusOf(e.C, V.OwnerId) && Dist(e.C) <= range) { pick = e.C; reason = "your target"; break; }
+
+            // 2. Whoever is after me.
+            if (pick == null)
+            {
+                Character after = null;
+                float best = float.MaxValue;
+                foreach (Threats.Entry e in near)
+                {
+                    bool onMe = e.Target == V.m_humanoid || (e.C == m_lastAttacker && Time.time - m_lastHitAt < 8f);
+                    if (!onMe) continue;
+                    float d = Dist(e.C);
+                    if (d < best) { best = d; after = e.C; }
+                }
+                float limit = worker ? VillagerConfig.CorneredRange.Value : range;
+                if (after != null && best <= limit) { pick = after; reason = worker ? "cornered" : "after me"; }
+            }
+
+            if (!worker && pick == null)
+            {
+                // 3. Whoever is after you, then after one of your villagers, then the nearest.
+                pick = near.Where(e => owner != null && e.Target == owner && Dist(e.C) <= range).OrderBy(e => Dist(e.C)).Select(e => e.C).FirstOrDefault();
+                if (pick != null) reason = "protecting " + V.OwnerName;
+                if (pick == null)
+                {
+                    pick = near.Where(e => IsAlly(e.Target) && Dist(e.C) <= range).OrderBy(e => Dist(e.C)).Select(e => e.C).FirstOrDefault();
+                    if (pick != null) reason = "helping a friend";
+                }
+                if (pick == null && !holdBack)
+                {
+                    pick = near.Where(e => Dist(e.C) <= range).OrderBy(e => Dist(e.C)).Select(e => e.C).FirstOrDefault();
+                    if (pick != null) reason = "nearest enemy";
+                }
+            }
+
+            if (pick != Target) { m_burstLeft = 0; m_hasGoal = false; }
+            Target = pick;
+            Why = reason;
+
+            float hp = V.m_humanoid.GetMaxHealth() > 0f ? V.m_humanoid.GetHealth() / V.m_humanoid.GetMaxHealth() : 1f;
+            if (hp < 0.25f) m_lowHealth = true;
+            else if (hp > 0.4f) m_lowHealth = false;
+
+            if (Target != null)
+            {
+                if (m_lowHealth && Role != CombatRole.Role.Tank) Now = Stance.Retreat;
+                else if (Role != CombatRole.Role.Archer && Role != CombatRole.Role.Mage && VillagerConfig.Stamina.Value
+                         && V.m_food.Stamina < VillagerConfig.SwingStamina.Value * 2f) Now = Stance.HoldBack;
+                else if (holdBack && pick != ordered && Role != CombatRole.Role.Archer && Role != CombatRole.Role.Mage
+                         && Dist(Target) > 4f) Now = Stance.HoldBack;   // phase 9: let it come to them
+                else Now = Stance.Fight;
+                V.m_ai.m_targetCreature = Target;
+                V.m_ai.SetAlerted(true);
+                EquipForFight(Dist(Target));
+                if (Role == CombatRole.Role.Healer) FindHealTarget();
+                return;
+            }
+
+            // No one to fight.
+            V.m_ai.m_targetCreature = null;
+            V.m_ai.SetAlerted(false);
+            SetBlock(false);
+
+            if (worker && (RaidAlarm.On(V.Center, V.Radius) || near.Any(e => e.Target == V.m_humanoid && Dist(e.C) < 15f)))
+            {
+                Now = Stance.Flee;
+                Why = RaidAlarm.On(V.Center, V.Radius) ? "raid alarm" : "an enemy is after me";
+                return;
+            }
+            if (guard && RaidAlarm.On(V.Center, V.Radius, out Vector3 trouble))
+            {
+                Now = Stance.Alarm;
+                Vector3? point = Patrol.NearestPoint(V, trouble);
+                m_alarmGoal = point ?? trouble;
+                Why = "raid alarm";
+                return;
+            }
+            if (Role == CombatRole.Role.Healer && FindHealTarget())
+            {
+                Now = Stance.Fight; // tending the hurt counts as being in the fight
+                return;
+            }
+            Now = Stance.None;
+            if (m_wasEquippedForFight) { m_wasEquippedForFight = false; EquipForRole(V); }
+        }
+
+        private bool m_wasEquippedForFight;
+
+        private float Dist(Character c) => c != null ? Vector3.Distance(c.transform.position, V.transform.position) : float.MaxValue;
+
+        private Character OwnerCharacter()
+        {
+            foreach (Player p in Player.GetAllPlayers())
+                if (p && p.GetPlayerID() == V.OwnerId) return p;
+            return null;
+        }
+
+        private bool IsAlly(Character c)
+        {
+            if (c == null) return false;
+            Villager o = c.GetComponent<Villager>();
+            return o != null && o != V && o.IsValid && o.OwnerId == V.OwnerId;
+        }
+
+        // ---------- gear ----------
+
+        /// <summary>Outside a fight: the weapon that fits the role (bow for archers, staff for mages, melee for the rest).</summary>
+        public static void EquipForRole(Villager v)
+        {
+            if (!v.PackReady) return;
+            switch (CombatRole.Effective(v))
+            {
+                case CombatRole.Role.Archer:
+                    if (CombatRole.EquipRanged(v)) return;
+                    break;
+                case CombatRole.Role.Mage:
+                    if (CombatRole.EquipStaff(v, Skills.SkillType.ElementalMagic)) return;
+                    break;
+            }
+            if (!CombatRole.EquipMelee(v)) GearUtil.EquipBestWeapon(v.m_humanoid, v.Pack.GetAllItems());
+        }
+
+        private void EquipForFight(float dist)
+        {
+            if (!V.PackReady) return;
+            m_wasEquippedForFight = true;
+            switch (Role)
+            {
+                case CombatRole.Role.Archer:
+                    if (dist < 4f && CombatRole.EquipMelee(V)) return;
+                    if (CombatRole.EquipRanged(V)) return;
+                    break;
+                case CombatRole.Role.Mage:
+                    ItemDrop.ItemData staff = CombatRole.BestStaff(V.Pack.GetAllItems(), Skills.SkillType.ElementalMagic);
+                    if (staff != null && dist >= 3f && V.m_food.Eitr >= CombatRole.EitrCost(staff) && CombatRole.EquipStaff(V, Skills.SkillType.ElementalMagic)) return;
+                    break; // out of eitr: fight with a melee weapon until it comes back
+            }
+            if (!CombatRole.EquipMelee(V)) GearUtil.EquipBestWeapon(V.m_humanoid, V.Pack.GetAllItems());
+        }
+
+        // ---------- every frame ----------
+
+        /// <summary>Runs every frame while the combat layer has control. Always drives the villager itself (false).</summary>
+        public bool Tick(float dt)
+        {
+            UpdateBlock();
+
+            if (m_reequipAt > 0f && Time.time >= m_reequipAt)
+            {
+                m_reequipAt = -1f;
+                EquipForFight(Dist(Target));
+            }
+
+            switch (Now)
+            {
+                case Stance.Flee: FleeTick(dt); return false;
+                case Stance.Alarm: AlarmTick(dt); return false;
+            }
+
+            if (Target == null || !Target || Target.IsDead())
+            {
+                if (Role == CombatRole.Role.Healer && m_healTarget != null) { HealTick(dt); return false; }
+                V.StopMoving();
+                return false;
+            }
+
+            Vector3 me = V.transform.position;
+            Vector3 t = Target.transform.position;
+            float d = Vector3.Distance(me, t);
+            float reach = V.Reach() + Target.GetRadius();
+            ItemDrop.ItemData weapon = V.m_humanoid.GetCurrentWeapon();
+            bool ranged = CombatRole.IsRanged(weapon) || (CombatRole.IsStaff(weapon) && Role == CombatRole.Role.Mage);
+
+            if (Role == CombatRole.Role.Healer && m_healTarget != null && d > 4f) { HealTick(dt); return false; }
+
+            if (Now == Stance.Retreat)
+            {
+                V.SetStatus($"backing off from {Name(Target)} (hurt)");
+                Vector3 away = (me - t); away.y = 0f;
+                if (away.sqrMagnitude < 0.01f) away = -V.transform.forward;
+                Vector3 goal = me + away.normalized * 8f;
+                Character owner = OwnerCharacter();
+                if (owner != null && V.CurrentMode == Villager.Mode.Follow) goal = Vector3.Lerp(goal, owner.transform.position, 0.5f);
+                Steer(goal, 1f, dt);
+                return false;
+            }
+
+            if (Now == Stance.HoldBack)
+            {
+                V.SetStatus(Orders.HoldBack(V) ? $"holding back as you said, watching {Name(Target)}" : $"catching their breath, watching {Name(Target)}");
+                if (d < reach + 2f) Steer(t + (me - t).normalized * (reach + 3f), 0.8f, dt);
+                else V.StopMoving();
+                Face(Target);
+                return false;
+            }
+
+            // Fight
+            if (ranged)
+            {
+                float far = VillagerConfig.RangedDistance.Value;
+                if (d < 6f) Steer(t + Flat(me - t) * far, 1f, dt);
+                else if (d > far + 6f || !ClearShot(Target)) Steer(t + Flat(me - t) * far, 2f, dt);
+                else V.StopMoving();
+                Face(Target);
+                V.SetStatus($"{(CombatRole.IsStaff(weapon) ? "casting at" : "shooting at")} {Name(Target)} ({Why})");
+                if (d <= far + 8f && ClearShot(Target)) TrySwing(weapon, 10f);
+                return false;
+            }
+
+            Vector3 from = me;
+            if (Role == CombatRole.Role.Tank)
+            {
+                // Stand between the enemy and the one it would hurt.
+                Character owner = OwnerCharacter();
+                if (owner != null && Vector3.Distance(owner.transform.position, t) < 20f) from = owner.transform.position;
+                else from = V.Center;
+                Taunt();
+            }
+            Vector3 stand = t + Flat(from - t) * Mathf.Max(0.8f, reach * 0.8f);
+            if (d > reach * 0.95f || (Role == CombatRole.Role.Tank && Vector3.Distance(me, stand) > 1.5f)) Steer(stand, 0.4f, dt);
+            else V.StopMoving();
+            Face(Target);
+            V.SetStatus($"fighting {Name(Target)} ({Why})");
+            if (d <= reach) TrySwing(weapon, 25f);
+            return false;
+        }
+
+        private static Vector3 Flat(Vector3 v)
+        {
+            v.y = 0f;
+            return v.sqrMagnitude < 0.001f ? Vector3.forward : v.normalized;
+        }
+
+        private static string Name(Character c) => c != null ? Localization.instance.Localize(c.m_name) : "?";
+
+        /// <summary>Moves toward a point, choosing a new path at most twice a second.</summary>
+        private void Steer(Vector3 goal, float reach, float dt)
+        {
+            if (!m_hasGoal || Time.time - m_goalAt > 0.5f || Vector3.Distance(goal, m_goal) > 4f)
+            {
+                m_goal = goal;
+                m_goalAt = Time.time;
+                m_hasGoal = true;
+            }
+            V.MoveTo(m_goal, reach, dt);
+        }
+
+        private void Face(Character c) => V.m_ai.LookAt(c.GetCenterPoint());
+
+        private bool Facing(Character c, float maxAngle)
+        {
+            Vector3 dir = c.transform.position - V.transform.position;
+            dir.y = 0f;
+            return dir.sqrMagnitude < 0.01f || Vector3.Angle(V.transform.forward, dir) <= maxAngle;
+        }
+
+        private bool ClearShot(Character c)
+        {
+            Vector3 eye = V.m_humanoid.GetEyePoint();
+            Vector3 aim = c.GetCenterPoint();
+            return !Physics.Linecast(eye, aim, Mover.SolidMask);
+        }
+
+        private void TrySwing(ItemDrop.ItemData weapon, float angle)
+        {
+            if (V.m_humanoid.InAttack() || Time.time < m_nextSwing) return;
+            if (!Facing(Target, angle)) return;
+
+            float eitr = CombatRole.EitrCost(weapon);
+            bool melee = !CombatRole.IsRanged(weapon) && !CombatRole.IsStaff(weapon);
+            float stam = melee ? VillagerConfig.SwingStamina.Value : VillagerConfig.SwingStamina.Value * 0.5f;
+            if (VillagerConfig.Stamina.Value && V.m_food.Stamina < stam) return;
+            if (eitr > 0f && V.m_food.Eitr < eitr) { EquipForFight(Dist(Target)); return; }
+
+            if (m_burstLeft <= 0) m_burstLeft = Random.Range(1, 4);
+            SetBlock(false);
+            if (!V.m_humanoid.StartAttack(Target, false)) return;
+            if (VillagerConfig.Stamina.Value) V.m_food.UseStamina(stam);
+            if (eitr > 0f) V.m_food.UseEitr(eitr);
+            m_burstLeft--;
+            m_nextSwing = m_burstLeft > 0 ? Time.time + Random.Range(0.3f, 0.6f) : Time.time + Random.Range(0.8f, 1.6f);
+        }
+
+        // ---------- reactions: block and parry ----------
+
+        private void UpdateBlock()
+        {
+            if (!VillagerConfig.SmartCombat.Value) return;
+            Character attacker = null;
+            float best = 5f;
+            foreach (Threats.Entry e in Threats.Near(V.transform.position, 5f))
+            {
+                if (e.Target != V.m_humanoid || e.C == null) continue;
+                float d = Dist(e.C);
+                if (d < best && e.C.InAttack()) { best = d; attacker = e.C; }
+            }
+
+            if (attacker != null)
+            {
+                // A new swing: decide when (and whether) this villager reacts to it.
+                if (attacker != m_watching || !m_watchWasSwinging)
+                {
+                    m_watching = attacker;
+                    m_reactAt = Time.time + Random.Range(0.1f, 0.35f);
+                    m_willBlock = Random.value < VillagerConfig.BlockChance.Value;
+                }
+                m_watchWasSwinging = true;
+                if (m_willBlock && Time.time >= m_reactAt && !V.m_humanoid.InAttack() && !m_blocking)
+                {
+                    SetBlock(true);
+                    if (VillagerConfig.Stamina.Value) V.m_food.UseStamina(VillagerConfig.SwingStamina.Value * 0.5f);
+                }
+                if (m_blocking) m_blockUntil = Time.time + 0.35f;
+            }
+            else m_watchWasSwinging = false;
+
+            if (m_blocking && Time.time > m_blockUntil) SetBlock(false);
+        }
+
+        /// <summary>
+        /// Raises or lowers the guard. Starting a block resets the block timer, so a block raised just as the hit lands
+        /// counts as a parry, the same as for a player.
+        /// </summary>
+        public void SetBlock(bool on)
+        {
+            if (m_blocking == on) return;
+            m_blocking = on;
+            Humanoid h = V.m_humanoid;
+            Traverse t = Traverse.Create(h);
+            t.Field("m_blocking").SetValue(on);
+            if (on) t.Field("m_blockTimer").SetValue(0f);
+            if (h.m_zanim != null) h.m_zanim.SetBool("blocking", on);
+        }
+
+        // ---------- roles ----------
+
+        /// <summary>Tanks pull the attention of whatever they fight, every few seconds (only when this game runs that enemy).</summary>
+        private void Taunt()
+        {
+            if (Time.time < m_tauntAt || Target == null) return;
+            m_tauntAt = Time.time + 6f;
+            if (Dist(Target) > 8f) return;
+            ZNetView nv = Target.GetComponent<ZNetView>();
+            BaseAI ai = Target.GetBaseAI();
+            if (nv == null || !nv.IsOwner() || ai == null) return;
+            if (ai.GetTargetCreature() == V.m_humanoid) return;
+            Traverse.Create(ai).Field("m_targetCreature").SetValue(V.m_humanoid);
+            VLog.Job(V, "combat", $"pulled {Name(Target)}'s attention");
+        }
+
+        /// <summary>A hurt friend nearby: you, or another of your villagers that this game runs.</summary>
+        private bool FindHealTarget()
+        {
+            m_healTarget = null;
+            if (CombatRole.HealingMeads(V.Pack.GetAllItems()).FirstOrDefault() == null) return false;
+            float threshold = VillagerConfig.HealerHelpsBelow.Value;
+            Character best = null;
+            float bestHp = threshold;
+            Player local = Player.m_localPlayer;
+            if (local != null && local.GetPlayerID() == V.OwnerId && Dist(local) < 20f && !local.IsDead())
+            {
+                float hp = local.GetHealth() / Mathf.Max(1f, local.GetMaxHealth());
+                if (hp < bestHp) { bestHp = hp; best = local; }
+            }
+            foreach (Villager o in Villager.Instances)
+            {
+                if (o == null || o == V || !o.IsRunHere || o.OwnerId != V.OwnerId || o.IsDown || o.m_humanoid.IsDead()) continue;
+                if (Dist(o.m_humanoid) > 20f) continue;
+                float hp = o.m_humanoid.GetHealth() / Mathf.Max(1f, o.m_humanoid.GetMaxHealth());
+                if (hp < bestHp) { bestHp = hp; best = o.m_humanoid; }
+            }
+            m_healTarget = best;
+            return best != null;
+        }
+
+        private void HealTick(float dt)
+        {
+            Character who = m_healTarget;
+            if (who == null || !who || who.IsDead()) { m_healTarget = null; return; }
+            if (Dist(who) > 3f)
+            {
+                V.SetStatus($"going to help {Name(who)}");
+                Steer(who.transform.position, 2.5f, dt);
+                return;
+            }
+            V.StopMoving();
+            Face(who);
+            if (Time.time < m_healAt) return;
+            m_healAt = Time.time + 2f;
+
+            SEMan seman = who.GetSEMan();
+            foreach (ItemDrop.ItemData mead in CombatRole.HealingMeads(V.Pack.GetAllItems()).ToList())
+            {
+                SE_Stats se = (SE_Stats)mead.m_shared.m_consumeStatusEffect;
+                if (seman.HaveStatusEffect(se.NameHash())) continue;
+                if (!string.IsNullOrEmpty(se.m_category) && seman.HaveStatusEffectCategory(se.m_category)) continue;
+                seman.AddStatusEffect(se, true);
+                V.Pack.RemoveOneItem(mead);
+                string what = Localization.instance.Localize(mead.m_shared.m_name);
+                VLog.Job(V, "healer", $"gave {Name(who)} {what}");
+                V.SetStatus($"gave {Name(who)} {what}");
+                if (who is Player p && p == Player.m_localPlayer) p.Message(MessageHud.MessageType.TopLeft, $"{V.VName} gave you {what}");
+                m_healTarget = null;
+                return;
+            }
+            V.SetStatus($"tending {Name(who)} (they already have a mead going)");
+            m_healTarget = null;
+        }
+
+        /// <summary>Healers cast a support staff (shield, summons) now and then while friends fight.</summary>
+        public void SupportTick()
+        {
+            if (Role != CombatRole.Role.Healer || Time.time < m_supportAt || V.m_humanoid.InAttack()) return;
+            m_supportAt = Time.time + VillagerConfig.SupportStaffSeconds.Value;
+            ItemDrop.ItemData staff = CombatRole.BestStaff(V.Pack.GetAllItems(), Skills.SkillType.BloodMagic);
+            if (staff == null) return;
+            if (Threats.CountNear(V.transform.position, 20f) == 0) return;
+            float eitr = CombatRole.EitrCost(staff);
+            if (V.m_food.Eitr < eitr) return;
+            CombatRole.EquipStaff(V, Skills.SkillType.BloodMagic);
+            if (V.m_humanoid.StartAttack(null, false))
+            {
+                V.m_food.UseEitr(eitr);
+                VLog.Job(V, "healer", $"cast {Localization.instance.Localize(staff.m_shared.m_name)}");
+            }
+            m_reequipAt = Time.time + 1.5f;
+        }
+
+        // ---------- workers and guards when the alarm sounds ----------
+
+        private void FleeTick(float dt)
+        {
+            Vector3? shelter = Routine.Shelter(V);
+            Vector3 goal = shelter ?? V.Center;
+            if (Vector3.Distance(V.transform.position, goal) > 2.5f)
+            {
+                V.SetStatus($"running for shelter ({Why})");
+                Steer(goal, 2f, dt);
+                return;
+            }
+            V.StopMoving();
+            V.SetStatus($"hiding indoors ({Why})");
+        }
+
+        private void AlarmTick(float dt)
+        {
+            if (Vector3.Distance(V.transform.position, m_alarmGoal) > 3f)
+            {
+                V.SetStatus("raid alarm: heading to the trouble");
+                Steer(m_alarmGoal, 2.5f, dt);
+                return;
+            }
+            V.StopMoving();
+            V.SetStatus("raid alarm: on watch");
+        }
+
+        /// <summary>When another layer takes over.</summary>
+        public void Leave()
+        {
+            SetBlock(false);
+            m_hasGoal = false;
+            V.StopMoving();
+        }
+
+        /// <summary>Forget the fight (change of runner, knocked out).</summary>
+        public void Reset()
+        {
+            SetBlock(false);
+            m_hitFlag = false;
+            m_lowHealth = V.m_humanoid.GetMaxHealth() > 0f && V.m_humanoid.GetHealth() / V.m_humanoid.GetMaxHealth() < 0.25f;
+            Target = null;
+            Now = Stance.None;
+            m_hasGoal = false;
+            m_healTarget = null;
+        }
+
+        public string Describe()
+        {
+            string role = CombatRole.Name(CombatRole.Chosen(V));
+            if (Role != CombatRole.Chosen(V) && RoleWhy.Length > 0) role += $" ({RoleWhy}: fights as {CombatRole.Name(Role)})";
+            string fight = Target != null ? $"{Now} vs {Name(Target)} ({Why})" : Now.ToString();
+            return $"role {role}, {fight}, eitr {V.m_food.Eitr:0}/{V.m_food.MaxEitr:0}";
+        }
+    }
+}

@@ -67,7 +67,7 @@ namespace Villagers
             return ChestsAround(center, radius).Sum(c => c.GetInventory().GetAllItems().Where(pred).Sum(it => it.m_stack));
         }
 
-        private static bool Claim(Container c)
+        internal static bool Claim(Container c)
         {
             if (!IsUsableChest(c)) return false;
             if (!c.m_nview.IsOwner()) c.m_nview.ClaimOwnership();

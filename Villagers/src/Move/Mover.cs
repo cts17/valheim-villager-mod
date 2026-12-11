@@ -38,6 +38,15 @@ namespace Villagers
         private float m_detourUntil;
         private Vector3 m_detourDir;
 
+        // Phase 10: route memory. The trail walked this trip, and the remembered route being followed, if any.
+        private readonly List<Vector3> m_trail = new List<Vector3>();
+        private Vector3 m_tripStart;
+        private bool m_searched;
+        private int m_tripStuck;
+        private bool m_triedMemory;
+        private RouteMemory.Handle m_memRoute;
+        public int RememberedTrips { get; private set; }
+
         /// <summary>What the mover is doing, for villager_debug.</summary>
         public string State { get; private set; } = "idle";
         public int Teleports { get; private set; }
@@ -73,6 +82,7 @@ namespace Villagers
             float dist = Flat(goal - me);
             if (dist <= reach && Mathf.Abs(goal.y - me.y) < 2.5f)
             {
+                FinishTrip(goal, me);
                 Stop();
                 State = "arrived";
                 return true;
@@ -81,6 +91,7 @@ namespace Villagers
             m_doors.Tick(dt, me, goal - me);
             CheckProgress(dt, me, dist);
             if (!m_hasGoal) return false; // teleported this frame
+            if (m_trail.Count < 200 && Flat(me - m_trail[m_trail.Count - 1]) > 2.5f) m_trail.Add(me);
 
             bool run = dist > 12f && V.m_food.CanRun(dt); // phase 4: running uses stamina
             if (Time.time < m_detourUntil)
@@ -127,6 +138,25 @@ namespace Villagers
             m_lastPos = me;
             m_stuckTimer = 0f;
             m_stuckCount = 0;
+            m_trail.Clear();
+            m_trail.Add(me);
+            m_tripStart = me;
+            m_searched = false;
+            m_tripStuck = 0;
+            m_triedMemory = false;
+            m_memRoute = null;
+        }
+
+        /// <summary>Phase 10: a trip that went well and needed a path search is remembered for next time.</summary>
+        private void FinishTrip(Vector3 goal, Vector3 me)
+        {
+            if (!m_hasGoal) return;
+            if (m_memRoute != null) { RememberedTrips++; return; }
+            if (!m_searched || m_tripStuck > 1) return;
+            var trail = new List<Vector3>(m_trail);
+            if (Flat(trail[trail.Count - 1] - me) > 0.5f) trail.Add(me);
+            try { RouteMemory.Remember(m_tripStart, goal, trail); }
+            catch (System.Exception e) { VLog.Once("routes-remember", "Couldn't remember a route: " + e.Message); }
         }
 
         // ---------- route ----------
@@ -140,8 +170,27 @@ namespace Villagers
                 return goal;
             }
 
+            // Phase 10: a remembered route from here to the goal saves the search (and the new searches every 2 s).
+            if (m_path.Count == 0 && !m_triedMemory)
+            {
+                m_triedMemory = true;
+                var mem = new List<Vector3>();
+                RouteMemory.Handle h = null;
+                try { h = RouteMemory.TryGet(me, goal, mem); }
+                catch (System.Exception e) { VLog.Once("routes-get", "Couldn't use a remembered route: " + e.Message); }
+                if (h != null)
+                {
+                    m_path.Clear();
+                    m_path.AddRange(mem);
+                    m_corner = 0;
+                    m_memRoute = h;
+                    m_nextPath = float.MaxValue;
+                }
+            }
+
             if (m_path.Count == 0 || Time.time >= m_nextPath)
             {
+                m_searched = true;
                 var fresh = new List<Vector3>();
                 switch (PathBudget.Get(me, goal, m_ai.m_pathAgentType, fresh))
                 {
@@ -174,7 +223,7 @@ namespace Villagers
             while (m_corner < m_path.Count - 1 && Flat(m_path[m_corner] - me) < 0.8f) m_corner++;
             // Skip ahead when a later corner is in plain sight (smoother, fewer zigzags).
             if (m_corner < m_path.Count - 1 && Flat(m_path[m_corner + 1] - me) < 6f && Clear(me, m_path[m_corner + 1])) m_corner++;
-            State = $"following a path ({m_path.Count - m_corner} corners left)";
+            State = m_memRoute != null ? $"following a remembered route ({m_path.Count - m_corner} corners left)" : $"following a path ({m_path.Count - m_corner} corners left)";
             return m_path[m_corner];
         }
 
@@ -218,7 +267,17 @@ namespace Villagers
         {
             m_stuckCount++;
             StuckEvents++;
+            m_tripStuck++;
             m_nextPath = 0f; // ask for a new path next time
+            try { RouteMemory.Stuck(me); } catch { }
+            if (m_memRoute != null)
+            {
+                // Stuck on a remembered route: forget it and search like any other trip.
+                RouteMemory.Failed(m_memRoute);
+                m_memRoute = null;
+                m_path.Clear();
+                VLog.Job(V, "mover", "stuck on a remembered route; forgetting it", 5f);
+            }
             PathBudget.Forget(me, m_goal, m_ai.m_pathAgentType);
 
             Vector3 fwd = V.transform.forward;

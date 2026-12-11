@@ -47,6 +47,9 @@ namespace Villagers
         internal int m_ownerChanges;
         private VisEquipment m_vis;
         internal VillagerFood m_food;
+        internal Pose m_pose;            // 0.7.1: lying in bed, sitting on chairs
+        internal CombatDriver m_combat;  // phase 6: player-like fighting
+        internal PatrolWalker m_patrol;  // phase 6: guard patrol routes
 
         private VillagerJob m_job;
         internal FoodErrand m_foodErrand;
@@ -128,7 +131,8 @@ namespace Villagers
         public bool PackOpen => m_packObj != null && m_packObj.IsOpen;
         public Vector3 Center => HasHome ? HomePos : transform.position;
         public float Radius => VillagerConfig.SettlementRadius.Value;
-        public bool InCombat => m_ai.GetTargetCreature() != null || m_ai.IsAlerted();
+        public bool InCombat => m_ai.GetTargetCreature() != null || m_ai.IsAlerted() || (m_combat != null && m_combat.Target != null);
+        public bool IsDown => KnockOut.IsDown(this);   // phase 6: knocked out
 
         public bool IsMine(Player p) => p != null && IsValid && OwnerId == p.GetPlayerID();
 
@@ -142,6 +146,9 @@ namespace Villagers
             m_vis = GetComponent<VisEquipment>();
             m_legacyPack = GetComponentInChildren<Container>(true);
             m_food = new VillagerFood(this);
+            m_pose = new Pose(this);
+            m_combat = new CombatDriver(this);
+            m_patrol = new PatrolWalker(this);
             m_foodErrand = new FoodErrand(this);
             m_mover = new Mover(this, m_ai, m_humanoid);
             m_brain = new Brain(this);
@@ -159,12 +166,26 @@ namespace Villagers
             m_nview.Register<long, long>("VLG_SetBed", RPC_SetBed);
             m_nview.Register<long, long>("VLG_SetSeat", RPC_SetSeat);
             m_nview.Register<string, string>("VLG_TraderSold", RPC_TraderSold);
+            m_nview.Register<int>("VLG_SetRole", RPC_SetRole);
+            m_nview.Register<string>("VLG_SetPatrol", RPC_SetPatrol);
+            m_nview.Register<int>("VLG_SetShift", RPC_SetShift);
+            m_nview.Register<string>("VLG_Revive", RPC_Revive);
+            m_nview.Register<int, long, long, Vector3>("VLG_Command", RPC_Command);
+            m_nview.Register<string, int>("VLG_SetOrder", RPC_SetOrder);   // phase 9: hold back, formation   // phase 8: orders from the panel and the wheel
             m_humanoid.m_onDeath += OnDeath;
         }
 
         private void OnDestroy()
         {
             Instances.Remove(this);
+            KnockOut.Forget(this);
+            if (m_pose != null && m_pose.Active) m_pose.Release(false);
+        }
+
+        // 0.7.1: keeps a sleeping or seated villager on its bed or chair (only on the game that runs it).
+        private void LateUpdate()
+        {
+            if (m_pose != null && m_pose.Active) m_pose.LateTick();
         }
 
         private void Start()
@@ -184,6 +205,7 @@ namespace Villagers
                 foreach (ItemDrop.ItemData it in Pack.GetAllItems()) it.m_equipped = false;
                 EquipBest();
                 ApplyModeToAI();
+                m_pose.ClearStale(); // saved mid-sleep: the routine lays them down again if it's still night
                 m_wasOwner = true;
             }
         }
@@ -192,10 +214,11 @@ namespace Villagers
         {
             if (!IsValid) return;
             TrackOwner();
+            KnockOut.Track(this);
             bool owner = m_nview.IsOwner();
             if (!owner)
             {
-                if (m_wasOwner) { m_wasOwner = false; m_food.ForgetCache(); }
+                if (m_wasOwner) { m_wasOwner = false; m_food.ForgetCache(); m_pose.Release(false); m_combat.Reset(); }
                 return;
             }
             if (!m_wasOwner)
@@ -204,6 +227,7 @@ namespace Villagers
                 m_wasOwner = true;
                 m_brain.Reset();
                 m_scheduler.Reset();
+                m_pose.ClearStale();
                 ApplyLooks();
                 EquipBest();
                 ApplyModeToAI();
@@ -498,6 +522,18 @@ namespace Villagers
             if (hold || !IsValid) return false;
             Player p = user as Player;
             if (p == null) return false;
+
+            // Phase 6: anyone can help a knocked-out villager up; finishing a patrol route.
+            if (IsDown && CurrentMode != Mode.Wild)
+            {
+                RequestRevive(p.GetPlayerName());
+                return true;
+            }
+            if (Patrol.IsEditing(this) && IsMine(p))
+            {
+                Patrol.Finish(p);
+                return true;
+            }
 
             if (CurrentMode == Mode.Wild)
             {
@@ -874,6 +910,12 @@ namespace Villagers
             }
 
             sb.Append($" <color=#bbbbbb>({ModeLabel()})</color>");
+            if (IsDown)
+            {
+                sb.Append($"\n<color=#ff8080>Knocked out: {KnockOut.SecondsLeft(this):0} s left</color>");
+                sb.Append("\n[<color=yellow><b>$KEY_Use</b></color>] Help up");
+                return Localization.instance.Localize(sb.ToString());
+            }
             if (CurrentMode == Mode.Work)
             {
                 string status = Status;
@@ -886,6 +928,8 @@ namespace Villagers
             string stam = m_food.DescribeStamina();
             if (stam.Length > 0) sb.Append($"\n{stam}");
             if (CurrentMode == Mode.Work && VillagerConfig.Houses.Value) sb.Append($"\n{Houses.HomeLine(this)}");
+            if (VillagerConfig.SmartCombat.Value) sb.Append($"\n{RoleLine()}");
+            if (CurrentMode == Mode.Work && Job == JobType.Guard) sb.Append(Patrol.GuardLines(this));
 
             Player local = Player.m_localPlayer;
             bool serving = CurrentMode == Mode.Work && (Job == JobType.Trader || Job == JobType.Repairer);
@@ -902,9 +946,153 @@ namespace Villagers
                 sb.Append($"\n[<color=yellow><b>{VillagerConfig.Job2Key.Value}</b></color>] / [<color=yellow><b>{VillagerConfig.Job3Key.Value}</b></color>] Second / third job");
                 if (CurrentMode == Mode.Work && VillagerConfig.Houses.Value)
                     sb.Append($"\n[<color=yellow><b>{VillagerConfig.MoveKey.Value}</b></color>] Move to another bed");
+                if (VillagerConfig.SmartCombat.Value)
+                    sb.Append($"\n[<color=yellow><b>{VillagerConfig.RoleKey.Value}</b></color>] Change fighting role");
+                if (Job == JobType.Guard)
+                    sb.Append($"\n[<color=yellow><b>{VillagerConfig.PatrolKey.Value}</b></color>] Set patrol route, [<color=yellow><b>{VillagerConfig.ShiftKey.Value}</b></color>] Change shift");
             }
             else sb.Append($"\nWorks for {OwnerName}");
             return Localization.instance.Localize(sb.ToString());
+        }
+
+        private string RoleLine()
+        {
+            CombatRole.Role chosen = CombatRole.Chosen(this);
+            CombatRole.Role eff = CombatRole.Effective(this, out string why);
+            string line = $"Role: {CombatRole.Name(chosen)}";
+            if (eff != chosen) line += $" <color=#ff8080>({why}: fights as {CombatRole.Name(eff)})</color>";
+            if (chosen == CombatRole.Role.Mage || m_food.MaxEitr > 0f) line += $", eitr {m_food.Eitr:0}/{m_food.MaxEitr:0}";
+            return line;
+        }
+
+        // ---------- phase 6 requests ----------
+
+        internal void RequestNextRole(Player p)
+        {
+            if (!IsMine(p)) { p.Message(MessageHud.MessageType.Center, $"{VName} works for {OwnerName}"); return; }
+            int next = ((int)CombatRole.Chosen(this) + 1) % CombatRole.Count;
+            m_nview.InvokeRPC("VLG_SetRole", next);
+            CombatRole.Role r = (CombatRole.Role)next;
+            p.Message(MessageHud.MessageType.Center, $"{VName}: {CombatRole.Name(r)}");
+        }
+
+        private void RPC_SetRole(long sender, int role)
+        {
+            if (!m_nview.IsOwner()) return;
+            Zdo.Set(CombatRole.K_Role, Mathf.Clamp(role, 0, CombatRole.Count - 1));
+            m_packDirty = true; // re-arm for the new role
+        }
+
+        internal void RequestPatrol(string route) => m_nview.InvokeRPC("VLG_SetPatrol", route ?? "");
+
+        private void RPC_SetPatrol(long sender, string route)
+        {
+            if (!m_nview.IsOwner()) return;
+            Zdo.Set(Patrol.K_Route, route ?? "");
+            Zdo.Set(Patrol.K_Next, 0);
+        }
+
+        internal void RequestNextShift(Player p)
+        {
+            if (!IsMine(p)) { p.Message(MessageHud.MessageType.Center, $"{VName} works for {OwnerName}"); return; }
+            int next = ((int)Patrol.ShiftOf(this) + 1) % 3;
+            m_nview.InvokeRPC("VLG_SetShift", next);
+            p.Message(MessageHud.MessageType.Center, $"{VName}: {Patrol.ShiftName((Patrol.Shift)next)} shift");
+        }
+
+        private void RPC_SetShift(long sender, int shift)
+        {
+            if (!m_nview.IsOwner()) return;
+            Zdo.Set(Patrol.K_Shift, Mathf.Clamp(shift, 0, 2));
+        }
+
+        internal void RequestRevive(string by) => m_nview.InvokeRPC("VLG_Revive", by ?? "someone");
+
+        private void RPC_Revive(long sender, string by)
+        {
+            if (!m_nview.IsOwner()) return;
+            KnockOut.Revive(this, by);
+        }
+
+        // ---------- phase 8 and 9: orders from the settlement panel and the companion wheel ----------
+
+        private void RPC_Command(long sender, int cmd, long uid, long id, Vector3 pos)
+        {
+            if (!m_nview.IsOwner()) return;
+            switch ((Orders.Cmd)cmd)
+            {
+                case Orders.Cmd.Gather:
+                    Zdo.Set(Orders.K_GatherAt, Orders.Now);
+                    Zdo.Set(Orders.K_GatherPos, pos);
+                    m_brain.Reset();
+                    break;
+                default:
+                    OnCommand((Orders.Cmd)cmd, new ZDOID(uid, (uint)id), pos);
+                    break;
+            }
+        }
+
+        /// <summary>Phase 9: the wheel's orders (attack what you point at, stop, drink a healing mead now).</summary>
+        private void OnCommand(Orders.Cmd cmd, ZDOID target, Vector3 pos)
+        {
+            switch (cmd)
+            {
+                case Orders.Cmd.Attack:
+                    Zdo.Set(Orders.K_AttackUser, target.UserID);
+                    Zdo.Set(Orders.K_AttackId, (long)target.ID);
+                    Zdo.Set(Orders.K_AttackAt, Orders.Now);
+                    m_combat.Nudge();
+                    break;
+                case Orders.Cmd.ClearAttack:
+                    Zdo.Set(Orders.K_AttackAt, 0L);
+                    m_combat.Nudge();
+                    break;
+                case Orders.Cmd.DrinkHeal:
+                    m_food.DrinkHealingSoon();
+                    break;
+            }
+        }
+
+        private void RPC_SetOrder(long sender, string key, int value)
+        {
+            if (!m_nview.IsOwner()) return;
+            if (key != Orders.K_HoldBack && key != Orders.K_Form) return;
+            Zdo.Set(key, value);
+            m_combat.Nudge();
+        }
+
+        /// <summary>Phase 9: picks a fighting role outright (the wheel; U still steps through them).</summary>
+        internal void RequestRole(Player p, CombatRole.Role r)
+        {
+            if (!IsMine(p)) return;
+            m_nview.InvokeRPC("VLG_SetRole", (int)r);
+        }
+
+        internal bool OpenPackFor(Player p) => IsMine(p) && OpenPack(p);
+
+        /// <summary>Picks one mode outright (the panel and the wheel; Shift+E still steps through them).</summary>
+        internal void RequestMode(Player p, Mode next, bool quiet = false)
+        {
+            if (!IsMine(p) || CurrentMode == Mode.Wild || next == Mode.Wild || next == CurrentMode) return;
+            Vector3 home = Vector3.zero;
+            if (next == Mode.Work)
+            {
+                SettlementBanner banner = HasHome ? SettlementBanner.FindAtHome(HomePos) : null;
+                if (banner == null || Vector3.Distance(banner.transform.position, transform.position) > SettlementBanner.Radius + 5f)
+                    banner = SettlementBanner.FindCovering(transform.position);
+                if (banner == null)
+                {
+                    if (!quiet) p.Message(MessageHud.MessageType.Center, $"{VName} needs to stand inside a settlement banner's area to work");
+                    return;
+                }
+                home = banner.transform.position;
+            }
+            if (next == Mode.Follow && !CanLeadMore(p))
+            {
+                if (!quiet) p.Message(MessageHud.MessageType.Center, $"You already lead {VillagerConfig.MaxFollowers.Value} villagers");
+                return;
+            }
+            m_nview.InvokeRPC("VLG_SetMode", (int)next, home);
         }
 
         private string ModeLabel()
@@ -959,7 +1147,12 @@ namespace Villagers
         {
             if (!m_nview.IsOwner() || !PackReady) return;
             List<ItemDrop.ItemData> items = Pack.GetAllItems();
-            if (!HoldingJobTool) GearUtil.EquipBestWeapon(m_humanoid, items);
+            // Phase 6: the weapon that fits their fighting role (bow for archers, staff for mages, melee for the rest).
+            if (!HoldingJobTool)
+            {
+                if (VillagerConfig.SmartCombat.Value) CombatDriver.EquipForRole(this);
+                else GearUtil.EquipBestWeapon(m_humanoid, items);
+            }
             GearUtil.EquipBestArmor(m_humanoid, items);
         }
 

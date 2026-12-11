@@ -42,7 +42,7 @@ namespace Villagers
             Settlement s = Settlement.For(v.Center, v.Radius);
             var roles = s.Signs.Where(x => x).GroupBy(x => x.CurrentRole).Select(g => $"{g.Count()} {g.Key}");
             return $"{s.Pieces.Count} pieces, {s.Chests().Count} usable chests of {s.AllChests.Count}, " +
-                   $"signs: {(s.HasSigns ? string.Join(", ", roles) : "none (every chest counts)")}, listed {s.Refreshes} times";
+                   $"signs: {(s.HasSigns ? string.Join(", ", roles) + (s.HasWorkSigns ? "" : " (homes only, so every other chest counts)") : "none (every chest counts)")}, listed {s.Refreshes} times";
         }
 
         public override void Run(string[] args)
@@ -64,18 +64,49 @@ namespace Villagers
                     $"Fighting: {(target ? target.m_name : "no")}, alerted: {v.m_ai.IsAlerted()}. " +
                     $"Food: {v.m_food.Describe()}, hungry: {v.m_food.IsHungry}. " +
                     $"Pack: {v.PackLabel}. " +
-                    $"Brain: {v.m_brain.ActiveName} ({v.m_brain.Thinks} decisions). Mover: {v.m_mover.State}, stuck {v.m_mover.StuckEvents} times, " +
+                    $"Brain: {v.m_brain.ActiveName} ({v.m_brain.Thinks} decisions{(v.m_brain.Far ? ", far from players: thinks every 2 s, game AI fights" : "")}). Mover: {v.m_mover.State}, stuck {v.m_mover.StuckEvents} times, " +
                     $"teleported {v.m_mover.Teleports} times, doors held open {v.m_mover.OpenDoors}. " +
                     $"Village path searches: {PathBudget.Searches} made, {PathBudget.Hits} reused, {PathBudget.Waits} waited a frame. " +
                     $"Jobs: {v.m_scheduler.Describe()}. Idle: {(v.IdleSince < 0f ? "no" : $"{UnityEngine.Time.time - v.IdleSince:0} s")}. " +
                     $"Claim: {Claims.Describe(v)}. Area searches: {SearchBudget.Granted} made, {SearchBudget.Deferred} waited a frame; " +
                     $"shared scans reused {Scan.CacheHits} times, fresh {Scan.CacheMisses}; claims kept others off {Claims.Blocked} times. " +
                     $"Settlement: {SettlementLine(v)}. " +
+                    $"Catch-up: {(banner != null ? (CatchUp.Summary(banner.GetComponent<ZNetView>()) is string cu && cu.Length > 0 ? cu : "none yet") : "-")}. " +
                     $"Home: {Houses.HomeLine(v)}. Day: {Routine.DayFraction():0.00} ({Routine.PhaseOf(v)}), heavy rain: {Routine.HeavyRain()}. " +
-                    $"Stamina: {v.m_food.DescribeStamina()}";
+                    $"Stamina: {v.m_food.DescribeStamina()}. " +
+                    $"Combat (phase 6): {(VillagerConfig.SmartCombat.Value ? v.m_combat.Describe() : "game AI")}, enemies in the shared list {Threats.Count}, " +
+                    $"down: {(v.IsDown ? $"yes, {KnockOut.SecondsLeft(v):0} s left" : "no")}, raid alarm: {RaidAlarm.Describe(v.Center, v.Radius)}, " +
+                    $"formation: {(v.CurrentMode == Villager.Mode.Follow ? Formation.Name(Formation.Current(v.OwnerId)) : "-")} (wheel: {Formation.Choices[Orders.Form(v)]}), " +
+                    $"routes (phase 10): {(banner != null ? RouteMemory.Describe(banner) : "-")}, this villager walked {v.m_mover.RememberedTrips} remembered routes, " +
+                    $"all villagers: {RouteMemory.Hits} trips on remembered routes, {RouteMemory.Saved} routes learned, {RouteMemory.Dropped} dropped; " +
+                    $"orders (phases 8 and 9): hold back {Orders.HoldBack(v)}, attack {(Orders.AttackTarget(v) is Character at ? at.m_name : "none")}, called {Orders.GatherActive(v, out _)}, " +
+                    $"patrol: {(Patrol.HasRoute(v) ? Patrol.Points(v).Count + " points" : "none")}, shift: {Patrol.ShiftName(Patrol.ShiftOf(v))}";
                 global::Console.instance.Print(line);
                 Plugin.Log.LogInfo("[villager_debug] " + line);
             }
+        }
+    }
+
+    /// <summary>Phase 10: what the settlement you stand in remembers, or "villager_routes clear" to forget it.</summary>
+    internal class RoutesCommand : ConsoleCommand
+    {
+        public override string Name => "villager_routes";
+        public override string Help => "Shows the routes and trouble spots the settlement you stand in remembers. villager_routes clear forgets them.";
+
+        public override void Run(string[] args)
+        {
+            Player p = Player.m_localPlayer;
+            if (p == null) return;
+            SettlementBanner b = SettlementBanner.FindCovering(p.transform.position);
+            if (b == null) { global::Console.instance.Print("Stand inside a settlement banner's area."); return; }
+            if (args.Length > 0 && args[0] == "clear")
+            {
+                RouteMemory.Clear(b);
+                global::Console.instance.Print("Forgot this settlement's routes and trouble spots.");
+                return;
+            }
+            global::Console.instance.Print("Routes: " + RouteMemory.Describe(b));
+            foreach (string t in RouteMemory.TroubleLines(b, 10)) global::Console.instance.Print("Trouble spot: " + t);
         }
     }
 

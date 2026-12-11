@@ -2,16 +2,171 @@
 
 Hire wandering Vikings, give them food, armor and a pack, and put them to work in your own settlement.
 
-This is **version 0.7.0**: a fresh copy of 0.2.1 carrying **phases 1 to 5 of the new design** (server groundwork, brain and mover, jobs v3, houses and daily routine, crafting and trade).
+This is **version 0.12.0**: a fresh copy of 0.2.1 carrying **all 10 phases of the new design** (server groundwork, brain and mover, jobs v3, houses and daily routine, crafting and trade, combat and guards, catch-up while away, the settlement panel, the companion wheel, route memory).
 Versions 0.1.1 and 0.2.1 are untouched in their own folders.
 
 0.3.1 adds the seven build fixes from the 0.2.1 build that compiled and loaded on Valheim l-1.0.32 with Jötunn 2.30.3
 (the copy in the GitHub repo cts17/valheim-villager-mod). So everything that came over from 0.2.1 should now build.
 0.3.2 makes who runs each villager dynamic, so your PC can share the load with the server (see the first point below).
-0.4.0 adds phase 2, 0.5.0 phase 3, 0.6.0 phase 4 and 0.7.0 phase 5, all written before phase 1 was tested. If something breaks, the snapshots
+0.4.0 adds phase 2, 0.5.0 phase 3, 0.6.0 phase 4 and 0.7.0 phase 5, all written before phase 1 was tested.
+0.7.1 has the fixes from the first play of 0.7.0 (see "What 0.7.1 fixes"). If something breaks, the snapshots
 `valheim-villager-mod-v3-0.3.2.zip`, `-0.4.0.zip`, `-0.5.0.zip`, `-0.6.0.zip` and `-0.7.0.zip` sit next to this one, so you can tell which phase it came from.
-**The code from phases 1 to 5 is still not compiled or run**, because it was written without the game's files, so the first build may still
-stop on a few of the new names listed under "If the build fails".
+0.7.0 compiled after one fix (the Shift check in `Plugin.cs` now uses the game's `ZInput`, which 0.7.1 includes).
+0.8.0 adds phase 6 and 0.9.0 phase 7, both on top of 0.7.1. To go back, `valheim-villager-mod-v3-0.7.1.zip` is the 0.7.1 copy and
+`valheim-villager-mod-v3-0.8.0.zip` is phase 6 alone.
+0.10.0 adds phase 8 (the settlement panel), 0.11.0 phase 9 (the companion wheel) and 0.12.0 phase 10 (route memory), on top of 0.9.0.
+`valheim-villager-mod-v3-0.9.0.zip` is the copy to go back to; `-0.10.0.zip` and `-0.11.0.zip` stop after phases 8 and 9.
+**The 0.7.1 to 0.12.0 changes are not compiled or run yet.** The new names they use are listed under "If the build fails".
+
+## What phase 10 adds (0.12.0)
+
+- **Route memory** (`src/Move/RouteMemory.cs`): each settlement remembers the routes its villagers walked well (inside the settlement,
+  12 m or longer, `MinRouteLength`, stuck at most once on the way), kept as their corners only. A later trip that starts on or near a
+  remembered route (within 4 m of one of its corners) and ends where it ends walks it at once, with no path search and no new search
+  every 2 s. Routes work both ways round. Up to 40 per settlement (`MaxRoutes`); the least used go first.
+- Before each use, the route is checked for a clear line between its corners (doors don't count, villagers open them). If something now
+  stands in the way, or a villager gets stuck on it, the route is forgotten and the trip searches as before.
+- **Trouble spots:** where the stuck check fires 5 times or more (`TroubleCount`) in the same 4 m square. The panel's Overview lists the worst
+  three ("Villagers keep getting stuck 12 m north-east of the banner (stuck 7 times)"), so you can see where to clear a path or add steps.
+- The routes and trouble spots are kept on the banner (written at most once a minute, by the game that runs the banner), so they last between
+  sessions. The panel has **Forget remembered routes**; the console has `villager_routes` (list) and `villager_routes clear`.
+- `villager_debug` shows the settlement's routes, how many trips each villager made on remembered routes, and the totals; the mover's state
+  reads "following a remembered route" when it's using one.
+
+Left unfinished in phase 10:
+- Only trips inside a settlement are remembered, not the walk between settlements or to a far mine.
+- A route isn't shortened as villagers find better ways; it's replaced only when a trip between the same two places is 2 m shorter.
+- Trouble spots aren't avoided yet, only listed (avoiding them needs a path search that can be told to steer around a place).
+
+## What phase 9 adds (0.11.0)
+
+- **Companion wheel** (`src/UI/CompanionWheel.cs`): hold T (`WheelKey`), point at a slice and let go. Slices ending in ">" open more
+  slices, and the wheel then stays open until you click one (or press T again). "With you" means your followers plus your villagers
+  waiting within 40 m (`WheelReach`). Under the wheel: each one's health, stamina, eitr, knocked out, holding back and what they're attacking.
+  - **Follow me**, **Wait here**, **Work here** (at the settlement you stand in), **Gather around me** (they come close for 20 s),
+    **Call back** (as G).
+  - **Attack my target:** the creature nearest the middle of your view when you opened the wheel (within 50 m, in plain sight). Everyone
+    goes for it first, up to 40 m away (`WheelAttackRange`), for 30 s or until it dies, even a creature that isn't fighting.
+  - **Hold back** on or off: followers only fight what's within 6 m and coming at you or them; melee fighters wait for enemies to close
+    instead of chasing (archers and mages still shoot).
+  - **Formation >**: Auto (as in phase 6), Wedge, Column, Ring or Spread out (a wide line 3.5 m apart). The pick holds until you choose Auto.
+  - **(Name) >**, when you were looking at one of your villagers as you opened it: Follow, Wait, Work here, **Role >** (pick one of the five
+    outright), Open pack, Drink a healing mead (now, if they carry one and are hurt), Help up (when knocked out), Stop attacking.
+- The wheel doesn't open while you place a building piece, or with a window or the chat open.
+
+Left unfinished in phase 9:
+- The wheel is a ring of buttons, not drawn pie slices; it picks by where the mouse is, not by direction alone.
+- Orders go to villagers loaded near you; a follower left far behind doesn't hear them until it's near again (Call back still works).
+- T may clash with another mod or a key you've set in the game; change `WheelKey` if it does.
+
+## What phase 8 adds (0.10.0)
+
+- **Settlement panel** (`src/UI/SettlementPanel.cs`): press E on the settlement banner, or Y anywhere inside the settlement (`PanelKey`).
+  The mouse shows and you stop moving while it's open; Y or the Close button shuts it. It has four tabs:
+  - **Overview:** the raid alarm, how many villagers are in bed, knocked out, hungry, idle or without a bed, coins in the chests, and a list of
+    what needs a look (someone knocked out with the seconds left, nothing to eat, idle over a minute and why, missing patrol points, no Storehouse
+    or Tavern sign, full chests). Buttons: **Sound the alarm** (everyone takes cover for 2 minutes, `AlarmMinutes`), **Clear the alarm**, and
+    **Call everyone to the banner**. The last catch-up summary is on the right.
+  - **Villagers:** one row each (7 a page): name, jobs, which job they're on now, fighting role, a guard's shift and route, health, food,
+    flags (knocked out, in bed, hungry, idle, far from players, called) and their status line. Buttons per row: **Job**, **2nd job**,
+    **3rd job**, **Role** (each steps on to the next, like J, H, Shift+H and U), **Call** (comes to the banner for 20 s), **Work here** or
+    **Stop work**, **Bed** (then press E on a bed, like K), and for guards **Shift** and **Route** (then E on lights, like L).
+  - **Stock:** the stock targets against what the settlement holds, shortages first and coloured, the items the chests hold most of, and what
+    each job adds per day while you're away. Buttons open the Storehouse targets, the Tavern's meals and the Blacksmith's orders for editing
+    (the same text box as Shift+E on the sign).
+  - **Buildings:** every building sign with its role, name, distance, and its residents and beds or what it holds.
+- Only your own villagers take orders from the panel (others show "works for ..."). Anyone can look.
+
+Left unfinished in phase 8:
+- Villagers who live here but aren't loaded near you don't show (the panel says so).
+- The tables don't scroll; long lists are paged or cut at 14 to 20 lines.
+- The panel is plain boxes and text on the game's wood panel; no icons yet.
+
+## What phase 7 adds (0.9.0)
+
+- **Catch-up while away** (`src/Settlement/CatchUp.cs`): a settlement only runs while someone is near enough for the game to load it.
+  The banner now notes the time every 10 s. When it loads again after at least a quarter of a game day (`CatchUpMinDays`), it waits 10 s for
+  the villagers to load and then adds the work of the time away, up to 3 game days (`CatchUpMaxDays`):
+  - each worker adds a set amount per game day to the settlement chests, as far as there's room (`CatchUpOutput`: woodcutter 30 wood,
+    miner 20 stone, gatherer 8 raspberries, farmer 6 of the crop your chests hold most of, cook 4 cooked meat from 4 raw meat in the chests);
+  - stokers and blacksmiths fill the settlement's fires and lights back up with fuel from the chests;
+  - every worker eats 2 food a day from the chests (`CatchUpMealsPerDay`);
+  - workers found outside the settlement are brought back to the banner.
+  You get a message ("While you were away (1.4 days): Wood +84, Stone +56, meals eaten 12"), and the banner's hover and `villager_debug` keep it.
+- **Distance slowdown** was already in since phase 2 (villagers with no player within 60 m think every 2 s instead of twice a second).
+  Phase 6 adds the fighting side (far villagers fight with the game's AI), and `villager_debug` now says when a villager is in that mode.
+- **Idle reasons** were already in since phase 3 (`villager_debug` and the status say why a worker isn't working).
+
+Left unfinished in phase 7:
+- Only the game that holds the banner catches up, and it can only bring home the villagers it runs itself.
+- Farms don't grow or get replanted while away (the farmer's amount is a flat number), traders don't sell, and the Blacksmith makes nothing.
+- The time away counts from the last time the banner was loaded, so time spent near the settlement with it loaded never counts twice.
+
+## What phase 6 adds (0.8.0)
+
+Villagers now fight like players instead of with the monster AI (`SmartCombat`, on by default; off gives the old fighting back).
+Past 60 m from every player, the game's AI still fights for them, to save work.
+
+- **One shared enemy list** (`src/Combat/Threats.cs`): twice a second each game lists the hostile creatures near its villagers and whom
+  each one is after. Villagers read that list instead of each searching. At most 2 combat decisions are made per frame (`CombatDecisionsPerFrame`).
+- **Decisions and reactions** (`src/Combat/CombatDriver.cs`): whom to fight and where to stand is decided every 0.5 to 1.5 s, or at once when
+  hit, when the target dies or when health drops below a quarter. Target order: what you hit last (focus fire), whoever is after them,
+  whoever is after you, whoever is after another of your villagers, then the nearest. They swing in bursts of 1 to 3 with a pause after.
+  When an enemy that is after them swings within reach, they raise their shield after 0.1 to 0.35 s, and miss the moment about one time in
+  seven (`BlockChance`). A block raised right as the hit lands is a parry, as for you. Low on stamina they hold back and block;
+  under a quarter of their health they back off (not tanks).
+- **Roles** (`src/Combat/CombatRole.cs`): look at your villager and press **U** to cycle Melee, Tank, Archer, Mage and Healer.
+  The gear decides whether they can play it, and the hover says why not:
+  - Melee (default): best melee weapon, plus a shield when a hand is free.
+  - Tank: needs a shield. Stands between the enemy and you (or the settlement), and pulls the enemy's attention every 6 s.
+  - Archer: needs a bow or crossbow and its ammo. Keeps about 12 m away (`RangedDistance`), shoots only with a clear line, and switches to melee
+    when something gets within 4 m.
+  - Mage: needs an elemental staff and food that gives eitr. Eitr fills from food like yours (`EitrRegen`); out of eitr they fight with melee.
+  - Healer: needs healing meads or a support staff. Gives a healing mead to you or a villager under half health (`HealerHelpsBelow`), casts a
+    support staff (shield, summons) every 20 s while friends fight, and helps knocked-out friends up.
+- **Focus fire** (`src/Combat/FocusFire.cs`): when you hit a creature, your companions nearby go for it first for the next 10 s.
+- **Knocked out instead of killed** (`src/Combat/KnockOut.cs`): a hit that would kill a hired villager leaves them lying on the ground at 1 health.
+  Monsters lose interest in them. Another of your villagers within 20 m runs over and helps them up after 3 s, or anyone can press **E** on them.
+  They get up with a quarter of their health (`ReviveHealth`). After 90 s down (`DownSeconds`), or a creature hitting them again once the
+  first 3 s are over, they die as before (tombstone, back at the banner later). Burning, poison and your own stray swings don't finish them.
+- **Formations** (`src/Combat/Formation.cs`): followers walk single file on a cleared path or under a roof, in a wedge behind you in the open,
+  and stand in a ring around you when you stop. Over 30 m away, or in a fight, the usual following and fighting take over.
+- **Raid alarm** (`src/Combat/RaidAlarm.cs`): sounds when one of the game's raids is on near the settlement, or when 4 or more enemies
+  (`RaidEnemyCount`) are inside it, and stays on 30 s after the last sign of trouble. You get a message when it starts. Workers run for
+  their house or the tavern and fight only when an enemy after them gets within 6 m (`CorneredRange`). Guards head for the trouble.
+- **Guard patrol routes** (`src/Settlement/Patrol.cs`): look at your guard, press **L**, press E on up to 12 lights in order (standing torches,
+  braziers, sconces, fires; a number shows over each), then E on the guard. L again cancels; finishing with no lights clears the route.
+  - The guard walks a smooth curve through the points, pauses 3 s at each (`PatrolPause`) looking around, and loops when the last point is
+    within 15 m of the first (`PatrolLoopDistance`), otherwise walks there and back. Two guards on one route start apart.
+  - A light's hover says "Patrol point 3: Bjorn". The guard's hover shows the route, the next point and the shift, and warns when a light is gone
+    (missing points are skipped).
+  - Guards top up a light below 30 % fuel from their pack, the Storehouse or any settlement chest (`GuardFuelTopUp`).
+  - They leave the route for enemies within 25 m (`GuardEngageRange`) and come back to the nearest part of it afterwards. When the raid alarm
+    sounds they go to the route point nearest the trouble.
+  - With the hammer out you see your guards' routes drawn on the ground.
+- **Shifts:** **Shift+L** on a guard cycles all day (as before: always on duty), day (evening and bed with the others) and night (sleeps
+  through the working day, in their own bed, so give them one in the Guardhouse, and walks the route from evening to dawn).
+- `villager_debug` adds the role, the fight, eitr, the shared list size, knocked out, raid alarm, formation, patrol and shift.
+
+Left unfinished in phase 6:
+- Dodging, and blocking stamina beyond a flat cost per block.
+- Healers give meads only to you (on your own game) and to villagers run on the same game as the healer.
+- Tank taunts and the raid alarm read only what the healer's or tank's game can see; a tank can't pull an enemy that another game runs.
+- Archers shoot with whatever draw the game gives a non-player (they may shoot weaker or shorter than you); check this in the test.
+- No formation or role menu yet (that's the radial menu, see the plan below).
+
+## What 0.7.1 fixes (after the first play of 0.7.0)
+
+- **Gatherers fill their pack first.** They went to a chest after every single pick, because the short gap between two searches
+  counted as "nothing left to gather". Now they keep picking until the pack is nearly full, or until a search really finds nothing left.
+- **Lying in bed and sitting on chairs** (`src/Brain/Pose.cs`): at night villagers lie down in their bed with the player's sleeping animation,
+  in the evening they sit on the Tavern chairs, and a trader sits on its Market seat. They get up by themselves for a fight, in the morning,
+  or when something else needs them. Two villagers never share a bed or chair. Other players see it too.
+- **A House sign no longer turns off every other chest.** In the log, after the House sign went up the settlement had "0 usable chests of 29".
+  Chests only have to be inside a signed building once there's a sign for a work or storage building (Storehouse, Tavern, Blacksmith,
+  Market, Farm). Chests in a House still never count, since those are the villagers' own.
+- **Stamina:** a villager that runs out now walks until it's back to 75 % (was 30 %), so it stops running dry again and again.
+- The Shift check for the second-job key uses the game's `ZInput`, as in your build.
 
 ## What phase 1 changes
 
@@ -125,7 +280,7 @@ Blacksmith job (they come with houses and routines in phase 4 and combat roles i
   (older saves load with 0 there until they eat again).
 - `villager_debug` adds the home, the part of the day, the routine phase, heavy rain yes/no and stamina.
 
-Left for phase 4 to come back to: villagers don't lie down in bed or sit on chairs (they stand by them), and eitr meads aren't used
+Left for phase 4 to come back to (lying down and sitting came in 0.7.1): eitr meads aren't used
 because villagers don't cast. The raid alarm is phase 6.
 
 Not in phases 1 to 4: see phase 5 below.
@@ -234,6 +389,28 @@ What's left untested is the phase 1 code. These names were written from memory o
   `Piece.Requirement.GetAmount` / `m_resItem`, `CraftingStation.GetLevel` / `m_craftRequireFire` / `m_name` (`m_haveFire` is read by name),
   `ItemDrop.DropItem`, `ItemData.m_crafterName` / `m_quality`, `SharedData.m_toolTier` / `m_skillType` / `m_armorPerLevel` / `m_value`,
   `Chair.Interact` / `GetHoverText`, `Trader.TradeItem` with `m_stack` / `m_price`, and `ZNet.GetWorldUID`.
+  New in 0.7.1: `Character.m_collider` / `m_body` / `m_zanim` with `ZSyncAnimation.SetBool`, the animation names `attach_bed` and
+  `attach_chair`, and `ZInput.GetKey(KeyCode)`. `Bed.m_spawnPoint` and the chair's `m_attachPoint` / `m_attachAnimation` / `m_detachOffset`
+  are read by name (if one is missing, the villager lies or sits at the piece's own position instead).
+  New in 0.8.0 (phase 6): `Character.GetAllCharacters` / `GetBaseAI` / `InAttack` / `GetEyePoint` / `GetCenterPoint` / `GetRadius` / `GetVelocity` /
+  `SetHealth` / `IsAttached` / `InWater`, `BaseAI.IsEnemy` (patched by hand) / `GetTargetCreature` / `LookAt`, `HitData.GetAttacker` /
+  `GetTotalDamage`, `Character.ApplyDamage` (patched by hand: if it's missing, the log says so and villagers die instead of being knocked out),
+  `SharedData.m_attack.m_attackEitr` / `m_foodEitr` / `m_blockPower` / `m_buildPieces`, `Skills.SkillType.ElementalMagic` / `BloodMagic` / `Crossbows`,
+  `Fireplace.Interact` / `GetHoverText` / `m_fuelItem` / `m_maxFuel` / `m_infiniteFuel`, `Heightmap.FindHeightmap`, `Humanoid.GetRightItem`,
+  `LineRenderer` and `Shader.Find("Sprites/Default")` (the project may need a reference to `UnityEngine.CoreModule` only, which it has).
+  Read by name, so they can't stop the build: `m_blocking` / `m_blockTimer` (blocking), `m_targetCreature` (tank pull), `RandEventSystem.m_randomEvent`
+  with `m_pos` (raids), `Chat.SetNpcText` (numbers over patrol points) and `Heightmap.IsCleared` (paths for formations).
+  New in 0.9.0 (phase 7): `EnvMan.m_dayLengthSec`, `Inventory.CanAddItem(GameObject, int)`, `SharedData.m_food` and `ZoneSystem.GetSolidHeight(pos, out height)`.
+  New in 0.10.0 (phase 8): the project now references `UnityEngine.UI.dll`, `UnityEngine.UIModule.dll` and `UnityEngine.TextRenderingModule.dll`
+  from `valheim_Data/Managed` (if one is missing there, delete its line in the `.csproj`). From Jötunn: `GUIManager.CustomGUIFront`,
+  `GUIManager.Instance.CreateWoodpanel(parent, anchorMin, anchorMax, position, width, height, draggable)`, `GUIManager.Instance.AveriaSerifBold`
+  and `GUIManager.BlockInput(bool)`. From Unity UI: `Text`, `Image`, `Button`, `EventTrigger`. Also `Inventory.GetEmptySlots`,
+  `ZNetView.ClaimOwnership` and a four-argument `ZNetView.Register<int, long, long, Vector3>`.
+  New in 0.11.0 (phase 9): `GameCamera.instance`, `Character.IsTamed` / `m_name`, `ZNetScene.FindInstance(ZDOID)`, `Player.InPlaceMode`,
+  `KeyboardShortcut.IsUp` (BepInEx) and `ZNetView.Register<string, int>`.
+  New in 0.12.0 (phase 10): `Physics.RaycastAll`, `Collider.GetComponentInParent<Door>()` and `ConsoleCommand` for `villager_routes`.
+  Nothing new from the game itself. One thing to watch: the config now has fields named `CatchUp`, `CompanionWheel` and `RouteMemory`, the same
+  as three classes; C# allows that, but if the compiler complains about one, rename the config field (for example `RouteMemoryOn`).
 
 If you paste me the build errors, I'll fix them. Another route: clone **JotunnModStub** (Valheim-Modding on GitHub), which finds the game
 for you, and drop the `src` folder into it.
@@ -346,6 +523,105 @@ AU. **Storehouse sales** (needs a friend): set Storehouse stock targets below wh
 AV. **Trader seat:** look at the trader, press K, then E on a chair in the Market. They go and stand by it during the day, and the chair says it's theirs.
 AW. **Save and reload:** the sales book (limits and prices) and the seat are still there after a reload.
 
+### 0.7.1 fixes
+
+AX. **Gatherer:** set a gatherer to work with plenty of berries and mushrooms in the ring. They pick one after another and only go to a chest
+    when the pack is nearly full or there's nothing left to pick.
+AY. **Bed:** with a House sign and beds, `skiptime` to night. Each villager lies down in their own bed (the hover says "asleep in bed").
+    Attack something near them or `skiptime` to morning: they get up and walk off the bed.
+AZ. **Chairs:** with chairs in the Tavern, `skiptime` to just after 0.70. Villagers sit, one to a chair; the rest stand. A trader with a Market
+    seat sits on it during the day and still opens the shop with E.
+BA. **Chests with a House sign:** with only a House sign in the settlement, `villager_debug` shows the other chests as usable
+    ("signs: House (homes only, so every other chest counts)") and workers still store in them.
+BB. **Reload at night:** save while they're in bed and load again. Nobody is stuck lying on the ground; they go back to bed.
+
+### Phase 6: combat, guards and the raid alarm (0.8.0)
+
+BC. **Roles:** give a follower a sword and shield, a bow with arrows, and an elemental staff with eitr food (`spawn` them). Press U on them:
+    the message and hover go Melee, Tank, Archer, Mage, Healer. Take the bow out while they're an Archer: the hover says "no bow or crossbow
+    with ammo: fights as Melee".
+BD. **Melee and blocking:** fight a greyling or a boar next to a Melee follower. They swing a few times, pause, swing again, and raise the shield
+    when it attacks them (most times, not every time). With `DetailedLog` on, the log shows their status ("fighting Boar (after me)").
+BE. **Archer:** an Archer backs off to about 12 m, faces the enemy and shoots; walk the enemy up to them and they switch to melee. Note whether the
+    arrows fly properly; that's the part I couldn't check.
+BF. **Mage:** a Mage with eitr food casts until eitr runs out (watch the hover's "eitr 0/40"), fights with melee, and casts again once it's back.
+BG. **Tank:** with a Tank and another follower, a troll or a few greylings go for the Tank more than for you.
+BH. **Healer:** put two minor healing meads in a Healer's pack and let yourself get hurt below half: they walk over and you get "... gave you
+    Minor healing mead".
+BI. **Focus fire:** with two followers next to two boars, hit one boar: both followers go for that one first.
+BJ. **Knocked out:** let a follower get beaten (`god` on yourself helps). They fall down with "is down! Help them up" and the hover counts down.
+    The monster leaves them alone. Another follower runs over and helps them up in about 3 s; or press E. Leave one down for 90 s: they die
+    and a tombstone appears as before.
+BK. **Formations:** with three followers, walk on open ground (wedge behind you), along a path you've cleared with the hoe or inside a building
+    (single file), then stand still for two seconds (a ring). `villager_debug` names the formation.
+BL. **Raid alarm:** spawn 4 greydwarves inside the settlement (or start a raid with `event army_eikthyr` near it). "Raid alarm!" shows,
+    workers stop and run indoors ("hiding indoors (raid alarm)"), guards head for the trouble. 30 s after the last enemy is gone, work resumes.
+BM. **Patrol route:** build four standing torches around the banner. Look at a Guard, press L, press E on each torch (1 to 4 float over them),
+    then E on the guard. They walk a smooth loop, pause at each torch, and the torches' hover says "Patrol point N: name". With the hammer out
+    the route shows on the ground. Remove one torch: the guard skips it and its hover says one point is missing.
+BN. **Two guards, one route:** set the same route on a second guard: they start on different parts of it.
+BO. **Fuel:** let a torch burn low (below 30 %) with resin in the guard's pack or a chest: the guard tops it up at that point.
+BP. **Shifts:** Shift+L on a guard: "day shift" (they go to the tavern and bed with the others), "night shift" (they sleep in the daytime and
+    patrol at night), "all day shift" (never sleeps, as before).
+BQ. **Old fighting:** set `SmartCombat = false`: villagers fight with the game's AI as in 0.7.1 (no roles, blocking, focus fire or hiding from
+    raids); knock-outs, formations and patrols still work.
+
+### Phase 7: catch-up while away (0.9.0)
+
+BR. **First load:** load the world with 0.9.0 next to a settlement. Nothing is added (there's no time noted yet). Wait 15 s.
+BS. **Away and back:** note what's in the chests, then walk (or `tp`) well away, more than 300 m, so the settlement unloads. `skiptime` a game day
+    (or wait), come back. About 10 s after it loads: "While you were away (1.0 days): Wood +30, ..." at the top left, the wood and stone are in
+    the chests, food is gone from them, and the banner's hover says the same.
+BT. **Full chests:** fill the chests, go away and come back: the log says "chests full: stored ... of ...", and nothing is lost elsewhere.
+BU. **Stuck villager:** push a worker out of the settlement area (or leave one outside), go away and come back: they're at the banner.
+BV. **Short trips:** walk away for a minute and back: nothing is added (under a quarter of a day).
+BW. **Turn it off:** `CatchUp = false`: nothing is added after a long trip.
+
+### Phase 8: the settlement panel (0.10.0)
+
+BX. **Open and close:** E on the banner: the panel opens, the mouse shows and you can't walk. Y closes it. Inside the settlement, Y opens it;
+    outside, Y says to stand inside a banner's area. Walking far away or opening the game menu closes it.
+BY. **Overview:** knock a worker out (`KnockOut` on): they show in red with the seconds counting down. Empty the food chests: "has nothing
+    to eat". Remove the Tavern sign: "No Tavern sign".
+BZ. **Alarm:** Sound the alarm: workers go indoors, guards go to the banner, the top line says it was sounded from the panel. Clear the
+    alarm: they go back to work. Left alone, it ends after 2 minutes.
+CA. **Call:** Call everyone: they walk to the banner and stand around it, then go back to work after about 20 s. Call on one row does the same for one.
+CB. **Rows:** Job, 2nd job, 3rd job and Role change the row within a second. Work here / Stop work switch between working and waiting.
+    Shift and Route show only for guards; Route closes the panel and starts setting a route (E on lights, E on the guard to finish).
+CC. **Stock:** the targets show with shortages first in orange or red. "Edit the stock targets" closes the panel and opens the text box;
+    after saving, Y shows the new targets.
+CD. **Buildings:** each sign shows with its residents and beds.
+CE. **Someone else's villagers:** a second player opens the panel at your settlement: they can see it all, but the buttons say "works for ...".
+CF. **Turn it off:** `[16 - Settlement panel] SettlementPanel = false`: E on the banner lists the workers as before.
+
+### Phase 9: the companion wheel (0.11.0)
+
+CG. **Open:** with two followers, hold T: the wheel shows with 8 slices and both villagers' health under it. Let go away from the slices: it closes.
+CH. **Follow, wait, gather:** let go over Wait here: both wait. Walk 20 m, hold T, Follow me: both follow again. Gather around me: they come close.
+CI. **Attack:** look at a deer or a greydwarf, hold T, let go over Attack my target: both go for it, and their line under the wheel says
+    "after the ...". Hit something else yourself: they stay on the ordered one until it dies or 30 s pass.
+CJ. **Hold back:** turn it on, walk into greydwarfs: the followers stand and block instead of running at them, and fight what reaches them.
+    Turn it off: they charge again.
+CK. **Formation:** let go over Formation >, click Spread out: they form a wide line behind you. Ring: a ring even while you walk. Auto: back
+    to the phase 6 shapes.
+CL. **One villager:** look at one follower, hold T: a slice with their name >. Role > Archer: they switch to a bow. Open pack: their pack opens.
+    Hurt them, then Drink a healing mead (with one in their pack): they drink it.
+CM. **Knocked out:** look at a knocked-out follower, hold T, their name > Help up: they get up.
+CN. **Blocked:** with the hammer placing a piece, or the inventory open, T does nothing.
+
+### Phase 10: route memory (0.12.0)
+
+CO. **Learn:** set a woodcutter to work with the Storehouse 20 m or more from the trees. After a few trips, `villager_routes` says "1 routes
+    remembered" or more, and `villager_debug` on them shows "walked N remembered routes" going up and the mover "following a remembered route".
+CP. **Blocked:** build a wall across a remembered route. The next trip on it drops it (the log says "a remembered route is blocked now"),
+    and the villager finds a way round as before.
+CQ. **Doors:** with the Storehouse behind a door, trips through the door are still remembered and reused (the door opens as before).
+CR. **Trouble spot:** put a log or a low fence where workers pass so they keep getting stuck: after 5 times, the panel's Overview lists
+    "Villagers keep getting stuck ... of the banner".
+CS. **Saved:** wait a minute, log out and back in: `villager_routes` still lists the routes. **Forget remembered routes** in the panel (or
+    `villager_routes clear`) empties it.
+CT. **Turn it off:** `[18 - Route memory] RouteMemory = false`: no routes are learned or used.
+
 ### Everything else (same as 0.2.1)
 
 1. **Loads:** the BepInEx log (`BepInEx/LogOutput.log`) shows "Villagers" loading with no red errors.
@@ -387,7 +663,14 @@ who runs villagers (`[8 - Server]`), movement (`[9 - Movement]`: path searches p
 (`[11 - Homes and routine]`: houses on or off, the routine on or off, wake, stop-work and bed times, rain shelter, time in bed to be rested and how long it lasts,
 food carried, stamina on or off, base stamina, regen, running and swing costs, attack meads in fights) and crafting and trade
 (`[12 - Crafting and trade]`: craft time, cauldron meals, Blacksmith repairs and gifts with the gift wait, daily stock, item of the week, price rise,
-Storehouse sales and markup, valuables and trophy price). The move-to key (K, beds and the trader's chair) is under `[5 - Keys]`. On a server, the server's settings win.
+Storehouse sales and markup, valuables and trophy price) and, new in 0.8.0, combat (`[13 - Combat]`: smart combat on or off,
+decisions per frame, engage and cornered ranges, ranged distance, block chance, eitr regen, healer threshold and support staff time, focus fire,
+knock-outs with time down and health on revival, formations, raid alarm and its enemy count) and guards (`[14 - Guards and patrols]`: engage range,
+most patrol points, pause at each point, loop distance, fuel top-up) and, new in 0.9.0, catch-up (`[15 - While away]`: on or off, least and
+most days, what each job adds per day, meals per day) and, new in 0.10.0, the panel (`[16 - Settlement panel]`: on or off, how long the
+hand-sounded alarm lasts; the panel key, Y, is under `[5 - Keys]`) and, new in 0.11.0, the wheel (`[17 - Companion wheel]`: on or off,
+how far waiting villagers count as with you, how far they go after your target; the wheel key, T, is under `[5 - Keys]`) and, new in 0.12.0,
+route memory (`[18 - Route memory]`: on or off, most routes, shortest route, stuck count for a trouble spot). The role key (U), patrol key (L) and shift key (Shift+L) are under `[5 - Keys]`. The move-to key (K, beds and the trader's chair) is under `[5 - Keys]`. On a server, the server's settings win.
 
 ### When a job doesn't work: the detailed log
 
@@ -407,6 +690,10 @@ Storehouse sales and markup, valuables and trophy price). The move-to key (K, be
   `SettlementBanner.cs` the banner, `Respawner.cs` death and return (on the server), `Net.cs` server helpers (who runs what, messages, finding players), `VillagerPack.cs` the separate pack, `TraderShop.cs` the shop window, `TraderMarket.cs` selling and falling prices, `AreaMarker.cs` field and forest markers, `PlantTable.cs` what the cultivator can plant, `RepairUtil.cs` repairs,
   `Jobs/` one file per job, `Brain/` the brain and its layers (phase 2), `Move/` the mover, path budget and fire avoidance (phase 2),
   `Settlement/` the registry, claims, building signs and job scheduler (phase 3) and houses (phase 4), `Brain/Routine.cs` the daily routine (phase 4),
-  `Jobs/Crafting.cs` crafting for any worker and `Jobs/BlacksmithJob.cs` the Blacksmith (phase 5), `TraderBook.cs` the trader's sales book (phase 5).
+  `Brain/Pose.cs` lying in bed and sitting (0.7.1), `Jobs/Crafting.cs` crafting for any worker and `Jobs/BlacksmithJob.cs` the Blacksmith (phase 5), `TraderBook.cs` the trader's sales book (phase 5),
+  `Combat/` the shared enemy list, combat driver, roles, focus fire, knock-outs, formations and raid alarm (phase 6), `Settlement/Patrol.cs` guard routes and shifts (phase 6),
+  `Settlement/CatchUp.cs` catch-up while away (phase 7),
+  `UI/UiKit.cs` the shared screen pieces and `UI/SettlementPanel.cs` the settlement panel (phase 8), `UI/CompanionWheel.cs` the companion wheel (phase 9),
+  `Brain/Orders.cs` orders from the panel and the wheel, `Move/RouteMemory.cs` route memory (phase 10).
 
 This is an original mod. It takes ideas from Vikings for Hire and Offline Companions but no code or assets.

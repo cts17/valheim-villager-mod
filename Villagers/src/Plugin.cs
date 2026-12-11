@@ -14,7 +14,7 @@ namespace Villagers
     {
         public const string PluginGUID = "villagers.valheim";
         public const string PluginName = "Villagers";
-        public const string PluginVersion = "0.7.0";
+        public const string PluginVersion = "0.12.0";
 
         internal static Plugin Instance;
         internal static BepInEx.Logging.ManualLogSource Log;
@@ -30,11 +30,14 @@ namespace Villagers
             CommandManager.Instance.AddConsoleCommand(new SpawnVillagerCommand());
             CommandManager.Instance.AddConsoleCommand(new ListVillagersCommand());
             CommandManager.Instance.AddConsoleCommand(new DebugVillagersCommand());
+            CommandManager.Instance.AddConsoleCommand(new RoutesCommand());   // phase 10
 
             _harmony = new Harmony(PluginGUID);
             _harmony.PatchAll(typeof(Plugin).Assembly);
             PieceWatch.Patch(_harmony);
             DamageWatch.Patch(_harmony);
+            FocusFire.Patch(_harmony);   // phase 6
+            KnockOut.Patch(_harmony);    // phase 6
             Log.LogInfo($"{PluginName} {PluginVersion} loaded");
         }
 
@@ -68,7 +71,29 @@ namespace Villagers
             Player p = Player.m_localPlayer;
             if (p == null) return;
             Respawner.MigrateLegacy(p);
+            Patrol.DrawTick();
+            // Phase 8: the settlement panel key works while the panel is open (to close it).
+            if (!ChatOrConsole() && !CompanionWheel.IsOpen && VillagerConfig.PanelKey.Value.IsDown()) SettlementPanel.Toggle(p);
+            // Phase 9: the companion wheel (hold the key, let go over a slice).
+            CompanionWheel.KeyTick(p, OtherWindowOpen());
             if (IsTyping()) return;
+
+            // Phase 6: fighting role, patrol route, guard shift. Shift+L first: it also counts as L on some setups.
+            if (VillagerConfig.RoleKey.Value.IsDown())
+            {
+                Villager v = Villager.FromHover(p);
+                if (v != null && v.CurrentMode != Villager.Mode.Wild) v.RequestNextRole(p);
+            }
+            if (VillagerConfig.ShiftKey.Value.IsDown())
+            {
+                Villager v = Villager.FromHover(p);
+                if (v != null && v.Job == Villager.JobType.Guard && v.CurrentMode != Villager.Mode.Wild) v.RequestNextShift(p);
+            }
+            else if (VillagerConfig.PatrolKey.Value.IsDown() && !ZInput.GetKey(KeyCode.LeftShift) && !ZInput.GetKey(KeyCode.RightShift))
+            {
+                // Cancels a route being set, or starts one for the guard you're looking at.
+                Patrol.StartOrCancel(p, Villager.FromHover(p));
+            }
 
             if (VillagerConfig.RecallKey.Value.IsDown())
                 Villager.RecallAll(p);
@@ -104,9 +129,28 @@ namespace Villagers
             }
         }
 
+        private static bool ChatOrConsole()
+        {
+            return global::Console.IsVisible() || (Chat.instance != null && Chat.instance.HasFocus()) || TextInput.IsVisible();
+        }
+
+        private static bool OtherWindowOpen()
+        {
+            return SettlementPanel.IsOpen || ChatOrConsole() || Menu.IsVisible() || InventoryGui.IsVisible()
+                || Minimap.IsOpen() || StoreGui.IsVisible() || InPlacement();
+        }
+
+        // Building with the hammer: the wheel key stays the game's (or other mods') while a piece is being placed.
+        private static bool InPlacement()
+        {
+            Player p = Player.m_localPlayer;
+            return p != null && p.InPlaceMode();
+        }
+
         private static bool IsTyping()
         {
-            return global::Console.IsVisible()
+            return SettlementPanel.IsOpen || CompanionWheel.IsOpen
+                || global::Console.IsVisible()
                 || (Chat.instance != null && Chat.instance.HasFocus())
                 || TextInput.IsVisible()
                 || Menu.IsVisible()

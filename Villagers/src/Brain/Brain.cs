@@ -20,14 +20,18 @@ namespace Villagers
 
         public string ActiveName => m_active != null ? m_active.Name : "none";
         public int Thinks { get; private set; }
+        /// <summary>No player within 60 m: thinks every 2 s and lets the game's AI fight (phases 2, 6 and 7).</summary>
+        public bool Far { get; private set; }
 
         public Brain(Villager v)
         {
             V = v;
             m_layers = new List<BrainLayer>
             {
+                new DownLayer(v),     // phase 6: knocked out
                 new SafetyLayer(v),
                 new CombatLayer(v),
+                new HelpLayer(v),     // phase 6: helping a knocked-out friend up
                 new OrdersLayer(v),
                 new NeedsLayer(v),
                 new RoutineLayer(v),
@@ -41,9 +45,11 @@ namespace Villagers
         /// <summary>Called from the AI update patch on whoever runs the villager. True = let the game's AI run this frame.</summary>
         public bool Tick(float dt)
         {
-            if (Time.time >= m_nextThink || m_active == null || m_active.Urgent())
+            if (Time.time >= m_nextThink || m_active == null || m_active.Urgent()
+                || (VillagerConfig.SmartCombat.Value && V.m_combat.WantsThinkNow) || V.IsDown != (m_active is DownLayer))
             {
                 bool far = !Players.AnyWithin(V.transform.position, 60f);
+                Far = far;
                 m_nextThink = Time.time + (far ? 2f : 0.5f);
                 Think();
             }

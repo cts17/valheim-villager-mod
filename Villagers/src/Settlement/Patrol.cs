@@ -1,0 +1,543 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using HarmonyLib;
+using UnityEngine;
+
+namespace Villagers
+{
+    /// <summary>
+    /// Phase 6: guard patrol routes and shifts.
+    ///
+    /// A route is up to 12 light sources (standing torches, braziers, sconces, fires: anything with the game's Fireplace).
+    /// Look at your guard and press PatrolKey (default L), press E on each light in order (numbers float above them as you
+    /// go), then press E on the guard to finish. Pressing E on a light that's already in the route does nothing; L again
+    /// cancels. Finishing with no lights clears the route.
+    ///
+    /// The guard walks a smooth curve through the points, pauses a few seconds at each, and loops when the last point is
+    /// near the first, or walks back and forth when the ends are far apart. Two guards on one route start apart.
+    /// A light that's been removed is skipped (the guard's hover says so). Guards top up a light's fuel when it's low,
+    /// from their pack or the settlement's chests (Storehouse first). The route is drawn on the ground for you while
+    /// you hold the hammer.
+    ///
+    /// Shifts (Shift+L on the guard): all day (the old behaviour, always on duty), day (sleeps at night with the others)
+    /// or night (sleeps by day, ideally in a Guardhouse bed, and walks the route through the evening and night).
+    /// </summary>
+    internal static class Patrol
+    {
+        internal const string K_Route = "vlg_patrol";
+        internal const string K_Shift = "vlg_shift";
+        internal const string K_Next = "vlg_patrol_next";
+
+        public enum Shift { AllDay = 0, Day = 1, Night = 2 }
+
+        // ---------- the saved route ----------
+
+        private static readonly Dictionary<string, List<ZDOID>> s_parsed = new Dictionary<string, List<ZDOID>>();
+
+        public static string RouteText(Villager v) => v.IsValid ? v.Zdo.GetString(K_Route, "") : "";
+
+        public static List<ZDOID> Points(Villager v) => Parse(RouteText(v));
+
+        public static List<ZDOID> Parse(string s)
+        {
+            if (string.IsNullOrEmpty(s)) return new List<ZDOID>();
+            if (s_parsed.TryGetValue(s, out List<ZDOID> cached)) return cached;
+            var list = new List<ZDOID>();
+            foreach (string part in s.Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                string[] f = part.Split(':');
+                if (f.Length == 2 && long.TryParse(f[0], out long user) && uint.TryParse(f[1], out uint id)) list.Add(new ZDOID(user, id));
+            }
+            if (s_parsed.Count > 200) s_parsed.Clear();
+            s_parsed[s] = list;
+            return list;
+        }
+
+        public static string Format(List<ZDOID> ids) => string.Join(";", ids.Select(z => $"{z.UserID}:{z.ID}"));
+
+        public static bool HasRoute(Villager v) => RouteText(v).Length > 0;
+
+        public static Shift ShiftOf(Villager v) => v.IsValid ? (Shift)Mathf.Clamp(v.Zdo.GetInt(K_Shift, 0), 0, 2) : Shift.AllDay;
+
+        public static string ShiftName(Shift s) => s == Shift.Day ? "day" : s == Shift.Night ? "night" : "all day";
+
+        /// <summary>Where the route's points are now. Missing points (the light was removed) are skipped and counted.</summary>
+        public static List<Vector3> Resolve(List<ZDOID> ids, out int missing)
+        {
+            missing = 0;
+            var pts = new List<Vector3>();
+            if (ZDOMan.instance == null) return pts;
+            foreach (ZDOID id in ids)
+            {
+                ZDO z = ZDOMan.instance.GetZDO(id);
+                if (z == null) { missing++; continue; }
+                pts.Add(z.GetPosition());
+            }
+            return pts;
+        }
+
+        /// <summary>The route point nearest a place (for the raid alarm), or null with no route.</summary>
+        public static Vector3? NearestPoint(Villager v, Vector3 pos)
+        {
+            List<Vector3> pts = Resolve(Points(v), out _);
+            if (pts.Count == 0) return null;
+            return pts.OrderBy(p => Vector3.Distance(p, pos)).First();
+        }
+
+        // ---------- the smooth curve ----------
+
+        /// <summary>
+        /// A Catmull-Rom curve through the points, 8 steps a segment. stops[i] is the curve index of point i.
+        /// loop is true when the last point is near enough to the first to close the ring.
+        /// </summary>
+        public static List<Vector3> Curve(List<Vector3> pts, out List<int> stops, out bool loop)
+        {
+            stops = new List<int>();
+            var curve = new List<Vector3>();
+            int n = pts.Count;
+            loop = n >= 3 && Vector3.Distance(pts[0], pts[n - 1]) <= VillagerConfig.PatrolLoopDistance.Value;
+            if (n == 0) return curve;
+            if (n == 1) { curve.Add(pts[0]); stops.Add(0); return curve; }
+
+            const int steps = 8;
+            int segs = loop ? n : n - 1;
+            for (int i = 0; i < segs; i++)
+            {
+                Vector3 p0 = pts[loop ? (i - 1 + n) % n : Mathf.Max(0, i - 1)];
+                Vector3 p1 = pts[i];
+                Vector3 p2 = pts[(i + 1) % n];
+                Vector3 p3 = pts[loop ? (i + 2) % n : Mathf.Min(n - 1, i + 2)];
+                stops.Add(curve.Count);
+                for (int k = 0; k < steps; k++)
+                {
+                    float t = k / (float)steps;
+                    curve.Add(CatmullRom(p0, p1, p2, p3, t));
+                }
+            }
+            if (!loop) { stops.Add(curve.Count); curve.Add(pts[n - 1]); }
+            return curve;
+        }
+
+        private static Vector3 CatmullRom(Vector3 p0, Vector3 p1, Vector3 p2, Vector3 p3, float t)
+        {
+            float t2 = t * t, t3 = t2 * t;
+            return 0.5f * ((2f * p1) + (-p0 + p2) * t + (2f * p0 - 5f * p1 + 4f * p2 - p3) * t2 + (-p0 + 3f * p1 - 3f * p2 + p3) * t3);
+        }
+
+        // ---------- setting a route ----------
+
+        private static Villager s_editing;
+        private static readonly List<ZDOID> s_new = new List<ZDOID>();
+
+        public static bool IsEditing(Villager v) => v != null && s_editing == v;
+
+        /// <summary>PatrolKey on your villager: start setting their route; pressed again: cancel.</summary>
+        public static void StartOrCancel(Player p, Villager v)
+        {
+            if (s_editing != null)
+            {
+                p.Message(MessageHud.MessageType.Center, $"Stopped setting {s_editing.VName}'s patrol route");
+                s_editing = null;
+                s_new.Clear();
+                return;
+            }
+            if (v == null) return;
+            if (!v.IsMine(p)) { p.Message(MessageHud.MessageType.Center, $"{v.VName} works for {v.OwnerName}"); return; }
+            if (v.Job != Villager.JobType.Guard)
+            {
+                p.Message(MessageHud.MessageType.Center, $"{v.VName} isn't a guard. Make them a Guard first ({VillagerConfig.JobKey.Value})");
+                return;
+            }
+            s_editing = v;
+            s_new.Clear();
+            p.Message(MessageHud.MessageType.Center,
+                $"Setting {v.VName}'s patrol: press E on up to {MaxPoints} lights in order, then E on {v.VName}. {VillagerConfig.PatrolKey.Value} cancels");
+        }
+
+        private static int MaxPoints => Mathf.Clamp(VillagerConfig.MaxPatrolPoints.Value, 1, 30);
+
+        /// <summary>E on a light while setting a route. True = handled (the light isn't fuelled or lit).</summary>
+        public static bool OnLight(Fireplace f, Humanoid user, bool hold)
+        {
+            if (s_editing == null || hold || f == null || user != Player.m_localPlayer) return false;
+            Player p = (Player)user;
+            if (!s_editing || !s_editing.IsValid) { s_editing = null; return false; }
+            ZNetView nv = f.GetComponent<ZNetView>();
+            if (nv == null || !nv.IsValid()) return true;
+            ZDOID id = nv.GetZDO().m_uid;
+            int at = s_new.IndexOf(id);
+            if (at >= 0) { p.Message(MessageHud.MessageType.Center, $"That light is already point {at + 1}"); return true; }
+            if (s_new.Count >= MaxPoints) { p.Message(MessageHud.MessageType.Center, $"That's {MaxPoints} points. Press E on {s_editing.VName} to finish"); return true; }
+            if (s_new.Count > 0 && Vector3.Distance(f.transform.position, s_editing.Center) > s_editing.Radius + 40f)
+            {
+                p.Message(MessageHud.MessageType.Center, "That light is too far from the settlement");
+                return true;
+            }
+            s_new.Add(id);
+            Label(f.gameObject, (s_new.Count).ToString());
+            p.Message(MessageHud.MessageType.TopLeft, $"Patrol point {s_new.Count} for {s_editing.VName}");
+            return true;
+        }
+
+        /// <summary>E on the guard while setting their route: save it.</summary>
+        public static void Finish(Player p)
+        {
+            Villager v = s_editing;
+            s_editing = null;
+            if (v == null || !v.IsValid) return;
+            string route = Format(s_new);
+            v.RequestPatrol(route);
+            if (s_new.Count == 0) p.Message(MessageHud.MessageType.Center, $"{v.VName}'s patrol route is cleared");
+            else
+            {
+                List<Vector3> pts = Resolve(s_new, out _);
+                Curve(pts, out _, out bool loop);
+                p.Message(MessageHud.MessageType.Center, $"{v.VName} will patrol {s_new.Count} point{(s_new.Count == 1 ? "" : "s")} ({(loop ? "in a loop" : "there and back")})");
+            }
+            s_new.Clear();
+        }
+
+        // Numbers above the lights while setting a route: the game's own floating NPC text, found by name.
+        private static MethodInfo s_npcText;
+        private static bool s_npcTextLooked;
+
+        private static void Label(GameObject go, string text)
+        {
+            try
+            {
+                if (!s_npcTextLooked)
+                {
+                    s_npcTextLooked = true;
+                    s_npcText = AccessTools.Method(typeof(Chat), "SetNpcText");
+                    if (s_npcText == null) Plugin.Log.LogWarning("Chat.SetNpcText not found; no numbers over patrol points");
+                }
+                if (s_npcText == null || Chat.instance == null) return;
+                ParameterInfo[] ps = s_npcText.GetParameters();
+                if (ps.Length != 7) return;
+                s_npcText.Invoke(Chat.instance, new object[] { go, Vector3.up * 1.5f, 30f, 120f, "", text, true });
+            }
+            catch (Exception e) { Plugin.Log.LogWarning($"Could not label a patrol point: {e.Message}"); }
+        }
+
+        // ---------- hover text ----------
+
+        public static string LightHover(Fireplace f)
+        {
+            ZNetView nv = f.GetComponent<ZNetView>();
+            if (nv == null || !nv.IsValid()) return "";
+            ZDOID id = nv.GetZDO().m_uid;
+            var lines = new List<string>();
+            foreach (Villager v in Villager.Instances)
+            {
+                if (v == null || !v.IsValid || !HasRoute(v)) continue;
+                int i = Points(v).IndexOf(id);
+                if (i >= 0) lines.Add($"Patrol point {i + 1}: {v.VName}");
+            }
+            if (s_editing != null)
+            {
+                int at = s_new.IndexOf(id);
+                lines.Add(at >= 0 ? $"<color=yellow>Point {at + 1} of {s_editing.VName}'s new route</color>"
+                                  : $"[<color=yellow><b>$KEY_Use</b></color>] Add as patrol point {s_new.Count + 1}");
+            }
+            return lines.Count == 0 ? "" : "\n" + string.Join("\n", lines);
+        }
+
+        public static string GuardLines(Villager v)
+        {
+            var sb = new System.Text.StringBuilder();
+            List<ZDOID> ids = Points(v);
+            Shift shift = ShiftOf(v);
+            if (ids.Count == 0) sb.Append($"\nPatrol: none ({VillagerConfig.PatrolKey.Value} to set one)");
+            else
+            {
+                List<Vector3> pts = Resolve(ids, out int missing);
+                Curve(pts, out _, out bool loop);
+                int next = v.Zdo.GetInt(K_Next, 0);
+                sb.Append($"\nPatrol: {ids.Count} points, {(loop ? "loop" : "there and back")}{(next > 0 ? $", next {next}" : "")}");
+                if (missing > 0) sb.Append($"\n<color=#ff8080>{missing} patrol point{(missing == 1 ? " is" : "s are")} missing and skipped</color>");
+            }
+            sb.Append($", shift: {ShiftName(shift)}");
+            if (IsEditing(v)) sb.Append($"\n[<color=yellow><b>$KEY_Use</b></color>] Finish the patrol route ({s_new.Count} points)");
+            return sb.ToString();
+        }
+
+        // ---------- drawing the route while the hammer is out ----------
+
+        private class Drawn { public LineRenderer Line; public string From = ""; }
+        private static readonly Dictionary<ZDOID, Drawn> s_drawn = new Dictionary<ZDOID, Drawn>();
+        private static Material s_mat;
+        private static bool s_noShader;
+        private static float s_drawCheck;
+
+        public static void DrawTick()
+        {
+            if (s_noShader || Time.time < s_drawCheck) return;
+            s_drawCheck = Time.time + 0.25f;
+            Player p = Player.m_localPlayer;
+            ItemDrop.ItemData held = p != null ? p.GetRightItem() : null;
+            bool hammer = held != null && held.m_shared.m_buildPieces != null;
+
+            var seen = new HashSet<ZDOID>();
+            if (hammer)
+            {
+                foreach (Villager v in Villager.Instances)
+                {
+                    if (v == null || !v.IsValid || !v.IsMine(p) || !HasRoute(v)) continue;
+                    if (Vector3.Distance(v.Center, p.transform.position) > v.Radius + 80f) continue;
+                    ZDOID key = v.Zdo.m_uid;
+                    seen.Add(key);
+                    if (!s_drawn.TryGetValue(key, out Drawn d) || d.Line == null)
+                    {
+                        d = new Drawn { Line = MakeLine() };
+                        if (d.Line == null) return;
+                        s_drawn[key] = d;
+                    }
+                    d.Line.gameObject.SetActive(true);
+                    string from = RouteText(v);
+                    if (d.From != from) { d.From = from; Fill(d.Line, from); }
+                }
+            }
+            foreach (KeyValuePair<ZDOID, Drawn> kv in s_drawn)
+                if (!seen.Contains(kv.Key) && kv.Value.Line != null && kv.Value.Line.gameObject.activeSelf) kv.Value.Line.gameObject.SetActive(false);
+        }
+
+        private static LineRenderer MakeLine()
+        {
+            if (s_mat == null)
+            {
+                Shader sh = Shader.Find("Sprites/Default");
+                if (sh == null) { s_noShader = true; Plugin.Log.LogWarning("No line shader; patrol routes won't be drawn"); return null; }
+                s_mat = new Material(sh) { color = new Color(1f, 0.85f, 0.3f, 0.8f) };
+            }
+            var go = new GameObject("vlg_patrol_line");
+            UnityEngine.Object.DontDestroyOnLoad(go);
+            LineRenderer lr = go.AddComponent<LineRenderer>();
+            lr.material = s_mat;
+            lr.widthMultiplier = 0.12f;
+            lr.useWorldSpace = true;
+            lr.startColor = lr.endColor = new Color(1f, 0.85f, 0.3f, 0.8f);
+            return lr;
+        }
+
+        private static void Fill(LineRenderer lr, string route)
+        {
+            List<Vector3> pts = Resolve(Parse(route), out _);
+            List<Vector3> curve = Curve(pts, out _, out bool loop);
+            for (int i = 0; i < curve.Count; i++) curve[i] = Ground(curve[i]) + Vector3.up * 0.25f;
+            lr.loop = loop;
+            lr.positionCount = curve.Count;
+            lr.SetPositions(curve.ToArray());
+        }
+
+        private static Vector3 Ground(Vector3 p)
+        {
+            if (Physics.Raycast(p + Vector3.up * 4f, Vector3.down, out RaycastHit hit, 10f, Mover.SolidMask)) return hit.point;
+            return p;
+        }
+
+        public static void ClearDrawings()
+        {
+            foreach (Drawn d in s_drawn.Values) if (d.Line != null) UnityEngine.Object.Destroy(d.Line.gameObject);
+            s_drawn.Clear();
+        }
+    }
+
+    /// <summary>One guard walking its route (on the game that runs it).</summary>
+    internal class PatrolWalker
+    {
+        private readonly Villager V;
+        private List<Vector3> m_curve = new List<Vector3>();
+        private List<int> m_stops = new List<int>();
+        private bool m_loop;
+        private string m_builtFrom = "";
+        private float m_builtAt = -100f;
+        private int m_i = -1;
+        private int m_dir = 1;
+        private float m_pauseUntil = -1f;
+        private int m_pausedAt = -1;
+        private float m_lastTick = -100f;
+        private float m_lookAt;
+
+        public PatrolWalker(Villager v) { V = v; }
+
+        /// <summary>Walks the route. False when there's no usable route (the game's own guard AI runs instead).</summary>
+        public bool Tick(float dt)
+        {
+            string route = Patrol.RouteText(V);
+            if (route != m_builtFrom || Time.time - m_builtAt > 10f) Build(route);
+            if (m_curve.Count == 0) return false;
+
+            // Coming back to the route after a fight or a break: rejoin at the nearest part of it.
+            if (Time.time - m_lastTick > 2f || m_i < 0 || m_i >= m_curve.Count) m_i = Nearest(V.transform.position);
+            m_lastTick = Time.time;
+
+            int stop = m_stops.IndexOf(m_i);
+            Vector3 goal = m_curve[m_i];
+            if (Flat(V.transform.position - goal) > 1.4f)
+            {
+                V.MoveTo(goal, stop >= 0 ? 1f : 1.3f, dt);
+                int next = NextStop();
+                V.SetStatus($"on patrol, heading for point {next + 1} of {m_stops.Count}");
+                return true;
+            }
+
+            if (stop >= 0 && m_pausedAt != m_i)
+            {
+                m_pausedAt = m_i;
+                m_pauseUntil = Time.time + VillagerConfig.PatrolPause.Value;
+                TopUp(stop);
+            }
+            if (stop >= 0 && Time.time < m_pauseUntil)
+            {
+                V.StopMoving();
+                if (Time.time >= m_lookAt)
+                {
+                    m_lookAt = Time.time + 1.5f;
+                    V.m_ai.LookAt(V.transform.position + Quaternion.Euler(0f, UnityEngine.Random.Range(-120f, 120f), 0f) * V.transform.forward * 5f);
+                }
+                V.SetStatus($"on patrol, watching at point {stop + 1}");
+                return true;
+            }
+            Advance();
+            return true;
+        }
+
+        private void Build(string route)
+        {
+            m_builtFrom = route;
+            m_builtAt = Time.time;
+            List<Vector3> pts = Patrol.Resolve(Patrol.Parse(route), out _);
+            int oldCount = m_curve.Count;
+            m_curve = Patrol.Curve(pts, out m_stops, out m_loop);
+            if (m_curve.Count == 0) { m_i = -1; return; }
+            if (oldCount != m_curve.Count || m_i < 0)
+            {
+                // Two guards on one route start apart: each takes its share of the route from its rank among them.
+                List<Villager> same = Villager.Instances
+                    .Where(o => o != null && o.IsValid && Patrol.RouteText(o) == route)
+                    .OrderBy(o => o.Zdo.m_uid.ID).ToList();
+                int rank = Mathf.Max(0, same.IndexOf(V));
+                int stopIdx = same.Count > 1 ? (rank * m_stops.Count / same.Count) % m_stops.Count : 0;
+                m_i = same.Count > 1 ? m_stops[stopIdx] : Nearest(V.transform.position);
+                m_pausedAt = -1;
+            }
+        }
+
+        private void Advance()
+        {
+            int n = m_curve.Count;
+            if (n <= 1) return;
+            if (m_loop) m_i = (m_i + 1) % n;
+            else
+            {
+                if (m_i + m_dir >= n || m_i + m_dir < 0) m_dir = -m_dir;
+                m_i += m_dir;
+            }
+            int next = NextStop();
+            if (V.IsRunHere && V.Zdo.GetInt(Patrol.K_Next, 0) != next + 1) V.Zdo.Set(Patrol.K_Next, next + 1);
+        }
+
+        private int NextStop()
+        {
+            int n = m_curve.Count;
+            int i = m_i;
+            int dir = m_dir;
+            for (int k = 0; k < n * 2; k++)
+            {
+                int s = m_stops.IndexOf(i);
+                if (s >= 0) return s;
+                if (m_loop) i = (i + 1) % n;
+                else
+                {
+                    if (i + dir >= n || i + dir < 0) dir = -dir;
+                    i += dir;
+                }
+            }
+            return 0;
+        }
+
+        private int Nearest(Vector3 pos)
+        {
+            int best = 0;
+            float bd = float.MaxValue;
+            for (int i = 0; i < m_curve.Count; i++)
+            {
+                float d = Flat(m_curve[i] - pos);
+                if (d < bd) { bd = d; best = i; }
+            }
+            return best;
+        }
+
+        private static float Flat(Vector3 v) { v.y = 0f; return v.magnitude; }
+
+        /// <summary>Tops up a light below 30% fuel: from the pack, else the Storehouse, else any settlement chest.</summary>
+        private void TopUp(int stop)
+        {
+            if (!VillagerConfig.GuardFuelTopUp.Value || ZNetScene.instance == null) return;
+            List<ZDOID> ids = Patrol.Parse(m_builtFrom);
+            // stop counts only the points that still exist; find the matching id.
+            int seen = -1;
+            ZDO zdo = null;
+            foreach (ZDOID id in ids)
+            {
+                ZDO z = ZDOMan.instance.GetZDO(id);
+                if (z == null) continue;
+                if (++seen == stop) { zdo = z; break; }
+            }
+            if (zdo == null) return;
+            ZNetView inst = ZNetScene.instance.FindInstance(zdo);
+            Fireplace f = inst != null ? inst.GetComponent<Fireplace>() : null;
+            if (f == null || f.m_infiniteFuel || f.m_fuelItem == null || f.m_maxFuel <= 0f) return;
+            ZNetView nv = f.GetComponent<ZNetView>();
+            if (nv == null || !nv.IsValid()) return;
+            float fuel = nv.GetZDO().GetFloat(ZDOVars.s_fuel, 0f);
+            if (fuel >= f.m_maxFuel * 0.3f) return;
+
+            string prefab = f.m_fuelItem.gameObject.name;
+            int need = Mathf.FloorToInt(f.m_maxFuel - fuel);
+            int added = 0;
+            Settlement s = Settlement.For(V.Center, V.Radius);
+            List<Container> chests = s.ChestsIn(RoleSign.Role.Storehouse).Concat(s.Chests()).Distinct().ToList();
+            for (int k = 0; k < need; k++)
+            {
+                ItemDrop.ItemData mine = V.PackReady ? V.Pack.GetAllItems().FirstOrDefault(it => !it.m_equipped && ItemUtil.PrefabName(it) == prefab) : null;
+                if (mine != null) V.Pack.RemoveItem(mine, 1);
+                else if (!ChestUtil.TakeOne(chests, prefab)) break;
+                nv.InvokeRPC("RPC_AddFuel");
+                added++;
+            }
+            if (added > 0)
+            {
+                VLog.Job(V, "patrol", $"topped up {f.name} with {added} {prefab}");
+                V.SetStatus($"on patrol, topped up a light ({added} {Localization.instance.Localize(f.m_fuelItem.m_itemData.m_shared.m_name)})");
+            }
+        }
+    }
+
+    [HarmonyPatch(typeof(Fireplace), nameof(Fireplace.Interact))]
+    internal static class Fireplace_Interact_Patch
+    {
+        private static bool Prefix(Fireplace __instance, Humanoid __0, bool __1, ref bool __result)
+        {
+            if (!Patrol.OnLight(__instance, __0, __1)) return true;
+            __result = true;
+            return false;
+        }
+    }
+
+    [HarmonyPatch(typeof(Fireplace), nameof(Fireplace.GetHoverText))]
+    internal static class Fireplace_GetHoverText_Patch
+    {
+        private static void Postfix(Fireplace __instance, ref string __result)
+        {
+            try
+            {
+                string extra = Patrol.LightHover(__instance);
+                if (extra.Length > 0) __result += Localization.instance.Localize(extra);
+            }
+            catch { }
+        }
+    }
+}

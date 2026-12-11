@@ -1,0 +1,379 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Text;
+using UnityEngine;
+
+namespace Villagers
+{
+    /// <summary>
+    /// Phase 10: route memory. Each settlement remembers the routes its villagers walked successfully (from one spot to
+    /// another inside the settlement, at least 12 m, with at most one stuck moment), as a short list of corners. A later
+    /// trip that starts on or near a remembered route and ends where it ends walks it straight away, with no path search
+    /// and no new search every 2 s; it works backwards too. A remembered route is checked for a clear line between its
+    /// corners before each use (doors don't count as blocking), and dropped when something now stands in the way or a
+    /// villager gets stuck on it. Places where villagers get stuck again and again are counted as trouble spots, which
+    /// the settlement panel and villager_debug list, so you can see where to clear a path.
+    /// The routes are kept on the settlement banner (written by the game that runs the banner, every minute when changed),
+    /// so they last between sessions.
+    /// </summary>
+    internal static class RouteMemory
+    {
+        internal class Route
+        {
+            public Vector3 From, To;
+            public List<Vector3> Pts = new List<Vector3>();
+            public int Uses;
+            public float LastUsed;
+        }
+
+        internal class Book
+        {
+            public readonly List<Route> Routes = new List<Route>();
+            public readonly Dictionary<long, int> Trouble = new Dictionary<long, int>();
+            public bool Dirty;
+            public float SavedAt;
+        }
+
+        /// <summary>What a trip on a remembered route holds on to, so it can be dropped if it fails.</summary>
+        internal class Handle
+        {
+            public Book Book;
+            public Route Route;
+        }
+
+        private const string K_Routes = "vlg_routes";
+        private const float Cell = 4f;
+        private const int MaxPoints = 32;
+
+        private static readonly Dictionary<int, Book> s_books = new Dictionary<int, Book>();
+
+        /// <summary>For villager_debug: trips that used a remembered route, routes saved, routes dropped.</summary>
+        public static int Hits, Saved, Dropped;
+
+        private static bool On => VillagerConfig.RouteMemory.Value;
+
+        // ---------- the book for a banner ----------
+
+        private static Book BookOf(SettlementBanner b)
+        {
+            if (b == null) return null;
+            int key = b.GetInstanceID();
+            if (s_books.TryGetValue(key, out Book book)) return book;
+            book = new Book { SavedAt = Time.time };
+            try { Load(b, book); }
+            catch (Exception e) { VLog.Once("routes-load", "Couldn't read the remembered routes on a banner: " + e.Message); }
+            s_books[key] = book;
+            return book;
+        }
+
+        public static void Forget(SettlementBanner b)
+        {
+            if (b == null) return;
+            try { Save(b, force: false); } catch { }
+            s_books.Remove(b.GetInstanceID());
+        }
+
+        private static long CellOf(Vector3 p) => ((long)Mathf.FloorToInt(p.x / Cell) << 32) ^ (uint)Mathf.FloorToInt(p.z / Cell);
+
+        private static Vector3 CellCenter(long c)
+        {
+            int x = (int)(c >> 32);
+            int z = (int)(uint)(c & 0xffffffffL);
+            return new Vector3((x + 0.5f) * Cell, 0f, (z + 0.5f) * Cell);
+        }
+
+        // ---------- using a route ----------
+
+        /// <summary>
+        /// A remembered route from here to the goal, or null. into gets the corners to walk, ending at the goal.
+        /// </summary>
+        public static Handle TryGet(Vector3 from, Vector3 goal, List<Vector3> into)
+        {
+            into.Clear();
+            if (!On) return null;
+            SettlementBanner b = SettlementBanner.FindCovering(from);
+            if (b == null || Flat(goal - b.transform.position) > SettlementBanner.Radius) return null;
+            Book book = BookOf(b);
+            if (book == null || book.Routes.Count == 0) return null;
+
+            Route best = null;
+            List<Vector3> bestPts = null;
+            float bestLen = float.MaxValue;
+            foreach (Route r in book.Routes)
+            {
+                for (int dir = 0; dir < 2; dir++)
+                {
+                    Vector3 end = dir == 0 ? r.To : r.From;
+                    if (Flat(end - goal) > 3f) continue;
+                    List<Vector3> pts = dir == 0 ? r.Pts : Reversed(r.Pts);
+                    // Join where we stand: the nearest corner within 4 m, in the first three quarters of the route.
+                    int join = -1;
+                    float jd = 4f;
+                    int last = Mathf.Max(1, (pts.Count * 3) / 4);
+                    for (int i = 0; i < last; i++)
+                    {
+                        float d = Flat(pts[i] - from);
+                        if (d < jd) { jd = d; join = i; }
+                    }
+                    if (join < 0) continue;
+                    float len = Length(pts, join);
+                    if (len >= bestLen) continue;
+                    best = r;
+                    bestLen = len;
+                    bestPts = pts.GetRange(join, pts.Count - join);
+                }
+            }
+            if (best == null) return null;
+
+            // Still clear? From here to the first corner and between every corner after it.
+            if (!ClearPast(from, bestPts[0])) return null;
+            for (int i = 0; i + 1 < bestPts.Count; i++)
+            {
+                if (ClearPast(bestPts[i], bestPts[i + 1])) continue;
+                book.Routes.Remove(best);
+                book.Dirty = true;
+                Dropped++;
+                VLog.Once("routes-blocked-" + Time.frameCount, "Villagers: a remembered route is blocked now; forgetting it");
+                return null;
+            }
+
+            into.AddRange(bestPts);
+            if (Flat(into[into.Count - 1] - goal) > 0.5f) into.Add(goal);
+            best.Uses++;
+            best.LastUsed = Time.time;
+            Hits++;
+            return new Handle { Book = book, Route = best };
+        }
+
+        /// <summary>A villager got stuck on a remembered route: drop it.</summary>
+        public static void Failed(Handle h)
+        {
+            if (h == null || h.Book == null) return;
+            if (h.Book.Routes.Remove(h.Route)) { h.Book.Dirty = true; Dropped++; }
+        }
+
+        // ---------- learning ----------
+
+        /// <summary>A trip ended well: keep its trail (simplified to its corners) if it's long enough and new.</summary>
+        public static void Remember(Vector3 from, Vector3 goal, List<Vector3> trail)
+        {
+            if (!On || trail == null || trail.Count < 2) return;
+            if (Length(trail, 0) < VillagerConfig.MinRouteLength.Value) return;
+            SettlementBanner b = SettlementBanner.FindCovering(from);
+            if (b == null || Flat(goal - b.transform.position) > SettlementBanner.Radius) return;
+            Book book = BookOf(b);
+            if (book == null) return;
+
+            List<Vector3> pts = Simplify(trail);
+            if (pts.Count > MaxPoints) return;
+
+            // Already known (either way round)? Keep the shorter.
+            foreach (Route r in book.Routes)
+            {
+                bool same = (Flat(r.From - from) < 3f && Flat(r.To - goal) < 3f) || (Flat(r.From - goal) < 3f && Flat(r.To - from) < 3f);
+                if (!same) continue;
+                if (Length(pts, 0) < Length(r.Pts, 0) - 2f)
+                {
+                    r.From = from; r.To = goal;
+                    r.Pts = pts;
+                    book.Dirty = true;
+                }
+                return;
+            }
+
+            book.Routes.Add(new Route { From = from, To = goal, Pts = pts, LastUsed = Time.time });
+            int max = Mathf.Max(1, VillagerConfig.MaxRoutes.Value);
+            while (book.Routes.Count > max)
+            {
+                // Make room: the least used, then the longest unused.
+                Route worst = book.Routes.OrderBy(r => r.Uses).ThenBy(r => r.LastUsed).First();
+                book.Routes.Remove(worst);
+            }
+            book.Dirty = true;
+            Saved++;
+        }
+
+        /// <summary>The stuck check fired here.</summary>
+        public static void Stuck(Vector3 pos)
+        {
+            if (!On) return;
+            SettlementBanner b = SettlementBanner.FindCovering(pos);
+            Book book = BookOf(b);
+            if (book == null) return;
+            long c = CellOf(pos);
+            book.Trouble.TryGetValue(c, out int n);
+            book.Trouble[c] = n + 1;
+            if (n + 1 >= VillagerConfig.TroubleCount.Value) book.Dirty = true;
+        }
+
+        /// <summary>Clears what a settlement remembers (the panel's button and villager_routes clear).</summary>
+        public static void Clear(SettlementBanner b)
+        {
+            Book book = BookOf(b);
+            if (book == null) return;
+            book.Routes.Clear();
+            book.Trouble.Clear();
+            book.Dirty = true;
+            Save(b, force: true);
+        }
+
+        // ---------- reading it ----------
+
+        public static string Describe(SettlementBanner b)
+        {
+            Book book = BookOf(b);
+            if (book == null) return "none";
+            int spots = book.Trouble.Count(kv => kv.Value >= VillagerConfig.TroubleCount.Value);
+            return $"{book.Routes.Count} routes remembered (used {book.Routes.Sum(r => r.Uses)} times), {spots} trouble spot{(spots == 1 ? "" : "s")}";
+        }
+
+        /// <summary>Where villagers keep getting stuck, worst first, as "12 m north-east of the banner (stuck 7 times)".</summary>
+        public static List<string> TroubleLines(SettlementBanner b, int max)
+        {
+            var lines = new List<string>();
+            Book book = BookOf(b);
+            if (book == null) return lines;
+            Vector3 c = b.transform.position;
+            foreach (var kv in book.Trouble.Where(kv => kv.Value >= VillagerConfig.TroubleCount.Value).OrderByDescending(kv => kv.Value).Take(max))
+            {
+                Vector3 d = CellCenter(kv.Key) - c;
+                d.y = 0f;
+                lines.Add($"{d.magnitude:0} m {Compass(d)} of the banner (stuck {kv.Value} times)");
+            }
+            return lines;
+        }
+
+        private static string Compass(Vector3 d)
+        {
+            if (d.magnitude < 2f) return "from";
+            float a = Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg;
+            if (a < 0f) a += 360f;
+            string[] names = { "north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west" };
+            return names[Mathf.RoundToInt(a / 45f) % 8];
+        }
+
+        // ---------- saving on the banner ----------
+
+        /// <summary>From the banner's Update: write the book at most once a minute, when it changed, if this game runs the banner.</summary>
+        public static void SaveTick(SettlementBanner b)
+        {
+            if (!s_books.TryGetValue(b.GetInstanceID(), out Book book) || !book.Dirty) return;
+            if (Time.time - book.SavedAt < 60f) return;
+            Save(b, force: false);
+        }
+
+        private static void Save(SettlementBanner b, bool force)
+        {
+            if (b == null || !s_books.TryGetValue(b.GetInstanceID(), out Book book)) return;
+            ZNetView nv = b.NView;
+            if (nv == null || !nv.IsValid()) return;
+            if (!nv.IsOwner() && !force) return;
+            if (!book.Dirty) return;
+            if (force) nv.ClaimOwnership();
+            book.SavedAt = Time.time;
+            book.Dirty = false;
+            var sb = new StringBuilder("v1");
+            foreach (Route r in book.Routes)
+            {
+                sb.Append('|').Append(r.Uses);
+                foreach (Vector3 p in r.Pts) sb.Append(';').Append(F(p.x)).Append(',').Append(F(p.y)).Append(',').Append(F(p.z));
+            }
+            sb.Append("|T");
+            foreach (var kv in book.Trouble.OrderByDescending(kv => kv.Value).Take(40))
+                sb.Append(';').Append(kv.Key.ToString(CultureInfo.InvariantCulture)).Append(',').Append(kv.Value);
+            nv.GetZDO().Set(K_Routes, sb.ToString());
+        }
+
+        private static void Load(SettlementBanner b, Book book)
+        {
+            ZNetView nv = b.NView;
+            if (nv == null || !nv.IsValid()) return;
+            string s = nv.GetZDO().GetString(K_Routes, "");
+            if (!s.StartsWith("v1")) return;
+            foreach (string part in s.Split('|').Skip(1))
+            {
+                string[] f = part.Split(';');
+                if (f.Length == 0) continue;
+                if (f[0] == "T")
+                {
+                    foreach (string t in f.Skip(1))
+                    {
+                        string[] kv = t.Split(',');
+                        if (kv.Length == 2 && long.TryParse(kv[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out long cell)
+                            && int.TryParse(kv[1], out int n)) book.Trouble[cell] = n;
+                    }
+                    continue;
+                }
+                var r = new Route();
+                int.TryParse(f[0], out r.Uses);
+                foreach (string p in f.Skip(1))
+                {
+                    string[] xyz = p.Split(',');
+                    if (xyz.Length != 3) continue;
+                    r.Pts.Add(new Vector3(P(xyz[0]), P(xyz[1]), P(xyz[2])));
+                }
+                if (r.Pts.Count < 2) continue;
+                r.From = r.Pts[0];
+                r.To = r.Pts[r.Pts.Count - 1];
+                book.Routes.Add(r);
+            }
+        }
+
+        private static string F(float v) => v.ToString("0.0", CultureInfo.InvariantCulture);
+        private static float P(string s) => float.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out float v) ? v : 0f;
+
+        // ---------- geometry ----------
+
+        /// <summary>Keeps only the corners: drops a point when the one after it can be seen from the one before.</summary>
+        private static List<Vector3> Simplify(List<Vector3> trail)
+        {
+            var pts = new List<Vector3> { trail[0] };
+            int i = 0;
+            while (i < trail.Count - 1)
+            {
+                int j;
+                // The furthest point in plain sight, looking at most 12 points ahead (cheap, and keeps corners on long open runs).
+                int far = Mathf.Min(trail.Count - 1, i + 12);
+                int pick = i + 1;
+                for (j = far; j > i + 1; j--)
+                    if (Flat(trail[j] - trail[i]) < 30f && ClearPast(trail[i], trail[j])) { pick = j; break; }
+                pts.Add(trail[pick]);
+                i = pick;
+            }
+            return pts;
+        }
+
+        /// <summary>Like Mover.Clear, but a door in the way doesn't count: villagers open doors as they go.</summary>
+        internal static bool ClearPast(Vector3 a, Vector3 b)
+        {
+            foreach (float h in new[] { 0.5f, 1.4f })
+            {
+                Vector3 from = a + Vector3.up * h;
+                Vector3 d = b + Vector3.up * h - from;
+                float len = d.magnitude;
+                if (len < 0.01f) continue;
+                foreach (RaycastHit hit in Physics.RaycastAll(from, d / len, len, Mover.SolidMask, QueryTriggerInteraction.Ignore))
+                    if (hit.collider != null && hit.collider.GetComponentInParent<Door>() == null) return false;
+            }
+            return true;
+        }
+
+        private static List<Vector3> Reversed(List<Vector3> pts)
+        {
+            var r = new List<Vector3>(pts);
+            r.Reverse();
+            return r;
+        }
+
+        private static float Length(List<Vector3> pts, int start)
+        {
+            float len = 0f;
+            for (int i = start; i + 1 < pts.Count; i++) len += Flat(pts[i + 1] - pts[i]);
+            return len;
+        }
+
+        private static float Flat(Vector3 v) => new Vector2(v.x, v.z).magnitude;
+    }
+}

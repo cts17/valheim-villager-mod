@@ -1,0 +1,73 @@
+using UnityEngine;
+
+namespace Villagers
+{
+    /// <summary>
+    /// Phase 8 and on: short orders from the settlement panel and the companion wheel. Each lives on the villager's
+    /// saved data, set by the game that runs it (through the VLG_Command message), so it holds when the runner changes.
+    /// </summary>
+    internal static class Orders
+    {
+        public const string K_GatherAt = "vlg_gather_at";   // ticks; "come here" for 20 s
+        public const string K_GatherPos = "vlg_gather_pos";
+
+        // Phase 9: the companion wheel.
+        public const string K_AttackUser = "vlg_attack_u";  // the creature you pointed at (its ZDOID in two parts)
+        public const string K_AttackId = "vlg_attack_i";
+        public const string K_AttackAt = "vlg_attack_at";   // ticks; the order holds 30 s or until it dies
+        public const string K_HoldBack = "vlg_holdback";    // 1 = block and don't chase
+        public const string K_Form = "vlg_form";            // 0 auto, 1 wedge, 2 column, 3 ring, 4 spread out
+
+        public enum Cmd { Gather = 0, Attack = 1, ClearAttack = 2, DrinkHeal = 3 }
+
+        public const float AttackSeconds = 30f;
+
+        /// <summary>The creature you told this villager to attack, while the order is fresh and it's alive and loaded.</summary>
+        public static Character AttackTarget(Villager v)
+        {
+            if (v == null || !v.IsValid) return null;
+            if (SecondsSince(v.Zdo.GetLong(K_AttackAt, 0L)) > AttackSeconds) return null;
+            var id = new ZDOID(v.Zdo.GetLong(K_AttackUser, 0L), (uint)v.Zdo.GetLong(K_AttackId, 0L));
+            if (id.IsNone() || ZNetScene.instance == null) return null;
+            GameObject go = ZNetScene.instance.FindInstance(id);
+            Character c = go ? go.GetComponent<Character>() : null;
+            return c != null && !c.IsDead() ? c : null;
+        }
+
+        public static bool HoldBack(Villager v) => v != null && v.IsValid && v.Zdo.GetInt(K_HoldBack, 0) == 1;
+        public static int Form(Villager v) => v != null && v.IsValid ? Mathf.Clamp(v.Zdo.GetInt(K_Form, 0), 0, 4) : 0;
+
+        /// <summary>Sets a standing order (hold back, formation) on one of your villagers.</summary>
+        public static bool Set(Player p, Villager v, string key, int value)
+        {
+            if (v == null || !v.IsValid || p == null || !v.IsMine(p) || v.CurrentMode == Villager.Mode.Wild) return false;
+            if (key != K_HoldBack && key != K_Form) return false;
+            v.m_nview.InvokeRPC("VLG_SetOrder", key, value);
+            return true;
+        }
+
+        public const float GatherSeconds = 20f;
+
+        internal static long Now => ZNet.instance != null ? ZNet.instance.GetTime().Ticks : 0L;
+        internal static float SecondsSince(long ticks) => ticks == 0L ? float.MaxValue : (Now - ticks) / 10000000f;
+
+        /// <summary>True while a "come here" order is fresh; pos is where to go.</summary>
+        public static bool GatherActive(Villager v, out Vector3 pos)
+        {
+            pos = Vector3.zero;
+            if (v == null || !v.IsValid) return false;
+            if (SecondsSince(v.Zdo.GetLong(K_GatherAt, 0L)) > GatherSeconds) return false;
+            pos = v.Zdo.GetVec3(K_GatherPos, v.transform.position);
+            return true;
+        }
+
+        /// <summary>Asks the villager's runner to carry out an order. Only your own villagers take orders.</summary>
+        public static bool Send(Player p, Villager v, Cmd cmd, Vector3 pos, ZDOID target)
+        {
+            if (v == null || !v.IsValid || p == null) return false;
+            if (!v.IsMine(p) || v.CurrentMode == Villager.Mode.Wild) return false;
+            v.m_nview.InvokeRPC("VLG_Command", (int)cmd, target.UserID, (long)target.ID, pos);
+            return true;
+        }
+    }
+}

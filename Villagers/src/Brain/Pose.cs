@@ -1,0 +1,199 @@
+using System.Collections.Generic;
+using HarmonyLib;
+using UnityEngine;
+
+namespace Villagers
+{
+    /// <summary>
+    /// 0.7.1: lying in a bed and sitting on a chair, with the player's own animations ("attach_bed", "attach_chair").
+    /// The villager's body is pinned to the bed's or chair's attach point, the piece's colliders stop pushing it away,
+    /// and the animation flag is synced to everyone through the villager's ZDO, so other players see it too.
+    ///
+    /// Whoever wants the pose calls Hold every time it thinks (the routine for beds and tavern chairs, the trader for its
+    /// seat). Once nobody has held it for a second, for whatever reason (a fight, morning, a new job, an order), the
+    /// villager gets up by itself. Only the game that runs the villager does any of this.
+    /// </summary>
+    internal class Pose
+    {
+        private const string AnimBed = "attach_bed";
+        private const string AnimChair = "attach_chair";
+        private const float LetGoAfter = 1f;
+
+        // Pieces in use on this game: one villager to a bed or chair.
+        private static readonly Dictionary<int, Villager> s_inUse = new Dictionary<int, Villager>();
+
+        private readonly Villager V;
+        private Component m_on;
+        private Transform m_point;
+        private Vector3 m_lift;       // used when the piece has no attach point of its own
+        private Vector3 m_detach;
+        private string m_anim;
+        private Collider[] m_ignored;
+        private float m_heldAt;
+
+        public Pose(Villager v) { V = v; }
+
+        public bool Active => m_on != null;
+        public Component On => m_on;
+        public bool LyingDown => Active && m_anim == AnimBed;
+
+        /// <summary>True when another villager on this game is already lying or sitting on this piece.</summary>
+        public static bool Taken(Component piece, Villager by)
+        {
+            if (piece == null) return false;
+            return s_inUse.TryGetValue(piece.GetInstanceID(), out Villager v) && v != null && v != by && v.m_pose.On == piece;
+        }
+
+        /// <summary>Lie in this bed (call every tick while sleeping).</summary>
+        public bool HoldBed(Bed bed)
+        {
+            if (bed == null) return false;
+            if (m_on != bed)
+            {
+                Transform point = Traverse.Create(bed).Field("m_spawnPoint").GetValue<Transform>();
+                if (!Begin(bed, point, point == null ? new Vector3(0f, 0.5f, 0f) : Vector3.zero, AnimBed, new Vector3(0f, 0.5f, 0f)))
+                    return false;
+            }
+            m_heldAt = Time.time;
+            return true;
+        }
+
+        /// <summary>Sit on this chair (call every tick while sitting).</summary>
+        public bool HoldChair(Chair chair)
+        {
+            if (chair == null) return false;
+            if (m_on != chair)
+            {
+                var t = Traverse.Create(chair);
+                Transform point = t.Field("m_attachPoint").GetValue<Transform>();
+                string anim = t.Field("m_attachAnimation").GetValue<string>();
+                Vector3 detach = t.Field("m_detachOffset").GetValue<Vector3>();
+                if (detach == Vector3.zero) detach = new Vector3(0f, 0.5f, 0.8f);
+                if (!Begin(chair, point, point == null ? new Vector3(0f, 0.5f, 0f) : Vector3.zero,
+                        string.IsNullOrEmpty(anim) ? AnimChair : anim, detach))
+                    return false;
+            }
+            m_heldAt = Time.time;
+            return true;
+        }
+
+        // Phase 6: lying on the ground, knocked out. A small marker object stands in for the bed.
+        private GameObject m_groundPoint;
+
+        /// <summary>Lie on the ground where the villager is (call every tick while knocked out).</summary>
+        public bool HoldGround()
+        {
+            if (m_groundPoint != null && m_on == m_groundPoint.transform)
+            {
+                m_heldAt = Time.time;
+                return true;
+            }
+            if (m_groundPoint == null) m_groundPoint = new GameObject("vlg_down_point");
+            m_groundPoint.transform.position = V.transform.position;
+            m_groundPoint.transform.rotation = Quaternion.Euler(0f, V.transform.eulerAngles.y, 0f);
+            if (!Begin(m_groundPoint.transform, m_groundPoint.transform, new Vector3(0f, 0.1f, 0f), AnimBed, new Vector3(0f, 0.3f, 0f)))
+                return false;
+            m_heldAt = Time.time;
+            return true;
+        }
+
+        private bool Begin(Component on, Transform point, Vector3 lift, string anim, Vector3 detach)
+        {
+            if (!V.IsRunHere || Taken(on, V)) return false;
+            Release(true);
+
+            m_on = on;
+            m_point = point != null ? point : on.transform;
+            m_lift = lift;
+            m_anim = anim;
+            m_detach = detach;
+            m_heldAt = Time.time;
+            s_inUse[on.GetInstanceID()] = V;
+
+            V.StopMoving();
+            Character c = V.m_humanoid;
+            m_ignored = on.GetComponentsInChildren<Collider>();
+            if (c.m_collider != null)
+                foreach (Collider col in m_ignored)
+                    if (col != null) Physics.IgnoreCollision(c.m_collider, col, true);
+            if (c.m_body != null) c.m_body.useGravity = false;
+            Pin();
+            if (c.m_zanim != null) c.m_zanim.SetBool(m_anim, true);
+            VLog.Job(V, "pose", (m_anim == AnimBed ? "lay down in " : "sat down on ") + on.name);
+            return true;
+        }
+
+        /// <summary>Called every frame by the villager (LateUpdate) on the game that runs it.</summary>
+        public void LateTick()
+        {
+            if (!Active) return;
+            if (m_on == null || !m_on || m_point == null || !m_point || Time.time - m_heldAt > LetGoAfter
+                || V.m_humanoid.IsDead() || !V.IsRunHere)
+            {
+                Release(true);
+                return;
+            }
+            Pin();
+        }
+
+        private void Pin()
+        {
+            Character c = V.m_humanoid;
+            Vector3 pos = m_point.position + m_point.rotation * m_lift;
+            V.transform.position = pos;
+            V.transform.rotation = m_point.rotation;
+            if (c.m_body != null)
+            {
+                c.m_body.position = pos;
+                c.m_body.rotation = m_point.rotation;
+                c.m_body.velocity = Vector3.zero;
+                c.m_body.angularVelocity = Vector3.zero;
+            }
+        }
+
+        /// <summary>Gets up. standUp moves the villager off the piece, as a player gets out of bed.</summary>
+        public void Release(bool standUp)
+        {
+            if (!Active) return;
+            Character c = V.m_humanoid;
+            if (c != null)
+            {
+                if (c.m_zanim != null && V.IsRunHere) c.m_zanim.SetBool(m_anim, false);
+                if (c.m_collider != null && m_ignored != null)
+                    foreach (Collider col in m_ignored)
+                        if (col != null) Physics.IgnoreCollision(c.m_collider, col, false);
+                if (c.m_body != null) c.m_body.useGravity = true;
+                if (standUp && m_point != null && m_point && V.IsRunHere)
+                {
+                    Vector3 pos = m_point.position + m_point.rotation * m_detach;
+                    V.transform.position = pos;
+                    if (c.m_body != null) c.m_body.position = pos;
+                }
+            }
+            if (m_on != null && s_inUse.TryGetValue(m_on.GetInstanceID(), out Villager v) && v == V) s_inUse.Remove(m_on.GetInstanceID());
+            VLog.Job(V, "pose", "got up");
+            if (m_groundPoint != null && m_on == m_groundPoint.transform)
+            {
+                Object.Destroy(m_groundPoint);
+                m_groundPoint = null;
+            }
+            m_on = null;
+            m_point = null;
+            m_ignored = null;
+            m_anim = null;
+        }
+
+        /// <summary>
+        /// When this game starts running the villager: clear a bed or chair animation left in the saved ZDO
+        /// (saved mid-sleep, or set by the game that ran it before). The routine lays it down again if it should be.
+        /// </summary>
+        public void ClearStale()
+        {
+            if (Active) return;
+            ZSyncAnimation z = V.m_humanoid != null ? V.m_humanoid.m_zanim : null;
+            if (z == null) return;
+            z.SetBool(AnimBed, false);
+            z.SetBool(AnimChair, false);
+        }
+    }
+}
