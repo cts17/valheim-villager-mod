@@ -1,0 +1,118 @@
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
+
+namespace Villagers
+{
+    /// <summary>
+    /// Harvests ripe crops inside the settlement and replants each spot with the right seed.
+    /// Inside field markers it also cultivates the ground and plants new crops on its own,
+    /// using seeds from its pack or the settlement chests. Stores the harvest.
+    /// </summary>
+    internal class FarmerJob : VillagerJob
+    {
+        public FarmerJob(Villager v) : base(v) { }
+        public override Villager.JobType Type => Villager.JobType.Farmer;
+
+        private static bool IsProduce(string prefab) => PlantTable.Produce.Contains(prefab);
+        private static bool IsProduce(ItemDrop.ItemData it) => IsProduce(ItemUtil.PrefabName(it));
+
+        private class Replant
+        {
+            public Vector3 Pos;
+            public Quaternion Rot;
+            public PlantInfo Info;
+            public float NotBefore;
+        }
+
+        private readonly List<Replant> m_replant = new List<Replant>();
+        private Pickable m_harvest;
+        private float m_scanAt;
+
+        public override void Tick(float dt)
+        {
+            if (!PlantTable.Ready)
+            {
+                V.SetStatus("doesn't know any crops");
+                V.IdleNearHome(dt);
+                return;
+            }
+
+            if (HandleStore(dt, IsProduce, false)) return;
+            if (HandlePickup(dt, IsProduce)) return;
+            if (DoReplant(dt)) return;
+            if (DoHarvest(dt)) return;
+            if (PlantInAreas(dt, AreaMarker.Kind.Field)) return;
+            if (HandleStore(dt, IsProduce, true)) return;
+
+            V.SetStatus(AreaMarker.In(AreaMarker.Kind.Field, V.Center, V.Radius).Count > 0
+                ? "crops are growing" : "crops are growing (build a field marker for more)");
+            V.IdleNearHome(dt);
+        }
+
+        // ---------- harvesting ----------
+
+        private bool Ripe(Pickable p)
+        {
+            if (!p || !p.m_nview || !p.m_nview.IsValid() || p.m_picked || IsIgnored(p)) return false;
+            PlantInfo info = PlantTable.ByGrown(Utils.GetPrefabName(p.gameObject));
+            return info != null && !info.IsTree;
+        }
+
+        private bool DoHarvest(float dt)
+        {
+            if (!Ripe(m_harvest))
+            {
+                m_harvest = null;
+                if (Time.time < m_scanAt) return false;
+                m_scanAt = Time.time + 3f;
+                m_harvest = Scan.Nearest<Pickable>(V.Center, V.Radius, V.transform.position, Ripe, out _);
+                if (m_harvest == null) return false;
+            }
+
+            V.SetStatus("harvesting");
+            Go g = GoTo(m_harvest, m_harvest.transform.position, 1.6f, dt);
+            if (g == Go.GaveUp) { m_harvest = null; return false; }
+            if (g == Go.Arrived)
+            {
+                PlantInfo info = PlantTable.ByGrown(Utils.GetPrefabName(m_harvest.gameObject));
+                Vector3 pos = m_harvest.transform.position;
+                Quaternion rot = m_harvest.transform.rotation;
+                if (m_harvest.Interact(V.m_humanoid, false, false) && info != null)
+                    m_replant.Add(new Replant { Pos = pos, Rot = rot, Info = info, NotBefore = Time.time + 2f });
+                Ignore(m_harvest, 10f);
+                m_harvest = null;
+            }
+            return true;
+        }
+
+        // ---------- replanting harvested spots ----------
+
+        private bool DoReplant(float dt)
+        {
+            Replant r = m_replant.FirstOrDefault(x => Time.time >= x.NotBefore);
+            if (r == null) return false;
+
+            if (V.Pack.CountItems(r.Info.SeedShared) <= 0)
+            {
+                if (!FetchFromChests(dt, r.Info.SeedShared, VillagerConfig.FarmerSeedFetch.Value)) m_replant.Remove(r);
+                return true;
+            }
+
+            V.SetStatus("replanting");
+            Go g = GoTo(null, r.Pos, 1.6f, dt);
+            if (g == Go.GaveUp) { m_replant.Remove(r); return false; }
+            if (g != Go.Arrived) return true;
+
+            Vector3 pos = r.Pos;
+            if (PlantTable.HasRoom(pos, r.Info, Mathf.Max(0.3f, r.Info.Plant.m_growRadius * 0.9f)) && PlantTable.Ground(ref pos)
+                && (!r.Info.Plant.m_needCultivatedGround || PlantTable.IsCultivated(pos)))
+            {
+                PlantTable.Place(r.Info, pos, r.Rot, V.OwnerId);
+                V.Pack.RemoveItem(r.Info.SeedShared, 1);
+            }
+            m_replant.Remove(r);
+            return true;
+        }
+    }
+}

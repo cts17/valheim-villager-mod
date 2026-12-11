@@ -1,0 +1,160 @@
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
+
+namespace Villagers
+{
+    /// <summary>
+    /// Keeps smelters, kilns, furnaces (and, if enabled, fires and torches) fed from settlement chests,
+    /// and stores what they produce.
+    /// </summary>
+    internal class StokerJob : VillagerJob
+    {
+        public StokerJob(Villager v) : base(v) { }
+        public override Villager.JobType Type => Villager.JobType.Stoker;
+
+        private class Task
+        {
+            public Component Station;
+            public string Prefab;      // item prefab name, for the smelter RPC
+            public string SharedName;  // item's $name, to match inventory items
+            public int Amount;
+            public bool IsOre;
+        }
+
+        private Task m_task;
+        private float m_planAt;
+        private Container m_fetchChest;
+        private readonly HashSet<string> m_outputs = new HashSet<string>();
+
+        private bool IsOutput(ItemDrop.ItemData it) => m_outputs.Contains(ItemUtil.PrefabName(it));
+
+        public override void Tick(float dt)
+        {
+            if (HandleStore(dt, IsOutput, false)) return;
+            if (HandlePickup(dt, n => m_outputs.Contains(n))) return;
+
+            if (m_task == null || !m_task.Station)
+            {
+                m_task = null;
+                if (Time.time >= m_planAt)
+                {
+                    m_planAt = Time.time + 4f;
+                    m_task = Plan();
+                }
+            }
+            if (m_task == null)
+            {
+                if (HandleStore(dt, IsOutput, true)) return;
+                V.SetStatus("everything is fed");
+                V.IdleNearHome(dt);
+                return;
+            }
+
+            int carried = V.Pack.CountItems(m_task.SharedName);
+            if (carried <= 0) { Fetch(dt); return; }
+            Deliver(dt, carried);
+        }
+
+        private void Fetch(float dt)
+        {
+            if (m_fetchChest == null || !ChestUtil.IsUsableChest(m_fetchChest))
+            {
+                m_fetchChest = ChestUtil.FindChestWith(V.Center, V.Radius, it => it.m_shared.m_name == m_task.SharedName, V.transform.position);
+                if (m_fetchChest == null) { m_task = null; return; }
+            }
+            V.SetStatus("fetching " + Localization.instance.Localize(m_task.SharedName));
+            Go g = GoTo(m_fetchChest, m_fetchChest.transform.position, 2f, dt);
+            if (g == Go.GaveUp) { m_fetchChest = null; m_task = null; return; }
+            if (g == Go.Arrived)
+            {
+                ChestUtil.Take(m_fetchChest, V.Pack, it => it.m_shared.m_name == m_task.SharedName, m_task.Amount);
+                m_fetchChest = null;
+                if (V.Pack.CountItems(m_task.SharedName) <= 0) m_task = null;
+            }
+        }
+
+        private void Deliver(float dt, int carried)
+        {
+            V.SetStatus("feeding " + Localization.instance.Localize(StationName(m_task.Station)));
+            Go g = GoTo(m_task.Station, m_task.Station.transform.position, 2.2f, dt);
+            if (g == Go.GaveUp) { m_task = null; return; }
+            if (g != Go.Arrived) return;
+
+            int n = Mathf.Min(carried, m_task.Amount);
+            ZNetView nview = m_task.Station.GetComponent<ZNetView>();
+            for (int i = 0; i < n; i++)
+            {
+                if (m_task.IsOre) nview.InvokeRPC("RPC_AddOre", m_task.Prefab);
+                else nview.InvokeRPC("RPC_AddFuel");
+                V.Pack.RemoveItem(m_task.SharedName, 1);
+            }
+            if (m_task.Station is Smelter s && s.m_emptyOreSwitch != null) nview.InvokeRPC("RPC_EmptyProcessed");
+            m_task = null;
+        }
+
+        private static string StationName(Component c)
+        {
+            if (c is Smelter s) return s.m_name;
+            if (c is Fireplace f) return f.m_name;
+            return "fire";
+        }
+
+        private Task Plan()
+        {
+            List<Container> chests = ChestUtil.ChestsAround(V.Center, V.Radius);
+            int Available(string sharedName) =>
+                V.Pack.CountItems(sharedName) + chests.Sum(c => c.GetInventory().CountItems(sharedName));
+
+            var smelters = new List<Smelter>();
+            var fires = new List<Fireplace>();
+            foreach (Collider col in Scan.Around(V.Center, V.Radius))
+            {
+                Smelter s = col.GetComponentInParent<Smelter>();
+                if (s && !smelters.Contains(s) && s.m_nview && s.m_nview.IsValid()) smelters.Add(s);
+                Fireplace f = col.GetComponentInParent<Fireplace>();
+                if (f && !fires.Contains(f) && f.m_nview && f.m_nview.IsValid() && !f.m_infiniteFuel) fires.Add(f);
+            }
+
+            foreach (Smelter s in smelters)
+                foreach (Smelter.ItemConversion conv in s.m_conversion)
+                    if (conv.m_to) m_outputs.Add(conv.m_to.gameObject.name);
+
+            foreach (Smelter s in smelters.OrderBy(x => Vector3.Distance(V.transform.position, x.transform.position)))
+            {
+                if (s.m_fuelItem != null && s.m_maxFuel > 0)
+                {
+                    int need = Mathf.FloorToInt(s.m_maxFuel - s.GetFuel());
+                    string name = s.m_fuelItem.m_itemData.m_shared.m_name;
+                    if (need >= Mathf.Max(1, s.m_maxFuel / 2) && Available(name) > 0)
+                        return new Task { Station = s, Prefab = s.m_fuelItem.gameObject.name, SharedName = name, Amount = need };
+                }
+                int oreRoom = s.m_maxOre - s.GetQueueSize();
+                if (oreRoom >= Mathf.Max(1, s.m_maxOre / 2))
+                {
+                    foreach (Smelter.ItemConversion conv in s.m_conversion)
+                    {
+                        if (!conv.m_from) continue;
+                        string name = conv.m_from.m_itemData.m_shared.m_name;
+                        if (Available(name) > 0)
+                            return new Task { Station = s, Prefab = conv.m_from.gameObject.name, SharedName = name, Amount = oreRoom, IsOre = true };
+                    }
+                }
+            }
+
+            if (VillagerConfig.StokerFillFires.Value)
+            {
+                foreach (Fireplace f in fires.OrderBy(x => Vector3.Distance(V.transform.position, x.transform.position)))
+                {
+                    if (f.m_fuelItem == null) continue;
+                    float fuel = f.m_nview.GetZDO().GetFloat(ZDOVars.s_fuel, 0f);
+                    int need = Mathf.FloorToInt(f.m_maxFuel - fuel);
+                    string name = f.m_fuelItem.m_itemData.m_shared.m_name;
+                    if (fuel < f.m_maxFuel * 0.5f && need >= 1 && Available(name) > 0)
+                        return new Task { Station = f, Prefab = f.m_fuelItem.gameObject.name, SharedName = name, Amount = need };
+                }
+            }
+            return null;
+        }
+    }
+}

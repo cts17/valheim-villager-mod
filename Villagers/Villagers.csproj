@@ -1,0 +1,65 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Build:  dotnet build -c Release
+    Override paths if yours differ:
+      dotnet build -c Release -p:GamePath="/path/to/Valheim" -p:BepInExPath="/path/to/BepInEx"
+    GamePath    = the folder that holds valheim_Data
+    BepInExPath = the BepInEx folder your game actually loads (r2modman profiles keep their own)
+  -->
+
+  <PropertyGroup>
+    <TargetFramework>net462</TargetFramework>
+    <AssemblyName>Villagers</AssemblyName>
+    <RootNamespace>Villagers</RootNamespace>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
+    <GamePath Condition="'$(GamePath)' == ''">$(HOME)/.local/share/Steam/steamapps/common/Valheim</GamePath>
+    <BepInExPath Condition="'$(BepInExPath)' == ''">$(GamePath)/BepInEx</BepInExPath>
+    <ManagedPath>$(GamePath)/valheim_Data/Managed</ManagedPath>
+    <JotunnDll Condition="'$(JotunnDll)' == '' And Exists('$(BepInExPath)/plugins/ValheimModding-Jotunn/Jotunn.dll')">$(BepInExPath)/plugins/ValheimModding-Jotunn/Jotunn.dll</JotunnDll>
+    <JotunnDll Condition="'$(JotunnDll)' == ''">$(BepInExPath)/plugins/Jotunn.dll</JotunnDll>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+    <PackageReference Include="BepInEx.AssemblyPublicizer.MSBuild" Version="0.4.*" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="assembly_valheim" Publicize="true">
+      <HintPath>$(ManagedPath)/assembly_valheim.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="assembly_utils">
+      <HintPath>$(ManagedPath)/assembly_utils.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="assembly_guiutils">
+      <HintPath>$(ManagedPath)/assembly_guiutils.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="$(ManagedPath)/UnityEngine.dll"><Private>false</Private></Reference>
+    <Reference Include="$(ManagedPath)/UnityEngine.CoreModule.dll"><Private>false</Private></Reference>
+    <Reference Include="$(ManagedPath)/UnityEngine.PhysicsModule.dll"><Private>false</Private></Reference>
+    <Reference Include="$(ManagedPath)/UnityEngine.AnimationModule.dll"><Private>false</Private></Reference>
+    <Reference Include="$(ManagedPath)/UnityEngine.AssetBundleModule.dll"><Private>false</Private></Reference>
+    <Reference Include="$(ManagedPath)/Splatform.dll"><Private>false</Private></Reference>
+    <Reference Include="BepInEx">
+      <HintPath>$(BepInExPath)/core/BepInEx.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="0Harmony">
+      <HintPath>$(BepInExPath)/core/0Harmony.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Jotunn">
+      <HintPath>$(JotunnDll)</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+
+</Project>

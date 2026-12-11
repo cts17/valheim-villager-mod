@@ -1,0 +1,139 @@
+using System.Linq;
+using System.Text;
+using Jotunn.Configs;
+using Jotunn.Entities;
+using Jotunn.Managers;
+using UnityEngine;
+
+namespace Villagers
+{
+    /// <summary>
+    /// A hammer piece that marks your settlement. Villagers set to Work inside its radius
+    /// live and work there, store their haul in its chests and eat from them.
+    /// </summary>
+    public class SettlementBanner : MonoBehaviour, Hoverable, Interactable
+    {
+        public const string PrefabName = "VLG_SettlementBanner";
+        public static readonly System.Collections.Generic.List<SettlementBanner> All = new System.Collections.Generic.List<SettlementBanner>();
+
+        public CircleProjector m_marker;
+        private ZNetView m_nview;
+        private bool m_ghost;
+
+        public static float Radius => VillagerConfig.SettlementRadius.Value;
+
+        public static void RegisterPiece()
+        {
+            GameObject go = PrefabManager.Instance.CreateClonedPrefab(PrefabName, "piece_banner01");
+            SettlementBanner banner = go.AddComponent<SettlementBanner>();
+
+            // Borrow the ward's ground ring to show the settlement radius.
+            GameObject ward = PrefabManager.Cache.GetPrefab<GameObject>("guard_stone");
+            PrivateArea area = ward ? ward.GetComponent<PrivateArea>() : null;
+            if (area != null && area.m_areaMarker != null)
+            {
+                GameObject marker = Instantiate(area.m_areaMarker.gameObject, go.transform);
+                marker.transform.localPosition = Vector3.zero;
+                banner.m_marker = marker.GetComponent<CircleProjector>();
+            }
+
+            var config = new PieceConfig
+            {
+                Name = "Settlement banner",
+                Description = "Marks your settlement. Villagers set to Work inside its area do their jobs here, store what they gather in its chests and eat from them.",
+                PieceTable = "Hammer",
+                Category = "Misc",
+                Requirements = new[]
+                {
+                    new RequirementConfig { Item = "Wood", Amount = 10, Recover = true },
+                    new RequirementConfig { Item = "LeatherScraps", Amount = 2, Recover = true }
+                }
+            };
+            PieceManager.Instance.AddPiece(new CustomPiece(go, false, config));
+            Plugin.Log.LogInfo("Settlement banner registered");
+        }
+
+        private void Awake()
+        {
+            m_nview = GetComponent<ZNetView>();
+            // The placement preview has a ZNetView with no ZDO.
+            m_ghost = m_nview == null || m_nview.GetZDO() == null;
+            if (m_marker != null)
+            {
+                m_marker.m_radius = Radius;
+                m_marker.gameObject.SetActive(m_ghost);
+            }
+            if (!m_ghost) All.Add(this);
+        }
+
+        private void OnDestroy()
+        {
+            All.Remove(this);
+        }
+
+        private void Update()
+        {
+            if (m_ghost || m_marker == null) return;
+            Player p = Player.m_localPlayer;
+            GameObject hover = p ? p.GetHoverObject() : null;
+            bool show = hover != null && hover.GetComponentInParent<SettlementBanner>() == this;
+            if (m_marker.gameObject.activeSelf != show)
+            {
+                m_marker.m_radius = Radius;
+                m_marker.gameObject.SetActive(show);
+            }
+        }
+
+        public static SettlementBanner FindCovering(Vector3 pos)
+        {
+            return All.Where(b => b && Vector3.Distance(b.transform.position, pos) <= Radius)
+                .OrderBy(b => Vector3.Distance(b.transform.position, pos))
+                .FirstOrDefault();
+        }
+
+        public static SettlementBanner FindAtHome(Vector3 home)
+        {
+            return All.FirstOrDefault(b => b && Vector3.Distance(b.transform.position, home) < 3f);
+        }
+
+        private System.Collections.Generic.List<Villager> Workers()
+        {
+            return Villager.Instances.Where(v => v && v.IsValid && v.CurrentMode == Villager.Mode.Work && v.HasHome
+                && Vector3.Distance(v.HomePos, transform.position) < 3f).ToList();
+        }
+
+        public string GetHoverText()
+        {
+            int n = Workers().Count;
+            return Localization.instance.Localize(
+                $"Settlement banner\nRadius {Radius:0} m, {n} villager{(n == 1 ? "" : "s")} working here" +
+                "\n[<color=yellow><b>$KEY_Use</b></color>] List workers");
+        }
+
+        public string GetHoverName() => "Settlement banner";
+
+        // Required by Hoverable in current Valheim: extra height for the hover text.
+        public float GetHoverOffset() => 0f;
+
+        public bool Interact(Humanoid user, bool hold, bool alt)
+        {
+            if (hold) return false;
+            var workers = Workers();
+            if (workers.Count == 0)
+            {
+                user.Message(MessageHud.MessageType.Center, "Nobody works here yet. Bring a villager inside the area and press Shift+E until they work.");
+                return true;
+            }
+            var sb = new StringBuilder();
+            foreach (Villager v in workers)
+            {
+                string status = v.Status;
+                sb.AppendLine($"{v.VName}: {Villager.JobName(v.Job)}{(status.Length > 0 ? ", " + status : "")}");
+            }
+            user.Message(MessageHud.MessageType.Center, sb.ToString().TrimEnd());
+            return true;
+        }
+
+        public bool UseItem(Humanoid user, ItemDrop.ItemData item) => false;
+    }
+}
