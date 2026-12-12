@@ -29,14 +29,20 @@ namespace Villagers
         }
 
 
+        // 0.27.0: reused buffers for the physics checks below (none of them nest).
+        private static readonly Collider[] s_cols = new Collider[64];
+        private static readonly RaycastHit[] s_rays = new RaycastHit[32];
+
         /// <summary>The ship this player is on, or null.</summary>
         public static Ship LeaderShip(Player leader)
         {
             if (leader == null) return null;
             Ship standing = leader.GetStandingOnShip();
             if (standing != null) return standing;
-            foreach (Collider c in Physics.OverlapSphere(leader.transform.position, 4f))
+            int n = Physics.OverlapSphereNonAlloc(leader.transform.position, 4f, s_cols);
+            for (int i = 0; i < n; i++)
             {
+                Collider c = s_cols[i];
                 Ship s = c != null ? c.GetComponentInParent<Ship>() : null;
                 if (s != null && s.m_players.Contains(leader)) return s;
             }
@@ -116,8 +122,10 @@ namespace Villagers
         {
             deck = Vector3.zero;
             float best = float.MinValue;
-            foreach (RaycastHit hit in Physics.RaycastAll(from, Vector3.down, 9f))
+            int n = Physics.RaycastNonAlloc(from, Vector3.down, s_rays, 9f);
+            for (int i = 0; i < n; i++)
             {
+                RaycastHit hit = s_rays[i];
                 if (hit.collider == null || hit.collider.isTrigger || hit.normal.y < 0.7f) continue;
                 if (hit.collider.GetComponentInParent<Ship>() != ship) continue;
                 if (hit.point.y > waterline + 3f) continue; // the top of a mast or a sail, not the deck
@@ -129,8 +137,10 @@ namespace Villagers
         /// <summary>Room to stand: nothing of the ship's own (a mast, a crate, a rail) in the way at body height.</summary>
         private static bool Headroom(Ship ship, Vector3 deck)
         {
-            foreach (Collider c in Physics.OverlapSphere(deck + Vector3.up * 1f, 0.35f))
+            int n = Physics.OverlapSphereNonAlloc(deck + Vector3.up * 1f, 0.35f, s_cols);
+            for (int i = 0; i < n; i++)
             {
+                Collider c = s_cols[i];
                 if (c == null || c.isTrigger) continue;
                 if (c.GetComponentInParent<Character>() != null) continue;
                 if (c.GetComponentInParent<Ship>() == ship) return false;

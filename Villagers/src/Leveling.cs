@@ -1,0 +1,229 @@
+using System;
+using System.Collections.Generic;
+using System.Reflection;
+using HarmonyLib;
+using UnityEngine;
+
+namespace Villagers
+{
+    /// <summary>
+    /// 0.20.0: villager levels 1 to 20. Each level counts as SkillPerLevel (5) levels in every skill, so a level 1
+    /// villager has 5 in spears, axes, bows, blocking and the rest, and a level 20 villager has 100.
+    ///
+    /// The game gives skills only to players: for anything else Character.GetSkillFactor is 0 and
+    /// Character.GetRandomSkillFactor rolls like a creature (close to full damage every hit). For villagers both now
+    /// answer from their level the way a player's skills do: a hit rolls between about 25% and 55% of the weapon's
+    /// damage at skill 5, rising to 85% to 100% at skill 100, and blocking uses the same skill. Tools in work use it too
+    /// (LevelsInWork), so a low-level woodcutter or miner takes more swings than before.
+    ///
+    /// Experience: XpPerHit for each hit landed on a creature, and XpPerWork for each unit of work (a swing that
+    /// damages a tree or rock, an item stored, a crop or sapling planted, something crafted; a fish counts 3).
+    /// Going from level L to L+1 takes XpPerLevel × L. Kept on the villager (vlg_level, vlg_xp), written by the game that
+    /// runs them, and carried through death and respawn.
+    /// </summary>
+    internal static class Leveling
+    {
+        public static readonly int K_Level = "vlg_level".GetStableHashCode();
+        public static readonly int K_Xp = "vlg_xp".GetStableHashCode();
+        public const int MaxLevel = 20;
+        private const string XpRpc = "VLG_Xp";
+
+        private static readonly Dictionary<int, float> s_pending = new Dictionary<int, float>();
+        private static readonly Dictionary<int, float> s_flushAt = new Dictionary<int, float>();
+        public static int LevelUps;
+
+        public static bool On => VillagerConfig.Levels.Value;
+
+        public static int Level(Villager v)
+        {
+            if (v == null || !v.IsValid) return 1;
+            int l = v.Zdo.GetInt(K_Level, 0);
+            if (l <= 0) l = VillagerConfig.StartLevel.Value;
+            return Mathf.Clamp(l, 1, MaxLevel);
+        }
+
+        public static float Skill(Villager v) => Mathf.Clamp(Level(v) * VillagerConfig.SkillPerLevel.Value, 0f, 100f);
+        public static float Factor(Villager v) => Skill(v) / 100f;
+        public static float XpToNext(int level) => Mathf.Max(1f, VillagerConfig.XpPerLevel.Value * level);
+        public static float Xp(Villager v) => v != null && v.IsValid ? v.Zdo.GetFloat(K_Xp, 0f) + Pending(v) : 0f;
+        private static float Pending(Villager v) => s_pending.TryGetValue(v.GetInstanceID(), out float p) ? p : 0f;
+
+        /// <summary>"Level 4" or "Level 4 (120/200)".</summary>
+        public static string Label(Villager v, bool withXp)
+        {
+            if (!On) return "";
+            int l = Level(v);
+            if (!withXp || l >= MaxLevel) return $"Level {l}";
+            return $"Level {l} ({Xp(v):0}/{XpToNext(l):0})";
+        }
+
+        /// <summary>For a new villager: a level between StartLevel and StartLevelMax.</summary>
+        public static void Init(Villager v) => Init(v, VillagerConfig.StartLevel.Value, VillagerConfig.StartLevelMax.Value);
+
+        /// <summary>0.23.0: a new wanderer's level, between the levels of the biome they spawned in.</summary>
+        public static void Init(Villager v, int low, int high)
+        {
+            int lo = Mathf.Clamp(low, 1, MaxLevel);
+            int hi = Mathf.Clamp(high, lo, MaxLevel);
+            v.Zdo.Set(K_Level, UnityEngine.Random.Range(lo, hi + 1));
+            v.Zdo.Set(K_Xp, 0f);
+        }
+
+        /// <summary>Experience from work, on the game that runs the villager (scaled by XpPerWork).</summary>
+        public static void Work(Villager v, float units) => Add(v, units * VillagerConfig.XpPerWork.Value);
+
+        /// <summary>Adds experience on the game that runs the villager; writes it at most every 5 s, or at once on a level-up.</summary>
+        public static void Add(Villager v, float xp)
+        {
+            if (!On || v == null || !v.IsRunHere || xp <= 0f) return;
+            int id = v.GetInstanceID();
+            int level = Level(v);
+            if (level >= MaxLevel) return;
+            s_pending.TryGetValue(id, out float p);
+            p += xp;
+            s_pending[id] = p;
+            float stored = v.Zdo.GetFloat(K_Xp, 0f);
+            bool up = stored + p >= XpToNext(level);
+            if (!up && s_flushAt.TryGetValue(id, out float at) && Time.time < at) return;
+            Flush(v);
+        }
+
+        private static void Flush(Villager v)
+        {
+            int id = v.GetInstanceID();
+            s_flushAt[id] = Time.time + 5f;
+            if (!s_pending.TryGetValue(id, out float p) || p <= 0f) return;
+            s_pending[id] = 0f;
+            int level = Level(v);
+            float x = v.Zdo.GetFloat(K_Xp, 0f) + p;
+            int before = level;
+            while (level < MaxLevel && x >= XpToNext(level)) { x -= XpToNext(level); level++; }
+            if (level >= MaxLevel) x = 0f;
+            v.Zdo.Set(K_Xp, x);
+            if (level != before || v.Zdo.GetInt(K_Level, 0) <= 0) v.Zdo.Set(K_Level, level);
+            if (level > before)
+            {
+                LevelUps++;
+                Plugin.Log.LogInfo($"Villagers: {v.VName} reached level {level}");
+                Player local = Player.m_localPlayer;
+                if (local != null && v.OwnerId == local.GetPlayerID())
+                    local.Message(MessageHud.MessageType.TopLeft, $"{v.VName} reached level {level}");
+            }
+        }
+
+        /// <summary>From the villager's update: writes experience that has waited 5 s.</summary>
+        public static void Tick(Villager v)
+        {
+            if (!On || v == null || !v.IsRunHere) return;
+            int id = v.GetInstanceID();
+            if (Pending(v) > 0f && (!s_flushAt.TryGetValue(id, out float at) || Time.time >= at)) Flush(v);
+        }
+
+        /// <summary>Sets a level outright (villager_level; on the game that runs the villager).</summary>
+        public static void Set(Villager v, int level)
+        {
+            if (v == null || !v.IsRunHere) return;
+            s_pending.Remove(v.GetInstanceID());
+            v.Zdo.Set(K_Level, Mathf.Clamp(level, 1, MaxLevel));
+            v.Zdo.Set(K_Xp, 0f);
+        }
+
+        // ---------- the game's skill questions ----------
+
+        private static readonly Dictionary<int, Villager> s_cache = new Dictionary<int, Villager>();
+
+        private static Villager Of(Character c)
+        {
+            if (c == null) return null;
+            int id = c.GetInstanceID();
+            if (s_cache.TryGetValue(id, out Villager v)) return v; // null for creatures that aren't villagers
+            v = c.GetComponent<Villager>();
+            if (s_cache.Count > 500) s_cache.Clear();
+            s_cache[id] = v;
+            return v;
+        }
+
+        /// <summary>True when levels should answer this question (off for tools in work when LevelsInWork is off).</summary>
+        private static bool Applies(Villager v)
+        {
+            if (!On || v == null || !v.IsValid) return false;
+            if (!VillagerConfig.LevelsInWork.Value && v.HoldingJobTool && !v.InCombat) return false;
+            return true;
+        }
+
+        public static void Patch(Harmony h)
+        {
+            Hook(h, "GetSkillFactor", nameof(SkillFactorPostfix), "villagers' blocking won't use their level");
+            Hook(h, "GetRandomSkillFactor", nameof(RandomFactorPostfix), "villagers' hits won't use their level");
+            Hook(h, "GetSkillLevel", nameof(SkillLevelPostfix), null);
+        }
+
+        private static void Hook(Harmony h, string name, string postfix, string missing)
+        {
+            try
+            {
+                MethodInfo m = AccessTools.Method(typeof(Character), name, new[] { typeof(Skills.SkillType) });
+                if (m == null) { if (missing != null) Plugin.Log.LogWarning($"Character.{name} not found; {missing}"); return; }
+                h.Patch(m, postfix: new HarmonyMethod(typeof(Leveling), postfix));
+            }
+            catch (Exception e) { Plugin.Log.LogWarning($"Could not hook Character.{name}: {e.Message}"); }
+        }
+
+        private static void SkillFactorPostfix(Character __instance, ref float __result)
+        {
+            Villager v = Of(__instance);
+            if (Applies(v)) __result = Factor(v);
+        }
+
+        private static void SkillLevelPostfix(Character __instance, ref float __result)
+        {
+            Villager v = Of(__instance);
+            if (Applies(v)) __result = Skill(v);
+        }
+
+        /// <summary>The player's roll: centred on 40% of full damage at skill 0 rising to 100% at skill 100, give or take 15%.</summary>
+        private static void RandomFactorPostfix(Character __instance, ref float __result)
+        {
+            Villager v = Of(__instance);
+            if (!Applies(v)) return;
+            float mid = Mathf.Lerp(0.4f, 1f, Factor(v));
+            float lo = Mathf.Clamp01(mid - 0.15f);
+            float hi = Mathf.Clamp01(mid + 0.15f);
+            __result = Mathf.Lerp(lo, hi, UnityEngine.Random.value);
+        }
+
+        /// <summary>A hit from a villager on a creature: experience for that villager, sent to the game that runs them if that's another.</summary>
+        internal static void OnDamage(Character __instance, Villager hurt, HitData __1)
+        {
+            try
+            {
+                if (!On || __1 == null || __instance == null || hurt != null || __instance.IsPlayer()) return;
+                if (__1.GetTotalDamage() <= 0f) return;
+                Character attacker = __1.GetAttacker();
+                Villager v = Of(attacker);
+                if (v == null || !v.IsValid) return;
+                float xp = VillagerConfig.XpPerHit.Value;
+                if (v.IsRunHere) Add(v, xp);
+                else v.m_nview.InvokeRPC(XpRpc, xp);
+            }
+            catch { /* experience is never worth breaking a hit */ }
+        }
+
+        /// <summary>Registered by each villager: experience sent from the game where its hit landed.</summary>
+        public static void Register(Villager v)
+        {
+            v.m_nview.Register<float>(XpRpc, (sender, xp) => { if (v.IsRunHere) Add(v, Mathf.Clamp(xp, 0f, 10f)); });
+        }
+
+        /// <summary>Death record: the level packed into the job number (older records have none).</summary>
+        public static int Pack(Villager v) => Level(v) * 4096;
+        public static int Unpack(int job) => (job / 4096) % 32;
+
+        internal static void ResetWorld()
+        {
+            s_pending.Clear();
+            s_flushAt.Clear();
+            s_cache.Clear();
+        }
+    }
+}

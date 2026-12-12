@@ -213,7 +213,7 @@ namespace Villagers
                         int detours = 0;
                         try { detours = RouteMemory.SteerAround(fresh, me, goal); }   // 0.16.0
                         catch (System.Exception e) { VLog.Once("routes-steer", "Couldn't steer round a trouble spot: " + e.Message); }
-                        if (detours > 0) VLog.Job(V, "mover", $"steering round {detours} trouble spot{(detours == 1 ? "" : "s")}", 10f);
+                        if ((detours > 0) && VLog.On) VLog.Job(V, "mover", $"steering round {detours} trouble spot{(detours == 1 ? "" : "s")}", 10f);
                         m_path.Clear();
                         m_path.AddRange(fresh);
                         m_corner = 0;
@@ -294,7 +294,7 @@ namespace Villagers
                 RouteMemory.Failed(m_memRoute);
                 m_memRoute = null;
                 m_path.Clear();
-                VLog.Job(V, "mover", "stuck on a remembered route; forgetting it", 5f);
+                if (VLog.On) VLog.Job(V, "mover", "stuck on a remembered route; forgetting it", 5f);
             }
             PathBudget.Forget(me, m_goal, m_ai.m_pathAgentType);
 
@@ -308,7 +308,7 @@ namespace Villagers
             {
                 m_char.Jump();
                 State = "jumping over something";
-                VLog.Job(V, "mover", "stuck: jumping over something low", 5f);
+                if (VLog.On) VLog.Job(V, "mover", "stuck: jumping over something low", 5f);
                 return;
             }
 
@@ -328,7 +328,7 @@ namespace Villagers
                 State = "stepping back";
             }
             m_detourUntil = Time.time + 0.8f;
-            VLog.Job(V, "mover", $"stuck: {State}", 5f);
+            if (VLog.On) VLog.Job(V, "mover", $"stuck: {State}", 5f);
         }
 
         private void LastResort(Vector3 me)
@@ -337,14 +337,14 @@ namespace Villagers
             float far = VillagerConfig.TeleportMinPlayerDistance.Value;
             if (Players.AnyWithin(me, far) || Players.AnyWithin(m_goal, far))
             {
-                VLog.Job(V, "mover", $"no progress for 20 s, but a player is within {far:0} m, so no teleport", 20f);
+                if (VLog.On) VLog.Job(V, "mover", $"no progress for 20 s, but a player is within {far:0} m, so no teleport", 20f);
                 return;
             }
 
             Vector3 to = m_goal + (me - m_goal).normalized * 1.2f;
             if (ZoneSystem.instance != null && ZoneSystem.instance.GetSolidHeight(to, out float h)) to.y = h + 0.2f;
             if (FireZones.Inside(to, out _)) to = FireZones.SafeGoal(to, me);
-            VLog.Job(V, "mover", $"no progress for 20 s and no player near: teleporting to {to}");
+            if (VLog.On) VLog.Job(V, "mover", $"no progress for 20 s and no player near: teleporting to {to}");
             V.TeleportTo(to);
             Teleports++;
             NewGoal(m_goal, to);
@@ -370,6 +370,8 @@ namespace Villagers
 
         public Doors(Villager v) { V = v; }
 
+        private static readonly Collider[] s_doorCols = new Collider[32]; // 0.27.0: reused
+
         public void Tick(float dt, Vector3 me, Vector3 heading)
         {
             m_scan -= dt;
@@ -378,8 +380,10 @@ namespace Villagers
                 m_scan = 0.4f;
                 heading.y = 0f;
                 Vector3 probe = me + heading.normalized * 1.3f + Vector3.up * 1f;
-                foreach (Collider col in Physics.OverlapSphere(probe, 1.1f, Mover.SolidMask, QueryTriggerInteraction.Ignore))
+                int n = Physics.OverlapSphereNonAlloc(probe, 1.1f, s_doorCols, Mover.SolidMask, QueryTriggerInteraction.Ignore);
+                for (int i = 0; i < n; i++)
                 {
+                    Collider col = s_doorCols[i];
                     Door door = col.GetComponentInParent<Door>();
                     if (door == null || m_opened.ContainsKey(door)) continue;
                     if (TryOpen(door, me)) m_opened[door] = Time.time;
@@ -410,7 +414,7 @@ namespace Villagers
             if (State(door) != 0) return false;                 // already open: leave it as it is, don't close it later
             bool forward = Vector3.Dot(door.transform.forward, (me - door.transform.position).normalized) < 0f;
             door.m_nview.InvokeRPC("UseDoor", forward);
-            VLog.Job(V, "mover", "opened a door", 5f);
+            if (VLog.On) VLog.Job(V, "mover", "opened a door", 5f);
             return true;
         }
 

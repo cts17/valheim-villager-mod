@@ -100,7 +100,7 @@ namespace Villagers
 
         protected override bool Busy => m_task != null;
         protected override string BusyWith => m_task != null && m_task.Station ? m_task.Station.name : "a station";
-        protected override RoleSign.Role[] StoreIn => new[] { RoleSign.Role.Blacksmith, RoleSign.Role.Storehouse };
+        protected override RoleSign.Role[] StoreIn => new[] { RoleSign.Role.Smelter, RoleSign.Role.Blacksmith, RoleSign.Role.Storehouse }; // 0.25.0: Smelter first
 
         protected override void Abandon()
         {
@@ -132,6 +132,11 @@ namespace Villagers
                 Fireplace f = col.GetComponentInParent<Fireplace>();
                 if (f && !fires.Contains(f) && f.m_nview && f.m_nview.IsValid() && !f.m_infiniteFuel) fires.Add(f);
             }
+
+            // 0.25.0: once the settlement has a Smelter sign, only the smelters inside a Smelter building.
+            Settlement here = Settlement.For(V.Center, V.Radius);
+            if (here.HasRole(RoleSign.Role.Smelter))
+                smelters.RemoveAll(s => { RoleSign b = here.BuildingAt(s.transform.position); return b == null || b.CurrentRole != RoleSign.Role.Smelter; });
 
             foreach (Smelter s in smelters)
                 foreach (Smelter.ItemConversion conv in s.m_conversion)

@@ -26,9 +26,9 @@ namespace Villagers
     /// </summary>
     internal static class Patrol
     {
-        internal const string K_Route = "vlg_patrol";
-        internal const string K_Shift = "vlg_shift";
-        internal const string K_Next = "vlg_patrol_next";
+        internal static readonly int K_Route = "vlg_patrol".GetStableHashCode();
+        internal static readonly int K_Shift = "vlg_shift".GetStableHashCode();
+        internal static readonly int K_Next = "vlg_patrol_next".GetStableHashCode();
 
         public enum Shift { AllDay = 0, Day = 1, Night = 2 }
 
@@ -523,7 +523,7 @@ namespace Villagers
             }
             if (added > 0)
             {
-                VLog.Job(V, "patrol", $"topped up {f.name} with {added} {prefab}");
+                if (VLog.On) VLog.Job(V, "patrol", $"topped up {f.name} with {added} {prefab}");
                 V.SetStatus($"on patrol, topped up a light ({added} {Localization.instance.Localize(f.m_fuelItem.m_itemData.m_shared.m_name)})");
             }
         }

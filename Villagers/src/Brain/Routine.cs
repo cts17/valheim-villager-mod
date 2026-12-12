@@ -62,7 +62,8 @@ namespace Villagers
         }
 
         public static bool WorksOutdoors(Villager.JobType j) =>
-            j == Villager.JobType.Woodcutter || j == Villager.JobType.Miner || j == Villager.JobType.Gatherer || j == Villager.JobType.Farmer;
+            j == Villager.JobType.Woodcutter || j == Villager.JobType.Miner || j == Villager.JobType.Gatherer || j == Villager.JobType.Farmer
+            || j == Villager.JobType.Hunter || j == Villager.JobType.Fisher || j == Villager.JobType.Keeper;
 
         /// <summary>Somewhere with a roof: the villager's own house, else the Tavern, else any roofed building.</summary>
         public static Vector3? Shelter(Villager v)
@@ -115,7 +116,7 @@ namespace Villagers
         public RoutineLayer(Villager v) : base(v) { }
         public override string Name => "routine";
 
-        private const string K_Routine = "vlg_routine";
+        private static readonly int K_Routine = "vlg_routine".GetStableHashCode();
         private enum Doing { None, Evening, Sleep, Shelter }
         private Doing m_doing;
         private float m_asleepFor;
@@ -174,7 +175,7 @@ namespace Villagers
             if (m_said == routine) return;
             m_said = routine;
             if (V.IsRunHere) V.Zdo.Set(K_Routine, routine);
-            VLog.Job(V, "routine", status);
+            if (VLog.On) VLog.Job(V, "routine", status);
         }
 
         private void Sleep(float dt)
@@ -250,25 +251,12 @@ namespace Villagers
     /// <summary>Remembers the last element (fire, frost, poison, lightning, spirit) a villager was hurt by, for meads.</summary>
     internal static class DamageWatch
     {
-        public static void Patch(Harmony h)
+        /// <summary>From DamagePath (0.27.0), for a hit on a villager.</summary>
+        internal static void OnDamage(Villager v, HitData __1)
         {
             try
             {
-                var m = AccessTools.Method(typeof(Character), "RPC_Damage");
-                if (m == null) { Plugin.Log.LogWarning("Character.RPC_Damage not found; villagers won't pick resistance meads"); return; }
-                h.Patch(m, prefix: new HarmonyMethod(typeof(DamageWatch), nameof(Prefix)));
-            }
-            catch (Exception e) { Plugin.Log.LogWarning($"Could not watch villager damage: {e.Message}"); }
-        }
-
-        // Positional: __instance and the hit (second argument).
-        private static void Prefix(Character __instance, HitData __1)
-        {
-            try
-            {
-                if (__1 == null || !(__instance is Humanoid)) return;
-                Villager v = __instance.GetComponent<Villager>();
-                if (v == null) return;
+                if (__1 == null || v == null) return;
                 HitData.DamageTypes d = __1.m_damage;
                 HitData.DamageType best = HitData.DamageType.Fire;
                 float most = 0f;

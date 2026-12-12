@@ -25,8 +25,6 @@ namespace Villagers
         }
 
 
-        private static MethodInfo s_isCleared;
-        private static bool s_looked;
 
         public static Shape Current(long ownerId) => s_owners.TryGetValue(ownerId, out OwnerState s) ? s.Shape : Shape.Wedge;
 
@@ -115,15 +113,8 @@ namespace Villagers
             if (Physics.Raycast(pos + Vector3.up * 1.5f, Vector3.up, 8f, Mover.SolidMask)) return true;
             try
             {
-                if (!s_looked)
-                {
-                    s_looked = true;
-                    s_isCleared = AccessTools.Method(typeof(Heightmap), "IsCleared", new[] { typeof(Vector3) });
-                    if (s_isCleared == null) Plugin.Log.LogWarning("Heightmap.IsCleared not found; followers use the wedge on paths too");
-                }
-                if (s_isCleared == null) return false;
                 Heightmap hm = Heightmap.FindHeightmap(pos);
-                return hm != null && (bool)s_isCleared.Invoke(hm, new object[] { pos });
+                return hm != null && hm.IsCleared(pos); // 0.27.0: a direct call (the game's code is opened up at build time)
             }
             catch { return false; }
         }

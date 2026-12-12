@@ -387,7 +387,8 @@ namespace Villagers
                 if (!on) continue;
                 Villager v = group[i];
                 string mode = v.CurrentMode == Villager.Mode.Follow ? "following" : "waiting";
-                r.Name.text = $"<b>{v.VName}</b> " + UiKit.Col(UiKit.HexDim, $"{CombatRole.Name(CombatRole.Chosen(v))}, {mode}");
+                string lvl = Leveling.On ? $"lv {Leveling.Level(v)}, " : ""; // 0.20.0
+                r.Name.text = $"<b>{v.VName}</b> " + UiKit.Col(UiKit.HexDim, $"{lvl}{CombatRole.Name(CombatRole.Chosen(v))}, {mode}");
 
                 float max = v.m_humanoid.GetMaxHealth();
                 float hp = max > 0f ? v.m_humanoid.GetHealth() / max : 0f;

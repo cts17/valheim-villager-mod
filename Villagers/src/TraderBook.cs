@@ -12,7 +12,7 @@ namespace Villagers
     /// </summary>
     internal static class TraderBook
     {
-        private const string K_Book = "vlg_tbook";
+        private static readonly int K_Book = "vlg_tbook".GetStableHashCode();
 
         private class Line { public int Sold; public float Steps; public int Day; }
 

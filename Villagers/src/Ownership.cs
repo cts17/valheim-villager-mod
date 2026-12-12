@@ -22,10 +22,10 @@ namespace Villagers
         public const string WillingRpc = "VLG_Willing";
         public const string WhyAskRpc = "VLG_WhyAsk";   // 0.17.1: a PC asks the server why it runs a villager
         public const string WhyIsRpc = "VLG_WhyIs";     // 0.17.1: the server's answer
-        internal const string K_Why = "vlg_why";        // up to 0.17.0 the reason was written here; now only cleared
+        internal static readonly int K_Why = "vlg_why".GetStableHashCode();        // up to 0.17.0 the reason was written here; now only cleared
 
         private const string K_Pack = "vlg_pack";
-        private const string K_PackOpen = "vlg_open";
+        private static readonly int K_PackOpen = "vlg_open".GetStableHashCode();
 
         private static readonly Dictionary<long, bool> s_willing = new Dictionary<long, bool>();
         private static readonly Dictionary<ZDOID, float> s_lastHand = new Dictionary<ZDOID, float>();
@@ -39,6 +39,9 @@ namespace Villagers
         private static readonly Dictionary<ZDOID, float> s_asked = new Dictionary<ZDOID, float>();
         private static readonly ZdoScan s_scan = new ZdoScan(VillagerPrefab.PrefabName);
         private static float s_timer;
+
+        /// <summary>0.21.0: every villager in the world, for the villager list (server; null until the first pass).</summary>
+        internal static List<ZDO> AllVillagers => s_scan.Ready ? s_scan.Last : null;
 
         private static bool? s_sent;
         private static float s_sendTimer;

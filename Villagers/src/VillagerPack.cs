@@ -18,9 +18,9 @@ namespace Villagers
         public const string PrefabName = "VLG_VillagerPack";
 
         private const string K_Villager = "vlg_villager";
-        private const string K_Name = "vlg_name";
-        private const string K_OwnerId = "vlg_ownerid";
-        private const string K_Open = "vlg_open";
+        private static readonly int K_Name = "vlg_name".GetStableHashCode();
+        private static readonly int K_OwnerId = "vlg_ownerid".GetStableHashCode();
+        private static readonly int K_Open = "vlg_open".GetStableHashCode();
 
         private ZNetView m_nview;
         private Container m_container;

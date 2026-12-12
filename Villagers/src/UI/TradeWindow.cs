@@ -36,6 +36,9 @@ namespace Villagers
         private float m_tick;
         private int m_invSig;
         private float m_statusUntil;
+        private Text m_biome;            // 0.18.0: which biome this trader sells from
+        private int m_biomeSeen = -1;
+        private int m_fileSeen = -1;
 
         // ---------- opening and closing ----------
 
@@ -97,6 +100,8 @@ namespace Villagers
             if (Time.time < m_tick) return;
             m_tick = Time.time + 0.5f;
             SetCoins(p);
+            // 0.18.0: the biome was changed (here or by its owner elsewhere), or the trader file was edited.
+            if (TraderBiomes.Choice(v) != m_biomeSeen || TraderConfig.Version != m_fileSeen) { Rebuild(); return; }
             // Something picked up or dropped while the window is open: show the new lists, but never mid-click.
             if (InventorySig(p) != m_invSig && !ZInput.GetMouseButton(0)) Rebuild();
         }
@@ -108,8 +113,14 @@ namespace Villagers
             Transform t = transform;
             Text title = UiKit.Label(t, $"{m_villager.VName}'s stall", Pad, 22f, 560f, 36f, UiKit.SizeTitle);
             title.color = UiKit.Orange;
-            Text sub = UiKit.Label(t, "Buy on the left, sell on the right", Pad, 58f, 560f, 24f, UiKit.SizeSmall);
-            sub.color = UiKit.Dim;
+            // 0.18.0: the trader's biome, and for their owner a button that steps through the biomes.
+            m_biome = UiKit.Label(t, "", Pad, 58f, 380f, 24f, UiKit.SizeSmall);
+            m_biome.color = UiKit.Dim;
+            Player me = Player.m_localPlayer;
+            if (m_villager.IsMine(me))
+            {
+                UiKit.Btn(t, "Change biome", Pad + 390f, 52f, 190f, 34f, NextBiome, UiKit.SizeSmall);
+            }
 
             UiKit.Icon(t, UiKit.GameSprite("coins") ?? UiKit.ItemIcon("Coins"), W - Pad - 330f, 30f, 32f);
             m_coins = UiKit.Label(t, "", W - Pad - 290f, 30f, 160f, 32f, UiKit.SizeHeading, TextAnchor.MiddleLeft);
@@ -131,6 +142,17 @@ namespace Villagers
             UiKit.Divider(t, Pad, H - 58f, W - 2f * Pad);
             m_status = UiKit.Label(t, "", Pad, H - 50f, W - 2f * Pad, 28f, UiKit.SizeSmall, TextAnchor.MiddleCenter);
             ShowHint();
+        }
+
+        /// <summary>0.18.0: the owner's Biome button: the next biome (after the last, back to where the settlement is).</summary>
+        private void NextBiome()
+        {
+            Player p = Player.m_localPlayer;
+            if (p == null || m_villager == null || !m_villager.IsMine(p)) return;
+            int next = TraderBiomes.Next(m_villager);
+            Orders.Set(p, m_villager, TraderBiomes.K_Biome, next);
+            string name = next == 0 ? TraderBiomes.NameOf(TraderBiomes.AutoId(m_villager.Center)) + " (where the settlement is)" : TraderBiomes.Names[next - 1];
+            Say($"{m_villager.VName} now sells {name} goods", true);
         }
 
         private void ShowHint()
@@ -186,11 +208,18 @@ namespace Villagers
             float rowW = ColW - 22f;
 
             // Buy
+            m_biomeSeen = TraderBiomes.Choice(m_villager);
             List<ShopLine> lines = TraderShop.Lines(m_villager, p, out string weekly);
+            m_fileSeen = TraderConfig.Version;
+            if (m_biome != null) m_biome.text = $"Sells {TraderBiomes.Label(m_villager)} goods. Buy on the left, sell on the right";
             m_buyNote.text = weekly.Length > 0 ? $"Item of the week: {weekly}" : "";
             lines = lines.OrderBy(l => l.From == TraderShop.Source.Weekly ? 0 : l.From == TraderShop.Source.Stock ? 1 : 2).ToList();
             if (lines.Count == 0)
-                Empty(m_buyList, rowW, $"{m_villager.VName} has nothing to sell right now. The stock refills every morning, and more opens up with each boss you beat.");
+            {
+                string locked = TraderBiomes.LockedNote(m_villager);
+                Empty(m_buyList, rowW, locked.Length > 0 ? locked
+                    : $"{m_villager.VName} has nothing to sell right now. The stock refills every morning, and more opens up with each boss you beat.");
+            }
             for (int i = 0; i < lines.Count; i++)
                 BuyRow(UiKit.Group(m_buyList, 0f, i * (RowH + RowGap), rowW, RowH), lines[i], rowW, coins, p);
             UiKit.SetContentHeight(m_buyList, Mathf.Max(1, lines.Count) * (RowH + RowGap));
@@ -200,7 +229,7 @@ namespace Villagers
             if (!string.IsNullOrEmpty(m_focus))
                 sells = sells.OrderBy(s => s.Prefab == m_focus ? 0 : 1).ToList();
             if (sells.Count == 0)
-                Empty(m_sellList, rowW, $"You carry nothing {m_villager.VName} buys. They buy what's on the TraderBuys list, valuables like amber and gems, and trophies.");
+                Empty(m_sellList, rowW, $"You carry nothing {m_villager.VName} buys. They buy what's on the buys list in the trader file, valuables like amber and gems, and trophies.");
             for (int i = 0; i < sells.Count; i++)
                 SellRow(UiKit.Group(m_sellList, 0f, i * (RowH + RowGap), rowW, RowH), sells[i], rowW);
             UiKit.SetContentHeight(m_sellList, Mathf.Max(1, sells.Count) * (RowH + RowGap));

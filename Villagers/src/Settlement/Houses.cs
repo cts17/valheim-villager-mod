@@ -19,7 +19,7 @@ namespace Villagers
     {
         public const string K_Bed = "vlg_bed";
         public const string K_Chest = "vlg_hchest";
-        private const string K_BedAt = "vlg_bedat"; // when the bed was given (ticks), to settle two villagers holding one bed
+        private static readonly int K_BedAt = "vlg_bedat".GetStableHashCode(); // when the bed was given (ticks), to settle two villagers holding one bed
 
         // ---------- lookups ----------
 
@@ -111,7 +111,7 @@ namespace Villagers
                     bool lost = !IsVillagerBed(bed) || (holder != null && holder != v);
                     if (lost)
                     {
-                        VLog.Job(v, "house", "lost my bed (moved, taken by a player, or no longer in a House)");
+                        if (VLog.On) VLog.Job(v, "house", "lost my bed (moved, taken by a player, or no longer in a House)");
                         ClearHome(v);
                         bed = null;
                         bedId = ZDOID.None;
@@ -119,7 +119,7 @@ namespace Villagers
                 }
                 else if (ZDOMan.instance != null && Vector3.Distance(v.transform.position, v.Center) < v.Radius && ZDOMan.instance.GetZDO(bedId) == null)
                 {
-                    VLog.Job(v, "house", "my bed is gone");
+                    if (VLog.On) VLog.Job(v, "house", "my bed is gone");
                     ClearHome(v);
                     bedId = ZDOID.None;
                 }
@@ -158,7 +158,7 @@ namespace Villagers
             ZdoLinks.Clear(v.Zdo, K_Chest);
             v.Zdo.Set(K_BedAt, Now());
             RoleSign home = HomeBuildingAt(bed.transform.position);
-            VLog.Job(v, "house", $"{(moved ? "moved to" : "was given")} a bed in {Describe(home)}");
+            if (VLog.On) VLog.Job(v, "house", $"{(moved ? "moved to" : "was given")} a bed in {Describe(home)}");
             PairChest(v, bed);
         }
 
@@ -265,7 +265,7 @@ namespace Villagers
             {
                 ChestUtil.Take(chest, pack, ItemUtil.IsFood, keep - food);
             }
-            if (stored > 0) VLog.Job(v, "house", $"put {stored} things away in my chest");
+            if ((stored > 0) && VLog.On) VLog.Job(v, "house", $"put {stored} things away in my chest");
         }
 
         // ---------- Move to ----------

@@ -224,7 +224,7 @@ namespace Villagers
             {
                 V.Pack.RemoveItem(item);
                 o.Pack.AddItem(item);
-                VLog.Job(V, "gift", $"gave {item.m_shared.m_name} to {o.VName}");
+                if (VLog.On) VLog.Job(V, "gift", $"gave {item.m_shared.m_name} to {o.VName}");
                 o.SetStatus($"got new gear from {V.VName}");
                 m_deliverTo = null;
                 Progress();

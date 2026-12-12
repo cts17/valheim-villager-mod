@@ -74,7 +74,7 @@ namespace Villagers
                 {
                     V.m_ai.m_targetCreature = enemy;
                     V.m_ai.SetAlerted(true);
-                    VLog.Job(V, "combat", $"spotted {enemy.m_name}; stopping work to fight", 10f);
+                    if (VLog.On) VLog.Job(V, "combat", $"spotted {enemy.m_name}; stopping work to fight", 10f);
                     return true;
                 }
             }
@@ -168,7 +168,7 @@ namespace Villagers
             if (V.m_foodErrand.Tick(dt)) return false;
             if (V.m_food.IsHungry)
             {
-                VLog.Job(V, "hungry", "not working: out of food and none in the settlement chests", 30f);
+                if (VLog.On) VLog.Job(V, "hungry", "not working: out of food and none in the settlement chests", 30f);
                 V.SetStatus("hungry, no food in the chests");
                 V.IdleNearHome(dt);
                 return false;

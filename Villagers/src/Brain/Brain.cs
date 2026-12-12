@@ -71,7 +71,7 @@ namespace Villagers
             if (chosen != m_active)
             {
                 if (m_active != null) m_active.Leave();
-                VLog.Job(V, "brain", $"{(m_active != null ? m_active.Name : "nothing")} -> {(chosen != null ? chosen.Name : "nothing")}");
+                if (VLog.On) VLog.Job(V, "brain", $"{(m_active != null ? m_active.Name : "nothing")} -> {(chosen != null ? chosen.Name : "nothing")}");
                 m_active = chosen;
             }
         }

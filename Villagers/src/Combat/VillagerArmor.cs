@@ -37,9 +37,6 @@ namespace Villagers
         {
             try
             {
-                MethodInfo rpc = AccessTools.Method(typeof(Character), "RPC_Damage");
-                if (rpc == null) { Plugin.Log.LogWarning("Character.RPC_Damage not found; villagers' armor won't work"); return; }
-
                 foreach (MethodInfo m in AccessTools.GetDeclaredMethods(typeof(HitData)))
                     if (m.Name == "ApplyResistance") { s_resistance = m; break; }
                 if (s_resistance == null)
@@ -47,9 +44,7 @@ namespace Villagers
                 else
                     h.Patch(s_resistance, postfix: new HarmonyMethod(typeof(VillagerArmor), nameof(ResistancePostfix)));
 
-                h.Patch(rpc,
-                    prefix: new HarmonyMethod(typeof(VillagerArmor), nameof(DamagePrefix)),
-                    finalizer: new HarmonyMethod(typeof(VillagerArmor), nameof(DamageFinalizer)));
+                // 0.27.0: the hit itself goes through DamagePath, which calls Before and After.
             }
             catch (Exception e) { Plugin.Log.LogWarning($"Could not set up villagers' armor: {e.Message}"); }
         }
@@ -67,8 +62,8 @@ namespace Villagers
             return it.m_shared.m_armor + Mathf.Max(0, it.m_quality - 1) * it.m_shared.m_armorPerLevel;
         }
 
-        // Positional: __instance and the hit (second argument), as in FocusFire.
-        private static void DamagePrefix(Character __instance, HitData __1)
+        /// <summary>From DamagePath (0.27.0), after the dodge check.</summary>
+        internal static void Before(Character __instance, Villager v, HitData __1)
         {
             s_target = null;
             s_hit = null;
@@ -77,7 +72,6 @@ namespace Villagers
             {
                 if (__instance == null || __1 == null || __instance is Player) return;
                 if (!VillagerConfig.PlayerDamageRules.Value && !VillagerConfig.ArmorWorks.Value) return;
-                Villager v = __instance.GetComponent<Villager>();
                 if (v == null || !v.IsRunHere) return;
 
                 if (VillagerConfig.PlayerDamageRules.Value) __1.m_backstabBonus = 1f;
@@ -103,12 +97,12 @@ namespace Villagers
             catch (Exception e) { VLog.Info($"Villager armor failed: {e.Message}"); }
         }
 
-        private static Exception DamageFinalizer(Exception __exception)
+        /// <summary>From DamagePath's finalizer: the hit is over.</summary>
+        internal static void After()
         {
             s_target = null;
             s_hit = null;
             s_villager = null;
-            return __exception;
         }
 
         private static void Apply(HitData hit)
@@ -136,7 +130,7 @@ namespace Villagers
             {
                 Character a = hit.GetAttacker();
                 string by = a != null ? Localization.instance.Localize(a.m_name) : "something";
-                VLog.Job(v, "combat", $"hit by {by}: {before:0} damage, {after:0} after armor {armor:0}" +
+                if (VLog.On) VLog.Job(v, "combat", $"hit by {by}: {before:0} damage, {after:0} after armor {armor:0}" +
                     (s_wasStaggering ? " (staggered)" : ""), 1f);
             }
         }
@@ -145,7 +139,7 @@ namespace Villagers
         private static void Wear(Humanoid h, HitData hit)
         {
             float dmg = hit.m_damage.GetTotalPhysicalDamage() + hit.m_damage.GetTotalElementalDamage();
-            if (dmg <= 0f) return;
+            if (dmg <= 0f || !VillagerConfig.GearWears.Value) return;
             var worn = new List<ItemDrop.ItemData>(4);
             foreach (ItemDrop.ItemData it in new[] { h.m_helmetItem, h.m_chestItem, h.m_legItem, h.m_shoulderItem })
                 if (it != null && it.m_shared.m_useDurability) worn.Add(it);

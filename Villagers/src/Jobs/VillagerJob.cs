@@ -32,7 +32,7 @@ namespace Villagers
             if (Busy && Time.time - m_lastProgress > VillagerConfig.GiveUpSeconds.Value)
             {
                 GiveUps++;
-                VLog.Job(V, "giveup", $"no progress for {VillagerConfig.GiveUpSeconds.Value:0} s on {BusyWith}; dropping it for 2 minutes");
+                if (VLog.On) VLog.Job(V, "giveup", $"no progress for {VillagerConfig.GiveUpSeconds.Value:0} s on {BusyWith}; dropping it for 2 minutes");
                 Abandon();
                 Progress();
             }
@@ -104,6 +104,10 @@ namespace Villagers
                 case Villager.JobType.Cook: return new CookJob(v);
                 case Villager.JobType.Repairer: return new RepairerJob(v);
                 case Villager.JobType.Blacksmith: return new BlacksmithJob(v);
+                case Villager.JobType.Hunter: return new HunterJob(v);   // 0.19.0
+                case Villager.JobType.Fisher: return new FisherJob(v);   // 0.19.0
+                case Villager.JobType.Keeper: return new KeeperJob(v);   // 0.22.0
+                case Villager.JobType.Brewer: return new BrewerJob(v);   // 0.25.0
                 default: return null; // Guard uses the game's own patrol AI
             }
         }
@@ -143,7 +147,7 @@ namespace Villagers
             }
             if (Time.time - m_goSince > 25f)
             {
-                VLog.Job(V, "goto", $"gave up walking to {(key ? key.name : "a spot")} at {pos} ({flat:0.0} m away, {d.y:0.0} m up) after 25 s");
+                if (VLog.On) VLog.Job(V, "goto", $"gave up walking to {(key ? key.name : "a spot")} at {pos} ({flat:0.0} m away, {d.y:0.0} m up) after 25 s");
                 Ignore(key, 120f);
                 m_goId = 0;
                 V.StopMoving();
@@ -169,11 +173,19 @@ namespace Villagers
                 m_pickTarget = null;
                 if (Time.time < m_pickScan || !TakeSearch()) return false;
                 m_pickScan = Time.time + 2f;
-                m_pickTarget = Scan.Nearest<ItemDrop>(V.Center, V.Radius, V.transform.position,
-                    d => d.m_nview && d.m_nview.IsValid() && !IsIgnored(d) && wanted(ItemUtil.PrefabName(d)), out _);
+                Func<ItemDrop, bool> ok = d => d.m_nview && d.m_nview.IsValid() && !IsIgnored(d) && !KeeperJob.IsFeed(d) && wanted(ItemUtil.PrefabName(d)); // 0.22.0: leave animal feed alone
+                m_pickTarget = Scan.Nearest<ItemDrop>(V.Center, V.Radius, V.transform.position, ok, out _);
+                // 0.25.0: also around this job's markers outside the settlement (mining markers past its edge)
+                if (m_pickTarget == null)
+                    foreach (AreaMarker m in ExtraAreas())
+                    {
+                        if (!m) continue;
+                        m_pickTarget = Scan.Nearest<ItemDrop>(m.transform.position, m.Radius + 4f, V.transform.position, ok, out _);
+                        if (m_pickTarget != null) break;
+                    }
                 m_pickTries = 0;
                 if (m_pickTarget == null) return false;
-                VLog.Job(V, "pickup", $"going to pick up {m_pickTarget.name} {Vector3.Distance(V.transform.position, m_pickTarget.transform.position):0.0} m away");
+                if (VLog.On) VLog.Job(V, "pickup", $"going to pick up {m_pickTarget.name} {Vector3.Distance(V.transform.position, m_pickTarget.transform.position):0.0} m away");
             }
 
             V.SetStatus("picking up");
@@ -184,7 +196,7 @@ namespace Villagers
                 if (V.TryPickup(m_pickTarget)) { m_pickTarget = null; Progress(); }
                 else if (++m_pickTries > 40)
                 {
-                    VLog.Job(V, "pickup", $"couldn't pick up {m_pickTarget.name} after 40 tries; skipping it for 2 minutes");
+                    if (VLog.On) VLog.Job(V, "pickup", $"couldn't pick up {m_pickTarget.name} after 40 tries; skipping it for 2 minutes");
                     Ignore(m_pickTarget, 120f);
                     m_pickTarget = null;
                 }
@@ -218,7 +230,7 @@ namespace Villagers
                 m_storeChest = ChestUtil.FindChestWithRoom(V.Center, V.Radius, V.Pack, pred, V.transform.position, StoreIn);
                 if (m_storeChest == null)
                 {
-                    VLog.Job(V, "store", "no chest with room inside the settlement");
+                    if (VLog.On) VLog.Job(V, "store", "no chest with room inside the settlement");
                     V.SetStatus("no chest with room");
                     m_storing = false;
                     m_noChestUntil = Time.time + 20f;
@@ -232,8 +244,8 @@ namespace Villagers
             if (g == Go.Arrived)
             {
                 int stored = ChestUtil.Deposit(m_storeChest, V.Pack, pred);
-                VLog.Job(V, "store", $"stored {stored} items in a chest");
-                if (stored > 0) Progress();
+                if (VLog.On) VLog.Job(V, "store", $"stored {stored} items in a chest");
+                if (stored > 0) { Progress(); Leveling.Work(V, stored * 0.25f); } // 0.20.0
                 m_storeChest = null;
                 if (!V.HasItems(pred)) m_storing = false;
             }
@@ -265,6 +277,7 @@ namespace Villagers
                 ZNetView nv = m_target ? m_target.GetComponentInParent<ZNetView>() : null;
                 float health = nv != null && nv.IsValid() ? nv.GetZDO().GetFloat("health", -12345f) : -12345f;
                 if (health == -12345f || health < m_lastHealth || m_lastHealthOf != m_target) Progress();
+                if (health != -12345f && health < m_lastHealth && m_lastHealthOf == m_target) Leveling.Work(V, 1f); // 0.20.0
                 m_lastHealth = health;
                 m_lastHealthOf = m_target;
             }
@@ -299,6 +312,28 @@ namespace Villagers
         /// Then the one with the lower id keeps it and the other looks for another.
         /// </summary>
         private bool LostClaim(Component target) => Claims.TakenByOther(V, target) && Claims.OtherWins(V, target);
+
+        /// <summary>0.25.0: markers whose areas this job also works in (and picks up drops around). None by default.</summary>
+        protected virtual List<AreaMarker> ExtraAreas() => s_noAreas;
+        private static readonly List<AreaMarker> s_noAreas = new List<AreaMarker>();
+
+        /// <summary>0.25.0: nearest matching T inside any of these markers (wherever they stand).</summary>
+        protected Component NearestInMarkers<T>(List<AreaMarker> markers, Func<T, bool> ok) where T : Component
+        {
+            T best = null;
+            Collider bestCol = null;
+            float bestDist = float.MaxValue;
+            foreach (AreaMarker m in markers)
+            {
+                if (!m) continue;
+                T found = Scan.Nearest(m.transform.position, m.Radius, V.transform.position, (T c) => Free(c) && ok(c) && m.Covers(c.transform.position), out Collider col, false);
+                if (found == null) continue;
+                float d = Vector3.Distance(found.transform.position, V.transform.position);
+                if (d < bestDist) { best = found; bestCol = col; bestDist = d; }
+            }
+            if (best != null) m_scanCollider = bestCol;
+            return best;
+        }
 
         /// <summary>Nearest matching T in the settlement; remembers its collider for KeepOrFindTarget.</summary>
         /// <summary>cached: reuse the settlement's 10 s scan (fine for standing trees and rocks, not for things that just appeared).</summary>
@@ -405,6 +440,7 @@ namespace Villagers
                 PlantTable.Place(info, pos, Quaternion.Euler(0f, UnityEngine.Random.Range(0f, 360f), 0f), V.OwnerId);
                 V.Pack.RemoveItem(info.SeedShared, 1);
                 Progress();
+                Leveling.Work(V, 0.5f); // 0.20.0
             }
             m_spot = null;
             return true;

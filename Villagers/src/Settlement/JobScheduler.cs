@@ -14,7 +14,7 @@ namespace Villagers
     /// </summary>
     internal class JobScheduler
     {
-        internal const string K_Active = "vlg_active";
+        internal static readonly int K_Active = "vlg_active".GetStableHashCode();
 
         private readonly Villager V;
         private Villager.JobType m_current;
@@ -31,7 +31,10 @@ namespace Villagers
         public static readonly Villager.JobType[] Extras =
         {
             Villager.JobType.Woodcutter, Villager.JobType.Miner, Villager.JobType.Gatherer,
-            Villager.JobType.Stoker, Villager.JobType.Farmer, Villager.JobType.Cook
+            Villager.JobType.Stoker, Villager.JobType.Farmer, Villager.JobType.Cook,
+            Villager.JobType.Hunter, Villager.JobType.Fisher, // 0.19.0
+            Villager.JobType.Keeper, // 0.22.0
+            Villager.JobType.Brewer  // 0.25.0
         };
 
         public void Reset() { m_started = false; m_nextPick = 0f; m_rest.Clear(); }
@@ -66,7 +69,7 @@ namespace Villagers
             foreach (Villager.JobType j in jobs)
             {
                 if (Resting(j)) continue;
-                float score = Shortage(j, stock, targets);
+                float score = j == Villager.JobType.Keeper ? KeeperJob.HungryShare(V.Center, V.Radius) : Shortage(j, stock, targets); // 0.22.0
                 if (!any || score > bestScore + VillagerConfig.ShortageMargin.Value) { best = j; bestScore = score; any = true; }
             }
             if (!any) return m_current; // every job is resting: stay with this one (it shows why it's idle)
@@ -80,7 +83,7 @@ namespace Villagers
 
         private Villager.JobType SwitchTo(Villager.JobType j, string why)
         {
-            VLog.Job(V, "schedule", $"switching from {Villager.JobName(m_current)} to {Villager.JobName(j)}: {why}");
+            if (VLog.On) VLog.Job(V, "schedule", $"switching from {Villager.JobName(m_current)} to {Villager.JobName(j)}: {why}");
             m_current = j;
             m_since = Time.time;
             m_why = why;
@@ -106,6 +109,14 @@ namespace Villagers
                 stock.TryGetValue(item, out int have);
                 worst = Mathf.Max(worst, Mathf.Clamp01((want - have) / (float)want));
             }
+            // 0.19.0: AnyMeat / AnyFish count everything a hunter or fisher brings in together.
+            string any = job == Villager.JobType.Hunter ? "AnyMeat" : job == Villager.JobType.Fisher ? "AnyFish" : null;
+            if (any != null && targets.TryGetValue(any, out int wantAny) && wantAny > 0)
+            {
+                int haveAny = 0;
+                foreach (string item in products) { stock.TryGetValue(item, out int n); haveAny += n; }
+                worst = Mathf.Max(worst, Mathf.Clamp01((wantAny - haveAny) / (float)wantAny));
+            }
             return worst;
         }
 
@@ -117,7 +128,7 @@ namespace Villagers
             Dictionary<string, int> stock = s.Stock();
             Dictionary<string, int> targets = s.Targets(out string from);
             string list = string.Join(", ", jobs.Select(j =>
-                $"{Villager.JobName(j)} {Shortage(j, stock, targets):P0} short{(Resting(j) ? " (resting)" : "")}{(j == m_current ? " <- now" : "")}"));
+                $"{Villager.JobName(j)} {(j == Villager.JobType.Keeper ? KeeperJob.HungryShare(V.Center, V.Radius) : Shortage(j, stock, targets)):P0} short{(Resting(j) ? " (resting)" : "")}{(j == m_current ? " <- now" : "")}"));
             return $"{list}; targets from {from}; last switch: {m_why}; switches {Switches}";
         }
     }

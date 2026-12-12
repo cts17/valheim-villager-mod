@@ -2,7 +2,7 @@
 
 Hire wandering Vikings, give them food, armor and a pack, and put them to work in your own settlement.
 
-This is **version 0.17.2**: a fresh copy of 0.2.1 carrying **all 10 phases of the new design** (server groundwork, brain and mover, jobs v3, houses and daily routine, crafting and trade, combat and guards, catch-up while away, the settlement panel, the companion wheel, route memory),
+This is **version 0.27.0**: a fresh copy of 0.2.1 carrying **all 10 phases of the new design** (server groundwork, brain and mover, jobs v3, houses and daily routine, crafting and trade, combat and guards, catch-up while away, the settlement panel, the companion wheel, route memory),
 with the panel and the wheel redrawn in Valheim's own look in 0.13.0, a trade window like Haldor's in 0.14.0,
 followers who come through portals and dungeon doors and ride your ship in 0.15.0,
 roads between settlements and detours round trouble spots in 0.16.0, and rolls, healing and tank pulls across games in 0.17.0.
@@ -31,6 +31,251 @@ Versions 0.1.1 and 0.2.1 are untouched in their own folders.
 0.17.1 compiles against Valheim and Jötunn (three build fixes) and fixes two multiplayer problems; it has not been run in game yet.
 0.17.2 makes armor work on villagers (after the first play of 0.17.1, where villagers in bronze were one-shot by Eikthyr).
 `valheim-villager-mod-v3-0.17.1.zip` (your GitHub build) is the copy to go back to.
+0.18.0 gives each trader one biome and moves what traders sell and buy into their own file, `villagers.traders.yaml`.
+`valheim-villager-mod-v3-0.17.2.zip` is the copy to go back to.
+0.19.0 adds hunters and fishers. `valheim-villager-mod-v3-0.18.0.zip` is the copy to go back to.
+0.20.0 adds villager levels 1 to 20 that drive their skills. `valheim-villager-mod-v3-0.19.0.zip` is the copy to go back to.
+0.21.0 adds a list of every villager you've hired, with pins on your map. `valheim-villager-mod-v3-0.20.0.zip` is the copy to go back to.
+0.22.0 adds the animal keeper job. `valheim-villager-mod-v3-0.21.0.zip` is the copy to go back to.
+0.23.0 has wanderers spawn in every biome up to the Deep North, stronger and better equipped the further out they are. `valheim-villager-mod-v3-0.22.0.zip` is the copy to go back to.
+0.24.0 makes hiring cost far more coins by biome, with an errand from each wanderer that halves it. `valheim-villager-mod-v3-0.23.0.zip` is the copy to go back to.
+0.25.0 adds fishing, hunting and mining markers, Smelter and Brewery building signs, and a brewer job. `valheim-villager-mod-v3-0.24.0.zip` is the copy to go back to.
+0.26.0 gives villagers the game's player rules for gear wear and falling, keeps world modifiers from growing them, stops their fights shaking your camera, and reads the game's own chest-open mark. `valheim-villager-mod-v3-0.25.0.zip` is the copy to go back to.
+0.27.0 makes villagers cheaper to run and adds local build paths and a tidier config file; villagers behave as in 0.26.0. `valheim-villager-mod-v3-0.26.0.zip` is the copy to go back to.
+**0.18.0 to 0.27.0 are not compiled or run yet.** Their new game names are under "If the build fails".
+
+## What 0.27.0 changes (speed and tooling, no change in behaviour)
+
+From the same review. Nothing a villager does should change; if something does, it's a bug in this version.
+
+- **Saved-data keys** are turned into the game's numbers once at start-up instead of on every read and write (52 keys, and the
+  links such as a villager's bed, chest and pack). The numbers are the same ones the game used before, so saves are unchanged.
+- **One patch on a hit** in place of five: dodging, focus fire, meads, experience, armor and camera shake now run in one fixed order
+  (roll first, then armor). The knock-out check stays where the game applies the damage, after armor.
+- **Fewer allocations:** the formation's path check and the "any player near" check are direct and plain; the gatherer works out
+  its exclude list once per kind of plant; combat picks targets without LINQ and keeps one list per villager; door, ship and route
+  checks reuse their physics buffers; detailed-log lines aren't built at all while DetailedLog is off.
+- **Newer Unity calls:** `linearVelocity` and `FindObjectsByType`.
+- **Config tidy:** settings no longer used (`HireCoinCost`, `SpawnBiomes`, the three `Starter...` lines and the 18 trader settings that
+  moved in 0.18.0) are removed from `villagers.valheim.cfg` the first time the game starts. Their old values are written to the
+  log first ("Config: removed the old setting..."), in case you want to copy one into the trader or hiring file. Renamed settings
+  can be carried over the same way in later versions.
+- **Your own build paths:** copy `Villagers/Environment.props.example` to `Villagers/Environment.props` and set `GamePath`,
+  `BepInExPath` and, if you like, `DeployDir`. With `DeployDir` set, every build copies `Villagers.dll` straight into that folder,
+  for example your Gale profile's `BepInEx/plugins/Villagers`. Git ignores `Environment.props`.
+
+Left for later: a small timing report under DetailedLog, and removing LINQ from the rarer paths (chests, crafting, the panel).
+
+## What 0.26.0 fixes (rules the game only gives players)
+
+Ideas from a review of Offline Companions Reborn (MIT); the code here is our own. Each has a switch under `[25 - Game rules]`.
+
+- **Gear wears.** A villager's weapon or tool loses durability on each swing or shot, and their shield on each block, as yours do.
+  Their armour already wore when hit (since 0.17.2). Broken gear is unequipped and they take the next best; a repairer or blacksmith
+  villager, or you, can repair it. `GearWears` (on).
+- **Fall damage.** From the top of a fall, every metre past 4 hurts, up to 100 damage at 20 m, as for you. A jump of over 30 m in one
+  frame (a portal, a teleport, a carry) starts the count again, and so do water, being knocked out and lying or sitting. `FallDamage` (on).
+- **World modifiers.** Modifiers that make enemies bigger and faster also caught villagers, since the game treats every non-player as
+  an enemy; their heads poked through helmets. Every game now sets them back to a player's size and the speeds they were made with.
+  `IgnoreWorldModifiers` (on).
+- **No camera shake.** Effects made while a villager is hit, blocks, swings or their arrow lands have their camera shake switched off
+  before it starts. Your own hits still shake. `NoCameraShake` (on, your own setting).
+- **Chests in use.** The game shares whether a chest is open itself, so a villager now leaves alone any chest that anyone has open,
+  not only one opened by a player with this mod. The 5-second gap after a chest is handed to an opener stays, and so does ignoring
+  the mark of a player who left without closing it.
+
+## What 0.25.0 adds (work markers, building signs and the brewer)
+
+**Markers you build with the hammer (Misc tab, 2 wood each).** Hover one to see its area. With no marker of a kind, that job works as
+before; with one or more, the job keeps inside them.
+
+| Job | Marker | Area | Where it can stand | What it limits |
+|---|---|---|---|---|
+| Farmer | Field marker (as before) | 6 m (`FieldRadius`) | inside the settlement | plants and harvests only inside fields |
+| Woodcutter | Forest marker (as before) | 10 m (`ForestRadius`) | inside the settlement | fells and replants only inside forests |
+| Fisher | **Fishing marker** (new) | 15 m (`FishMarkerRadius`) | within `FishRange` (60 m) of the banner | fishes only from the shore around the markers |
+| Hunter | **Hunting marker** (new) | 40 m (`HuntMarkerRadius`) | within `HuntRange` of the banner | hunts only animals inside the markers (a chased animal can run 20 m past before it's let go) |
+| Miner | **Mining marker** (new) | 20 m (`MineMarkerRadius`) | inside the settlement or up to 60 m past its edge (`MineMarkerReach`) | mines only rocks and ore inside the markers, and picks up what falls there |
+
+**Building signs.** The role key on a building sign now also cycles to **Smelter** and **Brewery**. The sign's hover says who works
+there.
+
+| Work | Building | What changes |
+|---|---|---|
+| Cooking | Tavern (as before) | cooks use only the Tavern's stations and cauldrons once there is one |
+| Smithing | Blacksmith (as before) | blacksmiths craft only at its forges and workbenches |
+| Trading | Market (as before) | traders stand and sell there |
+| Storing | Storehouse (as before) | everyone stores in their own building first, then the Storehouse |
+| **Smelting** | **Smelter** (new) | once the settlement has one, stokers feed only the smelters, kilns and furnaces inside a Smelter, and store bars there first |
+| **Brewing** | **Brewery** (new) | once the settlement has one, brewers use only the fermenters and cauldrons inside a Brewery, and store mead there first |
+
+**New job: Brewer.** Taps ready fermenters and stores the mead; fills empty fermenters with the mead base whose mead you have
+least of; and when there's an empty fermenter and no base in the chests, makes a base at a cauldron from what the chests hold.
+`BrewBases` under `[24 - Brewer]` limits which bases (empty: any). It can be a second or third job like the others. The fermenter
+calls (`RPC_Tap`, `RPC_AddItem` and its ready/empty status) are written from memory of the game, so test GO and GP first.
+
+## What 0.24.0 adds (hire costs and errands)
+
+- **Hiring costs 500 coins in the Meadows and 500 more for each biome after it:** Black Forest 1000, Swamp 1500, Mountain 2000,
+  Plains 2500, Mistlands 3000, Ashlands 3500, Deep North 4000. The hover shows the price. It's `cost` in each biome of
+  `villagers.hiring.yaml`.
+- **No more hiring with food** by default (`hire_with_food: false` under `settings:`). Set it to true to allow it again, with
+  `HireFoodAmount` as before. Using food on a wanderer now says they want coins.
+- **Errands:** every wanderer has one errand from their biome's list. Do it and they come for **half** the coins
+  (`quest_discount: 50`). The hover shows the errand and how far along it is.
+  - **Fetch** ("bring 20 Resin"): use the item on them from your hotbar to hand it over. Anyone's deliveries count, and once they have
+    everything, everyone gets the lower price.
+  - **Slay** ("kill 10 Greydwarfs"): Shift+E on them to take it on, then kill that many. Only your own kills after you took it on
+    count. Kills are counted on your character (saved with it), and it works when someone else's game runs the creature.
+  - Default errands, one picked at random per wanderer:
+
+    | Biome | Errands |
+    |---|---|
+    | Meadows | 5 deer hides, kill 4 necks, a boar trophy |
+    | Black Forest | 20 resin, kill 10 greydwarfs, a greydwarf brute trophy |
+    | Swamp | 10 guck, kill 8 draugr, 10 entrails |
+    | Mountain | 5 wolf pelts, kill 6 wolves, 20 obsidian |
+    | Plains | 20 barley, kill 6 fulings, a lox trophy |
+    | Mistlands | 10 sap, kill 5 seekers, 5 wisps |
+    | Ashlands and Deep North | 10 charred bones, kill 6 charred, 3 asksvin hides |
+
+  Add your own with `quest: fetch Item:amount` or `quest: slay Creature:count` lines in a biome (the first `quest` line replaces that
+  biome's built-in list). "slay Greydwarf" counts every creature whose game name starts with Greydwarf (shamans and brutes too).
+- **If you already have the 0.23.0 hiring file:** it has no `cost` or `quest` lines, so the defaults above apply. Delete the file to
+  get the new one with everything written out.
+- `HireCoinCost` under `[1 - Hiring]` is no longer used.
+
+## What 0.23.0 adds (wanderers in every biome)
+
+- **Wanderers spawn in all eight biomes:** Meadows, Black Forest, Swamp, Mountain, Plains, Mistlands, Ashlands and the Deep North.
+- **Each biome's wanderers start 3 levels higher than the last**, and carry that biome's gear and food:
+
+  | Biome | Starting level | Weapon (one of) | Armour | Food |
+  |---|---|---|---|---|
+  | Meadows | 1-3 | club, stone axe, flint knife or spear | rags and leather, 35% each piece | raspberries, cooked meat |
+  | Black Forest | 4-6 | bronze sword, axe, mace, spear or atgeir | bronze set and deer cape, 60% each, bronze buckler | queens jam, deer stew, cooked meat |
+  | Swamp | 7-9 | iron sword, axe, mace, atgeir or ancient bark spear | full iron set, troll cape, banded shield | sausages, turnip stew, black soup |
+  | Mountain | 10-12 | silver sword or mace, fang spear | drake helmet, wolf armour and cape, silver shield | onion soup, wolf skewer, eyescream |
+  | Plains | 13-15 | black metal sword, axe or atgeir, porcupine | padded set, linen cape, black metal shield | lox pie, blood pudding, fish wraps |
+  | Mistlands | 16-18 | Mistwalker, Jotun bane, carapace spear, Himminafl | carapace set, feather cape, carapace shield | meat platter, misthare supreme, salad |
+  | Ashlands | 19-20 | Ashlands swords, axes, maces and spears | flametal set, ash cape, flametal shield | piquant pie, scorching medley, berry broth |
+  | Deep North | 20 | as the Ashlands (the game has no Deep North gear yet) | as the Ashlands | as the Ashlands |
+
+  Levels stop at 20, so the Ashlands start at 19-20 and the Deep North at 20.
+- **The hiring file:** all of this is in a new file, `BepInEx/config/villagers.hiring.yaml`, written with these defaults the first time
+  you start the game. Each biome has `spawn`, `levels`, `weapons`, `armor`, `armor_chance`, `extras` (shields) and `food`. Edits are read
+  within 3 s, and on a server the server's copy is sent to everyone. Turning a biome's `spawn` on or off needs a restart, because the
+  game sets its spawn list once at start.
+- Some Mistlands and Ashlands item names are from memory; a wrong one is skipped with "Unknown item in config" in the log, and the
+  rest of the gear still comes.
+- A wanderer's hover now says where they're from and their level: "Wandering villager from the Swamp, Level 8".
+- `SpawnBiomes`, `StarterWeapons`, `StarterArmor` and `StarterFood` under `[3 - Spawning]` are no longer used. `SpawnEnabled`,
+  `SpawnChance` and `SpawnInterval` still are.
+
+## What 0.22.0 adds (the animal keeper)
+
+- **New job: Animal keeper** (cycle the job with the role key, or pick it on the settlement panel). They look after your tamed
+  animals inside the settlement: chickens, boars, wolves, lox, and any other tamed animal that eats.
+- **Feeding:** every few seconds they look for hungry tamed animals. For each, they pick a food that animal eats (the game's own
+  list for it) that the chests hold the most of, fetch up to 10 (`KeeperFoodFetch`), walk over and put one down at its feet for every
+  hungry animal of that kind close by. The animal eats it the way it eats anything you drop, so being fed and breeding work exactly as
+  when you feed them yourself. Gatherers and other villagers leave that food alone for a minute.
+- **Eggs:** they pick up eggs (`KeeperCollect`) and store them in the Farm or Storehouse, but leave eggs to hatch while there are fewer
+  than 8 hens and chickens in the settlement (`KeeperHatch = ChickenEgg=Hen Chicken:8`).
+- **As a second or third job:** a villager with Keeper on their list switches to it when some of the settlement's animals are hungry
+  (the share that are hungry counts as how short the job is).
+- They work outdoors, so they take shelter in heavy rain like the other outdoor jobs.
+- **Not done:** no catch-up while you're away (animals only get hungry while someone is near anyway), and no pasture markers.
+- Settings are under `[23 - Animal keeper]`.
+
+## What 0.21.0 adds (the villager list and map pins)
+
+- **Press O** (`RosterKey`), or **All my villagers** on the settlement panel's Overview, for a list of every villager you've hired,
+  wherever they are in the world: name, level, job (or following, waiting), what they're doing, and how far and which way they are
+  from you. **Map** opens the big map on them.
+- **Fallen villagers** are on the list too, in red, with when they'll be back ("back in about 6 min").
+- **Map pins:** every one of your villagers has a pin on your map, named "Ylva (Woodcutter)" or "Ylva (fallen, back in about 6 min)".
+  The pins are drawn by the mod, aren't saved into your map, and move every 10 s (`RosterSeconds`). `MapPins = false` turns them off;
+  `PinIcon` picks which of the map's five pin icons they use (3 by default, the fourth from the left).
+- **How it knows:** only the server has every villager, so your game asks it for your list every 10 s while pins are on or the list is
+  open. The server answers from the list it already keeps to decide who runs each villager, so it costs it almost nothing. A villager
+  far from every player shows where they were last saved.
+- These settings are your own (not the server's), under `[22 - Villager list]`.
+
+## What 0.20.0 adds (levels 1 to 20)
+
+- **Every villager has a level from 1 to 20, and each level is 5 skill levels in every skill.** A level 1 villager has 5 in spears,
+  swords, bows, blocking, axes, pickaxes and the rest; level 10 has 50; level 20 has 100.
+- **Skills now work for villagers the way they do for you.** The game gives skills only to players and rolls every other creature's
+  hits at close to full damage. Villagers now roll like a player with their skill: about 25% to 55% of the weapon's damage at
+  skill 5, about 55% to 85% at skill 50, and 85% to 100% at skill 100. Blocking uses their level the same way.
+  **This means low-level villagers hit weaker than in 0.19.0**, where every villager rolled near full damage: a level 1 villager
+  does a bit under half the damage per hit, a level 10 villager about 70%. Set `Levels = false` to go back to the old rolls.
+- **Work uses it too.** Axes on trees and pickaxes on rocks roll with the same skill, so a level 1 woodcutter or miner takes roughly
+  twice as many swings as before (`LevelsInWork = false` keeps the old rolls for work only). Higher levels also fish faster
+  (a cast takes half as long at level 20) and add more while you're away (x0.55 at level 1, x1 at level 10, x1.5 at level 20;
+  `LevelsSpeedWork`).
+- **How they gain levels (the default, all in `[21 - Levels]`):** 1 experience for each hit they land on a creature (`XpPerHit`), and
+  1 for each unit of work (`XpPerWork`): a swing that damages a tree or rock, 4 items stored, 2 crops or saplings planted, half a
+  craft, a third of a fish. Level L to L+1 takes 50 × L (`XpPerLevel`): 50 for level 2, 500 for level 11, 9,500 to reach 20.
+  By my estimate a villager swinging at work all day earns a few hundred, so the first levels come in a day and level 20 takes
+  a few weeks of play; `XpPerLevel` changes the pace.
+  The owner gets a message when one levels up.
+- **Starting level:** new villagers roll between level 1 and 3 (`StartLevel`, `StartLevelMax`). Villagers you already have start
+  at level 1. The level comes back with a villager after death and respawn.
+- **Where it shows:** the hover text (your own villagers also show experience, like "Level 4 (120/200)"), the panel's worker rows,
+  the wheel's list, `villager_debug` and `villager_list`.
+- **`villager_level 10`** (admin) sets the level of the villager nearest you, for testing.
+
+## What 0.19.0 adds (hunters and fishers)
+
+- **Two new jobs, Hunter and Fisher.** They come after Blacksmith on the J cycle, can be a second or third job (H, Shift+H),
+  show in the panel, hover text and `villager_debug` like any other job, shelter from heavy rain, and go to bed at night.
+- **Hunter:** goes after wild animals (`HuntTargets`: deer, boar, necks and hares by default) up to 80 m from the banner (`HuntRange`).
+  With a bow and arrows in their pack they shoot from about 20 m (`HuntBowRange`); otherwise they use their best melee weapon up close.
+  After a kill they wait by the body for up to 20 seconds and pick up what it drops (`HuntItems`: meat, hides, leather scraps,
+  feathers, antlers, trophies), then go back to hunting and store the haul in the settlement's chests when their pack is full
+  or nothing is left to hunt. Tamed animals are never hunted. An animal that keeps away from them for 25 seconds is left alone
+  for 2 minutes.
+- **Fisher:** finds a spot on the shore within 60 m of the banner (`FishRange`), takes bait from the settlement's chests and fishes
+  with a fishing rod from their pack. The water's biome decides the fish and the bait (`FishTable`: perch with plain bait in the
+  Meadows, pike with Black Forest bait, trollfish with swamp bait, tuna with ocean bait and so on). Each cast takes 45 seconds
+  (`FishSeconds`), uses one bait and lands a fish 60% of the time (`FishChance`). A villager can't play the game's reeling, so the
+  catch is rolled; the rod and the bait still have to be there.
+- **Choosing between jobs:** the stock targets gain `AnyMeat:20` and `AnyFish:15`, which count everything a hunter or fisher brings in,
+  so a villager with Farmer and Hunter goes hunting when meat runs low. These are added for you if your `StockTargets` line has neither.
+- **While away:** each hunter adds 4 raw meat a day, and each fisher 3 fish a day of the kind whose bait your chests hold most of,
+  using one bait a fish. Added to your `CatchUpOutput` line if it has no Hunter or Fisher.
+- New config section `[20 - Hunting and fishing]`. Ideas for both jobs come from Vikings for Hire and Viking Companions; the code is new.
+
+## What 0.18.0 adds (biome traders and the trader file)
+
+- **Each trader sells one biome.** Like Vikings for Hire, a trader is a Meadows trader, a Black Forest trader, a Swamp trader and so on,
+  and sells everything on that biome's list. There's also Ocean (serpent and sea goods) and Mixed (every list together).
+- **Setting it:** a new trader sells the biome they stand in. The trader's owner opens the trade window and presses **Change biome**,
+  which steps through Meadows, Black Forest, Swamp, Mountain, Plains, Mistlands, Ashlands, Deep North, Ocean, Mixed and back to
+  "where they stand". The choice is saved on the trader, so it's the same for every player.
+- **When a biome opens:** a biome's goods are for sale once its boss is beaten, the same rule as before: Meadows from the start,
+  Black Forest after Eikthyr, Swamp after The Elder, Mountain after Bonemass, Plains after Moder, Mistlands after Yagluth,
+  Ashlands after The Queen, Deep North after Fader. Each item can also wait for its own boss, and the old item ages still apply
+  on top, so silver ore is sold after Bonemass and black metal isn't until Moder.
+  A trader set to a biome that isn't open yet shows an empty buy side with a line like "Astrid sells Swamp goods once The Elder is beaten."
+  Selling to them still works.
+- **The trader file:** `BepInEx/config/villagers.traders.yaml`, written with the full defaults the first time the game starts.
+  It has the trader settings, one list per biome (`Item: amount, price` and an optional boss), what traders buy (`buys`) and the item ages (`ages`).
+  Every line is explained at the top of the file. Edit it while the game runs: changes are read within about 3 seconds, and an open
+  trade window redraws. On a dedicated server, edit the server's copy: players' games get it when they join and again whenever it
+  changes, and their own copy is ignored while they're on that server. Delete the file to get the defaults back. A line the reader
+  doesn't understand is skipped and named once in the log; if the whole file can't be read, the last good copy stays in use.
+- **`gate` setting:** `bosses` (the default, above), `known` (an item is for sale once you've had it yourself, like a recipe unlocking),
+  `either` (one or the other) or `off` (everything, always).
+- **What moved out of `villagers.valheim.cfg`:** `TraderStock` is gone (replaced by the biome lists), `TraderBuys` is now `buys`,
+  `TraderItemAges` is now `ages`, and these moved into `settings:` in the trader file: `TraderWindow`, `TraderPaysOwner`,
+  `TraderSkipsOwnGoods`, `TraderDailyStock`, `TraderItemOfTheWeek`, `TraderWeeklyStock`, `TraderWeeklyPrice`, `TraderRisePerBuy`,
+  `TraderMaxRise`, `TraderSellsStorehouse`, `StorehouseMarkup`, `TraderBuysValuables`, `TrophyPrice`, `MarketDefaultDemand` and
+  `MarketRecoveryDays`. Their old lines stay in the .cfg but aren't read any more; you can delete them. If you had changed any of them,
+  copy your values into the trader file.
+- Prices players have sold down, the daily stock and the sales book carry over unchanged.
 
 ## What 0.17.2 fixes (armor did nothing)
 
@@ -509,6 +754,10 @@ folder, you can leave out `-p:BepInExPath`.
 
 The first build downloads two NuGet packages (the .NET 4.6.2 reference assemblies and the assembly publicizer).
 
+From 0.27.0 you can save your paths once instead: copy `Environment.props.example` to `Environment.props` (in the `Villagers`
+folder), set `GamePath` and `BepInExPath`, and then `dotnet build -c Release` is enough. Set `DeployDir` there too and every build
+copies the DLL into that folder for you (for example `<your Gale profile>/BepInEx/plugins/Villagers`).
+
 The mod ends up at `bin/Release/net462/Villagers.dll`. Copy it to `<BepInEx>/plugins/Villagers/Villagers.dll`
 (make the `Villagers` folder). In r2modman you can also use Settings > Browse profile folder.
 
@@ -587,7 +836,35 @@ What's left untested is the phase 1 code. These names were written from memory o
   `DamageTypes.GetTotalPhysicalDamage()` / `GetTotalElementalDamage()`, `Character.IsStaggering()`, `ItemData.m_durability`,
   `SharedData.m_armorPerLevel`, and a Harmony finalizer. If `HitData.ApplyResistance` isn't found, the log says "villagers' armor is applied
   before blocking instead" and armor still works.
+  New in 0.18.0 (biome traders): `WorldGenerator.instance.GetBiome(Vector3)` with `Heightmap.Biome`, `Player.IsKnownMaterial(string)`,
+  BepInEx's `Paths.ConfigPath`, and `ZRoutedRpc.Register(string, Action<long>)` / `Register<string>` with `ZRoutedRpc.Everybody`.
+  New in 0.19.0 (hunters and fishers): `Character.GetAllCharacters()`, `Character.IsTamed()` / `InWater()` / `GetHealth()` / `GetRadius()`,
+  `Humanoid.StartAttack(Character, bool)`, `ZoneSystem.GetGroundHeight(Vector3, out float)` with `m_waterLevel`, `WorldGenerator.GetBiome`,
+  `Inventory.RemoveItem(string, int)` and the item names `FishingRod`, `FishingBait...` and `Fish1` to `Fish12` (wrong names only give a log line).
+  New in 0.20.0 (levels): `Character.GetSkillFactor`, `GetRandomSkillFactor` and `GetSkillLevel` (each taking a `Skills.SkillType`; patched by
+  name, so a missing one gives a log line, not a build error), `HitData.GetAttacker()`, `ZNetView.Register<float>`, `Player.GetPlayerID()`.
 
+  New in 0.21.0 (villager list): `Minimap.instance.AddPin(Vector3, Minimap.PinType, string, bool, bool)` and `RemovePin(PinData)`,
+  `Minimap.PinType.Icon4`, `Minimap.SetMapMode(Minimap.MapMode.Large)` and `ShowPointOnMap` (looked up by name, so a missing one only
+  opens the map), `ZDO.GetVec3` / `GetBool`.
+  New in 0.22.0 (animal keeper): `Tameable.IsHungry()`, `MonsterAI.m_consumeItems` (List<ItemDrop>),
+  `ItemDrop.DropItem(ItemDrop.ItemData, int, Vector3, Quaternion)`, `Character.IsTamed()`, `Character.IsDead()`.
+  New in 0.23.0 (biome wanderers): `Heightmap.Biome.AshLands`, `Heightmap.Biome.DeepNorth`, `Heightmap.Biome.Mistlands`,
+  `WorldGenerator.instance.GetBiome(Vector3)`.
+  New in 0.24.0 (errands): `Character.OnDeath` (patched, prefix), `Character.m_lastHit`, `HitData.GetAttacker()`,
+  `Player.m_customData`, `ZDO.m_uid.ID`, `ZNetView.Register<long, int>`.
+  New in 0.25.0 (markers and brewer): `Fermenter.GetStatus()`, `Fermenter.Status.Ready` / `.Empty`, `Fermenter.m_conversion`
+  (`ItemConversion.m_from` / `m_to`), `Fermenter.m_name`, `Fermenter.m_nview`, and the fermenter calls `"RPC_Tap"` and
+  `"RPC_AddItem"` (strings, so a wrong name builds fine but does nothing: the log says "tapped a fermenter" with nothing happening).
+  New in 0.26.0 (game rules): `ZDOVars.s_inUse`, `CamShaker`, `EffectList.Create` returning `GameObject[]`, `Attack.Start`,
+  `Attack.DoMeleeAttack`, `Attack.m_character` / `m_weapon`, `Humanoid.BlockAttack`, `Humanoid.GetCurrentBlocker()`, `Projectile.OnHit`,
+  `Projectile.m_owner`, `Character.IsOnGround()`, `Character.InWater()`, `HitData.HitType.Fall`, and the speed fields `m_walkSpeed`,
+  `m_speed`, `m_runSpeed`, `m_swimSpeed`, `m_crouchSpeed`, `m_turnSpeed`, `m_runTurnSpeed`.
+  New in 0.27.0 (speed-ups): the `ZDO` methods taking an `int` key (`GetInt(int, int)`, `GetLong`, `GetFloat`, `GetString`,
+  `GetBool`, `GetVec3`, `Set(int, ...)` including `Set(int, bool)`), `string.GetStableHashCode()`, `Heightmap.IsCleared(Vector3)`,
+  `Rigidbody.linearVelocity` (Unity 6; on an older Unity write `velocity`), `Object.FindObjectsByType<T>(FindObjectsSortMode)`,
+  `Physics.OverlapSphereNonAlloc` / `RaycastNonAlloc`, `ZDO.GetPrefab()`, and `ConfigFile.ContainsKey` / the indexer
+  (`OrphanedEntries` is read by name, so a missing one only skips the tidy).
 If you paste me the build errors, I'll fix them. Another route: clone **JotunnModStub** (Valheim-Modding on GitHub), which finds the game
 for you, and drop the `src` folder into it.
 
@@ -854,6 +1131,145 @@ EH. **Pulls on a friend's game:** with the friend nearby, fight a troll that the
     The Tank pulls it within a few seconds; the log says "asked the game running Troll to turn it on me".
 EI. **Off:** `DodgeChance = 0`: no rolls, blocking as in 0.16.0. Steps BC to BQ still pass.
 
+### 0.27.0: speed and tooling
+
+GY. **Same as before:** a quick run of the earlier combat tests (a roll that misses, armor, a knock-out, a follower defending you)
+    and a work day (gather, chop, store). Nothing should behave differently from 0.26.0.
+GZ. **Old saves:** load a world saved with 0.26.0. Villagers keep their names, jobs, homes, beds, levels and packs.
+HA. **Config tidy:** the first start writes "Config: removed the old setting" lines to the log and those lines are gone from
+    `villagers.valheim.cfg`; the second start writes none.
+HB. **Deploy:** with `DeployDir` set in `Environment.props`, `dotnet build` ends with "Villagers: copied Villagers.dll to ..."
+    and the game loads that copy.
+HC. **Closed doors (from the review, never tested):** close every door of a house and send a villager to its bed. The game's own
+    route planner treats a closed door as a wall, so watch whether they walk round looking for a way in. If they do, tell me and
+    I'll open doors ahead of the planner.
+HD. **Loading the pack (from the review, never tested):** hire a villager with a tool in their pack, leave the area and come
+    back (or relog). The pack loads one item at a time, which marks it changed each time; check they still hold their weapon and
+    their job tool afterwards, not bare hands.
+
+### 0.26.0: game rules
+
+GS. **Weapon wear:** give a villager a bronze axe and watch the durability bar drop as they chop (hover the axe in their pack).
+GT. **Shield wear:** a villager blocking greydwarves loses shield durability; when it breaks they swap to another shield or none.
+GU. **Fall damage:** walk a following villager off a 10 m cliff: about 37 damage. Through a portal: none.
+GV. **World modifiers:** start a world with enemies set to bigger and faster. Villagers are your size, their helmets fit, and they
+    walk and run at your pace.
+GW. **Camera:** stand next to a villager fighting a troll. Their blocks and hits don't shake your camera; yours do.
+GX. **Chest in use:** on a server with two players, open a chest on one game while a villager run by the other game wants it; the
+    villager waits until it's closed, and nothing is doubled or lost.
+
+### 0.25.0: markers, signs and the brewer
+
+GJ. **Mining marker:** put a mining marker by copper deposits 30 m outside the settlement's edge. A miner mines only those and
+    brings the ore back; rocks inside the settlement are left. Remove the marker: they mine inside the settlement again.
+GK. **Hunting marker:** put a hunting marker in a meadow with deer 80 m away. The hunter hunts only deer inside its ring (hover the
+    marker to see it) and lets one go once it runs well past it.
+GL. **Fishing marker:** put a fishing marker on a lake shore; the fisher fishes from that shore, not the nearest water.
+GM. **Too far:** a hunting marker 300 m away says "Too far from any settlement" on its hover and the hunter ignores it.
+GN. **Smelter sign:** with two smelters, one under a Smelter sign and one not, the stoker feeds only the one in the Smelter.
+GO. **Brewer, filling:** with a fermenter under a roof and 2 minor healing mead bases in a chest, a brewer fills the fermenter.
+GP. **Brewer, tapping:** when the mead is ready the brewer taps it, picks up the 6 meads and stores them in the Brewery (or
+    Storehouse).
+GQ. **Brewer, making bases:** empty the bases, put honey, blueberries, raspberries and dandelions in a chest and have a cauldron
+    on a fire: the brewer makes a minor healing base at the cauldron, then fills the fermenter with it.
+GR. **Brewery sign:** with a Brewery sign on one building, a fermenter outside it is left alone.
+
+### 0.24.0: hire costs and errands
+
+GD. **Cost:** a Meadows wanderer's hover says "Hire for 500 coins"; a Black Forest one 1000. With 400 coins, E says they want 500.
+GE. **Food:** use cooked meat on a wanderer: "wants coins, not food". Set `hire_with_food: true`: 5 cooked meat hires them again.
+GF. **Fetch errand:** find a wanderer whose hover says "bring 20 Resin (0/20)". Use resin on them from the hotbar with 12: "12;
+    8 to go". Bring 8 more: the hover turns green, and E costs half (500 for Black Forest).
+GG. **Slay errand:** on one that says "kill 10 Greydwarfs", Shift+E: "(0/10)". Kill greydwarfs: the count goes up; at 10 the price
+    halves. Greydwarfs you killed before Shift+E don't count.
+GH. **Server:** on the dedicated server, a second player's kills don't count toward your errand, and fetch deliveries from either
+    player count for both.
+GI. **Old file:** with the 0.23.0 hiring file still in place, costs are 500 to 4000 and errands show.
+
+### 0.23.0: wanderers in every biome
+
+FX. **File:** start the game: `BepInEx/config/villagers.hiring.yaml` exists with eight biome sections, and the log says
+    "read villagers.hiring.yaml: wanderers spawn in Meadows, Black Forest, ... Deep North".
+FY. **Swamp wanderer:** go to the Swamp (or `spawn VLG_Villager` there with devcommands): the hover says "from the Swamp, Level 7" to 9;
+    their pack holds one iron weapon, the iron set and a banded shield, and the swamp food, and they wear the armour.
+FZ. **Plains and Mistlands:** the same in the Plains (13-15, black metal) and Mistlands (16-18, carapace). Check the log for any
+    "Unknown item in config" line and tell me the name.
+GA. **Edit:** change `meadows: levels: 1-3` to `5-5` and save; within 3 s a new Meadows wanderer is level 5.
+GB. **Spawn off:** set `deepnorth: spawn: false`, restart: the log no longer lists the Deep North.
+GC. **Server:** on the dedicated server, change a biome's food in the server's file: a wanderer that spawns near a player gets the
+    server's food.
+
+### 0.22.0: the animal keeper
+
+FS. **Feeding:** tame two boars inside a settlement, put 20 raspberries in a chest, set a villager to Animal keeper. When the boars
+    are hungry the keeper fetches raspberries, walks over and puts two down; the boars eat them and show the hearts of being fed.
+FT. **No food:** empty the chest: the keeper shows "no food the animals eat in the chests".
+FU. **Eggs:** with 3 hens and 2 eggs lying around, the keeper leaves the eggs (fewer than 8 chickens). Set `KeeperHatch` to
+    `ChickenEgg=Hen Chicken:2`: they pick the eggs up and store them.
+FV. **Others leave the feed:** with a gatherer working nearby, the food the keeper put down stays for the animals.
+FW. **Second job:** give a villager Farmer then Keeper. When the animals are hungry they switch to Keeper; the settlement panel's
+    job line shows Keeper's share as how short it is.
+
+### 0.21.0: the villager list and map pins
+
+FM. **List:** hire two villagers, settle one at a banner and leave one following. Press O: both are listed with level, job or
+    "following", and how far away. Walk 300 m off: the settled one shows about 300 m and the right direction.
+FN. **Map:** press Map on the settled one: the big map opens there. Close it: the pins "(name) (Woodcutter)" and "(name) (following)"
+    are on the map.
+FO. **Far away:** with the settled one out of anyone's loaded area, the pin and the list still show them at the settlement.
+FP. **Fallen:** let one die: within 10 s the list shows them in red with "back in about 10 min" and the pin moves to where they fell.
+FQ. **Server:** on the dedicated server, a second player sees only their own villagers in their list and on their map.
+FR. **Off:** `MapPins = false`: the pins go; O still opens the list.
+
+### 0.20.0: levels
+
+FF. **Shows:** hover over one of your villagers: "Level 1 (0/50)" (or 2 or 3 for a new wanderer). The panel row and the wheel show "Level 1" / "lv 1".
+FG. **Weaker at level 1:** with `DetailedLog` on, have a level 1 villager with a bronze sword fight a greyling: hits are visibly
+    smaller than yours with the same sword. `villager_level 20` on them: hits are now about what yours would be at sword skill 100.
+FH. **Off:** `Levels = false`: hits are back to the 0.19.0 rolls and the hover has no level line.
+FI. **Experience:** a woodcutter at work for a few minutes: `villager_debug` shows their experience going up; after 50 they reach
+    level 2 and you get "(name) reached level 2" at the top left.
+FJ. **Fishing speed:** `villager_level 20` on a fisher: casts take about 23 s instead of 45.
+FK. **Respawn:** let a level 5 villager die; when they come back they're still level 5.
+FL. **Another PC:** on the dedicated server, with the villager run by another player's PC, hit a creature next to them: the level
+    and experience still go up (the hit is sent to the game that runs them).
+
+### 0.19.0: hunters and fishers
+
+Turn on `DetailedLog` on the game that runs the villagers.
+
+EW. **Hunter with a bow:** give a villager a bow and arrows, set them to Hunter (J) at a Meadows settlement with deer nearby.
+    They walk out, shoot from range, wait by the body and bring back deer meat and hides. The log shows "going after", "killed an animal".
+EX. **Hunter without a bow:** with only a spear or club, they close in and hit. A boar that fights back is fought as usual.
+EY. **Tamed animals:** tame a boar inside the hunting range. Hunters leave it alone.
+EZ. **Nothing to hunt:** with no animals within 80 m the hover says "no animals to hunt within 80 m" and they store what they carry.
+FA. **Fisher:** settlement by a lake or the sea. Put a fishing rod in the fisher's pack and plain bait in a chest. Their hover goes
+    "looking for water", then "fishing for Perch" at the water's edge; after a few minutes perch arrive in a chest.
+    `villager_debug` ends with the count of casts and fish.
+FB. **Wrong bait:** at Black Forest water with only plain fishing bait, the hover says they need mossy bait (the Black Forest kind).
+FC. **No water:** a settlement with no water within 60 m says "no water within 60 m of the banner".
+FD. **Two jobs:** give a villager Farmer and Hunter (H for the second). Empty the chests of meat: within a minute or two they switch
+    to hunting ("Hunter things are shortest").
+FE. **While away:** leave for two in-game days with a hunter and a fisher (and bait in a chest). On return the banner's summary
+    lists raw meat and fish added and bait used.
+
+### 0.18.0: biome traders and the trader file
+
+EO. **File written:** start the game once. `BepInEx/config/villagers.traders.yaml` exists, and the log says
+    "read villagers.traders.yaml: 10 biomes, ... items for sale, 22 bought".
+EP. **Starts where they stand:** hire a trader at a Meadows settlement. Their trade window says "Sells Meadows (where they stand) goods"
+    and lists wood, stone, flint, berries and the rest of the Meadows list.
+EQ. **Change biome:** as the owner, press Change biome until it says Black Forest. With Eikthyr beaten, copper, tin, bronze and the
+    Black Forest list show. A second player sees the same biome on that trader, and has no Change biome button.
+ER. **Locked biome:** set it to Swamp before The Elder is beaten: the buy side is empty with "(name) sells Swamp goods once The Elder is beaten."
+    Selling to them still works. Beat The Elder (or `setkey defeated_gdking`) and the Swamp list appears.
+ES. **Item ages:** set it to Mountain with Bonemass beaten: silver ore is there; black metal (Plains) isn't, even on Mixed, until Moder.
+ET. **Edit while playing:** with the window open, change `Wood: 20, 20` to `Wood: 20, 5` in the Meadows list and save. Within a few
+    seconds the price shows 5. Add a line `Nonsense: 1, 1`: the log names it once and nothing else breaks.
+EU. **Server copy:** on the dedicated server, change a price in the server's file. A joined player's window shows the new price
+    within a few seconds, and editing the player's own file changes nothing while on that server.
+EV. **Gate:** set `gate: known` and reload: a fresh character sees only items they've picked up before. Set it back to `bosses`.
+
 ### 0.17.2: armor
 
 Turn on `DetailedLog` on the game that runs the villagers. Give each test villager the full bronze set and three foods.
@@ -938,20 +1354,22 @@ Write down what goes wrong, with the step number, and send me the log. That's en
 ## Config
 
 `BepInEx/config/villagers.valheim.cfg` (created on first start) has the prices, squad size, food and health tuning, respawn time,
-spawn biomes and chance, settlement radius, which items each job collects, what the trader sells (and after which boss), what they buy and how fast prices recover, the size of field and forest areas, the J, H, Shift+H and G keys,
+spawn biomes and chance, settlement radius, which items each job collects, the size of field and forest areas, the J, H, Shift+H and G keys,
 who runs villagers (`[8 - Server]`), movement (`[9 - Movement]`: path searches per frame, fire margin, teleport distance) and jobs v3
 (`[10 - Jobs v3]`: searches per frame, give-up time, claim time, stock targets, which items each job makes, shortage margin, job hold time) and homes and routine
 (`[11 - Homes and routine]`: houses on or off, the routine on or off, wake, stop-work and bed times, rain shelter, time in bed to be rested and how long it lasts,
 food carried, stamina on or off, base stamina, regen, running and swing costs, attack meads in fights) and crafting and trade
-(`[12 - Crafting and trade]`: craft time, cauldron meals, Blacksmith repairs and gifts with the gift wait, daily stock, item of the week, price rise,
-Storehouse sales and markup, valuables and trophy price) and, new in 0.8.0, combat (`[13 - Combat]`: smart combat on or off,
+(`[12 - Crafting and trade]`: craft time, cauldron meals, Blacksmith repairs and gifts with the gift wait; the trader settings moved to the trader file in 0.18.0) and, new in 0.8.0, combat (`[13 - Combat]`: smart combat on or off,
 decisions per frame, engage and cornered ranges, ranged distance, block chance, eitr regen, healer threshold and support staff time, focus fire,
 knock-outs with time down and health on revival, formations, raid alarm and its enemy count) and guards (`[14 - Guards and patrols]`: engage range,
 most patrol points, pause at each point, loop distance, fuel top-up) and, new in 0.9.0, catch-up (`[15 - While away]`: on or off, least and
 most days, what each job adds per day, meals per day) and, new in 0.10.0, the panel (`[16 - Settlement panel]`: on or off, how long the
 hand-sounded alarm lasts; the panel key, Y, is under `[5 - Keys]`) and, new in 0.11.0, the wheel (`[17 - Companion wheel]`: on or off,
 how far waiting villagers count as with you, how far they go after your target; the wheel key, T, is under `[5 - Keys]`) and, new in 0.12.0,
-route memory (`[18 - Route memory]`: on or off, most routes, shortest route, stuck count for a trouble spot). The role key (U), patrol key (L) and shift key (Shift+L) are under `[5 - Keys]`. The move-to key (K, beds and the trader's chair) is under `[5 - Keys]`. On a server, the server's settings win.
+route memory (`[18 - Route memory]`: on or off, most routes, shortest route, stuck count for a trouble spot). The role key (U), patrol key (L) and shift key (Shift+L) are under `[5 - Keys]`. The move-to key (K, beds and the trader's chair) is under `[5 - Keys]`. Hunting and fishing are under `[20 - Hunting and fishing]` (0.19.0) and levels under `[21 - Levels]` (0.20.0). The villager list is under `[22 - Villager list]` (0.21.0). The animal keeper is under `[23 - Animal keeper]` (0.22.0). Wanderers by biome are in `villagers.hiring.yaml` (0.23.0). Hire costs and errands too (0.24.0). Markers are under `[6 - Jobs v2]` and the brewer under `[24 - Brewer]` (0.25.0). Game rules are under `[25 - Game rules]` (0.26.0).
+On a server, the server's settings win.
+
+What traders sell and buy, and their prices, are in `BepInEx/config/villagers.traders.yaml` (0.18.0, see "What 0.18.0 adds").
 
 ### When a job doesn't work: the detailed log
 
@@ -977,6 +1395,16 @@ route memory (`[18 - Route memory]`: on or off, most routes, shortest route, stu
   `UI/UiKit.cs` the shared screen pieces in the game's look (0.13.0) and `UI/SettlementPanel.cs` the settlement panel (phase 8), `UI/CompanionWheel.cs` the companion wheel (phase 9), `UI/TradeWindow.cs` the trade window (0.14.0),
   `Brain/Orders.cs` orders from the panel and the wheel, `Move/RouteMemory.cs` route memory (phase 10),
   `Move/Travel.cs` following through portals and dungeon doors and `Move/Ships.cs` riding ships (0.15.0);
-  roads and detours are in `Move/RouteMemory.cs` (0.16.0); `Combat/DodgeGuard.cs` makes a swing miss during a roll (0.17.0).
+  roads and detours are in `Move/RouteMemory.cs` (0.16.0); `Combat/DodgeGuard.cs` makes a swing miss during a roll (0.17.0); `Combat/VillagerArmor.cs` armor on villagers (0.17.2);
+  `TraderConfig.cs` the trader file and the biome choice (0.18.0);
+  `Jobs/HunterJob.cs` and `Jobs/FisherJob.cs` (with the shore search) hunters and fishers (0.19.0);
+  `Leveling.cs` levels, experience and skills (0.20.0);
+  `Roster.cs` the villager list and map pins (0.21.0).
+  `Jobs/KeeperJob.cs` the animal keeper (0.22.0).
+  `HiringConfig.cs` the hiring file: wanderers by biome (0.23.0).
+  `Errands.cs` wanderers' errands and kill counts (0.24.0).
+  `Jobs/BrewerJob.cs` the brewer (0.25.0).
+  `GameRules.cs` gear wear, camera shake and world modifiers for villagers (0.26.0).
+  `Combat/DamagePath.cs` the one patch on a hit, `ConfigTidy.cs` the config clean-up, `Environment.props.example` local paths (0.27.0).
 
 This is an original mod. It takes ideas from Vikings for Hire and Offline Companions but no code or assets.

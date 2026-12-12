@@ -83,7 +83,7 @@ namespace Villagers
         // that write is its own), and the PC that handed a chest to an opener leaves it alone for a few seconds, until that
         // mark arrives.
 
-        internal const string K_InUse = "vlg_inuse";
+        internal static readonly int K_InUse = "vlg_inuse".GetStableHashCode();
         private const float HandOverGrace = 5f;
         private static readonly Dictionary<ZDOID, float> s_handedAt = new Dictionary<ZDOID, float>();
 
@@ -97,7 +97,9 @@ namespace Villagers
                 if (Time.time - at < HandOverGrace) return true;
                 s_handedAt.Remove(z.m_uid);
             }
-            if (z.GetInt(K_InUse, 0) != 1) return false;
+            // 0.26.0: the game shares "in use" itself (ZDOVars.s_inUse, written by Container.UpdateUseVisual), so a chest
+            // opened by anyone, with or without this mod, counts. Our own mark is still read, for players on older versions.
+            if (z.GetInt(ZDOVars.s_inUse, 0) != 1 && z.GetInt(K_InUse, 0) != 1) return false;
             long owner = z.GetOwner();
             if (owner == 0L || owner == ZDOMan.GetSessionID()) return false; // ours: IsInUse() covers it
             return InGame(owner); // the opener left without closing it: the mark is stale
@@ -112,7 +114,8 @@ namespace Villagers
             return false;
         }
 
-        /// <summary>From Container.SetInUse: the opener (the owner by then) marks the chest open or closed.</summary>
+        /// <summary>From Container.SetInUse: the opener (the owner by then) marks the chest open or closed. Since 0.26.0 the
+        /// game's own mark is what counts; this one is kept so players still on 0.17.1 to 0.25.0 see the chest as open.</summary>
         internal static void OnUseChanged(Container c, bool inUse)
         {
             if (c == null || c.m_nview == null || !c.m_nview.IsValid() || !c.m_nview.IsOwner()) return;
@@ -226,10 +229,17 @@ namespace Villagers
         /// <summary>Colliders around a point. Returns a fresh list, so callers may nest scans.</summary>
         public static List<Collider> Around(Vector3 center, float radius)
         {
-            Collider[] hits = Physics.OverlapSphere(center, radius, Mask, QueryTriggerInteraction.Collide);
-            LastCount = hits.Length;
-            return new List<Collider>(hits);
+            // 0.27.0: into one reused buffer, grown when it fills, then copied out.
+            int n;
+            while ((n = Physics.OverlapSphereNonAlloc(center, radius, s_buf, Mask, QueryTriggerInteraction.Collide)) >= s_buf.Length)
+                s_buf = new Collider[s_buf.Length * 2];
+            LastCount = n;
+            var list = new List<Collider>(n);
+            for (int i = 0; i < n; i++) list.Add(s_buf[i]);
+            return list;
         }
+
+        private static Collider[] s_buf = new Collider[1024];
 
         private struct CachedScan { public float Until; public List<Collider> Hits; }
         private static readonly Dictionary<Vector3Int, CachedScan> s_cache = new Dictionary<Vector3Int, CachedScan>();

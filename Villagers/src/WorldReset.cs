@@ -35,6 +35,14 @@ namespace Villagers
             Step("trader shop", TraderShop.ResetWorld);
             Step("trader book", TraderBook.ResetWorld);
             Step("trader market", TraderMarket.ResetWorld);
+            Step("trader file", TraderConfig.ResetWorld);
+            Step("hiring file", HiringConfig.ResetWorld);
+            Step("fishing spots", FishSpots.ResetWorld);
+            Step("levels", Leveling.ResetWorld);
+            Step("villager list", Roster.ResetWorld);
+            Step("animal keeper", KeeperJob.ResetWorld);
+            Step("brewer", BrewerJob.ResetWorld);
+            Step("game rules", GameRules.ResetWorld);
             Step("log", VLog.ResetWorld);
         }
 

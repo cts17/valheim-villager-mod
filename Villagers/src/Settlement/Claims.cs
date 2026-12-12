@@ -11,7 +11,7 @@ namespace Villagers
     internal static class Claims
     {
         private const string K_Target = "vlg_claim";
-        private const string K_Until = "vlg_claimt";
+        private static readonly int K_Until = "vlg_claimt".GetStableHashCode();
 
         public static int Blocked;
 

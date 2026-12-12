@@ -1,6 +1,6 @@
 # Feature plan
 
-## Version 3 (0.17.2): all 10 phases of the new design, with the new look, a trade window, travel, roads and the rest of the combat list
+## Version 3 (0.27.0): all 10 phases of the new design, with the new look, a trade window, travel, roads and the rest of the combat list
 
 0.3.1: took the seven build fixes from the 0.2.1 build that compiled (repo cts17/valheim-villager-mod).
 
@@ -87,6 +87,63 @@ All 10 phases are written. 0.12.0 built and ran; the panel and wheel worked but 
 - 0.17.2 (Cody's first play of 0.17.1, 2026-12-12: three villagers in bronze one-shot by Eikthyr): the game only applies armor to players,
   so villagers' armor did nothing. Their armor now applies as a player's does and wears down, and the monster-only sneak-attack and
   staggered double damage no longer land on them. `[13 - Combat]` ArmorWorks, PlayerDamageRules.
+- 0.18.0 (Cody asked for traders like Vikings for Hire, 2026-12-12): each trader sells one biome's list (set by the owner with
+  Change biome in the trade window; starts on the biome they stand in; Ocean and Mixed too). Biomes open with their boss; item ages
+  still apply. Stock, buys, ages and the trader settings moved to `BepInEx/config/villagers.traders.yaml` (own small reader, no
+  library), re-read every 3 s, the server's copy sent to players. TraderStock, TraderBuys, TraderItemAges and 15 trader settings left the .cfg.
+- 0.19.0 (Cody asked for hunting and fishing, 2026-12-12): Hunter (bow from 20 m or melee, HuntTargets within 80 m, loot by the body,
+  tamed animals skipped) and Fisher (shore spot within 60 m found 16 directions at a time, rod plus biome bait from FishTable,
+  45 s casts at 60%, rolled because a villager can't reel). Both on J/H/Shift+H, AnyMeat/AnyFish targets, catch-up 4 meat and 3 fish a day.
+- 0.20.0 (Cody asked for levels 1 to 20, each worth 5 skill levels, 2026-12-12): Character.GetSkillFactor / GetRandomSkillFactor /
+  GetSkillLevel answer from the level for villagers (player-style rolls, so low levels hit weaker than the old creature rolls; Levels
+  and LevelsInWork switch it off). Experience: 1 a hit landed (sent to the runner if the hit lands elsewhere) and 1 a unit of work;
+  50 x L per level. Shown in hover, panel, wheel, villager_debug; kept through respawn; villager_level for admins.
+
+- 0.21.0 (Cody picked these from the list, 2026-12-12): the villager list (O, or the panel) and map pins for every hired villager
+  and every fallen one, from the server's own villager and spirit scans (VLG_RosterAsk / VLG_RosterList every 10 s); pins not saved.
+
+- **0.22.0 (animal keeper):** new job Keeper (JobType 12). Feeds hungry tamed animals in the settlement with a food from their own
+  consume list that the chests hold most of, by putting it down at their feet (the game then handles eating, taming and breeding);
+  collects eggs (KeeperCollect) but leaves them to hatch below KeeperHatch's herd size; stores in Farm/Storehouse. Food it puts down is
+  skipped by other villagers' pickups for 60 s. As an extra job, its shortage is the share of hungry animals. No catch-up.
+
+- **0.23.0 (wanderers in every biome):** new villagers.hiring.yaml (HiringConfig, same pattern as the trader file: defaults written,
+  re-read every 3 s, server copy sent to players). Per biome: spawn, levels, weapons (one), armor (armor_chance each), extras, food.
+  The Jötunn spawn mask comes from the file at start; a new wanderer stores its biome tier (vlg_biome) and starts at that biome's
+  levels (1-3, +3 per biome, capped at 20) with its gear. The old SpawnBiomes and Starter* settings are unused.
+
+- **0.24.0 (hire costs and errands):** cost per biome in the hiring file (500 x (tier+1)); food hiring off by default
+  (settings: hire_with_food). Each wanderer stores one errand (vlg_quest) from its biome's quest lines: fetch (use the item on
+  them; deliveries on the ZDO, anyone's count) or slay (Shift+E records the player's kill count; kills counted in the player's
+  m_customData via a Character.OnDeath prefix that routes VLG_Kill to the killer's game). Done = quest_discount off (50%).
+  Errand ideas from Vikings for Hire's errands (no code taken).
+
+- **0.25.0 (markers, signs, brewer):** AreaMarker kinds Fishing, Hunting, Mining (radius 15/40/20; may stand within FishRange,
+  HuntRange, or settlement radius + MineMarkerReach). With any marker of its kind a job keeps inside: miner searches inside the
+  markers (and picks up drops there), hunter's prey must be inside, fisher looks for shore spots around each marker. RoleSign roles
+  Smelter (7) and Brewery (8); stoker feeds only Smelter-building smelters once one exists. New BrewerJob (JobType 13): tap ready
+  fermenters, fill empty ones with the base whose mead is lowest, craft a base at a cauldron when none in the chests.
+
+- **0.26.0 (game rules, from the Offline Companions Reborn review):** GameRules.cs: Attack.Start postfix drains a villager's weapon
+  by m_useDurabilityDrain, Humanoid.BlockAttack postfix drains the blocker (armour wear was already in VillagerArmor, now behind
+  GearWears too); a scope counter around RPC_Damage/BlockAttack/DoMeleeAttack/Projectile.OnHit for villagers disables CamShaker in
+  EffectList.Create results; UndoWorldModifiers resets scale (every frame, all games) and speeds (Start) from the prefab. Villager.
+  TrackFall: player fall rule over 4 m on the owner, reset on a >30 m frame jump, water, knock-out or pose. ChestUtil.OpenElsewhere
+  reads ZDOVars.s_inUse as well as vlg_inuse (still written for older versions).
+
+- **0.27.0 (speed and tooling, no behaviour change):** 52 ZDO key consts became `static readonly int` hashes (keys used
+  only as ZDO Get/Set arguments; ZdoLinks caches its _u/_i hashes per name). DamagePath replaces the RPC_Damage prefixes of
+  DamageWatch, FocusFire, DodgeGuard, VillagerArmor, Leveling and GameRules (order: notes, dodge, armor + quiet; finalizer ends both).
+  Formation calls Heightmap.IsCleared directly; Players.AnyWithin is a loop; GathererJob caches exclusion per prefab hash;
+  CombatDriver.Closest replaces the LINQ picks; NonAlloc buffers in Scan.Around, Ships, RouteMemory.ClearPast, Doors; all 67
+  VLog.Job calls guarded by VLog.On; linearVelocity, FindObjectsByType. ConfigTidy drops dead orphaned settings (logged) and has a
+  Moves table for renames. Environment.props import and DeployToProfile target in the csproj. KnockOut.Finish keeps reflection for
+  ApplyDamage (once per death). Open: perf timer, LINQ in rarer paths, test HC (doors) and HD (pack load).
+
+Ideas from other mods not done yet (from Vikings for Hire, Offline Companions and Viking Companions, read 2026-12-12):
+loyalty and traits, errands to earn a cheaper hire, revive a downed companion with E (we have knock-outs), a roster of every
+villager across the world with map pins, wages and a treasury chest, a medic job, an animal keeper, farm and work zones with
+priority lists, saved building blueprints, raids that call everyone in, a quest board, feasts, and companions on horseback.
 
 ## Next: two control screens (asked for on 2026-12-11) (built as phases 8 and 9)
 

@@ -1,4 +1,6 @@
+using System.Collections.Generic;
 using System.Linq;
+using UnityEngine;
 
 namespace Villagers
 {
@@ -17,13 +19,32 @@ namespace Villagers
             return VillagerConfig.MineTargetParts.Any(part => n.Contains(part));
         }
 
+        // 0.25.0: mining markers. With any, the miner only mines inside them (they may stand a little past the settlement's edge).
+        private List<AreaMarker> m_mines = new List<AreaMarker>();
+        private float m_mineCheck;
+        protected override List<AreaMarker> ExtraAreas() => m_mines;
+
         public override void Tick(float dt)
         {
+            if (Time.time >= m_mineCheck)
+            {
+                m_mineCheck = Time.time + 10f;
+                m_mines = AreaMarker.For(AreaMarker.Kind.Mining, V.Center, V.Radius);
+            }
             if (HandleStore(dt, IsMined, false)) return;
             if (HandlePickup(dt, n => VillagerConfig.MineSet.Contains(n))) return;
 
             bool found = KeepOrFindTarget(StillThere, () =>
             {
+                if (m_mines.Count > 0)
+                {
+                    var m5 = NearestInMarkers<MineRock5>(m_mines, r => r.m_nview && r.m_nview.IsValid() && NameMatches(r));
+                    if (m5 != null) return m5;
+                    var m1 = NearestInMarkers<MineRock>(m_mines, x => x.m_nview && x.m_nview.IsValid() && NameMatches(x));
+                    if (m1 != null) return m1;
+                    return NearestInMarkers<Destructible>(m_mines, d => d.m_nview && d.m_nview.IsValid()
+                        && d.m_destructibleType != DestructibleType.Tree && d.GetComponent<Piece>() == null && NameMatches(d));
+                }
                 var r5 = Nearest<MineRock5>(r => r.m_nview && r.m_nview.IsValid() && NameMatches(r));
                 if (r5 != null) return r5;
                 var r = Nearest<MineRock>(x => x.m_nview && x.m_nview.IsValid() && NameMatches(x));
@@ -35,7 +56,7 @@ namespace Villagers
             {
                 if (Waiting) return;
                 if (HandleStore(dt, IsMined, true)) return;
-                Idle("nothing left to mine", dt);
+                Idle(m_mines.Count > 0 ? "nothing left to mine inside the mining markers" : "nothing left to mine", dt);
                 return;
             }
 

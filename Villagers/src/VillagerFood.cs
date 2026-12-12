@@ -22,9 +22,9 @@ namespace Villagers
             public float Time, Burn, Health, Regen, Stamina;
         }
 
-        private const string K_Food = "vlg_food";
-        private const string K_Stamina = "vlg_stam";
-        private const string K_RestedUntil = "vlg_rested_until"; // ZNet time in ticks
+        private static readonly int K_Food = "vlg_food".GetStableHashCode();
+        private static readonly int K_Stamina = "vlg_stam".GetStableHashCode();
+        private static readonly int K_RestedUntil = "vlg_rested_until".GetStableHashCode(); // ZNet time in ticks
         private const int MaxSlots = 3;
 
         private readonly Villager m_v;
@@ -230,7 +230,7 @@ namespace Villagers
             if (!m_v.IsRunHere || ZNet.instance == null) return;
             long until = ZNet.instance.GetTime().AddSeconds(VillagerConfig.RestedMinutes.Value * 60f).Ticks;
             m_v.Zdo.Set(K_RestedUntil, until);
-            VLog.Job(m_v, "routine", "woke up rested");
+            if (VLog.On) VLog.Job(m_v, "routine", "woke up rested");
         }
 
         // ---------- meads by need (phase 4) ----------
@@ -312,7 +312,7 @@ namespace Villagers
 
             seman.AddStatusEffect(pickSe, true);
             if (pickScore == 1) m_stamina = Mathf.Min(MaxStamina, Stamina + Field(pickSe, "m_staminaUpFront", 0f));
-            VLog.Job(m_v, "mead", $"drank {Localization.instance.Localize(pick.m_shared.m_name)} ({why})");
+            if (VLog.On) VLog.Job(m_v, "mead", $"drank {Localization.instance.Localize(pick.m_shared.m_name)} ({why})");
             m_v.Pack.RemoveOneItem(pick);
         }
 

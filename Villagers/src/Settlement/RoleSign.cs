@@ -20,8 +20,24 @@ namespace Villagers
     public class RoleSign : MonoBehaviour, TextReceiver
     {
         public const string PrefabName = "VLG_RoleSign";
-        public enum Role { House = 0, Tavern = 1, Blacksmith = 2, Market = 3, Farm = 4, Storehouse = 5, Guardhouse = 6 }
-        private const int RoleCount = 7;
+        public enum Role { House = 0, Tavern = 1, Blacksmith = 2, Market = 3, Farm = 4, Storehouse = 5, Guardhouse = 6, Smelter = 7, Brewery = 8 } // 0.25.0: smelter, brewery
+        private const int RoleCount = 9;
+
+        /// <summary>0.25.0: one line on who works in a building of this role, for the sign's hover.</summary>
+        public static string WhoWorks(Role r)
+        {
+            switch (r)
+            {
+                case Role.Tavern: return "Cooks use only the cooking stations and cauldrons in a Tavern once there is one";
+                case Role.Blacksmith: return "Blacksmiths craft only at the forges and workbenches in a Blacksmith";
+                case Role.Market: return "Traders stand and sell at the Market";
+                case Role.Farm: return "Farmers and animal keepers store their harvest here first";
+                case Role.Storehouse: return "Everyone stores here when their own building has no room";
+                case Role.Smelter: return "Stokers feed only the smelters, kilns and furnaces in a Smelter once there is one";
+                case Role.Brewery: return "Brewers use only the fermenters and cauldrons in a Brewery once there is one";
+                default: return "";
+            }
+        }
         private static readonly float[] s_reach = { 6f, 10f, 15f };
         private static readonly string[] s_reachName = { "small", "medium", "large" };
 
@@ -184,6 +200,8 @@ namespace Villagers
                 if (m_chests > 0) sb.Append("\n<color=#bbbbbb>Chests here belong to the villagers who sleep here</color>");
             }
             if (HasList(CurrentRole)) sb.Append("\n" + TargetsSummary());
+            string who = WhoWorks(CurrentRole);
+            if (who.Length > 0) sb.Append($"\n<color=#bbbbbb>{who}</color>"); // 0.25.0
 
             sb.Append("\n[<color=yellow><b>$KEY_Use</b></color>] Change role");
             sb.Append(HasList(CurrentRole)

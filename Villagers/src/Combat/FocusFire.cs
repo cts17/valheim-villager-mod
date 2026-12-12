@@ -12,25 +12,14 @@ namespace Villagers
     /// </summary>
     internal static class FocusFire
     {
-        private const string K_By = "vlg_focus_pid";
-        private const string K_At = "vlg_focus_at";
+        private static readonly int K_By = "vlg_focus_pid".GetStableHashCode();
+        private static readonly int K_At = "vlg_focus_at".GetStableHashCode();
         private static readonly long Window = TimeSpan.FromSeconds(10).Ticks;
-
-        public static void Patch(Harmony h)
-        {
-            try
-            {
-                var m = AccessTools.Method(typeof(Character), "RPC_Damage");
-                if (m == null) { Plugin.Log.LogWarning("Character.RPC_Damage not found; no focus fire"); return; }
-                h.Patch(m, prefix: new HarmonyMethod(typeof(FocusFire), nameof(Prefix)));
-            }
-            catch (Exception e) { Plugin.Log.LogWarning($"Could not set up focus fire: {e.Message}"); }
-        }
 
         private static long Now => ZNet.instance != null ? ZNet.instance.GetTime().Ticks : 0L;
 
-        // Positional: __instance and the hit (second argument), as in DamageWatch.
-        private static void Prefix(Character __instance, HitData __1)
+        /// <summary>From DamagePath (0.27.0): hurt is the villager hit, or null.</summary>
+        internal static void OnDamage(Character __instance, Villager hurt, HitData __1)
         {
             try
             {
@@ -38,7 +27,6 @@ namespace Villagers
                 Character attacker = __1.GetAttacker();
                 if (attacker == null) return;
 
-                Villager hurt = __instance.GetComponent<Villager>();
                 if (hurt != null)
                 {
                     if (hurt.IsRunHere) hurt.m_combat.OnHit(attacker);

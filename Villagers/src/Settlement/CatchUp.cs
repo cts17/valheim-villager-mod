@@ -19,8 +19,8 @@ namespace Villagers
     /// </summary>
     internal static class CatchUp
     {
-        internal const string K_LastSeen = "vlg_lastseen";
-        internal const string K_Summary = "vlg_catchup";
+        internal static readonly int K_LastSeen = "vlg_lastseen".GetStableHashCode();
+        internal static readonly int K_Summary = "vlg_catchup".GetStableHashCode();
 
         private class State { public float LoadedAt; public bool Checked; public long Before; public float StampAt; }
         private static readonly Dictionary<int, State> s_states = new Dictionary<int, State>();
@@ -84,26 +84,41 @@ namespace Villagers
             var made = new Dictionary<string, int>();
             var used = new Dictionary<string, int>();
             Dictionary<Villager.JobType, Output> outputs = ParseOutputs(VillagerConfig.CatchUpOutput.Value);
+            // 0.19.0: an older CatchUpOutput line has no hunter or fisher.
+            foreach (var kv in ParseOutputs("Hunter=RawMeat:4; Fisher=auto:3"))
+                if (!outputs.ContainsKey(kv.Key)) outputs[kv.Key] = kv.Value;
 
             int stokers = 0;
             foreach (Villager v in workers)
             {
                 if (v.Job == Villager.JobType.Stoker || v.Job == Villager.JobType.Blacksmith) stokers++;
                 if (!outputs.TryGetValue(v.Job, out Output o)) continue;
-                string item = o.Item == "auto" ? BestCrop(chests) : o.Item;
-                if (string.IsNullOrEmpty(item)) continue;
-                int want = Mathf.RoundToInt(o.PerDay * days);
-                if (o.Input != null)
+                string item = o.Item;
+                string input = o.Input;
+                int inputPerDay = o.InputPerDay;
+                if (item == "auto" && v.Job == Villager.JobType.Fisher)
                 {
-                    int have = chests.Sum(c => c.GetInventory().GetAllItems().Where(i => ItemUtil.PrefabName(i) == o.Input).Sum(i => i.m_stack));
-                    want = Mathf.Min(want, have * o.PerDay / Mathf.Max(1, o.InputPerDay));
-                    int needIn = Mathf.CeilToInt(want * o.InputPerDay / (float)Mathf.Max(1, o.PerDay));
-                    int took = Remove(chests, i => ItemUtil.PrefabName(i) == o.Input, needIn);
-                    if (took > 0) Add(used, o.Input, took);
+                    // 0.19.0: the fish whose bait the chests hold most of, one bait a fish.
+                    FishSpots.Catch fc = FisherJob.BestFromChests(chests);
+                    if (fc == null) continue;
+                    item = fc.Fish;
+                    input = fc.Bait;
+                    inputPerDay = o.PerDay;
+                }
+                else if (item == "auto") item = BestCrop(chests);
+                if (string.IsNullOrEmpty(item)) continue;
+                int want = Mathf.RoundToInt(o.PerDay * days * XpScale(v));
+                if (input != null)
+                {
+                    int have = chests.Sum(c => c.GetInventory().GetAllItems().Where(i => ItemUtil.PrefabName(i) == input).Sum(i => i.m_stack));
+                    want = Mathf.Min(want, have * o.PerDay / Mathf.Max(1, inputPerDay));
+                    int needIn = Mathf.CeilToInt(want * inputPerDay / (float)Mathf.Max(1, o.PerDay));
+                    int took = Remove(chests, i => ItemUtil.PrefabName(i) == input, needIn);
+                    if (took > 0) Add(used, input, took);
                 }
                 int put = Store(chests, item, want);
                 if (put > 0) Add(made, item, put);
-                if (put < want) VLog.Job(v, "catch-up", $"chests full: stored {put} of {want} {item}");
+                if ((put < want) && VLog.On) VLog.Job(v, "catch-up", $"chests full: stored {put} of {want} {item}");
             }
 
             int fuelled = stokers > 0 ? RefuelAll(s, chests) : 0;
@@ -137,6 +152,10 @@ namespace Villagers
             if (local != null && Vector3.Distance(local.transform.position, at) < radius + 80f)
                 local.Message(MessageHud.MessageType.TopLeft, summary);
         }
+
+        /// <summary>How much more a worker makes while away for their level (0.20.0 sets this; 1 = the configured amount).</summary>
+        private static float XpScale(Villager v) =>
+            Leveling.On && VillagerConfig.LevelsSpeedWork.Value ? 0.5f + 0.05f * Leveling.Level(v) : 1f;
 
         // ---------- output table ----------
 

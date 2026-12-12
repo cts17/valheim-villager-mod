@@ -1,0 +1,365 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Text;
+using HarmonyLib;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace Villagers
+{
+    /// <summary>
+    /// 0.21.0: every villager you've hired, wherever they are in the world, with pins on your map.
+    ///
+    /// Only the server has every villager (most are in areas nobody has loaded), so your game asks it for your list:
+    /// every RosterSeconds while pins are on or the list is open. The server answers from the list of villagers it
+    /// already keeps for deciding who runs them (and from the fallen villagers waiting to come back), so asking costs
+    /// it almost nothing. Positions are where each villager was last saved, which is live for anyone near a player.
+    /// Pins are made by this mod and not saved into your map: they come back each time the list does.
+    /// </summary>
+    internal static class Roster
+    {
+        public const string AskRpc = "VLG_RosterAsk";
+        public const string ListRpc = "VLG_RosterList";
+
+        internal class Entry
+        {
+            public string Name = "";
+            public int Job, Mode, Level;
+            public Vector3 Pos, Home;
+            public bool HasHome, Fallen;
+            public int BackInSeconds;
+            public string Status = "";
+        }
+
+        private static readonly CultureInfo CI = CultureInfo.InvariantCulture;
+        private static List<Entry> s_list = new List<Entry>();
+        private static float s_askAt;
+        private static float s_lastAnswer = -1f;
+        private static readonly List<Minimap.PinData> s_pins = new List<Minimap.PinData>();
+        private static string s_pinKey = "";
+
+        public static IReadOnlyList<Entry> List => s_list;
+        /// <summary>Seconds since the server last answered, or -1 before it has.</summary>
+        public static float Age => s_lastAnswer < 0f ? -1f : Time.time - s_lastAnswer;
+
+        public static void Register()
+        {
+            ZRoutedRpc.instance.Register<long>(AskRpc, RPC_Ask);
+            ZRoutedRpc.instance.Register<string>(ListRpc, RPC_List);
+        }
+
+        internal static void ResetWorld()
+        {
+            ClearPins();
+            s_list = new List<Entry>();
+            s_askAt = 0f;
+            s_lastAnswer = -1f;
+        }
+
+        // ---------- your game ----------
+
+        /// <summary>From Plugin.Update: asks for the list while pins are on or the list is open, and keeps the pins current.</summary>
+        public static void Tick(Player p)
+        {
+            bool want = VillagerConfig.MapPins.Value || RosterWindow.IsOpen;
+            if (!want) { ClearPins(); return; }
+            if (Time.time >= s_askAt) Ask(p);
+        }
+
+        /// <summary>Asks now (the list's Refresh button too).</summary>
+        public static void Ask(Player p)
+        {
+            if (p == null || ZRoutedRpc.instance == null) return;
+            s_askAt = Time.time + Mathf.Max(3f, VillagerConfig.RosterSeconds.Value);
+            ZRoutedRpc.instance.InvokeRoutedRPC(Net.ServerUid, AskRpc, p.GetPlayerID());
+        }
+
+        private static void RPC_List(long sender, string data)
+        {
+            if (sender != Net.ServerUid && !Net.IsServer) return;
+            s_list = Parse(data);
+            s_lastAnswer = Time.time;
+            UpdatePins();
+        }
+
+        // ---------- the server ----------
+
+        private static void RPC_Ask(long sender, long playerId)
+        {
+            if (!Net.IsServer || ZDOMan.instance == null) return;
+            ZRoutedRpc.instance.InvokeRoutedRPC(sender, ListRpc, Build(playerId));
+        }
+
+        private static string Build(long playerId)
+        {
+            var sb = new StringBuilder();
+            List<ZDO> all = Ownership.AllVillagers ?? ZdoScan.All(VillagerPrefab.PrefabName);
+            foreach (ZDO z in all)
+            {
+                if (z == null || z.GetLong(Villager.K_Owner, 0L) != playerId) continue;
+                if (ZDOMan.instance.GetZDO(z.m_uid) == null) continue; // gone since the last pass
+                int mode = z.GetInt(Villager.K_Mode, 0);
+                if (mode == (int)Villager.Mode.Wild) continue;
+                Row(sb, z.GetString(Villager.K_Name, "Villager"), z.GetInt(Villager.K_Job, 0), mode,
+                    Mathf.Max(1, z.GetInt(Leveling.K_Level, VillagerConfig.StartLevel.Value)), z.GetPosition(),
+                    z.GetBool(Villager.K_HasHome, false), z.GetVec3(Villager.K_Home, Vector3.zero), false, 0, z.GetString(Villager.K_Status, ""));
+            }
+            List<ZDO> spirits = Respawner.Spirits;
+            if (spirits != null && ZNet.instance != null)
+            {
+                double now = ZNet.instance.GetTimeSeconds();
+                foreach (ZDO z in spirits)
+                {
+                    if (z == null || ZDOMan.instance.GetZDO(z.m_uid) == null) continue;
+                    DeathRecord rec = DeathRecord.Parse(z.GetString(Respawner.K_Record, ""));
+                    if (rec == null || rec.OwnerId != playerId) continue;
+                    int left = (int)Math.Max(0.0, z.GetLong(Respawner.K_Due, 0L) - now);
+                    int level = Leveling.Unpack(rec.Job);
+                    Row(sb, rec.Name, rec.Job % 16, (int)(rec.HasHome ? Villager.Mode.Work : Villager.Mode.Follow), Mathf.Max(1, level),
+                        z.GetPosition(), rec.HasHome, rec.Home, true, left, "");
+                }
+            }
+            return sb.ToString();
+        }
+
+        private static void Row(StringBuilder sb, string name, int job, int mode, int level, Vector3 pos, bool hasHome, Vector3 home,
+            bool fallen, int backIn, string status)
+        {
+            sb.Append(Clean(name)).Append('|').Append(job.ToString(CI)).Append('|').Append(mode.ToString(CI)).Append('|')
+              .Append(level.ToString(CI)).Append('|').Append(V(pos)).Append('|').Append(hasHome ? "1" : "0").Append('|').Append(V(home))
+              .Append('|').Append(fallen ? "1" : "0").Append('|').Append(backIn.ToString(CI)).Append('|').Append(Clean(status)).Append('\n');
+        }
+
+        private static List<Entry> Parse(string data)
+        {
+            var list = new List<Entry>();
+            foreach (string line in (data ?? "").Split('\n'))
+            {
+                string[] f = line.Split('|');
+                if (f.Length < 10) continue;
+                try
+                {
+                    list.Add(new Entry
+                    {
+                        Name = f[0],
+                        Job = int.Parse(f[1], CI),
+                        Mode = int.Parse(f[2], CI),
+                        Level = int.Parse(f[3], CI),
+                        Pos = PV(f[4]),
+                        HasHome = f[5] == "1",
+                        Home = PV(f[6]),
+                        Fallen = f[7] == "1",
+                        BackInSeconds = int.Parse(f[8], CI),
+                        Status = f[9]
+                    });
+                }
+                catch { }
+            }
+            return list.OrderBy(e => e.Fallen).ThenBy(e => e.Name).ToList();
+        }
+
+        private static string Clean(string s) => (s ?? "").Replace("|", "").Replace("\n", " ");
+        private static string V(Vector3 v) => $"{v.x.ToString("0.0", CI)},{v.y.ToString("0.0", CI)},{v.z.ToString("0.0", CI)}";
+
+        private static Vector3 PV(string s)
+        {
+            string[] p = s.Split(',');
+            return p.Length < 3 ? Vector3.zero : new Vector3(float.Parse(p[0], CI), float.Parse(p[1], CI), float.Parse(p[2], CI));
+        }
+
+        // ---------- words ----------
+
+        public static string JobOrMode(Entry e)
+        {
+            if (e.Fallen) return "fallen";
+            switch ((Villager.Mode)e.Mode)
+            {
+                case Villager.Mode.Follow: return "following";
+                case Villager.Mode.Wait: return "waiting";
+                case Villager.Mode.Work: return Villager.JobName((Villager.JobType)Mathf.Clamp(e.Job, 0, Villager.JobCount - 1));
+                default: return "wandering";
+            }
+        }
+
+        public static string BackIn(Entry e)
+        {
+            if (!e.Fallen) return "";
+            int m = Mathf.CeilToInt(e.BackInSeconds / 60f);
+            return m <= 0 ? "back when someone is near" : $"back in about {m} min";
+        }
+
+        /// <summary>"120 m north-east" from you.</summary>
+        public static string Where(Entry e, Vector3 from)
+        {
+            Vector3 d = e.Pos - from;
+            d.y = 0f;
+            float dist = d.magnitude;
+            if (dist < 15f) return "next to you";
+            string[] dirs = { "north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west" };
+            float ang = Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg;
+            if (ang < 0f) ang += 360f;
+            string dir = dirs[Mathf.RoundToInt(ang / 45f) % 8];
+            return dist >= 1000f ? $"{dist / 1000f:0.0} km {dir}" : $"{dist:0} m {dir}";
+        }
+
+        // ---------- map pins ----------
+
+        private static void UpdatePins()
+        {
+            if (!VillagerConfig.MapPins.Value || Minimap.instance == null) { ClearPins(); return; }
+            // Only rebuild when something that shows changed (pins don't move on their own, so small moves are skipped).
+            string key = string.Join(";", s_list.Select(e => $"{e.Name}{e.Job}{e.Mode}{e.Fallen}{Mathf.RoundToInt(e.Pos.x / 4f)},{Mathf.RoundToInt(e.Pos.z / 4f)}{BackIn(e)}"));
+            if (key == s_pinKey && s_pins.Count > 0) return;
+            ClearPins();
+            s_pinKey = key;
+            int icon = Mathf.Clamp(VillagerConfig.PinIcon.Value, 0, 4);
+            // The enum runs Icon0, Icon1, Icon2, Icon3, Death, Bed, Icon4, so the fifth icon is named, not counted.
+            Minimap.PinType type = icon == 4 ? Minimap.PinType.Icon4 : (Minimap.PinType)icon;
+            foreach (Entry e in s_list)
+            {
+                string label = e.Fallen ? $"{e.Name} (fallen, {BackIn(e)})" : $"{e.Name} ({JobOrMode(e)})";
+                try { s_pins.Add(Minimap.instance.AddPin(e.Pos, type, label, false, false)); }
+                catch (Exception ex) { VLog.Once("roster-pin", "Couldn't add a villager pin to the map: " + ex.Message); return; }
+            }
+        }
+
+        public static void ClearPins()
+        {
+            if (s_pins.Count == 0) return;
+            if (Minimap.instance != null)
+                foreach (Minimap.PinData pin in s_pins)
+                {
+                    try { Minimap.instance.RemovePin(pin); }
+                    catch { }
+                }
+            s_pins.Clear();
+            s_pinKey = "";
+        }
+
+        /// <summary>Opens the big map on a point (the list's Map button).</summary>
+        public static void ShowOnMap(Vector3 pos)
+        {
+            if (Minimap.instance == null) return;
+            try
+            {
+                var m = AccessTools.Method(typeof(Minimap), "ShowPointOnMap");
+                if (m != null) { m.Invoke(Minimap.instance, new object[] { pos }); return; }
+            }
+            catch (Exception e) { VLog.Once("roster-map", "Couldn't centre the map on a villager: " + e.Message); }
+            try { Minimap.instance.SetMapMode(Minimap.MapMode.Large); }
+            catch { }
+        }
+    }
+
+    /// <summary>
+    /// 0.21.0: the villager list window (RosterKey, O by default, or the panel's "All my villagers" button).
+    /// One row per villager you've hired: name, level, job or what they're doing, how far and which way from you,
+    /// and a Map button. Fallen villagers show when they'll be back.
+    /// </summary>
+    internal class RosterWindow : MonoBehaviour
+    {
+        private const float W = 900f, H = 640f, Pad = 30f;
+        private static RosterWindow s_open;
+        public static bool IsOpen => s_open != null;
+
+        private RectTransform m_content;
+        private ScrollRect m_scroll;
+        private Text m_title, m_note;
+        private float m_refreshAt;
+        private int m_shownCount = -1;
+        private float m_shownAge = -2f;
+
+        public static void Toggle(Player p)
+        {
+            if (IsOpen) { Close(); return; }
+            GameObject root;
+            try { root = UiKit.Window("VLG_RosterWindow", W, H); }
+            catch (Exception e) { VLog.Once("roster-open", "Couldn't open the villager list: " + e.Message); return; }
+            if (root == null) return;
+            RosterWindow w = root.AddComponent<RosterWindow>();
+            try { w.Build(); }
+            catch (Exception e)
+            {
+                Plugin.Log.LogWarning("Villagers: the villager list failed to build: " + e);
+                Destroy(root);
+                return;
+            }
+            s_open = w;
+            UiKit.Block(true);
+            Roster.Ask(p);
+        }
+
+        public static void Close()
+        {
+            if (s_open == null) return;
+            RosterWindow w = s_open;
+            s_open = null;
+            UiKit.Block(false);
+            if (w) Destroy(w.gameObject);
+        }
+
+        private void OnDestroy()
+        {
+            if (s_open == this) { s_open = null; UiKit.Block(false); }
+        }
+
+        private void Build()
+        {
+            Transform t = transform;
+            m_title = UiKit.Label(t, "Your villagers", Pad, 20f, 600f, 36f, UiKit.SizeTitle);
+            m_title.color = UiKit.Orange;
+            m_note = UiKit.Label(t, "", Pad, 56f, 600f, 24f, UiKit.SizeSmall);
+            m_note.color = UiKit.Dim;
+            UiKit.Btn(t, "Close", W - Pad - 110f, 22f, 110f, 40f, Close);
+            UiKit.Btn(t, "Refresh", W - Pad - 230f, 22f, 110f, 40f, () => Roster.Ask(Player.m_localPlayer));
+            UiKit.Divider(t, Pad, 88f, W - 2f * Pad);
+            m_content = UiKit.ScrollArea(t, Pad, 98f, W - 2f * Pad, H - 98f - 24f, out m_scroll);
+        }
+
+        private void Update()
+        {
+            Player p = Player.m_localPlayer;
+            if (p == null || p.IsDead() || Menu.IsVisible()) { Close(); return; }
+            if (Time.time < m_refreshAt) return;
+            m_refreshAt = Time.time + 1f;
+            float age = Roster.Age;
+            if (Roster.List.Count != m_shownCount || (age >= 0f && age < m_shownAge) || m_shownAge == -2f) Fill(p);
+            m_shownAge = age;
+            m_note.text = age < 0f ? "Asking the server..." : $"{Roster.List.Count} villager{(Roster.List.Count == 1 ? "" : "s")}, updated {age:0} s ago";
+        }
+
+        private void Fill(Player p)
+        {
+            for (int i = m_content.childCount - 1; i >= 0; i--) Destroy(m_content.GetChild(i).gameObject);
+            m_shownCount = Roster.List.Count;
+            float rowW = W - 2f * Pad - 18f;
+            const float rowH = 64f, gap = 5f;
+            int row = 0;
+            if (Roster.List.Count == 0)
+            {
+                Text none = UiKit.Label(m_content, Roster.Age < 0f ? "" : "You haven't hired anyone yet.", 10f, 10f, rowW - 20f, 30f);
+                none.color = UiKit.Dim;
+            }
+            foreach (Roster.Entry e in Roster.List)
+            {
+                Transform r = UiKit.Group(m_content, 0f, row * (rowH + gap), rowW, rowH);
+                UiKit.Inset(r, 0f, 0f, rowW, rowH, 0.38f);
+                Text name = UiKit.Label(r, $"<b>{e.Name}</b>", 14f, 6f, 300f, 28f, 19);
+                name.color = e.Fallen ? UiKit.Red : UiKit.Orange;
+                string lvl = Leveling.On ? $"Level {e.Level}, " : "";
+                UiKit.Label(r, lvl + Roster.JobOrMode(e) + (e.Fallen ? ", " + Roster.BackIn(e) : ""), 14f, 34f, 330f, 24f, UiKit.SizeSmall);
+                Text where = UiKit.Label(r, Roster.Where(e, p.transform.position), 350f, 8f, 230f, 24f, UiKit.SizeSmall);
+                Text status = UiKit.Label(r, e.Fallen ? "" : (e.Status.Length > 0 ? e.Status : (e.HasHome ? "lives at a settlement" : "no settlement")),
+                    350f, 34f, 300f, 24f, UiKit.SizeSmall - 1);
+                status.color = UiKit.Dim;
+                where.color = UiKit.Beige;
+                Vector3 pos = e.Pos;
+                UiKit.Btn(r, "Map", rowW - 100f, 12f, 88f, 38f, () => { Close(); Roster.ShowOnMap(pos); }, UiKit.SizeSmall);
+                row++;
+            }
+            UiKit.SetContentHeight(m_content, Mathf.Max(1, row) * (rowH + gap));
+        }
+    }
+}

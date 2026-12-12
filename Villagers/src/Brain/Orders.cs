@@ -8,13 +8,13 @@ namespace Villagers
     /// </summary>
     internal static class Orders
     {
-        public const string K_GatherAt = "vlg_gather_at";   // ticks; "come here" for 20 s
-        public const string K_GatherPos = "vlg_gather_pos";
+        public static readonly int K_GatherAt = "vlg_gather_at".GetStableHashCode();   // ticks; "come here" for 20 s
+        public static readonly int K_GatherPos = "vlg_gather_pos".GetStableHashCode();
 
         // Phase 9: the companion wheel.
-        public const string K_AttackUser = "vlg_attack_u";  // the creature you pointed at (its ZDOID in two parts)
-        public const string K_AttackId = "vlg_attack_i";
-        public const string K_AttackAt = "vlg_attack_at";   // ticks; the order holds 30 s or until it dies
+        public static readonly int K_AttackUser = "vlg_attack_u".GetStableHashCode();  // the creature you pointed at (its ZDOID in two parts)
+        public static readonly int K_AttackId = "vlg_attack_i".GetStableHashCode();
+        public static readonly int K_AttackAt = "vlg_attack_at".GetStableHashCode();   // ticks; the order holds 30 s or until it dies
         public const string K_HoldBack = "vlg_holdback";    // 1 = block and don't chase
         public const string K_Form = "vlg_form";            // 0 auto, 1 wedge, 2 column, 3 ring, 4 spread out
 
@@ -41,7 +41,7 @@ namespace Villagers
         public static bool Set(Player p, Villager v, string key, int value)
         {
             if (v == null || !v.IsValid || p == null || !v.IsMine(p) || v.CurrentMode == Villager.Mode.Wild) return false;
-            if (key != K_HoldBack && key != K_Form) return false;
+            if (key != K_HoldBack && key != K_Form && key != TraderBiomes.K_Biome) return false; // 0.18.0: a trader's biome
             v.m_nview.InvokeRPC("VLG_SetOrder", key, value);
             return true;
         }

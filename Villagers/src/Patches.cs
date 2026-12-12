@@ -39,8 +39,12 @@ namespace Villagers
             Respawner.RegisterRpc();
             ZRoutedRpc.instance.Register<long, UnityEngine.Vector3, UnityEngine.Vector3>(Villager.RecallRpc, Villager.RPC_Recall);
             Travel.Register(); // 0.15.0: followers come through portals and dungeon doors
+            TraderConfig.Register(); // 0.18.0: the server's trader file
+            HiringConfig.Register(); // 0.23.0: the server's hiring file
+            Errands.Register();      // 0.24.0: kill counts for errands
             ZRoutedRpc.instance.Register<long, long, long, long>(CombatDriver.TauntRpc, CombatDriver.RPC_Taunt); // 0.17.0
             Ownership.RegisterRpcs();
+            Roster.Register(); // 0.21.0: the villager list
             Plugin.Log.LogInfo($"Villagers: server = {Net.IsServer}, Serverbound = {Net.ServerboundLoaded}, " +
                                $"server can run villagers = {Net.ServerCanRun}, this PC is willing = {Ownership.WillingHere}");
         }

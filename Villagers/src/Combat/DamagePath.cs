@@ -1,0 +1,58 @@
+using System;
+using System.Reflection;
+using HarmonyLib;
+
+namespace Villagers
+{
+    /// <summary>
+    /// 0.27.0: one patch on Character.RPC_Damage in place of five (from a review of Offline Companions Reborn). It finds the
+    /// villager that was hit once, then runs the old steps in a fixed order:
+    ///   1. meads (DamageWatch), focus fire (FocusFire) and experience for a villager's hit (Leveling), which only note things;
+    ///   2. the roll (DodgeGuard): a villager mid-roll is missed and the hit stops here;
+    ///   3. armor and the player's damage rules (VillagerArmor), and no camera shake from the hit's effects (GameRules).
+    /// The knock-out check stays on Character.ApplyDamage, which the game calls later inside the same hit, so it still
+    /// comes after armor. Behaviour is the same as 0.26.0.
+    /// </summary>
+    internal static class DamagePath
+    {
+        public static void Patch(Harmony h)
+        {
+            try
+            {
+                MethodInfo rpc = AccessTools.Method(typeof(Character), "RPC_Damage");
+                if (rpc == null) { Plugin.Log.LogWarning("Character.RPC_Damage not found; villagers' armor, rolls, focus fire and experience won't work"); return; }
+                h.Patch(rpc,
+                    prefix: new HarmonyMethod(typeof(DamagePath), nameof(Prefix)),
+                    finalizer: new HarmonyMethod(typeof(DamagePath), nameof(Finalizer)));
+            }
+            catch (Exception e) { Plugin.Log.LogWarning($"Could not set up the hit path: {e.Message}"); }
+        }
+
+        // Positional: __instance and the hit (second argument). __state for the finalizer: 1 a villager was hit, 2 and the hit went on.
+        private static bool Prefix(Character __instance, HitData __1, out int __state)
+        {
+            __state = 0;
+            if (__instance == null || __1 == null) return true;
+            Villager hurt = __instance is Player ? null : __instance.GetComponent<Villager>();
+
+            if (hurt != null) DamageWatch.OnDamage(hurt, __1);
+            FocusFire.OnDamage(__instance, hurt, __1);
+            Leveling.OnDamage(__instance, hurt, __1);
+            if (hurt == null) return true;
+
+            __state = 1;
+            if (!DodgeGuard.Lands(hurt, __1)) return false;
+            VillagerArmor.Before(__instance, hurt, __1);
+            GameRules.QuietBegin();
+            __state = 2;
+            return true;
+        }
+
+        private static Exception Finalizer(Exception __exception, int __state)
+        {
+            if (__state == 2) GameRules.QuietEnd();
+            if (__state >= 1) VillagerArmor.After();
+            return __exception;
+        }
+    }
+}

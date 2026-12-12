@@ -141,7 +141,7 @@ namespace Villagers
             if (c.m_body != null) c.m_body.useGravity = false;
             Pin();
             if (c.m_zanim != null && !string.IsNullOrEmpty(m_anim)) c.m_zanim.SetBool(m_anim, true);
-            VLog.Job(V, "pose", (m_anim == AnimBed ? "lay down in " : m_anim.Length == 0 ? "stood on " : "sat down on ") + on.name);
+            if (VLog.On) VLog.Job(V, "pose", (m_anim == AnimBed ? "lay down in " : m_anim.Length == 0 ? "stood on " : "sat down on ") + on.name);
             return true;
         }
 
@@ -168,7 +168,7 @@ namespace Villagers
             {
                 c.m_body.position = pos;
                 c.m_body.rotation = m_point.rotation;
-                c.m_body.velocity = Vector3.zero;
+                c.m_body.linearVelocity = Vector3.zero;
                 c.m_body.angularVelocity = Vector3.zero;
             }
         }
@@ -193,7 +193,7 @@ namespace Villagers
                 }
             }
             if (m_on != null && s_inUse.TryGetValue(m_on.GetInstanceID(), out Villager v) && v == V) s_inUse.Remove(m_on.GetInstanceID());
-            VLog.Job(V, "pose", "got up");
+            if (VLog.On) VLog.Job(V, "pose", "got up");
             if (m_groundPoint != null && m_on == m_groundPoint.transform)
             {
                 Object.Destroy(m_groundPoint);

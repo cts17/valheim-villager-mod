@@ -1,0 +1,212 @@
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
+
+namespace Villagers
+{
+    /// <summary>
+    /// 0.25.0: the brewer keeps the settlement's fermenters going.
+    ///   1. Taps fermenters whose mead is ready, picks up the mead and stores it (Brewery first, then the Storehouse).
+    ///   2. Fills empty fermenters with a mead base from the chests: the base whose mead the settlement has least of.
+    ///   3. With an empty fermenter and no base in the chests, makes a base at a cauldron from what the chests hold.
+    /// Once the settlement has a Brewery sign, they only use the fermenters and cauldrons inside a Brewery.
+    /// The fermenter calls (RPC_Tap, RPC_AddItem) and its status are the game's own, from memory: see the README.
+    /// </summary>
+    internal class BrewerJob : VillagerJob
+    {
+        public BrewerJob(Villager v) : base(v) { }
+        public override Villager.JobType Type => Villager.JobType.Brewer;
+
+        public static int Tapped, Filled;
+
+        private enum Kind { Tap, Fill }
+        private Fermenter m_station;
+        private Kind m_kind;
+        private string m_basePrefab = "", m_baseShared = "";
+        private float m_planAt;
+        private bool m_hadFermenter;
+        private readonly HashSet<string> m_outputs = new HashSet<string>();
+
+        private bool IsMead(ItemDrop.ItemData it) => m_outputs.Contains(ItemUtil.PrefabName(it));
+        protected override RoleSign.Role[] StoreIn => new[] { RoleSign.Role.Brewery, RoleSign.Role.Storehouse };
+        protected override bool Busy => m_station != null || Crafting;
+        protected override string BusyWith => m_station ? m_station.m_name : "a fermenter";
+
+        protected override void Abandon()
+        {
+            if (m_station) Ignore(m_station, 120f);
+            m_station = null;
+            DropCraft(60f);
+            base.Abandon();
+        }
+
+        public override void Leave()
+        {
+            m_station = null;
+            DropCraft(5f);
+            base.Leave();
+        }
+
+        internal static void ResetWorld() { Tapped = Filled = 0; }
+
+        public override void Tick(float dt)
+        {
+            if (HandleStore(dt, IsMead, false)) return;
+            if (HandlePickup(dt, n => m_outputs.Contains(n))) return;
+
+            if (m_station == null && !Crafting && Time.time >= m_planAt)
+            {
+                m_planAt = Time.time + 4f;
+                Plan();
+            }
+            if (m_station != null)
+            {
+                if (!m_station || !m_station.m_nview || !m_station.m_nview.IsValid()) { m_station = null; Claims.Release(V); return; }
+                if (m_kind == Kind.Tap) Tap(dt); else Fill(dt);
+                return;
+            }
+            if (CraftTick(dt, PlanBase)) return;
+            if (HandleStore(dt, IsMead, true)) return;
+            Idle(m_hadFermenter ? "the fermenters are busy" : "no fermenter here", dt);
+        }
+
+        // ---------- which fermenters ----------
+
+        private List<Fermenter> Fermenters()
+        {
+            var list = new List<Fermenter>();
+            foreach (Collider col in Scan.Around(V.Center, V.Radius))
+            {
+                Fermenter f = col.GetComponentInParent<Fermenter>();
+                if (f && !list.Contains(f) && f.m_nview && f.m_nview.IsValid()) list.Add(f);
+            }
+            Settlement here = Settlement.For(V.Center, V.Radius);
+            if (here.HasRole(RoleSign.Role.Brewery))
+                list.RemoveAll(f => { RoleSign b = here.BuildingAt(f.transform.position); return b == null || b.CurrentRole != RoleSign.Role.Brewery; });
+            foreach (Fermenter f in list)
+                foreach (Fermenter.ItemConversion c in f.m_conversion)
+                    if (c.m_to) m_outputs.Add(c.m_to.gameObject.name);
+            return list;
+        }
+
+        private void Plan()
+        {
+            if (!TakeSearch()) return;
+            List<Fermenter> all = Fermenters();
+            m_hadFermenter = all.Count > 0;
+            var ordered = all.Where(f => Free(f)).OrderBy(f => Vector3.Distance(f.transform.position, V.transform.position)).ToList();
+
+            Fermenter ready = ordered.FirstOrDefault(f => f.GetStatus() == Fermenter.Status.Ready);
+            if (ready != null) { Take(ready, Kind.Tap); return; }
+
+            Fermenter empty = ordered.FirstOrDefault(f => f.GetStatus() == Fermenter.Status.Empty);
+            if (empty == null) return;
+            Fermenter.ItemConversion conv = BestBase(empty, true);
+            if (conv == null) return; // none in the chests: PlanBase may make one
+            m_basePrefab = conv.m_from.gameObject.name;
+            m_baseShared = conv.m_from.m_itemData.m_shared.m_name;
+            Take(empty, Kind.Fill);
+        }
+
+        private void Take(Fermenter f, Kind k)
+        {
+            m_station = f;
+            m_kind = k;
+            Claims.Claim(V, f);
+            Progress();
+            if (VLog.On) VLog.Job(V, "brew", k == Kind.Tap ? "going to tap a fermenter" : $"going to fill a fermenter with {m_basePrefab}");
+        }
+
+        /// <summary>The base for this fermenter whose mead the settlement has least of; with inStock, only bases the pack or chests hold.</summary>
+        private Fermenter.ItemConversion BestBase(Fermenter f, bool inStock)
+        {
+            Settlement s = Settlement.For(V.Center, V.Radius);
+            Dictionary<string, int> stock = s.Stock();
+            Fermenter.ItemConversion best = null;
+            int fewest = int.MaxValue;
+            foreach (Fermenter.ItemConversion c in f.m_conversion)
+            {
+                if (!c.m_from || !c.m_to) continue;
+                if (VillagerConfig.BrewSet.Count > 0 && !VillagerConfig.BrewSet.Contains(c.m_from.gameObject.name)) continue;
+                stock.TryGetValue(c.m_from.gameObject.name, out int bases);
+                bases += V.Pack.CountItems(c.m_from.m_itemData.m_shared.m_name);
+                if (inStock && bases <= 0) continue;
+                stock.TryGetValue(c.m_to.gameObject.name, out int meads);
+                if (meads < fewest) { fewest = meads; best = c; }
+            }
+            return best;
+        }
+
+        // ---------- tapping and filling ----------
+
+        private void Tap(float dt)
+        {
+            V.SetStatus("tapping a fermenter");
+            Go g = GoTo(m_station, m_station.transform.position, 2f, dt);
+            if (g == Go.GaveUp) { m_station = null; Claims.Release(V); return; }
+            if (g != Go.Arrived) return;
+            if (m_station.GetStatus() == Fermenter.Status.Ready)
+            {
+                m_station.m_nview.InvokeRPC("RPC_Tap");
+                Tapped++;
+                Leveling.Work(V, 2f);
+                if (VLog.On) VLog.Job(V, "brew", "tapped a fermenter");
+            }
+            Progress();
+            m_station = null;
+            Claims.Release(V);
+            m_planAt = Time.time + 2f; // the mead drops a moment later: pick it up next
+        }
+
+        private void Fill(float dt)
+        {
+            if (V.Pack.CountItems(m_baseShared) <= 0)
+            {
+                if (!FetchFromChests(dt, m_baseShared, 1)) { m_station = null; Claims.Release(V); }
+                return;
+            }
+            V.SetStatus("filling a fermenter");
+            Go g = GoTo(m_station, m_station.transform.position, 2f, dt);
+            if (g == Go.GaveUp) { m_station = null; Claims.Release(V); return; }
+            if (g != Go.Arrived) return;
+            if (m_station.GetStatus() == Fermenter.Status.Empty)
+            {
+                m_station.m_nview.InvokeRPC("RPC_AddItem", m_basePrefab);
+                V.Pack.RemoveItem(m_baseShared, 1);
+                Filled++;
+                Leveling.Work(V, 1f);
+                if (VLog.On) VLog.Job(V, "brew", $"filled a fermenter with {m_basePrefab}");
+            }
+            Progress();
+            m_station = null;
+            Claims.Release(V);
+        }
+
+        // ---------- making a mead base ----------
+
+        /// <summary>With an empty fermenter and no base in the chests: a base the chests have the ingredients for, at a cauldron.</summary>
+        private CraftPlan PlanBase()
+        {
+            if (!V.PackReady) return null;
+            Fermenter empty = Fermenters().FirstOrDefault(f => Free(f) && f.GetStatus() == Fermenter.Status.Empty);
+            if (empty == null) return null;
+            Settlement s = Settlement.For(V.Center, V.Radius);
+            Dictionary<string, int> have = CraftUtil.Available(s, V.Pack);
+            Dictionary<string, int> stock = s.Stock();
+            bool breweryOnly = s.HasRole(RoleSign.Role.Brewery);
+            foreach (Fermenter.ItemConversion c in empty.m_conversion
+                .Where(x => x.m_from && x.m_to && (VillagerConfig.BrewSet.Count == 0 || VillagerConfig.BrewSet.Contains(x.m_from.gameObject.name)))
+                .OrderBy(x => { stock.TryGetValue(x.m_to.gameObject.name, out int n); return n; }))
+            {
+                Recipe r = CraftUtil.RecipeFor(c.m_from.gameObject.name);
+                if (r == null || !CraftUtil.Affordable(r, have)) continue;
+                CraftingStation st = breweryOnly
+                    ? CraftUtil.StationFor(s, r, V.transform.position, RoleSign.Role.Brewery)
+                    : CraftUtil.StationFor(s, r, V.transform.position);
+                if (st == null || !Free(st)) continue;
+                return new CraftPlan { Recipe = r, Station = st, Why = "an empty fermenter and no base in the chests" };
+            }
+            return null;
+        }
+    }
+}

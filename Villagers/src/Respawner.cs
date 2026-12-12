@@ -74,8 +74,8 @@ namespace Villagers
         public const string FallenRpc = "VLG_Fallen";
         public const string SpiritPrefab = "VLG_VillagerSpirit";
 
-        private const string K_Record = "vlg_rec";
-        private const string K_Due = "vlg_due";
+        internal static readonly int K_Record = "vlg_rec".GetStableHashCode();
+        internal static readonly int K_Due = "vlg_due".GetStableHashCode();
         private const string LegacyKey = "Villagers.Fallen";
 
         private static ZdoScan s_spirits;
@@ -83,6 +83,9 @@ namespace Villagers
         private static readonly HashSet<ZDOID> s_done = new HashSet<ZDOID>();
         private static float s_timer;
         private static float s_legacyTimer;
+
+        /// <summary>0.21.0: every fallen villager waiting to come back, for the villager list (server; null until the first pass).</summary>
+        internal static List<ZDO> Spirits => s_spirits != null && s_spirits.Ready ? s_spirits.Last : null;
 
         /// <summary>0.17.1: leaving a world (see WorldReset).</summary>
         internal static void ResetWorld()

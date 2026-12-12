@@ -91,7 +91,7 @@ namespace Villagers
 
         // ---------- phase 8: the raid alarm sounded by hand from the settlement panel ----------
 
-        internal const string K_AlarmUntil = "vlg_alarm_until";
+        internal static readonly int K_AlarmUntil = "vlg_alarm_until".GetStableHashCode();
 
         /// <summary>True while the alarm someone sounded from the panel is on (it lasts AlarmMinutes).</summary>
         public bool ManualAlarm => m_nview != null && m_nview.IsValid() && m_nview.GetZDO().GetLong(K_AlarmUntil, 0L) > Orders.Now;

@@ -15,7 +15,7 @@ namespace Villagers
     /// </summary>
     internal static class KnockOut
     {
-        internal const string K_DownAt = "vlg_down_at";
+        internal static readonly int K_DownAt = "vlg_down_at".GetStableHashCode();
         private const float Grace = 3f;
 
         private static MethodInfo s_applyDamage;
@@ -84,7 +84,7 @@ namespace Villagers
                     Character a = __0.GetAttacker();
                     // Burning, poison and a player's stray swing don't finish a villager that is down; a creature does.
                     if (a == null || a is Player) return false;
-                    VLog.Job(v, "down", $"hit again by {Localization.instance.Localize(a.m_name)} while down");
+                    if (VLog.On) VLog.Job(v, "down", $"hit again by {Localization.instance.Localize(a.m_name)} while down");
                     return true; // at 1 health this kills
                 }
 
@@ -120,7 +120,7 @@ namespace Villagers
             v.m_brain.Reset();
             v.StopMoving();
             string who = by != null ? Localization.instance.Localize(by.m_name) : "something";
-            VLog.Job(v, "down", $"knocked out by {who}");
+            if (VLog.On) VLog.Job(v, "down", $"knocked out by {who}");
             v.SetStatus("knocked out");
             Player local = Player.m_localPlayer;
             if (local != null && Vector3.Distance(local.transform.position, v.transform.position) < 60f)
@@ -137,7 +137,7 @@ namespace Villagers
             float max = v.m_humanoid.GetMaxHealth();
             v.m_humanoid.SetHealth(Mathf.Max(1f, max * VillagerConfig.ReviveHealth.Value));
             v.m_brain.Reset();
-            VLog.Job(v, "down", $"helped up by {by}");
+            if (VLog.On) VLog.Job(v, "down", $"helped up by {by}");
             v.SetStatus($"back on their feet (thanks to {by})");
         }
 
@@ -145,7 +145,7 @@ namespace Villagers
         public static void Finish(Villager v)
         {
             if (!v.IsRunHere) return;
-            VLog.Job(v, "down", "was down too long");
+            if (VLog.On) VLog.Job(v, "down", "was down too long");
             v.m_pose.Release(false);
             v.Zdo.Set(K_DownAt, 0L);
             Track(v);

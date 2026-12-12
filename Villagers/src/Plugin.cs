@@ -14,7 +14,7 @@ namespace Villagers
     {
         public const string PluginGUID = "villagers.valheim";
         public const string PluginName = "Villagers";
-        public const string PluginVersion = "0.17.2";
+        public const string PluginVersion = "0.27.0";
 
         internal static Plugin Instance;
         internal static BepInEx.Logging.ManualLogSource Log;
@@ -25,20 +25,21 @@ namespace Villagers
             Instance = this;
             Log = Logger;
             VillagerConfig.Bind(Config);
+            ConfigTidy.Run(Config);      // 0.27.0: carry renamed settings over, drop dead ones
 
             PrefabManager.OnVanillaPrefabsAvailable += OnVanillaPrefabsAvailable;
             CommandManager.Instance.AddConsoleCommand(new SpawnVillagerCommand());
             CommandManager.Instance.AddConsoleCommand(new ListVillagersCommand());
             CommandManager.Instance.AddConsoleCommand(new DebugVillagersCommand());
             CommandManager.Instance.AddConsoleCommand(new RoutesCommand());   // phase 10
+            CommandManager.Instance.AddConsoleCommand(new LevelVillagerCommand()); // 0.20.0
 
             _harmony = new Harmony(PluginGUID);
             _harmony.PatchAll(typeof(Plugin).Assembly);
             PieceWatch.Patch(_harmony);
-            DamageWatch.Patch(_harmony);
-            FocusFire.Patch(_harmony);   // phase 6
-            DodgeGuard.Patch(_harmony);  // 0.17.0: rolls avoid hits
+            DamagePath.Patch(_harmony);  // 0.27.0: one patch on a hit for dodging, focus fire, meads, experience, armor
             VillagerArmor.Patch(_harmony); // 0.17.2: armor works on villagers
+            Leveling.Patch(_harmony);      // 0.20.0: levels drive villagers' skills
             KnockOut.Patch(_harmony);    // phase 6
             Log.LogInfo($"{PluginName} {PluginVersion} loaded");
         }
@@ -67,6 +68,8 @@ namespace Villagers
             {
                 Respawner.ServerTick();
                 Ownership.ServerTick();
+                TraderConfig.ServerTick(); // 0.18.0: notices edits to the trader file and sends them out
+                HiringConfig.ServerTick(); // 0.23.0: the same for the hiring file
             }
             Ownership.ClientTick();
 
@@ -74,7 +77,12 @@ namespace Villagers
             if (p == null) return;
             Respawner.MigrateLegacy(p);
             Travel.Tick(p); // 0.15.0: portals and dungeon doors
+            TraderConfig.Tick(); // 0.18.0: asks the server for its trader file
+            HiringConfig.Tick(); // 0.23.0: and for its hiring file
             Patrol.DrawTick();
+            Roster.Tick(p); // 0.21.0: the villager list and its map pins
+            if (!ChatOrConsole() && !SettlementPanel.IsOpen && !CompanionWheel.IsOpen && !TradeWindow.IsOpen && !Menu.IsVisible()
+                && VillagerConfig.RosterKey.Value.IsDown()) RosterWindow.Toggle(p);
             // Phase 8: the settlement panel key works while the panel is open (to close it).
             if (!ChatOrConsole() && !CompanionWheel.IsOpen && !TradeWindow.IsOpen && VillagerConfig.PanelKey.Value.IsDown()) SettlementPanel.Toggle(p);
             // Phase 9: the companion wheel (hold the key, let go over a slice).
@@ -139,7 +147,7 @@ namespace Villagers
 
         private static bool OtherWindowOpen()
         {
-            return SettlementPanel.IsOpen || TradeWindow.IsOpen || ChatOrConsole() || Menu.IsVisible() || InventoryGui.IsVisible()
+            return SettlementPanel.IsOpen || TradeWindow.IsOpen || RosterWindow.IsOpen || ChatOrConsole() || Menu.IsVisible() || InventoryGui.IsVisible()
                 || Minimap.IsOpen() || StoreGui.IsVisible() || InPlacement();
         }
 
@@ -152,7 +160,7 @@ namespace Villagers
 
         private static bool IsTyping()
         {
-            return SettlementPanel.IsOpen || CompanionWheel.IsOpen || TradeWindow.IsOpen
+            return SettlementPanel.IsOpen || CompanionWheel.IsOpen || TradeWindow.IsOpen || RosterWindow.IsOpen
                 || global::Console.IsVisible()
                 || (Chat.instance != null && Chat.instance.HasFocus())
                 || TextInput.IsVisible()

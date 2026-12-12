@@ -45,7 +45,7 @@ namespace Villagers
             public bool Road;   // 0.16.0: the trip searches the last stretch itself
         }
 
-        private const string K_Routes = "vlg_routes";
+        private static readonly int K_Routes = "vlg_routes".GetStableHashCode();
         private const float Cell = 4f;
         private const int MaxPoints = 32;
         private const int MaxRoadPoints = 64;   // 0.16.0
@@ -550,17 +550,21 @@ namespace Villagers
         /// <summary>Like Mover.Clear, but a door in the way doesn't count: villagers open doors as they go.</summary>
         internal static bool ClearPast(Vector3 a, Vector3 b)
         {
-            foreach (float h in new[] { 0.5f, 1.4f })
+            for (int k = 0; k < 2; k++)
             {
+                float h = k == 0 ? 0.5f : 1.4f;
                 Vector3 from = a + Vector3.up * h;
                 Vector3 d = b + Vector3.up * h - from;
                 float len = d.magnitude;
                 if (len < 0.01f) continue;
-                foreach (RaycastHit hit in Physics.RaycastAll(from, d / len, len, Mover.SolidMask, QueryTriggerInteraction.Ignore))
-                    if (hit.collider != null && hit.collider.GetComponentInParent<Door>() == null) return false;
+                int n = Physics.RaycastNonAlloc(from, d / len, s_rays, len, Mover.SolidMask, QueryTriggerInteraction.Ignore);
+                for (int i = 0; i < n; i++)
+                    if (s_rays[i].collider != null && s_rays[i].collider.GetComponentInParent<Door>() == null) return false;
             }
             return true;
         }
+
+        private static readonly RaycastHit[] s_rays = new RaycastHit[32]; // 0.27.0: reused
 
         private static List<Vector3> Reversed(List<Vector3> pts)
         {

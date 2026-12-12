@@ -8,6 +8,9 @@
     BepInExPath = the BepInEx folder your game actually loads (r2modman profiles keep their own)
   -->
 
+  <!-- 0.27.0: your own paths go in Environment.props next to this file (copy Environment.props.example; git ignores it). -->
+  <Import Project="Environment.props" Condition="Exists('Environment.props')" />
+
   <PropertyGroup>
     <TargetFramework>net462</TargetFramework>
     <AssemblyName>Villagers</AssemblyName>
@@ -65,5 +68,13 @@
       <Private>false</Private>
     </Reference>
   </ItemGroup>
+
+  <!-- 0.27.0: with DeployDir set (in Environment.props or -p:DeployDir=...), each build copies Villagers.dll there,
+       for example into your Gale or r2modman profile's BepInEx/plugins folder. -->
+  <Target Name="DeployToProfile" AfterTargets="Build" Condition="'$(DeployDir)' != ''">
+    <MakeDir Directories="$(DeployDir)" />
+    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(DeployDir)" />
+    <Message Importance="high" Text="Villagers: copied $(TargetFileName) to $(DeployDir)" />
+  </Target>
 
 </Project>

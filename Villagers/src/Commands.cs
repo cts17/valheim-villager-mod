@@ -60,6 +60,7 @@ namespace Villagers
                 SettlementBanner banner = v.HasHome ? SettlementBanner.FindAtHome(v.HomePos) : null;
                 string line =
                     $"{v.VName}: {v.CurrentMode}, {Villager.JobName(v.ActiveJob)}, status '{v.Status}'. " +
+                    $"{(Leveling.On ? $"{Leveling.Label(v, true)}, skill {Leveling.Skill(v):0} in everything. " : "Levels off. ")}" +
                     $"Run by: {v.RunnerLabel} because {v.RunnerWhy}; runner changed {v.m_ownerChanges} times since it loaded here. Home: {(v.HasHome ? v.HomePos.ToString() : "none")}, banner there: {banner != null}. " +
                     $"Fighting: {(target ? target.m_name : "no")}, alerted: {v.m_ai.IsAlerted()}. " +
                     $"Food: {v.m_food.Describe()}, hungry: {v.m_food.IsHungry}. " +
@@ -80,7 +81,8 @@ namespace Villagers
                     $"routes (phase 10): {(banner != null ? RouteMemory.Describe(banner) : "-")}, this villager walked {v.m_mover.RememberedTrips} remembered routes, " +
                     $"all villagers: {RouteMemory.Hits} trips on remembered routes, {RouteMemory.Saved} routes learned, {RouteMemory.Dropped} dropped, {RouteMemory.RoadHits} trips on roads, {RouteMemory.Detours} detours round trouble spots; " +
                     $"orders (phases 8 and 9): hold back {Orders.HoldBack(v)}, attack {(Orders.AttackTarget(v) is Character at ? at.m_name : "none")}, called {Orders.GatherActive(v, out _)}, " +
-                    $"patrol: {(Patrol.HasRoute(v) ? Patrol.Points(v).Count + " points" : "none")}, shift: {Patrol.ShiftName(Patrol.ShiftOf(v))}";
+                    $"patrol: {(Patrol.HasRoute(v) ? Patrol.Points(v).Count + " points" : "none")}, shift: {Patrol.ShiftName(Patrol.ShiftOf(v))}; " +
+                    $"hunting and fishing (0.19.0, all villagers on this PC): {HunterJob.Kills} kills, {FisherJob.Casts} casts, {FisherJob.Catches} fish; animal keepers put down {KeeperJob.Fed} food; brewers tapped {BrewerJob.Tapped} and filled {BrewerJob.Filled} fermenters";
                 global::Console.instance.Print(line);
                 Plugin.Log.LogInfo("[villager_debug] " + line);
             }
@@ -110,6 +112,31 @@ namespace Villagers
         }
     }
 
+    /// <summary>0.20.0: sets the level of the nearest villager (admin), for testing.</summary>
+    internal class LevelVillagerCommand : ConsoleCommand
+    {
+        public override string Name => "villager_level";
+        public override string Help => "Sets the level (1 to 20) of the villager nearest you, within 15 m (admin). Usage: villager_level 10";
+
+        public override void Run(string[] args)
+        {
+            Player p = Player.m_localPlayer;
+            if (p == null) return;
+            if (!(ZNet.instance.IsServer() || SynchronizationManager.Instance.PlayerIsAdmin))
+            {
+                global::Console.instance.Print("Only admins can set villagers' levels.");
+                return;
+            }
+            if (args.Length < 1 || !int.TryParse(args[0], out int level)) { global::Console.instance.Print(Help); return; }
+            Villager v = Villager.Instances.Where(x => x && x.IsValid && Vector3.Distance(x.transform.position, p.transform.position) < 15f)
+                .OrderBy(x => Vector3.Distance(x.transform.position, p.transform.position)).FirstOrDefault();
+            if (v == null) { global::Console.instance.Print("No villager within 15 m."); return; }
+            level = Mathf.Clamp(level, 1, Leveling.MaxLevel);
+            v.m_nview.InvokeRPC("VLG_SetLevel", level);
+            global::Console.instance.Print($"{v.VName} is now level {level} (skill {Mathf.Min(100f, level * VillagerConfig.SkillPerLevel.Value):0}).");
+        }
+    }
+
     internal class ListVillagersCommand : ConsoleCommand
     {
         public override string Name => "villager_list";
@@ -123,7 +150,7 @@ namespace Villagers
             {
                 string owner = v.CurrentMode == Villager.Mode.Wild ? "wild" : v.OwnerName;
                 global::Console.instance.Print(
-                    $"{v.VName}: {v.CurrentMode}, {Villager.JobName(v.ActiveJob)}, {owner}, " +
+                    $"{v.VName}: {v.CurrentMode}, {Villager.JobName(v.ActiveJob)}, {(Leveling.On ? Leveling.Label(v, false) + ", " : "")}{owner}, " +
                     $"{v.m_humanoid.GetHealth():0}/{v.m_humanoid.GetMaxHealth():0} hp, food {v.m_food.Describe()}, {v.Status}");
             }
         }

@@ -10,26 +10,14 @@ namespace Villagers
     /// </summary>
     internal static class DodgeGuard
     {
-        public static void Patch(Harmony h)
+        /// <summary>From DamagePath (0.27.0), first: false = the hit misses.</summary>
+        internal static bool Lands(Villager v, HitData __1)
         {
             try
             {
-                var m = AccessTools.Method(typeof(Character), "RPC_Damage");
-                if (m == null) { Plugin.Log.LogWarning("Character.RPC_Damage not found; villagers' rolls won't avoid hits"); return; }
-                h.Patch(m, prefix: new HarmonyMethod(typeof(DodgeGuard), nameof(Prefix)));
-            }
-            catch (Exception e) { Plugin.Log.LogWarning($"Could not set up dodging: {e.Message}"); }
-        }
-
-        // Positional, as in FocusFire: __instance and the hit (second argument). False = the hit misses.
-        private static bool Prefix(Character __instance, HitData __1)
-        {
-            try
-            {
-                if (__instance == null || __1 == null || !__1.m_dodgeable) return true;
-                Villager v = __instance.GetComponent<Villager>();
+                if (__1 == null || !__1.m_dodgeable) return true;
                 if (v == null || !v.IsRunHere || v.m_combat == null || !v.m_combat.Dodging) return true;
-                VLog.Job(v, "combat", "a swing missed: rolled out of the way", 1f);
+                if (VLog.On) VLog.Job(v, "combat", "a swing missed: rolled out of the way", 1f);
                 return false;
             }
             catch { return true; }

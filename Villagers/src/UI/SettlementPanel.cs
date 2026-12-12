@@ -278,7 +278,12 @@ namespace Villagers
             UiKit.Inset(b, rightX, 200f, rightW, BodyH - 200f - 52f, 0.3f);
             Text away = UiKit.ScrollText(b, rightX + 8f, 206f, rightW - 12f, BodyH - 200f - 64f, UiKit.SizeSmall);
             m_refreshers.Add(() => UiKit.SetScrollText(away, CatchUpText()));
-            UiKit.Btn(b, "Forget remembered routes", rightX, BodyH - 44f, rightW, 42f, () =>
+            UiKit.Btn(b, "All my villagers", rightX, BodyH - 44f, half, 42f, () =>   // 0.21.0: the villager list
+            {
+                Close();
+                RosterWindow.Toggle(Player.m_localPlayer);
+            });
+            UiKit.Btn(b, "Forget routes", rightX + half + 8f, BodyH - 44f, half, 42f, () =>
             {
                 RouteMemory.Clear(m_banner);
                 Player.m_localPlayer?.Message(MessageHud.MessageType.Center, "The villagers here will find their ways again");
@@ -474,6 +479,7 @@ namespace Villagers
             else if (jobs.Count > 1) jobText += ", now " + Villager.JobName(v.ActiveJob);
 
             string extra = CombatRole.Name(CombatRole.Chosen(v));
+            if (Leveling.On) extra = Leveling.Label(v, false) + ", " + extra; // 0.20.0
             if (v.Job == Villager.JobType.Guard)
                 extra += $", {Patrol.ShiftName(Patrol.ShiftOf(v))} shift" + (Patrol.HasRoute(v) ? $", route of {Patrol.Points(v).Count}" : ", no route");
             return jobText + "   " + UiKit.Col(UiKit.HexDim, extra);
@@ -686,6 +692,8 @@ namespace Villagers
                 case RoleSign.Role.Market: return UiKit.GameSprite("coins") ?? UiKit.ItemIcon("Coins");
                 case RoleSign.Role.Farm: return UiKit.ItemIcon("Cultivator");
                 case RoleSign.Role.Storehouse: return UiKit.ItemIcon("Wood");
+                case RoleSign.Role.Smelter: return UiKit.ItemIcon("Coal");            // 0.25.0
+                case RoleSign.Role.Brewery: return UiKit.ItemIcon("MeadHealthMinor"); // 0.25.0
                 default: return null;
             }
         }

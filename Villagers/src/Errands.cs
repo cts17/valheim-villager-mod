@@ -1,0 +1,235 @@
+using System;
+using System.Linq;
+using HarmonyLib;
+using UnityEngine;
+
+namespace Villagers
+{
+    /// <summary>
+    /// 0.24.0: a wanderer's errand. Each wanderer has one, picked from their biome's list in the hiring file when they
+    /// spawn. Doing it takes quest_discount percent (half by default) off their coin cost.
+    ///   fetch Item:amount  use the item on them (with it on your hotbar) to hand it over; anyone's deliveries count.
+    ///   slay Creature:count  Shift+E on them to take it on, then kill that many; only your own kills after you took it on count.
+    /// Kills are counted on your character (saved with it): whoever runs the creature tells the killer's game.
+    /// </summary>
+    internal static class Errands
+    {
+        internal static readonly int K_Quest = "vlg_quest".GetStableHashCode();        // "fetch|Resin|20" or "slay|Greydwarf|10"
+        internal static readonly int K_Have = "vlg_qhave".GetStableHashCode();         // fetch: how many were handed over
+        internal const string K_StartPrefix = "vlg_qs_";    // slay: + player id: that player's kill count when they took it on, plus 1
+        private const string KillRpc = "VLG_Kill";
+        private const string CountPrefix = "vlg_kills_";    // on the player's own custom data, + creature prefab name
+
+        public struct Errand
+        {
+            public bool Slay;
+            public string Target;
+            public int Amount;
+            public bool Valid => !string.IsNullOrEmpty(Target) && Amount > 0;
+        }
+
+        // ---------- which errand ----------
+
+        /// <summary>Parses "fetch Resin:20" or "slay Greydwarf:10".</summary>
+        public static Errand ParseLine(string line)
+        {
+            var e = new Errand();
+            string s = (line ?? "").Trim();
+            int sp = s.IndexOf(' ');
+            if (sp <= 0) return e;
+            string kind = s.Substring(0, sp).Trim().ToLowerInvariant();
+            string rest = s.Substring(sp + 1).Trim();
+            int colon = rest.LastIndexOf(':');
+            int amount = 1;
+            if (colon > 0) { int.TryParse(rest.Substring(colon + 1).Trim(), out amount); rest = rest.Substring(0, colon).Trim(); }
+            e.Slay = kind == "slay" || kind == "kill";
+            if (!e.Slay && kind != "fetch" && kind != "bring") return e;
+            e.Target = rest;
+            e.Amount = Mathf.Max(1, amount);
+            return e;
+        }
+
+        /// <summary>Picks one of the biome's errands for a new wanderer (on the game that runs them).</summary>
+        public static void Pick(Villager v, BiomeHire b)
+        {
+            if (b.Quests.Count == 0) return;
+            Errand e = ParseLine(b.Quests[UnityEngine.Random.Range(0, b.Quests.Count)]);
+            if (!e.Valid) return;
+            v.Zdo.Set(K_Quest, $"{(e.Slay ? "slay" : "fetch")}|{e.Target}|{e.Amount}");
+        }
+
+        /// <summary>This wanderer's errand. Wanderers from before 0.24.0 get one from their biome's list by their id, so it doesn't change.</summary>
+        public static Errand Of(Villager v)
+        {
+            if (v == null || !v.IsValid) return new Errand();
+            string s = v.Zdo.GetString(K_Quest, "");
+            if (s.Length > 0)
+            {
+                string[] p = s.Split('|');
+                if (p.Length == 3 && int.TryParse(p[2], out int n)) return new Errand { Slay = p[0] == "slay", Target = p[1], Amount = n };
+            }
+            BiomeHire b = HiringConfig.Current.Tier(v.BiomeTier);
+            if (b.Quests.Count == 0) return new Errand();
+            int i = (int)((uint)v.Zdo.m_uid.ID % (uint)b.Quests.Count);
+            return ParseLine(b.Quests[i]);
+        }
+
+        // ---------- progress ----------
+
+        public static int Delivered(Villager v) => v.Zdo.GetInt(K_Have, 0);
+
+        /// <summary>Slay: this player's kills of the target since they took the errand on, or -1 if they haven't.</summary>
+        public static int MyKills(Villager v, Player p, Errand e)
+        {
+            int start = v.Zdo.GetInt(K_StartPrefix + p.GetPlayerID(), 0) - 1;
+            if (start < 0) return -1;
+            return Mathf.Max(0, KillCount(p, e.Target) - start);
+        }
+
+        /// <summary>True when this player gets the errand's discount on this wanderer.</summary>
+        public static bool Done(Villager v, Player p)
+        {
+            Errand e = Of(v);
+            if (!e.Valid) return false;
+            return e.Slay ? MyKills(v, p, e) >= e.Amount : Delivered(v) >= e.Amount;
+        }
+
+        public static int Cost(Villager v, Player p)
+        {
+            HiringConfig c = HiringConfig.Current;
+            int full = c.Tier(v.BiomeTier).Cost;
+            return Done(v, p) ? Mathf.RoundToInt(full * (100 - c.QuestDiscount) / 100f) : full;
+        }
+
+        public static string Describe(Errand e)
+        {
+            if (e.Slay) return $"kill {e.Amount} {CreatureName(e.Target)}";
+            return $"bring {e.Amount} {ItemName(e.Target)}";
+        }
+
+        /// <summary>One or two lines for a wanderer's hover.</summary>
+        public static string HoverLines(Villager v, Player p)
+        {
+            Errand e = Of(v);
+            if (!e.Valid || p == null) return "";
+            HiringConfig c = HiringConfig.Current;
+            string off = $"{c.QuestDiscount}% off";
+            if (Done(v, p)) return $"\n<color=#80ff80>Errand done ({Describe(e)}): {off}</color>";
+            if (e.Slay)
+            {
+                int k = MyKills(v, p, e);
+                return k < 0
+                    ? $"\nErrand for {off}: {Describe(e)}\n[<color=yellow><b>$KEY_AltPlace + $KEY_Use</b></color>] Take on the errand"
+                    : $"\nErrand for {off}: {Describe(e)} ({k}/{e.Amount})";
+            }
+            return $"\nErrand for {off}: {Describe(e)} ({Delivered(v)}/{e.Amount}). Use them on {(e.Amount > 1 ? "them" : "it")} from your hotbar";
+        }
+
+        // ---------- taking it on, handing over ----------
+
+        /// <summary>Shift+E on a wanderer: takes on a slay errand (records the kill count now).</summary>
+        public static void TakeOn(Villager v, Player p)
+        {
+            Errand e = Of(v);
+            if (!e.Valid) { p.Message(MessageHud.MessageType.Center, $"{v.VName} has no errand for you"); return; }
+            if (!e.Slay) { p.Message(MessageHud.MessageType.Center, $"{v.VName} wants you to {Describe(e)}: use them on {v.VName} from your hotbar"); return; }
+            if (MyKills(v, p, e) >= 0) { p.Message(MessageHud.MessageType.Center, $"You're already on it: {Describe(e)}"); return; }
+            v.m_nview.InvokeRPC("VLG_QuestStart", p.GetPlayerID(), KillCount(p, e.Target));
+            p.Message(MessageHud.MessageType.Center, $"{v.VName}: \"{Describe(e)}, and I'll come for {HiringConfig.Current.QuestDiscount}% less.\"");
+        }
+
+        public static void RPC_Start(Villager v, long playerId, int count)
+        {
+            if (!v.m_nview.IsOwner()) return;
+            v.Zdo.Set(K_StartPrefix + playerId, count + 1);
+        }
+
+        /// <summary>Using an item on a wanderer: hands it over if it's what their fetch errand wants. True if it was.</summary>
+        public static bool TryGive(Villager v, Player p, ItemDrop.ItemData item)
+        {
+            Errand e = Of(v);
+            if (!e.Valid || e.Slay || !string.Equals(ItemUtil.PrefabName(item), e.Target, StringComparison.OrdinalIgnoreCase)) return false;
+            int left = e.Amount - Delivered(v);
+            if (left <= 0) { p.Message(MessageHud.MessageType.Center, $"{v.VName} has all they asked for"); return true; }
+            Inventory inv = p.GetInventory();
+            int n = Mathf.Min(left, inv.CountItems(item.m_shared.m_name));
+            if (n <= 0) return true;
+            inv.RemoveItem(item.m_shared.m_name, n);
+            v.m_nview.InvokeRPC("VLG_QuestGive", n);
+            p.Message(MessageHud.MessageType.Center, n >= left
+                ? $"{v.VName} has everything: {HiringConfig.Current.QuestDiscount}% off hiring them"
+                : $"You hand over {n}; {left - n} to go");
+            return true;
+        }
+
+        public static void RPC_Give(Villager v, int n)
+        {
+            if (!v.m_nview.IsOwner()) return;
+            v.Zdo.Set(K_Have, v.Zdo.GetInt(K_Have, 0) + n);
+        }
+
+        // ---------- kill counts ----------
+
+        public static void Register()
+        {
+            ZRoutedRpc.instance.Register<string>(KillRpc, RPC_Kill);
+        }
+
+        /// <summary>The local player's kills of creatures whose name starts with prefix.</summary>
+        public static int KillCount(Player p, string prefix)
+        {
+            int n = 0;
+            if (p == null || p.m_customData == null) return 0;
+            foreach (var kv in p.m_customData)
+                if (kv.Key.StartsWith(CountPrefix, StringComparison.Ordinal)
+                    && kv.Key.Substring(CountPrefix.Length).StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
+                    && int.TryParse(kv.Value, out int c)) n += c;
+            return n;
+        }
+
+        private static void RPC_Kill(long sender, string prefab)
+        {
+            Player p = Player.m_localPlayer;
+            if (p == null || string.IsNullOrEmpty(prefab)) return;
+            string key = CountPrefix + prefab;
+            p.m_customData.TryGetValue(key, out string old);
+            int.TryParse(old, out int c);
+            p.m_customData[key] = (c + 1).ToString();
+        }
+
+        /// <summary>On the game that runs a creature that dies: tells its killer's game, if a player killed it.</summary>
+        [HarmonyPatch(typeof(Character), nameof(Character.OnDeath))]
+        private static class Character_OnDeath_Patch
+        {
+            private static void Prefix(Character __instance)
+            {
+                try
+                {
+                    if (__instance == null || __instance.IsPlayer() || __instance.m_lastHit == null || ZRoutedRpc.instance == null) return;
+                    if (!(__instance.m_lastHit.GetAttacker() is Player killer)) return;
+                    ZNetView nv = killer.GetComponent<ZNetView>();
+                    if (nv == null || !nv.IsValid()) return;
+                    ZRoutedRpc.instance.InvokeRoutedRPC(nv.GetZDO().GetOwner(), KillRpc, Utils.GetPrefabName(__instance.gameObject));
+                }
+                catch (Exception ex) { VLog.Once("errand-kill", "couldn't count a kill: " + ex.Message); }
+            }
+        }
+
+        // ---------- names ----------
+
+        private static string ItemName(string prefab)
+        {
+            GameObject go = ObjectDB.instance ? ObjectDB.instance.GetItemPrefab(prefab) : null;
+            ItemDrop d = go ? go.GetComponent<ItemDrop>() : null;
+            return d ? Localization.instance.Localize(d.m_itemData.m_shared.m_name) : prefab;
+        }
+
+        private static string CreatureName(string prefix)
+        {
+            GameObject go = ZNetScene.instance ? ZNetScene.instance.GetPrefab(prefix) : null;
+            Character c = go ? go.GetComponent<Character>() : null;
+            string name = c ? Localization.instance.Localize(c.m_name) : prefix;
+            return name.EndsWith("s") ? name : name + "s";
+        }
+    }
+}

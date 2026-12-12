@@ -13,7 +13,7 @@ namespace Villagers
     {
         public enum Role { Melee = 0, Tank = 1, Archer = 2, Mage = 3, Healer = 4 }
         public const int Count = 5;
-        internal const string K_Role = "vlg_crole";   // "vlg_role" is the building sign's key
+        internal static readonly int K_Role = "vlg_crole".GetStableHashCode();   // "vlg_role" is the building sign's key
 
         public static Role Chosen(Villager v) => v.IsValid ? (Role)Mathf.Clamp(v.Zdo.GetInt(K_Role, 0), 0, Count - 1) : Role.Melee;
 

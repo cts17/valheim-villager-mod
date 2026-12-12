@@ -172,7 +172,7 @@ namespace Villagers
                 m_craftStarted = -1f;
                 Claims.Claim(V, m_craft.Station);
                 Progress();
-                VLog.Job(V, "craft", $"making {CraftUtil.Name(m_craft.Recipe)} at {m_craft.Station.name} ({m_craft.Why})");
+                if (VLog.On) VLog.Job(V, "craft", $"making {CraftUtil.Name(m_craft.Recipe)} at {m_craft.Station.name} ({m_craft.Why})");
             }
             if (!m_craft.Station || !CraftUtil.CanMakeAt(m_craft.Recipe, m_craft.Station)) { DropCraft(5f); return false; }
 
@@ -189,7 +189,7 @@ namespace Villagers
                         .FirstOrDefault();
                     if (m_craftChest == null)
                     {
-                        VLog.Job(V, "craft", $"no {shared} in the chests for {CraftUtil.Name(m_craft.Recipe)}; giving up for now");
+                        if (VLog.On) VLog.Job(V, "craft", $"no {shared} in the chests for {CraftUtil.Name(m_craft.Recipe)}; giving up for now");
                         DropCraft(30f);
                         return false;
                     }
@@ -226,8 +226,9 @@ namespace Villagers
                 ItemDrop.DropItem(made, made.m_stack, st.transform.position + Vector3.up, Quaternion.identity);
             }
             Crafted++;
+            Leveling.Work(V, 2f); // 0.20.0
             Progress();
-            VLog.Job(V, "craft", $"made {made.m_stack} {CraftUtil.Name(m_craft.Recipe)}");
+            if (VLog.On) VLog.Job(V, "craft", $"made {made.m_stack} {CraftUtil.Name(m_craft.Recipe)}");
             Action<ItemDrop.ItemData> done = m_craft.Done;
             DropCraft(1f);
             done?.Invoke(made);

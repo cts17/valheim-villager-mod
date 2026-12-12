@@ -11,7 +11,6 @@ namespace Villagers
     {
         // Hiring
         public static ConfigEntry<int> MaxFollowers;
-        public static ConfigEntry<int> HireCoinCost;
         public static ConfigEntry<int> HireFoodAmount;
 
         // Survival
@@ -26,12 +25,8 @@ namespace Villagers
 
         // Spawning
         public static ConfigEntry<bool> SpawnEnabled;
-        public static ConfigEntry<string> SpawnBiomes;
         public static ConfigEntry<float> SpawnChance;
         public static ConfigEntry<float> SpawnInterval;
-        public static ConfigEntry<string> StarterWeapons;
-        public static ConfigEntry<string> StarterArmor;
-        public static ConfigEntry<string> StarterFood;
 
         // Settlement and jobs
         public static ConfigEntry<float> SettlementRadius;
@@ -44,14 +39,13 @@ namespace Villagers
         public static ConfigEntry<bool> StokerFillFires;
 
         // Version 2 jobs
-        public static ConfigEntry<string> TraderStock;
-        public static ConfigEntry<bool> TraderPaysOwner;
-        public static ConfigEntry<string> TraderBuys;
-        public static ConfigEntry<int> MarketDefaultDemand;
-        public static ConfigEntry<float> MarketRecoveryDays;
+        public static readonly TraderValue<bool> TraderPaysOwner = new TraderValue<bool>(c => c.PaysOwner); // 0.18.0: villagers.traders.yaml
+        public static readonly TraderValue<int> MarketDefaultDemand = new TraderValue<int>(c => c.DefaultDemand); // 0.18.0: villagers.traders.yaml
+        public static readonly TraderValue<float> MarketRecoveryDays = new TraderValue<float>(c => c.RecoveryDays); // 0.18.0: villagers.traders.yaml
         public static ConfigEntry<int> FarmerSeedFetch;
         public static ConfigEntry<float> FieldRadius;
         public static ConfigEntry<float> ForestRadius;
+        public static ConfigEntry<float> FishMarkerRadius, HuntMarkerRadius, MineMarkerRadius, MineMarkerReach; // 0.25.0
         public static ConfigEntry<bool> RepairerFixesChests;
 
         // Server (phase 1)
@@ -103,19 +97,18 @@ namespace Villagers
         public static ConfigEntry<bool> BlacksmithRepairs;
         public static ConfigEntry<bool> BlacksmithMakesGear;
         public static ConfigEntry<float> GearCooldownSeconds;
-        public static ConfigEntry<bool> TraderSkipsOwnGoods;
-        public static ConfigEntry<int> TraderDailyStock;
-        public static ConfigEntry<bool> TraderItemOfTheWeek;
-        public static ConfigEntry<int> TraderWeeklyStock;
-        public static ConfigEntry<float> TraderWeeklyPrice;
-        public static ConfigEntry<string> TraderItemAges;
-        public static ConfigEntry<bool> TraderWindow;
-        public static ConfigEntry<float> TraderRisePerBuy;
-        public static ConfigEntry<float> TraderMaxRise;
-        public static ConfigEntry<bool> TraderSellsStorehouse;
-        public static ConfigEntry<float> StorehouseMarkup;
-        public static ConfigEntry<bool> TraderBuysValuables;
-        public static ConfigEntry<int> TrophyPrice;
+        public static readonly TraderValue<bool> TraderSkipsOwnGoods = new TraderValue<bool>(c => c.SkipsOwnGoods); // 0.18.0: villagers.traders.yaml
+        public static readonly TraderValue<int> TraderDailyStock = new TraderValue<int>(c => c.DailyStock); // 0.18.0: villagers.traders.yaml
+        public static readonly TraderValue<bool> TraderItemOfTheWeek = new TraderValue<bool>(c => c.ItemOfTheWeek); // 0.18.0: villagers.traders.yaml
+        public static readonly TraderValue<int> TraderWeeklyStock = new TraderValue<int>(c => c.WeeklyStock); // 0.18.0: villagers.traders.yaml
+        public static readonly TraderValue<float> TraderWeeklyPrice = new TraderValue<float>(c => c.WeeklyPrice); // 0.18.0: villagers.traders.yaml
+        public static readonly TraderValue<bool> TraderWindow = new TraderValue<bool>(c => c.Window); // 0.18.0: villagers.traders.yaml
+        public static readonly TraderValue<float> TraderRisePerBuy = new TraderValue<float>(c => c.RisePerBuy); // 0.18.0: villagers.traders.yaml
+        public static readonly TraderValue<float> TraderMaxRise = new TraderValue<float>(c => c.MaxRise); // 0.18.0: villagers.traders.yaml
+        public static readonly TraderValue<bool> TraderSellsStorehouse = new TraderValue<bool>(c => c.SellsStorehouse); // 0.18.0: villagers.traders.yaml
+        public static readonly TraderValue<float> StorehouseMarkup = new TraderValue<float>(c => c.StorehouseMarkup); // 0.18.0: villagers.traders.yaml
+        public static readonly TraderValue<bool> TraderBuysValuables = new TraderValue<bool>(c => c.BuysValuables); // 0.18.0: villagers.traders.yaml
+        public static readonly TraderValue<int> TrophyPrice = new TraderValue<int>(c => c.TrophyPrice); // 0.18.0: villagers.traders.yaml
 
         // Keys (local, not synced)
         // 13 - Combat (phase 6)
@@ -178,6 +171,32 @@ namespace Villagers
         public static ConfigEntry<float> CatchUpMinDays;
         public static ConfigEntry<float> CatchUpMaxDays;
         public static ConfigEntry<string> CatchUpOutput;
+
+        // 0.20.0: levels
+        public static ConfigEntry<bool> Levels;
+        public static ConfigEntry<bool> LevelsInWork;
+        public static ConfigEntry<float> SkillPerLevel;
+        public static ConfigEntry<int> StartLevel;
+        public static ConfigEntry<int> StartLevelMax;
+        public static ConfigEntry<float> XpPerLevel;
+        public static ConfigEntry<float> XpPerHit;
+        public static ConfigEntry<float> XpPerWork;
+        public static ConfigEntry<bool> LevelsSpeedWork;
+        public static ConfigEntry<bool> MapPins;                    // 0.21.0: the villager list
+        public static ConfigEntry<int> PinIcon;
+        public static ConfigEntry<float> RosterSeconds;
+        public static ConfigEntry<KeyboardShortcut> RosterKey;
+
+        // 0.19.0: hunting and fishing
+        public static ConfigEntry<string> HuntTargets;
+        public static ConfigEntry<string> HuntItems;
+        public static ConfigEntry<float> HuntRange;
+        public static ConfigEntry<float> HuntBowRange;
+        public static ConfigEntry<float> FishRange;
+        public static ConfigEntry<float> FishSeconds;
+        public static ConfigEntry<float> FishChance;
+        public static ConfigEntry<string> FishTable;
+        public static ConfigEntry<int> FishBaitFetch;
         public static ConfigEntry<float> CatchUpMealsPerDay;
 
         public static ConfigEntry<bool> DebugLog;
@@ -187,8 +206,7 @@ namespace Villagers
         public static void Bind(ConfigFile cfg)
         {
             MaxFollowers = Admin(cfg, "1 - Hiring", "MaxFollowers", 3, "How many villagers can follow you at once. Settled workers don't count.");
-            HireCoinCost = Admin(cfg, "1 - Hiring", "HireCoinCost", 50, "Coins it costs to hire a wandering villager.");
-            HireFoodAmount = Admin(cfg, "1 - Hiring", "HireFoodAmount", 5, "How many of one food you hand over to hire a villager instead of coins.");
+            HireFoodAmount = Admin(cfg, "1 - Hiring", "HireFoodAmount", 5, "How many of one food you hand over to hire a villager instead of coins. From 0.24.0 only when hire_with_food is true in villagers.hiring.yaml.");
 
             BaseHealth = Admin(cfg, "2 - Survival", "BaseHealth", 25f, "Max health with no food eaten.");
             FoodHealthMultiplier = Admin(cfg, "2 - Survival", "FoodHealthMultiplier", 1f, "Multiplies the health each food gives.");
@@ -200,12 +218,8 @@ namespace Villagers
             WorkersNeedFood = Admin(cfg, "2 - Survival", "WorkersNeedFood", true, "Workers with no food fetch it from settlement chests, and rest if there is none.");
 
             SpawnEnabled = Admin(cfg, "3 - Spawning", "SpawnEnabled", true, "Wandering villagers spawn in the world. Needs a restart.");
-            SpawnBiomes = Admin(cfg, "3 - Spawning", "SpawnBiomes", "Meadows, BlackForest", "Biomes wanderers spawn in. Needs a restart.");
             SpawnChance = Admin(cfg, "3 - Spawning", "SpawnChance", 8f, "Percent chance per spawn check. Needs a restart.");
             SpawnInterval = Admin(cfg, "3 - Spawning", "SpawnInterval", 900f, "Seconds between spawn checks. Needs a restart.");
-            StarterWeapons = Admin(cfg, "3 - Spawning", "StarterWeapons", "Club, AxeStone, KnifeFlint, SpearFlint", "A wanderer starts with one of these.");
-            StarterArmor = Admin(cfg, "3 - Spawning", "StarterArmor", "ArmorRagsChest, ArmorRagsLegs, ArmorLeatherChest, ArmorLeatherLegs, HelmetLeather", "A wanderer may start wearing some of these.");
-            StarterFood = Admin(cfg, "3 - Spawning", "StarterFood", "Raspberry:5, CookedMeat:2", "Food a wanderer starts with (Item:amount).");
 
             SettlementRadius = Admin(cfg, "4 - Settlement", "SettlementRadius", 30f, "Radius of a settlement banner, in meters.");
             AvoidBuildingsDistance = Admin(cfg, "4 - Settlement", "AvoidBuildingsDistance", 8f, "Woodcutters skip standing trees this close to a building piece.");
@@ -216,28 +230,15 @@ namespace Villagers
             GatherExclude = Admin(cfg, "4 - Settlement", "GatherExclude", "Barley, Flax, Carrot, Turnip, Onion, Seed, Magecap, Jotun, Vineberry, Fiddlehead", "Gatherers leave pickables whose name contains any of these (your crops).");
             StokerFillFires = Admin(cfg, "4 - Settlement", "StokerFillFires", true, "Stokers also refuel campfires, hearths and torches.");
 
-            TraderStock = Admin(cfg, "6 - Jobs v2", "TraderStock",
-                "Resin:10:20, LeatherScraps:10:30, Feathers:10:40, ArrowWood:20:20, Honey:5:40, MeadHealthMinor:1:40, " +
-                "ArrowFlint:20:40:eikthyr, Copper:5:120:eikthyr, Tin:5:80:eikthyr, QueenBee:1:150:eikthyr, " +
-                "Bronze:5:200:eikthyr, CarrotSeeds:5:40:eikthyr, " +
-                "Iron:5:250:elder, TurnipSeeds:5:60:elder, " +
-                "SilverOre:5:250:bonemass, Silver:5:400:bonemass, WolfPelt:5:80:bonemass, OnionSeeds:5:60:bonemass, " +
-                "BlackMetal:5:500:moder, Barley:10:100:moder, Flax:10:100:moder, " +
-                "Eitr:5:300:yagluth, Carapace:5:250:yagluth",
-                "What traders sell, as Item:amount:price, with an optional fourth part: the boss that must be beaten first " +
-                "(eikthyr, elder, bonemass, moder, yagluth, queen, fader, or any game key like defeated_gdking).");
-            TraderBuys = Admin(cfg, "6 - Jobs v2", "TraderBuys",
-                "Wood:1:200, Stone:1:200, Coal:1:100, Resin:1:50, BoneFragments:1:50, DeerHide:2:40, TrollHide:5:20, " +
-                "Raspberry:1:50, Blueberries:1:50, Mushroom:1:50, Carrot:2:50, Turnip:3:50, Onion:3:50, " +
-                "CarrotSeeds:1:30, TurnipSeeds:1:30, OnionSeeds:1:30, Barley:2:60, Flax:2:60, " +
-                "Amber:5:20, AmberPearl:10:20, Ruby:20:10, SilverNecklace:30:10",
-                "What traders buy from you, as Item:price:demand, with an optional fourth part for a boss, as in TraderStock. " +
-                "Price is coins for one item at full value. Every one you sell lowers the price, and after 'demand' of them it's worth nothing until it recovers.");
-            MarketDefaultDemand = Admin(cfg, "6 - Jobs v2", "MarketDefaultDemand", 50, "Demand for TraderBuys entries that don't give one.");
-            MarketRecoveryDays = Admin(cfg, "6 - Jobs v2", "MarketRecoveryDays", 3f, "In-game days for a price you've sold down to nothing to come all the way back.");
-            TraderPaysOwner = Admin(cfg, "6 - Jobs v2", "TraderPaysOwner", true, "Coins other players pay your trader go into your settlement's chests. What you pay your own trader is spent.");
             FieldRadius = Admin(cfg, "6 - Jobs v2", "FieldRadius", 6f, "Size of the area a field marker gives your farmer to plant.");
             ForestRadius = Admin(cfg, "6 - Jobs v2", "ForestRadius", 10f, "Size of the area a forest marker gives your woodcutter to cut and replant.");
+            FishMarkerRadius = Admin(cfg, "6 - Jobs v2", "FishMarkerRadius", 15f,
+                "0.25.0: how far from a fishing marker a fisher looks for a place on the shore to fish from. Markers count within FishRange of the banner.");
+            HuntMarkerRadius = Admin(cfg, "6 - Jobs v2", "HuntMarkerRadius", 40f,
+                "0.25.0: the hunting ground a hunting marker gives. Markers count within HuntRange of the banner.");
+            MineMarkerRadius = Admin(cfg, "6 - Jobs v2", "MineMarkerRadius", 20f, "0.25.0: the area a mining marker gives a miner.");
+            MineMarkerReach = Admin(cfg, "6 - Jobs v2", "MineMarkerReach", 60f,
+                "0.25.0: how far past the settlement's edge a mining marker may stand and still count.");
             FarmerSeedFetch = Admin(cfg, "6 - Jobs v2", "FarmerSeedFetch", 10, "How many seeds a farmer takes from a chest at a time.");
             RepairerFixesChests = Admin(cfg, "6 - Jobs v2", "RepairerFixesChests", true, "Repairers also repair worn gear stored in settlement chests.");
 
@@ -268,14 +269,16 @@ namespace Villagers
             ClaimSeconds = Admin(cfg, "10 - Jobs v3", "ClaimSeconds", 60f,
                 "How long a villager's claim on a tree, rock, bush or station lasts without being renewed. Other villagers leave claimed targets alone.");
             StockTargets = Admin(cfg, "10 - Jobs v3", "StockTargets",
-                "Wood:100, Stone:50, Coal:50, CopperOre:20, TinOre:20, Copper:20, Tin:20, Bronze:20, Iron:25, Raspberry:20, Blueberries:20, Mushroom:20, CookedMeat:20, Carrot:20, Turnip:20",
+                "Wood:100, Stone:50, Coal:50, CopperOre:20, TinOre:20, Copper:20, Tin:20, Bronze:20, Iron:25, Raspberry:20, Blueberries:20, Mushroom:20, CookedMeat:20, Carrot:20, Turnip:20, AnyMeat:20, AnyFish:15",
                 "How much of each item a settlement wants, as Item:amount. Villagers with more than one job do the job whose products are furthest below target. " +
+                "AnyMeat and AnyFish count everything a hunter or fisher brings in (added with these amounts if your list has neither). " +
                 "A Storehouse sign can set its own list, which then replaces this one for its settlement.");
             JobProducts = Admin(cfg, "10 - Jobs v3", "JobProducts",
                 "Woodcutter: Wood FineWood RoundLog ElderBark; Miner: Stone CopperOre TinOre IronScrap SilverOre; " +
                 "Gatherer: Raspberry Blueberries Cloudberry Mushroom MushroomYellow Thistle Dandelion; " +
                 "Stoker: Coal Copper Tin Bronze Iron Silver BlackMetal; Farmer: Carrot Turnip Onion Barley Flax; " +
-                "Cook: CookedMeat CookedDeerMeat CookedLoxMeat SerpentMeatCooked CookedWolfMeat CookedChickenMeat CookedHareMeat QueensJam CarrotSoup Sausages TurnipStew",
+                "Cook: CookedMeat CookedDeerMeat CookedLoxMeat SerpentMeatCooked CookedWolfMeat CookedChickenMeat CookedHareMeat QueensJam CarrotSoup Sausages TurnipStew; " +
+                HunterProducts + "; " + FisherProducts,
                 "Which items each job makes, for choosing between a villager's jobs. Job: items separated by spaces; jobs separated by semicolons.");
             ShortageMargin = Admin(cfg, "10 - Jobs v3", "ShortageMargin", 0.15f,
                 "A villager only switches to a later job on their list when its shortage is this much bigger (0 to 1) than the earlier job's. Stops flip-flopping.");
@@ -320,45 +323,6 @@ namespace Villagers
                 "The Blacksmith makes better armor, or a missing axe or pickaxe, for workers who need it when the materials are in the chests.");
             GearCooldownSeconds = Admin(cfg, "12 - Crafting and trade", "GearCooldownSeconds", 300f,
                 "After making something for a villager, the Blacksmith waits this long before making them something else.");
-            TraderSkipsOwnGoods = Admin(cfg, "12 - Crafting and trade", "TraderSkipsOwnGoods", true,
-                "The trader doesn't sell what the settlement already has in its chests or what its workers make.");
-            TraderDailyStock = Admin(cfg, "12 - Crafting and trade", "TraderDailyStock", 5,
-                "How many times each item can be bought a day. Refilled every morning. 0 = no limit.");
-            TraderItemOfTheWeek = Admin(cfg, "12 - Crafting and trade", "TraderItemOfTheWeek", true,
-                "The trader also offers one item of the week at a lower price, a different one every 7 days. It comes from the newest age you've reached " +
-                "(the stock lines of the last boss you've beaten), never from an age you haven't reached yet.");
-            TraderWeeklyStock = Admin(cfg, "12 - Crafting and trade", "TraderWeeklyStock", 2, "How many times the item of the week can be bought that week, on top of the daily stock.");
-            TraderWeeklyPrice = Admin(cfg, "12 - Crafting and trade", "TraderWeeklyPrice", 0.75f,
-                "The item of the week's price, as a share of its normal price (0.75 = a quarter off).");
-            TraderItemAges = Admin(cfg, "12 - Crafting and trade", "TraderItemAges",
-                "CopperOre:eikthyr, Copper:eikthyr, TinOre:eikthyr, Tin:eikthyr, Bronze:eikthyr, BronzeNails:eikthyr, TrollHide:eikthyr, " +
-                "SurtlingCore:eikthyr, CarrotSeeds:eikthyr, Carrot:eikthyr, " +
-                "IronScrap:elder, IronOre:elder, Iron:elder, IronNails:elder, Chain:elder, ElderBark:elder, Ooze:elder, WitheredBone:elder, " +
-                "TurnipSeeds:elder, Turnip:elder, " +
-                "SilverOre:bonemass, Silver:bonemass, WolfPelt:bonemass, WolfFang:bonemass, WolfClaw:bonemass, Obsidian:bonemass, " +
-                "FreezeGland:bonemass, Crystal:bonemass, JuteRed:bonemass, OnionSeeds:bonemass, Onion:bonemass, " +
-                "BlackMetalScrap:moder, BlackMetal:moder, Barley:moder, BarleyFlour:moder, Flax:moder, LinenThread:moder, LoxPelt:moder, " +
-                "Needle:moder, Tar:moder, DragonTear:moder, " +
-                "Eitr:yagluth, Sap:yagluth, Softtissue:yagluth, Carapace:yagluth, BlackMarble:yagluth, BlackCore:yagluth, Wisp:yagluth, " +
-                "RoyalJelly:yagluth, ScaleHide:yagluth, Mandible:yagluth, Bilebag:yagluth, YggdrasilWood:yagluth, JuteBlue:yagluth, " +
-                "MushroomJotunPuffs:yagluth, MushroomMagecap:yagluth, " +
-                "FlametalOreNew:queen, FlametalNew:queen, FlametalOre:queen, Flametal:queen, AskHide:queen, Grausten:queen, " +
-                "MoltenCore:queen, CelestialFeather:queen, CharcoalResin:queen",
-                "The boss each item's age opens with, as Item:boss. A trader never sells an item before its boss is beaten, even if a TraderStock line " +
-                "says otherwise, and the Storehouse surplus follows it too. Beating Bonemass opens the Mountain (silver) age, Moder the Plains (black metal) age.");
-            TraderWindow = Admin(cfg, "12 - Crafting and trade", "TraderWindow", true,
-                "Talking to a trader opens the mod's trade window, with buying and selling side by side. Off: the game's shop window for buying, " +
-                "and use an item on the trader to sell it.");
-            TraderRisePerBuy = Admin(cfg, "12 - Crafting and trade", "TraderRisePerBuy", 0.1f,
-                "How much an item's price goes up each time it's bought (0.1 = 10%). It eases back one step a day.");
-            TraderMaxRise = Admin(cfg, "12 - Crafting and trade", "TraderMaxRise", 0.5f, "The most a price can go up (0.5 = 50%).");
-            TraderSellsStorehouse = Admin(cfg, "12 - Crafting and trade", "TraderSellsStorehouse", true,
-                "Other players can buy the Storehouse's surplus (above the stock targets) from your trader. The coins go into the treasury chest (a Market chest, else a Storehouse chest).");
-            StorehouseMarkup = Admin(cfg, "12 - Crafting and trade", "StorehouseMarkup", 2f,
-                "Storehouse goods sell for this many times what the trader would pay for them (TraderBuys, or the game's value).");
-            TraderBuysValuables = Admin(cfg, "12 - Crafting and trade", "TraderBuysValuables", true,
-                "The trader also buys anything with a value in the game (gems, amber, necklaces...) at that value, and trophies at TrophyPrice.");
-            TrophyPrice = Admin(cfg, "12 - Crafting and trade", "TrophyPrice", 10, "What the trader pays for a trophy, falling as you sell more.");
 
             const string c13 = "13 - Combat";
             SmartCombat = Admin(cfg, c13, "SmartCombat", true,
@@ -399,10 +363,69 @@ namespace Villagers
             CatchUpMinDays = Admin(cfg, c15, "CatchUpMinDays", 0.25f, "The least time away (in game days) that counts.");
             CatchUpMaxDays = Admin(cfg, c15, "CatchUpMaxDays", 3f, "The most game days of work added at once.");
             CatchUpOutput = Admin(cfg, c15, "CatchUpOutput",
-                "Woodcutter=Wood:30; Miner=Stone:20; Gatherer=Raspberry:8; Farmer=auto:6; Cook=CookedMeat:4<RawMeat:4",
+                "Woodcutter=Wood:30; Miner=Stone:20; Gatherer=Raspberry:8; Farmer=auto:6; Cook=CookedMeat:4<RawMeat:4; Hunter=RawMeat:4; Fisher=auto:3",
                 "What one worker adds per game day while away: Job=Item:amount, with <Input:amount for a job that uses something up. " +
-                "Farmer=auto picks the crop your chests hold most of. Stokers and Blacksmiths refill fires and lights instead.");
+                "Farmer=auto picks the crop your chests hold most of; Fisher=auto the fish whose bait your chests hold most of (one bait each). " +
+                "Stokers and Blacksmiths refill fires and lights instead. Hunter and Fisher are added with these defaults if your line leaves them out.");
             CatchUpMealsPerDay = Admin(cfg, c15, "CatchUpMealsPerDay", 2f, "Food each worker eats from the chests per game day while away.");
+            const string c20 = "20 - Hunting and fishing";
+            HuntTargets = Admin(cfg, c20, "HuntTargets", "Deer, Boar, Neck, Hare",
+                "Which animals hunters go after (the game's creature names). Tamed animals are always left alone. Add Lox only for well-armed hunters.");
+            HuntItems = Admin(cfg, c20, "HuntItems",
+                "RawMeat, DeerMeat, NeckTail, HareMeat, LoxMeat, LeatherScraps, DeerHide, LoxPelt, Feathers, HardAntler, TrophyDeer, TrophyBoar, TrophyNeck, TrophyHare, TrophyLox",
+                "What hunters pick up from their kills and store.");
+            HuntRange = Admin(cfg, c20, "HuntRange", 80f, "How far from the settlement banner (metres) hunters go after animals.");
+            HuntBowRange = Admin(cfg, c20, "HuntBowRange", 20f, "With a bow and arrows, hunters shoot from about this far (metres). Otherwise they use a melee weapon up close.");
+            FishRange = Admin(cfg, c20, "FishRange", 60f, "How far from the settlement banner (metres) fishers look for a spot on the shore.");
+            FishSeconds = Admin(cfg, c20, "FishSeconds", 45f, "Seconds per cast. Each cast uses one bait and lands a fish with the chance below.");
+            FishChance = Admin(cfg, c20, "FishChance", 0.6f, "The chance (0 to 1) that a cast lands a fish.");
+            FishTable = Admin(cfg, c20, "FishTable",
+                "Meadows=Fish1<FishingBait; BlackForest=Fish2<FishingBaitForest; Swamp=Fish5<FishingBaitSwamp; Mountain=Fish4_cave<FishingBaitCave; " +
+                "Plains=Fish7<FishingBaitPlains; Ocean=Fish3<FishingBaitOcean; Mistlands=Fish9<FishingBaitMistlands; AshLands=Fish11<FishingBaitAshlands; DeepNorth=Fish10<FishingBaitDeepNorth",
+                "Which fish the water of each biome gives and the bait it takes: Biome=Fish<Bait. A biome left out falls back to Meadows.");
+            FishBaitFetch = Admin(cfg, c20, "FishBaitFetch", 10, "How much bait a fisher takes from the settlement's chests at a time.");
+            const string c21 = "21 - Levels";
+            Levels = Admin(cfg, c21, "Levels", true,
+                "Villagers have levels 1 to 20, and each level counts as SkillPerLevel levels in every skill (weapons, blocking, tools), " +
+                "rolling hits the way a player's skills do. Off: villagers hit with the game's creature rolls (close to full damage every hit), as before 0.20.0.");
+            LevelsInWork = Admin(cfg, c21, "LevelsInWork", true,
+                "Levels also decide how hard tools hit in work (axes on trees, pickaxes on rocks). Off: work swings keep the old creature roll.");
+            SkillPerLevel = Admin(cfg, c21, "SkillPerLevel", 5f, "Skill levels per villager level (5: level 1 = skill 5, level 20 = skill 100).");
+            StartLevel = Admin(cfg, c21, "StartLevel", 1, "Villagers from before 0.20.0 start at a level between these two. From 0.23.0 new wanderers start at their biome's levels in villagers.hiring.yaml.");
+            StartLevelMax = Admin(cfg, c21, "StartLevelMax", 3, "See StartLevel.");
+            XpPerLevel = Admin(cfg, c21, "XpPerLevel", 50f, "Experience to go from level L to L+1 is this times L (50: 50 for level 2, 950 for level 20, 9500 in all).");
+            XpPerHit = Admin(cfg, c21, "XpPerHit", 1f, "Experience for each hit a villager lands on a creature.");
+            XpPerWork = Admin(cfg, c21, "XpPerWork", 1f,
+                "Experience for each unit of work: a swing that damages a tree or rock, an item stored, a crop or sapling planted, something crafted (a fish counts 3).");
+            LevelsSpeedWork = Admin(cfg, c21, "LevelsSpeedWork", true,
+                "Higher levels fish faster (a cast takes half as long at level 20) and add more while you're away (x0.55 at level 1, x1 at level 10, x1.5 at level 20).");
+            const string c22 = "22 - Villager list";
+            MapPins = cfg.Bind(c22, "MapPins", true,
+                "Pins on your map for every villager you've hired, wherever they are (and fallen ones, with when they'll be back). " +
+                "The pins aren't saved into your map; they're redrawn from the server's list.");
+            PinIcon = cfg.Bind(c22, "PinIcon", 3, "Which of the map's five pin icons the villager pins use (0 to 4, as in the map's pin menu, left to right).");
+            RosterSeconds = cfg.Bind(c22, "RosterSeconds", 10f, "How often your game asks the server for your villager list while pins are on or the list is open.");
+            RosterKey = cfg.Bind(c22, "RosterKey", new KeyboardShortcut(KeyCode.O), "Opens or closes the list of every villager you've hired.");
+            const string c23 = "23 - Animal keeper";
+            KeeperFoodFetch = Admin(cfg, c23, "KeeperFoodFetch", 10,
+                "How many of an animal's food an animal keeper takes from the chests at a time. They put one down for each hungry animal of that kind nearby.");
+            KeeperCollect = Admin(cfg, c23, "KeeperCollect", "ChickenEgg",
+                "What animal keepers pick up from around the settlement and store (items separated by commas or spaces).");
+            KeeperHatch = Admin(cfg, c23, "KeeperHatch", "ChickenEgg=Hen Chicken:8",
+                "Eggs left to hatch while there are fewer of that animal in the settlement than the number. Item=animal name parts:number, separated by semicolons.");
+            const string c24 = "24 - Brewer";
+            BrewBases = Admin(cfg, c24, "BrewBases", "",
+                "0.25.0: the mead bases a brewer may put in fermenters and make at a cauldron (game names, separated by commas). Empty: any the fermenter takes.");
+            const string c25 = "25 - Game rules";
+            GearWears = Admin(cfg, c25, "GearWears", true,
+                "0.26.0: villagers' weapons, tools and shields wear with use, and their armour when they're hit, as yours do. Broken gear is put away " +
+                "and they use the next best; a smith villager or you can repair it. Off: their gear never wears.");
+            FallDamage = Admin(cfg, c25, "FallDamage", true,
+                "0.26.0: villagers take fall damage the way you do (from 4 m, 100 damage at 20 m). Teleports, portals and water don't count.");
+            IgnoreWorldModifiers = Admin(cfg, c25, "IgnoreWorldModifiers", true,
+                "0.26.0: world modifiers that make enemies bigger or faster leave villagers at a player's size and speed (their heads no longer poke through helmets).");
+            NoCameraShake = cfg.Bind(c25, "NoCameraShake", true,
+                "0.26.0: your camera doesn't shake from villagers' blocks, hits and being hit. Your own still do.");
             const string c16 = "16 - Settlement panel";
             ShowSettlementPanel = cfg.Bind(c16, "SettlementPanel", true,
                 "E on the settlement banner (or the panel key inside a settlement) opens the settlement panel. Off: E lists the workers as before.");
@@ -468,6 +491,39 @@ namespace Villagers
         public static Dictionary<string, int> DefaultTargets = new Dictionary<string, int>();
         public static Dictionary<string, int> DefaultMeals = new Dictionary<string, int>();
         public static Dictionary<Villager.JobType, List<string>> Products = new Dictionary<Villager.JobType, List<string>>();
+        public static HashSet<string> HuntSet = new HashSet<string>();
+        public static HashSet<string> HuntTargetSet = new HashSet<string>();
+
+        // 0.19.0: what hunters and fishers make, for choosing between jobs (added if an older JobProducts line lacks them)
+        private const string HunterProducts = "Hunter: RawMeat DeerMeat NeckTail HareMeat LoxMeat LeatherScraps DeerHide LoxPelt";
+        private const string FisherProducts = "Fisher: Fish1 Fish2 Fish3 Fish4_cave Fish5 Fish6 Fish7 Fish8 Fish9 Fish10 Fish11 Fish12";
+        private const string KeeperProducts = "Keeper: ChickenEgg"; // 0.22.0
+        private const string BrewerProducts = "Brewer: MeadHealthMinor MeadStaminaMinor MeadTasty MeadPoisonResist MeadFrostResist MeadHealthMedium MeadStaminaMedium"; // 0.25.0
+        public static ConfigEntry<string> BrewBases; // 0.25.0
+        public static ConfigEntry<bool> GearWears, FallDamage, IgnoreWorldModifiers, NoCameraShake; // 0.26.0
+        public static HashSet<string> BrewSet = new HashSet<string>();
+
+        // 0.22.0: animal keeper
+        public static ConfigEntry<int> KeeperFoodFetch;
+        public static ConfigEntry<string> KeeperCollect;
+        public static ConfigEntry<string> KeeperHatch;
+        public static HashSet<string> KeeperCollectSet = new HashSet<string>();
+        public static Dictionary<string, KeyValuePair<string[], int>> KeeperHatchRules = new Dictionary<string, KeyValuePair<string[], int>>();
+
+        private static Dictionary<string, KeyValuePair<string[], int>> ParseHatch(string s)
+        {
+            var d = new Dictionary<string, KeyValuePair<string[], int>>();
+            foreach (string part in (s ?? "").Split(';'))
+            {
+                int eq = part.IndexOf('='), colon = part.LastIndexOf(':');
+                if (eq <= 0 || colon <= eq) continue;
+                string item = part.Substring(0, eq).Trim();
+                string[] names = part.Substring(eq + 1, colon - eq - 1).Split(new[] { ' ', ',' }, StringSplitOptions.RemoveEmptyEntries);
+                if (item.Length == 0 || names.Length == 0 || !int.TryParse(part.Substring(colon + 1).Trim(), out int n)) continue;
+                d[item] = new KeyValuePair<string[], int>(names, n);
+            }
+            return d;
+        }
 
         private static void SettingChanged()
         {
@@ -479,6 +535,14 @@ namespace Villagers
             DefaultTargets = ParseTargets(StockTargets.Value);
             DefaultMeals = ParseTargets(CauldronMeals.Value);
             Products = ParseProducts(JobProducts.Value);
+            foreach (var kv in ParseProducts(HunterProducts + ";" + FisherProducts + ";" + KeeperProducts + ";" + BrewerProducts))
+                if (!Products.ContainsKey(kv.Key)) Products[kv.Key] = kv.Value;
+            if (!DefaultTargets.ContainsKey("AnyMeat") && !DefaultTargets.ContainsKey("AnyFish")) { DefaultTargets["AnyMeat"] = 20; DefaultTargets["AnyFish"] = 15; }
+            HuntSet = ToSet(HuntItems.Value);
+            HuntTargetSet = ToSet(HuntTargets.Value);
+            if (KeeperCollect != null) KeeperCollectSet = ToSet(KeeperCollect.Value);
+            if (KeeperHatch != null) KeeperHatchRules = ParseHatch(KeeperHatch.Value);
+            if (BrewBases != null) BrewSet = ToSet(BrewBases.Value);
         }
 
         public static IEnumerable<string> Split(string s)
@@ -489,21 +553,10 @@ namespace Villagers
 
         private static HashSet<string> ToSet(string s) => new HashSet<string>(Split(s), StringComparer.OrdinalIgnoreCase);
 
-        public static Heightmap.Biome ParseBiomes()
-        {
-            Heightmap.Biome result = Heightmap.Biome.None;
-            foreach (string part in Split(SpawnBiomes.Value))
-            {
-                if (Enum.TryParse(part, true, out Heightmap.Biome b)) result |= b;
-                else Plugin.Log.LogWarning($"Unknown biome in SpawnBiomes: {part}");
-            }
-            return result == Heightmap.Biome.None ? Heightmap.Biome.Meadows : result;
-        }
-
         public struct StockLine
         {
             public string Prefab;
-            public int Stack;    // TraderStock: how many come per purchase. TraderBuys: demand.
+            public int Stack;    // sells: how many come per purchase. buys: demand.
             public int Price;
             public string GlobalKey;
         }
@@ -525,66 +578,11 @@ namespace Villagers
             }
         }
 
-        /// <summary>TraderBuys as Item:price[:demand[:boss]].</summary>
-        public static List<StockLine> ParseBuys()
-        {
-            var list = new List<StockLine>();
-            foreach (string part in Split(TraderBuys.Value))
-            {
-                string[] f = part.Split(':');
-                if (f.Length < 2 || !int.TryParse(f[1].Trim(), out int price))
-                {
-                    Plugin.Log.LogWarning($"Can't read TraderBuys entry '{part}'. Use Item:price:demand.");
-                    continue;
-                }
-                int demand = MarketDefaultDemand.Value;
-                if (f.Length > 2) int.TryParse(f[2].Trim(), out demand);
-                list.Add(new StockLine
-                {
-                    Prefab = f[0].Trim(),
-                    Price = Mathf.Max(1, price),
-                    Stack = Mathf.Max(1, demand),
-                    GlobalKey = f.Length > 3 ? BossKey(f[3]) : ""
-                });
-            }
-            return list;
-        }
+        /// <summary>0.18.0: what traders buy, from villagers.traders.yaml.</summary>
+        public static List<StockLine> ParseBuys() => TraderConfig.Current.Buys;
 
-        /// <summary>TraderItemAges as prefab (lower case) to boss key. Bad entries are skipped.</summary>
-        public static Dictionary<string, string> ParseAges()
-        {
-            var d = new Dictionary<string, string>();
-            foreach (string part in Split(TraderItemAges.Value))
-            {
-                string[] f = part.Split(':');
-                if (f.Length < 2 || f[0].Trim().Length == 0) continue;
-                d[f[0].Trim().ToLowerInvariant()] = BossKey(f[1]);
-            }
-            return d;
-        }
-
-        /// <summary>Parses TraderStock. Bad lines are skipped with a warning.</summary>
-        public static List<StockLine> ParseStock()
-        {
-            var list = new List<StockLine>();
-            foreach (string part in Split(TraderStock.Value))
-            {
-                string[] f = part.Split(':');
-                if (f.Length < 3 || !int.TryParse(f[1].Trim(), out int stack) || !int.TryParse(f[2].Trim(), out int price))
-                {
-                    Plugin.Log.LogWarning($"Can't read TraderStock entry '{part}'. Use Item:amount:price.");
-                    continue;
-                }
-                list.Add(new StockLine
-                {
-                    Prefab = f[0].Trim(),
-                    Stack = Mathf.Max(1, stack),
-                    Price = Mathf.Max(1, price),
-                    GlobalKey = f.Length > 3 ? BossKey(f[3]) : ""
-                });
-            }
-            return list;
-        }
+        /// <summary>0.18.0: the boss each item's age opens with (prefab lower case to boss key), from villagers.traders.yaml.</summary>
+        public static Dictionary<string, string> ParseAges() => TraderConfig.Current.Ages;
 
         /// <summary>Item:amount list (comma, semicolon or new line between entries). Item names match prefab names, any case.</summary>
         public static Dictionary<string, int> ParseTargets(string s)

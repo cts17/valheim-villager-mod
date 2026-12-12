@@ -132,33 +132,58 @@ namespace Villagers
             }
         }
 
+        /// <summary>0.27.0: a plain loop (no iterator or lambda), since the brain asks this often.</summary>
         public static bool AnyWithin(Vector3 point, float range)
         {
             float r2 = range * range;
-            return Positions().Any(p => (p - point).sqrMagnitude <= r2);
+            foreach (Player p in Player.GetAllPlayers())
+                if (p && (p.transform.position - point).sqrMagnitude <= r2) return true;
+            if (ZNet.instance == null || ZDOMan.instance == null) return false;
+            foreach (ZNetPeer peer in ZNet.instance.GetPeers())
+            {
+                ZDO z = ZDOMan.instance.GetZDO(peer.m_characterID);
+                if (z != null && (z.GetPosition() - point).sqrMagnitude <= r2) return true;
+            }
+            return false;
         }
     }
 
     /// <summary>Stores a link to another object in a ZDO as two numbers.</summary>
     internal static class ZdoLinks
     {
+        // 0.27.0: the two keys' numbers are worked out once per link name, not on every read.
+        private static readonly Dictionary<string, KeyValuePair<int, int>> s_keys = new Dictionary<string, KeyValuePair<int, int>>();
+
+        private static KeyValuePair<int, int> Keys(string key)
+        {
+            if (!s_keys.TryGetValue(key, out KeyValuePair<int, int> k))
+            {
+                k = new KeyValuePair<int, int>((key + "_u").GetStableHashCode(), (key + "_i").GetStableHashCode());
+                s_keys[key] = k;
+            }
+            return k;
+        }
+
         public static ZDOID Get(ZDO z, string key)
         {
-            long user = z.GetLong(key + "_u", 0L);
-            long id = z.GetLong(key + "_i", 0L);
+            KeyValuePair<int, int> k = Keys(key);
+            long user = z.GetLong(k.Key, 0L);
+            long id = z.GetLong(k.Value, 0L);
             return user == 0L && id == 0L ? ZDOID.None : new ZDOID(user, (uint)id);
         }
 
         public static void Set(ZDO z, string key, ZDOID value)
         {
-            z.Set(key + "_u", value.UserID);
-            z.Set(key + "_i", (long)value.ID);
+            KeyValuePair<int, int> k = Keys(key);
+            z.Set(k.Key, value.UserID);
+            z.Set(k.Value, (long)value.ID);
         }
 
         public static void Clear(ZDO z, string key)
         {
-            z.Set(key + "_u", 0L);
-            z.Set(key + "_i", 0L);
+            KeyValuePair<int, int> k = Keys(key);
+            z.Set(k.Key, 0L);
+            z.Set(k.Value, 0L);
         }
     }
 

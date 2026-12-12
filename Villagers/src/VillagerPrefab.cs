@@ -67,7 +67,7 @@ namespace Villagers
                 config.AddSpawnConfig(new SpawnConfig
                 {
                     Name = "VLG_WandererSpawn",
-                    Biome = VillagerConfig.ParseBiomes(),
+                    Biome = HiringConfig.SpawnMask(), // 0.23.0: from the hiring file (every biome up to the Deep North by default)
                     SpawnChance = VillagerConfig.SpawnChance.Value,
                     SpawnInterval = VillagerConfig.SpawnInterval.Value,
                     SpawnDistance = 50f,

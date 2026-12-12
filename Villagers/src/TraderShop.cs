@@ -120,7 +120,9 @@ namespace Villagers
             Dictionary<string, int> held = s.Stock();
             HashSet<string> made = Produced(s);
             int daily = VillagerConfig.TraderDailyStock.Value;
-            List<VillagerConfig.StockLine> lines = VillagerConfig.ParseStock();
+            // 0.18.0: the trader's biome list from villagers.traders.yaml, each line gated as the file says.
+            List<VillagerConfig.StockLine> lines = TraderBiomes.Lines(TraderBiomes.IdOf(v));
+            List<VillagerConfig.StockLine> open = lines.Where(l => TraderBiomes.Open(l, p)).ToList();
 
             void Add(ItemDrop drop, int stack, float price, Source from, string key, int left)
             {
@@ -136,11 +138,10 @@ namespace Villagers
                 });
             }
 
-            foreach (VillagerConfig.StockLine line in lines)
+            foreach (VillagerConfig.StockLine line in open)
             {
-                if (!ItemAge.Reached(line.Prefab, line.GlobalKey)) continue; // not unlocked yet
                 ItemDrop drop = Drop(line.Prefab);
-                if (drop == null) { VLog.Once("stock-" + line.Prefab, $"TraderStock: no item called {line.Prefab}"); continue; }
+                if (drop == null) { VLog.Once("stock-" + line.Prefab, $"{TraderConfig.FileName}: no item called {line.Prefab}"); continue; }
                 string prefab = drop.gameObject.name;
                 if (VillagerConfig.TraderSkipsOwnGoods.Value && ((held.TryGetValue(prefab, out int n) && n > 0) || made.Contains(prefab))) continue;
                 int left = daily > 0 ? daily - TraderBook.Sold(v, prefab) : -1;
@@ -148,7 +149,7 @@ namespace Villagers
                 Add(drop, line.Stack, line.Price * TraderBook.Markup(v, prefab), Source.Stock, prefab, left);
             }
 
-            VillagerConfig.StockLine? weekly = WeeklyItem(lines);
+            VillagerConfig.StockLine? weekly = WeeklyItem(open);
             if (weekly != null)
             {
                 ItemDrop drop = Drop(weekly.Value.Prefab);
@@ -226,7 +227,7 @@ namespace Villagers
         private static VillagerConfig.StockLine? WeeklyItem(List<VillagerConfig.StockLine> lines)
         {
             if (!VillagerConfig.TraderItemOfTheWeek.Value) return null;
-            List<VillagerConfig.StockLine> open = lines.Where(l => ItemAge.Reached(l.Prefab, l.GlobalKey)).ToList();
+            List<VillagerConfig.StockLine> open = lines; // 0.18.0: already gated
             List<VillagerConfig.StockLine> pool = null;
             for (int i = ItemAge.Order.Length - 1; i >= 0 && (pool == null || pool.Count == 0); i--)
             {
@@ -338,15 +339,11 @@ namespace Villagers
         public static readonly string[] Order =
             { "", "defeated_eikthyr", "defeated_gdking", "defeated_bonemass", "defeated_dragon", "defeated_goblinking", "defeated_queen", "defeated_fader" };
 
-        private static string s_parsedFrom;
-        private static Dictionary<string, string> s_ages = new Dictionary<string, string>();
-
-        /// <summary>The boss key an item's age opens with, or "" when it isn't listed.</summary>
+        /// <summary>The boss key an item's age opens with, or "" when it isn't listed (0.18.0: the ages list in villagers.traders.yaml).</summary>
         public static string KeyOf(string prefab)
         {
-            string cfg = VillagerConfig.TraderItemAges.Value ?? "";
-            if (s_parsedFrom != cfg) { s_ages = VillagerConfig.ParseAges(); s_parsedFrom = cfg; }
-            return prefab != null && s_ages.TryGetValue(prefab.ToLowerInvariant(), out string k) ? k : "";
+            Dictionary<string, string> ages = VillagerConfig.ParseAges();
+            return prefab != null && ages.TryGetValue(prefab.ToLowerInvariant(), out string k) ? k : "";
         }
 
         /// <summary>The later of two boss keys. A key that isn't a boss key (a custom game key) wins, since it can't be placed.</summary>

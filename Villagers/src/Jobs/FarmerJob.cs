@@ -113,6 +113,7 @@ namespace Villagers
                 && (!r.Info.Plant.m_needCultivatedGround || PlantTable.IsCultivated(pos)))
             {
                 PlantTable.Place(r.Info, pos, r.Rot, V.OwnerId);
+                Leveling.Work(V, 0.5f); // 0.20.0
                 V.Pack.RemoveItem(r.Info.SeedShared, 1);
                 Progress();
             }

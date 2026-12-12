@@ -126,7 +126,9 @@ namespace Villagers
             float range = guard ? VillagerConfig.GuardEngageRange.Value : VillagerConfig.FollowerEngageRange.Value;
             bool holdBack = Orders.HoldBack(V) && mode == Villager.Mode.Follow;   // phase 9: block and don't chase
             if (holdBack) range = Mathf.Min(range, VillagerConfig.CorneredRange.Value);
-            List<Threats.Entry> near = new List<Threats.Entry>(Threats.Near(me, Mathf.Max(range, 15f)));
+            List<Threats.Entry> near = m_near; // 0.27.0: one list kept per villager, not a new one each decision
+            near.Clear();
+            near.AddRange(Threats.Near(me, Mathf.Max(range, 15f)));
             Character owner = OwnerCharacter();
 
             Character pick = null;
@@ -164,16 +166,16 @@ namespace Villagers
             if (!worker && pick == null)
             {
                 // 3. Whoever is after you, then after one of your villagers, then the nearest.
-                pick = near.Where(e => owner != null && e.Target == owner && Dist(e.C) <= range).OrderBy(e => Dist(e.C)).Select(e => e.C).FirstOrDefault();
+                pick = owner != null ? Closest(near, range, 0, owner) : null;
                 if (pick != null) reason = "protecting " + V.OwnerName;
                 if (pick == null)
                 {
-                    pick = near.Where(e => IsAlly(e.Target) && Dist(e.C) <= range).OrderBy(e => Dist(e.C)).Select(e => e.C).FirstOrDefault();
+                    pick = Closest(near, range, 1, null);
                     if (pick != null) reason = "helping a friend";
                 }
                 if (pick == null && !holdBack)
                 {
-                    pick = near.Where(e => Dist(e.C) <= range).OrderBy(e => Dist(e.C)).Select(e => e.C).FirstOrDefault();
+                    pick = Closest(near, range, 2, null);
                     if (pick != null) reason = "nearest enemy";
                 }
             }
@@ -206,7 +208,7 @@ namespace Villagers
             V.m_ai.SetAlerted(false);
             SetBlock(false);
 
-            if (worker && (RaidAlarm.On(V.Center, V.Radius) || near.Any(e => e.Target == V.m_humanoid && Dist(e.C) < 15f)))
+            if (worker && (RaidAlarm.On(V.Center, V.Radius) || Closest(near, 15f, 3, V.m_humanoid) != null))
             {
                 Now = Stance.Flee;
                 Why = RaidAlarm.On(V.Center, V.Radius) ? "raid alarm" : "an enemy is after me";
@@ -230,6 +232,26 @@ namespace Villagers
         }
 
         private bool m_wasEquippedForFight;
+
+        private readonly List<Threats.Entry> m_near = new List<Threats.Entry>();
+
+        /// <summary>0.27.0: the nearest within range, without LINQ. kind 0: after who; 1: after one of your villagers or you;
+        /// 2: any; 3: after who, strictly nearer than range.</summary>
+        private Character Closest(List<Threats.Entry> near, float range, int kind, Character who)
+        {
+            Character best = null;
+            float bestD = float.MaxValue;
+            for (int i = 0; i < near.Count; i++)
+            {
+                Threats.Entry e = near[i];
+                if ((kind == 0 || kind == 3) && e.Target != who) continue;
+                if (kind == 1 && !IsAlly(e.Target)) continue;
+                float d = Dist(e.C);
+                if (kind == 3 ? d >= range : d > range) continue;
+                if (d < bestD) { bestD = d; best = e.C; }
+            }
+            return best;
+        }
 
         private float Dist(Character c) => c != null ? Vector3.Distance(c.transform.position, V.transform.position) : float.MaxValue;
 
@@ -528,7 +550,7 @@ namespace Villagers
             V.transform.rotation = Quaternion.LookRotation(dir);
             if (V.m_humanoid.m_zanim != null) V.m_humanoid.m_zanim.SetTrigger("dodge");
             Dodges++;
-            VLog.Job(V, "combat", $"rolled away from {Name(attacker)}'s swing");
+            if (VLog.On) VLog.Job(V, "combat", $"rolled away from {Name(attacker)}'s swing");
         }
 
         // ---------- roles ----------
@@ -549,12 +571,12 @@ namespace Villagers
                 ZDOID e = nv.GetZDO().m_uid;
                 ZDOID me = V.Zdo.m_uid;
                 ZRoutedRpc.instance.InvokeRoutedRPC(nv.GetZDO().GetOwner(), TauntRpc, e.UserID, (long)e.ID, me.UserID, (long)me.ID);
-                VLog.Job(V, "combat", $"asked the game running {Name(Target)} to turn it on me");
+                if (VLog.On) VLog.Job(V, "combat", $"asked the game running {Name(Target)} to turn it on me");
                 return;
             }
             if (ai.GetTargetCreature() == V.m_humanoid) return;
             Traverse.Create(ai).Field("m_targetCreature").SetValue(V.m_humanoid);
-            VLog.Job(V, "combat", $"pulled {Name(Target)}'s attention");
+            if (VLog.On) VLog.Job(V, "combat", $"pulled {Name(Target)}'s attention");
         }
 
         public const string TauntRpc = "VLG_Taunt";
@@ -627,7 +649,7 @@ namespace Villagers
                 Remember(who, se.m_ttl);
                 V.Pack.RemoveOneItem(mead);
                 string what = Localization.instance.Localize(mead.m_shared.m_name);
-                VLog.Job(V, "healer", $"gave {Name(who)} {what}");
+                if (VLog.On) VLog.Job(V, "healer", $"gave {Name(who)} {what}");
                 V.SetStatus($"gave {Name(who)} {what}");
                 if (who is Player p)
                 {
@@ -677,7 +699,7 @@ namespace Villagers
             if (V.m_humanoid.StartAttack(null, false))
             {
                 V.m_food.UseEitr(eitr);
-                VLog.Job(V, "healer", $"cast {Localization.instance.Localize(staff.m_shared.m_name)}");
+                if (VLog.On) VLog.Job(V, "healer", $"cast {Localization.instance.Localize(staff.m_shared.m_name)}");
             }
             m_reequipAt = Time.time + 1.5f;
         }
