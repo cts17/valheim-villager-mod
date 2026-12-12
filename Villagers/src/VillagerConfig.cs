@@ -334,9 +334,9 @@ namespace Villagers
                 "0.53.0: after a teleport (dungeon door, portal, recall) a villager waits in the air until there is ground under it, so it can't fall through a floor that hasn't loaded.");
             LandingHoldSeconds = Admin(cfg, "4 - Settlement", "LandingHoldSeconds", 8f, "0.53.0: the longest a villager waits for the ground after a teleport.");
             QuestBoardOn = Admin(cfg, "4 - Settlement", "QuestBoardOn", true,
-                "0.60.0: quest boards (Hammer, Misc) post jobs for players in their settlement: supplies it's short of, and hunts from the hiring file's slay lines for the board's biome.");
-            QuestBoardSlots = Admin(cfg, "4 - Settlement", "QuestBoardSlots", 3, "0.60.0: how many quests a board shows at once (1 to 5).");
-            QuestRefreshMinutes = Admin(cfg, "4 - Settlement", "QuestRefreshMinutes", 10f, "0.60.0: minutes before a finished quest's place gets a new one.");
+                "Quest boards (Hammer, Misc) give each player their own quests in their settlement: kill creatures of the board's biome, or hand in their trophies (which are destroyed). Each player's quests are kept on their own character.");
+            QuestBoardSlots = Admin(cfg, "4 - Settlement", "QuestBoardSlots", 3, "How many quests a board gives each player at once (1 to 5).");
+            QuestRefreshMinutes = Admin(cfg, "4 - Settlement", "QuestRefreshMinutes", 10f, "Minutes before a player's finished quest is replaced with a new one.");
             QuestHappiness = Admin(cfg, "4 - Settlement", "QuestHappiness", 10f, "0.60.0: happiness every worker in the settlement gains when a quest is finished (needs NeedsOn).");
             QuestXp = Admin(cfg, "4 - Settlement", "QuestXp", 5f, "0.60.0: experience every worker in the settlement gains when a quest is finished (10 at most).");
             QuestCoins = Admin(cfg, "4 - Settlement", "QuestCoins", 0,

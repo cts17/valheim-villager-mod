@@ -3,7 +3,7 @@
 Hire wandering Vikings, take them adventuring with you, or settle them down to chop, mine, farm, cook, smith and
 trade in a village of your own.
 
-Version **0.60.1**, a test build. It works in single player and multiplayer, but much of it hasn't been played much
+Version **0.60.2**, a test build. It works in single player and multiplayer, but much of it hasn't been played much
 yet, so expect rough edges and please report them (see [Reporting problems](#reporting-problems)).
 
 ---
@@ -232,13 +232,16 @@ head for the trouble.
 
 ### The quest board
 
-A **Quest board** (Hammer → Misc) inside a settlement posts jobs for players:
+A **Quest board** (Hammer → Misc) inside a settlement gives every player **their own quests**, from the creatures of
+the board's biome:
 
-- **Supplies:** bring something the settlement is short of. Anyone's deliveries count.
-- **Hunts:** take one on, then kill the creatures yourself.
+- **Hunts:** kill a number of a creature. Kills from the moment you get the quest count.
+- **Trophies:** bring in a creature's trophies. **E** hands them over, and they're used up.
 
-Finishing a quest cheers up the workers and teaches them a little. Coin rewards are off by default
-(`QuestCoins`). **Shift+E** on the board picks the next quest.
+Each player has their own quests and progress, kept on their character, so friends can work on quests at the same
+time without getting in each other's way. **Shift+E** on the board picks the next quest. A finished quest is
+replaced with a new one after 10 minutes. Finishing a quest cheers up the settlement's workers and teaches them a
+little. Coin rewards are off by default (`QuestCoins`).
 
 ### Traders
 

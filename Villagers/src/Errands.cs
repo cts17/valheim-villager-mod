@@ -217,14 +217,14 @@ namespace Villagers
 
         // ---------- names ----------
 
-        private static string ItemName(string prefab)
+        internal static string ItemName(string prefab)
         {
             GameObject go = ObjectDB.instance ? ObjectDB.instance.GetItemPrefab(prefab) : null;
             ItemDrop d = go ? go.GetComponent<ItemDrop>() : null;
             return d ? Localization.instance.Localize(d.m_itemData.m_shared.m_name) : prefab;
         }
 
-        private static string CreatureName(string prefix)
+        internal static string CreatureName(string prefix)
         {
             GameObject go = ZNetScene.instance ? ZNetScene.instance.GetPrefab(prefix) : null;
             Character c = go ? go.GetComponent<Character>() : null;

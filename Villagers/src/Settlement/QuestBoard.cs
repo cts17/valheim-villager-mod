@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using Jotunn.Configs;
 using Jotunn.Entities;
@@ -9,27 +10,24 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// 0.60.0: the quest board. Built inside a settlement, it posts up to QuestBoardSlots jobs for players:
-    ///   supply:  bring N of something the settlement is short of (its stock targets, the Storehouse sign's list or the
-    ///            config's), handed over at the board and put in a settlement chest (the Storehouse's first). Anyone's
-    ///            deliveries count. With nothing short, a fetch line from the hiring file for the board's biome.
-    ///   hunt:    kill N of a creature from the hiring file's slay lines for the board's biome. E takes it on; only your
-    ///            own kills after that count (counted the way wanderers' errands count them, 0.24.0).
+    /// The quest board (0.60.0; per-player hunts and trophies since 0.60.2). Built inside a settlement, it gives each
+    /// player their own QuestBoardSlots quests, of two kinds:
+    ///   hunt:    kill N of a creature of the board's biome. Kills from the moment the quest was given count.
+    ///   trophy:  hand over N trophies of one of those creatures. E hands them over; handed-over trophies are destroyed.
+    /// Each player's quests and progress are kept on their own character (Player.m_customData, saved with it), one entry per
+    /// board, so players never share or overwrite each other's quests, and two players can work on quests at the same time.
+    /// Only that player's game reads or writes them; the board itself stores nothing but its face text.
     /// Finishing one cheers up every worker in the settlement (QuestHappiness) and teaches them a little (QuestXp), and
-    /// can pay the player coins from the settlement's chests (QuestCoins, 0 by default). An empty slot gets a new quest
-    /// after QuestRefreshMinutes. Shift+E picks the next quest; E acts on the picked one.
-    /// The board is the game's sign with our component, like the building sign; its face lists the quests.
-    /// Idea from Vikings for Hire's quest board; our own code. Overlaps: wanderers' errands (0.24.0) use the same
-    /// fetch and slay lines and kill count, and villagers' own requests (0.29.0) stay in the settlement panel.
+    /// can pay the player coins from the settlement's chests (QuestCoins, 0 by default). A finished quest's place gets a new
+    /// one after QuestRefreshMinutes. Shift+E picks the next quest; E acts on the picked one.
+    /// The creatures come from a built-in list per biome plus the hiring file's slay lines (and its trophy fetch lines);
+    /// a creature this game doesn't have is skipped. Supply quests (0.60.0) are gone: hunts and trophies only.
+    /// Idea from Vikings for Hire's quest board; our own code.
     /// </summary>
     public class QuestBoard : MonoBehaviour // hover and E come through the game sign (RoleSign.cs patches)
     {
         public const string PrefabName = "VLG_QuestBoard";
-        private const string K_Slot = "vlg_qb_q";      // + slot: "fetch|Wood|50|have|id" or "slay|Greydwarf|10|0|id"
-        private const string K_RefillAt = "vlg_qb_at"; // + slot: game time (seconds) it may get a new quest
-        private const string K_NextId = "vlg_qb_id";
-        private const string K_Start = "vlg_qb_s";     // + quest id + "_" + player id: kills when taken on, plus 1
-        private const string K_Done = "vlg_qb_done";
+        private const string K_Player = "vlg_qb_";   // on the player's custom data, + board id: the player's quests here
 
         public static readonly List<QuestBoard> All = new List<QuestBoard>();
         private static readonly Dictionary<int, int> s_picked = new Dictionary<int, int>();
@@ -37,16 +35,31 @@ namespace Villagers
         private ZNetView m_nview;
         private Sign m_sign;
         private float m_nextTick;
-        private string m_lastFace = "";
+
+        private enum Kind { Waiting, Hunt, Trophy }
 
         private struct Quest
         {
-            public bool Slay;
-            public string Target;
-            public int Amount, Have, Id;
-            public bool Valid => !string.IsNullOrEmpty(Target) && Amount > 0;
-            public Errands.Errand AsErrand => new Errands.Errand { Slay = Slay, Target = Target, Amount = Amount };
+            public Kind Kind;
+            public string Target;  // a creature name prefix for a hunt, a trophy's item prefab for a trophy quest
+            public int Amount;
+            public int Count;      // a hunt: the player's kill count when it was given; a trophy quest: trophies handed over
+            public double At;      // waiting: game time (s) a new quest may come
+            public bool Live => Kind != Kind.Waiting && !string.IsNullOrEmpty(Target) && Amount > 0;
         }
+
+        /// <summary>Creatures a board posts by biome tier (0 Meadows .. 7 Deep North), "prefix:kills".</summary>
+        private static readonly string[] DefaultHunts =
+        {
+            "Boar:6, Deer:5, Neck:6, Greyling:8",
+            "Greydwarf:10, Troll:1, Skeleton:8, Ghost:2",
+            "Draugr:8, Blob:6, Leech:5, Wraith:2, Abomination:1, Surtling:4",
+            "Wolf:6, Hatchling:4, StoneGolem:1, Fenring:2, Ulv:3, Bat:6",
+            "Goblin:8, Deathsquito:5, Lox:2, BlobTar:4",
+            "Seeker:5, Tick:6, Gjall:1, Hare:4",
+            "Charred:8, Morgen:1, Asksvin:4, Volture:4, FallenValkyrie:1",
+            "Charred:8, Morgen:1, Asksvin:4, Volture:4, FallenValkyrie:1",
+        };
 
         public static void RegisterPiece()
         {
@@ -55,7 +68,7 @@ namespace Villagers
             var config = new PieceConfig
             {
                 Name = "Quest board",
-                Description = "Put it up in a settlement: it posts jobs for players, supplies the settlement is short of and creatures to hunt. " +
+                Description = "Put it up in a settlement: it gives each player hunts and trophies to bring in. " +
                               "Finishing one cheers up and teaches the settlement's workers.",
                 PieceTable = "Hammer",
                 Category = "Misc",
@@ -65,7 +78,7 @@ namespace Villagers
             Plugin.Log.LogInfo("Quest board registered");
         }
 
-        internal static void ResetWorld() { s_picked.Clear(); }
+        internal static void ResetWorld() { s_picked.Clear(); s_creatures.Clear(); s_trophy.Clear(); }
 
         private bool IsValid => m_nview != null && m_nview.IsValid();
         private ZDO Zdo => m_nview.GetZDO();
@@ -76,112 +89,154 @@ namespace Villagers
         {
             m_nview = GetComponent<ZNetView>();
             m_sign = GetComponent<Sign>();
-            if (m_nview != null && m_nview.GetZDO() != null) { All.Add(this); RegisterRpcs(); }
+            if (m_nview != null && m_nview.GetZDO() != null) All.Add(this);
         }
 
         private void OnDestroy() => All.Remove(this);
 
         private SettlementBanner Banner => SettlementBanner.FindCovering(transform.position);
 
-        // ---------- quests ----------
-
-        private Quest Get(int slot)
-        {
-            var q = new Quest();
-            string[] p = Zdo.GetString(K_Slot + slot, "").Split('|');
-            if (p.Length < 5) return q;
-            q.Slay = p[0] == "slay";
-            q.Target = p[1];
-            int.TryParse(p[2], out q.Amount);
-            int.TryParse(p[3], out q.Have);
-            int.TryParse(p[4], out q.Id);
-            return q;
-        }
-
-        private void Set(int slot, Quest q)
-        {
-            if (!m_nview.IsOwner()) return; // 0.60.1: only the board's owner writes quests; players ask it by message
-            Zdo.Set(K_Slot + slot, q.Valid ? $"{(q.Slay ? "slay" : "fetch")}|{q.Target}|{q.Amount}|{q.Have}|{q.Id}" : "");
-        }
-
-        private void Clear(int slot)
-        {
-            Set(slot, new Quest());
-            Zdo.Set(K_RefillAt + slot, (float)(Now + VillagerConfig.QuestRefreshMinutes.Value * 60.0));
-        }
-
-        /// <summary>Every few seconds on the board's owner: fills empty slots and keeps the face up to date.</summary>
+        /// <summary>Every few seconds on the board's owner: the face. Quests are each player's own, so it lists none.</summary>
         private void Update()
         {
             if (!IsValid || !m_nview.IsOwner() || Time.time < m_nextTick || !VillagerConfig.QuestBoardOn.Value) return;
             m_nextTick = Time.time + 5f;
-            SettlementBanner banner = Banner;
-            if (banner == null) { Face("Quest board\nPut me inside a settlement"); return; }
-            for (int i = 0; i < Slots; i++)
-            {
-                if (Get(i).Valid || Now < Zdo.GetFloat(K_RefillAt + i, 0f)) continue;
-                Quest q = Pick(banner, i);
-                if (!q.Valid) continue;
-                q.Id = Zdo.GetInt(K_NextId, 0) + 1;
-                Zdo.Set(K_NextId, q.Id);
-                Set(i, q);
-            }
-            var lines = new List<string> { "Quests" };
-            for (int i = 0; i < Slots; i++)
-            {
-                Quest q = Get(i);
-                if (q.Valid) lines.Add($"{(q.Slay ? "Hunt" : "Bring")} {Left(q)} {Short(q)}");
-            }
-            Face(string.Join("\n", lines));
+            Face(Banner == null ? "Quest board\nPut me inside a settlement" : "Quest board\nHunts and trophies");
         }
 
         private void Face(string text)
         {
-            if (m_sign == null || text == m_lastFace) return;
-            m_lastFace = text;
+            if (m_sign == null) return;
             try { if (Zdo.GetString("text", "") != text) m_sign.SetText(text); }
             catch (Exception e) { VLog.Once("questface", "Couldn't write the quest board's face: " + e.Message); }
         }
 
-        private static int Left(Quest q) => q.Slay ? q.Amount : Mathf.Max(0, q.Amount - q.Have);
+        // ---------- the player's own quests at this board ----------
 
-        private static string Short(Quest q) => Errands.Describe(q.AsErrand).Split(new[] { ' ' }, 3).Last();
-
-        /// <summary>A new quest for a slot: even slots ask for supplies, odd ones for a hunt; either falls back to the other.</summary>
-        private Quest Pick(SettlementBanner banner, int slot)
+        private string Key
         {
-            var taken = new HashSet<string>(Enumerable.Range(0, Slots).Select(i => Get(i)).Where(x => x.Valid).Select(x => x.Target));
-            Quest q = slot % 2 == 0 ? Supply(banner, taken) : Hunt(taken);
-            if (!q.Valid) q = slot % 2 == 0 ? Hunt(taken) : Supply(banner, taken);
-            return q;
+            get { ZDOID id = Zdo.m_uid; return $"{K_Player}{id.UserID}_{id.ID}"; }
         }
 
-        private Quest Supply(SettlementBanner banner, HashSet<string> taken)
+        private List<Quest> Load(Player p)
         {
-            Settlement s = Settlement.For(banner.transform.position, SettlementBanner.Radius);
-            Dictionary<string, int> stock = s.Stock();
-            Dictionary<string, int> targets = s.Targets(out _);
-            var short_ = targets.Where(kv => !taken.Contains(kv.Key) && ItemShared(kv.Key) != null)
-                .Select(kv => new KeyValuePair<string, int>(kv.Key, kv.Value - (stock.TryGetValue(kv.Key, out int have) ? have : 0)))
-                .Where(kv => kv.Value > 0).OrderByDescending(kv => kv.Value).Take(3).ToList();
-            if (short_.Count > 0)
+            var list = new List<Quest>();
+            if (p.m_customData != null && p.m_customData.TryGetValue(Key, out string s))
+                foreach (string part in s.Split(';'))
+                {
+                    string[] f = part.Split('|');
+                    var q = new Quest();
+                    if (f.Length >= 4 && (f[0] == "h" || f[0] == "t"))
+                    {
+                        q.Kind = f[0] == "h" ? Kind.Hunt : Kind.Trophy;
+                        q.Target = f[1];
+                        int.TryParse(f[2], out q.Amount);
+                        int.TryParse(f[3], out q.Count);
+                    }
+                    else if (f.Length >= 2 && f[0] == "w")
+                        double.TryParse(f[1], NumberStyles.Float, CultureInfo.InvariantCulture, out q.At);
+                    else continue;
+                    list.Add(q);
+                }
+            while (list.Count > Slots) list.RemoveAt(list.Count - 1);
+            while (list.Count < Slots) list.Add(new Quest { Kind = Kind.Waiting, At = 0 });
+            return list;
+        }
+
+        private void Save(Player p, List<Quest> list)
+        {
+            p.m_customData[Key] = string.Join(";", list.Select(q =>
+                q.Kind == Kind.Waiting ? "w|" + q.At.ToString("R", CultureInfo.InvariantCulture)
+                : $"{(q.Kind == Kind.Hunt ? "h" : "t")}|{q.Target}|{q.Amount}|{q.Count}"));
+        }
+
+        /// <summary>The player's quests here, with any place whose wait is over given a new quest.</summary>
+        private List<Quest> Mine(Player p)
+        {
+            List<Quest> list = Load(p);
+            bool changed = !p.m_customData.ContainsKey(Key);
+            for (int i = 0; i < list.Count; i++)
             {
-                var pick = short_[UnityEngine.Random.Range(0, short_.Count)];
-                int amount = Mathf.Clamp(Mathf.CeilToInt(pick.Value / 5f) * 5, 5, 100);
-                return new Quest { Slay = false, Target = pick.Key, Amount = amount };
+                if (list[i].Live) continue;
+                if (list[i].Kind == Kind.Waiting && Now < list[i].At) continue;
+                Quest q = Pick(p, list);
+                if (q.Live) { list[i] = q; changed = true; }
             }
-            return FromHiring(false, taken);
+            if (changed) Save(p, list);
+            return list;
         }
 
-        private Quest Hunt(HashSet<string> taken) => FromHiring(true, taken);
+        // ---------- picking quests ----------
 
-        private Quest FromHiring(bool slay, HashSet<string> taken)
+        private Quest Pick(Player p, List<Quest> have)
         {
-            BiomeHire b = HiringConfig.Current.Tier(HiringConfig.TierAt(transform.position));
-            List<Errands.Errand> list = b.Quests.Select(Errands.ParseLine).Where(e => e.Valid && e.Slay == slay && !taken.Contains(e.Target)).ToList();
-            if (list.Count == 0) return new Quest();
-            Errands.Errand e2 = list[UnityEngine.Random.Range(0, list.Count)];
-            return new Quest { Slay = e2.Slay, Target = e2.Target, Amount = e2.Amount };
+            var taken = new HashSet<string>(have.Where(q => q.Live).Select(q => q.Target), StringComparer.OrdinalIgnoreCase);
+            var hunts = new List<KeyValuePair<string, int>>();
+            var trophies = new List<KeyValuePair<string, int>>();
+            int tier = HiringConfig.TierAt(transform.position);
+
+            IEnumerable<string> lines = DefaultHunts[Mathf.Clamp(tier, 0, DefaultHunts.Length - 1)].Split(',').Select(x => "slay " + x.Trim());
+            BiomeHire b = HiringConfig.Current.Tier(tier);
+            if (b != null) lines = lines.Concat(b.Quests);
+            foreach (string line in lines)
+            {
+                Errands.Errand e = Errands.ParseLine(line);
+                if (!e.Valid) continue;
+                if (e.Slay)
+                {
+                    if (Creatures(e.Target).Count == 0) continue;
+                    if (!taken.Contains(e.Target) && hunts.All(h => !h.Key.Equals(e.Target, StringComparison.OrdinalIgnoreCase)))
+                        hunts.Add(new KeyValuePair<string, int>(e.Target, e.Amount));
+                    string t = TrophyOf(e.Target);
+                    if (t != null && !taken.Contains(t) && trophies.All(x => x.Key != t))
+                        trophies.Add(new KeyValuePair<string, int>(t, Mathf.Clamp(Mathf.CeilToInt(e.Amount / 4f), 1, 3)));
+                }
+                else if (IsTrophy(e.Target) && !taken.Contains(e.Target) && trophies.All(x => x.Key != e.Target))
+                    trophies.Add(new KeyValuePair<string, int>(e.Target, Mathf.Clamp(e.Amount, 1, 3)));
+            }
+
+            bool trophy = trophies.Count > 0 && (hunts.Count == 0 || UnityEngine.Random.value < 0.5f);
+            if (trophy)
+            {
+                var t = trophies[UnityEngine.Random.Range(0, trophies.Count)];
+                return new Quest { Kind = Kind.Trophy, Target = t.Key, Amount = t.Value, Count = 0 };
+            }
+            if (hunts.Count == 0) return new Quest();
+            var h2 = hunts[UnityEngine.Random.Range(0, hunts.Count)];
+            return new Quest { Kind = Kind.Hunt, Target = h2.Key, Amount = h2.Value, Count = Errands.KillCount(p, h2.Key) };
+        }
+
+        private static readonly Dictionary<string, List<GameObject>> s_creatures = new Dictionary<string, List<GameObject>>(StringComparer.OrdinalIgnoreCase);
+        private static readonly Dictionary<string, string> s_trophy = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>The game's creatures whose name starts with prefix (the way kills are counted).</summary>
+        private static List<GameObject> Creatures(string prefix)
+        {
+            if (s_creatures.TryGetValue(prefix, out List<GameObject> got)) return got;
+            var list = new List<GameObject>();
+            if (ZNetScene.instance == null) return list;
+            foreach (GameObject go in ZNetScene.instance.m_prefabs)
+                if (go != null && go.name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) && go.GetComponent<Character>() != null)
+                    list.Add(go);
+            s_creatures[prefix] = list;
+            return list;
+        }
+
+        /// <summary>The trophy a creature drops (the creature named exactly first), or null.</summary>
+        private static string TrophyOf(string prefix)
+        {
+            if (s_trophy.TryGetValue(prefix, out string got)) return got;
+            string found = null;
+            foreach (GameObject go in Creatures(prefix).OrderBy(g => g.name.Equals(prefix, StringComparison.OrdinalIgnoreCase) ? 0 : 1))
+            {
+                CharacterDrop cd = go.GetComponent<CharacterDrop>();
+                if (cd == null) continue;
+                foreach (CharacterDrop.Drop d in cd.m_drops)
+                    if (d.m_prefab != null && IsTrophy(d.m_prefab.name)) { found = d.m_prefab.name; break; }
+                if (found != null) break;
+            }
+            s_trophy[prefix] = found;
+            return found;
         }
 
         private static ItemDrop.ItemData.SharedData ItemShared(string prefab)
@@ -191,21 +246,25 @@ namespace Villagers
             return d ? d.m_itemData.m_shared : null;
         }
 
-        // ---------- players ----------
+        private static bool IsTrophy(string prefab)
+        {
+            ItemDrop.ItemData.SharedData s = ItemShared(prefab);
+            return s != null && s.m_itemType == ItemDrop.ItemData.ItemType.Trophy;
+        }
+
+        // ---------- hover and E ----------
+
+        private static int Done(Quest q, Player p) =>
+            q.Kind == Kind.Hunt ? Mathf.Clamp(Errands.KillCount(p, q.Target) - q.Count, 0, q.Amount) : Mathf.Min(q.Count, q.Amount);
+
+        private static string Describe(Quest q) =>
+            q.Kind == Kind.Hunt ? $"Kill {q.Amount} {Errands.CreatureName(q.Target)}"
+            : $"Bring {q.Amount} {Errands.ItemName(q.Target)}";
 
         private int Picked(int count)
         {
             s_picked.TryGetValue(GetInstanceID(), out int i);
             return count <= 0 ? 0 : Mathf.Clamp(i, 0, count - 1);
-        }
-
-        private List<int> Live() => Enumerable.Range(0, Slots).Where(i => Get(i).Valid).ToList();
-
-        private int MyKills(Quest q, Player p)
-        {
-            int start = Zdo.GetInt($"{K_Start}{q.Id}_{p.GetPlayerID()}", 0) - 1;
-            if (start < 0) return -1;
-            return Mathf.Max(0, Errands.KillCount(p, q.Target) - start);
         }
 
         public string GetHoverText()
@@ -214,30 +273,29 @@ namespace Villagers
             if (!VillagerConfig.QuestBoardOn.Value) return "Quest board\n<color=#bbbbbb>Quest boards are off (QuestBoardOn)</color>";
             if (Banner == null) return "Quest board\n<color=#ffd966>Put it inside a settlement (near its banner) to get quests</color>";
             Player p = Player.m_localPlayer;
-            List<int> live = Live();
-            var sb = new System.Text.StringBuilder("Quest board");
-            if (live.Count == 0) sb.Append("\n<color=#bbbbbb>No quests right now; new ones come up every few minutes</color>");
+            if (p == null) return "Quest board";
+            List<Quest> all = Mine(p);
+            List<Quest> live = all.Where(q => q.Live).ToList();
+            var sb = new System.Text.StringBuilder("Quest board: your quests");
+            if (live.Count == 0)
+            {
+                double next = all.Where(q => q.Kind == Kind.Waiting).Select(q => q.At).DefaultIfEmpty(Now).Min();
+                int min = Mathf.Max(1, Mathf.CeilToInt((float)((next - Now) / 60.0)));
+                sb.Append($"\n<color=#bbbbbb>No quests for you right now; a new one in about {min} min</color>");
+                return Localization.instance.Localize(sb.ToString());
+            }
             int pick = Picked(live.Count);
             for (int k = 0; k < live.Count; k++)
             {
-                Quest q = Get(live[k]);
-                string line = char.ToUpper(Errands.Describe(q.AsErrand)[0]) + Errands.Describe(q.AsErrand).Substring(1);
-                if (!q.Slay) line += $" ({q.Have} of {q.Amount} brought)";
-                else if (p != null)
-                {
-                    int mine = MyKills(q, p);
-                    line += mine < 0 ? " (not taken on)" : $" (you: {Mathf.Min(mine, q.Amount)} of {q.Amount})";
-                }
+                Quest q = live[k];
+                string line = $"{Describe(q)} ({Done(q, p)} of {q.Amount})";
                 sb.Append(k == pick ? $"\n<color=yellow>> {line}</color>" : $"\n<color=#bbbbbb>  {line}</color>");
             }
-            if (live.Count > 0)
-            {
-                Quest q = Get(live[pick]);
-                string act = !q.Slay ? "Hand over what you carry" : (p != null && MyKills(q, p) >= q.Amount ? "Hand in the hunt" : p != null && MyKills(q, p) >= 0 ? "Check the hunt" : "Take on the hunt");
-                sb.Append($"\n[<color=yellow><b>$KEY_Use</b></color>] {act}");
-                if (live.Count > 1) sb.Append("\n[<color=yellow><b>$KEY_AltPlace + $KEY_Use</b></color>] Next quest");
-                sb.Append($"\n<color=#bbbbbb>Reward: {RewardText()}</color>");
-            }
+            Quest sel = live[pick];
+            string act = sel.Kind == Kind.Trophy ? "Hand over trophies" : Done(sel, p) >= sel.Amount ? "Hand in the hunt" : "Check the hunt";
+            sb.Append($"\n[<color=yellow><b>$KEY_Use</b></color>] {act}");
+            if (live.Count > 1) sb.Append("\n[<color=yellow><b>$KEY_AltPlace + $KEY_Use</b></color>] Next quest");
+            sb.Append($"\n<color=#bbbbbb>Reward: {RewardText()}</color>");
             return Localization.instance.Localize(sb.ToString());
         }
 
@@ -257,164 +315,77 @@ namespace Villagers
         public bool Interact(Humanoid user, bool hold, bool alt)
         {
             if (hold || !IsValid || !VillagerConfig.QuestBoardOn.Value || !(user is Player p) || p != Player.m_localPlayer) return false;
-            SettlementBanner banner = Banner;
-            if (banner == null) { p.Message(MessageHud.MessageType.Center, "Put the quest board inside a settlement"); return true; }
-            List<int> live = Live();
-            if (live.Count == 0) { p.Message(MessageHud.MessageType.Center, "No quests right now"); return true; }
+            if (Banner == null) { p.Message(MessageHud.MessageType.Center, "Put the quest board inside a settlement"); return true; }
+            List<Quest> all = Mine(p);
+            List<int> live = Enumerable.Range(0, all.Count).Where(i => all[i].Live).ToList();
+            if (live.Count == 0) { p.Message(MessageHud.MessageType.Center, "No quests for you right now"); return true; }
             int pick = Picked(live.Count);
             if (alt) { s_picked[GetInstanceID()] = (pick + 1) % live.Count; return true; }
             int slot = live[pick];
-            Quest q = Get(slot);
-            if (q.Slay) Hunt(p, slot, q, banner);
-            else Deliver(p, slot, q, banner);
+            Quest q = all[slot];
+
+            if (q.Kind == Kind.Trophy)
+            {
+                ItemDrop.ItemData.SharedData shared = ItemShared(q.Target);
+                if (shared == null) { all[slot] = Waiting(); Save(p, all); return true; }
+                Inventory inv = p.GetInventory();
+                List<ItemDrop.ItemData> mine = inv.GetAllItems().Where(it => !it.m_equipped && it.m_shared.m_name == shared.m_name).ToList();
+                int give = Mathf.Min(mine.Sum(it => it.m_stack), q.Amount - q.Count);
+                if (give <= 0) { p.Message(MessageHud.MessageType.Center, $"You have no {Localization.instance.Localize(shared.m_name)} to hand over"); return true; }
+                int left = give;
+                foreach (ItemDrop.ItemData it in mine) // handed-over trophies are destroyed, not stored
+                {
+                    if (left <= 0) break;
+                    int n = Mathf.Min(left, it.m_stack);
+                    inv.RemoveItem(it, n);
+                    left -= n;
+                }
+                q.Count += give;
+                if (q.Count < q.Amount)
+                {
+                    all[slot] = q;
+                    Save(p, all);
+                    p.Message(MessageHud.MessageType.Center, $"Handed over {give}: {q.Count} of {q.Amount}");
+                    return true;
+                }
+            }
+            else
+            {
+                int done = Done(q, p);
+                if (done < q.Amount) { p.Message(MessageHud.MessageType.Center, $"{done} of {q.Amount} so far"); return true; }
+            }
+
+            all[slot] = Waiting();
+            Save(p, all);
+            Finish(p, q);
             return true;
         }
 
-        // ---------- 0.60.1: players ask, the board's owner writes ----------
-        // Up to 0.60.0 each player took over the board to write their progress, so two players using it at the same time
-        // could overwrite each other (items taken, progress lost). Now a player's game does only its own part (moving the
-        // items into the chests, counting its kills, paying itself the coins) and asks the board's owner, by message, to
-        // record it. The owner checks the quest is still the same one (its id), writes it, and answers.
+        private static Quest Waiting() => new Quest { Kind = Kind.Waiting, At = Now + VillagerConfig.QuestRefreshMinutes.Value * 60.0 };
 
-        private const string RpcTake = "VLG_QB_Take", RpcGive = "VLG_QB_Give", RpcHunted = "VLG_QB_Hunted", RpcAnswer = "VLG_QB_Ans";
-
-        private void RegisterRpcs()
+        /// <summary>On the player's game: cheers up and teaches the workers, and pays the coins.</summary>
+        private void Finish(Player p, Quest q)
         {
-            m_nview.Register<int, int, int>(RpcTake, RPC_Take);
-            m_nview.Register<int, int, int>(RpcGive, RPC_Give);
-            m_nview.Register<int, int>(RpcHunted, RPC_Hunted);
-            m_nview.Register<string, bool>(RpcAnswer, RPC_Answer);
-        }
-
-        private void AskOwner(string rpc, params object[] args)
-        {
-            if (!m_nview.HasOwner()) m_nview.ClaimOwnership(); // nobody holds it yet: then it may as well be us
-            m_nview.InvokeRPC(rpc, args);
-        }
-
-        private bool Still(int slot, int id, out Quest q)
-        {
-            q = slot >= 0 && slot < Slots ? Get(slot) : new Quest();
-            return m_nview.IsOwner() && q.Valid && q.Id == id;
-        }
-
-        private void Answer(long to, string text, bool done) => m_nview.InvokeRPC(to, RpcAnswer, text, done);
-
-        /// <summary>On the owner: a player takes on a hunt; start is their kill count at that moment.</summary>
-        private void RPC_Take(long sender, int slot, int id, int start)
-        {
-            if (!Still(slot, id, out Quest q)) { Answer(sender, "That quest is gone", false); return; }
-            long player = PlayerIdOf(sender);
-            string key = $"{K_Start}{q.Id}_{player}";
-            if (Zdo.GetInt(key, 0) == 0) Zdo.Set(key, start + 1);
-            Answer(sender, $"Hunt taken on: {Errands.Describe(q.AsErrand)}", false);
-        }
-
-        /// <summary>On the owner: a player put n of the quest's item into the settlement's chests.</summary>
-        private void RPC_Give(long sender, int slot, int id, int n)
-        {
-            if (!Still(slot, id, out Quest q)) { Answer(sender, "Someone finished that quest first; what you handed over stays in the settlement's chests", false); return; }
-            q.Have = Mathf.Min(q.Amount, q.Have + Mathf.Max(0, n));
-            if (q.Have >= q.Amount) { Complete(sender, slot, q); return; }
-            Set(slot, q);
-            Answer(sender, $"Handed over {n}: {q.Have} of {q.Amount}", false);
-        }
-
-        /// <summary>On the owner: a player's game counted enough kills for a hunt they took on.</summary>
-        private void RPC_Hunted(long sender, int slot, int id)
-        {
-            if (!Still(slot, id, out Quest q)) { Answer(sender, "Someone finished that quest first", false); return; }
-            Complete(sender, slot, q);
-        }
-
-        /// <summary>On the player who acted: what the owner made of it. A finished quest is paid here, into their inventory.</summary>
-        private void RPC_Answer(long sender, string text, bool done)
-        {
-            Player p = Player.m_localPlayer;
-            if (p == null) return;
-            if (!done) { p.Message(MessageHud.MessageType.Center, text); return; }
-            int paid = PayCoins(p);
-            p.Message(MessageHud.MessageType.Center, $"Quest done: {text}{(paid > 0 ? $". {paid} coins" : "")}");
-            if (VLog.On) Plugin.Log.LogInfo($"Villagers: quest done at a board: {text}, {paid} coins paid");
-        }
-
-        /// <summary>The player id (as kills are kept) of the game that sent a message.</summary>
-        private static long PlayerIdOf(long sender)
-        {
-            if (Player.m_localPlayer != null && sender == ZNet.GetUID()) return Player.m_localPlayer.GetPlayerID();
-            foreach (Player pl in Player.GetAllPlayers())
-                if (pl.m_nview != null && pl.m_nview.GetZDO() != null && pl.m_nview.GetZDO().GetOwner() == sender) return pl.GetPlayerID();
-            return sender;
-        }
-
-        private void Hunt(Player p, int slot, Quest q, SettlementBanner banner)
-        {
-            int mine = MyKills(q, p);
-            if (mine < 0) { AskOwner(RpcTake, slot, q.Id, Errands.KillCount(p, q.Target)); return; }
-            if (mine < q.Amount) { p.Message(MessageHud.MessageType.Center, $"{mine} of {q.Amount} so far"); return; }
-            AskOwner(RpcHunted, slot, q.Id);
-        }
-
-        private void Deliver(Player p, int slot, Quest q, SettlementBanner banner)
-        {
-            ItemDrop.ItemData.SharedData shared = ItemShared(q.Target);
-            if (shared == null) { p.Message(MessageHud.MessageType.Center, "That quest asks for an item this world doesn't have"); return; }
-            Inventory inv = p.GetInventory();
-            // Only what isn't equipped counts, and only that is taken (the game's RemoveItem by name may take an equipped stack).
-            List<ItemDrop.ItemData> loose = inv.GetAllItems().Where(it => !it.m_equipped && it.m_shared.m_name == shared.m_name).ToList();
-            int give = Mathf.Min(loose.Sum(it => it.m_stack), q.Amount - q.Have);
-            if (give <= 0) { p.Message(MessageHud.MessageType.Center, $"You have no {Localization.instance.Localize(shared.m_name)} to hand over"); return; }
-
-            Settlement s = Settlement.For(banner.transform.position, SettlementBanner.Radius);
-            List<Container> chests = s.ChestsIn(RoleSign.Role.Storehouse);
-            chests.AddRange(s.Chests().Where(c => !chests.Contains(c)));
-            int put = 0;
-            foreach (Container c in chests)
-            {
-                if (put >= give) break;
-                put += ChestUtil.Put(c, q.Target, give - put); // 0.60.1: counts what really went in
-            }
-            if (put <= 0) { p.Message(MessageHud.MessageType.Center, "The settlement's chests are full"); return; }
-            int left = put;
-            foreach (ItemDrop.ItemData it in loose)
-            {
-                if (left <= 0) break;
-                int n = Mathf.Min(left, it.m_stack);
-                inv.RemoveItem(it, n);
-                left -= n;
-            }
-            AskOwner(RpcGive, slot, q.Id, put);
-        }
-
-        /// <summary>On the owner: closes the quest, cheers up and teaches the workers, and tells the player to collect.</summary>
-        private void Complete(long sender, int slot, Quest q)
-        {
-            Clear(slot);
-            Zdo.Set(K_Done, Zdo.GetInt(K_Done, 0) + 1);
-            SettlementBanner b = Banner;
-            Vector3 home = b != null ? b.transform.position : transform.position;
+            SettlementBanner banner = Banner;
+            Vector3 home = banner != null ? banner.transform.position : transform.position;
             foreach (Villager v in Requests.Around(home, SettlementBanner.Radius).Where(v => v.CurrentMode == Villager.Mode.Work))
             {
                 if (VillagerConfig.QuestHappiness.Value > 0f) v.m_nview.InvokeRPC(Needs.CheerRpc, VillagerConfig.QuestHappiness.Value);
                 if (VillagerConfig.QuestXp.Value > 0f) v.m_nview.InvokeRPC(Leveling.XpRpc, Mathf.Min(10f, VillagerConfig.QuestXp.Value));
             }
-            Answer(sender, Errands.Describe(q.AsErrand), true);
-        }
-
-        /// <summary>On the player's own game: the reward coins, from the settlement's chests (the Market's first).</summary>
-        private int PayCoins(Player p)
-        {
-            int coins = VillagerConfig.QuestCoins.Value;
-            SettlementBanner banner = Banner;
-            if (coins <= 0 || banner == null) return 0;
             int paid = 0;
-            Settlement s = Settlement.For(banner.transform.position, SettlementBanner.Radius);
-            foreach (Container c in s.ChestsIn(RoleSign.Role.Market).Concat(s.Chests()).Distinct())
+            int coins = VillagerConfig.QuestCoins.Value;
+            if (coins > 0 && banner != null)
             {
-                if (paid >= coins) break;
-                paid += ChestUtil.Take(c, p.GetInventory(), it => it.m_shared.m_name == "$item_coins", coins - paid);
+                Settlement s = Settlement.For(home, SettlementBanner.Radius);
+                foreach (Container c in s.ChestsIn(RoleSign.Role.Market).Concat(s.Chests()).Distinct())
+                {
+                    if (paid >= coins) break;
+                    paid += ChestUtil.Take(c, p.GetInventory(), it => it.m_shared.m_name == "$item_coins", coins - paid);
+                }
             }
-            return paid;
+            p.Message(MessageHud.MessageType.Center, $"Quest done: {Describe(q)}{(paid > 0 ? $". {paid} coins" : "")}");
+            if (VLog.On) Plugin.Log.LogInfo($"Villagers: quest done at a board: {Describe(q)}, {paid} coins paid");
         }
     }
 }
