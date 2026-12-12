@@ -135,11 +135,16 @@ namespace Villagers
                 Vector2 at = ToMap(m.transform.position);
                 Color col = KindColor(m.m_kind);
                 bool sel = m.Id == m_zoneSel;
-                Image area = Dot(map, Round(false), new Color(col.r, col.g, col.b, m.Paused ? 0.10f : sel ? 0.45f : 0.28f), at, Mathf.Max(10f, m.Radius * 2f * m_zoneScale));
-                area.raycastTarget = false;
-                if (sel) Dot(map, Round(true), Color.white, at, Mathf.Max(12f, m.Radius * 2f * m_zoneScale) + 4f).raycastTarget = false;
+                float alpha = m.Paused ? 0.10f : sel ? 0.45f : 0.28f;
+                if (m.m_fenced) FencedArea(map, m, new Color(col.r, col.g, col.b, sel ? alpha + 0.2f : alpha + 0.1f)); // 0.61.0: its real shape
+                else
+                {
+                    Image area = Dot(map, Round(false), new Color(col.r, col.g, col.b, alpha), at, Mathf.Max(10f, m.Radius * 2f * m_zoneScale));
+                    area.raycastTarget = false;
+                    if (sel) Dot(map, Round(true), Color.white, at, Mathf.Max(12f, m.Radius * 2f * m_zoneScale) + 4f).raycastTarget = false;
+                }
                 AreaMarker mk = m;
-                Button pick = UiKit.Btn(map, KindName(m.m_kind).Substring(0, 2) + (m.Paused ? " -" : ""), 0f, 0f, 34f, 24f, () =>
+                Button pick = UiKit.Btn(map, (m.m_fenced ? "Ga" : KindName(m.m_kind).Substring(0, 2)) + (m.Paused ? " -" : ""), 0f, 0f, 34f, 24f, () =>
                 {
                     m_zoneSel = m_zoneSel == mk.Id ? ZDOID.None : mk.Id;
                     m_zoneMoving = false;
@@ -215,6 +220,15 @@ namespace Villagers
                 AreaMarker m = ZoneSelected();
                 if (m == null) { info.text = "That marker is gone."; return; }
                 float d = Flat(m.transform.position - Center);
+                if (m.m_fenced) // 0.61.0
+                {
+                    FenceField f = m.m_field;
+                    info.text = "<b>Field gate</b>\n" +
+                                (f == null || !f.Closed ? UiKit.Col(UiKit.HexRed, "No field: " + (f != null ? f.Why : "checking")) : $"{f.Area:0} m² fenced in") + "\n" +
+                                $"{d:0} m from the stone\n" +
+                                (m.Paused ? UiKit.Col(UiKit.HexRed, "Paused: workers leave it alone") : UiKit.Col(UiKit.HexGreen, "In use"));
+                    return;
+                }
                 info.text = $"<b>{KindName(m.m_kind)} marker</b>\n" +
                             $"{m.Radius:0} m across {(m.HasOwnRadius ? "(set here)" : "(the config's size)")}\n" +
                             $"{d:0} m from the stone\n" +
@@ -222,6 +236,14 @@ namespace Villagers
                             (m_zoneMoving ? "\n" + UiKit.Col(UiKit.HexYellow, "Click the map where it should go") : "");
             });
             float y = 300f, bw = (rw - 32f - 8f) / 2f;
+            if (selm.m_fenced) // 0.61.0: a gate's field is its fence: it can only be paused
+            {
+                UiKit.Btn(b, selm.Paused ? "Resume" : "Pause", rx + 16f, y, bw, 40f, () => ZoneChange(m => m.SetPaused(!m.Paused)));
+                UiKit.Btn(b, "Drop pick", rx + 24f + bw, y, bw, 40f, () => { m_zoneSel = ZDOID.None; m_zoneMoving = false; Rebuild(); });
+                Text note = UiKit.Label(b, "To change the field, move its fence: the gate finds the new field within a few seconds.", rx + 16f, y + 52f, rw - 32f, 80f, UiKit.SizeSmall);
+                note.color = UiKit.Dim;
+                return;
+            }
             UiKit.Btn(b, m_zoneMoving ? "Cancel move" : "Move", rx + 16f, y, bw, 40f, () => { m_zoneMoving = !m_zoneMoving; Rebuild(); });
             UiKit.Btn(b, selm.Paused ? "Resume" : "Pause", rx + 24f + bw, y, bw, 40f, () => ZoneChange(m => m.SetPaused(!m.Paused)));
             UiKit.Btn(b, "Bigger", rx + 16f, y + 48f, bw, 40f, () => ZoneChange(m => m.SetRadius(m.Radius + 2f)));
@@ -256,6 +278,23 @@ namespace Villagers
                 img.color = new Color(1f, 1f, 1f, 0.9f);
             }
             catch (System.Exception e) { VLog.Once("zones-worldmap", "Couldn't put the world map under the zones map: " + e.Message); }
+        }
+
+        /// <summary>0.61.0: a field gate's fenced field, drawn square by square.</summary>
+        private void FencedArea(Transform map, AreaMarker m, Color c)
+        {
+            FenceField f = m.m_field;
+            if (f == null) return;
+            Texture2D tex = f.Picture(out Rect world);
+            if (tex == null) return;
+            var go = new GameObject("fenced field", typeof(RectTransform));
+            go.transform.SetParent(map, false);
+            RawImage img = go.AddComponent<RawImage>();
+            img.texture = tex;
+            img.color = c;
+            img.raycastTarget = false;
+            Vector2 at = ToMap(new Vector3(world.center.x, 0f, world.center.y));
+            UiKit.PlaceCentered(go, at.x, at.y, world.width * m_zoneScale, world.height * m_zoneScale);
         }
 
         private static Image Dot(Transform parent, Sprite s, Color c, Vector2 at, float size)

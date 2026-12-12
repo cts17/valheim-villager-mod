@@ -11,6 +11,8 @@ namespace Villagers
     /// A marker post you build inside a settlement to give a job an area:
     /// a field marker for the farmer to plant crops, a forest marker for the woodcutter to cut and replant trees.
     /// Use a seed on it to choose what grows there; press E to let the worker choose by what's in the chests.
+    /// 0.61.0: the field gate is a field marker too (m_fenced): the game's wooden gate, whose field is the ground fenced in
+    /// on one side of it (FenceField) instead of a circle. It opens like any gate; Shift+E lets the farmer choose the crop.
     /// </summary>
     public class AreaMarker : MonoBehaviour, Hoverable, Interactable
     {
@@ -21,6 +23,7 @@ namespace Villagers
         public const string FishingPrefab = "VLG_FishingMarker";
         public const string HuntingPrefab = "VLG_HuntingMarker";
         public const string MiningPrefab = "VLG_MiningMarker";
+        public const string GatePrefab = "VLG_FieldGate"; // 0.61.0
         private static readonly int K_Seed = "vlg_seed".GetStableHashCode();
         private static readonly int K_Radius = "vlg_radius".GetStableHashCode(); // 0.57.0: this marker's own size, 0 = the config's
         private static readonly int K_Paused = "vlg_paused".GetStableHashCode(); // 0.57.0: workers leave it alone
@@ -29,6 +32,9 @@ namespace Villagers
 
         public Kind m_kind;
         public CircleProjector m_ring;
+        public bool m_fenced;           // 0.61.0: a field gate
+        public float m_gateHalf = 1f;   // 0.61.0: half the gate's width, measured when it's made
+        internal FenceField m_field;
         private ZNetView m_nview;
         private bool m_ghost;
 
@@ -36,6 +42,7 @@ namespace Villagers
         {
             get
             {
+                if (m_fenced) return m_field != null ? m_field.Reach : 2f; // 0.61.0: reaches the far side of the field
                 if (IsValid) { float own = m_nview.GetZDO().GetFloat(K_Radius, 0f); if (own > 0f) return own; } // 0.57.0
                 switch (m_kind)
                 {
@@ -83,7 +90,7 @@ namespace Villagers
         /// <summary>0 goes back to the config's size for this kind.</summary>
         public void SetRadius(float r)
         {
-            if (!IsValid) return;
+            if (!IsValid || m_fenced) return; // a field gate's field is its fence
             Own();
             m_nview.GetZDO().Set(K_Radius, r <= 0f ? 0f : Mathf.Clamp(r, 2f, 40f));
             if (m_ring != null) m_ring.m_radius = Radius;
@@ -92,7 +99,7 @@ namespace Villagers
         /// <summary>Moves the post (on the ground there) for everyone: the save data first, then this game's copy.</summary>
         public void MoveTo(Vector3 pos)
         {
-            if (!IsValid) return;
+            if (!IsValid || m_fenced) return; // a gate stays in its fence
             Own();
             if (ZoneSystem.instance != null && ZoneSystem.instance.GetGroundHeight(pos, out float h)) pos.y = h;
             else pos.y = transform.position.y;
@@ -130,6 +137,30 @@ namespace Villagers
                 "Marks hunting grounds near your settlement. Hunters only hunt animals inside hunting markers when there are any.");
             Register(MiningPrefab, Kind.Mining, "Mining marker",
                 "Marks rocks or ore to mine, inside your settlement or a little past its edge. Miners only mine inside mining markers when there are any.");
+            RegisterGate(); // 0.61.0
+        }
+
+        /// <summary>0.61.0: the field gate, the game's wooden gate with a field marker on it.</summary>
+        private static void RegisterGate()
+        {
+            if (PrefabManager.Cache.GetPrefab<GameObject>("wood_gate") == null) { Plugin.Log.LogWarning("Villagers: no wood_gate in this game, so no field gate"); return; }
+            GameObject go = PrefabManager.Instance.CreateClonedPrefab(GatePrefab, "wood_gate");
+            AreaMarker marker = go.AddComponent<AreaMarker>();
+            marker.m_kind = Kind.Field;
+            marker.m_fenced = true;
+            if (PieceKit.MeshBounds(go.transform, go, out Bounds b)) marker.m_gateHalf = Mathf.Max(0.5f, b.extents.x);
+            var config = new PieceConfig
+            {
+                Name = "Field gate",
+                Description = "A gate for a fenced field inside your settlement. Farmers plant and harvest the ground fenced in behind it, " +
+                              "whatever its shape. Use a seed on it to choose the crop.",
+                PieceTable = "Hammer",
+                Category = "Misc",
+                CraftingStation = CraftingStations.Workbench,
+                Requirements = new[] { new RequirementConfig { Item = "Wood", Amount = 4, Recover = true } }
+            };
+            PieceManager.Instance.AddPiece(new CustomPiece(go, false, config));
+            Plugin.Log.LogInfo($"Villagers: field gate registered ({2f * marker.m_gateHalf:0.0} m wide)");
         }
 
         private static void Register(string prefabName, Kind kind, string name, string description)
@@ -176,13 +207,15 @@ namespace Villagers
                 m_ring.gameObject.SetActive(m_ghost);
             }
             if (!m_ghost) All.Add(this);
+            if (m_fenced && !m_ghost) m_field = new FenceField(this); // 0.61.0
         }
 
         private void OnDestroy() => All.Remove(this);
 
         private void Update()
         {
-            if (!m_ghost) FollowSavedPlace(); // 0.57.0
+            if (m_field != null) m_field.Tick(); // 0.61.0: the fence changed: find the field again
+            else if (!m_ghost) FollowSavedPlace(); // 0.57.0
             if (m_ghost || m_ring == null) return;
             Player p = Player.m_localPlayer;
             GameObject hover = p ? p.GetHoverObject() : null;
@@ -200,11 +233,13 @@ namespace Villagers
         public static List<AreaMarker> In(Kind kind, Vector3 center, float radius)
         {
             return All.Where(m => m && m.IsValid && m.m_kind == kind && !m.Paused // 0.57.0: paused areas don't count
+                && (!m.m_fenced || (m.m_field != null && m.m_field.Closed)) // 0.61.0: a gate counts once its field is fenced in
                 && Vector3.Distance(m.transform.position, center) <= radius).ToList();
         }
 
         public bool Covers(Vector3 pos)
         {
+            if (m_fenced) return m_field != null && m_field.Contains(pos); // 0.61.0
             Vector3 d = pos - transform.position;
             d.y = 0f;
             return d.magnitude <= Radius;
@@ -216,7 +251,7 @@ namespace Villagers
         {
             switch (m_kind)
             {
-                case Kind.Field: return "Field marker";
+                case Kind.Field: return m_fenced ? "Field gate" : "Field marker";
                 case Kind.Forest: return "Forest marker";
                 case Kind.Fishing: return "Fishing marker";
                 case Kind.Hunting: return "Hunting marker";
@@ -241,11 +276,27 @@ namespace Villagers
             string seed = Seed;
             PlantInfo info = seed.Length > 0 ? PlantTable.BySeed(seed) : null;
             string what = info != null ? info.Label : (m_kind == Kind.Field ? "any crop there are seeds for" : "any tree there are seeds for");
+            if (m_fenced) return GateHoverText(what, seed.Length > 0);
             string text = $"{GetHoverName()} ({Radius:0} m)\nPlants: {what}";
             if (SettlementBanner.FindCovering(transform.position) == null)
                 text += "\n<color=orange>Not inside a settlement, so nobody works here</color>";
             text += "\nUse a seed on it to choose what grows here";
             if (seed.Length > 0) text += "\n[<color=yellow><b>$KEY_Use</b></color>] Let the worker choose";
+            return Localization.instance.Localize(text);
+        }
+
+        /// <summary>0.61.0: the gate's part of its hover text (the game's own "open" line follows it).</summary>
+        private string GateHoverText(string what, bool chosen)
+        {
+            string text = "Field gate";
+            if (m_field == null || m_field.Working && !m_field.Closed) text += "\n<color=#bbbbbb>Checking the fence...</color>";
+            else if (!m_field.Closed) text += $"\n<color=orange>No field: {m_field.Why}</color>";
+            else text += $"\nField: {m_field.Area:0} m² fenced in\nPlants: {what}";
+            if (Paused) text += "\n<color=orange>Paused from the settlement panel</color>";
+            if (SettlementBanner.FindCovering(transform.position) == null)
+                text += "\n<color=orange>Not inside a settlement, so nobody works here</color>";
+            text += "\nUse a seed on it to choose what grows here";
+            if (chosen) text += "\n[<color=yellow><b>$KEY_AltPlace + $KEY_Use</b></color>] Let the farmer choose";
             return Localization.instance.Localize(text);
         }
 

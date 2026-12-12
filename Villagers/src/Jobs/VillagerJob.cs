@@ -576,8 +576,9 @@ namespace Villagers
                 {
                     for (float z = -r; z <= r; z += step)
                     {
-                        if (x * x + z * z > r * r || x * x + z * z < 1.5f * 1.5f) continue; // inside the ring, clear of the post
+                        if (x * x + z * z > r * r || x * x + z * z < 1.5f * 1.5f) continue; // inside the ring, clear of the post (or the gate)
                         Vector3 pos = new Vector3(c.x + x, c.y, c.z + z);
+                        if (marker.m_fenced && !FencedSpot(marker, pos)) continue; // 0.61.0: inside the fence, off its edge
                         if (IsBad(pos) || !PlantTable.Ground(ref pos)) continue;
                         if (!PlantTable.HasRoom(pos, info)) continue;
                         return new Spot { Marker = marker, Info = info, Pos = pos };
@@ -585,6 +586,15 @@ namespace Villagers
                 }
             }
             return null;
+        }
+
+        /// <summary>0.61.0: a spot in a field gate's field with fenced-in ground all round it (half a metre), so crops
+        /// don't go right up against the fence.</summary>
+        private static bool FencedSpot(AreaMarker marker, Vector3 pos)
+        {
+            const float m = FenceField.Cell;
+            return marker.Covers(pos) && marker.Covers(pos + new Vector3(m, 0f, 0f)) && marker.Covers(pos - new Vector3(m, 0f, 0f))
+                && marker.Covers(pos + new Vector3(0f, 0f, m)) && marker.Covers(pos - new Vector3(0f, 0f, m));
         }
 
         /// <summary>The marker's chosen seed, or else the fitting seed there's most of in the pack and chests.</summary>

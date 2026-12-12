@@ -1,0 +1,244 @@
+using System.Collections;
+using System.Collections.Generic;
+using HarmonyLib;
+using UnityEngine;
+
+namespace Villagers
+{
+    /// <summary>
+    /// 0.61.0: the field a field gate opens onto: the ground fenced in on one side of the gate.
+    ///
+    /// The ground is checked in half-metre squares, spreading out from just in front of and just behind the gate, until it
+    /// meets a building piece (fence, stakes, wall... anything you built, except crops). A side that runs out past
+    /// FieldGateMaxSize from the gate isn't closed. The closed side is the field (the smaller one, if both are). The gate's
+    /// own doorway always counts as fence, open or shut. Worked out a little each frame when the gate loads, and again
+    /// when the pieces around it change; every game works it out for itself, from what it has loaded.
+    /// </summary>
+    internal class FenceField
+    {
+        public const float Cell = 0.5f;
+        private const int PerFrame = 500;
+
+        private readonly AreaMarker m_gate;
+        private HashSet<long> m_cells = new HashSet<long>();
+        public bool Closed { get; private set; }
+        public bool Working { get; private set; }
+        public string Why { get; private set; } = "checking the fence";
+        public float Reach { get; private set; } = 2f;
+        public int MinX, MaxX, MinZ, MaxZ;
+        public int Version { get; private set; }
+        private float m_next;
+        private int m_sig = int.MinValue;
+        private static readonly Collider[] s_hits = new Collider[32];
+        private static int s_mask = -1;
+
+        public FenceField(AreaMarker gate) { m_gate = gate; }
+
+        public int Count => m_cells.Count;
+        public float Area => m_cells.Count * Cell * Cell;
+
+        private static float MaxSize => Mathf.Clamp(VillagerConfig.FieldGateMaxSize.Value, 6f, 100f);
+        private static int Grid(float v) => Mathf.FloorToInt(v / Cell);
+        private static long Key(int x, int z) => ((long)x << 32) ^ (uint)z;
+        public static Vector3 CellCentre(int x, int z) => new Vector3((x + 0.5f) * Cell, 0f, (z + 0.5f) * Cell);
+
+        public bool Contains(Vector3 p) => Closed && m_cells.Contains(Key(Grid(p.x), Grid(p.z)));
+        public bool Has(int x, int z) => m_cells.Contains(Key(x, z));
+
+        /// <summary>Every frame from the gate: checks again when the pieces around it change (every 5 s).</summary>
+        public void Tick()
+        {
+            if (Working || Time.time < m_next) return;
+            m_next = Time.time + 5f;
+            int sig = Signature();
+            if (sig == m_sig) return;
+            m_sig = sig;
+            m_gate.StartCoroutine(Compute());
+        }
+
+        /// <summary>The building pieces near the gate (not crops), and where they stand, rolled into one number.</summary>
+        private int Signature()
+        {
+            var pieces = new List<Piece>();
+            Piece.GetAllPiecesInRadius(m_gate.transform.position, MaxSize + 2f, pieces);
+            unchecked
+            {
+                int h = 17;
+                foreach (Piece p in pieces)
+                {
+                    if (!p || Ignored(p)) continue;
+                    Vector3 v = p.transform.position;
+                    h += (Mathf.RoundToInt(v.x * 4f) * 73856093) ^ (Mathf.RoundToInt(v.z * 4f) * 19349663) ^ Mathf.RoundToInt(v.y * 4f);
+                }
+                return h;
+            }
+        }
+
+        private static bool Ignored(Piece p) => p.GetComponent<Plant>() != null || p.GetComponent<Pickable>() != null;
+
+        private IEnumerator Compute()
+        {
+            Working = true;
+            Transform g = m_gate.transform;
+            Vector3 at = g.position;
+            Vector3 f = g.forward; f.y = 0f;
+            if (f.sqrMagnitude < 0.01f) f = Vector3.forward;
+            f.Normalize();
+
+            var sides = new List<HashSet<long>>();
+            bool tooBig = false;
+            for (int side = -1; side <= 1; side += 2)
+            {
+                var result = new Box<HashSet<long>>();
+                IEnumerator fill = Fill(at + f * (side * 1.0f), result);
+                while (fill.MoveNext()) yield return null;
+                if (m_gate == null) yield break;
+                if (result.Value != null) sides.Add(result.Value);
+                else if (result.TooBig) tooBig = true;
+            }
+
+            HashSet<long> pick = null;
+            foreach (HashSet<long> s in sides)
+                if (pick == null || s.Count < pick.Count) pick = s;
+            m_cells = pick ?? new HashSet<long>();
+            Closed = pick != null && pick.Count >= 4;
+            Why = Closed ? "" : tooBig || sides.Count == 0
+                ? $"the fence isn't closed on either side of the gate (or the field is over {MaxSize:0} m across)"
+                : "the fenced-in ground is too small to plant";
+            Reach = 2f;
+            MinX = MinZ = int.MaxValue; MaxX = MaxZ = int.MinValue;
+            foreach (long k in m_cells)
+            {
+                int x = (int)(k >> 32), z = (int)(uint)(k & 0xffffffffL);
+                MinX = Mathf.Min(MinX, x); MaxX = Mathf.Max(MaxX, x);
+                MinZ = Mathf.Min(MinZ, z); MaxZ = Mathf.Max(MaxZ, z);
+                Vector3 c = CellCentre(x, z);
+                Reach = Mathf.Max(Reach, new Vector2(c.x - at.x, c.z - at.z).magnitude + Cell);
+            }
+            Version++;
+            Working = false;
+            if (VLog.On) Plugin.Log.LogInfo($"[Villagers] field gate at {at:F0}: {(Closed ? $"{Area:0} m² fenced in" : Why)}");
+        }
+
+        private class Box<T> { public T Value; public bool TooBig; }
+
+        /// <summary>Spreads out from start until fenced in (Value is the ground) or past the size limit (TooBig).</summary>
+        private IEnumerator Fill(Vector3 start, Box<HashSet<long>> result)
+        {
+            float max = MaxSize;
+            int limit = Mathf.CeilToInt(max / Cell);
+            int gx = Grid(m_gate.transform.position.x), gz = Grid(m_gate.transform.position.z);
+            int maxCells = limit * limit;
+            var seen = new HashSet<long>();
+            var open = new Queue<long>();
+            int sx = Grid(start.x), sz = Grid(start.z);
+            if (Blocked(sx, sz)) yield break;
+            seen.Add(Key(sx, sz));
+            open.Enqueue(Key(sx, sz));
+            int done = 0;
+            while (open.Count > 0)
+            {
+                long k = open.Dequeue();
+                int x = (int)(k >> 32), z = (int)(uint)(k & 0xffffffffL);
+                for (int d = 0; d < 4; d++)
+                {
+                    int nx = x + (d == 0 ? 1 : d == 1 ? -1 : 0), nz = z + (d == 2 ? 1 : d == 3 ? -1 : 0);
+                    long nk = Key(nx, nz);
+                    if (seen.Contains(nk)) continue;
+                    if (Mathf.Abs(nx - gx) > limit || Mathf.Abs(nz - gz) > limit || seen.Count > maxCells) { result.TooBig = true; yield break; }
+                    if (Blocked(nx, nz)) continue;
+                    seen.Add(nk);
+                    open.Enqueue(nk);
+                }
+                if (++done % PerFrame == 0) yield return null;
+            }
+            result.Value = seen;
+        }
+
+        /// <summary>A building piece stands on this square (or it's the gate's own doorway).</summary>
+        private bool Blocked(int x, int z)
+        {
+            Vector3 c = CellCentre(x, z);
+            Transform g = m_gate.transform;
+            Vector3 local = g.InverseTransformPoint(new Vector3(c.x, g.position.y, c.z));
+            if (Mathf.Abs(local.x) <= m_gate.m_gateHalf + 0.1f && Mathf.Abs(local.z) <= 0.4f) return true;
+
+            float y = g.position.y;
+            if (ZoneSystem.instance != null && ZoneSystem.instance.GetGroundHeight(c, out float h)) y = h;
+            if (s_mask == -1) s_mask = LayerMask.GetMask("piece", "piece_nonsolid", "static_solid", "Default_small");
+            int n = Physics.OverlapBoxNonAlloc(new Vector3(c.x, y + 0.75f, c.z), new Vector3(Cell * 0.6f, 0.55f, Cell * 0.6f), s_hits,
+                Quaternion.identity, s_mask, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < n; i++)
+            {
+                Collider col = s_hits[i];
+                if (col == null || col.transform.IsChildOf(g)) continue;
+                Piece p = col.GetComponentInParent<Piece>();
+                if (p == null || Ignored(p)) continue;
+                return true;
+            }
+            return false;
+        }
+
+        // ---------- the Zones map ----------
+
+        private Texture2D m_tex;
+        private int m_texVersion = -1;
+
+        /// <summary>The field as a picture, one pixel a square (white, to tint), and the world rectangle it covers.</summary>
+        public Texture2D Picture(out Rect world)
+        {
+            world = new Rect(MinX * Cell, MinZ * Cell, (MaxX - MinX + 1) * Cell, (MaxZ - MinZ + 1) * Cell);
+            if (!Closed) return null;
+            if (m_tex != null && m_texVersion == Version) return m_tex;
+            int w = MaxX - MinX + 1, h = MaxZ - MinZ + 1;
+            if (m_tex != null) Object.Destroy(m_tex);
+            m_tex = new Texture2D(w, h, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
+            var px = new Color32[w * h];
+            for (int z = 0; z < h; z++)
+                for (int x = 0; x < w; x++)
+                    px[z * w + x] = Has(MinX + x, MinZ + z) ? new Color32(255, 255, 255, 255) : new Color32(0, 0, 0, 0);
+            m_tex.SetPixels32(px);
+            m_tex.Apply();
+            m_texVersion = Version;
+            return m_tex;
+        }
+    }
+
+    // ---------- the gate is the game's gate: its hover, Shift+E and using a seed on it go to the field ----------
+
+    [HarmonyPatch(typeof(Door), nameof(Door.GetHoverText))]
+    internal static class FieldGateHoverPatch
+    {
+        private static void Postfix(Door __instance, ref string __result)
+        {
+            AreaMarker m = __instance.GetComponent<AreaMarker>();
+            if (m != null && m.m_fenced) __result = m.GetHoverText() + "\n" + __result;
+        }
+    }
+
+    [HarmonyPatch(typeof(Door), nameof(Door.Interact))]
+    internal static class FieldGateInteractPatch
+    {
+        // Arguments by position, so a renamed parameter can't break the patch: user, hold, alt.
+        private static bool Prefix(Door __instance, Humanoid __0, bool __1, bool __2, ref bool __result)
+        {
+            if (!__2) return true;
+            AreaMarker m = __instance.GetComponent<AreaMarker>();
+            if (m == null || !m.m_fenced) return true;
+            __result = __1 || m.Interact(__0, false, true);
+            return false;
+        }
+    }
+
+    [HarmonyPatch(typeof(Door), nameof(Door.UseItem))]
+    internal static class FieldGateUseItemPatch
+    {
+        private static bool Prefix(Door __instance, Humanoid __0, ItemDrop.ItemData __1, ref bool __result)
+        {
+            AreaMarker m = __instance.GetComponent<AreaMarker>();
+            if (m == null || !m.m_fenced) return true;
+            __result = m.UseItem(__0, __1);
+            return false;
+        }
+    }
+}

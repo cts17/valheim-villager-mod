@@ -58,6 +58,7 @@ namespace Villagers
         public static readonly TraderValue<float> MarketRecoveryDays = new TraderValue<float>(c => c.RecoveryDays); // 0.18.0: villagers.traders.yaml
         public static ConfigEntry<int> FarmerSeedFetch;
         public static ConfigEntry<float> FieldRadius;
+        public static ConfigEntry<float> FieldGateMaxSize; // 0.61.0
         public static ConfigEntry<float> ForestRadius;
         public static ConfigEntry<float> FishMarkerRadius, HuntMarkerRadius, MineMarkerRadius, MineMarkerReach; // 0.25.0
         public static ConfigEntry<bool> RepairerFixesChests;
@@ -362,6 +363,8 @@ namespace Villagers
             AvoidLava = Admin(cfg, "4 - Settlement", "AvoidLava", true, "0.53.0: villagers keep their routes and goals off Ashlands lava, and walk off it if they end up on it.");
 
             FieldRadius = Admin(cfg, "6 - Jobs v2", "FieldRadius", 6f, "Size of the area a field marker gives your farmer to plant.");
+            FieldGateMaxSize = Admin(cfg, "6 - Jobs v2", "FieldGateMaxSize", 40f,
+                "0.61.0: how far (metres) a field gate's fenced field may reach from the gate. Ground that runs on further isn't fenced in, so it's no field (6 to 100).");
             ForestRadius = Admin(cfg, "6 - Jobs v2", "ForestRadius", 10f, "Size of the area a forest marker gives your woodcutter to cut and replant.");
             FishMarkerRadius = Admin(cfg, "6 - Jobs v2", "FishMarkerRadius", 15f,
                 "0.25.0: how far from a fishing marker a fisher looks for a place on the shore to fish from. Markers count within FishRange of the stone.");

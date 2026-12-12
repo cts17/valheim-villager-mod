@@ -3,7 +3,7 @@
 Hire wandering Vikings, take them adventuring with you, or settle them down to chop, mine, farm, cook, smith and
 trade in a village of your own.
 
-Version **0.60.9**, a test build. It works in single player and multiplayer, but much of it hasn't been played much
+Version **0.61.0**, a test build. It works in single player and multiplayer, but much of it hasn't been played much
 yet, so expect rough edges and please report them (see [Reporting problems](#reporting-problems)).
 
 ---
@@ -225,6 +225,14 @@ Without any signs, villagers simply use every chest in the settlement.
 Markers (Hammer → Misc) keep a job inside an area: **Field**, **Forest**, **Fishing**, **Hunting** and **Mining**.
 Without a marker, the job works anywhere in range. The settlement panel's **Zones** tab shows them all on the world map,
 with your villagers on it (each with their job's icon), where you can move, resize or pause each marker.
+
+**Field gate.** For a proper farm, fence in a patch of ground and put a **Field gate** (Hammer → Misc, 4 wood, near a
+workbench) in the fence. Farmers plant and harvest the ground fenced in behind it, whatever its shape, keeping half a
+metre clear of the fence. Anything you've built counts as fence: fences, stakes, walls, the side of a house. The gate
+opens like any gate. Use a seed on it to choose the crop, or **Shift+E** to let the farmer choose. Its hover text says
+how big the field is, or why there isn't one (usually a gap in the fence). Change the fence and the gate finds the new
+field within a few seconds. A field can reach up to `FieldGateMaxSize` (40 m) from its gate. Field markers still work
+for quick round plots.
 
 ### Daily life
 
