@@ -3,7 +3,7 @@
 Hire wandering Vikings, take them adventuring with you, or settle them down to chop, mine, farm, cook, smith and
 trade in a village of your own.
 
-Version **0.61.2**, a test build. It works in single player and multiplayer, but much of it hasn't been played much
+Version **0.62.0**, a test build. It works in single player and multiplayer, but much of it hasn't been played much
 yet, so expect rough edges and please report them (see [Reporting problems](#reporting-problems)).
 
 ---
@@ -182,7 +182,7 @@ more than one, they work on whatever the settlement is shortest of, measured aga
 | **Farmer** | Tills, plants, harvests and replants fields |
 | **Hunter** | Hunts deer, boar and other wild animals, and brings back meat and hides |
 | **Fisher** | Fishes from the shore with a rod and bait |
-| **Animal keeper** | Feeds your tamed animals and collects eggs |
+| **Herder** | Feeds your tamed animals so they breed, butchers the extra ones (with a butcher knife) and collects eggs |
 | **Stoker** | Keeps smelters, kilns, furnaces, hearths and lights fed |
 | **Cook** | Cooks on stations and ovens, makes cauldron meals and bakes |
 | **Brewer** | Makes mead bases, fills fermenters and taps them |
@@ -222,7 +222,7 @@ Without any signs, villagers simply use every chest in the settlement.
 
 ### Work markers
 
-Markers (Hammer → Misc) keep a job inside an area: **Field**, **Forest**, **Fishing**, **Hunting** and **Mining**.
+Markers (Hammer → Misc) keep a job inside an area: **Field**, **Forest**, **Fishing**, **Hunting**, **Mining** and **Pen**.
 Without a marker, the job works anywhere in range. The settlement panel's **Zones** tab shows them all on the world map,
 with your villagers on it (each with their job's icon), where you can move, resize or pause each marker.
 
@@ -233,6 +233,17 @@ opens like any gate. Use a seed on it to choose the crop, or **Shift+E** to let 
 how big the field is, or why there isn't one (usually a gap in the fence). Change the fence and the gate finds the new
 field within a few seconds. A field can reach up to `FieldGateMaxSize` (40 m) from its gate. Field markers still work
 for quick round plots.
+
+**Herders and pens.** A herder looks after your tamed animals: in the settlement's pens if it has any, otherwise
+anywhere in the settlement. A **Pen marker** gives a round pen; a **Pen gate** works like the field gate, so a pen is
+whatever you fence in behind it. For each kind of animal (young ones count with their parents), the herder:
+- feeds them so they breed, up to **10** (`HerderMax`); inside a settlement animals breed past the game's usual limit, up
+  to that number;
+- butchers grown ones past 10, and one every few minutes while the chests hold less than 20 meat (`HerderMeatTarget`);
+- never goes below **2** (`HerderMin`), and only butchers boar, lox, hens and asksvin (`HerderButcher`), never wolves.
+
+Butchering needs a **butcher knife** in the herder's pack or a settlement chest. The herder picks up what the animal
+leaves and stores it. A pen's hover text shows the animals in it.
 
 ### Daily life
 

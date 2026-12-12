@@ -60,6 +60,8 @@ namespace Villagers
         public static ConfigEntry<int> FarmerSeedFetch;
         public static ConfigEntry<float> FieldRadius;
         public static ConfigEntry<float> FieldGateMaxSize; // 0.61.0
+        public static ConfigEntry<float> PenRadius; public static ConfigEntry<int> HerderMin, HerderMax, HerderMeatTarget; public static ConfigEntry<string> HerderButcher, HerderDrops; // 0.62.0
+        public static HashSet<string> HerderDropSet = new HashSet<string>();
         public static ConfigEntry<float> ForestRadius;
         public static ConfigEntry<float> FishMarkerRadius, HuntMarkerRadius, MineMarkerRadius, MineMarkerReach; // 0.25.0
         public static ConfigEntry<bool> RepairerFixesChests;
@@ -364,6 +366,7 @@ namespace Villagers
             AvoidLava = Admin(cfg, "4 - Settlement", "AvoidLava", true, "0.53.0: villagers keep their routes and goals off Ashlands lava, and walk off it if they end up on it.");
 
             FieldRadius = Admin(cfg, "6 - Jobs v2", "FieldRadius", 6f, "Size of the area a field marker gives your farmer to plant.");
+            PenRadius = Admin(cfg, "6 - Jobs v2", "PenRadius", 8f, "0.62.0: size of the area a pen marker gives your herder.");
             FieldGateMaxSize = Admin(cfg, "6 - Jobs v2", "FieldGateMaxSize", 40f,
                 "0.61.0: how far (metres) a field gate's fenced field may reach from the gate. Ground that runs on further isn't fenced in, so it's no field (6 to 100).");
             ForestRadius = Admin(cfg, "6 - Jobs v2", "ForestRadius", 10f, "Size of the area a forest marker gives your woodcutter to cut and replant.");
@@ -611,11 +614,20 @@ namespace Villagers
                 "0.60.7: the settlement panel's Zones map is drawn like the big map (hills and forests). Off: plain biome colours, if the shaded one looks wrong.");
             RosterSeconds = cfg.Bind(c22, "RosterSeconds", 10f, "How often your game asks the server for your villager list while pins are on or the list is open.");
             RosterKey = cfg.Bind(c22, "RosterKey", new KeyboardShortcut(KeyCode.O), "Opens or closes the list of every villager you've hired.");
-            const string c23 = "23 - Animal keeper";
+            const string c23 = "23 - Herder"; // 0.62.0: was "23 - Animal keeper" (ConfigTidy moves the settings)
             KeeperFoodFetch = Admin(cfg, c23, "KeeperFoodFetch", 10,
-                "How many of an animal's food an animal keeper takes from the chests at a time. They put one down for each hungry animal of that kind nearby.");
+                "How many of an animal's food a herder takes from the chests at a time. They put one down for each hungry animal of that kind nearby.");
             KeeperCollect = Admin(cfg, c23, "KeeperCollect", "ChickenEgg",
-                "What animal keepers pick up from around the settlement and store (items separated by commas or spaces).");
+                "What herders pick up from around the settlement and store (items separated by commas or spaces).");
+            HerderMin = Admin(cfg, c23, "HerderMin", 2, "0.62.0: herders never butcher an animal kind below this many (counting young ones).");
+            HerderMax = Admin(cfg, c23, "HerderMax", 10,
+                "0.62.0: herders let animals breed up to this many of each kind, and butcher grown ones past it. Animals inside a settlement breed up to this many (the game's own limit is lower).");
+            HerderMeatTarget = Admin(cfg, c23, "HerderMeatTarget", 20,
+                "0.62.0: between HerderMin and HerderMax, a herder butchers one animal every few minutes while the settlement's chests hold less meat than this. 0 = only past HerderMax.");
+            HerderButcher = Admin(cfg, c23, "HerderButcher", "Boar, Lox, Hen, Chicken, Asksvin",
+                "0.62.0: animals herders may butcher (name parts, commas or spaces). Others, such as wolves, are only fed. Butchering needs a butcher knife in the herder's pack or the chests.");
+            HerderDrops = Admin(cfg, c23, "HerderDrops", "RawMeat, LoxMeat, ChickenMeat, AsksvinMeat, LeatherScraps, LoxPelt, Feathers, AskHide, AsksvinCarrionNeck, TrophyBoar, TrophyLox, TrophyAsksvin",
+                "0.62.0: what herders pick up and store after butchering. The meat in this list is what HerderMeatTarget counts.");
             KeeperHatch = Admin(cfg, c23, "KeeperHatch", "ChickenEgg=Hen Chicken:8",
                 "Eggs left to hatch while there are fewer of that animal in the settlement than the number. Item=animal name parts:number, separated by semicolons.");
             const string c24 = "24 - Brewer";
@@ -846,6 +858,7 @@ namespace Villagers
             HuntSet = ToSet(HuntItems.Value);
             HuntTargetSet = ToSet(HuntTargets.Value);
             if (KeeperCollect != null) KeeperCollectSet = ToSet(KeeperCollect.Value);
+            if (HerderDrops != null) HerderDropSet = ToSet(HerderDrops.Value); // 0.62.0
             if (KeeperHatch != null) KeeperHatchRules = ParseHatch(KeeperHatch.Value);
             if (BrewBases != null) BrewSet = ToSet(BrewBases.Value);
             if (CookStations != null) CookStationSet = ToSet(CookStations.Value); // 0.42.0

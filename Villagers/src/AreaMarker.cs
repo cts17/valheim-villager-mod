@@ -16,7 +16,7 @@ namespace Villagers
     /// </summary>
     public class AreaMarker : MonoBehaviour, Hoverable, Interactable
     {
-        public enum Kind { Field = 0, Forest = 1, Fishing = 2, Hunting = 3, Mining = 4 } // 0.25.0: fishing, hunting, mining
+        public enum Kind { Field = 0, Forest = 1, Fishing = 2, Hunting = 3, Mining = 4, Pen = 5 } // 0.25.0: fishing, hunting, mining; 0.62.0: pen
 
         public const string FieldPrefab = "VLG_FieldMarker";
         public const string ForestPrefab = "VLG_ForestMarker";
@@ -24,6 +24,8 @@ namespace Villagers
         public const string HuntingPrefab = "VLG_HuntingMarker";
         public const string MiningPrefab = "VLG_MiningMarker";
         public const string GatePrefab = "VLG_FieldGate"; // 0.61.0
+        public const string PenPrefab = "VLG_PenMarker";     // 0.62.0
+        public const string PenGatePrefab = "VLG_PenGate";   // 0.62.0
         private static readonly int K_Seed = "vlg_seed".GetStableHashCode();
         private static readonly int K_Radius = "vlg_radius".GetStableHashCode(); // 0.57.0: this marker's own size, 0 = the config's
         private static readonly int K_Paused = "vlg_paused".GetStableHashCode(); // 0.57.0: workers leave it alone
@@ -50,6 +52,7 @@ namespace Villagers
                     case Kind.Forest: return VillagerConfig.ForestRadius.Value;
                     case Kind.Fishing: return VillagerConfig.FishMarkerRadius.Value;
                     case Kind.Hunting: return VillagerConfig.HuntMarkerRadius.Value;
+                    case Kind.Pen: return VillagerConfig.PenRadius.Value; // 0.62.0
                     default: return VillagerConfig.MineMarkerRadius.Value;
                 }
             }
@@ -137,30 +140,35 @@ namespace Villagers
                 "Marks hunting grounds near your settlement. Hunters only hunt animals inside hunting markers when there are any.");
             Register(MiningPrefab, Kind.Mining, "Mining marker",
                 "Marks rocks or ore to mine, inside your settlement or a little past its edge. Miners only mine inside mining markers when there are any.");
-            RegisterGate(); // 0.61.0
+            RegisterGate(GatePrefab, Kind.Field, "Field gate", "A gate for a fenced field inside your settlement. Farmers plant and harvest the ground fenced in behind it, " +
+                                                                "whatever its shape. Use a seed on it to choose the crop."); // 0.61.0
+            // 0.62.0: pens for the herder
+            Register(PenPrefab, Kind.Pen, "Pen marker",
+                "Marks a pen inside your settlement. Herders look after (feed, breed and butcher) the tamed animals inside pens when there are any.");
+            RegisterGate(PenGatePrefab, Kind.Pen, "Pen gate", "A gate for a fenced pen inside your settlement. Herders look after the tamed animals " +
+                                                              "fenced in behind it: they feed them so they breed, and butcher the extra ones.");
         }
 
-        /// <summary>0.61.0: the field gate, the game's wooden gate with a field marker on it.</summary>
-        private static void RegisterGate()
+        /// <summary>0.61.0: the field gate (0.62.0: and the pen gate), the game's wooden gate with a marker on it.</summary>
+        private static void RegisterGate(string prefabName, Kind kind, string name, string description)
         {
-            if (PrefabManager.Cache.GetPrefab<GameObject>("wood_gate") == null) { Plugin.Log.LogWarning("Villagers: no wood_gate in this game, so no field gate"); return; }
-            GameObject go = PrefabManager.Instance.CreateClonedPrefab(GatePrefab, "wood_gate");
+            if (PrefabManager.Cache.GetPrefab<GameObject>("wood_gate") == null) { Plugin.Log.LogWarning($"Villagers: no wood_gate in this game, so no {name.ToLower()}"); return; }
+            GameObject go = PrefabManager.Instance.CreateClonedPrefab(prefabName, "wood_gate");
             AreaMarker marker = go.AddComponent<AreaMarker>();
-            marker.m_kind = Kind.Field;
+            marker.m_kind = kind;
             marker.m_fenced = true;
             if (PieceKit.MeshBounds(go.transform, go, out Bounds b)) marker.m_gateHalf = Mathf.Max(0.5f, b.extents.x);
             var config = new PieceConfig
             {
-                Name = "Field gate",
-                Description = "A gate for a fenced field inside your settlement. Farmers plant and harvest the ground fenced in behind it, " +
-                              "whatever its shape. Use a seed on it to choose the crop.",
+                Name = name,
+                Description = description,
                 PieceTable = "Hammer",
                 Category = "Misc",
                 CraftingStation = CraftingStations.Workbench,
                 Requirements = new[] { new RequirementConfig { Item = "Wood", Amount = 4, Recover = true } }
             };
             PieceManager.Instance.AddPiece(new CustomPiece(go, false, config));
-            Plugin.Log.LogInfo($"Villagers: field gate registered ({2f * marker.m_gateHalf:0.0} m wide)");
+            Plugin.Log.LogInfo($"Villagers: {name.ToLower()} registered ({2f * marker.m_gateHalf:0.0} m wide)");
         }
 
         private static void Register(string prefabName, Kind kind, string name, string description)
@@ -255,6 +263,7 @@ namespace Villagers
                 case Kind.Forest: return "Forest marker";
                 case Kind.Fishing: return "Fishing marker";
                 case Kind.Hunting: return "Hunting marker";
+                case Kind.Pen: return m_fenced ? "Pen gate" : "Pen marker";
                 default: return "Mining marker";
             }
         }
@@ -264,6 +273,7 @@ namespace Villagers
 
         public string GetHoverText()
         {
+            if (m_kind == Kind.Pen) return PenHoverText(); // 0.62.0
             if (!Plants)
             {
                 // 0.25.0: fishing, hunting and mining markers only mark an area.
@@ -297,6 +307,29 @@ namespace Villagers
                 text += "\n<color=orange>Not inside a settlement, so nobody works here</color>";
             text += "\nUse a seed on it to choose what grows here";
             if (chosen) text += "\n[<color=yellow><b>$KEY_AltPlace + $KEY_Use</b></color>] Let the farmer choose";
+            return Localization.instance.Localize(text);
+        }
+
+        /// <summary>0.62.0: a pen's hover text: its size (or why a gate has no pen) and the animals in it.</summary>
+        private string PenHoverText()
+        {
+            string text = GetHoverName();
+            if (m_fenced)
+            {
+                if (m_field == null || m_field.Working && !m_field.Closed) text += "\n<color=#bbbbbb>Checking the fence...</color>";
+                else if (!m_field.Closed) text += $"\n<color=orange>No pen: {m_field.Why.Replace("plant", "keep animals in")}</color>";
+                else text += $"\nPen: {m_field.Area:0} m² fenced in";
+            }
+            else text += $" ({Radius:0} m)";
+            if (!m_fenced || (m_field != null && m_field.Closed))
+            {
+                string animals = KeeperJob.PenSummary(this);
+                text += "\n" + (animals.Length > 0 ? animals : "No tamed animals in it");
+                text += $"\n<color=#bbbbbb>Herders keep {VillagerConfig.HerderMin.Value} to {VillagerConfig.HerderMax.Value} of each kind</color>";
+            }
+            if (Paused) text += "\n<color=orange>Paused from the settlement panel</color>";
+            if (SettlementBanner.FindCovering(transform.position) == null)
+                text += "\n<color=orange>Not inside a settlement, so nobody works here</color>";
             return Localization.instance.Localize(text);
         }
 

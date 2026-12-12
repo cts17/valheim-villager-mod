@@ -23,7 +23,7 @@ namespace Villagers
             "Bronze",          // Blacksmith
             "Bow",             // Hunter
             "FishingRod",      // Fisher
-            "TrophyBoar",      // Keeper
+            "TrophyBoar",      // Herder
             "Honey",           // Brewer
             "Amber",           // Steward
         };

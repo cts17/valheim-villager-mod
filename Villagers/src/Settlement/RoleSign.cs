@@ -31,7 +31,7 @@ namespace Villagers
                 case Role.Tavern: return "Cooks use only the cooking stations and cauldrons in a Tavern once there is one";
                 case Role.Blacksmith: return "Blacksmiths craft only at the forges and workbenches in a Blacksmith";
                 case Role.Market: return "Traders stand and sell at the Market";
-                case Role.Farm: return "Farmers and animal keepers store their harvest here first";
+                case Role.Farm: return "Farmers and herders store their harvest here first";
                 case Role.Storehouse: return "Everyone stores here when their own building has no room";
                 case Role.Smelter: return "Stokers feed only the smelters, kilns and furnaces in a Smelter once there is one";
                 case Role.Brewery: return "Brewers use only the fermenters and cauldrons in a Brewery once there is one";

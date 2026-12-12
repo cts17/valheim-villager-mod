@@ -21,6 +21,9 @@ namespace Villagers
         private static readonly string[][] Moves =
         {
             // none yet: e.g. new[] { "6 - Jobs v2", "OldName", "6 - Jobs v2", "NewName" },
+            new[] { "23 - Animal keeper", "KeeperFoodFetch", "23 - Herder", "KeeperFoodFetch" }, // 0.62.0: the job is the herder now
+            new[] { "23 - Animal keeper", "KeeperCollect", "23 - Herder", "KeeperCollect" },
+            new[] { "23 - Animal keeper", "KeeperHatch", "23 - Herder", "KeeperHatch" },
         };
 
         // key -> where it went

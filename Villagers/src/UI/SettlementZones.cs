@@ -31,13 +31,14 @@ namespace Villagers
                 case AreaMarker.Kind.Forest: return new Color(0.35f, 0.80f, 0.35f);
                 case AreaMarker.Kind.Fishing: return new Color(0.40f, 0.70f, 1f);
                 case AreaMarker.Kind.Hunting: return new Color(0.95f, 0.45f, 0.35f);
+                case AreaMarker.Kind.Pen: return new Color(0.80f, 0.55f, 0.30f); // 0.62.0
                 default: return new Color(0.75f, 0.75f, 0.80f);
             }
         }
 
         private static string KindName(AreaMarker.Kind k) =>
             k == AreaMarker.Kind.Field ? "Field" : k == AreaMarker.Kind.Forest ? "Forest" : k == AreaMarker.Kind.Fishing ? "Fishing"
-            : k == AreaMarker.Kind.Hunting ? "Hunting" : "Mining";
+            : k == AreaMarker.Kind.Hunting ? "Hunting" : k == AreaMarker.Kind.Pen ? "Pen" : "Mining";
 
         /// <summary>A round sprite made once: a filled disc, or a ring.</summary>
         private static Sprite Round(bool ring)
@@ -144,7 +145,7 @@ namespace Villagers
                     if (sel) Dot(map, Round(true), Color.white, at, Mathf.Max(12f, m.Radius * 2f * m_zoneScale) + 4f).raycastTarget = false;
                 }
                 AreaMarker mk = m;
-                Button pick = UiKit.Btn(map, (m.m_fenced ? "Ga" : KindName(m.m_kind).Substring(0, 2)) + (m.Paused ? " -" : ""), 0f, 0f, 34f, 24f, () =>
+                Button pick = UiKit.Btn(map, (m.m_fenced ? (m.m_kind == AreaMarker.Kind.Pen ? "PG" : "Ga") : KindName(m.m_kind).Substring(0, 2)) + (m.Paused ? " -" : ""), 0f, 0f, 34f, 24f, () =>
                 {
                     m_zoneSel = m_zoneSel == mk.Id ? ZDOID.None : mk.Id;
                     m_zoneMoving = false;
@@ -194,7 +195,7 @@ namespace Villagers
             float rx = ZoneMapSize + 30f, rw = BodyW - rx;
             UiKit.Heading(b, "Work areas", rx, 0f, rw);
             var key = new StringBuilder();
-            foreach (AreaMarker.Kind k in new[] { AreaMarker.Kind.Field, AreaMarker.Kind.Forest, AreaMarker.Kind.Fishing, AreaMarker.Kind.Hunting, AreaMarker.Kind.Mining })
+            foreach (AreaMarker.Kind k in new[] { AreaMarker.Kind.Field, AreaMarker.Kind.Forest, AreaMarker.Kind.Fishing, AreaMarker.Kind.Hunting, AreaMarker.Kind.Mining, AreaMarker.Kind.Pen })
             {
                 Color c = KindColor(k);
                 int n = markers.Count(m => m.m_kind == k);
@@ -223,7 +224,7 @@ namespace Villagers
                 if (m.m_fenced) // 0.61.0
                 {
                     FenceField f = m.m_field;
-                    info.text = "<b>Field gate</b>\n" +
+                    info.text = $"<b>{(m.m_kind == AreaMarker.Kind.Pen ? "Pen" : "Field")} gate</b>\n" +
                                 (f == null || !f.Closed ? UiKit.Col(UiKit.HexRed, "No field: " + (f != null ? f.Why : "checking")) : $"{f.Area:0} m² fenced in") + "\n" +
                                 $"{d:0} m from the stone\n" +
                                 (m.Paused ? UiKit.Col(UiKit.HexRed, "Paused: workers leave it alone") : UiKit.Col(UiKit.HexGreen, "In use"));

@@ -1396,7 +1396,7 @@ namespace Villagers
                 case JobType.Blacksmith: return "Blacksmith";
                 case JobType.Hunter: return "Hunter";
                 case JobType.Fisher: return "Fisher";
-                case JobType.Keeper: return "Animal keeper";
+                case JobType.Keeper: return "Herder"; // 0.62.0: was the animal keeper
                 case JobType.Brewer: return "Brewer";
                 case JobType.Steward: return "Steward"; // 0.58.0
                 default: return "Guard";
