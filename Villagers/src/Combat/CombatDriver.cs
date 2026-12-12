@@ -130,6 +130,7 @@ namespace Villagers
             if (stance == Stances.Stance.Aggressive) range = Mathf.Max(range, VillagerConfig.AggressiveEngageRange.Value);
             bool holdBack = stance == Stances.Stance.Defensive;   // phase 9: block and don't chase
             bool passive = stance == Stances.Stance.Passive;
+            range *= Traits.SightFactor(V); // 0.60.4: sharp-eyed, short-sighted
             if (holdBack) range = Mathf.Min(range, VillagerConfig.CorneredRange.Value);
             List<Threats.Entry> near = m_near; // 0.27.0: one list kept per villager, not a new one each decision
             near.Clear();
@@ -149,6 +150,11 @@ namespace Villagers
                 pick = ordered;
                 reason = "you said attack";
             }
+
+            // 0.5 (0.60.4): a Protective villager goes for whatever just hit a villager near them.
+            if (pick == null && !worker && !passive && !breakOff && Traits.Has(V, Traits.T.Protective))
+                foreach (Threats.Entry e in near)
+                    if (Traits.HurtAFriend(V, e.C) && Dist(e.C) <= range) { pick = e.C; reason = "protecting a friend"; break; }
 
             // 1. Your focus: the thing you hit last, within 10 s.
             if (pick == null && VillagerConfig.FocusFire.Value && !worker && !passive)
@@ -239,10 +245,15 @@ namespace Villagers
             V.m_ai.SetAlerted(false);
             SetBlock(false);
 
-            if (worker && (RaidAlarm.On(V.Center, V.Radius) || Closest(near, 15f, 3, V.m_humanoid) != null))
+            // 0.60.4: asleep, a heavy sleeper sleeps through the alarm (only an enemy after them wakes them), and a light
+            // sleeper wakes for any enemy within 30 m before the alarm sounds.
+            bool asleep = worker && Routine.IsSleepTime(V);
+            bool alarm = RaidAlarm.On(V.Center, V.Radius) && !(asleep && Traits.Has(V, Traits.T.HeavySleeper));
+            bool noise = asleep && Traits.Has(V, Traits.T.LightSleeper) && Closest(near, 30f, 2, null) != null;
+            if (worker && (alarm || noise || Closest(near, 15f, 3, V.m_humanoid) != null))
             {
                 Now = Stance.Flee;
-                Why = RaidAlarm.On(V.Center, V.Radius) ? "raid alarm" : "an enemy is after me";
+                Why = alarm ? "raid alarm" : noise ? "woke at a noise" : "an enemy is after me";
                 return;
             }
             if (guard && RaidAlarm.On(V.Center, V.Radius, out Vector3 trouble))

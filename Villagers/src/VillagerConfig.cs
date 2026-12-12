@@ -48,7 +48,7 @@ namespace Villagers
         public static ConfigEntry<float> LandingHoldSeconds; // 0.53.0
         public static ConfigEntry<bool> AvoidLava;          // 0.53.0
         public static ConfigEntry<bool> NeedsOn, NeedsSkillGain, UnhappyBreaks, StewardGathersCoins; // 0.58.0
-        public static ConfigEntry<bool> TraitsOn; public static ConfigEntry<int> TraitCount; // 0.59.0
+        public static ConfigEntry<bool> TraitsOn; public static ConfigEntry<int> TraitsPerVillager; // 0.59.0; renamed 0.60.4
         public static ConfigEntry<bool> QuestBoardOn; public static ConfigEntry<int> QuestBoardMax, QuestsPerDay, QuestCoins; // 0.60.0, 0.60.3
         public static ConfigEntry<float> QuestHappiness, QuestXp; // 0.60.0
         public static ConfigEntry<KeyboardShortcut> QuestAbandonKey; // 0.60.3
@@ -344,8 +344,8 @@ namespace Villagers
                 "Coins the player who finishes a quest gets from the settlement's chests (a Market chest first). Abandoning a quest costs half this, paid into a settlement chest. 0 = none, since in a game of your own they'd be your own coins; useful on a server.");
             TraitsOn = Admin(cfg, "2 - Survival", "TraitsOn", true,
                 "0.59.0: every villager has personality traits (curious, intelligent, patient, impatient, strong, weak, nimble, clumsy, confident, nervous, sociable, loner, cheerful, grumpy) that change how they work, fight, learn and get along. They show on hover and in the villager panel.");
-            TraitCount = Admin(cfg, "2 - Survival", "TraitCount", 2,
-                "0.59.0: how many traits each villager has (0 to 4). They are picked from the villager's id, so they stay the same everywhere.");
+            TraitsPerVillager = Admin(cfg, "2 - Survival", "TraitsPerVillager", 3,
+                "How many personality traits each villager has (0 to 5). Each villager's traits stay the same; raising this adds traits, lowering it drops the last ones.");
             NeedsOn = Admin(cfg, "2 - Survival", "NeedsOn", true,
                 "0.58.0: workers have four needs (food, a mead a day, a bed of their own, and their wages paid) and a happiness from 0 to 100 that follows them. Each worker drinks one mead a day, a Tasty mead first, from their pack or else from a settlement chest (the Tavern's first).");
             NeedsSkillGain = Admin(cfg, "2 - Survival", "NeedsSkillGain", true,

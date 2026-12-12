@@ -36,6 +36,7 @@ namespace Villagers
             Villager hurt = __instance is Player ? null : __instance.GetComponent<Villager>();
 
             if (hurt != null) DamageWatch.OnDamage(hurt, __1);
+            if (hurt != null) Traits.NoteHit(hurt, __1.GetAttacker()); // 0.60.4: protective villagers
             FocusFire.OnDamage(__instance, hurt, __1);
             Leveling.OnDamage(__instance, hurt, __1);
             if (hurt == null) return true;

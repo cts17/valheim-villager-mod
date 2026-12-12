@@ -29,9 +29,10 @@ namespace Villagers
         {
             if (!Enabled) return Phase.Work;
             float f = DayFraction();
-            float wake = VillagerConfig.WakeAt.Value;
-            float dusk = VillagerConfig.StopWorkAt.Value;
-            float bed = VillagerConfig.BedAt.Value + Spread(v);
+            float shift = Traits.DayShift(v); // 0.60.4: early riser, night owl
+            float wake = VillagerConfig.WakeAt.Value + shift;
+            float dusk = VillagerConfig.StopWorkAt.Value + shift;
+            float bed = Mathf.Min(0.99f, VillagerConfig.BedAt.Value + Spread(v) + shift);
             if (f >= bed || f < wake) return Phase.Sleep;
             if (f >= dusk) return Phase.Evening;
             return Phase.Work;
@@ -240,7 +241,11 @@ namespace Villagers
         {
             V.m_pose.Release(true);
             V.StopMoving();
-            if (m_asleepFor >= VillagerConfig.RestedAfterSleep.Value) V.m_food.MakeRested();
+            if (m_asleepFor >= VillagerConfig.RestedAfterSleep.Value)
+            {
+                V.m_food.MakeRested();
+                if (V.IsRunHere && Traits.Has(V, Traits.T.HeavySleeper)) Needs.RPC_Cheer(V, 10f); // 0.60.4: wakes happy
+            }
             m_asleepFor = 0f;
             m_tidied = false;
             m_said = "";

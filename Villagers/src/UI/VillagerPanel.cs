@@ -373,7 +373,7 @@ namespace Villagers
             m_refreshers.Add(() =>
             {
                 var sb = new StringBuilder(Wages.HireText(m_v));
-                int wage = Wages.Wage;
+                int wage = Wages.WageOf(m_v); // 0.60.4: thrifty and greedy
                 if (wage <= 0) sb.Append("\nNo daily wage (DailyWage is 0)");
                 else
                 {
@@ -422,7 +422,7 @@ namespace Villagers
             var sb = new StringBuilder();
             long sec = WorkLog.Count(d, "#worksec");
             Traits.T[] traits = Traits.Of(m_v); // 0.59.0
-            if (traits.Length > 0) sb.Append("Traits: " + string.Join("; ", traits.Select(x => $"{x}, {Traits.Describe(x)}")) + "\n\n");
+            if (traits.Length > 0) sb.Append("Traits: " + string.Join("; ", traits.Select(x => $"{Traits.Name(x)}, {Traits.Describe(x)}")) + "\n\n");
             sb.Append($"Time at work: {sec / 3600} h {sec % 3600 / 60} min");
             Line(sb, "Kills", WorkLog.Count(d, "#kill"));
             Line(sb, "Items repaired", WorkLog.Count(d, "#repair"));

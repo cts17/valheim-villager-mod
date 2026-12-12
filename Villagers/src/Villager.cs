@@ -1584,7 +1584,7 @@ namespace Villagers
             }
             if (Needs.OnBreak(this)) // 0.58.0: an unhappy worker stops now and then
             {
-                SetStatus($"taking a break, unhappy (no {Needs.Missing(this)})");
+                SetStatus(Needs.BreakWhy(this)); // 0.60.4: or a lazy spell
                 IdleNearHome(dt);
                 return;
             }

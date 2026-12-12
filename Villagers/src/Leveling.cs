@@ -76,7 +76,7 @@ namespace Villagers
         public static void Add(Villager v, float xp)
         {
             if (!On || v == null || !v.IsRunHere || xp <= 0f) return;
-            xp *= Traits.LearnFactor(v); // 0.59.0: intelligent
+            xp *= Traits.LearnFactor(v) * Traits.MentorFactor(v); // 0.59.0: intelligent; 0.60.4: a mentor nearby
             int id = v.GetInstanceID();
             int level = Level(v);
             if (level >= MaxLevel) return;
@@ -190,7 +190,7 @@ namespace Villagers
             float mid = Mathf.Lerp(0.4f, 1f, Factor(v));
             float lo = Mathf.Clamp01(mid - 0.15f);
             float hi = Mathf.Clamp01(mid + 0.15f);
-            __result = Mathf.Lerp(lo, hi, UnityEngine.Random.value) * Traits.DamageFactor(v); // 0.59.0: strong and weak
+            __result = Mathf.Lerp(lo, hi, UnityEngine.Random.value) * Traits.DamageFactor(v) * Traits.ProtectFactor(v); // 0.59.0: strong and weak; 0.60.4: protective
         }
 
         /// <summary>A hit from a villager on a creature: experience for that villager, sent to the game that runs them if that's another.</summary>

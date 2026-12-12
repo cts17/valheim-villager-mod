@@ -122,7 +122,7 @@ namespace Villagers
             float hp = m_prey.GetHealth();
             if (hp < m_preyHealth) { m_preyHealth = hp; Progress(); }
 
-            float range = bow ? Mathf.Max(5f, VillagerConfig.HuntBowRange.Value) : V.Reach() + m_prey.GetRadius();
+            float range = bow ? Mathf.Max(5f, VillagerConfig.HuntBowRange.Value * Traits.SightFactor(V)) : V.Reach() + m_prey.GetRadius(); // 0.60.4
             float dist = Vector3.Distance(V.transform.position, m_preyPos);
             V.SetStatus($"hunting {Localization.instance.Localize(m_prey.m_name)}");
             if (dist > range || (bow && !ClearShot(m_prey)))

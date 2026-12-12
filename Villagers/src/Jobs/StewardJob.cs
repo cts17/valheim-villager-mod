@@ -123,8 +123,7 @@ namespace Villagers
         {
             Settlement s = Here;
             int coins = s.Chests().Sum(c => c.GetInventory().CountItems(Coins));
-            int workers = Requests.Around(V.Center, V.Radius).Count(v => v.CurrentMode == Villager.Mode.Work);
-            int perDay = workers * Wages.Wage;
+            int perDay = Requests.Around(V.Center, V.Radius).Where(v => v.CurrentMode == Villager.Mode.Work).Sum(Wages.WageOf); // 0.60.4
             return perDay > 0 ? $"everyone is paid; the treasury has {coins} coins, enough for {coins / perDay} days of wages ({perDay} a day)"
                               : $"everyone is paid; the treasury has {coins} coins";
         }

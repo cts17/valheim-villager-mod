@@ -5,7 +5,7 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// 0.59.0: personality traits. Every villager has a few (TraitCount, 2 by default), picked once from their id so they
+    /// 0.59.0: personality traits. Every villager has a few (TraitsPerVillager, 3 by default since 0.60.4), picked once from their id so they
     /// stay the same on every game and after a reload, and never two that cancel out (strong and weak, sociable and
     /// loner and so on). Each one changes how they work, fight, learn or get along:
     ///
@@ -22,17 +22,44 @@ namespace Villagers
     ///   Cheerful     +10 happiness, and +5 to villagers     Grumpy       -10 happiness, and -5 to villagers
     ///                within 8 m.                                         within 8 m.
     ///
+    ///   0.60.4 adds 18 more (32 in all):
+    ///   Hardworking  unhappy breaks half as long; work      Lazy         a 30 s idle spell every 3 to 5 minutes;
+    ///                swings cost 10% less stamina.                       unhappy breaks half as long again.
+    ///   Tough        15% more health.                       Frail        15% less health.
+    ///   Thrifty      a quarter less in wages.               Greedy       a quarter more, and strikes a day sooner.
+    ///   Early riser  wakes, stops work and goes to bed      Night owl    all of those about an hour later.
+    ///                about an hour earlier.
+    ///   Sharp-eyed   spots enemies and loose items 25%      Short-sighted  20% nearer.
+    ///                further off; shoots game from further.
+    ///   Light eater  food lasts 30% longer.                 Glutton      food lasts 30% less.
+    ///   Teetotal     needs no daily mead.                   Heavy drinker  needs two a day; +10 happiness when they get them.
+    ///   Light sleeper  wakes for any enemy near them at     Heavy sleeper  sleeps through the raid alarm (only an enemy
+    ///                night, before the alarm sounds.                     after them wakes them); +10 happiness on waking.
+    ///   Mentor       other villagers within 10 m learn 15% faster.
+    ///   Protective   goes for whatever just hit a villager within 15 m, and hits it 15% harder.
+    ///
     /// Happiness is the one from Needs (0.58.0), so the getting-along traits show up in how hard people work and learn.
     /// Idea from Vikings for Hire's traits; our own code and our own list (Cody's picks plus opposites).
     /// </summary>
     internal static class Traits
     {
-        public enum T { Curious, Intelligent, Patient, Impatient, Strong, Weak, Nimble, Clumsy, Confident, Nervous, Sociable, Loner, Cheerful, Grumpy }
+        // New traits go at the end: the first 14 are picked exactly as in 0.59.0, so villagers keep the traits they have.
+        public enum T
+        {
+            Curious, Intelligent, Patient, Impatient, Strong, Weak, Nimble, Clumsy, Confident, Nervous, Sociable, Loner, Cheerful, Grumpy,
+            Hardworking, Lazy, Tough, Frail, Thrifty, Greedy, EarlyRiser, NightOwl, SharpEyed, ShortSighted,
+            LightEater, Glutton, Teetotal, HeavyDrinker, LightSleeper, HeavySleeper, Mentor, Protective, // 0.60.4
+        }
+
+        private const int OldCount = 14; // traits up to 0.59.0
 
         private static readonly T[][] Opposites =
         {
             new[] { T.Patient, T.Impatient }, new[] { T.Strong, T.Weak }, new[] { T.Nimble, T.Clumsy },
             new[] { T.Confident, T.Nervous }, new[] { T.Sociable, T.Loner }, new[] { T.Cheerful, T.Grumpy },
+            new[] { T.Hardworking, T.Lazy }, new[] { T.Tough, T.Frail }, new[] { T.Thrifty, T.Greedy },
+            new[] { T.EarlyRiser, T.NightOwl }, new[] { T.SharpEyed, T.ShortSighted }, new[] { T.LightEater, T.Glutton },
+            new[] { T.Teetotal, T.HeavyDrinker }, new[] { T.LightSleeper, T.HeavySleeper },
         };
 
         /// <summary>
@@ -48,7 +75,7 @@ namespace Villagers
 
         public static bool On => VillagerConfig.TraitsOn.Value;
 
-        internal static void ResetWorld() { s_cache.Clear(); s_baseSpeed.Clear(); s_moodNear.Clear(); }
+        internal static void ResetWorld() { s_cache.Clear(); s_baseSpeed.Clear(); s_moodNear.Clear(); s_mentored.Clear(); s_hitVillager.Clear(); }
 
         /// <summary>This villager's traits, the same on every game: picked from their id.</summary>
         public static T[] Of(Villager v)
@@ -56,12 +83,16 @@ namespace Villagers
             if (!On || v == null || !v.IsValid) return new T[0];
             int seed = Seed(v);
             if (s_cache.TryGetValue(seed, out T[] got)) return got;
-            int count = Mathf.Clamp(VillagerConfig.TraitCount.Value, 0, 4);
+            int count = Mathf.Clamp(VillagerConfig.TraitsPerVillager.Value, 0, 5);
             var rng = new System.Random(seed);
-            var pool = System.Enum.GetValues(typeof(T)).Cast<T>().ToList();
+            // 0.60.4: the first two come from the 0.59.0 list with the same rolls, so nobody's two traits change; the rest come
+            // from the whole list.
+            var all = System.Enum.GetValues(typeof(T)).Cast<T>().ToList();
+            var pool = all.Where(t => (int)t < OldCount).ToList();
             var picked = new List<T>();
             while (picked.Count < count && pool.Count > 0)
             {
+                if (picked.Count == 2) pool = all.Where(t => !picked.Contains(t) && !picked.Any(p => OppositeOf(p, t))).ToList();
                 T t = pool[rng.Next(pool.Count)];
                 picked.Add(t);
                 pool.Remove(t);
@@ -83,9 +114,27 @@ namespace Villagers
             return seed;
         }
 
+        private static bool OppositeOf(T a, T b) => Opposites.Any(pair => pair.Contains(a) && pair.Contains(b));
+
         public static bool Has(Villager v, T t) => Of(v).Contains(t);
 
-        public static string Names(Villager v) => string.Join(", ", Of(v).Select(t => t.ToString()));
+        public static string Name(T t)
+        {
+            switch (t)
+            {
+                case T.EarlyRiser: return "Early riser";
+                case T.NightOwl: return "Night owl";
+                case T.SharpEyed: return "Sharp-eyed";
+                case T.ShortSighted: return "Short-sighted";
+                case T.LightEater: return "Light eater";
+                case T.HeavyDrinker: return "Heavy drinker";
+                case T.LightSleeper: return "Light sleeper";
+                case T.HeavySleeper: return "Heavy sleeper";
+                default: return t.ToString();
+            }
+        }
+
+        public static string Names(Villager v) => string.Join(", ", Of(v).Select(Name));
 
         public static string Describe(T t)
         {
@@ -104,7 +153,26 @@ namespace Villagers
                 case T.Sociable: return "happiest with company";
                 case T.Loner: return "happiest alone";
                 case T.Cheerful: return "cheers up those nearby";
-                default: return "brings down those nearby";
+                case T.Grumpy: return "brings down those nearby";
+                case T.Hardworking: return "short breaks, tires less at work";
+                case T.Lazy: return "takes idle spells";
+                case T.Tough: return "more health";
+                case T.Frail: return "less health";
+                case T.Thrifty: return "asks less in wages";
+                case T.Greedy: return "asks more in wages, strikes sooner";
+                case T.EarlyRiser: return "up and to bed early";
+                case T.NightOwl: return "up and to bed late";
+                case T.SharpEyed: return "spots things further off";
+                case T.ShortSighted: return "spots things late";
+                case T.LightEater: return "food lasts longer";
+                case T.Glutton: return "food runs out sooner";
+                case T.Teetotal: return "needs no mead";
+                case T.HeavyDrinker: return "needs two meads a day, loves them";
+                case T.LightSleeper: return "wakes at any danger";
+                case T.HeavySleeper: return "sleeps through alarms, wakes happy";
+                case T.Mentor: return "others nearby learn faster";
+                case T.Protective: return "defends other villagers";
+                default: return "";
             }
         }
 
@@ -119,7 +187,7 @@ namespace Villagers
         // ---------- work and fighting ----------
 
         public static float DamageFactor(Villager v) => Has(v, T.Strong) ? 1.15f : Has(v, T.Weak) ? 0.85f : 1f;
-        public static float StaminaFactor(Villager v) => Has(v, T.Weak) ? 1.15f : 1f;
+        public static float StaminaFactor(Villager v) => (Has(v, T.Weak) ? 1.15f : 1f) * (Has(v, T.Hardworking) ? 0.9f : 1f);
         public static float DodgeFactor(Villager v) => Has(v, T.Nimble) ? 2f : Has(v, T.Clumsy) ? 0.5f : 1f;
 
         /// <summary>The share of health at which they back off from a fight (normally 25%).</summary>
@@ -136,6 +204,74 @@ namespace Villagers
             h.m_walkSpeed = b.x * f;
             h.m_speed = b.y * f;
             h.m_runSpeed = b.z * f;
+        }
+
+        // ---------- 0.60.4: body, pay, day and senses ----------
+
+        /// <summary>Max health from food (VillagerFood).</summary>
+        public static float HealthFactor(Villager v) => Has(v, T.Tough) ? 1.15f : Has(v, T.Frail) ? 0.85f : 1f;
+
+        /// <summary>How fast food wears off (VillagerFood.Tick).</summary>
+        public static float FoodBurnFactor(Villager v) => Has(v, T.LightEater) ? 1f / 1.3f : Has(v, T.Glutton) ? 1.3f : 1f;
+
+        /// <summary>Their daily wage against DailyWage (Wages).</summary>
+        public static float WageFactor(Villager v) => Has(v, T.Thrifty) ? 0.75f : Has(v, T.Greedy) ? 1.25f : 1f;
+
+        /// <summary>Days owed before they strike, against WageStrikeDays.</summary>
+        public static int StrikeDays(Villager v, int days) => Has(v, T.Greedy) ? Mathf.Max(1, days - 1) : days;
+
+        /// <summary>Added to the wake, stop-work and bed times (Routine), in fractions of a day: about an hour.</summary>
+        public static float DayShift(Villager v) => Has(v, T.EarlyRiser) ? -0.04f : Has(v, T.NightOwl) ? 0.04f : 0f;
+
+        /// <summary>How far they spot enemies and loose items, against the usual.</summary>
+        public static float SightFactor(Villager v) => Has(v, T.SharpEyed) ? 1.25f : Has(v, T.ShortSighted) ? 0.8f : 1f;
+
+        /// <summary>How long an unhappy break lasts, against the usual 30 s.</summary>
+        public static float BreakLengthFactor(Villager v) => Has(v, T.Hardworking) ? 0.5f : Has(v, T.Lazy) ? 1.5f : 1f;
+
+        // ---------- 0.60.4: mentors ----------
+
+        private static readonly Dictionary<int, KeyValuePair<float, bool>> s_mentored = new Dictionary<int, KeyValuePair<float, bool>>();
+
+        /// <summary>Experience: 15% more with a Mentor (another villager) within 10 m. Checked at most every 5 s.</summary>
+        public static float MentorFactor(Villager v)
+        {
+            if (!On || v == null) return 1f;
+            int id = v.GetInstanceID();
+            if (s_mentored.TryGetValue(id, out var c) && Time.time < c.Key) return c.Value ? 1.15f : 1f;
+            Vector3 me = v.transform.position;
+            bool near = Villager.Instances.Any(o => o != v && o != null && o.IsValid && Has(o, T.Mentor)
+                                                    && (o.transform.position - me).sqrMagnitude <= 100f);
+            s_mentored[id] = new KeyValuePair<float, bool>(Time.time + 5f, near);
+            return near ? 1.15f : 1f;
+        }
+
+        // ---------- 0.60.4: protective ----------
+
+        private struct Hit { public Vector3 Where; public float At; }
+        private static readonly Dictionary<Character, Hit> s_hitVillager = new Dictionary<Character, Hit>();
+
+        /// <summary>From the hit patch: a creature hit a villager. Kept 8 s.</summary>
+        public static void NoteHit(Villager victim, Character attacker)
+        {
+            if (!On || victim == null || attacker == null || attacker is Player || attacker.GetComponent<Villager>() != null) return;
+            if (s_hitVillager.Count > 200) s_hitVillager.Clear();
+            s_hitVillager[attacker] = new Hit { Where = victim.transform.position, At = Time.time };
+        }
+
+        /// <summary>True when c hit a villager within 15 m of the protective villager v in the last 8 s.</summary>
+        public static bool HurtAFriend(Villager v, Character c)
+        {
+            if (c == null || !s_hitVillager.TryGetValue(c, out Hit h)) return false;
+            if (Time.time - h.At > 8f) { s_hitVillager.Remove(c); return false; }
+            return (h.Where - v.transform.position).sqrMagnitude <= 225f;
+        }
+
+        /// <summary>Damage against their current fight target: 15% more for a Protective villager defending a friend.</summary>
+        public static float ProtectFactor(Villager v)
+        {
+            if (!Has(v, T.Protective) || v.m_combat == null) return 1f;
+            return HurtAFriend(v, v.m_combat.Target) ? 1.15f : 1f;
         }
 
         // ---------- happiness and getting along ----------
@@ -155,6 +291,7 @@ namespace Villagers
             if (Has(v, T.Grumpy)) b -= 10f;
             if (Has(v, T.Confident)) b += 5f;
             if (Has(v, T.Nervous)) b -= 5f;
+            if (Has(v, T.HeavyDrinker) && Needs.Drank(v)) b += 10f; // 0.60.4
             bool social = Has(v, T.Sociable), loner = Has(v, T.Loner);
             Vector3 me = v.transform.position;
             int near8 = 0;

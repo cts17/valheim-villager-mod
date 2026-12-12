@@ -51,7 +51,7 @@ namespace Villagers
         {
             List<Slot> slots = Load();
             bool changed = false;
-            float burnScale = Mathf.Max(0.01f, VillagerConfig.FoodDurationMultiplier.Value);
+            float burnScale = Mathf.Max(0.01f, VillagerConfig.FoodDurationMultiplier.Value) / Traits.FoodBurnFactor(m_v); // 0.60.4: light eater, glutton
 
             for (int i = slots.Count - 1; i >= 0; i--)
             {
@@ -62,7 +62,8 @@ namespace Villagers
             changed |= TryEat(slots);
 
             Humanoid h = m_v.m_humanoid;
-            float max = VillagerConfig.BaseHealth.Value + slots.Sum(s => s.Health) * VillagerConfig.FoodHealthMultiplier.Value;
+            float max = (VillagerConfig.BaseHealth.Value + slots.Sum(s => s.Health) * VillagerConfig.FoodHealthMultiplier.Value)
+                        * Traits.HealthFactor(m_v); // 0.60.4: tough and frail
             if (Mathf.Abs(h.GetMaxHealth() - max) > 0.5f) h.SetMaxHealth(max);
 
             m_regenTimer += dt;

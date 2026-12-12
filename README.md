@@ -3,7 +3,7 @@
 Hire wandering Vikings, take them adventuring with you, or settle them down to chop, mine, farm, cook, smith and
 trade in a village of your own.
 
-Version **0.60.3**, a test build. It works in single player and multiplayer, but much of it hasn't been played much
+Version **0.60.4**, a test build. It works in single player and multiplayer, but much of it hasn't been played much
 yet, so expect rough edges and please report them (see [Reporting problems](#reporting-problems)).
 
 ---
@@ -77,11 +77,31 @@ All keys can be changed in the config, under `[5 - Keys]`.
 level 1 villager fights and works like a beginner, a level 20 like a master. They gain experience by landing hits
 and by working. Wanderers further from the Meadows start at a higher level and carry better gear.
 
-**Traits.** Each villager has two personality traits, shown on their hover text and in their panel. The traits are:
-Curious, Intelligent, Patient, Impatient, Strong, Weak, Nimble, Clumsy, Confident, Nervous, Sociable, Loner, Cheerful
-and Grumpy. They change how fast a villager learns, how hard they hit, how fast they move, when they back off in a
-fight and how they get along with others. A villager never has two traits that cancel out, and keeps their traits
-after dying.
+**Traits.** Each villager has three personality traits, shown on their hover text and in their panel. A villager
+never has two that cancel out, and keeps their traits after dying.
+
+| Trait | Opposite |
+|---|---|
+| **Strong:** hits 15% harder | **Weak:** hits 15% softer, tires faster |
+| **Tough:** 15% more health | **Frail:** 15% less health |
+| **Nimble:** moves faster, dodges more | **Clumsy:** slower, dodges less |
+| **Confident:** fights on down to 12% health | **Nervous:** backs off at 40% |
+| **Hardworking:** short breaks, tires less at work | **Lazy:** takes idle spells every few minutes |
+| **Patient:** slow to get unhappy | **Impatient:** quick to get unhappy |
+| **Sociable:** happiest with company | **Loner:** happiest alone |
+| **Cheerful:** lifts the mood nearby | **Grumpy:** brings it down |
+| **Thrifty:** asks a quarter less in wages | **Greedy:** a quarter more, and strikes sooner when unpaid |
+| **Early riser:** works and sleeps an hour earlier | **Night owl:** an hour later |
+| **Sharp-eyed:** spots enemies and loose items further off | **Short-sighted:** nearer |
+| **Light eater:** food lasts 30% longer | **Glutton:** 30% shorter |
+| **Teetotal:** needs no daily mead | **Heavy drinker:** needs two, and is happier for them |
+| **Light sleeper:** wakes at the first sign of danger | **Heavy sleeper:** sleeps through raid alarms, wakes happier |
+
+And four without an opposite:
+- **Curious:** learns faster from work.
+- **Intelligent:** learns faster from everything.
+- **Mentor:** villagers nearby learn 15% faster.
+- **Protective:** goes for whatever hits a villager nearby, and hits it harder.
 
 **Gear and food.** Villagers wear the best armor in their pack and hold the weapon that suits their role. In the
 villager panel (**N**) you can fix any slot to one particular item. They eat the foods in their pack and drink meads
@@ -296,6 +316,7 @@ A few settings players often look for:
 | `SettlementRadius` | 30 | Size of a settlement, in metres |
 | `DailyWage` | 0 | Wages per game day (0 = no wages) |
 | `TraitsOn` / `NeedsOn` | on | Traits, and needs with happiness |
+| `TraitsPerVillager` | 3 | Traits each villager has |
 | `QuestCoins` | 0 | Coins paid for a finished quest |
 | `QuestBoardMax` / `QuestsPerDay` | 12 / 3 | Quests a board offers each player, and new ones a day |
 | `ArmorScale` | 1 | Lower it if geared villagers are too hard to kill |

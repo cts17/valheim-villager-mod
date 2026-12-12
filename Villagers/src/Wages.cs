@@ -36,6 +36,9 @@ namespace Villagers
 
         public static int Wage => Mathf.Max(0, VillagerConfig.DailyWage.Value);
 
+        /// <summary>0.60.4: this villager's daily wage (thrifty and greedy).</summary>
+        public static int WageOf(Villager v) => Wage <= 0 ? 0 : Mathf.Max(1, Mathf.RoundToInt(Wage * Traits.WageFactor(v)));
+
         /// <summary>On the PC that runs the villager, from the hire RPC.</summary>
         public static void Hired(ZDO z, int price, string what)
         {
@@ -63,8 +66,8 @@ namespace Villagers
 
         public static bool OnStrike(Villager v)
         {
-            int wage = Wage;
-            int days = VillagerConfig.WageStrikeDays.Value;
+            int wage = WageOf(v);
+            int days = Traits.StrikeDays(v, VillagerConfig.WageStrikeDays.Value);
             return wage > 0 && days > 0 && Owed(v) >= wage * days;
         }
 
@@ -73,7 +76,7 @@ namespace Villagers
         {
             if (!v.IsRunHere || v.CurrentMode != Villager.Mode.Work || !v.HasHome) return;
             ZDO z = v.Zdo;
-            int wage = Wage;
+            int wage = WageOf(v); // 0.60.4
             int today = Today;
             int last = z.GetInt(K_PayDay, -1);
             if (last < 0 || last > today) { z.Set(K_PayDay, today); return; }

@@ -23,6 +23,9 @@ namespace Villagers
     {
         internal static readonly int K_Happy = "vlg_happy".GetStableHashCode();
         internal static readonly int K_DrankDay = "vlg_drankday".GetStableHashCode();
+        internal static readonly int K_DrinksToday = "vlg_drinks".GetStableHashCode(); // 0.60.4: meads on K_DrankDay (heavy drinkers want two)
+        private static readonly Dictionary<int, float> s_lazyAt = new Dictionary<int, float>();
+        private static readonly Dictionary<int, string> s_breakWhy = new Dictionary<int, string>();
         private static readonly Dictionary<int, float> s_breakAt = new Dictionary<int, float>();
         private static readonly Dictionary<int, float> s_breakUntil = new Dictionary<int, float>();
 
@@ -37,10 +40,35 @@ namespace Villagers
             v.Zdo.Set(K_Happy, Mathf.Clamp(Happiness(v) + Mathf.Clamp(amount, -50f, 50f), 0f, 100f));
         }
 
-        internal static void ResetWorld() { s_breakAt.Clear(); s_breakUntil.Clear(); }
+        internal static void ResetWorld() { s_breakAt.Clear(); s_breakUntil.Clear(); s_lazyAt.Clear(); s_breakWhy.Clear(); }
 
         public static bool Fed(Villager v) => !v.m_food.IsHungry;
-        public static bool Drank(Villager v) => v.IsValid && Wages.Today - v.Zdo.GetInt(K_DrankDay, -10) <= 1;
+        /// <summary>
+        /// A mead today or yesterday. 0.60.4: always for a teetotaller; a heavy drinker needs two the same day (yesterday's
+        /// two count until today's first).
+        /// </summary>
+        public static bool Drank(Villager v)
+        {
+            if (!v.IsValid) return false;
+            if (Traits.Has(v, Traits.T.Teetotal)) return true;
+            int day = v.Zdo.GetInt(K_DrankDay, -10);
+            if (Wages.Today - day > 1) return false;
+            return !Traits.Has(v, Traits.T.HeavyDrinker) || v.Zdo.GetInt(K_DrinksToday, 1) >= 2;
+        }
+
+        private static int MeadsWanted(Villager v) => Traits.Has(v, Traits.T.Teetotal) ? 0 : Traits.Has(v, Traits.T.HeavyDrinker) ? 2 : 1;
+
+        private static bool WantsDrink(Villager v)
+        {
+            int want = MeadsWanted(v);
+            if (want <= 0) return false;
+            int today = Wages.Today;
+            if (v.Zdo.GetInt(K_DrankDay, -10) < today) return true;
+            return v.Zdo.GetInt(K_DrinksToday, 1) < want;
+        }
+
+        /// <summary>Why the current break, for the status line.</summary>
+        public static string BreakWhy(Villager v) => s_breakWhy.TryGetValue(v.GetInstanceID(), out string w) ? w : "taking a break";
         public static bool HasBed(Villager v) => Houses.BedOf(v) != null;
         public static bool PaidUp(Villager v) => Wages.Wage <= 0 || Wages.Owed(v) <= 0;
 
@@ -75,13 +103,27 @@ namespace Villagers
             if (!On || !VillagerConfig.UnhappyBreaks.Value) return false;
             int id = v.GetInstanceID();
             if (s_breakUntil.TryGetValue(id, out float until) && Time.time < until) return true;
+            // 0.60.4: a lazy worker takes a 30 s idle spell every 3 to 5 minutes, happy or not.
+            if (Traits.Has(v, Traits.T.Lazy))
+            {
+                if (!s_lazyAt.TryGetValue(id, out float lazy)) s_lazyAt[id] = lazy = Time.time + Random.Range(180f, 300f);
+                if (Time.time >= lazy)
+                {
+                    s_lazyAt[id] = Time.time + 30f + Random.Range(180f, 300f);
+                    s_breakUntil[id] = Time.time + 30f;
+                    s_breakWhy[id] = "taking it easy (lazy)";
+                    return true;
+                }
+            }
             float h = Happiness(v);
             if (h >= 35f) { s_breakAt.Remove(id); return false; }
             float gap = Traits.BreakGapFactor(v); // 0.59.0: patient workers stop half as often
             if (!s_breakAt.TryGetValue(id, out float at)) { s_breakAt[id] = Time.time + (60f + h * 4f) * gap; return false; }
             if (Time.time < at) return false;
-            s_breakUntil[id] = Time.time + 30f;
-            s_breakAt[id] = Time.time + 30f + (60f + h * 4f) * gap; // 1 to 3 minutes of work between breaks
+            float len = 30f * Traits.BreakLengthFactor(v); // 0.60.4: hardworking and lazy
+            s_breakUntil[id] = Time.time + len;
+            s_breakAt[id] = Time.time + len + (60f + h * 4f) * gap; // 1 to 3 minutes of work between breaks
+            s_breakWhy[id] = $"taking a break, unhappy (no {Missing(v)})";
             return true;
         }
 
@@ -89,7 +131,7 @@ namespace Villagers
         public static void Tick(Villager v)
         {
             if (!On || !v.IsRunHere || v.CurrentMode != Villager.Mode.Work || !v.HasHome) return;
-            if (v.Zdo.GetInt(K_DrankDay, -10) < Wages.Today) TryDrink(v); // one a day
+            if (WantsDrink(v)) TryDrink(v); // one a day (0.60.4: none for a teetotaller, two for a heavy drinker)
             float h = Happiness(v);
             float target = Mathf.Clamp(20f + 20f * Met(v) + Traits.HappyBonus(v), 0f, 100f); // 0.59.0: traits
             float step = Mathf.Max(0.5f, Mathf.Abs(target - h) * 0.04f);
@@ -138,7 +180,9 @@ namespace Villagers
         {
             SEMan seman = v.m_humanoid.GetSEMan();
             if (se != null && !seman.HaveStatusEffect(se.NameHash())) seman.AddStatusEffect(se, true);
-            v.Zdo.Set(K_DrankDay, Wages.Today);
+            int today = Wages.Today;
+            v.Zdo.Set(K_DrinksToday, v.Zdo.GetInt(K_DrankDay, -10) == today ? v.Zdo.GetInt(K_DrinksToday, 1) + 1 : 1);
+            v.Zdo.Set(K_DrankDay, today);
             if (VLog.On) VLog.Job(v, "needs", $"had a drink: {Localization.instance.Localize(sharedName)}");
         }
 

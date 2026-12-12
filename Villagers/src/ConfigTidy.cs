@@ -27,6 +27,7 @@ namespace Villagers
         private static readonly Dictionary<string, string> Dead = new Dictionary<string, string>
         {
             { "HireCoinCost", "cost per biome in villagers.hiring.yaml (0.24.0)" },
+            { "TraitCount", "TraitsPerVillager, 3 by default (0.60.4)" },
             { "QuestBoardSlots", "QuestBoardMax and QuestsPerDay (0.60.3)" },
             { "QuestRefreshMinutes", "QuestsPerDay (0.60.3)" },
             { "SpawnBiomes", "spawn per biome in villagers.hiring.yaml (0.23.0)" },
