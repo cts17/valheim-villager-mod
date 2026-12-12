@@ -544,7 +544,7 @@ namespace Villagers
                 Report(p, group.Where(v => v.CurrentMode == Villager.Mode.Follow), v => { v.RequestMode(p, Villager.Mode.Wait, true); return true; }, "wait here")));
             list.Add(Do("Work here", "Everyone with you starts work at the settlement you're in", "Hammer", () =>
             {
-                if (SettlementBanner.FindCovering(p.transform.position) == null) { p.Message(MessageHud.MessageType.Center, "Stand inside a settlement banner's area first"); return; }
+                if (SettlementBanner.FindCovering(p.transform.position) == null) { p.Message(MessageHud.MessageType.Center, "Stand inside a settlement stone's area first"); return; }
                 Report(p, group, v => { v.RequestMode(p, Villager.Mode.Work, true); return true; }, "start work here");
             }));
             list.Add(Do("Gather around me", "Everyone with you comes close for 20 s", "Torch", () =>

@@ -100,7 +100,7 @@ namespace Villagers
             Player p = Player.m_localPlayer;
             if (p == null) return;
             SettlementBanner b = SettlementBanner.FindCovering(p.transform.position);
-            if (b == null) { global::Console.instance.Print("Stand inside a settlement banner's area."); return; }
+            if (b == null) { global::Console.instance.Print("Stand inside a settlement stone's area."); return; }
             if (args.Length > 0 && args[0] == "clear")
             {
                 RouteMemory.Clear(b);

@@ -176,7 +176,7 @@ namespace Villagers
         {
             if (IsOpen) { Close(); return; }
             SettlementBanner b = SettlementBanner.FindCovering(p.transform.position);
-            if (b == null) { p.Message(MessageHud.MessageType.Center, "Stand inside a settlement banner's area to open its panel"); return; }
+            if (b == null) { p.Message(MessageHud.MessageType.Center, "Stand inside a settlement stone's area to open its panel"); return; }
             if (!Open(b)) p.Message(MessageHud.MessageType.Center, "The settlement panel couldn't open (see the log)");
         }
 
@@ -580,12 +580,12 @@ namespace Villagers
             float half = (rightW - 8f) / 2f;
             UiKit.Btn(b, "Sound the alarm", rightX, 34f, half, 42f, () => { m_banner.SetAlarm(true); Soon(); });
             UiKit.Btn(b, "Clear the alarm", rightX + half + 8f, 34f, half, 42f, () => { m_banner.SetAlarm(false); Soon(); });
-            UiKit.Btn(b, "Call everyone to the banner", rightX, 84f, rightW, 42f, () =>
+            UiKit.Btn(b, "Call everyone to the stone", rightX, 84f, rightW, 42f, () =>
             {
                 Player p = Player.m_localPlayer;
                 int n = 0;
                 foreach (Villager v in People()) if (Orders.Send(p, v, Orders.Cmd.Gather, AroundBanner(n), ZDOID.None)) n++;
-                p.Message(MessageHud.MessageType.Center, n > 0 ? $"Called {n} villager{(n == 1 ? "" : "s")} to the banner" : "None of the villagers here are yours");
+                p.Message(MessageHud.MessageType.Center, n > 0 ? $"Called {n} villager{(n == 1 ? "" : "s")} to the stone" : "None of the villagers here are yours");
                 Soon();
             });
 
@@ -633,7 +633,7 @@ namespace Villagers
             if (o.Alarm)
             {
                 o.AlarmLine = "Raid alarm is on";
-                o.AlarmSub = m_banner.ManualAlarm ? "Sounded from this panel" : $"Trouble {Vector3.Distance(trouble, Center):0} m from the banner";
+                o.AlarmSub = m_banner.ManualAlarm ? "Sounded from this panel" : $"Trouble {Vector3.Distance(trouble, Center):0} m from the stone";
             }
             else
             {
@@ -692,7 +692,7 @@ namespace Villagers
             if (people.Count == 0)
             {
                 UiKit.Inset(m_body, 0f, 0f, BodyW, 90f);
-                UiKit.Label(m_body, "Nobody lives here yet. Bring a villager inside the banner's area and press Shift+E on them until they work.",
+                UiKit.Label(m_body, "Nobody lives here yet. Bring a villager inside the stone's area and press Shift+E on them until they work.",
                     20f, 18f, BodyW - 40f, 60f, UiKit.SizeBody);
                 return;
             }
@@ -708,7 +708,7 @@ namespace Villagers
                 row++;
             }
             UiKit.SetContentHeight(content, row * (rowH + gap));
-            Text hint = UiKit.Label(m_body, "Job, 2nd job and 3rd job step through the jobs as J, H and Shift+H do. Call brings them to the banner for 20 s.",
+            Text hint = UiKit.Label(m_body, "Job, 2nd job and 3rd job step through the jobs as J, H and Shift+H do. Call brings them to the stone for 20 s.",
                 0f, listH + 10f, BodyW, 26f, UiKit.SizeSmall);
             hint.color = UiKit.Dim;
         }
@@ -769,7 +769,7 @@ namespace Villagers
             UiKit.Btn(parent, "Role", x + 3 * (bw + gap), y, bw, bh, () => { v.RequestNextRole(p); Soon(); }, fs);
             UiKit.Btn(parent, "Call", x + 4 * (bw + gap), y, bw, bh, () =>
             {
-                if (Orders.Send(p, v, Orders.Cmd.Gather, AroundBanner(0), ZDOID.None)) p.Message(MessageHud.MessageType.Center, $"{v.VName} is coming to the banner");
+                if (Orders.Send(p, v, Orders.Cmd.Gather, AroundBanner(0), ZDOID.None)) p.Message(MessageHud.MessageType.Center, $"{v.VName} is coming to the stone");
                 else p.Message(MessageHud.MessageType.Center, $"{v.VName} works for {v.OwnerName}");
                 Soon();
             }, fs);
@@ -982,7 +982,7 @@ namespace Villagers
                     if (!s) { head.text = "(gone)"; dist.text = body.text = ""; return; }
                     string named = s.BuildingName.Length > 0 ? $" \"{s.BuildingName}\"" : "";
                     head.text = $"<b>{RoleSign.RoleName(s.CurrentRole)}{named}</b>";
-                    dist.text = $"{Vector3.Distance(s.transform.position, Center):0} m from the banner";
+                    dist.text = $"{Vector3.Distance(s.transform.position, Center):0} m from the stone";
                     body.text = BuildingBody(s);
                 });
             }

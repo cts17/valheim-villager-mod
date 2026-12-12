@@ -735,7 +735,7 @@ namespace Villagers
             int cost = Errands.Cost(this, p); // 0.24.0: by biome, less once their errand is done
             if (!CanLeadMore(p))
             {
-                p.Message(MessageHud.MessageType.Center, $"You already lead {VillagerConfig.MaxFollowers.Value} villagers. Settle one at a banner first.");
+                p.Message(MessageHud.MessageType.Center, $"You already lead {VillagerConfig.MaxFollowers.Value} villagers. Settle one at a settlement stone first.");
                 return;
             }
             Inventory inv = p.GetInventory();
@@ -756,7 +756,7 @@ namespace Villagers
             int need = VillagerConfig.HireFoodAmount.Value;
             if (!CanLeadMore(p))
             {
-                p.Message(MessageHud.MessageType.Center, $"You already lead {VillagerConfig.MaxFollowers.Value} villagers. Settle one at a banner first.");
+                p.Message(MessageHud.MessageType.Center, $"You already lead {VillagerConfig.MaxFollowers.Value} villagers. Settle one at a settlement stone first.");
                 return;
             }
             Inventory inv = p.GetInventory();
@@ -796,7 +796,7 @@ namespace Villagers
                 SettlementBanner banner = SettlementBanner.FindCovering(transform.position);
                 if (banner == null)
                 {
-                    p.Message(MessageHud.MessageType.Center, $"{VName} needs to stand inside a settlement banner's area to work");
+                    p.Message(MessageHud.MessageType.Center, $"{VName} needs to stand inside a settlement stone's area to work");
                     next = Mode.Follow;
                 }
                 else home = banner.transform.position;
@@ -819,7 +819,7 @@ namespace Villagers
             if (!IsMine(p) || CurrentMode == Mode.Wild) return;
             int next = ((int)Job + 1) % JobCount;
             m_nview.InvokeRPC("VLG_SetJob", next);
-            string extra = CurrentMode == Mode.Work ? "" : " (starts when set to Work at a banner)";
+            string extra = CurrentMode == Mode.Work ? "" : " (starts when set to Work at a settlement stone)";
             p.Message(MessageHud.MessageType.Center, $"{VName} is now a {JobName((JobType)next)}{extra}");
         }
 
@@ -1357,7 +1357,7 @@ namespace Villagers
                     banner = SettlementBanner.FindCovering(transform.position);
                 if (banner == null)
                 {
-                    if (!quiet) p.Message(MessageHud.MessageType.Center, $"{VName} needs to stand inside a settlement banner's area to work");
+                    if (!quiet) p.Message(MessageHud.MessageType.Center, $"{VName} needs to stand inside a settlement stone's area to work");
                     return;
                 }
                 home = banner.transform.position;
@@ -1572,7 +1572,7 @@ namespace Villagers
         {
             if (SettlementBanner.FindAtHome(HomePos) == null)
             {
-                SetStatus("settlement banner is gone");
+                SetStatus("settlement stone is gone");
                 IdleNearHome(dt);
                 return;
             }

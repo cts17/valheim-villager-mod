@@ -86,7 +86,8 @@ namespace Villagers
         public bool WantsThinkNow =>
             m_hitFlag
             || (Target != null && (Target.IsDead() || !Target))
-            || (!m_lowHealth && V.m_humanoid.GetMaxHealth() > 0f && V.m_humanoid.GetHealth() / V.m_humanoid.GetMaxHealth() < 0.25f);
+            || (!m_lowHealth && Target != null && Time.time >= m_nextRetreatAt && VillagerConfig.RetreatSeconds.Value > 0f && V.m_humanoid.GetMaxHealth() > 0f
+                && V.m_humanoid.GetHealth() / V.m_humanoid.GetMaxHealth() < Traits.RetreatAt(V));
 
         /// <summary>Phase 9: an order came in; decide again at once.</summary>
         public void Nudge() => m_hitFlag = true;
@@ -220,8 +221,15 @@ namespace Villagers
 
             float hp = V.m_humanoid.GetMaxHealth() > 0f ? V.m_humanoid.GetHealth() / V.m_humanoid.GetMaxHealth() : 1f;
             float low = Traits.RetreatAt(V); // 0.59.0: confident and nervous (normally 25%)
-            if (hp < low) m_lowHealth = true;
-            else if (hp > low + 0.15f) m_lowHealth = false;
+            // 0.60.5: a retreat lasts RetreatSeconds (less if they heal up), and comes at most once every RetreatCooldown;
+            // in between they fight on, however hurt.
+            if (m_lowHealth && (Time.time >= m_retreatUntil || hp > low + 0.15f)) m_lowHealth = false;
+            if (!m_lowHealth && pick != null && hp < low && Time.time >= m_nextRetreatAt && VillagerConfig.RetreatSeconds.Value > 0f)
+            {
+                m_lowHealth = true;
+                m_retreatUntil = Time.time + Mathf.Max(0f, VillagerConfig.RetreatSeconds.Value);
+                m_nextRetreatAt = Time.time + Mathf.Max(0f, VillagerConfig.RetreatCooldown.Value);
+            }
 
             if (Target != null)
             {
@@ -275,6 +283,7 @@ namespace Villagers
 
         private bool m_wasEquippedForFight;
         private bool m_keepOut;   // 0.30.0: backing off because the stance is Passive, not because it's hurt
+        private float m_retreatUntil, m_nextRetreatAt; // 0.60.5: one short retreat a minute
 
         private readonly List<Threats.Entry> m_near = new List<Threats.Entry>();
 
@@ -407,7 +416,8 @@ namespace Villagers
 
             if (Now == Stance.Retreat)
             {
-                V.SetStatus(m_keepOut ? $"keeping out of the fight with {Name(Target)} (passive)" : $"backing off from {Name(Target)} (hurt)");
+                V.SetStatus(m_keepOut ? $"keeping out of the fight with {Name(Target)} (passive)"
+                    : $"backing off from {Name(Target)} (hurt, back in {Mathf.Max(0f, m_retreatUntil - Time.time):0} s)");
                 Vector3 away = (me - t); away.y = 0f;
                 if (away.sqrMagnitude < 0.01f) away = -V.transform.forward;
                 Vector3 safe = SightOn ? SafeAway(t, 3f) : away.normalized; // 0.36.0: not off a ledge or into the sea
@@ -833,7 +843,7 @@ namespace Villagers
             m_burstLeft = 0;
             m_recovering = false;
             m_hitFlag = false;
-            m_lowHealth = V.m_humanoid.GetMaxHealth() > 0f && V.m_humanoid.GetHealth() / V.m_humanoid.GetMaxHealth() < Traits.RetreatAt(V);
+            m_lowHealth = false; // 0.60.5: a retreat starts only in a fight, and is timed
             Target = null;
             Now = Stance.None;
             m_hasGoal = false;

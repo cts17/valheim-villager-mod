@@ -201,7 +201,7 @@ namespace Villagers
                 float d = Flat(m.transform.position - Center);
                 info.text = $"<b>{KindName(m.m_kind)} marker</b>\n" +
                             $"{m.Radius:0} m across {(m.HasOwnRadius ? "(set here)" : "(the config's size)")}\n" +
-                            $"{d:0} m from the banner\n" +
+                            $"{d:0} m from the stone\n" +
                             (m.Paused ? UiKit.Col(UiKit.HexRed, "Paused: workers leave it alone") : UiKit.Col(UiKit.HexGreen, "In use")) +
                             (m_zoneMoving ? "\n" + UiKit.Col(UiKit.HexYellow, "Click the map where it should go") : "");
             });
@@ -252,7 +252,7 @@ namespace Villagers
             if (!PrivateArea.CheckAccess(world, 0f, true, false) || !ZoneAllowed(m)) { m_zoneMoving = false; Rebuild(); return; }
             if (Flat(world - Center) > AreaMarker.RangeFor(m.m_kind, Radius))
             {
-                p?.Message(MessageHud.MessageType.Center, $"Too far from the banner for a {KindName(m.m_kind).ToLower()} marker to count");
+                p?.Message(MessageHud.MessageType.Center, $"Too far from the stone for a {KindName(m.m_kind).ToLower()} marker to count");
                 return;
             }
             m.MoveTo(world);

@@ -241,7 +241,7 @@ namespace Villagers
             string what = CurrentRole == Role.Tavern ? "Meals to keep" : CurrentRole == Role.Blacksmith ? "Orders" : "Stock targets";
             string head = TargetsText.Length > 0 ? $"{what} (this sign):" : CurrentRole == Role.Blacksmith ? "No orders" : $"{what} (config default):";
             if (targets.Count == 0) return head;
-            if (banner == null) return head + " " + VillagerConfig.TargetsToText(targets) + "\n<color=#ffaa55>Not inside a settlement banner's area</color>";
+            if (banner == null) return head + " " + VillagerConfig.TargetsToText(targets) + "\n<color=#ffaa55>Not inside a settlement stone's area</color>";
             Dictionary<string, int> stock = Settlement.For(banner.transform.position, SettlementBanner.Radius).Stock();
             var lines = targets.Take(8).Select(kv =>
             {

@@ -332,7 +332,7 @@ namespace Villagers
             {
                 Vector3 d = CellCenter(kv.Key) - c;
                 d.y = 0f;
-                lines.Add($"{d.magnitude:0} m {Compass(d)} of the banner (stuck {kv.Value} times)");
+                lines.Add($"{d.magnitude:0} m {Compass(d)} of the stone (stuck {kv.Value} times)");
             }
             return lines;
         }

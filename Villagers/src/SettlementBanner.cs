@@ -8,7 +8,9 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// A hammer piece that marks your settlement. Villagers set to Work inside its radius
+    /// A hammer piece that marks your settlement. 0.60.5: a settlement stone, the rune table with its purple made red or
+    /// grey (SettlementStoneColour), 10 stone at a workbench; it was a banner before, and keeps the prefab name so placed
+    /// ones carry over. Villagers set to Work inside its radius
     /// live and work there, store their haul in its chests and eat from them.
     /// </summary>
     public class SettlementBanner : MonoBehaviour, Hoverable, Interactable
@@ -22,9 +24,22 @@ namespace Villagers
 
         public static float Radius => VillagerConfig.SettlementRadius.Value;
 
+        public const string Template = "piece_magetable_ext"; // 0.60.5: the rune table
+        public const string DisplayName = "Settlement stone";
+
         public static void RegisterPiece()
         {
-            GameObject go = PrefabManager.Instance.CreateClonedPrefab(PrefabName, "piece_banner01");
+            bool stone = PrefabManager.Cache.GetPrefab<GameObject>(Template) != null;
+            if (!stone) Plugin.Log.LogWarning($"Villagers: no {Template} in this game; the settlement stone is a banner instead");
+            GameObject go = PrefabManager.Instance.CreateClonedPrefab(PrefabName, stone ? Template : "piece_banner01");
+            if (stone)
+            {
+                // A stone, not a rune table: nothing that makes it part of a crafting station.
+                foreach (StationExtension x in go.GetComponentsInChildren<StationExtension>(true)) DestroyImmediate(x);
+                foreach (CraftingStation x in go.GetComponentsInChildren<CraftingStation>(true)) DestroyImmediate(x);
+                try { StoneColour.Apply(go, VillagerConfig.SettlementStoneColour.Value); }
+                catch (System.Exception e) { Plugin.Log.LogWarning("Villagers: couldn't recolour the settlement stone, it keeps the rune table's colours: " + e.Message); }
+            }
             SettlementBanner banner = go.AddComponent<SettlementBanner>();
 
             // Borrow the ward's ground ring to show the settlement radius.
@@ -39,18 +54,21 @@ namespace Villagers
 
             var config = new PieceConfig
             {
-                Name = "Settlement banner",
+                Name = DisplayName,
                 Description = "Marks your settlement. Villagers set to Work inside its area do their jobs here, store what they gather in its chests and eat from them.",
                 PieceTable = "Hammer",
                 Category = "Misc",
-                Requirements = new[]
-                {
-                    new RequirementConfig { Item = "Wood", Amount = 10, Recover = true },
-                    new RequirementConfig { Item = "LeatherScraps", Amount = 2, Recover = true }
-                }
+                CraftingStation = stone ? CraftingStations.Workbench : null,
+                Requirements = stone
+                    ? new[] { new RequirementConfig { Item = "Stone", Amount = 10, Recover = true } }
+                    : new[]
+                    {
+                        new RequirementConfig { Item = "Wood", Amount = 10, Recover = true },
+                        new RequirementConfig { Item = "LeatherScraps", Amount = 2, Recover = true }
+                    }
             };
             PieceManager.Instance.AddPiece(new CustomPiece(go, false, config));
-            Plugin.Log.LogInfo("Settlement banner registered");
+            Plugin.Log.LogInfo("Settlement stone registered");
         }
 
         private void Awake()
@@ -128,12 +146,12 @@ namespace Villagers
         {
             int n = Workers().Count;
             return Localization.instance.Localize(
-                $"Settlement banner\nRadius {Radius:0} m, {n} villager{(n == 1 ? "" : "s")} working here" +
+                $"{DisplayName}\nRadius {Radius:0} m, {n} villager{(n == 1 ? "" : "s")} working here" +
                 (CatchUp.Summary(m_nview).Length > 0 ? $"\n<color=#bbbbbb>{CatchUp.Summary(m_nview)}</color>" : "") +
                 "\n[<color=yellow><b>$KEY_Use</b></color>] Open the settlement panel");
         }
 
-        public string GetHoverName() => "Settlement banner";
+        public string GetHoverName() => DisplayName;
 
         // Required by Hoverable in current Valheim: extra height for the hover text.
         public float GetHoverOffset() => 0f;

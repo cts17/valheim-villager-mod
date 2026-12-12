@@ -51,7 +51,6 @@ namespace Villagers
         public static ConfigEntry<bool> TraitsOn; public static ConfigEntry<int> TraitsPerVillager; // 0.59.0; renamed 0.60.4
         public static ConfigEntry<bool> QuestBoardOn; public static ConfigEntry<int> QuestBoardMax, QuestsPerDay, QuestCoins; // 0.60.0, 0.60.3
         public static ConfigEntry<float> QuestHappiness, QuestXp; // 0.60.0
-        public static ConfigEntry<KeyboardShortcut> QuestAbandonKey; // 0.60.3
 
         // Version 2 jobs
         public static readonly TraderValue<bool> TraderPaysOwner = new TraderValue<bool>(c => c.PaysOwner); // 0.18.0: villagers.traders.yaml
@@ -163,6 +162,8 @@ namespace Villagers
         public static ConfigEntry<bool> FightOnlyWhatTheySee; // 0.36.0
         public static ConfigEntry<bool> BowDraw, BowLead; // 0.37.0
         public static ConfigEntry<float> BreakOffSeconds, DefendRange; // 0.38.0
+        public static ConfigEntry<float> RetreatSeconds, RetreatCooldown; // 0.60.5
+        public static ConfigEntry<string> SettlementStoneColour; // 0.60.5
         public static ConfigEntry<bool> IndoorFights; // 0.38.0
         public static ConfigEntry<float> BowMinDraw, BowFullDrawRange; // 0.37.0
         public static ConfigEntry<float> DodgeStamina;   // 0.17.0
@@ -321,7 +322,9 @@ namespace Villagers
             SpawnChance = Admin(cfg, "3 - Spawning", "SpawnChance", 8f, "Percent chance per spawn check. Needs a restart.");
             SpawnInterval = Admin(cfg, "3 - Spawning", "SpawnInterval", 900f, "Seconds between spawn checks. Needs a restart.");
 
-            SettlementRadius = Admin(cfg, "4 - Settlement", "SettlementRadius", 30f, "Radius of a settlement banner, in meters.");
+            SettlementRadius = Admin(cfg, "4 - Settlement", "SettlementRadius", 30f, "Radius of a settlement stone's area, in meters.");
+            SettlementStoneColour = Admin(cfg, "4 - Settlement", "SettlementStoneColour", "Red",
+                "0.60.5: the settlement stone is the rune table with its purple changed to this: Red or Grey. Needs a restart.");
             AvoidBuildingsDistance = Admin(cfg, "4 - Settlement", "AvoidBuildingsDistance", 8f, "Woodcutters skip standing trees this close to a building piece.");
             WoodItems = Admin(cfg, "4 - Settlement", "WoodItems", "Wood, FineWood, RoundLog, ElderBark, YggdrasilWood, Blackwood, Resin, BeechSeeds, PineCone, FirCone, BirchSeeds, Acorn", "What woodcutters pick up and store.");
             MineItems = Admin(cfg, "4 - Settlement", "MineItems", "Stone, Flint, CopperOre, TinOre, IronScrap, SilverOre, Obsidian, BlackMarble, CopperScrap, Grausten", "What miners pick up and store.");
@@ -359,9 +362,9 @@ namespace Villagers
             FieldRadius = Admin(cfg, "6 - Jobs v2", "FieldRadius", 6f, "Size of the area a field marker gives your farmer to plant.");
             ForestRadius = Admin(cfg, "6 - Jobs v2", "ForestRadius", 10f, "Size of the area a forest marker gives your woodcutter to cut and replant.");
             FishMarkerRadius = Admin(cfg, "6 - Jobs v2", "FishMarkerRadius", 15f,
-                "0.25.0: how far from a fishing marker a fisher looks for a place on the shore to fish from. Markers count within FishRange of the banner.");
+                "0.25.0: how far from a fishing marker a fisher looks for a place on the shore to fish from. Markers count within FishRange of the stone.");
             HuntMarkerRadius = Admin(cfg, "6 - Jobs v2", "HuntMarkerRadius", 40f,
-                "0.25.0: the hunting ground a hunting marker gives. Markers count within HuntRange of the banner.");
+                "0.25.0: the hunting ground a hunting marker gives. Markers count within HuntRange of the stone.");
             MineMarkerRadius = Admin(cfg, "6 - Jobs v2", "MineMarkerRadius", 20f, "0.25.0: the area a mining marker gives a miner.");
             MineMarkerReach = Admin(cfg, "6 - Jobs v2", "MineMarkerReach", 60f,
                 "0.25.0: how far past the settlement's edge a mining marker may stand and still count.");
@@ -511,6 +514,10 @@ namespace Villagers
             BowMinDraw = Admin(cfg, c13, "BowMinDraw", 0.5f, "0.37.0: the least draw (0.2 to 1) an archer lets go at, when an enemy is rushing in or it's low on stamina.");
             BowFullDrawRange = Admin(cfg, c13, "BowFullDrawRange", 15f, "0.37.0: at this distance or further, archers always draw fully.");
             BowLead = Admin(cfg, c13, "BowLead", true, "0.37.0: archers aim ahead of a moving enemy and a little high for a long shot.");
+            RetreatSeconds = Admin(cfg, c13, "RetreatSeconds", 8f,
+                "0.60.5: how long a badly hurt villager backs off from a fight (to drink a healing mead if they have one) before going back in. 0 = never back off.");
+            RetreatCooldown = Admin(cfg, c13, "RetreatCooldown", 60f,
+                "0.60.5: a villager backs off at most once in this many seconds; between retreats they fight on, however hurt.");
             BreakOffSeconds = Admin(cfg, c13, "BreakOffSeconds", 10f,
                 "0.38.0: after the wheel's Break off, or calling followers back with G, they leave the fight and come back for this long, unless something hits them up close. 0 turns it off for G.");
             IndoorFights = Admin(cfg, c13, "IndoorFights", true,
@@ -558,9 +565,9 @@ namespace Villagers
             HuntItems = Admin(cfg, c20, "HuntItems",
                 "RawMeat, DeerMeat, NeckTail, HareMeat, LoxMeat, LeatherScraps, DeerHide, LoxPelt, Feathers, HardAntler, TrophyDeer, TrophyBoar, TrophyNeck, TrophyHare, TrophyLox",
                 "What hunters pick up from their kills and store.");
-            HuntRange = Admin(cfg, c20, "HuntRange", 80f, "How far from the settlement banner (metres) hunters go after animals.");
+            HuntRange = Admin(cfg, c20, "HuntRange", 80f, "How far from the settlement stone (metres) hunters go after animals.");
             HuntBowRange = Admin(cfg, c20, "HuntBowRange", 20f, "With a bow and arrows, hunters shoot from about this far (metres). Otherwise they use a melee weapon up close.");
-            FishRange = Admin(cfg, c20, "FishRange", 60f, "How far from the settlement banner (metres) fishers look for a spot on the shore.");
+            FishRange = Admin(cfg, c20, "FishRange", 60f, "How far from the settlement stone (metres) fishers look for a spot on the shore.");
             FishSeconds = Admin(cfg, c20, "FishSeconds", 45f, "Seconds per cast. Each cast uses one bait and lands a fish with the chance below.");
             FishChance = Admin(cfg, c20, "FishChance", 0.6f, "The chance (0 to 1) that a cast lands a fish.");
             FishTable = Admin(cfg, c20, "FishTable",
@@ -621,7 +628,7 @@ namespace Villagers
             GearViewOffsetY = cfg.Bind(c26, "GearViewOffsetY", 0f, "0.31.0: moves the gear view up (positive) or down, in pixels.");
             const string c16 = "16 - Settlement panel";
             ShowSettlementPanel = cfg.Bind(c16, "SettlementPanel", true,
-                "E on the settlement banner (or the panel key inside a settlement) opens the settlement panel. Off: E lists the workers as before.");
+                "E on the settlement stone (or the panel key inside a settlement) opens the settlement panel. Off: E lists the workers as before.");
             UiLayer = cfg.Bind(c16, "WindowLayer", true,
                 "0.50.0 (this game only): the villagers' windows and wheel draw on their own layer just above the game's HUD, so hover text and HUD pieces never cover them or catch their clicks. Off = Jötunn's canvas, as before.");
             UiSortingOrder = cfg.Bind(c16, "WindowDrawingOrder", 0,
@@ -682,7 +689,7 @@ namespace Villagers
 
             const string c28 = "28 - Job quality";
             RespectWards = Admin(cfg, c28, "RespectWards", true,
-                "0.42.0: villagers leave chests, stations and doors inside another player's active ward alone, unless that ward lists their owner (the settlement banner's builder for the settlement's chests), as a player must.");
+                "0.42.0: villagers leave chests, stations and doors inside another player's active ward alone, unless that ward lists their owner (the settlement stone's builder for the settlement's chests), as a player must.");
             ToolsFromChests = Admin(cfg, c28, "ToolsFromChests", true,
                 "0.42.0: a woodcutter, miner or fisher with no working tool in their pack takes one from a settlement chest, and puts it back after ToolReturnSeconds with nothing to do.");
             ToolReturnSeconds = Admin(cfg, c28, "ToolReturnSeconds", 60f, "0.42.0: how long a villager has nothing to do before a borrowed tool goes back to the chests.");
@@ -744,7 +751,6 @@ namespace Villagers
             StuckWatchSeconds = cfg.Bind("7 - Debug", "StuckWatchSeconds", 12f,
                 "0.41.0: a working villager trying to walk somewhere that hasn't moved 1 m or done any work for this long is noted as stuck (panel Job view, villager_jobs, and the log with JobLog on). 0 turns the watcher off.");
 
-            QuestAbandonKey = cfg.Bind("5 - Keys", "QuestAbandonKey", new KeyboardShortcut(KeyCode.Delete), "0.60.3: look at a quest board and press this twice to abandon the quest picked there (it costs half the reward).");
             JobKey = cfg.Bind("5 - Keys", "JobKey", new KeyboardShortcut(KeyCode.J), "Look at your villager and press this to change their job.");
             VillagerPanelKey = cfg.Bind("5 - Keys", "VillagerPanelKey", new KeyboardShortcut(KeyCode.N),
                 "0.33.0: look at your villager and press this to open their panel: jobs, gear, orders, food, pay and the work they've done. Press it again (or Esc) to close.");

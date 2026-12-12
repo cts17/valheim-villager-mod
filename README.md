@@ -3,7 +3,7 @@
 Hire wandering Vikings, take them adventuring with you, or settle them down to chop, mine, farm, cook, smith and
 trade in a village of your own.
 
-Version **0.60.4**, a test build. It works in single player and multiplayer, but much of it hasn't been played much
+Version **0.60.5**, a test build. It works in single player and multiplayer, but much of it hasn't been played much
 yet, so expect rough edges and please report them (see [Reporting problems](#reporting-problems)).
 
 ---
@@ -38,7 +38,7 @@ change the same parts of the game.
    foods**. Like you, they get their health from food, and without it they go down fast. They equip the best gear
    they carry on their own.
 4. **Take them with you.** A new hire follows you. **Shift+E** on them cycles Follow, Wait and Work.
-5. **Build a settlement.** Put up a **Settlement banner** (Hammer → Misc). Its area is a 30 m circle. Add a few
+5. **Build a settlement.** Put up a **Settlement stone** (Hammer → Misc, 10 stone, near a workbench). Its area is a 30 m circle. Add a few
    chests inside it.
 6. **Put them to work.** Stand inside the circle, press **Shift+E** on a villager until they show *Work*, then press
    **J** to pick a job. Give them the right tool: an axe for a woodcutter, a pickaxe for a miner.
@@ -65,8 +65,8 @@ All keys can be changed in the config, under `[5 - Keys]`.
 | **G** | anywhere | Call your followers to you, and out of a fight |
 | **T** (hold) | anywhere | **Companion wheel**: orders for everyone with you |
 | **V** | look at something | **Point order** (see below) |
-| **Y** | in a settlement | **Settlement panel** (or **E** on the banner) |
-| **E** / **Shift+E** / **Delete** | a quest board | Hand in the picked quest / pick the next / abandon it (press twice) |
+| **Y** | in a settlement | **Settlement panel** (or **E** on the settlement stone) |
+| **E** | a quest board | Read the board: take, hand in and abandon quests |
 | **O** | anywhere | List of all your villagers, wherever they are |
 
 ---
@@ -111,7 +111,7 @@ broken gear is swapped for the next best.
 
 **Death.** A villager whose health hits zero is **knocked out** at first. They lie down for up to 90 seconds, and you
 or another villager can help them up with **E**. If nobody does, they die. They drop a tombstone, come back about
-10 minutes later at their banner (or next to you if they have none), then walk to their tombstone and take their
+10 minutes later at their settlement stone (or next to you if they have none), then walk to their tombstone and take their
 things back. They keep their level, jobs, traits, wages and work log.
 
 ---
@@ -121,7 +121,8 @@ things back. They keep their level, jobs, traits, wages and work log.
 Up to three villagers can follow you at once.
 
 **Fighting.** Followers fight like players. They combo, block, parry, roll out of the way, keep just out of reach,
-flank enemies busy with you, and back off when badly hurt. Archers draw their bows like you do. Each villager has a
+flank enemies busy with you, and back off for a few seconds when badly hurt (to drink a healing mead if they carry
+one), then go back in. They back off at most once a minute; in between they fight on, however hurt. Archers draw their bows like you do. Each villager has a
 **role** (**U**):
 
 - **Melee:** the default.
@@ -161,7 +162,8 @@ dungeon doors, and take a seat on your ship. A follower who falls more than 50 m
 
 ## Settlements
 
-A **Settlement banner** marks out a village with a 30 m radius. Workers live, work and store things inside it.
+A **Settlement stone** marks out a village with a 30 m radius. It's built with the hammer (Misc) near a workbench,
+for 10 stone. Workers live, work and store things inside it.
 
 ### Jobs
 
@@ -234,7 +236,7 @@ Needs that are met keep them **happy**, and happy workers work harder and learn 
 Wages are off by default. With `DailyWage` set, workers are paid from the settlement's chests, or by a Steward, and
 strike when they're owed too long.
 
-### The settlement panel (Y, or E on the banner)
+### The settlement panel (Y, or E on the settlement stone)
 
 | Tab | What's on it |
 |---|---|
@@ -253,24 +255,25 @@ head for the trouble.
 
 ### The quest board
 
-A **Quest board** (Hammer → Misc) inside a settlement offers every player **their own quests**:
+A **Quest board** (Hammer → Misc) inside a settlement offers every player **their own quests**. Press **E** to read
+it: each quest is a note pinned to the board.
 
-- **Hunts:** kill a number of a creature. Kills from the moment the quest is offered count.
-- **Trophies:** bring in a creature's trophies. **E** hands them over, and they're used up.
+- **Hunts:** kill a number of a creature. Kills count from the moment you take the quest.
+- **Trophies:** bring in a creature's trophies. **Hand over** gives what you carry, and they're used up.
 
 **Quests follow your progress.** They come from the biome of the last boss *you* beat and from the next one. For
 example, once you've killed the Elder you get Black Forest and Swamp quests. Before any boss, you get Meadows
 quests only.
 
 **Three new quests a day, up to twelve.** You get three the first time you look, and three more each game day. When
-the list is full, the oldest quests you haven't started make room. Each player has their own list, kept on their
+the board is full, the oldest quests you haven't taken make room. Each player has their own board, kept on their
 character, so friends never take or spoil each other's quests.
 
-**Using the board:**
-- **E:** hand in the picked quest.
-- **Shift+E:** pick the next quest.
-- **Delete, twice:** abandon the picked quest. It costs half the reward: the workers lose half the cheer a quest
-  gives, and half the coin reward if coin rewards are on.
+**On each note:**
+- **Take:** start the quest. Take as many as you like.
+- **Hand in / Hand over:** finish a hunt, or hand over trophies.
+- **Abandon** (click twice): give up a taken quest. It costs half the reward: the workers lose half the cheer a quest
+  gives, and half the coin reward if coin rewards are on. Quests you haven't taken cost nothing to leave.
 
 **Reward:** finishing a quest cheers up the settlement's workers and teaches them a little. Coin rewards are off by
 default (`QuestCoins`).
@@ -314,11 +317,13 @@ A few settings players often look for:
 | `MaxFollowers` | 3 | Followers at once |
 | `RespawnMinutes` | 10 | Time before a dead villager comes back |
 | `SettlementRadius` | 30 | Size of a settlement, in metres |
+| `SettlementStoneColour` | Red | The settlement stone's glow: Red or Grey |
 | `DailyWage` | 0 | Wages per game day (0 = no wages) |
 | `TraitsOn` / `NeedsOn` | on | Traits, and needs with happiness |
 | `TraitsPerVillager` | 3 | Traits each villager has |
 | `QuestCoins` | 0 | Coins paid for a finished quest |
 | `QuestBoardMax` / `QuestsPerDay` | 12 / 3 | Quests a board offers each player, and new ones a day |
+| `RetreatSeconds` / `RetreatCooldown` | 8 / 60 | How long a hurt villager backs off, and how often |
 | `ArmorScale` | 1 | Lower it if geared villagers are too hard to kill |
 
 ---
