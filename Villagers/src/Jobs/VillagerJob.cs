@@ -66,6 +66,7 @@ namespace Villagers
         protected virtual void Abandon()
         {
             DropRequest(); // 0.29.0
+            m_batch.Clear(); // 0.62.1
             if (m_target) Ignore(m_target, 120f);
             m_target = null;
             m_targetCollider = null;
@@ -507,6 +508,7 @@ namespace Villagers
         /// </summary>
         protected bool PlantInAreas(float dt, AreaMarker.Kind kind)
         {
+            if (BatchTick()) return true; // 0.62.1: the rest of a grid, planted from where they stand
             if (m_spot == null || !m_spot.Marker)
             {
                 m_spot = null;
@@ -556,9 +558,65 @@ namespace Villagers
                 V.Pack.RemoveItem(info.SeedShared, 1);
                 Progress();
                 Leveling.Work(V, 0.5f); // 0.20.0
+                if (kind == AreaMarker.Kind.Field) StartBatch(m_spot.Marker, info, pos); // 0.62.1
             }
             m_spot = null;
             return true;
+        }
+
+        // ---------- 0.62.1: planting a grid at once ----------
+        // Like the mods that plant many at once: after the first seed of a stop, the farmer plants the rest of a
+        // FarmerGrid x FarmerGrid square around it (at the crop's spacing, lined up with the field's grid) without
+        // walking, a moment apart, cultivating as they go. Spots that don't fit (no room, outside the field, bad ground)
+        // are skipped.
+
+        private readonly Queue<Vector3> m_batch = new Queue<Vector3>();
+        private AreaMarker m_batchMarker;
+        private PlantInfo m_batchInfo;
+        private float m_batchNext;
+
+        private void StartBatch(AreaMarker marker, PlantInfo info, Vector3 at)
+        {
+            m_batch.Clear();
+            int n = Mathf.Clamp(VillagerConfig.FarmerGrid.Value, 1, 7);
+            if (n <= 1 || marker == null || info == null) return;
+            int k = n / 2, lo = -k, hi = n - 1 - k;
+            for (int dz = lo; dz <= hi; dz++)
+                for (int dx = lo; dx <= hi; dx++)
+                    if (dx != 0 || dz != 0) m_batch.Enqueue(at + new Vector3(dx * info.Spacing, 0f, dz * info.Spacing));
+            m_batchMarker = marker;
+            m_batchInfo = info;
+            m_batchNext = Time.time + 0.35f;
+        }
+
+        private bool BatchTick()
+        {
+            if (m_batch.Count == 0) return false;
+            if (!m_batchMarker || m_batchInfo == null || V.Pack.CountItems(m_batchInfo.SeedShared) <= 0) { m_batch.Clear(); return false; }
+            if (Time.time < m_batchNext) return true;
+            V.SetStatus("planting " + m_batchInfo.Label);
+            Vector3 pos = m_batch.Dequeue();
+            if (!SpotFits(m_batchMarker, m_batchInfo, ref pos)) return true; // skipped at once, next one on the next frame
+            if (m_batchInfo.Plant.m_needCultivatedGround && !PlantTable.IsCultivated(pos) && !PlantTable.Cultivate(pos)) { MarkBad(pos); return true; }
+            PlantTable.Place(m_batchInfo, pos, Quaternion.Euler(0f, UnityEngine.Random.Range(0f, 360f), 0f), V.OwnerId);
+            V.Pack.RemoveItem(m_batchInfo.SeedShared, 1);
+            Progress();
+            Leveling.Work(V, 0.5f);
+            Vector3 look = pos - V.transform.position; look.y = 0f;
+            if (look.sqrMagnitude > 0.01f) V.transform.rotation = Quaternion.LookRotation(look);
+            m_batchNext = Time.time + 0.35f;
+            return true;
+        }
+
+        /// <summary>The same tests FindSpot makes: inside the field (and off its post or gate and fence), good ground, room.</summary>
+        private bool SpotFits(AreaMarker marker, PlantInfo info, ref Vector3 pos)
+        {
+            Vector3 c = marker.transform.position;
+            float dx = pos.x - c.x, dz = pos.z - c.z, r = marker.Radius - 0.3f;
+            if (dx * dx + dz * dz > r * r || dx * dx + dz * dz < 1.5f * 1.5f) return false;
+            if (marker.m_fenced ? !FencedSpot(marker, pos) : !marker.Covers(pos)) return false;
+            if (IsBad(pos) || !PlantTable.Ground(ref pos)) return false;
+            return PlantTable.HasRoom(pos, info);
         }
 
         private Spot FindSpot(AreaMarker.Kind kind)

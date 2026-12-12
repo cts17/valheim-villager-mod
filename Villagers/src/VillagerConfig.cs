@@ -60,6 +60,7 @@ namespace Villagers
         public static ConfigEntry<int> FarmerSeedFetch;
         public static ConfigEntry<float> FieldRadius;
         public static ConfigEntry<float> FieldGateMaxSize; // 0.61.0
+        public static ConfigEntry<int> FarmerGrid; // 0.62.1
         public static ConfigEntry<float> PenRadius; public static ConfigEntry<int> HerderMin, HerderMax, HerderMeatTarget; public static ConfigEntry<string> HerderButcher, HerderDrops; // 0.62.0
         public static HashSet<string> HerderDropSet = new HashSet<string>();
         public static ConfigEntry<float> ForestRadius;
@@ -378,6 +379,8 @@ namespace Villagers
             MineMarkerReach = Admin(cfg, "6 - Jobs v2", "MineMarkerReach", 60f,
                 "0.25.0: how far past the settlement's edge a mining marker may stand and still count.");
             FarmerSeedFetch = Admin(cfg, "6 - Jobs v2", "FarmerSeedFetch", 10, "How many seeds a farmer takes from a chest at a time.");
+            FarmerGrid = Admin(cfg, "6 - Jobs v2", "FarmerGrid", 3,
+                "0.62.1: farmers plant a square of this many by this many at each stop (3 = up to 9 at once, lined up at the crop's spacing), as the mods that plant many at once do. 1 = one at a time.");
             RepairerFixesChests = Admin(cfg, "6 - Jobs v2", "RepairerFixesChests", true, "Repairers also repair worn gear stored in settlement chests.");
 
             ServerCanRun = Admin(cfg, "8 - Server", "ServerRunsVillagers", ServerRunMode.Auto,
