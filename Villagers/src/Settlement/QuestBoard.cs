@@ -78,8 +78,8 @@ namespace Villagers
 
         public static void RegisterPiece()
         {
-            // 0.60.6: a notice board, put together from a wood wall on two posts with a beam across the top and notes
-            // pinned to both faces. Without the wall in this game, the small sign it was before.
+            // 0.60.7: a notice board: the game's wood wall, as it is, with strips of paper pinned to both faces, to put up
+            // on its own or against a wall. Without the wall in this game, the small sign it was before.
             bool board = PrefabManager.Cache.GetPrefab<GameObject>("woodwall") != null;
             GameObject go = PrefabManager.Instance.CreateClonedPrefab(PrefabName, board ? "woodwall" : "sign");
             if (board)
@@ -102,6 +102,7 @@ namespace Villagers
             Plugin.Log.LogInfo("Quest board registered");
         }
 
+        /// <summary>0.60.7: a plain wood wall, as the game builds it, with strips of paper pinned to both faces.</summary>
         private static void BuildNoticeBoard(GameObject go)
         {
             Transform root = go.transform;
@@ -109,36 +110,12 @@ namespace Villagers
             GameObject panel = wn != null && wn.m_new != null ? wn.m_new : go;
             if (!PieceKit.MeshBounds(root, panel, out Bounds b)) throw new Exception("the wall has no meshes");
 
-            // Which way the wall runs (its wide side) and which way it faces.
             bool alongX = b.size.x >= b.size.z;
             Vector3 right = alongX ? Vector3.right : Vector3.forward;
             Vector3 front = alongX ? Vector3.forward : Vector3.right;
             float half = (alongX ? b.size.x : b.size.z) / 2f;
             float thick = alongX ? b.size.z : b.size.x;
-            float tall = b.size.y;
 
-            // Lift the panel (with its worn and broken looks and its collider) off the ground, and drop its snap points.
-            const float lift = 0.55f;
-            float up = lift - b.min.y;
-            for (int i = root.childCount - 1; i >= 0; i--)
-            {
-                Transform c = root.GetChild(i);
-                if (c.CompareTag("snappoint")) { DestroyImmediate(c.gameObject); continue; }
-                c.localPosition += Vector3.up * up;
-            }
-            Vector3 mid = new Vector3(b.center.x, 0f, b.center.z);
-            float top = lift + tall;
-
-            // Two posts from the ground to above the panel, at its edges; a beam across the top.
-            for (int side = -1; side <= 1; side += 2)
-            {
-                Vector3 at = mid + right * (side * half);
-                PieceKit.FitBetween(PieceKit.Look("wood_pole2", root), at, at + Vector3.up * (top + 0.3f), true);
-            }
-            Vector3 beamAt = mid + Vector3.up * (top + 0.12f) + front * 0f;
-            PieceKit.FitBetween(PieceKit.Look("wood_beam", root), beamAt - right * (half + 0.35f), beamAt + right * (half + 0.35f), false);
-
-            // Notes pinned to both faces.
             Material basis = PieceKit.FirstMaterial(panel);
             Material[] paper =
             {
@@ -152,29 +129,25 @@ namespace Villagers
             {
                 Vector3 n = front * face; // out of this face
                 Quaternion facing = Quaternion.LookRotation(-n, Vector3.up); // a quad shows its face along -forward
-                Vector3 surface = mid + n * (thick / 2f + 0.015f);
-                for (int row = 0; row < 2; row++)
-                    for (int col = 0; col < 3; col++)
-                    {
-                        if (rng.NextDouble() < 0.15) continue; // a gap here and there
-                        float w = 0.34f + (float)rng.NextDouble() * 0.12f, h = 0.42f + (float)rng.NextDouble() * 0.14f;
-                        float x = (col - 1) * half * 0.62f + ((float)rng.NextDouble() - 0.5f) * 0.12f;
-                        float y = lift + tall * (row == 0 ? 0.70f : 0.32f) + ((float)rng.NextDouble() - 0.5f) * 0.1f;
-                        float tilt = ((float)rng.NextDouble() - 0.5f) * 12f;
-                        GameObject note = PieceKit.Shape(PrimitiveType.Quad, root, paper[rng.Next(paper.Length)], "note");
-                        note.transform.localPosition = surface + right * x + Vector3.up * y + n * (0.002f * (row * 3 + col));
-                        note.transform.localRotation = facing * Quaternion.Euler(0f, 0f, tilt);
-                        note.transform.localScale = new Vector3(w, h, 1f);
-                        GameObject p = PieceKit.Shape(PrimitiveType.Cube, root, pin, "pin");
-                        p.transform.localPosition = note.transform.localPosition + note.transform.localRotation * new Vector3(0f, h * 0.42f, 0f) + n * 0.015f;
-                        p.transform.localRotation = note.transform.localRotation;
-                        p.transform.localScale = Vector3.one * 0.035f;
-                    }
+                Vector3 surface = new Vector3(b.center.x, b.center.y, b.center.z) + n * (thick / 2f + 0.012f);
+                const int strips = 5;
+                for (int k = 0; k < strips; k++)
+                {
+                    float w = 0.16f + (float)rng.NextDouble() * 0.08f, h = 0.38f + (float)rng.NextDouble() * 0.18f;
+                    float x = (k - (strips - 1) / 2f) * (half * 1.5f / strips) + ((float)rng.NextDouble() - 0.5f) * 0.06f;
+                    float y = ((float)rng.NextDouble() - 0.5f) * 0.3f + 0.1f;
+                    float tilt = ((float)rng.NextDouble() - 0.5f) * 10f;
+                    GameObject note = PieceKit.Shape(PrimitiveType.Quad, root, paper[rng.Next(paper.Length)], "note");
+                    note.transform.localPosition = surface + right * x + Vector3.up * y + n * (0.002f * k);
+                    note.transform.localRotation = facing * Quaternion.Euler(0f, 0f, tilt);
+                    note.transform.localScale = new Vector3(w, h, 1f);
+                    GameObject p = PieceKit.Shape(PrimitiveType.Cube, root, pin, "pin");
+                    p.transform.localPosition = note.transform.localPosition + note.transform.localRotation * new Vector3(0f, h * 0.42f, 0f) + n * 0.012f;
+                    p.transform.localRotation = note.transform.localRotation;
+                    p.transform.localScale = Vector3.one * 0.03f;
+                }
             }
-
-            // It stands on its posts: never wear away for want of support, and nothing builds onto it.
-            if (wn != null) { wn.m_noSupportWear = false; wn.m_supports = false; }
-            Plugin.Log.LogInfo($"Villagers: notice board built from a {2f * half:0.0} x {tall:0.0} m wall");
+            Plugin.Log.LogInfo($"Villagers: notice board: a {2f * half:0.0} x {b.size.y:0.0} m wall with paper on it");
         }
 
         internal static void ResetWorld() { QuestWindow.Close(); }

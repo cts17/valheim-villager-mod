@@ -26,7 +26,7 @@ namespace Villagers
         internal class Entry
         {
             public string Name = "";
-            public int Job, Mode, Level;
+            public int Job, Mode, Level, Role; // 0.60.7: Role, the combat role, for the pin's icon
             public Vector3 Pos, Home;
             public bool HasHome, Fallen;
             public int BackInSeconds;
@@ -104,7 +104,8 @@ namespace Villagers
                 if (mode == (int)Villager.Mode.Wild) continue;
                 Row(sb, z.GetString(Villager.K_Name, "Villager"), z.GetInt(Villager.K_Job, 0), mode,
                     Mathf.Max(1, z.GetInt(Leveling.K_Level, VillagerConfig.StartLevel.Value)), z.GetPosition(),
-                    z.GetBool(Villager.K_HasHome, false), z.GetVec3(Villager.K_Home, Vector3.zero), false, 0, z.GetString(Villager.K_Status, ""));
+                    z.GetBool(Villager.K_HasHome, false), z.GetVec3(Villager.K_Home, Vector3.zero), false, 0, z.GetString(Villager.K_Status, ""),
+                    z.GetInt(CombatRole.K_Role, 0));
             }
             List<ZDO> spirits = Respawner.Spirits;
             if (spirits != null && ZNet.instance != null)
@@ -118,18 +119,18 @@ namespace Villagers
                     int left = (int)Math.Max(0.0, z.GetLong(Respawner.K_Due, 0L) - now);
                     int level = Leveling.Unpack(rec.Job);
                     Row(sb, rec.Name, rec.Job % 16, (int)(rec.HasHome ? Villager.Mode.Work : Villager.Mode.Follow), Mathf.Max(1, level),
-                        z.GetPosition(), rec.HasHome, rec.Home, true, left, "");
+                        z.GetPosition(), rec.HasHome, rec.Home, true, left, "", 0);
                 }
             }
             return sb.ToString();
         }
 
         private static void Row(StringBuilder sb, string name, int job, int mode, int level, Vector3 pos, bool hasHome, Vector3 home,
-            bool fallen, int backIn, string status)
+            bool fallen, int backIn, string status, int role)
         {
             sb.Append(Clean(name)).Append('|').Append(job.ToString(CI)).Append('|').Append(mode.ToString(CI)).Append('|')
               .Append(level.ToString(CI)).Append('|').Append(V(pos)).Append('|').Append(hasHome ? "1" : "0").Append('|').Append(V(home))
-              .Append('|').Append(fallen ? "1" : "0").Append('|').Append(backIn.ToString(CI)).Append('|').Append(Clean(status)).Append('\n');
+              .Append('|').Append(fallen ? "1" : "0").Append('|').Append(backIn.ToString(CI)).Append('|').Append(Clean(status)).Append('|').Append(role.ToString(CI)).Append('\n');
         }
 
         private static List<Entry> Parse(string data)
@@ -152,7 +153,8 @@ namespace Villagers
                         Home = PV(f[6]),
                         Fallen = f[7] == "1",
                         BackInSeconds = int.Parse(f[8], CI),
-                        Status = f[9]
+                        Status = f[9],
+                        Role = f.Length > 10 && int.TryParse(f[10], NumberStyles.Integer, CI, out int r) ? r : 0, // older servers send no role
                     });
                 }
                 catch { }
@@ -210,7 +212,7 @@ namespace Villagers
         {
             if (!VillagerConfig.MapPins.Value || Minimap.instance == null) { ClearPins(); return; }
             // Only rebuild when something that shows changed (pins don't move on their own, so small moves are skipped).
-            string key = string.Join(";", s_list.Select(e => $"{e.Name}{e.Job}{e.Mode}{e.Fallen}{Mathf.RoundToInt(e.Pos.x / 4f)},{Mathf.RoundToInt(e.Pos.z / 4f)}{BackIn(e)}"));
+            string key = string.Join(";", s_list.Select(e => $"{e.Name}{e.Job}{e.Mode}{e.Role}{e.Fallen}{Mathf.RoundToInt(e.Pos.x / 4f)},{Mathf.RoundToInt(e.Pos.z / 4f)}{BackIn(e)}"));
             if (key == s_pinKey && s_pins.Count > 0) return;
             ClearPins();
             s_pinKey = key;
@@ -220,7 +222,14 @@ namespace Villagers
             foreach (Entry e in s_list)
             {
                 string label = e.Fallen ? $"{e.Name} (fallen, {BackIn(e)})" : $"{e.Name} ({JobOrMode(e)})";
-                try { s_pins.Add(Minimap.instance.AddPin(e.Pos, type, label, false, false)); }
+                try
+                {
+                    Minimap.PinData pin = Minimap.instance.AddPin(e.Pos, type, label, false, false);
+                    // 0.60.7: the job's or combat role's icon (the pin's picture is made from this on the map's next update).
+                    Sprite look = VillagerConfig.PinJobIcons.Value && !e.Fallen ? VillagerIcons.For(e.Mode, e.Job, e.Role) : null;
+                    if (look != null && pin != null) pin.m_icon = look;
+                    s_pins.Add(pin);
+                }
                 catch (Exception ex) { VLog.Once("roster-pin", "Couldn't add a villager pin to the map: " + ex.Message); return; }
             }
         }

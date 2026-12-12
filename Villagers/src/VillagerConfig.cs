@@ -240,6 +240,7 @@ namespace Villagers
         public static ConfigEntry<bool> LevelsSpeedWork;
         public static ConfigEntry<bool> MapPins;                    // 0.21.0: the villager list
         public static ConfigEntry<int> PinIcon;
+        public static ConfigEntry<bool> ZoneMapShaded, PinJobIcons; // 0.60.7
         public static ConfigEntry<float> RosterSeconds;
         public static ConfigEntry<KeyboardShortcut> RosterKey;
 
@@ -595,6 +596,10 @@ namespace Villagers
                 "Pins on your map for every villager you've hired, wherever they are (and fallen ones, with when they'll be back). " +
                 "The pins aren't saved into your map; they're redrawn from the server's list.");
             PinIcon = cfg.Bind(c22, "PinIcon", 3, "Which of the map's five pin icons the villager pins use (0 to 4, as in the map's pin menu, left to right).");
+            PinJobIcons = cfg.Bind(c22, "PinJobIcons", true,
+                "0.60.7: villager pins on the map show what they do: a worker's job (an axe for a woodcutter...) or a follower's combat role (a sword, a shield...). Off: the PinIcon pin.");
+            ZoneMapShaded = cfg.Bind(c22, "ZoneMapShaded", true,
+                "0.60.7: the settlement panel's Zones map is drawn like the big map (hills and forests). Off: plain biome colours, if the shaded one looks wrong.");
             RosterSeconds = cfg.Bind(c22, "RosterSeconds", 10f, "How often your game asks the server for your villager list while pins are on or the list is open.");
             RosterKey = cfg.Bind(c22, "RosterKey", new KeyboardShortcut(KeyCode.O), "Opens or closes the list of every villager you've hired.");
             const string c23 = "23 - Animal keeper";

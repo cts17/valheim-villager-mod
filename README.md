@@ -3,7 +3,7 @@
 Hire wandering Vikings, take them adventuring with you, or settle them down to chop, mine, farm, cook, smith and
 trade in a village of your own.
 
-Version **0.60.6**, a test build. It works in single player and multiplayer, but much of it hasn't been played much
+Version **0.60.7**, a test build. It works in single player and multiplayer, but much of it hasn't been played much
 yet, so expect rough edges and please report them (see [Reporting problems](#reporting-problems)).
 
 ---
@@ -67,7 +67,7 @@ All keys can be changed in the config, under `[5 - Keys]`.
 | **V** | look at something | **Point order** (see below) |
 | **Y** | in a settlement | **Settlement panel** (or **E** on the settlement stone) |
 | **E** | a quest board | Read the board: take, hand in and abandon quests |
-| **O** | anywhere | List of all your villagers, wherever they are |
+| **O** | anywhere | List of all your villagers, wherever they are. They're also pinned on your map, each with an icon for their job (or, for followers, their combat role) |
 
 ---
 
@@ -219,8 +219,8 @@ Without any signs, villagers simply use every chest in the settlement.
 ### Work markers
 
 Markers (Hammer → Misc) keep a job inside an area: **Field**, **Forest**, **Fishing**, **Hunting** and **Mining**.
-Without a marker, the job works anywhere in range. The settlement panel's **Zones** tab shows them all on a map,
-where you can move, resize or pause each one.
+Without a marker, the job works anywhere in range. The settlement panel's **Zones** tab shows them all on the world map,
+with your villagers on it (each with their job's icon), where you can move, resize or pause each marker.
 
 ### Daily life
 
@@ -255,7 +255,8 @@ head for the trouble.
 
 ### The quest board
 
-A **Quest board** (Hammer → Misc, 10 wood, near a workbench) is a notice board. Put up inside a settlement, it
+A **Quest board** (Hammer → Misc, 10 wood, near a workbench) is a wood wall with notices pinned to it; it snaps like a
+wall, so you can put it up on its own or in a wall. Inside a settlement, it
 offers every player **their own quests**. Press **E** to read
 it: each quest is a note pinned to the board.
 

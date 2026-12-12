@@ -114,6 +114,7 @@ namespace Villagers
             trigger.triggers.Add(entry);
             mapGo.AddComponent<RectMask2D>();
             Transform map = mapGo.transform;
+            WorldMapUnder(map, view); // 0.60.7: the game's own map of the ground, under everything else
 
             // The settlement's edge.
             Image edge = Dot(map, Round(true), new Color(1f, 0.63f, 0.24f, 0.9f), Vector2.zero, Radius * 2f * m_zoneScale);
@@ -149,8 +150,18 @@ namespace Villagers
             // Villagers and you, moved every second.
             List<Villager> people = People();
             var dots = new List<KeyValuePair<Villager, Image>>();
+            var icons = new Dictionary<Villager, Image>();
             foreach (Villager v in people.Take(60))
-                dots.Add(new KeyValuePair<Villager, Image>(v, Dot(map, Round(false), Color.white, Vector2.zero, 9f)));
+            {
+                // 0.60.7: a disc in the mode's colour with the job's (or the combat role's) icon on it.
+                Image disc = Dot(map, Round(false), Color.white, Vector2.zero, 24f);
+                disc.raycastTarget = false;
+                Image icon = Dot(disc.transform, null, Color.white, Vector2.zero, 19f);
+                icon.raycastTarget = false;
+                icon.preserveAspect = true;
+                dots.Add(new KeyValuePair<Villager, Image>(v, disc));
+                icons[v] = icon;
+            }
             Image you = Dot(map, Round(false), UiKit.Yellow, Vector2.zero, 12f);
             m_refreshers.Add(() =>
             {
@@ -161,7 +172,12 @@ namespace Villagers
                     if (kv.Value.gameObject.activeSelf != show) kv.Value.gameObject.SetActive(show);
                     if (!show) continue;
                     kv.Value.rectTransform.anchoredPosition = ToMap(v.transform.position);
-                    kv.Value.color = v.CurrentMode == Villager.Mode.Work ? UiKit.Green : UiKit.Dim;
+                    Color mc = v.CurrentMode == Villager.Mode.Work ? UiKit.Green : UiKit.Dim;
+                    kv.Value.color = new Color(mc.r * 0.45f, mc.g * 0.45f, mc.b * 0.45f, 0.95f);
+                    Image icon = icons[v];
+                    Sprite sp = VillagerIcons.For(v);
+                    if (icon.sprite != sp) icon.sprite = sp;
+                    icon.color = sp != null ? Color.white : mc;
                 }
                 Player me = Player.m_localPlayer;
                 bool near = me != null && Flat(me.transform.position - Center) < view;
@@ -212,6 +228,34 @@ namespace Villagers
             UiKit.Btn(b, "Smaller", rx + 24f + bw, y + 48f, bw, 40f, () => ZoneChange(m => m.SetRadius(m.Radius - 2f)));
             UiKit.Btn(b, "Config size", rx + 16f, y + 96f, bw, 40f, () => ZoneChange(m => m.SetRadius(0f)));
             UiKit.Btn(b, "Drop pick", rx + 24f + bw, y + 96f, bw, 40f, () => { m_zoneSel = ZDOID.None; m_zoneMoving = false; Rebuild(); });
+        }
+
+        /// <summary>
+        /// 0.60.7: the game's map of the ground (as on the big map, M), cut to the area shown, under the zones map. The
+        /// map's picture covers the whole world: textureSize pixels of pixelSize metres, the world's centre in the middle.
+        /// </summary>
+        private void WorldMapUnder(Transform map, float view)
+        {
+            Minimap mm = Minimap.instance;
+            if (mm == null || mm.m_mapTexture == null) return;
+            try
+            {
+                var go = new GameObject("world map", typeof(RectTransform));
+                go.transform.SetParent(map, false);
+                go.transform.SetAsFirstSibling();
+                UiKit.Fill(go);
+                RawImage img = go.AddComponent<RawImage>();
+                img.raycastTarget = false;
+                img.texture = mm.m_mapTexture;
+                Material mat = mm.m_mapImageLarge != null ? mm.m_mapImageLarge.material : null;
+                if (mat != null && VillagerConfig.ZoneMapShaded.Value) img.material = mat; // shaded like the big map (hills, forests)
+                float span = mm.m_textureSize * mm.m_pixelSize;
+                Vector3 c = Center;
+                float u = c.x / span + 0.5f, v = c.z / span + 0.5f, h = view / span;
+                img.uvRect = new Rect(u - h, v - h, 2f * h, 2f * h);
+                img.color = new Color(1f, 1f, 1f, 0.9f);
+            }
+            catch (System.Exception e) { VLog.Once("zones-worldmap", "Couldn't put the world map under the zones map: " + e.Message); }
         }
 
         private static Image Dot(Transform parent, Sprite s, Color c, Vector2 at, float size)

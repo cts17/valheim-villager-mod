@@ -156,7 +156,12 @@ namespace Villagers
                          $"{QuestBoard.NewPerDay} new each day.";
 
             // Taken quests first (ready ones at the very top), then what's on offer, oldest first.
-            notes = notes.Select((n, i) => (n, i)).OrderBy(x => x.n.Ready ? 0 : x.n.Taken ? 1 : 2).ThenBy(x => x.i).Select(x => x.n).ToList();
+            // (No tuples here: the game's runtime has no System.ValueTuple, and the window fails to load with one.)
+            var order = new List<QuestBoard.Note>();
+            for (int rank = 0; rank < 3; rank++)
+                foreach (QuestBoard.Note n in notes)
+                    if ((n.Ready ? 0 : n.Taken ? 1 : 2) == rank) order.Add(n);
+            notes = order;
 
             float listW = W - 2f * Pad - 22f;
             float noteW = (listW - (Cols - 1) * NoteGap) / Cols;
