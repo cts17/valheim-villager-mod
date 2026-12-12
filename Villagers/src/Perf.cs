@@ -1,0 +1,194 @@
+using System.Diagnostics;
+using System.Text;
+using UnityEngine;
+
+namespace Villagers
+{
+    /// <summary>
+    /// 0.63.0: PerformanceMode. One setting for how much of this PC's time villagers may use, read by each system:
+    ///   Balanced: what earlier versions did (the default);
+    ///   High: quicker decisions, fights and paths, and no waiting between tasks, for strong PCs;
+    ///   Low: about half as often as Balanced, for weak PCs and busy servers.
+    /// Each PC uses its own setting for the villagers it runs.
+    /// </summary>
+    internal static class Perf
+    {
+        public enum Mode { Low, Balanced, High }
+
+        public static Mode Now => VillagerConfig.PerformanceMode != null ? VillagerConfig.PerformanceMode.Value : Mode.Balanced;
+        public static bool High => Now == Mode.High;
+        public static bool Low => Now == Mode.Low;
+
+        /// <summary>Seconds between a villager's decisions with a player nearby (followers on High: four a second).</summary>
+        public static float ThinkNear(Villager v)
+        {
+            switch (Now)
+            {
+                case Mode.High: return v.CurrentMode == Villager.Mode.Follow ? 0.25f : 0.5f;
+                case Mode.Low: return v.CurrentMode == Villager.Mode.Follow ? 0.5f : 1f;
+                default: return 0.5f;
+            }
+        }
+
+        /// <summary>Seconds between decisions with no player within 60 m.</summary>
+        public static float ThinkFar => High ? 1f : Low ? 3f : 2f;
+
+        /// <summary>High: a villager far from players still fights with its own combat while an enemy is this close.</summary>
+        public const float FarFightRange = 30f;
+
+        /// <summary>Seconds until a villager's next combat decision (a random time in this range).</summary>
+        public static float CombatDecideMin => High ? 0.25f : Low ? 1f : 0.5f;
+        public static float CombatDecideMax => High ? 0.6f : Low ? 2f : 1.5f;
+
+        public static int CombatPerFrame
+        {
+            get
+            {
+                int set = Mathf.Max(1, VillagerConfig.CombatDecisionsPerFrame.Value);
+                return High ? Mathf.Max(set, 5) : Low ? Mathf.Max(1, set / 2) : set;
+            }
+        }
+
+        /// <summary>Seconds between rebuilds of the shared list of enemies near villagers.</summary>
+        public static float ThreatRefresh => High ? 0.25f : Low ? 1f : 0.5f;
+
+        public static int PathsPerFrame
+        {
+            get
+            {
+                int set = Mathf.Max(1, VillagerConfig.PathSearchesPerFrame.Value);
+                return High ? Mathf.Max(set, 4) : Low ? Mathf.Max(1, set / 2) : set;
+            }
+        }
+
+        /// <summary>Seconds before a path is planned again; on High, a goal that moves (you, an enemy) gets a new one every second.</summary>
+        public static float Repath => Low ? 3f : 2f;
+        public static float RepathMoving => High ? 1f : Repath;
+
+        /// <summary>A wait after a search found nothing (or between looks), scaled: High waits less, Low more.</summary>
+        public static float Wait(float seconds) => High ? seconds * 0.6f : Low ? seconds * 1.5f : seconds;
+
+        /// <summary>High: after finishing a task, look for the next one at once instead of at the next timed look.</summary>
+        public static bool NextTaskAtOnce => High;
+    }
+
+    /// <summary>
+    /// 0.63.0: villager_perf. Times the villager systems on this PC for a while, then writes a table to the log and console:
+    /// time per frame on average and in the worst frame, and how often each ran. Costs nothing while it isn't measuring.
+    /// </summary>
+    internal static class PerfMeter
+    {
+        public enum Slot { Villagers, Brain, Decisions, Combat, Threats, Paths, Scans, Map, Count }
+
+        private static readonly string[] s_names =
+        {
+            "Villager updates (pack, needs, slow tick)", "Brain (decisions + every-frame work, includes the rows below)",
+            "  Decisions", "  Combat decisions", "  Enemy list", "  Path searches", "  Work searches", "Settlement maps (building)"
+        };
+
+        private const int N = (int)Slot.Count;
+        private static readonly long[] s_total = new long[N], s_frame = new long[N], s_worst = new long[N];
+        private static readonly int[] s_calls = new int[N];
+        private static bool s_on;
+        private static float s_until, s_started;
+        private static int s_frameNo = -1, s_frames;
+        private static long s_frameStart, s_worstFrame, s_allFrames;
+
+        public static bool On => s_on;
+
+        public static long Begin() => s_on ? Stopwatch.GetTimestamp() : 0L;
+
+        public static void End(Slot slot, long t0)
+        {
+            if (!s_on || t0 == 0L) return;
+            Roll();
+            long d = Stopwatch.GetTimestamp() - t0;
+            int i = (int)slot;
+            s_total[i] += d;
+            s_frame[i] += d;
+            s_calls[i]++;
+        }
+
+        public static void Start(float seconds)
+        {
+            for (int i = 0; i < N; i++) { s_total[i] = 0; s_frame[i] = 0; s_worst[i] = 0; s_calls[i] = 0; }
+            s_frames = 0;
+            s_worstFrame = 0;
+            s_allFrames = 0;
+            s_frameNo = Time.frameCount;
+            s_frameStart = Stopwatch.GetTimestamp();
+            s_started = Time.realtimeSinceStartup;
+            s_until = s_started + Mathf.Clamp(seconds, 5f, 600f);
+            s_on = true;
+        }
+
+        /// <summary>Called every frame from the plugin.</summary>
+        public static void Tick()
+        {
+            if (!s_on) return;
+            Roll();
+            if (Time.realtimeSinceStartup >= s_until) Report();
+        }
+
+        private static void Roll()
+        {
+            if (Time.frameCount == s_frameNo) return;
+            long now = Stopwatch.GetTimestamp();
+            long whole = now - s_frameStart;
+            s_allFrames += whole;
+            if (whole > s_worstFrame) s_worstFrame = whole;
+            s_frameStart = now;
+            for (int i = 0; i < N; i++)
+            {
+                if (s_frame[i] > s_worst[i]) s_worst[i] = s_frame[i];
+                s_frame[i] = 0;
+            }
+            s_frames++;
+            s_frameNo = Time.frameCount;
+        }
+
+        private static double Ms(long ticks) => ticks * 1000.0 / Stopwatch.Frequency;
+
+        private static void Report()
+        {
+            s_on = false;
+            float secs = Mathf.Max(0.01f, Time.realtimeSinceStartup - s_started);
+            int frames = Mathf.Max(1, s_frames);
+            int run = 0, follow = 0, fighting = 0, far = 0;
+            foreach (Villager v in Villager.Instances)
+            {
+                if (v == null || !v.IsRunHere) continue;
+                run++;
+                if (v.CurrentMode == Villager.Mode.Follow) follow++;
+                if (v.m_combat != null && v.m_combat.Engaged) fighting++;
+                if (v.m_brain != null && v.m_brain.Far) far++;
+            }
+            var sb = new StringBuilder();
+            sb.AppendLine($"Villagers load, {secs:0} s, PerformanceMode {Perf.Now}: {frames} frames, {frames / secs:0} fps on average, " +
+                          $"frame time {Ms(s_allFrames) / frames:0.00} ms on average, {Ms(s_worstFrame):0.0} ms at worst");
+            sb.AppendLine($"Villagers run by this PC at the end: {run} ({follow} following, {fighting} fighting, {far} far from players)");
+            sb.AppendLine(string.Format("{0,-62} {1,10} {2,10} {3,10}", "System", "ms/frame", "worst ms", "runs/s"));
+            for (int i = 0; i < N; i++)
+                sb.AppendLine(string.Format("{0,-62} {1,10:0.000} {2,10:0.00} {3,10:0}", s_names[i], Ms(s_total[i]) / frames, Ms(s_worst[i]), s_calls[i] / secs));
+            string text = sb.ToString().TrimEnd();
+            Plugin.Log.LogInfo(text);
+            if (Console.instance != null) foreach (string line in text.Split('\n')) Console.instance.Print(line.TrimEnd());
+            if (Player.m_localPlayer != null) Player.m_localPlayer.Message(MessageHud.MessageType.TopLeft, "Villagers: load measured, the table is in the log (F5 console too)");
+        }
+    }
+
+    internal class PerfCommand : Jotunn.Entities.ConsoleCommand
+    {
+        public override string Name => "villager_perf";
+        public override string Help => "Measures how much time villagers take on this PC for N seconds (default 30), then writes a table to the log and console.";
+
+        public override void Run(string[] args)
+        {
+            float secs = 30f;
+            if (args.Length > 0 && float.TryParse(args[0], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float s)) secs = s;
+            secs = Mathf.Clamp(secs, 5f, 600f);
+            PerfMeter.Start(secs);
+            Console.instance?.Print($"Measuring villager load for {secs:0} s (PerformanceMode {Perf.Now}). Play as usual; the table goes to the log and here.");
+        }
+    }
+}

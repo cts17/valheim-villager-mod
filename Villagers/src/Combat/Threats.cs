@@ -37,7 +37,14 @@ namespace Villagers
         public static void Refresh()
         {
             if (Time.time < s_next) return;
-            s_next = Time.time + 0.5f;
+            s_next = Time.time + Perf.ThreatRefresh; // 0.63.0: was 0.5 s
+            long t0 = PerfMeter.Begin();
+            try { Rebuild(); }
+            finally { PerfMeter.End(PerfMeter.Slot.Threats, t0); }
+        }
+
+        private static void Rebuild()
+        {
             s_all.Clear();
             if (Villager.Instances.Count == 0) return;
 
@@ -112,7 +119,7 @@ namespace Villagers
         public static bool Take()
         {
             if (Time.frameCount != s_frame) { s_frame = Time.frameCount; s_used = 0; }
-            if (s_used >= Mathf.Max(1, VillagerConfig.CombatDecisionsPerFrame.Value)) return false;
+            if (s_used >= Perf.CombatPerFrame) return false; // 0.63.0
             s_used++;
             return true;
         }

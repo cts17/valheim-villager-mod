@@ -97,7 +97,7 @@ namespace Villagers
                     return;
                 }
                 if (!TakeSearch()) return;
-                m_nextLook = Time.time + 3f;
+                m_nextLook = Time.time + Perf.Wait(3f); // 0.63.0
                 m_limitSkipped = "";
                 m_prey = FindPrey();
                 m_nothingLastLook = m_prey == null;

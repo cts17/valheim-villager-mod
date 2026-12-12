@@ -3,7 +3,7 @@
 Hire wandering Vikings, take them adventuring with you, or settle them down to chop, mine, farm, cook, smith and
 trade in a village of your own.
 
-Version **0.62.2**, a test build. It works in single player and multiplayer, but much of it hasn't been played much
+Version **0.63.0**, a test build. It works in single player and multiplayer, but much of it hasn't been played much
 yet, so expect rough edges and please report them (see [Reporting problems](#reporting-problems)).
 
 ---
@@ -357,6 +357,17 @@ A few settings players often look for:
 | `QuestBoardMax` / `QuestsPerDay` | 12 / 3 | Quests a board offers each player, and new ones a day |
 | `RetreatSeconds` / `RetreatCooldown` | 8 / 60 | How long a hurt villager backs off, and how often |
 | `ArmorScale` | 1 | Lower it if geared villagers are too hard to kill |
+| `PerformanceMode` | Balanced | How much of your PC's time villagers use: Low, Balanced or High (see below) |
+
+**PerformanceMode** is set on each PC, for the villagers that PC runs. **Balanced** is how villagers have always
+behaved. **High** is for strong PCs:
+- followers decide four times a second, and fights are decided two to three times as often;
+- villagers far from you still fight with their own combat (roles, blocking, retreating) when an enemy is near;
+- paths to something that moves (you, an enemy) are planned every second;
+- workers go straight on to the next crop, spot or item instead of pausing, and wait less after finding nothing.
+
+**Low** does about half as much as Balanced, for weak PCs and busy servers. To see what it costs, type
+`villager_perf` in the console (F5): it measures for 30 seconds and writes a table to the log.
 
 ---
 
@@ -374,6 +385,7 @@ Useful console commands (F5):
 | Command | What it shows |
 |---|---|
 | `villager_debug` | Everything about the villagers within 15 m |
+| `villager_perf 30` | Measures how much time villagers take on your PC for 30 s, then writes a table to the log |
 | `villager_jobs` | One line per working villager: their job, and what they're doing or waiting for |
 | `villager_list` | All your villagers |
 | `villager_path` / `villager_map` | Draws where villagers are walking / the settlement's walking map |

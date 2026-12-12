@@ -262,6 +262,14 @@ namespace Villagers
         /// <summary>Nearest component of type T (found on a collider or its parents) that passes the filter.</summary>
         public static T Nearest<T>(Vector3 center, float radius, Vector3 from, Func<T, bool> ok, out Collider hitCollider, bool cached = false) where T : Component
         {
+            long t0 = PerfMeter.Begin(); // 0.63.0
+            T found = NearestInner(center, radius, from, ok, out hitCollider, cached);
+            PerfMeter.End(PerfMeter.Slot.Scans, t0);
+            return found;
+        }
+
+        private static T NearestInner<T>(Vector3 center, float radius, Vector3 from, Func<T, bool> ok, out Collider hitCollider, bool cached) where T : Component
+        {
             T best = null;
             hitCollider = null;
             float bestDist = float.MaxValue;

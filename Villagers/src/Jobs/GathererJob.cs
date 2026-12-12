@@ -78,7 +78,7 @@ namespace Villagers
                 m_pick = null;
                 if (Time.time >= m_scan && TakeSearch())
                 {
-                    m_scan = Time.time + 3f;
+                    m_scan = Time.time + Perf.Wait(3f); // 0.63.0
                     m_limitSkipped = "";
                     m_pick = Scan.Nearest<Pickable>(V.Center, V.Radius, V.transform.position, p => CanPick(p) && Free(p), out m_pickCollider);
                     m_foundNothing = m_pick == null;

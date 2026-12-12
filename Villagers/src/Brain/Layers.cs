@@ -61,7 +61,8 @@ namespace Villagers
         private bool m_vanilla;
 
         private bool UseDriver => VillagerConfig.SmartCombat.Value && V.CurrentMode != Villager.Mode.Wild
-                                  && Players.AnyWithin(V.transform.position, 60f);
+                                  && (Players.AnyWithin(V.transform.position, 60f)
+                                      || (Perf.High && Threats.Near(V.transform.position, Perf.FarFightRange).Count > 0)); // 0.63.0
 
         public override bool Wants()
         {

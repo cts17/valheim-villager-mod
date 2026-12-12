@@ -7,7 +7,7 @@ namespace Villagers
     /// The villager's brain (phase 2): a short list of layers checked in order. The first layer that wants control
     /// takes it, and the ones below wait. Each layer answers one question: do I want control now, and what do I do.
     ///
-    /// The brain decides twice a second (once every 2 s when no player is within 60 m), with villagers spread over
+    /// The brain decides twice a second (once every 2 s when no player is within 60 m; 0.63.0: PerformanceMode changes both), with villagers spread over
     /// different frames. Between decisions the chosen layer keeps running every frame, which is only the cheap part:
     /// steering toward the next point, or letting the game's own AI run.
     /// </summary>
@@ -53,8 +53,11 @@ namespace Villagers
             {
                 bool far = !Players.AnyWithin(V.transform.position, 60f);
                 Far = far;
-                m_nextThink = Time.time + (far ? 2f : 0.5f);
+                // 0.63.0: on High, a far villager in a fight decides at the near rate (it fights with its own combat there)
+                m_nextThink = Time.time + (far && !(Perf.High && V.m_combat.Engaged) ? Perf.ThinkFar : Perf.ThinkNear(V));
+                long t0 = PerfMeter.Begin();
                 Think();
+                PerfMeter.End(PerfMeter.Slot.Decisions, t0);
             }
 
             V.m_mover.Idle(dt);

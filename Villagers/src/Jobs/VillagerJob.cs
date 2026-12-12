@@ -247,7 +247,7 @@ namespace Villagers
             {
                 m_pickTarget = null;
                 if (Time.time < m_pickScan || !TakeSearch()) return false;
-                m_pickScan = Time.time + 2f;
+                m_pickScan = Time.time + Perf.Wait(2f);
                 Func<ItemDrop, bool> ok = d => d.m_nview && d.m_nview.IsValid() && !IsIgnored(d) && !KeeperJob.IsFeed(d) && wanted(ItemUtil.PrefabName(d))
                     && !Junked(ItemUtil.PrefabName(d)); // 0.22.0: leave animal feed alone; 0.43.0: and junk dropped because the chests are full
                 m_pickTarget = Scan.Nearest<ItemDrop>(V.Center, V.Radius, V.transform.position, ok, out _);
@@ -269,7 +269,7 @@ namespace Villagers
             if (g == Go.GaveUp) { m_pickTarget = null; return false; }
             if (g == Go.Arrived)
             {
-                if (V.TryPickup(m_pickTarget)) { m_pickTarget = null; Progress(); }
+                if (V.TryPickup(m_pickTarget)) { m_pickTarget = null; Progress(); if (Perf.NextTaskAtOnce) m_pickScan = 0f; } // 0.63.0: High: the next one at once
                 else if (++m_pickTries > 40)
                 {
                     if (VLog.On) VLog.Job(V, "pickup", $"couldn't pick up {m_pickTarget.name} after 40 tries; skipping it for 2 minutes");
@@ -416,7 +416,7 @@ namespace Villagers
             m_scanCollider = null;
             m_target = scan();
             m_targetCollider = m_target != null ? m_scanCollider : null;
-            if (m_target == null) m_targetScan = Time.time + 3f;
+            if (m_target == null) m_targetScan = Time.time + Perf.Wait(3f); // 0.63.0: PerformanceMode
             else { Claims.Claim(V, m_target); Progress(); }
             return m_target != null;
         }
@@ -513,7 +513,7 @@ namespace Villagers
             {
                 m_spot = null;
                 if (Time.time < m_spotScan || !TakeSearch()) return false;
-                m_spotScan = Time.time + 5f;
+                m_spotScan = Time.time + Perf.Wait(5f);
                 m_spot = FindSpot(kind);
                 if (m_spot == null) return false;
             }
@@ -524,7 +524,7 @@ namespace Villagers
                 if (!FetchFromChests(dt, info.SeedShared, VillagerConfig.FarmerSeedFetch.Value))
                 {
                     m_spot = null;
-                    m_spotScan = Time.time + 20f;
+                    m_spotScan = Time.time + Perf.Wait(20f);
                     return false;
                 }
                 return true;
@@ -559,6 +559,7 @@ namespace Villagers
                 Progress();
                 Leveling.Work(V, 0.5f); // 0.20.0
                 if (kind == AreaMarker.Kind.Field) StartBatch(m_spot.Marker, info, pos); // 0.62.1
+                if (Perf.NextTaskAtOnce) m_spotScan = 0f; // 0.63.0: High: on to the next spot at once
             }
             m_spot = null;
             return true;

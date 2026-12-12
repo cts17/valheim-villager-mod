@@ -60,7 +60,7 @@ namespace Villagers
 
             if (m_station == null && !Crafting && Time.time >= m_planAt)
             {
-                m_planAt = Time.time + 4f;
+                m_planAt = Time.time + Perf.Wait(4f); // 0.63.0
                 Plan();
             }
             if (m_station != null)

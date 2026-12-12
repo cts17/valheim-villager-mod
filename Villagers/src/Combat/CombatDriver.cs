@@ -111,8 +111,10 @@ namespace Villagers
             if (!m_hitFlag && Time.time < m_nextDecide && !WantsThinkNow) return Engaged;
             if (!CombatBudget.Take()) return Engaged; // keep the last decision until there is room this frame
             m_hitFlag = false;
-            m_nextDecide = Time.time + Random.Range(0.5f, 1.5f);
+            m_nextDecide = Time.time + Random.Range(Perf.CombatDecideMin, Perf.CombatDecideMax); // 0.63.0: was 0.5 to 1.5 s
+            long t0 = PerfMeter.Begin();
             Decide();
+            PerfMeter.End(PerfMeter.Slot.Combat, t0);
             return Engaged;
         }
 

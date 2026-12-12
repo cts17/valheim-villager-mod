@@ -202,7 +202,7 @@ namespace Villagers
             if (m_craft == null)
             {
                 if (Time.time < m_craftPlanAt) return false;
-                m_craftPlanAt = Time.time + 5f;
+                m_craftPlanAt = Time.time + Perf.Wait(5f); // 0.63.0
                 m_craft = plan();
                 if (m_craft == null) return false;
                 m_craftStarted = -1f;

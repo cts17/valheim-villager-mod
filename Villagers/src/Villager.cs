@@ -268,6 +268,13 @@ namespace Villagers
 
         private void Update()
         {
+            long t0 = PerfMeter.Begin(); // 0.63.0
+            UpdateInner();
+            PerfMeter.End(PerfMeter.Slot.Villagers, t0);
+        }
+
+        private void UpdateInner()
+        {
             if (!IsValid) return;
             TrackOwner();
             KnockOut.Track(this);
@@ -1564,7 +1571,10 @@ namespace Villagers
         {
             if (!IsValid || !m_nview.IsOwner()) return true;
             if (m_humanoid.IsDead()) return true;
-            return m_brain.Tick(dt);
+            long t0 = PerfMeter.Begin(); // 0.63.0
+            bool vanilla = m_brain.Tick(dt);
+            PerfMeter.End(PerfMeter.Slot.Brain, t0);
+            return vanilla;
         }
 
         /// <summary>The work itself, called by the brain's work layer.</summary>

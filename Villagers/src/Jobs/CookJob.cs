@@ -48,7 +48,7 @@ namespace Villagers
                 m_task = null;
                 if (Time.time >= m_planAt)
                 {
-                    m_planAt = Time.time + 2f;
+                    m_planAt = Time.time + Perf.Wait(2f); // 0.63.0
                     m_task = Plan();
                     if (m_task != null) { Claims.Claim(V, m_task.Station); Progress(); }
                 }

@@ -61,6 +61,7 @@ namespace Villagers
         public static ConfigEntry<float> FieldRadius;
         public static ConfigEntry<float> FieldGateMaxSize; // 0.61.0
         public static ConfigEntry<int> FarmerGrid; // 0.62.1
+        public static ConfigEntry<Perf.Mode> PerformanceMode; // 0.63.0
         public static ConfigEntry<float> PenRadius; public static ConfigEntry<int> HerderMin, HerderMax, HerderMeatTarget; public static ConfigEntry<string> HerderButcher, HerderDrops; // 0.62.0
         public static HashSet<string> HerderDropSet = new HashSet<string>();
         public static ConfigEntry<float> ForestRadius;
@@ -378,6 +379,12 @@ namespace Villagers
             MineMarkerRadius = Admin(cfg, "6 - Jobs v2", "MineMarkerRadius", 20f, "0.25.0: the area a mining marker gives a miner.");
             MineMarkerReach = Admin(cfg, "6 - Jobs v2", "MineMarkerReach", 60f,
                 "0.25.0: how far past the settlement's edge a mining marker may stand and still count.");
+            // 0.63.0: this PC's own choice (not sent by the server): each PC runs some of the villagers itself.
+            PerformanceMode = cfg.Bind("0 - Performance", "PerformanceMode", Perf.Mode.Balanced,
+                "How much of this PC's time villagers may use. Balanced: as before. High (strong PCs): followers decide four times a second, " +
+                "fights are decided two to three times as often, villagers far from you still fight with their own combat when an enemy is near, " +
+                "paths to a moving goal are planned every second, and workers go straight on to their next task. Low (weak PCs, busy servers): " +
+                "about half as often as Balanced. The console command villager_perf measures what it costs.");
             FarmerSeedFetch = Admin(cfg, "6 - Jobs v2", "FarmerSeedTake", 200, "0.62.2: how many seeds a farmer (or woodcutter) takes from a chest at a time.");
             FarmerGrid = Admin(cfg, "6 - Jobs v2", "FarmerGridMax", 7,
                 "0.62.2: farmers plant a square at each stop that grows with their level: levels 1 to 3 one at a time, 4 to 7 two by two, 8 to 11 three by three, and so on, up to this size (1 to 7).");

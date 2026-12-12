@@ -57,7 +57,7 @@ namespace Villagers
             }
 
             if (Time.frameCount != s_frame) { s_frame = Time.frameCount; s_used = 0; }
-            if (s_used >= Mathf.Max(1, VillagerConfig.PathSearchesPerFrame.Value))
+            if (s_used >= Perf.PathsPerFrame) // 0.63.0
             {
                 Waits++;
                 return Result.Wait;
@@ -66,7 +66,9 @@ namespace Villagers
             Searches++;
 
             var path = new List<Vector3>();
+            long t0 = PerfMeter.Begin();
             bool ok = Pathfinding.instance != null && Pathfinding.instance.GetPath(from, to, path, agent, false, true, false);
+            PerfMeter.End(PerfMeter.Slot.Paths, t0);
             ok = ok && path.Count > 0;
             s_cache[key] = new Entry { Time = now, Ok = ok, Path = path };
             Sweep(now);

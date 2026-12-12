@@ -81,7 +81,7 @@ namespace Villagers
             if (m_animal != null && (!m_animal || m_animal.IsDead() || !Hungry(m_animal))) { m_animal = null; m_food = null; Claims.Release(V); }
             if (m_animal == null && Time.time >= m_planAt)
             {
-                m_planAt = Time.time + 4f;
+                m_planAt = Time.time + Perf.Wait(4f); // 0.63.0
                 Plan();
             }
             if (m_animal != null && m_food != null)

@@ -53,7 +53,7 @@ namespace Villagers
             // Guards, traders and repairers stay put: a list only applies to jobs that make things.
             if (jobs.Count <= 1 || !Extras.Contains(jobs[0])) return jobs[0] == m_current ? m_current : SwitchTo(jobs[0], "only job");
             if (Time.time < m_nextPick) return m_current;
-            m_nextPick = Time.time + 5f;
+            m_nextPick = Time.time + Perf.Wait(5f); // 0.63.0
 
             bool idle = V.IdleSince >= 0f && Time.time - V.IdleSince > 10f;
             if (idle) m_rest[m_current] = Time.time + 60f;

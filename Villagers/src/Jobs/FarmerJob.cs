@@ -66,7 +66,7 @@ namespace Villagers
             {
                 m_harvest = null;
                 if (Time.time < m_scanAt || !TakeSearch()) return false;
-                m_scanAt = Time.time + 3f;
+                m_scanAt = Time.time + Perf.Wait(3f); // 0.63.0
                 m_harvest = Scan.Nearest<Pickable>(V.Center, V.Radius, V.transform.position, p => Ripe(p) && Free(p), out _);
                 if (m_harvest == null) return false;
                 Claims.Claim(V, m_harvest);
@@ -86,6 +86,7 @@ namespace Villagers
                 Ignore(m_harvest, 10f);
                 m_harvest = null;
                 Progress();
+                if (Perf.NextTaskAtOnce) m_scanAt = 0f; // 0.63.0: High: straight on to the next ripe crop
             }
             return true;
         }

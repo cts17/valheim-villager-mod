@@ -14,7 +14,7 @@ namespace Villagers
     {
         public const string PluginGUID = "villagers.valheim";
         public const string PluginName = "Villagers";
-        public const string PluginVersion = "0.62.2";
+        public const string PluginVersion = "0.63.0";
 
         internal static Plugin Instance;
         internal static BepInEx.Logging.ManualLogSource Log;
@@ -31,6 +31,7 @@ namespace Villagers
             CommandManager.Instance.AddConsoleCommand(new SpawnVillagerCommand());
             CommandManager.Instance.AddConsoleCommand(new ListVillagersCommand());
             CommandManager.Instance.AddConsoleCommand(new DebugVillagersCommand());
+            CommandManager.Instance.AddConsoleCommand(new PerfCommand()); // 0.63.0
             CommandManager.Instance.AddConsoleCommand(new RoutesCommand());   // phase 10
             CommandManager.Instance.AddConsoleCommand(new LevelVillagerCommand()); // 0.20.0
             CommandManager.Instance.AddConsoleCommand(new JobsCommand());          // 0.41.0
@@ -79,7 +80,10 @@ namespace Villagers
                 HiringConfig.ServerTick(); // 0.23.0: the same for the hiring file
             }
             Ownership.ClientTick();
+            PerfMeter.Tick(); // 0.63.0: villager_perf
+            long mapT = PerfMeter.Begin();
             SettlementMap.TickAll(); // 0.46.0: settlement maps are built a little each frame
+            PerfMeter.End(PerfMeter.Slot.Map, mapT);
             UiKit.LayerTick(); // 0.50.0
             WindowCache.Tick(); // 0.51.0
             KnownRecipes.Tick(); // 0.28.0

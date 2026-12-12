@@ -28,6 +28,7 @@ namespace Villagers
         private readonly List<Vector3> m_path = new List<Vector3>();
         private int m_corner;
         private float m_nextPath;
+        private float m_pathAt; private Vector3 m_pathGoal; // 0.63.0: when and to where the path was planned
         private bool m_pathFailed;
 
         private Vector3 m_lastPos;
@@ -261,6 +262,11 @@ namespace Villagers
                 m_nextPath = 0f;
             }
 
+            // 0.63.0 (PerformanceMode High): a goal that moved on (you, an enemy) gets a new path every second.
+            if (Perf.RepathMoving < Perf.Repath && m_memRoute == null && m_path.Count > 0 && Time.time >= m_pathAt + Perf.RepathMoving
+                && Time.time < m_nextPath && Flat(goal - m_pathGoal) > 1.5f)
+                m_nextPath = 0f;
+
             if (m_path.Count == 0 || Time.time >= m_nextPath)
             {
                 m_searched = true;
@@ -280,11 +286,13 @@ namespace Villagers
                         m_pathFailed = false;
                         CheckShort(goal);
                         if (ShortRoute) TryMap(me, goal); // 0.46.0
-                        m_nextPath = Time.time + 2f;
+                        m_nextPath = Time.time + Perf.Repath;
+                        m_pathAt = Time.time;
+                        m_pathGoal = goal;
                         break;
                     case PathBudget.Result.NoPath:
                         m_pathFailed = true;
-                        m_nextPath = Time.time + 2f;
+                        m_nextPath = Time.time + Perf.Repath;
                         TryMap(me, goal); // 0.46.0
                         break;
                     case PathBudget.Result.Wait:
