@@ -8,8 +8,8 @@ namespace Villagers
     public class Villager : MonoBehaviour, Interactable
     {
         public enum Mode { Wild = 0, Follow = 1, Wait = 2, Work = 3 }
-        public enum JobType { Guard = 0, Woodcutter = 1, Miner = 2, Gatherer = 3, Stoker = 4, Trader = 5, Farmer = 6, Cook = 7, Repairer = 8, Blacksmith = 9, Hunter = 10, Fisher = 11, Keeper = 12, Brewer = 13 } // 0.19.0: hunter and fisher; 0.22.0: animal keeper; 0.25.0: brewer
-        public const int JobCount = 14;
+        public enum JobType { Guard = 0, Woodcutter = 1, Miner = 2, Gatherer = 3, Stoker = 4, Trader = 5, Farmer = 6, Cook = 7, Repairer = 8, Blacksmith = 9, Hunter = 10, Fisher = 11, Keeper = 12, Brewer = 13, Steward = 14 } // 0.19.0: hunter and fisher; 0.22.0: animal keeper; 0.25.0: brewer
+        public const int JobCount = 15; // 0.58.0: steward
 
         public static readonly List<Villager> Instances = new List<Villager>();
 
@@ -105,6 +105,8 @@ namespace Villagers
 
         /// <summary>When the current job ran out of things to do (-1 while busy). Read by the scheduler.</summary>
         internal float IdleSince = -1f;
+        /// <summary>0.49.0: where villager_goto sent them (this game only, not saved).</summary>
+        internal Vector3? TestGoal;
         /// <summary>The last element it was hurt by, and when (for picking a resistance mead). Phase 4.</summary>
         internal HitData.DamageType LastElement;
         internal float LastElementAt = -100f;
@@ -166,6 +168,8 @@ namespace Villagers
             m_nview.Register<int>("VLG_QuestGive", (s, n) => Errands.RPC_Give(this, n));                 // 0.24.0
             m_nview.Register<int, Vector3>("VLG_SetMode", RPC_SetMode);
             m_nview.Register<int>("VLG_SetJob", RPC_SetJob);
+            m_nview.Register<int>(Wages.PaidRpc, (s, n) => Wages.RPC_Paid(this, n)); // 0.58.0: the steward pays in person
+            m_nview.Register<float>(Needs.CheerRpc, (s, n) => Needs.RPC_Cheer(this, n)); // 0.60.0: a finished quest
             m_nview.Register<int, int>("VLG_SetExtraJob", RPC_SetExtraJob);
             m_nview.Register<int>("VLG_TradeIncome", RPC_TradeIncome);
             m_nview.Register<Vector3, float>("VLG_Repair", RPC_Repair);
@@ -185,6 +189,9 @@ namespace Villagers
             m_nview.Register<int, string>(GearLocks.Rpc, RPC_SetLock);
             m_nview.Register<int, string>(Wages.HiredRpc, (sender, price, what) => { if (m_nview.IsOwner()) Wages.Hired(Zdo, price, what); });
             Leveling.Register(this); // 0.20.0: experience from hits that land on another game
+            m_nview.Register(JobReport.AskRpc, sender => JobReport.RPC_Ask(this, sender));                                  // 0.41.0
+            m_nview.Register<string>(Speech.SayRpc, (sender, text) => Speech.RPC_Say(this, text));                         // 0.44.0
+            m_nview.Register<string, string>(JobReport.InfoRpc, (sender, text, line) => JobReport.RPC_Info(this, sender, text, line)); // 0.41.0
             m_nview.Register<int>("VLG_SetLevel", (sender, level) => Leveling.Set(this, level));   // phase 9: hold back, formation   // phase 8: orders from the panel and the wheel
             m_humanoid.m_onDeath += OnDeath;
         }
@@ -200,12 +207,42 @@ namespace Villagers
         private void LateUpdate()
         {
             if (m_pose != null && m_pose.Active) m_pose.LateTick();
+            else if (m_landHoldUntil > 0f) HoldForGround(); // 0.53.0
+        }
+
+        // 0.53.0: after a teleport (a dungeon door, a portal, a recall) the villager hangs where it was put until there is
+        // ground under it, so it can't fall through a dungeon floor that hasn't loaded yet and vanish.
+        private float m_landHoldUntil;
+        private bool m_landHolding;
+
+        internal void HoldUntilLanded(float seconds)
+        {
+            if (!VillagerConfig.LandingHold.Value) return;
+            m_landHoldUntil = Time.time + seconds;
+        }
+
+        private void HoldForGround()
+        {
+            Rigidbody body = m_humanoid != null ? m_humanoid.m_body : null;
+            if (body == null || !IsRunHere) { m_landHoldUntil = 0f; return; }
+            bool ground = Physics.Raycast(transform.position + Vector3.up * 0.5f, Vector3.down, 3.5f, Mover.SolidMask, QueryTriggerInteraction.Ignore);
+            if (ground || Time.time > m_landHoldUntil)
+            {
+                if (m_landHolding) body.useGravity = true;
+                m_landHolding = false;
+                m_landHoldUntil = 0f;
+                return;
+            }
+            m_landHolding = true;
+            body.useGravity = false;
+            body.linearVelocity = Vector3.zero;
         }
 
         private void Start()
         {
             if (!IsValid || m_legacyPack == null || m_legacyPack.GetInventory() == null) return;
             GameRules.UndoWorldModifiers(this, true); // 0.26.0: on every game, so nobody sees them grown
+            Traits.ApplySpeed(this); // 0.59.0: nimble and clumsy
 
             // The villager fights and dresses from its pack, so both use the same inventory.
             // Wanderers use the built-in pack; a hired villager switches to its own pack object once it's loaded.
@@ -349,6 +386,7 @@ namespace Villagers
                 m_logTimer = 0f;
                 WorkLog.Flush(this);
                 Wages.Tick(this);
+                Needs.Tick(this); // 0.58.0
             }
             // 0.32.0: the pack carries the villager's id, so a tombstone it turns into later is still theirs.
             if (PackReady && m_packObj != null) m_packObj.SetVillagerUid(TombReclaim.EnsureUid(Zdo));
@@ -811,6 +849,7 @@ namespace Villagers
         private void RPC_SetMode(long sender, int mode, Vector3 home)
         {
             if (!m_nview.IsOwner()) return;
+            Pointing.Forget(this); // 0.52.0: a new mode ends a pointing order
             Zdo.Set(K_Mode, mode);
             if ((Mode)mode == Mode.Work)
             {
@@ -991,6 +1030,12 @@ namespace Villagers
             foreach (Villager v in Instances.ToList())
             {
                 if (!v || !v.IsValid || !v.m_nview.IsOwner()) continue;
+                // 0.52.0: a follower you sent somewhere by pointing follows you again
+                if (v.OwnerId == playerId && v.CurrentMode == Mode.Wait && Pointing.SentFromFollowing(v))
+                {
+                    Pointing.Forget(v);
+                    v.SetModeHere(Mode.Follow);
+                }
                 if (v.OwnerId != playerId || v.CurrentMode != Mode.Follow) continue;
                 if (VillagerConfig.BreakOffSeconds.Value > 0f && v.m_combat != null && v.m_combat.Target != null) v.BreakOffFight(); // 0.38.0
                 if (Vector3.Distance(v.transform.position, pos) < 12f) continue;
@@ -1015,6 +1060,7 @@ namespace Villagers
             if (body) body.position = to;
             if (m_packObj != null && m_packObj.OwnedHere) m_packObj.transform.position = to + Vector3.up;
             ApplyModeToAI();
+            HoldUntilLanded(VillagerConfig.LandingHoldSeconds.Value); // 0.53.0
         }
 
         /// <summary>Server only: followers whose area isn't loaded are moved in the save data, pack and all.</summary>
@@ -1089,6 +1135,7 @@ namespace Villagers
             if (CurrentMode == Mode.Wild)
             {
                 sb.Append($"\n<color=#bbbbbb>Wandering villager from the {HiringConfig.Names[BiomeTier]}, {Leveling.Label(this, false)}</color>"); // 0.23.0
+                if (Traits.Of(this).Length > 0) sb.Append($"\n<color=#bbbbbb>{Traits.Names(this)}</color>"); // 0.59.0
                 Player me = Player.m_localPlayer;
                 int cost = me != null ? Errands.Cost(this, me) : HiringConfig.Current.Tier(BiomeTier).Cost; // 0.24.0
                 sb.Append($"\n[<color=yellow><b>$KEY_Use</b></color>] Hire for {cost} coins");
@@ -1112,6 +1159,7 @@ namespace Villagers
                 if (jobs.Count > 1) sb.Append($"\n<color=#bbbbbb>Jobs: {string.Join(", ", jobs.Select(JobName))}</color>");
             }
             if (Leveling.On) sb.Append($"\n{Leveling.Label(this, IsMine(Player.m_localPlayer))}"); // 0.20.0
+            if (Traits.Of(this).Length > 0) sb.Append($"\n<color=#bbbbbb>{Traits.Names(this)}</color>"); // 0.59.0
             sb.Append($"\n{m_humanoid.GetHealth():0}/{m_humanoid.GetMaxHealth():0} health");
             sb.Append($"\nFood: {m_food.Describe()}");
             string stam = m_food.DescribeStamina();
@@ -1248,7 +1296,24 @@ namespace Villagers
                 case Orders.Cmd.BreakOff:
                     BreakOffFight();
                     break;
+                // 0.52.0: orders by pointing
+                case Orders.Cmd.GoTo: Pointing.Receive(this, Pointing.Kind.Go, target, pos); break;
+                case Orders.Cmd.Sit: Pointing.Receive(this, Pointing.Kind.Sit, target, pos); break;
+                case Orders.Cmd.Store: Pointing.Receive(this, Pointing.Kind.Store, target, pos); break;
+                case Orders.Cmd.Work: Pointing.Receive(this, Pointing.Kind.Work, target, pos); break; // 0.54.0
+                // 0.55.0: "Do as I do": the same, but they follow you again when done
+                case Orders.Cmd.CopyWork: Pointing.Receive(this, Pointing.Kind.Work, target, pos, true); break;
+                case Orders.Cmd.CopyPick: Pointing.Receive(this, Pointing.Kind.Pick, target, pos, true); break;
             }
+        }
+
+        /// <summary>0.52.0: changes the mode on the game that runs the villager (a pointing order, or G after one).</summary>
+        internal void SetModeHere(Mode next)
+        {
+            if (!m_nview.IsOwner() || next == Mode.Wild || next == Mode.Work) return;
+            Zdo.Set(K_Mode, (int)next);
+            m_job = null;
+            ApplyModeToAI();
         }
 
         /// <summary>0.38.0: drop the fight and come back (the wheel's Break off, or G). Runs where the villager is run.</summary>
@@ -1331,6 +1396,7 @@ namespace Villagers
                 case JobType.Fisher: return "Fisher";
                 case JobType.Keeper: return "Animal keeper";
                 case JobType.Brewer: return "Brewer";
+                case JobType.Steward: return "Steward"; // 0.58.0
                 default: return "Guard";
             }
         }
@@ -1431,21 +1497,32 @@ namespace Villagers
 
         internal void StopMoving() => m_mover.Stop();
 
-        internal void SwingAt(Vector3 point)
+        /// <summary>
+        /// Swings the equipped tool at a point. True when a swing started. 0.42.0: power = the weapon's second attack, which
+        /// for an axe is the downward chop a player uses on stumps and on logs below them; a tool without one swings normally.
+        /// </summary>
+        internal bool SwingAt(Vector3 point, bool power = false)
         {
             m_ai.LookAt(point);
             Vector3 dir = point - transform.position;
             dir.y = 0f;
-            if (dir.sqrMagnitude > 0.01f && Vector3.Angle(transform.forward, dir) > 20f) return;
-            if (m_humanoid.InAttack()) return;
+            if (dir.sqrMagnitude > 0.01f && Vector3.Angle(transform.forward, dir) > 20f) return false;
+            if (m_humanoid.InAttack()) return false;
+            ItemDrop.ItemData w = m_humanoid.GetCurrentWeapon();
+            if (power && (w == null || !w.HaveSecondaryAttack())) power = false;
             // Phase 4: each swing uses stamina; when out, the villager waits for it to come back.
             float cost = VillagerConfig.SwingStamina.Value;
+            if (power && w.m_shared.m_attack != null && w.m_shared.m_secondaryAttack != null && w.m_shared.m_attack.m_attackStamina > 0f)
+                cost *= Mathf.Clamp(w.m_shared.m_secondaryAttack.m_attackStamina / w.m_shared.m_attack.m_attackStamina, 1f, 3f); // 0.42.0
+            cost *= Needs.StaminaFactor(this) * Traits.StaminaFactor(this); // 0.58.0: a happy worker tires less; 0.59.0: weak
             if (VillagerConfig.Stamina.Value && m_food.Stamina < cost)
             {
                 SetStatus("catching their breath");
-                return;
+                return false;
             }
-            if (m_humanoid.StartAttack(null, false)) m_food.UseStamina(cost);
+            if (!m_humanoid.StartAttack(null, power)) return false;
+            m_food.UseStamina(cost);
+            return true;
         }
 
         internal float Reach()
@@ -1500,6 +1577,12 @@ namespace Villagers
             if (Wages.OnStrike(this)) // 0.33.0
             {
                 SetStatus($"not working until I'm paid ({Wages.Owed(this)} coins owed)");
+                IdleNearHome(dt);
+                return;
+            }
+            if (Needs.OnBreak(this)) // 0.58.0: an unhappy worker stops now and then
+            {
+                SetStatus($"taking a break, unhappy (no {Needs.Missing(this)})");
                 IdleNearHome(dt);
                 return;
             }

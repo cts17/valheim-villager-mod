@@ -29,6 +29,8 @@ namespace Villagers
         public static bool IsOpen => s_open != null;
 
         private Villager m_v;
+        private bool m_jobView;   // 0.41.0
+        private float m_askAt;    // 0.41.0
         private Text m_title, m_sub;
         private float m_refreshAt;
         private readonly List<Action> m_refreshers = new List<Action>();
@@ -123,7 +125,8 @@ namespace Villagers
             UiKit.Btn(t, "Close", W - Pad - 120f, 22f, 120f, 40f, Close);
             m_refreshers.Add(() =>
             {
-                m_title.text = $"<b>{m_v.VName}</b>  <size={UiKit.SizeSmall}>{Leveling.Label(m_v, true)}</size>";
+                string traits = Traits.Names(m_v); // 0.59.0: what each does is under Work
+                m_title.text = $"<b>{m_v.VName}</b>  <size={UiKit.SizeSmall}>{Leveling.Label(m_v, true)}{(traits.Length > 0 ? "  ·  " + traits : "")}</size>";
                 string what = m_v.CurrentMode == Villager.Mode.Work ? $"Working as {Villager.JobName(m_v.Job)}"
                     : m_v.CurrentMode == Villager.Mode.Follow ? "Following you" : "Waiting";
                 string status = m_v.Status;
@@ -144,7 +147,7 @@ namespace Villagers
         private void BuildJobs(Transform t)
         {
             UiKit.Heading(t, "Job", ColA, Top, ColAW);
-            const float bw = 166f, bh = 30f, gx = 8f, gy = 4f;
+            const float bw = 166f, bh = 26f, gx = 8f, gy = 3f; // 0.58.0: eight rows with the steward
             var buttons = new List<Button>();
             for (int i = 0; i < Villager.JobCount; i++)
             {
@@ -365,8 +368,8 @@ namespace Villagers
         private void BuildPay(Transform t)
         {
             const float y0 = Top + 172f;
-            UiKit.Heading(t, "Pay", ColC, y0, ColCW);
-            Text pay = UiKit.Label(t, "", ColC, y0 + 32f, ColCW, 72f, UiKit.SizeSmall);
+            UiKit.Heading(t, "Pay and needs", ColC, y0, ColCW); // 0.58.0: needs
+            Text pay = UiKit.Label(t, "", ColC, y0 + 32f, ColCW, 72f, UiKit.SizeSmall - 2);
             m_refreshers.Add(() =>
             {
                 var sb = new StringBuilder(Wages.HireText(m_v));
@@ -378,6 +381,12 @@ namespace Villagers
                     int owed = Wages.Owed(m_v);
                     if (owed > 0) sb.Append($"\n<color={(Wages.OnStrike(m_v) ? UiKit.HexRed : UiKit.HexYellow)}>Owed {owed} coins{(Wages.OnStrike(m_v) ? ": not working until paid" : "")}</color>");
                 }
+                string needs = Needs.Describe(m_v);
+                if (needs.Length > 0)
+                {
+                    float h = Needs.Happiness(m_v);
+                    sb.Append($"\n<color={(h < 35f ? UiKit.HexRed : h < 75f ? UiKit.HexYellow : UiKit.HexGreen)}>{needs}</color>");
+                }
                 pay.text = sb.ToString();
             });
         }
@@ -385,14 +394,25 @@ namespace Villagers
         private void BuildWork(Transform t)
         {
             const float y0 = Top + 280f;
-            UiKit.Heading(t, "Work done", ColC, y0, ColCW);
+            // 0.41.0: two views here: the work done, and the job right now (asked from the game that runs the villager)
+            float tw = (ColCW - 8f) / 2f;
+            Button workTab = UiKit.Tab(t, "Work done", ColC, y0, tw, 28f, () => { m_jobView = false; Soon(); });
+            Button jobTab = UiKit.Tab(t, "Job now", ColC + tw + 8f, y0, tw, 28f, () => { m_jobView = true; m_askAt = 0f; JobReport.Ask(m_v); Soon(); });
             RectTransform content = UiKit.ScrollArea(t, ColC, y0 + 32f, ColCW, H - (y0 + 32f) - 26f, out _);
             Text log = UiKit.Label(content, "", 4f, 2f, ColCW - 24f, 1200f, UiKit.SizeSmall - 1);
             m_refreshers.Add(() =>
             {
-                string text = WorkText();
+                UiKit.SetTabSelected(workTab, !m_jobView);
+                UiKit.SetTabSelected(jobTab, m_jobView);
+                string text;
+                if (m_jobView)
+                {
+                    if (Time.time >= m_askAt) { m_askAt = Time.time + 2f; JobReport.Ask(m_v); }
+                    text = JobReport.LastAnswer(m_v) ?? $"Asking {m_v.RunnerLabel}'s game what {m_v.VName} is doing...";
+                }
+                else text = WorkText();
                 log.text = text;
-                UiKit.SetContentHeight(content, 22f * (text.Count(c => c == '\n') + 2));
+                UiKit.SetContentHeight(content, 22f * (text.Count(c => c == '\n') + 2) + 22f * (text.Length / 40));
             });
         }
 
@@ -401,11 +421,14 @@ namespace Villagers
             Dictionary<string, long> d = WorkLog.Read(m_v);
             var sb = new StringBuilder();
             long sec = WorkLog.Count(d, "#worksec");
+            Traits.T[] traits = Traits.Of(m_v); // 0.59.0
+            if (traits.Length > 0) sb.Append("Traits: " + string.Join("; ", traits.Select(x => $"{x}, {Traits.Describe(x)}")) + "\n\n");
             sb.Append($"Time at work: {sec / 3600} h {sec % 3600 / 60} min");
             Line(sb, "Kills", WorkLog.Count(d, "#kill"));
             Line(sb, "Items repaired", WorkLog.Count(d, "#repair"));
             Line(sb, "Buildings repaired", WorkLog.Count(d, "#fixed"));
             Line(sb, "Coins taken in trading", WorkLog.Count(d, "#coins"));
+            Line(sb, "Wages paid out as steward", WorkLog.Count(d, "#paid")); // 0.58.0
             Items(sb, "Stored in chests", WorkLog.Items(d, "s:", 10));
             Items(sb, "Made", WorkLog.Items(d, "c:", 8));
             Items(sb, "Ate", WorkLog.Items(d, "e:", 6));

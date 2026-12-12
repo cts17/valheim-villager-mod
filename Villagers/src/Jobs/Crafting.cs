@@ -133,6 +133,30 @@ namespace Villagers
             return it;
         }
 
+        /// <summary>0.41.0: what a recipe is short of, as "Honey 0/3, Barley 2/4" (up to three), or "" when it has everything.</summary>
+        public static string ShortText(Recipe r, Dictionary<string, int> have, int times = 1, int quality = 1)
+        {
+            var parts = new List<string>();
+            foreach (Piece.Requirement req in r.m_resources)
+            {
+                if (req == null || !req.m_resItem) continue;
+                int need = req.GetAmount(quality) * times;
+                if (need <= 0) continue;
+                string n = req.m_resItem.m_itemData.m_shared.m_name;
+                have.TryGetValue(n, out int x);
+                if (x < need && parts.Count < 3) parts.Add($"{Localization.instance.Localize(n)} {x}/{need}");
+            }
+            return string.Join(", ", parts);
+        }
+
+        /// <summary>0.41.0: the station a recipe needs, as "a Cauldron (level 2)".</summary>
+        public static string StationText(Recipe r, int quality = 1)
+        {
+            if (!r || !r.m_craftingStation) return "no station";
+            int lvl = StationLevel(r, quality);
+            return $"a {Localization.instance.Localize(r.m_craftingStation.m_name)}{(lvl > 1 ? $" (level {lvl})" : "")} with any fire it needs";
+        }
+
         public static string Name(Recipe r) => r && r.m_item ? Localization.instance.Localize(r.m_item.m_itemData.m_shared.m_name) : "something";
     }
 
@@ -202,6 +226,7 @@ namespace Villagers
                     if (m_craftChest == null)
                     {
                         if (VLog.On) VLog.Job(V, "craft", $"no {shared} in the chests for {CraftUtil.Name(m_craft.Recipe)}; giving up for now");
+                        JobReport.Problem(V, $"no {Localization.instance.Localize(shared)} left in the chests for {CraftUtil.Name(m_craft.Recipe)} (someone took it first?); tries again in 30 s"); // 0.41.0
                         DropCraft(30f);
                         return false;
                     }

@@ -2,7 +2,7 @@
 
 Hire wandering Vikings, give them food, armor and a pack, and put them to work in your own settlement.
 
-This is **version 0.39.0**: a fresh copy of 0.2.1 carrying **all 10 phases of the new design** (server groundwork, brain and mover, jobs v3, houses and daily routine, crafting and trade, combat and guards, catch-up while away, the settlement panel, the companion wheel, route memory),
+This is **version 0.60.0**: a fresh copy of 0.2.1 carrying **all 10 phases of the new design** (server groundwork, brain and mover, jobs v3, houses and daily routine, crafting and trade, combat and guards, catch-up while away, the settlement panel, the companion wheel, route memory),
 with the panel and the wheel redrawn in Valheim's own look in 0.13.0, a trade window like Haldor's in 0.14.0,
 followers who come through portals and dungeon doors and ride your ship in 0.15.0,
 roads between settlements and detours round trouble spots in 0.16.0, and rolls, healing and tank pulls across games in 0.17.0.
@@ -54,7 +54,413 @@ Versions 0.1.1 and 0.2.1 are untouched in their own folders.
 0.37.0 has archers draw their bow like a player: a real draw time and stamina cost, partial draws up close, aiming ahead of moving enemies and stepping aside for a clear shot. `valheim-villager-mod-v3-0.36.0.zip` is the copy to go back to.
 0.38.0 adds a Break off order on the wheel (G does it too), and calmer fights indoors and in dungeons. `valheim-villager-mod-v3-0.37.0.zip` is the copy to go back to.
 0.39.0 has traders sell only the goods from their biome that you've found yourself, until the boss of the next biome opens their whole list. `valheim-villager-mod-v3-0.38.0.zip` is the copy to go back to.
-**0.18.0 to 0.39.0 are not compiled or run yet.** Their new game names are under "If the build fails".
+0.40.0 fixes the Brewer, double shield wear and the recipe-list lag found in the 0.39.0 build, and has each boss open its own biome's trader list. `valheim-villager-mod-v3-0.39.0.zip` is the copy to go back to.
+0.41.0 has every job say exactly why it's waiting, and adds a job log, a stuck watcher, a Job now view in the villager panel and the villager_jobs console command. `valheim-villager-mod-v3-0.40.0.zip` is the copy to go back to.
+0.42.0 has villagers not fail where a player wouldn't: they take tools from chests, find a better place to stand, use the downward chop on stumps and low logs, respect other players' wards, and the cook uses every kind of station. `valheim-villager-mod-v3-0.41.0.zip` is the copy to go back to.
+0.43.0 has villagers know when to stop: stock limits for gathering jobs, raw-food and seed reserves, a cooked-food limit, and dropping junk when every chest is full. `valheim-villager-mod-v3-0.42.0.zip` is the copy to go back to.
+0.44.0 gives idle workers a life: they tidy up loose items of their trade, sit on a free chair, wander about near where they stopped, and say why they have nothing to do. `valheim-villager-mod-v3-0.43.0.zip` is the copy to go back to.
+0.45.0 fixes second floors: villagers no longer stop under a chest one floor up, follow stairs that turn back on themselves, notice when the only way found ends on the wrong floor, and land a last-resort teleport on the goal's floor instead of the roof. `valheim-villager-mod-v3-0.44.0.zip` is the copy to go back to.
+0.46.0 gives each settlement its own map of floors, stairs, ramps, doors and ladders, which villagers follow when the game's walking map finds no way or one that ends on the wrong floor. `valheim-villager-mod-v3-0.45.0.zip` is the copy to go back to.
+0.47.0 lets villagers climb the game's ladders, up and down, when the settlement map's way uses one. `valheim-villager-mod-v3-0.46.0.zip` is the copy to go back to.
+0.48.0 makes villagers look before they step: no walking or sidestepping off ledges, safe drops of up to 3 m on purpose, and lining up straight before a doorway. `valheim-villager-mod-v3-0.47.0.zip` is the copy to go back to.
+0.49.0 adds movement test tools: villager_goto sends a villager to the spot you look at, villager_path draws the way each villager is walking, and villager_map draws the settlement map around you. `valheim-villager-mod-v3-0.48.0.zip` is the copy to go back to.
+0.50.0 puts the villagers' windows and wheel on their own layer just above the game's HUD, so hover text and HUD pieces never cover them or catch their clicks. `valheim-villager-mod-v3-0.49.0.zip` is the copy to go back to.
+0.51.0 builds the companion wheel and the settlement panel once and keeps them, so opening them, paging the wheel and switching panel tabs no longer rebuild everything. `valheim-villager-mod-v3-0.50.0.zip` is the copy to go back to.
+0.52.0 adds orders by pointing: look at a creature, seat, chest or spot and press V to send the villagers with you there. `valheim-villager-mod-v3-0.51.0.zip` is the copy to go back to.
+0.53.0 fixes the bugs found by checking the Vikings for Hire lessons: kilns get plain wood only, doors, seats, dungeon entry and lava. `valheim-villager-mod-v3-0.52.0.zip` is the copy to go back to.
+0.54.0 adds chopping and breaking by pointing: look at a tree or rock and press V. `valheim-villager-mod-v3-0.53.0.zip` is the copy to go back to.
+0.55.0 adds "Do as I do" on the companion wheel: your followers copy your chopping, mining and picking nearby. `valheim-villager-mod-v3-0.54.0.zip` is the copy to go back to.
+0.56.0 adds doors closed to villagers: point at a door and press V to keep villagers out. `valheim-villager-mod-v3-0.55.0.zip` is the copy to go back to.
+0.57.0 adds a Zones tab to the settlement panel: a top-down map to see, move, resize and pause work areas. `valheim-villager-mod-v3-0.56.0.zip` is the copy to go back to.
+0.58.0 adds villager needs (food, a daily mead, a bed, wages), happiness that drives productivity and skill gain, and a treasury steward who pays wages in person. `valheim-villager-mod-v3-0.57.0.zip` is the copy to go back to.
+0.59.0 gives every villager personality traits (curious, intelligent, patient, strong, nimble, confident, sociable, loner, nervous and more) that change how they work, fight, learn and get along. `valheim-villager-mod-v3-0.58.0.zip` is the copy to go back to.
+0.60.0 adds a quest board that posts supply and hunting jobs for players, and cheers up and teaches the settlement's workers when one is done. `valheim-villager-mod-v3-0.59.0.zip` is the copy to go back to.
+**0.18.0 to 0.60.0 are not compiled or run yet.** Their new game names are under "If the build fails".
+
+## What 0.60.0 adds: the quest board
+
+The last of your picks (idea from Vikings for Hire's quest board; our own code). Build a Quest board (Hammer, Misc,
+4 wood) inside a settlement. It posts up to three jobs for players, lists them on its face, and gets a new one a few
+minutes after one is finished.
+
+- **Supplies:** "Bring 50 Wood", picked from what the settlement is shortest of against its stock targets (the
+  Storehouse sign's list, or the config's). E hands over what you carry; it goes into a settlement chest (the
+  Storehouse's first), and anyone's deliveries count. With nothing short, a fetch line from the hiring file is used.
+- **Hunts:** "Kill 10 Greydwarfs", from the hiring file's slay lines for the board's biome. E takes it on, and only your
+  own kills after that count. E again hands it in once you have enough.
+- **Picking:** Shift+E moves to the next quest; hovering shows each one's progress and the reward.
+- **Reward:** every worker in the settlement cheers up (+10 happiness) and learns a little. Coins for the player are off
+  by default (QuestCoins), since in your own game they'd come out of your own chests; turn them on for a server.
+
+Overlap: wanderers' errands (0.24.0) already ask for the same kind of fetch and slay jobs, one per wanderer, for a hire
+discount. The board uses the same lines from the hiring file and the same kill count, so both stay in step. Villagers'
+own requests for gear, food and mead (0.29.0) stay in the settlement panel, because your workers fill those.
+
+## What 0.59.0 adds: personality traits
+
+The sixth of your picks (idea from Vikings for Hire's traits; our own code and list). Every villager has two traits
+(TraitCount), picked once from their id so they're the same on every game and after a reload. A villager never gets
+two that cancel out. They show when you hover over a villager (wanderers too, so you can choose who to hire), in the
+villager panel's title, and with what each does at the top of the panel's Work box.
+
+- **Curious:** learns 25% faster from work. **Intelligent:** learns 40% faster from everything, fighting included.
+- **Patient:** gets unhappy half as fast and takes unhappy breaks half as often. **Impatient:** gets unhappy twice as fast.
+- **Strong:** hits 15% harder, with weapons and with axes and pickaxes. **Weak:** hits 15% softer, and swings cost 15%
+  more stamina.
+- **Nimble:** moves 12% faster and dodges twice as often. **Clumsy:** moves 8% slower and dodges half as often.
+- **Confident:** keeps fighting down to 12% health (others back off at 25%), and is a little happier.
+  **Nervous:** backs off at 40% health, and is a little less happy.
+- **Sociable:** happier with another villager within 10 m, less happy alone. **Loner:** happier with nobody within 8 m,
+  less happy with three or more.
+- **Cheerful:** happier, and lifts the happiness of villagers within 8 m. **Grumpy:** less happy, and brings down
+  villagers within 8 m.
+
+The happiness is the one from 0.58.0, so getting along shows in how hard people work and how fast they learn.
+Overlap: none; the needs, happiness and skill-gain parts you asked for went into 0.58.0.
+
+## What 0.58.0 adds: needs, happiness and a treasury steward
+
+The fifth of your picks (ideas from Vikings for Hire's needs and treasury steward; our own code). It builds on the
+wages from 0.33.0 rather than replacing them.
+
+- **Four needs:** each worker needs food (as before), a drink, a bed of their own, and their wages paid (always met
+  while DailyWage is 0). The villager panel's Pay box, now "Pay and needs", shows how many are met and which are missing.
+- **Drink:** a mead. Each worker drinks one a day, a Tasty mead first, from their pack or else from a settlement chest
+  (the Tavern's chests first). It also gives them that mead's effect.
+- **Happiness (0 to 100):** drifts toward 20 plus 20 for each need met, so it follows how well they're looked after
+  over a few minutes. At 75 or more a worker uses a fifth less stamina per swing. Under 35 they stop for 30 seconds
+  now and then, more often the unhappier they are, and their status says what's missing.
+- **Skill gain:** work teaches them 25% of the usual with no needs met, up to 125% with all four.
+- **Steward (a new job):** with a steward at work, workers stop taking their own wages from the chests. The steward
+  takes what's owed from the treasury (a Market chest first, then the Storehouse's, then any), walks to each worker
+  who is owed and pays them in person. With nobody owed, the steward brings stray coins from other chests into a
+  Market chest and says how many days of wages the treasury holds.
+
+Overlap: wages (0.33.0), food (WorkersNeedFood) and houses with beds (phase 4) already existed. This version counts
+them as needs and adds the drink, happiness and the steward; the strike after unpaid days stays as it was.
+
+## What 0.57.0 adds: the Zones tab
+
+The fourth of your picks (idea from Vikings for Hire's zones window; our own code). The settlement panel has a sixth
+tab, Zones: a map of the settlement seen from above, north up.
+
+- **What it shows:** the settlement's edge, each building's role sign (a small square with its first letter), every
+  field, forest, fishing, hunting and mining marker drawn at its real size in its own colour, your villagers (green at
+  work) and you.
+- **Pick a marker:** click its button on the map. The right side says what it is, how big, how far from the banner, and
+  whether it's in use.
+- **Move:** click Move, then the spot on the map where it should go. The post moves there on the ground, for everyone.
+  A spot too far from the banner for that kind of marker is refused.
+- **Bigger, Smaller, Config size:** change this one marker's area by 2 m at a time (2 to 40 m), or go back to the size the
+  config sets for its kind.
+- **Pause, Resume:** a paused area is left alone by workers until you resume it.
+
+You need to be able to use the ward a marker stands in to change it.
+
+## What 0.56.0 adds: doors closed to villagers
+
+The third of your picks (idea from Vikings for Hire; our own code).
+
+- Look at a door and press the point key (V): the door is closed to villagers. Its hover text says "Closed to
+  villagers". Press V on it again to let them use it.
+- Workers and villagers you sent somewhere by pointing won't open that door or walk through it, even if it's left open.
+  A trip that needs it is given up, and the job report says a door closed to villagers was in the way.
+- Followers with you still come through, since you're the one letting them in.
+- You need to be able to use the ward the door is in. The mark is kept on the door, so it holds for everyone on a server
+  and after a restart.
+
+## What 0.55.0 adds: "Do as I do"
+
+The second of your picks (idea from Vikings for Hire; our own code). Turn it on with the companion wheel's
+"Do as I do" slice, and off again with "Stop copying me".
+
+- **Chopping:** swing an axe at a tree, and each free follower goes to chop another tree within 20 m, the same kind
+  first (birch for birch). Chop a log or stump and they take other logs and stumps.
+- **Mining:** swing a pickaxe at a rock or ore vein and they break others like it nearby.
+- **Picking:** pick a berry bush, mushroom, flax or anything else pickable, and they pick others of the same kind.
+
+Each follower takes one thing at a time, using the right tool from their pack (as with pointing in 0.54.0), picks up
+what dropped, and comes back to follow you. Nobody is sent to the thing you're working on, two followers are never sent
+to the same thing, and things inside a ward you can't use are left alone. Waiting villagers and workers don't copy.
+
+## What 0.54.0 adds: chop or break what you point at
+
+The first of your picks from the Vikings for Hire ideas (ideas only; our own code). It builds on 0.52.0's pointing.
+
+Look at a tree, a felled log, a stump, a rock or an ore vein and press the point key (V):
+
+- The two villagers with you who are nearest go (PointWorkers). A villager you picked first goes alone.
+- Each takes the right tool from their pack: an axe for wood, a pickaxe for stone and ore, of the tier the thing needs.
+  Without one they say so and stay where they are.
+- They swing until it's gone, then clear what it left within 8 m (a tree's logs and stump, a rock's pieces), then pick
+  up the wood, stone and ore that dropped there, and wait. Their weapon goes back in their hand.
+- Things you built, and things inside a ward you can't use, are refused.
+
+G makes them followers again, as with the other pointing orders.
+
+## What 0.53.0 fixes: lessons from Vikings for Hire
+
+A review of Vikings for Hire listed bugs that mod ran into. Each was checked against our code; these were real here too
+and are fixed. Ideas only; nothing from Vikings for Hire (closed source) is used.
+
+- **Kilns get plain wood only.** Stokers fed a charcoal kiln whatever wood it accepts, so fine wood and core wood went to
+  coal. Now a kiln only gets the wood named in StokerKilnWood (Wood by default). Smelters and furnaces are fed as before.
+- **Fetched coal isn't stored straight back.** A stoker carrying coal to a smelter could put it back in a chest first,
+  because coal is also a kiln's output.
+- **Doors don't slam.** Two villagers reaching a door at once could open it and shut it again in each other's faces.
+  A door one villager just used is left alone for a moment.
+- **Seats with someone on them are taken.** Villagers only knew about other villagers run on your own PC. A player sitting
+  there, or a villager run on another PC, now counts too, for chairs and beds.
+- **No vanishing in dungeons.** A follower taken through a dungeon door could land before the dungeon's floor loaded and
+  fall. After any teleport a villager now waits in the air until there is ground under it (8 s at most).
+- **Lava.** Villagers kept away from hearths and campfires but not Ashlands lava. Routes and goals now stay off lava,
+  and a villager standing on it walks off.
+- **Armor scale.** Not a bug (villagers have player health and player armor), but there's now an ArmorScale setting if
+  geared villagers feel too hard to kill.
+
+Checked and fine as they are: blocking and dodging are worked out once per swing from a shared list, so many villagers
+don't slow the game, and there is no sorter job that could move items between chests.
+
+## What 0.52.0 adds: orders by pointing
+
+The last of the three window versions you picked. Idea from Offline Companions Reborn's point-to-command (MIT); our own code.
+
+Look at something within 40 m and press the point key (V):
+
+- **A creature:** everyone with you goes after it, as the wheel's "Attack my target" does.
+- **A chair, bench or throne:** the nearest villager with you walks over and sits there until you call them. If a
+  fight gets them up, they walk back and sit down again.
+- **A chest you may open:** everyone with you walks over and puts in what they gathered (materials, trophies, fish and
+  odds and ends). They keep their gear, food, meads, ammo and coins. A private chest, an open one or one behind a ward
+  you can't open is refused.
+- **The ground or a floor:** everyone with you walks there, spread out a little, and waits.
+- **One villager:** look at one of yours and press V first; the next order (within 15 s) goes to them alone. Press V
+  on them again to drop the pick.
+
+"With you" is the same as on the wheel: followers, and your villagers waiting within WheelReach. Workers aren't
+ordered this way; the settlement panel is for them. A follower you send somewhere waits there, and G makes them a
+follower again. A villager who can't reach the spot within 60 s waits where they are and says so.
+
+## What 0.51.0 adds: windows built once
+
+The second of the three window versions you picked. Idea from Offline Companions Reborn's kept windows (MIT); our own code.
+
+- **Companion wheel.** Built once and kept hidden between uses. Opening it fills in the slices and the companions list;
+  going into Stance, Formation or a villager's slices reuses the same slice pieces, and only a page with more slices
+  than ever before makes new ones. The companions panel under it is sized to the villagers with you, as before.
+- **Settlement panel.** The frame (title, tabs, Close) is built once. Each tab keeps its page, so switching tabs and
+  opening the panel again at the same banner show the page as it was, with its numbers kept up to date each second.
+  A page is built again only when what it lists changes: a villager comes or goes, changes job or starts or stops work,
+  a stock item gets short, half way or full, a sign goes up or changes, or a request comes in, moves or waits another
+  minute. That also means new villagers and requests now show up while the panel is open. Buttons still show their
+  result straight away, and your place in each list is kept.
+- **Built ahead.** A few seconds after you spawn, the wheel and then the panel's frame are built hidden, so the first
+  press doesn't stutter.
+- BuildWindowsOnce off goes back to building them fresh each time; PrebuildWindows off skips the early build.
+- villager_debug shows how often each was built.
+
+## What 0.50.0 adds: window layering
+
+The first of three window versions you picked. Idea from Offline Companions Reborn's window layers (MIT); our own code.
+
+- **Own layer.** The settlement panel, villager panel, trade window and companion wheel now sit on a layer of their own
+  inside Jötunn's canvas, with a drawing order set just above the highest of the game's own canvases. So the HUD's hover
+  text no longer draws over the wheel's centre, and no HUD strip catches clicks meant for a window.
+- **Menu and console stay on top.** A canvas of the game's own for the menu or the console is left above ours, and the
+  layer hides while the game's menu is open.
+- **Other mods.** The order is checked again every 5 seconds, so a canvas another mod adds later is taken into account.
+  WindowDrawingOrder sets it by hand; WindowLayer off goes back to Jötunn's canvas.
+- A window that opens is drawn over the other villager windows. The gear view stays beside the game's own chest panel.
+- villager_debug shows the layer's drawing order.
+
+## What 0.49.0 adds: movement test tools
+
+The last of five movement versions. All three work on the game that runs the villagers (in single player and on the host,
+that's yours).
+
+- **villager_goto.** The villager you look at (or your nearest within 15 m) walks to the spot under your crosshair with the
+  normal mover, for up to 60 seconds, then says on screen whether it got there, how long it took, and its last state.
+  Fights and safety still come first. `villager_goto stop` ends it.
+- **villager_path.** Draws the way each villager within 40 m is walking: yellow on the game's walking map, cyan on a
+  remembered route, green on the settlement map, magenta across a ladder, and a white post at the goal. Again to turn off.
+- **villager_map.** Draws the settlement map within 12 m of you: green on a level, yellow up stairs and ramps, magenta
+  ladders, red safe drops, and prints the map's counts. Again to turn off.
+
+## What 0.48.0 adds: ledges, drops and doorways
+
+The fourth of five movement versions.
+
+- **Ledges.** Five times a second, a walking villager checks the ground a step ahead. If it falls more than about a metre
+  and the way doesn't lead down there, it stops, steps back and asks for another way (LedgeCheck). The stuck fixes never
+  sidestep or back off a ledge either; with walls ahead and to the sides and a ledge behind, it waits for a new way.
+- **Safe drops.** A way that leads down a drop of up to 3 m (SafeDrop) is taken on purpose. The settlement map now adds
+  these as one-way links: off a floor edge or a platform, down to the spot below, when nothing is in the way. Higher drops
+  are refused. The game's fall damage starts at about 4 m.
+- **Doorways.** A villager about to go through a doorway at an angle first walks to a point straight in front of it, then
+  straight through to a point behind it, instead of catching the frame (DoorLineup).
+- villager_debug counts ledge stops, safe drops and doorway line-ups, and the map's safe drops.
+
+## What 0.47.0 adds: ladders
+
+The third of five movement versions.
+
+- **Ladders on the map.** The settlement map joins the free spot at the foot of each of the game's ladders to the spot at
+  its top, both ways. Ladders with no room to stand at either end are left out.
+- **Climbing.** When the map's way reaches a ladder, the villager climbs it the way a player does: straight to the other
+  end. They climb down the same way. Stairs are preferred when both go.
+- **Ladder gone.** If the ladder was taken down, the villager drops that way, goes back to the game's own for 15 seconds,
+  and the map is built again.
+- villager_debug counts ladders found, usable and climbed. Ladders off turns it off.
+
+## What 0.46.0 adds: the settlement map
+
+The second of five movement versions.
+
+- **Its own map.** The game's walking map often misses second floors. So each settlement now samples its area on a 1 m
+  grid: every surface a villager could stand on with room for their head (ground, floors, stair treads, ramps), and links
+  between neighbouring spots they can step between. Stairs and ramps link when the surface halfway between is about
+  halfway up; a ledge doesn't. Walls block, and closed doors don't (villagers open them). It also notes the ladders.
+- **Used as a fallback.** When the game finds no way, or a way that ends on another floor than the goal, the villager asks
+  the map and follows its way (corners on one level joined into straight lines) until it gets there. If it gets stuck on
+  the map's way, it goes back to the game's own for 15 seconds.
+- **Cheap.** A map is built only when a villager first needs it, a little each frame (MapWorkPerFrame), and built again in
+  the background when pieces are added or removed. The old one is used meanwhile. Nothing is saved or sent.
+- villager_debug shows the map for the villager's settlement (spots, floors, stair steps, doors, ladders, ways found) and
+  how many map ways each villager used. SettlementMap off turns it off.
+
+## What 0.45.0 fixes: second floors
+
+The first of five movement versions.
+
+- **Same floor to arrive.** Before, a villager counted as at a chest or station when it was within 2.5 m of its height, so
+  standing on the floor below counted. Now the heights must be within 1.2 m (SameFloorHeight), or under 2.5 m with no floor
+  or ceiling between. Jobs, idle chairs and idle wandering use the same rule.
+- **No walking straight at another floor.** The short cut that walks straight at a close goal now only works on the same
+  floor, so they no longer walk under the goal through an open stairwell.
+- **Stairs.** A path corner counts as reached only on its own floor, and skipping ahead to a corner in sight only happens on
+  the same floor. A corner straight above (stairs that turn back) still counts after 3 seconds, so nobody stands still.
+- **Ways that stop short.** When the only way found ends on another floor than the goal, the villager notices. At the end
+  of that way it waits 8 seconds (ShortRouteSeconds) instead of 20 before the last resort. When it gives up, the reason says
+  the way ends so many metres below the goal, so no stairs or ramp they can use reach its floor.
+- **Teleport landing.** The last-resort teleport (only when no player is within 40 m) now lands on a free spot on the goal's
+  own floor, on the side the villager came from, with no wall between. Before, it used the ground height, which is the roof
+  of a house.
+- villager_debug also counts the ways that stopped on another floor.
+
+## What 0.44.0 adds: idle life
+
+The last of four job versions. Idea from Offline Companions Reborn's idle controller (Maddhattr, MIT); our own code.
+
+- **No more standing still.** After 10 seconds with nothing to do (IdleStartSeconds), a worker stays within 10 m of
+  where its job left it (IdleRadius), so it is right there when work comes back, and goes home only if that spot is
+  outside the settlement.
+- **Chores first.** It picks up loose wood, stone, ore, berries and meat lying within 15 m (IdleChoreRadius) and puts
+  them in a chest. Junk it dropped because the chests were full is left alone.
+- **Sitting.** Now and then it sits on a free chair or bench nearby, never someone's own seat or one on a ship.
+- **Wandering.** Otherwise it walks to a spot nearby, or over to a chest or station and looks at it for a moment.
+- **Saying why.** When it starts idling it says why over its head, for example "Nothing to do: needs an axe in their pack or a
+  settlement chest". It repeats the same reason at most every 5 minutes (IdleSpeechSeconds), and a new reason after a
+  minute. You see it within 20 m (IdleSpeechRange, your own setting).
+- All of it stops the moment the job has work again. IdleLife off brings back the old wait near home.
+
+## What 0.43.0 adds: know when to stop
+
+The third of four job versions. Ideas from Offline Companions Reborn (Maddhattr, MIT); our own code.
+
+- **Stock limits.** Gatherers, woodcutters, miners, hunters and fishers leave a bush, tree, rock, animal or fishing spot
+  alone once the settlement's chests hold 500 of everything it gives (StockLimit). StockLimits sets amounts for single
+  items (for example `Wood:1000, Stone:200`). Woodcutters still clear fallen logs and stumps. The reason says so: "the
+  chests hold the stock limit of everything Beech and the like give".
+- **Cook reserves.** The cook leaves the last 10 of each raw food in the chests (CookRawReserve), for recipes and for you,
+  and stops cooking a raw food once 100 of what it cooks into are kept (CookCookedLimit). Dough and pies the cook made
+  itself have no reserve. The reason names which.
+- **Farmer seed reserve.** Farmers keep 5 of each seed for replanting what they harvest (FarmerSeedReserve) and only plant
+  new field spots with the rest. Forest saplings have no reserve.
+- **Full chests.** When no chest has room, a worker drops the junk in their pack (JunkItems: Stone and Resin by default,
+  plus anything already at its stock limit), keeps the rest, and carries on. Nobody picks those up again for 10 minutes.
+  Job now lists what was dropped.
+
+## What 0.42.0 adds: don't fail where a player wouldn't
+
+The second of four job versions (0.41.0 to 0.44.0). Ideas from Offline Companions Reborn (Maddhattr, MIT); our own code.
+
+- **Tools from the chests.** A Woodcutter, Miner or Fisher with no working tool in their pack (none, too low a tier, or
+  broken) walks to a settlement chest that has one, takes the best, and works with it. Once they've had nothing to do for
+  60 seconds they put it back, in the chest it came from if there's room, else any settlement chest. What they borrowed
+  is kept on the villager, so it survives a restart, and shows in the panel's Job now view.
+- **Places to stand.** When the walk to a tree, rock, chest or station stops getting closer for 8 seconds, the villager
+  looks around it for a spot within reach, on about the same height, with room to stand and nothing in between, and goes
+  there instead.
+- **Blocked swings.** Before each swing the villager checks that nothing but the target is in the way (another rock, a
+  wall, a fence). Swings only count when the target loses health: after 3 in a row that don't, or with something in the
+  way, it moves to another spot. After 3 spots it leaves that tree or rock for 2 minutes and says why in Job now.
+- **Downward chop.** Woodcutters use the axe's second attack, the downward chop, on stumps and on logs lying below their
+  feet, like a player. Everything else gets the normal swing.
+- **Wards.** Villagers leave chests, stations, smelters, fermenters and doors inside another player's active ward alone,
+  unless that ward lists their owner (for the settlement's chests, the banner's builder). Trees and rocks inside a ward
+  are worked as before, as for a player. Job now says how many pieces were left alone.
+- **The Cook uses every kind of station.**
+  - Cooking station, iron cooking station and stone oven (and any other station that cooks): fuel, raw food on, cooked
+    food off before it burns, as before.
+  - Cauldron: the meals-to-keep list, as before.
+  - **New:** the food preparation table and cauldron make what the oven and other stations here bake (bread dough and the
+    uncooked pies), until 10 of the finished food are kept (or the amount on the meals list). These stay in the cook's
+    pack and go straight into the oven.
+  - **New:** every other food the owner knows how to make at the cauldron or prep table, 5 of each. Feasts and mead
+    bases are left out.
+
+## What 0.41.0 adds: jobs that say why
+
+The first of four job versions (0.41.0 to 0.44.0). The aim here is to see exactly where a job fails before changing how
+it works. Ideas from Offline Companions Reborn (Maddhattr, MIT); our own code.
+
+- **Exact reasons, with names and numbers.** A villager with nothing to do says why on its hover text and in the panel:
+  - Stoker: "no Copper ore or Tin ore in the chests for the Smelter", "no Coal in the chests for the Smelter (2 of 10 in
+    it)", "no Wood in the chests for the Hearth", or "everything is fed".
+  - Cook: "food is cooking", "no lit fire under the Cooking station", "no Wood in the chests for the Stone oven",
+    "nothing raw for the Cooking station in the chests (Raw meat, Neck tail...)", plus the first cauldron meal that can't
+    be made and why ("Carrot soup (2 of 10 kept) is short of Mushroom 0/1").
+  - Brewer: which mead base can't be made and what it's short of, or which station it needs.
+  - Blacksmith: the first sign order it can't make and why, and the smelters' reason if they're short.
+  - Woodcutter and Miner: "needs a pickaxe of tier 2 or better for MineRock_Copper (best in pack: tier 1)".
+- **Problems are kept.** Each give-up ("gave up on Beech: no work done for 40 s"), each place it couldn't walk to
+  ("still 6.2 m away and 3.1 m up after 25 s"), each "no chest with room for Wood", and each ingredient that vanished from
+  a chest is kept, the last eight per villager.
+- **Stuck watcher.** A working villager trying to walk somewhere that hasn't moved 1 m or done any work for 12 seconds is
+  noted once (where it is, where it's going, what the mover was doing), until it moves again. The spot also counts as a
+  trouble spot for route memory.
+- **Job now view.** In the villager panel (N), the right-hand column has two buttons: **Work done** (as before) and
+  **Job now**: job, what they're doing, why they're waiting and for how long, what they're on and how far away, when they
+  last did any work, how often they gave up or got stuck, their job order, and the last problems with how long ago. It's
+  asked from the game that runs the villager every 2 seconds, so it works in multiplayer.
+- **villager_jobs** console command: one line per working villager loaded near you with the same facts.
+  `villager_jobs all` includes followers and waiting villagers.
+- **JobLog** setting: one log line each time a villager starts waiting (with the reason), works again, gives up or gets
+  stuck. Much shorter than DetailedLog, so it's the one to turn on first and send.
+
+## What 0.40.0 fixes
+
+From the build and code check of 0.39.0:
+
+- **Brewer:** it sent the fermenter the mead base's name, which the game doesn't take, so each fill used up a base and
+  left the fermenter empty. It now sends what the game expects (the base's prefab hash and a flag).
+- **Shields:** the game already wears a shield on every block for anyone, and the mod took the same wear again, so
+  villagers' shields wore twice as fast. The mod now only swaps a shield that a block broke.
+- **Recipe lists in multiplayer:** each player's known recipes were stored on their character, which the game resends to
+  everyone whenever the character moves. A long list could fill the network budget and cause lag. Now each game sends its
+  list once, by message, when it changes; a game that needs a list it hasn't had asks for it. The old stored list is
+  cleared from your character the first time you play 0.40.0.
+- **Traders, corrected:** under `gate: discovered`, each boss now opens the whole list of the biome it belongs to, the one
+  you just overcame: Eikthyr the Meadows, the Elder the Black Forest, Bonemass the Swamp, Moder the Mountain, Yagluth the
+  Plains, the Queen the Mistlands, Fader the Ashlands, and the Elder the Ocean. Found items still sell before that.
+  0.39.0 had it one biome later.
+- **Build warning:** TombReclaim.cs uses the newer `FindObjectsByType`.
+
+**Not fixed yet:** world modifiers still speed villagers up. Resetting their speed fields after the game sets them up
+doesn't help, so the game must apply the speed somewhere else while they move; I need to know where before I can undo it.
+
+**If you made a villagers.traders.yaml with 0.39.0** (by deleting the old one), it has 0.39.0's `full:` lines. Delete it
+again, or change each biome's `full:` to its own boss as above. A file without `full:` lines uses the new defaults.
 
 ## What 0.39.0 adds: traders sell what you've found
 
@@ -1120,6 +1526,40 @@ What's left untested is the phase 1 code. These names were written from memory o
   New in 0.38.0: `Character.InInterior` and `Cover.GetCoverForPoint` (both in try blocks: if either is missing, indoor
   checks just don't apply).
   New in 0.39.0: nothing new from the game (`Player.IsKnownMaterial` was already used by `gate: known`).
+  New in 0.40.0: `Fermenter.RPC_AddItem(int, bool)` and `Object.FindObjectsByType`, both from the 0.39.0 build check.
+  New in 0.41.0: `ZNetView.Register(string, Action<long>)` and `ZNetView.InvokeRPC(long, string, ...)` for the Job now answers.
+  New in 0.42.0 (unchecked without the game): `PrivateArea.m_allAreas`, `IsEnabled()`, `IsInside(Vector3, float)`, `m_piece` and the private `IsPermitted(long)`; `ItemDrop.ItemData.HaveSecondaryAttack()`; `Humanoid.StartAttack(null, true)` for the downward chop.
+  New in 0.43.0 (unchecked without the game): `TreeBase.m_dropWhenDestroyed`, `TreeLog.m_dropWhenDestroyed`, `MineRock5.m_dropItems`, `MineRock.m_dropItems`, `DropOnDestroyed.m_dropWhenDestroyed`, `Pickable.m_itemPrefab`, `CharacterDrop.m_drops` and `Drop.m_prefab`.
+  New in 0.44.0 (unchecked without the game): `Chat.SetNpcText` with 7 parameters (found by reflection; if it differs, the
+  log says so and villagers stay quiet), and a `ZNetView.Register<string>` RPC `VLG_Say`.
+  Nothing new from the game in 0.45.0: only physics raycasts and capsule checks.
+  New in 0.46.0 (unchecked without the game): the game's `Ladder` class and its `m_targetPos` field, both found by
+  name; if they aren't there, the map lists no ladders and nothing else changes.
+  Nothing new from the game in 0.47.0 beyond 0.46.0's `Ladder` and `m_targetPos`, found by name.
+  Nothing new from the game in 0.48.0: physics raycasts, `Character.IsOnGround`, and the door piece's own position and
+  facing (the bottom middle of the frame is assumed; if doorways are missed, the log line "lining up with a doorway" helps).
+  Nothing new from the game in 0.49.0 beyond `GameCamera` and a line mesh with the Sprites/Default shader (as the patrol
+  routes use).
+  Nothing new from the game in 0.50.0 beyond `Menu.instance`, `Hud.instance` and `Console.instance`, which the mod already
+  uses elsewhere.
+  Nothing new from the game in 0.51.0.
+  New from the game in 0.52.0: `Chair`, `Container.CheckAccess(long)`, `PrivateArea.CheckAccess(Vector3, float, bool, bool)`,
+  `Character.IsTamed()` and `ItemDrop.ItemData.ItemType.Fish`.
+  New from the game in 0.53.0: `Chair.m_attachPoint`, `Rigidbody.useGravity`, and a lava test found by reflection
+  (`ZoneSystem.IsLava`); if the game has no such method, lava avoidance quietly does nothing.
+  New from the game in 0.54.0: `TreeBase`, `TreeLog`, `MineRock`, `MineRock5` and `Destructible` (their `m_minToolTier`,
+  and `Destructible.m_damages` for telling wood from stone).
+  New from the game in 0.55.0: a Harmony postfix on `Pickable.Interact` (it reads the arguments as `__args`, so it
+  doesn't depend on their names), and `Humanoid.InAttack()` on the player.
+  New from the game in 0.56.0: a Harmony postfix on `Door.GetHoverText`, and `ZNetView.ClaimOwnership()` to set the mark.
+  New from the game in 0.57.0: `ZDO.SetPosition`, `ZoneSystem.GetGroundHeight`, and Unity's `EventTrigger` and
+  `RectTransformUtility` for clicks on the map. SettlementPanel is now a partial class; the tab is in UI/SettlementZones.cs.
+  New from the game in 0.58.0: `StatusEffect.NameHash` and `SEMan.AddStatusEffect` for the daily mead (as the mead
+  drinking from 0.25.0 already used), and an RPC VLG_Paid on the villager.
+  New from the game in 0.59.0: `ZDOID.UserID` and `ZDOID.ID` (to pick traits from the villager's id), and
+  `Humanoid.m_walkSpeed`, `m_speed` and `m_runSpeed` (already reset by 0.26.0).
+  New from the game in 0.60.0: nothing new; the board is the game's sign with our component, like the building sign,
+  and its hover and E go through the same three Sign patches.
 If you paste me the build errors, I'll fix them. Another route: clone **JotunnModStub** (Valheim-Modding on GitHub), which finds the game
 for you, and drop the `src` folder into it.
 
@@ -1534,6 +1974,269 @@ KE. **The Elder:** beat the Elder. The Meadows trader sells the whole Meadows li
 KF. **File:** set `full: eikthyr` under Meadows: after Eikthyr the whole Meadows list opens. `full: never`: found items only.
 KG. **Off:** `gate: bosses`: traders sell as in 0.38.0.
 
+### 0.40.0: fixes
+
+KH. **Brewer:** put a mead base in the settlement chest with an empty fermenter and a Brewer at work. The fermenter fills
+    and the base is used once.
+KI. **Shields:** note a villager's shield durability, let it block ten hits, and compare with yours blocking the same ten
+    hits with the same shield. They lose about the same.
+KJ. **Broken shield:** let a villager's shield break on a block. It equips another shield, or none.
+KK. **Recipes, multiplayer:** with two players, the second player's Blacksmith villager makes only what that player has
+    learned. Learn a new recipe: within about 30 seconds the Blacksmith can make it. No lag when walking about.
+KL. **Traders:** `gate: discovered`, beat Eikthyr: the Meadows trader sells the whole Meadows list. The Black Forest
+    trader sells only what you've found until the Elder is beaten.
+
+### 0.41.0: reasons and test tools
+
+KM. **Stoker reason:** a Stoker with a smelter and no ore in the chests says "no Copper ore or Tin ore in the chests for
+    the Smelter" (hover text and Job now). Put ore in: they carry it.
+KN. **Cook reason:** a Cook with a cooking station, a lit fire and no raw meat says "nothing raw for the Cooking station in
+    the chests". Put the fire out: "no lit fire under the Cooking station".
+KO. **Tool tier:** a Miner with only an antler pickaxe at a copper deposit says it needs a better tier and names the best
+    in their pack.
+KP. **Job now:** open a worker's panel (N), press Job now. It fills within a couple of seconds and updates while open.
+    In multiplayer, try it on a villager another player's game runs.
+KQ. **Problems:** block a Woodcutter's way to a tree with a wall. Within about a minute Job now lists "couldn't get to" or
+    "gave up on" the tree.
+KR. **Stuck watcher:** trap a working villager in a small walled pit while it's walking to a target. After 12 seconds Job
+    now shows "stuck" once, with where it is.
+KS. **villager_jobs:** in the console (F5), `villager_jobs` prints one line per working villager near you.
+KT. **JobLog:** turn on JobLog, leave the Stoker without ore: one "waiting:" line in LogOutput.log, and one "working
+    again" line when ore arrives, not a line every second.
+
+### 0.42.0: don't fail where a player wouldn't
+
+KU. **Tool from a chest:** take the axe out of a Woodcutter's pack and put it in a settlement chest. They walk to the
+    chest, take it and start chopping; Job now lists it under "Borrowed from the chests". When nothing is left to chop,
+    after about a minute they put it back.
+KV. **Broken tool:** let a Miner's pickaxe break (or set its durability to 0) with a spare in a chest: they fetch the spare.
+KW. **Blocked swing:** put a stone wall piece between a rock and the Miner's side of it. They move round to a clear side
+    within a few swings; Job now says "something is in the way of the swing" and "moving to another spot".
+KX. **Downward chop:** fell a tree and watch the Woodcutter on the stump and on a log lying in a dip: the axe comes down
+    overhead. On a standing tree it swings across as before.
+KY. **Wards:** have a second player place an active ward over one settlement chest. Villagers stop using it; Job now says
+    "Left alone: 1 ...". Have that player add the banner's builder to the ward: the chest is used again within 30 s.
+KZ. **Cook stations:** with a stone oven, a food preparation table, a cauldron with a fire, barley flour in a chest and the
+    bread recipe known: the Cook makes bread dough at the prep table and bakes it in the oven, then stores the bread in the
+    Tavern. With a known food not on the meals list (for example Queen's jam left off it), they make 5 of it.
+LA. **Unknown recipe:** with OnlyKnownRecipes on, a food the owner hasn't learned is never made (except ones on the meals
+    list).
+
+### 0.43.0: know when to stop
+
+LB. **Stock limit:** set StockLimits to `Stone:20` and put 20 stone in a chest. A Miner on plain rocks stops and says the
+    chests hold the stock limit; copper deposits (which also drop copper ore) are still mined.
+LC. **Woodcutter limit:** set StockLimits to `Wood:30` with 30 wood stored and only beeches around: standing beeches are
+    left, fallen logs and stumps are still cleared.
+LD. **Gatherer and hunter:** set `Raspberry:10` with 10 stored: raspberry bushes are left, blueberries still picked.
+    `RawMeat:5, LeatherScraps:5, DeerHide:5` with those stored: deer are left alone.
+LE. **Cook reserve:** put 12 raw meat in a chest: the cook cooks 2 and says "only the reserve of 10 raw Raw meat is left".
+LF. **Cooked limit:** set CookCookedLimit to 5 with 5 cooked meat stored: raw meat isn't cooked, with that reason.
+LG. **Seed reserve:** with 7 carrot seeds and an empty field marker, the farmer plants 2.
+LH. **Full chests:** fill every settlement chest, give a Miner stone and copper ore in their pack: they drop the stone,
+    keep the ore, and don't pick the stone back up.
+
+### 0.44.0: idle life
+
+LI. **Says why:** give a Woodcutter no axe and none in the chests: after about 10 seconds a bubble over their head says
+    "Nothing to do: ..." with the reason. It doesn't repeat for 5 minutes.
+LJ. **Tidying:** drop 10 wood on the ground near an idle Woodcutter: they pick it up and put it in a chest.
+LK. **Sitting:** put a free chair within 10 m of an idle worker: before long they sit on it, and stand up when work
+    comes back. A villager's own seat in their house isn't used.
+LL. **Wandering:** with no chair or loose items, an idle worker walks short distances near where they stopped and
+    sometimes stands by a chest or workbench.
+LM. **Back to work:** while one is sitting or wandering, give them an axe: they go straight back to chopping.
+LN. **Off:** set IdleLife off: idle workers wait near home as before. Set IdleSpeech off: no bubbles.
+
+### 0.45.0: second floors
+
+LO. **Upstairs chest:** build a two-floor house with stairs and a chest upstairs. A worker storing items walks up the stairs
+    and stores them, instead of stopping under the chest.
+LP. **U-shaped stairs:** with stairs that turn back on themselves, workers walk up without stopping under the top landing.
+LQ. **No way up:** put a chest on a second floor with no stairs (build up, then remove them). With DetailedLog on, the log
+    says the way ends on another floor; after 25 s Job shows the reason with the height.
+LR. **Teleport landing:** same house, set TeleportMinPlayerDistance to 5 and walk 10 m away: the worker teleports and lands
+    next to the chest on the second floor, not on the roof.
+LS. **Ground floor still works:** chests and stations on the ground and on a 1 m platform are reached as before.
+
+### 0.46.0: the settlement map
+
+LT. **Map built:** with DetailedLog on, send a villager to work in a settlement with a two-floor house. The log shows
+    "settlement map at ..." with spots, floors and stair steps; villager_debug shows the same on the settlement line.
+LU. **Narrow stairs:** build a second floor reached only by one-wide stairs and put a chest there. A worker storing items
+    either takes the game's way or, when that ends below, says "following the settlement map" in villager_debug and walks
+    up the stairs.
+LV. **Through a door:** put that chest in a room with a closed door: the map's way goes through the door and the villager
+    opens it.
+LW. **Rebuilt:** remove the stairs: after a while villager_debug shows the map rebuilt with fewer stair steps, and the
+    worker gives up with the "no stairs or ramp" reason from 0.45.0.
+LX. **No stutter:** watch the frame rate when a large settlement's map is first built. If it stutters, lower
+    MapWorkPerFrame.
+
+### 0.47.0: ladders
+
+LY. **Up a ladder:** build a loft reached only by a ladder and put a chest there. villager_debug's settlement line shows
+    1 usable ladder; a worker storing items climbs up, stores them and climbs back down.
+LZ. **Stairs first:** add stairs to the same loft: workers use the stairs.
+MA. **Ladder removed:** take the ladder down while a worker is on the way: the log says the ladder is gone, and the worker
+    gives up with the "no stairs or ramp" reason.
+
+### 0.48.0: ledges, drops and doorways
+
+MB. **Ledge stop:** build a 4 m platform with stairs, a chest on the ground beside it, and stand a worker on the platform.
+    They walk down the stairs, not off the edge. villager_debug shows no ledge stops, or a stop and a new way.
+MC. **Safe drop:** the same with a 2 m platform and no stairs: they jump down.
+MD. **Stuck near an edge:** block a worker against a wall on a narrow walkway: they don't sidestep off it.
+ME. **Doorway:** send a worker through a door at a 45-degree angle: they line up and walk straight through without
+    snagging. DetailedLog shows "lining up with a doorway".
+MF. **Off:** set LedgeCheck and DoorLineup off: movement is as in 0.47.0.
+
+### 0.49.0: movement test tools
+
+MG. **Goto:** look at the floor upstairs in a two-floor house and type villager_goto: the nearest villager walks there and
+    "got there in N s" shows on screen.
+MH. **Path:** type villager_path and watch: the line follows the villager's way, changes colour when it switches to the
+    settlement map, and the white post marks the goal.
+MI. **Map:** type villager_map in a settlement: lines on floors and stairs show; a gap shows where villagers can't step
+    (a missing stair, a wall, a ledge).
+MJ. **Ladder and drop colours:** with a ladder loft and a 2 m platform from 0.47.0 and 0.48.0, villager_map shows a magenta
+    ladder line and red drop lines.
+MK. **Stop:** villager_goto stop ends a test walk; typing villager_path and villager_map again hides them.
+
+### 0.50.0: window layering
+
+ML. **Wheel over hover text:** look at a chest so its hover text shows, then open the companion wheel: the wheel's centre
+    is clean and its slices take clicks everywhere.
+MM. **Panel clicks:** open the settlement panel and click buttons near the top and bottom edges of the screen: every click
+    lands, none goes to the HUD.
+MN. **Menu:** with a villager window open, press Esc: the game's menu shows on top, and the window comes back when you
+    close the menu.
+MO. **Console:** open the console (F5) over a villager window: the console is on top.
+MP. **Off:** set WindowLayer off: windows behave as in 0.49.0. villager_debug shows the layer's drawing order when on.
+
+### 0.51.0: windows built once
+
+MQ. **Wheel reuse:** open and close the companion wheel ten times, going into Stance and Formation and back: it opens
+    straight away each time, the slices and their icons are right on every page, and villager_debug shows the wheel
+    built 1x.
+MR. **Wheel sizes:** with one villager following, then four, open the wheel: the companions panel under it fits the rows
+    each time with no empty rows.
+MS. **Panel tabs:** open the settlement panel, scroll the Villagers list, switch to Stock and back: the list is where you
+    left it. villager_debug's panel pages count only goes up when something on the page changed.
+MT. **Live changes:** with the Villagers tab open, bring a new villager into the settlement and set them to work, or press
+    Job on a row: the list updates within a couple of seconds. On the Requests tab, a new request shows up on its own.
+MU. **Another banner and off:** open the panel at a second settlement: it shows that settlement's pages, not the first's.
+    Set BuildWindowsOnce off: the wheel and panel behave as in 0.50.0.
+
+### 0.52.0: orders by pointing
+
+MV. **Spot:** with three followers, look at the ground 20 m away and press V: they walk there, spread out, and wait. Press
+    G: they follow you again.
+MW. **Seat:** look at a bench and press V: the nearest follower sits on it and stays. Look at a second seat: the next
+    nearest sits there. Hit a deer near them so they fight: afterwards they walk back and sit down again.
+MX. **Chest:** give a follower wood and stone, then point at a chest you built: they walk over and put the wood and stone
+    in, keeping their weapon, food and meads. Point at a private chest or one inside a ward you can't use: you're told
+    they can't use it.
+MY. **Enemy and one villager:** look at a creature and press V: everyone with you attacks it. Look at one follower, press V,
+    then point at a spot: only that one goes.
+MZ. **Not reachable and off:** point at a spot on a cliff they can't reach: after a minute they wait where they are and their
+    status says why. Set PointOrders off: V does nothing.
+
+### 0.53.0: Vikings for Hire lessons
+
+NA. **Kiln:** put wood, fine wood and core wood in a settlement chest near a charcoal kiln with a stoker: only the plain
+    wood goes in. Set StokerKilnWood to "Wood, FineWood": fine wood goes in too.
+NB. **Coal:** a smelter with no coal, coal in a chest, and the stoker's pack nearly full: the stoker carries the coal to
+    the smelter instead of storing it back.
+NC. **Door:** two workers whose routes cross one door: it opens once and closes once after both are through.
+ND. **Seat:** sit on a tavern chair, then let night fall: no villager tries to sit on you. On a server with two players,
+    villagers run by each player don't share a chair.
+NE. **Dungeon:** take three followers into a crypt: all three arrive, none falls through the floor.
+NF. **Lava:** walk in the Ashlands near lava with followers: they go round it. Order one onto lava by pointing: they stop
+    at the edge.
+NG. **Armor:** set ArmorScale to 0.5: a geared villager takes more damage from the same hit.
+
+### 0.54.0: chop or break by pointing
+
+NH. **Tree:** with three followers, one carrying an axe, look at a birch and press V: the nearest two go; the one without
+    an axe says it needs one. The one with the axe fells it, chops the logs and the stump, picks up the wood and waits.
+NI. **Rock:** give a follower a pickaxe and point at a copper vein: they break it piece by piece and pick up the ore.
+NJ. **Tier:** point at an old tree with only a flint axe: they say they need a better axe.
+NK. **Picked:** pick one villager (V on them), then point at a rock: only they go.
+NL. **Refused:** point at a wooden wall you built: they don't touch it.
+
+### 0.55.0: "Do as I do"
+
+NM. **On:** open the wheel, choose "Do as I do": the message says they copy you; the slice now reads "Stop copying me".
+NN. **Chop:** with two followers carrying axes, start chopping a birch in a birch wood: each goes to a different birch near
+    you, fells it, clears its logs and stump, picks up the wood and comes back to follow you.
+NO. **Mine:** in a copper area, mine a copper vein with followers carrying antler or better pickaxes: they each break
+    another copper vein.
+NP. **Pick:** pick a raspberry bush: each follower picks a different raspberry bush near you and keeps the berries.
+NQ. **Off:** choose "Stop copying me" and chop: nobody moves.
+
+### 0.56.0: doors closed to villagers
+
+NR. **Mark:** look at your house's door and press V: the message says it's closed to villagers and the hover text shows it.
+    Press V again: villagers may use it again.
+NS. **Workers:** put a chest a worker uses inside a house whose only door is closed to villagers: the worker stops at the
+    door, gives up on that chest, and the job report says a door closed to villagers was in the way.
+NT. **Open door:** leave that door open: workers still don't walk through it.
+NU. **Followers:** walk through the closed door with followers: they come in with you.
+NV. **Ward:** another player's warded door can't be marked.
+
+### 0.57.0: the Zones tab
+
+NW. **Map:** with a banner, two role signs, a field and a forest marker, open the settlement panel's Zones tab: the edge,
+    both buildings and both areas show where they stand, and villagers' dots move each second.
+NX. **Move:** pick the field marker, click Move, then a spot near the edge: the post moves there and the farmer plants
+    the new area. A second player sees the post in its new place.
+NY. **Size:** click Bigger three times: the area grows by 6 m on the map and in its hover ring. Config size puts it back.
+NZ. **Pause:** pause the forest marker: the woodcutter stops cutting in it (and cuts elsewhere or idles). Resume: they go back.
+OA. **Too far:** try to move a field marker outside the settlement: you're told it's too far from the banner.
+
+### 0.58.0: needs, happiness and the steward
+
+OB. **Needs line:** open a worker's panel: "Needs met N of 4" names what's missing, and happiness shows in colour.
+OC. **Mead:** put two Tasty meads in a Tavern chest: within a minute a worker drinks one (the log says which), its
+    effect shows, and the chest has one left. The next game day they drink again.
+OD. **Happiness:** with food, a mead, a bed and DailyWage 0, happiness climbs toward 100 over a few minutes; take the
+    bed away and it settles near 80.
+OE. **Breaks:** a worker with no food, drink or bed falls under 35 and every minute or two says "taking a break,
+    unhappy (no ...)" for 30 seconds, then goes back to work.
+OF. **Skill gain:** time a level-up for a happy and an unhappy woodcutter: the happy one levels about five times faster.
+OG. **Steward:** set DailyWage 5, put coins in a Market chest, make one villager a Steward. After the next game day
+    the steward fetches coins, walks to each worker and pays them; their "Owed" goes to 0 and "Paid" rises. No worker
+    takes coins from the chests themselves while the steward works.
+OH. **Treasury:** with everyone paid, coins in a Storehouse chest move to the Market chest, and the steward's status
+    says how many days of wages the treasury holds.
+
+### 0.59.0: personality traits
+
+OI. **Shown:** hover over a wanderer and a hired villager: each shows two traits, never a pair like Strong and Weak.
+    Reload the world, and on a second player's game: the same traits.
+OJ. **Panel:** open a villager's panel: the traits are in the title, and the Work box starts with what each does.
+OK. **Strong and weak:** time how many swings a Strong and a Weak woodcutter of the same level need for the same tree:
+    the strong one needs fewer.
+OL. **Nimble:** tell a Nimble and a Clumsy villager to follow you while you walk: the nimble one keeps up, the clumsy
+    one falls behind a little.
+OM. **Nervous and confident:** in a fight, a Nervous villager backs off at about 40% health, a Confident one stays in
+    down to about 12%.
+ON. **Getting along:** put a Grumpy worker beside others: their happiness in the panel settles about 5 lower than with
+    the grumpy one moved away. A Sociable worker alone settles 10 lower than with company.
+
+### 0.60.0: the quest board
+
+OO. **Posting:** build a Quest board near a banner with stock targets set: within a few seconds its face says "Quests"
+    with up to three lines, at least one a supply the settlement is short of. Away from any banner it says to move it.
+OP. **Supplies:** carry some of the wanted item, press E: the board takes up to what's still wanted, a Storehouse chest
+    gets them, and the hover shows "N of M brought". A second player's deliveries add to the same count.
+OQ. **Hunts:** Shift+E to a hunt, E to take it on, kill the creatures: hover shows "you: N of M". Kills before taking it
+    on don't count. E with enough hands it in.
+OR. **Reward:** after a quest is done, every worker's happiness in the panel jumps by about 10, and the board gets a new
+    quest in that place after QuestRefreshMinutes.
+OS. **Coins:** with QuestCoins 20 and coins in a Market chest, finishing a quest moves 20 coins into your inventory.
+
 ### 0.29.0: villager requests
 
 HK. **Food request:** leave a guard without food in their pack until they've eaten fewer than two meals. Their hover shows
@@ -1803,7 +2506,19 @@ most patrol points, pause at each point, loop distance, fuel top-up) and, new in
 most days, what each job adds per day, meals per day) and, new in 0.10.0, the panel (`[16 - Settlement panel]`: on or off, how long the
 hand-sounded alarm lasts; the panel key, Y, is under `[5 - Keys]`) and, new in 0.11.0, the wheel (`[17 - Companion wheel]`: on or off,
 how far waiting villagers count as with you, how far they go after your target; the wheel key, T, is under `[5 - Keys]`) and, new in 0.12.0,
-route memory (`[18 - Route memory]`: on or off, most routes, shortest route, stuck count for a trouble spot). The role key (U), patrol key (L) and shift key (Shift+L) are under `[5 - Keys]`. The move-to key (K, beds and the trader's chair) is under `[5 - Keys]`. Hunting and fishing are under `[20 - Hunting and fishing]` (0.19.0) and levels under `[21 - Levels]` (0.20.0). The villager list is under `[22 - Villager list]` (0.21.0). The animal keeper is under `[23 - Animal keeper]` (0.22.0). Wanderers by biome are in `villagers.hiring.yaml` (0.23.0). Hire costs and errands too (0.24.0). Markers are under `[6 - Jobs v2]` and the brewer under `[24 - Brewer]` (0.25.0). Game rules are under `[25 - Game rules]` (0.26.0). Upgrades are `BlacksmithUpgrades` and `OnlyKnownRecipes` under `[12 - Crafting and trade]` (0.28.0). Requests are `VillagerRequests` under `[12 - Crafting and trade]` (0.29.0). Stances use `AggressiveEngageRange` and `FollowerLeash` under `[13 - Combat]`; catching up is `FollowerCatchUp`, `CatchUpDistance` and `CatchUpMaxDistance` under `[19 - Travel]` (0.30.0). The gear view is `GearView`, `VillagerQuickSlots`, `GearViewSide`, `GearViewOffsetX` and `GearViewOffsetY` under `[26 - Gear view]` (0.31.0). Tombstone reclaim is `ReclaimTombstone`, `ReclaimFollowRange` and `ReclaimHomeRange` under `[2 - Survival]` (0.32.0). The villager panel is `VillagerPanelKey` under `[5 - Keys]` (N) and `VillagerPanel` under `[27 - Villager panel]`; wages are Melee tactics are `MeleeTactics`, `ComboHits`, `ParryChance`, `ParryChanceMax`, `StepOutChance`, `StaminaReserve`, Groups and flanking are `GroupClear`, `GroupSize` and `Flanking` under `[13 - Combat]` (0.35.0). Seeing, reaching, doors and safe moves in a fight are `FightOnlyWhatTheySee` under `[13 - Combat]` (0.36.0). Bow drawing is `BowDraw`, `BowMinDraw`, `BowFullDrawRange` and `BowLead` under `[13 - Combat]` (0.37.0). Breaking off and indoor fights are `BreakOffSeconds`, `IndoorFights` and `DefendRange` under `[13 - Combat]` (0.38.0). Trader gates are `gate:` and each biome's `full:` in villagers.traders.yaml (0.39.0).
+route memory (`[18 - Route memory]`: on or off, most routes, shortest route, stuck count for a trouble spot). The role key (U), patrol key (L) and shift key (Shift+L) are under `[5 - Keys]`. The move-to key (K, beds and the trader's chair) is under `[5 - Keys]`. Hunting and fishing are under `[20 - Hunting and fishing]` (0.19.0) and levels under `[21 - Levels]` (0.20.0). The villager list is under `[22 - Villager list]` (0.21.0). The animal keeper is under `[23 - Animal keeper]` (0.22.0). Wanderers by biome are in `villagers.hiring.yaml` (0.23.0). Hire costs and errands too (0.24.0). Markers are under `[6 - Jobs v2]` and the brewer under `[24 - Brewer]` (0.25.0). Game rules are under `[25 - Game rules]` (0.26.0). Upgrades are `BlacksmithUpgrades` and `OnlyKnownRecipes` under `[12 - Crafting and trade]` (0.28.0). Requests are `VillagerRequests` under `[12 - Crafting and trade]` (0.29.0). Stances use `AggressiveEngageRange` and `FollowerLeash` under `[13 - Combat]`; catching up is `FollowerCatchUp`, `CatchUpDistance` and `CatchUpMaxDistance` under `[19 - Travel]` (0.30.0). The gear view is `GearView`, `VillagerQuickSlots`, `GearViewSide`, `GearViewOffsetX` and `GearViewOffsetY` under `[26 - Gear view]` (0.31.0). Tombstone reclaim is `ReclaimTombstone`, `ReclaimFollowRange` and `ReclaimHomeRange` under `[2 - Survival]` (0.32.0). The villager panel is `VillagerPanelKey` under `[5 - Keys]` (N) and `VillagerPanel` under `[27 - Villager panel]`; wages are Melee tactics are `MeleeTactics`, `ComboHits`, `ParryChance`, `ParryChanceMax`, `StepOutChance`, `StaminaReserve`, Groups and flanking are `GroupClear`, `GroupSize` and `Flanking` under `[13 - Combat]` (0.35.0). Seeing, reaching, doors and safe moves in a fight are `FightOnlyWhatTheySee` under `[13 - Combat]` (0.36.0). Bow drawing is `BowDraw`, `BowMinDraw`, `BowFullDrawRange` and `BowLead` under `[13 - Combat]` (0.37.0). Breaking off and indoor fights are `BreakOffSeconds`, `IndoorFights` and `DefendRange` under `[13 - Combat]` (0.38.0). Trader gates are `gate:` and each biome's `full:` in villagers.traders.yaml (0.39.0). No new settings in 0.40.0.- `7 - Debug`: **JobLog** (off): one log line per job reason change, give-up and stuck villager.- `28 - Job quality` (new, admin): **RespectWards** (on), **ToolsFromChests** (on), **ToolReturnSeconds** (60),- `28 - Job quality`, added in 0.43.0: **StockLimit** (500; 0 = none), **StockLimits** (per item, `Item:amount`),- `28 - Job quality`, added in 0.44.0: **IdleLife** (on), **IdleStartSeconds** (10), **IdleRadius** (10 m),- `9 - Movement`, added in 0.45.0: **SameFloorHeight** (1.2 m), **ShortRouteSeconds** (8).- `9 - Movement`, added in 0.46.0: **SettlementMap** (on), **MapWorkPerFrame** (200).- `9 - Movement`, added in 0.47.0: **Ladders** (on).- `9 - Movement`, added in 0.48.0: **LedgeCheck** (on), **SafeDrop** (3 m), **DoorLineup** (on).- No new settings in 0.49.0.- `16 - Settlement panel`, added in 0.50.0 (this game only): **WindowLayer** (on), **WindowDrawingOrder** (0 = automatic).- `16 - Settlement panel`, added in 0.51.0 (this game only): **BuildWindowsOnce** (on), **PrebuildWindows** (on).- `17 - Companion wheel`, added in 0.52.0: **PointOrders** (on), **PointRange** (40 m), **PointGiveUpSeconds** (60 s, admin).  4 - Settlement: StokerKilnWood (Wood), LandingHold (true), LandingHoldSeconds (8), AvoidLava (true).  17 - Companion wheel: PointWorkers (2), PointWorkArea (8), PointPickup (true).  17 - Companion wheel: DoAsIDo (true), DoAsIDoRange (20).  17 - Companion wheel: DoorsClosedToVillagers (true).  No new settings. Marker sizes in the config are still the defaults for each kind.  New in "2 - Survival": NeedsOn (true), NeedsSkillGain (true), UnhappyBreaks (true), StewardGathersCoins (true).  New in "2 - Survival": TraitsOn (true), TraitCount (2, 0 to 4).  New in "4 - Settlement": QuestBoardOn (true), QuestBoardSlots (3), QuestRefreshMinutes (10), QuestHappiness (10),
+  QuestXp (5), QuestCoins (0).
+  13 - Combat: ArmorScale (1).
+- `5 - Keys`, added in 0.52.0: **PointKey** (V).
+  **IdleChores** (on), **IdleChoreRadius** (15 m), **IdleSit** (on), **IdleWander** (on), **IdleSpeech** (on),
+  **IdleSpeechSeconds** (300), and **IdleSpeechRange** (20 m, your own game's setting).
+  **DropJunk** (on), **JunkItems** (`Stone, Resin`), **CookRawReserve** (10), **CookCookedLimit** (100; 0 = none),
+  **FarmerSeedReserve** (5).
+  **StandSpotAfter** (8 s), **StandSpotTries** (3; 0 turns stand spots and the blocked-swing check off), **DrySwings** (3),
+  **LowChop** (on), **LowChopBelow** (0.3 m), **CookPrepTarget** (10; 0 off), **CookOtherFoods** (5; 0 = meals list
+  only), **CookStations** (`$piece_cauldron, $piece_preptable`).
+  **StuckWatchSeconds** (12): how long a walking villager can stand still with no work done before it's noted as stuck;
+  0 turns the watcher off.
  `BlockReaction` and `CombatSpacing` under `[13 - Combat]` (0.34.0).
  `DailyWage` (0 = off) and `WageStrikeDays` under `[2 - Survival]` (0.33.0).
 On a server, the server's settings win.
@@ -1862,5 +2577,43 @@ What traders sell and buy, and their prices, are in `BepInEx/config/villagers.tr
   `Combat/CombatBow.cs` drawing a bow like a player (0.37.0).
   `Combat/CombatIndoors.cs` breaking off a fight, and fights indoors and in dungeons (0.38.0).
   `TraderConfig.cs` the discovered gate and each biome's full boss (0.39.0).
+  `KnownRecipes.cs` recipe lists by message (0.40.0).
+  `Jobs/JobReport.cs` job reasons, problems, stuck watcher, Job now answers, villager_jobs (0.41.0).
+  `Wards.cs` other players' wards (0.42.0).
+  `Jobs/StandSpots.cs` places to stand and blocked swings (0.42.0).
+  `Jobs/Tools.cs` tools borrowed from the settlement's chests (0.42.0).
+  `Jobs/Limits.cs` stock limits and dropping junk (0.43.0).
+  `Jobs/IdleLife.cs` tidying, sitting, wandering and saying why (0.44.0); `UI/Speech.cs` the speech bubble RPC (0.44.0).
+  `Move/Mover.cs` same-floor checks, short ways and teleport landing (0.45.0).
+  `Settlement/SettlementMap.cs` the settlement's own map of floors, stairs, doors and ladders, and its way finding (0.46.0).
+  `Settlement/SettlementMap.cs` and `Move/Mover.cs` ladder links and climbing (0.47.0).
+  `Move/Mover.cs` ledge checks, safe drops and doorway line-up; `Settlement/SettlementMap.cs` one-way drop links (0.48.0).
+  `Move/MoveTests.cs` villager_goto, villager_path and villager_map (0.49.0).
+  `UI/UiKit.cs` the villagers' window layer (0.50.0).
+  `UI/WindowCache.cs` builds the wheel and the panel's frame ahead of time (0.51.0).
+  `UI/Pointing.cs` orders by pointing, on your side and on the villager's (0.52.0).
+  New: Move/Lava.cs. Changed: Jobs/StokerJob.cs, Move/Mover.cs (doors, lava), Brain/Pose.cs, Villager.cs (landing hold),
+  Brain/Layers.cs (safety), Combat/VillagerArmor.cs, VillagerConfig.cs, WorldReset.cs, Plugin.cs.
+
+  Changed: UI/Pointing.cs, Brain/Orders.cs, Villager.cs, VillagerConfig.cs, Plugin.cs.
+
+  New: UI/Mimic.cs. Changed: UI/Pointing.cs (Pick, follow again after copying), UI/CompanionWheel.cs, Brain/Orders.cs,
+  Villager.cs, VillagerConfig.cs, WorldReset.cs, Plugin.cs.
+
+  New: Move/KeepOut.cs. Changed: Move/Mover.cs (doors), Jobs/VillagerJob.cs (GoTo), UI/Pointing.cs, VillagerConfig.cs, Plugin.cs.
+
+  New: UI/SettlementZones.cs. Changed: UI/SettlementPanel.cs, AreaMarker.cs (own size, paused, move, follows a move
+  made on another PC), Plugin.cs.
+
+  New: Needs.cs, Jobs/StewardJob.cs. Changed: Villager.cs (Steward job, VLG_Paid, needs tick, breaks, stamina),
+  Jobs/VillagerJob.cs, Wages.cs, Leveling.cs, UI/VillagerPanel.cs (job buttons a little shorter to fit 15 jobs; Pay
+  and needs), VillagerConfig.cs, WorldReset.cs, Plugin.cs.
+
+  New: Traits.cs. Changed: Needs.cs (traits in happiness and breaks), Leveling.cs (learning, hit strength),
+  Villager.cs (speed, stamina, hover text), Combat/CombatMelee.cs (dodging), Combat/CombatDriver.cs (when they back
+  off), UI/VillagerPanel.cs, VillagerConfig.cs, WorldReset.cs, Plugin.cs.
+
+  New: Settlement/QuestBoard.cs. Changed: Settlement/RoleSign.cs (the Sign patches hand the board its hover and E),
+  Needs.cs (a quest cheers workers up), Leveling.cs, Villager.cs, VillagerConfig.cs, WorldReset.cs, Plugin.cs.
 
 This is an original mod. It takes ideas from Vikings for Hire and Offline Companions but no code or assets.

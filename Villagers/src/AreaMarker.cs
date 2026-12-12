@@ -22,6 +22,8 @@ namespace Villagers
         public const string HuntingPrefab = "VLG_HuntingMarker";
         public const string MiningPrefab = "VLG_MiningMarker";
         private static readonly int K_Seed = "vlg_seed".GetStableHashCode();
+        private static readonly int K_Radius = "vlg_radius".GetStableHashCode(); // 0.57.0: this marker's own size, 0 = the config's
+        private static readonly int K_Paused = "vlg_paused".GetStableHashCode(); // 0.57.0: workers leave it alone
 
         public static readonly List<AreaMarker> All = new List<AreaMarker>();
 
@@ -34,6 +36,7 @@ namespace Villagers
         {
             get
             {
+                if (IsValid) { float own = m_nview.GetZDO().GetFloat(K_Radius, 0f); if (own > 0f) return own; } // 0.57.0
                 switch (m_kind)
                 {
                     case Kind.Field: return VillagerConfig.FieldRadius.Value;
@@ -66,6 +69,48 @@ namespace Villagers
         /// <summary>Markers of this kind that count for the settlement at center (see RangeFor).</summary>
         public static List<AreaMarker> For(Kind kind, Vector3 center, float settlementRadius) => In(kind, center, RangeFor(kind, settlementRadius));
         public bool IsValid => m_nview != null && m_nview.IsValid();
+
+        // ---------- 0.57.0: set from the settlement panel's Zones tab ----------
+
+        public ZDOID Id => IsValid ? m_nview.GetZDO().m_uid : ZDOID.None;
+        public bool Paused => IsValid && m_nview.GetZDO().GetBool(K_Paused, false);
+        public bool HasOwnRadius => IsValid && m_nview.GetZDO().GetFloat(K_Radius, 0f) > 0f;
+
+        private void Own() { if (!m_nview.IsOwner()) m_nview.ClaimOwnership(); }
+
+        public void SetPaused(bool paused) { if (!IsValid) return; Own(); m_nview.GetZDO().Set(K_Paused, paused); }
+
+        /// <summary>0 goes back to the config's size for this kind.</summary>
+        public void SetRadius(float r)
+        {
+            if (!IsValid) return;
+            Own();
+            m_nview.GetZDO().Set(K_Radius, r <= 0f ? 0f : Mathf.Clamp(r, 2f, 40f));
+            if (m_ring != null) m_ring.m_radius = Radius;
+        }
+
+        /// <summary>Moves the post (on the ground there) for everyone: the save data first, then this game's copy.</summary>
+        public void MoveTo(Vector3 pos)
+        {
+            if (!IsValid) return;
+            Own();
+            if (ZoneSystem.instance != null && ZoneSystem.instance.GetGroundHeight(pos, out float h)) pos.y = h;
+            else pos.y = transform.position.y;
+            m_nview.GetZDO().SetPosition(pos);
+            transform.position = pos;
+        }
+
+        private float m_posCheck;
+
+        /// <summary>Another game moved it: follow the save data (pieces don't sync their place by themselves).</summary>
+        private void FollowSavedPlace()
+        {
+            if (Time.time < m_posCheck) return;
+            m_posCheck = Time.time + 1f;
+            if (!IsValid || m_nview.IsOwner()) return;
+            Vector3 saved = m_nview.GetZDO().GetPosition();
+            if ((saved - transform.position).sqrMagnitude > 0.04f) transform.position = saved;
+        }
 
         /// <summary>The seed chosen for this area, or "" to let the worker choose.</summary>
         public string Seed => IsValid ? m_nview.GetZDO().GetString(K_Seed, "") : "";
@@ -137,6 +182,7 @@ namespace Villagers
 
         private void Update()
         {
+            if (!m_ghost) FollowSavedPlace(); // 0.57.0
             if (m_ghost || m_ring == null) return;
             Player p = Player.m_localPlayer;
             GameObject hover = p ? p.GetHoverObject() : null;
@@ -153,7 +199,7 @@ namespace Villagers
         /// <summary>Markers of this kind that stand inside the given settlement.</summary>
         public static List<AreaMarker> In(Kind kind, Vector3 center, float radius)
         {
-            return All.Where(m => m && m.IsValid && m.m_kind == kind
+            return All.Where(m => m && m.IsValid && m.m_kind == kind && !m.Paused // 0.57.0: paused areas don't count
                 && Vector3.Distance(m.transform.position, center) <= radius).ToList();
         }
 

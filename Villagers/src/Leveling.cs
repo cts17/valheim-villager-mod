@@ -26,7 +26,7 @@ namespace Villagers
         public static readonly int K_Level = "vlg_level".GetStableHashCode();
         public static readonly int K_Xp = "vlg_xp".GetStableHashCode();
         public const int MaxLevel = 20;
-        private const string XpRpc = "VLG_Xp";
+        internal const string XpRpc = "VLG_Xp"; // 0.60.0: internal, for the quest board
 
         private static readonly Dictionary<int, float> s_pending = new Dictionary<int, float>();
         private static readonly Dictionary<int, float> s_flushAt = new Dictionary<int, float>();
@@ -70,12 +70,13 @@ namespace Villagers
         }
 
         /// <summary>Experience from work, on the game that runs the villager (scaled by XpPerWork).</summary>
-        public static void Work(Villager v, float units) => Add(v, units * VillagerConfig.XpPerWork.Value);
+        public static void Work(Villager v, float units) => Add(v, units * VillagerConfig.XpPerWork.Value * Needs.SkillFactor(v) * Traits.WorkLearnFactor(v)); // 0.58.0: needs; 0.59.0: curious
 
         /// <summary>Adds experience on the game that runs the villager; writes it at most every 5 s, or at once on a level-up.</summary>
         public static void Add(Villager v, float xp)
         {
             if (!On || v == null || !v.IsRunHere || xp <= 0f) return;
+            xp *= Traits.LearnFactor(v); // 0.59.0: intelligent
             int id = v.GetInstanceID();
             int level = Level(v);
             if (level >= MaxLevel) return;
@@ -189,7 +190,7 @@ namespace Villagers
             float mid = Mathf.Lerp(0.4f, 1f, Factor(v));
             float lo = Mathf.Clamp01(mid - 0.15f);
             float hi = Mathf.Clamp01(mid + 0.15f);
-            __result = Mathf.Lerp(lo, hi, UnityEngine.Random.value);
+            __result = Mathf.Lerp(lo, hi, UnityEngine.Random.value) * Traits.DamageFactor(v); // 0.59.0: strong and weak
         }
 
         /// <summary>A hit from a villager on a creature: experience for that villager, sent to the game that runs them if that's another.</summary>

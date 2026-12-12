@@ -17,12 +17,14 @@ namespace Villagers
         {
             if (V.CurrentMode == Villager.Mode.Wild) return false;
             if (FireZones.Inside(V.transform.position, out _)) { m_what = "fire"; return true; }
+            if (Lava.At(V.transform.position)) { m_what = "lava"; return true; } // 0.53.0
             if (V.CurrentMode == Villager.Mode.Work && V.m_humanoid.IsSwimming()) { m_what = "water"; return true; }
             return false;
         }
 
         // Fire under its feet can't wait half a second.
-        public override bool Urgent() => V.CurrentMode != Villager.Mode.Wild && FireZones.Inside(V.transform.position, out _, -0.3f);
+        public override bool Urgent() => V.CurrentMode != Villager.Mode.Wild
+                                          && (FireZones.Inside(V.transform.position, out _, -0.3f) || Lava.At(V.transform.position));
 
         public override bool Tick(float dt)
         {
@@ -32,6 +34,12 @@ namespace Villagers
                 V.SetStatus("getting away from the fire");
                 Vector3 safe = FireZones.SafeGoal(me, me);
                 V.m_mover.MoveTo(safe, 0.3f, dt);
+                return false;
+            }
+            if (m_what == "lava") // 0.53.0
+            {
+                V.SetStatus("getting off the lava");
+                V.m_mover.MoveTo(Lava.SafeGoal(me, me), 0.3f, dt);
                 return false;
             }
             V.SetStatus("getting out of the water");
@@ -128,6 +136,8 @@ namespace Villagers
                 if (V.CurrentMode == Villager.Mode.Work) V.SetStatus(V.PackOpen ? "waiting while you look in my pack" : "waiting for my pack");
                 return false;
             }
+            // 0.52.0: an order by pointing (go there, sit there, empty your pack into that chest).
+            if (V.CurrentMode == Villager.Mode.Wait && Pointing.Tick(V, dt)) return false;
             // Phase 8: "come here" from the panel or the wheel, for 20 s.
             if (V.CurrentMode != Villager.Mode.Wild && Orders.GatherActive(V, out Vector3 called))
             {

@@ -33,16 +33,23 @@ namespace Villagers
             {
                 GiveUps++;
                 if (VLog.On) VLog.Job(V, "giveup", $"no progress for {VillagerConfig.GiveUpSeconds.Value:0} s on {BusyWith}; dropping it for 2 minutes");
+                JobReport.Problem(V, $"gave up on {BusyWith}: no work done for {VillagerConfig.GiveUpSeconds.Value:0} s (left alone for 2 minutes)", true); // 0.41.0
                 Abandon();
                 Progress();
             }
             Tick(dt);
-            if (!m_idled) V.IdleSince = -1f;
+            if (!m_idled) { V.IdleSince = -1f; if (!Waiting) JobReport.Working(V); if (!Waiting) StopIdleLife(); } // 0.44.0
+            // 0.41.0: what the job is on, and the stuck watcher
+            JobReport.Watch(V, Busy ? BusyWith : null, WatchPos, Time.time - m_lastProgress, m_idled);
         }
+
+        /// <summary>0.41.0: where the job is heading, for the report's distance (the current target, else where it last walked to).</summary>
+        protected virtual Vector3? WatchPos => m_target ? m_target.transform.position : (m_goId != 0 ? m_goPos : (Vector3?)null);
 
         /// <summary>Called when the villager switches to another job or stops working.</summary>
         public virtual void Leave()
         {
+            StopIdleLife(); // 0.44.0
             DropRequest(); // 0.29.0
             Claims.Release(V);
             V.StopMoving();
@@ -74,9 +81,11 @@ namespace Villagers
             if (Waiting) return;
             m_idled = true;
             V.SetStatus(reason);
+            JobReport.Blocked(V, reason); // 0.41.0
             if (V.IdleSince < 0f) V.IdleSince = Time.time;
             Progress();
-            V.IdleNearHome(dt);
+            if (ReturnLoans(dt)) return; // 0.42.0: borrowed tools go back after a while with nothing to do
+            IdleLife(dt, reason); // 0.44.0: chores, sitting, wandering near the job; says why now and then
         }
 
         /// <summary>Asks the search budget for one area search this frame.</summary>
@@ -91,7 +100,19 @@ namespace Villagers
         protected bool Waiting => m_waitFrame == Time.frameCount;
 
         /// <summary>Not ignored and not claimed by another villager.</summary>
-        protected bool Free(Component c) => c != null && !IsIgnored(c) && !Claims.TakenByOther(V, c);
+        protected bool Free(Component c) => c != null && !IsIgnored(c) && !Claims.TakenByOther(V, c) && !Here.IsWarded(c); // 0.42.0: wards
+
+        private Settlement m_here;
+        private int m_hereFrame = -1;
+        /// <summary>0.42.0: this villager's settlement, looked up once a frame.</summary>
+        protected Settlement Here
+        {
+            get
+            {
+                if (m_hereFrame != Time.frameCount || m_here == null) { m_here = Settlement.For(V.Center, V.Radius); m_hereFrame = Time.frameCount; }
+                return m_here;
+            }
+        }
 
         public static VillagerJob Create(Villager v, Villager.JobType type)
         {
@@ -110,6 +131,7 @@ namespace Villagers
                 case Villager.JobType.Fisher: return new FisherJob(v);   // 0.19.0
                 case Villager.JobType.Keeper: return new KeeperJob(v);   // 0.22.0
                 case Villager.JobType.Brewer: return new BrewerJob(v);   // 0.25.0
+                case Villager.JobType.Steward: return new StewardJob(v); // 0.58.0
                 default: return null; // Guard uses the game's own patrol AI
             }
         }
@@ -133,31 +155,81 @@ namespace Villagers
         protected enum Go { Moving, Arrived, GaveUp }
         private int m_goId;
         private float m_goSince;
+        private Vector3 m_goPos;
 
-        protected Go GoTo(UnityEngine.Object key, Vector3 pos, float reach, float dt)
+        /// <summary>0.41.0: the highest tool tier among unbroken pack items that match, or -1 when there are none.</summary>
+        protected int BestToolTier(Func<ItemDrop.ItemData, bool> kind)
+        {
+            int best = -1;
+            foreach (ItemDrop.ItemData it in V.Pack.GetAllItems())
+                if (kind(it) && !(it.m_shared.m_useDurability && it.m_durability <= 0f)) best = Mathf.Max(best, it.m_shared.m_toolTier);
+            return best;
+        }
+
+        /// <summary>0.41.0: an object's name without the game's "(Clone)".</summary>
+        protected static string Clean(string name) => string.IsNullOrEmpty(name) ? "something" : name.Replace("(Clone)", "").Trim();
+
+        protected Go GoTo(UnityEngine.Object key, Vector3 pos, float reach, float dt, bool spots = true)
         {
             int id = key ? key.GetInstanceID() : 0;
             if (id != m_goId) { m_goId = id; m_goSince = Time.time; }
+            m_goPos = pos;
+
+            if (id != m_goSpotFor) { m_goSpotFor = id; m_goSpot = null; m_goBest = float.MaxValue; m_goBestAt = Time.time; }
 
             Vector3 d = pos - V.transform.position;
             float flat = new Vector2(d.x, d.z).magnitude;
-            if (flat <= reach && Mathf.Abs(d.y) < 2.5f)
+            bool atSpot = false;
+            if (m_goSpot.HasValue)
+            {
+                Vector3 ds = m_goSpot.Value - V.transform.position;
+                atSpot = new Vector2(ds.x, ds.z).magnitude <= 0.6f && Mover.SameFloor(V.transform.position, m_goSpot.Value) && flat <= reach + 1f;
+            }
+            if ((flat <= reach && Mover.SameFloor(V.transform.position, pos)) || atSpot) // 0.45.0: same floor, not one up or down
             {
                 V.StopMoving();
                 m_goSince = Time.time;
                 return Go.Arrived;
             }
-            if (Time.time - m_goSince > 25f)
+            // 0.42.0: no closer for a while: stand somewhere else around it (once per trip).
+            if (flat < m_goBest - 0.5f) { m_goBest = flat; m_goBestAt = Time.time; }
+            if (spots && !m_goSpot.HasValue && VillagerConfig.StandSpotTries.Value > 0 && Time.time - m_goBestAt > VillagerConfig.StandSpotAfter.Value && flat < 6f)
             {
-                if (VLog.On) VLog.Job(V, "goto", $"gave up walking to {(key ? key.name : "a spot")} at {pos} ({flat:0.0} m away, {d.y:0.0} m up) after 25 s");
+                m_goBestAt = Time.time;
+                m_goSpot = FindStandSpot(key as Component, pos, Mathf.Max(reach, 1.2f));
+                if (m_goSpot.HasValue && VLog.On) VLog.Job(V, "spot", $"walking to {(key ? Clean(key.name) : "a spot")} isn't getting closer; trying a spot at {m_goSpot.Value:F1}");
+                if (!m_goSpot.HasValue) m_goSpot = pos + Vector3.up * 1000f; // none found: don't look again this trip
+            }
+            if (V.m_mover != null && V.m_mover.KeptOut) // 0.56.0
+            {
+                JobReport.Problem(V, $"couldn't get to {(key ? Clean(key.name) : "a spot")}: a door closed to villagers is in the way (left alone for 2 minutes)", true);
                 Ignore(key, 120f);
                 m_goId = 0;
                 V.StopMoving();
                 return Go.GaveUp;
             }
-            V.MoveTo(pos, Mathf.Max(0.5f, reach * 0.7f), dt);
+            if (Time.time - m_goSince > 25f)
+            {
+                if (VLog.On) VLog.Job(V, "goto", $"gave up walking to {(key ? key.name : "a spot")} at {pos} ({flat:0.0} m away, {d.y:0.0} m up) after 25 s");
+                Mover mv = V.m_mover;
+                string why = mv != null && mv.ShortRoute // 0.45.0
+                    ? $"couldn't get to {(key ? Clean(key.name) : "a spot")}: the only way found ends {Mathf.Abs(mv.ShortBy):0.0} m {(mv.ShortBy > 0f ? "below" : "above")} it, so no stairs or ramp they can use reach its floor (left alone for 2 minutes)"
+                    : $"couldn't get to {(key ? Clean(key.name) : "a spot")}: still {flat:0.0} m away and {d.y:0.0} m up after 25 s (left alone for 2 minutes)";
+                JobReport.Problem(V, why, true); // 0.41.0
+                Ignore(key, 120f);
+                m_goId = 0;
+                V.StopMoving();
+                return Go.GaveUp;
+            }
+            if (m_goSpot.HasValue && m_goSpot.Value.y < pos.y + 500f) V.MoveTo(m_goSpot.Value, 0.4f, dt);
+            else V.MoveTo(pos, Mathf.Max(0.5f, reach * 0.7f), dt);
             return Go.Moving;
         }
+
+        private int m_goSpotFor;
+        private Vector3? m_goSpot;
+        private float m_goBest;
+        private float m_goBestAt;
 
         // ---------- picking up drops ----------
 
@@ -175,7 +247,8 @@ namespace Villagers
                 m_pickTarget = null;
                 if (Time.time < m_pickScan || !TakeSearch()) return false;
                 m_pickScan = Time.time + 2f;
-                Func<ItemDrop, bool> ok = d => d.m_nview && d.m_nview.IsValid() && !IsIgnored(d) && !KeeperJob.IsFeed(d) && wanted(ItemUtil.PrefabName(d)); // 0.22.0: leave animal feed alone
+                Func<ItemDrop, bool> ok = d => d.m_nview && d.m_nview.IsValid() && !IsIgnored(d) && !KeeperJob.IsFeed(d) && wanted(ItemUtil.PrefabName(d))
+                    && !Junked(ItemUtil.PrefabName(d)); // 0.22.0: leave animal feed alone; 0.43.0: and junk dropped because the chests are full
                 m_pickTarget = Scan.Nearest<ItemDrop>(V.Center, V.Radius, V.transform.position, ok, out _);
                 // 0.25.0: also around this job's markers outside the settlement (mining markers past its edge)
                 if (m_pickTarget == null)
@@ -232,8 +305,14 @@ namespace Villagers
                 m_storeChest = ChestUtil.FindChestWithRoom(V.Center, V.Radius, V.Pack, pred, V.transform.position, StoreIn);
                 if (m_storeChest == null)
                 {
+                    // 0.43.0: every chest full: drop the junk and go on with the rest
+                    if (DropJunk(pred) > 0 && !V.HasItems(pred)) { m_storing = false; Progress(); return false; }
                     if (VLog.On) VLog.Job(V, "store", "no chest with room inside the settlement");
                     V.SetStatus("no chest with room");
+                    // 0.41.0: which items, so it's clear whether chests are full or the signs send them nowhere
+                    ItemDrop.ItemData first = V.Pack.GetAllItems().FirstOrDefault(it => !it.m_equipped && pred(it));
+                    JobReport.Problem(V, $"no chest with room for {(first != null ? Localization.instance.Localize(first.m_shared.m_name) : "what they carry")}"
+                        + $" in the settlement's {string.Join(" or ", StoreIn.Select(r => r.ToString()))} chests, or its other chests when it has no such sign (tries again in 20 s)");
                     m_storing = false;
                     m_noChestUntil = Time.time + 20f;
                     return false;
@@ -267,21 +346,55 @@ namespace Villagers
         protected void WorkOnTarget(float dt, string status)
         {
             V.SetStatus(status);
-            Vector3 p = m_targetCollider ? m_targetCollider.ClosestPointOnBounds(V.transform.position) : m_target.transform.position;
-            Go g = GoTo(m_target, p, V.Reach(), dt);
+            if (m_standFor != m_target.GetInstanceID()) ResetSpot(m_target); // 0.42.0
+            Vector3 from = m_stand ?? V.transform.position;
+            Vector3 p = m_targetCollider ? m_targetCollider.ClosestPointOnBounds(from) : m_target.transform.position;
+            float reach = V.Reach();
+
+            // 0.42.0: a stand spot, once the walk stops getting closer or swings don't land.
+            Go g = m_stand.HasValue ? GoTo(m_target, m_stand.Value, 0.6f, dt, false) : GoTo(m_target, p, reach, dt, false);
             if (g == Go.GaveUp) { m_target = null; return; }
-            if (g == Go.Arrived)
+            if (g == Go.Moving)
             {
-                V.SwingAt(p);
-                Claims.Claim(V, m_target);
-                // A target with saved health counts as progress only when the health goes down;
-                // one without (some rocks keep it per piece) counts every swing.
-                ZNetView nv = m_target ? m_target.GetComponentInParent<ZNetView>() : null;
-                float health = nv != null && nv.IsValid() ? nv.GetZDO().GetFloat("health", -12345f) : -12345f;
-                if (health == -12345f || health < m_lastHealth || m_lastHealthOf != m_target) Progress();
-                if (health != -12345f && health < m_lastHealth && m_lastHealthOf == m_target) Leveling.Work(V, 1f); // 0.20.0
-                m_lastHealth = health;
-                m_lastHealthOf = m_target;
+                if (!m_stand.HasValue && Time.time - m_approachSince > VillagerConfig.StandSpotAfter.Value)
+                {
+                    Vector3? s = FindStandSpot(m_target, p, reach);
+                    m_approachSince = Time.time;
+                    if (s.HasValue)
+                    {
+                        m_stand = s;
+                        if (VLog.On) VLog.Job(V, "spot", $"walking to {Clean(m_target.name)} isn't getting closer; trying a spot at {s.Value:F1}");
+                    }
+                }
+                return;
+            }
+
+            // Arrived. Nothing else in the way of the swing (another rock, a wall, a fence)?
+            if (VillagerConfig.StandSpotTries.Value > 0 && !ClearLine(m_target, V.transform.position, p))
+            {
+                NewSpot(p, "something is in the way of the swing");
+                return;
+            }
+            bool swung = V.SwingAt(p, PowerSwing(p));
+            Claims.Claim(V, m_target);
+            // A target with saved health counts as progress only when the health goes down;
+            // one without (some rocks keep it per piece) counts every swing.
+            ZNetView nv = m_target ? m_target.GetComponentInParent<ZNetView>() : null;
+            float health = nv != null && nv.IsValid() ? nv.GetZDO().GetFloat("health", -12345f) : -12345f;
+            if (health == -12345f || health < m_lastHealth || m_lastHealthOf != m_target) Progress();
+            if (health != -12345f && health < m_lastHealth && m_lastHealthOf == m_target) Leveling.Work(V, 1f); // 0.20.0
+            m_lastHealth = health;
+            m_lastHealthOf = m_target;
+
+            // 0.42.0: swings that don't land. Each new swing checks whether the one before took any health off; rocks that
+            // keep health per piece (MineRock5) can't be checked this way and are left to the stuck watcher.
+            if (swung && !(m_target is MineRock5) && VillagerConfig.StandSpotTries.Value > 0)
+            {
+                if (m_swingOf == m_target && health >= m_healthAtSwing - 0.01f) m_drySwings++;
+                else if (m_swingOf == m_target) m_drySwings = 0;
+                m_healthAtSwing = health;
+                m_swingOf = m_target;
+                if (m_drySwings >= VillagerConfig.DrySwings.Value) NewSpot(p, $"{m_drySwings} swings in a row didn't land");
             }
         }
 
@@ -482,12 +595,14 @@ namespace Villagers
             if (chosen.Length > 0)
             {
                 PlantInfo info = PlantTable.BySeed(chosen);
-                return info != null && Available(info.SeedShared) > 0 ? info : null;
+                int keep = trees ? 0 : Mathf.Max(0, VillagerConfig.FarmerSeedReserve.Value); // 0.43.0
+                return info != null && Available(info.SeedShared) > keep ? info : null;
             }
+            int reserve = trees ? 0 : Mathf.Max(0, VillagerConfig.FarmerSeedReserve.Value); // 0.43.0: seeds kept for replanting
             return PlantTable.All
                 .Where(i => i.IsTree == trees && PlantTable.GrowsIn(i, marker.transform.position))
                 .Select(i => new { i, n = Available(i.SeedShared) })
-                .Where(x => x.n > 0)
+                .Where(x => x.n > reserve)
                 .OrderByDescending(x => x.n)
                 .Select(x => x.i)
                 .FirstOrDefault();

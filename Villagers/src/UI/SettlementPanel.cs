@@ -17,29 +17,37 @@ namespace Villagers
     /// 0.13.0 gave it the game's look: wood panel, tab and button sprites, orange headings, count tiles, health and
     /// food bars, item icons and scrolling lists in place of pages. What it shows and what the buttons do are unchanged.
     /// </summary>
-    internal class SettlementPanel : MonoBehaviour
+    internal partial class SettlementPanel : MonoBehaviour // 0.57.0: partial, the Zones tab is in SettlementZones.cs
     {
         private const float W = 1100f, H = 720f;
         private const float Pad = 36f;
         private const float BodyTop = 142f;
         private const float BodyW = W - 2f * Pad, BodyH = H - BodyTop - 22f;
-        private static readonly string[] Tabs = { "Overview", "Villagers", "Stock", "Buildings", "Requests" }; // 0.29.0: Requests
+        private static readonly string[] Tabs = { "Overview", "Villagers", "Stock", "Buildings", "Requests", "Zones" }; // 0.29.0: Requests; 0.57.0: Zones
         private const int TabRequests = 4;
 
         private static SettlementPanel s_open;
         public static bool IsOpen => s_open != null;
+        private static SettlementPanel s_built;   // 0.51.0: the one panel, kept hidden between uses
+        public static bool IsBuilt => s_built != null;
 
         private SettlementBanner m_banner;
         private Text m_title;
         private Text m_subtitle;
-        private Transform m_body;
+        private Transform m_bodyRoot;        // 0.51.0: the body area; each tab keeps its own page in it
+        private Transform m_body;            // the page being built
         private int m_tab;
         private float m_refreshAt;
         private float m_rebuildAt = -1f;
-        private readonly List<Action> m_refreshers = new List<Action>();
+        private float m_shapeAt;
+        private List<Action> m_refreshers = new List<Action>();   // the shown page's
         private readonly List<Button> m_tabButtons = new List<Button>();
         private ScrollRect m_scroll;          // the tab's main list, so a rebuild keeps your place in it
-        private float m_scrollY;
+        private bool m_scrollTop;             // the next page built starts at the top of its list
+        private readonly Transform[] m_pages = new Transform[Tabs.Length];
+        private readonly List<Action>[] m_pageRefresh = new List<Action>[Tabs.Length];
+        private readonly ScrollRect[] m_pageScroll = new ScrollRect[Tabs.Length];
+        private readonly string[] m_pageShape = new string[Tabs.Length];
         private int m_reqFilter = -1;   // 0.29.0: Requests tab, -1 = every kind, else a RequestKind
         private Villager m_talker;      // 0.29.0: the worker you opened it from, who answers at the top
 
@@ -50,22 +58,91 @@ namespace Villagers
             if (banner == null || !VillagerConfig.ShowSettlementPanel.Value) return false;
             if (s_open != null && s_open.m_banner == banner) return true;
             Close();
-            GameObject root;
-            try { root = UiKit.Window("VLG_SettlementPanel", W, H); }
-            catch (Exception e) { VLog.Once("panel-open", "Couldn't open the settlement panel: " + e.Message); return false; }
-            if (root == null) return false;
-            SettlementPanel sp = root.AddComponent<SettlementPanel>();
+            SettlementPanel sp = Ready();
+            if (sp == null) return false;
+            if (sp.m_banner != banner) sp.ForgetPages();
             sp.m_banner = banner;
-            try { sp.BuildFrame(); sp.Rebuild(); }
+            sp.m_tab = 0;
+            sp.m_talker = null;
+            sp.m_reqFilter = -1;
+            sp.m_rebuildAt = -1f;
+            sp.gameObject.SetActive(true);
+            UiKit.Front(sp.gameObject);
+            try { sp.ShowTab(); }
             catch (Exception e)
             {
                 Plugin.Log.LogWarning("Villagers: the settlement panel failed to build: " + e);
-                Destroy(root);
+                sp.ForgetPages();
+                sp.Drop();
                 return false;
             }
             s_open = sp;
             UiKit.Block(true);
             return true;
+        }
+
+        /// <summary>
+        /// 0.51.0: the panel's frame (title, tabs, Close). With BuildWindowsOnce on it is built once (or ahead of time,
+        /// see WindowCache) and kept hidden between uses; built again only if the game rebuilt the canvas under it.
+        /// </summary>
+        private static SettlementPanel Ready()
+        {
+            Transform root = UiKit.Root;
+            if (root == null) return null;
+            bool keep = VillagerConfig.UiBuildOnce.Value;
+            if (s_built != null && keep && s_built.transform.parent == root) return s_built;
+            if (s_built != null) { Destroy(s_built.gameObject); s_built = null; }
+            GameObject go;
+            try { go = UiKit.Window("VLG_SettlementPanel", W, H); }
+            catch (Exception e) { VLog.Once("panel-open", "Couldn't open the settlement panel: " + e.Message); return null; }
+            if (go == null) return null;
+            SettlementPanel sp = go.AddComponent<SettlementPanel>();
+            try { sp.BuildFrame(); }
+            catch (Exception e)
+            {
+                Plugin.Log.LogWarning("Villagers: the settlement panel failed to build: " + e);
+                Destroy(go);
+                return null;
+            }
+            go.SetActive(false);
+            UiKit.PanelBuilds++;
+            if (keep) s_built = sp;
+            return sp;
+        }
+
+        /// <summary>0.51.0: builds the panel's frame ahead of time, hidden, so the first E on a banner doesn't hitch.</summary>
+        public static void Prewarm()
+        {
+            if (s_open == null && s_built == null && VillagerConfig.UiBuildOnce.Value) Ready();
+        }
+
+        /// <summary>Hides the kept panel, or throws away one built just for this use.</summary>
+        private void Drop()
+        {
+            m_rebuildAt = -1f;
+            if (VillagerConfig.UiBuildOnce.Value && s_built == this)
+            {
+                gameObject.SetActive(false);
+                return;
+            }
+            if (s_built == this) s_built = null;
+            Destroy(gameObject);
+        }
+
+        /// <summary>Another settlement: its pages are built when first shown.</summary>
+        private void ForgetPages()
+        {
+            for (int i = 0; i < m_pages.Length; i++)
+            {
+                if (m_pages[i] != null) Destroy(m_pages[i].gameObject);
+                m_pages[i] = null;
+                m_pageRefresh[i] = null;
+                m_pageScroll[i] = null;
+                m_pageShape[i] = null;
+            }
+            m_refreshers = new List<Action>();
+            m_scroll = null;
+            m_scrollTop = true;
         }
 
         /// <summary>
@@ -80,8 +157,8 @@ namespace Villagers
             s_open.m_tab = TabRequests;
             s_open.m_reqFilter = (int)kind;
             s_open.m_talker = v;
-            s_open.m_scrollY = 0f;
-            s_open.Rebuild();
+            s_open.m_scrollTop = true;
+            s_open.ShowTab();
             return true;
         }
 
@@ -91,7 +168,7 @@ namespace Villagers
             SettlementPanel sp = s_open;
             s_open = null;
             UiKit.Block(false);
-            if (sp) Destroy(sp.gameObject);
+            if (sp) sp.Drop();
         }
 
         /// <summary>The panel key: closes the panel, or opens it for the settlement you're standing in.</summary>
@@ -105,6 +182,7 @@ namespace Villagers
 
         private void OnDestroy()
         {
+            if (s_built == this) s_built = null;
             if (s_open == this) { s_open = null; UiKit.Block(false); }
         }
 
@@ -118,6 +196,15 @@ namespace Villagers
                 return;
             }
             if (m_rebuildAt > 0f && Time.time >= m_rebuildAt) { m_rebuildAt = -1f; Rebuild(); return; }
+            // 0.51.0: the shown page is built again only when what it lays out has changed.
+            if (Time.time >= m_shapeAt)
+            {
+                m_shapeAt = Time.time + 2f;
+                string shape;
+                try { shape = Shape(m_tab); }
+                catch (Exception e) { VLog.Once("panel-shape", "settlement panel shape: " + e.Message); shape = m_pageShape[m_tab]; }
+                if (m_pages[m_tab] != null && shape != m_pageShape[m_tab]) { ShowTab(); return; }
+            }
             if (Time.time < m_refreshAt) return;
             m_refreshAt = Time.time + 1f;
             foreach (Action a in m_refreshers)
@@ -140,38 +227,129 @@ namespace Villagers
             for (int i = 0; i < Tabs.Length; i++)
             {
                 int tab = i;
-                m_tabButtons.Add(UiKit.Tab(t, Tabs[i], Pad + i * 178f, 88f, 172f, 42f, () =>
+                m_tabButtons.Add(UiKit.Tab(t, Tabs[i], Pad + i * 170f, 88f, 164f, 42f, () => // 0.57.0: six tabs
                 {
                     if (m_tab == tab) return;
                     m_tab = tab;
                     m_talker = null;
-                    m_scrollY = 0f;
-                    Rebuild();
+                    ShowTab();
                 }));
             }
             UiKit.Divider(t, Pad, 134f, BodyW);
-            m_body = UiKit.Group(t, Pad, BodyTop, BodyW, BodyH);
+            m_bodyRoot = UiKit.Group(t, Pad, BodyTop, BodyW, BodyH);
+            m_body = m_bodyRoot;
         }
 
-        private void Rebuild()
+        /// <summary>Builds the shown tab's page again now (after a button, or Refresh).</summary>
+        private void Rebuild() => ShowTab(true);
+
+        /// <summary>
+        /// 0.51.0: shows the current tab. Its page is kept from the last time it was shown and only built again when
+        /// what it lays out has changed (see Shape) or force is set; with BuildWindowsOnce off it is built every time.
+        /// </summary>
+        private void ShowTab(bool force = false)
         {
-            if (m_scroll != null && m_scroll.content != null) m_scrollY = m_scroll.content.anchoredPosition.y;
-            m_scroll = null;
-            m_refreshers.Clear();
-            for (int i = m_body.childCount - 1; i >= 0; i--) Destroy(m_body.GetChild(i).gameObject);
             for (int i = 0; i < m_tabButtons.Count; i++) UiKit.SetTabSelected(m_tabButtons[i], i == m_tab);
+            string shape = Shape(m_tab);
+            bool keep = VillagerConfig.UiBuildOnce.Value && !force && m_pages[m_tab] != null && m_pageShape[m_tab] == shape;
+            if (!keep) BuildPage(m_tab, shape);
+            for (int i = 0; i < m_pages.Length; i++)
+                if (m_pages[i] != null && m_pages[i].gameObject.activeSelf != (i == m_tab)) m_pages[i].gameObject.SetActive(i == m_tab);
+            m_refreshers = m_pageRefresh[m_tab] ?? new List<Action>();
+            m_scroll = m_pageScroll[m_tab];
+            if (m_scrollTop && m_scroll != null && m_scroll.content != null)
+                m_scroll.content.anchoredPosition = new Vector2(m_scroll.content.anchoredPosition.x, 0f);
+            m_scrollTop = false;
+            m_refreshAt = 0f;
+            m_shapeAt = Time.time + 2f;
+        }
+
+        private void BuildPage(int tab, string shape)
+        {
+            float scrollY = 0f;
+            ScrollRect old = m_pageScroll[tab];
+            if (!m_scrollTop && old != null && old.content != null) scrollY = old.content.anchoredPosition.y;
+            if (m_pages[tab] != null) Destroy(m_pages[tab].gameObject);
+            Transform page = UiKit.Group(m_bodyRoot, 0f, 0f, BodyW, BodyH);
+            page.name = "page " + Tabs[tab];
+            m_pages[tab] = page;
+            m_body = page;
+            m_refreshers = m_pageRefresh[tab] = new List<Action>();
+            m_scroll = null;
             m_refreshers.Add(() => m_subtitle.text = SubtitleText());
-            switch (m_tab)
+            switch (tab)
             {
                 case 1: BuildVillagers(); break;
                 case 2: BuildStock(); break;
                 case 3: BuildBuildings(); break;
                 case TabRequests: BuildRequests(); break;
+                case TabZones: BuildZones(); break; // 0.57.0
                 default: BuildOverview(); break;
             }
+            m_pageScroll[tab] = m_scroll;
+            m_pageShape[tab] = shape;
             if (m_scroll != null && m_scroll.content != null)
-                m_scroll.content.anchoredPosition = new Vector2(m_scroll.content.anchoredPosition.x, m_scrollY);
-            m_refreshAt = 0f;
+                m_scroll.content.anchoredPosition = new Vector2(m_scroll.content.anchoredPosition.x, scrollY);
+            UiKit.PageBuilds++;
+        }
+
+        /// <summary>
+        /// 0.51.0: what a tab's page is laid out from: its rows and which buttons they have. The numbers and words in
+        /// them are filled in each second without building anything. A change here builds that page again.
+        /// </summary>
+        private string Shape(int tab)
+        {
+            var sb = new StringBuilder();
+            sb.Append(tab).Append('|');
+            switch (tab)
+            {
+                case 1:
+                    foreach (Villager v in People())
+                        sb.Append(v.Zdo.m_uid.ID).Append(':').Append(v.VName).Append(':').Append((int)v.CurrentMode).Append(':').Append((int)v.Job).Append(';');
+                    break;
+                case 2:
+                {
+                    Settlement place = Place;
+                    Dictionary<string, int> targets = place.Targets(out _);
+                    Dictionary<string, int> stock = place.Stock();
+                    // Shortages first: an item moving between short, half way and full changes the order.
+                    foreach (KeyValuePair<string, int> kv in targets.OrderBy(kv => kv.Key))
+                    {
+                        stock.TryGetValue(kv.Key, out int have);
+                        float frac = kv.Value > 0 ? have / (float)kv.Value : 1f;
+                        sb.Append(kv.Key).Append(frac >= 1f ? '+' : frac >= 0.5f ? '~' : '-').Append(';');
+                    }
+                    foreach (RoleSign.Role role in new[] { RoleSign.Role.Storehouse, RoleSign.Role.Tavern, RoleSign.Role.Blacksmith })
+                    {
+                        RoleSign s = place.Signs.FirstOrDefault(x => x && x.CurrentRole == role);
+                        sb.Append(s != null ? s.GetInstanceID() : 0).Append(',');
+                    }
+                    break;
+                }
+                case 3:
+                    foreach (RoleSign s in Place.Signs)
+                        if (s) sb.Append(s.GetInstanceID()).Append(':').Append((int)s.CurrentRole).Append(';');
+                    break;
+                case TabZones: sb.Append(ZoneShape()); break; // 0.57.0
+                case TabRequests:
+                {
+                    sb.Append(VillagerConfig.VillagerRequests.Value).Append(m_reqFilter).Append(':').Append(m_talker ? m_talker.GetInstanceID() : 0).Append('|');
+                    if (!VillagerConfig.VillagerRequests.Value) break;
+                    foreach (Villager v in People())
+                        if (v.CurrentMode == Villager.Mode.Work) sb.Append(v.VName).Append((int)v.Job).Append(',');
+                    foreach (RequestKind k in s_kinds)
+                    {
+                        if (m_reqFilter >= 0 && (int)k != m_reqFilter) continue;
+                        sb.Append('#');
+                        // The rows' words, waiting minutes included, are written when the page is built.
+                        foreach (VillagerRequest q in Requests.Ranked(Center, Radius, k))
+                            sb.Append(q.Key).Append(':').Append(q.Label).Append(':').Append((int)q.MinutesWaiting).Append(':')
+                              .Append(Requests.IsPinned(m_banner, q) ? 'p' : 'o').Append(';');
+                    }
+                    break;
+                }
+            }
+            return sb.ToString();
         }
 
         /// <summary>After a button: give the request a moment to reach the villager, then show the result.</summary>
@@ -232,7 +410,7 @@ namespace Villagers
                     if (m_reqFilter == f) return;
                     m_reqFilter = f;
                     m_talker = null;
-                    m_scrollY = 0f;
+                    m_scrollTop = true;
                     Rebuild();
                 });
                 UiKit.SetTabSelected(t, m_reqFilter == f);
@@ -285,7 +463,7 @@ namespace Villagers
             Text hint = UiKit.Label(b, $"Served from the top. Up, Down and Top set the order and keep it; Unpin lets them sort it out again. {VillagerConfig.PanelKey.Value} on a blacksmith, cook or brewer opens their list.",
                 0f, top + listH + 6f, BodyW, 26f, UiKit.SizeSmall - 1);
             hint.color = UiKit.Dim;
-            m_rebuildAt = Time.time + 10f; // requests change on their own; look again now and then
+            // 0.51.0: requests change on their own; Shape sees that and builds this page again.
         }
 
         private void RequestRow(Transform r, List<VillagerRequest> list, int i, float rowW, float rowH)

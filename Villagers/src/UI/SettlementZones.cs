@@ -1,0 +1,263 @@
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
+
+namespace Villagers
+{
+    /// <summary>
+    /// 0.57.0: the settlement panel's Zones tab, a top-down map of the settlement. It shows the settlement's edge, its
+    /// buildings (role signs), every work area marker (fields, forests, fishing, hunting and mining) at its real size,
+    /// your villagers and you. Click a marker to pick it, then move it (click Move, then a spot on the map), make its
+    /// area bigger or smaller, or pause it so workers leave it alone. Idea from Vikings for Hire's zones window; our own code.
+    /// </summary>
+    internal partial class SettlementPanel
+    {
+        private const int TabZones = 5;
+        private const float ZoneMapSize = 540f;
+        private ZDOID m_zoneSel = ZDOID.None;
+        private bool m_zoneMoving;
+        private RectTransform m_zoneMap;
+        private float m_zoneScale = 1f;
+        private static Sprite s_disc, s_ring;
+
+        private static Color KindColor(AreaMarker.Kind k)
+        {
+            switch (k)
+            {
+                case AreaMarker.Kind.Field: return new Color(0.95f, 0.85f, 0.35f);
+                case AreaMarker.Kind.Forest: return new Color(0.35f, 0.80f, 0.35f);
+                case AreaMarker.Kind.Fishing: return new Color(0.40f, 0.70f, 1f);
+                case AreaMarker.Kind.Hunting: return new Color(0.95f, 0.45f, 0.35f);
+                default: return new Color(0.75f, 0.75f, 0.80f);
+            }
+        }
+
+        private static string KindName(AreaMarker.Kind k) =>
+            k == AreaMarker.Kind.Field ? "Field" : k == AreaMarker.Kind.Forest ? "Forest" : k == AreaMarker.Kind.Fishing ? "Fishing"
+            : k == AreaMarker.Kind.Hunting ? "Hunting" : "Mining";
+
+        /// <summary>A round sprite made once: a filled disc, or a ring.</summary>
+        private static Sprite Round(bool ring)
+        {
+            if (ring ? s_ring : s_disc) return ring ? s_ring : s_disc;
+            const int n = 128;
+            var tex = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+            var px = new Color32[n * n];
+            float c = (n - 1) / 2f;
+            for (int y = 0; y < n; y++)
+                for (int x = 0; x < n; x++)
+                {
+                    float d = Mathf.Sqrt((x - c) * (x - c) + (y - c) * (y - c)) / c;
+                    float a = ring ? Mathf.Clamp01(1f - Mathf.Abs(d - 0.96f) * 30f) : Mathf.Clamp01((1f - d) * 40f);
+                    px[y * n + x] = new Color32(255, 255, 255, (byte)(a * 255));
+                }
+            tex.SetPixels32(px);
+            tex.Apply();
+            Sprite s = Sprite.Create(tex, new Rect(0, 0, n, n), new Vector2(0.5f, 0.5f));
+            if (ring) s_ring = s; else s_disc = s;
+            return s;
+        }
+
+        private static float Flat(Vector3 v) => new Vector2(v.x, v.z).magnitude;
+
+        private List<AreaMarker> ZoneMarkers() =>
+            AreaMarker.All.Where(m => m && m.IsValid && Flat(m.transform.position - Center) <= AreaMarker.RangeFor(m.m_kind, Radius) + m.Radius)
+                          .OrderBy(m => (int)m.m_kind).ThenBy(m => m.Id.ID).ToList();
+
+        private AreaMarker ZoneSelected() => m_zoneSel.IsNone() ? null : AreaMarker.All.FirstOrDefault(m => m && m.IsValid && m.Id == m_zoneSel);
+
+        private float ZoneView(List<AreaMarker> markers)
+        {
+            float r = Radius * 1.12f;
+            foreach (AreaMarker m in markers) r = Mathf.Max(r, Flat(m.transform.position - Center) + m.Radius + 3f);
+            return Mathf.Min(r, Radius * 4f);
+        }
+
+        /// <summary>Map point (from the map's centre, y up) for a place in the world.</summary>
+        private Vector2 ToMap(Vector3 world) => new Vector2((world.x - Center.x) * m_zoneScale, (world.z - Center.z) * m_zoneScale);
+
+        private string ZoneShape()
+        {
+            var sb = new StringBuilder();
+            sb.Append(m_zoneSel.ID).Append(m_zoneMoving ? 'm' : '-').Append('|');
+            foreach (AreaMarker m in ZoneMarkers())
+            {
+                Vector3 p = m.transform.position;
+                sb.Append(m.Id.ID).Append(':').Append((int)m.m_kind).Append(':').Append(Mathf.RoundToInt(p.x)).Append(',').Append(Mathf.RoundToInt(p.z))
+                  .Append(':').Append(Mathf.RoundToInt(m.Radius * 2f)).Append(m.Paused ? 'p' : 'o').Append(';');
+            }
+            foreach (RoleSign s in Place.Signs)
+                if (s) sb.Append(s.GetInstanceID()).Append(':').Append((int)s.CurrentRole).Append(';');
+            return sb.ToString();
+        }
+
+        private void BuildZones()
+        {
+            Transform b = m_body;
+            List<AreaMarker> markers = ZoneMarkers();
+            if (ZoneSelected() == null) { m_zoneSel = ZDOID.None; m_zoneMoving = false; }
+            float view = ZoneView(markers);
+            m_zoneScale = (ZoneMapSize / 2f) / Mathf.Max(5f, view);
+
+            // The map: a dark square you can click (to move the picked marker, or to drop the pick).
+            UiKit.Inset(b, 0f, 0f, ZoneMapSize + 8f, ZoneMapSize + 8f, 0.55f);
+            GameObject mapGo = UiKit.Box(b, new Color(0.08f, 0.10f, 0.07f, 0.85f));
+            mapGo.name = "zones map";
+            m_zoneMap = UiKit.Place(mapGo, 4f, 4f, ZoneMapSize, ZoneMapSize);
+            mapGo.GetComponent<Image>().raycastTarget = true;
+            var trigger = mapGo.AddComponent<EventTrigger>();
+            var entry = new EventTrigger.Entry { eventID = EventTriggerType.PointerClick };
+            entry.callback.AddListener(data => OnZoneMapClick(data as PointerEventData));
+            trigger.triggers.Add(entry);
+            mapGo.AddComponent<RectMask2D>();
+            Transform map = mapGo.transform;
+
+            // The settlement's edge.
+            Image edge = Dot(map, Round(true), new Color(1f, 0.63f, 0.24f, 0.9f), Vector2.zero, Radius * 2f * m_zoneScale);
+            edge.raycastTarget = false;
+            // Buildings: their role sign, as a small square with the role's first letter.
+            foreach (RoleSign s in Place.Signs)
+            {
+                if (!s) continue;
+                Vector2 at = ToMap(s.transform.position);
+                GameObject sq = UiKit.Box(map, new Color(0.55f, 0.40f, 0.25f, 0.95f));
+                UiKit.PlaceCentered(sq, at.x, at.y, 18f, 18f);
+                Text t = UiKit.Label(sq.transform, s.CurrentRole.ToString().Substring(0, 1), 0f, 0f, 18f, 18f, UiKit.SizeSmall - 2, TextAnchor.MiddleCenter);
+                t.raycastTarget = false;
+            }
+            // Work areas at their real size, each with a button to pick it.
+            foreach (AreaMarker m in markers)
+            {
+                Vector2 at = ToMap(m.transform.position);
+                Color col = KindColor(m.m_kind);
+                bool sel = m.Id == m_zoneSel;
+                Image area = Dot(map, Round(false), new Color(col.r, col.g, col.b, m.Paused ? 0.10f : sel ? 0.45f : 0.28f), at, Mathf.Max(10f, m.Radius * 2f * m_zoneScale));
+                area.raycastTarget = false;
+                if (sel) Dot(map, Round(true), Color.white, at, Mathf.Max(12f, m.Radius * 2f * m_zoneScale) + 4f).raycastTarget = false;
+                AreaMarker mk = m;
+                Button pick = UiKit.Btn(map, KindName(m.m_kind).Substring(0, 2) + (m.Paused ? " -" : ""), 0f, 0f, 34f, 24f, () =>
+                {
+                    m_zoneSel = m_zoneSel == mk.Id ? ZDOID.None : mk.Id;
+                    m_zoneMoving = false;
+                    Rebuild();
+                }, UiKit.SizeSmall - 3);
+                UiKit.PlaceCentered(pick.gameObject, at.x, at.y, 34f, 24f);
+            }
+            // Villagers and you, moved every second.
+            List<Villager> people = People();
+            var dots = new List<KeyValuePair<Villager, Image>>();
+            foreach (Villager v in people.Take(60))
+                dots.Add(new KeyValuePair<Villager, Image>(v, Dot(map, Round(false), Color.white, Vector2.zero, 9f)));
+            Image you = Dot(map, Round(false), UiKit.Yellow, Vector2.zero, 12f);
+            m_refreshers.Add(() =>
+            {
+                foreach (var kv in dots)
+                {
+                    Villager v = kv.Key;
+                    bool show = v && v.IsValid;
+                    if (kv.Value.gameObject.activeSelf != show) kv.Value.gameObject.SetActive(show);
+                    if (!show) continue;
+                    kv.Value.rectTransform.anchoredPosition = ToMap(v.transform.position);
+                    kv.Value.color = v.CurrentMode == Villager.Mode.Work ? UiKit.Green : UiKit.Dim;
+                }
+                Player me = Player.m_localPlayer;
+                bool near = me != null && Flat(me.transform.position - Center) < view;
+                you.gameObject.SetActive(near);
+                if (near) you.rectTransform.anchoredPosition = ToMap(me.transform.position);
+            });
+
+            // The right side: the key, and what you can do with the picked marker.
+            float rx = ZoneMapSize + 30f, rw = BodyW - rx;
+            UiKit.Heading(b, "Work areas", rx, 0f, rw);
+            var key = new StringBuilder();
+            foreach (AreaMarker.Kind k in new[] { AreaMarker.Kind.Field, AreaMarker.Kind.Forest, AreaMarker.Kind.Fishing, AreaMarker.Kind.Hunting, AreaMarker.Kind.Mining })
+            {
+                Color c = KindColor(k);
+                int n = markers.Count(m => m.m_kind == k);
+                key.Append($"<color=#{ColorUtility.ToHtmlStringRGB(c)}>●</color> {KindName(k)}: {n}    ");
+                if (k == AreaMarker.Kind.Forest || k == AreaMarker.Kind.Hunting) key.Append('\n');
+            }
+            key.Append($"\n{UiKit.Col(UiKit.HexOrange, "○")} settlement edge   {UiKit.Col(UiKit.HexGreen, "●")} at work   {UiKit.Col(UiKit.HexYellow, "●")} you");
+            UiKit.Label(b, key.ToString(), rx, 38f, rw, 110f, UiKit.SizeSmall);
+
+            AreaMarker selm = ZoneSelected();
+            UiKit.Inset(b, rx, 156f, rw, BodyH - 156f, 0.35f);
+            if (selm == null)
+            {
+                UiKit.Label(b, markers.Count == 0
+                    ? "No work areas yet. Build field, forest, fishing, hunting or mining markers with the hammer (Misc tab) to give workers an area."
+                    : "Click a marker on the map to pick it. Then you can move it, make its area bigger or smaller, or pause it so workers leave it alone.",
+                    rx + 16f, 172f, rw - 32f, 160f);
+                return;
+            }
+            Text info = UiKit.Label(b, "", rx + 16f, 168f, rw - 32f, 120f);
+            m_refreshers.Add(() =>
+            {
+                AreaMarker m = ZoneSelected();
+                if (m == null) { info.text = "That marker is gone."; return; }
+                float d = Flat(m.transform.position - Center);
+                info.text = $"<b>{KindName(m.m_kind)} marker</b>\n" +
+                            $"{m.Radius:0} m across {(m.HasOwnRadius ? "(set here)" : "(the config's size)")}\n" +
+                            $"{d:0} m from the banner\n" +
+                            (m.Paused ? UiKit.Col(UiKit.HexRed, "Paused: workers leave it alone") : UiKit.Col(UiKit.HexGreen, "In use")) +
+                            (m_zoneMoving ? "\n" + UiKit.Col(UiKit.HexYellow, "Click the map where it should go") : "");
+            });
+            float y = 300f, bw = (rw - 32f - 8f) / 2f;
+            UiKit.Btn(b, m_zoneMoving ? "Cancel move" : "Move", rx + 16f, y, bw, 40f, () => { m_zoneMoving = !m_zoneMoving; Rebuild(); });
+            UiKit.Btn(b, selm.Paused ? "Resume" : "Pause", rx + 24f + bw, y, bw, 40f, () => ZoneChange(m => m.SetPaused(!m.Paused)));
+            UiKit.Btn(b, "Bigger", rx + 16f, y + 48f, bw, 40f, () => ZoneChange(m => m.SetRadius(m.Radius + 2f)));
+            UiKit.Btn(b, "Smaller", rx + 24f + bw, y + 48f, bw, 40f, () => ZoneChange(m => m.SetRadius(m.Radius - 2f)));
+            UiKit.Btn(b, "Config size", rx + 16f, y + 96f, bw, 40f, () => ZoneChange(m => m.SetRadius(0f)));
+            UiKit.Btn(b, "Drop pick", rx + 24f + bw, y + 96f, bw, 40f, () => { m_zoneSel = ZDOID.None; m_zoneMoving = false; Rebuild(); });
+        }
+
+        private static Image Dot(Transform parent, Sprite s, Color c, Vector2 at, float size)
+        {
+            GameObject go = UiKit.Box(parent, c);
+            Image img = go.GetComponent<Image>();
+            img.sprite = s;
+            UiKit.PlaceCentered(go, at.x, at.y, size, size);
+            return img;
+        }
+
+        private bool ZoneAllowed(AreaMarker m)
+        {
+            Player p = Player.m_localPlayer;
+            if (p == null) return false;
+            if (!PrivateArea.CheckAccess(m.transform.position, 0f, true, false)) return false;
+            return true;
+        }
+
+        private void ZoneChange(System.Action<AreaMarker> change)
+        {
+            AreaMarker m = ZoneSelected();
+            if (m == null || !ZoneAllowed(m)) { Rebuild(); return; }
+            change(m);
+            Rebuild();
+        }
+
+        private void OnZoneMapClick(PointerEventData e)
+        {
+            if (e == null || m_zoneMap == null) return;
+            AreaMarker m = ZoneSelected();
+            if (!m_zoneMoving || m == null) { if (m_zoneSel.ID != 0) { m_zoneSel = ZDOID.None; Rebuild(); } return; }
+            if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(m_zoneMap, e.position, e.pressEventCamera, out Vector2 local)) return;
+            // The map's pivot is its top-left corner: x right, y down.
+            Vector2 fromCentre = new Vector2(local.x - ZoneMapSize / 2f, local.y + ZoneMapSize / 2f);
+            Vector3 world = Center + new Vector3(fromCentre.x / m_zoneScale, 0f, fromCentre.y / m_zoneScale);
+            Player p = Player.m_localPlayer;
+            if (!PrivateArea.CheckAccess(world, 0f, true, false) || !ZoneAllowed(m)) { m_zoneMoving = false; Rebuild(); return; }
+            if (Flat(world - Center) > AreaMarker.RangeFor(m.m_kind, Radius))
+            {
+                p?.Message(MessageHud.MessageType.Center, $"Too far from the banner for a {KindName(m.m_kind).ToLower()} marker to count");
+                return;
+            }
+            m.MoveTo(world);
+            m_zoneMoving = false;
+            Rebuild();
+        }
+    }
+}

@@ -1,0 +1,153 @@
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
+
+namespace Villagers
+{
+    /// <summary>
+    /// 0.58.0: a worker's four needs, their happiness, and what both do.
+    ///
+    /// The needs: food (something eaten that hasn't worn off), a drink (a mead today or yesterday; each worker has one a
+    /// day, a Tasty mead first, from their pack or else from a settlement chest, the Tavern's first), a bed of their own,
+    /// and pay (nothing owed; always met while DailyWage is 0).
+    ///
+    /// Happiness (0 to 100) drifts toward 20 + 20 for each need met, so a worker with all four met heads for 100 and one
+    /// with none heads for 20. It is what makes them productive: at 75 or more their tool swings cost a fifth less
+    /// stamina; under 35 they stop for a 30 s break now and then, more often the unhappier they are, and say what's missing.
+    /// Skill gain from work depends on the needs themselves: 25% of the usual with none met, up to 125% with all four.
+    ///
+    /// Runs every 10 s on the game that runs a working villager; kept on the villager (vlg_happy, vlg_drankday).
+    /// Idea from Vikings for Hire's needs and morale; our own code. Cody chose meads as the drink.
+    /// </summary>
+    internal static class Needs
+    {
+        internal static readonly int K_Happy = "vlg_happy".GetStableHashCode();
+        internal static readonly int K_DrankDay = "vlg_drankday".GetStableHashCode();
+        private static readonly Dictionary<int, float> s_breakAt = new Dictionary<int, float>();
+        private static readonly Dictionary<int, float> s_breakUntil = new Dictionary<int, float>();
+
+        public static bool On => VillagerConfig.NeedsOn.Value;
+
+        /// <summary>0.60.0: a finished quest cheers a worker up; runs on the worker's owner.</summary>
+        internal const string CheerRpc = "VLG_Cheer";
+
+        internal static void RPC_Cheer(Villager v, float amount)
+        {
+            if (!On || !v.IsRunHere) return;
+            v.Zdo.Set(K_Happy, Mathf.Clamp(Happiness(v) + Mathf.Clamp(amount, 0f, 50f), 0f, 100f));
+        }
+
+        internal static void ResetWorld() { s_breakAt.Clear(); s_breakUntil.Clear(); }
+
+        public static bool Fed(Villager v) => !v.m_food.IsHungry;
+        public static bool Drank(Villager v) => v.IsValid && Wages.Today - v.Zdo.GetInt(K_DrankDay, -10) <= 1;
+        public static bool HasBed(Villager v) => Houses.BedOf(v) != null;
+        public static bool PaidUp(Villager v) => Wages.Wage <= 0 || Wages.Owed(v) <= 0;
+
+        public static int Met(Villager v) => (Fed(v) ? 1 : 0) + (Drank(v) ? 1 : 0) + (HasBed(v) ? 1 : 0) + (PaidUp(v) ? 1 : 0);
+
+        public static string Missing(Villager v)
+        {
+            var m = new List<string>();
+            if (!Fed(v)) m.Add("food");
+            if (!Drank(v)) m.Add("a drink");
+            if (!HasBed(v)) m.Add("a bed");
+            if (!PaidUp(v)) m.Add("pay");
+            return string.Join(", ", m);
+        }
+
+        public static float Happiness(Villager v) => v.IsValid ? v.Zdo.GetFloat(K_Happy, 60f) : 60f;
+
+        /// <summary>Skill gain from work: 0.25 with no needs met, up to 1.25 with all four.</summary>
+        public static float SkillFactor(Villager v)
+        {
+            if (!On || !VillagerConfig.NeedsSkillGain.Value || v == null || v.CurrentMode != Villager.Mode.Work) return 1f;
+            return 0.25f + 0.25f * Met(v);
+        }
+
+        /// <summary>Tool swings cost a fifth less stamina for a happy worker.</summary>
+        public static float StaminaFactor(Villager v) =>
+            On && v.CurrentMode == Villager.Mode.Work && Happiness(v) >= 75f ? 0.8f : 1f;
+
+        /// <summary>From WorkTick: an unhappy worker takes a break now and then. True while on one.</summary>
+        public static bool OnBreak(Villager v)
+        {
+            if (!On || !VillagerConfig.UnhappyBreaks.Value) return false;
+            int id = v.GetInstanceID();
+            if (s_breakUntil.TryGetValue(id, out float until) && Time.time < until) return true;
+            float h = Happiness(v);
+            if (h >= 35f) { s_breakAt.Remove(id); return false; }
+            float gap = Traits.BreakGapFactor(v); // 0.59.0: patient workers stop half as often
+            if (!s_breakAt.TryGetValue(id, out float at)) { s_breakAt[id] = Time.time + (60f + h * 4f) * gap; return false; }
+            if (Time.time < at) return false;
+            s_breakUntil[id] = Time.time + 30f;
+            s_breakAt[id] = Time.time + 30f + (60f + h * 4f) * gap; // 1 to 3 minutes of work between breaks
+            return true;
+        }
+
+        /// <summary>Every 10 s on the runner, for a worker with a home.</summary>
+        public static void Tick(Villager v)
+        {
+            if (!On || !v.IsRunHere || v.CurrentMode != Villager.Mode.Work || !v.HasHome) return;
+            if (v.Zdo.GetInt(K_DrankDay, -10) < Wages.Today) TryDrink(v); // one a day
+            float h = Happiness(v);
+            float target = Mathf.Clamp(20f + 20f * Met(v) + Traits.HappyBonus(v), 0f, 100f); // 0.59.0: traits
+            float step = Mathf.Max(0.5f, Mathf.Abs(target - h) * 0.04f);
+            if (target < h) step *= Traits.FallFactor(v); // 0.59.0: patient and impatient
+            float next = Mathf.MoveTowards(h, target, step);
+            if (Mathf.Abs(next - h) > 0.05f) v.Zdo.Set(K_Happy, next);
+        }
+
+        private static bool IsDrink(ItemDrop.ItemData it)
+        {
+            if (it == null || it.m_shared.m_consumeStatusEffect == null) return false;
+            string n = ItemUtil.PrefabName(it);
+            return n.StartsWith("Mead", System.StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static int DrinkRank(ItemDrop.ItemData it) => ItemUtil.PrefabName(it) == "MeadTasty" ? 0 : 1;
+
+        /// <summary>Today's drink: from the pack, else one taken from a settlement chest (the Tavern's first).</summary>
+        private static void TryDrink(Villager v)
+        {
+            if (!v.PackReady || v.InCombat) return;
+            ItemDrop.ItemData it = v.Pack.GetAllItems().Where(IsDrink).OrderBy(DrinkRank).FirstOrDefault();
+            if (it == null)
+            {
+                Settlement s = Settlement.For(v.Center, v.Radius);
+                List<Container> chests = s.ChestsIn(RoleSign.Role.Tavern);
+                chests.AddRange(s.Chests().Where(c => !chests.Contains(c)));
+                foreach (Container c in chests)
+                {
+                    ItemDrop.ItemData there = c.GetInventory().GetAllItems().Where(IsDrink).OrderBy(DrinkRank).FirstOrDefault();
+                    if (there == null || !ChestUtil.Claim(c)) continue;
+                    string name = there.m_shared.m_name;
+                    c.GetInventory().RemoveItem(name, 1);
+                    Finish(v, name, there.m_shared.m_consumeStatusEffect);
+                    return;
+                }
+                return;
+            }
+            string shared = it.m_shared.m_name;
+            StatusEffect se = it.m_shared.m_consumeStatusEffect;
+            v.Pack.RemoveOneItem(it);
+            Finish(v, shared, se);
+        }
+
+        private static void Finish(Villager v, string sharedName, StatusEffect se)
+        {
+            SEMan seman = v.m_humanoid.GetSEMan();
+            if (se != null && !seman.HaveStatusEffect(se.NameHash())) seman.AddStatusEffect(se, true);
+            v.Zdo.Set(K_DrankDay, Wages.Today);
+            if (VLog.On) VLog.Job(v, "needs", $"had a drink: {Localization.instance.Localize(sharedName)}");
+        }
+
+        public static string Describe(Villager v)
+        {
+            if (!On) return "";
+            int met = Met(v);
+            string miss = Missing(v);
+            return $"Needs met {met} of 4{(miss.Length > 0 ? $" (no {miss})" : "")}; happiness {Happiness(v):0}";
+        }
+    }
+}

@@ -335,6 +335,8 @@ namespace Villagers
     {
         private static bool Prefix(Sign __instance, ref string __result)
         {
+            QuestBoard qb = __instance.GetComponent<QuestBoard>(); // 0.60.0
+            if (qb != null) { __result = qb.GetHoverText(); return false; }
             RoleSign rs = __instance.GetComponent<RoleSign>();
             if (rs == null) return true;
             __result = rs.HoverText();
@@ -347,6 +349,7 @@ namespace Villagers
     {
         private static bool Prefix(Sign __instance, ref string __result)
         {
+            if (__instance.GetComponent<QuestBoard>() != null) { __result = "Quest board"; return false; } // 0.60.0
             if (__instance.GetComponent<RoleSign>() == null) return true;
             __result = "Building sign";
             return false;
@@ -359,6 +362,8 @@ namespace Villagers
         // Arguments by position (__0, __1, __2), so a renamed parameter in a game update can't break the patch.
         private static bool Prefix(Sign __instance, Humanoid __0, bool __1, bool __2, ref bool __result)
         {
+            QuestBoard qb = __instance.GetComponent<QuestBoard>(); // 0.60.0
+            if (qb != null) { __result = qb.Interact(__0, __1, __2); return false; }
             RoleSign rs = __instance.GetComponent<RoleSign>();
             if (rs == null) return true;
             __result = rs.Interact(__0, __1, __2);

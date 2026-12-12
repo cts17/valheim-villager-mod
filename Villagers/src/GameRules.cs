@@ -46,15 +46,28 @@ namespace Villagers
             }
         }
 
-        /// <summary>A block: wear on the shield (or the weapon used to block).</summary>
+        /// <summary>
+        /// A block: the game already takes wear off the shield (or the weapon used to block) for any humanoid, so up to 0.39.0
+        /// villagers' shields wore twice as fast. 0.40.0: no extra wear here, only swapping a shield the block broke.
+        /// </summary>
         [HarmonyPatch(typeof(Humanoid), nameof(Humanoid.BlockAttack))]
         private static class Humanoid_BlockAttack_Patch
         {
-            private static void Postfix(Humanoid __instance, bool __result)
+            private static void Prefix(Humanoid __instance, out ItemDrop.ItemData __state)
             {
-                if (!__result || __instance.IsPlayer() || !IsVillager(__instance)) return;
+                __state = null;
+                if (__instance.IsPlayer() || !IsVillager(__instance)) return;
                 ItemDrop.ItemData blocker = __instance.GetCurrentBlocker();
-                if (blocker != null) Wear(__instance, blocker, blocker.m_shared.m_useDurabilityDrain);
+                if (blocker != null && blocker.m_shared.m_useDurability && blocker.m_durability > 0f) __state = blocker;
+            }
+
+            private static void Postfix(Humanoid __instance, ItemDrop.ItemData __state)
+            {
+                if (__state == null || __state.m_durability > 0f || !VillagerConfig.GearWears.Value) return;
+                __instance.UnequipItem(__state, false);
+                Villager v = __instance.GetComponent<Villager>();
+                if (v != null) v.EquipBest();
+                VLog.Once("broke-" + __instance.GetInstanceID() + "-" + __state.m_shared.m_name, $"a villager's {Localization.instance.Localize(__state.m_shared.m_name)} broke");
             }
         }
 

@@ -26,6 +26,7 @@ namespace Villagers
         internal static void ResetWorld()
         {
             s_inUse.Clear();
+            s_seatPoints.Clear(); // 0.53.0
         }
 
 
@@ -48,7 +49,33 @@ namespace Villagers
         public static bool Taken(Component piece, Villager by)
         {
             if (piece == null) return false;
-            return s_inUse.TryGetValue(piece.GetInstanceID(), out Villager v) && v != null && v != by && v.m_pose.On == piece;
+            if (s_inUse.TryGetValue(piece.GetInstanceID(), out Villager v) && v != null && v != by && v.m_pose.On == piece) return true;
+            // 0.53.0: s_inUse only knows villagers run on this game. A player sitting there, or a villager run on another PC,
+            // shows as someone already at the seat's attach point.
+            Vector3 seat = SeatPoint(piece);
+            foreach (Character c in Character.GetAllCharacters())
+            {
+                if (!c || c.IsDead() || (by != null && c == by.m_humanoid)) continue;
+                Vector3 d = c.transform.position - seat;
+                if (Mathf.Abs(d.y) < 1.2f && new Vector2(d.x, d.z).magnitude < 0.45f) return true;
+            }
+            return false;
+        }
+
+        private static readonly Dictionary<int, Transform> s_seatPoints = new Dictionary<int, Transform>();
+
+        private static Vector3 SeatPoint(Component piece)
+        {
+            int id = piece.GetInstanceID();
+            if (!s_seatPoints.TryGetValue(id, out Transform t) || (t == null && s_seatPoints.Count > 0))
+            {
+                t = null;
+                if (piece is Chair ch) t = ch.m_attachPoint;
+                else if (piece is Bed bed) t = Traverse.Create(bed).Field("m_spawnPoint").GetValue<Transform>();
+                if (s_seatPoints.Count > 512) s_seatPoints.Clear();
+                s_seatPoints[id] = t;
+            }
+            return t != null ? t.position : piece.transform.position;
         }
 
         /// <summary>Lie in this bed (call every tick while sleeping).</summary>

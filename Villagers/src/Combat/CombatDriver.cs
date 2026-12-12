@@ -213,8 +213,9 @@ namespace Villagers
             Why = reason;
 
             float hp = V.m_humanoid.GetMaxHealth() > 0f ? V.m_humanoid.GetHealth() / V.m_humanoid.GetMaxHealth() : 1f;
-            if (hp < 0.25f) m_lowHealth = true;
-            else if (hp > 0.4f) m_lowHealth = false;
+            float low = Traits.RetreatAt(V); // 0.59.0: confident and nervous (normally 25%)
+            if (hp < low) m_lowHealth = true;
+            else if (hp > low + 0.15f) m_lowHealth = false;
 
             if (Target != null)
             {
@@ -821,7 +822,7 @@ namespace Villagers
             m_burstLeft = 0;
             m_recovering = false;
             m_hitFlag = false;
-            m_lowHealth = V.m_humanoid.GetMaxHealth() > 0f && V.m_humanoid.GetHealth() / V.m_humanoid.GetMaxHealth() < 0.25f;
+            m_lowHealth = V.m_humanoid.GetMaxHealth() > 0f && V.m_humanoid.GetHealth() / V.m_humanoid.GetMaxHealth() < Traits.RetreatAt(V);
             Target = null;
             Now = Stance.None;
             m_hasGoal = false;

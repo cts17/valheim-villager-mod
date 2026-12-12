@@ -36,6 +36,11 @@ namespace Villagers
         private float m_refreshAt;
         private float m_minNext;
         private float m_lastUsed;
+        private int m_pieceSig;
+        private SettlementMap m_map;
+
+        /// <summary>0.46.0: this settlement's own map of floors, stairs, doors and ladders (built when first asked).</summary>
+        public SettlementMap Map => m_map ?? (m_map = new SettlementMap(this));
 
         private Settlement(Vector3 center, float radius)
         {
@@ -91,6 +96,18 @@ namespace Villagers
             Piece.GetAllPiecesInRadius(Center, Radius, Pieces);
             Pieces.RemoveAll(p => p == null || p.m_nview == null || !p.m_nview.IsValid());
 
+            // 0.46.0: pieces added, removed or moved: the map is built again when next asked.
+            int sig = Pieces.Count;
+            unchecked
+            {
+                foreach (Piece p in Pieces)
+                {
+                    Vector3 pos = p.transform.position;
+                    sig = sig * 31 + Mathf.RoundToInt(pos.x * 4f) * 73856093 + Mathf.RoundToInt(pos.y * 4f) * 19349663 + Mathf.RoundToInt(pos.z * 4f) * 83492791;
+                }
+            }
+            if (sig != m_pieceSig) { m_pieceSig = sig; m_map?.MarkStale(); }
+
             AllChests.Clear();
             Signs.Clear();
             foreach (Piece p in Pieces)
@@ -101,6 +118,30 @@ namespace Villagers
                 if (rs != null) Signs.Add(rs);
             }
             foreach (RoleSign rs in Signs) rs.MarkStale();
+
+            // 0.42.0: pieces behind another player's ward are left alone, as a player would have to.
+            Owner = Wards.SettlementOwner(Pieces, Center);
+            Warded.Clear();
+            if (Owner != 0L)
+                foreach (Piece p in Pieces)
+                    if ((p.GetComponent<Container>() != null || p.GetComponent<CraftingStation>() != null || p.GetComponent<CookingStation>() != null
+                         || p.GetComponent<Smelter>() != null || p.GetComponent<Fermenter>() != null || p.GetComponent<Door>() != null)
+                        && Wards.Blocks(p.transform.position, Owner))
+                        Warded.Add(p);
+            if (Warded.Count > 0 && VLog.On) Plugin.Log.LogInfo($"[Villagers] settlement at {Center:F0}: {Warded.Count} chests, stations or doors are behind another player's ward and left alone");
+        }
+
+        /// <summary>0.42.0: the banner's builder, whose ward permission the settlement goes by (0 = none found).</summary>
+        public long Owner;
+        /// <summary>0.42.0: chests, stations and doors behind another player's ward, refreshed with the piece list.</summary>
+        public readonly HashSet<Piece> Warded = new HashSet<Piece>();
+
+        public bool IsWarded(Component c)
+        {
+            if (Warded.Count == 0 || c == null) return false;
+            Piece p = c.GetComponent<Piece>();
+            if (p == null) p = c.GetComponentInParent<Piece>();
+            return p != null && Warded.Contains(p);
         }
 
         // ---------- buildings ----------
@@ -130,6 +171,7 @@ namespace Villagers
             foreach (Container c in AllChests)
             {
                 if (!ChestUtil.IsUsableChest(c)) continue;
+                if (IsWarded(c)) continue; // 0.42.0
                 if (HasSigns)
                 {
                     RoleSign b = BuildingAt(c.transform.position);
@@ -158,7 +200,7 @@ namespace Villagers
             var list = new List<T>();
             foreach (Piece p in Pieces)
             {
-                if (p == null) continue;
+                if (p == null || Warded.Contains(p)) continue; // 0.42.0
                 T c = p.GetComponentInChildren<T>();
                 if (c != null && !list.Contains(c)) list.Add(c);
             }

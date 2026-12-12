@@ -170,7 +170,7 @@ namespace Villagers
                     m_swingSeenAt = Time.time;
                     float react = Tactics ? Mathf.Max(0.05f, VillagerConfig.BlockReaction.Value) * Random.Range(0.75f, 1.5f) : Random.Range(0.1f, 0.35f);
                     m_reactAt = Time.time + react;
-                    m_willDodge = CanDodge() && Random.value < VillagerConfig.DodgeChance.Value; // 0.17.0
+                    m_willDodge = CanDodge() && Random.value < VillagerConfig.DodgeChance.Value * Traits.DodgeFactor(V); // 0.17.0; 0.59.0: nimble and clumsy
                     m_willStep = !m_willDodge && Tactics && Random.value < StepChance(attacker);
                     m_willBlock = !m_willDodge && !m_willStep && Random.value < VillagerConfig.BlockChance.Value;
                     m_parryRoll = Random.value < ParryChanceNow();

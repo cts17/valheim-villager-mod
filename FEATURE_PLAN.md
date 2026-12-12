@@ -1,6 +1,6 @@
 # Feature plan
 
-## Version 3 (0.39.0): all 10 phases of the new design, with the new look, a trade window, travel, roads and the rest of the combat list
+## Version 3 (0.60.0): all 10 phases of the new design, with the new look, a trade window, travel, roads and the rest of the combat list
 
 0.3.1: took the seven build fixes from the 0.2.1 build that compiled (repo cts17/valheim-villager-mod).
 
@@ -246,6 +246,149 @@ All 10 phases are written. 0.12.0 built and ran; the panel and wheel worked but 
   biome's boss, never for Ashlands/Deep North) is beaten and ItemAge.Reached(prefab, the line's own boss). StockLine gains
   ItemKey and FullKey, set in TraderBiomes.Lines. LockedNote and the trade window's note say what's needed. Default file
   now says gate: discovered with full: lines; old files keep their gate.
+
+- **0.40.0 (fixes from the 0.39.0 build check):** Brewer RPC_AddItem(hash, false). GameRules block patch: no extra wear,
+  prefix/postfix only swaps a blocker the block broke. KnownRecipes: routed RPCs VLG_KnownList (playerId, list) to
+  everybody on change, VLG_KnownAsk when a list is missing (30 s per player); the old vlg_known ZDO string is cleared once.
+  Trader DefaultFull and the default file: each biome's own boss (Eikthyr Meadows ... Fader Ashlands, Elder Ocean).
+  TombReclaim FindObjectsByType. Open: world modifier speed on villagers (where the game applies it is unknown here).
+
+- **0.41.0 (job group 1, reasons and test tools; Cody 14:10 "All four"):** Jobs/JobReport.cs: Blocked/Working/Problem
+  per villager (last 8), Watch (stuck watcher: Mover.Walking, <1 m and no Progress for StuckWatchSeconds, logs once,
+  RouteMemory.Stuck), Describe/Line, VLG_JobAsk/VLG_JobInfo RPCs, JobsCommand villager_jobs. VillagerJob: Idle -> Blocked,
+  Run -> Working + Watch, give-up and GoTo give-up -> Problem, "no chest with room" -> Problem, BestToolTier, Clean.
+  Reasons: StokerJob.StokeWhy, CookJob m_why/m_mealWhy, BrewerJob m_baseWhy, BlacksmithJob SmithWhy, CraftUtil.ShortText
+  and StationText, Woodcutter/Miner tool tiers. Panel: Work done / Job now buttons. Config JobLog, StuckWatchSeconds.
+  Ideas from Offline Companions Reborn (Maddhattr, MIT), our own code.
+
+- **0.42.0 (job group 2, don't fail where a player wouldn't):** Wards.cs (Blocks via PrivateArea.m_allAreas/IsPermitted,
+  SettlementOwner = banner creator); Settlement.Owner/Warded/IsWarded filter Chests() and PiecesWith; VillagerJob.Free
+  skips warded; Brewer/Stoker/Cook station lists and Doors.TryOpen skip warded. Jobs/Tools.cs: EnsureTool (Have/Fetching/
+  None), loans in ZDO vlg_loans, ReturnLoans from Idle after ToolReturnSeconds; Woodcutter, Miner, Fisher use it.
+  Jobs/StandSpots.cs: FindStandSpot (12 x 2 rings, ground raycast, height, slope, capsule room, ClearLine, not fire),
+  WorkOnTarget spot after StandSpotAfter, ClearLine check before each swing, DrySwings via health per swing, NewSpot up to
+  StandSpotTries then Ignore 120 s; GoTo spot fallback (once per trip, flat < 6 m). Villager.SwingAt(point, power) returns
+  bool, power = secondary attack with scaled stamina; Woodcutter PowerSwing on stumps and logs below LowChopBelow.
+  CookJob.PlanMeal: meals list, then oven/station inputs with a recipe (CookPrepTarget), then other known foods at
+  CookStations (CookOtherFoods), Feasts and non-food skipped. Config section 28 - Job quality.
+
+- **0.43.0 (job group 3, know when to stop):** Jobs/Limits.cs: LimitFor (StockLimits map, else StockLimit), AtLimit via
+  Settlement.Stock, DropsOf (TreeBase/TreeLog m_dropWhenDestroyed, MineRock5/MineRock m_dropItems, DropOnDestroyed),
+  TargetAtLimit, UnderLimit/NothingLeft for reasons, DropJunk (JunkItems or at limit, s_junked 10 min, HandlePickup skips),
+  HandleStore drops junk when no chest has room. Woodcutter (standing trees only), Miner, Gatherer (Pickable.m_itemPrefab),
+  Hunter (CharacterDrop), Fisher (catch fish) honour limits. Cook: CookRawReserve leaves raw in chests (pack exempt),
+  CookCookedLimit. ChooseCrop: FarmerSeedReserve for fields. WorldReset junk list.
+
+- **0.44.0 (job group 4, idle life):** Jobs/IdleLife.cs: after IdleStartSeconds the worker anchors where the job left it
+  (home if outside the settlement); chores first (HasTidying: ItemDrops of Wood/Mine/Gather/Hunt sets within
+  IdleChoreRadius, not junked or feed; TidyTick via HandleStore/HandlePickup), then a random pick of Wander x2 and Sit
+  (free Chair within IdleRadius, not Pose.Taken, not a house seat, not on a ship; Pose.HoldChair each tick), else a pause.
+  Wander: 40% to a chest or station to look at it, else a ground point. SayWhy via UI/Speech.cs (RPC VLG_Say to everybody,
+  shown locally within IdleSpeechRange through Chat.SetNpcText by reflection), at most every IdleSpeechSeconds, new
+  reasons after 60 s. Idle calls IdleLife; Run and Leave call StopIdleLife; WorldReset clears what was said.
+
+- **0.45.0 (movement group 1, second floors):** Mover.SameFloor (dy < SameFloorHeight, or < 2.5 m with no piece floor between:
+  upward raycasts at both points) for arrival in MoveTo, VillagerJob.GoTo (and stand spots), idle chairs and wandering; the
+  straight walk needs the same floor; corners count as reached only on their floor (3 s grace for one straight above),
+  skip-ahead only on the same floor; CheckShort marks a path whose end is on another floor (ShortRoute, ShortBy,
+  ShortRoutes) and calls LastResort after ShortRouteSeconds at its end; GoTo's give-up reason names it. LandingNear puts a
+  teleport on the goal's floor (24 candidates, ground raycast from goal+1.6, capsule room, no wall between). villager_debug
+  counts short ways.
+
+- **0.46.0 (movement group 2, settlement map):** Settlement/SettlementMap.cs: built on first ask (Settlement.Map), stale
+  when the piece signature changes (Registry), rebuilt in the background (old one kept), MapWorkPerFrame columns or links
+  per frame from Plugin.Update (TickAll). Columns on a 1 m grid inside the radius: RaycastAll down, walkable hits (normal
+  y >= 0.64, above water, not doors, head room by capsule), stop at the ground. Links to 8 neighbours: rise <= 0.45, or
+  <= 1.05 with the surface halfway about halfway up; no wall at 0.6 and 1.4 m (doors pass). Ladders by reflection (Ladder,
+  m_targetPos) for 0.47.0. Route: nearest spots on each floor, A* (25,000 steps, own heap), corners joined on one level.
+  Mover.TryMap on NoPath or a short way; kept until stuck, then the game's for 15 s. villager_debug shows Map.Text and
+  MapRoutes.
+
+- **0.47.0 (movement group 3, ladders):** SettlementMap.LinkLadders: foot and top (Ladder.m_targetPos) to the nearest free
+  spot (within 2 m, level), linked both ways, LadderLink pair -> ladder, A* cost +2 so stairs win. Route returns ladderAt
+  per corner; Simplify keeps both ends. Mover.ClimbIfThere teleports from the foot corner to the other end like a player's
+  ladder; a destroyed ladder drops the map's way for 15 s and marks the map stale. villager_debug counts climbs.
+
+- **0.48.0 (movement group 4, ledges and drops):** Mover.DropAhead (ground 0.9 m ahead; wall = 0; nothing = 12). LedgeOk
+  every 0.2 s while on the ground: a drop over 1.05 m is allowed only when the next corner is lower and the drop is within
+  SafeDrop; otherwise stop, back off 0.4 s, new path, RouteMemory.Stuck. Unstick never sidesteps or steps back over a ledge;
+  detours end at one. SettlementMap one-way drop links (1.05 to SafeDrop, DropOpen: clear at the top level and down the
+  fall), A* +1. LineUpForDoor: door within 1.4 m ahead that the way crosses: walk to 1.1 m in front, then 1.1 m behind,
+  6 s limit. villager_debug counts.
+
+- **0.49.0 (movement group 5, test tools):** Move/MoveTests.cs: villager_goto (hovered or nearest own villager, camera
+  raycast 60 m, Villager.TestGoal, TestWalkLayer after Tomb and before Orders, 60 s, result on screen and in the log);
+  villager_path (Mover.CopyWay: remaining corners, ladder flags, source; one line mesh, every 0.5 s); villager_map
+  (SettlementMap.Lines within 12 m, colours by level, stairs, ladder, drop). Sprites/Default shader as Patrol uses.
+
+- **0.50.0 (windows 1, layering):** UiKit.Root makes VLG_WindowLayer under Jötunn's CustomGUIFront: nested Canvas with
+  overrideSorting and an order one above the highest active screen canvas (menu or console canvases that don't also hold
+  the HUD are left above), GraphicRaycaster, shader channels copied. LayerTick: hidden while Menu.IsVisible, order checked
+  every 5 s. UiKit.Window brings a new window to the front. Config WindowLayer, WindowDrawingOrder (client).
+
+- **0.51.0 (windows 2, build once):** CompanionWheel.Ready keeps one wheel (s_built), hidden with SetActive between uses;
+  Show reuses SliceView pieces (fills under a labels layer), hides spares; status panel built with 6 rows and resized by
+  SizeStatus. SettlementPanel.Ready keeps one frame; each tab has its own page, refreshers and ScrollRect; ShowTab keeps
+  a page unless Shape(tab) changed (rows, modes, jobs, stock buckets, signs, request keys/minutes/pins) or forced after a
+  button. Shape checked every 2 s, replacing the Requests tab's 10 s rebuild. WindowCache prebuilds both after spawn.
+  Config BuildWindowsOnce, PrebuildWindows (client).
+
+- **0.52.0 (windows 3, pointing):** Pointing.KeyTick on PointKey: hover or raycast (camera, PointRange, skipping you) on your
+  villager picks them for 15 s; else a Character sends Attack, a Chair sends Sit to the nearest companion, a Container
+  (usable, CheckAccess, ward) sends Store to all, ground (normal.y >= 0.5) sends GoTo with spread offsets. Orders.Cmd
+  GoTo/Sit/Store; Pointing.Receive on the runner stores kind/pos/target in the ZDO, switches followers to Wait
+  (K_WasFollowing, so G restores Follow), clears Gather. OrdersLayer runs Pointing.Tick in Wait: walk, HoldChair
+  (walks back after a fight), Deposit with Haul (Material, Trophy, Misc, Fish; no coins), give up after PointGiveUpSeconds.
+  RPC_SetMode forgets the order.
+
+- **0.53.0 (Vikings for Hire lessons):** StokerJob: kilns (every conversion to Coal) only take StokerKilnWood inputs;
+  store-back skips the item being carried to a station. Mover.Doors: static s_touched per door, TryOpen and close skip a
+  door touched in the last 1.5 s. Pose.Taken also counts any Character within 0.45 m of the seat's attach point.
+  Villager.HoldUntilLanded after TeleportTo: gravity off until a 3.5 m ground ray hits or LandingHoldSeconds pass.
+  Lava.cs: reflection IsLava on ZoneSystem, AshLands only, cached per 1 m cell 10 s; used in Mover.MoveTo goal and
+  Deflect and the SafetyLayer. VillagerArmor: armor * ArmorScale.
+
+- **0.54.0 (pick 1, chop or break by pointing):** Pointing.Workable(col): TreeBase, TreeLog, MineRock5, MineRock or
+  Destructible, not a Piece. Work sends Orders.Cmd.Work to the nearest PointWorkers (or the picked one). Kind.Work on the
+  runner: EquipTool by chop or pickaxe damage at the needed tier, MoveTo the closest collider point, SwingAt (power on
+  low logs and stumps), then Leftover (logs, stumps, MineRock5 within PointWorkArea), then pick up Haul drops; Done re-equips.
+
+- **0.55.0 (pick 2, Do as I do):** Mimic (client): wheel toggle; while you swing a chop or pickaxe tool, twice a second
+  find what you hit (overlap 1.6 m ahead), Scan within DoAsIDoRange for Workables of the same kind (standing trees,
+  logs and stumps, rock), same prefab first, skip yours, ones sent in the last 90 s and warded ones, and send
+  Cmd.CopyWork to free followers. Pickable.Interact postfix (by you) sends Cmd.CopyPick for same-prefab pickables.
+  Pointing.Receive(thenFollow) only for free followers; Kind.Pick walks, Interacts and picks up the drop; Done with
+  K_ThenFollow sets Follow again.
+
+- **0.56.0 (pick 4, doors closed to villagers):** KeepOut: ZDO bool vlg_keepout on the door, toggled by pointing at a
+  door (ClaimOwnership, ward check); Door.GetHoverText postfix. Mover.Doors skips such doors for anyone not following
+  and sets KeptOutUntil when the heading crosses the doorway; VillagerJob.GoTo and pointing Go and Sit give up at once.
+
+- **0.57.0 (pick 8, zones window):** SettlementPanel tab 5 Zones (partial class, UI/SettlementZones.cs): 540 px map,
+  scale from the settlement radius and the farthest marker (capped at 4x radius); procedural disc and ring sprites;
+  markers as discs at real size with a pick button; role signs as squares; villager and player dots moved by a
+  refresher; click map via EventTrigger to move. AreaMarker: ZDO vlg_radius (own size), vlg_paused (In() skips it),
+  MoveTo (ZDO.SetPosition, ground height), FollowSavedPlace on other PCs.
+
+- **0.58.0 (pick 9, needs and steward):** Needs.cs: food (not IsHungry), drink (mead today or yesterday, ZDO vlg_drankday;
+  one a day from pack or chests, Tavern first, MeadTasty first), bed (Houses.BedOf), pay (Owed 0). Happiness ZDO vlg_happy
+  drifts to 20+20*met; >=75 swing stamina x0.8; <35 30 s breaks every 1-3 min in WorkTick. Leveling.Work x(0.25+0.25*met).
+  StewardJob (JobType 14): workers skip TakeCoins while one is present; steward fetches coins (Market, Storehouse, any),
+  pays each owed worker in person via RPC VLG_Paid; idle: gathers stray coins into Market chests, reports days covered.
+
+- **0.59.0 (pick 11, traits):** Traits.cs: 14 traits in 6 opposite pairs plus Curious and Intelligent; TraitCount
+  picked by System.Random seeded from ZDOID (cached). Hooks: Leveling.Add (Intelligent x1.4), Leveling.Work (Curious
+  x1.25), RandomFactorPostfix (Strong 1.15, Weak 0.85), SwingAt stamina (Weak 1.15), CombatMelee dodge (Nimble x2,
+  Clumsy x0.5), CombatDriver low health (Confident 0.12, Nervous 0.4, recover +0.15), speeds in Start (Nimble 1.12,
+  Clumsy 0.92), Needs happiness target (Cheerful/Grumpy +-10 self, +-5 to others within 8 m capped +-10; Sociable,
+  Loner; Confident +5, Nervous -5), fall rate (Patient 0.5, Impatient 2), break gap (Patient x2).
+
+- **0.60.0 (pick 17, quest board):** Settlement/QuestBoard.cs on a cloned sign (hover and E via the Sign patches in
+  RoleSign.cs). ZDO per slot "fetch|item|amount|have|id" or "slay|creature|count|0|id", refill time, quest id counter,
+  per-player hunt start (id_playerId, Errands.KillCount + 1). Owner fills empty slots every 5 s: even slots supply
+  (top 3 shortages of Targets vs Stock, rounded to 5, 5-100), odd slots hunts (hiring file slay lines for TierAt),
+  each falling back to the other. Deliver: ChestUtil.AddTo Storehouse first, then inv.RemoveItem. Finish: RPC VLG_Cheer
+  (Needs) and VLG_Xp to every worker, optional coins via ChestUtil.Take from Market chests.
 
 Ideas from other mods not done yet (from Vikings for Hire, Offline Companions and Viking Companions, read 2026-12-12):
 loyalty and traits, errands to earn a cheaper hire, revive a downed companion with E (we have knock-outs), a roster of every

@@ -5,39 +5,82 @@ namespace Villagers
 {
     /// <summary>
     /// 0.28.0: which recipes a villager's owner has learned, so the Blacksmith only makes or upgrades what that player could.
-    /// The game keeps a player's known recipes (item names) on their own game only, so each game writes its player's list to
-    /// its own player object every 30 s when it changed; any game can then read it while that player is in the world.
-    /// A player who isn't in the world is remembered from the last list seen; a player never seen knows nothing.
+    /// The game keeps a player's known recipes (item names) on their own game only.
+    ///
+    /// 0.40.0: up to 0.39.0 each game wrote its player's whole list onto the player object. The game resends everything on a
+    /// player object to everyone whenever the player moves, so a long list (10 KB or more late in the game) took up the
+    /// network budget and could cause lag in multiplayer. Now:
+    /// - each game sends its player's list to every game once, by message, when it changes (checked every 30 s);
+    /// - a game that needs a list it doesn't have (a player who joined later) asks for it, at most every 30 s per player,
+    ///   and that player's game answers just that game;
+    /// - the old saved list on the player object is cleared once, so it stops being sent.
+    /// A player who isn't in the world is remembered from the last list received; a player never heard from knows nothing.
     /// </summary>
     internal static class KnownRecipes
     {
-        private static readonly int K_Known = "vlg_known".GetStableHashCode();
+        private const string ListRpc = "VLG_KnownList";
+        private const string AskRpc = "VLG_KnownAsk";
+        private static readonly int K_Known = "vlg_known".GetStableHashCode(); // 0.28.0 to 0.39.0: cleared once, no longer written
         private static float s_nextPublish;
         private static int s_publishedCount = -1;
+        private static bool s_clearedOld;
         private static readonly Dictionary<long, HashSet<string>> s_byOwner = new Dictionary<long, HashSet<string>>();
-        private static readonly Dictionary<long, int> s_seenHash = new Dictionary<long, int>();
-        private static float s_nextScan;
+        private static readonly Dictionary<long, float> s_askedAt = new Dictionary<long, float>();
+
+        internal static void Register()
+        {
+            ZRoutedRpc.instance.Register<long, string>(ListRpc, RPC_List);
+            ZRoutedRpc.instance.Register<long>(AskRpc, RPC_Ask);
+        }
 
         internal static void ResetWorld()
         {
             s_nextPublish = 0f;
             s_publishedCount = -1;
+            s_clearedOld = false;
             s_byOwner.Clear();
-            s_seenHash.Clear();
-            s_nextScan = 0f;
+            s_askedAt.Clear();
         }
 
-        /// <summary>Called every frame: write the local player's list when it changed.</summary>
+        private static Player Local()
+        {
+            Player p = Player.m_localPlayer;
+            return p != null && p.m_nview != null && p.m_nview.IsValid() && p.m_nview.IsOwner() ? p : null;
+        }
+
+        /// <summary>Called every frame: sends the local player's list to everyone when it changed.</summary>
         internal static void Tick()
         {
             if (Time.time < s_nextPublish) return;
             s_nextPublish = Time.time + 30f;
-            Player p = Player.m_localPlayer;
-            if (p == null || p.m_nview == null || !p.m_nview.IsValid() || !p.m_nview.IsOwner()) return;
+            Player p = Local();
+            if (p == null || ZRoutedRpc.instance == null) return;
+            if (!s_clearedOld)
+            {
+                s_clearedOld = true;
+                ZDO z = p.m_nview.GetZDO();
+                if (z.GetString(K_Known, "").Length > 0) z.Set(K_Known, ""); // stop resending the old list
+            }
             HashSet<string> known = p.m_knownRecipes;
             if (known == null || known.Count == s_publishedCount) return;
             s_publishedCount = known.Count;
-            p.m_nview.GetZDO().Set(K_Known, string.Join("|", known));
+            ZRoutedRpc.instance.InvokeRoutedRPC(ZRoutedRpc.Everybody, ListRpc, p.GetPlayerID(), string.Join("|", known));
+        }
+
+        private static void RPC_List(long sender, long playerId, string list)
+        {
+            if (playerId == 0L || list == null) return;
+            Player local = Player.m_localPlayer;
+            if (local != null && local.GetPlayerID() == playerId) return; // our own: read straight from the game
+            s_byOwner[playerId] = new HashSet<string>(list.Split('|'));
+        }
+
+        /// <summary>Someone needs this player's list: the game that plays them answers the asker.</summary>
+        private static void RPC_Ask(long sender, long playerId)
+        {
+            Player p = Local();
+            if (p == null || p.GetPlayerID() != playerId || p.m_knownRecipes == null) return;
+            ZRoutedRpc.instance.InvokeRoutedRPC(sender, ListRpc, playerId, string.Join("|", p.m_knownRecipes));
         }
 
         /// <summary>True when the player with this id has learned the recipe that makes this item.</summary>
@@ -47,41 +90,17 @@ namespace Villagers
             string name = r.m_item.m_itemData.m_shared.m_name;
             Player local = Player.m_localPlayer;
             if (local != null && local.GetPlayerID() == ownerId) return local.m_knownRecipes != null && local.m_knownRecipes.Contains(name);
-            Refresh();
-            return s_byOwner.TryGetValue(ownerId, out HashSet<string> set) && set.Contains(name);
+            if (s_byOwner.TryGetValue(ownerId, out HashSet<string> set)) return set.Contains(name);
+            Ask(ownerId);
+            return false;
         }
 
-        /// <summary>Reads the lists of the players in the world, at most every 10 s.</summary>
-        private static void Refresh()
+        private static void Ask(long ownerId)
         {
-            if (Time.time < s_nextScan) return;
-            s_nextScan = Time.time + 10f;
-            foreach (Player p in Player.GetAllPlayers())
-            {
-                if (p == null || p.m_nview == null || !p.m_nview.IsValid()) continue;
-                Read(p.GetPlayerID(), p.m_nview.GetZDO());
-            }
-            // On a dedicated server the players aren't loaded as objects, but their character data is.
-            if (ZNet.instance != null && ZDOMan.instance != null)
-            {
-                foreach (ZNetPeer peer in ZNet.instance.GetPeers())
-                {
-                    if (peer == null || peer.m_characterID.IsNone()) continue;
-                    ZDO z = ZDOMan.instance.GetZDO(peer.m_characterID);
-                    if (z != null) Read(z.GetLong(ZDOVars.s_playerID, 0L), z);
-                }
-            }
-        }
-
-        private static void Read(long id, ZDO z)
-        {
-            if (id == 0L || z == null) return;
-            string s = z.GetString(K_Known, "");
-            if (s.Length == 0) return;
-            int h = s.GetHashCode();
-            if (s_seenHash.TryGetValue(id, out int old) && old == h) return;
-            s_seenHash[id] = h;
-            s_byOwner[id] = new HashSet<string>(s.Split('|'));
+            if (ownerId == 0L || ZRoutedRpc.instance == null) return;
+            if (s_askedAt.TryGetValue(ownerId, out float at) && Time.time - at < 30f) return;
+            s_askedAt[ownerId] = Time.time;
+            ZRoutedRpc.instance.InvokeRoutedRPC(ZRoutedRpc.Everybody, AskRpc, ownerId);
         }
     }
 }

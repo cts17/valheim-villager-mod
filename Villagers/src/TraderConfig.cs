@@ -336,7 +336,8 @@ settings:
   gate: discovered        # when a biome's goods are for sale.
                           #   discovered (0.39.0): each item once you've found it yourself (picked it up or made it), and
                           #     the whole list once the biome's 'full' boss is beaten (the item's own boss and age below
-                          #     still count then). The Elder opens all of the Meadows, Bonemass all of the Black Forest...
+                          #     still count then). Each boss opens its own biome: Eikthyr all of the Meadows, the Elder all
+                          #     of the Black Forest, Bonemass the Swamp... (0.40.0)
                           #   bosses: once the biome's unlock boss is beaten (and the item's own boss and age below).
                           #   known: once you've had the item yourself. either: bosses or known. off: always, everything.
   window: true            # talking to a trader opens the mod's trade window (false: the game's shop window)
@@ -358,7 +359,7 @@ settings:
 biomes:
   Meadows:
     unlock: none
-    full: elder
+    full: eikthyr
     sells:
       Wood: 20, 20
       Stone: 20, 20
@@ -386,7 +387,7 @@ biomes:
 
   BlackForest:
     unlock: eikthyr
-    full: bonemass
+    full: elder
     sells:
       FineWood: 20, 40
       RoundLog: 20, 40
@@ -416,7 +417,7 @@ biomes:
 
   Swamp:
     unlock: elder
-    full: moder
+    full: bonemass
     sells:
       ElderBark: 20, 60
       IronScrap: 10, 150
@@ -439,7 +440,7 @@ biomes:
 
   Mountain:
     unlock: bonemass
-    full: yagluth
+    full: moder
     sells:
       SilverOre: 5, 250
       Silver: 5, 400
@@ -460,7 +461,7 @@ biomes:
 
   Plains:
     unlock: moder
-    full: queen
+    full: yagluth
     sells:
       BlackMetalScrap: 10, 300
       BlackMetal: 5, 500
@@ -479,7 +480,7 @@ biomes:
 
   Mistlands:
     unlock: yagluth
-    full: fader
+    full: queen
     sells:
       YggdrasilWood: 20, 120
       Sap: 10, 120
@@ -504,7 +505,7 @@ biomes:
 
   Ashlands:
     unlock: queen
-    full: never
+    full: fader
     sells:
       FlametalOreNew: 5, 600
       FlametalNew: 5, 800
@@ -528,7 +529,7 @@ biomes:
 
   Ocean:
     unlock: eikthyr
-    full: bonemass
+    full: elder
     sells:
       SerpentScale: 5, 200, elder
       SerpentMeat: 5, 150, elder
@@ -651,21 +652,23 @@ ages:                     # the boss each item's age opens with. A trader never 
         public const string Never = "never";
 
         /// <summary>
-        /// 0.39.0: the built-in 'full' boss for each biome when the file has no full: line: the boss of the biome after
-        /// it. The Elder opens all of the Meadows, Bonemass all of the Black Forest, and so on.
+        /// 0.40.0: the built-in 'full' boss for each biome when the file has no full: line: the biome's own boss, the one
+        /// you beat to overcome it. Eikthyr opens all of the Meadows, the Elder all of the Black Forest, and so on.
+        /// (0.39.0 had it one biome later.)
         /// </summary>
         public static string DefaultFull(string id)
         {
             switch (id)
             {
-                case "meadows": return "defeated_gdking";
-                case "blackforest": return "defeated_bonemass";
-                case "swamp": return "defeated_dragon";
-                case "mountain": return "defeated_goblinking";
-                case "plains": return "defeated_queen";
-                case "mistlands": return "defeated_fader";
-                case "ocean": return "defeated_bonemass";
-                default: return Never; // Ashlands, Deep North, and biomes the game doesn't have
+                case "meadows": return "defeated_eikthyr";
+                case "blackforest": return "defeated_gdking";
+                case "swamp": return "defeated_bonemass";
+                case "mountain": return "defeated_dragon";
+                case "plains": return "defeated_goblinking";
+                case "mistlands": return "defeated_queen";
+                case "ashlands": return "defeated_fader";
+                case "ocean": return "defeated_gdking";
+                default: return Never; // Deep North, and biomes the game doesn't have
             }
         }
 

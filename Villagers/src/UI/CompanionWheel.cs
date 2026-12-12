@@ -40,6 +40,23 @@ namespace Villagers
 
         private static CompanionWheel s_open;
         public static bool IsOpen => s_open != null;
+        private static CompanionWheel s_built;   // 0.51.0: the one wheel, kept hidden between uses
+        public static bool IsBuilt => s_built != null;
+
+        private const float StatusW = 820f, StatusRowH = 30f, StatusTop = 46f;
+
+        /// <summary>0.51.0: one slice's pieces, kept and reused when the wheel shows other slices.</summary>
+        private class SliceView
+        {
+            public Image Fill;
+            public GameObject Label;
+            public Image Icon;
+            public Text Text;
+        }
+        private readonly List<SliceView> m_views = new List<SliceView>();
+        private Transform m_fillsRoot, m_labelsRoot;
+        private RectTransform m_statusPanel, m_statusMoreRt;
+        private int m_statusShown = -1;
 
         private Villager m_aimed;
         private Character m_target;      // what you were looking at when the wheel opened
@@ -83,10 +100,43 @@ namespace Villagers
                 p.Message(MessageHud.MessageType.Center, "None of your villagers are with you");
                 return;
             }
-            Transform root = UiKit.Root;
-            if (root == null) return;
+            CompanionWheel w = Ready();
+            if (w == null) return;
+            w.m_aimed = aimed;
+            w.m_sticky = false;
+            w.m_hot = -1;
+            w.m_refreshAt = 0f;
+            w.gameObject.SetActive(true);
+            UiKit.Front(w.gameObject);
+            try
+            {
+                w.m_target = FindTarget(p);
+                w.ShowMain();
+            }
+            catch (Exception e)
+            {
+                Plugin.Log.LogWarning("Villagers: the companion wheel failed to show: " + e);
+                w.Drop();
+                return;
+            }
+            s_open = w;
+            UiKit.Block(true);
+        }
 
-            // The whole screen, so the mouse is tracked wherever it goes; see of WheelPointer.
+        /// <summary>
+        /// 0.51.0: the wheel itself. With BuildWindowsOnce on it is built once (or ahead of time, see WindowCache) and
+        /// kept hidden between uses; opening it only fills in the slices and the companions. Built again only if the
+        /// game rebuilt the canvas it sits on. Off: built fresh each time, as before.
+        /// </summary>
+        private static CompanionWheel Ready()
+        {
+            Transform root = UiKit.Root;
+            if (root == null) return null;
+            bool keep = VillagerConfig.UiBuildOnce.Value;
+            if (s_built != null && keep && s_built.transform.parent == root) return s_built;
+            if (s_built != null) { Destroy(s_built.gameObject); s_built = null; }
+
+            // The whole screen, so the mouse is tracked wherever it goes; see WheelPointer.
             GameObject go = new GameObject("VLG_CompanionWheel", typeof(RectTransform));
             go.transform.SetParent(root, false);
             UiKit.Fill(go);
@@ -95,23 +145,28 @@ namespace Villagers
             catcher.raycastTarget = true;
 
             CompanionWheel w = go.AddComponent<CompanionWheel>();
-            w.m_aimed = aimed;
             try
             {
-                w.m_target = FindTarget(p);
-                w.Build(Mathf.Clamp(group.Count, 1, StatusRows));
+                w.Build();
                 WheelPointer ptr = go.AddComponent<WheelPointer>();
                 ptr.Wheel = w;
-                w.ShowMain();
             }
             catch (Exception e)
             {
                 Plugin.Log.LogWarning("Villagers: the companion wheel failed to build: " + e);
                 Destroy(go);
-                return;
+                return null;
             }
-            s_open = w;
-            UiKit.Block(true);
+            go.SetActive(false);
+            UiKit.WheelBuilds++;
+            if (keep) s_built = w;
+            return w;
+        }
+
+        /// <summary>0.51.0: builds the wheel ahead of time, hidden, so the first press doesn't hitch.</summary>
+        public static void Prewarm()
+        {
+            if (s_open == null && s_built == null && VillagerConfig.UiBuildOnce.Value) Ready();
         }
 
         public static void Close()
@@ -120,11 +175,26 @@ namespace Villagers
             CompanionWheel w = s_open;
             s_open = null;
             UiKit.Block(false);
-            if (w) Destroy(w.gameObject);
+            if (w) w.Drop();
+        }
+
+        /// <summary>Hides the kept wheel, or throws away one built just for this use.</summary>
+        private void Drop()
+        {
+            if (VillagerConfig.UiBuildOnce.Value && s_built == this)
+            {
+                m_aimed = null;
+                m_target = null;
+                gameObject.SetActive(false);
+                return;
+            }
+            if (s_built == this) s_built = null;
+            Destroy(gameObject);
         }
 
         private void OnDestroy()
         {
+            if (s_built == this) s_built = null;
             if (s_open == this) { s_open = null; UiKit.Block(false); }
         }
 
@@ -139,7 +209,7 @@ namespace Villagers
 
         // ---------- who ----------
 
-        private static List<Villager> Companions(Player p)
+        internal static List<Villager> Companions(Player p)
         {
             float reach = VillagerConfig.WheelReach.Value;
             Vector3 me = p.transform.position;
@@ -173,7 +243,7 @@ namespace Villagers
 
         // ---------- layout ----------
 
-        private void Build(int statusRows)
+        private void Build()
         {
             var wheelGo = new GameObject("wheel", typeof(RectTransform));
             wheelGo.transform.SetParent(transform, false);
@@ -186,6 +256,13 @@ namespace Villagers
             m_slicesRoot = new GameObject("slices", typeof(RectTransform)).transform;
             m_slicesRoot.SetParent(wt, false);
             UiKit.Fill(m_slicesRoot.gameObject);
+            // 0.51.0: the fills, then every slice's icon and name above them, so a reused slice never covers a label.
+            m_fillsRoot = new GameObject("fills", typeof(RectTransform)).transform;
+            m_fillsRoot.SetParent(m_slicesRoot, false);
+            UiKit.Fill(m_fillsRoot.gameObject);
+            m_labelsRoot = new GameObject("labels", typeof(RectTransform)).transform;
+            m_labelsRoot.SetParent(m_slicesRoot, false);
+            UiKit.Fill(m_labelsRoot.gameObject);
 
             // The middle: a dark disc with its own thin rim, and the slice's name and tip.
             Disc(wt, UiKit.Ring(0.93f), CenterR + 5f, new Color(UiKit.Orange.r, UiKit.Orange.g, UiKit.Orange.b, 0.5f));
@@ -200,7 +277,7 @@ namespace Villagers
             UiKit.PlaceCentered(tipGo, 0f, -26f, CenterR * 1.75f, 112f);
             m_centerTip = UiKit.Setup(tipGo, "", UiKit.SizeSmall - 1, TextAnchor.UpperCenter);
 
-            BuildStatus(statusRows);
+            BuildStatus(StatusRows);
         }
 
         private static Image Disc(Transform parent, Sprite s, float radius, Color c)
@@ -221,22 +298,19 @@ namespace Villagers
             m_sliceImages.Clear();
             m_sliceTexts.Clear();
             m_sliceIcons.Clear();
-            for (int i = m_slicesRoot.childCount - 1; i >= 0; i--) Destroy(m_slicesRoot.GetChild(i).gameObject);
 
+            // 0.51.0: the slices' pieces are kept and filled in again; only a page with more slices than ever before
+            // makes new ones, and spare ones are hidden.
             int n = Mathf.Max(1, slices.Count);
             float step = 360f / n;
-            Sprite ring = UiKit.Ring(InnerR / OuterR);
             for (int i = 0; i < slices.Count; i++)
             {
                 Slice s = slices[i];
+                SliceView sv = i < m_views.Count ? m_views[i] : NewView();
 
                 // The slice: a ring filled clockwise from the top for its share, turned to its place.
-                Image img = Disc(m_slicesRoot, ring, OuterR, SliceColor);
-                img.gameObject.name = "slice";
-                img.type = Image.Type.Filled;
-                img.fillMethod = Image.FillMethod.Radial360;
-                img.fillOrigin = (int)Image.Origin360.Top;
-                img.fillClockwise = true;
+                Image img = sv.Fill;
+                if (!img.gameObject.activeSelf) img.gameObject.SetActive(true);
                 img.fillAmount = Mathf.Clamp01((step - GapDeg) / 360f);
                 float start = i * step - step / 2f + GapDeg / 2f;
                 img.rectTransform.localEulerAngles = new Vector3(0f, 0f, -start);
@@ -244,24 +318,51 @@ namespace Villagers
 
                 // Its icon and name, upright, in the middle of the slice.
                 float a = i * step * Mathf.Deg2Rad;          // clockwise from the top
-                var lab = new GameObject("label", typeof(RectTransform));
-                lab.transform.SetParent(m_slicesRoot, false);
-                UiKit.PlaceCentered(lab, Mathf.Sin(a) * LabelR, Mathf.Cos(a) * LabelR, 132f, 96f);
+                if (!sv.Label.activeSelf) sv.Label.SetActive(true);
+                UiKit.PlaceCentered(sv.Label, Mathf.Sin(a) * LabelR, Mathf.Cos(a) * LabelR, 132f, 96f);
                 Sprite icon = UiKit.ItemIcon(s.Icon);
-                Image ic = UiKit.Icon(lab.transform, icon, 66f - 21f, 2f, 42f);
-                m_sliceIcons.Add(ic);
-                var tgo = new GameObject("text", typeof(RectTransform));
-                tgo.transform.SetParent(lab.transform, false);
-                if (icon != null) UiKit.Place(tgo, 0f, 46f, 132f, 48f);
-                else UiKit.Place(tgo, 0f, 14f, 132f, 68f);
-                string text = s.Label + (s.Current ? "\n" + UiKit.Col(UiKit.HexOrange, $"<size={UiKit.SizeSmall - 3}>now</size>") : "");
-                Text t = UiKit.Setup(tgo, text, UiKit.SizeSmall, icon != null ? TextAnchor.UpperCenter : TextAnchor.MiddleCenter);
-                t.verticalOverflow = VerticalWrapMode.Overflow;
-                m_sliceTexts.Add(t);
+                sv.Icon.sprite = icon;
+                sv.Icon.gameObject.SetActive(icon != null);
+                m_sliceIcons.Add(sv.Icon);
+                if (icon != null) UiKit.Place(sv.Text.gameObject, 0f, 46f, 132f, 48f);
+                else UiKit.Place(sv.Text.gameObject, 0f, 14f, 132f, 68f);
+                sv.Text.text = s.Label + (s.Current ? "\n" + UiKit.Col(UiKit.HexOrange, $"<size={UiKit.SizeSmall - 3}>now</size>") : "");
+                sv.Text.alignment = icon != null ? TextAnchor.UpperCenter : TextAnchor.MiddleCenter;
+                m_sliceTexts.Add(sv.Text);
+            }
+            for (int i = slices.Count; i < m_views.Count; i++)
+            {
+                if (m_views[i].Fill.gameObject.activeSelf) m_views[i].Fill.gameObject.SetActive(false);
+                if (m_views[i].Label.activeSelf) m_views[i].Label.SetActive(false);
             }
             Hot(-1);
             Player p = Player.m_localPlayer;
             if (p != null) { try { RefreshStatus(p); } catch { } }
+        }
+
+        /// <summary>0.51.0: one more slice's pieces, made once and kept.</summary>
+        private SliceView NewView()
+        {
+            var sv = new SliceView();
+            Image img = Disc(m_fillsRoot, UiKit.Ring(InnerR / OuterR), OuterR, SliceColor);
+            img.gameObject.name = "slice";
+            img.type = Image.Type.Filled;
+            img.fillMethod = Image.FillMethod.Radial360;
+            img.fillOrigin = (int)Image.Origin360.Top;
+            img.fillClockwise = true;
+            sv.Fill = img;
+            var lab = new GameObject("label", typeof(RectTransform));
+            lab.transform.SetParent(m_labelsRoot, false);
+            UiKit.PlaceCentered(lab, 0f, 0f, 132f, 96f);
+            sv.Label = lab;
+            sv.Icon = UiKit.Icon(lab.transform, null, 66f - 21f, 2f, 42f);
+            var tgo = new GameObject("text", typeof(RectTransform));
+            tgo.transform.SetParent(lab.transform, false);
+            UiKit.Place(tgo, 0f, 14f, 132f, 68f);
+            sv.Text = UiKit.Setup(tgo, "", UiKit.SizeSmall, TextAnchor.MiddleCenter);
+            sv.Text.verticalOverflow = VerticalWrapMode.Overflow;
+            m_views.Add(sv);
+            return sv;
         }
 
         private void Hot(int i)
@@ -343,10 +444,12 @@ namespace Villagers
 
         private void BuildStatus(int rows)
         {
-            const float w = 820f, rowH = 30f, top = 46f;
+            const float w = StatusW, rowH = StatusRowH, top = StatusTop;
             float h = top + rows * rowH + 34f;
             float y = WheelY - OuterR - 30f - h / 2f;
             GameObject panel = UiKit.WoodPanel(transform, "companions", 0f, y, w, h, false);
+            m_statusPanel = panel.GetComponent<RectTransform>();
+            m_statusShown = rows;
             Transform t = panel.transform;
 
             UiKit.Heading(t, "With you", 24f, 12f, 200f, UiKit.SizeBody + 1);
@@ -373,12 +476,26 @@ namespace Villagers
             }
             m_statusMore = UiKit.Label(t, "", 24f, top + rows * rowH + 4f, w - 48f, 24f, UiKit.SizeSmall - 2);
             m_statusMore.color = UiKit.Dim;
+            m_statusMoreRt = m_statusMore.GetComponent<RectTransform>();
+        }
+
+        /// <summary>0.51.0: the kept panel has room for every row; it is sized to the rows in use, as a fresh one was.</summary>
+        private void SizeStatus(int rows)
+        {
+            m_statusShown = rows;
+            if (m_statusPanel == null) return;
+            float h = StatusTop + rows * StatusRowH + 34f;
+            m_statusPanel.sizeDelta = new Vector2(StatusW, h);
+            m_statusPanel.anchoredPosition = new Vector2(0f, WheelY - OuterR - 30f - h / 2f);
+            if (m_statusMoreRt != null) m_statusMoreRt.anchoredPosition = new Vector2(24f, -(StatusTop + rows * StatusRowH + 4f));
         }
 
         private void RefreshStatus(Player p)
         {
             if (m_rows == null) return;
             List<Villager> group = Companions(p);
+            int shown = Mathf.Clamp(group.Count, 1, m_rows.Length);
+            if (shown != m_statusShown) SizeStatus(shown);
             for (int i = 0; i < m_rows.Length; i++)
             {
                 StatusRow r = m_rows[i];
@@ -453,6 +570,11 @@ namespace Villagers
             // 0.30.0: stances (Normal, Aggressive, Defensive, Passive). Defensive is the old "hold back".
             list.Add(Sub("Stance", "Now: " + StanceSummary(group), StanceIcon(group), () => ShowStance(group, null)));
             list.Add(Do("Call back", "Everyone following you comes to you (as G does)", null, () => Villager.RecallAll(p)));
+            // 0.55.0: "Do as I do"
+            if (VillagerConfig.MimicOrders.Value)
+                list.Add(Do(Mimic.On ? "Stop copying me" : "Do as I do",
+                    Mimic.On ? "Your followers stop copying what you do" : "Chop, mine or pick something, and your followers do the same nearby",
+                    "AxeStone", () => Mimic.Toggle(p)));
             // 0.38.0: drop the fight and come back to you for a while (unless something hits them up close).
             list.Add(Do("Break off", $"Everyone with you stops fighting and comes back to you for {VillagerConfig.BreakOffSeconds.Value:0} s, unless something hits them up close", "ShieldWood", () =>
                 Report(p, group, v => Orders.Send(p, v, Orders.Cmd.BreakOff, Vector3.zero, ZDOID.None), "break off")));

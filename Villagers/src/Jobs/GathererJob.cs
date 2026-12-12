@@ -39,6 +39,7 @@ namespace Villagers
         private bool CanPick(Pickable p)
         {
             if (p == null || !p.m_nview || !p.m_nview.IsValid() || p.m_picked || IsIgnored(p)) return false;
+            if (p.m_itemPrefab != null && AtLimit(p.m_itemPrefab.name)) { m_limitSkipped = Clean(p.name); return false; } // 0.43.0
             return !Excluded(p);
         }
 
@@ -78,6 +79,7 @@ namespace Villagers
                 if (Time.time >= m_scan && TakeSearch())
                 {
                     m_scan = Time.time + 3f;
+                    m_limitSkipped = "";
                     m_pick = Scan.Nearest<Pickable>(V.Center, V.Radius, V.transform.position, p => CanPick(p) && Free(p), out m_pickCollider);
                     m_foundNothing = m_pick == null;
                     if (m_pick != null) { Claims.Claim(V, m_pick); Progress(); }
@@ -96,7 +98,7 @@ namespace Villagers
                     return;
                 }
                 if (HandleStore(dt, IsGathered, true)) return;
-                Idle("nothing left to gather", dt);
+                Idle(NothingLeft("nothing left to gather"), dt);
                 return;
             }
 

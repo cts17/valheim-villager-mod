@@ -48,14 +48,93 @@ namespace Villagers
             }
         }
 
-        /// <summary>The screen-space canvas Jötunn keeps in front of the game's own windows.</summary>
+        /// <summary>
+        /// Where our windows go. 0.50.0: our own layer inside the screen-space canvas Jötunn keeps in front of the game's
+        /// windows, with its own drawing order set just above the game's HUD (UiSortingOrder, 0 = that). So the HUD's
+        /// hover text never draws over the wheel and no HUD strip catches clicks meant for a window. It hides while the
+        /// game's menu is open. UiLayer off puts windows straight on Jötunn's canvas, as before.
+        /// </summary>
         public static Transform Root
         {
             get
             {
-                try { return GUIManager.CustomGUIFront != null ? GUIManager.CustomGUIFront.transform : null; }
-                catch { return null; }
+                Transform front;
+                try { front = GUIManager.CustomGUIFront != null ? GUIManager.CustomGUIFront.transform : null; }
+                catch { front = null; }
+                if (front == null || !VillagerConfig.UiLayer.Value) return front;
+                try { if (s_layer == null || s_layer.transform.parent != front) BuildLayer(front); }
+                catch (Exception e) { VLog.Once("ui-layer", "Couldn't make the villagers' window layer, using Jötunn's: " + e.Message); s_layer = null; }
+                return s_layer != null ? s_layer.transform : front;
             }
+        }
+
+        private static GameObject s_layer;
+        private static Canvas s_layerCanvas;
+        private static float s_orderCheck;
+        private static int s_order;
+
+        private static void BuildLayer(Transform front)
+        {
+            if (s_layer != null) UnityEngine.Object.Destroy(s_layer);
+            s_layer = new GameObject("VLG_WindowLayer", typeof(RectTransform));
+            s_layer.transform.SetParent(front, false);
+            Fill(s_layer);
+            s_layerCanvas = s_layer.AddComponent<Canvas>();
+            Canvas parent = front.GetComponentInParent<Canvas>();
+            if (parent != null) s_layerCanvas.additionalShaderChannels = parent.additionalShaderChannels;
+            s_layerCanvas.overrideSorting = true;
+            s_order = Order();
+            s_layerCanvas.sortingOrder = s_order;
+            s_layer.AddComponent<GraphicRaycaster>();
+            s_layer.transform.SetAsLastSibling();
+            s_orderCheck = Time.unscaledTime + 5f;
+            if (VLog.On) Plugin.Log.LogInfo($"[Villagers] window layer made, drawing order {s_order}");
+        }
+
+        /// <summary>Just above the highest canvas the game draws its HUD on, leaving the menu and the console above us.</summary>
+        private static int Order()
+        {
+            int set = VillagerConfig.UiSortingOrder.Value;
+            if (set != 0) return set;
+            int max = 0;
+            foreach (Canvas c in UnityEngine.Object.FindObjectsOfType<Canvas>())
+            {
+                if (c == null || c == s_layerCanvas || !c.isActiveAndEnabled) continue;
+                if (c.renderMode == RenderMode.WorldSpace) continue;
+                if (!c.isRootCanvas && !c.overrideSorting) continue;
+                // A canvas of its own for the menu or the console stays above us; the HUD's canvas never counts as one.
+                if ((Holds(c, Menu.instance) || Holds(c, global::Console.instance)) && !Holds(c, Hud.instance)) continue;
+                max = Mathf.Max(max, c.sortingOrder);
+            }
+            return max + 1;
+        }
+
+        private static bool Holds(Canvas c, Component thing) => thing != null && thing.transform.IsChildOf(c.transform);
+
+        /// <summary>Every frame from the plugin: hide under the game's menu, and follow canvases other mods add.</summary>
+        public static void LayerTick()
+        {
+            if (s_layer == null || s_layerCanvas == null) return;
+            bool show = !Menu.IsVisible();
+            if (s_layerCanvas.enabled != show) s_layerCanvas.enabled = show;
+            if (Time.unscaledTime < s_orderCheck) return;
+            s_orderCheck = Time.unscaledTime + 5f;
+            int order = Order();
+            if (order != s_order) { s_order = order; s_layerCanvas.sortingOrder = order; }
+        }
+
+        /// <summary>0.51.0: how often the wheel, the settlement panel's frame and its pages were built.</summary>
+        public static int WheelBuilds, PanelBuilds, PageBuilds;
+
+        public static string WindowText =>
+            $"built once: {(VillagerConfig.UiBuildOnce.Value ? "on" : "off")}, wheel built {WheelBuilds}x, panel frame {PanelBuilds}x, panel pages {PageBuilds}x";
+
+        public static string LayerText => !VillagerConfig.UiLayer.Value ? "off (Jötunn's canvas)" : s_layer == null ? "not made yet" : $"drawing order {s_order}";
+
+        /// <summary>0.50.0: a window that opens or comes back is drawn over the other villager windows.</summary>
+        public static void Front(GameObject go)
+        {
+            if (go != null) go.transform.SetAsLastSibling();
         }
 
         // ---------- the game's sprites ----------
@@ -114,7 +193,9 @@ namespace Villagers
         {
             Transform root = Root;
             if (root == null) return null;
-            return WoodPanel(root, name, 0f, 0f, w, h, true);
+            GameObject go = WoodPanel(root, name, 0f, 0f, w, h, true);
+            Front(go);
+            return go;
         }
 
         /// <summary>A wood panel with its centre at x, y from the parent's centre.</summary>

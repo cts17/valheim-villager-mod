@@ -27,21 +27,39 @@ namespace Villagers
                 if (Waiting) return;
                 if (PlantInAreas(dt, AreaMarker.Kind.Forest)) return;
                 if (HandleStore(dt, IsWood, true)) return;
-                Idle("nothing left to chop", dt);
+                Idle(NothingLeft("nothing left to chop"), dt);
                 return;
             }
 
             int tier = ToolTier(m_target);
-            bool hasAxe = V.EquipTool(it => it.m_shared.m_damages.m_chop > 0f && it.m_shared.m_toolTier >= tier
-                ? it.m_shared.m_damages.m_chop + it.m_shared.m_toolTier : 0f);
-            if (!hasAxe)
+            ToolState axe = EnsureTool(dt, it => it.m_shared.m_damages.m_chop > 0f && it.m_shared.m_toolTier >= tier
+                ? it.m_shared.m_damages.m_chop + it.m_shared.m_toolTier : 0f, "an axe"); // 0.42.0: from a chest if need be
+            if (axe == ToolState.Fetching) return;
+            if (axe == ToolState.None)
             {
                 Ignore(m_target, 60f);
+                string what = Clean(m_target.name);
                 m_target = null;
-                Idle(tier > 0 ? "needs a better axe" : "needs an axe in their pack", dt);
+                int best = BestToolTier(it => it.m_shared.m_damages.m_chop > 0f);
+                Idle(best < 0 ? "needs an axe in their pack or a settlement chest" : $"needs an axe of tier {tier} or better for {what} (best in pack: tier {best}; none in the chests)", dt); // 0.41.0
                 return;
             }
             WorkOnTarget(dt, "chopping");
+        }
+
+        /// <summary>
+        /// 0.42.0: the downward chop (the axe's second attack) where a player would use it: on stumps, and on logs lying
+        /// below the villager's feet (their top under LowChopBelow), which the level swing passes over.
+        /// </summary>
+        protected override bool PowerSwing(Vector3 point)
+        {
+            if (!VillagerConfig.LowChop.Value || m_target == null) return false;
+            if (m_target is Destructible d) return d.m_destructibleType == DestructibleType.Tree; // a stump
+            if (!(m_target is TreeLog)) return false;
+            float top = float.MinValue;
+            foreach (Collider c in m_target.GetComponentsInChildren<Collider>())
+                if (c != null && c.enabled && !c.isTrigger) top = Mathf.Max(top, c.bounds.max.y);
+            return top > float.MinValue && top < V.transform.position.y + VillagerConfig.LowChopBelow.Value;
         }
 
         private List<AreaMarker> m_forests = new List<AreaMarker>();
@@ -69,7 +87,8 @@ namespace Villagers
                 if (log != null) return log;
                 var stump = Nearest<Destructible>(d => d.m_nview && d.m_nview.IsValid() && d.m_destructibleType == DestructibleType.Tree, false);
                 if (stump != null) return stump;
-                return Nearest<TreeBase>(t => t.m_nview && t.m_nview.IsValid() && MayFell(t));
+                m_limitSkipped = "";
+                return Nearest<TreeBase>(t => t.m_nview && t.m_nview.IsValid() && MayFell(t) && UnderLimit(t)); // 0.43.0: stock limit (logs and stumps are cleared anyway)
             });
         }
 

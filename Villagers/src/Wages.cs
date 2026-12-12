@@ -48,6 +48,19 @@ namespace Villagers
         public static int Owed(Villager v) => v.IsValid ? v.Zdo.GetInt(K_Owed, 0) : 0;
         public static int Paid(Villager v) => v.IsValid ? v.Zdo.GetInt(K_Paid, 0) : 0;
 
+        /// <summary>0.58.0: the steward pays a worker in person; runs on the worker's owner.</summary>
+        internal const string PaidRpc = "VLG_Paid";
+
+        internal static void RPC_Paid(Villager v, int coins)
+        {
+            if (!v.IsRunHere || coins <= 0) return;
+            ZDO z = v.Zdo;
+            int owed = z.GetInt(K_Owed, 0);
+            z.Set(K_Owed, Mathf.Max(0, owed - coins));
+            z.Set(K_Paid, z.GetInt(K_Paid, 0) + coins);
+            if (VLog.On) VLog.Job(v, "wage", $"the steward paid {coins} coins, {Mathf.Max(0, owed - coins)} still owed");
+        }
+
         public static bool OnStrike(Villager v)
         {
             int wage = Wage;
@@ -73,6 +86,7 @@ namespace Villagers
             }
             int owed = z.GetInt(K_Owed, 0);
             if (owed <= 0) return;
+            if (v.Job != Villager.JobType.Steward && StewardJob.Present(v.Center, v.Radius)) return; // 0.58.0: the steward pays
             int got = TakeCoins(v, owed);
             if (got <= 0) return;
             z.Set(K_Owed, owed - got);

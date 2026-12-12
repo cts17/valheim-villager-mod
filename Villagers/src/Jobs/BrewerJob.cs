@@ -10,7 +10,8 @@ namespace Villagers
     ///   2. Fills empty fermenters with a mead base from the chests: the base whose mead the settlement has least of.
     ///   3. With an empty fermenter and no base in the chests, makes a base at a cauldron from what the chests hold.
     /// Once the settlement has a Brewery sign, they only use the fermenters and cauldrons inside a Brewery.
-    /// The fermenter calls (RPC_Tap, RPC_AddItem) and its status are the game's own, from memory: see the README.
+    /// The fermenter calls (RPC_Tap, RPC_AddItem) and its status are the game's own. 0.40.0: RPC_AddItem takes the base's prefab
+    /// hash and a flag (checked in the game's code at build time); up to 0.39.0 the name was sent and the base was lost.
     /// </summary>
     internal class BrewerJob : VillagerJob
     {
@@ -25,6 +26,7 @@ namespace Villagers
         private string m_basePrefab = "", m_baseShared = "";
         private float m_planAt;
         private bool m_hadFermenter;
+        private string m_baseWhy = ""; // 0.41.0
         private readonly HashSet<string> m_outputs = new HashSet<string>();
 
         private bool IsMead(ItemDrop.ItemData it) => m_outputs.Contains(ItemUtil.PrefabName(it));
@@ -69,7 +71,7 @@ namespace Villagers
             }
             if (CraftTick(dt, PlanBase)) return;
             if (HandleStore(dt, IsMead, true)) return;
-            Idle(m_hadFermenter ? "the fermenters are busy" : "no fermenter here", dt);
+            Idle(!m_hadFermenter ? "no fermenter here" : m_baseWhy.Length > 0 ? m_baseWhy : "the fermenters are busy", dt); // 0.41.0
         }
 
         // ---------- which fermenters ----------
@@ -83,6 +85,7 @@ namespace Villagers
                 if (f && !list.Contains(f) && f.m_nview && f.m_nview.IsValid()) list.Add(f);
             }
             Settlement here = Settlement.For(V.Center, V.Radius);
+            list.RemoveAll(f => here.IsWarded(f)); // 0.42.0: another player's ward
             if (here.HasRole(RoleSign.Role.Brewery))
                 list.RemoveAll(f => { RoleSign b = here.BuildingAt(f.transform.position); return b == null || b.CurrentRole != RoleSign.Role.Brewery; });
             foreach (Fermenter f in list)
@@ -178,7 +181,7 @@ namespace Villagers
             if (g != Go.Arrived) return;
             if (m_station.GetStatus() == Fermenter.Status.Empty)
             {
-                m_station.m_nview.InvokeRPC("RPC_AddItem", m_basePrefab);
+                m_station.m_nview.InvokeRPC("RPC_AddItem", m_basePrefab.GetStableHashCode(), false); // 0.40.0: the game takes the prefab hash and a flag, not the name
                 V.Pack.RemoveItem(m_baseShared, 1);
                 Filled++;
                 Leveling.Work(V, 1f);
@@ -196,6 +199,7 @@ namespace Villagers
         {
             if (!V.PackReady) return null;
             Fermenter empty = Fermenters().FirstOrDefault(f => Free(f) && f.GetStatus() == Fermenter.Status.Empty);
+            m_baseWhy = "";
             if (empty == null) return null;
             Settlement s = Settlement.For(V.Center, V.Radius);
             Dictionary<string, int> have = CraftUtil.Available(s, V.Pack);
@@ -208,11 +212,20 @@ namespace Villagers
                 .ThenBy(x => { stock.TryGetValue(x.m_to.gameObject.name, out int n); return n; }))
             {
                 Recipe r = CraftUtil.RecipeFor(c.m_from.gameObject.name);
-                if (r == null || !CraftUtil.Affordable(r, have)) continue;
+                if (r == null) continue;
+                if (!CraftUtil.Affordable(r, have))
+                {
+                    if (m_baseWhy.Length == 0) m_baseWhy = $"an empty fermenter, no base in the chests, and {CraftUtil.Name(r)} is short of {CraftUtil.ShortText(r, have)}";
+                    continue;
+                }
                 CraftingStation st = breweryOnly
                     ? CraftUtil.StationFor(s, r, V.transform.position, RoleSign.Role.Brewery)
                     : CraftUtil.StationFor(s, r, V.transform.position);
-                if (st == null || !Free(st)) continue;
+                if (st == null || !Free(st))
+                {
+                    if (m_baseWhy.Length == 0) m_baseWhy = st == null ? $"an empty fermenter, but {CraftUtil.Name(r)} needs {CraftUtil.StationText(r)}{(breweryOnly ? " in the Brewery" : "")}" : $"{CraftUtil.Name(r)}: the station is in use";
+                    continue;
+                }
                 return new CraftPlan { Recipe = r, Station = st, Why = "an empty fermenter and no base in the chests" };
             }
             return null;

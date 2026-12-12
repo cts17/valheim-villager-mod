@@ -1,0 +1,580 @@
+using System;
+using System.Collections.Generic;
+using HarmonyLib;
+using UnityEngine;
+
+namespace Villagers
+{
+    /// <summary>
+    /// 0.46.0: the settlement's own map of where a villager can stand and walk, floor by floor.
+    ///
+    /// The game's walking map (navmesh) often misses second floors: stairs too narrow for it, floors it never joined up.
+    /// So each settlement samples its own area on a 1 m grid: every surface a villager could stand on (ground, floors,
+    /// stair treads, ramps), with room for their head, links between neighbouring spots they can step between (a gentle rise
+    /// on stairs or a ramp, no ledge, no wall; closed doors count as open), and the ladders and doors it found.
+    /// When the game's walking map finds no way, or a way that ends on another floor, the mover asks this map instead.
+    ///
+    /// Built only when a villager first asks, spread over frames (MapWorkPerFrame), and built again in the background when
+    /// pieces are added or removed (the old map is used until the new one is ready). Each game keeps its own; nothing is
+    /// saved or sent. Our own code.
+    /// </summary>
+    internal class SettlementMap
+    {
+        private const float Cell = 1f;
+        private const float MaxRise = 1.05f;   // between neighbouring spots, only on a slope (stairs, ramps)
+        private const float Step = 0.45f;      // a rise this small needs no slope under it
+
+        private struct Spot
+        {
+            public int X, Z;
+            public float Y;
+            public bool Piece;
+        }
+
+        private class Data
+        {
+            public readonly List<Spot> Spots = new List<Spot>();
+            public readonly Dictionary<long, List<int>> ByColumn = new Dictionary<long, List<int>>();
+            public List<int>[] Links;
+            public readonly List<KeyValuePair<Vector3, Vector3>> Ladders = new List<KeyValuePair<Vector3, Vector3>>();
+            public readonly List<Component> LadderParts = new List<Component>();
+            public readonly Dictionary<long, int> LadderLink = new Dictionary<long, int>(); // 0.47.0: spot pair -> ladder
+            public int StairLinks, DoorLinks, Floors, LadderLinks, DropLinks;
+        }
+
+        private readonly Settlement S;
+        private Data m_ready;      // the map in use
+        private Data m_build;      // the one being built
+        private int m_half;
+        private float m_top, m_bottom;
+        private int m_next;
+        private bool m_linking;
+        private bool m_stale = true;
+        private float m_nextBuild;
+        private float m_buildStart;
+
+        public int Builds { get; private set; }
+        public int Routes, Misses;
+        public float LastBuildSeconds { get; private set; }
+        public bool Ready => m_ready != null;
+        public bool Building => m_build != null;
+
+        private static readonly List<SettlementMap> s_building = new List<SettlementMap>();
+        private static int s_frame = -1, s_routesThisFrame;
+
+        public SettlementMap(Settlement s) { S = s; }
+
+        /// <summary>0.17.1 pattern: leaving a world.</summary>
+        internal static void ResetWorld() => s_building.Clear();
+
+        /// <summary>The map of the settlement at this home, or null when maps are off. Starts a build if needed.</summary>
+        public static SettlementMap For(Vector3 center, float radius)
+        {
+            if (!VillagerConfig.SettlementMap.Value) return null;
+            SettlementMap m = Settlement.For(center, radius).Map;
+            m.Asked();
+            return m;
+        }
+
+        /// <summary>Pieces were added or removed: build again when next asked (the old map stays in use meanwhile).</summary>
+        public void MarkStale() => m_stale = true;
+
+        private void Asked()
+        {
+            if (!m_stale || m_build != null || Time.time < m_nextBuild) return;
+            m_stale = false;
+            m_nextBuild = Time.time + 20f;
+            Start();
+        }
+
+        // ---------- building ----------
+
+        private void Start()
+        {
+            m_build = new Data();
+            m_half = Mathf.CeilToInt(S.Radius / Cell);
+            m_next = 0;
+            m_linking = false;
+            m_buildStart = Time.time;
+            float top = S.Center.y + 10f, bottom = S.Center.y - 10f;
+            foreach (Piece p in S.Pieces)
+            {
+                if (p == null) continue;
+                float y = p.transform.position.y;
+                top = Mathf.Max(top, y + 6f);
+                bottom = Mathf.Min(bottom, y - 6f);
+            }
+            m_top = Mathf.Min(top, S.Center.y + 80f);
+            m_bottom = Mathf.Max(bottom, S.Center.y - 60f);
+            FindLadders(m_build);
+            if (!s_building.Contains(this)) s_building.Add(this);
+        }
+
+        /// <summary>Called every frame from the plugin: the maps being built get a little more done.</summary>
+        internal static void TickAll()
+        {
+            if (s_building.Count == 0) return;
+            int budget = Mathf.Max(20, VillagerConfig.MapWorkPerFrame.Value);
+            for (int i = s_building.Count - 1; i >= 0 && budget > 0; i--)
+            {
+                SettlementMap m = s_building[i];
+                try
+                {
+                    if (m.m_build == null || !m.Work(ref budget)) s_building.RemoveAt(i);
+                }
+                catch (Exception e)
+                {
+                    VLog.Once("map-build", "Couldn't build a settlement map: " + e.Message);
+                    m.m_build = null;
+                    s_building.RemoveAt(i);
+                }
+            }
+        }
+
+        /// <summary>True while there is more to do.</summary>
+        private bool Work(ref int budget)
+        {
+            int side = m_half * 2 + 1;
+            if (!m_linking)
+            {
+                while (budget > 0 && m_next < side * side)
+                {
+                    int ix = m_next % side - m_half, iz = m_next / side - m_half;
+                    m_next++;
+                    if (ix * ix + iz * iz > m_half * m_half) continue;
+                    budget--;
+                    SampleColumn(m_build, ix, iz);
+                }
+                if (m_next < side * side) return true;
+                m_linking = true;
+                m_next = 0;
+                m_build.Links = new List<int>[m_build.Spots.Count];
+                for (int i = 0; i < m_build.Links.Length; i++) m_build.Links[i] = new List<int>(4);
+            }
+            while (budget > 0 && m_next < m_build.Spots.Count)
+            {
+                budget -= 2;
+                LinkSpot(m_build, m_next++);
+            }
+            if (m_next < m_build.Spots.Count) return true;
+
+            if (VillagerConfig.Ladders.Value) LinkLadders(m_build); // 0.47.0
+            m_build.Floors = CountFloors(m_build);
+            m_ready = m_build;
+            m_build = null;
+            Builds++;
+            LastBuildSeconds = Time.time - m_buildStart;
+            if (VLog.On) Plugin.Log.LogInfo($"[Villagers] settlement map at {S.Center:F0}: {Text} (took {LastBuildSeconds:0.0} s)");
+            return false;
+        }
+
+        private Vector3 CellCenter(int ix, int iz) => new Vector3(S.Center.x + ix * Cell, 0f, S.Center.z + iz * Cell);
+
+        private static long ColumnKey(int ix, int iz) => ((long)ix << 32) ^ (uint)iz;
+
+        private static readonly RaycastHit[] s_hits = new RaycastHit[64];
+        private static readonly Comparison<RaycastHit> s_byDistance = (a, b) => a.distance.CompareTo(b.distance);
+
+        private void SampleColumn(Data d, int ix, int iz)
+        {
+            Vector3 c = CellCenter(ix, iz);
+            Vector3 from = new Vector3(c.x, m_top, c.z);
+            int n = Physics.RaycastNonAlloc(from, Vector3.down, s_hits, m_top - m_bottom, Mover.SolidMask, QueryTriggerInteraction.Ignore);
+            if (n == 0) return;
+            var hits = new List<RaycastHit>(n);
+            for (int i = 0; i < n; i++) hits.Add(s_hits[i]);
+            hits.Sort(s_byDistance);
+            float water = ZoneSystem.instance != null ? ZoneSystem.instance.m_waterLevel : -10000f;
+            float lastY = float.MaxValue;
+            List<int> column = null;
+            foreach (RaycastHit h in hits)
+            {
+                bool piece = h.collider.GetComponentInParent<Piece>() != null;
+                bool walkable = h.normal.y >= 0.64f && h.point.y > water - 0.6f && lastY - h.point.y > 0.3f
+                    && h.collider.GetComponentInParent<Door>() == null
+                    && !Physics.CheckCapsule(h.point + Vector3.up * 0.45f, h.point + Vector3.up * 1.7f, 0.25f, Mover.SolidMask, QueryTriggerInteraction.Ignore);
+                if (walkable)
+                {
+                    if (column == null)
+                    {
+                        column = new List<int>(2);
+                        d.ByColumn[ColumnKey(ix, iz)] = column;
+                    }
+                    column.Add(d.Spots.Count);
+                    d.Spots.Add(new Spot { X = ix, Z = iz, Y = h.point.y, Piece = piece });
+                    lastY = h.point.y;
+                }
+                if (!piece) break; // the ground: nothing below it counts
+            }
+        }
+
+        private static readonly int[,] s_dirs = { { 1, 0 }, { 0, 1 }, { 1, 1 }, { 1, -1 } };
+
+        private void LinkSpot(Data d, int i)
+        {
+            Spot a = d.Spots[i];
+            for (int k = 0; k < 4; k++)
+            {
+                if (!d.ByColumn.TryGetValue(ColumnKey(a.X + s_dirs[k, 0], a.Z + s_dirs[k, 1]), out List<int> col)) continue;
+                foreach (int j in col)
+                {
+                    Spot b = d.Spots[j];
+                    float dy = b.Y - a.Y;
+                    if (Mathf.Abs(dy) > MaxRise)
+                    {
+                        // 0.48.0: a safe drop is a way down only.
+                        if (Mathf.Abs(dy) <= VillagerConfig.SafeDrop.Value)
+                        {
+                            int hi = dy < 0f ? i : j, lo = dy < 0f ? j : i;
+                            if (DropOpen(Pos(d.Spots[hi]), Pos(d.Spots[lo]))) { d.Links[hi].Add(lo); d.DropLinks++; }
+                        }
+                        continue;
+                    }
+                    Vector3 pa = Pos(a), pb = Pos(b);
+                    if (Mathf.Abs(dy) > Step && !SlopeBetween(pa, pb)) continue; // a ledge, not stairs
+                    if (!Open(pa, pb, out bool door)) continue;
+                    d.Links[i].Add(j);
+                    d.Links[j].Add(i);
+                    if (Mathf.Abs(dy) > 0.2f && (a.Piece || b.Piece)) d.StairLinks++;
+                    if (door) d.DoorLinks++;
+                }
+            }
+        }
+
+        private Vector3 Pos(Spot s)
+        {
+            Vector3 c = CellCenter(s.X, s.Z);
+            c.y = s.Y;
+            return c;
+        }
+
+        /// <summary>Halfway between, the surface is about halfway up: a stair or ramp, not a ledge.</summary>
+        private static bool SlopeBetween(Vector3 a, Vector3 b)
+        {
+            Vector3 mid = (a + b) * 0.5f;
+            float top = Mathf.Max(a.y, b.y);
+            if (!Physics.Raycast(new Vector3(mid.x, top + 0.6f, mid.z), Vector3.down, out RaycastHit h, Mathf.Abs(a.y - b.y) + 1.2f, Mover.SolidMask, QueryTriggerInteraction.Ignore))
+                return false;
+            return Mathf.Abs(h.point.y - mid.y) < 0.35f;
+        }
+
+        private static readonly RaycastHit[] s_wall = new RaycastHit[16];
+
+        /// <summary>No wall between two spots at knee and chest height. Doors don't count: villagers open them.</summary>
+        private static bool Open(Vector3 a, Vector3 b, out bool door)
+        {
+            door = false;
+            foreach (float h in new[] { 0.6f, 1.4f })
+            {
+                Vector3 from = a + Vector3.up * h, to = b + Vector3.up * h;
+                Vector3 d = to - from;
+                int n = Physics.RaycastNonAlloc(from, d.normalized, s_wall, d.magnitude, Mover.SolidMask, QueryTriggerInteraction.Ignore);
+                for (int i = 0; i < n; i++)
+                {
+                    if (s_wall[i].collider.GetComponentInParent<Door>() != null) { door = true; continue; }
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        /// <summary>0.48.0: room to step off the edge at the top, and nothing in the way of the fall.</summary>
+        private static bool DropOpen(Vector3 hi, Vector3 lo)
+        {
+            Vector3 over = new Vector3(lo.x, hi.y, lo.z);
+            foreach (float h in new[] { 0.6f, 1.4f })
+            {
+                Vector3 a = hi + Vector3.up * h, b = over + Vector3.up * h;
+                if (Physics.Raycast(a, (b - a).normalized, (b - a).magnitude, Mover.SolidMask, QueryTriggerInteraction.Ignore)) return false;
+            }
+            Vector3 top = over + Vector3.up * 0.6f, bottom = lo + Vector3.up * 0.6f;
+            return !Physics.Raycast(top, Vector3.down, top.y - bottom.y, Mover.SolidMask, QueryTriggerInteraction.Ignore);
+        }
+
+        private static int CountFloors(Data d)
+        {
+            var levels = new HashSet<int>();
+            foreach (Spot s in d.Spots) if (s.Piece) levels.Add(Mathf.RoundToInt(s.Y / 2f));
+            return levels.Count;
+        }
+
+        private static Type s_ladderType;
+        private static bool s_ladderLooked;
+
+        /// <summary>The game's ladders (Ladder: use it and you're moved to its top), found by name so a game without them is fine.</summary>
+        private void FindLadders(Data d)
+        {
+            if (!s_ladderLooked)
+            {
+                s_ladderLooked = true;
+                s_ladderType = AccessTools.TypeByName("Ladder");
+            }
+            if (s_ladderType == null) return;
+            foreach (Piece p in S.Pieces)
+            {
+                if (p == null) continue;
+                Component l = p.GetComponentInChildren(s_ladderType);
+                if (l == null) continue;
+                Transform top = Traverse.Create(l).Field("m_targetPos").GetValue<Transform>();
+                if (top == null) continue;
+                d.Ladders.Add(new KeyValuePair<Vector3, Vector3>(l.transform.position, top.position));
+                d.LadderParts.Add(l);
+            }
+        }
+
+        private static long PairKey(int a, int b) => ((long)a << 32) ^ (uint)b;
+
+        /// <summary>
+        /// 0.47.0: each ladder joins the spot at its foot to the spot at its top, both ways (a villager climbs down the
+        /// same ladder it can climb up). A ladder with no free spot near either end is left out.
+        /// </summary>
+        private void LinkLadders(Data d)
+        {
+            for (int k = 0; k < d.Ladders.Count; k++)
+            {
+                Vector3 foot = d.Ladders[k].Key, top = d.Ladders[k].Value;
+                int a = NearestFree(d, foot, 1.5f), b = NearestFree(d, top, 1.2f);
+                if (a < 0 || b < 0 || a == b || Mathf.Abs(d.Spots[a].Y - d.Spots[b].Y) < 1f) continue;
+                if (!d.Links[a].Contains(b)) { d.Links[a].Add(b); d.Links[b].Add(a); }
+                d.LadderLink[PairKey(a, b)] = k;
+                d.LadderLink[PairKey(b, a)] = k;
+                d.LadderLinks++;
+            }
+        }
+
+        /// <summary>The nearest spot within 2 m that is about level with a point (linked or not: a ladder top may be a lone ledge).</summary>
+        private int NearestFree(Data d, Vector3 p, float up)
+        {
+            int cx = Mathf.RoundToInt((p.x - S.Center.x) / Cell), cz = Mathf.RoundToInt((p.z - S.Center.z) / Cell);
+            int best = -1;
+            float bestD = 4f;
+            for (int dx = -2; dx <= 2; dx++)
+                for (int dz = -2; dz <= 2; dz++)
+                {
+                    if (!d.ByColumn.TryGetValue(ColumnKey(cx + dx, cz + dz), out List<int> col)) continue;
+                    foreach (int i in col)
+                    {
+                        Vector3 q = Pos(d.Spots[i]);
+                        float dy = q.y - p.y;
+                        if (dy < -1.2f || dy > up) continue;
+                        float dist = (q - p).sqrMagnitude;
+                        if (dist < bestD) { bestD = dist; best = i; }
+                    }
+                }
+            return best;
+        }
+
+        // ---------- finding a way ----------
+
+        /// <summary>
+        /// A way from one point to another over the map, as corners to walk to. False when the map isn't built yet, either
+        /// point is off the map, or the map has no way between them (then nothing short of building stairs will help).
+        /// </summary>
+        public bool Route(Vector3 from, Vector3 to, List<Vector3> into, List<Component> ladderAt = null)
+        {
+            into.Clear();
+            ladderAt?.Clear();
+            Data d = m_ready;
+            if (d == null || d.Links == null) return false;
+            if (Time.frameCount != s_frame) { s_frame = Time.frameCount; s_routesThisFrame = 0; }
+            if (s_routesThisFrame >= 2) return false;
+            s_routesThisFrame++;
+
+            int start = Nearest(d, from, 0.9f, 0.6f);
+            int goal = Nearest(d, to, 1.2f, 1.2f);
+            if (start < 0 || goal < 0) { Misses++; return false; }
+            if (!Search(d, start, goal, out List<int> cells)) { Misses++; return false; }
+            Routes++;
+
+            var pts = new List<Vector3>(cells.Count);
+            var keep = new List<bool>(cells.Count);
+            var ladder = new List<Component>(cells.Count);
+            for (int k = 0; k < cells.Count; k++)
+            {
+                pts.Add(Pos(d.Spots[cells[k]]));
+                int li = -1;
+                if (k + 1 < cells.Count && !d.LadderLink.TryGetValue(PairKey(cells[k], cells[k + 1]), out li)) li = -1;
+                ladder.Add(li >= 0 && li < d.LadderParts.Count ? d.LadderParts[li] : null);
+                keep.Add(li >= 0 || (k > 0 && !ReferenceEquals(ladder[k - 1], null))); // both ends of a ladder stay corners
+            }
+            Simplify(pts, keep, ladder, into, ladderAt);
+            return true;
+        }
+
+        /// <summary>The nearest spot to a point, on its floor: at most `below` under it and `above` over it, within 2 m.</summary>
+        private int Nearest(Data d, Vector3 p, float below, float above)
+        {
+            int cx = Mathf.RoundToInt((p.x - S.Center.x) / Cell), cz = Mathf.RoundToInt((p.z - S.Center.z) / Cell);
+            int best = -1;
+            float bestD = float.MaxValue;
+            for (int dx = -2; dx <= 2; dx++)
+                for (int dz = -2; dz <= 2; dz++)
+                {
+                    if (!d.ByColumn.TryGetValue(ColumnKey(cx + dx, cz + dz), out List<int> col)) continue;
+                    foreach (int i in col)
+                    {
+                        Spot s = d.Spots[i];
+                        float dy = s.Y - p.y;
+                        if (dy < -below || dy > above || d.Links[i].Count == 0) continue;
+                        Vector3 q = Pos(s);
+                        float dist = new Vector2(q.x - p.x, q.z - p.z).sqrMagnitude + dy * dy * 4f;
+                        if (dist < bestD) { bestD = dist; best = i; }
+                    }
+                }
+            return best;
+        }
+
+        /// <summary>A* over the spots; gives up after 25,000 steps.</summary>
+        private bool Search(Data d, int start, int goal, out List<int> cells)
+        {
+            cells = null;
+            var g = new Dictionary<int, float> { [start] = 0f };
+            var came = new Dictionary<int, int>();
+            var closed = new HashSet<int>();
+            var open = new Heap();
+            Vector3 gp = Pos(d.Spots[goal]);
+            open.Push(start, Vector3.Distance(Pos(d.Spots[start]), gp));
+            int steps = 0;
+            while (open.Count > 0 && steps++ < 25000)
+            {
+                int cur = open.Pop();
+                if (cur == goal)
+                {
+                    cells = new List<int> { cur };
+                    while (came.TryGetValue(cur, out int prev)) { cur = prev; cells.Add(cur); }
+                    cells.Reverse();
+                    return true;
+                }
+                if (!closed.Add(cur)) continue;
+                Vector3 cp = Pos(d.Spots[cur]);
+                foreach (int nb in d.Links[cur])
+                {
+                    if (closed.Contains(nb)) continue;
+                    Vector3 np = Pos(d.Spots[nb]);
+                    float cost = g[cur] + Vector3.Distance(cp, np) + (Mathf.Abs(np.y - cp.y) > 0.2f ? 0.3f : 0f)
+                        + (d.LadderLink.ContainsKey(PairKey(cur, nb)) ? 2f : 0f) // 0.47.0: stairs first when both go
+                        + (cp.y - np.y > MaxRise ? 1f : 0f); // 0.48.0: a drop costs a little
+                    if (g.TryGetValue(nb, out float old) && old <= cost) continue;
+                    g[nb] = cost;
+                    came[nb] = cur;
+                    open.Push(nb, cost + Vector3.Distance(np, gp));
+                }
+            }
+            return false;
+        }
+
+        /// <summary>Keeps only the corners: a run of spots on one level that can be walked straight is one line.</summary>
+        private static void Simplify(List<Vector3> pts, List<bool> keep, List<Component> ladder, List<Vector3> into, List<Component> ladderAt)
+        {
+            if (pts.Count == 0) return;
+            int i = 0;
+            into.Add(pts[0]);
+            ladderAt?.Add(ladder[0]);
+            while (i < pts.Count - 1)
+            {
+                int j = i + 1;
+                if (ReferenceEquals(ladder[i], null))
+                    while (j + 1 < pts.Count && !keep[j] && Mathf.Abs(pts[j + 1].y - pts[i].y) < 0.25f && Mathf.Abs(pts[j].y - pts[i].y) < 0.25f
+                           && Vector3.Distance(pts[i], pts[j + 1]) < 12f && Mover.Clear(pts[i], pts[j + 1]))
+                        j++;
+                into.Add(pts[j]);
+                ladderAt?.Add(ladder[j]);
+                i = j;
+            }
+        }
+
+        /// <summary>A small binary heap (net462 has no priority queue).</summary>
+        private class Heap
+        {
+            private readonly List<int> m_items = new List<int>();
+            private readonly List<float> m_keys = new List<float>();
+            public int Count => m_items.Count;
+
+            public void Push(int item, float key)
+            {
+                m_items.Add(item);
+                m_keys.Add(key);
+                int i = m_items.Count - 1;
+                while (i > 0)
+                {
+                    int p = (i - 1) / 2;
+                    if (m_keys[p] <= m_keys[i]) break;
+                    Swap(i, p);
+                    i = p;
+                }
+            }
+
+            public int Pop()
+            {
+                int top = m_items[0];
+                int last = m_items.Count - 1;
+                Swap(0, last);
+                m_items.RemoveAt(last);
+                m_keys.RemoveAt(last);
+                int i = 0;
+                while (true)
+                {
+                    int l = i * 2 + 1, r = l + 1, m = i;
+                    if (l < m_items.Count && m_keys[l] < m_keys[m]) m = l;
+                    if (r < m_items.Count && m_keys[r] < m_keys[m]) m = r;
+                    if (m == i) break;
+                    Swap(i, m);
+                    i = m;
+                }
+                return top;
+            }
+
+            private void Swap(int a, int b)
+            {
+                int t = m_items[a]; m_items[a] = m_items[b]; m_items[b] = t;
+                float k = m_keys[a]; m_keys[a] = m_keys[b]; m_keys[b] = k;
+            }
+        }
+
+        // ---------- for villager_debug and the next versions ----------
+
+        public string Text
+        {
+            get
+            {
+                Data d = m_ready;
+                if (d == null) return m_build != null ? "being built" : "not built yet";
+                return $"{d.Spots.Count} spots on {d.Floors} built floor{(d.Floors == 1 ? "" : "s")}, {d.StairLinks} stair or ramp steps, " +
+                       $"{d.DoorLinks} through doors, {d.Ladders.Count} ladder{(d.Ladders.Count == 1 ? "" : "s")} ({d.LadderLinks} usable), {d.DropLinks} safe drops; {Routes} ways found, {Misses} not" +
+                       (m_build != null ? "; a newer one is being built" : "");
+            }
+        }
+
+        /// <summary>0.49.0: the links within range of a point, as lines, for villager_map.</summary>
+        public void Lines(Vector3 near, float range, List<Vector3> a, List<Vector3> b, List<Color> col, Color level, Color stairs, Color ladder, Color drop)
+        {
+            Data d = m_ready;
+            if (d == null || d.Links == null) return;
+            int r = Mathf.CeilToInt(range / Cell);
+            int cx = Mathf.RoundToInt((near.x - S.Center.x) / Cell), cz = Mathf.RoundToInt((near.z - S.Center.z) / Cell);
+            for (int dx = -r; dx <= r; dx++)
+                for (int dz = -r; dz <= r; dz++)
+                {
+                    if (!d.ByColumn.TryGetValue(ColumnKey(cx + dx, cz + dz), out List<int> column)) continue;
+                    foreach (int i in column)
+                    {
+                        Vector3 p = Pos(d.Spots[i]);
+                        if (Mathf.Abs(p.y - near.y) > 8f) continue;
+                        foreach (int j in d.Links[i])
+                        {
+                            Vector3 q = Pos(d.Spots[j]);
+                            bool isLadder = d.LadderLink.ContainsKey(PairKey(i, j));
+                            bool isDrop = !isLadder && p.y - q.y > MaxRise;
+                            if (!isLadder && !isDrop && j < i) continue; // two-way links once
+                            a.Add(p);
+                            b.Add(isDrop || isLadder ? q : Vector3.Lerp(p, q, 0.9f));
+                            col.Add(isLadder ? ladder : isDrop ? drop : Mathf.Abs(q.y - p.y) > 0.2f ? stairs : level);
+                        }
+                    }
+                }
+        }
+
+        /// <summary>The ladders found (bottom, top), for 0.47.0.</summary>
+        public IList<KeyValuePair<Vector3, Vector3>> Ladders => m_ready != null ? m_ready.Ladders : (IList<KeyValuePair<Vector3, Vector3>>)Array.Empty<KeyValuePair<Vector3, Vector3>>();
+    }
+}

@@ -34,6 +34,7 @@ namespace Villagers
                 new CombatLayer(v),
                 new HelpLayer(v),     // phase 6: helping a knocked-out friend up
                 new TombLayer(v),     // 0.32.0: getting their things back from their tombstone
+                new TestWalkLayer(v), // 0.49.0: villager_goto
                 new OrdersLayer(v),
                 new NeedsLayer(v),
                 new RoutineLayer(v),

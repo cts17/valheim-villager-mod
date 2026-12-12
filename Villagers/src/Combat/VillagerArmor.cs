@@ -117,7 +117,7 @@ namespace Villagers
             float armor = 0f;
             if (VillagerConfig.ArmorWorks.Value)
             {
-                armor = BodyArmor(v.m_humanoid);
+                armor = BodyArmor(v.m_humanoid) * Mathf.Max(0f, VillagerConfig.ArmorScale.Value); // 0.53.0
                 if (armor > 0f)
                 {
                     hit.ApplyArmor(armor);

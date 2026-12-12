@@ -41,6 +41,7 @@ namespace Villagers
             Travel.Register(); // 0.15.0: followers come through portals and dungeon doors
             FollowerCatchUp.Register(); // 0.30.0: a follower left behind comes to you
             TraderConfig.Register(); // 0.18.0: the server's trader file
+            KnownRecipes.Register(); // 0.40.0: recipe lists by message, not on the player object
             HiringConfig.Register(); // 0.23.0: the server's hiring file
             Errands.Register();      // 0.24.0: kill counts for errands
             ZRoutedRpc.instance.Register<long, long, long, long>(CombatDriver.TauntRpc, CombatDriver.RPC_Taunt); // 0.17.0

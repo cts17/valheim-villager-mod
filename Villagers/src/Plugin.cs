@@ -14,7 +14,7 @@ namespace Villagers
     {
         public const string PluginGUID = "villagers.valheim";
         public const string PluginName = "Villagers";
-        public const string PluginVersion = "0.39.0";
+        public const string PluginVersion = "0.60.0";
 
         internal static Plugin Instance;
         internal static BepInEx.Logging.ManualLogSource Log;
@@ -33,6 +33,10 @@ namespace Villagers
             CommandManager.Instance.AddConsoleCommand(new DebugVillagersCommand());
             CommandManager.Instance.AddConsoleCommand(new RoutesCommand());   // phase 10
             CommandManager.Instance.AddConsoleCommand(new LevelVillagerCommand()); // 0.20.0
+            CommandManager.Instance.AddConsoleCommand(new JobsCommand());          // 0.41.0
+            CommandManager.Instance.AddConsoleCommand(new GotoCommand());          // 0.49.0
+            CommandManager.Instance.AddConsoleCommand(new PathCommand());          // 0.49.0
+            CommandManager.Instance.AddConsoleCommand(new MapCommand());           // 0.49.0
 
             _harmony = new Harmony(PluginGUID);
             _harmony.PatchAll(typeof(Plugin).Assembly);
@@ -58,6 +62,8 @@ namespace Villagers
             catch (Exception e) { Log.LogError($"Could not create the villager pack: {e}"); }
             try { RoleSign.RegisterPiece(); }
             catch (Exception e) { Log.LogError($"Could not create the building sign: {e}"); }
+            try { QuestBoard.RegisterPiece(); } // 0.60.0
+            catch (Exception e) { Log.LogError($"Could not create the quest board: {e}"); }
             try { Respawner.RegisterSpiritPrefab(); }
             catch (Exception e) { Log.LogError($"Could not create the respawn marker: {e}"); }
         }
@@ -73,6 +79,9 @@ namespace Villagers
                 HiringConfig.ServerTick(); // 0.23.0: the same for the hiring file
             }
             Ownership.ClientTick();
+            SettlementMap.TickAll(); // 0.46.0: settlement maps are built a little each frame
+            UiKit.LayerTick(); // 0.50.0
+            WindowCache.Tick(); // 0.51.0
             KnownRecipes.Tick(); // 0.28.0
 
             Player p = Player.m_localPlayer;
@@ -83,6 +92,7 @@ namespace Villagers
             TraderConfig.Tick(); // 0.18.0: asks the server for its trader file
             HiringConfig.Tick(); // 0.23.0: and for its hiring file
             Patrol.DrawTick();
+            MoveTests.Tick(p); // 0.49.0: villager_path and villager_map
             Roster.Tick(p); // 0.21.0: the villager list and its map pins
             GearView.Tick(p); // 0.31.0: what a villager wears and their quick slots, beside their pack
             if (!ChatOrConsole() && !SettlementPanel.IsOpen && !VillagerPanel.IsOpen && !CompanionWheel.IsOpen && !TradeWindow.IsOpen && !Menu.IsVisible()
@@ -101,6 +111,8 @@ namespace Villagers
             // Phase 9: the companion wheel (hold the key, let go over a slice).
             CompanionWheel.KeyTick(p, OtherWindowOpen());
             if (IsTyping()) return;
+            Pointing.KeyTick(p, OtherWindowOpen() || CompanionWheel.IsOpen); // 0.52.0
+            Mimic.Tick(p); // 0.55.0
 
             // Phase 6: fighting role, patrol route, guard shift. Shift+L first: it also counts as L on some setups.
             if (VillagerConfig.RoleKey.Value.IsDown())

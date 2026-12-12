@@ -13,6 +13,16 @@ namespace Villagers
         {
             Step("chests", ChestUtil.ResetWorld);
             Step("work log", WorkLog.ResetWorld); // 0.33.0
+            Step("job reports", JobReport.ResetWorld); // 0.41.0
+            Step("settlement maps", SettlementMap.ResetWorld); // 0.46.0
+            Step("movement overlay", MoveTests.ResetWorld); // 0.49.0
+            Step("window prebuild", WindowCache.Reset); // 0.51.0
+            Step("pointing", Pointing.ResetWorld); // 0.52.0
+            Step("doors", Doors.ResetWorld);       // 0.53.0
+            Step("lava", Lava.ResetWorld);         // 0.53.0
+            Step("mimic", Mimic.ResetWorld);       // 0.55.0
+            Step("junk list", VillagerJob.ResetLimits); // 0.43.0
+            Step("idle speech", VillagerJob.ResetIdle); // 0.44.0
             Step("scans", Scan.ResetWorld);
             Step("ownership", Ownership.ResetWorld);
             Step("respawner", Respawner.ResetWorld);
@@ -46,6 +56,9 @@ namespace Villagers
             Step("villager list", Roster.ResetWorld);
             Step("animal keeper", KeeperJob.ResetWorld);
             Step("brewer", BrewerJob.ResetWorld);
+            Step("needs", Needs.ResetWorld); // 0.58.0
+            Step("traits", Traits.ResetWorld); // 0.59.0
+            Step("quest boards", QuestBoard.ResetWorld); // 0.60.0
             Step("game rules", GameRules.ResetWorld);
             Step("log", VLog.ResetWorld);
         }

@@ -91,7 +91,7 @@ namespace Villagers
             long uid = v.Zdo.GetLong(K_Uid, 0L);
             TombStone best = null;
             float bestD = radius;
-            foreach (TombStone t in Object.FindObjectsOfType<TombStone>())
+            foreach (TombStone t in Object.FindObjectsByType<TombStone>(FindObjectsSortMode.None)) // 0.40.0: the newer Unity call
             {
                 if (t == null) continue;
                 ZNetView nv = t.GetComponent<ZNetView>();

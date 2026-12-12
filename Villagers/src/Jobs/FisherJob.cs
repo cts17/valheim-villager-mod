@@ -66,9 +66,11 @@ namespace Villagers
                 return;
             }
 
-            if (!V.EquipTool(it => ItemUtil.PrefabName(it) == "FishingRod" ? 1f : 0f))
+            ToolState rod = EnsureTool(dt, it => ItemUtil.PrefabName(it) == "FishingRod" ? 1f : 0f, "a fishing rod"); // 0.42.0
+            if (rod == ToolState.Fetching) return;
+            if (rod == ToolState.None)
             {
-                Idle("needs a fishing rod in their pack", dt);
+                Idle("needs a fishing rod in their pack or a settlement chest", dt);
                 return;
             }
 
@@ -76,6 +78,12 @@ namespace Villagers
             if (c == null || c.BaitShared.Length == 0)
             {
                 Idle("the fish table has nothing for this water", dt);
+                return;
+            }
+            if (AtLimit(c.Fish)) // 0.43.0
+            {
+                if (HandleStore(dt, IsFish, true)) return;
+                Idle($"the chests hold {LimitText(c.Fish)} or more (stock limit)", dt);
                 return;
             }
             if (V.Pack.CountItems(c.BaitShared) <= 0)

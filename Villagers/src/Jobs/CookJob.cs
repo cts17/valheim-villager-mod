@@ -9,6 +9,9 @@ namespace Villagers
     /// puts raw food from the chests on free spots, keeps ovens fuelled, and stores what comes off.
     /// Phase 5: between stations it makes meals at the cauldron (in the Tavern if there is one) with the game's recipes,
     /// keeping the Tavern sign's "meals to keep" list (or the config's) stocked, and stores them in the Tavern.
+    /// 0.42.0: every kind of station: the cooking station, iron cooking station, stone oven and any other station that
+    /// cooks (fuel, raw food, taking food off), and the cauldron and food preparation table for every food the owner knows,
+    /// including the dough and uncooked pies the oven bakes.
     /// </summary>
     internal class CookJob : VillagerJob
     {
@@ -55,8 +58,8 @@ namespace Villagers
                 if (HandleRequests(dt, RequestKind.Food, 3)) return; // 0.29.0
                 if (HandleStore(dt, IsOutput, true)) return;
                 if (CraftTick(dt, PlanMeal)) return;
-                Idle(m_hadStation ? "waiting for food to cook"
-                    : m_tavernOnly ? "needs a cooking station in the Tavern" : "needs a cooking station here", dt);
+                Idle(!m_hadStation ? (m_tavernOnly ? "needs a cooking station in the Tavern" : "needs a cooking station here")
+                    : m_why.Length > 0 ? m_why + (m_mealWhy.Length > 0 ? "; " + m_mealWhy : "") : "waiting for food to cook", dt); // 0.41.0
                 return;
             }
 
@@ -130,6 +133,7 @@ namespace Villagers
 
         private bool m_hadStation;
         private bool m_tavernOnly;
+        private string m_why = "", m_mealWhy = ""; // 0.41.0: why the last plans found nothing
 
         protected override bool Busy => m_task != null || Crafting || OnRequest;
         protected override string BusyWith => m_task != null && m_task.Station ? m_task.Station.name : "a cooking station";
@@ -153,31 +157,99 @@ namespace Villagers
             return tavern != null ? tavern.ListOrDefault() : VillagerConfig.DefaultMeals;
         }
 
+        private class Want { public string Prefab; public int Target; public int Now; public bool Prep; public string For; }
+
+        /// <summary>
+        /// What to make at the cook's crafting stations (the cauldron and the food preparation table), most needed first:
+        /// 1. the meals to keep (the Tavern sign's list, else CauldronMeals);
+        /// 2. 0.42.0: what the ovens and other cooking stations here turn into food (bread dough, uncooked pies...), kept to
+        ///    the cooked food's amount on that list, else CookPrepTarget; these stay in the pack and go into the oven;
+        /// 3. 0.42.0: every other food the owner knows how to make at those stations, CookOtherFoods of each.
+        /// </summary>
         private CraftPlan PlanMeal()
         {
             if (!VillagerConfig.CookUsesCauldron.Value || !V.PackReady) return null;
-            Settlement s = Settlement.For(V.Center, V.Radius);
+            Settlement s = Here;
             Dictionary<string, int> keep = MealsToKeep(s);
-            if (keep.Count == 0) return null;
+            m_mealWhy = "";
             Dictionary<string, int> stock = s.Stock();
             Dictionary<string, int> have = CraftUtil.Available(s, V.Pack);
+            int Stock(string prefab) { stock.TryGetValue(prefab, out int x); return x; }
+            string L(string n) => Localization.instance.Localize(n);
+            var wants = new List<Want>();
+            var seen = new HashSet<string>();
 
-            // The meal furthest below what to keep goes first.
-            foreach (var kv in keep.OrderBy(x => { stock.TryGetValue(x.Key, out int have0); return (float)have0 / Mathf.Max(1, x.Value); }))
+            foreach (var kv in keep)
+                if (seen.Add(kv.Key)) wants.Add(new Want { Prefab = kv.Key, Target = kv.Value, Now = Stock(kv.Key), For = "kept" });
+
+            if (VillagerConfig.CookPrepTarget.Value > 0)
             {
-                stock.TryGetValue(kv.Key, out int n);
-                if (n >= kv.Value) continue;
-                Recipe r = CraftUtil.RecipeFor(kv.Key);
-                if (r == null || !CraftUtil.Affordable(r, have)) continue;
+                foreach (CookingStation cs in s.PiecesWith<CookingStation>())
+                {
+                    if (!cs || !InCookArea(s, cs)) continue;
+                    foreach (CookingStation.ItemConversion conv in cs.m_conversion)
+                    {
+                        if (!conv.m_from || !conv.m_to) continue;
+                        string from = conv.m_from.gameObject.name, to = conv.m_to.gameObject.name;
+                        if (seen.Contains(from)) continue;
+                        Recipe r = CraftUtil.RecipeFor(from);
+                        if (r == null) continue; // raw meat and fish come from hunters and fishers
+                        int target = keep.TryGetValue(to, out int k) ? k : VillagerConfig.CookPrepTarget.Value;
+                        int now = Stock(to) + Stock(from) + V.Pack.CountItems(conv.m_from.m_itemData.m_shared.m_name);
+                        seen.Add(from);
+                        wants.Add(new Want { Prefab = from, Target = target, Now = now, Prep = true, For = $"for the {L(cs.m_name)}" });
+                    }
+                }
+            }
+
+            if (VillagerConfig.CookOtherFoods.Value > 0)
+            {
+                foreach (string station in VillagerConfig.CookStationSet)
+                    foreach (Recipe r in CraftUtil.RecipesAtStation(station))
+                    {
+                        string prefab = CraftUtil.Prefab(r.m_item);
+                        if (seen.Contains(prefab) || prefab.StartsWith("Feast")) continue;
+                        ItemDrop.ItemData.SharedData sh = r.m_item.m_itemData.m_shared;
+                        if (sh.m_food <= 0f && sh.m_foodStamina <= 0f && sh.m_foodEitr <= 0f) continue; // mead bases and the like
+                        seen.Add(prefab);
+                        wants.Add(new Want { Prefab = prefab, Target = VillagerConfig.CookOtherFoods.Value, Now = Stock(prefab), For = "other food" });
+                    }
+            }
+
+            // The one furthest below its amount goes first.
+            foreach (Want w in wants.Where(x => x.Now < x.Target).OrderBy(x => (float)x.Now / Mathf.Max(1, x.Target)))
+            {
+                Recipe r = CraftUtil.RecipeFor(w.Prefab);
+                if (r == null) continue;
+                if (w.For != "kept" && !KnownRecipes.Knows(V.OwnerId, r)) continue; // 0.42.0: only what the owner has learned
+                if (!CraftUtil.Affordable(r, have))
+                {
+                    if (m_mealWhy.Length == 0 && w.For != "other food") m_mealWhy = $"{CraftUtil.Name(r)} ({w.Now} of {w.Target}) is short of {CraftUtil.ShortText(r, have)}";
+                    continue;
+                }
                 CraftingStation st = CraftUtil.StationFor(s, r, V.transform.position, RoleSign.Role.Tavern);
-                if (st == null || !Free(st)) continue;
+                if (st == null || !Free(st))
+                {
+                    if (m_mealWhy.Length == 0) m_mealWhy = st == null ? $"{CraftUtil.Name(r)} needs {CraftUtil.StationText(r)}" : $"{CraftUtil.Name(r)}: the station is in use";
+                    continue;
+                }
+                bool prep = w.Prep;
                 return new CraftPlan
                 {
-                    Recipe = r, Station = st, Why = $"{n} of {kv.Value} {kv.Key} kept",
-                    Done = it => m_outputs.Add(ItemUtil.PrefabName(it))
+                    Recipe = r, Station = st, Why = $"{w.Now} of {w.Target} {w.Prefab} ({w.For})",
+                    // Oven and station inputs stay in the pack for the station; finished food goes to the Tavern.
+                    Done = it => { if (!prep) m_outputs.Add(ItemUtil.PrefabName(it)); }
                 };
             }
             return null;
+        }
+
+        /// <summary>With a Tavern sign, the cook only uses stations inside the Tavern.</summary>
+        private static bool InCookArea(Settlement s, Component c)
+        {
+            if (!s.HasRole(RoleSign.Role.Tavern)) return true;
+            RoleSign b = s.BuildingAt(c.transform.position);
+            return b != null && b.CurrentRole == RoleSign.Role.Tavern;
         }
 
         private Task Plan()
@@ -190,6 +262,7 @@ namespace Villagers
             }
             // Phase 3: once the settlement has a Tavern sign, cooks only use stations inside the Tavern.
             Settlement here = Settlement.For(V.Center, V.Radius);
+            stations.RemoveAll(s => here.IsWarded(s)); // 0.42.0: another player's ward
             m_tavernOnly = here.HasRole(RoleSign.Role.Tavern);
             if (m_tavernOnly)
                 stations.RemoveAll(s => { RoleSign b = here.BuildingAt(s.transform.position); return b == null || b.CurrentRole != RoleSign.Role.Tavern; });
@@ -209,6 +282,12 @@ namespace Villagers
 
             var ordered = stations.OrderBy(x => Vector3.Distance(V.transform.position, x.transform.position)).ToList();
 
+            var why = new List<string>(); // 0.41.0
+            var limited = new List<string>(); // 0.43.0
+            var reserved = new List<string>();
+            bool cooking = false;
+            string L(string n) => Localization.instance.Localize(n);
+
             // Taking finished food off comes first, so nothing burns.
             foreach (CookingStation s in ordered)
                 if (s.HaveDoneItem()) return new Task { Station = s, Kind = Kind.TakeOff };
@@ -222,20 +301,34 @@ namespace Villagers
                     string fuelName = s.m_fuelItem.m_itemData.m_shared.m_name;
                     if (fuel < s.m_maxFuel * 0.5f && need >= 1 && Available(fuelName) > 0)
                         return new Task { Station = s, Kind = Kind.AddFuel, SharedName = fuelName, Amount = need };
-                    if (fuel <= 0f) continue; // an oven with no fuel can't take food
+                    if (fuel <= 0f) { why.Add($"no {L(fuelName)} in the chests for the {L(s.m_name)}"); continue; } // an oven with no fuel can't take food
                 }
-                if (s.m_requireFire && !s.IsFireLit()) continue;
+                if (s.m_requireFire && !s.IsFireLit()) { why.Add($"no lit fire under the {L(s.m_name)}"); continue; }
 
                 int free = FreeSlots(s);
-                if (free <= 0) continue;
+                if (free <= 0) { cooking = true; continue; }
+                var raws = new List<string>();
                 foreach (CookingStation.ItemConversion conv in s.m_conversion)
                 {
                     if (!conv.m_from) continue;
                     string raw = conv.m_from.m_itemData.m_shared.m_name;
-                    if (Available(raw) > 0)
-                        return new Task { Station = s, Kind = Kind.AddRaw, Prefab = conv.m_from.gameObject.name, SharedName = raw, Amount = free };
+                    // 0.43.0: enough of the cooked food kept, or only the reserve of raw left (bread dough and pies the cook
+                    // made itself, in its pack, have no reserve)
+                    int cooked = conv.m_to ? Stocked(conv.m_to.gameObject.name) : 0;
+                    int limit = VillagerConfig.CookCookedLimit.Value;
+                    if (limit > 0 && cooked >= limit) { limited.Add(conv.m_to ? L(conv.m_to.m_itemData.m_shared.m_name) : L(raw)); continue; }
+                    int inPack = V.Pack.CountItems(raw);
+                    int spare = inPack + Mathf.Max(0, Available(raw) - inPack - VillagerConfig.CookRawReserve.Value);
+                    if (spare > 0)
+                        return new Task { Station = s, Kind = Kind.AddRaw, Prefab = conv.m_from.gameObject.name, SharedName = raw, Amount = Mathf.Min(free, spare) };
+                    if (Available(raw) > 0) { reserved.Add(L(raw)); continue; }
+                    if (raws.Count < 3) raws.Add(L(raw));
                 }
+                if (raws.Count > 0) why.Add($"nothing raw for the {L(s.m_name)} in the chests ({string.Join(", ", raws)}{(s.m_conversion.Count > 3 ? "..." : "")})");
             }
+            if (limited.Count > 0) why.Insert(0, $"the chests hold {VillagerConfig.CookCookedLimit.Value} or more {string.Join(", ", limited.Distinct().Take(3))} (cooked food limit)");
+            if (reserved.Count > 0) why.Insert(0, $"only the reserve of {VillagerConfig.CookRawReserve.Value} raw {string.Join(", ", reserved.Distinct().Take(3))} is left");
+            m_why = cooking ? "food is cooking" : why.Count > 0 ? why[0] + (why.Count > 1 ? $" (and {why.Count - 1} more)" : "") : "";
             return null;
         }
 

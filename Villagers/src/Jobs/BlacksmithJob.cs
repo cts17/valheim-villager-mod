@@ -63,8 +63,9 @@ namespace Villagers
             if (Repairs(dt)) return;
             if (HandleRequests(dt, RequestKind.Gear, 1)) return; // 0.29.0: a tool or armor that's already in a chest
             if (CraftTick(dt, PlanSmith)) return;
-            Idle(Settlement.For(V.Center, V.Radius).PiecesWith<CraftingStation>().Count == 0
-                ? "needs a forge or workbench here" : "no orders and nobody needs gear", dt);
+            Idle((Settlement.For(V.Center, V.Radius).PiecesWith<CraftingStation>().Count == 0
+                ? "needs a forge or workbench here" : SmithWhy.Length > 0 ? SmithWhy : "no orders and nobody needs gear")
+                + (StokeWhy != "everything is fed" && !StokeWhy.StartsWith("no smelter") ? "; smelters: " + StokeWhy : ""), dt); // 0.41.0
         }
 
         protected override bool Busy => base.Busy || Crafting || m_deliverTo != null || m_visit != null || m_fitTo != null || OnRequest;
@@ -119,8 +120,12 @@ namespace Villagers
             if (!V.PackReady) return null;
             Settlement s = Settlement.For(V.Center, V.Radius);
             Dictionary<string, int> have = CraftUtil.Available(s, V.Pack);
+            SmithWhy = "";
             return PlanOrder(s, have) ?? PlanRequested(s, have) ?? PlanGear(s, have) ?? PlanUpgrade(s, have);
         }
+
+        /// <summary>0.41.0: why the first unmet order can't be made, e.g. "order Bronze: Copper 4/2, Tin 0/1".</summary>
+        private string SmithWhy = "";
 
         private CraftPlan PlanOrder(Settlement s, Dictionary<string, int> have)
         {
@@ -137,9 +142,17 @@ namespace Villagers
                         VLog.Once("order-" + kv.Key, $"Blacksmith order '{kv.Key}': the game has no recipe that makes it at a station");
                         continue;
                     }
-                    if (!CraftUtil.Affordable(r, have)) continue;
+                    if (!CraftUtil.Affordable(r, have))
+                    {
+                        if (SmithWhy.Length == 0) SmithWhy = $"order {CraftUtil.Name(r)} ({n} of {kv.Value} kept) is short of {CraftUtil.ShortText(r, have)}";
+                        continue;
+                    }
                     CraftingStation st = CraftUtil.StationFor(s, r, V.transform.position, s_where);
-                    if (st == null || !Free(st)) continue;
+                    if (st == null || !Free(st))
+                    {
+                        if (SmithWhy.Length == 0) SmithWhy = st == null ? $"order {CraftUtil.Name(r)} needs {CraftUtil.StationText(r)}" : $"order {CraftUtil.Name(r)}: the station is in use";
+                        continue;
+                    }
                     return new CraftPlan
                     {
                         Recipe = r, Station = st, Why = $"order: {n} of {kv.Value} {kv.Key}",

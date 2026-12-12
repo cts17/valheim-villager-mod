@@ -29,9 +29,39 @@ namespace Villagers
 
         private bool IsOutput(ItemDrop.ItemData it) => m_outputs.Contains(ItemUtil.PrefabName(it));
 
+        // 0.53.0: what we're carrying to a station isn't stored back first (coal fetched for a smelter is also a kiln's output).
+        private bool IsOutputToStore(ItemDrop.ItemData it) =>
+            IsOutput(it) && (m_task == null || it.m_shared.m_name != m_task.SharedName);
+
+        /// <summary>
+        /// 0.53.0: a kiln (every conversion makes Coal) is only fed the wood named in StokerKilnWood, so fine wood and
+        /// core wood stay in the chests for building. Smelters and furnaces take everything they accept, as before.
+        /// </summary>
+        private static bool Allowed(Smelter s, Smelter.ItemConversion conv)
+        {
+            if (!IsKiln(s)) return true;
+            string list = VillagerConfig.StokerKilnWood.Value ?? "";
+            string name = conv.m_from.gameObject.name;
+            foreach (string part in list.Split(','))
+                if (part.Trim().Length > 0 && string.Equals(part.Trim(), name, System.StringComparison.OrdinalIgnoreCase)) return true;
+            return false;
+        }
+
+        private static bool IsKiln(Smelter s)
+        {
+            bool any = false;
+            foreach (Smelter.ItemConversion conv in s.m_conversion)
+            {
+                if (!conv.m_to || !conv.m_from) continue;
+                if (conv.m_to.gameObject.name != "Coal") return false;
+                any = true;
+            }
+            return any;
+        }
+
         public override void Tick(float dt)
         {
-            if (HandleStore(dt, IsOutput, false)) return;
+            if (HandleStore(dt, IsOutputToStore, false)) return;
             if (HandlePickup(dt, n => m_outputs.Contains(n))) return;
 
             if (m_task == null || !m_task.Station)
@@ -57,7 +87,15 @@ namespace Villagers
         }
 
         /// <summary>Every smelter is fed. The Blacksmith (phase 5) does its smithing here.</summary>
-        protected virtual void NothingToStoke(float dt) => Idle("everything is fed", dt);
+        protected virtual void NothingToStoke(float dt) => Idle(StokeWhy, dt);
+
+        /// <summary>
+        /// 0.41.0: why the last plan found nothing to carry, with names: "no Copper ore or Tin ore in the chests for the smelter",
+        /// "no Coal in the chests for the smelter", or "everything is fed". One reason at a time, the nearest station's first.
+        /// </summary>
+        protected string StokeWhy { get; private set; } = "everything is fed";
+
+        private static string L(string shared) => Localization.instance.Localize(shared);
 
         private void Fetch(float dt)
         {
@@ -135,12 +173,17 @@ namespace Villagers
 
             // 0.25.0: once the settlement has a Smelter sign, only the smelters inside a Smelter building.
             Settlement here = Settlement.For(V.Center, V.Radius);
+            smelters.RemoveAll(s => here.IsWarded(s)); // 0.42.0: another player's ward
+            fires.RemoveAll(f => Wards.Blocks(f.transform.position, here.Owner));
             if (here.HasRole(RoleSign.Role.Smelter))
                 smelters.RemoveAll(s => { RoleSign b = here.BuildingAt(s.transform.position); return b == null || b.CurrentRole != RoleSign.Role.Smelter; });
 
             foreach (Smelter s in smelters)
                 foreach (Smelter.ItemConversion conv in s.m_conversion)
                     if (conv.m_to) m_outputs.Add(conv.m_to.gameObject.name);
+
+            var why = new List<string>(); // 0.41.0
+            if (smelters.Count == 0) why.Add(here.HasRole(RoleSign.Role.Smelter) ? "no smelter or kiln inside a Smelter building" : "no smelter or kiln here");
 
             foreach (Smelter s in smelters.OrderBy(x => Vector3.Distance(V.transform.position, x.transform.position)))
             {
@@ -149,19 +192,26 @@ namespace Villagers
                 {
                     int need = Mathf.FloorToInt(s.m_maxFuel - s.GetFuel());
                     string name = s.m_fuelItem.m_itemData.m_shared.m_name;
-                    if (need >= Mathf.Max(1, s.m_maxFuel / 2) && Available(name) > 0)
-                        return new Task { Station = s, Prefab = s.m_fuelItem.gameObject.name, SharedName = name, Amount = need };
+                    if (need >= Mathf.Max(1, s.m_maxFuel / 2))
+                    {
+                        if (Available(name) > 0)
+                            return new Task { Station = s, Prefab = s.m_fuelItem.gameObject.name, SharedName = name, Amount = need };
+                        why.Add($"no {L(name)} in the chests for the {L(s.m_name)} ({s.GetFuel():0} of {s.m_maxFuel} in it)");
+                    }
                 }
                 int oreRoom = s.m_maxOre - s.GetQueueSize();
                 if (oreRoom >= Mathf.Max(1, s.m_maxOre / 2))
                 {
+                    var inputs = new List<string>();
                     foreach (Smelter.ItemConversion conv in s.m_conversion)
                     {
-                        if (!conv.m_from) continue;
+                        if (!conv.m_from || !Allowed(s, conv)) continue; // 0.53.0
                         string name = conv.m_from.m_itemData.m_shared.m_name;
                         if (Available(name) > 0)
                             return new Task { Station = s, Prefab = conv.m_from.gameObject.name, SharedName = name, Amount = oreRoom, IsOre = true };
+                        if (inputs.Count < 4) inputs.Add(L(name));
                     }
+                    if (inputs.Count > 0) why.Add($"no {string.Join(" or ", inputs)} in the chests for the {L(s.m_name)}");
                 }
             }
 
@@ -173,10 +223,15 @@ namespace Villagers
                     float fuel = f.m_nview.GetZDO().GetFloat(ZDOVars.s_fuel, 0f);
                     int need = Mathf.FloorToInt(f.m_maxFuel - fuel);
                     string name = f.m_fuelItem.m_itemData.m_shared.m_name;
-                    if (fuel < f.m_maxFuel * 0.5f && need >= 1 && Available(name) > 0)
-                        return new Task { Station = f, Prefab = f.m_fuelItem.gameObject.name, SharedName = name, Amount = need };
+                    if (fuel < f.m_maxFuel * 0.5f && need >= 1)
+                    {
+                        if (Available(name) > 0)
+                            return new Task { Station = f, Prefab = f.m_fuelItem.gameObject.name, SharedName = name, Amount = need };
+                        why.Add($"no {L(name)} in the chests for the {L(f.m_name)}");
+                    }
                 }
             }
+            StokeWhy = why.Count > 0 ? why[0] + (why.Count > 1 ? $" (and {why.Count - 1} more)" : "") : "everything is fed";
             return null;
         }
     }

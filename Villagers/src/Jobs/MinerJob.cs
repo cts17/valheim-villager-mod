@@ -36,38 +36,42 @@ namespace Villagers
 
             bool found = KeepOrFindTarget(StillThere, () =>
             {
+                m_limitSkipped = "";
                 if (m_mines.Count > 0)
                 {
-                    var m5 = NearestInMarkers<MineRock5>(m_mines, r => r.m_nview && r.m_nview.IsValid() && NameMatches(r));
+                    var m5 = NearestInMarkers<MineRock5>(m_mines, r => r.m_nview && r.m_nview.IsValid() && NameMatches(r) && UnderLimit(r));
                     if (m5 != null) return m5;
-                    var m1 = NearestInMarkers<MineRock>(m_mines, x => x.m_nview && x.m_nview.IsValid() && NameMatches(x));
+                    var m1 = NearestInMarkers<MineRock>(m_mines, x => x.m_nview && x.m_nview.IsValid() && NameMatches(x) && UnderLimit(x));
                     if (m1 != null) return m1;
                     return NearestInMarkers<Destructible>(m_mines, d => d.m_nview && d.m_nview.IsValid()
-                        && d.m_destructibleType != DestructibleType.Tree && d.GetComponent<Piece>() == null && NameMatches(d));
+                        && d.m_destructibleType != DestructibleType.Tree && d.GetComponent<Piece>() == null && NameMatches(d) && UnderLimit(d));
                 }
-                var r5 = Nearest<MineRock5>(r => r.m_nview && r.m_nview.IsValid() && NameMatches(r));
+                var r5 = Nearest<MineRock5>(r => r.m_nview && r.m_nview.IsValid() && NameMatches(r) && UnderLimit(r));
                 if (r5 != null) return r5;
-                var r = Nearest<MineRock>(x => x.m_nview && x.m_nview.IsValid() && NameMatches(x));
+                var r = Nearest<MineRock>(x => x.m_nview && x.m_nview.IsValid() && NameMatches(x) && UnderLimit(x));
                 if (r != null) return r;
                 return Nearest<Destructible>(d => d.m_nview && d.m_nview.IsValid()
-                    && d.m_destructibleType != DestructibleType.Tree && d.GetComponent<Piece>() == null && NameMatches(d));
+                    && d.m_destructibleType != DestructibleType.Tree && d.GetComponent<Piece>() == null && NameMatches(d) && UnderLimit(d));
             });
             if (!found)
             {
                 if (Waiting) return;
                 if (HandleStore(dt, IsMined, true)) return;
-                Idle(m_mines.Count > 0 ? "nothing left to mine inside the mining markers" : "nothing left to mine", dt);
+                Idle(NothingLeft(m_mines.Count > 0 ? "nothing left to mine inside the mining markers" : "nothing left to mine"), dt); // 0.43.0
                 return;
             }
 
             int tier = ToolTier(m_target);
-            bool hasPick = V.EquipTool(it => it.m_shared.m_damages.m_pickaxe > 0f && it.m_shared.m_toolTier >= tier
-                ? it.m_shared.m_damages.m_pickaxe + it.m_shared.m_toolTier : 0f);
-            if (!hasPick)
+            ToolState pick = EnsureTool(dt, it => it.m_shared.m_damages.m_pickaxe > 0f && it.m_shared.m_toolTier >= tier
+                ? it.m_shared.m_damages.m_pickaxe + it.m_shared.m_toolTier : 0f, "a pickaxe"); // 0.42.0: from a chest if need be
+            if (pick == ToolState.Fetching) return;
+            if (pick == ToolState.None)
             {
                 Ignore(m_target, 60f);
+                string what = Clean(m_target.name);
                 m_target = null;
-                Idle(tier > 0 ? "needs a better pickaxe" : "needs a pickaxe in their pack", dt);
+                int best = BestToolTier(it => it.m_shared.m_damages.m_pickaxe > 0f);
+                Idle(best < 0 ? "needs a pickaxe in their pack or a settlement chest" : $"needs a pickaxe of tier {tier} or better for {what} (best in pack: tier {best}; none in the chests)", dt); // 0.41.0
                 return;
             }
             WorkOnTarget(dt, "mining");

@@ -98,6 +98,7 @@ namespace Villagers
                 }
                 if (!TakeSearch()) return;
                 m_nextLook = Time.time + 3f;
+                m_limitSkipped = "";
                 m_prey = FindPrey();
                 m_nothingLastLook = m_prey == null;
                 if (m_prey == null) { IdleOrStore(dt); return; }
@@ -155,7 +156,7 @@ namespace Villagers
         private void IdleOrStore(float dt)
         {
             if (HandleStore(dt, IsHunted, true)) return;
-            Idle(m_grounds.Count > 0 ? "no animals to hunt inside the hunting markers" : $"no animals to hunt within {VillagerConfig.HuntRange.Value:0} m", dt);
+            Idle(NothingLeft(m_grounds.Count > 0 ? "no animals to hunt inside the hunting markers" : $"no animals to hunt within {VillagerConfig.HuntRange.Value:0} m"), dt); // 0.43.0
         }
 
         private bool PreyOk(Character c)
@@ -176,9 +177,21 @@ namespace Villagers
                     && VillagerConfig.HuntTargetSet.Contains(Utils.GetPrefabName(c.gameObject))
                     && InGrounds(c.transform.position)
                     && !IsIgnored(c) && !Claims.TakenByOther(V, c)
-                    && c.GetComponent<Villager>() == null)
+                    && c.GetComponent<Villager>() == null
+                    && !PreyAtLimit(c)) // 0.43.0
                 .OrderBy(c => Vector3.Distance(c.transform.position, me))
                 .FirstOrDefault();
+        }
+
+        /// <summary>0.43.0: the chests already hold the stock limit of everything this animal drops.</summary>
+        private bool PreyAtLimit(Character c)
+        {
+            CharacterDrop cd = c.GetComponent<CharacterDrop>();
+            if (cd == null || cd.m_drops == null || cd.m_drops.Count == 0) return false;
+            foreach (CharacterDrop.Drop d in cd.m_drops)
+                if (d != null && d.m_prefab != null && !AtLimit(d.m_prefab.name)) return false;
+            m_limitSkipped = Clean(c.name);
+            return true;
         }
 
         private bool ClearShot(Character c)

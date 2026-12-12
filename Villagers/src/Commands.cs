@@ -42,7 +42,7 @@ namespace Villagers
             Settlement s = Settlement.For(v.Center, v.Radius);
             var roles = s.Signs.Where(x => x).GroupBy(x => x.CurrentRole).Select(g => $"{g.Count()} {g.Key}");
             return $"{s.Pieces.Count} pieces, {s.Chests().Count} usable chests of {s.AllChests.Count}, " +
-                   $"signs: {(s.HasSigns ? string.Join(", ", roles) + (s.HasWorkSigns ? "" : " (homes only, so every other chest counts)") : "none (every chest counts)")}, listed {s.Refreshes} times";
+                   $"signs: {(s.HasSigns ? string.Join(", ", roles) + (s.HasWorkSigns ? "" : " (homes only, so every other chest counts)") : "none (every chest counts)")}, listed {s.Refreshes} times; map: {s.Map.Text}";
         }
 
         public override void Run(string[] args)
@@ -50,7 +50,7 @@ namespace Villagers
             Player p = Player.m_localPlayer;
             if (p == null) return;
             var near = Villager.Instances.Where(v => v && v.IsValid && Vector3.Distance(v.transform.position, p.transform.position) < 15f).ToList();
-            string self = $"This PC runs villagers: {(Ownership.WillingHere ? "yes" : "no")} (RunVillagersOnThisPC).";
+            string self = $"This PC runs villagers: {(Ownership.WillingHere ? "yes" : "no")} (RunVillagersOnThisPC). Window layer: {UiKit.LayerText}. Windows: {UiKit.WindowText}.";
             global::Console.instance.Print(self);
             Plugin.Log.LogInfo("[villager_debug] " + self);
             if (near.Count == 0) { global::Console.instance.Print("No villagers within 15 m."); return; }
@@ -66,7 +66,7 @@ namespace Villagers
                     $"Food: {v.m_food.Describe()}, hungry: {v.m_food.IsHungry}. " +
                     $"Pack: {v.PackLabel}. " +
                     $"Brain: {v.m_brain.ActiveName} ({v.m_brain.Thinks} decisions{(v.m_brain.Far ? ", far from players: thinks every 2 s, game AI fights" : "")}). Mover: {v.m_mover.State}, stuck {v.m_mover.StuckEvents} times, " +
-                    $"teleported {v.m_mover.Teleports} times, doors held open {v.m_mover.OpenDoors}. " +
+                    $"teleported {v.m_mover.Teleports} times, ways that stopped on another floor {v.m_mover.ShortRoutes}, settlement-map ways {v.m_mover.MapRoutes}, ladders climbed {v.m_mover.LadderClimbs}, stopped at ledges {v.m_mover.LedgeStops}, safe drops {v.m_mover.SafeDrops}, doorways lined up {v.m_mover.DoorLineups}, doors held open {v.m_mover.OpenDoors}. " +
                     $"Village path searches: {PathBudget.Searches} made, {PathBudget.Hits} reused, {PathBudget.Waits} waited a frame. " +
                     $"Jobs: {v.m_scheduler.Describe()}. Idle: {(v.IdleSince < 0f ? "no" : $"{UnityEngine.Time.time - v.IdleSince:0} s")}. " +
                     $"Claim: {Claims.Describe(v)}. Area searches: {SearchBudget.Granted} made, {SearchBudget.Deferred} waited a frame; " +
