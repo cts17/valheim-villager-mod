@@ -30,7 +30,7 @@ namespace Villagers
     /// The creatures come from a built-in list per biome plus the hiring file's slay lines (and its trophy fetch lines);
     /// a creature or trophy this game doesn't have is skipped. Idea from Vikings for Hire's quest board; our own code.
     /// </summary>
-    public class QuestBoard : MonoBehaviour // hover and E come through the game sign (RoleSign.cs patches)
+    public class QuestBoard : MonoBehaviour, Hoverable, Interactable // 0.60.6: a notice board; on the old sign, hover and E came through RoleSign.cs's patches
     {
         public const string PrefabName = "VLG_QuestBoard";
         private const string K_Player = "vlg_qb_";   // on the player's custom data, + board id: the player's quests here
@@ -78,19 +78,103 @@ namespace Villagers
 
         public static void RegisterPiece()
         {
-            GameObject go = PrefabManager.Instance.CreateClonedPrefab(PrefabName, "sign");
+            // 0.60.6: a notice board, put together from a wood wall on two posts with a beam across the top and notes
+            // pinned to both faces. Without the wall in this game, the small sign it was before.
+            bool board = PrefabManager.Cache.GetPrefab<GameObject>("woodwall") != null;
+            GameObject go = PrefabManager.Instance.CreateClonedPrefab(PrefabName, board ? "woodwall" : "sign");
+            if (board)
+            {
+                try { BuildNoticeBoard(go); }
+                catch (Exception e) { Plugin.Log.LogWarning("Villagers: the notice board didn't build fully, it may look plain: " + e); }
+            }
             go.AddComponent<QuestBoard>();
             var config = new PieceConfig
             {
                 Name = "Quest board",
-                Description = "Put it up in a settlement: it gives each player hunts and trophies to bring in. " +
+                Description = "A notice board for a settlement: it gives each player hunts and trophies to bring in. " +
                               "Finishing one cheers up and teaches the settlement's workers.",
                 PieceTable = "Hammer",
                 Category = "Misc",
-                Requirements = new[] { new RequirementConfig { Item = "Wood", Amount = 4, Recover = true } }
+                CraftingStation = board ? CraftingStations.Workbench : null,
+                Requirements = new[] { new RequirementConfig { Item = "Wood", Amount = board ? 10 : 4, Recover = true } }
             };
             PieceManager.Instance.AddPiece(new CustomPiece(go, false, config));
             Plugin.Log.LogInfo("Quest board registered");
+        }
+
+        private static void BuildNoticeBoard(GameObject go)
+        {
+            Transform root = go.transform;
+            WearNTear wn = go.GetComponent<WearNTear>();
+            GameObject panel = wn != null && wn.m_new != null ? wn.m_new : go;
+            if (!PieceKit.MeshBounds(root, panel, out Bounds b)) throw new Exception("the wall has no meshes");
+
+            // Which way the wall runs (its wide side) and which way it faces.
+            bool alongX = b.size.x >= b.size.z;
+            Vector3 right = alongX ? Vector3.right : Vector3.forward;
+            Vector3 front = alongX ? Vector3.forward : Vector3.right;
+            float half = (alongX ? b.size.x : b.size.z) / 2f;
+            float thick = alongX ? b.size.z : b.size.x;
+            float tall = b.size.y;
+
+            // Lift the panel (with its worn and broken looks and its collider) off the ground, and drop its snap points.
+            const float lift = 0.55f;
+            float up = lift - b.min.y;
+            for (int i = root.childCount - 1; i >= 0; i--)
+            {
+                Transform c = root.GetChild(i);
+                if (c.CompareTag("snappoint")) { DestroyImmediate(c.gameObject); continue; }
+                c.localPosition += Vector3.up * up;
+            }
+            Vector3 mid = new Vector3(b.center.x, 0f, b.center.z);
+            float top = lift + tall;
+
+            // Two posts from the ground to above the panel, at its edges; a beam across the top.
+            for (int side = -1; side <= 1; side += 2)
+            {
+                Vector3 at = mid + right * (side * half);
+                PieceKit.FitBetween(PieceKit.Look("wood_pole2", root), at, at + Vector3.up * (top + 0.3f), true);
+            }
+            Vector3 beamAt = mid + Vector3.up * (top + 0.12f) + front * 0f;
+            PieceKit.FitBetween(PieceKit.Look("wood_beam", root), beamAt - right * (half + 0.35f), beamAt + right * (half + 0.35f), false);
+
+            // Notes pinned to both faces.
+            Material basis = PieceKit.FirstMaterial(panel);
+            Material[] paper =
+            {
+                PieceKit.Plain(basis, new Color(0.93f, 0.88f, 0.74f), "notice paper"),
+                PieceKit.Plain(basis, new Color(0.86f, 0.80f, 0.64f), "notice paper (old)"),
+                PieceKit.Plain(basis, new Color(0.96f, 0.93f, 0.84f), "notice paper (new)"),
+            };
+            Material pin = PieceKit.Plain(basis, new Color(0.45f, 0.10f, 0.07f), "notice pin");
+            var rng = new System.Random(1207);
+            for (int face = -1; face <= 1; face += 2)
+            {
+                Vector3 n = front * face; // out of this face
+                Quaternion facing = Quaternion.LookRotation(-n, Vector3.up); // a quad shows its face along -forward
+                Vector3 surface = mid + n * (thick / 2f + 0.015f);
+                for (int row = 0; row < 2; row++)
+                    for (int col = 0; col < 3; col++)
+                    {
+                        if (rng.NextDouble() < 0.15) continue; // a gap here and there
+                        float w = 0.34f + (float)rng.NextDouble() * 0.12f, h = 0.42f + (float)rng.NextDouble() * 0.14f;
+                        float x = (col - 1) * half * 0.62f + ((float)rng.NextDouble() - 0.5f) * 0.12f;
+                        float y = lift + tall * (row == 0 ? 0.70f : 0.32f) + ((float)rng.NextDouble() - 0.5f) * 0.1f;
+                        float tilt = ((float)rng.NextDouble() - 0.5f) * 12f;
+                        GameObject note = PieceKit.Shape(PrimitiveType.Quad, root, paper[rng.Next(paper.Length)], "note");
+                        note.transform.localPosition = surface + right * x + Vector3.up * y + n * (0.002f * (row * 3 + col));
+                        note.transform.localRotation = facing * Quaternion.Euler(0f, 0f, tilt);
+                        note.transform.localScale = new Vector3(w, h, 1f);
+                        GameObject p = PieceKit.Shape(PrimitiveType.Cube, root, pin, "pin");
+                        p.transform.localPosition = note.transform.localPosition + note.transform.localRotation * new Vector3(0f, h * 0.42f, 0f) + n * 0.015f;
+                        p.transform.localRotation = note.transform.localRotation;
+                        p.transform.localScale = Vector3.one * 0.035f;
+                    }
+            }
+
+            // It stands on its posts: never wear away for want of support, and nothing builds onto it.
+            if (wn != null) { wn.m_noSupportWear = false; wn.m_supports = false; }
+            Plugin.Log.LogInfo($"Villagers: notice board built from a {2f * half:0.0} x {tall:0.0} m wall");
         }
 
         internal static void ResetWorld() { QuestWindow.Close(); }
@@ -399,6 +483,7 @@ namespace Villagers
 
         public string GetHoverName() => "Quest board";
         public float GetHoverOffset() => 0f;
+        public bool UseItem(Humanoid user, ItemDrop.ItemData item) => false;
 
         internal static string RewardText()
         {

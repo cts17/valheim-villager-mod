@@ -3,7 +3,7 @@
 Hire wandering Vikings, take them adventuring with you, or settle them down to chop, mine, farm, cook, smith and
 trade in a village of your own.
 
-Version **0.60.5**, a test build. It works in single player and multiplayer, but much of it hasn't been played much
+Version **0.60.6**, a test build. It works in single player and multiplayer, but much of it hasn't been played much
 yet, so expect rough edges and please report them (see [Reporting problems](#reporting-problems)).
 
 ---
@@ -255,7 +255,8 @@ head for the trouble.
 
 ### The quest board
 
-A **Quest board** (Hammer → Misc) inside a settlement offers every player **their own quests**. Press **E** to read
+A **Quest board** (Hammer → Misc, 10 wood, near a workbench) is a notice board. Put up inside a settlement, it
+offers every player **their own quests**. Press **E** to read
 it: each quest is a note pinned to the board.
 
 - **Hunts:** kill a number of a creature. Kills count from the moment you take the quest.
