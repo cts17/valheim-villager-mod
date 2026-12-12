@@ -55,7 +55,8 @@ namespace Villagers
         // Version 2 jobs
         public static readonly TraderValue<bool> TraderPaysOwner = new TraderValue<bool>(c => c.PaysOwner); // 0.18.0: villagers.traders.yaml
         public static readonly TraderValue<int> MarketDefaultDemand = new TraderValue<int>(c => c.DefaultDemand); // 0.18.0: villagers.traders.yaml
-        public static readonly TraderValue<float> MarketRecoveryDays = new TraderValue<float>(c => c.RecoveryDays); // 0.18.0: villagers.traders.yaml
+        public static readonly TraderValue<float> MarketRecoveryDays = new TraderValue<float>(c => c.SellLimitDays); // 0.18.0: villagers.traders.yaml; 0.61.2: sellLimitDays
+        public static readonly TraderValue<int> MarketSellLimit = new TraderValue<int>(c => c.SellLimit); // 0.61.2
         public static ConfigEntry<int> FarmerSeedFetch;
         public static ConfigEntry<float> FieldRadius;
         public static ConfigEntry<float> FieldGateMaxSize; // 0.61.0

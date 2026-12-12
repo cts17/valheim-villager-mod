@@ -3,7 +3,7 @@
 Hire wandering Vikings, take them adventuring with you, or settle them down to chop, mine, farm, cook, smith and
 trade in a village of your own.
 
-Version **0.61.1**, a test build. It works in single player and multiplayer, but much of it hasn't been played much
+Version **0.61.2**, a test build. It works in single player and multiplayer, but much of it hasn't been played much
 yet, so expect rough edges and please report them (see [Reporting problems](#reporting-problems)).
 
 ---
@@ -296,8 +296,10 @@ default (`QuestCoins`).
 
 A Trader works from the Market. Each trader sells goods from one biome; their owner can change which in the shop
 window. Only goods you've found yourself are for sale, until that biome's boss is beaten. Traders also buy many
-things, and their prices drop as you sell. Sell **1**, **5** or **all** at a time, as often as you like; when an
-item is worth less than a coin, the change is kept and paid with your next sale. What they sell, buy and charge is in `villagers.traders.yaml`.
+things, and their prices drop as you sell. Sell **1** or **5** at a time, as often as you like. A trader takes up to
+200 of each item, the price falling to nothing by the 200th, and it recovers over 10 days (`sellLimit` and
+`sellLimitDays` in the traders file). When an item is worth less than a coin, the change is kept and paid with your
+next sale. What they sell, buy and charge is in `villagers.traders.yaml`.
 
 ---
 

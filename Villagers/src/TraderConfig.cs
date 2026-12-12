@@ -61,6 +61,8 @@ namespace Villagers
         public int TrophyPrice = 10;
         public int DefaultDemand = 50;
         public float RecoveryDays = 3f;
+        public int SellLimit = 200;        // 0.61.2: sales of one item that take its price to nothing (replaces each line's demand)
+        public float SellLimitDays = 10f;  // 0.61.2: days for that to recover fully (replaces recoveryDays)
 
         public readonly Dictionary<string, BiomeStock> Biomes = new Dictionary<string, BiomeStock>();
         public readonly List<VillagerConfig.StockLine> Buys = new List<VillagerConfig.StockLine>();
@@ -308,6 +310,8 @@ namespace Villagers
                 case "trophyprice": TrophyPrice = Int(v, TrophyPrice); break;
                 case "defaultdemand": DefaultDemand = Int(v, DefaultDemand); break;
                 case "recoverydays": RecoveryDays = Float(v, RecoveryDays); break;
+                case "selllimit": SellLimit = Int(v, SellLimit); break; // 0.61.2
+                case "selllimitdays": SellLimitDays = Float(v, SellLimitDays); break;
                 default: VLog.Once($"traders-line-{line}", $"{where}, line {line}: unknown setting '{key}'"); break;
             }
         }
@@ -353,8 +357,8 @@ settings:
   storehouseMarkup: 2     # Storehouse goods sell for this many times what the trader would pay for them
   buysValuables: true     # traders also buy anything with a value in the game (gems, amber...) and trophies
   trophyPrice: 10         # what a trader pays for a trophy
-  defaultDemand: 50       # demand for 'buys' lines that don't give one
-  recoveryDays: 3         # in-game days for a price you've sold down to come all the way back
+  sellLimit: 200          # each item you sell to a trader lowers its price; after this many it's worth nothing
+  sellLimitDays: 10       # in-game days for a price you've sold down to come all the way back
 
 biomes:
   Meadows:
@@ -541,7 +545,7 @@ biomes:
     sells:
       # The game has little here yet. Add lines when there is.
 
-buys:                     # Item: price, demand[, boss]. Each one you sell lowers the price; after 'demand' of them it's worth nothing until it recovers.
+buys:                     # Item: price, demand[, boss]. Each one you sell lowers the price; after sellLimit of them it's worth nothing until it recovers. (The demand number is no longer used since 0.61.2.)
   Wood: 1, 200
   Stone: 1, 200
   Coal: 1, 100

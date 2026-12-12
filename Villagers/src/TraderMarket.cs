@@ -123,8 +123,12 @@ namespace Villagers
                 if (price > 0)
                     line = new VillagerConfig.StockLine { Prefab = prefab, Price = price, Stack = VillagerConfig.MarketDefaultDemand.Value, GlobalKey = "" };
             }
+            if (line != null) { VillagerConfig.StockLine l = line.Value; l.Stack = Limit; line = l; } // 0.61.2: one limit for every item
             return line;
         }
+
+        /// <summary>0.61.2: sales of one item (sellLimit, 200) that take its price to nothing; they recover over sellLimitDays (10).</summary>
+        private static int Limit => Mathf.Max(1, VillagerConfig.MarketSellLimit.Value);
 
         /// <summary>One thing you carry that the trader will buy, with what they'd pay right now.</summary>
         public class SellLine
@@ -303,9 +307,7 @@ namespace Villagers
 
         private static int MaxDemandOf(string prefab)
         {
-            foreach (VillagerConfig.StockLine l in VillagerConfig.ParseBuys())
-                if (l.Prefab.Equals(prefab, System.StringComparison.OrdinalIgnoreCase)) return l.Stack;
-            return VillagerConfig.MarketDefaultDemand.Value;
+            return Limit; // 0.61.2
         }
     }
 }
