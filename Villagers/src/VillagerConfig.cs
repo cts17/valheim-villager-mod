@@ -49,8 +49,9 @@ namespace Villagers
         public static ConfigEntry<bool> AvoidLava;          // 0.53.0
         public static ConfigEntry<bool> NeedsOn, NeedsSkillGain, UnhappyBreaks, StewardGathersCoins; // 0.58.0
         public static ConfigEntry<bool> TraitsOn; public static ConfigEntry<int> TraitCount; // 0.59.0
-        public static ConfigEntry<bool> QuestBoardOn; public static ConfigEntry<int> QuestBoardSlots, QuestCoins; // 0.60.0
-        public static ConfigEntry<float> QuestRefreshMinutes, QuestHappiness, QuestXp; // 0.60.0
+        public static ConfigEntry<bool> QuestBoardOn; public static ConfigEntry<int> QuestBoardMax, QuestsPerDay, QuestCoins; // 0.60.0, 0.60.3
+        public static ConfigEntry<float> QuestHappiness, QuestXp; // 0.60.0
+        public static ConfigEntry<KeyboardShortcut> QuestAbandonKey; // 0.60.3
 
         // Version 2 jobs
         public static readonly TraderValue<bool> TraderPaysOwner = new TraderValue<bool>(c => c.PaysOwner); // 0.18.0: villagers.traders.yaml
@@ -334,13 +335,13 @@ namespace Villagers
                 "0.53.0: after a teleport (dungeon door, portal, recall) a villager waits in the air until there is ground under it, so it can't fall through a floor that hasn't loaded.");
             LandingHoldSeconds = Admin(cfg, "4 - Settlement", "LandingHoldSeconds", 8f, "0.53.0: the longest a villager waits for the ground after a teleport.");
             QuestBoardOn = Admin(cfg, "4 - Settlement", "QuestBoardOn", true,
-                "Quest boards (Hammer, Misc) give each player their own quests in their settlement: kill creatures of the board's biome, or hand in their trophies (which are destroyed). Each player's quests are kept on their own character.");
-            QuestBoardSlots = Admin(cfg, "4 - Settlement", "QuestBoardSlots", 3, "How many quests a board gives each player at once (1 to 5).");
-            QuestRefreshMinutes = Admin(cfg, "4 - Settlement", "QuestRefreshMinutes", 10f, "Minutes before a player's finished quest is replaced with a new one.");
-            QuestHappiness = Admin(cfg, "4 - Settlement", "QuestHappiness", 10f, "0.60.0: happiness every worker in the settlement gains when a quest is finished (needs NeedsOn).");
+                "Quest boards (Hammer, Misc) give each player their own quests: kill creatures, or hand in their trophies (which are destroyed), from the biome of the last boss that player beat and the next one. Each player's quests are kept on their own character.");
+            QuestBoardMax = Admin(cfg, "4 - Settlement", "QuestBoardMax", 12, "How many quests a board offers each player at most (1 to 20).");
+            QuestsPerDay = Admin(cfg, "4 - Settlement", "QuestsPerDay", 3, "New quests a board offers each player every game day (the oldest untouched ones make room when it's full).");
+            QuestHappiness = Admin(cfg, "4 - Settlement", "QuestHappiness", 10f, "Happiness every worker in the settlement gains when a quest is finished (needs NeedsOn). Abandoning a quest takes half of it away.");
             QuestXp = Admin(cfg, "4 - Settlement", "QuestXp", 5f, "0.60.0: experience every worker in the settlement gains when a quest is finished (10 at most).");
             QuestCoins = Admin(cfg, "4 - Settlement", "QuestCoins", 0,
-                "0.60.0: coins the player who finishes a quest gets from the settlement's chests (a Market chest first). 0 = none, since in a game of your own they'd be your own coins; useful on a server.");
+                "Coins the player who finishes a quest gets from the settlement's chests (a Market chest first). Abandoning a quest costs half this, paid into a settlement chest. 0 = none, since in a game of your own they'd be your own coins; useful on a server.");
             TraitsOn = Admin(cfg, "2 - Survival", "TraitsOn", true,
                 "0.59.0: every villager has personality traits (curious, intelligent, patient, impatient, strong, weak, nimble, clumsy, confident, nervous, sociable, loner, cheerful, grumpy) that change how they work, fight, learn and get along. They show on hover and in the villager panel.");
             TraitCount = Admin(cfg, "2 - Survival", "TraitCount", 2,
@@ -743,6 +744,7 @@ namespace Villagers
             StuckWatchSeconds = cfg.Bind("7 - Debug", "StuckWatchSeconds", 12f,
                 "0.41.0: a working villager trying to walk somewhere that hasn't moved 1 m or done any work for this long is noted as stuck (panel Job view, villager_jobs, and the log with JobLog on). 0 turns the watcher off.");
 
+            QuestAbandonKey = cfg.Bind("5 - Keys", "QuestAbandonKey", new KeyboardShortcut(KeyCode.Delete), "0.60.3: look at a quest board and press this twice to abandon the quest picked there (it costs half the reward).");
             JobKey = cfg.Bind("5 - Keys", "JobKey", new KeyboardShortcut(KeyCode.J), "Look at your villager and press this to change their job.");
             VillagerPanelKey = cfg.Bind("5 - Keys", "VillagerPanelKey", new KeyboardShortcut(KeyCode.N),
                 "0.33.0: look at your villager and press this to open their panel: jobs, gear, orders, food, pay and the work they've done. Press it again (or Esc) to close.");

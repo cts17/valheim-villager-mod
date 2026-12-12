@@ -3,7 +3,7 @@
 Hire wandering Vikings, take them adventuring with you, or settle them down to chop, mine, farm, cook, smith and
 trade in a village of your own.
 
-Version **0.60.2**, a test build. It works in single player and multiplayer, but much of it hasn't been played much
+Version **0.60.3**, a test build. It works in single player and multiplayer, but much of it hasn't been played much
 yet, so expect rough edges and please report them (see [Reporting problems](#reporting-problems)).
 
 ---
@@ -31,9 +31,9 @@ change the same parts of the game.
    quick test, `villager_spawn 3` in the console (F5; the host or an admin only) puts three next to you. Hover over one to see their
    name, level, traits and price.
 2. **Hire them.** Press **E** with enough coins: 500 in the Meadows, and 500 more for each biome further out. Every
-   wanderer also has an **errand**, such as "bring 20 Resin" or "kill 10 Greydwarfs", shown when you hover over
-   them. Do it first and they come for half the price. To hand over a "bring" errand, use the item on them from
-   your hotbar.
+   wanderer also has an **errand**, shown when you hover over them: kill some creatures ("kill 10 Greydwarfs",
+   **Shift+E** to take it on), or bring a trophy (use it on them from your hotbar; it's used up). Do it first and they
+   come for half the price.
 3. **Kit them out.** Press **E** on your villager to open their pack. Give them a weapon, armor and **three good
    foods**. Like you, they get their health from food, and without it they go down fast. They equip the best gear
    they carry on their own.
@@ -66,6 +66,7 @@ All keys can be changed in the config, under `[5 - Keys]`.
 | **T** (hold) | anywhere | **Companion wheel**: orders for everyone with you |
 | **V** | look at something | **Point order** (see below) |
 | **Y** | in a settlement | **Settlement panel** (or **E** on the banner) |
+| **E** / **Shift+E** / **Delete** | a quest board | Hand in the picked quest / pick the next / abandon it (press twice) |
 | **O** | anywhere | List of all your villagers, wherever they are |
 
 ---
@@ -232,16 +233,27 @@ head for the trouble.
 
 ### The quest board
 
-A **Quest board** (Hammer → Misc) inside a settlement gives every player **their own quests**, from the creatures of
-the board's biome:
+A **Quest board** (Hammer → Misc) inside a settlement offers every player **their own quests**:
 
-- **Hunts:** kill a number of a creature. Kills from the moment you get the quest count.
+- **Hunts:** kill a number of a creature. Kills from the moment the quest is offered count.
 - **Trophies:** bring in a creature's trophies. **E** hands them over, and they're used up.
 
-Each player has their own quests and progress, kept on their character, so friends can work on quests at the same
-time without getting in each other's way. **Shift+E** on the board picks the next quest. A finished quest is
-replaced with a new one after 10 minutes. Finishing a quest cheers up the settlement's workers and teaches them a
-little. Coin rewards are off by default (`QuestCoins`).
+**Quests follow your progress.** They come from the biome of the last boss *you* beat and from the next one. For
+example, once you've killed the Elder you get Black Forest and Swamp quests. Before any boss, you get Meadows
+quests only.
+
+**Three new quests a day, up to twelve.** You get three the first time you look, and three more each game day. When
+the list is full, the oldest quests you haven't started make room. Each player has their own list, kept on their
+character, so friends never take or spoil each other's quests.
+
+**Using the board:**
+- **E:** hand in the picked quest.
+- **Shift+E:** pick the next quest.
+- **Delete, twice:** abandon the picked quest. It costs half the reward: the workers lose half the cheer a quest
+  gives, and half the coin reward if coin rewards are on.
+
+**Reward:** finishing a quest cheers up the settlement's workers and teaches them a little. Coin rewards are off by
+default (`QuestCoins`).
 
 ### Traders
 
@@ -285,6 +297,7 @@ A few settings players often look for:
 | `DailyWage` | 0 | Wages per game day (0 = no wages) |
 | `TraitsOn` / `NeedsOn` | on | Traits, and needs with happiness |
 | `QuestCoins` | 0 | Coins paid for a finished quest |
+| `QuestBoardMax` / `QuestsPerDay` | 12 / 3 | Quests a board offers each player, and new ones a day |
 | `ArmorScale` | 1 | Lower it if geared villagers are too hard to kill |
 
 ---

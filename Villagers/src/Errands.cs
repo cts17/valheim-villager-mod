@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using HarmonyLib;
 using UnityEngine;
@@ -8,7 +9,10 @@ namespace Villagers
     /// <summary>
     /// 0.24.0: a wanderer's errand. Each wanderer has one, picked from their biome's list in the hiring file when they
     /// spawn. Doing it takes quest_discount percent (half by default) off their coin cost.
-    ///   fetch Item:amount  use the item on them (with it on your hotbar) to hand it over; anyone's deliveries count.
+    ///   fetch Trophy:amount  use the trophy on them (with it on your hotbar) to hand it over; anyone's deliveries count.
+    ///                      Handed-over trophies are used up. Since 0.60.3 only trophies: a fetch line for anything else
+    ///                      is ignored (errands are kills and trophies only), and a biome left with no usable line uses
+    ///                      the built-in list.
     ///   slay Creature:count  Shift+E on them to take it on, then kill that many; only your own kills after you took it on count.
     /// Kills are counted on your character (saved with it): whoever runs the creature tells the killer's game.
     /// </summary>
@@ -49,16 +53,32 @@ namespace Villagers
             return e;
         }
 
+        /// <summary>0.60.3: errands are kills and trophies only: a slay line, or a fetch line for a trophy.</summary>
+        public static bool Usable(Errand e) => e.Valid && (e.Slay ? Creatures(e.Target).Count > 0 : IsTrophy(e.Target));
+
+        /// <summary>The usable errands of a biome tier: the hiring file's, or the built-in ones if it has none left.</summary>
+        public static List<Errand> Lines(int tier)
+        {
+            BiomeHire b = HiringConfig.Current.Tier(tier);
+            List<Errand> list = (b != null ? b.Quests : new List<string>()).Select(ParseLine).Where(Usable).ToList();
+            if (list.Count == 0) list = HiringConfig.BuiltInQuests(tier).Select(ParseLine).Where(Usable).ToList();
+            return list;
+        }
+
         /// <summary>Picks one of the biome's errands for a new wanderer (on the game that runs them).</summary>
         public static void Pick(Villager v, BiomeHire b)
         {
-            if (b.Quests.Count == 0) return;
-            Errand e = ParseLine(b.Quests[UnityEngine.Random.Range(0, b.Quests.Count)]);
-            if (!e.Valid) return;
+            List<Errand> list = Lines(v.BiomeTier);
+            if (list.Count == 0) return;
+            Errand e = list[UnityEngine.Random.Range(0, list.Count)];
             v.Zdo.Set(K_Quest, $"{(e.Slay ? "slay" : "fetch")}|{e.Target}|{e.Amount}");
         }
 
-        /// <summary>This wanderer's errand. Wanderers from before 0.24.0 get one from their biome's list by their id, so it doesn't change.</summary>
+        /// <summary>
+        /// This wanderer's errand. Wanderers from before 0.24.0, and wanderers whose errand can no longer be used (a "bring"
+        /// errand for something that isn't a trophy, from before 0.60.3), get one from their biome's list by their id, so it
+        /// doesn't change from one look to the next.
+        /// </summary>
         public static Errand Of(Villager v)
         {
             if (v == null || !v.IsValid) return new Errand();
@@ -66,12 +86,68 @@ namespace Villagers
             if (s.Length > 0)
             {
                 string[] p = s.Split('|');
-                if (p.Length == 3 && int.TryParse(p[2], out int n)) return new Errand { Slay = p[0] == "slay", Target = p[1], Amount = n };
+                if (p.Length == 3 && int.TryParse(p[2], out int n))
+                {
+                    var e = new Errand { Slay = p[0] == "slay", Target = p[1], Amount = n };
+                    if (Usable(e)) return e;
+                }
             }
-            BiomeHire b = HiringConfig.Current.Tier(v.BiomeTier);
-            if (b.Quests.Count == 0) return new Errand();
-            int i = (int)((uint)v.Zdo.m_uid.ID % (uint)b.Quests.Count);
-            return ParseLine(b.Quests[i]);
+            List<Errand> list = Lines(v.BiomeTier);
+            if (list.Count == 0) return new Errand();
+            return list[(int)((uint)v.Zdo.m_uid.ID % (uint)list.Count)];
+        }
+
+        // ---------- creatures and trophies (0.60.3, shared with the quest board) ----------
+
+        private static readonly Dictionary<string, List<GameObject>> s_creatures = new Dictionary<string, List<GameObject>>(StringComparer.OrdinalIgnoreCase);
+        private static readonly Dictionary<string, string> s_trophy = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+        internal static void ResetWorld() { s_creatures.Clear(); s_trophy.Clear(); }
+
+        /// <summary>The game's creatures whose name starts with prefix (the way kills are counted).</summary>
+        public static List<GameObject> Creatures(string prefix)
+        {
+            if (string.IsNullOrEmpty(prefix)) return new List<GameObject>();
+            if (s_creatures.TryGetValue(prefix, out List<GameObject> got)) return got;
+            var list = new List<GameObject>();
+            if (ZNetScene.instance == null) return list;
+            foreach (GameObject go in ZNetScene.instance.m_prefabs)
+                if (go != null && go.name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) && go.GetComponent<Character>() != null)
+                    list.Add(go);
+            s_creatures[prefix] = list;
+            return list;
+        }
+
+        /// <summary>The trophy a creature drops (the creature named exactly first), or null.</summary>
+        public static string TrophyOf(string prefix)
+        {
+            if (string.IsNullOrEmpty(prefix)) return null;
+            if (s_trophy.TryGetValue(prefix, out string got)) return got;
+            if (ZNetScene.instance == null || ObjectDB.instance == null) return null;
+            string found = null;
+            foreach (GameObject go in Creatures(prefix).OrderBy(g => g.name.Equals(prefix, StringComparison.OrdinalIgnoreCase) ? 0 : 1))
+            {
+                CharacterDrop cd = go.GetComponent<CharacterDrop>();
+                if (cd == null) continue;
+                foreach (CharacterDrop.Drop d in cd.m_drops)
+                    if (d.m_prefab != null && IsTrophy(d.m_prefab.name)) { found = d.m_prefab.name; break; }
+                if (found != null) break;
+            }
+            s_trophy[prefix] = found;
+            return found;
+        }
+
+        public static ItemDrop.ItemData.SharedData ItemShared(string prefab)
+        {
+            GameObject go = ObjectDB.instance && !string.IsNullOrEmpty(prefab) ? ObjectDB.instance.GetItemPrefab(prefab) : null;
+            ItemDrop d = go ? go.GetComponent<ItemDrop>() : null;
+            return d ? d.m_itemData.m_shared : null;
+        }
+
+        public static bool IsTrophy(string prefab)
+        {
+            ItemDrop.ItemData.SharedData s = ItemShared(prefab);
+            return s != null && s.m_itemType == ItemDrop.ItemData.ItemType.Trophy;
         }
 
         // ---------- progress ----------

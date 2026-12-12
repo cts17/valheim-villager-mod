@@ -34,7 +34,7 @@ namespace Villagers
         internal static void RPC_Cheer(Villager v, float amount)
         {
             if (!On || !v.IsRunHere) return;
-            v.Zdo.Set(K_Happy, Mathf.Clamp(Happiness(v) + Mathf.Clamp(amount, 0f, 50f), 0f, 100f));
+            v.Zdo.Set(K_Happy, Mathf.Clamp(Happiness(v) + Mathf.Clamp(amount, -50f, 50f), 0f, 100f));
         }
 
         internal static void ResetWorld() { s_breakAt.Clear(); s_breakUntil.Clear(); }

@@ -301,17 +301,22 @@ namespace Villagers
         /// <summary>The coins a wanderer of this tier costs: 500 in the Meadows and 500 more per biome after it.</summary>
         public static int DefaultCost(int tier) => 500 * (tier + 1);
 
+        // 0.60.3: kills and trophies only (no "bring" errands for other items).
         private static readonly string[] DefaultQuests =
         {
-            "fetch DeerHide:5; slay Neck:4; fetch TrophyBoar:1",
-            "fetch Resin:20; slay Greydwarf:10; fetch TrophyGreydwarfBrute:1",
-            "fetch Guck:10; slay Draugr:8; fetch Entrails:10",
-            "fetch WolfPelt:5; slay Wolf:6; fetch Obsidian:20",
-            "fetch Barley:20; slay Goblin:6; fetch TrophyLox:1",
-            "fetch Sap:10; slay Seeker:5; fetch Wisp:5",
-            "fetch CharredBone:10; slay Charred:6; fetch AskHide:3",
-            "fetch CharredBone:10; slay Charred:6; fetch AskHide:3",
+            "slay Neck:4; slay Boar:5; fetch TrophyBoar:1; fetch TrophyDeer:1",
+            "slay Greydwarf:10; slay Skeleton:6; fetch TrophyGreydwarfBrute:1; fetch TrophySkeleton:1",
+            "slay Draugr:8; slay Blob:6; fetch TrophyDraugr:1; fetch TrophyLeech:1",
+            "slay Wolf:6; slay Hatchling:4; fetch TrophyWolf:1; fetch TrophyHatchling:1",
+            "slay Goblin:6; slay Deathsquito:4; fetch TrophyLox:1; fetch TrophyGoblin:1",
+            "slay Seeker:5; slay Tick:6; fetch TrophySeeker:1; fetch TrophyTick:1",
+            "slay Charred:6; slay Asksvin:4; fetch TrophyAsksvin:1; fetch TrophyCharredMelee:1",
+            "slay Charred:6; slay Asksvin:4; fetch TrophyAsksvin:1; fetch TrophyCharredMelee:1",
         };
+
+        /// <summary>The built-in errand lines of a biome tier (used when the hiring file's have none that can be used).</summary>
+        internal static IEnumerable<string> BuiltInQuests(int tier) =>
+            DefaultQuests[Mathf.Clamp(tier, 0, DefaultQuests.Length - 1)].Split(';').Select(x => x.Trim()).Where(x => x.Length > 0);
 
         // ---------- defaults ----------
 
@@ -395,8 +400,9 @@ namespace Villagers
             sb.Append("#   extras:       always carried (shields, arrows), Item:amount\n");
             sb.Append("#   food:         always carried, Item:amount\n");
             sb.Append("#   cost:         coins to hire one (0.24.0)\n");
-            sb.Append("#   quest:        an errand a wanderer can give, one per line: fetch Item:amount, or slay Creature:count\n");
-            sb.Append("#                 (slay counts creatures whose game name starts with Creature). Each wanderer picks one.\n");
+            sb.Append("#   quest:        an errand a wanderer can give, one per line: slay Creature:count, or fetch Trophy:amount\n");
+            sb.Append("#                 (slay counts creatures whose game name starts with Creature; fetch takes trophies only,\n");
+            sb.Append("#                 other items are ignored). Each wanderer picks one. Quest boards use the slay lines too.\n");
             sb.Append("# Names are the game's item and creature names. An unknown item is skipped with a line in the log.\n");
             sb.Append("# On a server, the server's copy is sent to everyone.\n\n");
             sb.Append("settings:\n");

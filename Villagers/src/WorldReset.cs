@@ -46,6 +46,7 @@ namespace Villagers
             Step("blacksmith", BlacksmithJob.ResetWorld);
             Step("known recipes", KnownRecipes.ResetWorld);
             Step("requests", Requests.ResetWorld);
+            Step("errands", Errands.ResetWorld); // 0.60.3: creature and trophy lookups
             Step("trader shop", TraderShop.ResetWorld);
             Step("trader book", TraderBook.ResetWorld);
             Step("trader market", TraderMarket.ResetWorld);

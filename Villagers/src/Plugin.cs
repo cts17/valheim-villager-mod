@@ -14,7 +14,7 @@ namespace Villagers
     {
         public const string PluginGUID = "villagers.valheim";
         public const string PluginName = "Villagers";
-        public const string PluginVersion = "0.60.2";
+        public const string PluginVersion = "0.60.3";
 
         internal static Plugin Instance;
         internal static BepInEx.Logging.ManualLogSource Log;
@@ -144,6 +144,13 @@ namespace Villagers
                     Villager v = Villager.FromHover(p);
                     if (v != null) v.RequestNextJob(p);
                 }
+            }
+
+            if (VillagerConfig.QuestAbandonKey.Value.IsDown()) // 0.60.3
+            {
+                GameObject hover = p.GetHoverObject();
+                QuestBoard qb = hover ? hover.GetComponentInParent<QuestBoard>() : null;
+                if (qb != null) qb.AskAbandon(p);
             }
 
             if (VillagerConfig.MoveKey.Value.IsDown())
