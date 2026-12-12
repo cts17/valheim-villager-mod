@@ -1,0 +1,227 @@
+using System.Linq;
+using UnityEngine;
+
+namespace Villagers
+{
+    /// <summary>
+    /// 0.32.0: a villager who fell walks back to their tombstone, once they're back, and takes their things.
+    ///
+    /// Every villager gets an id that survives death (vlg_uid). Their tombstone is marked with it, and the death record
+    /// carries it and where they fell, so the villager who comes back knows which tombstone is theirs and where it is.
+    /// A follower goes when the tombstone is within ReclaimFollowRange of you; a worker goes when it's within
+    /// ReclaimHomeRange of their settlement (not at night). Further away, the hover says how far, so you can take them.
+    /// Anything that doesn't fit in their pack stays in the tombstone, and you can still loot it yourself.
+    /// Tombstones from before 0.32.0 are matched by the villager's name and owner.
+    /// </summary>
+    internal static class TombReclaim
+    {
+        internal const string K_Uid = "vlg_uid";           // on villagers and their packs
+        internal const string K_TombUid = "vlg_tombuid";   // on a villager's tombstone
+        private const string K_Pending = "vlg_tomb";       // on the villager: 1 = a tombstone to get back
+        private const string K_Pos = "vlg_tombpos";
+        private const string K_Retry = "vlg_tombretry";    // game time (s) before trying again after giving up
+
+        internal const float GiveUpSeconds = 120f;
+
+        internal static long EnsureUid(ZDO z)
+        {
+            if (z == null) return 0L;
+            long u = z.GetLong(K_Uid, 0L);
+            if (u != 0L) return u;
+            u = ((long)Random.Range(1, int.MaxValue) << 31) ^ Random.Range(1, int.MaxValue);
+            z.Set(K_Uid, u);
+            return u;
+        }
+
+        internal static void Tag(GameObject tomb, long uid)
+        {
+            if (tomb == null || uid == 0L) return;
+            ZNetView nv = tomb.GetComponent<ZNetView>();
+            if (nv != null && nv.IsValid()) nv.GetZDO().Set(K_TombUid, uid);
+        }
+
+        internal static void Remember(ZDO z, Vector3 pos)
+        {
+            z.Set(K_Pending, 1);
+            z.Set(K_Pos, pos);
+            z.Set(K_Retry, 0L);
+        }
+
+        public static bool Pending(Villager v) => v.IsValid && v.Zdo.GetInt(K_Pending, 0) == 1;
+        public static Vector3 Pos(Villager v) => v.Zdo.GetVec3(K_Pos, v.transform.position);
+
+        internal static void Clear(Villager v) => v.Zdo.Set(K_Pending, 0);
+
+        private static float Flat(Vector3 a, Vector3 b) { a.y = 0f; b.y = 0f; return Vector3.Distance(a, b); }
+
+        private static double Now => ZNet.instance != null ? ZNet.instance.GetTimeSeconds() : 0.0;
+
+        /// <summary>Close enough to go now (and not resting after giving up).</summary>
+        public static bool InReach(Villager v)
+        {
+            if (!VillagerConfig.ReclaimTombstone.Value || !Pending(v)) return false;
+            if (Now < v.Zdo.GetLong(K_Retry, 0L)) return false;
+            Vector3 pos = Pos(v);
+            if (v.CurrentMode == Villager.Mode.Follow)
+            {
+                Player owner = v.FindOwnerPlayer();
+                return Flat(owner ? owner.transform.position : v.transform.position, pos) <= VillagerConfig.ReclaimFollowRange.Value;
+            }
+            if (v.CurrentMode == Villager.Mode.Work)
+                return v.HasHome && Flat(v.HomePos, pos) <= VillagerConfig.ReclaimHomeRange.Value;
+            return false;
+        }
+
+        /// <summary>A hover line for the villager's owner.</summary>
+        public static string HoverLine(Villager v)
+        {
+            if (!VillagerConfig.ReclaimTombstone.Value || !Pending(v)) return "";
+            float d = Flat(v.transform.position, Pos(v));
+            if (InReach(v)) return $"\n<color=#bbbbbb>Getting their things back from their tombstone ({d:0} m)</color>";
+            if (Now < v.Zdo.GetLong(K_Retry, 0L)) return $"\n<color=#ffcc66>Couldn't reach their tombstone ({d:0} m away); they'll try again later</color>";
+            string how = v.CurrentMode == Villager.Mode.Work
+                ? $"more than {VillagerConfig.ReclaimHomeRange.Value:0} m from the settlement; take them there as a follower"
+                : $"take them within {VillagerConfig.ReclaimFollowRange.Value:0} m of it";
+            return $"\n<color=#ffcc66>Their tombstone is {d:0} m away ({how})</color>";
+        }
+
+        /// <summary>The villager's tombstone, if it's loaded within radius of pos.</summary>
+        public static TombStone Find(Villager v, Vector3 pos, float radius)
+        {
+            long uid = v.Zdo.GetLong(K_Uid, 0L);
+            TombStone best = null;
+            float bestD = radius;
+            foreach (TombStone t in Object.FindObjectsOfType<TombStone>())
+            {
+                if (t == null) continue;
+                ZNetView nv = t.GetComponent<ZNetView>();
+                if (nv == null || !nv.IsValid()) continue;
+                ZDO z = nv.GetZDO();
+                long tag = z.GetLong(K_TombUid, 0L);
+                bool mine = tag != 0L
+                    ? tag == uid && uid != 0L
+                    : z.GetLong(ZDOVars.s_owner, 0L) == v.OwnerId && z.GetString(ZDOVars.s_ownerName, "") == v.VName;
+                if (!mine) continue;
+                float d = Vector3.Distance(t.transform.position, pos);
+                if (d <= bestD) { bestD = d; best = t; }
+            }
+            return best;
+        }
+
+        /// <summary>Moves what fits from the tombstone into the villager's pack. True when done (whatever the result).</summary>
+        public static bool Take(Villager v, TombStone t)
+        {
+            Container c = t.GetComponent<Container>();
+            if (c == null || c.GetInventory() == null) { Gone(v); return true; }
+            if (c.IsInUse() || ChestUtil.OpenElsewhere(c))
+            {
+                v.SetStatus("waiting, someone has my tombstone open");
+                return false;
+            }
+            if (!c.m_nview.IsOwner()) c.m_nview.ClaimOwnership();
+            if (!c.m_nview.IsOwner()) return false;
+
+            Inventory from = c.GetInventory();
+            Inventory pack = v.Pack;
+            int moved = 0, left = 0;
+            foreach (ItemDrop.ItemData it in from.GetAllItems().ToList())
+            {
+                ItemDrop.ItemData copy = it.Clone();
+                copy.m_equipped = false;
+                if (pack.CanAddItem(copy) && pack.AddItem(copy)) { from.RemoveItem(it); moved++; }
+                else left++;
+            }
+            Clear(v);
+            v.EquipBest();
+            v.SetStatus("");
+            if (VLog.On) VLog.Job(v, "tomb", $"took {moved} stacks back from the tombstone, {left} left");
+            Net.Tell(v.OwnerId, left == 0
+                ? $"{v.VName} got their things back from their tombstone"
+                : $"{v.VName} took back what fit in their pack; {left} stack{(left == 1 ? " is" : "s are")} still in their tombstone");
+            return true;
+        }
+
+        /// <summary>At the spot and no tombstone: someone emptied it, or it was never made.</summary>
+        public static void Gone(Villager v)
+        {
+            Clear(v);
+            if (VLog.On) VLog.Job(v, "tomb", "no tombstone where they fell");
+            Net.Tell(v.OwnerId, $"{v.VName} found their tombstone already emptied");
+        }
+
+        public static void GiveUp(Villager v)
+        {
+            v.Zdo.Set(K_Retry, (long)Now + 300L);
+            if (VLog.On) VLog.Job(v, "tomb", "couldn't reach the tombstone; trying again in 5 minutes");
+            Net.Tell(v.OwnerId, $"{v.VName} couldn't reach their tombstone and will try again later");
+        }
+    }
+
+    /// <summary>0.32.0: walking back to the tombstone and taking their things (see TombReclaim).</summary>
+    internal class TombLayer : BrainLayer
+    {
+        public TombLayer(Villager v) : base(v) { }
+        public override string Name => "tombstone";
+
+        private float m_trip, m_search, m_missing;
+        private TombStone m_tomb;
+
+        public override bool Wants()
+        {
+            if (V.CurrentMode != Villager.Mode.Follow && V.CurrentMode != Villager.Mode.Work) return false;
+            if (!V.PackReady || V.IsDown || V.m_humanoid.IsDead()) return false;
+            if (Orders.GatherActive(V, out _)) return false;
+            if (V.CurrentMode == Villager.Mode.Work && Routine.IsSleepTime(V)) return false;
+            return TombReclaim.InReach(V);
+        }
+
+        public override bool Tick(float dt)
+        {
+            m_trip += dt;
+            Vector3 spot = m_tomb ? m_tomb.transform.position : TombReclaim.Pos(V);
+            Vector3 me = V.transform.position;
+            float d = Vector3.Distance(me, spot);
+
+            // Once within 25 m the tombstone is loaded if it's there: look for it once a second.
+            if (d < 25f && m_tomb == null)
+            {
+                m_search -= dt;
+                if (m_search <= 0f)
+                {
+                    m_search = 1f;
+                    m_tomb = TombReclaim.Find(V, TombReclaim.Pos(V), 15f);
+                    if (m_tomb == null)
+                    {
+                        m_missing += 1f;
+                        if (m_missing >= 5f) { TombReclaim.Gone(V); return false; }
+                    }
+                }
+            }
+
+            if (m_tomb != null && d <= 2.5f)
+            {
+                V.StopMoving();
+                V.SetStatus("taking my things back from my tombstone");
+                if (TombReclaim.Take(V, m_tomb)) m_tomb = null;
+                return false;
+            }
+            if (m_trip > TombReclaim.GiveUpSeconds)
+            {
+                TombReclaim.GiveUp(V);
+                return false;
+            }
+            if (V.CurrentMode == Villager.Mode.Work) V.SetStatus("going to my tombstone to get my things back");
+            V.MoveTo(spot, m_tomb != null ? 2f : 1.5f, dt);
+            return false;
+        }
+
+        public override void Leave()
+        {
+            V.StopMoving();
+            m_trip = 0f;
+            m_search = 0f;
+            m_missing = 0f;
+            m_tomb = null;
+        }
+    }
+}

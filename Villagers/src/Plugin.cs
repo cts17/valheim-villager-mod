@@ -14,7 +14,7 @@ namespace Villagers
     {
         public const string PluginGUID = "villagers.valheim";
         public const string PluginName = "Villagers";
-        public const string PluginVersion = "0.27.0";
+        public const string PluginVersion = "0.39.0";
 
         internal static Plugin Instance;
         internal static BepInEx.Logging.ManualLogSource Log;
@@ -38,6 +38,7 @@ namespace Villagers
             _harmony.PatchAll(typeof(Plugin).Assembly);
             PieceWatch.Patch(_harmony);
             DamagePath.Patch(_harmony);  // 0.27.0: one patch on a hit for dodging, focus fire, meads, experience, armor
+            ChainPatch.Patch(_harmony);  // 0.34.0: villagers carry combos on, like a player holding attack
             VillagerArmor.Patch(_harmony); // 0.17.2: armor works on villagers
             Leveling.Patch(_harmony);      // 0.20.0: levels drive villagers' skills
             KnockOut.Patch(_harmony);    // phase 6
@@ -72,19 +73,31 @@ namespace Villagers
                 HiringConfig.ServerTick(); // 0.23.0: the same for the hiring file
             }
             Ownership.ClientTick();
+            KnownRecipes.Tick(); // 0.28.0
 
             Player p = Player.m_localPlayer;
             if (p == null) return;
             Respawner.MigrateLegacy(p);
             Travel.Tick(p); // 0.15.0: portals and dungeon doors
+            FollowerCatchUp.Tick(p); // 0.30.0: followers left behind come to you
             TraderConfig.Tick(); // 0.18.0: asks the server for its trader file
             HiringConfig.Tick(); // 0.23.0: and for its hiring file
             Patrol.DrawTick();
             Roster.Tick(p); // 0.21.0: the villager list and its map pins
-            if (!ChatOrConsole() && !SettlementPanel.IsOpen && !CompanionWheel.IsOpen && !TradeWindow.IsOpen && !Menu.IsVisible()
+            GearView.Tick(p); // 0.31.0: what a villager wears and their quick slots, beside their pack
+            if (!ChatOrConsole() && !SettlementPanel.IsOpen && !VillagerPanel.IsOpen && !CompanionWheel.IsOpen && !TradeWindow.IsOpen && !Menu.IsVisible()
                 && VillagerConfig.RosterKey.Value.IsDown()) RosterWindow.Toggle(p);
             // Phase 8: the settlement panel key works while the panel is open (to close it).
-            if (!ChatOrConsole() && !CompanionWheel.IsOpen && !TradeWindow.IsOpen && VillagerConfig.PanelKey.Value.IsDown()) SettlementPanel.Toggle(p);
+            if (!ChatOrConsole() && !CompanionWheel.IsOpen && !TradeWindow.IsOpen && !VillagerPanel.IsOpen && VillagerConfig.PanelKey.Value.IsDown())
+            {
+                // 0.29.0: on a Blacksmith, Cook or Brewer, the panel opens on what others ask of them.
+                Villager talk = SettlementPanel.IsOpen ? null : Villager.FromHover(p);
+                if (talk == null || !SettlementPanel.OpenRequests(p, talk)) SettlementPanel.Toggle(p);
+            }
+            // 0.33.0: one villager's panel (the key while you look at one of yours; the key again closes it).
+            if (VillagerConfig.VillagerPanel.Value && !ChatOrConsole() && !CompanionWheel.IsOpen && !TradeWindow.IsOpen
+                && !SettlementPanel.IsOpen && !RosterWindow.IsOpen && VillagerConfig.VillagerPanelKey.Value.IsDown())
+                VillagerPanel.Toggle(p);
             // Phase 9: the companion wheel (hold the key, let go over a slice).
             CompanionWheel.KeyTick(p, OtherWindowOpen());
             if (IsTyping()) return;
@@ -147,7 +160,7 @@ namespace Villagers
 
         private static bool OtherWindowOpen()
         {
-            return SettlementPanel.IsOpen || TradeWindow.IsOpen || RosterWindow.IsOpen || ChatOrConsole() || Menu.IsVisible() || InventoryGui.IsVisible()
+            return SettlementPanel.IsOpen || VillagerPanel.IsOpen || TradeWindow.IsOpen || RosterWindow.IsOpen || ChatOrConsole() || Menu.IsVisible() || InventoryGui.IsVisible()
                 || Minimap.IsOpen() || StoreGui.IsVisible() || InPlacement();
         }
 
@@ -160,7 +173,7 @@ namespace Villagers
 
         private static bool IsTyping()
         {
-            return SettlementPanel.IsOpen || CompanionWheel.IsOpen || TradeWindow.IsOpen || RosterWindow.IsOpen
+            return SettlementPanel.IsOpen || VillagerPanel.IsOpen || CompanionWheel.IsOpen || TradeWindow.IsOpen || RosterWindow.IsOpen
                 || global::Console.IsVisible()
                 || (Chat.instance != null && Chat.instance.HasFocus())
                 || TextInput.IsVisible()

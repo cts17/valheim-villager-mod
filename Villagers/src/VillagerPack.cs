@@ -156,6 +156,14 @@ namespace Villagers
             TurnIntoTombstone();
         }
 
+        /// <summary>0.32.0: the villager's id, so a tombstone this pack turns into is marked as theirs.</summary>
+        internal void SetVillagerUid(long uid)
+        {
+            if (!OwnedHere || uid == 0L) return;
+            ZDO z = m_nview.GetZDO();
+            if (z.GetLong(TombReclaim.K_Uid, 0L) != uid) z.Set(TombReclaim.K_Uid, uid);
+        }
+
         /// <summary>Moves everything into a tombstone for the villager's owner, then removes the pack.</summary>
         internal void TurnIntoTombstone()
         {
@@ -173,6 +181,7 @@ namespace Villagers
                     GameObject tomb = Object.Instantiate(prefab, transform.position, Quaternion.identity);
                     tomb.GetComponent<Container>().GetInventory().MoveInventoryToGrave(inv);
                     tomb.GetComponent<TombStone>().Setup(z.GetString(K_Name, "Villager"), ownerId);
+                    TombReclaim.Tag(tomb, z.GetLong(TombReclaim.K_Uid, 0L)); // 0.32.0
                 }
                 else Plugin.Log.LogWarning("Couldn't find the tombstone prefab; the villager's pack stays where it is.");
             }

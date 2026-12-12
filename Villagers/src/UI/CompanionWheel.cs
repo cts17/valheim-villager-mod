@@ -402,7 +402,8 @@ namespace Villagers
 
                 var flags = new List<string>();
                 if (v.IsDown) flags.Add(UiKit.Col(UiKit.HexRed, $"knocked out, {KnockOut.SecondsLeft(v):0} s"));
-                if (Orders.HoldBack(v)) flags.Add("holding back");
+                Stances.Stance st = Stances.Of(v); // 0.30.0
+                if (st != Stances.Stance.Normal) flags.Add(Stances.Name(st).ToLowerInvariant());
                 Character tgt = Orders.AttackTarget(v);
                 if (tgt != null) flags.Add(UiKit.Col(UiKit.HexOrange, $"after the {Localization.instance.Localize(tgt.m_name)}"));
                 r.Flags.text = string.Join(", ", flags);
@@ -419,7 +420,6 @@ namespace Villagers
             Player p = Player.m_localPlayer;
             var list = new List<Slice>();
             List<Villager> group = Companions(p);
-            bool holding = group.Count > 0 && group.All(Orders.HoldBack);
 
             list.Add(Do("Follow me", "Everyone with you follows you, the waiting ones too", null, () =>
                 Report(p, group, v => { v.RequestMode(p, Villager.Mode.Follow, true); return true; }, "follow you")));
@@ -450,12 +450,12 @@ namespace Villagers
             });
             attack.Dim = m_target == null;
             list.Add(attack);
-            Slice hold = Do(holding ? "Hold back: on" : "Hold back: off",
-                holding ? "Turn it off: they go after enemies again" : "They block and only fight what comes at you or them", "ShieldWood",
-                () => Report(p, group, v => Orders.Set(p, v, Orders.K_HoldBack, holding ? 0 : 1), holding ? "fight freely again" : "hold back"));
-            hold.Current = holding;
-            list.Add(hold);
+            // 0.30.0: stances (Normal, Aggressive, Defensive, Passive). Defensive is the old "hold back".
+            list.Add(Sub("Stance", "Now: " + StanceSummary(group), StanceIcon(group), () => ShowStance(group, null)));
             list.Add(Do("Call back", "Everyone following you comes to you (as G does)", null, () => Villager.RecallAll(p)));
+            // 0.38.0: drop the fight and come back to you for a while (unless something hits them up close).
+            list.Add(Do("Break off", $"Everyone with you stops fighting and comes back to you for {VillagerConfig.BreakOffSeconds.Value:0} s, unless something hits them up close", "ShieldWood", () =>
+                Report(p, group, v => Orders.Send(p, v, Orders.Cmd.BreakOff, Vector3.zero, ZDOID.None), "break off")));
             list.Add(Sub("Formation", $"Now: {Formation.Choices[group.Count > 0 ? Orders.Form(group[0]) : 0]}", "SpearFlint", ShowFormation));
             if (m_aimed != null)
             {
@@ -489,6 +489,41 @@ namespace Villagers
             Show("Formation", list);
         }
 
+        private static string StanceSummary(List<Villager> group)
+        {
+            if (group.Count == 0) return Stances.Name(Stances.Stance.Normal);
+            Stances.Stance first = Stances.Of(group[0]);
+            return group.All(v => Stances.Of(v) == first) ? Stances.Name(first) : "mixed";
+        }
+
+        private static string StanceIcon(List<Villager> group) =>
+            Stances.Icons[group.Count > 0 ? (int)Stances.Of(group[0]) : 0];
+
+        /// <summary>0.30.0: the stance page, for everyone with you or (one set) for one villager.</summary>
+        private void ShowStance(List<Villager> group, Villager one)
+        {
+            Player p = Player.m_localPlayer;
+            List<Villager> who = one != null ? new List<Villager> { one } : group;
+            var list = new List<Slice>();
+            for (int i = 0; i < Stances.Count; i++)
+            {
+                Stances.Stance st = (Stances.Stance)i;
+                Slice s = Do(Stances.Names[i], Stances.Tips[i], Stances.Icons[i], () =>
+                {
+                    if (one != null)
+                    {
+                        if (Orders.Set(p, one, Stances.K_Stance, (int)st)) Say(p, $"{one.VName}: {Stances.Name(st).ToLowerInvariant()}");
+                    }
+                    else Report(p, who, v => Orders.Set(p, v, Stances.K_Stance, (int)st), "take the " + Stances.Name(st).ToLowerInvariant() + " stance");
+                });
+                s.Current = who.Count > 0 && who.All(v => Stances.Of(v) == st);
+                list.Add(s);
+            }
+            if (one != null) list.Add(Back($"Back to {one.VName}'s slices", () => ShowOne(one)));
+            else list.Add(Back("Back to the main slices", ShowMain));
+            Show(one != null ? $"{one.VName}'s stance" : "Stance", list);
+        }
+
         private void ShowOne(Villager v)
         {
             Player p = Player.m_localPlayer;
@@ -498,6 +533,7 @@ namespace Villagers
                 Do("Wait", $"{v.VName} waits here", null, () => { v.RequestMode(p, Villager.Mode.Wait); Say(p, $"{v.VName} waits here"); }),
                 Do("Work here", $"{v.VName} works at the settlement they stand in", "Hammer", () => v.RequestMode(p, Villager.Mode.Work)),
                 Sub("Role", $"Now: {CombatRole.Name(CombatRole.Chosen(v))}", RoleIcon(CombatRole.Chosen(v)), () => ShowRoles(v)),
+                Sub("Stance", $"Now: {Stances.Name(Stances.Of(v))}", Stances.Icons[(int)Stances.Of(v)], () => ShowStance(null, v)), // 0.30.0
                 Do("Open pack", $"Look in {v.VName}'s pack", null, () => { Close(); v.OpenPackFor(p); }),
                 Do("Drink a healing mead", "Drinks one now if they carry one and aren't at full health", "MeadHealthMinor", () =>
                 {

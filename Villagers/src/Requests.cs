@@ -1,0 +1,413 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
+
+namespace Villagers
+{
+    internal enum RequestKind { Gear = 0, Food = 1, Mead = 2 }
+
+    /// <summary>One thing a villager asks for: who, from whom (the kind), what, why, how pressing, and since when.</summary>
+    internal class VillagerRequest
+    {
+        public Villager From;
+        public RequestKind Kind;
+        public string What = "";   // tool:axe, tool:pickaxe, armor:Helmet, upgrade:SwordBronze, food, mead:heal, mead:Fire
+        public string Why = "";
+        public long Since;         // world time, ticks
+        public int Urgency;
+
+        public string Key => Requests.KeyOf(From, Kind);
+
+        public static string WorkerName(RequestKind k) =>
+            k == RequestKind.Gear ? "Blacksmith" : k == RequestKind.Food ? "Cook" : "Brewer";
+
+        public float MinutesWaiting => Mathf.Max(0f, (Orders.Now - Since) / (float)TimeSpan.TicksPerMinute);
+
+        /// <summary>True for an item that fills this request (nothing fills an upgrade: the Blacksmith does it at the villager).</summary>
+        public bool Matches(ItemDrop.ItemData it)
+        {
+            if (it == null || it.m_equipped) return false;
+            ItemDrop.ItemData.SharedData sh = it.m_shared;
+            if (What == "tool:axe") return sh.m_skillType == Skills.SkillType.Axes;
+            if (What == "tool:pickaxe") return sh.m_skillType == Skills.SkillType.Pickaxes;
+            if (What.StartsWith("armor:"))
+                return Enum.TryParse(What.Substring(6), out ItemDrop.ItemData.ItemType t) && sh.m_itemType == t;
+            if (What == "food") return ItemUtil.IsFood(it);
+            if (What.StartsWith("item:")) return ItemUtil.PrefabName(it) == What.Substring(5); // 0.31.0: a quick slot to fill
+            if (What.StartsWith("mead:"))
+            {
+                if (!(sh.m_consumeStatusEffect is SE_Stats se)) return false;
+                string m = What.Substring(5);
+                if (m == "heal") return VillagerFood.Heals(se);
+                return Enum.TryParse(m, out HitData.DamageType d) && VillagerFood.Resists(se, d);
+            }
+            return false;
+        }
+
+        public string Label
+        {
+            get
+            {
+                switch (What)
+                {
+                    case "tool:axe": return "an axe";
+                    case "tool:pickaxe": return "a pickaxe";
+                    case "armor:Helmet": return "a helmet";
+                    case "armor:Chest": return "chest armor";
+                    case "armor:Legs": return "leg armor";
+                    case "food": return "a meal";
+                    case "mead:heal": return "a healing mead";
+                }
+                if (What.StartsWith("upgrade:")) return "an upgrade for their " + Requests.ItemName(What.Substring(8));
+                if (What.StartsWith("item:")) return Requests.ItemName(What.Substring(5)) + " for a quick slot";
+                if (What.StartsWith("mead:")) return "a mead against " + What.Substring(5).ToLowerInvariant();
+                if (What.StartsWith("armor:")) return What.Substring(6).ToLowerInvariant() + " armor";
+                return What;
+            }
+        }
+    }
+
+    /// <summary>
+    /// 0.29.0: villagers' requests ("missions") for the settlement's Blacksmith (new or upgraded gear), Cook (food) and
+    /// Brewer (meads). Idea from VillagePlebs (MIT), written fresh here.
+    /// - Whoever runs a working villager looks at it every 20 s and writes what it needs on the villager (one request per
+    ///   kind at most), so every game sees the same list.
+    /// - The worker of that kind serves the requests from the top: the order you set in the settlement panel's Requests tab
+    ///   first, then the rest by how pressing they are (no tool to work with, hungry, a guard with no healing mead...) and
+    ///   how long they've waited. The order you set is kept on the settlement banner.
+    /// - Food, meads and tools or armor that are already in the chests are carried to the villager. The Blacksmith makes or
+    ///   upgrades what isn't there; the Brewer brews the requested meads first.
+    /// </summary>
+    internal static class Requests
+    {
+        private static readonly int K_Req = "vlg_req".GetStableHashCode();
+        private static readonly int K_Pins = "vlg_req_pins".GetStableHashCode();
+
+        private class Parsed { public string Raw; public List<VillagerRequest> List; }
+        private static readonly Dictionary<ZDOID, Parsed> s_cache = new Dictionary<ZDOID, Parsed>();
+        private static readonly Dictionary<string, KeyValuePair<string, float>> s_onIt = new Dictionary<string, KeyValuePair<string, float>>();
+
+        internal static void ResetWorld()
+        {
+            s_cache.Clear();
+            s_onIt.Clear();
+        }
+
+        internal static string KeyOf(Villager v, RequestKind k) =>
+            v != null && v.IsValid ? $"{v.Zdo.m_uid.UserID}:{v.Zdo.m_uid.ID}/{(int)k}" : "";
+
+        internal static string ItemName(string prefab)
+        {
+            GameObject go = ObjectDB.instance != null ? ObjectDB.instance.GetItemPrefab(prefab) : null;
+            ItemDrop d = go ? go.GetComponent<ItemDrop>() : null;
+            return d ? Localization.instance.Localize(d.m_itemData.m_shared.m_name) : prefab;
+        }
+
+        // ---------- reading ----------
+
+        /// <summary>The requests this villager has posted.</summary>
+        internal static List<VillagerRequest> Of(Villager v)
+        {
+            if (v == null || !v.IsValid) return new List<VillagerRequest>();
+            string raw = v.Zdo.GetString(K_Req, "");
+            ZDOID id = v.Zdo.m_uid;
+            if (s_cache.TryGetValue(id, out Parsed p) && p.Raw == raw)
+            {
+                foreach (VillagerRequest r in p.List) r.From = v;
+                return p.List;
+            }
+            p = new Parsed { Raw = raw, List = Parse(v, raw) };
+            s_cache[id] = p;
+            return p.List;
+        }
+
+        private static List<VillagerRequest> Parse(Villager v, string raw)
+        {
+            var list = new List<VillagerRequest>();
+            if (raw.Length == 0) return list;
+            foreach (string line in raw.Split('\n'))
+            {
+                string[] f = line.Split('|');
+                if (f.Length < 5 || !int.TryParse(f[0], out int k)) continue;
+                long.TryParse(f[3], out long since);
+                int.TryParse(f[4], out int urg);
+                list.Add(new VillagerRequest { From = v, Kind = (RequestKind)k, What = f[1], Why = f[2], Since = since, Urgency = urg });
+            }
+            return list;
+        }
+
+        private static string Write(IEnumerable<VillagerRequest> list) =>
+            string.Join("\n", list.Select(r => $"{(int)r.Kind}|{r.What}|{r.Why.Replace('|', '/').Replace('\n', ' ')}|{r.Since}|{r.Urgency}"));
+
+        /// <summary>True while the villager still asks for this.</summary>
+        internal static bool StillWants(VillagerRequest r) =>
+            r != null && r.From && Of(r.From).Any(x => x.Kind == r.Kind && x.What == r.What);
+
+        /// <summary>The villagers a settlement serves: inside its area, or living there.</summary>
+        internal static IEnumerable<Villager> Around(Vector3 center, float radius) =>
+            Villager.Instances.Where(v => v && v.IsValid && v.CurrentMode != Villager.Mode.Wild
+                && (Vector3.Distance(v.transform.position, center) <= radius || (v.HasHome && Vector3.Distance(v.HomePos, center) < 3f)));
+
+        /// <summary>The open requests of one kind in a settlement, in the order they get served.</summary>
+        internal static List<VillagerRequest> Ranked(Vector3 center, float radius, RequestKind kind)
+        {
+            var list = new List<VillagerRequest>();
+            if (!VillagerConfig.VillagerRequests.Value) return list;
+            foreach (Villager v in Around(center, radius))
+                foreach (VillagerRequest r in Of(v))
+                    if (r.Kind == kind) list.Add(r);
+            if (list.Count < 2) return list;
+            List<string> pins = Pins(SettlementBanner.FindCovering(center));
+            return list
+                .OrderBy(r => { int i = pins.IndexOf(r.Key); return i < 0 ? int.MaxValue : i; })
+                .ThenByDescending(r => r.Urgency + Mathf.Min(60f, r.MinutesWaiting))
+                .ThenBy(r => r.Since)
+                .ToList();
+        }
+
+        // ---------- who is on it (this game only) ----------
+
+        internal static void OnIt(VillagerRequest r, string worker) => s_onIt[r.Key] = new KeyValuePair<string, float>(worker, Time.time);
+
+        internal static string WhoIsOnIt(VillagerRequest r) =>
+            s_onIt.TryGetValue(r.Key, out var kv) && Time.time - kv.Value < 15f ? kv.Key : null;
+
+        // ---------- posting (on the game that runs the villager) ----------
+
+        /// <summary>Every 20 s from the villager's slow tick: works out what it needs and posts it.</summary>
+        internal static void OwnerTick(Villager v)
+        {
+            v.m_reqTimer -= 1f;
+            if (v.m_reqTimer > 0f) return;
+            v.m_reqTimer = 20f;
+            string old = v.Zdo.GetString(K_Req, "");
+            List<VillagerRequest> want = VillagerConfig.VillagerRequests.Value && v.CurrentMode == Villager.Mode.Work && v.PackReady && !v.IsDown
+                ? Needs(v) : new List<VillagerRequest>();
+            // A request that stays keeps the time it was first posted.
+            List<VillagerRequest> before = Parse(v, old);
+            foreach (VillagerRequest r in want)
+            {
+                VillagerRequest same = before.FirstOrDefault(b => b.Kind == r.Kind && b.What == r.What);
+                if (same != null) r.Since = same.Since;
+            }
+            string now = Write(want);
+            if (now != old) v.Zdo.Set(K_Req, now);
+        }
+
+        private static readonly ItemDrop.ItemData.ItemType[] s_armor =
+            { ItemDrop.ItemData.ItemType.Helmet, ItemDrop.ItemData.ItemType.Chest, ItemDrop.ItemData.ItemType.Legs };
+
+        private static List<VillagerRequest> Needs(Villager v)
+        {
+            var list = new List<VillagerRequest>();
+            long now = Orders.Now;
+            List<ItemDrop.ItemData> items = v.Pack.GetAllItems();
+            List<Villager.JobType> jobs = v.JobList;
+            void Add(RequestKind k, string what, string why, int urgency) =>
+                list.Add(new VillagerRequest { From = v, Kind = k, What = what, Why = why, Since = now, Urgency = urgency });
+
+            // Gear, from the Blacksmith: a missing work tool, then a missing piece of armor, then an upgrade.
+            if (v.Job != Villager.JobType.Blacksmith)
+            {
+                if (VillagerConfig.BlacksmithMakesGear.Value)
+                {
+                    if (jobs.Contains(Villager.JobType.Woodcutter) && !items.Any(it => it.m_shared.m_skillType == Skills.SkillType.Axes))
+                        Add(RequestKind.Gear, "tool:axe", "can't chop wood without one", 300);
+                    else if (jobs.Contains(Villager.JobType.Miner) && !items.Any(it => it.m_shared.m_skillType == Skills.SkillType.Pickaxes))
+                        Add(RequestKind.Gear, "tool:pickaxe", "can't mine without one", 300);
+                    else
+                    {
+                        foreach (ItemDrop.ItemData.ItemType slot in s_armor)
+                        {
+                            if (items.Any(it => it.m_shared.m_itemType == slot)) continue;
+                            Add(RequestKind.Gear, "armor:" + slot, "has none", jobs.Contains(Villager.JobType.Guard) ? 200 : 150);
+                            break;
+                        }
+                    }
+                }
+                if (list.Count == 0 && VillagerConfig.BlacksmithUpgrades.Value)
+                {
+                    ItemDrop.ItemData up = items
+                        .Where(it => it.m_equipped && it.m_quality < it.m_shared.m_maxQuality)
+                        .Where(it => { Recipe r = CraftUtil.RecipeFor(ItemUtil.PrefabName(it)); return r != null && KnownRecipes.Knows(v.OwnerId, r); })
+                        .OrderBy(it => it.m_quality).FirstOrDefault();
+                    if (up != null)
+                        Add(RequestKind.Gear, "upgrade:" + ItemUtil.PrefabName(up), $"it's quality {up.m_quality}", 100);
+                }
+            }
+
+            // 0.31.0: a food or mead you put in their quick slots that they've run out of, by name.
+            string quickFood = v.Job != Villager.JobType.Cook ? QuickSlots.Missing(v, v.Pack, true) : null;
+            if (quickFood != null) Add(RequestKind.Food, "item:" + quickFood, "a quick slot is empty", v.m_food.IsHungry ? 300 : 220);
+            string quickMead = v.Job != Villager.JobType.Brewer ? QuickSlots.Missing(v, v.Pack, false) : null;
+            if (quickMead != null) Add(RequestKind.Mead, "item:" + quickMead, "a quick slot is empty", 220);
+
+            // Food, from the Cook.
+            if (quickFood == null && v.Job != Villager.JobType.Cook && v.m_food.SlotCount < 2 && !items.Any(ItemUtil.IsFood))
+                Add(RequestKind.Food, "food", v.m_food.IsHungry ? "is hungry" : "has eaten only one meal", v.m_food.IsHungry ? 300 : 200);
+
+            // Meads, from the Brewer: fighters want a healing mead; anyone hurt by an element lately wants a mead against it.
+            if (quickMead == null && v.Job != Villager.JobType.Brewer)
+            {
+                bool fights = jobs.Contains(Villager.JobType.Guard) || jobs.Contains(Villager.JobType.Hunter);
+                if (fights && !items.Any(it => it.m_shared.m_consumeStatusEffect is SE_Stats se && VillagerFood.Heals(se)))
+                    Add(RequestKind.Mead, "mead:heal", jobs.Contains(Villager.JobType.Guard) ? "keeps watch with none" : "hunts with none",
+                        jobs.Contains(Villager.JobType.Guard) ? 250 : 200);
+                else if (Time.time - v.LastElementAt < 600f && IsElement(v.LastElement)
+                         && !items.Any(it => it.m_shared.m_consumeStatusEffect is SE_Stats se && VillagerFood.Resists(se, v.LastElement)))
+                    Add(RequestKind.Mead, "mead:" + v.LastElement, $"was hurt by {v.LastElement.ToString().ToLowerInvariant()} lately", 150);
+            }
+            return list;
+        }
+
+        private static bool IsElement(HitData.DamageType t) =>
+            t == HitData.DamageType.Fire || t == HitData.DamageType.Frost || t == HitData.DamageType.Poison || t == HitData.DamageType.Lightning;
+
+        // ---------- handing over ----------
+
+        /// <summary>Moves up to max of the items that fill the request from the worker's pack to the villager.</summary>
+        internal static int Give(Villager from, Villager to, Func<ItemDrop.ItemData, bool> pred, int max)
+        {
+            int left = max;
+            foreach (ItemDrop.ItemData it in from.Pack.GetAllItems().Where(x => !x.m_equipped && pred(x)).ToList())
+            {
+                if (left <= 0) break;
+                int n = Mathf.Min(left, it.m_stack);
+                ItemDrop.ItemData part = it.Clone();
+                part.m_stack = n;
+                if (to.IsRunHere)
+                {
+                    if (!to.PackReady || !to.Pack.AddItem(part))
+                        ItemDrop.DropItem(part, n, to.transform.position + Vector3.up, Quaternion.identity);
+                }
+                else to.RequestGive(part); // the game that runs them puts it in their pack
+                from.Pack.RemoveItem(it, n);
+                left -= n;
+            }
+            return max - left;
+        }
+
+        // ---------- the order you set (on the settlement banner) ----------
+
+        internal static List<string> Pins(SettlementBanner b)
+        {
+            if (b == null || b.NView == null || !b.NView.IsValid()) return new List<string>();
+            string s = b.NView.GetZDO().GetString(K_Pins, "");
+            return s.Length == 0 ? new List<string>() : s.Split(';').ToList();
+        }
+
+        private static void SetPins(SettlementBanner b, List<string> pins)
+        {
+            if (b == null || b.NView == null || !b.NView.IsValid()) return;
+            b.NView.ClaimOwnership();
+            b.NView.GetZDO().Set(K_Pins, string.Join(";", pins.Where(p => p.Length > 0).Distinct().Take(60)));
+        }
+
+        /// <summary>
+        /// Moves a request in its list (dir -1 = up, +1 = down) and pins the list down to there, so what you see is the
+        /// order it gets served in. Pins of other kinds stay as they are.
+        /// </summary>
+        internal static void Move(SettlementBanner b, List<VillagerRequest> shown, int i, int dir)
+        {
+            int j = i + dir;
+            if (i < 0 || i >= shown.Count || j < 0 || j >= shown.Count) return;
+            List<string> order = shown.Select(r => r.Key).ToList();
+            string t = order[i]; order[i] = order[j]; order[j] = t;
+            Repin(b, shown[i].Kind, order.Take(Mathf.Max(i, j) + 1));
+        }
+
+        internal static void Top(SettlementBanner b, VillagerRequest r)
+        {
+            List<string> mine = Pins(b).Where(p => p.EndsWith("/" + (int)r.Kind) && p != r.Key).ToList();
+            mine.Insert(0, r.Key);
+            Repin(b, r.Kind, mine);
+        }
+
+        internal static void Unpin(SettlementBanner b, VillagerRequest r)
+        {
+            Repin(b, r.Kind, Pins(b).Where(p => p.EndsWith("/" + (int)r.Kind) && p != r.Key));
+        }
+
+        internal static bool IsPinned(SettlementBanner b, VillagerRequest r) => Pins(b).Contains(r.Key);
+
+        private static void Repin(SettlementBanner b, RequestKind k, IEnumerable<string> kindOrder)
+        {
+            string tail = "/" + (int)k;
+            List<string> pins = Pins(b).Where(p => !p.EndsWith(tail)).ToList();
+            pins.AddRange(kindOrder);
+            SetPins(b, pins);
+        }
+    }
+
+    internal abstract partial class VillagerJob
+    {
+        // ---------- 0.29.0: carrying what a request asks for ----------
+
+        private VillagerRequest m_req;
+        private Container m_reqChest;
+        private float m_reqPlanAt, m_reqSince;
+
+        protected bool OnRequest => m_req != null;
+        protected void DropRequest() { m_req = null; m_reqChest = null; }
+
+        /// <summary>
+        /// Serves the settlement's requests of this kind from the top: something that fills one, from the worker's pack or the
+        /// nearest chest, carried to the villager (up to take of it). True while busy.
+        /// </summary>
+        protected bool HandleRequests(float dt, RequestKind kind, int take)
+        {
+            if (!VillagerConfig.VillagerRequests.Value || !V.PackReady) { DropRequest(); return false; }
+            if (m_req == null)
+            {
+                if (Time.time < m_reqPlanAt) return false;
+                m_reqPlanAt = Time.time + 6f;
+                foreach (VillagerRequest r in Requests.Ranked(V.Center, V.Radius, kind))
+                {
+                    if (!r.From || r.From == V || IsIgnored(r.From)) continue;
+                    if (V.Pack.GetAllItems().Any(r.Matches)) { m_req = r; m_reqChest = null; break; }
+                    Container c = ChestUtil.FindChestWith(V.Center, V.Radius, r.Matches, V.transform.position);
+                    if (c != null) { m_req = r; m_reqChest = c; break; }
+                }
+                if (m_req == null) return false;
+                m_reqSince = Time.time;
+                Progress();
+                if (VLog.On) VLog.Job(V, "request", $"taking {m_req.Label} to {m_req.From.VName}");
+            }
+
+            Villager o = m_req.From;
+            if (!o || !o.IsValid || Time.time - m_reqSince > 120f || !Requests.StillWants(m_req)) { DropRequest(); return false; }
+            Requests.OnIt(m_req, V.VName);
+
+            if (!V.Pack.GetAllItems().Any(m_req.Matches))
+            {
+                if (m_reqChest == null || !ChestUtil.IsUsableChest(m_reqChest)) { DropRequest(); m_reqPlanAt = Time.time + 10f; return false; }
+                V.SetStatus($"fetching {m_req.Label} for {o.VName}");
+                Go g = GoTo(m_reqChest, m_reqChest.transform.position, 2f, dt);
+                if (g == Go.GaveUp) { Ignore(m_reqChest, 60f); DropRequest(); return false; }
+                if (g == Go.Arrived)
+                {
+                    int n = ChestUtil.Take(m_reqChest, V.Pack, m_req.Matches, take);
+                    m_reqChest = null;
+                    if (n <= 0) { DropRequest(); return false; }
+                    Progress();
+                }
+                return true;
+            }
+
+            V.SetStatus($"bringing {o.VName} {m_req.Label}");
+            Go at = GoTo(o, o.transform.position, 2.2f, dt);
+            if (at == Go.GaveUp) { Ignore(o, 60f); DropRequest(); return false; }
+            if (at != Go.Arrived) return true;
+
+            int given = Requests.Give(V, o, m_req.Matches, take);
+            if (VLog.On) VLog.Job(V, "request", $"gave {given} ({m_req.Label}) to {o.VName}");
+            if (o.IsRunHere) o.SetStatus($"got {m_req.Label} from {V.VName}");
+            Ignore(o, 90f); // their next look at what they need comes within 20 s
+            DropRequest();
+            Leveling.Work(V, 0.5f);
+            Progress();
+            return true;
+        }
+    }
+}

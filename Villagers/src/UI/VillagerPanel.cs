@@ -1,0 +1,428 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace Villagers
+{
+    /// <summary>
+    /// 0.33.0: one villager's panel. Look at one of your villagers and press the villager panel key (N).
+    ///
+    /// Left: their job (pick one outright), second and third jobs, follow, wait or work, stance and fighting role.
+    /// Middle: their gear, slot by slot: Auto (they pick the best, as before) or an item you choose (GearLocks), and their pack.
+    /// Right: the food they've eaten and how long it lasts, their quick slots, their pay (hire price, wages) and what they've
+    /// done since you hired them (WorkLog). Every button sends the same requests as the keys, the wheel and the
+    /// settlement panel, so only the owner can change anything. The panel closes when you walk more than 40 m away.
+    /// </summary>
+    internal class VillagerPanel : MonoBehaviour
+    {
+        private const float W = 1120f, H = 720f;
+        private const float Pad = 34f;
+        private const float ColA = Pad, ColAW = 340f;
+        private const float ColB = 394f, ColBW = 346f;
+        private const float ColC = 762f, ColCW = 326f;
+        private const float Top = 96f;
+
+        private static VillagerPanel s_open;
+        public static bool IsOpen => s_open != null;
+
+        private Villager m_v;
+        private Text m_title, m_sub;
+        private float m_refreshAt;
+        private readonly List<Action> m_refreshers = new List<Action>();
+
+        // ---------- opening and closing ----------
+
+        public static void Toggle(Player p)
+        {
+            if (IsOpen) { Close(); return; }
+            if (p == null) return;
+            Villager v = Villager.FromHover(p);
+            if (v == null) { p.Message(MessageHud.MessageType.Center, "Look at one of your villagers to open their panel"); return; }
+            if (v.CurrentMode == Villager.Mode.Wild) { p.Message(MessageHud.MessageType.Center, $"Hire {v.VName} first"); return; }
+            if (!v.IsMine(p)) { p.Message(MessageHud.MessageType.Center, $"{v.VName} works for {v.OwnerName}"); return; }
+            if (!Open(v)) p.Message(MessageHud.MessageType.Center, "The villager panel couldn't open (see the log)");
+        }
+
+        public static bool Open(Villager v)
+        {
+            if (v == null || !VillagerConfig.VillagerPanel.Value) return false;
+            Close();
+            GameObject root;
+            try { root = UiKit.Window("VLG_VillagerPanel", W, H); }
+            catch (Exception e) { VLog.Once("vpanel-open", "Couldn't open the villager panel: " + e.Message); return false; }
+            if (root == null) return false;
+            VillagerPanel vp = root.AddComponent<VillagerPanel>();
+            vp.m_v = v;
+            try { vp.Build(); }
+            catch (Exception e)
+            {
+                Plugin.Log.LogWarning("Villagers: the villager panel failed to build: " + e);
+                Destroy(root);
+                return false;
+            }
+            s_open = vp;
+            UiKit.Block(true);
+            vp.Refresh();
+            return true;
+        }
+
+        public static void Close()
+        {
+            if (s_open == null) return;
+            VillagerPanel vp = s_open;
+            s_open = null;
+            UiKit.Block(false);
+            if (vp) Destroy(vp.gameObject);
+        }
+
+        private void OnDestroy()
+        {
+            if (s_open == this) { s_open = null; UiKit.Block(false); }
+        }
+
+        private void Update()
+        {
+            Player p = Player.m_localPlayer;
+            if (m_v == null || !m_v.IsValid || p == null || p.IsDead() || Menu.IsVisible() || InventoryGui.IsVisible()
+                || m_v.CurrentMode == Villager.Mode.Wild || Vector3.Distance(p.transform.position, m_v.transform.position) > 40f)
+            {
+                Close();
+                return;
+            }
+            if (Time.time < m_refreshAt) return;
+            Refresh();
+        }
+
+        private void Refresh()
+        {
+            m_refreshAt = Time.time + 1f;
+            foreach (Action a in m_refreshers)
+            {
+                try { a(); }
+                catch (Exception e) { VLog.Once("vpanel-refresh", "villager panel refresh: " + e.Message); }
+            }
+        }
+
+        /// <summary>After a button: look again shortly, once the villager's PC has taken the change.</summary>
+        private void Soon() => m_refreshAt = Time.time + 0.35f;
+
+        private Player Me => Player.m_localPlayer;
+
+        // ---------- building ----------
+
+        private void Build()
+        {
+            Transform t = transform;
+            m_title = UiKit.Label(t, "", Pad, 20f, 760f, 36f, UiKit.SizeTitle);
+            m_title.color = UiKit.Orange;
+            m_sub = UiKit.Label(t, "", Pad, 56f, 900f, 26f, UiKit.SizeSmall);
+            m_sub.color = UiKit.Dim;
+            UiKit.Btn(t, "Close", W - Pad - 120f, 22f, 120f, 40f, Close);
+            m_refreshers.Add(() =>
+            {
+                m_title.text = $"<b>{m_v.VName}</b>  <size={UiKit.SizeSmall}>{Leveling.Label(m_v, true)}</size>";
+                string what = m_v.CurrentMode == Villager.Mode.Work ? $"Working as {Villager.JobName(m_v.Job)}"
+                    : m_v.CurrentMode == Villager.Mode.Follow ? "Following you" : "Waiting";
+                string status = m_v.Status;
+                m_sub.text = what + (status.Length > 0 ? " · " + status : "")
+                    + $" · {m_v.m_humanoid.GetHealth():0}/{m_v.m_humanoid.GetMaxHealth():0} health";
+            });
+
+            BuildJobs(t);
+            BuildOrders(t);
+            BuildGear(t);
+            BuildFood(t);
+            BuildPay(t);
+            BuildWork(t);
+        }
+
+        // ---------- left: jobs and orders ----------
+
+        private void BuildJobs(Transform t)
+        {
+            UiKit.Heading(t, "Job", ColA, Top, ColAW);
+            const float bw = 166f, bh = 30f, gx = 8f, gy = 4f;
+            var buttons = new List<Button>();
+            for (int i = 0; i < Villager.JobCount; i++)
+            {
+                var job = (Villager.JobType)i;
+                float x = ColA + (i % 2) * (bw + gx);
+                float y = Top + 34f + (i / 2) * (bh + gy);
+                Button b = UiKit.Tab(t, Villager.JobName(job), x, y, bw, bh, () => { m_v.RequestJob(Me, job); Soon(); });
+                buttons.Add(b);
+            }
+            m_refreshers.Add(() => { for (int i = 0; i < buttons.Count; i++) UiKit.SetTabSelected(buttons[i], (int)m_v.Job == i); });
+
+            float yx = Top + 34f + ((Villager.JobCount + 1) / 2) * (bh + gy) + 8f;
+            ExtraRow(t, 2, "Second job", yx);
+            ExtraRow(t, 3, "Third job", yx + 36f);
+            Text note = UiKit.Label(t, "", ColA, yx + 72f, ColAW, 22f, UiKit.SizeSmall - 2);
+            note.color = UiKit.Dim;
+            m_refreshers.Add(() =>
+                note.text = Array.IndexOf(JobScheduler.Extras, m_v.Job) >= 0 ? "" : "Second and third jobs only count with a main job that makes things.");
+        }
+
+        private void ExtraRow(Transform t, int slot, string label, float y)
+        {
+            Text cap = UiKit.Label(t, label, ColA, y + 5f, 110f, 26f, UiKit.SizeSmall);
+            cap.color = UiKit.Dim;
+            Text val = UiKit.Label(t, "", ColA + 152f, y + 5f, 146f, 26f, UiKit.SizeSmall, TextAnchor.UpperCenter);
+            UiKit.Btn(t, "<", ColA + 112f, y, 36f, 30f, () => StepExtra(slot, -1), UiKit.SizeSmall);
+            UiKit.Btn(t, ">", ColA + 302f, y, 36f, 30f, () => StepExtra(slot, 1), UiKit.SizeSmall);
+            m_refreshers.Add(() =>
+            {
+                int j = m_v.ExtraJob(slot);
+                val.text = j < 0 ? "None" : Villager.JobName((Villager.JobType)j);
+            });
+        }
+
+        private void StepExtra(int slot, int dir)
+        {
+            var opts = new List<int> { -1 };
+            opts.AddRange(JobScheduler.Extras.Select(j => (int)j));
+            int i = opts.IndexOf(m_v.ExtraJob(slot));
+            if (i < 0) i = 0;
+            int next = opts[(i + dir + opts.Count) % opts.Count];
+            m_v.RequestExtraJobTo(Me, slot, next);
+            Soon();
+        }
+
+        private void BuildOrders(Transform t)
+        {
+            const float y0 = 478f;
+            UiKit.Heading(t, "Orders", ColA, y0, ColAW);
+
+            // Follow, wait or work.
+            var modes = new[] { Villager.Mode.Follow, Villager.Mode.Wait, Villager.Mode.Work };
+            var modeNames = new[] { "Follow me", "Wait here", "Work here" };
+            var modeBtns = new List<Button>();
+            const float mw = 108f;
+            for (int i = 0; i < modes.Length; i++)
+            {
+                Villager.Mode m = modes[i];
+                modeBtns.Add(UiKit.Tab(t, modeNames[i], ColA + i * (mw + 8f), y0 + 34f, mw, 32f, () => { m_v.RequestMode(Me, m); Soon(); }));
+            }
+            m_refreshers.Add(() => { for (int i = 0; i < modes.Length; i++) UiKit.SetTabSelected(modeBtns[i], m_v.CurrentMode == modes[i]); });
+
+            // Stance (0.30.0).
+            Text sCap = UiKit.Label(t, "Stance", ColA, y0 + 76f, 120f, 22f, UiKit.SizeSmall);
+            sCap.color = UiKit.Dim;
+            var stanceBtns = new List<Button>();
+            const float sw = 79f;
+            for (int i = 0; i < Stances.Names.Length; i++)
+            {
+                var st = (Stances.Stance)i;
+                stanceBtns.Add(UiKit.Tab(t, Stances.Names[i], ColA + i * (sw + 8f), y0 + 98f, sw, 30f, () =>
+                {
+                    Orders.Set(Me, m_v, Stances.K_Stance, (int)st);
+                    Soon();
+                }));
+            }
+            Text sTip = UiKit.Label(t, "", ColA, y0 + 132f, ColAW, 40f, UiKit.SizeSmall - 2);
+            sTip.color = UiKit.Dim;
+            m_refreshers.Add(() =>
+            {
+                Stances.Stance cur = Stances.Of(m_v);
+                for (int i = 0; i < stanceBtns.Count; i++) UiKit.SetTabSelected(stanceBtns[i], (int)cur == i);
+                sTip.text = Stances.Applies(m_v) ? Stances.Tips[(int)cur] : "Stances apply while they follow you or wait.";
+            });
+
+            // Fighting role.
+            if (VillagerConfig.SmartCombat.Value)
+            {
+                Text role = UiKit.Label(t, "", ColA, y0 + 180f, 220f, 26f, UiKit.SizeSmall);
+                UiKit.Btn(t, "Change role", ColA + 222f, y0 + 176f, 116f, 32f, () => { m_v.RequestNextRole(Me); Soon(); }, UiKit.SizeSmall);
+                m_refreshers.Add(() =>
+                {
+                    CombatRole.Role chosen = CombatRole.Chosen(m_v);
+                    CombatRole.Role eff = CombatRole.Effective(m_v);
+                    role.text = "Fighting role: " + CombatRole.Name(chosen) + (eff != chosen ? $" (as {CombatRole.Name(eff)} for now)" : "");
+                });
+            }
+        }
+
+        // ---------- middle: gear ----------
+
+        private void BuildGear(Transform t)
+        {
+            UiKit.Heading(t, "Equipment", ColB, Top, ColBW);
+            Text note = UiKit.Label(t, "Auto: they wear the best they carry. Pick an item and they use it whenever it's in their pack.",
+                ColB, Top + 30f, ColBW, 40f, UiKit.SizeSmall - 2);
+            note.color = UiKit.Dim;
+            const float rowH = 54f;
+            for (int i = 0; i < GearLocks.Count; i++)
+                GearRow(t, (GearLocks.Slot)i, Top + 76f + i * rowH);
+
+            float yb = Top + 76f + GearLocks.Count * rowH + 6f;
+            UiKit.Btn(t, "Open their pack", ColB, yb, 170f, 36f, () =>
+            {
+                Villager v = m_v;
+                Close();
+                if (v != null && !v.OpenPackFor(Me)) Me?.Message(MessageHud.MessageType.Center, $"{v.VName}'s pack isn't ready yet");
+            }, UiKit.SizeSmall);
+            Text armor = UiKit.Label(t, "", ColB + 182f, yb + 7f, ColBW - 182f, 26f, UiKit.SizeSmall);
+            m_refreshers.Add(() => armor.text = $"Armor {VillagerArmor.BodyArmor(m_v.m_humanoid):0}");
+        }
+
+        private void GearRow(Transform t, GearLocks.Slot slot, float y)
+        {
+            UiKit.Inset(t, ColB, y, ColBW, 50f, 0.35f);
+            Image icon = UiKit.Icon(t, null, ColB + 5f, y + 5f, 40f);
+            Text cap = UiKit.Label(t, GearLocks.Names[(int)slot], ColB + 52f, y + 3f, 200f, 20f, UiKit.SizeSmall - 2);
+            cap.color = UiKit.Dim;
+            Text name = UiKit.Label(t, "", ColB + 52f, y + 22f, 200f, 26f, UiKit.SizeSmall);
+            UiKit.Btn(t, "<", ColB + 262f, y + 10f, 38f, 30f, () => StepGear(slot, -1), UiKit.SizeSmall);
+            UiKit.Btn(t, ">", ColB + 304f, y + 10f, 38f, 30f, () => StepGear(slot, 1), UiKit.SizeSmall);
+            m_refreshers.Add(() =>
+            {
+                string chosen = GearLocks.Of(m_v, slot);
+                ItemDrop.ItemData worn = Worn(slot);
+                string wornPrefab = worn != null ? ItemUtil.PrefabName(worn) : "";
+                Sprite s = worn != null ? worn.GetIcon() : (chosen.Length > 0 ? UiKit.ItemIcon(chosen) : null);
+                icon.sprite = s;
+                icon.gameObject.SetActive(s != null);
+                icon.color = worn != null ? Color.white : new Color(1f, 1f, 1f, 0.4f);
+                string wornName = worn != null ? Localization.instance.Localize(worn.m_shared.m_name) : "nothing";
+                if (chosen.Length == 0) name.text = $"Auto: {wornName}";
+                else if (chosen == wornPrefab) name.text = $"<color={UiKit.HexOrange}>{UiKit.ItemName(chosen)}</color>";
+                else name.text = $"<color={UiKit.HexRed}>{UiKit.ItemName(chosen)}</color> (not in pack)";
+            });
+        }
+
+        private ItemDrop.ItemData Worn(GearLocks.Slot s)
+        {
+            Humanoid h = m_v.m_humanoid;
+            switch (s)
+            {
+                case GearLocks.Slot.Weapon: return h.m_rightItem ?? (h.m_leftItem != null && GearLocks.Fits(s, h.m_leftItem) ? h.m_leftItem : null);
+                case GearLocks.Slot.Shield: return h.m_leftItem != null && GearLocks.Fits(s, h.m_leftItem) ? h.m_leftItem : null;
+                case GearLocks.Slot.Helmet: return h.m_helmetItem;
+                case GearLocks.Slot.Chest: return h.m_chestItem;
+                case GearLocks.Slot.Legs: return h.m_legItem;
+                case GearLocks.Slot.Cape: return h.m_shoulderItem;
+                case GearLocks.Slot.Utility: return h.m_utilityItem;
+            }
+            return null;
+        }
+
+        private void StepGear(GearLocks.Slot slot, int dir)
+        {
+            List<string> opts = GearLocks.Options(m_v, slot);
+            int i = opts.IndexOf(GearLocks.Of(m_v, slot));
+            if (i < 0) i = 0;
+            string next = opts[(i + dir + opts.Count) % opts.Count];
+            if (!GearLocks.Set(Me, m_v, slot, next)) return;
+            if (opts.Count == 1) Me?.Message(MessageHud.MessageType.Center, $"{m_v.VName} carries nothing for that slot; put it in their pack first");
+            Soon();
+        }
+
+        // ---------- right: food, pay and work ----------
+
+        private void BuildFood(Transform t)
+        {
+            UiKit.Heading(t, "Food", ColC, Top, ColCW);
+            var names = new Text[3];
+            var bars = new UiKit.Bar[3];
+            var mins = new Text[3];
+            for (int i = 0; i < 3; i++)
+            {
+                float y = Top + 34f + i * 28f;
+                names[i] = UiKit.Label(t, "", ColC, y, 170f, 24f, UiKit.SizeSmall);
+                bars[i] = new UiKit.Bar(t, ColC + 174f, y + 5f, 90f, 13f, UiKit.Green);
+                mins[i] = UiKit.Label(t, "", ColC + 268f, y, 58f, 24f, UiKit.SizeSmall - 2);
+                mins[i].color = UiKit.Dim;
+            }
+            Text extra = UiKit.Label(t, "", ColC, Top + 120f, ColCW, 44f, UiKit.SizeSmall - 2);
+            extra.color = UiKit.Dim;
+            m_refreshers.Add(() =>
+            {
+                List<VillagerFood.FoodNow> foods = m_v.m_food.Current();
+                for (int i = 0; i < 3; i++)
+                {
+                    bool has = i < foods.Count;
+                    bars[i].Show(has);
+                    if (!has)
+                    {
+                        names[i].text = i == 0 ? $"<color={UiKit.HexRed}>Hungry: nothing eaten</color>" : "";
+                        mins[i].text = "";
+                        continue;
+                    }
+                    VillagerFood.FoodNow f = foods[i];
+                    names[i].text = f.Display;
+                    bars[i].Set(f.Frac, f.Frac > 0.25f ? UiKit.Green : UiKit.Yellow);
+                    mins[i].text = $"{f.MinutesLeft:0} min";
+                }
+                var quick = QuickSlots.Of(m_v).Where(q => q.Length > 0).Select(q => UiKit.ItemName(q)).ToList();
+                string stam = m_v.m_food.DescribeStamina();
+                extra.text = (quick.Count > 0 ? "Quick slots: " + string.Join(", ", quick) : "No quick slots set (in the gear view beside their pack)")
+                    + (stam.Length > 0 ? "\n" + stam : "");
+            });
+        }
+
+        private void BuildPay(Transform t)
+        {
+            const float y0 = Top + 172f;
+            UiKit.Heading(t, "Pay", ColC, y0, ColCW);
+            Text pay = UiKit.Label(t, "", ColC, y0 + 32f, ColCW, 72f, UiKit.SizeSmall);
+            m_refreshers.Add(() =>
+            {
+                var sb = new StringBuilder(Wages.HireText(m_v));
+                int wage = Wages.Wage;
+                if (wage <= 0) sb.Append("\nNo daily wage (DailyWage is 0)");
+                else
+                {
+                    sb.Append($"\nWage {wage} coins a day while working; paid {Wages.Paid(m_v)} so far");
+                    int owed = Wages.Owed(m_v);
+                    if (owed > 0) sb.Append($"\n<color={(Wages.OnStrike(m_v) ? UiKit.HexRed : UiKit.HexYellow)}>Owed {owed} coins{(Wages.OnStrike(m_v) ? ": not working until paid" : "")}</color>");
+                }
+                pay.text = sb.ToString();
+            });
+        }
+
+        private void BuildWork(Transform t)
+        {
+            const float y0 = Top + 280f;
+            UiKit.Heading(t, "Work done", ColC, y0, ColCW);
+            RectTransform content = UiKit.ScrollArea(t, ColC, y0 + 32f, ColCW, H - (y0 + 32f) - 26f, out _);
+            Text log = UiKit.Label(content, "", 4f, 2f, ColCW - 24f, 1200f, UiKit.SizeSmall - 1);
+            m_refreshers.Add(() =>
+            {
+                string text = WorkText();
+                log.text = text;
+                UiKit.SetContentHeight(content, 22f * (text.Count(c => c == '\n') + 2));
+            });
+        }
+
+        private string WorkText()
+        {
+            Dictionary<string, long> d = WorkLog.Read(m_v);
+            var sb = new StringBuilder();
+            long sec = WorkLog.Count(d, "#worksec");
+            sb.Append($"Time at work: {sec / 3600} h {sec % 3600 / 60} min");
+            Line(sb, "Kills", WorkLog.Count(d, "#kill"));
+            Line(sb, "Items repaired", WorkLog.Count(d, "#repair"));
+            Line(sb, "Buildings repaired", WorkLog.Count(d, "#fixed"));
+            Line(sb, "Coins taken in trading", WorkLog.Count(d, "#coins"));
+            Items(sb, "Stored in chests", WorkLog.Items(d, "s:", 10));
+            Items(sb, "Made", WorkLog.Items(d, "c:", 8));
+            Items(sb, "Ate", WorkLog.Items(d, "e:", 6));
+            if (d.Count == 0) sb.Append("\n\nNothing yet. Work since 0.33.0 is counted from now on.");
+            return sb.ToString();
+        }
+
+        private static void Line(StringBuilder sb, string label, long n)
+        {
+            if (n > 0) sb.Append($"\n{label}: {n}");
+        }
+
+        private static void Items(StringBuilder sb, string heading, List<KeyValuePair<string, long>> items)
+        {
+            if (items.Count == 0) return;
+            sb.Append($"\n\n<color={UiKit.HexOrange}>{heading}</color>");
+            foreach (var kv in items) sb.Append($"\n{UiKit.ItemName(kv.Key)} × {kv.Value}");
+        }
+    }
+}

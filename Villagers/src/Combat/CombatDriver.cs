@@ -16,7 +16,7 @@ namespace Villagers
     ///
     /// Past 60 m from every player the game's own AI fights, as before (see CombatLayer).
     /// </summary>
-    internal class CombatDriver
+    internal partial class CombatDriver
     {
         public enum Stance { None, Fight, HoldBack, Retreat, Flee, Alarm }
 
@@ -98,6 +98,7 @@ namespace Villagers
             if (attacker is Player) return; // a stray hit from a player is not a reason to fight them
             m_lastAttacker = attacker;
             m_lastHitAt = Time.time;
+            NoteLanded(attacker); // 0.34.0
             m_hitFlag = true;
         }
 
@@ -124,12 +125,19 @@ namespace Villagers
             bool worker = mode == Villager.Mode.Work && !guard;
 
             float range = guard ? VillagerConfig.GuardEngageRange.Value : VillagerConfig.FollowerEngageRange.Value;
-            bool holdBack = Orders.HoldBack(V) && mode == Villager.Mode.Follow;   // phase 9: block and don't chase
+            // 0.30.0: the follower's stance (following or waiting only). Defensive is the old "hold back" order.
+            Stances.Stance stance = Stances.Active(V);
+            if (stance == Stances.Stance.Aggressive) range = Mathf.Max(range, VillagerConfig.AggressiveEngageRange.Value);
+            bool holdBack = stance == Stances.Stance.Defensive;   // phase 9: block and don't chase
+            bool passive = stance == Stances.Stance.Passive;
             if (holdBack) range = Mathf.Min(range, VillagerConfig.CorneredRange.Value);
             List<Threats.Entry> near = m_near; // 0.27.0: one list kept per villager, not a new one each decision
             near.Clear();
             near.AddRange(Threats.Near(me, Mathf.Max(range, 15f)));
+            FilterReachable(near); // 0.36.0: only what they can see or get at
             Character owner = OwnerCharacter();
+            FilterIndoors(near, owner, mode); // 0.38.0: indoors, only what's already after someone
+            bool breakOff = !guard && Orders.BreakingOff(V); // 0.38.0: you said break off
 
             Character pick = null;
             string reason = "";
@@ -143,7 +151,7 @@ namespace Villagers
             }
 
             // 1. Your focus: the thing you hit last, within 10 s.
-            if (pick == null && VillagerConfig.FocusFire.Value && !worker)
+            if (pick == null && VillagerConfig.FocusFire.Value && !worker && !passive)
                 foreach (Threats.Entry e in near)
                     if (FocusFire.IsFocusOf(e.C, V.OwnerId) && Dist(e.C) <= range) { pick = e.C; reason = "your target"; break; }
 
@@ -163,7 +171,7 @@ namespace Villagers
                 if (after != null && best <= limit) { pick = after; reason = worker ? "cornered" : "after me"; }
             }
 
-            if (!worker && pick == null)
+            if (!worker && !passive && pick == null)
             {
                 // 3. Whoever is after you, then after one of your villagers, then the nearest.
                 pick = owner != null ? Closest(near, range, 0, owner) : null;
@@ -180,7 +188,27 @@ namespace Villagers
                 }
             }
 
-            if (pick != Target) { m_burstLeft = 0; m_hasGoal = false; }
+            // 0.30.0: a follower doesn't chase far from you, except what you pointed at or what's right on top of it.
+            if (pick != null && pick != ordered && mode == Villager.Mode.Follow && owner != null && VillagerConfig.FollowerLeash.Value > 0f)
+            {
+                float leash = VillagerConfig.FollowerLeash.Value * (stance == Stances.Stance.Aggressive ? 1.25f : 1f);
+                bool rightOnMe = Dist(pick) <= VillagerConfig.CorneredRange.Value;
+                if (!rightOnMe && Vector3.Distance(pick.transform.position, owner.transform.position) > leash)
+                {
+                    pick = null;
+                    reason = "";
+                }
+            }
+
+            // 0.38.0: breaking off: only what is hitting them right now, up close.
+            if (breakOff && pick != null && pick != BreakOffKeeps())
+            {
+                pick = null;
+                reason = "";
+            }
+            if (breakOff && pick == null && Target != null && VLog.On) VLog.Job(V, "combat", "breaking off as you said", 3f);
+
+            if (pick != Target) { m_burstLeft = 0; m_hasGoal = false; if (pick != m_shootFrom) m_shootFrom = null; }
             Target = pick;
             Why = reason;
 
@@ -190,9 +218,11 @@ namespace Villagers
 
             if (Target != null)
             {
-                if (m_lowHealth && Role != CombatRole.Role.Tank) Now = Stance.Retreat;
-                else if (Role != CombatRole.Role.Archer && Role != CombatRole.Role.Mage && VillagerConfig.Stamina.Value
-                         && V.m_food.Stamina < VillagerConfig.SwingStamina.Value * 2f) Now = Stance.HoldBack;
+                m_keepOut = passive && pick != ordered; // 0.30.0: Passive backs off from what comes at it
+                if (m_keepOut) Now = Stance.Retreat;
+                else if (m_lowHealth && Role != CombatRole.Role.Tank) Now = Stance.Retreat;
+                else if (!Tactics && Role != CombatRole.Role.Archer && Role != CombatRole.Role.Mage && VillagerConfig.Stamina.Value
+                         && V.m_food.Stamina < VillagerConfig.SwingStamina.Value * 2f) Now = Stance.HoldBack; // 0.34.0: MeleeTick handles it
                 else if (holdBack && pick != ordered && Role != CombatRole.Role.Archer && Role != CombatRole.Role.Mage
                          && Dist(Target) > 4f) Now = Stance.HoldBack;   // phase 9: let it come to them
                 else Now = Stance.Fight;
@@ -232,6 +262,7 @@ namespace Villagers
         }
 
         private bool m_wasEquippedForFight;
+        private bool m_keepOut;   // 0.30.0: backing off because the stance is Passive, not because it's hurt
 
         private readonly List<Threats.Entry> m_near = new List<Threats.Entry>();
 
@@ -275,6 +306,7 @@ namespace Villagers
         public static void EquipForRole(Villager v)
         {
             if (!v.PackReady) return;
+            if (GearLocks.ApplyWeapon(v)) return; // 0.33.0: the weapon you picked in the villager panel
             switch (CombatRole.Effective(v))
             {
                 case CombatRole.Role.Archer:
@@ -291,6 +323,8 @@ namespace Villagers
         {
             if (!V.PackReady) return;
             m_wasEquippedForFight = true;
+            if (GearLocks.ApplyWeapon(V)) return; // 0.33.0: the weapon you picked in the villager panel
+            if (m_shootFrom != null && m_shootFrom == Target && CombatRole.EquipRanged(V)) return; // 0.36.0: out of melee reach
             switch (Role)
             {
                 case CombatRole.Role.Archer:
@@ -310,6 +344,8 @@ namespace Villagers
         /// <summary>Runs every frame while the combat layer has control. Always drives the villager itself (false).</summary>
         public bool Tick(float dt)
         {
+            UpdateRecovering(); // 0.34.0
+            BowMaintain(dt); // 0.37.0: the bow string, every frame
             UpdateBlock();
             if (Time.time < m_dodgeUntil)
             {
@@ -319,10 +355,19 @@ namespace Villagers
                 return false;
             }
 
+            m_fightSteer = false;
+            if (Tactics && StepTick()) return false; // 0.34.0: a step out of a swing under way
+
             if (m_reequipAt > 0f && Time.time >= m_reequipAt)
             {
                 m_reequipAt = -1f;
                 EquipForFight(Dist(Target));
+            }
+
+            if (m_afterComboAt > 0f && Time.time >= m_afterComboAt && !V.m_humanoid.InAttack())
+            {
+                m_afterComboAt = -1f;
+                if (Tactics && Now == Stance.Fight) AfterCombo(); // 0.34.0: step back out of its reach
             }
 
             switch (Now)
@@ -338,6 +383,7 @@ namespace Villagers
                 return false;
             }
 
+            m_fightSteer = true; // 0.36.0: no new doors on the way, unless you said attack
             Vector3 me = V.transform.position;
             Vector3 t = Target.transform.position;
             float d = Vector3.Distance(me, t);
@@ -349,10 +395,12 @@ namespace Villagers
 
             if (Now == Stance.Retreat)
             {
-                V.SetStatus($"backing off from {Name(Target)} (hurt)");
+                V.SetStatus(m_keepOut ? $"keeping out of the fight with {Name(Target)} (passive)" : $"backing off from {Name(Target)} (hurt)");
                 Vector3 away = (me - t); away.y = 0f;
                 if (away.sqrMagnitude < 0.01f) away = -V.transform.forward;
-                Vector3 goal = me + away.normalized * 8f;
+                Vector3 safe = SightOn ? SafeAway(t, 3f) : away.normalized; // 0.36.0: not off a ledge or into the sea
+                if (safe == Vector3.zero) { V.StopMoving(); Face(Target); return false; } // nowhere safe: stand and guard
+                Vector3 goal = me + safe * 8f;
                 Character owner = OwnerCharacter();
                 if (owner != null && V.CurrentMode == Villager.Mode.Follow) goal = Vector3.Lerp(goal, owner.transform.position, 0.5f);
                 Steer(goal, 1f, dt);
@@ -369,17 +417,35 @@ namespace Villagers
             }
 
             // Fight
+            if (ranged && m_shootFrom == Target)
+            {
+                // 0.36.0: out of melee reach (deep water, no way there): shoot from where they stand
+                V.StopMoving();
+                Face(Target);
+                V.SetStatus($"shooting at {Name(Target)} from here (can't get to it)");
+                if (BowOn && NeedsDraw(weapon)) { BowTick(weapon, d, d <= 40f); return false; } // 0.37.0
+                if (d <= 40f && ClearShot(Target)) TrySwing(weapon, 10f);
+                return false;
+            }
             if (ranged)
             {
                 float far = VillagerConfig.RangedDistance.Value;
+                bool bow = BowOn && NeedsDraw(weapon);
+                bool clear = bow ? ClearBowLine(me, Target) : ClearShot(Target);
+                Vector3 spot = bow && !clear && d <= far + 8f ? ClearShotSpot() : Vector3.zero; // 0.37.0: step aside for a clear line
                 if (d < 6f) Steer(t + Flat(me - t) * far, 1f, dt);
-                else if (d > far + 6f || !ClearShot(Target)) Steer(t + Flat(me - t) * far, 2f, dt);
+                else if (spot != Vector3.zero) Steer(spot, 0.6f, dt);
+                else if (d > far + 6f || !clear) Steer(t + Flat(me - t) * far, 2f, dt);
                 else V.StopMoving();
-                Face(Target);
-                V.SetStatus($"{(CombatRole.IsStaff(weapon) ? "casting at" : "shooting at")} {Name(Target)} ({Why})");
-                if (d <= far + 8f && ClearShot(Target)) TrySwing(weapon, 10f);
+                if (!bow || !m_drawing) Face(Target);
+                V.SetStatus($"{(CombatRole.IsStaff(weapon) ? "casting at" : m_drawing ? "drawing on" : "shooting at")} {Name(Target)} ({Why})");
+                if (bow) { BowTick(weapon, d, d <= far + 8f); return false; } // 0.37.0: draws like a player
+                if (d <= far + 8f && clear) TrySwing(weapon, 10f);
                 return false;
             }
+
+            if (MeleeCantReach(Target)) { CantReach(Target, "out in deep water"); if (Target == null) return false; } // 0.36.0
+            if (Tactics && MeleeTick(weapon, d, reach)) return false; // 0.34.0: stepping, spacing, getting its breath
 
             Vector3 from = me;
             if (Role == CombatRole.Role.Tank)
@@ -391,6 +457,9 @@ namespace Villagers
                 Taunt();
             }
             Vector3 stand = t + Flat(from - t) * Mathf.Max(0.8f, reach * 0.8f);
+            if (d > reach * 0.95f) ChaseProgress(d); // 0.36.0: no closer in 6 s = it can't get there
+            else m_chaseTarget = null;
+            if (Target == null) return false;
             if (d > reach * 0.95f || (Role == CombatRole.Role.Tank && Vector3.Distance(me, stand) > 1.5f)) Steer(stand, 0.4f, dt);
             else V.StopMoving();
             Face(Target);
@@ -416,7 +485,9 @@ namespace Villagers
                 m_goalAt = Time.time;
                 m_hasGoal = true;
             }
+            V.m_mover.NoNewDoors = m_fightSteer && SightOn && Target != Orders.AttackTarget(V); // 0.36.0
             V.MoveTo(m_goal, reach, dt);
+            V.m_mover.NoNewDoors = false;
         }
 
         private void Face(Character c) => V.m_ai.LookAt(c.GetCenterPoint());
@@ -437,65 +508,62 @@ namespace Villagers
 
         private void TrySwing(ItemDrop.ItemData weapon, float angle)
         {
-            if (V.m_humanoid.InAttack() || Time.time < m_nextSwing) return;
+            bool melee = !CombatRole.IsRanged(weapon) && !CombatRole.IsStaff(weapon);
+            bool tactics = Tactics && melee;
+            if (Time.time - m_lastOwnSwingAt < 0.25f) return; // the swing just asked for hasn't shown up yet
+            // 0.34.0: mid-combo, the next swing goes at the chain point (ChainPatch); otherwise wait for the swing to end.
+            bool chain = tactics && V.m_humanoid.InAttack() && WantsChain && CurrentAttackCanChain();
+            if (V.m_humanoid.InAttack() && !chain) return;
+            if (!chain && Time.time < m_nextSwing) return;
             if (!Facing(Target, angle)) return;
 
             float eitr = CombatRole.EitrCost(weapon);
-            bool melee = !CombatRole.IsRanged(weapon) && !CombatRole.IsStaff(weapon);
             float stam = melee ? VillagerConfig.SwingStamina.Value : VillagerConfig.SwingStamina.Value * 0.5f;
-            if (VillagerConfig.Stamina.Value && V.m_food.Stamina < stam) return;
+            if (VillagerConfig.Stamina.Value && V.m_food.Stamina < stam) { if (m_burstLeft > 0) EndCombo(); return; }
             if (eitr > 0f && V.m_food.Eitr < eitr) { EquipForFight(Dist(Target)); return; }
 
-            if (m_burstLeft <= 0) m_burstLeft = Random.Range(1, 4);
+            if (tactics)
+            {
+                if (m_burstLeft <= 0)
+                {
+                    int size = ComboToStart(weapon);
+                    if (size <= 0) return;
+                    m_burstLeft = size;
+                }
+                else if (!m_finishing && !Cornered() && VillagerConfig.Stamina.Value && V.m_food.Stamina - stam < Reserve * 0.5f)
+                {
+                    EndCombo(); // keep a block's worth
+                    return;
+                }
+            }
+            else if (m_burstLeft <= 0) m_burstLeft = Random.Range(1, 4);
+
             SetBlock(false);
-            if (!V.m_humanoid.StartAttack(Target, false)) return;
+            if (!V.m_humanoid.StartAttack(Target, false)) { if (chain) EndCombo(); return; }
+            m_lastOwnSwingAt = Time.time;
             if (VillagerConfig.Stamina.Value) V.m_food.UseStamina(stam);
             if (eitr > 0f) V.m_food.UseEitr(eitr);
             m_burstLeft--;
-            m_nextSwing = m_burstLeft > 0 ? Time.time + Random.Range(0.3f, 0.6f) : Time.time + Random.Range(0.8f, 1.6f);
+            if (tactics)
+            {
+                if (m_burstLeft > 0) m_nextSwing = Time.time;
+                else { m_nextSwing = Time.time + Random.Range(0.5f, 1.1f); m_afterComboAt = Time.time + 0.5f; }
+            }
+            else m_nextSwing = m_burstLeft > 0 ? Time.time + Random.Range(0.3f, 0.6f) : Time.time + Random.Range(0.8f, 1.6f);
+        }
+
+        private float m_afterComboAt = -1f;
+
+        /// <summary>0.34.0: a combo cut short (stamina, the target gone).</summary>
+        private void EndCombo()
+        {
+            if (m_burstLeft <= 0) return;
+            m_burstLeft = 0;
+            m_nextSwing = Time.time + Random.Range(0.5f, 1.1f);
+            m_afterComboAt = Time.time + 0.3f;
         }
 
         // ---------- reactions: block and parry ----------
-
-        private void UpdateBlock()
-        {
-            if (!VillagerConfig.SmartCombat.Value) return;
-            Character attacker = null;
-            float best = 5f;
-            foreach (Threats.Entry e in Threats.Near(V.transform.position, 5f))
-            {
-                if (e.Target != V.m_humanoid || e.C == null) continue;
-                float d = Dist(e.C);
-                if (d < best && e.C.InAttack()) { best = d; attacker = e.C; }
-            }
-
-            if (attacker != null)
-            {
-                // A new swing: decide when (and whether) this villager reacts to it.
-                if (attacker != m_watching || !m_watchWasSwinging)
-                {
-                    m_watching = attacker;
-                    m_reactAt = Time.time + Random.Range(0.1f, 0.35f);
-                    m_willDodge = CanDodge() && Random.value < VillagerConfig.DodgeChance.Value; // 0.17.0
-                    m_willBlock = !m_willDodge && Random.value < VillagerConfig.BlockChance.Value;
-                }
-                m_watchWasSwinging = true;
-                if (m_willDodge && Time.time >= m_reactAt && !V.m_humanoid.InAttack() && Time.time >= m_dodgeUntil)
-                {
-                    m_willDodge = false;
-                    StartDodge(attacker);
-                }
-                if (m_willBlock && Time.time >= m_reactAt && !V.m_humanoid.InAttack() && !m_blocking)
-                {
-                    SetBlock(true);
-                    if (VillagerConfig.Stamina.Value) V.m_food.UseStamina(VillagerConfig.SwingStamina.Value * 0.5f);
-                }
-                if (m_blocking) m_blockUntil = Time.time + 0.35f;
-            }
-            else m_watchWasSwinging = false;
-
-            if (m_blocking && Time.time > m_blockUntil) SetBlock(false);
-        }
 
         /// <summary>
         /// Raises or lowers the guard. Starting a block resets the block timer, so a block raised just as the hit lands
@@ -735,7 +803,10 @@ namespace Villagers
         /// <summary>When another layer takes over.</summary>
         public void Leave()
         {
+            BowCancel();
             SetBlock(false);
+            m_stepping = false;
+            m_burstLeft = 0;
             m_hasGoal = false;
             V.StopMoving();
         }
@@ -743,7 +814,12 @@ namespace Villagers
         /// <summary>Forget the fight (change of runner, knocked out).</summary>
         public void Reset()
         {
+            BowCancel();
+            m_bowResting = false;
             SetBlock(false);
+            m_stepping = false;
+            m_burstLeft = 0;
+            m_recovering = false;
             m_hitFlag = false;
             m_lowHealth = V.m_humanoid.GetMaxHealth() > 0f && V.m_humanoid.GetHealth() / V.m_humanoid.GetMaxHealth() < 0.25f;
             Target = null;

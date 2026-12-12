@@ -58,6 +58,9 @@ namespace Villagers
         internal JobScheduler m_scheduler;
         private float m_slowTick;
         private float m_equipTimer;
+        private bool m_looksDirty;   // 0.32.0: write worn gear again (see GearLooks)
+        private float m_looksTimer;
+        private float m_logTimer;    // 0.33.0
         private bool m_packDirty;
         private bool m_wasOwner;
 
@@ -105,6 +108,7 @@ namespace Villagers
         /// <summary>The last element it was hurt by, and when (for picking a resistance mead). Phase 4.</summary>
         internal HitData.DamageType LastElement;
         internal float LastElementAt = -100f;
+        internal float m_reqTimer = 5f; // 0.29.0: next look at what it needs (Requests)
         private float m_houseTimer = 5f;
         public bool HasHome => Zdo.GetBool(K_HasHome, false);
         public Vector3 HomePos => Zdo.GetVec3(K_Home, transform.position);
@@ -174,6 +178,12 @@ namespace Villagers
             m_nview.Register<string>("VLG_Revive", RPC_Revive);
             m_nview.Register<int, long, long, Vector3>("VLG_Command", RPC_Command);
             m_nview.Register<string, int>("VLG_SetOrder", RPC_SetOrder);
+            m_nview.Register<ZPackage>("VLG_Give", RPC_Give); // 0.29.0: an item brought by a worker another game runs
+            m_nview.Register<int, string>(QuickSlots.Rpc, (sender, slot, prefab) => QuickSlots.RPC_Set(this, sender, slot, prefab)); // 0.31.0
+            // 0.33.0: the villager panel's work log, gear choices and hire price
+            m_nview.Register<string, int>(WorkLog.Rpc, (sender, key, n) => { if (m_nview.IsOwner()) WorkLog.Add(this, key, n); });
+            m_nview.Register<int, string>(GearLocks.Rpc, RPC_SetLock);
+            m_nview.Register<int, string>(Wages.HiredRpc, (sender, price, what) => { if (m_nview.IsOwner()) Wages.Hired(Zdo, price, what); });
             Leveling.Register(this); // 0.20.0: experience from hits that land on another game
             m_nview.Register<int>("VLG_SetLevel", (sender, level) => Leveling.Set(this, level));   // phase 9: hold back, formation   // phase 8: orders from the panel and the wheel
             m_humanoid.m_onDeath += OnDeath;
@@ -207,6 +217,8 @@ namespace Villagers
 
             if (m_nview.IsOwner())
             {
+                TombReclaim.EnsureUid(Zdo); // 0.32.0
+                m_looksDirty = true;
                 foreach (ItemDrop.ItemData it in Pack.GetAllItems()) it.m_equipped = false;
                 EquipBest();
                 ApplyModeToAI();
@@ -237,6 +249,7 @@ namespace Villagers
                 ApplyLooks();
                 EquipBest();
                 ApplyModeToAI();
+                m_looksDirty = true; // 0.32.0: this PC may hold stale names for their worn gear
             }
             if (m_humanoid.IsDead()) return;
             TrackFall();
@@ -296,6 +309,7 @@ namespace Villagers
         {
             m_food.Tick(1f);
             Leveling.Tick(this); // 0.20.0: writes experience that has waited
+            Requests.OwnerTick(this); // 0.29.0: posts what it needs, every 20 s
 
             m_houseTimer -= 1f;
             if (m_houseTimer <= 0f)
@@ -317,6 +331,27 @@ namespace Villagers
                 m_equipTimer = 0f;
                 EquipBest();
             }
+
+            // 0.32.0: what they have equipped shows on their body, for everyone. Only with the pack ready
+            // (before that they hold nothing and would show bare).
+            m_looksTimer += 1f;
+            if (PackReady && !m_packDirty && m_vis != null && (m_looksDirty || m_looksTimer >= 5f))
+            {
+                m_looksTimer = 0f;
+                if (m_looksDirty || GearLooks.OutOfStep(m_vis, Zdo)) GearLooks.Force(m_humanoid, m_vis);
+                m_looksDirty = false;
+            }
+            // 0.33.0: time at work, the work log and wages.
+            if (CurrentMode == Mode.Work && m_brain != null && m_brain.ActiveName == "work") WorkLog.Add(this, "#worksec", 1);
+            m_logTimer += 1f;
+            if (m_logTimer >= 10f)
+            {
+                m_logTimer = 0f;
+                WorkLog.Flush(this);
+                Wages.Tick(this);
+            }
+            // 0.32.0: the pack carries the villager's id, so a tombstone it turns into later is still theirs.
+            if (PackReady && m_packObj != null) m_packObj.SetVillagerUid(TombReclaim.EnsureUid(Zdo));
 
             if (CurrentMode == Mode.Follow)
             {
@@ -545,6 +580,10 @@ namespace Villagers
             Zdo.Set(K_HasHome, r.HasHome);
             Zdo.Set(K_Home, r.Home);
             Zdo.Set(K_Mode, (int)(r.HasHome ? Mode.Work : Mode.Follow));
+            // 0.32.0: the same id as before, and the tombstone to get back.
+            if (r.Uid != 0L) Zdo.Set(TombReclaim.K_Uid, r.Uid);
+            if (r.HasTomb) TombReclaim.Remember(Zdo, r.TombPos);
+            Carry.Unpack(Zdo, r.Extra); // 0.33.0
         }
 
         internal DeathRecord ToRecord()
@@ -561,7 +600,9 @@ namespace Villagers
                 HasHome = HasHome,
                 Home = HomePos,
                 OwnerId = OwnerId,
-                OwnerName = OwnerName
+                OwnerName = OwnerName,
+                Uid = Zdo.GetLong(TombReclaim.K_Uid, 0L), // 0.32.0
+                Extra = Carry.Pack(Zdo) // 0.33.0
             };
         }
 
@@ -667,6 +708,7 @@ namespace Villagers
             }
             inv.RemoveItem("$item_coins", cost);
             Hire(p);
+            m_nview.InvokeRPC(Wages.HiredRpc, cost, "coins"); // 0.33.0
         }
 
         private void TryHireWithFood(Player p, ItemDrop.ItemData food)
@@ -686,6 +728,7 @@ namespace Villagers
             }
             inv.RemoveItem(name, need);
             Hire(p);
+            m_nview.InvokeRPC(Wages.HiredRpc, need, ItemUtil.PrefabName(food)); // 0.33.0
         }
 
         private void Hire(Player p)
@@ -787,6 +830,7 @@ namespace Villagers
         private void RPC_TradeIncome(long sender, int coins)
         {
             if (!m_nview.IsOwner() || coins <= 0) return;
+            WorkLog.Add(this, "#coins", coins); // 0.33.0
             if (!PackReady) { Zdo.Set(K_CoinsDue, Zdo.GetInt(K_CoinsDue, 0) + coins); return; }
             ItemUtil.Add(Pack, "Coins", coins);
         }
@@ -794,6 +838,45 @@ namespace Villagers
         internal void RequestRepair(Vector3 center, float radius)
         {
             if (IsValid) m_nview.InvokeRPC("VLG_Repair", center, radius);
+        }
+
+        /// <summary>0.29.0: hands an item to this villager through the game that runs it (the item's look and stats travel with it).</summary>
+        internal void RequestGive(ItemDrop.ItemData it)
+        {
+            if (!IsValid || it == null) return;
+            var pkg = new ZPackage();
+            pkg.Write(ItemUtil.PrefabName(it));
+            pkg.Write(it.m_stack);
+            pkg.Write(it.m_quality);
+            pkg.Write(it.m_durability);
+            pkg.Write(it.m_variant);
+            pkg.Write(it.m_crafterID);
+            pkg.Write(it.m_crafterName ?? "");
+            m_nview.InvokeRPC("VLG_Give", pkg);
+        }
+
+        private void RPC_Give(long sender, ZPackage pkg)
+        {
+            if (!m_nview.IsOwner()) return;
+            string prefab = pkg.ReadString();
+            int stack = pkg.ReadInt(), quality = pkg.ReadInt();
+            float durability = pkg.ReadSingle();
+            int variant = pkg.ReadInt();
+            long crafterId = pkg.ReadLong();
+            string crafter = pkg.ReadString();
+            GameObject go = ObjectDB.instance != null ? ObjectDB.instance.GetItemPrefab(prefab) : null;
+            ItemDrop drop = go ? go.GetComponent<ItemDrop>() : null;
+            if (drop == null) return;
+            ItemDrop.ItemData it = drop.m_itemData.Clone();
+            it.m_dropPrefab = go;
+            it.m_stack = Mathf.Max(1, stack);
+            it.m_quality = Mathf.Max(1, quality);
+            it.m_durability = durability;
+            it.m_variant = variant;
+            it.m_crafterID = crafterId;
+            it.m_crafterName = crafter;
+            if (!PackReady || !Pack.AddItem(it))
+                ItemDrop.DropItem(it, it.m_stack, transform.position + Vector3.up, Quaternion.identity);
         }
 
         private void RPC_Repair(long sender, Vector3 center, float radius)
@@ -909,6 +992,7 @@ namespace Villagers
             {
                 if (!v || !v.IsValid || !v.m_nview.IsOwner()) continue;
                 if (v.OwnerId != playerId || v.CurrentMode != Mode.Follow) continue;
+                if (VillagerConfig.BreakOffSeconds.Value > 0f && v.m_combat != null && v.m_combat.Target != null) v.BreakOffFight(); // 0.38.0
                 if (Vector3.Distance(v.transform.position, pos) < 12f) continue;
                 v.TeleportTo(SpotBehind(pos, forward));
                 n++;
@@ -971,6 +1055,32 @@ namespace Villagers
 
         // ---------- hover text ----------
 
+        /// <summary>0.29.0: what they ask for, and on a Blacksmith, Cook or Brewer, the key that shows what others ask of them.</summary>
+        private string RequestLines()
+        {
+            if (!VillagerConfig.VillagerRequests.Value || CurrentMode != Mode.Work) return "";
+            var sb = new StringBuilder();
+            foreach (VillagerRequest r in Requests.Of(this))
+                sb.Append($"\n<color=#e8c070>Wants {r.Label} from the {VillagerRequest.WorkerName(r.Kind).ToLowerInvariant()}</color>");
+            if (FillsRequests(out _))
+                sb.Append($"\n[<color=yellow><b>{VillagerConfig.PanelKey.Value}</b></color>] Talk about requests");
+            return sb.ToString();
+        }
+
+        /// <summary>0.29.0: true for a worker who fills requests (by their first job), with the kind they fill.</summary>
+        internal bool FillsRequests(out RequestKind kind)
+        {
+            kind = RequestKind.Gear;
+            if (!IsValid || CurrentMode != Mode.Work) return false;
+            switch (Job)
+            {
+                case JobType.Blacksmith: kind = RequestKind.Gear; return true;
+                case JobType.Cook: kind = RequestKind.Food; return true;
+                case JobType.Brewer: kind = RequestKind.Mead; return true;
+                default: return false;
+            }
+        }
+
         public string GetHoverText()
         {
             if (!IsValid) return "";
@@ -1008,7 +1118,12 @@ namespace Villagers
             if (stam.Length > 0) sb.Append($"\n{stam}");
             if (CurrentMode == Mode.Work && VillagerConfig.Houses.Value) sb.Append($"\n{Houses.HomeLine(this)}");
             if (VillagerConfig.SmartCombat.Value) sb.Append($"\n{RoleLine()}");
+            if (Stances.Applies(this)) sb.Append($"\nStance: {Stances.Name(Stances.Of(this))}"); // 0.30.0
+            if (IsMine(Player.m_localPlayer)) sb.Append(TombReclaim.HoverLine(this)); // 0.32.0
             if (CurrentMode == Mode.Work && Job == JobType.Guard) sb.Append(Patrol.GuardLines(this));
+            sb.Append(RequestLines()); // 0.29.0
+            if (VillagerConfig.VillagerPanel.Value && IsMine(Player.m_localPlayer))
+                sb.Append($"\n[<color=yellow><b>{VillagerConfig.VillagerPanelKey.Value}</b></color>] Villager panel"); // 0.33.0
 
             Player local = Player.m_localPlayer;
             bool serving = CurrentMode == Mode.Work && (Job == JobType.Trader || Job == JobType.Repairer);
@@ -1117,6 +1232,7 @@ namespace Villagers
             switch (cmd)
             {
                 case Orders.Cmd.Attack:
+                    Zdo.Set(Orders.K_BreakAt, 0L); // 0.38.0: a new attack order ends a break-off
                     Zdo.Set(Orders.K_AttackUser, target.UserID);
                     Zdo.Set(Orders.K_AttackId, (long)target.ID);
                     Zdo.Set(Orders.K_AttackAt, Orders.Now);
@@ -1129,14 +1245,27 @@ namespace Villagers
                 case Orders.Cmd.DrinkHeal:
                     m_food.DrinkHealingSoon();
                     break;
+                case Orders.Cmd.BreakOff:
+                    BreakOffFight();
+                    break;
             }
+        }
+
+        /// <summary>0.38.0: drop the fight and come back (the wheel's Break off, or G). Runs where the villager is run.</summary>
+        internal void BreakOffFight()
+        {
+            if (!m_nview.IsOwner()) return;
+            Zdo.Set(Orders.K_BreakAt, Orders.Now);
+            Zdo.Set(Orders.K_AttackAt, 0L);
+            m_combat.Nudge();
         }
 
         private void RPC_SetOrder(long sender, string key, int value)
         {
             if (!m_nview.IsOwner()) return;
-            if (key != Orders.K_HoldBack && key != Orders.K_Form && key != TraderBiomes.K_Biome) return; // 0.18.0: a trader's biome
+            if (!Orders.Settable(key)) return;
             Zdo.Set(key, value);
+            if (key == Stances.K_Stance) Zdo.Set(Orders.K_HoldBack, 0); // 0.30.0: the stance replaces the old hold-back order
             m_combat.Nudge();
         }
 
@@ -1237,7 +1366,36 @@ namespace Villagers
                 else GearUtil.EquipBestWeapon(m_humanoid, items);
             }
             GearUtil.EquipBestArmor(m_humanoid, items);
+            GearLocks.Apply(this); // 0.33.0: what you picked in the villager panel
         }
+
+        // ---------- 0.33.0: the villager panel ----------
+
+        internal void SendLog(string key, int n) { if (IsValid) m_nview.InvokeRPC(WorkLog.Rpc, key, n); }
+        internal void SendLock(int slot, string prefab) { if (IsValid) m_nview.InvokeRPC(GearLocks.Rpc, slot, prefab ?? ""); }
+
+        private void RPC_SetLock(long sender, int slot, string prefab)
+        {
+            if (!m_nview.IsOwner() || slot < 0 || slot >= GearLocks.Count) return;
+            prefab = (prefab ?? "").Replace(";", "");
+            if (prefab.Length > 0 && (ObjectDB.instance == null || ObjectDB.instance.GetItemPrefab(prefab) == null)) return;
+            Zdo.Set(GearLocks.Key((GearLocks.Slot)slot), prefab);
+            m_packDirty = true; // dress again on the next slow tick
+        }
+
+        internal void RequestJob(Player p, JobType j)
+        {
+            if (!IsMine(p) || CurrentMode == Mode.Wild) return;
+            m_nview.InvokeRPC("VLG_SetJob", (int)j);
+        }
+
+        internal void RequestExtraJobTo(Player p, int slot, int job)
+        {
+            if (!IsMine(p) || CurrentMode == Mode.Wild) return;
+            m_nview.InvokeRPC("VLG_SetExtraJob", slot, job);
+        }
+
+        internal int ExtraJob(int slot) => IsValid ? Zdo.GetInt(slot == 3 ? K_Job3 : K_Job2, -1) : -1;
 
         /// <summary>Equips the item with the best positive score. False if none scores above zero.</summary>
         internal bool EquipTool(System.Func<ItemDrop.ItemData, float> score)
@@ -1339,6 +1497,12 @@ namespace Villagers
                 IdleNearHome(dt);
                 return;
             }
+            if (Wages.OnStrike(this)) // 0.33.0
+            {
+                SetStatus($"not working until I'm paid ({Wages.Owed(this)} coins owed)");
+                IdleNearHome(dt);
+                return;
+            }
 
             JobType now = m_scheduler.Choose();
             if (m_job == null || m_job.Type != now)
@@ -1357,9 +1521,14 @@ namespace Villagers
         {
             if (!IsValid || CurrentMode == Mode.Wild) return;
             m_humanoid.UnequipAllItems();
+            long uid = TombReclaim.EnsureUid(Zdo); // 0.32.0: their tombstone is marked, so they can get it back
+            bool hadGear;
 
             if (HasPackLink)
             {
+                // A pack open elsewhere may still hold things; count it as holding some.
+                hadGear = m_packObj == null || !m_packObj.OwnedHere || m_packObj.Inventory.NrOfItems() > 0;
+                if (m_packObj != null && m_packObj.OwnedHere) m_packObj.SetVillagerUid(uid);
                 // If this game holds the pack, it becomes a tombstone now. If not (someone has it open),
                 // the pack turns itself into one about 15 seconds after it notices the villager is gone.
                 if (m_packObj != null && m_packObj.OwnedHere) m_packObj.TurnIntoTombstone();
@@ -1367,6 +1536,7 @@ namespace Villagers
             else
             {
                 Inventory inv = m_legacyPack.GetInventory();
+                hadGear = inv.NrOfItems() > 0;
                 if (inv.NrOfItems() > 0)
                 {
                     GameObject prefab = ZNetScene.instance.GetPrefab("Player_tombstone");
@@ -1375,12 +1545,17 @@ namespace Villagers
                         GameObject tomb = Instantiate(prefab, transform.position + Vector3.up, transform.rotation);
                         tomb.GetComponent<Container>().GetInventory().MoveInventoryToGrave(inv);
                         tomb.GetComponent<TombStone>().Setup(VName, OwnerId);
+                        TombReclaim.Tag(tomb, uid);
                     }
                 }
             }
 
             // The server keeps the record and brings the villager back.
-            Respawner.ReportDeath(ToRecord(), transform.position);
+            WorkLog.Flush(this); // 0.33.0: so the record carries all of it
+            DeathRecord rec = ToRecord();
+            rec.HasTomb = hadGear;
+            rec.TombPos = transform.position + Vector3.up;
+            Respawner.ReportDeath(rec, transform.position);
         }
     }
 }

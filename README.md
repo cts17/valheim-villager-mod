@@ -2,7 +2,7 @@
 
 Hire wandering Vikings, give them food, armor and a pack, and put them to work in your own settlement.
 
-This is **version 0.27.0**: a fresh copy of 0.2.1 carrying **all 10 phases of the new design** (server groundwork, brain and mover, jobs v3, houses and daily routine, crafting and trade, combat and guards, catch-up while away, the settlement panel, the companion wheel, route memory),
+This is **version 0.39.0**: a fresh copy of 0.2.1 carrying **all 10 phases of the new design** (server groundwork, brain and mover, jobs v3, houses and daily routine, crafting and trade, combat and guards, catch-up while away, the settlement panel, the companion wheel, route memory),
 with the panel and the wheel redrawn in Valheim's own look in 0.13.0, a trade window like Haldor's in 0.14.0,
 followers who come through portals and dungeon doors and ride your ship in 0.15.0,
 roads between settlements and detours round trouble spots in 0.16.0, and rolls, healing and tank pulls across games in 0.17.0.
@@ -42,7 +42,233 @@ Versions 0.1.1 and 0.2.1 are untouched in their own folders.
 0.25.0 adds fishing, hunting and mining markers, Smelter and Brewery building signs, and a brewer job. `valheim-villager-mod-v3-0.24.0.zip` is the copy to go back to.
 0.26.0 gives villagers the game's player rules for gear wear and falling, keeps world modifiers from growing them, stops their fights shaking your camera, and reads the game's own chest-open mark. `valheim-villager-mod-v3-0.25.0.zip` is the copy to go back to.
 0.27.0 makes villagers cheaper to run and adds local build paths and a tidier config file; villagers behave as in 0.26.0. `valheim-villager-mod-v3-0.26.0.zip` is the copy to go back to.
-**0.18.0 to 0.27.0 are not compiled or run yet.** Their new game names are under "If the build fails".
+0.28.0 has the Blacksmith upgrade the gear villagers already have, and only make what their owner has learned. `valheim-villager-mod-v3-0.27.0.zip` is the copy to go back to.
+0.29.0 lets villagers ask the Blacksmith, Cook and Brewer for what they need, with a Requests tab to see and order those requests. `valheim-villager-mod-v3-0.28.0.zip` is the copy to go back to.
+0.30.0 gives followers a stance (Normal, Aggressive, Defensive or Passive), keeps them from chasing far from you, and brings a follower that's left behind back to you on its own. `valheim-villager-mod-v3-0.29.0.zip` is the copy to go back to.
+0.31.0 shows what a villager wears and holds beside their pack, in the layout of Azumatt's Extended Player Inventory, and gives villagers quick slots for the foods and meads they should keep at hand. `valheim-villager-mod-v3-0.30.0.zip` is the copy to go back to.
+0.32.0 makes sure villagers' armor and weapons always show on their bodies, for everyone, and has a villager who comes back after dying walk to their tombstone and take their things back. `valheim-villager-mod-v3-0.31.0.zip` is the copy to go back to.
+0.33.0 adds a villager panel: look at one of your villagers and press N to set their jobs, gear, orders and stance, and to see their food, pay and the work they've done. `valheim-villager-mod-v3-0.32.0.zip` is the copy to go back to.
+0.34.0 makes villagers fight in melee more like a player: real combos, swings on an opening, steps out of a swing, keeping just out of reach, parries that improve with level, and finishing blows. `valheim-villager-mod-v3-0.33.0.zip` is the copy to go back to.
+0.35.0 has villagers get clear when enemies surround them, and work round to the back of an enemy that's busy fighting you. `valheim-villager-mod-v3-0.34.0.zip` is the copy to go back to.
+0.36.0 has villagers fight only what they can see or reach, keep doors shut in a fight, and keep off drops, deep water and fire when they move in a fight. `valheim-villager-mod-v3-0.35.0.zip` is the copy to go back to.
+0.37.0 has archers draw their bow like a player: a real draw time and stamina cost, partial draws up close, aiming ahead of moving enemies and stepping aside for a clear shot. `valheim-villager-mod-v3-0.36.0.zip` is the copy to go back to.
+0.38.0 adds a Break off order on the wheel (G does it too), and calmer fights indoors and in dungeons. `valheim-villager-mod-v3-0.37.0.zip` is the copy to go back to.
+0.39.0 has traders sell only the goods from their biome that you've found yourself, until the boss of the next biome opens their whole list. `valheim-villager-mod-v3-0.38.0.zip` is the copy to go back to.
+**0.18.0 to 0.39.0 are not compiled or run yet.** Their new game names are under "If the build fails".
+
+## What 0.39.0 adds: traders sell what you've found
+
+A new trader gate, `gate: discovered` in villagers.traders.yaml, and the default in a new file:
+
+- **What you've found:** a trader sells an item from its biome once you've had it yourself (picked it up or made it, the
+  same list the game uses to show recipes). Mine copper and pick up tin, and the Black Forest trader sells copper and tin.
+- **The whole list:** each biome has a new `full:` boss. Once it's beaten, the trader sells everything on that biome's list,
+  found or not (an item's own boss and age still count). By default that's the boss of the next biome: the Elder opens all
+  of the Meadows, Bonemass all of the Black Forest, Moder the Swamp, Yagluth the Mountain, the Queen the Plains, Fader the
+  Mistlands, and Bonemass the Ocean. The Ashlands and Deep North never open fully (`full: never`): found items only.
+- **Eikthyr** opens nothing fully under this gate; Meadows goods you haven't found wait for the Elder.
+- The trade window says so: "Sells what you've found. Everything once The Elder is beaten."
+- The other gates (`bosses`, `known`, `either`, `off`) work as before.
+
+**Your existing villagers.traders.yaml keeps `gate: bosses`.** Change that line to `gate: discovered` (or delete the file
+to get the new defaults). Without `full:` lines, the built-in defaults above are used.
+
+## What 0.38.0 adds: break off, and indoor fights
+
+Ideas from Offline Companions Reborn by Maddhattr (MIT), written fresh for this mod.
+
+- **Break off:** a new **Break off** slice on the companion wheel makes everyone with you leave the fight and come back to
+  you for 10 seconds (`BreakOffSeconds`). Only an enemy hitting them right now, up close, is still fought. Calling
+  followers back with G does the same for those in a fight. A new Attack my target order ends the break-off at once.
+- **Indoors:** inside a dungeon or under a roof, villagers only go after enemies that are already after someone (you, a
+  villager, another player), so a sleeping draugr in the next room stays asleep (`IndoorFights`). What you told them to
+  attack, and whatever hits them, still count.
+- **Dungeons:** a following villager only goes after enemies within 10 m of you (`DefendRange`), so it doesn't run off down
+  a corridor into the next room. Enemies already on the villager itself still count.
+
+## What 0.37.0 adds: archers draw like players
+
+Ideas from Offline Companions Reborn by Maddhattr (MIT), written fresh for this mod.
+
+- **A real draw:** before, a villager's arrow went off at once with no draw, which the game shoots as a weak, wide arrow.
+  Now it draws like you holding the button, with the draw pose, and the game sets the arrow's spread, speed and damage from
+  how far it drew. With `Levels` on, its skill shortens the draw.
+- **How far it draws:** fully at range (`BowFullDrawRange`); up close just enough that the arrow still lands; the least
+  draw (`BowMinDraw`) when an enemy is rushing in or it's low on stamina and the enemy is close.
+- **Stamina:** drawing costs stamina, like yours. A villager that can't afford the draw waits for half its stamina back.
+  Running dry mid-draw lets the arrow go if it's drawn enough, otherwise it drops the draw.
+- **Aim:** it only lets go facing the enemy with nothing solid between its eyes or bow hand and the enemy, aims ahead of
+  a moving enemy and a little high for a long shot (`BowLead`).
+- **A clear shot:** a tree or rock in the way makes it step up to 6 m to the side, over safe ground, to find a clear line.
+
+## What 0.36.0 adds: smarter targets and safe moves
+
+Ideas from Offline Companions Reborn by Maddhattr (MIT), written fresh for this mod.
+
+- **Only what they can see:** a villager only picks an enemy it has seen in the last few seconds (nothing solid between
+  its eyes and the enemy) or one that's right on it. A greydwarf heard through a wall no longer pulls it out of the house.
+  What you told it to attack, and whatever just hit it, still count.
+- **Can't get there:** in melee, an enemy out in deep water, or one it chased for 6 seconds without getting closer (up on a
+  roof, over a gap), is shot from where the villager stands if it carries a bow and arrows. Without one it lets that enemy go
+  for 15 seconds, unless it's the one you told it to attack.
+- **Doors:** a fight no longer opens doors on the way, unless you told the villager to attack that enemy. Running from
+  danger and answering the raid alarm still open them.
+- **Safe moves:** every step, roll, dodge and group move in a fight checks for a wall, a drop, deep water and fire first.
+  Backing off when hurt picks the safest way that still leads away, and if there's none it stands and guards.
+
+## What 0.35.0 adds: groups and flanking
+
+Ideas from Offline Companions Reborn by Maddhattr (MIT), written fresh for this mod.
+
+- **Getting clear:** with two or more enemies (`GroupSize`) on a villager from different sides, it moves, still facing them,
+  until they're all on one side, then fights. It tries for a couple of seconds at most; if it can't, it fights where it stands
+  for a while before trying again (`GroupClear`).
+- **Flanking:** when the enemy a melee villager is fighting is busy with you or another villager, it works round to the
+  enemy's back (by the side it's already on) and attacks from there, where the enemy isn't swinging. It only goes over safe
+  ground, and gives up after 4 seconds and attacks from where it is (`Flanking`). Tanks don't flank.
+- **Going in:** one on one, a villager that decides to go in for a combo now keeps going until it swings, instead of changing
+  its mind halfway.
+
+## What 0.34.0 adds: smoother melee
+
+Ideas from Offline Companions Reborn by Maddhattr (MIT), written fresh for this mod. `MeleeTactics` off brings back the 0.33.0 way.
+
+- **Real combos:** before, villagers only ever did a weapon's first swing, because the game only carries a combo on when the
+  next swing starts at the right moment. Now they swing through the weapon's combo (up to `ComboHits`, 3), the last swing
+  being the big one, and now and then stop a swing short.
+- **Openings:** a combo starts when nothing is swinging at them, the enemy is staggered, or the swing at them has already
+  landed. Once started they finish it. They no longer drop their shield to swing into a hit.
+- **Reacting to a swing:** one choice per enemy swing, after a short, varied reaction time (`BlockReaction`): roll away
+  (`DodgeChance`), step back or aside out of its reach (`StepOutChance`), or block (`BlockChance`). Some blocks are timed as
+  parries: `ParryChance` at the lowest level up to `ParryChanceMax` at the highest. A torch isn't blocked with.
+- **Spacing:** one on one with an enemy after them, they wait just outside its reach and go in for a combo when it can't swing
+  back in time, then step back out (`CombatSpacing`). A villager with the longer weapon just hits from outside its reach.
+- **Stamina:** they keep `StaminaReserve` (a quarter) for blocking. Below it they step out of reach to get their breath back,
+  but still hit a staggered enemy, and spend the rest to finish off an enemy that's nearly dead when nothing else is on them.
+- Tanks still stand their ground: no stepping out for them.
+
+## What 0.33.0 adds: the villager panel
+
+Look at one of your villagers and press **N** (`VillagerPanelKey`). Press N again, or walk more than 40 m away, to close it.
+
+- **Job:** pick their main job, and a second and third job (jobs that make things), with buttons.
+- **Orders:** follow, wait or work here, their stance (0.30.0) and their fighting role.
+- **Equipment:** for each slot (weapon, shield, helmet, chest, legs, cape, utility) choose **Auto** (they wear the best they carry,
+  as before) or one item from their pack with the < > buttons. A chosen item stays chosen; if it leaves their pack they go back to
+  the best they have. A two-handed weapon still wins over a chosen shield. Workers still hold their job's tool while working.
+  An Open their pack button, their armor total and their quick slots are there too.
+- **Food:** what they've eaten, how long each lasts, and their stamina.
+- **Pay:** what you paid to hire them, and their wages if you turn wages on.
+- **Work done:** time at work, kills, items and buildings repaired, coins taken in trading, and what they stored, made and ate.
+  Counting starts with 0.33.0, and the log comes back with them if they die.
+- **Wages (optional, off by default):** set `DailyWage` above 0 and each worker at a settlement takes that many coins from its
+  chests every game day (a Market chest first). What they can't find is owed; once they're owed `WageStrikeDays` days of wages
+  (2 by default) they stop working until the chests have the coins. Followers and waiting villagers earn nothing.
+- Hovering over one of your villagers now shows "[N] Villager panel".
+
+## What 0.32.0 adds: gear that shows, and tombstones they reclaim
+
+- **Worn gear shows:** villagers already wore what they equipped, but in multiplayer a villager handed from one PC to another
+  could show old or missing armor. Now whoever runs a villager checks every 5 seconds that the gear everyone sees matches what
+  they have equipped, and fixes it when it doesn't (and always right after taking the villager over).
+- **Tombstone reclaim:** when a villager dies their things go into a tombstone, as before, now marked as theirs. Once they're
+  back:
+  - **Followers:** they walk to it when it's within 60 m of you (`ReclaimFollowRange`).
+  - **Workers:** they walk to it when it's within 200 m of their settlement (`ReclaimHomeRange`), but not at night.
+  - **Taking it back:** they take everything that fits in their pack and put their armor and weapon back on. You get a message;
+    anything that doesn't fit stays in the tombstone. You can still loot it yourself first.
+  - **Too far:** hovering over them says how far away it is and where to take them. If they can't reach it within 2 minutes,
+    they try again 5 minutes later.
+  - Tombstones from before 0.32.0 are matched by the villager's name and owner.
+
+## What 0.31.0 adds: the gear view and quick slots
+
+- **Gear view:** open a villager's pack and a panel sits beside it (right side by default):
+  - **Worn and held:** Helmet, Chest, Legs, Back, Utility, Ammo, Right hand and Left hand, each with the item's icon, quality and a
+    durability bar, plus their armor total. Hover a slot for the item's name, quality and how worn it is.
+  - **Below:** their health, fighting role, stance and their weapon's damage.
+  The villager still dresses itself from its pack (best armor, the weapon for their role), so the gear slots only show.
+- **Quick slots:** foods and meads you want a villager to keep at hand.
+  - **Setting one:** click a food or mead in their pack (it sticks to the cursor, as when you move it), then click a quick slot.
+    The item stays in the pack; the slot shows how many they carry (red 0 when they're out). Right-click a slot to clear it.
+  - **What they do:** they eat and drink quick-slot items before others of the same use (a quick-slot healing mead before
+    another healing mead, a quick-slot food before other food).
+  - **At work:** once they run out of a quick-slot food or mead, they ask the Cook or Brewer for that very item (0.29.0 requests).
+- **Azumatt's Extended Player Inventory (AzuEPI):** optional. Its API only covers your own inventory, so it can't show a
+  villager's slots; the gear view is our own, laid out like AzuEPI's equipment row. With AzuEPI installed, villagers get as many
+  quick slots as you have. AzuEPI states no license, so this mod only calls its public API, by reflection; nothing of its code
+  is used and you don't need it to build.
+
+## What 0.30.0 adds: follower stances and catching up
+
+Ideas from Innangard, written fresh for this mod.
+
+- **Stances:** each villager following you or waiting has a stance. Set it on the companion wheel: the main page has a
+  Stance slice for everyone with you, and a villager's own page has one for just them.
+  - **Normal:** as before. Fights what's after you, your villagers or itself, then the nearest enemy within 20 m.
+  - **Aggressive:** goes after every enemy within 30 m, and chases a little further from you.
+  - **Defensive:** the old "Hold back" order. Blocks, lets enemies come to it, and only fights what's after you, the others or itself.
+    Villagers you had set to hold back are Defensive now.
+  - **Passive:** starts no fights. When something comes at it, it backs off toward you and blocks.
+  A creature you point at with "Attack my target" is fought in every stance. At work, guards and workers fight as before.
+- **No chasing far:** a following villager leaves an enemy that gets more than 40 m from you (50 m for Aggressive), unless it's
+  right on them or you pointed at it.
+- **Catching up:** a follower more than 50 m behind you for a few seconds (stuck, or you ran ahead) comes to you on its own,
+  as the call key does. Not while you're on a ship, swimming, in water, in the air or teleporting. Followers more than 300 m
+  away stay put (so one left on the far side of a portal doesn't skip the portal rules); the call key still brings them.
+  Knocked-out and waiting villagers never move.
+- **Where it shows:** the villager's hover has a Stance line, and the wheel's status rows show any stance other than Normal.
+
+## What 0.29.0 adds: villager requests
+
+Idea from VillagePlebs (MIT), written fresh for this mod.
+
+- **What villagers ask for:** every working villager looks at what they need every 20 s and posts at most one request per worker:
+  - **Blacksmith:** a missing axe (woodcutters) or pickaxe (miners), then a missing helmet, chest or leg armor, then an upgrade
+    for the lowest-quality item they wear (only recipes their owner knows).
+  - **Cook:** a meal, when they've eaten fewer than two meals and carry no food.
+  - **Brewer:** a healing mead for guards and hunters who carry none, or a mead against fire, frost, poison or lightning for
+    anyone hurt by it in the last 10 minutes.
+  A request goes away by itself once they have what they asked for.
+- **How they're served:** the worker takes the request at the top of their list. Anything already in a settlement chest (food,
+  meads, an axe, a helmet) is fetched and carried to the villager. The Blacksmith makes a requested tool or armor with the best
+  recipe the owner knows and the chests can pay for, or does the upgrade as in 0.28.0. The Brewer brews the requested meads
+  before others. Requests skip the Blacksmith's gift wait, since the villager asked.
+- **Order:** the order you set comes first. The rest are sorted by how pressing they are, then by how long they've waited:
+  - no tool to work with, or hungry with no meals: most pressing
+  - a guard with no healing mead
+  - a guard missing armor
+  - hunters' meads, hurt by an element, other armor
+  - upgrades: least pressing
+- **Requests tab:** a fifth tab in the settlement panel, so E on the settlement banner (or Y in the settlement) reaches it.
+  - **Lists:** it lists the requests for the Blacksmith, Cook and Brewer in the order they'll be served, with who works as each.
+    Each request shows why it was made, how long it has waited, and whether one is in the chests or someone is on it.
+  - **Order buttons:** Up, Down and Top set the order, and it stays (kept on the banner, so every player sees it). Unpin hands
+    a request back to the automatic order.
+- **Talking to a worker:** look at a Blacksmith, Cook or Brewer and press Y ("Talk about requests" on their hover). The panel opens
+  on their list, and they tell you who's next.
+- **Hover:** any working villager's hover shows what they want and from whom.
+- **Across games:** items for a villager that another game runs are handed over through that game, so they still arrive.
+
+## What 0.28.0 adds: gear upgrades
+
+Idea from VillagePlebs (MIT), written fresh for this mod.
+
+- **Upgrades:** when the Blacksmith has nothing more urgent (stoking, repairs, sign orders, a missing tool), it upgrades a worker's
+  gear to the next quality with the game's own upgrade recipe. That means the same materials and the same station level a player
+  needs: a level 1 recipe goes to quality 2 at a level 2 forge or workbench, quality 3 at level 3, and so on, up to the item's
+  top quality.
+- **What it picks:** items the villager wears or holds first, then a work tool in their pack (axe, pickaxe). Among those, the
+  lowest quality first, then the cheapest upgrade. One upgrade or new item per villager per `GearCooldownSeconds`.
+- **How it works:** the Blacksmith fetches the materials from the settlement chests, works at the station for `CraftSeconds`,
+  then walks to the villager and fits the upgrade there. The item never leaves the villager's pack, so nobody is left without
+  their weapon. The materials are used up only when it's fitted, and the item comes back fully mended. If the villager has gone,
+  or the item changed in the meantime, the materials go back into a chest.
+- **Only known recipes:** with `OnlyKnownRecipes` on, the Blacksmith only makes or upgrades gear whose recipe the villager's owner
+  has learned, for gifts and upgrades alike. Orders you write on the Blacksmith sign aren't limited. Each game shares its
+  player's known recipes every 30 s, so another player's villagers follow that player's recipes while they're in the world.
+- **Same game only:** like the gear gifts, the Blacksmith upgrades villagers that the same game runs. In multiplayer that's
+  usually the case when the villagers are near the same player.
 
 ## What 0.27.0 changes (speed and tooling, no change in behaviour)
 
@@ -446,7 +672,7 @@ Left unfinished in phase 10 (0.16.0 adds roads between settlements and steering 
   - **Attack my target:** the creature nearest the middle of your view when you opened the wheel (within 50 m, in plain sight). Everyone
     goes for it first, up to 40 m away (`WheelAttackRange`), for 30 s or until it dies, even a creature that isn't fighting.
   - **Hold back** on or off: followers only fight what's within 6 m and coming at you or them; melee fighters wait for enemies to close
-    instead of chasing (archers and mages still shoot).
+    instead of chasing (archers and mages still shoot). Since 0.30.0 this is the Defensive choice on the Stance slice.
   - **Formation >**: Auto (as in phase 6), Wedge, Column, Ring or Spread out (a wide line 3.5 m apart). The pick holds until you choose Auto.
   - **(Name) >**, when you were looking at one of your villagers as you opened it: Follow, Wait, Work here, **Role >** (pick one of the five
     outright), Open pack, Drink a healing mead (now, if they carry one and are hurt), Help up (when knocked out), Stop attacking.
@@ -473,6 +699,7 @@ Left unfinished in phase 9:
     each job adds per day while you're away. Buttons open the Storehouse targets, the Tavern's meals and the Blacksmith's orders for editing
     (the same text box as Shift+E on the sign).
   - **Buildings:** every building sign with its role, name, distance, and its residents and beds or what it holds.
+  - **Requests** (added in 0.29.0): what villagers ask the Blacksmith, Cook and Brewer for. See "What 0.29.0 adds".
 - Only your own villagers take orders from the panel (others show "works for ..."). Anyone can look.
 
 Left unfinished in phase 8:
@@ -865,6 +1092,34 @@ What's left untested is the phase 1 code. These names were written from memory o
   `Rigidbody.linearVelocity` (Unity 6; on an older Unity write `velocity`), `Object.FindObjectsByType<T>(FindObjectsSortMode)`,
   `Physics.OverlapSphereNonAlloc` / `RaycastNonAlloc`, `ZDO.GetPrefab()`, and `ConfigFile.ContainsKey` / the indexer
   (`OrphanedEntries` is read by name, so a missing one only skips the tidy).
+  New in 0.28.0 (upgrades): `Recipe.m_minStationLevel`, `Piece.Requirement.GetAmount(int quality)` with a quality above 1,
+  `ItemDrop.ItemData.SharedData.m_maxQuality`, `Player.m_knownRecipes` (a set of item names), `Player.GetAllPlayers()`,
+  `ZNet.GetPeers()` with `ZNetPeer.m_characterID`, `ZDOVars.s_playerID`, and `Inventory.Changed()`.
+  New in 0.29.0 (requests): `ZNetView.Register<ZPackage>` and `ZPackage.Write/ReadString/ReadInt/ReadSingle/ReadLong`,
+  `ItemDrop.ItemData.m_variant` and `m_crafterID`, `ObjectDB.GetItemPrefab(string)`, `Inventory.RemoveItem(ItemData, int)`,
+  `Fermenter.ItemConversion.m_to`.
+  New in 0.30.0 (stances): `Character.GetStandingOnShip()`, `Character.IsAttached()`, `Character.IsSwimming()`,
+  `Character.InWater()`, `Character.IsOnGround()`, `Player.IsTeleporting()`.
+  New in 0.31.0 (gear view): `InventoryGui.m_container`, `InventoryGui.m_currentContainer`, `InventoryGui.m_dragItem` and
+  `InventoryGui.SetupDragItem(ItemData, Inventory, int)` (the last three by reflection: if a game update renames them the
+  panel turns itself off and logs one line), `ItemDrop.ItemData.GetMaxDurability()`, `ItemDrop.ItemData.GetIcon()`.
+  New in 0.32.0: `Humanoid.SetupVisEquipment(VisEquipment, bool)` and `VisEquipment`'s item name fields (both by reflection;
+  if a game update renames them, the gear check turns itself off and logs one line), `ZDOVars.s_owner`, `ZDOVars.s_ownerName`,
+  `TombStone`, `Inventory.AddItem(ItemData)`, `Inventory.RemoveItem(ItemData)`.
+  New in 0.33.0: `Character.OnDeath` (Harmony prefix, to count kills), `EnvMan.m_dayLengthSec` and `ZNet.GetTimeSeconds` (the
+  game day for wages), `Inventory.CountItems` and `Inventory.RemoveItem(string, int)` with `$item_coins`, `WearNTear.Repair`.
+  New in 0.34.0: `Humanoid.HaveQueuedChain` (Harmony postfix, found by name; if missing, villagers just don't chain),
+  `Humanoid.m_currentAttack` and `Attack.CanStartChainAttack`, `Attack.m_attackChainLevels`, `ItemData.m_lastAttackTime`,
+  `Character.GetTimeSinceLastAttack`, `MonsterAI.m_minAttackInterval`, `Humanoid.GetCurrentBlocker`, `Character.SetMoveDir`,
+  `Character.SetRun`.
+  New in 0.35.0: nothing new from the game.
+  New in 0.36.0: `Character.IsSwimming` and `ZoneSystem.m_waterLevel`, both used elsewhere in the mod already.
+  New in 0.37.0: `Humanoid.m_attackDrawTime` (read by name, so a rename only turns the draw off), `Attack.StartDraw`,
+  `Attack.m_bowDraw`, `m_drawDurationMin`, `m_drawStaminaDrain`, `m_drawAnimationState`, `m_projectileAccuracy(Min)`,
+  `m_projectileVel(Min)`, `ItemData.m_shared.m_holdStartEffect`, `Humanoid.GetAttackDrawPercentage`, `Humanoid.GetAmmoItem`.
+  New in 0.38.0: `Character.InInterior` and `Cover.GetCoverForPoint` (both in try blocks: if either is missing, indoor
+  checks just don't apply).
+  New in 0.39.0: nothing new from the game (`Player.IsKnownMaterial` was already used by `gate: known`).
 If you paste me the build errors, I'll fix them. Another route: clone **JotunnModStub** (Valheim-Modding on GitHub), which finds the game
 for you, and drop the `src` folder into it.
 
@@ -1053,7 +1308,7 @@ CG. **Open:** with two followers, hold T: the wheel shows with 8 slices and both
 CH. **Follow, wait, gather:** let go over Wait here: both wait. Walk 20 m, hold T, Follow me: both follow again. Gather around me: they come close.
 CI. **Attack:** look at a deer or a greydwarf, hold T, let go over Attack my target: both go for it, and their line under the wheel says
     "after the ...". Hit something else yourself: they stay on the ordered one until it dies or 30 s pass.
-CJ. **Hold back:** turn it on, walk into greydwarfs: the followers stand and block instead of running at them, and fight what reaches them.
+CJ. **Hold back (Defensive stance since 0.30.0):** turn it on, walk into greydwarfs: the followers stand and block instead of running at them, and fight what reaches them.
     Turn it off: they charge again.
 CK. **Formation:** let go over Formation >, click Spread out: they form a wide line behind you. Ring: a ring even while you walk. Auto: back
     to the phase 6 shapes.
@@ -1130,6 +1385,188 @@ EG. **Healing on a friend's game:** with a friend on the server, stand where the
 EH. **Pulls on a friend's game:** with the friend nearby, fight a troll that the friend's game runs (one that went for the friend first).
     The Tank pulls it within a few seconds; the log says "asked the game running Troll to turn it on me".
 EI. **Off:** `DodgeChance = 0`: no rolls, blocking as in 0.16.0. Steps BC to BQ still pass.
+
+### 0.30.0: follower stances and catching up
+
+HS. **Wheel:** with two followers, hold T. The main page has "Stance >" (Now: Normal). Pick Aggressive: "2 villagers will take
+    the aggressive stance". Look at one villager, open their page, Stance > Passive. The main page now says "Now: mixed", and
+    their hover says "Stance: Passive".
+HT. **Aggressive:** an Aggressive follower runs at a Greyling 25 m away that isn't after anyone; a Normal one doesn't.
+HU. **Defensive:** a Defensive follower blocks and waits for an enemy to come close, as Hold back did. A save from 0.29.0 with
+    Hold back on loads as Defensive.
+HV. **Passive:** let a Neck attack a Passive follower. They back off toward you and block, with status "keeping out of the
+    fight". Point at the Neck and pick "Attack my target": now they fight it.
+HW. **Leash:** let a Normal follower chase a Greydwarf and keep walking the other way. Once the Greydwarf is more than 40 m from you, the follower gives up and comes back.
+HX. **Catching up:** stand a follower behind a closed door (or let them get stuck) and run 60 m away on land. Within about
+    6 s: "(name) was left behind and came to you", and they're behind you. On a ship, swimming or mid-jump nobody moves.
+HY. **Far away:** go through a portal while a follower carrying ore waits on the other side. They stay there. G (the call
+    key) still brings them.
+HZ. **Off:** with `FollowerCatchUp = false`, nobody comes on their own; G still works.
+
+### 0.31.0: the gear view and quick slots
+
+IA. **Gear view:** open a villager's pack. A panel beside it shows "(name)'s gear" with their helmet, chest, legs, cape, weapon,
+    shield and arrows in the right slots, the armor total, and health, role and stance below. Hover the chest slot: its name,
+    quality and durability.
+IB. **Swapping:** put a better helmet in their pack and close it. Open it again a few seconds later: the gear view shows the
+    new helmet (they dressed themselves).
+IC. **Quick slot:** put three minor healing meads in their pack. Click one, then click Quick 1. Message "(name) keeps Minor
+    healing mead at hand"; the slot shows the mead and 3. The meads are still in the pack. Right-click Quick 1: it's empty again.
+ID. **Used first:** give them minor and medium healing meads, with the minor one in a quick slot. Let them get hurt: they drink
+    the minor one first (the log shows "drank ... (hurt)" with VLog on).
+IE. **Request:** set a food in a working villager's quick slot, then take all of that food out of their pack. Within 20 s their
+    hover says "Wants (food) for a quick slot from the cook", and the Cook brings it if a chest has some.
+IF. **AzuEPI:** with Azumatt's Extended Player Inventory installed, the log says it was found and villagers have as many quick
+    slots as you. Without it they have 4. `VillagerQuickSlots = 2` gives 2 either way.
+IG. **Layout:** `GearViewSide = Left` puts the panel on the other side; `GearViewOffsetX` and `GearViewOffsetY` move it (for
+    another mod's panel). `GearView = false` hides it.
+IH. **Not yours:** open another player's villager's pack (if their settings allow). Clicking a quick slot says only their owner
+    sets it.
+
+### 0.32.0: gear that shows, and tombstone reclaim
+
+II. **Gear shows:** give a follower bronze armor and a shield. Within 10 s they wear them. A second player sees the same.
+IJ. **Handover (multiplayer):** player A and B stand by a villager. A walks away so B runs it, then B gives them a new helmet;
+    B walks away so A runs it again. Both see the new helmet (before 0.32.0 A could show the old one).
+IK. **Follower reclaim:** let enemies kill a follower who wears armor. The message says they'll go and get their
+    gear. Stay within 60 m of the spot until they're back: they walk to the tombstone, take everything, put their armor back on,
+    and you get "(name) got their things back from their tombstone". The tombstone disappears.
+IL. **Worker reclaim:** let a worker die within 200 m of their banner. Once back at the banner (by day) they walk to the
+    tombstone and get their things. At night they wait until morning.
+IM. **Too far:** let a follower die, then go more than 60 m away before they're back. Their hover says how far the tombstone
+    is. Walk back toward it with them: they go once it's within 60 m of you.
+IN. **Emptied:** loot a fallen villager's tombstone yourself before they get there. They walk to the spot, then you get
+    "(name) found their tombstone already emptied".
+IO. **Full pack:** fill a respawned villager's pack before they reach the tombstone. They take what fits and the message says
+    how many stacks are left in it.
+IP. **Off:** `ReclaimTombstone = false`: they don't go; you loot the tombstone as before.
+
+### 0.33.0: the villager panel
+
+IQ. **Open and close:** look at one of your villagers and press N. Their panel opens with their name and level. Press N again: it
+    closes. Open it and walk 40 m away: it closes. Look at a wild villager or someone else's and press N: a message, no panel.
+IR. **Jobs:** open a worker's panel, press Miner. Within a few seconds the Miner button lights up and they go mining. Set a
+    second job with the < > buttons; the hover text lists both jobs.
+IS. **Orders and stance:** press Follow me: they follow you. Press Defensive: the stance buttons and their hover text change.
+IT. **Gear choice:** give a follower two swords. In Weapon pick the weaker one: within a few seconds they hold it, the row shows it in
+    orange, and they keep it in a fight. Take it out of their pack: the row turns red ("not in pack") and they use their best.
+    Set it back to Auto.
+IU. **Food and pay:** feed them; the Food rows show each food with its time left. Pay shows the coins or food you hired them for
+    (villagers hired before 0.33.0 show no price).
+IV. **Work log:** leave a woodcutter working for a while. Work done shows time at work and wood stored. A fighter's kills count.
+IW. **Wages:** set `DailyWage` 5. Put 20 coins in a settlement chest. Next game day each worker there takes 5 coins (the chest
+    loses them, Pay shows "paid"). Empty the chest and wait two days: Pay shows coins owed in red and they stop working; put coins
+    back and they pay themselves and go back to work.
+IX. **Death:** let a worker with a work log die. When they come back the log, their gear choices and their hire price are still there.
+
+### 0.34.0: smoother melee
+
+IY. **Combos:** give a follower a sword and fight a greydwarf. They swing two or three times in a row with the combo's
+    animations (the third swing is the big one), not the first swing again and again.
+IZ. **Openings:** fight a troll or brute with a follower who has a shield. They block or step away from its swing, then hit it
+    while it finishes the swing. They don't start a swing while its club is coming down.
+JA. **Steps:** watch a few swings at a follower: some they block, some they step back or aside from, some they roll away from.
+JB. **Spacing:** one follower, one boar or greydwarf after them, nobody else near. They keep just outside its reach, go in for a
+    combo, and step back out. (Only with an enemy your game runs; in multiplayer another player's enemies are fought as before.)
+JC. **Stamina:** with `Stamina` on, let a follower fight a long fight. When low they step back and wait, then go back in. A nearly
+    dead enemy still gets finished off.
+JD. **Parries:** with `Levels` on, a high level villager parries (the enemy staggers) more often than a level 1 one.
+    `MeleeTactics` false: they fight as in 0.33.0.
+
+### 0.35.0: groups and flanking
+
+JE. **Getting clear:** let three greydwarfs surround a follower. Within a second or two the follower moves so they're all in
+    front of it, then fights. If it's boxed in, it fights where it stands.
+JF. **Flanking:** fight a troll yourself with a sword follower nearby. The follower works round behind the troll and hits it
+    from there. Behind a wall or at a cliff edge it attacks from where it is instead.
+JG. **Tank:** set a follower's role to Tank. It doesn't flank: it stays between you and the troll.
+JH. **Off:** `GroupClear` and `Flanking` false: followers fight as in 0.34.0.
+
+### 0.36.0: smarter targets and safe moves
+
+JI. **Sight:** stand inside a closed house with a follower while a greydwarf wanders outside. The follower stays put. Open
+    the door so it can see the greydwarf: it goes out to fight.
+JJ. **Out of reach, bow:** give a follower a bow and arrows, then fight a neck that's swimming. The follower stops at the
+    shore and shoots it. Without a bow it lets the neck go and comes back to you.
+JK. **Chase stall:** stand a follower under a cliff while an enemy is on top of it. After about 6 seconds
+    the follower gives up (or shoots it with a bow).
+JL. **Doors:** a skeleton is behind a closed door in a crypt. The follower doesn't open the door to reach it. Use the wheel
+    to tell it to attack the skeleton: now it opens the door.
+JM. **Safe moves:** fight at a cliff edge, next to the sea and beside a campfire. The follower's steps and back-offs never
+    take it over the edge, into deep water or into the fire.
+JN. **Off:** `FightOnlyWhatTheySee` false: followers pick targets and open doors as in 0.35.0.
+
+### 0.37.0: archers draw like players
+
+JO. **Draw:** give a follower a bow and arrows and fight a boar at 20 m. You see the draw pose for a second or two before
+    each arrow, and the arrows fly straight and hit hard.
+JP. **Close and rushing:** let a greydwarf charge the archer. It shoots sooner, with a shorter draw, before the greydwarf
+    reaches it.
+JQ. **Stamina:** with `Stamina` on, watch the follower's stamina in the villager panel while it shoots. It drops while
+    drawing; near empty, the follower waits ("getting its breath") before drawing again.
+JR. **Leading:** shoot at a deer running across. Arrows land ahead of where it was, not behind it.
+JS. **Clear shot:** stand the archer behind a tree from the enemy. It steps to the side before shooting, not into the tree.
+JT. **Off:** `BowDraw` false: arrows go off at once as in 0.36.0.
+
+### 0.38.0: break off, and indoor fights
+
+JU. **Break off:** start a fight with a troll, open the wheel and pick **Break off**. Everyone stops and comes back to you;
+    after 10 seconds they rejoin if the troll is still after you.
+JV. **Hit up close:** break off while a greydwarf is hitting a follower. That follower keeps fighting the greydwarf.
+JW. **G:** in a fight, press G. Followers come back and don't turn round for 10 seconds.
+JX. **Attack after break off:** break off, then **Attack my target** on the troll. They go straight back in.
+JY. **Dungeon:** enter a burial chamber with followers. Draugr asleep in the next room are left alone until they wake and
+    come at you; followers don't chase down corridors more than about 10 m from you.
+JZ. **Under a roof:** in your house, a greyling that wandered in but isn't after anyone is left alone; one that attacks is
+    fought.
+KA. **Off:** `IndoorFights` false and `BreakOffSeconds` 0: fights indoors and G work as in 0.37.0 (the wheel slice then
+    does nothing).
+
+### 0.39.0: traders sell what you've found
+
+KB. **Found items:** set `gate: discovered`, new world, before any boss. A Meadows trader sells only what you've picked
+    up (wood, stone, a raspberry...). Pick up flint: flint appears in the list within a few seconds of reopening the window.
+KC. **Copper and tin:** set a trader to Black Forest. Nothing at first; after mining copper and picking up tin, both are for
+    sale, but bronze isn't until you've made or picked up some.
+KD. **Eikthyr:** beat Eikthyr. The Meadows list doesn't change (still only what you've found).
+KE. **The Elder:** beat the Elder. The Meadows trader sells the whole Meadows list; the Black Forest trader still only what
+    you've found. The window note on the Black Forest trader says "Everything once Bonemass is beaten".
+KF. **File:** set `full: eikthyr` under Meadows: after Eikthyr the whole Meadows list opens. `full: never`: found items only.
+KG. **Off:** `gate: bosses`: traders sell as in 0.38.0.
+
+### 0.29.0: villager requests
+
+HK. **Food request:** leave a guard without food in their pack until they've eaten fewer than two meals. Their hover shows
+    "Wants a meal from the cook", and the Requests tab lists it. With food in a Tavern chest, the Cook fetches some and brings it
+    ("bringing ... a meal"). The request then goes away.
+HL. **Tool request:** take a woodcutter's axe away. "Wants an axe from the blacksmith". With an axe in a chest the Blacksmith
+    carries it over; with none, but the materials and a station, the Blacksmith makes one and brings it.
+HM. **Mead request:** a guard with no healing mead asks the Brewer. With healing meads in the Brewery chest, the Brewer brings
+    two. With none, the Brewer fills the next empty fermenter with a healing mead base first.
+HN. **Upgrade request:** a villager wearing a quality 1 item with a known recipe asks for an upgrade. The Blacksmith does it as
+    in test HE.
+HO. **Order:** with two or more requests for the same worker, press Up on the second. It becomes first and shows "order set
+    by you"; the worker serves it first. Unpin puts it back where the automatic order wants it. Relog: the order you set is kept.
+HP. **Talk:** look at the Cook and press Y. The panel opens on the Requests tab, filtered to the Cook, with the Cook saying who's
+    next. Y anywhere else in the settlement still opens the panel as before.
+HQ. **Another player's villagers (multiplayer):** a request from a villager another game runs is still filled: the item ends up
+    in their pack (or at their feet if it's full).
+HR. **Off:** with `VillagerRequests = false`, nobody posts requests, the hover lines go and the tab says requests are off.
+
+### 0.28.0: gear upgrades
+
+HE. **First upgrade:** put a level 2 forge in the Blacksmith's building and the materials for a Bronze axe upgrade in a chest.
+    Give a woodcutter a quality 1 Bronze axe. The Blacksmith fetches the materials, works at the forge ("working on upgrading
+    ..."), walks to the woodcutter and fits it. The axe is now quality 2 and fully mended, and the materials are gone from the chest.
+HF. **Station level:** with only a level 1 forge, the same upgrade doesn't happen. Add a forge upgrade (anvils or the like) and
+    it does.
+HG. **Worn first:** give a guard a worn quality 1 sword and a quality 1 spare in their pack. The worn one is upgraded first.
+HH. **Known recipes:** on a character that hasn't learned, say, Iron armor, a villager wearing Iron armor isn't upgraded and the
+    Blacksmith doesn't make new Iron gear for them. Learn the recipe (pick up the material) and within about a minute it starts.
+    With `OnlyKnownRecipes = false` it doesn't wait.
+HI. **Villager walks off:** while the Blacksmith works on an upgrade, send that villager away with G. The Blacksmith gives up
+    after a short while and puts the materials back into a chest.
+HJ. **Top quality:** an item at its top quality is never picked. A villager whose gear is all at top quality gets nothing.
 
 ### 0.27.0: speed and tooling
 
@@ -1366,7 +1803,9 @@ most patrol points, pause at each point, loop distance, fuel top-up) and, new in
 most days, what each job adds per day, meals per day) and, new in 0.10.0, the panel (`[16 - Settlement panel]`: on or off, how long the
 hand-sounded alarm lasts; the panel key, Y, is under `[5 - Keys]`) and, new in 0.11.0, the wheel (`[17 - Companion wheel]`: on or off,
 how far waiting villagers count as with you, how far they go after your target; the wheel key, T, is under `[5 - Keys]`) and, new in 0.12.0,
-route memory (`[18 - Route memory]`: on or off, most routes, shortest route, stuck count for a trouble spot). The role key (U), patrol key (L) and shift key (Shift+L) are under `[5 - Keys]`. The move-to key (K, beds and the trader's chair) is under `[5 - Keys]`. Hunting and fishing are under `[20 - Hunting and fishing]` (0.19.0) and levels under `[21 - Levels]` (0.20.0). The villager list is under `[22 - Villager list]` (0.21.0). The animal keeper is under `[23 - Animal keeper]` (0.22.0). Wanderers by biome are in `villagers.hiring.yaml` (0.23.0). Hire costs and errands too (0.24.0). Markers are under `[6 - Jobs v2]` and the brewer under `[24 - Brewer]` (0.25.0). Game rules are under `[25 - Game rules]` (0.26.0).
+route memory (`[18 - Route memory]`: on or off, most routes, shortest route, stuck count for a trouble spot). The role key (U), patrol key (L) and shift key (Shift+L) are under `[5 - Keys]`. The move-to key (K, beds and the trader's chair) is under `[5 - Keys]`. Hunting and fishing are under `[20 - Hunting and fishing]` (0.19.0) and levels under `[21 - Levels]` (0.20.0). The villager list is under `[22 - Villager list]` (0.21.0). The animal keeper is under `[23 - Animal keeper]` (0.22.0). Wanderers by biome are in `villagers.hiring.yaml` (0.23.0). Hire costs and errands too (0.24.0). Markers are under `[6 - Jobs v2]` and the brewer under `[24 - Brewer]` (0.25.0). Game rules are under `[25 - Game rules]` (0.26.0). Upgrades are `BlacksmithUpgrades` and `OnlyKnownRecipes` under `[12 - Crafting and trade]` (0.28.0). Requests are `VillagerRequests` under `[12 - Crafting and trade]` (0.29.0). Stances use `AggressiveEngageRange` and `FollowerLeash` under `[13 - Combat]`; catching up is `FollowerCatchUp`, `CatchUpDistance` and `CatchUpMaxDistance` under `[19 - Travel]` (0.30.0). The gear view is `GearView`, `VillagerQuickSlots`, `GearViewSide`, `GearViewOffsetX` and `GearViewOffsetY` under `[26 - Gear view]` (0.31.0). Tombstone reclaim is `ReclaimTombstone`, `ReclaimFollowRange` and `ReclaimHomeRange` under `[2 - Survival]` (0.32.0). The villager panel is `VillagerPanelKey` under `[5 - Keys]` (N) and `VillagerPanel` under `[27 - Villager panel]`; wages are Melee tactics are `MeleeTactics`, `ComboHits`, `ParryChance`, `ParryChanceMax`, `StepOutChance`, `StaminaReserve`, Groups and flanking are `GroupClear`, `GroupSize` and `Flanking` under `[13 - Combat]` (0.35.0). Seeing, reaching, doors and safe moves in a fight are `FightOnlyWhatTheySee` under `[13 - Combat]` (0.36.0). Bow drawing is `BowDraw`, `BowMinDraw`, `BowFullDrawRange` and `BowLead` under `[13 - Combat]` (0.37.0). Breaking off and indoor fights are `BreakOffSeconds`, `IndoorFights` and `DefendRange` under `[13 - Combat]` (0.38.0). Trader gates are `gate:` and each biome's `full:` in villagers.traders.yaml (0.39.0).
+ `BlockReaction` and `CombatSpacing` under `[13 - Combat]` (0.34.0).
+ `DailyWage` (0 = off) and `WageStrikeDays` under `[2 - Survival]` (0.33.0).
 On a server, the server's settings win.
 
 What traders sell and buy, and their prices, are in `BepInEx/config/villagers.traders.yaml` (0.18.0, see "What 0.18.0 adds").
@@ -1406,5 +1845,22 @@ What traders sell and buy, and their prices, are in `BepInEx/config/villagers.tr
   `Jobs/BrewerJob.cs` the brewer (0.25.0).
   `GameRules.cs` gear wear, camera shake and world modifiers for villagers (0.26.0).
   `Combat/DamagePath.cs` the one patch on a hit, `ConfigTidy.cs` the config clean-up, `Environment.props.example` local paths (0.27.0).
+  `KnownRecipes.cs` shares each player's learned recipes; upgrades are in `Jobs/BlacksmithJob.cs` (0.28.0).
+  `Requests.cs` villager requests and the workers' delivery, the Requests tab in `UI/SettlementPanel.cs` (0.29.0).
+  `Combat/Stances.cs` follower stances, `Move/FollowerCatchUp.cs` followers left behind come to you (0.30.0).
+  `UI/GearView.cs` the gear view beside a villager's pack, `QuickSlots.cs` villagers' quick slots, `Compat/AzuEpi.cs` the
+  optional link to Azumatt's Extended Player Inventory (0.31.0).
+
+  `GearLooks.cs` keeps villagers' worn gear in step for everyone, `Move/TombReclaim.cs` walking back to their tombstone
+  (0.32.0).
+
+  `UI/VillagerPanel.cs` the villager panel, `WorkLog.cs` the work a villager has done, `Wages.cs` hire price and wages,
+  `GearLocks.cs` gear chosen per slot, `Carry.cs` what a villager keeps through death (0.33.0).
+  `Combat/CombatMelee.cs` combos, reactions, spacing and stamina in melee, and the combo patch (0.34.0).
+  `Combat/CombatGroups.cs` getting clear of a group and flanking (0.35.0).
+  `Combat/CombatReach.cs` only fighting what they can see or reach, safe fight moves (0.36.0).
+  `Combat/CombatBow.cs` drawing a bow like a player (0.37.0).
+  `Combat/CombatIndoors.cs` breaking off a fight, and fights indoors and in dungeons (0.38.0).
+  `TraderConfig.cs` the discovered gate and each biome's full boss (0.39.0).
 
 This is an original mod. It takes ideas from Vikings for Hire and Offline Companions but no code or assets.

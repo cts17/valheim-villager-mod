@@ -9,8 +9,9 @@ namespace Villagers
 {
     /// <summary>
     /// Phase 8: the settlement control panel. E on the settlement banner, or the panel key (Y) inside the settlement.
-    /// Four tabs: Overview (alarms and problems), Villagers (one row each, with buttons), Stock (targets against the
-    /// chests) and Buildings (each sign, its beds and residents). Everything shown is read from what the villagers and
+    /// Five tabs: Overview (alarms and problems), Villagers (one row each, with buttons), Stock (targets against the
+    /// chests), Buildings (each sign, its beds and residents) and, from 0.29.0, Requests (what villagers ask the Blacksmith,
+    /// Cook and Brewer for, in the order they get served). Everything shown is read from what the villagers and
     /// buildings already keep; every button sends the same requests as the keys do, so the same rules apply
     /// (only the owner can change a villager).
     /// 0.13.0 gave it the game's look: wood panel, tab and button sprites, orange headings, count tiles, health and
@@ -22,7 +23,8 @@ namespace Villagers
         private const float Pad = 36f;
         private const float BodyTop = 142f;
         private const float BodyW = W - 2f * Pad, BodyH = H - BodyTop - 22f;
-        private static readonly string[] Tabs = { "Overview", "Villagers", "Stock", "Buildings" };
+        private static readonly string[] Tabs = { "Overview", "Villagers", "Stock", "Buildings", "Requests" }; // 0.29.0: Requests
+        private const int TabRequests = 4;
 
         private static SettlementPanel s_open;
         public static bool IsOpen => s_open != null;
@@ -38,6 +40,8 @@ namespace Villagers
         private readonly List<Button> m_tabButtons = new List<Button>();
         private ScrollRect m_scroll;          // the tab's main list, so a rebuild keeps your place in it
         private float m_scrollY;
+        private int m_reqFilter = -1;   // 0.29.0: Requests tab, -1 = every kind, else a RequestKind
+        private Villager m_talker;      // 0.29.0: the worker you opened it from, who answers at the top
 
         // ---------- opening and closing ----------
 
@@ -61,6 +65,23 @@ namespace Villagers
             }
             s_open = sp;
             UiKit.Block(true);
+            return true;
+        }
+
+        /// <summary>
+        /// 0.29.0: the panel key on a Blacksmith, Cook or Brewer: their settlement's Requests tab, showing what others ask of
+        /// them. False when they don't fill requests or no banner covers them (the key then works as before).
+        /// </summary>
+        public static bool OpenRequests(Player p, Villager v)
+        {
+            if (v == null || !VillagerConfig.VillagerRequests.Value || !v.FillsRequests(out RequestKind kind)) return false;
+            SettlementBanner b = (v.HasHome ? SettlementBanner.FindAtHome(v.HomePos) : null) ?? SettlementBanner.FindCovering(v.transform.position);
+            if (b == null || !Open(b) || s_open == null) return false;
+            s_open.m_tab = TabRequests;
+            s_open.m_reqFilter = (int)kind;
+            s_open.m_talker = v;
+            s_open.m_scrollY = 0f;
+            s_open.Rebuild();
             return true;
         }
 
@@ -123,6 +144,7 @@ namespace Villagers
                 {
                     if (m_tab == tab) return;
                     m_tab = tab;
+                    m_talker = null;
                     m_scrollY = 0f;
                     Rebuild();
                 }));
@@ -144,6 +166,7 @@ namespace Villagers
                 case 1: BuildVillagers(); break;
                 case 2: BuildStock(); break;
                 case 3: BuildBuildings(); break;
+                case TabRequests: BuildRequests(); break;
                 default: BuildOverview(); break;
             }
             if (m_scroll != null && m_scroll.content != null)
@@ -183,6 +206,132 @@ namespace Villagers
                 case Villager.Mode.Work: return "working";
                 default: return "wandering";
             }
+        }
+
+        // ---------- Requests (0.29.0) ----------
+
+        private static readonly RequestKind[] s_kinds = { RequestKind.Gear, RequestKind.Food, RequestKind.Mead };
+
+        private void BuildRequests()
+        {
+            Transform b = m_body;
+            if (!VillagerConfig.VillagerRequests.Value)
+            {
+                UiKit.Inset(b, 0f, 0f, BodyW, 90f);
+                UiKit.Label(b, "Villager requests are off (VillagerRequests in the config).", 20f, 18f, BodyW - 40f, 60f, UiKit.SizeBody);
+                return;
+            }
+
+            // Which worker's list.
+            string[] names = { "Everyone", "Blacksmith", "Cook", "Brewer" };
+            for (int i = 0; i < names.Length; i++)
+            {
+                int f = i - 1;
+                Button t = UiKit.Tab(b, names[i], i * 150f, 0f, 144f, 36f, () =>
+                {
+                    if (m_reqFilter == f) return;
+                    m_reqFilter = f;
+                    m_talker = null;
+                    m_scrollY = 0f;
+                    Rebuild();
+                });
+                UiKit.SetTabSelected(t, m_reqFilter == f);
+            }
+            UiKit.Btn(b, "Refresh", BodyW - 120f, 0f, 120f, 36f, Rebuild, UiKit.SizeSmall);
+
+            float top = 46f;
+            if (m_talker && m_talker.FillsRequests(out RequestKind tk) && (int)tk == m_reqFilter)
+            {
+                Text say = UiKit.Label(b, TalkLine(m_talker, tk), 0f, top, BodyW, 30f, UiKit.SizeBody);
+                say.color = UiKit.Orange;
+                top += 36f;
+            }
+
+            const float rowH = 60f, gap = 6f, headH = 40f;
+            float listH = BodyH - top - 34f;
+            RectTransform content = UiKit.ScrollArea(b, 0f, top, BodyW, listH, out m_scroll);
+            float rowW = BodyW - 18f;
+            float y = 0f;
+            List<Villager> people = People();
+            foreach (RequestKind k in s_kinds)
+            {
+                if (m_reqFilter >= 0 && (int)k != m_reqFilter) continue;
+                string worker = VillagerRequest.WorkerName(k);
+                Villager.JobType job = k == RequestKind.Gear ? Villager.JobType.Blacksmith : k == RequestKind.Food ? Villager.JobType.Cook : Villager.JobType.Brewer;
+                List<string> workers = people.Where(v => v.CurrentMode == Villager.Mode.Work && v.Job == job).Select(v => v.VName).ToList();
+                UiKit.Heading(content, $"For the {worker}", 0f, y, 360f);
+                Text who = UiKit.Label(content, workers.Count > 0 ? string.Join(", ", workers) + (workers.Count == 1 ? " works as one" : " work as one")
+                    : UiKit.Col(UiKit.HexYellow, $"Nobody here works as a {worker.ToLowerInvariant()}"), 360f, y + 4f, rowW - 360f, 26f, UiKit.SizeSmall, TextAnchor.UpperRight);
+                who.color = UiKit.Dim;
+                y += headH;
+
+                List<VillagerRequest> list = Requests.Ranked(Center, Radius, k);
+                if (list.Count == 0)
+                {
+                    Text none = UiKit.Label(content, "No requests.", 16f, y, rowW - 16f, 26f, UiKit.SizeSmall);
+                    none.color = UiKit.Dim;
+                    y += 34f;
+                    continue;
+                }
+                for (int i = 0; i < list.Count; i++)
+                {
+                    Transform r = UiKit.Group(content, 0f, y, rowW, rowH);
+                    RequestRow(r, list, i, rowW, rowH);
+                    y += rowH + gap;
+                }
+                y += 10f;
+            }
+            UiKit.SetContentHeight(content, y);
+            Text hint = UiKit.Label(b, $"Served from the top. Up, Down and Top set the order and keep it; Unpin lets them sort it out again. {VillagerConfig.PanelKey.Value} on a blacksmith, cook or brewer opens their list.",
+                0f, top + listH + 6f, BodyW, 26f, UiKit.SizeSmall - 1);
+            hint.color = UiKit.Dim;
+            m_rebuildAt = Time.time + 10f; // requests change on their own; look again now and then
+        }
+
+        private void RequestRow(Transform r, List<VillagerRequest> list, int i, float rowW, float rowH)
+        {
+            VillagerRequest q = list[i];
+            bool pinned = Requests.IsPinned(m_banner, q);
+            UiKit.Inset(r, 0f, 0f, rowW, rowH, pinned ? 0.5f : 0.35f);
+            Text n = UiKit.Label(r, $"{i + 1}.", 10f, 8f, 40f, 28f, 19, TextAnchor.UpperRight);
+            n.color = UiKit.Orange;
+            UiKit.Label(r, $"<b>{q.From.VName}</b> wants {q.Label}", 58f, 6f, rowW - 400f, 28f, UiKit.SizeBody);
+            Text sub = UiKit.Label(r, SubLine(q, pinned), 58f, 32f, rowW - 400f, 24f, UiKit.SizeSmall - 1);
+            sub.color = UiKit.Dim;
+
+            const float bw = 76f, bh = 36f, g = 4f;
+            float x = rowW - 4f * (bw + g) - 8f, y = (rowH - bh) / 2f;
+            const int fs = UiKit.SizeSmall;
+            UiKit.Btn(r, "Top", x, y, bw, bh, () => { Requests.Top(m_banner, q); Soon(); }, fs);
+            UiKit.Btn(r, "Up", x + (bw + g), y, bw, bh, () => { Requests.Move(m_banner, list, i, -1); Soon(); }, fs);
+            UiKit.Btn(r, "Down", x + 2f * (bw + g), y, bw, bh, () => { Requests.Move(m_banner, list, i, 1); Soon(); }, fs);
+            if (pinned) UiKit.Btn(r, "Unpin", x + 3f * (bw + g), y, bw, bh, () => { Requests.Unpin(m_banner, q); Soon(); }, fs);
+        }
+
+        private string SubLine(VillagerRequest q, bool pinned)
+        {
+            var parts = new List<string> { q.Why };
+            float min = q.MinutesWaiting;
+            parts.Add(min < 1f ? "asked just now" : $"waiting {min:0} min");
+            if (pinned) parts.Add(UiKit.Col(UiKit.HexOrange, "order set by you"));
+            string on = Requests.WhoIsOnIt(q);
+            if (on != null) parts.Add(UiKit.Col(UiKit.HexGreen, $"{on} is on it"));
+            else if (q.What.StartsWith("upgrade:")) parts.Add("done at the forge, then fitted on them");
+            else if (ChestUtil.FindChestWith(Center, Radius, q.Matches, Center) != null) parts.Add("one is in the chests");
+            else parts.Add(q.Kind == RequestKind.Gear ? "none in the chests, so it gets made"
+                : q.Kind == RequestKind.Food ? "none in the chests yet" : "none in the chests, so it gets brewed first");
+            return string.Join("  ·  ", parts);
+        }
+
+        /// <summary>What the worker you opened this from says about their list.</summary>
+        private string TalkLine(Villager w, RequestKind k)
+        {
+            List<VillagerRequest> list = Requests.Ranked(Center, Radius, k);
+            string me = $"{w.VName} ({VillagerRequest.WorkerName(k).ToLowerInvariant()}): ";
+            if (list.Count == 0) return me + "\"Nobody has asked me for anything.\"";
+            VillagerRequest first = list[0];
+            string more = list.Count == 1 ? "That's the only one." : $"{list.Count - 1} more after that.";
+            return me + $"\"Next up is {first.From.VName}, who wants {first.Label}. {more}\"";
         }
 
         // ---------- Overview ----------

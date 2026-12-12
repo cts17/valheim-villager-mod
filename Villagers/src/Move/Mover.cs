@@ -90,7 +90,7 @@ namespace Villagers
                 return true;
             }
 
-            m_doors.Tick(dt, me, goal - me);
+            m_doors.Tick(dt, me, NoNewDoors ? Vector3.zero : goal - me); // 0.36.0: a fight opens no doors
             CheckProgress(dt, me, dist);
             if (!m_hasGoal) return false; // teleported this frame
             if (m_trail.Count < MaxTrail && Flat(me - m_trail[m_trail.Count - 1]) > 2.5f) m_trail.Add(me);
@@ -126,6 +126,9 @@ namespace Villagers
         }
 
         public int OpenDoors => m_doors.Count;
+
+        /// <summary>0.36.0: set by a fight for one MoveTo: doors on the way stay shut (they still close behind).</summary>
+        public bool NoNewDoors;
 
         private void NewGoal(Vector3 goal, Vector3 me)
         {

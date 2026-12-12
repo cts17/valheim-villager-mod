@@ -80,7 +80,7 @@ namespace Villagers
                     $"formation: {(v.CurrentMode == Villager.Mode.Follow ? Formation.Name(Formation.Current(v.OwnerId)) : "-")} (wheel: {Formation.Choices[Orders.Form(v)]}), " +
                     $"routes (phase 10): {(banner != null ? RouteMemory.Describe(banner) : "-")}, this villager walked {v.m_mover.RememberedTrips} remembered routes, " +
                     $"all villagers: {RouteMemory.Hits} trips on remembered routes, {RouteMemory.Saved} routes learned, {RouteMemory.Dropped} dropped, {RouteMemory.RoadHits} trips on roads, {RouteMemory.Detours} detours round trouble spots; " +
-                    $"orders (phases 8 and 9): hold back {Orders.HoldBack(v)}, attack {(Orders.AttackTarget(v) is Character at ? at.m_name : "none")}, called {Orders.GatherActive(v, out _)}, " +
+                    $"orders (phases 8 and 9): stance {Stances.Name(Stances.Of(v))}, attack {(Orders.AttackTarget(v) is Character at ? at.m_name : "none")}, called {Orders.GatherActive(v, out _)}, " +
                     $"patrol: {(Patrol.HasRoute(v) ? Patrol.Points(v).Count + " points" : "none")}, shift: {Patrol.ShiftName(Patrol.ShiftOf(v))}; " +
                     $"hunting and fishing (0.19.0, all villagers on this PC): {HunterJob.Kills} kills, {FisherJob.Casts} casts, {FisherJob.Catches} fish; animal keepers put down {KeeperJob.Fed} food; brewers tapped {BrewerJob.Tapped} and filled {BrewerJob.Filled} fermenters";
                 global::Console.instance.Print(line);

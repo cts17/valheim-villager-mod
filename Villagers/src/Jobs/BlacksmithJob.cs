@@ -10,8 +10,11 @@ namespace Villagers
     /// - repairs the worn gear of the villagers who work in the settlement;
     /// - makes the orders on the Blacksmith sign (Shift+E on it: Item:amount, made until the settlement has that many) and stores them;
     /// - makes better armor, or a missing axe or pickaxe, for workers who need it, when the materials are in the chests,
-    ///   and carries it to them (they put it on themselves).
-    /// Everything is made with the game's own recipes at the game's own stations, at quality 1.
+    ///   and carries it to them (they put it on themselves);
+    /// - 0.28.0: upgrades the gear workers already have to the next quality, with the game's own upgrade recipe, at a station
+    ///   of the level the upgrade needs, with materials from the chests; it works at the station, then walks to the villager
+    ///   and fits the upgrade there (the item never leaves their pack), which also mends it.
+    /// New gear is made at quality 1. Only recipes the villager's owner has learned (OnlyKnownRecipes).
     /// </summary>
     internal class BlacksmithJob : StokerJob
     {
@@ -26,6 +29,13 @@ namespace Villagers
         private Villager m_visit;
         private float m_repairPlanAt;
         private static readonly Dictionary<ZDOID, float> s_lastGift = new Dictionary<ZDOID, float>();
+        // 0.28.0: an upgrade worked at the station, waiting to be fitted at the villager
+        private Villager m_fitTo;
+        private string m_fitItem;
+        private int m_fitQuality;
+        private Recipe m_fitRecipe;
+        private float m_fitSince;
+        private readonly HashSet<string> m_leftover = new HashSet<string>(); // materials of an upgrade that didn't happen: store them
 
         /// <summary>0.17.1: leaving a world (see WorldReset).</summary>
         internal static void ResetWorld()
@@ -34,12 +44,16 @@ namespace Villagers
         }
 
 
-        private bool IsOrder(ItemDrop.ItemData it) => !it.m_equipped && m_orders.Contains(ItemUtil.PrefabName(it));
+        private bool IsOrder(ItemDrop.ItemData it) =>
+            !it.m_equipped && (m_orders.Contains(ItemUtil.PrefabName(it)) || (m_fitTo == null && !Crafting && m_leftover.Contains(it.m_shared.m_name)));
 
         public override void Tick(float dt)
         {
             if (HandleStore(dt, IsOrder, true)) return;
+            if (m_leftover.Count > 0 && m_fitTo == null && !Crafting) m_leftover.Clear(); // all stored
+            if (m_fitTo != null) { Fit(dt); return; }
             if (m_deliverTo != null) { Deliver(dt); return; }
+            if (OnRequest) { HandleRequests(dt, RequestKind.Gear, 1); return; } // 0.29.0
             if (Crafting) { CraftTick(dt, PlanSmith); return; }
             base.Tick(dt);
         }
@@ -47,13 +61,15 @@ namespace Villagers
         protected override void NothingToStoke(float dt)
         {
             if (Repairs(dt)) return;
+            if (HandleRequests(dt, RequestKind.Gear, 1)) return; // 0.29.0: a tool or armor that's already in a chest
             if (CraftTick(dt, PlanSmith)) return;
             Idle(Settlement.For(V.Center, V.Radius).PiecesWith<CraftingStation>().Count == 0
                 ? "needs a forge or workbench here" : "no orders and nobody needs gear", dt);
         }
 
-        protected override bool Busy => base.Busy || Crafting || m_deliverTo != null || m_visit != null;
-        protected override string BusyWith => m_deliverTo != null ? "carrying gear to " + m_deliverTo.VName : base.BusyWith;
+        protected override bool Busy => base.Busy || Crafting || m_deliverTo != null || m_visit != null || m_fitTo != null || OnRequest;
+        protected override string BusyWith => m_fitTo != null ? "upgrading " + m_fitTo.VName + "'s gear"
+            : m_deliverTo != null ? "carrying gear to " + m_deliverTo.VName : base.BusyWith;
 
         protected override void Abandon()
         {
@@ -62,6 +78,8 @@ namespace Villagers
             if (m_visit != null) Ignore(m_visit, 120f);
             m_visit = null;
             m_deliverTo = null; // the item stays in the pack; it goes into a chest with the next store
+            if (m_fitTo != null) KeepLeftovers();
+            DropRequest();
         }
 
         // ---------- repairs ----------
@@ -101,7 +119,7 @@ namespace Villagers
             if (!V.PackReady) return null;
             Settlement s = Settlement.For(V.Center, V.Radius);
             Dictionary<string, int> have = CraftUtil.Available(s, V.Pack);
-            return PlanOrder(s, have) ?? PlanGear(s, have);
+            return PlanOrder(s, have) ?? PlanRequested(s, have) ?? PlanGear(s, have) ?? PlanUpgrade(s, have);
         }
 
         private CraftPlan PlanOrder(Settlement s, Dictionary<string, int> have)
@@ -153,7 +171,9 @@ namespace Villagers
                 ZDOID id = o.Zdo.m_uid;
                 if (s_lastGift.TryGetValue(id, out float last) && Time.time - last < VillagerConfig.GearCooldownSeconds.Value) continue;
 
-                CraftPlan p = PlanTool(s, o, recipes) ?? PlanArmor(s, o, recipes);
+                List<Recipe> known = recipes.Where(r => KnownRecipes.Knows(o.OwnerId, r)).ToList(); // 0.28.0
+                if (known.Count == 0) continue;
+                CraftPlan p = PlanTool(s, o, known) ?? PlanArmor(s, o, known);
                 if (p != null) return p;
             }
             return null;
@@ -169,9 +189,7 @@ namespace Villagers
         {
             if (!o.JobList.Contains(job)) return null;
             if (o.Pack.GetAllItems().Any(it => it.m_shared.m_skillType == skill)) return null;
-            Recipe r = recipes.Where(x => x.m_item.m_itemData.m_shared.m_skillType == skill)
-                .OrderByDescending(x => x.m_item.m_itemData.m_shared.m_toolTier)
-                .FirstOrDefault(x => CraftUtil.StationFor(s, x, V.transform.position, s_where) != null);
+            Recipe r = BestTool(s, recipes, skill);
             return r != null ? Gift(s, o, r, $"{o.VName} has no {what}") : null;
         }
 
@@ -204,6 +222,171 @@ namespace Villagers
             };
         }
 
+        // ---------- 0.29.0: requests ----------
+
+        /// <summary>
+        /// The villagers' gear requests, in the order they're served: a tool or a piece of armor is made (with the best
+        /// recipe their owner knows and the chests can pay for) and carried to them; an upgrade is done as in 0.28.0.
+        /// Requests skip the gift wait (GearCooldownSeconds), since the villager asked.
+        /// </summary>
+        private CraftPlan PlanRequested(Settlement s, Dictionary<string, int> have)
+        {
+            List<VillagerRequest> list = Requests.Ranked(V.Center, V.Radius, RequestKind.Gear);
+            if (list.Count == 0) return null;
+            List<Recipe> recipes = null;
+            foreach (VillagerRequest q in list)
+            {
+                Villager o = q.From;
+                if (!o || !o.IsValid || o == V || IsIgnored(o)) continue;
+                if (q.What.StartsWith("upgrade:"))
+                {
+                    if (!VillagerConfig.BlacksmithUpgrades.Value || !o.IsRunHere || !o.PackReady) continue;
+                    string prefab = q.What.Substring(8);
+                    ItemDrop.ItemData it = o.Pack.GetAllItems().Where(x => ItemUtil.PrefabName(x) == prefab && x.m_quality < x.m_shared.m_maxQuality)
+                        .OrderByDescending(x => x.m_equipped).ThenBy(x => x.m_quality).FirstOrDefault();
+                    CraftPlan up = it != null ? UpgradeFor(s, have, o, it) : null;
+                    if (up != null) { Requests.OnIt(q, V.VName); return up; }
+                    continue;
+                }
+                if (!VillagerConfig.BlacksmithMakesGear.Value) continue;
+                if (recipes == null)
+                    recipes = ObjectDB.instance.m_recipes
+                        .Where(r => r && r.m_enabled && r.m_item && r.m_craftingStation && CraftUtil.Affordable(r, have)).ToList();
+                List<Recipe> known = recipes.Where(r => KnownRecipes.Knows(o.OwnerId, r)).ToList();
+                Recipe pick = null;
+                if (q.What == "tool:axe") pick = BestTool(s, known, Skills.SkillType.Axes);
+                else if (q.What == "tool:pickaxe") pick = BestTool(s, known, Skills.SkillType.Pickaxes);
+                else if (q.What.StartsWith("armor:") && System.Enum.TryParse(q.What.Substring(6), out ItemDrop.ItemData.ItemType slot))
+                    pick = known.Where(x => x.m_item.m_itemData.m_shared.m_itemType == slot)
+                        .OrderByDescending(x => x.m_item.m_itemData.m_shared.m_armor)
+                        .FirstOrDefault(x => CraftUtil.StationFor(s, x, V.transform.position, s_where) != null);
+                if (pick == null) continue;
+                CraftPlan p = Gift(s, o, pick, $"{o.VName} asked for {q.Label}");
+                if (p != null) { Requests.OnIt(q, V.VName); return p; }
+            }
+            return null;
+        }
+
+        private Recipe BestTool(Settlement s, List<Recipe> recipes, Skills.SkillType skill) =>
+            recipes.Where(x => x.m_item.m_itemData.m_shared.m_skillType == skill)
+                .OrderByDescending(x => x.m_item.m_itemData.m_shared.m_toolTier)
+                .FirstOrDefault(x => CraftUtil.StationFor(s, x, V.transform.position, s_where) != null);
+
+        // ---------- 0.28.0: upgrades ----------
+
+        private static bool IsTool(ItemDrop.ItemData it) =>
+            it.m_shared.m_itemType == ItemDrop.ItemData.ItemType.Tool
+            || it.m_shared.m_skillType == Skills.SkillType.Axes || it.m_shared.m_skillType == Skills.SkillType.Pickaxes;
+
+        /// <summary>
+        /// The best upgrade to do now: for a worker this game runs, on an item they wear or hold (or a work tool in their pack),
+        /// below its top quality, whose recipe their owner knows, with a station of the needed level and the materials in the
+        /// chests. Worn items first, then the lowest quality, then the cheapest.
+        /// </summary>
+        private CraftPlan PlanUpgrade(Settlement s, Dictionary<string, int> have)
+        {
+            if (!VillagerConfig.BlacksmithUpgrades.Value) return null;
+            Villager bestFor = null;
+            ItemDrop.ItemData best = null;
+            Recipe bestRecipe = null;
+            CraftingStation bestStation = null;
+            float bestScore = float.MaxValue;
+
+            foreach (Villager o in Villager.Instances)
+            {
+                if (!o || !o.IsValid || !o.IsRunHere || !o.PackReady) continue;
+                if (Vector3.Distance(o.transform.position, V.Center) > V.Radius) continue;
+                ZDOID id = o.Zdo.m_uid;
+                if (s_lastGift.TryGetValue(id, out float last) && Time.time - last < VillagerConfig.GearCooldownSeconds.Value) continue;
+
+                foreach (ItemDrop.ItemData it in o.Pack.GetAllItems())
+                {
+                    if (!it.m_equipped && !IsTool(it)) continue;
+                    if (it.m_quality >= it.m_shared.m_maxQuality) continue;
+                    int next = it.m_quality + 1;
+                    Recipe r = CraftUtil.RecipeFor(ItemUtil.PrefabName(it));
+                    if (r == null || !KnownRecipes.Knows(o.OwnerId, r) || !CraftUtil.Affordable(r, have, 1, next)) continue;
+                    float cost = r.m_resources.Where(q => q != null && q.m_resItem).Sum(q => q.GetAmount(next));
+                    float score = (it.m_equipped ? 0f : 1000f) + it.m_quality * 100f + cost;
+                    if (score >= bestScore) continue;
+                    CraftingStation st = CraftUtil.StationForQuality(s, r, next, V.transform.position, s_where);
+                    if (st == null || !Free(st)) continue;
+                    bestScore = score; bestFor = o; best = it; bestRecipe = r; bestStation = st;
+                }
+            }
+            return best == null ? null : UpgradePlan(bestFor, best, bestRecipe, bestStation);
+        }
+
+        /// <summary>0.29.0: the upgrade of one item (a request names it), when it can be done now.</summary>
+        private CraftPlan UpgradeFor(Settlement s, Dictionary<string, int> have, Villager o, ItemDrop.ItemData it)
+        {
+            int next = it.m_quality + 1;
+            Recipe r = CraftUtil.RecipeFor(ItemUtil.PrefabName(it));
+            if (r == null || !KnownRecipes.Knows(o.OwnerId, r) || !CraftUtil.Affordable(r, have, 1, next)) return null;
+            CraftingStation st = CraftUtil.StationForQuality(s, r, next, V.transform.position, s_where);
+            if (st == null || !Free(st)) return null;
+            return UpgradePlan(o, it, r, st);
+        }
+
+        private CraftPlan UpgradePlan(Villager owner, ItemDrop.ItemData item, Recipe recipe, CraftingStation station)
+        {
+            string prefab = ItemUtil.PrefabName(item);
+            int from = item.m_quality;
+            string what = $"{owner.VName}'s {Localization.instance.Localize(item.m_shared.m_name)} to quality {from + 1}";
+            s_lastGift[owner.Zdo.m_uid] = Time.time;
+            return new CraftPlan
+            {
+                Recipe = recipe, Station = station, Quality = from + 1, Why = "upgrading " + what,
+                Worked = () =>
+                {
+                    m_fitTo = owner; m_fitItem = prefab; m_fitQuality = from; m_fitRecipe = recipe; m_fitSince = Time.time;
+                    foreach (Piece.Requirement q in recipe.m_resources)
+                        if (q != null && q.m_resItem) m_leftover.Add(q.m_resItem.m_itemData.m_shared.m_name);
+                }
+            };
+        }
+
+        /// <summary>At the villager: fits the upgrade worked at the station. The materials are used up here, not before.</summary>
+        private void Fit(float dt)
+        {
+            Villager o = m_fitTo;
+            int next = m_fitQuality + 1;
+            ItemDrop.ItemData item = o && o.IsValid && o.IsRunHere && o.PackReady
+                ? o.Pack.GetAllItems().FirstOrDefault(it => ItemUtil.PrefabName(it) == m_fitItem && it.m_quality == m_fitQuality)
+                : null;
+            if (item == null || m_fitRecipe == null || Time.time - m_fitSince > 90f
+                || CraftUtil.Missing(m_fitRecipe, V.Pack, out _, next) != null)
+            {
+                if (VLog.On) VLog.Job(V, "upgrade", $"could not fit the upgrade for {(o ? o.VName : "a villager")}; storing the materials");
+                KeepLeftovers();
+                return;
+            }
+            string name = Localization.instance.Localize(item.m_shared.m_name);
+            V.SetStatus($"fitting {o.VName}'s upgraded {name}");
+            Go g = GoTo(o, o.transform.position, 2.2f, dt);
+            if (g == Go.GaveUp) { KeepLeftovers(); return; }
+            if (g != Go.Arrived) return;
+
+            CraftUtil.Consume(m_fitRecipe, V.Pack, next);
+            item.m_quality = next;
+            item.m_durability = item.GetMaxDurability();
+            o.Pack.Changed();
+            if (VLog.On) VLog.Job(V, "upgrade", $"upgraded {o.VName}'s {item.m_shared.m_name} to quality {next}");
+            o.SetStatus($"{V.VName} upgraded my {name}");
+            Crafted++;
+            m_fitTo = null;
+            m_fitRecipe = null;
+            m_leftover.Clear();
+            Progress();
+        }
+
+        /// <summary>The upgrade won't happen: the materials go back into a chest with the next store.</summary>
+        private void KeepLeftovers()
+        {
+            m_fitTo = null;
+            m_fitRecipe = null;
+        }
+
         // ---------- handing it over ----------
 
         private void Deliver(float dt)
@@ -220,7 +403,17 @@ namespace Villagers
             if (g == Go.GaveUp) { StoreInstead(item); return; }
             if (g != Go.Arrived) return;
 
-            if (o.IsRunHere && o.PackReady && o.Pack.CanAddItem(item))
+            if (!o.IsRunHere)
+            {
+                // 0.29.0: another game runs them; it puts the item in their pack.
+                V.Pack.RemoveItem(item);
+                o.RequestGive(item);
+                if (VLog.On) VLog.Job(V, "gift", $"handed {item.m_shared.m_name} to {o.VName} (run by another game)");
+                m_deliverTo = null;
+                Progress();
+                return;
+            }
+            if (o.PackReady && o.Pack.CanAddItem(item))
             {
                 V.Pack.RemoveItem(item);
                 o.Pack.AddItem(item);

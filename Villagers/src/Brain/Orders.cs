@@ -18,7 +18,9 @@ namespace Villagers
         public const string K_HoldBack = "vlg_holdback";    // 1 = block and don't chase
         public const string K_Form = "vlg_form";            // 0 auto, 1 wedge, 2 column, 3 ring, 4 spread out
 
-        public enum Cmd { Gather = 0, Attack = 1, ClearAttack = 2, DrinkHeal = 3 }
+        public static readonly int K_BreakAt = "vlg_break_at".GetStableHashCode();     // 0.38.0: ticks; "break off" from the wheel or G
+
+        public enum Cmd { Gather = 0, Attack = 1, ClearAttack = 2, DrinkHeal = 3, BreakOff = 4 }
 
         public const float AttackSeconds = 30f;
 
@@ -34,17 +36,26 @@ namespace Villagers
             return c != null && !c.IsDead() ? c : null;
         }
 
-        public static bool HoldBack(Villager v) => v != null && v.IsValid && v.Zdo.GetInt(K_HoldBack, 0) == 1;
+        /// <summary>0.38.0: true for `BreakOffSeconds` after you told them to break off (the wheel, or calling them back with G).</summary>
+        public static bool BreakingOff(Villager v) =>
+            v != null && v.IsValid && SecondsSince(v.Zdo.GetLong(K_BreakAt, 0L)) < Mathf.Max(0f, VillagerConfig.BreakOffSeconds.Value);
+
+        /// <summary>0.30.0: the Defensive stance (the old "hold back" order reads as it).</summary>
+        public static bool HoldBack(Villager v) => Stances.Of(v) == Stances.Stance.Defensive;
         public static int Form(Villager v) => v != null && v.IsValid ? Mathf.Clamp(v.Zdo.GetInt(K_Form, 0), 0, 4) : 0;
 
         /// <summary>Sets a standing order (hold back, formation) on one of your villagers.</summary>
         public static bool Set(Player p, Villager v, string key, int value)
         {
             if (v == null || !v.IsValid || p == null || !v.IsMine(p) || v.CurrentMode == Villager.Mode.Wild) return false;
-            if (key != K_HoldBack && key != K_Form && key != TraderBiomes.K_Biome) return false; // 0.18.0: a trader's biome
+            if (!Settable(key)) return false;
             v.m_nview.InvokeRPC("VLG_SetOrder", key, value);
             return true;
         }
+
+        /// <summary>The standing orders the wheel and the panel may set (0.18.0: a trader's biome; 0.30.0: the stance).</summary>
+        internal static bool Settable(string key) =>
+            key == K_HoldBack || key == K_Form || key == TraderBiomes.K_Biome || key == Stances.K_Stance;
 
         public const float GatherSeconds = 20f;
 

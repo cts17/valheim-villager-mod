@@ -12,6 +12,7 @@ namespace Villagers
         public static void Run()
         {
             Step("chests", ChestUtil.ResetWorld);
+            Step("work log", WorkLog.ResetWorld); // 0.33.0
             Step("scans", Scan.ResetWorld);
             Step("ownership", Ownership.ResetWorld);
             Step("respawner", Respawner.ResetWorld);
@@ -22,6 +23,7 @@ namespace Villagers
             Step("fires", FireZones.ResetWorld);
             Step("ships", ShipSeats.ResetWorld);
             Step("travel", Travel.ResetWorld);
+            Step("follower catch-up", FollowerCatchUp.ResetWorld); // 0.30.0
             Step("poses", Pose.ResetWorld);
             Step("threats", Threats.ResetWorld);
             Step("knock-outs", KnockOut.ResetWorld);
@@ -32,6 +34,8 @@ namespace Villagers
             Step("signs", RoleSign.ResetWorld);
             Step("houses", Houses.ResetWorld);
             Step("blacksmith", BlacksmithJob.ResetWorld);
+            Step("known recipes", KnownRecipes.ResetWorld);
+            Step("requests", Requests.ResetWorld);
             Step("trader shop", TraderShop.ResetWorld);
             Step("trader book", TraderBook.ResetWorld);
             Step("trader market", TraderMarket.ResetWorld);

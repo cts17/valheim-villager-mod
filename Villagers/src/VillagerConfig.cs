@@ -21,6 +21,11 @@ namespace Villagers
         public static ConfigEntry<float> MeadHealthThreshold;
         public static ConfigEntry<float> MaxCarryWeight;
         public static ConfigEntry<float> RespawnMinutes;
+        public static ConfigEntry<bool> ReclaimTombstone; // 0.32.0
+        public static ConfigEntry<float> ReclaimFollowRange, ReclaimHomeRange; // 0.32.0
+        public static ConfigEntry<int> DailyWage, WageStrikeDays; // 0.33.0
+        public static ConfigEntry<bool> VillagerPanel; // 0.33.0
+        public static ConfigEntry<KeyboardShortcut> VillagerPanelKey; // 0.33.0
         public static ConfigEntry<bool> WorkersNeedFood;
 
         // Spawning
@@ -97,6 +102,15 @@ namespace Villagers
         public static ConfigEntry<bool> BlacksmithRepairs;
         public static ConfigEntry<bool> BlacksmithMakesGear;
         public static ConfigEntry<float> GearCooldownSeconds;
+        public static ConfigEntry<bool> BlacksmithUpgrades, OnlyKnownRecipes; // 0.28.0
+        public static ConfigEntry<bool> VillagerRequests; // 0.29.0
+        public static ConfigEntry<float> AggressiveEngageRange, FollowerLeash; // 0.30.0
+        public static ConfigEntry<bool> FollowerCatchUp; // 0.30.0
+        public static ConfigEntry<float> CatchUpDistance, CatchUpMaxDistance; // 0.30.0
+        public static ConfigEntry<bool> GearView; // 0.31.0
+        public static ConfigEntry<int> VillagerQuickSlots; // 0.31.0
+        public static ConfigEntry<string> GearViewSide; // 0.31.0
+        public static ConfigEntry<float> GearViewOffsetX, GearViewOffsetY; // 0.31.0
         public static readonly TraderValue<bool> TraderSkipsOwnGoods = new TraderValue<bool>(c => c.SkipsOwnGoods); // 0.18.0: villagers.traders.yaml
         public static readonly TraderValue<int> TraderDailyStock = new TraderValue<int>(c => c.DailyStock); // 0.18.0: villagers.traders.yaml
         public static readonly TraderValue<bool> TraderItemOfTheWeek = new TraderValue<bool>(c => c.ItemOfTheWeek); // 0.18.0: villagers.traders.yaml
@@ -119,6 +133,17 @@ namespace Villagers
         public static ConfigEntry<float> RangedDistance;
         public static ConfigEntry<float> BlockChance;
         public static ConfigEntry<float> DodgeChance;    // 0.17.0
+        public static ConfigEntry<bool> MeleeTactics;   // 0.34.0
+        public static ConfigEntry<int> ComboHits;
+        public static ConfigEntry<float> ParryChance, ParryChanceMax, StepOutChance, StaminaReserve, BlockReaction;
+        public static ConfigEntry<bool> CombatSpacing;
+        public static ConfigEntry<bool> GroupClear, Flanking; // 0.35.0
+        public static ConfigEntry<int> GroupSize;
+        public static ConfigEntry<bool> FightOnlyWhatTheySee; // 0.36.0
+        public static ConfigEntry<bool> BowDraw, BowLead; // 0.37.0
+        public static ConfigEntry<float> BreakOffSeconds, DefendRange; // 0.38.0
+        public static ConfigEntry<bool> IndoorFights; // 0.38.0
+        public static ConfigEntry<float> BowMinDraw, BowFullDrawRange; // 0.37.0
         public static ConfigEntry<float> DodgeStamina;   // 0.17.0
         public static ConfigEntry<bool> ArmorWorks;        // 0.17.2
         public static ConfigEntry<bool> PlayerDamageRules; // 0.17.2
@@ -215,6 +240,16 @@ namespace Villagers
             MeadHealthThreshold = Admin(cfg, "2 - Survival", "MeadHealthThreshold", 0.4f, "Drink a healing mead below this share of max health (0 to 1).");
             MaxCarryWeight = Admin(cfg, "2 - Survival", "MaxCarryWeight", 300f, "Workers go store their haul once the pack is this heavy.");
             RespawnMinutes = Admin(cfg, "2 - Survival", "RespawnMinutes", 10f, "Minutes before a dead villager comes back.");
+            ReclaimTombstone = Admin(cfg, "2 - Survival", "ReclaimTombstone", true,
+                "0.32.0: a villager who comes back after dying walks to their tombstone and takes their things back. Off: you loot it as before.");
+            ReclaimFollowRange = Admin(cfg, "2 - Survival", "ReclaimFollowRange", 60f,
+                "0.32.0: a follower goes for their tombstone when it's within this many metres of you.");
+            ReclaimHomeRange = Admin(cfg, "2 - Survival", "ReclaimHomeRange", 200f,
+                "0.32.0: a worker goes for their tombstone when it's within this many metres of their settlement.");
+            DailyWage = Admin(cfg, "2 - Survival", "DailyWage", 0,
+                "0.33.0: coins each worker at a settlement takes from its chests every game day (a Market chest first). 0 = no wages. The villager panel shows what they've been paid and what's owed.");
+            WageStrikeDays = Admin(cfg, "2 - Survival", "WageStrikeDays", 2,
+                "0.33.0: with wages on, a worker owed this many days of wages stops working until the chests have the coins. 0 = they never stop.");
             WorkersNeedFood = Admin(cfg, "2 - Survival", "WorkersNeedFood", true, "Workers with no food fetch it from settlement chests, and rest if there is none.");
 
             SpawnEnabled = Admin(cfg, "3 - Spawning", "SpawnEnabled", true, "Wandering villagers spawn in the world. Needs a restart.");
@@ -323,12 +358,22 @@ namespace Villagers
                 "The Blacksmith makes better armor, or a missing axe or pickaxe, for workers who need it when the materials are in the chests.");
             GearCooldownSeconds = Admin(cfg, "12 - Crafting and trade", "GearCooldownSeconds", 300f,
                 "After making something for a villager, the Blacksmith waits this long before making them something else.");
+            BlacksmithUpgrades = Admin(cfg, "12 - Crafting and trade", "BlacksmithUpgrades", true,
+                "The Blacksmith upgrades the gear workers wear, and their work tools, to the next quality with the game's own upgrade recipe, when a station of the needed level and the materials are here.");
+            OnlyKnownRecipes = Admin(cfg, "12 - Crafting and trade", "OnlyKnownRecipes", true,
+                "The Blacksmith only makes or upgrades gear for a villager when the villager's owner has learned that recipe. Sign orders aren't limited.");
+            VillagerRequests = Admin(cfg, "12 - Crafting and trade", "VillagerRequests", true,
+                "Working villagers ask the Blacksmith for tools, armor and upgrades, the Cook for food and the Brewer for meads; those workers serve the requests in the order set in the settlement panel's Requests tab.");
 
             const string c13 = "13 - Combat";
             SmartCombat = Admin(cfg, c13, "SmartCombat", true,
                 "Villagers fight like players (roles, blocking, bursts of swings) instead of with the monster AI. Off = the old way.");
             CombatDecisionsPerFrame = Admin(cfg, c13, "CombatDecisionsPerFrame", 2, "The most combat decisions made in one frame, across all villagers.");
             FollowerEngageRange = Admin(cfg, c13, "FollowerEngageRange", 20f, "How far from themselves following and waiting villagers go after enemies.");
+            AggressiveEngageRange = Admin(cfg, c13, "AggressiveEngageRange", 30f,
+                "How far from themselves followers with the Aggressive stance go after enemies.");
+            FollowerLeash = Admin(cfg, c13, "FollowerLeash", 40f,
+                "Following villagers leave an enemy that gets further than this from you (a quarter more for Aggressive), unless it's right on them or you pointed at it. 0 = no limit.");
             CorneredRange = Admin(cfg, c13, "CorneredRange", 6f,
                 "Workers don't fight unless an enemy that is after them gets this close; otherwise they run for shelter.");
             RangedDistance = Admin(cfg, c13, "RangedDistance", 12f, "How far archers and mages try to stay from their target.");
@@ -336,6 +381,36 @@ namespace Villagers
             DodgeChance = Admin(cfg, c13, "DodgeChance", 0.3f,
                 "How often a villager rolls out of the way of a swing at them instead of blocking (0 to 1). Tanks never roll.");
             DodgeStamina = Admin(cfg, c13, "DodgeStamina", 15f, "Stamina a roll costs (when villagers use stamina).");
+            // 0.34.0: melee like a player (ideas from Offline Companions Reborn by Maddhattr, MIT; our own code).
+            MeleeTactics = Admin(cfg, c13, "MeleeTactics", true,
+                "0.34.0: villagers fight in combos on an opening, step out of swings, keep their distance and keep stamina for blocking. Off = the 0.33.0 way.");
+            ComboHits = Admin(cfg, c13, "ComboHits", 3, "0.34.0: the most swings in one combo (the weapon's own combo is the limit too). 1 = no combos.");
+            ParryChance = Admin(cfg, c13, "ParryChance", 0.25f, "0.34.0: how often a block is timed as a parry, at the lowest level (0 to 1).");
+            ParryChanceMax = Admin(cfg, c13, "ParryChanceMax", 0.65f, "0.34.0: how often a block is timed as a parry at the highest level (0 to 1).");
+            StepOutChance = Admin(cfg, c13, "StepOutChance", 0.35f,
+                "0.34.0: how often a villager steps back or aside out of a swing instead of blocking, when there's room (0 to 1).");
+            StaminaReserve = Admin(cfg, c13, "StaminaReserve", 0.25f,
+                "0.34.0: the share of stamina kept for blocking. Below it a villager steps back to get its breath, unless it can finish the enemy off.");
+            BlockReaction = Admin(cfg, c13, "BlockReaction", 0.2f, "0.34.0: about how long a villager takes to react to a swing, in seconds (varies a little each time).");
+            CombatSpacing = Admin(cfg, c13, "CombatSpacing", true,
+                "0.34.0: one on one, a villager waits just outside the enemy's reach and goes in when it can't swing back in time.");
+            GroupClear = Admin(cfg, c13, "GroupClear", true,
+                "0.35.0: with enemies on a villager from different sides, it moves until they're all on one side (a couple of seconds at most).");
+            GroupSize = Admin(cfg, c13, "GroupSize", 2, "0.35.0: how many enemies on a villager count as a group to get clear of.");
+            FightOnlyWhatTheySee = Admin(cfg, c13, "FightOnlyWhatTheySee", true,
+                "0.36.0: villagers only go after enemies they can see or that are right on them, let go of (or shoot) what they can't get to, open no doors in a fight, and keep off drops, deep water and fire while fighting.");
+            BowDraw = Admin(cfg, c13, "BowDraw", true,
+                "0.37.0: archers draw a bow like a player (draw time, stamina, a partial draw up close or when an enemy rushes in). False: the arrow goes off at once with no draw, as before.");
+            BowMinDraw = Admin(cfg, c13, "BowMinDraw", 0.5f, "0.37.0: the least draw (0.2 to 1) an archer lets go at, when an enemy is rushing in or it's low on stamina.");
+            BowFullDrawRange = Admin(cfg, c13, "BowFullDrawRange", 15f, "0.37.0: at this distance or further, archers always draw fully.");
+            BowLead = Admin(cfg, c13, "BowLead", true, "0.37.0: archers aim ahead of a moving enemy and a little high for a long shot.");
+            BreakOffSeconds = Admin(cfg, c13, "BreakOffSeconds", 10f,
+                "0.38.0: after the wheel's Break off, or calling followers back with G, they leave the fight and come back for this long, unless something hits them up close. 0 turns it off for G.");
+            IndoorFights = Admin(cfg, c13, "IndoorFights", true,
+                "0.38.0: inside a dungeon or under a roof, villagers only go after enemies that are already after someone, and in a dungeon they stay within DefendRange of you.");
+            DefendRange = Admin(cfg, c13, "DefendRange", 10f, "0.38.0: in a dungeon, how far from you a following villager goes after an enemy.");
+            Flanking = Admin(cfg, c13, "Flanking", true,
+                "0.35.0: when an enemy is busy with you or someone else, melee villagers work round to its back before attacking (4 seconds at most).");
             ArmorWorks = Admin(cfg, c13, "ArmorWorks", true,
                 "Villagers' armor takes damage off hits the way a player's does, and worn armor loses durability when hit.");
             PlayerDamageRules = Admin(cfg, c13, "PlayerDamageRules", true,
@@ -426,6 +501,15 @@ namespace Villagers
                 "0.26.0: world modifiers that make enemies bigger or faster leave villagers at a player's size and speed (their heads no longer poke through helmets).");
             NoCameraShake = cfg.Bind(c25, "NoCameraShake", true,
                 "0.26.0: your camera doesn't shake from villagers' blocks, hits and being hit. Your own still do.");
+            const string c26 = "26 - Gear view";
+            GearView = cfg.Bind(c26, "GearView", true,
+                "0.31.0: beside a villager's pack, a panel shows what they wear and hold (helmet, chest, legs, back, utility, both hands, ammo) and their quick slots.");
+            VillagerQuickSlots = cfg.Bind(c26, "VillagerQuickSlots", 0,
+                "0.31.0: how many quick slots villagers have in the gear view (1 to 8). 0 = as many as Azumatt's Extended Player Inventory gives you, or 4 without it.");
+            GearViewSide = cfg.Bind(c26, "GearViewSide", "Right",
+                new ConfigDescription("0.31.0: which side of the pack window the gear view sits on.", new AcceptableValueList<string>("Right", "Left")));
+            GearViewOffsetX = cfg.Bind(c26, "GearViewOffsetX", 0f, "0.31.0: moves the gear view sideways, in pixels (to make room for another mod's panel).");
+            GearViewOffsetY = cfg.Bind(c26, "GearViewOffsetY", 0f, "0.31.0: moves the gear view up (positive) or down, in pixels.");
             const string c16 = "16 - Settlement panel";
             ShowSettlementPanel = cfg.Bind(c16, "SettlementPanel", true,
                 "E on the settlement banner (or the panel key inside a settlement) opens the settlement panel. Off: E lists the workers as before.");
@@ -448,6 +532,12 @@ namespace Villagers
                 "Followers within this many metres of you when you step through come along.");
             FollowersObeyPortalRules = Admin(cfg, c19, "FollowersObeyPortalRules", true,
                 "A follower carrying something a portal won't take (ore, metal, eggs...) stays behind and waits, as you would have to.");
+            FollowerCatchUp = Admin(cfg, c19, "FollowerCatchUp", true,
+                "A follower left behind (stuck, or you ran ahead) comes to you on its own, as the call key does. Not while you're on a ship, swimming or in the air.");
+            CatchUpDistance = Admin(cfg, c19, "CatchUpDistance", 50f,
+                "How far behind you a follower has to be, for a few seconds, before it comes to you on its own.");
+            CatchUpMaxDistance = Admin(cfg, c19, "CatchUpMaxDistance", 300f,
+                "Followers further than this don't come on their own (one left on the far side of a portal stays there); the call key still brings them.");
             FollowOnShips = Admin(cfg, c19, "FollowOnShips", true,
                 "Your followers get on your ship and ride in a seat or on the deck, and get off when you're back on land.");
             BoardRange = Admin(cfg, c19, "BoardRange", 12f,
@@ -464,6 +554,9 @@ namespace Villagers
             DebugLog = cfg.Bind("7 - Debug", "DetailedLog", false, "Writes what each working villager scans for, targets and gives up on to the BepInEx log (LogOutput.log). Turn on when something doesn't work and send the log.");
 
             JobKey = cfg.Bind("5 - Keys", "JobKey", new KeyboardShortcut(KeyCode.J), "Look at your villager and press this to change their job.");
+            VillagerPanelKey = cfg.Bind("5 - Keys", "VillagerPanelKey", new KeyboardShortcut(KeyCode.N),
+                "0.33.0: look at your villager and press this to open their panel: jobs, gear, orders, food, pay and the work they've done. Press it again (or Esc) to close.");
+            VillagerPanel = cfg.Bind("27 - Villager panel", "VillagerPanel", true, "0.33.0: the villager panel (VillagerPanelKey on one of your villagers).");
             RecallKey = cfg.Bind("5 - Keys", "RecallKey", new KeyboardShortcut(KeyCode.G), "Calls your following villagers to you.");
             Job2Key = cfg.Bind("5 - Keys", "SecondJobKey", new KeyboardShortcut(KeyCode.H), "Look at your villager and press this to change their second job (or clear it).");
             MoveKey = cfg.Bind("5 - Keys", "MoveToBedKey", new KeyboardShortcut(KeyCode.K), "Look at your villager and press this, then press E on a bed in a House to make it theirs.");
@@ -559,6 +652,8 @@ namespace Villagers
             public int Stack;    // sells: how many come per purchase. buys: demand.
             public int Price;
             public string GlobalKey;
+            public string ItemKey;  // 0.39.0: the line's own boss, before the biome's unlock is added
+            public string FullKey;  // 0.39.0: the boss that opens the whole of this line's biome under gate: discovered ("never": none does)
         }
 
         /// <summary>Turns a boss name into the game key that's set when it's beaten. Anything else passes through.</summary>

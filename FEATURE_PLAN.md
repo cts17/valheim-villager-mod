@@ -1,6 +1,6 @@
 # Feature plan
 
-## Version 3 (0.27.0): all 10 phases of the new design, with the new look, a trade window, travel, roads and the rest of the combat list
+## Version 3 (0.39.0): all 10 phases of the new design, with the new look, a trade window, travel, roads and the rest of the combat list
 
 0.3.1: took the seven build fixes from the 0.2.1 build that compiled (repo cts17/valheim-villager-mod).
 
@@ -139,6 +139,113 @@ All 10 phases are written. 0.12.0 built and ran; the panel and wheel worked but 
   VLog.Job calls guarded by VLog.On; linearVelocity, FindObjectsByType. ConfigTidy drops dead orphaned settings (logged) and has a
   Moves table for renames. Environment.props import and DeployToProfile target in the csproj. KnockOut.Finish keeps reflection for
   ApplyDamage (once per death). Open: perf timer, LINQ in rarer paths, test HC (doors) and HD (pack load).
+
+- **0.28.0 (Blacksmith upgrades):** CraftUtil takes a quality (StationLevel = max(1, minStationLevel) + q - 1, GetAmount(q),
+  StationForQuality); CraftPlan has Quality and Worked (work at the station without consuming or making). BlacksmithJob.PlanUpgrade
+  (after orders and gifts): equipped items and tools of workers this game runs, below m_maxQuality, known recipe, affordable, a
+  station of the level; worn first, lowest quality, cheapest. Fit: walks to the villager, consumes, quality+1, full durability,
+  Pack.Changed(); on failure the materials are stored (m_leftover). KnownRecipes publishes m_knownRecipes to the player ZDO
+  ("vlg_known", every 30 s when the count changes) and reads players / peers' character ZDOs; gifts use it too. Config
+  BlacksmithUpgrades, OnlyKnownRecipes. Idea from VillagePlebs (MIT). Open: upgrading villagers another game runs (needs an RPC).
+
+- **0.29.0 (villager requests):** Requests.cs: requests on the requester ZDO ("vlg_req", lines kind|what|why|since|urgency),
+  posted by the owner game every 20 s from SlowTick (Gear: tool:axe/pickaxe, armor:slot, upgrade:prefab; Food; Mead: heal or an
+  element from LastElement). Ranked = pins on the banner ZDO ("vlg_req_pins", keys user:id/kind) first, then urgency + minutes
+  waited (cap 60). VillagerJob.HandleRequests carries a matching item from pack or chest (Blacksmith 1, Cook 3, Brewer 2);
+  Requests.Give hands over directly or via the new VLG_Give RPC (ZPackage) for villagers another game runs; Blacksmith gifts use
+  it too. BlacksmithJob.PlanRequested (after sign orders, skips the gift wait) makes tools/armor or upgrades; BrewerJob biases
+  BestBase and PlanBase to requested meads. SettlementPanel tab 5 "Requests": filter, rows with Top/Up/Down/Unpin, worker talk
+  line; OpenRequests from the panel key on a Blacksmith/Cook/Brewer. Hover shows "Wants ..." and the talk key. Config
+  VillagerRequests. Idea from VillagePlebs (MIT). Open: the cook doesn't cook for a specific request; "on it" is per game.
+
+- **0.30.0 (follower stances and catching up):** Combat/Stances.cs: stance on the villager ZDO ("vlg_stance", 0 Normal,
+  1 Aggressive, 2 Defensive, 3 Passive), set through Orders.Set/VLG_SetOrder (Orders.Settable); the old "vlg_holdback" = 1 reads
+  as Defensive and is cleared when a stance is set; Orders.HoldBack now means Defensive. Applies in Follow and Wait.
+  CombatDriver.Decide: Aggressive uses max(range, AggressiveEngageRange); Defensive as hold back; Passive skips focus fire and
+  the "after you / a friend / nearest" picks and turns "after me" into Retreat (m_keepOut, own status line). Leash in Follow
+  mode: a pick further than FollowerLeash from the owner (x1.25 Aggressive) is dropped unless ordered or within CorneredRange.
+  Wheel: Stance > page (group and one villager) replaces the Hold back slice; status rows show the stance; hover "Stance:".
+  Move/FollowerCatchUp.cs: the leader's game sends VLG_CatchUp every 3 s when on firm ground (not ship, water, air,
+  teleporting); runners move Follow-mode villagers that are CatchUpDistance..CatchUpMaxDistance away for 4 s+ (gaps reset
+  the clock); the server does unloaded ones through MoveUnloadedFollower. Ideas from Innangard (no license; ideas only).
+
+- **0.31.0 (gear view and quick slots):** UI/GearView.cs: while InventoryGui's current container (reflection,
+  m_currentContainer) is a VillagerPack, a wood panel is parented to InventoryGui.m_container (right or left edge, offsets in
+  config). 8 gear cells from the pack's m_equipped items by item type (Helmet, Chest, Legs, Back=Shoulder, Utility, Ammo,
+  Right, Left; bow, shield, left-hand weapon and torch on the left), armor total (as VillagerArmor), health, role, stance,
+  weapon damage; hover hint. QuickSlots.cs: villager ZDO "vlg_quick" (prefabs split by ';', up to 8), set by VLG_SetQuick
+  on the runner; a quick cell takes InventoryGui.m_dragItem on left click (then SetupDragItem(null, null, 1)), right click
+  clears. VillagerFood prefers quick-slot foods and (as a tie-break, score*2+1) meads. Requests: "item:Prefab" for a
+  quick-slot food (Cook) or mead (Brewer) the pack has none of; it replaces the general food/mead request.
+  Compat/AzuEpi.cs: AzuEPI.API by reflection only (no license; nothing copied): IsLoaded, GetQuickSlots().SlotNames.Count
+  sets the quick slot count when VillagerQuickSlots = 0. Open: gear cells are view-only (no manual equip or lock).
+
+- **0.32.0 (gear that shows, tombstone reclaim):** GearLooks.cs: every 5 s on the runner (pack ready, not dirty) compare
+  VisEquipment's item name fields with the ZDO's LeftItem..RightBackItem hashes; on a mismatch or right after taking the
+  villager over, set the fields to a sentinel and call Humanoid.SetupVisEquipment so every slot is written again (VisEquipment
+  only writes names it believes changed). Move/TombReclaim.cs: villager id vlg_uid (kept through death in the DeathRecord,
+  copied to the pack), tombstones tagged vlg_tombuid; the record carries HasTomb and TombPos, ApplyRecord sets vlg_tomb and
+  vlg_tombpos. TombLayer (after HelpLayer): follower when the tomb is within ReclaimFollowRange of the owner, worker when
+  within ReclaimHomeRange of home and not sleep time; finds the TombStone by tag (or owner + name for old ones), claims it,
+  moves what fits into the pack, re-equips, tells the owner. No tomb after 5 s at the spot: emptied. 120 s trip: retry in 5 min.
+  FollowerCatchUp skips villagers on the tombstone layer.
+
+- **0.33.0 (villager panel):** UI/VillagerPanel.cs, opened with VillagerPanelKey (N) on one of your villagers (Villager.FromHover),
+  closes on the key, at 40 m, on death or the game menu; refreshes every 1 s. Three columns: jobs (RequestJob,
+  RequestExtraJobTo through JobScheduler.Extras), orders (RequestMode, Orders.Set stance, RequestNextRole); gear rows per
+  GearLocks slot (vlg_lock0..6, VLG_SetLock; EquipBest ends with GearLocks.Apply, CombatDriver's EquipForRole/EquipForFight
+  use GearLocks.ApplyWeapon first, job tools win while working, no shield with a two-hander); food (VillagerFood.Current),
+  pay (Wages: hire price/what/day noted by VLG_Hired after TryHireWithCoins/TryHireWithFood; DailyWage each game day for
+  workers with a home, taken from settlement chests Market first, owed capped at 5 days per gap, strike at WageStrikeDays),
+  work done (WorkLog: vlg_worklog "key=count;" with s:/c:/e: items and #kill #repair #fixed #coins #worksec, flushed every 10 s,
+  60 keys max; kills from a Character.OnDeath prefix). Carry.cs packs the log, locks, quick slots, stance and pay into
+  DeathRecord field 15 so they survive death (pay day left out so wages don't run while dead).
+
+- **0.34.0 (smoother melee, ideas from Offline Companions Reborn, MIT):** CombatDriver is partial; Combat/CombatMelee.cs.
+  ChainPatch: postfix on Humanoid.HaveQueuedChain returns Attack.CanStartChainAttack for a villager mid-combo (WantsChain),
+  so TrySwing can StartAttack at the chain point. Combos start on Opening() (no swing at it, target staggered, or the watched
+  swing landed: OnHit -> NoteLanded), size = weapon chain levels capped by ComboHits, one short 1 in 5, trimmed to keep half
+  the stamina reserve. UpdateBlock: one roll per enemy swing (dodge / step / block, parry roll from ParryChance..Max by level;
+  a plain block sets m_blockTimer 0.3, a parry keeps it 0); no guard mid-combo; guard down once the swing landed; torch =
+  step instead. StartStep: back/back-aside/aside over SafeStep, facing the enemy via SetMoveDir. Spacing one on one with an
+  enemy run here (EnemyReadyIn from m_lastAttackTime + m_aiAttackInterval and m_minAttackInterval). Recovering below
+  StaminaReserve; punish staggers; finish when HitsToKill (measured per-hit damage) fits. AfterCombo steps back out.
+
+- **0.35.0 (groups and flanking, ideas from Offline Companions Reborn, MIT):** Combat/CombatGroups.cs. GroupTick: GroupSize+
+  attackers within reach + 1.5 m from sides > 100 deg apart -> MoveFacing the best of 8 SafeStep directions (furthest from the
+  nearest attacker, attackers' directions adding up, a little toward the owner), re-picked every 0.3 s, 2.5 s max then 6 s
+  off (4 s off after success). FlankTick: target busy with someone else, nothing else on us, not a tank: Steer round by its
+  side (< 70 deg) then to its back at reach - 0.3, until > 110 deg behind; 4 s max, no safe way = 6 s off. Spacing keeps
+  m_dipping until dipUntil or the enemy swings.
+
+- **0.36.0 (smarter targets and safe moves, ideas from Offline Companions Reborn, MIT):** Combat/CombatReach.cs.
+  Decide filters `near` with Engageable: not skipped, and within 3 m or seen (Linecast eye -> centre vs Mover.SolidMask,
+  cached 0.4 s, seen counts 4 s); the last attacker (5 s) and the ordered target always pass. Melee: target swimming while
+  we aren't, or no 0.75 m closer in 6 s -> CantReach: bow in pack = m_shootFrom (EquipRanged, stand, shoot if ClearShot and
+  < 40 m); else skip 15 s (ordered target never skipped). Mover.NoNewDoors set by Steer for a fight on a target that wasn't
+  ordered. SafeStep checks ground halfway and at the end: no drop, not 1 m under sea level, not FireZones. Retreat uses
+  SafeAway (best of 8 directions leading away), else stands and guards. Config FightOnlyWhatTheySee.
+
+- **0.37.0 (archers draw like players, ideas from Offline Companions Reborn, MIT):** Combat/CombatBow.cs. BowTick:
+  Attack.StartDraw, then BowMaintain every frame adds dt (x bow time / skill-shortened time) to Humanoid.m_attackDrawTime
+  (FieldRef by name), sets the draw anim bool and drawpercent, drains m_drawStaminaDrain from villager stamina (half at full
+  draw). Release at ReleaseAt (full at >= BowFullDrawRange; close: draw for spread to fit the target's radius; rushing or low
+  stamina: BowMinDraw) when facing within 15 deg and ClearBowLine (eye and bow hand) -> StartAttack, then reset the timer.
+  TooTiredToDraw waits for 50 % stamina. AimPoint leads by target velocity x flight time plus a small drop. ClearShotSpot:
+  2.5/4.5/6 m to either side over SafeStep with a clear line, kept 2 s. Config BowDraw, BowMinDraw, BowFullDrawRange, BowLead.
+
+- **0.38.0 (break off and indoor fights, ideas from Offline Companions Reborn, MIT):** Orders.Cmd.BreakOff and K_BreakAt;
+  Villager.BreakOffFight (owner side) sets it and clears the attack order; RPC_Recall (G) calls it for followers in a fight;
+  a new Attack order clears it. Decide: while BreakingOff (BreakOffSeconds), pick only BreakOffKeeps (last attacker, hit in
+  3 s, within 3 m). Combat/CombatIndoors.cs FilterIndoors: in a dungeon (Character.InInterior, villager or owner) or under a
+  roof (Cover.GetCoverForPoint, every 2 s), drop entries whose Target is null (not after anyone), and in a dungeon with a
+  following villager drop those > DefendRange from the owner unless after this villager. Wheel slice "Break off".
+
+- **0.39.0 (traders sell what you've found):** TraderConfig gate `discovered` (also discovery/found): a line opens when
+  Player.IsKnownMaterial, or when the biome's full boss (BiomeStock.Full, `full:` in the file; null = DefaultFull: the next
+  biome's boss, never for Ashlands/Deep North) is beaten and ItemAge.Reached(prefab, the line's own boss). StockLine gains
+  ItemKey and FullKey, set in TraderBiomes.Lines. LockedNote and the trade window's note say what's needed. Default file
+  now says gate: discovered with full: lines; old files keep their gate.
 
 Ideas from other mods not done yet (from Vikings for Hire, Offline Companions and Viking Companions, read 2026-12-12):
 loyalty and traits, errands to earn a cheaper hire, revive a downed companion with E (we have knock-outs), a roster of every

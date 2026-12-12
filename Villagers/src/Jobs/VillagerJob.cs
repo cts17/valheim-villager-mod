@@ -43,6 +43,7 @@ namespace Villagers
         /// <summary>Called when the villager switches to another job or stops working.</summary>
         public virtual void Leave()
         {
+            DropRequest(); // 0.29.0
             Claims.Release(V);
             V.StopMoving();
         }
@@ -57,6 +58,7 @@ namespace Villagers
         /// <summary>Drops whatever the job is stuck on and leaves it alone for 2 minutes.</summary>
         protected virtual void Abandon()
         {
+            DropRequest(); // 0.29.0
             if (m_target) Ignore(m_target, 120f);
             m_target = null;
             m_targetCollider = null;
@@ -243,7 +245,7 @@ namespace Villagers
             if (g == Go.GaveUp) { m_storeChest = null; m_storing = false; return false; }
             if (g == Go.Arrived)
             {
-                int stored = ChestUtil.Deposit(m_storeChest, V.Pack, pred);
+                int stored = ChestUtil.Deposit(m_storeChest, V.Pack, pred, (prefab, n) => WorkLog.Stored(V, prefab, n)); // 0.33.0: the work log
                 if (VLog.On) VLog.Job(V, "store", $"stored {stored} items in a chest");
                 if (stored > 0) { Progress(); Leveling.Work(V, stored * 0.25f); } // 0.20.0
                 m_storeChest = null;

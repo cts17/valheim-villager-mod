@@ -15,13 +15,18 @@ namespace Villagers
         public bool HasHome;
         public long OwnerId;
         public double RespawnAt;
+        public long Uid;          // 0.32.0: the villager's id, which their tombstone carries
+        public bool HasTomb;      // 0.32.0: they left a tombstone with their things
+        public Vector3 TombPos;
+        public string Extra = ""; // 0.33.0: work log, pay, gear picks, quick slots, stance (see Carry)
 
         private static readonly CultureInfo CI = CultureInfo.InvariantCulture;
 
         public string Serialize()
         {
             return string.Join("|", Clean(Name), Model.ToString(CI), Clean(Hair), Clean(Beard), V(Skin), V(HairColor),
-                Job.ToString(CI), HasHome ? "1" : "0", V(Home), OwnerId.ToString(CI), Clean(OwnerName), RespawnAt.ToString("R", CI));
+                Job.ToString(CI), HasHome ? "1" : "0", V(Home), OwnerId.ToString(CI), Clean(OwnerName), RespawnAt.ToString("R", CI),
+                Uid.ToString(CI), HasTomb ? "1" : "0", V(TombPos), (Extra ?? "").Replace("|", ""));
         }
 
         public static DeathRecord Parse(string s)
@@ -44,7 +49,12 @@ namespace Villagers
                     Home = PV(f[8]),
                     OwnerId = long.Parse(f[9], CI),
                     OwnerName = f[10],
-                    RespawnAt = double.Parse(f[11], CI)
+                    RespawnAt = double.Parse(f[11], CI),
+                    // 0.32.0: older records end here
+                    Uid = f.Length >= 15 ? long.Parse(f[12], CI) : 0L,
+                    HasTomb = f.Length >= 15 && f[13] == "1",
+                    TombPos = f.Length >= 15 ? PV(f[14]) : Vector3.zero,
+                    Extra = f.Length >= 16 ? f[15] : ""
                 };
             }
             catch { return null; }
@@ -136,7 +146,8 @@ namespace Villagers
             z.Set(K_Due, (long)due);
             Plugin.Log.LogInfo($"{rec.Name} fell; back in about {VillagerConfig.RespawnMinutes.Value:0} minutes");
             Net.Tell(rec.OwnerId,
-                $"{rec.Name} has fallen. Their gear is in a tombstone where they fell. They'll be back in about {VillagerConfig.RespawnMinutes.Value:0} minutes.");
+                $"{rec.Name} has fallen. Their gear is in a tombstone where they fell. They'll be back in about {VillagerConfig.RespawnMinutes.Value:0} minutes"
+                + (VillagerConfig.ReclaimTombstone.Value && rec.HasTomb ? " and will go and get it." : "."));
         }
 
         /// <summary>Runs every frame on the server.</summary>

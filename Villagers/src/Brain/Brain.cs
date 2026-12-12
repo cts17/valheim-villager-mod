@@ -33,6 +33,7 @@ namespace Villagers
                 new SafetyLayer(v),
                 new CombatLayer(v),
                 new HelpLayer(v),     // phase 6: helping a knocked-out friend up
+                new TombLayer(v),     // 0.32.0: getting their things back from their tombstone
                 new OrdersLayer(v),
                 new NeedsLayer(v),
                 new RoutineLayer(v),

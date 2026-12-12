@@ -187,7 +187,7 @@ namespace Villagers
         }
 
         /// <summary>Moves every unequipped item that matches pred into the chest, as far as it fits.</summary>
-        public static int Deposit(Container c, Inventory from, Func<ItemDrop.ItemData, bool> pred)
+        public static int Deposit(Container c, Inventory from, Func<ItemDrop.ItemData, bool> pred, Action<string, int> stored = null)
         {
             if (!Claim(c)) return 0;
             Inventory chest = c.GetInventory();
@@ -198,7 +198,7 @@ namespace Villagers
                 if (!chest.CanAddItem(it)) continue;
                 int stack = it.m_stack;
                 from.RemoveItem(it);
-                if (chest.AddItem(it)) moved += stack;
+                if (chest.AddItem(it)) { moved += stack; stored?.Invoke(ItemUtil.PrefabName(it), stack); } // 0.33.0: the work log
                 else from.AddItem(it); // put it back if the chest refused after all
             }
             return moved;

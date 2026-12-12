@@ -38,11 +38,11 @@ namespace Villagers
             if (m_visit is Container c)
             {
                 // 0.17.1: through ChestUtil.Claim, so a chest open on another PC is left alone.
-                if (ChestUtil.Claim(c)) RepairUtil.RepairInventory(c.GetInventory(), V.Center, V.Radius);
+                if (ChestUtil.Claim(c)) WorkLog.Add(V, "#repair", RepairUtil.RepairInventory(c.GetInventory(), V.Center, V.Radius)); // 0.33.0
             }
             else if (m_visit is WearNTear piece)
             {
-                piece.Repair();
+                if (piece.Repair()) WorkLog.Add(V, "#fixed", 1); // 0.33.0
                 Ignore(piece, 30f);
             }
             else if (m_visit is Villager other && other.IsValid)

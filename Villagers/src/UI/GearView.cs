@@ -1,0 +1,367 @@
+using System;
+using System.Collections.Generic;
+using System.Reflection;
+using HarmonyLib;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
+
+namespace Villagers
+{
+    /// <summary>
+    /// 0.31.0: the villager gear view. While a villager's pack is open, a panel beside the pack window shows what they
+    /// wear and hold, laid out the way Azumatt's Extended Player Inventory (AzuEPI) lays out your own equipment row:
+    /// Helmet, Chest, Legs, Back, Utility, Ammo, Right hand, Left hand, with an armor total, then their quick slots
+    /// (see QuickSlots), then a few lines on health, role, stance and weapon.
+    ///
+    /// AzuEPI's API only covers the player's own inventory, so this panel is ours, written fresh; with AzuEPI installed
+    /// the number of quick slots follows yours (see AzuEpi). Gear slots only show: the villager still dresses itself
+    /// from its pack. Quick slots take a food or mead: click one in the pack (it sticks to the cursor, as when you
+    /// move it), then click a quick slot. The item stays in the pack. Right-click a quick slot to clear it.
+    ///
+    /// Everything that reaches into the game's inventory window (the open container, the item on the cursor) goes
+    /// through reflection, so a game update that renames them turns the panel off with one line in the log instead of
+    /// breaking the build.
+    /// </summary>
+    internal static class GearView
+    {
+        private static readonly FieldInfo f_container = AccessTools.Field(typeof(InventoryGui), "m_currentContainer");
+        private static readonly FieldInfo f_dragItem = AccessTools.Field(typeof(InventoryGui), "m_dragItem");
+        private static readonly MethodInfo m_setupDrag = AccessTools.Method(typeof(InventoryGui), "SetupDragItem");
+
+        private const int Gear = 8;
+        private const int Helmet = 0, Chest = 1, Legs = 2, Back = 3, Utility = 4, Ammo = 5, Right = 6, Left = 7;
+        private static readonly string[] GearNames = { "Helmet", "Chest", "Legs", "Back", "Utility", "Ammo", "Right hand", "Left hand" };
+
+        private const float CellSize = 54f, Gap = 8f, Pad = 14f, RowH = CellSize + 18f, Cols = 3;
+        private const float W = Cols * CellSize + (Cols - 1) * Gap + Pad * 2f;
+
+        private class Cell
+        {
+            public Image Frame, Icon;
+            public Text Amount, Quality, Label;
+            public UiKit.Bar Durability;
+        }
+
+        private static GameObject s_panel;
+        private static RectTransform s_rt;
+        private static Transform s_parent;
+        private static int s_builtQuick = -1;
+        private static string s_side = "";
+        private static readonly Cell[] s_gear = new Cell[Gear];
+        private static readonly List<Cell> s_quick = new List<Cell>();
+        private static Text s_title, s_armor, s_stats, s_hint;
+
+        private static VillagerPack s_pack;
+        private static Villager s_villager;
+        private static float s_next;
+        private static readonly ItemDrop.ItemData[] s_worn = new ItemDrop.ItemData[Gear];
+        private static string[] s_quickItems = new string[QuickSlots.Max];
+        private static int s_hoverGear = -1, s_hoverQuick = -1;
+
+        // ---------- every frame ----------
+
+        /// <summary>From Plugin.Update on your own game.</summary>
+        public static void Tick(Player p)
+        {
+            try { TickInner(p); }
+            catch (Exception e)
+            {
+                VLog.Once("gear-view", "The villager gear view stopped: " + e.Message);
+                Hide();
+            }
+        }
+
+        private static void TickInner(Player p)
+        {
+            InventoryGui gui = InventoryGui.instance;
+            VillagerPack pack = null;
+            if (VillagerConfig.GearView.Value && gui != null && f_container != null && InventoryGui.IsVisible())
+            {
+                Container c = f_container.GetValue(gui) as Container;
+                if (c != null) pack = c.GetComponent<VillagerPack>();
+            }
+            if (pack == null || !pack.IsValid || gui.m_container == null) { Hide(); return; }
+
+            int quick = QuickSlots.Count;
+            string side = VillagerConfig.GearViewSide.Value == "Left" ? "Left" : "Right";
+            if (s_panel == null || s_parent != gui.m_container || s_builtQuick != quick || s_side != side)
+                Build(gui.m_container, quick, side);
+            if (s_panel == null) return;
+            if (!s_panel.activeSelf) s_panel.SetActive(true);
+            PlacePanel();
+
+            if (pack != s_pack) { s_pack = pack; s_villager = null; s_next = 0f; }
+            if (Time.unscaledTime < s_next) return;
+            s_next = Time.unscaledTime + 0.25f;
+            Refresh(pack);
+        }
+
+        private static void Hide()
+        {
+            if (s_panel != null && s_panel.activeSelf) s_panel.SetActive(false);
+            s_pack = null;
+            s_villager = null;
+            s_hoverGear = s_hoverQuick = -1;
+        }
+
+        // ---------- building ----------
+
+        private static void Build(Transform parent, int quick, string side)
+        {
+            if (s_panel != null) UnityEngine.Object.Destroy(s_panel);
+            s_quick.Clear();
+            s_parent = parent;
+            s_builtQuick = quick;
+            s_side = side;
+
+            int quickRows = Mathf.CeilToInt(quick / Cols);
+            float yGear = 44f;
+            float yQuickHead = yGear + 3f * RowH + 2f;
+            float yQuick = yQuickHead + 28f;
+            float yStats = yQuick + quickRows * RowH + 2f;
+            float yHint = yStats + 60f;
+            float h = yHint + 40f + Pad;
+
+            s_panel = UiKit.WoodPanel(parent, "VLG_GearView", 0f, 0f, W, h, false);
+            s_rt = s_panel.GetComponent<RectTransform>();
+            bool left = side == "Left";
+            s_rt.anchorMin = s_rt.anchorMax = new Vector2(left ? 0f : 1f, 1f);
+            s_rt.pivot = new Vector2(left ? 1f : 0f, 1f);
+            s_rt.sizeDelta = new Vector2(W, h);
+            Transform t = s_panel.transform;
+
+            s_title = UiKit.Heading(t, "Gear", Pad, 10f, W - Pad * 2f);
+
+            for (int i = 0; i < Gear; i++)
+            {
+                int idx = i;
+                float x = Pad + (i % 3) * (CellSize + Gap);
+                float y = yGear + (i / 3) * RowH;
+                s_gear[i] = MakeCell(t, x, y, GearNames[i], () => { s_hoverGear = idx; ShowHint(); }, () => { if (s_hoverGear == idx) s_hoverGear = -1; ShowHint(); }, null);
+            }
+
+            // The ninth spot: the armor total, as AzuEPI shows your own.
+            float ax = Pad + 2f * (CellSize + Gap), ay = yGear + 2f * RowH;
+            Image armorBox = UiKit.Inset(t, ax, ay, CellSize, CellSize, 0.3f);
+            Image shield = UiKit.Icon(armorBox.transform, UiKit.ItemIcon("ShieldWood"), 9f, 9f, CellSize - 18f);
+            shield.color = new Color(1f, 1f, 1f, 0.25f);
+            s_armor = UiKit.Label(armorBox.transform, "0", 0f, 0f, CellSize, CellSize, UiKit.SizeHeading, TextAnchor.MiddleCenter);
+            Text armorLabel = UiKit.Label(t, "Armor", ax - 4f, ay + CellSize + 1f, CellSize + 8f, 16f, 12, TextAnchor.UpperCenter);
+            armorLabel.color = UiKit.Dim;
+
+            Text qh = UiKit.Heading(t, "Quick slots", Pad, yQuickHead, W - Pad * 2f, UiKit.SizeSmall + 1);
+            qh.color = UiKit.Orange;
+            for (int i = 0; i < quick; i++)
+            {
+                int idx = i;
+                float x = Pad + (i % 3) * (CellSize + Gap);
+                float y = yQuick + (i / 3) * RowH;
+                s_quick.Add(MakeCell(t, x, y, $"Quick {i + 1}",
+                    () => { s_hoverQuick = idx; ShowHint(); },
+                    () => { if (s_hoverQuick == idx) s_hoverQuick = -1; ShowHint(); },
+                    b => OnQuickClick(idx, b)));
+            }
+
+            s_stats = UiKit.Label(t, "", Pad, yStats, W - Pad * 2f, 58f, 13);
+            s_hint = UiKit.Label(t, "", Pad, yHint, W - Pad * 2f, 40f, 12);
+            s_hint.color = UiKit.Dim;
+            PlacePanel();
+            ShowHint();
+        }
+
+        private static void PlacePanel()
+        {
+            if (s_rt == null) return;
+            bool left = s_side == "Left";
+            s_rt.anchoredPosition = new Vector2((left ? -8f : 8f) + VillagerConfig.GearViewOffsetX.Value, VillagerConfig.GearViewOffsetY.Value);
+        }
+
+        private static Cell MakeCell(Transform parent, float x, float y, string label, Action enter, Action exit,
+            Action<PointerEventData.InputButton> click)
+        {
+            var c = new Cell();
+            c.Frame = UiKit.Inset(parent, x, y, CellSize, CellSize, 0.5f);
+            c.Frame.raycastTarget = true; // for hover and clicks; it also keeps a click here from dropping what's on the cursor
+            c.Icon = UiKit.Icon(c.Frame.transform, null, 7f, 7f, CellSize - 14f);
+            c.Quality = UiKit.Label(c.Frame.transform, "", 3f, 1f, CellSize - 6f, 16f, 12, TextAnchor.UpperRight);
+            c.Quality.color = UiKit.Orange;
+            c.Amount = UiKit.Label(c.Frame.transform, "", 3f, CellSize - 20f, CellSize - 6f, 16f, 13, TextAnchor.LowerRight);
+            c.Durability = new UiKit.Bar(c.Frame.transform, 4f, CellSize - 6f, CellSize - 8f, 3f, UiKit.Green);
+            c.Durability.Show(false);
+            c.Label = UiKit.Label(parent, label, x - 4f, y + CellSize + 1f, CellSize + 8f, 16f, 12, TextAnchor.UpperCenter);
+            c.Label.color = UiKit.Dim;
+            UiKit.OnHover(c.Frame.gameObject, enter, exit);
+
+            EventTrigger trig = c.Frame.gameObject.GetComponent<EventTrigger>() ?? c.Frame.gameObject.AddComponent<EventTrigger>();
+            var e = new EventTrigger.Entry { eventID = EventTriggerType.PointerClick };
+            e.callback.AddListener(data =>
+            {
+                try { if (click != null && data is PointerEventData pd) click(pd.button); }
+                catch (Exception ex) { VLog.Once("gear-view-click", "Gear view click failed: " + ex.Message); }
+            });
+            trig.triggers.Add(e);
+            return c;
+        }
+
+        // ---------- filling in ----------
+
+        private static void Refresh(VillagerPack pack)
+        {
+            if (s_villager == null || !s_villager.IsValid)
+            {
+                GameObject go = ZNetScene.instance != null ? ZNetScene.instance.FindInstance(pack.VillagerId) : null;
+                s_villager = go ? go.GetComponent<Villager>() : null;
+            }
+            Villager v = s_villager;
+            Inventory inv = pack.Inventory;
+
+            string name = v != null ? v.VName : (pack.Container != null ? pack.Container.m_name : "Villager");
+            s_title.text = $"{name}'s gear";
+
+            // What they wear and hold: the items marked equipped in the pack.
+            for (int i = 0; i < Gear; i++) s_worn[i] = null;
+            foreach (ItemDrop.ItemData it in inv.GetAllItems())
+            {
+                if (!it.m_equipped) continue;
+                int slot = SlotOf(it);
+                if (slot == Left && s_worn[Left] != null && it.m_shared.m_itemType == ItemDrop.ItemData.ItemType.Torch) slot = Right;
+                if (slot >= 0 && s_worn[slot] == null) s_worn[slot] = it;
+            }
+            float armor = 0f;
+            for (int i = 0; i < Gear; i++)
+            {
+                ItemDrop.ItemData it = s_worn[i];
+                ShowItem(s_gear[i], it, it != null ? it.GetIcon() : null, it != null && i == Ammo ? it.m_stack : 0, false);
+                if (it != null && i <= Back) armor += it.m_shared.m_armor + Mathf.Max(0, it.m_quality - 1) * it.m_shared.m_armorPerLevel;
+            }
+            s_armor.text = $"{armor:0}";
+
+            // Quick slots: the item set in each, with how many the pack holds.
+            ZDO vz = ZDOMan.instance != null ? ZDOMan.instance.GetZDO(pack.VillagerId) : null;
+            s_quickItems = v != null ? QuickSlots.Of(v) : QuickSlots.OfZdo(vz);
+            for (int i = 0; i < s_quick.Count; i++)
+            {
+                string prefab = s_quickItems[i];
+                if (prefab.Length == 0) { ShowItem(s_quick[i], null, null, 0, false); continue; }
+                int n = QuickSlots.CountIn(inv, prefab);
+                ShowItem(s_quick[i], null, UiKit.ItemIcon(prefab), n, true);
+                s_quick[i].Icon.color = n > 0 ? Color.white : new Color(1f, 1f, 1f, 0.35f);
+                s_quick[i].Amount.text = n.ToString();
+                s_quick[i].Amount.color = n > 0 ? UiKit.Beige : UiKit.Red;
+            }
+
+            // A few lines on how they stand.
+            var lines = new List<string>();
+            if (v != null && v.m_humanoid != null)
+                lines.Add($"Health {v.m_humanoid.GetHealth():0}/{v.m_humanoid.GetMaxHealth():0}");
+            if (v != null)
+            {
+                string role = CombatRole.Name(CombatRole.Chosen(v));
+                lines.Add(Stances.Applies(v) ? $"{role}, {Stances.Name(Stances.Of(v)).ToLowerInvariant()}" : role);
+            }
+            ItemDrop.ItemData weapon = s_worn[Right] ?? s_worn[Left];
+            if (weapon != null && weapon.IsWeapon())
+                lines.Add($"{Localization.instance.Localize(weapon.m_shared.m_name)}: {weapon.GetDamage().GetTotalDamage():0} damage");
+            s_stats.text = string.Join("\n", lines);
+            ShowHint();
+        }
+
+        /// <summary>Which gear slot an equipped item sits in, as on a player: bows, shields and left-hand weapons on the left.</summary>
+        private static int SlotOf(ItemDrop.ItemData it)
+        {
+            switch (it.m_shared.m_itemType)
+            {
+                case ItemDrop.ItemData.ItemType.Helmet: return Helmet;
+                case ItemDrop.ItemData.ItemType.Chest: return Chest;
+                case ItemDrop.ItemData.ItemType.Legs: return Legs;
+                case ItemDrop.ItemData.ItemType.Shoulder: return Back;
+                case ItemDrop.ItemData.ItemType.Utility: return Utility;
+                case ItemDrop.ItemData.ItemType.Ammo: return Ammo;
+                case ItemDrop.ItemData.ItemType.Shield:
+                case ItemDrop.ItemData.ItemType.Bow:
+                case ItemDrop.ItemData.ItemType.TwoHandedWeaponLeft:
+                case ItemDrop.ItemData.ItemType.Torch: return Left;
+                case ItemDrop.ItemData.ItemType.OneHandedWeapon:
+                case ItemDrop.ItemData.ItemType.TwoHandedWeapon:
+                case ItemDrop.ItemData.ItemType.Tool: return Right;
+                default: return -1;
+            }
+        }
+
+        private static void ShowItem(Cell c, ItemDrop.ItemData it, Sprite icon, int amount, bool quick)
+        {
+            c.Icon.sprite = icon;
+            c.Icon.color = Color.white;
+            if (c.Icon.gameObject.activeSelf != (icon != null)) c.Icon.gameObject.SetActive(icon != null);
+            c.Amount.text = amount > 1 || quick ? amount.ToString() : "";
+            c.Amount.color = UiKit.Beige;
+            c.Quality.text = it != null && it.m_shared.m_maxQuality > 1 ? it.m_quality.ToString() : "";
+            bool wears = it != null && it.m_shared.m_useDurability && it.GetMaxDurability() > 0f;
+            c.Durability.Show(wears);
+            if (wears)
+            {
+                float f = it.m_durability / it.GetMaxDurability();
+                c.Durability.Set(f, f > 0.5f ? UiKit.Green : f > 0.2f ? UiKit.Yellow : UiKit.Red);
+            }
+        }
+
+        private static void ShowHint()
+        {
+            if (s_hint == null) return;
+            if (s_hoverGear >= 0)
+            {
+                ItemDrop.ItemData it = s_worn[s_hoverGear];
+                if (it == null) { s_hint.text = $"Nothing in the {GearNames[s_hoverGear].ToLowerInvariant()} slot. They dress from their pack."; return; }
+                string q = it.m_shared.m_maxQuality > 1 ? $", quality {it.m_quality}" : "";
+                string d = it.m_shared.m_useDurability && it.GetMaxDurability() > 0f ? $", {100f * it.m_durability / it.GetMaxDurability():0}% durable" : "";
+                s_hint.text = Localization.instance.Localize(it.m_shared.m_name) + q + d;
+                return;
+            }
+            if (s_hoverQuick >= 0 && s_hoverQuick < s_quickItems.Length)
+            {
+                string prefab = s_quickItems[s_hoverQuick];
+                s_hint.text = prefab.Length == 0
+                    ? "Click a food or mead in the pack, then click here, to keep it at hand."
+                    : $"{UiKit.ItemName(prefab)}: {QuickSlots.CountIn(s_pack != null ? s_pack.Inventory : null, prefab)} in the pack. Used first. Right-click to clear.";
+                return;
+            }
+            s_hint.text = "Quick slots: foods and meads they use first, and ask for when they run out.";
+        }
+
+        // ---------- clicks ----------
+
+        private static void OnQuickClick(int idx, PointerEventData.InputButton button)
+        {
+            Player p = Player.m_localPlayer;
+            if (p == null) return;
+            Villager v = s_villager;
+            if (v == null || !v.IsValid) { p.Message(MessageHud.MessageType.Center, "Stand closer: the villager isn't loaded here"); return; }
+            if (!v.IsMine(p)) { p.Message(MessageHud.MessageType.Center, $"Only {v.OwnerName} sets {v.VName}'s quick slots"); return; }
+
+            if (button == PointerEventData.InputButton.Right)
+            {
+                CancelDrag();
+                if (QuickSlots.Set(p, v, idx, "")) s_next = 0f;
+                return;
+            }
+            if (button != PointerEventData.InputButton.Left) return;
+
+            ItemDrop.ItemData drag = f_dragItem != null ? f_dragItem.GetValue(InventoryGui.instance) as ItemDrop.ItemData : null;
+            if (drag == null) { p.Message(MessageHud.MessageType.Center, "Click a food or mead in the pack first, then this slot"); return; }
+            if (!QuickSlots.Fits(drag)) { p.Message(MessageHud.MessageType.Center, "Only foods and meads go in a quick slot"); return; }
+            if (QuickSlots.Set(p, v, idx, ItemUtil.PrefabName(drag)))
+            {
+                p.Message(MessageHud.MessageType.TopLeft, $"{v.VName} keeps {Localization.instance.Localize(drag.m_shared.m_name)} at hand");
+                s_next = 0f;
+            }
+            CancelDrag(); // the item stays where it was in the pack
+        }
+
+        private static void CancelDrag()
+        {
+            try { m_setupDrag?.Invoke(InventoryGui.instance, new object[] { null, null, 1 }); }
+            catch (Exception e) { VLog.Once("gear-view-drag", "Couldn't let go of the dragged item: " + e.Message); }
+        }
+    }
+}

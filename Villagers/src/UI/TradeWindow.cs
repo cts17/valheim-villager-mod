@@ -212,7 +212,9 @@ namespace Villagers
             List<ShopLine> lines = TraderShop.Lines(m_villager, p, out string weekly);
             m_fileSeen = TraderConfig.Version;
             if (m_biome != null) m_biome.text = $"Sells {TraderBiomes.Label(m_villager)} goods. Buy on the left, sell on the right";
-            m_buyNote.text = weekly.Length > 0 ? $"Item of the week: {weekly}" : "";
+            string found = TraderBiomes.FullNote(TraderBiomes.IdOf(m_villager)); // 0.39.0
+            if (found.Length > 0) found = "Sells what you've found. " + found;
+            m_buyNote.text = weekly.Length > 0 ? $"Item of the week: {weekly}" + (found.Length > 0 ? "  " + found : "") : found;
             lines = lines.OrderBy(l => l.From == TraderShop.Source.Weekly ? 0 : l.From == TraderShop.Source.Stock ? 1 : 2).ToList();
             if (lines.Count == 0)
             {

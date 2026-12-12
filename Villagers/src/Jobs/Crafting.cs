@@ -47,16 +47,23 @@ namespace Villagers
             return s_haveFire.GetValue(st) is bool b && b;
         }
 
-        public static bool CanMakeAt(Recipe r, CraftingStation st) =>
-            st && r.m_craftingStation && st.m_name == r.m_craftingStation.m_name && Level(st) >= r.m_minStationLevel && HasFire(st);
+        /// <summary>0.28.0: the station level a recipe needs to make (or upgrade to) this quality, as for a player.</summary>
+        public static int StationLevel(Recipe r, int quality) => Mathf.Max(1, r.m_minStationLevel) + Mathf.Max(1, quality) - 1;
+
+        public static bool CanMakeAt(Recipe r, CraftingStation st, int quality = 1) =>
+            st && r.m_craftingStation && st.m_name == r.m_craftingStation.m_name && Level(st) >= StationLevel(r, quality) && HasFire(st);
 
         /// <summary>
         /// A station for this recipe in the settlement: in a building with one of these roles when the settlement has one,
         /// else anywhere in the settlement. Nearest to the given point.
         /// </summary>
-        public static CraftingStation StationFor(Settlement s, Recipe r, Vector3 near, params RoleSign.Role[] roles)
+        public static CraftingStation StationFor(Settlement s, Recipe r, Vector3 near, params RoleSign.Role[] roles) =>
+            StationForQuality(s, r, 1, near, roles);
+
+        /// <summary>0.28.0: the same, for a station that can make the item at this quality (an upgrade needs a higher level).</summary>
+        public static CraftingStation StationForQuality(Settlement s, Recipe r, int quality, Vector3 near, params RoleSign.Role[] roles)
         {
-            List<CraftingStation> all = s.PiecesWith<CraftingStation>().Where(st => CanMakeAt(r, st)).ToList();
+            List<CraftingStation> all = s.PiecesWith<CraftingStation>().Where(st => CanMakeAt(r, st, quality)).ToList();
             if (roles.Length > 0 && roles.Any(s.HasRole))
                 all = all.Where(st => { RoleSign b = RoleSign.Owning(st.transform.position); return b != null && roles.Contains(b.CurrentRole); }).ToList();
             return all.OrderBy(st => Vector3.Distance(st.transform.position, near)).FirstOrDefault();
@@ -77,12 +84,12 @@ namespace Villagers
             return have;
         }
 
-        public static bool Affordable(Recipe r, Dictionary<string, int> have, int times = 1)
+        public static bool Affordable(Recipe r, Dictionary<string, int> have, int times = 1, int quality = 1)
         {
             foreach (Piece.Requirement req in r.m_resources)
             {
                 if (req == null || !req.m_resItem) continue;
-                int need = req.GetAmount(1) * times;
+                int need = req.GetAmount(quality) * times;
                 if (need <= 0) continue;
                 have.TryGetValue(req.m_resItem.m_itemData.m_shared.m_name, out int x);
                 if (x < need) return false;
@@ -91,25 +98,25 @@ namespace Villagers
         }
 
         /// <summary>The first ingredient the pack is short of: its $name and how many more are needed. Null when it has everything.</summary>
-        public static Piece.Requirement Missing(Recipe r, Inventory pack, out int more)
+        public static Piece.Requirement Missing(Recipe r, Inventory pack, out int more, int quality = 1)
         {
             more = 0;
             foreach (Piece.Requirement req in r.m_resources)
             {
                 if (req == null || !req.m_resItem) continue;
-                int need = req.GetAmount(1);
+                int need = req.GetAmount(quality);
                 int has = pack.CountItems(req.m_resItem.m_itemData.m_shared.m_name);
                 if (has < need) { more = need - has; return req; }
             }
             return null;
         }
 
-        public static void Consume(Recipe r, Inventory pack)
+        public static void Consume(Recipe r, Inventory pack, int quality = 1)
         {
             foreach (Piece.Requirement req in r.m_resources)
             {
                 if (req == null || !req.m_resItem) continue;
-                int need = req.GetAmount(1);
+                int need = req.GetAmount(quality);
                 if (need > 0) pack.RemoveItem(req.m_resItem.m_itemData.m_shared.m_name, need);
             }
         }
@@ -138,6 +145,11 @@ namespace Villagers
             public CraftingStation Station;
             public string Why = "";
             public Action<ItemDrop.ItemData> Done;
+            /// <summary>0.28.0: the quality the recipe is worked at (above 1 = an upgrade's cost and station level).</summary>
+            public int Quality = 1;
+            /// <summary>0.28.0: set for work that doesn't make a new item (an upgrade): called when the work at the station
+            /// is done, with the ingredients still in the pack. Nothing is used up or made.</summary>
+            public Action Worked;
         }
 
         private CraftPlan m_craft;
@@ -174,10 +186,10 @@ namespace Villagers
                 Progress();
                 if (VLog.On) VLog.Job(V, "craft", $"making {CraftUtil.Name(m_craft.Recipe)} at {m_craft.Station.name} ({m_craft.Why})");
             }
-            if (!m_craft.Station || !CraftUtil.CanMakeAt(m_craft.Recipe, m_craft.Station)) { DropCraft(5f); return false; }
+            if (!m_craft.Station || !CraftUtil.CanMakeAt(m_craft.Recipe, m_craft.Station, m_craft.Quality)) { DropCraft(5f); return false; }
 
             // 1. Ingredients into the pack, one kind at a time.
-            Piece.Requirement missing = CraftUtil.Missing(m_craft.Recipe, V.Pack, out int more);
+            Piece.Requirement missing = CraftUtil.Missing(m_craft.Recipe, V.Pack, out int more, m_craft.Quality);
             if (missing != null)
             {
                 string shared = missing.m_resItem.m_itemData.m_shared.m_name;
@@ -214,9 +226,19 @@ namespace Villagers
             // 3. Work at it for a few seconds, then make it.
             if (m_craftStarted < 0f) m_craftStarted = Time.time;
             V.m_ai.LookAt(st.transform.position);
-            V.SetStatus($"making {CraftUtil.Name(m_craft.Recipe)}");
+            V.SetStatus(m_craft.Worked != null ? $"working on {m_craft.Why}" : $"making {CraftUtil.Name(m_craft.Recipe)}");
             Claims.Claim(V, st);
             if (Time.time - m_craftStarted < VillagerConfig.CraftSeconds.Value) return true;
+
+            if (m_craft.Worked != null)
+            {
+                Leveling.Work(V, 2f);
+                Progress();
+                Action worked = m_craft.Worked;
+                DropCraft(1f);
+                worked();
+                return true;
+            }
 
             CraftUtil.Consume(m_craft.Recipe, V.Pack);
             ItemDrop.ItemData made = CraftUtil.Make(m_craft.Recipe, V.VName);
@@ -226,6 +248,7 @@ namespace Villagers
                 ItemDrop.DropItem(made, made.m_stack, st.transform.position + Vector3.up, Quaternion.identity);
             }
             Crafted++;
+            WorkLog.Add(V, "c:" + ItemUtil.PrefabName(made), made.m_stack); // 0.33.0
             Leveling.Work(V, 2f); // 0.20.0
             Progress();
             if (VLog.On) VLog.Job(V, "craft", $"made {made.m_stack} {CraftUtil.Name(m_craft.Recipe)}");

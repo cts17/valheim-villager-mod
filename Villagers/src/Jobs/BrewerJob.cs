@@ -29,7 +29,7 @@ namespace Villagers
 
         private bool IsMead(ItemDrop.ItemData it) => m_outputs.Contains(ItemUtil.PrefabName(it));
         protected override RoleSign.Role[] StoreIn => new[] { RoleSign.Role.Brewery, RoleSign.Role.Storehouse };
-        protected override bool Busy => m_station != null || Crafting;
+        protected override bool Busy => m_station != null || Crafting || OnRequest;
         protected override string BusyWith => m_station ? m_station.m_name : "a fermenter";
 
         protected override void Abandon()
@@ -37,6 +37,7 @@ namespace Villagers
             if (m_station) Ignore(m_station, 120f);
             m_station = null;
             DropCraft(60f);
+            DropRequest();
             base.Abandon();
         }
 
@@ -53,6 +54,7 @@ namespace Villagers
         {
             if (HandleStore(dt, IsMead, false)) return;
             if (HandlePickup(dt, n => m_outputs.Contains(n))) return;
+            if (m_station == null && !Crafting && HandleRequests(dt, RequestKind.Mead, 2)) return; // 0.29.0: meads people asked for
 
             if (m_station == null && !Crafting && Time.time >= m_planAt)
             {
@@ -124,6 +126,7 @@ namespace Villagers
             Dictionary<string, int> stock = s.Stock();
             Fermenter.ItemConversion best = null;
             int fewest = int.MaxValue;
+            List<VillagerRequest> asked = Requests.Ranked(V.Center, V.Radius, RequestKind.Mead); // 0.29.0: asked-for meads first
             foreach (Fermenter.ItemConversion c in f.m_conversion)
             {
                 if (!c.m_from || !c.m_to) continue;
@@ -132,10 +135,14 @@ namespace Villagers
                 bases += V.Pack.CountItems(c.m_from.m_itemData.m_shared.m_name);
                 if (inStock && bases <= 0) continue;
                 stock.TryGetValue(c.m_to.gameObject.name, out int meads);
+                if (asked.Any(q => Wants(q, c.m_to))) meads -= 100000;
                 if (meads < fewest) { fewest = meads; best = c; }
             }
             return best;
         }
+
+        /// <summary>0.29.0: true when the mead this makes fills the request (Matches skips equipped items, so a fresh copy).</summary>
+        private static bool Wants(VillagerRequest q, ItemDrop mead) => mead && q.Matches(mead.m_itemData.Clone());
 
         // ---------- tapping and filling ----------
 
@@ -194,9 +201,11 @@ namespace Villagers
             Dictionary<string, int> have = CraftUtil.Available(s, V.Pack);
             Dictionary<string, int> stock = s.Stock();
             bool breweryOnly = s.HasRole(RoleSign.Role.Brewery);
+            List<VillagerRequest> asked = Requests.Ranked(V.Center, V.Radius, RequestKind.Mead); // 0.29.0
             foreach (Fermenter.ItemConversion c in empty.m_conversion
                 .Where(x => x.m_from && x.m_to && (VillagerConfig.BrewSet.Count == 0 || VillagerConfig.BrewSet.Contains(x.m_from.gameObject.name)))
-                .OrderBy(x => { stock.TryGetValue(x.m_to.gameObject.name, out int n); return n; }))
+                .OrderBy(x => asked.Any(q => Wants(q, x.m_to)) ? 0 : 1)
+                .ThenBy(x => { stock.TryGetValue(x.m_to.gameObject.name, out int n); return n; }))
             {
                 Recipe r = CraftUtil.RecipeFor(c.m_from.gameObject.name);
                 if (r == null || !CraftUtil.Affordable(r, have)) continue;

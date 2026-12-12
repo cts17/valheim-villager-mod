@@ -105,6 +105,7 @@ namespace Villagers
                 ItemDrop.ItemData same = inv.GetAllItems().FirstOrDefault(it => ItemUtil.PrefabName(it) == s.Item);
                 if (same == null) continue;
                 inv.RemoveOneItem(same);
+                WorkLog.Add(m_v, "e:" + s.Item, 1); // 0.33.0
                 s.Time = s.Burn;
                 ate = true;
             }
@@ -113,7 +114,8 @@ namespace Villagers
             {
                 ItemDrop.ItemData best = inv.GetAllItems()
                     .Where(it => ItemUtil.IsFood(it) && slots.All(s => s.Item != ItemUtil.PrefabName(it)))
-                    .OrderByDescending(it => it.m_shared.m_food)
+                    .OrderByDescending(it => QuickSlots.Has(m_v, it)) // 0.31.0: what you put in a quick slot first
+                    .ThenByDescending(it => it.m_shared.m_food)
                     .FirstOrDefault();
                 if (best == null) break;
 
@@ -127,6 +129,7 @@ namespace Villagers
                     Regen = best.m_shared.m_foodRegen,
                     Stamina = best.m_shared.m_foodStamina
                 });
+                WorkLog.Add(m_v, "e:" + ItemUtil.PrefabName(best), 1); // 0.33.0
                 inv.RemoveOneItem(best);
                 ate = true;
             }
@@ -252,7 +255,7 @@ namespace Villagers
         private static bool RestoresStamina(SE_Stats se) => Field(se, "m_staminaOverTime", 0f) > 0f || Field(se, "m_staminaUpFront", 0f) > 0f;
         private static bool BoostsAttack(SE_Stats se) => Field(se, "m_damageModifier", 1f) > 1.01f;
 
-        private static bool Resists(SE_Stats se, HitData.DamageType type)
+        internal static bool Resists(SE_Stats se, HitData.DamageType type)
         {
             if (se.m_mods == null) return false;
             foreach (HitData.DamageModPair m in se.m_mods)
@@ -306,14 +309,33 @@ namespace Villagers
                 else if (burning && Resists(se, m_v.LastElement)) { score = 3; w = $"taking {m_v.LastElement} damage"; }
                 else if (fighting && BoostsAttack(se)) { score = 2; w = "fighting"; }
                 else if (tired && RestoresStamina(se)) { score = 1; w = "out of stamina"; }
+                if (score == 0) continue;
+                score = score * 2 + (QuickSlots.Has(m_v, it) ? 1 : 0); // 0.31.0: a quick-slot mead first, among those of the same use
                 if (score > pickScore) { pick = it; pickSe = se; pickScore = score; why = w; }
             }
             if (pick == null) return;
 
             seman.AddStatusEffect(pickSe, true);
-            if (pickScore == 1) m_stamina = Mathf.Min(MaxStamina, Stamina + Field(pickSe, "m_staminaUpFront", 0f));
+            if (pickScore / 2 == 1) m_stamina = Mathf.Min(MaxStamina, Stamina + Field(pickSe, "m_staminaUpFront", 0f));
             if (VLog.On) VLog.Job(m_v, "mead", $"drank {Localization.instance.Localize(pick.m_shared.m_name)} ({why})");
             m_v.Pack.RemoveOneItem(pick);
+        }
+
+        /// <summary>0.33.0: what they've eaten and how long each lasts, for the villager panel.</summary>
+        internal struct FoodNow { public string Item, Display; public float MinutesLeft, Frac, Health, Stamina; }
+
+        internal List<FoodNow> Current()
+        {
+            float scale = Mathf.Max(0.01f, VillagerConfig.FoodDurationMultiplier.Value);
+            return ReadZdo().Select(s => new FoodNow
+            {
+                Item = s.Item,
+                Display = s.Display,
+                MinutesLeft = s.Time * scale / 60f,
+                Frac = s.Burn > 0f ? Mathf.Clamp01(s.Time / s.Burn) : 0f,
+                Health = s.Health,
+                Stamina = s.Stamina
+            }).ToList();
         }
 
         public string Describe()

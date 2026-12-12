@@ -21,6 +21,7 @@ namespace Villagers
         public string Id;       // normalised: lower case, no spaces
         public string Name;     // as written in the file
         public string Unlock = "";  // boss key that opens this biome's stock
+        public string Full;         // 0.39.0: gate discovered: boss key that opens the whole list ("never": none). null = the built-in default
         public List<VillagerConfig.StockLine> Sells = new List<VillagerConfig.StockLine>();
     }
 
@@ -44,7 +45,7 @@ namespace Villagers
         public const string TextRpc = "VLG_TradersText";
 
         // ---------- settings (defaults match the old .cfg) ----------
-        public string Gate = "bosses";
+        public string Gate = "bosses"; // a file with no gate line keeps the old behaviour; the default file says discovered (0.39.0)
         public bool Window = true;
         public bool PaysOwner = true;
         public bool SkipsOwnGoods = true;
@@ -259,7 +260,8 @@ namespace Villagers
                 BiomeStock b = Biome(path[1]);
                 string k = key.ToLowerInvariant();
                 if (k == "unlock") b.Unlock = value.ToLowerInvariant() == "none" ? "" : VillagerConfig.BossKey(value);
-                else VLog.Once($"traders-line-{line}", $"{where}, line {line}: '{key}' isn't a biome setting (unlock, or a sells: list)");
+                else if (k == "full") b.Full = value.ToLowerInvariant() == "never" || value.ToLowerInvariant() == "none" ? TraderBiomes.Never : VillagerConfig.BossKey(value);
+                else VLog.Once($"traders-line-{line}", $"{where}, line {line}: '{key}' isn't a biome setting (unlock, full, or a sells: list)");
                 return;
             }
             if (path.Length == 3 && path[0] == "biomes" && path[2] == "sells")
@@ -320,6 +322,9 @@ namespace Villagers
 # Each trader is set to one biome (in their trade window, the Change biome button; their owner only) and sells that
 # biome's list below. 'Mixed' sells from every biome. A new trader sells the biome they stand in until you pick one.
 #
+# Each biome has   unlock: boss   (gate: bosses opens the list then) and   full: boss   (gate: discovered opens the whole
+# list then; before that only what you've found). full: never means only what you've found, ever.
+#
 # Lines are   Item: amount, price   or   Item: amount, price, boss
 #   Item   = the game's item name (prefab), any case. A name the game doesn't know is skipped (the log says so).
 #   amount = how many come per purchase; price = coins for that many.
@@ -328,9 +333,12 @@ namespace Villagers
 # Indent with spaces (any number, but the same inside a list). '- item' lists aren't understood.
 
 settings:
-  gate: bosses            # when a biome's goods are for sale. bosses: once the biome's unlock boss is beaten (and the
-                          #   item's own boss and age below). known: once you've had the item yourself. either: one or the
-                          #   other. off: always, everything.
+  gate: discovered        # when a biome's goods are for sale.
+                          #   discovered (0.39.0): each item once you've found it yourself (picked it up or made it), and
+                          #     the whole list once the biome's 'full' boss is beaten (the item's own boss and age below
+                          #     still count then). The Elder opens all of the Meadows, Bonemass all of the Black Forest...
+                          #   bosses: once the biome's unlock boss is beaten (and the item's own boss and age below).
+                          #   known: once you've had the item yourself. either: bosses or known. off: always, everything.
   window: true            # talking to a trader opens the mod's trade window (false: the game's shop window)
   paysOwner: true         # coins other players pay your trader go into your settlement's chests
   skipsOwnGoods: true     # don't sell what the settlement has in its chests or what its workers make
@@ -350,6 +358,7 @@ settings:
 biomes:
   Meadows:
     unlock: none
+    full: elder
     sells:
       Wood: 20, 20
       Stone: 20, 20
@@ -377,6 +386,7 @@ biomes:
 
   BlackForest:
     unlock: eikthyr
+    full: bonemass
     sells:
       FineWood: 20, 40
       RoundLog: 20, 40
@@ -406,6 +416,7 @@ biomes:
 
   Swamp:
     unlock: elder
+    full: moder
     sells:
       ElderBark: 20, 60
       IronScrap: 10, 150
@@ -428,6 +439,7 @@ biomes:
 
   Mountain:
     unlock: bonemass
+    full: yagluth
     sells:
       SilverOre: 5, 250
       Silver: 5, 400
@@ -448,6 +460,7 @@ biomes:
 
   Plains:
     unlock: moder
+    full: queen
     sells:
       BlackMetalScrap: 10, 300
       BlackMetal: 5, 500
@@ -466,6 +479,7 @@ biomes:
 
   Mistlands:
     unlock: yagluth
+    full: fader
     sells:
       YggdrasilWood: 20, 120
       Sap: 10, 120
@@ -490,6 +504,7 @@ biomes:
 
   Ashlands:
     unlock: queen
+    full: never
     sells:
       FlametalOreNew: 5, 600
       FlametalNew: 5, 800
@@ -513,6 +528,7 @@ biomes:
 
   Ocean:
     unlock: eikthyr
+    full: bonemass
     sells:
       SerpentScale: 5, 200, elder
       SerpentMeat: 5, 150, elder
@@ -520,6 +536,7 @@ biomes:
 
   DeepNorth:
     unlock: fader
+    full: never
     sells:
       # The game has little here yet. Add lines when there is.
 
@@ -617,6 +634,8 @@ ages:                     # the boss each item's age opens with. A trader never 
                     if (!seen.Add(l.Prefab)) continue;
                     VillagerConfig.StockLine x = l;
                     x.GlobalKey = ItemAge.Later(l.GlobalKey, b.Unlock);
+                    x.FullKey = FullOf(b);
+                    x.ItemKey = l.GlobalKey ?? "";
                     list.Add(x);
                 }
             return list;
@@ -628,11 +647,41 @@ ages:                     # the boss each item's age opens with. A trader never 
             return TraderConfig.Current.Biomes.TryGetValue(id, out BiomeStock b) ? b.Unlock : "";
         }
 
+        /// <summary>0.39.0: a biome's 'full' boss that never comes.</summary>
+        public const string Never = "never";
+
+        /// <summary>
+        /// 0.39.0: the built-in 'full' boss for each biome when the file has no full: line: the boss of the biome after
+        /// it. The Elder opens all of the Meadows, Bonemass all of the Black Forest, and so on.
+        /// </summary>
+        public static string DefaultFull(string id)
+        {
+            switch (id)
+            {
+                case "meadows": return "defeated_gdking";
+                case "blackforest": return "defeated_bonemass";
+                case "swamp": return "defeated_dragon";
+                case "mountain": return "defeated_goblinking";
+                case "plains": return "defeated_queen";
+                case "mistlands": return "defeated_fader";
+                case "ocean": return "defeated_bonemass";
+                default: return Never; // Ashlands, Deep North, and biomes the game doesn't have
+            }
+        }
+
+        public static string FullOf(BiomeStock b) => b.Full ?? DefaultFull(b.Id);
+
         /// <summary>Whether a line is for sale to this player under the file's gate.</summary>
         public static bool Open(VillagerConfig.StockLine line, Player p)
         {
             switch (TraderConfig.Current.Gate)
             {
+                case "discovered": case "discovery": case "found":
+                    // 0.39.0: what you've found yourself; everything once the biome's full boss is down (the item's own
+                    // boss and age still count then).
+                    if (Known(line.Prefab, p)) return true;
+                    if (string.IsNullOrEmpty(line.FullKey) || line.FullKey == Never) return false;
+                    return Progression.Has(line.FullKey) && ItemAge.Reached(line.Prefab, line.ItemKey ?? "");
                 case "off": case "none": return true;
                 case "known": case "crafted": return Known(line.Prefab, p);
                 case "either": return ItemAge.Reached(line.Prefab, line.GlobalKey) || Known(line.Prefab, p);
@@ -654,10 +703,22 @@ ages:                     # the boss each item's age opens with. A trader never 
             if (id == "mixed") return "";
             if (!TraderConfig.Current.Biomes.ContainsKey(id)) return $"The trader file has no {NameOf(id)} list.";
             string g = TraderConfig.Current.Gate;
+            if (IsDiscovered(g)) return $"{v.VName} only sells {NameOf(id)} goods you've found yourself. {FullNote(id)}";
             if (g != "bosses" && g != "either") return "";
             string key = UnlockOf(id);
             if (Progression.Has(key)) return "";
             return $"{v.VName} sells {NameOf(id)} goods once {BossName(key)} is beaten.";
+        }
+
+        public static bool IsDiscovered(string gate) => gate == "discovered" || gate == "discovery" || gate == "found";
+
+        /// <summary>0.39.0: "Everything once The Elder is beaten." for the trade window, or "" when not under gate: discovered.</summary>
+        public static string FullNote(string id)
+        {
+            if (!IsDiscovered(TraderConfig.Current.Gate) || id == "mixed") return "";
+            string key = TraderConfig.Current.Biomes.TryGetValue(id, out BiomeStock b) ? FullOf(b) : DefaultFull(id);
+            if (key == Never || string.IsNullOrEmpty(key)) return "Only what you've found.";
+            return Progression.Has(key) ? "" : $"Everything once {BossName(key)} is beaten.";
         }
 
         public static string BossName(string key)
