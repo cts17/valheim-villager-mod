@@ -76,7 +76,7 @@ namespace Villagers
         {
             m_nview = GetComponent<ZNetView>();
             m_sign = GetComponent<Sign>();
-            if (m_nview != null && m_nview.GetZDO() != null) All.Add(this);
+            if (m_nview != null && m_nview.GetZDO() != null) { All.Add(this); RegisterRpcs(); }
         }
 
         private void OnDestroy() => All.Remove(this);
@@ -100,7 +100,7 @@ namespace Villagers
 
         private void Set(int slot, Quest q)
         {
-            m_nview.ClaimOwnership();
+            if (!m_nview.IsOwner()) return; // 0.60.1: only the board's owner writes quests; players ask it by message
             Zdo.Set(K_Slot + slot, q.Valid ? $"{(q.Slay ? "slay" : "fetch")}|{q.Target}|{q.Amount}|{q.Have}|{q.Id}" : "");
         }
 
@@ -270,27 +270,99 @@ namespace Villagers
             return true;
         }
 
+        // ---------- 0.60.1: players ask, the board's owner writes ----------
+        // Up to 0.60.0 each player took over the board to write their progress, so two players using it at the same time
+        // could overwrite each other (items taken, progress lost). Now a player's game does only its own part (moving the
+        // items into the chests, counting its kills, paying itself the coins) and asks the board's owner, by message, to
+        // record it. The owner checks the quest is still the same one (its id), writes it, and answers.
+
+        private const string RpcTake = "VLG_QB_Take", RpcGive = "VLG_QB_Give", RpcHunted = "VLG_QB_Hunted", RpcAnswer = "VLG_QB_Ans";
+
+        private void RegisterRpcs()
+        {
+            m_nview.Register<int, int, int>(RpcTake, RPC_Take);
+            m_nview.Register<int, int, int>(RpcGive, RPC_Give);
+            m_nview.Register<int, int>(RpcHunted, RPC_Hunted);
+            m_nview.Register<string, bool>(RpcAnswer, RPC_Answer);
+        }
+
+        private void AskOwner(string rpc, params object[] args)
+        {
+            if (!m_nview.HasOwner()) m_nview.ClaimOwnership(); // nobody holds it yet: then it may as well be us
+            m_nview.InvokeRPC(rpc, args);
+        }
+
+        private bool Still(int slot, int id, out Quest q)
+        {
+            q = slot >= 0 && slot < Slots ? Get(slot) : new Quest();
+            return m_nview.IsOwner() && q.Valid && q.Id == id;
+        }
+
+        private void Answer(long to, string text, bool done) => m_nview.InvokeRPC(to, RpcAnswer, text, done);
+
+        /// <summary>On the owner: a player takes on a hunt; start is their kill count at that moment.</summary>
+        private void RPC_Take(long sender, int slot, int id, int start)
+        {
+            if (!Still(slot, id, out Quest q)) { Answer(sender, "That quest is gone", false); return; }
+            long player = PlayerIdOf(sender);
+            string key = $"{K_Start}{q.Id}_{player}";
+            if (Zdo.GetInt(key, 0) == 0) Zdo.Set(key, start + 1);
+            Answer(sender, $"Hunt taken on: {Errands.Describe(q.AsErrand)}", false);
+        }
+
+        /// <summary>On the owner: a player put n of the quest's item into the settlement's chests.</summary>
+        private void RPC_Give(long sender, int slot, int id, int n)
+        {
+            if (!Still(slot, id, out Quest q)) { Answer(sender, "Someone finished that quest first; what you handed over stays in the settlement's chests", false); return; }
+            q.Have = Mathf.Min(q.Amount, q.Have + Mathf.Max(0, n));
+            if (q.Have >= q.Amount) { Complete(sender, slot, q); return; }
+            Set(slot, q);
+            Answer(sender, $"Handed over {n}: {q.Have} of {q.Amount}", false);
+        }
+
+        /// <summary>On the owner: a player's game counted enough kills for a hunt they took on.</summary>
+        private void RPC_Hunted(long sender, int slot, int id)
+        {
+            if (!Still(slot, id, out Quest q)) { Answer(sender, "Someone finished that quest first", false); return; }
+            Complete(sender, slot, q);
+        }
+
+        /// <summary>On the player who acted: what the owner made of it. A finished quest is paid here, into their inventory.</summary>
+        private void RPC_Answer(long sender, string text, bool done)
+        {
+            Player p = Player.m_localPlayer;
+            if (p == null) return;
+            if (!done) { p.Message(MessageHud.MessageType.Center, text); return; }
+            int paid = PayCoins(p);
+            p.Message(MessageHud.MessageType.Center, $"Quest done: {text}{(paid > 0 ? $". {paid} coins" : "")}");
+            if (VLog.On) Plugin.Log.LogInfo($"Villagers: quest done at a board: {text}, {paid} coins paid");
+        }
+
+        /// <summary>The player id (as kills are kept) of the game that sent a message.</summary>
+        private static long PlayerIdOf(long sender)
+        {
+            if (Player.m_localPlayer != null && sender == ZNet.GetUID()) return Player.m_localPlayer.GetPlayerID();
+            foreach (Player pl in Player.GetAllPlayers())
+                if (pl.m_nview != null && pl.m_nview.GetZDO() != null && pl.m_nview.GetZDO().GetOwner() == sender) return pl.GetPlayerID();
+            return sender;
+        }
+
         private void Hunt(Player p, int slot, Quest q, SettlementBanner banner)
         {
             int mine = MyKills(q, p);
-            if (mine < 0)
-            {
-                m_nview.ClaimOwnership();
-                Zdo.Set($"{K_Start}{q.Id}_{p.GetPlayerID()}", Errands.KillCount(p, q.Target) + 1);
-                p.Message(MessageHud.MessageType.Center, $"Hunt taken on: {Errands.Describe(q.AsErrand)}");
-                return;
-            }
+            if (mine < 0) { AskOwner(RpcTake, slot, q.Id, Errands.KillCount(p, q.Target)); return; }
             if (mine < q.Amount) { p.Message(MessageHud.MessageType.Center, $"{mine} of {q.Amount} so far"); return; }
-            Finish(p, slot, q, banner);
+            AskOwner(RpcHunted, slot, q.Id);
         }
 
         private void Deliver(Player p, int slot, Quest q, SettlementBanner banner)
         {
             ItemDrop.ItemData.SharedData shared = ItemShared(q.Target);
-            if (shared == null) { Clear(slot); return; }
+            if (shared == null) { p.Message(MessageHud.MessageType.Center, "That quest asks for an item this world doesn't have"); return; }
             Inventory inv = p.GetInventory();
-            int carry = inv.GetAllItems().Where(it => !it.m_equipped && it.m_shared.m_name == shared.m_name).Sum(it => it.m_stack);
-            int give = Mathf.Min(carry, q.Amount - q.Have);
+            // Only what isn't equipped counts, and only that is taken (the game's RemoveItem by name may take an equipped stack).
+            List<ItemDrop.ItemData> loose = inv.GetAllItems().Where(it => !it.m_equipped && it.m_shared.m_name == shared.m_name).ToList();
+            int give = Mathf.Min(loose.Sum(it => it.m_stack), q.Amount - q.Have);
             if (give <= 0) { p.Message(MessageHud.MessageType.Center, $"You have no {Localization.instance.Localize(shared.m_name)} to hand over"); return; }
 
             Settlement s = Settlement.For(banner.transform.position, SettlementBanner.Radius);
@@ -300,46 +372,49 @@ namespace Villagers
             foreach (Container c in chests)
             {
                 if (put >= give) break;
-                Inventory ci = c.GetInventory();
-                int room = ci.GetAllItems().Where(i => i.m_shared.m_name == shared.m_name).Sum(i => i.m_shared.m_maxStackSize - i.m_stack)
-                           + (ci.GetWidth() * ci.GetHeight() - ci.GetAllItems().Count) * shared.m_maxStackSize;
-                int n = Mathf.Min(room, give - put);
-                if (n <= 0 || !ChestUtil.AddTo(c, q.Target, n)) continue;
-                put += n;
+                put += ChestUtil.Put(c, q.Target, give - put); // 0.60.1: counts what really went in
             }
             if (put <= 0) { p.Message(MessageHud.MessageType.Center, "The settlement's chests are full"); return; }
-            inv.RemoveItem(shared.m_name, put);
-            q.Have += put;
-            if (q.Have >= q.Amount) { Finish(p, slot, q, banner); return; }
-            Set(slot, q);
-            p.Message(MessageHud.MessageType.Center, $"Handed over {put}: {q.Have} of {q.Amount}");
+            int left = put;
+            foreach (ItemDrop.ItemData it in loose)
+            {
+                if (left <= 0) break;
+                int n = Mathf.Min(left, it.m_stack);
+                inv.RemoveItem(it, n);
+                left -= n;
+            }
+            AskOwner(RpcGive, slot, q.Id, put);
         }
 
-        private void Finish(Player p, int slot, Quest q, SettlementBanner banner)
+        /// <summary>On the owner: closes the quest, cheers up and teaches the workers, and tells the player to collect.</summary>
+        private void Complete(long sender, int slot, Quest q)
         {
             Clear(slot);
-            m_nview.ClaimOwnership();
             Zdo.Set(K_Done, Zdo.GetInt(K_Done, 0) + 1);
-            Vector3 home = banner.transform.position;
+            SettlementBanner b = Banner;
+            Vector3 home = b != null ? b.transform.position : transform.position;
             foreach (Villager v in Requests.Around(home, SettlementBanner.Radius).Where(v => v.CurrentMode == Villager.Mode.Work))
             {
                 if (VillagerConfig.QuestHappiness.Value > 0f) v.m_nview.InvokeRPC(Needs.CheerRpc, VillagerConfig.QuestHappiness.Value);
                 if (VillagerConfig.QuestXp.Value > 0f) v.m_nview.InvokeRPC(Leveling.XpRpc, Mathf.Min(10f, VillagerConfig.QuestXp.Value));
             }
-            int paid = 0;
+            Answer(sender, Errands.Describe(q.AsErrand), true);
+        }
+
+        /// <summary>On the player's own game: the reward coins, from the settlement's chests (the Market's first).</summary>
+        private int PayCoins(Player p)
+        {
             int coins = VillagerConfig.QuestCoins.Value;
-            if (coins > 0)
+            SettlementBanner banner = Banner;
+            if (coins <= 0 || banner == null) return 0;
+            int paid = 0;
+            Settlement s = Settlement.For(banner.transform.position, SettlementBanner.Radius);
+            foreach (Container c in s.ChestsIn(RoleSign.Role.Market).Concat(s.Chests()).Distinct())
             {
-                Settlement s = Settlement.For(home, SettlementBanner.Radius);
-                foreach (Container c in s.ChestsIn(RoleSign.Role.Market).Concat(s.Chests()).Distinct())
-                {
-                    if (paid >= coins) break;
-                    int got = ChestUtil.Take(c, p.GetInventory(), it => it.m_shared.m_name == "$item_coins", coins - paid);
-                    paid += got;
-                }
+                if (paid >= coins) break;
+                paid += ChestUtil.Take(c, p.GetInventory(), it => it.m_shared.m_name == "$item_coins", coins - paid);
             }
-            p.Message(MessageHud.MessageType.Center, $"Quest done: {Errands.Describe(q.AsErrand)}{(paid > 0 ? $". {paid} coins" : "")}");
-            if (VLog.On) Plugin.Log.LogInfo($"Villagers: quest done at a board: {Errands.Describe(q.AsErrand)}, {paid} coins paid");
+            return paid;
         }
     }
 }

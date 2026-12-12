@@ -172,18 +172,14 @@ namespace Villagers
             return false;
         }
 
-        /// <summary>Puts new items (for example coins) into a chest. Phase 5.</summary>
-        public static bool AddTo(Container c, string prefab, int amount)
+        /// <summary>Puts new items (for example coins) into a chest. True only when all of them went in. Phase 5.</summary>
+        public static bool AddTo(Container c, string prefab, int amount) => amount > 0 && Put(c, prefab, amount) >= amount;
+
+        /// <summary>0.60.1: puts up to amount new items into a chest, a stack at a time; returns how many went in.</summary>
+        public static int Put(Container c, string prefab, int amount)
         {
-            if (!Claim(c) || amount <= 0) return false;
-            bool ok = true;
-            while (amount > 0 && ok)
-            {
-                int n = Mathf.Min(amount, 999);
-                ok = ItemUtil.Add(c.GetInventory(), prefab, n);
-                amount -= n;
-            }
-            return ok;
+            if (amount <= 0 || !Claim(c)) return 0;
+            return ItemUtil.AddCount(c.GetInventory(), prefab, amount);
         }
 
         /// <summary>Moves every unequipped item that matches pred into the chest, as far as it fits.</summary>

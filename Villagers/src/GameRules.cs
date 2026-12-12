@@ -11,39 +11,71 @@ namespace Villagers
     ///   - their weapons, tools, shields and armour wear down like yours (GearWears)
     ///   - their blocks, hits and being hit don't shake your camera (NoCameraShake)
     ///   - they take fall damage like you (FallDamage), in Villager.TrackFall
-    ///   - world modifiers that make enemies bigger and faster leave them alone, in Villager.UndoWorldModifiers
+    ///   - world modifiers that make enemies bigger and faster leave them alone: size in UndoWorldModifiers, speed in
+    ///     Character_UpdateWalking_Speed (0.60.1)
     /// </summary>
     internal static class GameRules
     {
         private static bool IsVillager(Character c) => c != null && c.GetComponent<Villager>() != null;
 
         // ---------- gear wear ----------
+        // 0.60.1: the game wears a player's weapon in Attack.DoMeleeAttack (only when the swing hit something) and in
+        // Attack.ProjectileAttackTriggered (each shot), both times Game.m_durabilityRate (the world's durability setting),
+        // behind a check that the attacker IsPlayer(). That one check is swapped for WearsGear, so villagers follow exactly
+        // the player's rule. Up to 0.60.0 the mod wore the weapon on every swing, misses included, at the plain rate.
 
-        /// <summary>Takes wear off an item the way the game does for players; a broken weapon or shield is swapped for another.</summary>
-        private static void Wear(Humanoid h, ItemDrop.ItemData it, float amount)
+        /// <summary>The game's "is this a player" check before weapon wear: players, and villagers while GearWears is on.</summary>
+        private static bool WearsGear(Character c) =>
+            c != null && (c.IsPlayer() || (VillagerConfig.GearWears.Value && IsVillager(c)));
+
+        private static IEnumerable<CodeInstruction> SwapWearCheck(IEnumerable<CodeInstruction> instructions, string where)
         {
-            if (it == null || !it.m_shared.m_useDurability || amount <= 0f || !VillagerConfig.GearWears.Value) return;
-            bool wasOk = it.m_durability > 0f;
-            it.m_durability = Mathf.Max(0f, it.m_durability - amount);
-            if (wasOk && it.m_durability <= 0f)
+            var list = new List<CodeInstruction>(instructions);
+            var isPlayer = AccessTools.Method(typeof(Character), nameof(Character.IsPlayer));
+            var useDurability = AccessTools.Field(typeof(ItemDrop.ItemData.SharedData), nameof(ItemDrop.ItemData.SharedData.m_useDurability));
+            var wearsGear = AccessTools.Method(typeof(GameRules), nameof(WearsGear));
+            int swapped = 0;
+            for (int i = 4; i < list.Count; i++)
             {
-                h.UnequipItem(it, false);
-                Villager v = h.GetComponent<Villager>();
-                if (v != null) v.EquipBest();
-                VLog.Once("broke-" + h.GetInstanceID() + "-" + it.m_shared.m_name, $"a villager's {Localization.instance.Localize(it.m_shared.m_name)} broke");
+                // ldfld m_useDurability; brfalse; ldarg.0; ldfld m_character; callvirt IsPlayer
+                if (!list[i].Calls(isPlayer) || !list[i - 4].LoadsField(useDurability)) continue;
+                list[i].opcode = System.Reflection.Emit.OpCodes.Call;
+                list[i].operand = wearsGear;
+                swapped++;
             }
+            if (swapped != 1) Plugin.Log.LogWarning($"Gear wear: expected one player check in {where}, found {swapped}; villagers' weapons may not wear there");
+            return list;
         }
 
-        /// <summary>A swing or shot: the game takes wear off the player's weapon here.</summary>
-        [HarmonyPatch(typeof(Attack), nameof(Attack.Start))]
-        private static class Attack_Start_Patch
+        /// <summary>A weapon that a swing or shot just broke is unequipped, and the villager takes the next best.</summary>
+        private static void SwapIfBroken(Attack a, bool wasOk)
         {
-            private static void Postfix(Attack __instance, bool __result)
-            {
-                if (!__result || __instance.m_character == null || __instance.m_character.IsPlayer() || __instance.m_weapon == null) return;
-                if (!IsVillager(__instance.m_character)) return;
-                Wear(__instance.m_character, __instance.m_weapon, __instance.m_weapon.m_shared.m_useDurabilityDrain);
-            }
+            ItemDrop.ItemData w = a.m_weapon;
+            if (!wasOk || w == null || w.m_durability > 0f || !(a.m_character is Humanoid h)) return;
+            h.UnequipItem(w, false);
+            Villager v = h.GetComponent<Villager>();
+            if (v != null) v.EquipBest();
+            VLog.Once("broke-" + h.GetInstanceID() + "-" + w.m_shared.m_name, $"a villager's {Localization.instance.Localize(w.m_shared.m_name)} broke");
+        }
+
+        private static bool WeaponOk(Attack a) =>
+            a.m_weapon != null && a.m_weapon.m_shared.m_useDurability && a.m_weapon.m_durability > 0f
+            && a.m_character != null && !a.m_character.IsPlayer() && IsVillager(a.m_character);
+
+        [HarmonyPatch(typeof(Attack), nameof(Attack.DoMeleeAttack))]
+        private static class Attack_DoMeleeAttack_Wear
+        {
+            private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions) => SwapWearCheck(instructions, "Attack.DoMeleeAttack");
+            private static void Prefix(Attack __instance, out bool __state) => __state = WeaponOk(__instance);
+            private static void Postfix(Attack __instance, bool __state) => SwapIfBroken(__instance, __state);
+        }
+
+        [HarmonyPatch(typeof(Attack), nameof(Attack.ProjectileAttackTriggered))]
+        private static class Attack_ProjectileAttackTriggered_Wear
+        {
+            private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions) => SwapWearCheck(instructions, "Attack.ProjectileAttackTriggered");
+            private static void Prefix(Attack __instance, out bool __state) => __state = WeaponOk(__instance);
+            private static void Postfix(Attack __instance, bool __state) => SwapIfBroken(__instance, __state);
         }
 
         /// <summary>
@@ -144,6 +176,49 @@ namespace Villagers
             h.m_runTurnSpeed = s_prefab.m_runTurnSpeed;
         }
 
-        internal static void ResetWorld() { s_prefab = null; s_quiet = 0; }
+        // 0.60.1: the speed part. The game doesn't change a non-player's speed fields: every frame, Character.UpdateWalking
+        // multiplies the speed it picked by Game.m_enemySpeedSize (outdoors only) and by
+        // 1 + Game.m_worldLevel * m_worldLevelEnemyMoveSpeedMultiplier. For a villager the speed fields are divided by that
+        // same factor for the length of the call and put back after, so they come out at their own speed.
+
+        private static readonly HashSet<Character> s_villagers = new HashSet<Character>();
+        internal static void Track(Character c, bool on) { if (c == null) return; if (on) s_villagers.Add(c); else s_villagers.Remove(c); }
+
+        private struct Speeds { public float Walk, Run, Normal, Crouch; }
+
+        [HarmonyPatch(typeof(Character), "UpdateWalking")]
+        private static class Character_UpdateWalking_Speed
+        {
+            private static void Prefix(Character __instance, out Speeds __state)
+            {
+                __state = default;
+                bool worldLevel = Game.m_worldLevel > 0 && Game.instance != null;
+                if (Game.m_enemySpeedSize == 1f && !worldLevel) return;              // no modifiers: the usual case, nothing to do
+                if (!VillagerConfig.IgnoreWorldModifiers.Value || !s_villagers.Contains(__instance)) return;
+                float f = 1f;
+                if (!__instance.InInterior()) f *= Game.m_enemySpeedSize;
+                if (worldLevel) f *= 1f + Game.m_worldLevel * Game.instance.m_worldLevelEnemyMoveSpeedMultiplier;
+                if (f <= 0.01f || Mathf.Abs(f - 1f) < 0.001f) return;
+                __state = new Speeds { Walk = __instance.m_walkSpeed, Run = __instance.m_runSpeed, Normal = __instance.m_speed, Crouch = __instance.m_crouchSpeed };
+                __instance.m_walkSpeed /= f;
+                __instance.m_runSpeed /= f;
+                __instance.m_speed /= f;
+                __instance.m_crouchSpeed /= f;
+            }
+
+            private static Exception Finalizer(Character __instance, Speeds __state, Exception __exception)
+            {
+                if (__state.Normal > 0f)
+                {
+                    __instance.m_walkSpeed = __state.Walk;
+                    __instance.m_runSpeed = __state.Run;
+                    __instance.m_speed = __state.Normal;
+                    __instance.m_crouchSpeed = __state.Crouch;
+                }
+                return __exception;
+            }
+        }
+
+        internal static void ResetWorld() { s_prefab = null; s_quiet = 0; s_villagers.Clear(); }
     }
 }

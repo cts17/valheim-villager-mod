@@ -200,6 +200,7 @@ namespace Villagers
         {
             Instances.Remove(this);
             KnockOut.Forget(this);
+            GameRules.Track(m_humanoid, false);
             if (m_pose != null && m_pose.Active) m_pose.Release(false);
         }
 
@@ -242,6 +243,7 @@ namespace Villagers
         {
             if (!IsValid || m_legacyPack == null || m_legacyPack.GetInventory() == null) return;
             GameRules.UndoWorldModifiers(this, true); // 0.26.0: on every game, so nobody sees them grown
+            GameRules.Track(m_humanoid, true); // 0.60.1: world modifiers' speed is undone while they walk
             Traits.ApplySpeed(this); // 0.59.0: nimble and clumsy
 
             // The villager fights and dresses from its pack, so both use the same inventory.
@@ -473,7 +475,7 @@ namespace Villagers
                 int due = Zdo.GetInt(K_CoinsDue, 0);
                 if (due > 0)
                 {
-                    ItemUtil.Add(Pack, "Coins", due);
+                    ItemUtil.AddOrDrop(Pack, "Coins", due, transform.position); // 0.60.1: over 999 or a full pack no longer loses coins
                     Zdo.Set(K_CoinsDue, 0);
                 }
                 if (VLog.On) VLog.Job(this, "pack", "pack ready");
@@ -871,7 +873,7 @@ namespace Villagers
             if (!m_nview.IsOwner() || coins <= 0) return;
             WorkLog.Add(this, "#coins", coins); // 0.33.0
             if (!PackReady) { Zdo.Set(K_CoinsDue, Zdo.GetInt(K_CoinsDue, 0) + coins); return; }
-            ItemUtil.Add(Pack, "Coins", coins);
+            ItemUtil.AddOrDrop(Pack, "Coins", coins, transform.position); // 0.60.1
         }
 
         internal void RequestRepair(Vector3 center, float radius)

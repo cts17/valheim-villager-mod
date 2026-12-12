@@ -6,7 +6,7 @@ namespace Villagers
 {
     /// <summary>
     /// 0.33.0: what a villager keeps when they die and come back: their work log, hire price and wages, the gear you
-    /// picked, their quick slots and stance. Packed into one field of the death record ("type~key~value", joined by ^).
+    /// picked, their quick slots and stance, and (0.60.1) their traits. Packed into one field of the death record ("type~key~value", joined by ^).
     /// </summary>
     internal static class Carry
     {
@@ -19,7 +19,7 @@ namespace Villagers
         }
 
         private static readonly string[] IntKeys =
-            { Wages.K_HirePrice, Wages.K_HireDay, Wages.K_Paid, Wages.K_Owed, Stances.K_Stance };
+            { Wages.K_HirePrice, Wages.K_HireDay, Wages.K_Paid, Wages.K_Owed, Stances.K_Stance, Traits.K_Seed }; // 0.60.1: traits
 
         private static string Clean(string s) => (s ?? "").Replace("^", "").Replace("~", "").Replace("|", "").Replace("\n", " ");
 

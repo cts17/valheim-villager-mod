@@ -35,7 +35,14 @@ namespace Villagers
             new[] { T.Confident, T.Nervous }, new[] { T.Sociable, T.Loner }, new[] { T.Cheerful, T.Grumpy },
         };
 
-        private static readonly Dictionary<ZDOID, T[]> s_cache = new Dictionary<ZDOID, T[]>();
+        /// <summary>
+        /// 0.60.1: the number traits are picked from, kept on the villager and carried through death (Carry.cs). Up to 0.60.0
+        /// traits came from the object id, which is new after a respawn, so a villager came back with other traits. The
+        /// seed is that same old id number, saved the first time, so nobody's traits change with this version.
+        /// </summary>
+        internal const string K_Seed = "vlg_traitseed";
+
+        private static readonly Dictionary<int, T[]> s_cache = new Dictionary<int, T[]>();
         private static readonly Dictionary<int, Vector3> s_baseSpeed = new Dictionary<int, Vector3>();
         private static readonly Dictionary<int, KeyValuePair<float, float>> s_moodNear = new Dictionary<int, KeyValuePair<float, float>>();
 
@@ -47,10 +54,10 @@ namespace Villagers
         public static T[] Of(Villager v)
         {
             if (!On || v == null || !v.IsValid) return new T[0];
-            ZDOID id = v.Zdo.m_uid;
-            if (s_cache.TryGetValue(id, out T[] got)) return got;
+            int seed = Seed(v);
+            if (s_cache.TryGetValue(seed, out T[] got)) return got;
             int count = Mathf.Clamp(VillagerConfig.TraitCount.Value, 0, 4);
-            var rng = new System.Random($"vlg-traits:{id.UserID}:{id.ID}".GetStableHashCode());
+            var rng = new System.Random(seed);
             var pool = System.Enum.GetValues(typeof(T)).Cast<T>().ToList();
             var picked = new List<T>();
             while (picked.Count < count && pool.Count > 0)
@@ -61,8 +68,19 @@ namespace Villagers
                 foreach (T[] pair in Opposites) if (pair.Contains(t)) foreach (T o in pair) pool.Remove(o);
             }
             T[] arr = picked.OrderBy(t => (int)t).ToArray();
-            s_cache[id] = arr;
+            s_cache[seed] = arr;
             return arr;
+        }
+
+        private static int Seed(Villager v)
+        {
+            int seed = v.Zdo.GetInt(K_Seed, 0);
+            if (seed != 0) return seed;
+            ZDOID id = v.Zdo.m_uid;
+            seed = $"vlg-traits:{id.UserID}:{id.ID}".GetStableHashCode();
+            if (seed == 0) seed = 1;
+            if (v.IsRunHere) v.Zdo.Set(K_Seed, seed);
+            return seed;
         }
 
         public static bool Has(Villager v, T t) => Of(v).Contains(t);

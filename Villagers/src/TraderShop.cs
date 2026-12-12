@@ -296,8 +296,9 @@ namespace Villagers
             {
                 Settlement s = Settlement.For(v.Center, v.Radius);
                 Container treasury = Treasury(s);
-                if (treasury == null || !ChestUtil.AddTo(treasury, "Coins", price))
-                    v.SendTradeIncome(price); // no treasury chest: the trader carries the coins as before
+                int stored = treasury != null ? ChestUtil.Put(treasury, "Coins", price) : 0; // 0.60.1: what really went in
+                if (stored < price)
+                    v.SendTradeIncome(price - stored); // no treasury chest, or it's full: the trader carries the rest as before
             }
             else if (VillagerConfig.TraderPaysOwner.Value && !v.IsMine(buyer))
             {
