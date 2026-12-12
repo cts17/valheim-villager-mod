@@ -51,6 +51,26 @@ namespace Villagers
         private bool m_blocking;
         private float m_blockUntil;
 
+        // 0.17.0: dodging
+        private bool m_willDodge;
+        private float m_dodgeUntil;
+        private float m_dodgeSafeFrom;
+        private float m_dodgeSafeUntil;
+        private Vector3 m_dodgeDir;
+        public int Dodges { get; private set; }
+        /// <summary>In the part of a roll where a swing that can be dodged misses (checked by the damage hook).</summary>
+        public bool Dodging => Time.time >= m_dodgeSafeFrom && Time.time < m_dodgeSafeUntil;
+
+        // 0.17.0: who was given a mead lately (by ZDO), so a friend run on another game isn't given one twice
+        private static readonly Dictionary<ZDOID, float> s_meadUntil = new Dictionary<ZDOID, float>();
+
+        /// <summary>0.17.1: leaving a world (see WorldReset).</summary>
+        internal static void ResetWorld()
+        {
+            s_meadUntil.Clear();
+        }
+
+
         // role extras
         private float m_tauntAt;
         private float m_healAt;
@@ -269,6 +289,13 @@ namespace Villagers
         public bool Tick(float dt)
         {
             UpdateBlock();
+            if (Time.time < m_dodgeUntil)
+            {
+                // 0.17.0: mid-roll, nothing else this frame.
+                V.m_ai.MoveTowards(m_dodgeDir, true);
+                V.SetStatus("dodging");
+                return false;
+            }
 
             if (m_reequipAt > 0f && Time.time >= m_reequipAt)
             {
@@ -427,9 +454,15 @@ namespace Villagers
                 {
                     m_watching = attacker;
                     m_reactAt = Time.time + Random.Range(0.1f, 0.35f);
-                    m_willBlock = Random.value < VillagerConfig.BlockChance.Value;
+                    m_willDodge = CanDodge() && Random.value < VillagerConfig.DodgeChance.Value; // 0.17.0
+                    m_willBlock = !m_willDodge && Random.value < VillagerConfig.BlockChance.Value;
                 }
                 m_watchWasSwinging = true;
+                if (m_willDodge && Time.time >= m_reactAt && !V.m_humanoid.InAttack() && Time.time >= m_dodgeUntil)
+                {
+                    m_willDodge = false;
+                    StartDodge(attacker);
+                }
                 if (m_willBlock && Time.time >= m_reactAt && !V.m_humanoid.InAttack() && !m_blocking)
                 {
                     SetBlock(true);
@@ -457,6 +490,47 @@ namespace Villagers
             if (h.m_zanim != null) h.m_zanim.SetBool("blocking", on);
         }
 
+        // ---------- 0.17.0: dodging ----------
+
+        /// <summary>Tanks stand their ground; anyone else can roll when on the ground with the stamina for it.</summary>
+        private bool CanDodge()
+        {
+            if (VillagerConfig.DodgeChance.Value <= 0f || Role == CombatRole.Role.Tank || m_blocking) return false;
+            if (!V.m_humanoid.IsOnGround() || V.m_pose.Active) return false;
+            return !VillagerConfig.Stamina.Value || V.m_food.Stamina >= VillagerConfig.DodgeStamina.Value;
+        }
+
+        /// <summary>A roll to the side (whichever side is open), or back, with the player's own dodge animation.</summary>
+        private void StartDodge(Character attacker)
+        {
+            Vector3 me = V.transform.position;
+            Vector3 away = Flat(me - attacker.transform.position);
+            Vector3 side = Vector3.Cross(Vector3.up, away);
+            if (Random.value < 0.5f) side = -side;
+            Vector3 dir = Vector3.zero;
+            foreach (Vector3 d in new[] { side, -side, away })
+            {
+                Vector3 to = me + d * 3f;
+                if (!Mover.Clear(me, to)) continue;
+                if (!Physics.Raycast(to + Vector3.up * 1.5f, Vector3.down, 3.5f, Mover.SolidMask, QueryTriggerInteraction.Ignore)) continue; // no drop-offs
+                dir = d;
+                break;
+            }
+            if (dir == Vector3.zero) { m_willBlock = Random.value < VillagerConfig.BlockChance.Value; return; } // nowhere to roll: block instead
+
+            if (VillagerConfig.Stamina.Value && !V.m_food.UseStamina(VillagerConfig.DodgeStamina.Value)) return;
+            SetBlock(false);
+            V.StopMoving();
+            m_dodgeDir = dir;
+            m_dodgeUntil = Time.time + 0.6f;
+            m_dodgeSafeFrom = Time.time + 0.05f;
+            m_dodgeSafeUntil = Time.time + 0.45f;
+            V.transform.rotation = Quaternion.LookRotation(dir);
+            if (V.m_humanoid.m_zanim != null) V.m_humanoid.m_zanim.SetTrigger("dodge");
+            Dodges++;
+            VLog.Job(V, "combat", $"rolled away from {Name(attacker)}'s swing");
+        }
+
         // ---------- roles ----------
 
         /// <summary>Tanks pull the attention of whatever they fight, every few seconds (only when this game runs that enemy).</summary>
@@ -467,13 +541,42 @@ namespace Villagers
             if (Dist(Target) > 8f) return;
             ZNetView nv = Target.GetComponent<ZNetView>();
             BaseAI ai = Target.GetBaseAI();
-            if (nv == null || !nv.IsOwner() || ai == null) return;
+            if (nv == null || !nv.IsValid() || ai == null) return;
+            if (!nv.IsOwner())
+            {
+                // 0.17.0: another game runs this enemy. Ask that game to turn it on this tank.
+                if (ZRoutedRpc.instance == null) return;
+                ZDOID e = nv.GetZDO().m_uid;
+                ZDOID me = V.Zdo.m_uid;
+                ZRoutedRpc.instance.InvokeRoutedRPC(nv.GetZDO().GetOwner(), TauntRpc, e.UserID, (long)e.ID, me.UserID, (long)me.ID);
+                VLog.Job(V, "combat", $"asked the game running {Name(Target)} to turn it on me");
+                return;
+            }
             if (ai.GetTargetCreature() == V.m_humanoid) return;
             Traverse.Create(ai).Field("m_targetCreature").SetValue(V.m_humanoid);
             VLog.Job(V, "combat", $"pulled {Name(Target)}'s attention");
         }
 
-        /// <summary>A hurt friend nearby: you, or another of your villagers that this game runs.</summary>
+        public const string TauntRpc = "VLG_Taunt";
+
+        /// <summary>0.17.0: on the game that runs the enemy, a tank on another game pulls its attention.</summary>
+        internal static void RPC_Taunt(long sender, long enemyUser, long enemyId, long tankUser, long tankId)
+        {
+            if (ZNetScene.instance == null) return;
+            GameObject eo = ZNetScene.instance.FindInstance(new ZDOID(enemyUser, (uint)enemyId));
+            GameObject to = ZNetScene.instance.FindInstance(new ZDOID(tankUser, (uint)tankId));
+            if (eo == null || to == null || to.GetComponent<Villager>() == null) return; // only ever a villager, never a player
+            ZNetView nv = eo.GetComponent<ZNetView>();
+            Character enemy = eo.GetComponent<Character>();
+            Character tank = to.GetComponent<Character>();
+            if (nv == null || !nv.IsValid() || !nv.IsOwner() || enemy == null || tank == null || enemy.IsDead() || enemy.IsTamed()) return;
+            if (Vector3.Distance(enemy.transform.position, tank.transform.position) > 10f) return;
+            BaseAI ai = enemy.GetBaseAI();
+            if (ai == null || ai.GetTargetCreature() == tank) return;
+            Traverse.Create(ai).Field("m_targetCreature").SetValue(tank);
+        }
+
+        /// <summary>A hurt friend nearby: you, or another of your villagers (0.17.0: also when another game runs you or them).</summary>
         private bool FindHealTarget()
         {
             m_healTarget = null;
@@ -481,16 +584,16 @@ namespace Villagers
             float threshold = VillagerConfig.HealerHelpsBelow.Value;
             Character best = null;
             float bestHp = threshold;
-            Player local = Player.m_localPlayer;
-            if (local != null && local.GetPlayerID() == V.OwnerId && Dist(local) < 20f && !local.IsDead())
+            Character owner = OwnerCharacter();
+            if (owner != null && Dist(owner) < 20f && !owner.IsDead() && !GivenLately(owner))
             {
-                float hp = local.GetHealth() / Mathf.Max(1f, local.GetMaxHealth());
-                if (hp < bestHp) { bestHp = hp; best = local; }
+                float hp = owner.GetHealth() / Mathf.Max(1f, owner.GetMaxHealth());
+                if (hp < bestHp) { bestHp = hp; best = owner; }
             }
             foreach (Villager o in Villager.Instances)
             {
-                if (o == null || o == V || !o.IsRunHere || o.OwnerId != V.OwnerId || o.IsDown || o.m_humanoid.IsDead()) continue;
-                if (Dist(o.m_humanoid) > 20f) continue;
+                if (o == null || o == V || !o.IsValid || o.OwnerId != V.OwnerId || o.IsDown || o.m_humanoid.IsDead()) continue;
+                if (Dist(o.m_humanoid) > 20f || GivenLately(o.m_humanoid)) continue;
                 float hp = o.m_humanoid.GetHealth() / Mathf.Max(1f, o.m_humanoid.GetMaxHealth());
                 if (hp < bestHp) { bestHp = hp; best = o.m_humanoid; }
             }
@@ -519,17 +622,45 @@ namespace Villagers
                 SE_Stats se = (SE_Stats)mead.m_shared.m_consumeStatusEffect;
                 if (seman.HaveStatusEffect(se.NameHash())) continue;
                 if (!string.IsNullOrEmpty(se.m_category) && seman.HaveStatusEffectCategory(se.m_category)) continue;
-                seman.AddStatusEffect(se, true);
+                // 0.17.0: by name, so it reaches whichever game runs them (the game passes it on when it isn't this one).
+                seman.AddStatusEffect(se.NameHash(), true);
+                Remember(who, se.m_ttl);
                 V.Pack.RemoveOneItem(mead);
                 string what = Localization.instance.Localize(mead.m_shared.m_name);
                 VLog.Job(V, "healer", $"gave {Name(who)} {what}");
                 V.SetStatus($"gave {Name(who)} {what}");
-                if (who is Player p && p == Player.m_localPlayer) p.Message(MessageHud.MessageType.TopLeft, $"{V.VName} gave you {what}");
+                if (who is Player p)
+                {
+                    if (p == Player.m_localPlayer) p.Message(MessageHud.MessageType.TopLeft, $"{V.VName} gave you {what}");
+                    else Net.Tell(p.GetPlayerID(), $"{V.VName} gave you {what}");
+                }
                 m_healTarget = null;
                 return;
             }
             V.SetStatus($"tending {Name(who)} (they already have a mead going)");
             m_healTarget = null;
+        }
+
+        private static ZDOID IdOf(Character c)
+        {
+            ZNetView nv = c != null ? c.GetComponent<ZNetView>() : null;
+            return nv != null && nv.IsValid() ? nv.GetZDO().m_uid : ZDOID.None;
+        }
+
+        /// <summary>A mead given in the last while, still running (the game running a friend elsewhere may not say so here).</summary>
+        private static bool GivenLately(Character c)
+        {
+            ZDOID id = IdOf(c);
+            return !id.IsNone() && s_meadUntil.TryGetValue(id, out float until) && Time.time < until;
+        }
+
+        private static void Remember(Character c, float ttl)
+        {
+            ZDOID id = IdOf(c);
+            if (id.IsNone()) return;
+            if (s_meadUntil.Count > 200)
+                foreach (ZDOID old in s_meadUntil.Where(kv => kv.Value < Time.time).Select(kv => kv.Key).ToList()) s_meadUntil.Remove(old);
+            s_meadUntil[id] = Time.time + Mathf.Max(10f, ttl);
         }
 
         /// <summary>Healers cast a support staff (shield, summons) now and then while friends fight.</summary>
@@ -604,7 +735,7 @@ namespace Villagers
             string role = CombatRole.Name(CombatRole.Chosen(V));
             if (Role != CombatRole.Chosen(V) && RoleWhy.Length > 0) role += $" ({RoleWhy}: fights as {CombatRole.Name(Role)})";
             string fight = Target != null ? $"{Now} vs {Name(Target)} ({Why})" : Now.ToString();
-            return $"role {role}, {fight}, eitr {V.m_food.Eitr:0}/{V.m_food.MaxEitr:0}";
+            return $"role {role}, {fight}, eitr {V.m_food.Eitr:0}/{V.m_food.MaxEitr:0}, dodged {Dodges} swings";
         }
     }
 }

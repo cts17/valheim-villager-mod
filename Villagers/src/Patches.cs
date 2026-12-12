@@ -38,6 +38,8 @@ namespace Villagers
             Net.RegisterRpcs();
             Respawner.RegisterRpc();
             ZRoutedRpc.instance.Register<long, UnityEngine.Vector3, UnityEngine.Vector3>(Villager.RecallRpc, Villager.RPC_Recall);
+            Travel.Register(); // 0.15.0: followers come through portals and dungeon doors
+            ZRoutedRpc.instance.Register<long, long, long, long>(CombatDriver.TauntRpc, CombatDriver.RPC_Taunt); // 0.17.0
             Ownership.RegisterRpcs();
             Plugin.Log.LogInfo($"Villagers: server = {Net.IsServer}, Serverbound = {Net.ServerboundLoaded}, " +
                                $"server can run villagers = {Net.ServerCanRun}, this PC is willing = {Ownership.WillingHere}");
@@ -52,6 +54,35 @@ namespace Villagers
         {
             VillagerPack pack = __instance.GetComponent<VillagerPack>();
             if (pack != null) pack.OnUseChanged(inUse);
+            else ChestUtil.OnUseChanged(__instance, inUse); // 0.17.1: other PCs can see the chest is open
         }
+    }
+
+    /// <summary>0.17.1: the owner of a chest handed it to someone opening it.</summary>
+    [HarmonyPatch(typeof(Container), nameof(Container.RPC_RequestOpen))]
+    internal static class Container_RPC_RequestOpen_Patch
+    {
+        private static void Postfix(Container __instance, long uid)
+        {
+            ChestUtil.OnOpenRequested(__instance, uid);
+        }
+    }
+
+    /// <summary>0.17.1: write what's worth keeping before the world is saved on the way out.</summary>
+    [HarmonyPatch(typeof(ZNet), nameof(ZNet.Shutdown))]
+    internal static class ZNet_Shutdown_Patch
+    {
+        private static void Prefix()
+        {
+            try { RouteMemory.SaveAll(); }
+            catch (System.Exception e) { Plugin.Log.LogWarning($"Villagers: couldn't save remembered routes: {e.Message}"); }
+        }
+    }
+
+    /// <summary>0.17.1: leaving a world. Shared lists and caches start empty in the next one.</summary>
+    [HarmonyPatch(typeof(ZNet), "OnDestroy")]
+    internal static class ZNet_OnDestroy_Patch
+    {
+        private static void Postfix() => WorldReset.Run();
     }
 }

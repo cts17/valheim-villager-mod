@@ -20,6 +20,15 @@ namespace Villagers
         private static readonly List<Entry> s_all = new List<Entry>();
         private static readonly List<Entry> s_result = new List<Entry>();
         private static float s_next;
+
+        /// <summary>0.17.1: leaving a world (see WorldReset).</summary>
+        internal static void ResetWorld()
+        {
+            s_all.Clear();
+            s_result.Clear();
+            s_next = 0f;
+        }
+
         private static readonly Character[] s_none = new Character[0];
 
         public static int Count => s_all.Count;

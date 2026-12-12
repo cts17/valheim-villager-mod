@@ -23,6 +23,13 @@ namespace Villagers
 
         private static readonly Dictionary<long, State> s_states = new Dictionary<long, State>();
 
+        /// <summary>0.17.1: leaving a world (see WorldReset).</summary>
+        internal static void ResetWorld()
+        {
+            s_states.Clear();
+        }
+
+
         private static long Key(Vector3 c) => ((long)Mathf.RoundToInt(c.x / 4f) << 32) ^ (uint)Mathf.RoundToInt(c.z / 4f);
 
         public static bool On(Vector3 center, float radius) => On(center, radius, out _);

@@ -177,6 +177,15 @@ namespace Villagers
 
         public ZdoScan(string prefab) { m_prefab = prefab; }
 
+        /// <summary>0.17.1: start over (leaving a world).</summary>
+        public void Reset()
+        {
+            m_work = new List<ZDO>();
+            Last = new List<ZDO>();
+            m_index = 0;
+            Ready = false;
+        }
+
         public void Step()
         {
             if (ZDOMan.instance == null) return;

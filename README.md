@@ -2,7 +2,10 @@
 
 Hire wandering Vikings, give them food, armor and a pack, and put them to work in your own settlement.
 
-This is **version 0.12.0**: a fresh copy of 0.2.1 carrying **all 10 phases of the new design** (server groundwork, brain and mover, jobs v3, houses and daily routine, crafting and trade, combat and guards, catch-up while away, the settlement panel, the companion wheel, route memory).
+This is **version 0.17.1**: a fresh copy of 0.2.1 carrying **all 10 phases of the new design** (server groundwork, brain and mover, jobs v3, houses and daily routine, crafting and trade, combat and guards, catch-up while away, the settlement panel, the companion wheel, route memory),
+with the panel and the wheel redrawn in Valheim's own look in 0.13.0, a trade window like Haldor's in 0.14.0,
+followers who come through portals and dungeon doors and ride your ship in 0.15.0,
+roads between settlements and detours round trouble spots in 0.16.0, and rolls, healing and tank pulls across games in 0.17.0.
 Versions 0.1.1 and 0.2.1 are untouched in their own folders.
 
 0.3.1 adds the seven build fixes from the 0.2.1 build that compiled and loaded on Valheim l-1.0.32 with Jötunn 2.30.3
@@ -16,7 +19,139 @@ Versions 0.1.1 and 0.2.1 are untouched in their own folders.
 `valheim-villager-mod-v3-0.8.0.zip` is phase 6 alone.
 0.10.0 adds phase 8 (the settlement panel), 0.11.0 phase 9 (the companion wheel) and 0.12.0 phase 10 (route memory), on top of 0.9.0.
 `valheim-villager-mod-v3-0.9.0.zip` is the copy to go back to; `-0.10.0.zip` and `-0.11.0.zip` stop after phases 8 and 9.
-**The 0.7.1 to 0.12.0 changes are not compiled or run yet.** The new names they use are listed under "If the build fails".
+0.12.0 built and ran; the panel and wheel worked but looked rough. 0.13.0 changes only how they look (see below);
+`valheim-villager-mod-v3-0.12.0.zip` is the copy to go back to.
+0.14.0 adds a trade window like Haldor's, with buying and selling, and keeps the trader's stock inside the ages you've reached.
+`valheim-villager-mod-v3-0.13.0.zip` is the copy to go back to.
+0.15.0 brings your followers through portals and dungeon doors and onto your ship. `valheim-villager-mod-v3-0.14.0.zip` is the copy to go back to.
+0.16.0 adds roads between settlements and steers villagers round trouble spots. `valheim-villager-mod-v3-0.15.0.zip` is the copy to go back to.
+0.17.0 finishes phase 6's later list (rolling out of the way, healing and tank pulls that reach other players' games).
+`valheim-villager-mod-v3-0.16.0.zip` is the copy to go back to.
+**0.13.0 to 0.17.0 are not compiled or run yet.** The new names they use are listed under "If the build fails".
+0.17.1 compiles against Valheim and Jötunn (three build fixes) and fixes two multiplayer problems; it has not been run in game yet.
+
+## What 0.17.1 fixes
+
+- **Build fixes:** `RouteMemory.Book` is internal (it was private but used by the internal `Handle`);
+  `ZNetScene.FindInstance(ZDO)` now returns a `ZNetView` (`Patrol.cs`); the trade window reads the mouse through `ZInput`.
+- **Chests open on another player's PC.** The game's `Container.IsInUse()` only knows about the PC it runs on, so a villager
+  run by one PC could take over a chest another player had open, and that player's moves stopped being saved (items doubled
+  or lost). The opener's game now marks the chest open (`vlg_inuse`), villagers on other PCs leave it alone, and the PC that
+  hands a chest to an opener keeps off it for 5 seconds until that mark arrives. A mark left by a player who quit is ignored.
+  This covers every job that uses chests, the repairer and catch-up included.
+- **Who-runs-it reason.** The server used to write its reason into each villager every second (it includes distances), which
+  meant constant network updates and two games writing the same villager. It now stays in the server's memory;
+  `villager_debug` on a PC asks the server and prints the answer when it comes.
+- **Leaving a world** clears the mod's shared lists and caches, so the next world starts clean, and remembered routes are
+  written before the world is saved on the way out.
+
+## What 0.17.0 adds (combat: rolls, healing and tank pulls across games)
+
+The rest of phase 6's "left for later" list, in `src/Combat/CombatDriver.cs` and the new `src/Combat/DodgeGuard.cs`.
+
+- **Rolling out of the way:** when an enemy swings at a villager, they now sometimes roll instead of blocking (`DodgeChance = 0.3`, then
+  `BlockChance` as before for the rest). The roll goes to whichever side is open (or back), never off a drop, uses the player's own dodge
+  animation and costs 15 stamina (`DodgeStamina`). A swing that lands during the roll misses, as it does for a player; area damage and
+  fire on the ground still hurt. Tanks never roll (they hold the enemy's attention). With nowhere to roll, they block instead.
+- **Healers help friends run on other games:** a Healer gave meads only to you when your game ran them, and only to villagers run on the
+  same game. Now they help you and any of your villagers nearby, whichever game runs them; the mead reaches the right game, and a friend
+  given one isn't given another until it wears off. You get "... gave you Minor healing mead" either way.
+- **Tanks pull enemies run on other games:** in multiplayer the enemy a Tank fights is often run by another player's game. The Tank now
+  asks that game to turn the enemy on them (every 6 s, within 8 m), so pulls work in a group as they do alone.
+- **The roles and formations menu** on that list is already done: the companion wheel (0.11.0) has a Formation slice and, for the
+  villager you look at, a Role slice. Nothing else was needed there.
+- **New settings** in `[13 - Combat]`: `DodgeChance`, `DodgeStamina`. `villager_debug` counts each villager's rolls.
+
+## What 0.16.0 adds (roads and trouble spots)
+
+The two things phase 10 left for later, in `src/Move/RouteMemory.cs` and `src/Move/Mover.cs`.
+
+- **Roads between settlements:** a good walk from one settlement to another (both banners loaded, 12 m or longer, stuck at most once)
+  is kept as a road in the settlement it started from, with up to 64 corners. A later walk between the same two settlements uses it
+  either way round: the villager joins it at the nearest corner within 25 m that they can see, walks it with no path search, and from
+  its last corner searches the short last stretch to where they're going. A road is checked for a clear line first and dropped if
+  something now blocks it or a villager gets stuck on it, like a route. Up to 20 per settlement (`MaxRoads`).
+  Villagers walk between settlements only now and then today (called over with "Gather around me", or going back home after it), so
+  roads help those walks and any later feature that sends villagers to another settlement.
+- **Steering round trouble spots:** when a fresh path runs through a trouble spot (a 4 m square where villagers got stuck 5 times or
+  more), the mover adds a corner 4 m to one side of it (6 m if 4 doesn't work), where there's ground, no fire, and a clear line both ways.
+  Where there's no clear way round, such as a doorway or a narrow bridge, the path stays as it was. At most 3 detours a path.
+- `villager_routes` and the panel now say "N routes and M roads to other settlements"; `villager_debug` counts trips on roads and
+  detours, and the mover reads "following a remembered road".
+- **New settings** in `[18 - Route memory]`: `Roads`, `MaxRoads`, `SteerAroundTrouble`.
+- **Left unfinished:** a walk to a place outside any settlement (a far mine, a dungeon) still isn't remembered. Roads need both
+  settlements loaded at once, so settlements more than about 150 m apart don't get one unless two players are near them.
+
+## What 0.15.0 adds (portals, dungeon doors and ships)
+
+- **Through portals** (`src/Move/Travel.cs`): step through a portal and your followers within 25 m (`FollowThroughRange`) come out
+  behind you. Your game notes who was with you when the teleport starts and, once you arrive, whoever runs each follower moves it;
+  the server moves the ones nobody has loaded any more, pack and all, the same way the call key (G) does.
+- **Portal rules kept:** a follower carrying ore, metal or anything else a portal won't take stays where they are, switches to Wait,
+  and you get a message naming the item ("Astrid waits here: they carry Copper ore..."). Worlds with the "teleport everything"
+  setting let them through. `FollowersObeyPortalRules = false` lets followers through whatever they carry.
+- **Dungeon doors:** going into a crypt, a cave or any other dungeon is a teleport too, so the same code brings your followers in
+  and out. There are no item rules for doors.
+- **Ships** (`src/Move/Ships.cs`): board a ship and your followers within 12 m (`BoardRange`) get on and take a place: one of the
+  ship's own seats if it has any, otherwise a spot on the deck, kept clear of the helm and the mast. They're held in place while
+  the ship sails, so they don't slide off or swim after it. They stay aboard while you swim or climb back on, and get off next to you
+  once you're on land. Tell one to wait while aboard and they stay on the ship.
+- **New settings,** `[19 - Travel]`: `FollowThroughPortals`, `FollowThroughRange`, `FollowersObeyPortalRules`, `FollowOnShips`, `BoardRange`.
+- **Left unfinished:** followers on a ship don't fight (they sit tight until you land). A follower knocked out aboard lies where they
+  fell and the ship can leave them behind. A ship with more followers than places leaves the rest swimming after you, as before.
+
+## What 0.14.0 adds (the trade window)
+
+- **The stall** (`src/UI/TradeWindow.cs`): E on a working trader opens a wood panel in the same look as the settlement panel.
+  Buying is on the left: each item with its icon, how many come in one purchase, how many are left today, its price in coins
+  (red when you can't afford it) and a Buy button. Selling is on the right: everything you carry that the trader buys, how many
+  you have, what the next one fetches and what all of them fetch, with Sell 1 and Sell all buttons. Your coins are at the top.
+  A line at the bottom says what happened ("Bought 5 Silver ore for 250 coins"). Esc, opening your inventory or walking away closes it.
+- **Selling folded in:** using an item on the trader now opens the stall with that item first under Sell, in orange. Prices still
+  drop as you sell and recover over `MarketRecoveryDays`, exactly as before; only the two-step "use it again within 6 seconds" is gone.
+- **Nothing from an age you haven't reached:** every item has an age, set by the new `TraderItemAges` list, and the trader only sells
+  it once that age's boss is beaten, whatever its `TraderStock` line says. Beating Bonemass opens the Mountain (silver) age, so the
+  trader sells silver ore and silver; black metal waits for Moder (the Plains age). The Storehouse surplus a friend buys from your
+  trader follows the same rule, for the friend.
+- **Stock ages fixed** in the default `TraderStock`: carrot seeds and bronze move to Eikthyr (Black Forest), turnip seeds to the Elder
+  (Swamp), onion seeds to Bonemass (Mountain), and **silver ore** is new at Bonemass. Iron stays with the Elder, black metal, barley and
+  flax with Moder, eitr and carapace with Yagluth. **A config file you already have keeps its old line**, so delete the `TraderStock`
+  line (or the whole `Villagers` config file) to get the new one. The age list catches anything sold too early either way.
+- **Item of the week, changed:** up to 0.13.0 it came from the *next* age, at double price, on purpose as a taste of what's ahead.
+  That broke the "nothing from the next age" rule, so it now comes from the **newest age you've reached** (the last boss you beat),
+  at a quarter off (`TraderWeeklyPrice = 0.75`), with its own `TraderWeeklyStock` on top of the daily stock. It's shown in yellow at
+  the top of the Buy side.
+- **The old way is still there:** `[12 - Crafting and trade] TraderWindow = false` brings back the game's shop window for buying and
+  "use an item twice" for selling. If the stall fails to build, the game's shop opens instead and the log says why.
+- **Left unfinished:** no quantity box (buy one stack at a time, as with Haldor). Prices the trader pays don't show for items you
+  don't carry.
+
+
+## What 0.13.0 changes (the new look)
+
+Only how the settlement panel and the companion wheel look. Every button, slice, key and rule works as in 0.12.0.
+
+- **Both screens** (`src/UI/UiKit.cs`): the game's own wood panel, button sprites (with their highlight and pressed looks), tab sprites,
+  dark inset boxes, the braided divider line, the Averia Serif font with a thin dark edge, orange headings and beige text, and the
+  game's scrollbar style through Jötunn. Text is bigger: 26 for titles, 20 for headings, 17 for body text, 15 for small print.
+  Every sprite is looked up by name; if the game renames one, that piece falls back to a plain box and the log says which.
+- **Settlement panel** (1100 by 720): real tabs, with the open one drawn selected and its name orange.
+  - **Overview:** the raid alarm in its own box (red with a warning mark when on), six count tiles (villagers, in bed, knocked out,
+    hungry, idle, no bed), a scrolling "Needs a look" list, the action buttons, the coins with the coin icon, and a scrolling box
+    for "While you were away" and the routes.
+  - **Villagers:** one scrolling list instead of pages. Each row has the name in orange, the jobs and role, what they're doing,
+    a health bar, three food bars and the flags, with the same buttons on the right. The list keeps its place after a button.
+  - **Stock:** each target as a tile with the item's own icon, its game name, "have / target" and a bar (green, yellow, red).
+    The right side lists what the chests hold most of, with icons, then the catch-up output and the edit buttons.
+  - **Buildings:** a card for each sign with an icon for its kind (bed, shield, meat, hammer, coins, cultivator, wood).
+- **Companion wheel:** a round wheel drawn in game colours, with an orange rim. The slice the mouse points to lights up orange;
+  it's picked by the mouse's direction from the middle, so you don't have to land on the slice. The small circle in the middle
+  picks nothing, so letting go there closes the wheel as before. Item icons on the slices (hammer, torch, sword, shield, spear,
+  meads, and each role's weapon), the current formation, role and hold back marked "now", and the slice's name and tip in the
+  middle. Below it, a wood panel lists who's with you with health, stamina and eitr bars, and the same flags as before.
+  The screen dims a little while the wheel is open.
+- **Left unfinished:** the panel's size is fixed, so on a very small window it may reach the edges. The Buildings tab shows up to 40
+  signs. Icons come from game items, so modded items without icons show their name only.
 
 ## What phase 10 adds (0.12.0)
 
@@ -33,7 +168,7 @@ Versions 0.1.1 and 0.2.1 are untouched in their own folders.
 - `villager_debug` shows the settlement's routes, how many trips each villager made on remembered routes, and the totals; the mover's state
   reads "following a remembered route" when it's using one.
 
-Left unfinished in phase 10:
+Left unfinished in phase 10 (0.16.0 adds roads between settlements and steering round trouble spots):
 - Only trips inside a settlement are remembered, not the walk between settlements or to a far mine.
 - A route isn't shortened as villagers find better ways; it's replaced only when a trip between the same two places is 2 m shorter.
 - Trouble spots aren't avoided yet, only listed (avoiding them needs a path search that can be told to steer around a place).
@@ -411,6 +546,25 @@ What's left untested is the phase 1 code. These names were written from memory o
   New in 0.12.0 (phase 10): `Physics.RaycastAll`, `Collider.GetComponentInParent<Door>()` and `ConsoleCommand` for `villager_routes`.
   Nothing new from the game itself. One thing to watch: the config now has fields named `CatchUp`, `CompanionWheel` and `RouteMemory`, the same
   as three classes; C# allows that, but if the compiler complains about one, rename the config field (for example `RouteMemoryOn`).
+  New in 0.13.0 (the new look): from Jötunn, `GUIManager.Instance.GetSprite(string)` and `GUIManager.Instance.ApplyScrollRectStyle(ScrollRect)`.
+  From Unity UI: `ScrollRect`, `Scrollbar`, `RectMask2D`, `Outline`, `SpriteState`, `Navigation`, filled images (`Image.Type.Filled`,
+  `Image.FillMethod.Radial360`, `Image.Origin360.Top`) and `IPointerMoveHandler` / `IPointerClickHandler` for the wheel (Unity 2021.2 or later;
+  if `IPointerMoveHandler` isn't found, tell me and I'll switch the wheel to reading the mouse each frame). Also `ItemDrop.ItemData.GetIcon()`,
+  `Texture2D.SetPixels32` and `Sprite.Create` (the wheel's ring is drawn once in code, since the game has no ring sprite).
+  Sprite names used, by name only, so a wrong one can't stop the build: `button`, `button_highlight`, `button_pressed`, `button_disabled`,
+  `button_tab`, `button_tab_hover`, `button_tab_selected`, `text_field`, `BraidLineHorisontalMedium`, `bar_gradient`, `exclamation_mark`,
+  `coins` and `bed`.
+  New in 0.14.0 (the trade window): `Inventory.CanAddItem(GameObject, int)`, `Inventory.CountItems(string)`, `Inventory.RemoveItem(string, int)`,
+  `ItemDrop.ItemData.m_gridPos` and `Input.GetMouseButton`. The sprite name `coin` (with `coins` and the Coins item's icon as fallbacks).
+  New in 0.15.0 (travel): `Player.IsTeleporting()`, `Player.m_distantTeleport`, `ZoneSystem.GetGlobalKey(GlobalKeys)` with `GlobalKeys.TeleportAll`,
+  `Inventory.GetAllItems()`, `ItemDrop.ItemData.SharedData.m_teleportable`, `Character.GetStandingOnShip()`, `Character.InWater()`, `Character.IsSwimming()`,
+  `Ship.m_players`, `Ship.m_floatCollider` (a `BoxCollider`), the `ShipControlls` and `Chair` components (their fields are read by name),
+  and a routed RPC with four arguments (`long, string, Vector3, Vector3`).
+  New in 0.16.0 (roads): nothing new from the game; `FireZones.Inside(Vector3, out Fire)` with a discard (`out _`) needs C# 7.
+  New in 0.17.0 (combat): `HitData.m_dodgeable`, `ZSyncAnimation.SetTrigger(string)` with the animation trigger `dodge`,
+  `SEMan.AddStatusEffect(int, bool)` (the overload that takes a name hash), `StatusEffect.m_ttl`, `ZDO.GetOwner()`, `Character.IsTamed()`,
+  `ZNetScene.FindInstance(ZDOID)`, and a routed RPC with four `long` arguments. If the Character.RPC_Damage hook isn't found, the log says
+  "villagers' rolls won't avoid hits" and rolls still happen, without the miss.
 
 If you paste me the build errors, I'll fix them. Another route: clone **JotunnModStub** (Valheim-Modding on GitHub), which finds the game
 for you, and drop the `src` folder into it.
@@ -622,6 +776,100 @@ CS. **Saved:** wait a minute, log out and back in: `villager_routes` still lists
     `villager_routes clear`) empties it.
 CT. **Turn it off:** `[18 - Route memory] RouteMemory = false`: no routes are learned or used.
 
+### 0.13.0: the new look
+
+CU. **Panel look:** E on the banner: the panel has the wood background, game-style buttons and tabs, orange headings and larger text.
+    The open tab is drawn selected. The log has no "wasn't found; using a plain box" lines (if it has, send me the names).
+CV. **Overview:** sound the alarm: the alarm box turns red with the warning mark. Knock a worker out: the "Knocked out" tile turns red
+    and the "Needs a look" list shows them. With many problems, the list scrolls with the mouse wheel.
+CW. **Villagers:** with more than five villagers, the list scrolls. Each row shows a health bar and three food bars that change as they
+    eat or get hurt. Press Job on a row further down: the list stays where it was.
+CX. **Stock and buildings:** the targets show item icons and game names, with bars in green, yellow or red. "Most in the chests" shows
+    icons. The Buildings tab shows a card per sign with an icon.
+CY. **Wheel look:** with followers, hold T: a round wheel with icons, the hovered slice orange, its name and tip in the middle, and the
+    panel below with health and stamina bars (eitr for mages).
+CZ. **Pointing:** while holding T, move the mouse a little in any direction: the slice that way lights up, even short of the slice itself.
+    Let go: that slice runs. Move back to the middle circle and let go: the wheel closes, nothing runs.
+DA. **Sub-slices:** Formation >: the current formation is marked "now"; click another: it runs. Look at one follower, hold T, their name >,
+    Role >: the current role is marked "now".
+DB. **Same behaviour:** steps BX to CN still pass as written (CG's "let go away from the slices" now means the middle circle).
+
+### 0.14.0: the trade window
+
+Set a worker to Trader (J) in the Market, as in Phase 5. Carry some coins and things to sell (amber, a trophy, wood).
+
+DC. **Opens:** E on the trader: the stall opens, Buy on the left, Sell on the right, your coins at the top in yellow. The log has no
+    "trade window failed to build" line.
+DD. **Buy:** press Buy on an item: the coins go down by its price, the item is in your inventory, the line says "Bought ...", and the
+    item's "left today" goes down by one and its price goes up. With too few coins the price is red and Buy is greyed out.
+    With a full inventory, Buy says "Your inventory is full" and takes nothing.
+DE. **Sell:** under Sell, press Sell 1 on wood: one goes, the coins go up, and "next one" drops a little. Sell all: all of it goes for the
+    "all for" amount. Sell more until it says the trader wants no more for now: the buttons grey out.
+DF. **Use an item:** close the stall, hold an amber on the hotbar and use it on the trader: the stall opens with amber first under Sell, in orange.
+DG. **Ages, before Bonemass:** in a world where the Elder is beaten but not Bonemass: iron is there, silver ore, silver and black metal are not.
+DH. **Ages, after Bonemass:** `setkey defeated_bonemass` (with devcommands on), then reopen: silver ore and silver are there, black metal,
+    barley and flax still aren't. `setkey defeated_dragon`: black metal, barley and flax appear. (`removekey` takes a key back off.)
+DI. **Item of the week:** after Bonemass, the yellow "Item of the week" line at the top names an item from the Bonemass age
+    (silver ore, silver, wolf pelt or onion seeds) at a quarter off, never black metal. `skiptime` a week: it changes to another one.
+DJ. **Old config:** with a config file from before 0.14.0, black metal still doesn't show before Moder (the age list stops it). Delete the
+    `TraderStock` line to get silver ore and the moved seeds.
+DK. **Old way:** `TraderWindow = false`: E opens the game's shop again, and using an item twice sells it as before.
+DL. **Steps AR to AU** still pass, with the stall in place of the shop (AT: using a ruby opens the stall with it first under Sell).
+
+### 0.17.0: rolls, healing and tank pulls across games
+
+Use the Phase 6 setup (BC): a Melee follower with a sword and shield, a Tank, a Healer with healing meads. Turn on `DetailedLog`.
+
+ED. **Rolls:** fight a greyling or a boar next to the Melee follower. Now and then (about one swing in three) they roll to the side with the
+    dodge animation instead of raising the shield, and the log says "rolled away from ...'s swing" and, when the swing would have hit,
+    "a swing missed". Their stamina drops by 15 a roll (hover). `villager_debug` shows "dodged N swings".
+EE. **No roll near a drop:** fight on a narrow ledge or a dock: they don't roll off it (they block instead).
+EF. **Tanks hold:** the Tank never rolls; it blocks as before.
+EG. **Healing on a friend's game:** with a friend on the server, stand where the friend's game runs your villagers (the friend arrives first,
+    or `villager_debug` names the friend as runner). Get hurt below half: your Healer gives you a mead and you get the message. Hurt another
+    of your villagers run on the friend's game: the Healer gives them one, once, not again until it wears off.
+EH. **Pulls on a friend's game:** with the friend nearby, fight a troll that the friend's game runs (one that went for the friend first).
+    The Tank pulls it within a few seconds; the log says "asked the game running Troll to turn it on me".
+EI. **Off:** `DodgeChance = 0`: no rolls, blocking as in 0.16.0. Steps BC to BQ still pass.
+
+### 0.16.0: roads and trouble spots
+
+Put two settlement banners so their areas are close (their edges 20 to 30 m apart), with something in between that needs a path
+(a fence with a gap, a slope, trees). Turn on `DetailedLog` for the mover lines.
+
+DX. **Learn a road:** set a villager to Wait near the edge of settlement A. Stand inside settlement B within 40 m of them, hold T,
+    "Gather around me": they walk over. In A, `villager_routes` says "1 road to other settlements".
+DY. **Use it:** set them to Follow, walk them back to the same spot in A, Wait, go back to B, Gather again: `villager_debug` on them
+    reads "following a remembered road" on the way. Do it the other way (waiting in B, you in A): they use the same road.
+DZ. **Blocked road:** build a wall across the road and Gather again: the log says "a remembered road between settlements is blocked now",
+    and they find a way round.
+EA. **Detour:** make a trouble spot inside a settlement (CR: a log where workers keep getting stuck, until the panel lists it). Keep the
+    log there: new trips that ran through that square now bend round it (the log says "steering round 1 trouble spot") and stop
+    getting stuck there. `villager_debug` counts the detours.
+EB. **No way round:** make the trouble spot a doorway (stuck 5 times in a doorway): trips still go through the door, no detour.
+EC. **Off:** `Roads = false`: no new roads. `SteerAroundTrouble = false`: no detours. Steps CO to CT still pass.
+
+### 0.15.0: portals, dungeon doors and ships
+
+Hire three villagers and set them to Follow (E with the alternate key, or the wheel). Have two portals with matching tags far apart.
+
+DM. **Portal:** walk through a portal with all three within a few metres: after the loading screen they appear behind you within
+    a few seconds. Their packs come too (open one).
+DN. **Portal rules:** give one of them a copper ore (put it in their pack), go through: that one stays and waits by the portal, the
+    message names the copper ore, the other two come. Take the ore out, set them to Follow, go through again: now they come.
+DO. **Left behind on purpose:** leave one follower 40 m away and go through: that one stays (they were out of range); G later still calls them.
+DP. **Dungeon:** walk into a Black Forest burial chamber or a crypt: your followers come in behind you. Walk out: they come out too.
+DQ. **Ship, boarding:** stand on a raft or a karve near your followers: they get on within a second or two, one place each, standing
+    on the deck or in a seat, and none at the helm. On a longship all three fit.
+DR. **Ship, sailing:** sail for a minute, turn hard, go through waves: they stay in place and don't fall in or swim.
+DS. **Ship, swimming:** jump off in deep water and swim around: they stay aboard. Climb back on: nothing changes.
+DT. **Ship, landing:** steer to a shore, get off onto land: they get off and stand behind you, then follow as usual.
+DU. **Wait aboard:** on the ship, tell one to wait (the wheel, or the alternate key + E), get off: that one stays on the ship; the others come with you.
+    Set them to Follow again: they come to you on land.
+DV. **Friend's game:** with a friend on the server, do DM and DQ while the friend stands nearby. The followers come through and board
+    the same way, and the friend sees them seated on the ship.
+DW. **Off:** `FollowThroughPortals = false`: they stay behind at the portal (G still calls them). `FollowOnShips = false`: they swim after you as before.
+
 ### Everything else (same as 0.2.1)
 
 1. **Loads:** the BepInEx log (`BepInEx/LogOutput.log`) shows "Villagers" loading with no red errors.
@@ -687,13 +935,15 @@ route memory (`[18 - Route memory]`: on or off, most routes, shortest route, stu
 - `FEATURE_PLAN.md`: what's in v1, v2 and later.
 - `Villagers/Villagers.csproj`: the project.
 - `Villagers/src/`: the code. `Villager.cs` is the villager itself, `VillagerFood.cs` food and meads, `GearUtil.cs` equipping,
-  `SettlementBanner.cs` the banner, `Respawner.cs` death and return (on the server), `Net.cs` server helpers (who runs what, messages, finding players), `VillagerPack.cs` the separate pack, `TraderShop.cs` the shop window, `TraderMarket.cs` selling and falling prices, `AreaMarker.cs` field and forest markers, `PlantTable.cs` what the cultivator can plant, `RepairUtil.cs` repairs,
+  `SettlementBanner.cs` the banner, `Respawner.cs` death and return (on the server), `Net.cs` server helpers (who runs what, messages, finding players), `VillagerPack.cs` the separate pack, `TraderShop.cs` what the trader sells and the age rules (`ItemAge`, 0.14.0), `TraderMarket.cs` selling and falling prices, `AreaMarker.cs` field and forest markers, `PlantTable.cs` what the cultivator can plant, `RepairUtil.cs` repairs,
   `Jobs/` one file per job, `Brain/` the brain and its layers (phase 2), `Move/` the mover, path budget and fire avoidance (phase 2),
   `Settlement/` the registry, claims, building signs and job scheduler (phase 3) and houses (phase 4), `Brain/Routine.cs` the daily routine (phase 4),
   `Brain/Pose.cs` lying in bed and sitting (0.7.1), `Jobs/Crafting.cs` crafting for any worker and `Jobs/BlacksmithJob.cs` the Blacksmith (phase 5), `TraderBook.cs` the trader's sales book (phase 5),
   `Combat/` the shared enemy list, combat driver, roles, focus fire, knock-outs, formations and raid alarm (phase 6), `Settlement/Patrol.cs` guard routes and shifts (phase 6),
   `Settlement/CatchUp.cs` catch-up while away (phase 7),
-  `UI/UiKit.cs` the shared screen pieces and `UI/SettlementPanel.cs` the settlement panel (phase 8), `UI/CompanionWheel.cs` the companion wheel (phase 9),
-  `Brain/Orders.cs` orders from the panel and the wheel, `Move/RouteMemory.cs` route memory (phase 10).
+  `UI/UiKit.cs` the shared screen pieces in the game's look (0.13.0) and `UI/SettlementPanel.cs` the settlement panel (phase 8), `UI/CompanionWheel.cs` the companion wheel (phase 9), `UI/TradeWindow.cs` the trade window (0.14.0),
+  `Brain/Orders.cs` orders from the panel and the wheel, `Move/RouteMemory.cs` route memory (phase 10),
+  `Move/Travel.cs` following through portals and dungeon doors and `Move/Ships.cs` riding ships (0.15.0);
+  roads and detours are in `Move/RouteMemory.cs` (0.16.0); `Combat/DodgeGuard.cs` makes a swing miss during a roll (0.17.0).
 
 This is an original mod. It takes ideas from Vikings for Hire and Offline Companions but no code or assets.

@@ -84,6 +84,17 @@ namespace Villagers
         private static float s_timer;
         private static float s_legacyTimer;
 
+        /// <summary>0.17.1: leaving a world (see WorldReset).</summary>
+        internal static void ResetWorld()
+        {
+            s_spirits = null;
+            s_banners = null;
+            s_done.Clear();
+            s_timer = 0f;
+            s_legacyTimer = 0f;
+        }
+
+
         public static void RegisterSpiritPrefab()
         {
             GameObject go = PrefabManager.Instance.CreateEmptyPrefab(SpiritPrefab, true);

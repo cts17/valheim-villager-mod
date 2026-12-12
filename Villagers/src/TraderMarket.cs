@@ -34,6 +34,13 @@ namespace Villagers
 
         private static Offer s_offer;
 
+        /// <summary>0.17.1: leaving a world (see WorldReset).</summary>
+        internal static void ResetWorld()
+        {
+            s_offer = null;
+        }
+
+
         private static string DataKey => "Villagers.Market." + ZNet.instance.GetWorldUID();
         private static double Now => ZNet.instance.GetTimeSeconds();
 
@@ -46,24 +53,17 @@ namespace Villagers
             }
         }
 
-        /// <summary>Called from Villager.UseItem when the villager is a working trader.</summary>
+        /// <summary>
+        /// Called from Villager.UseItem when the villager is a working trader. 0.14.0: opens the trade window with that
+        /// item at the top of the Sell side; the old offer-then-use-again way is kept for when the window is off or fails.
+        /// </summary>
         public static void UseItemOn(Villager v, Player p, ItemDrop.ItemData item)
         {
-            string prefab = ItemUtil.PrefabName(item);
-            VillagerConfig.StockLine? line = VillagerConfig.ParseBuys()
-                .Where(l => l.Prefab.Equals(prefab, System.StringComparison.OrdinalIgnoreCase))
-                .Select(l => (VillagerConfig.StockLine?)l).FirstOrDefault();
-            string itemName = Localization.instance.Localize(item.m_shared.m_name);
+            if (VillagerConfig.TraderWindow.Value && TradeWindow.Open(v, p, ItemUtil.PrefabName(item))) return;
 
-            // Phase 5: anything with a value sells too, at the game's own value (gems, amber, necklaces...),
-            // and trophies at TrophyPrice, with the default demand.
-            if (line == null && VillagerConfig.TraderBuysValuables.Value)
-            {
-                int price = item.m_shared.m_value;
-                if (price <= 0 && item.m_shared.m_itemType == ItemDrop.ItemData.ItemType.Trophy) price = VillagerConfig.TrophyPrice.Value;
-                if (price > 0)
-                    line = new VillagerConfig.StockLine { Prefab = prefab, Price = price, Stack = VillagerConfig.MarketDefaultDemand.Value, GlobalKey = "" };
-            }
+            string prefab = ItemUtil.PrefabName(item);
+            VillagerConfig.StockLine? line = BuyLine(item);
+            string itemName = Localization.instance.Localize(item.m_shared.m_name);
 
             if (line == null || !Progression.Has(line.Value.GlobalKey))
             {
@@ -104,6 +104,98 @@ namespace Villagers
                 $"{v.VName} offers {coins} coins for{part} {units} {itemName}\nUse it on them again to sell");
         }
 
+        /// <summary>
+        /// What a trader pays for an item: its TraderBuys line, else (Phase 5) the game's own value for anything that has one
+        /// (gems, amber, necklaces...) and TrophyPrice for trophies, with the default demand. Null when they don't buy it.
+        /// </summary>
+        private static VillagerConfig.StockLine? BuyLine(ItemDrop.ItemData item)
+        {
+            string prefab = ItemUtil.PrefabName(item);
+            if (prefab == "Coins") return null;
+            VillagerConfig.StockLine? line = VillagerConfig.ParseBuys()
+                .Where(l => l.Prefab.Equals(prefab, System.StringComparison.OrdinalIgnoreCase))
+                .Select(l => (VillagerConfig.StockLine?)l).FirstOrDefault();
+            if (line == null && VillagerConfig.TraderBuysValuables.Value)
+            {
+                int price = item.m_shared.m_value;
+                if (price <= 0 && item.m_shared.m_itemType == ItemDrop.ItemData.ItemType.Trophy) price = VillagerConfig.TrophyPrice.Value;
+                if (price > 0)
+                    line = new VillagerConfig.StockLine { Prefab = prefab, Price = price, Stack = VillagerConfig.MarketDefaultDemand.Value, GlobalKey = "" };
+            }
+            return line;
+        }
+
+        /// <summary>One thing you carry that the trader will buy, with what they'd pay right now.</summary>
+        public class SellLine
+        {
+            public string Prefab;
+            public string SharedName;   // the $item_ name, for counting and removing
+            public string Name;         // as the game shows it
+            public int Carried;         // how many you carry, not counting equipped items
+            public int OneCoins;        // what the next one would fetch
+            public int AllUnits;        // how many of what you carry they'd take
+            public int AllCoins;        // what those would fetch together
+        }
+
+        /// <summary>What you carry that the trader buys, for the trade window's Sell side, in inventory order.</summary>
+        public static List<SellLine> SellLines(Player p)
+        {
+            var result = new List<SellLine>();
+            if (p == null) return result;
+            Dictionary<string, Entry> market = Load(p);
+            var seen = new HashSet<string>();
+            Inventory inv = p.GetInventory();
+            foreach (ItemDrop.ItemData it in inv.GetAllItems().OrderBy(i => i.m_gridPos.y).ThenBy(i => i.m_gridPos.x))
+            {
+                if (it.m_equipped) continue;
+                string prefab = ItemUtil.PrefabName(it);
+                if (!seen.Add(prefab)) continue;
+                VillagerConfig.StockLine? line = BuyLine(it);
+                if (line == null || !Progression.Has(line.Value.GlobalKey)) continue;
+                int carried = inv.GetAllItems().Where(x => !x.m_equipped && x.m_shared.m_name == it.m_shared.m_name).Sum(x => x.m_stack);
+                if (carried <= 0) continue;
+                float used = UsedNow(market, prefab, line.Value.Stack);
+                Quote(line.Value.Price, line.Value.Stack, used, 1, out int one);
+                int units = Quote(line.Value.Price, line.Value.Stack, used, carried, out int all);
+                result.Add(new SellLine
+                {
+                    Prefab = prefab,
+                    SharedName = it.m_shared.m_name,
+                    Name = Localization.instance.Localize(it.m_shared.m_name),
+                    Carried = carried,
+                    OneCoins = one,
+                    AllUnits = all > 0 ? units : 0,
+                    AllCoins = all
+                });
+            }
+            return result;
+        }
+
+        /// <summary>Sells up to 'count' of an item you carry to a trader, at the falling price. Returns what to tell the seller.</summary>
+        public static bool Sell(Villager v, Player p, string prefab, int count, out string message)
+        {
+            message = "";
+            Inventory inv = p.GetInventory();
+            ItemDrop.ItemData item = inv.GetAllItems().FirstOrDefault(it => !it.m_equipped && ItemUtil.PrefabName(it) == prefab);
+            if (item == null) { message = "You don't have that any more"; return false; }
+            string itemName = Localization.instance.Localize(item.m_shared.m_name);
+            VillagerConfig.StockLine? line = BuyLine(item);
+            if (line == null || !Progression.Has(line.Value.GlobalKey)) { message = $"{v.VName} doesn't buy {itemName}"; return false; }
+
+            int carried = inv.GetAllItems().Where(it => !it.m_equipped && it.m_shared.m_name == item.m_shared.m_name).Sum(it => it.m_stack);
+            Dictionary<string, Entry> market = Load(p);
+            float used = UsedNow(market, prefab, line.Value.Stack);
+            int units = Quote(line.Value.Price, line.Value.Stack, used, Mathf.Min(count, carried), out int coins);
+            if (units <= 0 || coins <= 0) { message = $"{v.VName} has bought all the {itemName} they want for now"; return false; }
+
+            inv.RemoveItem(item.m_shared.m_name, units);
+            GiveCoins(p, coins);
+            market[prefab] = new Entry { Used = used + units, At = Now };
+            Save(p, market);
+            message = $"Sold {units} {itemName} to {v.VName} for {coins} coins";
+            return true;
+        }
+
         /// <summary>How many of 'count' units the trader takes, and what they pay in total.</summary>
         private static int Quote(int price, int demand, float used, int count, out int coins)
         {
@@ -128,18 +220,21 @@ namespace Villagers
             return Mathf.Max(0f, e.Used - recovered);
         }
 
-        private static void GiveCoins(Player p, int coins)
+        private static void GiveCoins(Player p, int coins) => Give(p, "Coins", coins);
+
+        /// <summary>Puts 'count' of an item into the player's inventory, in full stacks; what doesn't fit is dropped at their feet.</summary>
+        public static void Give(Player p, string prefabName, int count)
         {
-            GameObject prefab = ObjectDB.instance.GetItemPrefab("Coins");
+            GameObject prefab = ObjectDB.instance.GetItemPrefab(prefabName);
             ItemDrop drop = prefab ? prefab.GetComponent<ItemDrop>() : null;
             if (drop == null) return;
             Inventory inv = p.GetInventory();
-            while (coins > 0)
+            while (count > 0)
             {
                 ItemDrop.ItemData data = drop.m_itemData.Clone();
                 data.m_dropPrefab = prefab;
-                data.m_stack = Mathf.Min(coins, data.m_shared.m_maxStackSize);
-                coins -= data.m_stack;
+                data.m_stack = Mathf.Min(count, Mathf.Max(1, data.m_shared.m_maxStackSize));
+                count -= data.m_stack;
                 if (!inv.AddItem(data))
                     ItemDrop.DropItem(data, data.m_stack, p.transform.position + p.transform.forward + Vector3.up, Quaternion.identity);
             }

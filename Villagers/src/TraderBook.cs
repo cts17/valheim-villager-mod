@@ -61,6 +61,13 @@ namespace Villagers
         // Purchases made from this game that the trader's runner may not have written yet (a few seconds).
         private static readonly Dictionary<string, KeyValuePair<int, float>> s_pending = new Dictionary<string, KeyValuePair<int, float>>();
 
+        /// <summary>0.17.1: leaving a world (see WorldReset).</summary>
+        internal static void ResetWorld()
+        {
+            s_pending.Clear();
+        }
+
+
         private static int Pending(Villager v, string key)
         {
             string k = v.GetInstanceID() + "/" + key;

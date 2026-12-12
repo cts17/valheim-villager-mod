@@ -245,7 +245,7 @@ namespace Villagers
             int stored = ChestUtil.Deposit(chest, pack, it => !it.m_equipped && IsArmor(it));
 
             int food = pack.GetAllItems().Where(ItemUtil.IsFood).Sum(it => it.m_stack);
-            if (food > keep)
+            if (food > keep && ChestUtil.Claim(chest)) // 0.17.1: only into a chest this PC may change
             {
                 int extra = food - keep;
                 // The food it has least of goes first, so it keeps its best few kinds.
@@ -272,6 +272,14 @@ namespace Villagers
 
         private static Villager s_moving;
         private static float s_movingUntil;
+
+        /// <summary>0.17.1: leaving a world (see WorldReset).</summary>
+        internal static void ResetWorld()
+        {
+            s_moving = null;
+            s_movingUntil = 0f;
+        }
+
 
         public static Villager Moving => s_moving != null && Time.time < s_movingUntil ? s_moving : null;
         public static void ClearMoving() => s_moving = null;

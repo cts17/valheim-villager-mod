@@ -1,6 +1,6 @@
 # Feature plan
 
-## Version 3 (0.12.0): all 10 phases of the new design
+## Version 3 (0.17.0): all 10 phases of the new design, with the new look, a trade window, travel, roads and the rest of the combat list
 
 0.3.1: took the seven build fixes from the 0.2.1 build that compiled (repo cts17/valheim-villager-mod).
 
@@ -45,7 +45,7 @@
   raid alarm (game raid nearby or 4+ enemies, 30 s; workers hide, guards go to the trouble), guard patrol routes through up to 12 lights
   (L, E on lights, E on guard; curve, pause, loop or there and back, guards spread out, missing points skipped, fuel top-up, drawn with the hammer),
   day and night shifts (Shift+L).
-  Left for later: dodging, healing villagers run on other games, tank pulls on enemies run elsewhere, a menu for roles and formations.
+  Left for later (done: the menu in 0.11.0 as the wheel, the rest in 0.17.0): dodging, healing villagers run on other games, tank pulls on enemies run elsewhere, a menu for roles and formations.
 
 - 0.9.0 (phase 7): catch-up while away (banner notes the time every 10 s; on loading after 0.25 day or more, up to 3 days of set output per
   worker per day into the chests with room, inputs used for jobs that need them, fires refuelled by stokers, 2 meals a day eaten, strays brought
@@ -62,10 +62,27 @@
 
 - 0.12.0 (phase 10, the design's route memory): each settlement remembers routes walked well (12 m+, inside it, both ways round, up to 40),
   reuses them with no path search, checks them for a clear line first (doors excepted) and drops them when blocked or stuck on; trouble spots
-  (stuck 5+ times in a 4 m square) listed in the panel; kept on the banner; villager_routes. Left for later: routes between settlements,
+  (stuck 5+ times in a 4 m square) listed in the panel; kept on the banner; villager_routes. Left for later (done in 0.16.0): routes between settlements,
   steering around trouble spots.
 
-All 10 phases are written; none of 0.7.1 to 0.12.0 has been compiled yet. Next is Cody's build and test of everything at once.
+All 10 phases are written. 0.12.0 built and ran; the panel and wheel worked but looked rough.
+- 0.13.0 (the new look, Cody approved the plan): the settlement panel and companion wheel redrawn in Valheim's own style (game sprites,
+  tabs, colours, larger text, count tiles, scrolling lists with health and food bars, item icons, a round wheel that lights the pointed
+  slice). Behaviour unchanged. Not compiled yet; 0.12.0 is the copy to go back to.
+- 0.14.0 (Cody asked for a trade window like Haldor's, 2026-12-11): `UI/TradeWindow.cs` with Buy and Sell side by side in the 0.13.0 look;
+  using an item on the trader opens it with that item first under Sell. Nothing sold from an age not reached: `TraderItemAges` gives each item its boss,
+  checked with the TraderStock line's own boss and on the Storehouse surplus. Default stock ages fixed (seeds, bronze) and silver ore added at Bonemass.
+  Item of the week now from the newest age reached, at a quarter off (was: the next age, double price). `TraderWindow = false` keeps the old way.
+- 0.15.0 (Cody asked to start with portals, 2026-12-11): followers within 25 m come through portals and dungeon doors (your game notes them as the
+  teleport starts and asks whoever runs each one to move it when you arrive; the server moves unloaded ones). Portal item rules kept: a follower
+  carrying ore waits behind and you're told which item. Followers board your ship within 12 m and ride in its seats or on deck spots, pinned while
+  it sails, off again beside you on land; a villager told to wait aboard stays on the ship. `[19 - Travel]`. Left for later: fighting from a ship.
+- 0.16.0 (Cody asked for routes next, 2026-12-11): phase 10's two later items. Roads: a good walk from one settlement to another is kept as a
+  road (up to 64 corners, 20 per settlement), used both ways, joined within 25 m, with a path search for the last stretch. Steering: a fresh
+  path through a trouble spot gets a corner 4 to 6 m beside it when there's a clear way round. Left for later: walks to places outside settlements.
+- 0.17.0 (Cody asked for the combat later list, 2026-12-11): rolls (DodgeChance 0.3, 15 stamina, to an open side, swings that can be dodged miss
+  mid-roll; tanks never roll); healers help you and your villagers whichever game runs them (mead by name, no second mead until it wears off);
+  tanks pull enemies run on other games through a routed request to that game. The roles and formations menu was already the wheel (0.11.0).
 
 ## Next: two control screens (asked for on 2026-12-11) (built as phases 8 and 9)
 
@@ -151,7 +168,7 @@ Moved to later: beds at night, gear wearing down for villagers, the cauldron for
 - Villagers' gear wears down like a player's.
 - Cook uses the cauldron and fermenter too.
 
-- Following through portals, onto ships and into dungeons.
+- Following through portals, onto ships and into dungeons. (Done in 0.15.0.)
 - Better combat: blocking, picking weapons by enemy weakness, backing off when hurt.
 - Squad size tied to bosses beaten (as an option).
 - Respecting wards and private chests more carefully.

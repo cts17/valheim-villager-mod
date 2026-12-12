@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Jotunn.Managers;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -7,15 +8,31 @@ using UnityEngine.UI;
 namespace Villagers
 {
     /// <summary>
-    /// Phases 8 and 9: the small set of Unity UI pieces the settlement panel and the companion wheel are built from.
-    /// Only the wood panel, the font, the screen to draw on and the input block come from Jötunn; buttons and text are
-    /// plain Unity UI, so a change in the game's own button style can't break them.
+    /// Phases 8 and 9, restyled in 0.13.0: the pieces the settlement panel and the companion wheel are built from,
+    /// dressed in Valheim's own look. The wood panel, the font, the button, tab, field and bar sprites, the item icons
+    /// and the scrollbar style all come from the game through Jötunn. Every sprite is looked up by name and cached;
+    /// when one isn't found the piece falls back to a plain coloured box, so a renamed sprite costs looks, not a crash.
     /// </summary>
     internal static class UiKit
     {
+        // Valheim's own text colours.
+        public static readonly Color Orange = new Color(1f, 0.631f, 0.235f, 1f);
+        public static readonly Color Beige = new Color(0.95f, 0.90f, 0.78f, 1f);
+        public static readonly Color Dim = new Color(0.72f, 0.67f, 0.58f, 1f);
+        public static readonly Color Red = new Color(1f, 0.38f, 0.32f, 1f);
+        public static readonly Color Green = new Color(0.55f, 0.86f, 0.45f, 1f);
+        public static readonly Color Yellow = new Color(1f, 0.85f, 0.40f, 1f);
+        public static readonly Color Blue = new Color(0.45f, 0.70f, 1f, 1f);
+
+        // The same colours for rich text.
+        public const string HexOrange = "#ffa13c", HexDim = "#b8ab94", HexRed = "#ff6152", HexGreen = "#8cdb73", HexYellow = "#ffd966";
+
+        // Plain-box fallbacks, used only when a sprite can't be found.
         public static readonly Color ButtonColor = new Color(0.30f, 0.22f, 0.14f, 0.95f);
         public static readonly Color ButtonHot = new Color(0.62f, 0.42f, 0.16f, 0.98f);
-        public static readonly Color Orange = new Color(1f, 0.63f, 0.24f, 1f);
+
+        // Text sizes, kept the same across both screens.
+        public const int SizeTitle = 26, SizeHeading = 20, SizeBody = 17, SizeSmall = 15, SizeButton = 16;
 
         private static Font s_font;
 
@@ -41,25 +58,78 @@ namespace Villagers
             }
         }
 
+        // ---------- the game's sprites ----------
+
+        private static readonly Dictionary<string, Sprite> s_sprites = new Dictionary<string, Sprite>();
+
+        /// <summary>One of the game's UI sprites by name (button, button_tab_selected, text_field, bar_gradient...), or null.</summary>
+        public static Sprite GameSprite(string name)
+        {
+            if (string.IsNullOrEmpty(name)) return null;
+            if (s_sprites.TryGetValue(name, out Sprite s)) return s;
+            s = null;
+            try { s = GUIManager.Instance.GetSprite(name); }
+            catch (Exception e) { VLog.Once("ui-sprite-" + name, $"No game sprite \"{name}\": {e.Message}"); }
+            if (s == null) VLog.Once("ui-sprite-null-" + name, $"The game sprite \"{name}\" wasn't found; using a plain box instead");
+            s_sprites[name] = s;
+            return s;
+        }
+
+        private static readonly Dictionary<string, Sprite> s_icons = new Dictionary<string, Sprite>();
+
+        /// <summary>An item's own icon from the game, by prefab name (SwordIron, MeadHealthMinor...), or null.</summary>
+        public static Sprite ItemIcon(string prefab)
+        {
+            if (string.IsNullOrEmpty(prefab)) return null;
+            if (s_icons.TryGetValue(prefab, out Sprite s) && s != null) return s;
+            s = null;
+            try
+            {
+                GameObject go = ObjectDB.instance != null ? ObjectDB.instance.GetItemPrefab(prefab) : null;
+                ItemDrop drop = go != null ? go.GetComponent<ItemDrop>() : null;
+                if (drop != null) s = drop.m_itemData.GetIcon();
+            }
+            catch { s = null; }
+            if (s != null) s_icons[prefab] = s;
+            return s;
+        }
+
+        /// <summary>An item's name as the game shows it, by prefab name.</summary>
+        public static string ItemName(string prefab)
+        {
+            try
+            {
+                GameObject go = ObjectDB.instance != null ? ObjectDB.instance.GetItemPrefab(prefab) : null;
+                ItemDrop drop = go != null ? go.GetComponent<ItemDrop>() : null;
+                if (drop != null) return Localization.instance.Localize(drop.m_itemData.m_shared.m_name);
+            }
+            catch { }
+            return prefab;
+        }
+
+        // ---------- windows and boxes ----------
+
         /// <summary>A window in the middle of the screen: the game's wood panel, or a dark box if that isn't there.</summary>
         public static GameObject Window(string name, float w, float h)
         {
             Transform root = Root;
             if (root == null) return null;
+            return WoodPanel(root, name, 0f, 0f, w, h, true);
+        }
+
+        /// <summary>A wood panel with its centre at x, y from the parent's centre.</summary>
+        public static GameObject WoodPanel(Transform parent, string name, float x, float y, float w, float h, bool draggable)
+        {
             GameObject go = null;
             try
             {
-                go = GUIManager.Instance.CreateWoodpanel(root, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, w, h, true);
+                go = GUIManager.Instance.CreateWoodpanel(parent, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(x, y), w, h, draggable);
             }
             catch (Exception e) { VLog.Once("ui-wood", "No wood panel from Jötunn, using a plain box: " + e.Message); }
             if (go == null)
             {
-                go = Box(root, new Color(0.12f, 0.09f, 0.07f, 0.96f));
-                RectTransform rt = (RectTransform)go.transform;
-                rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0.5f);
-                rt.pivot = new Vector2(0.5f, 0.5f);
-                rt.anchoredPosition = Vector2.zero;
-                rt.sizeDelta = new Vector2(w, h);
+                go = Box(parent, new Color(0.12f, 0.09f, 0.07f, 0.96f));
+                PlaceCentered(go, x, y, w, h);
             }
             go.name = name;
             return go;
@@ -71,7 +141,49 @@ namespace Villagers
             go.transform.SetParent(parent, false);
             Image img = go.AddComponent<Image>();
             img.color = c;
+            img.raycastTarget = false;
             return go;
+        }
+
+        /// <summary>A box drawn with one of the game's sprites (sliced), tinted; a plain box when the sprite is missing.</summary>
+        public static Image SpriteBox(Transform parent, string sprite, Color tint, Color fallback)
+        {
+            GameObject go = Box(parent, fallback);
+            Image img = go.GetComponent<Image>();
+            Sprite s = GameSprite(sprite);
+            if (s != null)
+            {
+                img.sprite = s;
+                img.type = s.border.sqrMagnitude > 0f ? Image.Type.Sliced : Image.Type.Simple;
+                img.color = tint;
+            }
+            return img;
+        }
+
+        /// <summary>A darker inset, like the boxes inside the game's crafting and chest windows.</summary>
+        public static Image Inset(Transform parent, float x, float y, float w, float h, float alpha = 0.45f)
+        {
+            Image img = SpriteBox(parent, "text_field", new Color(0f, 0f, 0f, alpha + 0.15f), new Color(0f, 0f, 0f, alpha));
+            img.gameObject.name = "inset";
+            Place(img.gameObject, x, y, w, h);
+            return img;
+        }
+
+        /// <summary>The game's braided divider line, or a thin orange line.</summary>
+        public static void Divider(Transform parent, float x, float y, float w)
+        {
+            Sprite s = GameSprite("BraidLineHorisontalMedium");
+            GameObject go = Box(parent, new Color(Orange.r, Orange.g, Orange.b, 0.35f));
+            go.name = "divider";
+            if (s != null)
+            {
+                Image img = go.GetComponent<Image>();
+                img.sprite = s;
+                img.type = Image.Type.Simple;
+                img.color = Color.white;
+                Place(go, x, y - 5f, w, 12f);
+            }
+            else Place(go, x, y, w, 2f);
         }
 
         /// <summary>An empty child to hold a group of pieces, placed like everything else (top left, y down).</summary>
@@ -107,7 +219,22 @@ namespace Villagers
             return rt;
         }
 
-        public static Text Label(Transform parent, string s, float x, float y, float w, float h, int size = 15,
+        /// <summary>Makes a piece fill its parent, less a margin.</summary>
+        public static RectTransform Fill(GameObject go, float margin = 0f)
+        {
+            RectTransform rt = go.GetComponent<RectTransform>();
+            if (rt == null) rt = go.AddComponent<RectTransform>();
+            rt.anchorMin = Vector2.zero;
+            rt.anchorMax = Vector2.one;
+            rt.pivot = new Vector2(0.5f, 0.5f);
+            rt.offsetMin = new Vector2(margin, margin);
+            rt.offsetMax = new Vector2(-margin, -margin);
+            return rt;
+        }
+
+        // ---------- text ----------
+
+        public static Text Label(Transform parent, string s, float x, float y, float w, float h, int size = SizeBody,
             TextAnchor anchor = TextAnchor.UpperLeft)
         {
             var go = new GameObject("label", typeof(RectTransform));
@@ -116,22 +243,37 @@ namespace Villagers
             return Setup(go, s, size, anchor);
         }
 
+        /// <summary>An orange heading, as the game's windows use.</summary>
+        public static Text Heading(Transform parent, string s, float x, float y, float w, int size = SizeHeading)
+        {
+            Text t = Label(parent, s, x, y, w, size + 10f, size);
+            t.color = Orange;
+            return t;
+        }
+
         public static Text Setup(GameObject go, string s, int size, TextAnchor anchor)
         {
             Text t = go.AddComponent<Text>();
             t.font = Font;
             t.fontSize = size;
             t.alignment = anchor;
-            t.color = Color.white;
+            t.color = Beige;
             t.supportRichText = true;
+            t.lineSpacing = 1.05f;
             t.horizontalOverflow = HorizontalWrapMode.Wrap;
             t.verticalOverflow = VerticalWrapMode.Truncate;
             t.raycastTarget = false;
             t.text = s ?? "";
+            // A thin dark edge, as the game's own text has, so it reads on the wood.
+            Outline o = go.AddComponent<Outline>();
+            o.effectColor = new Color(0f, 0f, 0f, 0.85f);
+            o.effectDistance = new Vector2(1f, -1f);
             return t;
         }
 
-        public static Button Btn(Transform parent, string s, float x, float y, float w, float h, Action onClick, int size = 14)
+        // ---------- buttons ----------
+
+        public static Button Btn(Transform parent, string s, float x, float y, float w, float h, Action onClick, int size = SizeButton)
         {
             GameObject go = Box(parent, ButtonColor);
             go.name = "button";
@@ -139,15 +281,38 @@ namespace Villagers
             return MakeButton(go, s, size, onClick);
         }
 
+        /// <summary>Turns a box into a button in the game's style: the button sprite, with its highlight and pressed looks.</summary>
         public static Button MakeButton(GameObject go, string s, int size, Action onClick)
         {
+            Image img = go.GetComponent<Image>();
+            img.raycastTarget = true;
             Button b = go.AddComponent<Button>();
-            b.targetGraphic = go.GetComponent<Image>();
-            ColorBlock cb = b.colors;
-            cb.normalColor = Color.white;
-            cb.highlightedColor = new Color(1.35f, 1.25f, 1.1f, 1f);
-            cb.pressedColor = new Color(0.8f, 0.8f, 0.8f, 1f);
-            b.colors = cb;
+            b.targetGraphic = img;
+            Sprite normal = GameSprite("button");
+            if (normal != null)
+            {
+                img.sprite = normal;
+                img.type = Image.Type.Sliced;
+                img.color = Color.white;
+                b.transition = Selectable.Transition.SpriteSwap;
+                SpriteState st = b.spriteState;
+                st.highlightedSprite = GameSprite("button_highlight") ?? normal;
+                st.selectedSprite = normal;
+                st.pressedSprite = GameSprite("button_pressed") ?? normal;
+                st.disabledSprite = GameSprite("button_disabled") ?? normal;
+                b.spriteState = st;
+            }
+            else
+            {
+                ColorBlock cb = b.colors;
+                cb.normalColor = Color.white;
+                cb.highlightedColor = new Color(1.35f, 1.25f, 1.1f, 1f);
+                cb.pressedColor = new Color(0.8f, 0.8f, 0.8f, 1f);
+                b.colors = cb;
+            }
+            Navigation nav = b.navigation;
+            nav.mode = Navigation.Mode.None;    // so the arrow keys and gamepad don't wander over the panel
+            b.navigation = nav;
             if (onClick != null)
                 b.onClick.AddListener(() =>
                 {
@@ -156,14 +321,216 @@ namespace Villagers
                 });
             var tgo = new GameObject("text", typeof(RectTransform));
             tgo.transform.SetParent(go.transform, false);
-            RectTransform rt = (RectTransform)tgo.transform;
-            rt.anchorMin = Vector2.zero;
-            rt.anchorMax = Vector2.one;
-            rt.offsetMin = new Vector2(3f, 1f);
-            rt.offsetMax = new Vector2(-3f, -1f);
-            Setup(tgo, s, size, TextAnchor.MiddleCenter);
+            Fill(tgo, 4f);
+            Text t = Setup(tgo, s, size, TextAnchor.MiddleCenter);
+            t.color = ButtonTextColor;
+            t.resizeTextForBestFit = true;
+            t.resizeTextMinSize = Mathf.Max(10, size - 4);
+            t.resizeTextMaxSize = size;
             return b;
         }
+
+        public static readonly Color ButtonTextColor = new Color(1f, 0.93f, 0.80f, 1f);
+
+        /// <summary>The text on a button made here.</summary>
+        public static Text ButtonText(Button b) => b != null ? b.GetComponentInChildren<Text>() : null;
+
+        /// <summary>A tab in the game's style: the tab sprites, with the open tab drawn selected and its text orange.</summary>
+        public static Button Tab(Transform parent, string s, float x, float y, float w, float h, Action onClick)
+        {
+            Button b = Btn(parent, s, x, y, w, h, onClick, SizeButton + 1);
+            Sprite tab = GameSprite("button_tab");
+            if (tab != null)
+            {
+                Image img = b.GetComponent<Image>();
+                img.sprite = tab;
+                img.type = tab.border.sqrMagnitude > 0f ? Image.Type.Sliced : Image.Type.Simple;
+                SpriteState st = b.spriteState;
+                st.highlightedSprite = GameSprite("button_tab_hover") ?? tab;
+                st.selectedSprite = tab;
+                st.pressedSprite = GameSprite("button_tab_selected") ?? tab;
+                st.disabledSprite = tab;
+                b.spriteState = st;
+                b.transition = Selectable.Transition.SpriteSwap;
+            }
+            return b;
+        }
+
+        public static void SetTabSelected(Button b, bool on)
+        {
+            if (b == null) return;
+            Image img = b.GetComponent<Image>();
+            Sprite sel = GameSprite("button_tab_selected");
+            Sprite tab = GameSprite("button_tab");
+            if (sel != null && tab != null) img.sprite = on ? sel : tab;
+            else img.color = on ? ButtonHot : ButtonColor;
+            Text t = ButtonText(b);
+            if (t != null) t.color = on ? Orange : ButtonTextColor;
+        }
+
+        // ---------- icons and bars ----------
+
+        public static Image Icon(Transform parent, Sprite s, float x, float y, float size)
+        {
+            GameObject go = Box(parent, Color.white);
+            go.name = "icon";
+            Image img = go.GetComponent<Image>();
+            img.sprite = s;
+            img.preserveAspect = true;
+            Place(go, x, y, size, size);
+            go.SetActive(s != null);
+            return img;
+        }
+
+        /// <summary>A bar like the game's health and stamina bars: a dark trough and a coloured fill.</summary>
+        public class Bar
+        {
+            public GameObject Root;
+            private readonly RectTransform m_fill;
+            private readonly Image m_fillImage;
+
+            public Bar(Transform parent, float x, float y, float w, float h, Color c)
+            {
+                Root = Box(parent, new Color(0f, 0f, 0f, 0.6f));
+                Root.name = "bar";
+                Place(Root, x, y, w, h);
+                GameObject fill = Box(Root.transform, c);
+                fill.name = "fill";
+                m_fillImage = fill.GetComponent<Image>();
+                Sprite grad = GameSprite("bar_gradient");
+                if (grad != null) { m_fillImage.sprite = grad; m_fillImage.type = Image.Type.Simple; }
+                m_fill = (RectTransform)fill.transform;
+                m_fill.anchorMin = new Vector2(0f, 0f);
+                m_fill.anchorMax = new Vector2(1f, 1f);
+                m_fill.pivot = new Vector2(0f, 0.5f);
+                m_fill.offsetMin = new Vector2(1f, 1f);
+                m_fill.offsetMax = new Vector2(-1f, -1f);
+                Set(1f, c);
+            }
+
+            public void Set(float frac, Color c)
+            {
+                frac = Mathf.Clamp01(float.IsNaN(frac) ? 0f : frac);
+                m_fill.anchorMax = new Vector2(frac, 1f);
+                m_fill.offsetMax = new Vector2(frac > 0f ? -1f : 0f, -1f);
+                m_fillImage.color = c;
+            }
+
+            public void Show(bool on) { if (Root.activeSelf != on) Root.SetActive(on); }
+        }
+
+        /// <summary>The game's health red, brighter as it gets low.</summary>
+        public static Color HealthColor(float frac) => frac > 0.6f ? new Color(0.78f, 0.16f, 0.12f) : frac > 0.3f ? new Color(0.88f, 0.40f, 0.10f) : new Color(1f, 0.15f, 0.10f);
+
+        public static readonly Color StaminaColor = new Color(0.95f, 0.78f, 0.18f);
+        public static readonly Color EitrColor = new Color(0.55f, 0.35f, 0.95f);
+
+        // ---------- scrolling lists ----------
+
+        /// <summary>A scrolling area at x, y (top left, y down), w by h, with the game's scrollbar. Returns the content to fill.</summary>
+        public static RectTransform ScrollArea(Transform parent, float x, float y, float w, float h, out ScrollRect scroll)
+        {
+            var go = new GameObject("scroll", typeof(RectTransform));
+            go.transform.SetParent(parent, false);
+            Place(go, x, y, w, h);
+            scroll = go.AddComponent<ScrollRect>();
+            scroll.horizontal = false;
+            scroll.vertical = true;
+            scroll.movementType = ScrollRect.MovementType.Clamped;
+            scroll.scrollSensitivity = 35f;
+            scroll.inertia = false;
+
+            const float barW = 12f;
+            var vp = new GameObject("viewport", typeof(RectTransform));
+            vp.transform.SetParent(go.transform, false);
+            RectTransform vprt = (RectTransform)vp.transform;
+            vprt.anchorMin = Vector2.zero;
+            vprt.anchorMax = Vector2.one;
+            vprt.pivot = new Vector2(0f, 1f);
+            vprt.offsetMin = Vector2.zero;
+            vprt.offsetMax = new Vector2(-(barW + 6f), 0f);
+            vp.AddComponent<RectMask2D>();
+            Image catcher = vp.AddComponent<Image>();      // lets the mouse wheel scroll over gaps between rows
+            catcher.color = new Color(0f, 0f, 0f, 0f);
+            catcher.raycastTarget = true;
+
+            var content = new GameObject("content", typeof(RectTransform));
+            content.transform.SetParent(vp.transform, false);
+            RectTransform crt = (RectTransform)content.transform;
+            crt.anchorMin = new Vector2(0f, 1f);
+            crt.anchorMax = new Vector2(1f, 1f);
+            crt.pivot = new Vector2(0f, 1f);
+            crt.anchoredPosition = Vector2.zero;
+            crt.sizeDelta = new Vector2(0f, h);
+
+            GameObject sbGo = Box(go.transform, new Color(0f, 0f, 0f, 0.4f));
+            sbGo.name = "scrollbar";
+            RectTransform sbrt = (RectTransform)sbGo.transform;
+            sbrt.anchorMin = new Vector2(1f, 0f);
+            sbrt.anchorMax = new Vector2(1f, 1f);
+            sbrt.pivot = new Vector2(1f, 0.5f);
+            sbrt.sizeDelta = new Vector2(barW, 0f);
+            sbrt.anchoredPosition = Vector2.zero;
+            sbGo.GetComponent<Image>().raycastTarget = true;
+            Scrollbar sb = sbGo.AddComponent<Scrollbar>();
+            sb.direction = Scrollbar.Direction.BottomToTop;
+            var area = new GameObject("sliding area", typeof(RectTransform));
+            area.transform.SetParent(sbGo.transform, false);
+            Fill(area, 1f);
+            GameObject handle = Box(area.transform, new Color(Orange.r * 0.8f, Orange.g * 0.8f, Orange.b * 0.8f, 0.9f));
+            handle.name = "handle";
+            handle.GetComponent<Image>().raycastTarget = true;
+            Fill(handle);
+            sb.handleRect = (RectTransform)handle.transform;
+            sb.targetGraphic = handle.GetComponent<Image>();
+            Navigation nav = sb.navigation;
+            nav.mode = Navigation.Mode.None;
+            sb.navigation = nav;
+
+            scroll.viewport = vprt;
+            scroll.content = crt;
+            scroll.verticalScrollbar = sb;
+            scroll.verticalScrollbarVisibility = ScrollRect.ScrollbarVisibility.AutoHide;
+
+            try { GUIManager.Instance.ApplyScrollRectStyle(scroll); }
+            catch (Exception e) { VLog.Once("ui-scroll", "No game scrollbar style from Jötunn, using a plain one: " + e.Message); }
+            return crt;
+        }
+
+        public static void SetContentHeight(RectTransform content, float h)
+        {
+            if (content != null) content.sizeDelta = new Vector2(content.sizeDelta.x, Mathf.Max(1f, h));
+        }
+
+        /// <summary>A block of text that scrolls when it runs long. Set it with SetScrollText so the scroll length follows.</summary>
+        public static Text ScrollText(Transform parent, float x, float y, float w, float h, int size = SizeBody)
+        {
+            RectTransform content = ScrollArea(parent, x, y, w, h, out _);
+            var go = new GameObject("text", typeof(RectTransform));
+            go.transform.SetParent(content, false);
+            RectTransform rt = (RectTransform)go.transform;
+            rt.anchorMin = new Vector2(0f, 1f);
+            rt.anchorMax = new Vector2(1f, 1f);
+            rt.pivot = new Vector2(0f, 1f);
+            rt.anchoredPosition = new Vector2(4f, -2f);
+            rt.sizeDelta = new Vector2(-8f, h);
+            Text t = Setup(go, "", size, TextAnchor.UpperLeft);
+            t.verticalOverflow = VerticalWrapMode.Overflow;
+            return t;
+        }
+
+        public static void SetScrollText(Text t, string s)
+        {
+            if (t == null) return;
+            s = s ?? "";
+            if (t.text != s) t.text = s;
+            float hgt = t.preferredHeight + 8f;
+            RectTransform rt = t.rectTransform;
+            rt.sizeDelta = new Vector2(rt.sizeDelta.x, hgt);
+            SetContentHeight(rt.parent as RectTransform, hgt + 4f);
+        }
+
+        // ---------- input ----------
 
         /// <summary>Runs enter and exit when the mouse goes over and off a piece.</summary>
         public static void OnHover(GameObject go, Action enter, Action exit)
@@ -188,5 +555,42 @@ namespace Villagers
         }
 
         public static string Pct(float a, float b) => b > 0f ? $"{100f * a / b:0}%" : "-";
+
+        public static string Col(string hex, string s) => $"<color={hex}>{s}</color>";
+
+        // ---------- the wheel's ring ----------
+
+        private static readonly Dictionary<int, Sprite> s_rings = new Dictionary<int, Sprite>();
+
+        /// <summary>
+        /// A white ring made once here (the game has no ring sprite): outer edge at the sprite's edge, inner edge at
+        /// inner (0 to 1 of the radius; 0 makes a disc). Soft edges, so it reads cleanly at any size. Tint it with Image.color.
+        /// </summary>
+        public static Sprite Ring(float inner)
+        {
+            int key = Mathf.RoundToInt(inner * 1000f);
+            if (s_rings.TryGetValue(key, out Sprite s) && s != null) return s;
+            const int size = 512;
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            tex.wrapMode = TextureWrapMode.Clamp;
+            tex.filterMode = FilterMode.Bilinear;
+            var px = new Color32[size * size];
+            float r = size / 2f, rIn = inner * r, edge = 1.5f;
+            for (int y = 0; y < size; y++)
+                for (int x = 0; x < size; x++)
+                {
+                    float dx = x + 0.5f - r, dy = y + 0.5f - r;
+                    float d = Mathf.Sqrt(dx * dx + dy * dy);
+                    float a = Mathf.Clamp01((r - 1f - d) / edge);
+                    if (rIn > 0f) a *= Mathf.Clamp01((d - rIn) / edge);
+                    px[y * size + x] = new Color32(255, 255, 255, (byte)(a * 255f));
+                }
+            tex.SetPixels32(px);
+            tex.Apply(false, true);
+            s = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f);
+            s.name = "vlg_ring_" + key;
+            s_rings[key] = s;
+            return s;
+        }
     }
 }

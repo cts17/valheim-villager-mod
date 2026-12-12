@@ -27,6 +27,13 @@ namespace Villagers
         private float m_repairPlanAt;
         private static readonly Dictionary<ZDOID, float> s_lastGift = new Dictionary<ZDOID, float>();
 
+        /// <summary>0.17.1: leaving a world (see WorldReset).</summary>
+        internal static void ResetWorld()
+        {
+            s_lastGift.Clear();
+        }
+
+
         private bool IsOrder(ItemDrop.ItemData it) => !it.m_equipped && m_orders.Contains(ItemUtil.PrefabName(it));
 
         public override void Tick(float dt)

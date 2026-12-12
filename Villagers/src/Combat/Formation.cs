@@ -18,6 +18,13 @@ namespace Villagers
         private class OwnerState { public float MovedAt; public Vector3 Forward = Vector3.forward; public Shape Shape; public float ShapeAt; }
         private static readonly Dictionary<long, OwnerState> s_owners = new Dictionary<long, OwnerState>();
 
+        /// <summary>0.17.1: leaving a world (see WorldReset).</summary>
+        internal static void ResetWorld()
+        {
+            s_owners.Clear();
+        }
+
+
         private static MethodInfo s_isCleared;
         private static bool s_looked;
 

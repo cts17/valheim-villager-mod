@@ -14,7 +14,7 @@ namespace Villagers
     {
         public const string PluginGUID = "villagers.valheim";
         public const string PluginName = "Villagers";
-        public const string PluginVersion = "0.12.0";
+        public const string PluginVersion = "0.17.1";
 
         internal static Plugin Instance;
         internal static BepInEx.Logging.ManualLogSource Log;
@@ -37,6 +37,7 @@ namespace Villagers
             PieceWatch.Patch(_harmony);
             DamageWatch.Patch(_harmony);
             FocusFire.Patch(_harmony);   // phase 6
+            DodgeGuard.Patch(_harmony);  // 0.17.0: rolls avoid hits
             KnockOut.Patch(_harmony);    // phase 6
             Log.LogInfo($"{PluginName} {PluginVersion} loaded");
         }
@@ -71,9 +72,10 @@ namespace Villagers
             Player p = Player.m_localPlayer;
             if (p == null) return;
             Respawner.MigrateLegacy(p);
+            Travel.Tick(p); // 0.15.0: portals and dungeon doors
             Patrol.DrawTick();
             // Phase 8: the settlement panel key works while the panel is open (to close it).
-            if (!ChatOrConsole() && !CompanionWheel.IsOpen && VillagerConfig.PanelKey.Value.IsDown()) SettlementPanel.Toggle(p);
+            if (!ChatOrConsole() && !CompanionWheel.IsOpen && !TradeWindow.IsOpen && VillagerConfig.PanelKey.Value.IsDown()) SettlementPanel.Toggle(p);
             // Phase 9: the companion wheel (hold the key, let go over a slice).
             CompanionWheel.KeyTick(p, OtherWindowOpen());
             if (IsTyping()) return;
@@ -136,7 +138,7 @@ namespace Villagers
 
         private static bool OtherWindowOpen()
         {
-            return SettlementPanel.IsOpen || ChatOrConsole() || Menu.IsVisible() || InventoryGui.IsVisible()
+            return SettlementPanel.IsOpen || TradeWindow.IsOpen || ChatOrConsole() || Menu.IsVisible() || InventoryGui.IsVisible()
                 || Minimap.IsOpen() || StoreGui.IsVisible() || InPlacement();
         }
 
@@ -149,7 +151,7 @@ namespace Villagers
 
         private static bool IsTyping()
         {
-            return SettlementPanel.IsOpen || CompanionWheel.IsOpen
+            return SettlementPanel.IsOpen || CompanionWheel.IsOpen || TradeWindow.IsOpen
                 || global::Console.IsVisible()
                 || (Chat.instance != null && Chat.instance.HasFocus())
                 || TextInput.IsVisible()

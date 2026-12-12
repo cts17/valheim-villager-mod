@@ -17,6 +17,14 @@ namespace Villagers
         private static readonly Dictionary<Vector3Int, Settlement> s_all = new Dictionary<Vector3Int, Settlement>();
         private static float s_sweep;
 
+        /// <summary>0.17.1: leaving a world (see WorldReset).</summary>
+        internal static void ResetWorld()
+        {
+            s_all.Clear();
+            s_sweep = 0f;
+        }
+
+
         public readonly Vector3 Center;
         public readonly float Radius;
         public readonly List<Piece> Pieces = new List<Piece>();

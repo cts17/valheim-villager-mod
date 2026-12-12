@@ -287,7 +287,7 @@ namespace Villagers
         // in its saved data and its pack, so it can change hands at any time; it only has to pick its job target again.
 
         /// <summary>The server's last reason for who runs this villager, for villager_debug.</summary>
-        public string RunnerWhy => IsValid ? Zdo.GetString(Ownership.K_Why, "not decided yet") : "";
+        public string RunnerWhy => IsValid ? Ownership.WhyFor(Zdo.m_uid) : "";
         public string RunnerLabel => IsValid ? Net.RunnerLabel(Zdo.GetOwner()) : "nobody";
 
         private void TrackOwner()
@@ -820,7 +820,7 @@ namespace Villagers
             }
         }
 
-        private Player FindOwnerPlayer()
+        internal Player FindOwnerPlayer()
         {
             long id = OwnerId;
             foreach (Player p in Player.GetAllPlayers())
@@ -856,7 +856,7 @@ namespace Villagers
             if (n > 0) Net.Tell(playerId, $"{n} villager{(n == 1 ? "" : "s")} came to you");
         }
 
-        private static Vector3 SpotBehind(Vector3 pos, Vector3 forward)
+        internal static Vector3 SpotBehind(Vector3 pos, Vector3 forward)
         {
             Vector3 to = pos - forward * 2f + Random.insideUnitSphere * 1.5f;
             to.y = pos.y + 0.5f;
@@ -880,18 +880,32 @@ namespace Villagers
             {
                 if (z == null || ZNetScene.instance.FindInstance(z.m_uid) != null) continue;
                 if (z.GetLong(K_Owner, 0L) != playerId || z.GetInt(K_Mode, 0) != (int)Mode.Follow) continue;
-                Vector3 to = SpotBehind(pos, forward);
-                z.SetOwner(Net.MyUid);
-                z.SetPosition(to);
-                ZDO pack = ZDOMan.instance.GetZDO(ZdoLinks.Get(z, K_Pack));
-                if (pack != null)
-                {
-                    pack.SetOwner(Net.MyUid);
-                    pack.SetPosition(to + Vector3.up);
-                }
+                MoveZdo(z, SpotBehind(pos, forward));
                 n++;
             }
             return n;
+        }
+
+        private static void MoveZdo(ZDO z, Vector3 to)
+        {
+            z.SetOwner(Net.MyUid);
+            z.SetPosition(to);
+            ZDO pack = ZDOMan.instance.GetZDO(ZdoLinks.Get(z, K_Pack));
+            if (pack != null)
+            {
+                pack.SetOwner(Net.MyUid);
+                pack.SetPosition(to + Vector3.up);
+            }
+        }
+
+        /// <summary>0.15.0, server only: moves one follower that nobody has loaded here (it came through a portal with its leader).</summary>
+        internal static bool MoveUnloadedFollower(ZDOID id, long playerId, Vector3 pos, Vector3 forward)
+        {
+            if (ZNetScene.instance == null || ZDOMan.instance == null || ZNetScene.instance.FindInstance(id) != null) return false;
+            ZDO z = ZDOMan.instance.GetZDO(id);
+            if (z == null || z.GetLong(K_Owner, 0L) != playerId || z.GetInt(K_Mode, 0) != (int)Mode.Follow) return false;
+            MoveZdo(z, SpotBehind(pos, forward));
+            return true;
         }
 
         // ---------- hover text ----------

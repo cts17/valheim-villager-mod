@@ -271,6 +271,18 @@ namespace Villagers
         private static bool s_noShader;
         private static float s_drawCheck;
 
+        /// <summary>0.17.1: leaving a world (see WorldReset).</summary>
+        internal static void ResetWorld()
+        {
+            foreach (Drawn d in s_drawn.Values) if (d.Line != null) UnityEngine.Object.Destroy(d.Line.gameObject);
+            s_drawn.Clear();
+            s_parsed.Clear();
+            s_editing = null;
+            s_new.Clear();
+            s_drawCheck = 0f;
+        }
+
+
         public static void DrawTick()
         {
             if (s_noShader || Time.time < s_drawCheck) return;
@@ -488,7 +500,8 @@ namespace Villagers
             }
             if (zdo == null) return;
             ZNetView inst = ZNetScene.instance.FindInstance(zdo);
-            Fireplace f = inst != null ? inst.GetComponent<Fireplace>() : null;
+            GameObject go = inst != null ? inst.gameObject : null;
+            Fireplace f = go != null ? go.GetComponent<Fireplace>() : null;
             if (f == null || f.m_infiniteFuel || f.m_fuelItem == null || f.m_maxFuel <= 0f) return;
             ZNetView nv = f.GetComponent<ZNetView>();
             if (nv == null || !nv.IsValid()) return;

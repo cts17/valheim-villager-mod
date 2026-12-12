@@ -22,6 +22,13 @@ namespace Villagers
         // Pieces in use on this game: one villager to a bed or chair.
         private static readonly Dictionary<int, Villager> s_inUse = new Dictionary<int, Villager>();
 
+        /// <summary>0.17.1: leaving a world (see WorldReset).</summary>
+        internal static void ResetWorld()
+        {
+            s_inUse.Clear();
+        }
+
+
         private readonly Villager V;
         private Component m_on;
         private Transform m_point;
@@ -97,7 +104,22 @@ namespace Villagers
             return true;
         }
 
-        private bool Begin(Component on, Transform point, Vector3 lift, string anim, Vector3 detach)
+        /// <summary>
+        /// 0.15.0: sit or stand on a ship (call every tick while aboard). The ship's colliders stop pushing the villager,
+        /// and the pin follows the seat as the ship moves. An empty anim means standing on the deck.
+        /// </summary>
+        public bool HoldSeat(Component on, Transform point, string anim, Vector3 detach, Component ship)
+        {
+            if (on == null || point == null) return false;
+            if (m_on != on)
+            {
+                if (!Begin(on, point, Vector3.zero, anim ?? "", detach, ship)) return false;
+            }
+            m_heldAt = Time.time;
+            return true;
+        }
+
+        private bool Begin(Component on, Transform point, Vector3 lift, string anim, Vector3 detach, Component ignoreFrom = null)
         {
             if (!V.IsRunHere || Taken(on, V)) return false;
             Release(true);
@@ -112,14 +134,14 @@ namespace Villagers
 
             V.StopMoving();
             Character c = V.m_humanoid;
-            m_ignored = on.GetComponentsInChildren<Collider>();
+            m_ignored = (ignoreFrom != null ? ignoreFrom : on).GetComponentsInChildren<Collider>();
             if (c.m_collider != null)
                 foreach (Collider col in m_ignored)
                     if (col != null) Physics.IgnoreCollision(c.m_collider, col, true);
             if (c.m_body != null) c.m_body.useGravity = false;
             Pin();
-            if (c.m_zanim != null) c.m_zanim.SetBool(m_anim, true);
-            VLog.Job(V, "pose", (m_anim == AnimBed ? "lay down in " : "sat down on ") + on.name);
+            if (c.m_zanim != null && !string.IsNullOrEmpty(m_anim)) c.m_zanim.SetBool(m_anim, true);
+            VLog.Job(V, "pose", (m_anim == AnimBed ? "lay down in " : m_anim.Length == 0 ? "stood on " : "sat down on ") + on.name);
             return true;
         }
 
@@ -158,7 +180,7 @@ namespace Villagers
             Character c = V.m_humanoid;
             if (c != null)
             {
-                if (c.m_zanim != null && V.IsRunHere) c.m_zanim.SetBool(m_anim, false);
+                if (c.m_zanim != null && V.IsRunHere && !string.IsNullOrEmpty(m_anim)) c.m_zanim.SetBool(m_anim, false);
                 if (c.m_collider != null && m_ignored != null)
                     foreach (Collider col in m_ignored)
                         if (col != null) Physics.IgnoreCollision(c.m_collider, col, false);

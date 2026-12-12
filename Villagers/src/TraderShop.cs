@@ -10,35 +10,61 @@ namespace Villagers
     /// The window needs a Trader component, so each villager gets one on an inactive child object:
     /// inactive means the vanilla Trader code (greetings, animations) never runs on it.
     /// </summary>
+    /// <summary>One thing a villager trader has for sale.</summary>
+    internal class ShopLine
+    {
+        public ItemDrop Drop;
+        public string Prefab;
+        public int Stack;
+        public int Price;
+        public TraderShop.Source From;
+        public string Key;      // the sales-book key: the prefab, "week:" + prefab, or "store:" + prefab
+        public int Left = -1;   // how many more can be bought today (this week for the item of the week); -1 = no limit
+        public string Name => Drop != null ? Localization.instance.Localize(Drop.m_itemData.m_shared.m_name) : Prefab;
+    }
+
+    /// <summary>
+    /// What a working Trader villager sells, and the purchase itself. 0.14.0: the mod's own trade window
+    /// (TradeWindow) shows it; the game's shop window is kept as a fallback, which needs a Trader component,
+    /// so each villager gets one on an inactive child object (inactive: the vanilla Trader code never runs on it).
+    /// </summary>
     internal static class TraderShop
     {
         private const string ChildName = "VillagerStall";
 
         /// <summary>Where a line in the shop comes from.</summary>
-        private enum Source { Stock, Weekly, Storehouse }
+        public enum Source { Stock, Weekly, Storehouse }
 
-        private class Sale
+        private static readonly Dictionary<Trader.TradeItem, ShopLine> s_sales = new Dictionary<Trader.TradeItem, ShopLine>();
+
+        /// <summary>0.17.1: leaving a world (see WorldReset).</summary>
+        internal static void ResetWorld()
         {
-            public Source From;
-            public string Key;     // the sales-book key: the prefab, "week:" + prefab, or "store:" + prefab
-            public string Prefab;
+            s_sales.Clear();
         }
 
-        private static readonly Dictionary<Trader.TradeItem, Sale> s_sales = new Dictionary<Trader.TradeItem, Sale>();
 
+        /// <summary>Talking to a working trader: the trade window, else the game's shop window.</summary>
         public static void Open(Villager v, Player p)
+        {
+            if (VillagerConfig.TraderWindow.Value && TradeWindow.Open(v, p, null)) return;
+            OpenStoreGui(v, p);
+        }
+
+        /// <summary>The game's own shop window (buying only; selling is by using an item on the trader).</summary>
+        public static void OpenStoreGui(Villager v, Player p)
         {
             if (StoreGui.instance == null) return;
             Trader trader = GetOrCreate(v);
             trader.m_name = v.VName;
-            trader.m_items = BuildStock(v, p);
+            trader.m_items = BuildStock(v, p, out string weekly);
             if (trader.m_items.Count == 0)
             {
                 p.Message(MessageHud.MessageType.Center, $"{v.VName} has nothing to sell today");
                 return;
             }
             StoreGui.instance.Show(trader);
-            if (s_weeklyName.Length > 0) p.Message(MessageHud.MessageType.TopLeft, $"{v.VName}'s item of the week: {s_weeklyName}");
+            if (weekly.Length > 0) p.Message(MessageHud.MessageType.TopLeft, $"{v.VName}'s item of the week: {weekly}");
         }
 
         private static Trader GetOrCreate(Villager v)
@@ -52,59 +78,74 @@ namespace Villagers
             return go.AddComponent<Trader>();
         }
 
-        private static ItemDrop Drop(string prefab)
+        public static ItemDrop Drop(string prefab)
         {
             GameObject go = ObjectDB.instance ? ObjectDB.instance.GetItemPrefab(prefab) : null;
             return go ? go.GetComponent<ItemDrop>() : null;
         }
 
-        private static string s_weeklyName = "";
-
-        // Boss keys in the order the game's biomes open up.
-        private static readonly string[] s_keyOrder =
-            { "", "defeated_eikthyr", "defeated_gdking", "defeated_bonemass", "defeated_dragon", "defeated_goblinking", "defeated_queen", "defeated_fader" };
-
-        /// <summary>
-        /// Phase 5 stock:
-        /// - TraderStock lines whose boss is beaten, leaving out anything the settlement holds or its workers make;
-        /// - each line can be bought TraderDailyStock times a day, refilled every morning;
-        /// - prices rise 10% a purchase (up to +50%) and ease back a step a day;
-        /// - one item of the week from the next biome (the first boss not yet beaten), at double price, changing every 7 days;
-        /// - for other players, the Storehouse's surplus (above the stock targets), paid into the treasury chest.
-        /// </summary>
-        private static List<Trader.TradeItem> BuildStock(Villager v, Player p)
+        private static List<Trader.TradeItem> BuildStock(Villager v, Player p, out string weeklyName)
         {
             var items = new List<Trader.TradeItem>();
             s_sales.Clear();
-            s_weeklyName = "";
+            foreach (ShopLine l in Lines(v, p, out weeklyName))
+            {
+                var ti = new Trader.TradeItem
+                {
+                    m_prefab = l.Drop,
+                    m_stack = l.Stack,
+                    m_price = l.Price,
+                    m_requiredGlobalKey = "" // already checked, for world and per-player keys alike
+                };
+                items.Add(ti);
+                s_sales[ti] = l;
+            }
+            return items;
+        }
+
+        /// <summary>
+        /// What the trader has for sale right now:
+        /// - TraderStock lines whose age you've reached (the line's boss and the item's TraderItemAges boss both beaten),
+        ///   leaving out anything the settlement holds or its workers make;
+        /// - each line can be bought TraderDailyStock times a day, refilled every morning;
+        /// - prices rise 10% a purchase (up to +50%) and ease back a step a day;
+        /// - 0.14.0: one item of the week from the newest age you've reached, at TraderWeeklyPrice, changing every 7 days;
+        /// - for other players, the Storehouse's surplus (above the stock targets) from ages they've reached, paid into the treasury chest.
+        /// </summary>
+        public static List<ShopLine> Lines(Villager v, Player p, out string weeklyName)
+        {
+            var items = new List<ShopLine>();
+            weeklyName = "";
             Settlement s = Settlement.For(v.Center, v.Radius);
             Dictionary<string, int> held = s.Stock();
             HashSet<string> made = Produced(s);
             int daily = VillagerConfig.TraderDailyStock.Value;
             List<VillagerConfig.StockLine> lines = VillagerConfig.ParseStock();
 
-            void Add(ItemDrop drop, int stack, float price, Source from, string key)
+            void Add(ItemDrop drop, int stack, float price, Source from, string key, int left)
             {
-                var ti = new Trader.TradeItem
+                items.Add(new ShopLine
                 {
-                    m_prefab = drop,
-                    m_stack = Mathf.Max(1, stack),
-                    m_price = Mathf.Max(1, Mathf.RoundToInt(price)),
-                    m_requiredGlobalKey = "" // already checked, for world and per-player keys alike
-                };
-                items.Add(ti);
-                s_sales[ti] = new Sale { From = from, Key = key, Prefab = drop.gameObject.name };
+                    Drop = drop,
+                    Prefab = drop.gameObject.name,
+                    Stack = Mathf.Max(1, stack),
+                    Price = Mathf.Max(1, Mathf.RoundToInt(price)),
+                    From = from,
+                    Key = key,
+                    Left = left
+                });
             }
 
             foreach (VillagerConfig.StockLine line in lines)
             {
-                if (!Progression.Has(line.GlobalKey)) continue; // not unlocked yet
+                if (!ItemAge.Reached(line.Prefab, line.GlobalKey)) continue; // not unlocked yet
                 ItemDrop drop = Drop(line.Prefab);
                 if (drop == null) { VLog.Once("stock-" + line.Prefab, $"TraderStock: no item called {line.Prefab}"); continue; }
                 string prefab = drop.gameObject.name;
                 if (VillagerConfig.TraderSkipsOwnGoods.Value && ((held.TryGetValue(prefab, out int n) && n > 0) || made.Contains(prefab))) continue;
-                if (daily > 0 && TraderBook.Sold(v, prefab) >= daily) continue; // sold out until tomorrow morning
-                Add(drop, line.Stack, line.Price * TraderBook.Markup(v, prefab), Source.Stock, prefab);
+                int left = daily > 0 ? daily - TraderBook.Sold(v, prefab) : -1;
+                if (daily > 0 && left <= 0) continue; // sold out until tomorrow morning
+                Add(drop, line.Stack, line.Price * TraderBook.Markup(v, prefab), Source.Stock, prefab, left);
             }
 
             VillagerConfig.StockLine? weekly = WeeklyItem(lines);
@@ -112,10 +153,12 @@ namespace Villagers
             {
                 ItemDrop drop = Drop(weekly.Value.Prefab);
                 string key = "week:" + (drop ? drop.gameObject.name : "");
-                if (drop != null && TraderBook.Sold(v, key) < VillagerConfig.TraderWeeklyStock.Value)
+                int left = drop != null ? VillagerConfig.TraderWeeklyStock.Value - TraderBook.Sold(v, key) : 0;
+                if (drop != null && left > 0)
                 {
-                    Add(drop, weekly.Value.Stack, weekly.Value.Price * 2f * TraderBook.Markup(v, drop.gameObject.name), Source.Weekly, key);
-                    s_weeklyName = Localization.instance.Localize(drop.m_itemData.m_shared.m_name);
+                    float share = Mathf.Clamp(VillagerConfig.TraderWeeklyPrice.Value, 0.05f, 10f);
+                    Add(drop, weekly.Value.Stack, weekly.Value.Price * share * TraderBook.Markup(v, drop.gameObject.name), Source.Weekly, key, left);
+                    weeklyName = Localization.instance.Localize(drop.m_itemData.m_shared.m_name);
                 }
             }
 
@@ -123,7 +166,7 @@ namespace Villagers
             return items;
         }
 
-        private delegate void Adder(ItemDrop drop, int stack, float price, Source from, string key);
+        private delegate void Adder(ItemDrop drop, int stack, float price, Source from, string key, int left);
 
         private static void AddStorehouse(Villager v, Settlement s, Dictionary<string, int> held, Adder add)
         {
@@ -138,16 +181,18 @@ namespace Villagers
                 }
             foreach (var kv in inStore)
             {
+                if (!ItemAge.Reached(kv.Key, "")) continue; // the buyer hasn't reached that age yet
                 targets.TryGetValue(kv.Key, out int keep);
                 held.TryGetValue(kv.Key, out int all);
                 int surplus = Mathf.Min(kv.Value, all - keep);
                 string key = "store:" + kv.Key;
-                if (surplus - TraderBook.Sold(v, key) <= 0) continue;
+                int left = surplus - TraderBook.Sold(v, key);
+                if (left <= 0) continue;
                 float price = SellPrice(kv.Key);
                 if (price <= 0f) continue;
                 ItemDrop drop = Drop(kv.Key);
                 if (drop == null) continue;
-                add(drop, 1, price * VillagerConfig.StorehouseMarkup.Value * TraderBook.Markup(v, kv.Key), Source.Storehouse, key);
+                add(drop, 1, price * VillagerConfig.StorehouseMarkup.Value * TraderBook.Markup(v, kv.Key), Source.Storehouse, key, left);
             }
         }
 
@@ -174,45 +219,96 @@ namespace Villagers
             return set;
         }
 
-        /// <summary>The item of the week: from the stock lines of the first boss not yet beaten, a different one each week.</summary>
+        /// <summary>
+        /// 0.14.0: the item of the week comes from the newest age you've reached: the stock lines of the last boss you've
+        /// beaten (or the lines with no boss, before Eikthyr). Up to 0.13.0 it came from the next, locked age.
+        /// </summary>
         private static VillagerConfig.StockLine? WeeklyItem(List<VillagerConfig.StockLine> lines)
         {
             if (!VillagerConfig.TraderItemOfTheWeek.Value) return null;
-            string next = s_keyOrder.FirstOrDefault(k => !Progression.Has(k));
-            if (next == null) return null;
-            List<VillagerConfig.StockLine> pool = lines.Where(l => l.GlobalKey == next).OrderByDescending(l => l.Price).ToList();
+            List<VillagerConfig.StockLine> open = lines.Where(l => ItemAge.Reached(l.Prefab, l.GlobalKey)).ToList();
+            List<VillagerConfig.StockLine> pool = null;
+            for (int i = ItemAge.Order.Length - 1; i >= 0 && (pool == null || pool.Count == 0); i--)
+            {
+                string key = ItemAge.Order[i];
+                if (!Progression.Has(key)) continue;
+                pool = open.Where(l => ItemAge.Later(l.GlobalKey, ItemAge.KeyOf(l.Prefab)) == key).OrderByDescending(l => l.Price).ToList();
+            }
+            if (pool == null || pool.Count == 0) pool = open.OrderByDescending(l => l.Price).ToList();
             if (pool.Count == 0) return null;
             int seed = ZNet.instance != null ? (int)(ZNet.instance.GetWorldUID() & 0x7fff) : 0;
             return pool[(TraderBook.Week + seed) % pool.Count];
         }
 
-        /// <summary>After a purchase from a villager: book it, pay the right place, and refresh the list.</summary>
-        public static void Bought(Villager v, Trader trader, Trader.TradeItem item, Player buyer)
+        /// <summary>
+        /// A purchase in the trade window: checks coins and room, takes Storehouse goods out of their chest,
+        /// takes the coins, gives the item and books the sale. Returns what to tell the buyer.
+        /// </summary>
+        public static bool Buy(Villager v, Player p, ShopLine line, out string message)
         {
-            if (!s_sales.TryGetValue(item, out Sale sale)) sale = new Sale { From = Source.Stock, Key = item.m_prefab.gameObject.name, Prefab = item.m_prefab.gameObject.name };
-            TraderBook.Bought(v, sale.Key, sale.Prefab);
+            message = "";
+            Inventory inv = p.GetInventory();
+            ItemDrop coin = Drop("Coins");
+            if (coin == null || line == null || line.Drop == null) { message = "That can't be bought right now"; return false; }
+            string coinName = coin.m_itemData.m_shared.m_name;
+            if (inv.CountItems(coinName) < line.Price) { message = $"You need {line.Price} coins for that"; return false; }
+            if (!inv.CanAddItem(line.Drop.gameObject, line.Stack)) { message = "Your inventory is full"; return false; }
 
-            if (sale.From == Source.Storehouse)
+            if (line.From == Source.Storehouse)
             {
                 Settlement s = Settlement.For(v.Center, v.Radius);
-                if (!ChestUtil.TakeOne(s.ChestsIn(RoleSign.Role.Storehouse), sale.Prefab))
-                    Plugin.Log.LogWarning($"[Villagers] sold {sale.Prefab} from the Storehouse but couldn't take it out of a chest (in use?)");
+                if (!ChestUtil.TakeOne(s.ChestsIn(RoleSign.Role.Storehouse), line.Prefab))
+                {
+                    message = $"{v.VName} couldn't get that out of the Storehouse (is a chest open?)";
+                    return false;
+                }
+            }
+
+            inv.RemoveItem(coinName, line.Price);
+            TraderMarket.Give(p, line.Prefab, line.Stack);
+            Booked(v, line, line.Price, p);
+            message = $"Bought {line.Stack} {line.Name} for {line.Price} coins";
+            return true;
+        }
+
+        /// <summary>After a purchase in the game's shop window: book it, pay the right place, and refresh the list.</summary>
+        public static void Bought(Villager v, Trader trader, Trader.TradeItem item, Player buyer)
+        {
+            if (!s_sales.TryGetValue(item, out ShopLine line))
+                line = new ShopLine { From = Source.Stock, Key = item.m_prefab.gameObject.name, Prefab = item.m_prefab.gameObject.name, Drop = item.m_prefab };
+            if (line.From == Source.Storehouse)
+            {
+                Settlement s = Settlement.For(v.Center, v.Radius);
+                if (!ChestUtil.TakeOne(s.ChestsIn(RoleSign.Role.Storehouse), line.Prefab))
+                    Plugin.Log.LogWarning($"[Villagers] sold {line.Prefab} from the Storehouse but couldn't take it out of a chest (in use?)");
+            }
+            Booked(v, line, item.m_price, buyer);
+            trader.m_items = BuildStock(v, buyer, out _);
+        }
+
+        /// <summary>Books a sale and pays the treasury (Storehouse goods) or the owner (another player's purchase).</summary>
+        private static void Booked(Villager v, ShopLine line, int price, Player buyer)
+        {
+            TraderBook.Bought(v, line.Key, line.Prefab);
+
+            if (line.From == Source.Storehouse)
+            {
+                Settlement s = Settlement.For(v.Center, v.Radius);
                 Container treasury = Treasury(s);
-                if (treasury == null || !ChestUtil.AddTo(treasury, "Coins", item.m_price))
-                    v.SendTradeIncome(item.m_price); // no treasury chest: the trader carries the coins as before
+                if (treasury == null || !ChestUtil.AddTo(treasury, "Coins", price))
+                    v.SendTradeIncome(price); // no treasury chest: the trader carries the coins as before
             }
             else if (VillagerConfig.TraderPaysOwner.Value && !v.IsMine(buyer))
             {
-                v.SendTradeIncome(item.m_price);
+                v.SendTradeIncome(price);
             }
 
             int daily = VillagerConfig.TraderDailyStock.Value;
-            if (sale.From == Source.Stock && daily > 0)
+            if (line.From == Source.Stock && daily > 0)
             {
-                int left = daily - TraderBook.Sold(v, sale.Key);
+                int left = daily - TraderBook.Sold(v, line.Key);
                 buyer?.Message(MessageHud.MessageType.TopLeft, left > 0 ? $"{v.VName}: {left} more of those today" : $"{v.VName}: that's the last of those until tomorrow");
             }
-            trader.m_items = BuildStock(v, buyer);
         }
 
         /// <summary>The treasury: a chest in the Market, else a Storehouse chest that already holds coins, else any Storehouse chest.</summary>
@@ -229,6 +325,44 @@ namespace Villagers
         {
             if (t == null || t.gameObject.name != ChildName || t.transform.parent == null) return null;
             return t.transform.parent.GetComponent<Villager>();
+        }
+    }
+
+    /// <summary>
+    /// 0.14.0: which age each item belongs to (TraderItemAges), so a trader never sells something from an age you
+    /// haven't reached, whatever its TraderStock line says. An item's age opens when its boss is beaten.
+    /// </summary>
+    internal static class ItemAge
+    {
+        /// <summary>Boss keys in the order the game's ages open up.</summary>
+        public static readonly string[] Order =
+            { "", "defeated_eikthyr", "defeated_gdking", "defeated_bonemass", "defeated_dragon", "defeated_goblinking", "defeated_queen", "defeated_fader" };
+
+        private static string s_parsedFrom;
+        private static Dictionary<string, string> s_ages = new Dictionary<string, string>();
+
+        /// <summary>The boss key an item's age opens with, or "" when it isn't listed.</summary>
+        public static string KeyOf(string prefab)
+        {
+            string cfg = VillagerConfig.TraderItemAges.Value ?? "";
+            if (s_parsedFrom != cfg) { s_ages = VillagerConfig.ParseAges(); s_parsedFrom = cfg; }
+            return prefab != null && s_ages.TryGetValue(prefab.ToLowerInvariant(), out string k) ? k : "";
+        }
+
+        /// <summary>The later of two boss keys. A key that isn't a boss key (a custom game key) wins, since it can't be placed.</summary>
+        public static string Later(string a, string b)
+        {
+            a = a ?? ""; b = b ?? "";
+            int ia = System.Array.IndexOf(Order, a), ib = System.Array.IndexOf(Order, b);
+            if (ia < 0) return a;
+            if (ib < 0) return b;
+            return ia >= ib ? a : b;
+        }
+
+        /// <summary>True when both the line's own boss and the item's age boss are beaten.</summary>
+        public static bool Reached(string prefab, string lineKey)
+        {
+            return Progression.Has(lineKey) && Progression.Has(KeyOf(prefab));
         }
     }
 
@@ -279,7 +413,7 @@ namespace Villagers
             // Selling to a villager goes through TraderMarket (use an item on them), with falling prices.
             Villager v = TraderShop.VillagerOf(__instance.m_trader);
             if (v == null) return true;
-            Player.m_localPlayer?.Message(MessageHud.MessageType.Center, $"To sell, close this and use the item on {v.VName}");
+            Player.m_localPlayer?.Message(MessageHud.MessageType.Center, $"To sell, close this and use the item on {v.VName}, or turn TraderWindow on");
             return false;
         }
     }

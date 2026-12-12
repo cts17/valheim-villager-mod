@@ -26,6 +26,7 @@ namespace Villagers
             public List<Vector3> Pts = new List<Vector3>();
             public int Uses;
             public float LastUsed;
+            public bool Road;   // 0.16.0: from this settlement to another one
         }
 
         internal class Book
@@ -41,16 +42,28 @@ namespace Villagers
         {
             public Book Book;
             public Route Route;
+            public bool Road;   // 0.16.0: the trip searches the last stretch itself
         }
 
         private const string K_Routes = "vlg_routes";
         private const float Cell = 4f;
         private const int MaxPoints = 32;
+        private const int MaxRoadPoints = 64;   // 0.16.0
+        private const float RoadJoin = 25f;     // 0.16.0: how far from a road's corner a villager may start and still use it
 
         private static readonly Dictionary<int, Book> s_books = new Dictionary<int, Book>();
 
+        /// <summary>0.17.1: leaving a world (see WorldReset).</summary>
+        internal static void ResetWorld()
+        {
+            s_books.Clear();
+        }
+
+
         /// <summary>For villager_debug: trips that used a remembered route, routes saved, routes dropped.</summary>
         public static int Hits, Saved, Dropped;
+        /// <summary>0.16.0: trips that used a road between settlements, detours round trouble spots.</summary>
+        public static int RoadHits, Detours;
 
         private static bool On => VillagerConfig.RouteMemory.Value;
 
@@ -94,7 +107,8 @@ namespace Villagers
             into.Clear();
             if (!On) return null;
             SettlementBanner b = SettlementBanner.FindCovering(from);
-            if (b == null || Flat(goal - b.transform.position) > SettlementBanner.Radius) return null;
+            if (b == null) return null;
+            if (Flat(goal - b.transform.position) > SettlementBanner.Radius) return TryRoad(b, from, goal, into);
             Book book = BookOf(b);
             if (book == null || book.Routes.Count == 0) return null;
 
@@ -103,6 +117,7 @@ namespace Villagers
             float bestLen = float.MaxValue;
             foreach (Route r in book.Routes)
             {
+                if (r.Road) continue;
                 for (int dir = 0; dir < 2; dir++)
                 {
                     Vector3 end = dir == 0 ? r.To : r.From;
@@ -147,6 +162,73 @@ namespace Villagers
             return new Handle { Book = book, Route = best };
         }
 
+        /// <summary>
+        /// 0.16.0: a road from this settlement to the goal's settlement (kept in either settlement's book, used either way
+        /// round). The villager may join it up to 25 m from where they stand, with a clear line to the joining corner.
+        /// The road ends somewhere in the goal's settlement; the mover searches the last stretch from there.
+        /// </summary>
+        private static Handle TryRoad(SettlementBanner b, Vector3 from, Vector3 goal, List<Vector3> into)
+        {
+            if (!VillagerConfig.Roads.Value) return null;
+            SettlementBanner gb = SettlementBanner.FindCovering(goal);
+            if (gb == null || gb == b) return null;
+            Vector3 there = gb.transform.position;
+
+            Route best = null;
+            Book bestBook = null;
+            List<Vector3> bestPts = null;
+            float bestLen = float.MaxValue;
+            foreach (Book book in new[] { BookOf(b), BookOf(gb) })
+            {
+                if (book == null) continue;
+                foreach (Route r in book.Routes)
+                {
+                    if (!r.Road) continue;
+                    for (int dir = 0; dir < 2; dir++)
+                    {
+                        List<Vector3> pts = dir == 0 ? r.Pts : Reversed(r.Pts);
+                        Vector3 end = pts[pts.Count - 1];
+                        if (Flat(end - there) > SettlementBanner.Radius) continue; // must end in the goal's settlement
+                        int join = -1;
+                        float jd = RoadJoin;
+                        int last = Mathf.Max(1, (pts.Count * 3) / 4);
+                        for (int i = 0; i < last; i++)
+                        {
+                            float d = Flat(pts[i] - from);
+                            if (d < jd) { jd = d; join = i; }
+                        }
+                        if (join < 0) continue;
+                        float len = jd + Length(pts, join) + Flat(end - goal);
+                        if (len >= bestLen) continue;
+                        if (!ClearPast(from, pts[join])) continue;
+                        best = r;
+                        bestBook = book;
+                        bestLen = len;
+                        bestPts = pts.GetRange(join, pts.Count - join);
+                    }
+                }
+            }
+            if (best == null) return null;
+
+            for (int i = 0; i + 1 < bestPts.Count; i++)
+            {
+                if (ClearPast(bestPts[i], bestPts[i + 1])) continue;
+                bestBook.Routes.Remove(best);
+                bestBook.Dirty = true;
+                Dropped++;
+                VLog.Once("roads-blocked-" + Time.frameCount, "Villagers: a remembered road between settlements is blocked now; forgetting it");
+                return null;
+            }
+
+            into.AddRange(bestPts);
+            if (Flat(into[into.Count - 1] - goal) <= 3f) into.Add(goal);
+            best.Uses++;
+            best.LastUsed = Time.time;
+            Hits++;
+            RoadHits++;
+            return new Handle { Book = bestBook, Route = best, Road = true };
+        }
+
         /// <summary>A villager got stuck on a remembered route: drop it.</summary>
         public static void Failed(Handle h)
         {
@@ -162,16 +244,25 @@ namespace Villagers
             if (!On || trail == null || trail.Count < 2) return;
             if (Length(trail, 0) < VillagerConfig.MinRouteLength.Value) return;
             SettlementBanner b = SettlementBanner.FindCovering(from);
-            if (b == null || Flat(goal - b.transform.position) > SettlementBanner.Radius) return;
+            if (b == null) return;
+            // 0.16.0: a trip that ends in another settlement is kept as a road.
+            bool road = Flat(goal - b.transform.position) > SettlementBanner.Radius;
+            if (road)
+            {
+                if (!VillagerConfig.Roads.Value) return;
+                SettlementBanner gb = SettlementBanner.FindCovering(goal);
+                if (gb == null || gb == b) return;
+            }
             Book book = BookOf(b);
             if (book == null) return;
 
             List<Vector3> pts = Simplify(trail);
-            if (pts.Count > MaxPoints) return;
+            if (pts.Count > (road ? MaxRoadPoints : MaxPoints)) return;
 
             // Already known (either way round)? Keep the shorter.
             foreach (Route r in book.Routes)
             {
+                if (r.Road != road) continue;
                 bool same = (Flat(r.From - from) < 3f && Flat(r.To - goal) < 3f) || (Flat(r.From - goal) < 3f && Flat(r.To - from) < 3f);
                 if (!same) continue;
                 if (Length(pts, 0) < Length(r.Pts, 0) - 2f)
@@ -183,12 +274,12 @@ namespace Villagers
                 return;
             }
 
-            book.Routes.Add(new Route { From = from, To = goal, Pts = pts, LastUsed = Time.time });
-            int max = Mathf.Max(1, VillagerConfig.MaxRoutes.Value);
-            while (book.Routes.Count > max)
+            book.Routes.Add(new Route { From = from, To = goal, Pts = pts, LastUsed = Time.time, Road = road });
+            int max = road ? Mathf.Max(1, VillagerConfig.MaxRoads.Value) : Mathf.Max(1, VillagerConfig.MaxRoutes.Value);
+            while (book.Routes.Count(r => r.Road == road) > max)
             {
                 // Make room: the least used, then the longest unused.
-                Route worst = book.Routes.OrderBy(r => r.Uses).ThenBy(r => r.LastUsed).First();
+                Route worst = book.Routes.Where(r => r.Road == road).OrderBy(r => r.Uses).ThenBy(r => r.LastUsed).First();
                 book.Routes.Remove(worst);
             }
             book.Dirty = true;
@@ -226,7 +317,8 @@ namespace Villagers
             Book book = BookOf(b);
             if (book == null) return "none";
             int spots = book.Trouble.Count(kv => kv.Value >= VillagerConfig.TroubleCount.Value);
-            return $"{book.Routes.Count} routes remembered (used {book.Routes.Sum(r => r.Uses)} times), {spots} trouble spot{(spots == 1 ? "" : "s")}";
+            int roads = book.Routes.Count(r => r.Road);
+            return $"{book.Routes.Count - roads} routes and {roads} road{(roads == 1 ? "" : "s")} to other settlements remembered (used {book.Routes.Sum(r => r.Uses)} times), {spots} trouble spot{(spots == 1 ? "" : "s")}";
         }
 
         /// <summary>Where villagers keep getting stuck, worst first, as "12 m north-east of the banner (stuck 7 times)".</summary>
@@ -262,6 +354,13 @@ namespace Villagers
             if (!s_books.TryGetValue(b.GetInstanceID(), out Book book) || !book.Dirty) return;
             if (Time.time - book.SavedAt < 60f) return;
             Save(b, force: false);
+        }
+
+        /// <summary>0.17.1: from ZNet.Shutdown, before the world is saved on the way out: write every changed book this game runs.</summary>
+        public static void SaveAll()
+        {
+            foreach (SettlementBanner b in SettlementBanner.All.ToArray())
+                if (b != null) Save(b, force: false);
         }
 
         private static void Save(SettlementBanner b, bool force)
@@ -317,12 +416,115 @@ namespace Villagers
                 if (r.Pts.Count < 2) continue;
                 r.From = r.Pts[0];
                 r.To = r.Pts[r.Pts.Count - 1];
+                Vector3 home = b.transform.position;
+                r.Road = Flat(r.From - home) > SettlementBanner.Radius || Flat(r.To - home) > SettlementBanner.Radius;
                 book.Routes.Add(r);
             }
         }
 
         private static string F(float v) => v.ToString("0.0", CultureInfo.InvariantCulture);
         private static float P(string s) => float.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out float v) ? v : 0f;
+
+        // ---------- 0.16.0: steering around trouble spots ----------
+
+        /// <summary>
+        /// A fresh path that runs through a trouble spot (a 4 m square where villagers got stuck TroubleCount times or more)
+        /// gets a corner added beside it, 4 m (or 6 m) to one side, when there's ground there and a clear line both ways.
+        /// Where there's no clear way round (a doorway, a narrow bridge), the path stays as it was. At most 3 detours a path.
+        /// </summary>
+        public static int SteerAround(List<Vector3> path, Vector3 me, Vector3 goal)
+        {
+            if (!On || !VillagerConfig.SteerAroundTrouble.Value || path == null || path.Count == 0) return 0;
+            List<Vector3> spots = TroubleSpots(me, goal);
+            if (spots.Count == 0) return 0;
+            int added = 0;
+            Vector3 prev = me;
+            for (int i = 0; i < path.Count && added < 3; i++)
+            {
+                Vector3 next = path[i];
+                foreach (Vector3 c in spots)
+                {
+                    if (Flat(c - me) < Cell || Flat(c - goal) < Cell) continue; // starting or ending in it: nothing to steer round
+                    if (FlatDistToSegment(c, prev, next) > 2.5f) continue;
+                    if (!Detour(prev, next, c, out Vector3 around)) continue;
+                    path.Insert(i, around);
+                    added++;
+                    next = around;
+                    break;
+                }
+                prev = next;
+            }
+            Detours += added;
+            return added;
+        }
+
+        private static List<Vector3> TroubleSpots(Vector3 a, Vector3 b)
+        {
+            var list = new List<Vector3>();
+            int min = VillagerConfig.TroubleCount.Value;
+            SettlementBanner ba = SettlementBanner.FindCovering(a);
+            SettlementBanner bb = SettlementBanner.FindCovering(b);
+            foreach (SettlementBanner banner in new[] { ba, bb == ba ? null : bb })
+            {
+                if (banner == null) continue;
+                Book book = BookOf(banner);
+                if (book == null) continue;
+                foreach (var kv in book.Trouble)
+                    if (kv.Value >= min) list.Add(CellCenter(kv.Key));
+            }
+            return list;
+        }
+
+        private static bool Detour(Vector3 a, Vector3 b, Vector3 spot, out Vector3 around)
+        {
+            around = Vector3.zero;
+            Vector3 d = b - a;
+            d.y = 0f;
+            if (d.sqrMagnitude < 0.01f) return false;
+            Vector3 side = Vector3.Cross(Vector3.up, d.normalized);
+            Vector3 closest = ClosestOnSegment(spot, a, b);
+            float sign = Vector3.Dot(closest - spot, side) >= 0f ? 1f : -1f; // the side the path already passes on, first
+            foreach (float dist in new[] { 4f, 6f })
+            {
+                foreach (float s in new[] { sign, -sign })
+                {
+                    Vector3 cand = spot + side * (s * dist);
+                    cand.y = Mathf.Lerp(a.y, b.y, 0.5f);
+                    if (!GroundAt(ref cand)) continue;
+                    if (FireZones.Inside(cand, out _)) continue;
+                    if (FlatDistToSegment(spot, a, cand) < 2f || FlatDistToSegment(spot, cand, b) < 2f) continue;
+                    if (!Mover.Clear(a, cand) || !Mover.Clear(cand, b)) continue;
+                    around = cand;
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /// <summary>Solid ground (a floor or the terrain) near this height, above the water.</summary>
+        private static bool GroundAt(ref Vector3 p)
+        {
+            if (!Physics.Raycast(p + Vector3.up * 2f, Vector3.down, out RaycastHit hit, 4f, Mover.SolidMask, QueryTriggerInteraction.Ignore))
+                return false;
+            if (Mathf.Abs(hit.point.y - p.y) > 1.5f || hit.point.y < 29.7f) return false; // a drop, a roof, or water (sea level is 30)
+            p.y = hit.point.y;
+            return true;
+        }
+
+        private static Vector3 ClosestOnSegment(Vector3 p, Vector3 a, Vector3 b)
+        {
+            Vector3 ab = b - a;
+            ab.y = 0f;
+            Vector3 ap = p - a;
+            ap.y = 0f;
+            float len2 = ab.sqrMagnitude;
+            float t = len2 < 0.0001f ? 0f : Mathf.Clamp01(Vector3.Dot(ap, ab) / len2);
+            Vector3 q = a + ab * t;
+            q.y = p.y;
+            return q;
+        }
+
+        private static float FlatDistToSegment(Vector3 p, Vector3 a, Vector3 b) => Flat(p - ClosestOnSegment(p, a, b));
 
         // ---------- geometry ----------
 

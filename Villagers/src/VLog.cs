@@ -19,10 +19,24 @@ namespace Villagers
         /// </summary>
         private static readonly HashSet<string> s_once = new HashSet<string>();
 
+        /// <summary>0.17.1: leaving a world (see WorldReset).</summary>
+        internal static void ResetWorld()
+        {
+            s_last.Clear();
+            s_once.Clear();
+        }
+
+
         /// <summary>A warning written once per game session, whether or not DetailedLog is on.</summary>
         public static void Once(string key, string message)
         {
             if (s_once.Add(key)) Plugin.Log.LogWarning(message);
+        }
+
+        /// <summary>0.15.0: a general line, written only when DetailedLog is on.</summary>
+        public static void Info(string message)
+        {
+            if (On) Plugin.Log.LogInfo(message);
         }
 
         public static void Job(Villager v, string topic, string message, float every = 0f)

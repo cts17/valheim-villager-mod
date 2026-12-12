@@ -78,7 +78,7 @@ namespace Villagers
                     $"down: {(v.IsDown ? $"yes, {KnockOut.SecondsLeft(v):0} s left" : "no")}, raid alarm: {RaidAlarm.Describe(v.Center, v.Radius)}, " +
                     $"formation: {(v.CurrentMode == Villager.Mode.Follow ? Formation.Name(Formation.Current(v.OwnerId)) : "-")} (wheel: {Formation.Choices[Orders.Form(v)]}), " +
                     $"routes (phase 10): {(banner != null ? RouteMemory.Describe(banner) : "-")}, this villager walked {v.m_mover.RememberedTrips} remembered routes, " +
-                    $"all villagers: {RouteMemory.Hits} trips on remembered routes, {RouteMemory.Saved} routes learned, {RouteMemory.Dropped} dropped; " +
+                    $"all villagers: {RouteMemory.Hits} trips on remembered routes, {RouteMemory.Saved} routes learned, {RouteMemory.Dropped} dropped, {RouteMemory.RoadHits} trips on roads, {RouteMemory.Detours} detours round trouble spots; " +
                     $"orders (phases 8 and 9): hold back {Orders.HoldBack(v)}, attack {(Orders.AttackTarget(v) is Character at ? at.m_name : "none")}, called {Orders.GatherActive(v, out _)}, " +
                     $"patrol: {(Patrol.HasRoute(v) ? Patrol.Points(v).Count + " points" : "none")}, shift: {Patrol.ShiftName(Patrol.ShiftOf(v))}";
                 global::Console.instance.Print(line);

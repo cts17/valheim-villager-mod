@@ -20,7 +20,9 @@ namespace Villagers
     internal static class Ownership
     {
         public const string WillingRpc = "VLG_Willing";
-        internal const string K_Why = "vlg_why";
+        public const string WhyAskRpc = "VLG_WhyAsk";   // 0.17.1: a PC asks the server why it runs a villager
+        public const string WhyIsRpc = "VLG_WhyIs";     // 0.17.1: the server's answer
+        internal const string K_Why = "vlg_why";        // up to 0.17.0 the reason was written here; now only cleared
 
         private const string K_Pack = "vlg_pack";
         private const string K_PackOpen = "vlg_open";
@@ -29,6 +31,12 @@ namespace Villagers
         private static readonly Dictionary<ZDOID, float> s_lastHand = new Dictionary<ZDOID, float>();
         private static readonly Dictionary<ZDOID, List<float>> s_hands = new Dictionary<ZDOID, List<float>>();
         private static readonly Dictionary<ZDOID, float> s_pausedUntil = new Dictionary<ZDOID, float>();
+        // 0.17.1: the server's reasons stay in its memory. Writing them into the villager's ZDO (which a PC usually owns)
+        // sent an update every second for every villager near a player, and two games writing the same ZDO can lose
+        // each other's changes. PCs ask for a reason when villager_debug wants it.
+        private static readonly Dictionary<ZDOID, string> s_why = new Dictionary<ZDOID, string>();
+        private static readonly Dictionary<ZDOID, KeyValuePair<float, string>> s_answers = new Dictionary<ZDOID, KeyValuePair<float, string>>();
+        private static readonly Dictionary<ZDOID, float> s_asked = new Dictionary<ZDOID, float>();
         private static readonly ZdoScan s_scan = new ZdoScan(VillagerPrefab.PrefabName);
         private static float s_timer;
 
@@ -46,6 +54,8 @@ namespace Villagers
         public static void RegisterRpcs()
         {
             ZRoutedRpc.instance.Register<bool>(WillingRpc, RPC_Willing);
+            ZRoutedRpc.instance.Register<long, long>(WhyAskRpc, RPC_WhyAsk);
+            ZRoutedRpc.instance.Register<long, long, string>(WhyIsRpc, RPC_WhyIs);
             s_sent = null;
         }
 
@@ -246,8 +256,65 @@ namespace Villagers
 
         private static void SetWhy(ZDO z, string why)
         {
-            // Only written when it changes, so it costs nothing while things are steady. Shown by villager_debug.
-            if (z.GetString(K_Why, "") != why) z.Set(K_Why, why);
+            s_why[z.m_uid] = why;
+            // Clear the reason older versions wrote, once, when the server owns the ZDO and may write it.
+            if (z.IsOwner() && z.GetString(K_Why, "") != "") z.Set(K_Why, "");
+        }
+
+        // ---------- 0.17.1: the reason, for villager_debug ----------
+
+        /// <summary>
+        /// The server's reason for who runs this villager. On the server it's read straight away; on a PC the first call
+        /// asks the server, and the answer is printed to the console when it comes (and returned by the next call).
+        /// </summary>
+        public static string WhyFor(ZDOID id)
+        {
+            if (id == ZDOID.None) return "not decided yet";
+            if (Net.IsServer) return s_why.TryGetValue(id, out string w) ? w : "not decided yet";
+            if (s_answers.TryGetValue(id, out var a) && Time.time - a.Key < 10f) return a.Value;
+            if (!s_asked.TryGetValue(id, out float at) || Time.time - at > 2f)
+            {
+                s_asked[id] = Time.time;
+                ZRoutedRpc.instance?.InvokeRoutedRPC(Net.ServerUid, WhyAskRpc, id.UserID, (long)id.ID);
+            }
+            return a.Value != null ? a.Value + " (a moment ago; asked the server again)" : "asked the server (answer below)";
+        }
+
+        private static void RPC_WhyAsk(long sender, long user, long id)
+        {
+            if (!Net.IsServer) return;
+            var zid = new ZDOID(user, (uint)id);
+            string why = s_why.TryGetValue(zid, out string w) ? w : "not decided yet";
+            ZRoutedRpc.instance.InvokeRoutedRPC(sender, WhyIsRpc, user, id, why);
+        }
+
+        private static void RPC_WhyIs(long sender, long user, long id, string why)
+        {
+            var zid = new ZDOID(user, (uint)id);
+            bool waited = s_asked.Remove(zid);
+            s_answers[zid] = new KeyValuePair<float, string>(Time.time, why);
+            if (!waited) return;
+            ZDO z = ZDOMan.instance != null ? ZDOMan.instance.GetZDO(zid) : null;
+            string name = z != null ? z.GetString("vlg_name", "a villager") : "a villager";
+            string line = $"{name} is run by {Net.RunnerLabel(z != null ? z.GetOwner() : 0L)} because {why}";
+            global::Console.instance?.Print(line);
+            Plugin.Log.LogInfo("[villager_debug] " + line);
+        }
+
+        /// <summary>0.17.1: leaving a world.</summary>
+        internal static void ResetWorld()
+        {
+            s_willing.Clear();
+            s_lastHand.Clear();
+            s_hands.Clear();
+            s_pausedUntil.Clear();
+            s_why.Clear();
+            s_answers.Clear();
+            s_asked.Clear();
+            s_scan.Reset();
+            s_timer = 0f;
+            s_sent = null;
+            s_sendTimer = 0f;
         }
     }
 }

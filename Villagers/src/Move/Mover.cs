@@ -45,6 +45,8 @@ namespace Villagers
         private int m_tripStuck;
         private bool m_triedMemory;
         private RouteMemory.Handle m_memRoute;
+        private bool m_roadDone;   // 0.16.0: the road is walked; the last stretch is searched as usual
+        private const int MaxTrail = 400;
         public int RememberedTrips { get; private set; }
 
         /// <summary>What the mover is doing, for villager_debug.</summary>
@@ -91,7 +93,7 @@ namespace Villagers
             m_doors.Tick(dt, me, goal - me);
             CheckProgress(dt, me, dist);
             if (!m_hasGoal) return false; // teleported this frame
-            if (m_trail.Count < 200 && Flat(me - m_trail[m_trail.Count - 1]) > 2.5f) m_trail.Add(me);
+            if (m_trail.Count < MaxTrail && Flat(me - m_trail[m_trail.Count - 1]) > 2.5f) m_trail.Add(me);
 
             bool run = dist > 12f && V.m_food.CanRun(dt); // phase 4: running uses stamina
             if (Time.time < m_detourUntil)
@@ -145,6 +147,7 @@ namespace Villagers
             m_tripStuck = 0;
             m_triedMemory = false;
             m_memRoute = null;
+            m_roadDone = false;
         }
 
         /// <summary>Phase 10: a trip that went well and needed a path search is remembered for next time.</summary>
@@ -153,6 +156,7 @@ namespace Villagers
             if (!m_hasGoal) return;
             if (m_memRoute != null) { RememberedTrips++; return; }
             if (!m_searched || m_tripStuck > 1) return;
+            if (m_trail.Count >= MaxTrail) return; // too long to have kept every step
             var trail = new List<Vector3>(m_trail);
             if (Flat(trail[trail.Count - 1] - me) > 0.5f) trail.Add(me);
             try { RouteMemory.Remember(m_tripStart, goal, trail); }
@@ -188,6 +192,16 @@ namespace Villagers
                 }
             }
 
+            // 0.16.0: a road ends somewhere in the goal's settlement. At its last corner, search the rest of the way.
+            if (m_memRoute != null && m_memRoute.Road && !m_roadDone && m_path.Count > 0 && m_corner >= m_path.Count - 1
+                && Flat(m_path[m_path.Count - 1] - me) < 2f && Flat(m_path[m_path.Count - 1] - goal) > 0.5f)
+            {
+                m_roadDone = true;
+                m_path.Clear();
+                m_corner = 0;
+                m_nextPath = 0f;
+            }
+
             if (m_path.Count == 0 || Time.time >= m_nextPath)
             {
                 m_searched = true;
@@ -196,6 +210,10 @@ namespace Villagers
                 {
                     case PathBudget.Result.Found:
                         FireZones.PushOut(fresh, me);
+                        int detours = 0;
+                        try { detours = RouteMemory.SteerAround(fresh, me, goal); }   // 0.16.0
+                        catch (System.Exception e) { VLog.Once("routes-steer", "Couldn't steer round a trouble spot: " + e.Message); }
+                        if (detours > 0) VLog.Job(V, "mover", $"steering round {detours} trouble spot{(detours == 1 ? "" : "s")}", 10f);
                         m_path.Clear();
                         m_path.AddRange(fresh);
                         m_corner = 0;
@@ -223,7 +241,7 @@ namespace Villagers
             while (m_corner < m_path.Count - 1 && Flat(m_path[m_corner] - me) < 0.8f) m_corner++;
             // Skip ahead when a later corner is in plain sight (smoother, fewer zigzags).
             if (m_corner < m_path.Count - 1 && Flat(m_path[m_corner + 1] - me) < 6f && Clear(me, m_path[m_corner + 1])) m_corner++;
-            State = m_memRoute != null ? $"following a remembered route ({m_path.Count - m_corner} corners left)" : $"following a path ({m_path.Count - m_corner} corners left)";
+            State = m_memRoute != null && !m_roadDone ? $"following a remembered {(m_memRoute.Road ? "road" : "route")} ({m_path.Count - m_corner} corners left)" : $"following a path ({m_path.Count - m_corner} corners left)";
             return m_path[m_corner];
         }
 
@@ -270,7 +288,7 @@ namespace Villagers
             m_tripStuck++;
             m_nextPath = 0f; // ask for a new path next time
             try { RouteMemory.Stuck(me); } catch { }
-            if (m_memRoute != null)
+            if (m_memRoute != null && !m_roadDone)
             {
                 // Stuck on a remembered route: forget it and search like any other trip.
                 RouteMemory.Failed(m_memRoute);

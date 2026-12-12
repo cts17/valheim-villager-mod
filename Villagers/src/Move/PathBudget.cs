@@ -29,6 +29,14 @@ namespace Villagers
         private static int s_used;
         private static float s_nextSweep;
 
+        /// <summary>0.17.1: leaving a world (see WorldReset).</summary>
+        internal static void ResetWorld()
+        {
+            s_cache.Clear();
+            s_nextSweep = 0f;
+        }
+
+
         /// <summary>Searches made and cache hits since start, for villager_debug.</summary>
         public static int Searches, Hits, Waits;
 

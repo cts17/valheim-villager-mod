@@ -87,6 +87,13 @@ namespace Villagers
 
         private static readonly Dictionary<Vector3Int, KeyValuePair<float, bool>> s_roof = new Dictionary<Vector3Int, KeyValuePair<float, bool>>();
 
+        /// <summary>0.17.1: leaving a world (see WorldReset).</summary>
+        internal static void ResetWorld()
+        {
+            s_roof.Clear();
+        }
+
+
         /// <summary>Under a roof? Asked of the game's own cover check (the one beds and fires use), remembered for 30 s.</summary>
         public static bool UnderRoof(Vector3 pos)
         {

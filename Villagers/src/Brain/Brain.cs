@@ -29,6 +29,7 @@ namespace Villagers
             m_layers = new List<BrainLayer>
             {
                 new DownLayer(v),     // phase 6: knocked out
+                new AboardLayer(v),   // 0.15.0: sitting on the leader's ship
                 new SafetyLayer(v),
                 new CombatLayer(v),
                 new HelpLayer(v),     // phase 6: helping a knocked-out friend up

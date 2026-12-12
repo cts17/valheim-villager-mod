@@ -29,6 +29,14 @@ namespace Villagers
 
         private static readonly Dictionary<Vector2Int, Cell> s_cells = new Dictionary<Vector2Int, Cell>();
         private static readonly List<Piece> s_pieces = new List<Piece>();
+
+        /// <summary>0.17.1: leaving a world (see WorldReset).</summary>
+        internal static void ResetWorld()
+        {
+            s_cells.Clear();
+            s_pieces.Clear();
+        }
+
         private const float CellSize = 32f;
         private const float Refresh = 5f;
 

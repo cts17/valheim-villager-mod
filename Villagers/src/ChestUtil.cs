@@ -12,7 +12,8 @@ namespace Villagers
         {
             if (c == null || c.m_nview == null || !c.m_nview.IsValid() || c.GetInventory() == null) return false;
             if (c.m_privacy == Container.PrivacySetting.Private) return false;
-            if (c.IsInUse()) return false;
+            if (c.IsInUse()) return false;                                    // open on this PC
+            if (OpenElsewhere(c)) return false;                               // open on another player's PC
             if (c.GetComponent<Piece>() == null) return false;                // only things players built
             if (c.GetComponent<TombStone>() != null) return false;
             if (c.GetComponentInParent<Villager>() != null) return false;
@@ -72,6 +73,66 @@ namespace Villagers
             if (!IsUsableChest(c)) return false;
             if (!c.m_nview.IsOwner()) c.m_nview.ClaimOwnership();
             return c.m_nview.IsOwner();
+        }
+
+        // ---------- 0.17.1: chests open on another PC ----------
+        //
+        // The game's Container.IsInUse() only knows about this PC. Whoever opens a chest becomes its owner, so a villager
+        // run on another PC used to see it as free, take it over, and the player's moves in the open window stopped being
+        // saved (items doubled or lost). Now the opener's game marks the chest open in its ZDO (it owns the chest then, so
+        // that write is its own), and the PC that handed a chest to an opener leaves it alone for a few seconds, until that
+        // mark arrives.
+
+        internal const string K_InUse = "vlg_inuse";
+        private const float HandOverGrace = 5f;
+        private static readonly Dictionary<ZDOID, float> s_handedAt = new Dictionary<ZDOID, float>();
+
+        /// <summary>True when another PC has this chest open, or was just handed it to open.</summary>
+        internal static bool OpenElsewhere(Container c)
+        {
+            ZDO z = c.m_nview.GetZDO();
+            if (z == null) return false;
+            if (s_handedAt.TryGetValue(z.m_uid, out float at))
+            {
+                if (Time.time - at < HandOverGrace) return true;
+                s_handedAt.Remove(z.m_uid);
+            }
+            if (z.GetInt(K_InUse, 0) != 1) return false;
+            long owner = z.GetOwner();
+            if (owner == 0L || owner == ZDOMan.GetSessionID()) return false; // ours: IsInUse() covers it
+            return InGame(owner); // the opener left without closing it: the mark is stale
+        }
+
+        private static bool InGame(long uid)
+        {
+            if (ZNet.instance == null) return false;
+            if (ZNet.instance.IsServer() && ZNet.instance.GetPeer(uid) != null) return true;
+            foreach (ZNet.PlayerInfo info in ZNet.instance.GetPlayerList())
+                if (info.m_characterID.UserID == uid) return true;
+            return false;
+        }
+
+        /// <summary>From Container.SetInUse: the opener (the owner by then) marks the chest open or closed.</summary>
+        internal static void OnUseChanged(Container c, bool inUse)
+        {
+            if (c == null || c.m_nview == null || !c.m_nview.IsValid() || !c.m_nview.IsOwner()) return;
+            ZDO z = c.m_nview.GetZDO();
+            int v = inUse ? 1 : 0;
+            if (z.GetInt(K_InUse, 0) != v) z.Set(K_InUse, v);
+        }
+
+        /// <summary>From Container.RPC_RequestOpen on the owner: if it handed the chest to the opener, keep off it a moment.</summary>
+        internal static void OnOpenRequested(Container c, long uid)
+        {
+            if (c == null || c.m_nview == null || !c.m_nview.IsValid()) return;
+            ZDO z = c.m_nview.GetZDO();
+            if (uid != ZDOMan.GetSessionID() && z.GetOwner() == uid) s_handedAt[z.m_uid] = Time.time;
+        }
+
+        /// <summary>0.17.1: leaving a world.</summary>
+        internal static void ResetWorld()
+        {
+            s_handedAt.Clear();
         }
 
         /// <summary>Moves up to max items that match pred from the chest into the inventory.</summary>
@@ -172,6 +233,9 @@ namespace Villagers
 
         private struct CachedScan { public float Until; public List<Collider> Hits; }
         private static readonly Dictionary<Vector3Int, CachedScan> s_cache = new Dictionary<Vector3Int, CachedScan>();
+
+        /// <summary>0.17.1: leaving a world (see WorldReset).</summary>
+        internal static void ResetWorld() => s_cache.Clear();
         public static int CacheHits, CacheMisses;
 
         /// <summary>

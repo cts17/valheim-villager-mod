@@ -25,6 +25,13 @@ namespace Villagers
         private class State { public float LoadedAt; public bool Checked; public long Before; public float StampAt; }
         private static readonly Dictionary<int, State> s_states = new Dictionary<int, State>();
 
+        /// <summary>0.17.1: leaving a world (see WorldReset).</summary>
+        internal static void ResetWorld()
+        {
+            s_states.Clear();
+        }
+
+
         private static long Now => ZNet.instance != null ? ZNet.instance.GetTime().Ticks : 0L;
 
         /// <summary>Called every frame by each banner.</summary>

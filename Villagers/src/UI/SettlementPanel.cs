@@ -13,12 +13,15 @@ namespace Villagers
     /// chests) and Buildings (each sign, its beds and residents). Everything shown is read from what the villagers and
     /// buildings already keep; every button sends the same requests as the keys do, so the same rules apply
     /// (only the owner can change a villager).
-    /// Only villagers loaded near you show; the panel says so when some homes point here but aren't loaded.
+    /// 0.13.0 gave it the game's look: wood panel, tab and button sprites, orange headings, count tiles, health and
+    /// food bars, item icons and scrolling lists in place of pages. What it shows and what the buttons do are unchanged.
     /// </summary>
     internal class SettlementPanel : MonoBehaviour
     {
-        private const float W = 980f, H = 660f;
-        private const int RowsPerPage = 7;
+        private const float W = 1100f, H = 720f;
+        private const float Pad = 36f;
+        private const float BodyTop = 142f;
+        private const float BodyW = W - 2f * Pad, BodyH = H - BodyTop - 22f;
         private static readonly string[] Tabs = { "Overview", "Villagers", "Stock", "Buildings" };
 
         private static SettlementPanel s_open;
@@ -26,13 +29,15 @@ namespace Villagers
 
         private SettlementBanner m_banner;
         private Text m_title;
+        private Text m_subtitle;
         private Transform m_body;
         private int m_tab;
-        private int m_page;
         private float m_refreshAt;
         private float m_rebuildAt = -1f;
         private readonly List<Action> m_refreshers = new List<Action>();
         private readonly List<Button> m_tabButtons = new List<Button>();
+        private ScrollRect m_scroll;          // the tab's main list, so a rebuild keeps your place in it
+        private float m_scrollY;
 
         // ---------- opening and closing ----------
 
@@ -101,29 +106,39 @@ namespace Villagers
             }
         }
 
-        // ---------- layout ----------
+        // ---------- frame ----------
 
         private void BuildFrame()
         {
             Transform t = transform;
-            m_title = UiKit.Label(t, "", 30f, 18f, 760f, 34f, 22);
+            m_title = UiKit.Label(t, "Settlement", Pad, 22f, 700f, 36f, UiKit.SizeTitle);
             m_title.color = UiKit.Orange;
-            UiKit.Btn(t, "Close", W - 130f, 18f, 100f, 32f, Close);
+            m_subtitle = UiKit.Label(t, "", Pad, 58f, 700f, 24f, UiKit.SizeSmall);
+            m_subtitle.color = UiKit.Dim;
+            UiKit.Btn(t, "Close", W - Pad - 120f, 24f, 120f, 40f, Close);
             for (int i = 0; i < Tabs.Length; i++)
             {
                 int tab = i;
-                m_tabButtons.Add(UiKit.Btn(t, Tabs[i], 30f + i * 150f, 60f, 140f, 34f, () => { m_tab = tab; m_page = 0; Rebuild(); }, 16));
+                m_tabButtons.Add(UiKit.Tab(t, Tabs[i], Pad + i * 178f, 88f, 172f, 42f, () =>
+                {
+                    if (m_tab == tab) return;
+                    m_tab = tab;
+                    m_scrollY = 0f;
+                    Rebuild();
+                }));
             }
-            m_body = UiKit.Group(t, 30f, 108f, W - 60f, H - 130f);
+            UiKit.Divider(t, Pad, 134f, BodyW);
+            m_body = UiKit.Group(t, Pad, BodyTop, BodyW, BodyH);
         }
 
         private void Rebuild()
         {
+            if (m_scroll != null && m_scroll.content != null) m_scrollY = m_scroll.content.anchoredPosition.y;
+            m_scroll = null;
             m_refreshers.Clear();
             for (int i = m_body.childCount - 1; i >= 0; i--) Destroy(m_body.GetChild(i).gameObject);
-            for (int i = 0; i < m_tabButtons.Count; i++)
-                m_tabButtons[i].GetComponent<Image>().color = i == m_tab ? UiKit.ButtonHot : UiKit.ButtonColor;
-            m_refreshers.Add(() => m_title.text = TitleText());
+            for (int i = 0; i < m_tabButtons.Count; i++) UiKit.SetTabSelected(m_tabButtons[i], i == m_tab);
+            m_refreshers.Add(() => m_subtitle.text = SubtitleText());
             switch (m_tab)
             {
                 case 1: BuildVillagers(); break;
@@ -131,6 +146,8 @@ namespace Villagers
                 case 3: BuildBuildings(); break;
                 default: BuildOverview(); break;
             }
+            if (m_scroll != null && m_scroll.content != null)
+                m_scroll.content.anchoredPosition = new Vector2(m_scroll.content.anchoredPosition.x, m_scrollY);
             m_refreshAt = 0f;
         }
 
@@ -150,12 +167,11 @@ namespace Villagers
                 .OrderBy(v => v.VName).ToList();
         }
 
-        private string TitleText()
+        private string SubtitleText()
         {
-            const string name = "Settlement";
             List<Villager> people = People();
             int working = people.Count(v => v.CurrentMode == Villager.Mode.Work);
-            return $"{name}: {people.Count} villager{(people.Count == 1 ? "" : "s")} live here, {working} working";
+            return $"{people.Count} villager{(people.Count == 1 ? "" : "s")} live here, {working} working";
         }
 
         private static string ModeName(Villager v)
@@ -171,27 +187,101 @@ namespace Villagers
 
         // ---------- Overview ----------
 
+        private class Overview
+        {
+            public int People, Asleep, Down, Hungry, Idle, Homeless, Coins;
+            public bool Alarm;
+            public string AlarmLine = "", AlarmSub = "";
+            public readonly List<string> Problems = new List<string>();
+        }
+
         private void BuildOverview()
         {
-            Text left = UiKit.Label(m_body, "", 0f, 0f, 560f, 500f, 15);
-            Text right = UiKit.Label(m_body, "", 580f, 120f, 340f, 310f, 15);
-            m_refreshers.Add(() => left.text = OverviewText());
-            m_refreshers.Add(() => right.text = CatchUpText());
+            Transform b = m_body;
+            const float leftW = 640f, rightX = 664f, rightW = BodyW - 664f;
 
-            UiKit.Btn(m_body, "Sound the alarm", 580f, 0f, 165f, 36f, () => { m_banner.SetAlarm(true); Soon(); });
-            UiKit.Btn(m_body, "Clear the alarm", 755f, 0f, 165f, 36f, () => { m_banner.SetAlarm(false); Soon(); });
-            UiKit.Btn(m_body, "Forget remembered routes", 580f, 440f, 340f, 32f, () =>
+            // Raid alarm.
+            UiKit.Inset(b, 0f, 0f, leftW, 72f);
+            Image warn = UiKit.Icon(b, UiKit.GameSprite("exclamation_mark"), 16f, 14f, 44f);
+            Text alarm = UiKit.Label(b, "", 72f, 10f, leftW - 86f, 30f, UiKit.SizeHeading);
+            Text alarmSub = UiKit.Label(b, "", 72f, 42f, leftW - 86f, 24f, UiKit.SizeSmall);
+            alarmSub.color = UiKit.Dim;
+
+            // Count tiles.
+            string[] captions = { "Villagers", "In bed", "Knocked out", "Hungry", "Idle", "No bed" };
+            var numbers = new Text[captions.Length];
+            const float tileW = 100f, tileGap = 8f, tileY = 86f;
+            for (int i = 0; i < captions.Length; i++)
             {
-                RouteMemory.Clear(m_banner);
-                Player.m_localPlayer?.Message(MessageHud.MessageType.Center, "The villagers here will find their ways again");
-                Soon();
-            }, 13);
-            UiKit.Btn(m_body, "Call everyone to the banner", 580f, 46f, 340f, 36f, () =>
+                float x = i * (tileW + tileGap);
+                UiKit.Inset(b, x, tileY, tileW, 80f);
+                numbers[i] = UiKit.Label(b, "0", x, tileY + 6f, tileW, 40f, 32, TextAnchor.MiddleCenter);
+                Text cap = UiKit.Label(b, captions[i], x, tileY + 48f, tileW, 26f, UiKit.SizeSmall - 1, TextAnchor.MiddleCenter);
+                cap.color = UiKit.Dim;
+            }
+
+            // Problems.
+            UiKit.Heading(b, "Needs a look", 0f, 180f, 300f);
+            Text note = UiKit.Label(b, "Only villagers loaded near you show here", 300f, 186f, leftW - 300f, 22f, UiKit.SizeSmall - 1, TextAnchor.UpperRight);
+            note.color = UiKit.Dim;
+            UiKit.Inset(b, 0f, 214f, leftW, BodyH - 214f, 0.3f);
+            Text problems = UiKit.ScrollText(b, 8f, 220f, leftW - 12f, BodyH - 226f);
+            m_scroll = problems.GetComponentInParent<ScrollRect>();
+
+            m_refreshers.Add(() =>
+            {
+                Overview o = ComputeOverview();
+                warn.gameObject.SetActive(o.Alarm && warn.sprite != null);
+                alarm.text = o.AlarmLine;
+                alarm.color = o.Alarm ? UiKit.Red : UiKit.Green;
+                alarmSub.text = o.AlarmSub;
+                int[] vals = { o.People, o.Asleep, o.Down, o.Hungry, o.Idle, o.Homeless };
+                for (int i = 0; i < vals.Length; i++)
+                {
+                    numbers[i].text = vals[i].ToString();
+                    bool bad = i >= 2 && vals[i] > 0;
+                    numbers[i].color = !bad ? (i == 0 ? UiKit.Orange : UiKit.Beige) : i == 2 ? UiKit.Red : UiKit.Yellow;
+                }
+                var sb = new StringBuilder();
+                if (o.Problems.Count == 0) sb.Append(UiKit.Col(UiKit.HexGreen, "Nothing needs you right now."));
+                foreach (string pr in o.Problems) sb.AppendLine("•  " + pr);
+                UiKit.SetScrollText(problems, sb.ToString().TrimEnd());
+            });
+
+            // Actions.
+            UiKit.Heading(b, "Actions", rightX, 0f, rightW);
+            float half = (rightW - 8f) / 2f;
+            UiKit.Btn(b, "Sound the alarm", rightX, 34f, half, 42f, () => { m_banner.SetAlarm(true); Soon(); });
+            UiKit.Btn(b, "Clear the alarm", rightX + half + 8f, 34f, half, 42f, () => { m_banner.SetAlarm(false); Soon(); });
+            UiKit.Btn(b, "Call everyone to the banner", rightX, 84f, rightW, 42f, () =>
             {
                 Player p = Player.m_localPlayer;
                 int n = 0;
                 foreach (Villager v in People()) if (Orders.Send(p, v, Orders.Cmd.Gather, AroundBanner(n), ZDOID.None)) n++;
                 p.Message(MessageHud.MessageType.Center, n > 0 ? $"Called {n} villager{(n == 1 ? "" : "s")} to the banner" : "None of the villagers here are yours");
+                Soon();
+            });
+
+            // Coins.
+            Sprite coin = UiKit.GameSprite("coins") ?? UiKit.ItemIcon("Coins");
+            UiKit.Icon(b, coin, rightX, 140f, 34f);
+            Text coins = UiKit.Label(b, "", rightX + (coin != null ? 44f : 0f), 144f, rightW - 44f, 28f);
+            m_refreshers.Add(() =>
+            {
+                Place.Stock().TryGetValue("Coins", out int c);
+                coins.text = $"{UiKit.Col(UiKit.HexOrange, c.ToString())} coins in the settlement chests";
+            });
+
+            UiKit.Divider(b, rightX, 188f, rightW);
+
+            // While you were away, and routes.
+            UiKit.Inset(b, rightX, 200f, rightW, BodyH - 200f - 52f, 0.3f);
+            Text away = UiKit.ScrollText(b, rightX + 8f, 206f, rightW - 12f, BodyH - 200f - 64f, UiKit.SizeSmall);
+            m_refreshers.Add(() => UiKit.SetScrollText(away, CatchUpText()));
+            UiKit.Btn(b, "Forget remembered routes", rightX, BodyH - 44f, rightW, 42f, () =>
+            {
+                RouteMemory.Clear(m_banner);
+                Player.m_localPlayer?.Message(MessageHud.MessageType.Center, "The villagers here will find their ways again");
                 Soon();
             });
         }
@@ -202,64 +292,64 @@ namespace Villagers
             return Center + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * (2.5f + 0.4f * i);
         }
 
-        private string OverviewText()
+        private Overview ComputeOverview()
         {
-            var sb = new StringBuilder();
+            var o = new Overview();
             List<Villager> people = People();
-            bool alarm = RaidAlarm.On(Center, Radius, out Vector3 trouble);
-            sb.AppendLine(alarm
-                ? $"<color=#ff6060><b>Raid alarm is on</b></color>{(m_banner.ManualAlarm ? " (sounded from this panel)" : $", trouble {Vector3.Distance(trouble, Center):0} m from the banner")}"
-                : "<color=#88dd88>No raid alarm</color>");
-            sb.AppendLine();
+            o.People = people.Count;
+            o.Alarm = RaidAlarm.On(Center, Radius, out Vector3 trouble);
+            if (o.Alarm)
+            {
+                o.AlarmLine = "Raid alarm is on";
+                o.AlarmSub = m_banner.ManualAlarm ? "Sounded from this panel" : $"Trouble {Vector3.Distance(trouble, Center):0} m from the banner";
+            }
+            else
+            {
+                o.AlarmLine = "No raid alarm";
+                o.AlarmSub = "Guards keep to their shifts and workers keep working";
+            }
 
-            int down = 0, hungry = 0, idle = 0, asleep = 0, homeless = 0;
-            var problems = new List<string>();
+            List<string> problems = o.Problems;
             foreach (Villager v in people)
             {
-                if (v.IsDown) { down++; problems.Add($"<color=#ff6060>{v.VName} is knocked out, {KnockOut.SecondsLeft(v):0} s left to help them up</color>"); }
-                if (v.m_food.IsHungry) { hungry++; problems.Add($"<color=#ffaa55>{v.VName} has nothing to eat</color>"); }
+                if (v.IsDown) { o.Down++; problems.Add(UiKit.Col(UiKit.HexRed, $"{v.VName} is knocked out, {KnockOut.SecondsLeft(v):0} s left to help them up")); }
+                if (v.m_food.IsHungry) { o.Hungry++; problems.Add(UiKit.Col(UiKit.HexYellow, $"{v.VName} has nothing to eat")); }
                 if (v.IdleSince >= 0f && v.CurrentMode == Villager.Mode.Work)
                 {
-                    idle++;
+                    o.Idle++;
                     float s = Time.time - v.IdleSince;
                     if (s > 60f) problems.Add($"{v.VName} has had nothing to do for {s / 60f:0} min{(v.Status.Length > 0 ? ": " + v.Status : "")}");
                 }
-                if (v.m_pose != null && v.m_pose.LyingDown) asleep++;
-                if (v.CurrentMode == Villager.Mode.Work && Houses.BedOf(v) == null) homeless++;
+                if (v.m_pose != null && v.m_pose.LyingDown) o.Asleep++;
+                if (v.CurrentMode == Villager.Mode.Work && Houses.BedOf(v) == null) o.Homeless++;
                 if (v.Job == Villager.JobType.Guard && Patrol.HasRoute(v))
                 {
                     Patrol.Resolve(Patrol.Points(v), out int missing);
                     if (missing > 0) problems.Add($"{v.VName}'s patrol route has {missing} missing point{(missing == 1 ? "" : "s")}");
                 }
             }
-            sb.AppendLine($"Villagers: {people.Count}. In bed {asleep}, knocked out {down}, hungry {hungry}, idle {idle}, no bed {homeless}.");
-            sb.AppendLine("<color=#bbbbbb>Only villagers loaded near you show here.</color>");
 
             Settlement place = Place;
             if (!place.HasRole(RoleSign.Role.Storehouse)) problems.Add("No Storehouse sign: workers store in any chest and use the config's stock targets");
             if (!place.HasRole(RoleSign.Role.Tavern)) problems.Add("No Tavern sign: cooks keep the config's meals");
-            if (homeless > 0) problems.Add($"{homeless} worker{(homeless == 1 ? " has" : "s have")} no bed (put beds in a House)");
+            if (o.Homeless > 0) problems.Add($"{o.Homeless} worker{(o.Homeless == 1 ? " has" : "s have")} no bed (put beds in a House)");
             int full = place.Chests().Count(c => c && c.GetInventory() != null && c.GetInventory().GetEmptySlots() == 0);
             if (full > 0) problems.Add($"{full} chest{(full == 1 ? " is" : "s are")} full");
 
             // Phase 10: where villagers keep getting stuck.
             foreach (string t in RouteMemory.TroubleLines(m_banner, 3)) problems.Add("Villagers keep getting stuck " + t);
 
-            Dictionary<string, int> stock = place.Stock();
-            stock.TryGetValue("Coins", out int coins);
-            sb.AppendLine($"Coins in the settlement chests: {coins}.");
-            sb.AppendLine();
-            sb.AppendLine(problems.Count == 0 ? "<color=#88dd88>Nothing needs you right now.</color>" : "<b>Needs a look:</b>");
-            foreach (string pr in problems.Take(14)) sb.AppendLine("- " + pr);
-            if (problems.Count > 14) sb.AppendLine($"- and {problems.Count - 14} more");
-            return sb.ToString();
+            place.Stock().TryGetValue("Coins", out o.Coins);
+            return o;
         }
 
         private string CatchUpText()
         {
             string s = CatchUp.Summary(m_banner.NView);
-            return "<b>While you were away</b>\n" + (s.Length > 0 ? s : "Nothing yet. This fills in after you come back from a trip of a quarter day or more.") +
-                   "\n\n<b>Routes</b>\n" + (VillagerConfig.RouteMemory.Value ? RouteMemory.Describe(m_banner) : "Route memory is off");
+            return UiKit.Col(UiKit.HexOrange, "<b>While you were away</b>") + "\n" +
+                   (s.Length > 0 ? s : UiKit.Col(UiKit.HexDim, "Nothing yet. This fills in after you come back from a trip of a quarter day or more.")) +
+                   "\n\n" + UiKit.Col(UiKit.HexOrange, "<b>Routes</b>") + "\n" +
+                   (VillagerConfig.RouteMemory.Value ? RouteMemory.Describe(m_banner) : UiKit.Col(UiKit.HexDim, "Route memory is off"));
         }
 
         // ---------- Villagers ----------
@@ -267,76 +357,115 @@ namespace Villagers
         private void BuildVillagers()
         {
             List<Villager> people = People();
-            int pages = Mathf.Max(1, (people.Count + RowsPerPage - 1) / RowsPerPage);
-            m_page = Mathf.Clamp(m_page, 0, pages - 1);
             if (people.Count == 0)
             {
-                UiKit.Label(m_body, "Nobody lives here yet. Bring a villager inside the banner's area and press Shift+E on them until they work.", 0f, 0f, 900f, 60f, 16);
+                UiKit.Inset(m_body, 0f, 0f, BodyW, 90f);
+                UiKit.Label(m_body, "Nobody lives here yet. Bring a villager inside the banner's area and press Shift+E on them until they work.",
+                    20f, 18f, BodyW - 40f, 60f, UiKit.SizeBody);
                 return;
             }
-            const float rowH = 66f;
+            const float rowH = 104f, gap = 6f;
+            const float listH = BodyH - 40f;
+            RectTransform content = UiKit.ScrollArea(m_body, 0f, 0f, BodyW, listH, out m_scroll);
+            float rowW = BodyW - 18f;
             int row = 0;
-            foreach (Villager v in people.Skip(m_page * RowsPerPage).Take(RowsPerPage))
+            foreach (Villager v in people)
             {
-                Villager vv = v;
-                float y = row * rowH;
-                GameObject bg = UiKit.Box(m_body, new Color(0f, 0f, 0f, row % 2 == 0 ? 0.18f : 0.08f));
-                bg.GetComponent<Image>().raycastTarget = false;
-                UiKit.Place(bg, 0f, y, W - 60f, rowH - 4f);
-                Text t = UiKit.Label(m_body, "", 8f, y + 4f, 520f, rowH - 8f, 14);
-                m_refreshers.Add(() => t.text = vv ? RowText(vv) : "(gone)");
-                ButtonsFor(vv, 540f, y + 4f);
+                Transform r = UiKit.Group(content, 0f, row * (rowH + gap), rowW, rowH);
+                BuildRow(r, v, rowW, rowH);
                 row++;
             }
-            float by = RowsPerPage * rowH + 4f;
-            if (pages > 1)
-            {
-                UiKit.Btn(m_body, "< Previous", 0f, by, 120f, 30f, () => { m_page = Mathf.Max(0, m_page - 1); Rebuild(); });
-                UiKit.Label(m_body, $"Page {m_page + 1} of {pages}", 130f, by + 5f, 150f, 26f, 15, TextAnchor.UpperCenter);
-                UiKit.Btn(m_body, "Next >", 290f, by, 120f, 30f, () => { m_page = Mathf.Min(pages - 1, m_page + 1); Rebuild(); });
-            }
-            UiKit.Label(m_body, "<color=#bbbbbb>Job, 2nd and 3rd step through the jobs as J, H and Shift+H do. Call brings them to the banner for 20 s.</color>",
-                430f, by + 2f, 490f, 34f, 12);
+            UiKit.SetContentHeight(content, row * (rowH + gap));
+            Text hint = UiKit.Label(m_body, "Job, 2nd job and 3rd job step through the jobs as J, H and Shift+H do. Call brings them to the banner for 20 s.",
+                0f, listH + 10f, BodyW, 26f, UiKit.SizeSmall);
+            hint.color = UiKit.Dim;
         }
 
-        private void ButtonsFor(Villager v, float x, float y)
+        private void BuildRow(Transform r, Villager v, float rowW, float rowH)
+        {
+            UiKit.Inset(r, 0f, 0f, rowW, rowH, 0.38f);
+
+            // Who and what.
+            Text name = UiKit.Label(r, "", 16f, 8f, 440f, 28f, 19);
+            name.color = UiKit.Orange;
+            Text job = UiKit.Label(r, "", 16f, 38f, 440f, 24f, UiKit.SizeSmall + 1);
+            Text status = UiKit.Label(r, "", 16f, 62f, 440f, 40f, UiKit.SizeSmall - 1);
+            status.color = UiKit.Dim;
+
+            // Health, food and flags.
+            const float mx = 470f;
+            Text hpCap = UiKit.Label(r, "Health", mx, 9f, 60f, 22f, UiKit.SizeSmall - 1);
+            hpCap.color = UiKit.Dim;
+            var hp = new UiKit.Bar(r, mx + 62f, 14f, 112f, 13f, UiKit.HealthColor(1f));
+            Text foodCap = UiKit.Label(r, "Food", mx, 33f, 60f, 22f, UiKit.SizeSmall - 1);
+            foodCap.color = UiKit.Dim;
+            var pips = new UiKit.Bar[3];
+            for (int i = 0; i < 3; i++) pips[i] = new UiKit.Bar(r, mx + 62f + i * 38f, 38f, 34f, 13f, UiKit.Green);
+            Text flags = UiKit.Label(r, "", mx, 58f, 186f, 44f, UiKit.SizeSmall - 2);
+
+            m_refreshers.Add(() =>
+            {
+                if (!v)
+                {
+                    name.text = "(gone)";
+                    job.text = status.text = flags.text = "";
+                    return;
+                }
+                name.text = $"<b>{v.VName}</b>";
+                job.text = JobText(v);
+                status.text = v.Status;
+                float max = v.m_humanoid.GetMaxHealth();
+                float frac = max > 0f ? v.m_humanoid.GetHealth() / max : 0f;
+                hp.Set(frac, UiKit.HealthColor(frac));
+                int food = v.m_food.SlotCount;
+                for (int i = 0; i < 3; i++) pips[i].Set(i < food ? 1f : 0f, UiKit.Green);
+                flags.text = FlagText(v);
+            });
+
+            // Buttons, as before.
+            ButtonsFor(r, v, rowW - 344f, 10f);
+        }
+
+        private void ButtonsFor(Transform parent, Villager v, float x, float y)
         {
             Player p = Player.m_localPlayer;
-            const float bw = 72f, bh = 27f, gap = 4f;
-            UiKit.Btn(m_body, "Job", x, y, bw, bh, () => { v.RequestNextJob(p); Soon(); }, 13);
-            UiKit.Btn(m_body, "2nd job", x + (bw + gap), y, bw, bh, () => { v.RequestExtraJob(p, 2); Soon(); }, 13);
-            UiKit.Btn(m_body, "3rd job", x + 2 * (bw + gap), y, bw, bh, () => { v.RequestExtraJob(p, 3); Soon(); }, 13);
-            UiKit.Btn(m_body, "Role", x + 3 * (bw + gap), y, bw, bh, () => { v.RequestNextRole(p); Soon(); }, 13);
-            UiKit.Btn(m_body, "Call", x + 4 * (bw + gap), y, bw, bh, () =>
+            const float bw = 64f, bh = 38f, gap = 4f;
+            const int fs = UiKit.SizeSmall;
+            UiKit.Btn(parent, "Job", x, y, bw, bh, () => { v.RequestNextJob(p); Soon(); }, fs);
+            UiKit.Btn(parent, "2nd job", x + (bw + gap), y, bw, bh, () => { v.RequestExtraJob(p, 2); Soon(); }, fs);
+            UiKit.Btn(parent, "3rd job", x + 2 * (bw + gap), y, bw, bh, () => { v.RequestExtraJob(p, 3); Soon(); }, fs);
+            UiKit.Btn(parent, "Role", x + 3 * (bw + gap), y, bw, bh, () => { v.RequestNextRole(p); Soon(); }, fs);
+            UiKit.Btn(parent, "Call", x + 4 * (bw + gap), y, bw, bh, () =>
             {
                 if (Orders.Send(p, v, Orders.Cmd.Gather, AroundBanner(0), ZDOID.None)) p.Message(MessageHud.MessageType.Center, $"{v.VName} is coming to the banner");
                 else p.Message(MessageHud.MessageType.Center, $"{v.VName} works for {v.OwnerName}");
                 Soon();
-            }, 13);
-            float y2 = y + bh + 4f;
-            UiKit.Btn(m_body, v.CurrentMode == Villager.Mode.Work ? "Stop work" : "Work here", x, y2, 2 * bw + gap, bh, () =>
+            }, fs);
+            float y2 = y + bh + 6f;
+            float wide = 2 * bw + gap;
+            UiKit.Btn(parent, v.CurrentMode == Villager.Mode.Work ? "Stop work" : "Work here", x, y2, wide, bh, () =>
             {
                 v.RequestMode(p, v.CurrentMode == Villager.Mode.Work ? Villager.Mode.Wait : Villager.Mode.Work);
                 Soon();
-            }, 13);
+            }, fs);
             if (v.Job == Villager.JobType.Guard)
             {
-                UiKit.Btn(m_body, "Shift", x + 2 * (bw + gap), y2, bw, bh, () => { v.RequestNextShift(p); Soon(); }, 13);
-                UiKit.Btn(m_body, "Route", x + 3 * (bw + gap), y2, bw, bh, () =>
+                UiKit.Btn(parent, "Shift", x + 2 * (bw + gap), y2, bw, bh, () => { v.RequestNextShift(p); Soon(); }, fs);
+                UiKit.Btn(parent, "Route", x + 3 * (bw + gap), y2, bw, bh, () =>
                 {
                     if (!v.IsMine(p)) { p.Message(MessageHud.MessageType.Center, $"{v.VName} works for {v.OwnerName}"); return; }
                     Close();
                     Patrol.StartOrCancel(p, v);
-                }, 13);
+                }, fs);
             }
-            UiKit.Btn(m_body, "Bed", x + 4 * (bw + gap), y2, bw, bh, () =>
+            UiKit.Btn(parent, "Bed", x + 4 * (bw + gap), y2, bw, bh, () =>
             {
                 Close();
                 Houses.StartMove(p, v);
-            }, 13);
+            }, fs);
         }
 
-        private static string RowText(Villager v)
+        private static string JobText(Villager v)
         {
             List<Villager.JobType> jobs = v.JobList;
             string jobText = Villager.JobName(jobs[0]);
@@ -347,132 +476,218 @@ namespace Villagers
             string extra = CombatRole.Name(CombatRole.Chosen(v));
             if (v.Job == Villager.JobType.Guard)
                 extra += $", {Patrol.ShiftName(Patrol.ShiftOf(v))} shift" + (Patrol.HasRoute(v) ? $", route of {Patrol.Points(v).Count}" : ", no route");
+            return jobText + "   " + UiKit.Col(UiKit.HexDim, extra);
+        }
 
-            float max = v.m_humanoid.GetMaxHealth();
-            string hp = UiKit.Pct(v.m_humanoid.GetHealth(), max);
+        private static string FlagText(Villager v)
+        {
             var flags = new List<string>();
-            if (v.IsDown) flags.Add($"<color=#ff6060>knocked out, {KnockOut.SecondsLeft(v):0} s</color>");
+            if (v.IsDown) flags.Add(UiKit.Col(UiKit.HexRed, $"knocked out, {KnockOut.SecondsLeft(v):0} s"));
             if (v.m_pose != null && v.m_pose.LyingDown) flags.Add("in bed");
-            if (v.m_food.IsHungry) flags.Add("<color=#ffaa55>hungry</color>");
+            if (v.m_food.IsHungry) flags.Add(UiKit.Col(UiKit.HexYellow, "hungry"));
             if (v.IdleSince >= 0f && v.CurrentMode == Villager.Mode.Work) flags.Add($"idle {Time.time - v.IdleSince:0} s");
             if (v.m_brain != null && v.m_brain.Far) flags.Add("far from players");
-            if (Orders.GatherActive(v, out _)) flags.Add("called");
+            if (Orders.GatherActive(v, out _)) flags.Add(UiKit.Col(UiKit.HexOrange, "called"));
             Player me = Player.m_localPlayer;
             if (me != null && !v.IsMine(me)) flags.Add($"works for {v.OwnerName}");
-
-            string status = v.Status;
-            return $"<b>{v.VName}</b>  {jobText}  <color=#bbbbbb>{extra}</color>\n" +
-                   $"Health {hp}, food {v.m_food.SlotCount}/3{(flags.Count > 0 ? ", " + string.Join(", ", flags) : "")}" +
-                   (status.Length > 0 ? $"\n<color=#dddddd>{status}</color>" : "");
+            return string.Join(", ", flags);
         }
 
         // ---------- Stock ----------
 
         private void BuildStock()
         {
-            Text left = UiKit.Label(m_body, "", 0f, 0f, 440f, 500f, 15);
-            Text right = UiKit.Label(m_body, "", 460f, 0f, 460f, 330f, 15);
+            Transform b = m_body;
+            const float leftW = 620f, rightX = 644f, rightW = BodyW - 644f;
+            Settlement place = Place;
+
+            // Targets, shortages first, each with its icon and a bar.
+            Dictionary<string, int> targets = place.Targets(out string from);
+            Text head = UiKit.Heading(b, "", 0f, 0f, leftW);
             m_refreshers.Add(() =>
             {
-                StockText(out string a, out string b);
-                left.text = a;
-                right.text = b;
+                place.Targets(out string f);
+                head.text = "Stock targets  " + UiKit.Col(UiKit.HexDim, $"<size={UiKit.SizeSmall}>from {f}</size>");
+            });
+            if (targets.Count == 0)
+            {
+                UiKit.Inset(b, 0f, 36f, leftW, 70f);
+                UiKit.Label(b, "None set. Put up a Storehouse sign and edit its stock targets, or set them in the config.", 16f, 50f, leftW - 32f, 50f);
+            }
+            else
+            {
+                Dictionary<string, int> stock0 = place.Stock();
+                List<string> order = targets.Keys.OrderBy(k =>
+                {
+                    stock0.TryGetValue(k, out int have);
+                    return targets[k] > 0 ? have / (float)targets[k] : 1f;
+                }).ToList();
+                RectTransform content = UiKit.ScrollArea(b, 0f, 36f, leftW, BodyH - 36f, out m_scroll);
+                float cellW = (leftW - 18f - 8f) / 2f;
+                const float cellH = 60f, cg = 8f;
+                for (int i = 0; i < order.Count; i++)
+                {
+                    string key = order[i];
+                    Transform c = UiKit.Group(content, (i % 2) * (cellW + cg), (i / 2) * (cellH + cg), cellW, cellH);
+                    UiKit.Inset(c, 0f, 0f, cellW, cellH, 0.38f);
+                    Sprite icon = UiKit.ItemIcon(key);
+                    UiKit.Icon(c, icon, 8f, 8f, 44f);
+                    float tx = icon != null ? 60f : 12f;
+                    UiKit.Label(c, UiKit.ItemName(key), tx, 6f, cellW - tx - 8f, 24f, UiKit.SizeSmall + 1);
+                    Text count = UiKit.Label(c, "", tx, 32f, 90f, 22f, UiKit.SizeSmall - 1);
+                    var bar = new UiKit.Bar(c, tx + 92f, 38f, cellW - tx - 104f, 11f, UiKit.Green);
+                    m_refreshers.Add(() =>
+                    {
+                        Dictionary<string, int> stock = place.Stock();
+                        stock.TryGetValue(key, out int have);
+                        targets.TryGetValue(key, out int want);
+                        float frac = want > 0 ? have / (float)want : 1f;
+                        Color col = frac >= 1f ? UiKit.Green : frac >= 0.5f ? UiKit.Yellow : UiKit.Red;
+                        count.text = $"{have} / {want}";
+                        count.color = col;
+                        bar.Set(frac, col);
+                    });
+                }
+                UiKit.SetContentHeight(content, ((order.Count + 1) / 2) * (cellH + cg));
+            }
+
+            // What the chests hold most of.
+            UiKit.Heading(b, "Most in the chests", rightX, 0f, rightW);
+            const int slots = 8;
+            const float slotH = 30f;
+            var slotIcons = new Image[slots];
+            var slotNames = new Text[slots];
+            var slotCounts = new Text[slots];
+            UiKit.Inset(b, rightX, 34f, rightW, slots * slotH + 12f, 0.3f);
+            for (int i = 0; i < slots; i++)
+            {
+                float y = 40f + i * slotH;
+                slotIcons[i] = UiKit.Icon(b, null, rightX + 8f, y, 26f);
+                slotNames[i] = UiKit.Label(b, "", rightX + 42f, y + 3f, rightW - 140f, 24f, UiKit.SizeSmall + 1);
+                slotCounts[i] = UiKit.Label(b, "", rightX + rightW - 100f, y + 3f, 90f, 24f, UiKit.SizeSmall + 1, TextAnchor.UpperRight);
+                slotCounts[i].color = UiKit.Orange;
+            }
+            m_refreshers.Add(() =>
+            {
+                Dictionary<string, int> stock = place.Stock();
+                Dictionary<string, int> tg = place.Targets(out _);
+                List<KeyValuePair<string, int>> top = stock.Where(kv => !tg.ContainsKey(kv.Key)).OrderByDescending(kv => kv.Value).Take(slots).ToList();
+                for (int i = 0; i < slots; i++)
+                {
+                    bool on = i < top.Count;
+                    Sprite s = on ? UiKit.ItemIcon(top[i].Key) : null;
+                    slotIcons[i].sprite = s;
+                    slotIcons[i].gameObject.SetActive(s != null);
+                    slotNames[i].text = on ? UiKit.ItemName(top[i].Key) : (i == 0 ? UiKit.Col(UiKit.HexDim, "The chests are empty") : "");
+                    slotCounts[i].text = on ? top[i].Value.ToString() : "";
+                }
             });
 
-            Settlement place = Place;
-            float y = 345f;
+            // Made while away.
+            float ay = 34f + slots * slotH + 22f;
+            UiKit.Heading(b, "Made per day while you're away", rightX, ay, rightW, UiKit.SizeBody + 1);
+            Text made = UiKit.Label(b, "", rightX, ay + 30f, rightW, 64f, UiKit.SizeSmall - 1);
+            made.color = UiKit.Dim;
+            m_refreshers.Add(() => made.text = VillagerConfig.CatchUp.Value ? VillagerConfig.CatchUpOutput.Value : "Catch-up is off");
+
+            // Edit the signs' lists.
+            float y0 = BodyH - 3f * 42f;
             foreach (RoleSign.Role role in new[] { RoleSign.Role.Storehouse, RoleSign.Role.Tavern, RoleSign.Role.Blacksmith })
             {
                 RoleSign sign = place.Signs.FirstOrDefault(s => s && s.CurrentRole == role);
                 string label = role == RoleSign.Role.Tavern ? "Edit the Tavern's meals" : role == RoleSign.Role.Blacksmith ? "Edit the Blacksmith's orders" : "Edit the stock targets";
                 if (sign == null)
                 {
-                    UiKit.Label(m_body, $"<color=#bbbbbb>{label}: put up a {role} sign first</color>", 460f, y + 6f, 460f, 30f, 14);
+                    Text t = UiKit.Label(b, $"{label}: put up a {role} sign first", rightX, y0 + 9f, rightW, 26f, UiKit.SizeSmall - 1);
+                    t.color = UiKit.Dim;
                 }
                 else
                 {
                     RoleSign s = sign;
-                    UiKit.Btn(m_body, label, 460f, y, 300f, 32f, () =>
+                    UiKit.Btn(b, label, rightX, y0, rightW, 38f, () =>
                     {
                         Close();
                         if (!s.EditList()) Player.m_localPlayer?.Message(MessageHud.MessageType.Center, "You can't change that sign here (a ward keeps you out)");
                     });
                 }
-                y += 42f;
+                y0 += 42f;
             }
-        }
-
-        private void StockText(out string left, out string right)
-        {
-            Settlement place = Place;
-            Dictionary<string, int> stock = place.Stock();
-            Dictionary<string, int> targets = place.Targets(out string from);
-            var rows = targets.Select(kv =>
-            {
-                stock.TryGetValue(kv.Key, out int have);
-                return new KeyValuePair<string, float>($"{kv.Key} {have}/{kv.Value}", kv.Value > 0 ? have / (float)kv.Value : 1f);
-            }).OrderBy(r => r.Value).ToList();
-
-            var sb = new StringBuilder();
-            sb.AppendLine($"<b>Stock targets</b> <color=#bbbbbb>(from {from})</color>");
-            if (rows.Count == 0) sb.AppendLine("None set.");
-            foreach (var r in rows.Take(20))
-            {
-                string col = r.Value >= 1f ? "#88dd88" : r.Value >= 0.5f ? "#ffdd66" : "#ff8060";
-                sb.AppendLine($"<color={col}>{r.Key}</color>");
-            }
-            if (rows.Count > 20) sb.AppendLine($"and {rows.Count - 20} more");
-            left = sb.ToString();
-
-            sb.Length = 0;
-            sb.AppendLine("<b>Most in the chests</b>");
-            foreach (var kv in stock.Where(kv => !targets.ContainsKey(kv.Key)).OrderByDescending(kv => kv.Value).Take(10))
-                sb.AppendLine($"{kv.Key} {kv.Value}");
-            sb.AppendLine();
-            sb.AppendLine("<b>Made per day while you're away</b>");
-            sb.AppendLine(VillagerConfig.CatchUp.Value ? $"<color=#dddddd>{VillagerConfig.CatchUpOutput.Value}</color>" : "Catch-up is off");
-            right = sb.ToString();
         }
 
         // ---------- Buildings ----------
 
         private void BuildBuildings()
         {
-            Text left = UiKit.Label(m_body, "", 0f, 0f, 450f, 510f, 14);
-            Text right = UiKit.Label(m_body, "", 470f, 0f, 450f, 510f, 14);
-            m_refreshers.Add(() =>
+            Settlement place = Place;
+            List<RoleSign> signs = place.Signs.Where(s => s).OrderBy(s => (int)s.CurrentRole).ToList();
+            if (signs.Count == 0)
             {
-                List<string> lines = BuildingLines();
-                int half = (lines.Count + 1) / 2;
-                left.text = string.Join("\n", lines.Take(half));
-                right.text = string.Join("\n", lines.Skip(half));
-            });
+                UiKit.Inset(m_body, 0f, 0f, BodyW, 90f);
+                UiKit.Label(m_body, "No building signs yet. Put a building sign inside each building and press E on it to pick what it is.",
+                    20f, 18f, BodyW - 40f, 60f);
+                return;
+            }
+            RectTransform content = UiKit.ScrollArea(m_body, 0f, 0f, BodyW, BodyH, out m_scroll);
+            float cardW = (BodyW - 18f - 10f) / 2f;
+            const float cardH = 132f, cg = 10f;
+            int shown = Mathf.Min(signs.Count, 40);
+            for (int i = 0; i < shown; i++)
+            {
+                RoleSign s = signs[i];
+                Transform c = UiKit.Group(content, (i % 2) * (cardW + cg), (i / 2) * (cardH + cg), cardW, cardH);
+                UiKit.Inset(c, 0f, 0f, cardW, cardH, 0.38f);
+                Sprite icon = RoleIcon(s.CurrentRole);
+                UiKit.Icon(c, icon, 12f, 12f, 48f);
+                float tx = icon != null ? 72f : 16f;
+                Text head = UiKit.Label(c, "", tx, 8f, cardW - tx - 12f, 26f, UiKit.SizeBody + 1);
+                head.color = UiKit.Orange;
+                Text dist = UiKit.Label(c, "", tx, 34f, cardW - tx - 12f, 22f, UiKit.SizeSmall - 1);
+                dist.color = UiKit.Dim;
+                Text body = UiKit.Label(c, "", tx, 58f, cardW - tx - 12f, cardH - 62f, UiKit.SizeSmall - 1);
+                m_refreshers.Add(() =>
+                {
+                    if (!s) { head.text = "(gone)"; dist.text = body.text = ""; return; }
+                    string named = s.BuildingName.Length > 0 ? $" \"{s.BuildingName}\"" : "";
+                    head.text = $"<b>{RoleSign.RoleName(s.CurrentRole)}{named}</b>";
+                    dist.text = $"{Vector3.Distance(s.transform.position, Center):0} m from the banner";
+                    body.text = BuildingBody(s);
+                });
+            }
+            float h = ((shown + 1) / 2) * (cardH + cg);
+            if (signs.Count > shown)
+            {
+                Text more = UiKit.Label(content, $"and {signs.Count - shown} more", 0f, h, 300f, 26f, UiKit.SizeSmall);
+                more.color = UiKit.Dim;
+                h += 30f;
+            }
+            UiKit.SetContentHeight(content, h);
         }
 
-        private List<string> BuildingLines()
+        private static string BuildingBody(RoleSign s)
         {
-            var lines = new List<string>();
-            Settlement place = Place;
-            if (place.Signs.Count == 0)
+            string body;
+            try
             {
-                lines.Add("No building signs yet. Put a building sign inside each building and press E on it to pick what it is.");
-                return lines;
+                body = Houses.IsHomeRole(s.CurrentRole) ? Houses.Describe(s) + "\n" + Houses.Residents(s) : s.HoverText();
             }
-            foreach (RoleSign s in place.Signs.Where(s => s).OrderBy(s => (int)s.CurrentRole).Take(16))
+            catch (Exception e) { body = "(couldn't read: " + e.Message + ")"; }
+            return string.Join("\n", (body ?? "").Split('\n').Where(l => l.Trim().Length > 0 && !l.Contains("$KEY")).Take(3));
+        }
+
+        /// <summary>A picture for each kind of building, from the game's own icons.</summary>
+        private static Sprite RoleIcon(RoleSign.Role r)
+        {
+            switch (r)
             {
-                string name = s.BuildingName.Length > 0 ? $" \"{s.BuildingName}\"" : "";
-                string head = $"<b>{RoleSign.RoleName(s.CurrentRole)}{name}</b>, {Vector3.Distance(s.transform.position, Center):0} m from the banner";
-                string body;
-                try
-                {
-                    body = Houses.IsHomeRole(s.CurrentRole) ? Houses.Describe(s) + "\n" + Houses.Residents(s) : s.HoverText();
-                }
-                catch (Exception e) { body = "(couldn't read: " + e.Message + ")"; }
-                body = string.Join("\n", (body ?? "").Split('\n').Where(l => l.Trim().Length > 0 && !l.Contains("$KEY")).Take(3));
-                lines.Add(head + "\n<color=#dddddd>" + body + "</color>\n");
+                case RoleSign.Role.House: return UiKit.GameSprite("bed") ?? UiKit.ItemIcon("Wood");
+                case RoleSign.Role.Guardhouse: return UiKit.ItemIcon("ShieldWood");
+                case RoleSign.Role.Tavern: return UiKit.ItemIcon("CookedMeat");
+                case RoleSign.Role.Blacksmith: return UiKit.ItemIcon("Hammer");
+                case RoleSign.Role.Market: return UiKit.GameSprite("coins") ?? UiKit.ItemIcon("Coins");
+                case RoleSign.Role.Farm: return UiKit.ItemIcon("Cultivator");
+                case RoleSign.Role.Storehouse: return UiKit.ItemIcon("Wood");
+                default: return null;
             }
-            if (place.Signs.Count > 16) lines.Add($"and {place.Signs.Count - 16} more");
-            return lines;
         }
     }
 }

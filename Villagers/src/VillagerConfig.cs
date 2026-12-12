@@ -107,6 +107,9 @@ namespace Villagers
         public static ConfigEntry<int> TraderDailyStock;
         public static ConfigEntry<bool> TraderItemOfTheWeek;
         public static ConfigEntry<int> TraderWeeklyStock;
+        public static ConfigEntry<float> TraderWeeklyPrice;
+        public static ConfigEntry<string> TraderItemAges;
+        public static ConfigEntry<bool> TraderWindow;
         public static ConfigEntry<float> TraderRisePerBuy;
         public static ConfigEntry<float> TraderMaxRise;
         public static ConfigEntry<bool> TraderSellsStorehouse;
@@ -122,6 +125,8 @@ namespace Villagers
         public static ConfigEntry<float> CorneredRange;
         public static ConfigEntry<float> RangedDistance;
         public static ConfigEntry<float> BlockChance;
+        public static ConfigEntry<float> DodgeChance;    // 0.17.0
+        public static ConfigEntry<float> DodgeStamina;   // 0.17.0
         public static ConfigEntry<float> EitrRegen;
         public static ConfigEntry<float> HealerHelpsBelow;
         public static ConfigEntry<float> SupportStaffSeconds;
@@ -159,6 +164,15 @@ namespace Villagers
         public static ConfigEntry<int> MaxRoutes;
         public static ConfigEntry<float> MinRouteLength;
         public static ConfigEntry<int> TroubleCount;
+        public static ConfigEntry<bool> Roads;               // 0.16.0
+        public static ConfigEntry<int> MaxRoads;             // 0.16.0
+        public static ConfigEntry<bool> SteerAroundTrouble;  // 0.16.0
+        // 0.15.0: travel
+        public static ConfigEntry<bool> FollowThroughPortals;
+        public static ConfigEntry<float> FollowThroughRange;
+        public static ConfigEntry<bool> FollowersObeyPortalRules;
+        public static ConfigEntry<bool> FollowOnShips;
+        public static ConfigEntry<float> BoardRange;
         public static ConfigEntry<float> CatchUpMinDays;
         public static ConfigEntry<float> CatchUpMaxDays;
         public static ConfigEntry<string> CatchUpOutput;
@@ -203,9 +217,10 @@ namespace Villagers
             TraderStock = Admin(cfg, "6 - Jobs v2", "TraderStock",
                 "Resin:10:20, LeatherScraps:10:30, Feathers:10:40, ArrowWood:20:20, Honey:5:40, MeadHealthMinor:1:40, " +
                 "ArrowFlint:20:40:eikthyr, Copper:5:120:eikthyr, Tin:5:80:eikthyr, QueenBee:1:150:eikthyr, " +
-                "Bronze:5:200:elder, Iron:5:250:elder, CarrotSeeds:5:40:elder, " +
-                "Silver:5:400:bonemass, TurnipSeeds:5:60:bonemass, WolfPelt:5:80:bonemass, " +
-                "BlackMetal:5:500:moder, Barley:10:100:moder, Flax:10:100:moder, OnionSeeds:5:60:moder, " +
+                "Bronze:5:200:eikthyr, CarrotSeeds:5:40:eikthyr, " +
+                "Iron:5:250:elder, TurnipSeeds:5:60:elder, " +
+                "SilverOre:5:250:bonemass, Silver:5:400:bonemass, WolfPelt:5:80:bonemass, OnionSeeds:5:60:bonemass, " +
+                "BlackMetal:5:500:moder, Barley:10:100:moder, Flax:10:100:moder, " +
                 "Eitr:5:300:yagluth, Carapace:5:250:yagluth",
                 "What traders sell, as Item:amount:price, with an optional fourth part: the boss that must be beaten first " +
                 "(eikthyr, elder, bonemass, moder, yagluth, queen, fader, or any game key like defeated_gdking).");
@@ -308,8 +323,30 @@ namespace Villagers
             TraderDailyStock = Admin(cfg, "12 - Crafting and trade", "TraderDailyStock", 5,
                 "How many times each item can be bought a day. Refilled every morning. 0 = no limit.");
             TraderItemOfTheWeek = Admin(cfg, "12 - Crafting and trade", "TraderItemOfTheWeek", true,
-                "The trader also offers one item from the next biome (the first boss not yet beaten) at double price, a different one every 7 days.");
-            TraderWeeklyStock = Admin(cfg, "12 - Crafting and trade", "TraderWeeklyStock", 2, "How many times the item of the week can be bought that week.");
+                "The trader also offers one item of the week at a lower price, a different one every 7 days. It comes from the newest age you've reached " +
+                "(the stock lines of the last boss you've beaten), never from an age you haven't reached yet.");
+            TraderWeeklyStock = Admin(cfg, "12 - Crafting and trade", "TraderWeeklyStock", 2, "How many times the item of the week can be bought that week, on top of the daily stock.");
+            TraderWeeklyPrice = Admin(cfg, "12 - Crafting and trade", "TraderWeeklyPrice", 0.75f,
+                "The item of the week's price, as a share of its normal price (0.75 = a quarter off).");
+            TraderItemAges = Admin(cfg, "12 - Crafting and trade", "TraderItemAges",
+                "CopperOre:eikthyr, Copper:eikthyr, TinOre:eikthyr, Tin:eikthyr, Bronze:eikthyr, BronzeNails:eikthyr, TrollHide:eikthyr, " +
+                "SurtlingCore:eikthyr, CarrotSeeds:eikthyr, Carrot:eikthyr, " +
+                "IronScrap:elder, IronOre:elder, Iron:elder, IronNails:elder, Chain:elder, ElderBark:elder, Ooze:elder, WitheredBone:elder, " +
+                "TurnipSeeds:elder, Turnip:elder, " +
+                "SilverOre:bonemass, Silver:bonemass, WolfPelt:bonemass, WolfFang:bonemass, WolfClaw:bonemass, Obsidian:bonemass, " +
+                "FreezeGland:bonemass, Crystal:bonemass, JuteRed:bonemass, OnionSeeds:bonemass, Onion:bonemass, " +
+                "BlackMetalScrap:moder, BlackMetal:moder, Barley:moder, BarleyFlour:moder, Flax:moder, LinenThread:moder, LoxPelt:moder, " +
+                "Needle:moder, Tar:moder, DragonTear:moder, " +
+                "Eitr:yagluth, Sap:yagluth, Softtissue:yagluth, Carapace:yagluth, BlackMarble:yagluth, BlackCore:yagluth, Wisp:yagluth, " +
+                "RoyalJelly:yagluth, ScaleHide:yagluth, Mandible:yagluth, Bilebag:yagluth, YggdrasilWood:yagluth, JuteBlue:yagluth, " +
+                "MushroomJotunPuffs:yagluth, MushroomMagecap:yagluth, " +
+                "FlametalOreNew:queen, FlametalNew:queen, FlametalOre:queen, Flametal:queen, AskHide:queen, Grausten:queen, " +
+                "MoltenCore:queen, CelestialFeather:queen, CharcoalResin:queen",
+                "The boss each item's age opens with, as Item:boss. A trader never sells an item before its boss is beaten, even if a TraderStock line " +
+                "says otherwise, and the Storehouse surplus follows it too. Beating Bonemass opens the Mountain (silver) age, Moder the Plains (black metal) age.");
+            TraderWindow = Admin(cfg, "12 - Crafting and trade", "TraderWindow", true,
+                "Talking to a trader opens the mod's trade window, with buying and selling side by side. Off: the game's shop window for buying, " +
+                "and use an item on the trader to sell it.");
             TraderRisePerBuy = Admin(cfg, "12 - Crafting and trade", "TraderRisePerBuy", 0.1f,
                 "How much an item's price goes up each time it's bought (0.1 = 10%). It eases back one step a day.");
             TraderMaxRise = Admin(cfg, "12 - Crafting and trade", "TraderMaxRise", 0.5f, "The most a price can go up (0.5 = 50%).");
@@ -330,6 +367,9 @@ namespace Villagers
                 "Workers don't fight unless an enemy that is after them gets this close; otherwise they run for shelter.");
             RangedDistance = Admin(cfg, c13, "RangedDistance", 12f, "How far archers and mages try to stay from their target.");
             BlockChance = Admin(cfg, c13, "BlockChance", 0.85f, "How often a villager reacts in time to block a swing at them (0 to 1).");
+            DodgeChance = Admin(cfg, c13, "DodgeChance", 0.3f,
+                "How often a villager rolls out of the way of a swing at them instead of blocking (0 to 1). Tanks never roll.");
+            DodgeStamina = Admin(cfg, c13, "DodgeStamina", 15f, "Stamina a roll costs (when villagers use stamina).");
             EitrRegen = Admin(cfg, c13, "EitrRegen", 2f, "Eitr a villager gets back per second, when its food gives eitr.");
             HealerHelpsBelow = Admin(cfg, c13, "HealerHelpsBelow", 0.5f, "Healers give a healing mead to you or a villager below this much health (0 to 1).");
             SupportStaffSeconds = Admin(cfg, c13, "SupportStaffSeconds", 20f, "How often a healer casts a support staff (shield or summons) while friends fight.");
@@ -367,6 +407,22 @@ namespace Villagers
             MaxRoutes = Admin(cfg, c18, "MaxRoutes", 40, "The most routes one settlement remembers (the least used go first).");
             MinRouteLength = Admin(cfg, c18, "MinRouteLength", 12f, "Only trips at least this long (in metres) are remembered.");
             TroubleCount = Admin(cfg, c18, "TroubleCount", 5, "A spot where villagers got stuck this many times is listed as a trouble spot.");
+            Roads = Admin(cfg, c18, "Roads", true,
+                "Trips from one settlement to another are remembered as roads and reused both ways (both settlements need to be loaded).");
+            MaxRoads = Admin(cfg, c18, "MaxRoads", 20, "The most roads to other settlements one settlement remembers (the least used go first).");
+            SteerAroundTrouble = Admin(cfg, c18, "SteerAroundTrouble", true,
+                "A new path that runs through a trouble spot gets a corner beside it, when there's a clear way round.");
+            const string c19 = "19 - Travel";
+            FollowThroughPortals = Admin(cfg, c19, "FollowThroughPortals", true,
+                "Your followers come with you through portals and dungeon doors.");
+            FollowThroughRange = Admin(cfg, c19, "FollowThroughRange", 25f,
+                "Followers within this many metres of you when you step through come along.");
+            FollowersObeyPortalRules = Admin(cfg, c19, "FollowersObeyPortalRules", true,
+                "A follower carrying something a portal won't take (ore, metal, eggs...) stays behind and waits, as you would have to.");
+            FollowOnShips = Admin(cfg, c19, "FollowOnShips", true,
+                "Your followers get on your ship and ride in a seat or on the deck, and get off when you're back on land.");
+            BoardRange = Admin(cfg, c19, "BoardRange", 12f,
+                "A follower within this many metres of you gets on when you board a ship.");
             const string c17 = "17 - Companion wheel";
             CompanionWheel = cfg.Bind(c17, "CompanionWheel", true, "Hold the wheel key for a wheel of orders for the villagers with you.");
             WheelReach = cfg.Bind(c17, "WheelReach", 40f, "Your villagers waiting within this many metres count as with you on the wheel (followers always do).");
@@ -486,6 +542,19 @@ namespace Villagers
                 });
             }
             return list;
+        }
+
+        /// <summary>TraderItemAges as prefab (lower case) to boss key. Bad entries are skipped.</summary>
+        public static Dictionary<string, string> ParseAges()
+        {
+            var d = new Dictionary<string, string>();
+            foreach (string part in Split(TraderItemAges.Value))
+            {
+                string[] f = part.Split(':');
+                if (f.Length < 2 || f[0].Trim().Length == 0) continue;
+                d[f[0].Trim().ToLowerInvariant()] = BossKey(f[1]);
+            }
+            return d;
         }
 
         /// <summary>Parses TraderStock. Bad lines are skipped with a warning.</summary>

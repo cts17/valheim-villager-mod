@@ -22,6 +22,14 @@ namespace Villagers
         private static bool s_finishing;
         private static readonly HashSet<Character> s_down = new HashSet<Character>();
 
+        /// <summary>0.17.1: leaving a world (see WorldReset).</summary>
+        internal static void ResetWorld()
+        {
+            s_down.Clear();
+            s_finishing = false;
+        }
+
+
         public static bool Enabled => VillagerConfig.KnockOut.Value;
 
         public static void Patch(Harmony h)

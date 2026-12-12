@@ -1,0 +1,47 @@
+namespace Villagers
+{
+    /// <summary>
+    /// 0.17.1: leaving a world (ZNet.OnDestroy). Shared lists and caches are kept in static fields, which outlive the
+    /// world; without this, the next world could briefly see settlements, ownership timers, fire cells and so on from
+    /// the last one (most were keyed by position or by Unity instance id, which repeat). Lists of live objects that
+    /// remove themselves in OnDestroy (Villager.Instances, SettlementBanner.All, RoleSign.All, AreaMarker.All) and
+    /// caches of game data that don't depend on the world (item and plant tables, config, UI sprites) are left alone.
+    /// </summary>
+    internal static class WorldReset
+    {
+        public static void Run()
+        {
+            Step("chests", ChestUtil.ResetWorld);
+            Step("scans", Scan.ResetWorld);
+            Step("ownership", Ownership.ResetWorld);
+            Step("respawner", Respawner.ResetWorld);
+            Step("settlements", Settlement.ResetWorld);
+            Step("catch-up", CatchUp.ResetWorld);
+            Step("routes", RouteMemory.ResetWorld);
+            Step("paths", PathBudget.ResetWorld);
+            Step("fires", FireZones.ResetWorld);
+            Step("ships", ShipSeats.ResetWorld);
+            Step("travel", Travel.ResetWorld);
+            Step("poses", Pose.ResetWorld);
+            Step("threats", Threats.ResetWorld);
+            Step("knock-outs", KnockOut.ResetWorld);
+            Step("formation", Formation.ResetWorld);
+            Step("raid alarm", RaidAlarm.ResetWorld);
+            Step("combat", CombatDriver.ResetWorld);
+            Step("patrol", Patrol.ResetWorld);
+            Step("signs", RoleSign.ResetWorld);
+            Step("houses", Houses.ResetWorld);
+            Step("blacksmith", BlacksmithJob.ResetWorld);
+            Step("trader shop", TraderShop.ResetWorld);
+            Step("trader book", TraderBook.ResetWorld);
+            Step("trader market", TraderMarket.ResetWorld);
+            Step("log", VLog.ResetWorld);
+        }
+
+        private static void Step(string what, System.Action reset)
+        {
+            try { reset(); }
+            catch (System.Exception e) { Plugin.Log.LogWarning($"Villagers: couldn't reset {what} on leaving the world: {e.Message}"); }
+        }
+    }
+}
