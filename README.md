@@ -28,7 +28,7 @@ change the same parts of the game.
 ## Quick start
 
 1. **Find a wanderer.** Wanderers turn up now and then in every biome, one at a time, and they're rare. For a
-   quick test, `villager_spawn 3` in the console (with cheats on) puts three next to you. Hover over one to see their
+   quick test, `villager_spawn 3` in the console (F5; the host or an admin only) puts three next to you. Hover over one to see their
    name, level, traits and price.
 2. **Hire them.** Press **E** with enough coins: 500 in the Meadows, and 500 more for each biome further out. Every
    wanderer also has an **errand**, such as "bring 20 Resin" or "kill 10 Greydwarfs", shown when you hover over
@@ -304,8 +304,8 @@ Useful console commands (F5):
 | `villager_list` | All your villagers |
 | `villager_path` / `villager_map` | Draws where villagers are walking / the settlement's walking map |
 | `villager_goto` | Sends the villager you look at to the spot under your crosshair |
-| `villager_spawn 3` | Spawns three wanderers next to you (cheats) |
-| `villager_level 10` | Sets the nearest villager's level (cheats) |
+| `villager_spawn 3` | Spawns three wanderers next to you (host or admin) |
+| `villager_level 10` | Sets the nearest villager's level (host or admin) |
 
 ---
 
