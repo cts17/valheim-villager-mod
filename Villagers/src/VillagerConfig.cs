@@ -127,6 +127,8 @@ namespace Villagers
         public static ConfigEntry<float> BlockChance;
         public static ConfigEntry<float> DodgeChance;    // 0.17.0
         public static ConfigEntry<float> DodgeStamina;   // 0.17.0
+        public static ConfigEntry<bool> ArmorWorks;        // 0.17.2
+        public static ConfigEntry<bool> PlayerDamageRules; // 0.17.2
         public static ConfigEntry<float> EitrRegen;
         public static ConfigEntry<float> HealerHelpsBelow;
         public static ConfigEntry<float> SupportStaffSeconds;
@@ -370,6 +372,10 @@ namespace Villagers
             DodgeChance = Admin(cfg, c13, "DodgeChance", 0.3f,
                 "How often a villager rolls out of the way of a swing at them instead of blocking (0 to 1). Tanks never roll.");
             DodgeStamina = Admin(cfg, c13, "DodgeStamina", 15f, "Stamina a roll costs (when villagers use stamina).");
+            ArmorWorks = Admin(cfg, c13, "ArmorWorks", true,
+                "Villagers' armor takes damage off hits the way a player's does, and worn armor loses durability when hit.");
+            PlayerDamageRules = Admin(cfg, c13, "PlayerDamageRules", true,
+                "Villagers take hits like a player: no sneak-attack bonus against them, and no double damage while they're staggered.");
             EitrRegen = Admin(cfg, c13, "EitrRegen", 2f, "Eitr a villager gets back per second, when its food gives eitr.");
             HealerHelpsBelow = Admin(cfg, c13, "HealerHelpsBelow", 0.5f, "Healers give a healing mead to you or a villager below this much health (0 to 1).");
             SupportStaffSeconds = Admin(cfg, c13, "SupportStaffSeconds", 20f, "How often a healer casts a support staff (shield or summons) while friends fight.");

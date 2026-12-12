@@ -735,7 +735,7 @@ namespace Villagers
             string role = CombatRole.Name(CombatRole.Chosen(V));
             if (Role != CombatRole.Chosen(V) && RoleWhy.Length > 0) role += $" ({RoleWhy}: fights as {CombatRole.Name(Role)})";
             string fight = Target != null ? $"{Now} vs {Name(Target)} ({Why})" : Now.ToString();
-            return $"role {role}, {fight}, eitr {V.m_food.Eitr:0}/{V.m_food.MaxEitr:0}, dodged {Dodges} swings";
+            return $"role {role}, {fight}, armor {VillagerArmor.BodyArmor(V.m_humanoid):0}, eitr {V.m_food.Eitr:0}/{V.m_food.MaxEitr:0}, dodged {Dodges} swings";
         }
     }
 }

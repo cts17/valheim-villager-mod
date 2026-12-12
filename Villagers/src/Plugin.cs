@@ -14,7 +14,7 @@ namespace Villagers
     {
         public const string PluginGUID = "villagers.valheim";
         public const string PluginName = "Villagers";
-        public const string PluginVersion = "0.17.1";
+        public const string PluginVersion = "0.17.2";
 
         internal static Plugin Instance;
         internal static BepInEx.Logging.ManualLogSource Log;
@@ -38,6 +38,7 @@ namespace Villagers
             DamageWatch.Patch(_harmony);
             FocusFire.Patch(_harmony);   // phase 6
             DodgeGuard.Patch(_harmony);  // 0.17.0: rolls avoid hits
+            VillagerArmor.Patch(_harmony); // 0.17.2: armor works on villagers
             KnockOut.Patch(_harmony);    // phase 6
             Log.LogInfo($"{PluginName} {PluginVersion} loaded");
         }

@@ -1,6 +1,6 @@
 # Feature plan
 
-## Version 3 (0.17.0): all 10 phases of the new design, with the new look, a trade window, travel, roads and the rest of the combat list
+## Version 3 (0.17.2): all 10 phases of the new design, with the new look, a trade window, travel, roads and the rest of the combat list
 
 0.3.1: took the seven build fixes from the 0.2.1 build that compiled (repo cts17/valheim-villager-mod).
 
@@ -83,6 +83,10 @@ All 10 phases are written. 0.12.0 built and ran; the panel and wheel worked but 
 - 0.17.0 (Cody asked for the combat later list, 2026-12-11): rolls (DodgeChance 0.3, 15 stamina, to an open side, swings that can be dodged miss
   mid-roll; tanks never roll); healers help you and your villagers whichever game runs them (mead by name, no second mead until it wears off);
   tanks pull enemies run on other games through a routed request to that game. The roles and formations menu was already the wheel (0.11.0).
+- 0.17.1 (Cody's build, from GitHub): three build fixes, chests open on another PC, the who-runs-it reason kept on the server, a clean slate on leaving a world.
+- 0.17.2 (Cody's first play of 0.17.1, 2026-12-12: three villagers in bronze one-shot by Eikthyr): the game only applies armor to players,
+  so villagers' armor did nothing. Their armor now applies as a player's does and wears down, and the monster-only sneak-attack and
+  staggered double damage no longer land on them. `[13 - Combat]` ArmorWorks, PlayerDamageRules.
 
 ## Next: two control screens (asked for on 2026-12-11) (built as phases 8 and 9)
 

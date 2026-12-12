@@ -2,7 +2,7 @@
 
 Hire wandering Vikings, give them food, armor and a pack, and put them to work in your own settlement.
 
-This is **version 0.17.1**: a fresh copy of 0.2.1 carrying **all 10 phases of the new design** (server groundwork, brain and mover, jobs v3, houses and daily routine, crafting and trade, combat and guards, catch-up while away, the settlement panel, the companion wheel, route memory),
+This is **version 0.17.2**: a fresh copy of 0.2.1 carrying **all 10 phases of the new design** (server groundwork, brain and mover, jobs v3, houses and daily routine, crafting and trade, combat and guards, catch-up while away, the settlement panel, the companion wheel, route memory),
 with the panel and the wheel redrawn in Valheim's own look in 0.13.0, a trade window like Haldor's in 0.14.0,
 followers who come through portals and dungeon doors and ride your ship in 0.15.0,
 roads between settlements and detours round trouble spots in 0.16.0, and rolls, healing and tank pulls across games in 0.17.0.
@@ -29,6 +29,24 @@ Versions 0.1.1 and 0.2.1 are untouched in their own folders.
 `valheim-villager-mod-v3-0.16.0.zip` is the copy to go back to.
 **0.13.0 to 0.17.0 are not compiled or run yet.** The new names they use are listed under "If the build fails".
 0.17.1 compiles against Valheim and Jötunn (three build fixes) and fixes two multiplayer problems; it has not been run in game yet.
+0.17.2 makes armor work on villagers (after the first play of 0.17.1, where villagers in bronze were one-shot by Eikthyr).
+`valheim-villager-mod-v3-0.17.1.zip` (your GitHub build) is the copy to go back to.
+
+## What 0.17.2 fixes (armor did nothing)
+
+- **Armor works.** The game only takes armor off a hit when the one hit is a player (`Character.RPC_Damage` checks `IsPlayer()`
+  before `GetBodyArmor()`). Villagers aren't players, so their helmet, chest, legs and cape gave nothing, and Eikthyr's hits landed in full.
+  Now the villager's armor is applied with the game's own `HitData.ApplyArmor`, at the same point as a player's (after blocking and
+  resistances), and one worn piece loses durability per hit as a player's does (so the repairer has work after fights).
+  With the full bronze set (24 armor), a 20-damage hit comes down to about 4.
+- **No monster penalties.** The same method treats anything that isn't a player as a monster: a hit on one that isn't "alerted" can count
+  as a sneak attack (several times the damage), and a staggered one takes double damage. Villagers' own AI often isn't "alerted", since
+  our combat code drives them. Villagers now get neither.
+- `villager_debug` shows each villager's armor, and with `DetailedLog` on, each hit is logged: damage before, damage after armor, and
+  whether they were staggered.
+- New config under `[13 - Combat]`: `ArmorWorks` and `PlayerDamageRules`, both on. Turn one off to compare.
+- **Health still comes from food.** A villager with nothing to eat has 25 health, like a player with no food, and armor can't save that
+  against a boss. Give fighters three good foods in their pack (`villager_debug` shows their health and food).
 
 ## What 0.17.1 fixes
 
@@ -565,6 +583,10 @@ What's left untested is the phase 1 code. These names were written from memory o
   `SEMan.AddStatusEffect(int, bool)` (the overload that takes a name hash), `StatusEffect.m_ttl`, `ZDO.GetOwner()`, `Character.IsTamed()`,
   `ZNetScene.FindInstance(ZDOID)`, and a routed RPC with four `long` arguments. If the Character.RPC_Damage hook isn't found, the log says
   "villagers' rolls won't avoid hits" and rolls still happen, without the miss.
+  New in 0.17.2 (armor): `HitData.ApplyArmor(float)`, `HitData.ApplyModifier(float)`, `HitData.m_backstabBonus`,
+  `DamageTypes.GetTotalPhysicalDamage()` / `GetTotalElementalDamage()`, `Character.IsStaggering()`, `ItemData.m_durability`,
+  `SharedData.m_armorPerLevel`, and a Harmony finalizer. If `HitData.ApplyResistance` isn't found, the log says "villagers' armor is applied
+  before blocking instead" and armor still works.
 
 If you paste me the build errors, I'll fix them. Another route: clone **JotunnModStub** (Valheim-Modding on GitHub), which finds the game
 for you, and drop the `src` folder into it.
@@ -831,6 +853,17 @@ EG. **Healing on a friend's game:** with a friend on the server, stand where the
 EH. **Pulls on a friend's game:** with the friend nearby, fight a troll that the friend's game runs (one that went for the friend first).
     The Tank pulls it within a few seconds; the log says "asked the game running Troll to turn it on me".
 EI. **Off:** `DodgeChance = 0`: no rolls, blocking as in 0.16.0. Steps BC to BQ still pass.
+
+### 0.17.2: armor
+
+Turn on `DetailedLog` on the game that runs the villagers. Give each test villager the full bronze set and three foods.
+
+EJ. **Armor shows:** `villager_debug` on a villager in bronze reads "armor 24" (more with upgraded pieces), and their health is 25 plus their foods.
+EK. **Hits shrink:** let a greyling or a boar hit them: the log line "hit by ...: X damage, Y after armor 24" shows Y well below X.
+EL. **Eikthyr:** bring three villagers in bronze with food. Each hit takes a slice of their health, not all of it, and none goes down
+    to one hit. Afterwards their armor has lost some durability; a repairer at the settlement fixes it.
+EM. **No food:** a villager with an empty food list has 25 health. Eikthyr can still drop them in a couple of hits; that's expected.
+EN. **Compare:** `ArmorWorks = false` gives the old full-damage hits ("after armor 0"); turn it back on afterwards.
 
 ### 0.16.0: roads and trouble spots
 
