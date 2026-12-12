@@ -3,7 +3,7 @@
 Hire wandering Vikings, take them adventuring with you, or settle them down to chop, mine, farm, cook, smith and
 trade in a village of your own.
 
-Version **0.60.7**, a test build. It works in single player and multiplayer, but much of it hasn't been played much
+Version **0.60.8**, a test build. It works in single player and multiplayer, but much of it hasn't been played much
 yet, so expect rough edges and please report them (see [Reporting problems](#reporting-problems)).
 
 ---
@@ -258,7 +258,7 @@ head for the trouble.
 A **Quest board** (Hammer → Misc, 10 wood, near a workbench) is a wood wall with notices pinned to it; it snaps like a
 wall, so you can put it up on its own or in a wall. Inside a settlement, it
 offers every player **their own quests**. Press **E** to read
-it: each quest is a note pinned to the board.
+it.
 
 - **Hunts:** kill a number of a creature. Kills count from the moment you take the quest.
 - **Trophies:** bring in a creature's trophies. **Hand over** gives what you carry, and they're used up.
@@ -271,7 +271,7 @@ quests only.
 the board is full, the oldest quests you haven't taken make room. Each player has their own board, kept on their
 character, so friends never take or spoil each other's quests.
 
-**On each note:**
+The window lists **your quests** on the left, with their progress, and what's **posted** on the right.
 - **Take:** start the quest. Take as many as you like.
 - **Hand in / Hand over:** finish a hunt, or hand over trophies.
 - **Abandon** (click twice): give up a taken quest. It costs half the reward: the workers lose half the cheer a quest
