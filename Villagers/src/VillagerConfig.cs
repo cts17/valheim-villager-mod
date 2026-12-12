@@ -241,6 +241,7 @@ namespace Villagers
         public static ConfigEntry<bool> MapPins;                    // 0.21.0: the villager list
         public static ConfigEntry<int> PinIcon;
         public static ConfigEntry<bool> ZoneMapShaded, PinJobIcons; // 0.60.7
+        public static ConfigEntry<bool> FollowerHud; public static ConfigEntry<float> FollowerHudX, FollowerHudY; // 0.60.9
         public static ConfigEntry<float> RosterSeconds;
         public static ConfigEntry<KeyboardShortcut> RosterKey;
 
@@ -596,6 +597,10 @@ namespace Villagers
                 "Pins on your map for every villager you've hired, wherever they are (and fallen ones, with when they'll be back). " +
                 "The pins aren't saved into your map; they're redrawn from the server's list.");
             PinIcon = cfg.Bind(c22, "PinIcon", 3, "Which of the map's five pin icons the villager pins use (0 to 4, as in the map's pin menu, left to right).");
+            FollowerHud = cfg.Bind(c22, "FollowerHud", true,
+                "0.60.9: while villagers follow you, a card for each at the left of the screen: combat role, stance, what they're doing in a fight, health and stamina.");
+            FollowerHudX = cfg.Bind(c22, "FollowerHudX", 20f, "0.60.9: the followers' cards, distance from the left edge of the screen.");
+            FollowerHudY = cfg.Bind(c22, "FollowerHudY", 220f, "0.60.9: the followers' cards, distance from the top of the screen.");
             PinJobIcons = cfg.Bind(c22, "PinJobIcons", true,
                 "0.60.7: villager pins on the map show what they do: a worker's job (an axe for a woodcutter...) or a follower's combat role (a sword, a shield...). Off: the PinIcon pin.");
             ZoneMapShaded = cfg.Bind(c22, "ZoneMapShaded", true,

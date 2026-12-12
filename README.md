@@ -3,7 +3,7 @@
 Hire wandering Vikings, take them adventuring with you, or settle them down to chop, mine, farm, cook, smith and
 trade in a village of your own.
 
-Version **0.60.8**, a test build. It works in single player and multiplayer, but much of it hasn't been played much
+Version **0.60.9**, a test build. It works in single player and multiplayer, but much of it hasn't been played much
 yet, so expect rough edges and please report them (see [Reporting problems](#reporting-problems)).
 
 ---
@@ -119,6 +119,10 @@ things back. They keep their level, jobs, traits, wages and work log.
 ## Followers
 
 Up to three villagers can follow you at once.
+
+**Party cards.** While villagers follow you, a card for each shows at the left of the screen: their combat role's
+icon, name and level, role and stance, whether they're fighting, backing off or knocked out, and their health and
+stamina. Turn it off or move it with `FollowerHud`, `FollowerHudX` and `FollowerHudY`.
 
 **Fighting.** Followers fight like players. They combo, block, parry, roll out of the way, keep just out of reach,
 flank enemies busy with you, and back off for a few seconds when badly hurt (to drink a healing mead if they carry

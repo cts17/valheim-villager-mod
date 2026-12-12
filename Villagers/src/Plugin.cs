@@ -14,7 +14,7 @@ namespace Villagers
     {
         public const string PluginGUID = "villagers.valheim";
         public const string PluginName = "Villagers";
-        public const string PluginVersion = "0.60.8";
+        public const string PluginVersion = "0.60.9";
 
         internal static Plugin Instance;
         internal static BepInEx.Logging.ManualLogSource Log;
@@ -95,6 +95,7 @@ namespace Villagers
             MoveTests.Tick(p); // 0.49.0: villager_path and villager_map
             Roster.Tick(p); // 0.21.0: the villager list and its map pins
             GearView.Tick(p); // 0.31.0: what a villager wears and their quick slots, beside their pack
+            FollowerHud.Tick(p); // 0.60.9: the followers' cards
             if (!ChatOrConsole() && !SettlementPanel.IsOpen && !VillagerPanel.IsOpen && !CompanionWheel.IsOpen && !TradeWindow.IsOpen && !QuestWindow.IsOpen && !Menu.IsVisible()
                 && VillagerConfig.RosterKey.Value.IsDown()) RosterWindow.Toggle(p);
             // Phase 8: the settlement panel key works while the panel is open (to close it).
