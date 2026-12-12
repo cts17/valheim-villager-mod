@@ -68,6 +68,7 @@ namespace Villagers
                     $"Brain: {v.m_brain.ActiveName} ({v.m_brain.Thinks} decisions{(v.m_brain.Far ? ", far from players: thinks every 2 s, game AI fights" : "")}). Mover: {v.m_mover.State}, stuck {v.m_mover.StuckEvents} times, " +
                     $"teleported {v.m_mover.Teleports} times, ways that stopped on another floor {v.m_mover.ShortRoutes}, settlement-map ways {v.m_mover.MapRoutes}, ladders climbed {v.m_mover.LadderClimbs}, stopped at ledges {v.m_mover.LedgeStops}, safe drops {v.m_mover.SafeDrops}, doorways lined up {v.m_mover.DoorLineups}, doors held open {v.m_mover.OpenDoors}. " +
                     $"Village path searches: {PathBudget.Searches} made, {PathBudget.Hits} reused, {PathBudget.Waits} waited a frame. " +
+                    $"Walking map: {(VillagerNavMesh.Ready && VillagerConfig.VillagerNavMesh.Value ? $"villagers' own, {VillagerNavMesh.TilesBuilt} tiles built, {VillagerNavMesh.DoorsLeftOut} door parts left out" : "the game's")}. " +
                     $"Jobs: {v.m_scheduler.Describe()}. Idle: {(v.IdleSince < 0f ? "no" : $"{UnityEngine.Time.time - v.IdleSince:0} s")}. " +
                     $"Claim: {Claims.Describe(v)}. Area searches: {SearchBudget.Granted} made, {SearchBudget.Deferred} waited a frame; " +
                     $"shared scans reused {Scan.CacheHits} times, fresh {Scan.CacheMisses}; claims kept others off {Claims.Blocked} times. " +

@@ -3,7 +3,7 @@
 Hire wandering Vikings, take them adventuring with you, or settle them down to chop, mine, farm, cook, smith and
 trade in a village of your own.
 
-Version **0.63.0**, a test build. It works in single player and multiplayer, but much of it hasn't been played much
+Version **0.64.0**, a test build. It works in single player and multiplayer, but much of it hasn't been played much
 yet, so expect rough edges and please report them (see [Reporting problems](#reporting-problems)).
 
 ---
@@ -358,6 +358,11 @@ A few settings players often look for:
 | `RetreatSeconds` / `RetreatCooldown` | 8 / 60 | How long a hurt villager backs off, and how often |
 | `ArmorScale` | 1 | Lower it if geared villagers are too hard to kill |
 | `PerformanceMode` | Balanced | How much of your PC's time villagers use: Low, Balanced or High (see below) |
+
+**Walking map.** Villagers find their way on their own walking map (`VillagerNavMesh`), built by the game the same way
+as its own but with doors left out (villagers open them as they go) and steps up to 0.6 m (`NavMeshStep`; the game's
+own map stops at 0.3 m). That gets them through closed doors and up most stairs. Turn it off to use the game's map;
+restart the game after changing either setting.
 
 **PerformanceMode** is set on each PC, for the villagers that PC runs. **Balanced** is how villagers have always
 behaved. **High** is for strong PCs:

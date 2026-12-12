@@ -62,6 +62,7 @@ namespace Villagers
         public static ConfigEntry<float> FieldGateMaxSize; // 0.61.0
         public static ConfigEntry<int> FarmerGrid; // 0.62.1
         public static ConfigEntry<Perf.Mode> PerformanceMode; // 0.63.0
+        public static ConfigEntry<bool> VillagerNavMesh; public static ConfigEntry<float> NavMeshStep; // 0.64.0
         public static ConfigEntry<float> PenRadius; public static ConfigEntry<int> HerderMin, HerderMax, HerderMeatTarget; public static ConfigEntry<string> HerderButcher, HerderDrops; // 0.62.0
         public static HashSet<string> HerderDropSet = new HashSet<string>();
         public static ConfigEntry<float> ForestRadius;
@@ -403,6 +404,11 @@ namespace Villagers
                 "Whether this PC is willing to run villagers near you (moving them, their fights and jobs). Turn off on a weaker PC: " +
                 "the server, or a willing friend, runs them instead. Only this PC's setting counts for this PC.");
 
+            VillagerNavMesh = Admin(cfg, "9 - Movement", "VillagerNavMesh", true,
+                "0.64.0: villagers find their way on their own walking map, built by the game like its own, which goes through doors (they open them) " +
+                "and up steps up to NavMeshStep high. Off = the game's map, where closed doors are walls. Restart the game after changing it.");
+            NavMeshStep = Admin(cfg, "9 - Movement", "NavMeshStep", 0.6f,
+                "0.64.0: the highest step (metres) the villager walking map climbs (the game's own map: 0.3). Restart the game after changing it.");
             PathSearchesPerFrame = Admin(cfg, "9 - Movement", "PathSearchesPerFrame", 2,
                 "How many new path searches all villagers together may start in one frame. Others wait a frame (they don't give up).");
             FireMargin = Admin(cfg, "9 - Movement", "FireMargin", 0.8f,

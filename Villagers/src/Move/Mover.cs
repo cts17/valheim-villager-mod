@@ -271,7 +271,7 @@ namespace Villagers
             {
                 m_searched = true;
                 var fresh = new List<Vector3>();
-                switch (PathBudget.Get(me, goal, m_ai.m_pathAgentType, fresh))
+                switch (PathBudget.Get(me, goal, VillagerNavMesh.For(m_ai.m_pathAgentType), fresh))
                 {
                     case PathBudget.Result.Found:
                         FireZones.PushOut(fresh, me);
@@ -460,7 +460,7 @@ namespace Villagers
             m_detourDir = -dir.normalized;
             m_detourUntil = Time.time + 0.4f;
             m_nextPath = 0f;
-            PathBudget.Forget(me, m_goal, m_ai.m_pathAgentType);
+            PathBudget.Forget(me, m_goal, VillagerNavMesh.For(m_ai.m_pathAgentType));
             try { RouteMemory.Stuck(me); } catch { }
             State = drop >= 12f ? "stopped at a cliff edge" : $"stopped at a {drop:0.0} m ledge";
             if (VLog.On) VLog.Job(V, "mover", $"{State}; asking for another way", 5f);
@@ -657,7 +657,7 @@ namespace Villagers
                 m_path.Clear();
                 if (VLog.On) VLog.Job(V, "mover", "stuck on a remembered route; forgetting it", 5f);
             }
-            PathBudget.Forget(me, m_goal, m_ai.m_pathAgentType);
+            PathBudget.Forget(me, m_goal, VillagerNavMesh.For(m_ai.m_pathAgentType));
             if (m_mapRoute)
             {
                 // 0.46.0: stuck on the map's way: back to the game's own for a while.
