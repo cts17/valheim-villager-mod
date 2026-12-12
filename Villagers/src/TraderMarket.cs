@@ -77,9 +77,9 @@ namespace Villagers
 
             Dictionary<string, Entry> market = Load(p);
             float used = UsedNow(market, prefab, line.Value.Stack);
-            int units = Quote(line.Value.Price, line.Value.Stack, used, carried, out int coins);
+            int units = Quote(line.Value.Price, line.Value.Stack, used, carried, Change(p), out int coins, out float left);
 
-            if (coins <= 0)
+            if (units <= 0)
             {
                 p.Message(MessageHud.MessageType.Center, $"{v.VName} has bought all the {itemName} they want for now");
                 return;
@@ -91,7 +91,8 @@ namespace Villagers
             {
                 s_offer = null;
                 inv.RemoveItem(item.m_shared.m_name, units);
-                GiveCoins(p, coins);
+                if (coins > 0) GiveCoins(p, coins);
+                SetChange(p, left);
                 market[prefab] = new Entry { Used = used + units, At = Now };
                 Save(p, market);
                 p.Message(MessageHud.MessageType.Center, $"Sold {units} {itemName} to {v.VName} for {coins} coins");
@@ -133,6 +134,8 @@ namespace Villagers
             public string Name;         // as the game shows it
             public int Carried;         // how many you carry, not counting equipped items
             public int OneCoins;        // what the next one would fetch
+            public int FiveUnits, FiveCoins; // 0.61.1: five of them (fewer if you carry fewer, or they want fewer)
+            public int OneUnits;        // 0.61.1: 1, or 0 when they want no more
             public int AllUnits;        // how many of what you carry they'd take
             public int AllCoins;        // what those would fetch together
         }
@@ -155,8 +158,10 @@ namespace Villagers
                 int carried = inv.GetAllItems().Where(x => !x.m_equipped && x.m_shared.m_name == it.m_shared.m_name).Sum(x => x.m_stack);
                 if (carried <= 0) continue;
                 float used = UsedNow(market, prefab, line.Value.Stack);
-                Quote(line.Value.Price, line.Value.Stack, used, 1, out int one);
-                int units = Quote(line.Value.Price, line.Value.Stack, used, carried, out int all);
+                float change = Change(p);
+                int oneUnits = Quote(line.Value.Price, line.Value.Stack, used, 1, change, out int one);
+                int fiveUnits = Quote(line.Value.Price, line.Value.Stack, used, Mathf.Min(5, carried), change, out int five);
+                int units = Quote(line.Value.Price, line.Value.Stack, used, carried, change, out int all);
                 result.Add(new SellLine
                 {
                     Prefab = prefab,
@@ -164,7 +169,10 @@ namespace Villagers
                     Name = Localization.instance.Localize(it.m_shared.m_name),
                     Carried = carried,
                     OneCoins = one,
-                    AllUnits = all > 0 ? units : 0,
+                    OneUnits = oneUnits,
+                    FiveUnits = fiveUnits,
+                    FiveCoins = five,
+                    AllUnits = units,
                     AllCoins = all
                 });
             }
@@ -185,19 +193,26 @@ namespace Villagers
             int carried = inv.GetAllItems().Where(it => !it.m_equipped && it.m_shared.m_name == item.m_shared.m_name).Sum(it => it.m_stack);
             Dictionary<string, Entry> market = Load(p);
             float used = UsedNow(market, prefab, line.Value.Stack);
-            int units = Quote(line.Value.Price, line.Value.Stack, used, Mathf.Min(count, carried), out int coins);
-            if (units <= 0 || coins <= 0) { message = $"{v.VName} has bought all the {itemName} they want for now"; return false; }
+            float change = Change(p);
+            int units = Quote(line.Value.Price, line.Value.Stack, used, Mathf.Min(count, carried), change, out int coins, out float left);
+            if (units <= 0) { message = $"{v.VName} has bought all the {itemName} they want for now"; return false; }
 
             inv.RemoveItem(item.m_shared.m_name, units);
-            GiveCoins(p, coins);
+            if (coins > 0) GiveCoins(p, coins);
+            SetChange(p, left); // 0.61.1: part of a coin is kept for next time, so selling one at a time pays the same as all at once
             market[prefab] = new Entry { Used = used + units, At = Now };
             Save(p, market);
-            message = $"Sold {units} {itemName} to {v.VName} for {coins} coins";
+            message = coins > 0 ? $"Sold {units} {itemName} to {v.VName} for {coins} coin{(coins == 1 ? "" : "s")}"
+                : $"Sold {units} {itemName} to {v.VName} (part of a coin; it adds up)";
             return true;
         }
 
-        /// <summary>How many of 'count' units the trader takes, and what they pay in total.</summary>
-        private static int Quote(int price, int demand, float used, int count, out int coins)
+        private static int Quote(int price, int demand, float used, int count, float change, out int coins) =>
+            Quote(price, demand, used, count, change, out coins, out _);
+
+        /// <summary>How many of 'count' units the trader takes, and what they pay in whole coins (with the change carried
+        /// from earlier sales); left is the part of a coin carried on.</summary>
+        private static int Quote(int price, int demand, float used, int count, float change, out int coins, out float left)
         {
             double total = 0;
             int units = 0;
@@ -208,8 +223,23 @@ namespace Villagers
                 total += price * value;
                 units++;
             }
+            total += change;
             coins = (int)System.Math.Floor(total);
+            left = Mathf.Clamp((float)(total - coins), 0f, 0.999f);
             return units;
+        }
+
+        // 0.61.1: the part of a coin you're owed from earlier sales, kept on your character.
+        private static string ChangeKey => DataKey + ".change";
+
+        private static float Change(Player p) =>
+            p != null && p.m_customData.TryGetValue(ChangeKey, out string s)
+            && float.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out float f) ? Mathf.Clamp(f, 0f, 0.999f) : 0f;
+
+        private static void SetChange(Player p, float f)
+        {
+            if (f <= 0.0001f) p.m_customData.Remove(ChangeKey);
+            else p.m_customData[ChangeKey] = f.ToString("0.###", CultureInfo.InvariantCulture);
         }
 
         private static float UsedNow(Dictionary<string, Entry> market, string prefab, int demand)

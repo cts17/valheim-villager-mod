@@ -281,25 +281,30 @@ namespace Villagers
             UiKit.Inset(r, 0f, 0f, w, RowH, focused ? 0.55f : 0.38f);
             UiKit.Icon(r, UiKit.ItemIcon(s.Prefab), 10f, 11f, 48f);
 
-            Text name = UiKit.Label(r, $"{s.Name} {UiKit.Col(UiKit.HexDim, $"(you have {s.Carried})")}", 68f, 8f, w - 68f - 200f, 28f, UiKit.SizeBody);
+            Text name = UiKit.Label(r, $"{s.Name} {UiKit.Col(UiKit.HexDim, $"(you have {s.Carried})")}", 68f, 8f, w - 68f - 262f, 28f, UiKit.SizeBody);
             if (focused) name.color = UiKit.Orange;
 
             string offer;
-            if (s.AllCoins <= 0) offer = UiKit.Col(UiKit.HexRed, $"{m_villager.VName} wants no more for now");
-            else if (s.AllUnits < s.Carried) offer = $"Next one {s.OneCoins}, or {s.AllUnits} of them for {s.AllCoins} coins";
-            else offer = $"Next one {s.OneCoins}, or all {s.AllUnits} for {s.AllCoins} coins";
-            Text sub = UiKit.Label(r, offer, 68f, 38f, w - 68f - 200f, 24f, UiKit.SizeSmall);
+            if (s.AllUnits <= 0) offer = UiKit.Col(UiKit.HexRed, $"{m_villager.VName} wants no more for now");
+            else if (s.AllUnits < s.Carried) offer = $"Next one {Coins(s.OneCoins)}. They'd take {s.AllUnits} of them for {Coins(s.AllCoins)}";
+            else offer = $"Next one {Coins(s.OneCoins)}, all {s.AllUnits} for {Coins(s.AllCoins)}";
+            Text sub = UiKit.Label(r, offer, 68f, 38f, w - 68f - 262f, 24f, UiKit.SizeSmall);
             sub.color = UiKit.Dim;
             sub.resizeTextForBestFit = true;
             sub.resizeTextMinSize = 11;
             sub.resizeTextMaxSize = UiKit.SizeSmall;
 
+            // 0.61.1: sell 1, 5 or all, as often as you like; a button only greys out when they won't take any more.
             string prefab = s.Prefab;
-            Button one = UiKit.Btn(r, "Sell 1", w - 194f, 15f, 88f, 40f, () => DoSell(prefab, 1));
-            one.interactable = s.OneCoins > 0;
-            Button all = UiKit.Btn(r, "Sell all", w - 100f, 15f, 92f, 40f, () => DoSell(prefab, int.MaxValue));
-            all.interactable = s.AllCoins > 0;
+            Button one = UiKit.Btn(r, "Sell 1", w - 258f, 15f, 76f, 40f, () => DoSell(prefab, 1));
+            one.interactable = s.OneUnits > 0;
+            Button five = UiKit.Btn(r, "Sell 5", w - 176f, 15f, 76f, 40f, () => DoSell(prefab, 5));
+            five.interactable = s.FiveUnits > 0;
+            Button all = UiKit.Btn(r, "Sell all", w - 94f, 15f, 86f, 40f, () => DoSell(prefab, int.MaxValue));
+            all.interactable = s.AllUnits > 0;
         }
+
+        private static string Coins(int n) => n <= 0 ? "part of a coin" : $"{n} coin{(n == 1 ? "" : "s")}";
 
         // ---------- buttons ----------
 
