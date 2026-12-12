@@ -3,7 +3,7 @@
 Hire wandering Vikings, take them adventuring with you, or settle them down to chop, mine, farm, cook, smith and
 trade in a village of your own.
 
-Version **0.62.1**, a test build. It works in single player and multiplayer, but much of it hasn't been played much
+Version **0.62.2**, a test build. It works in single player and multiplayer, but much of it hasn't been played much
 yet, so expect rough edges and please report them (see [Reporting problems](#reporting-problems)).
 
 ---
@@ -234,8 +234,9 @@ how big the field is, or why there isn't one (usually a gap in the fence). Chang
 field within a few seconds. A field can reach up to `FieldGateMaxSize` (40 m) from its gate. Field markers still work
 for quick round plots.
 
-Farmers plant a **3 × 3 grid** at each stop (`FarmerGrid`; 1 = one at a time), lined up at the crop's spacing, as
-the mods that plant many at once do.
+Farmers plant a square at each stop, lined up at the crop's spacing, that grows with their level: levels 1–3 one at
+a time, 4–7 **2 × 2**, 8–11 **3 × 3**, and so on up to `FarmerGridMax` (7 × 7). They take up to 200 seeds from the
+chests at a time (`FarmerSeedTake`).
 
 **Herders and pens.** A herder looks after your tamed animals: in the settlement's pens if it has any, otherwise
 anywhere in the settlement. A **Pen marker** gives a round pen; a **Pen gate** works like the field gate, so a pen is

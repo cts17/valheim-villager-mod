@@ -566,7 +566,7 @@ namespace Villagers
 
         // ---------- 0.62.1: planting a grid at once ----------
         // Like the mods that plant many at once: after the first seed of a stop, the farmer plants the rest of a
-        // FarmerGrid x FarmerGrid square around it (at the crop's spacing, lined up with the field's grid) without
+        // square around it (GridSize: bigger with their level, up to FarmerGridMax) (at the crop's spacing, lined up with the field's grid) without
         // walking, a moment apart, cultivating as they go. Spots that don't fit (no room, outside the field, bad ground)
         // are skipped.
 
@@ -575,10 +575,14 @@ namespace Villagers
         private PlantInfo m_batchInfo;
         private float m_batchNext;
 
+        /// <summary>0.62.2: the square a farmer plants at a stop, by level: 1-3 one, 4-7 two by two, 8-11 three by three...</summary>
+        internal static int GridSize(Villager v) =>
+            Mathf.Clamp(1 + Leveling.Level(v) / 4, 1, Mathf.Clamp(VillagerConfig.FarmerGrid.Value, 1, 7));
+
         private void StartBatch(AreaMarker marker, PlantInfo info, Vector3 at)
         {
             m_batch.Clear();
-            int n = Mathf.Clamp(VillagerConfig.FarmerGrid.Value, 1, 7);
+            int n = GridSize(V);
             if (n <= 1 || marker == null || info == null) return;
             int k = n / 2, lo = -k, hi = n - 1 - k;
             for (int dz = lo; dz <= hi; dz++)

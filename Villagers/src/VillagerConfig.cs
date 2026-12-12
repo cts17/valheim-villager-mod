@@ -378,9 +378,9 @@ namespace Villagers
             MineMarkerRadius = Admin(cfg, "6 - Jobs v2", "MineMarkerRadius", 20f, "0.25.0: the area a mining marker gives a miner.");
             MineMarkerReach = Admin(cfg, "6 - Jobs v2", "MineMarkerReach", 60f,
                 "0.25.0: how far past the settlement's edge a mining marker may stand and still count.");
-            FarmerSeedFetch = Admin(cfg, "6 - Jobs v2", "FarmerSeedFetch", 10, "How many seeds a farmer takes from a chest at a time.");
-            FarmerGrid = Admin(cfg, "6 - Jobs v2", "FarmerGrid", 3,
-                "0.62.1: farmers plant a square of this many by this many at each stop (3 = up to 9 at once, lined up at the crop's spacing), as the mods that plant many at once do. 1 = one at a time.");
+            FarmerSeedFetch = Admin(cfg, "6 - Jobs v2", "FarmerSeedTake", 200, "0.62.2: how many seeds a farmer (or woodcutter) takes from a chest at a time.");
+            FarmerGrid = Admin(cfg, "6 - Jobs v2", "FarmerGridMax", 7,
+                "0.62.2: farmers plant a square at each stop that grows with their level: levels 1 to 3 one at a time, 4 to 7 two by two, 8 to 11 three by three, and so on, up to this size (1 to 7).");
             RepairerFixesChests = Admin(cfg, "6 - Jobs v2", "RepairerFixesChests", true, "Repairers also repair worn gear stored in settlement chests.");
 
             ServerCanRun = Admin(cfg, "8 - Server", "ServerRunsVillagers", ServerRunMode.Auto,

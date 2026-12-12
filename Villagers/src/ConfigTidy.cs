@@ -31,6 +31,8 @@ namespace Villagers
         {
             { "HireCoinCost", "cost per biome in villagers.hiring.yaml (0.24.0)" },
             { "QuestAbandonKey", "the Abandon button in the quest board's window (0.60.5)" },
+            { "FarmerSeedFetch", "FarmerSeedTake, 200 by default (0.62.2)" },
+            { "FarmerGrid", "FarmerGridMax: the square grows with the farmer's level (0.62.2)" },
             { "TraitCount", "TraitsPerVillager, 3 by default (0.60.4)" },
             { "QuestBoardSlots", "QuestBoardMax and QuestsPerDay (0.60.3)" },
             { "QuestRefreshMinutes", "QuestsPerDay (0.60.3)" },
