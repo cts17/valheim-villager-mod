@@ -45,7 +45,11 @@ namespace Villagers
             }
         }
 
-        private static bool Active => s_zoneList.Count > 0 && ZNet.instance != null && ZoneSystem.instance != null && ZDOMan.instance != null;
+        /// <summary>0.75.0: FGN's keep-alive loads the kept areas, so our own loading stands down (see Fgn).</summary>
+        private static bool s_viaFgn;
+        public static bool ViaFgn => s_viaFgn;
+
+        private static bool Active => !s_viaFgn && s_zoneList.Count > 0 && ZNet.instance != null && ZoneSystem.instance != null && ZDOMan.instance != null;
 
         internal static void ResetWorld()
         {
@@ -54,6 +58,8 @@ namespace Villagers
             s_zoneList.Clear();
             s_playerSeen.Clear();
             s_timer = 0f;
+            s_viaFgn = false;
+            Fgn.ResetWorld();
             Settlements = Workers = Claimed = Skipped = 0;
         }
 
@@ -61,9 +67,10 @@ namespace Villagers
 
         public static void Tick()
         {
+            if (Net.IsServer && ZDOMan.instance != null && Fgn.Present) Fgn.ExcludeVillagers(); // 0.75.0
             if (!On)
             {
-                if (s_zoneList.Count > 0) { s_zones.Clear(); s_zoneList.Clear(); Settlements = Workers = 0; }
+                if (s_zoneList.Count > 0) { s_zones.Clear(); s_zoneList.Clear(); Settlements = Workers = 0; Fgn.BeginPlan(); Fgn.EndPlan(); }
                 return;
             }
             if (ZDOMan.instance == null) return;
@@ -71,7 +78,8 @@ namespace Villagers
             s_timer -= Time.deltaTime;
             if (s_timer > 0f || !s_banners.Ready) return;
             s_timer = 2f;
-            try { Plan(); Claim(); }
+            s_viaFgn = VillagerConfig.KeepLoadedViaFgn.Value && Fgn.SimActive;
+            try { Fgn.BeginPlan(); Plan(); Fgn.EndPlan(); Claim(); }
             catch (System.Exception e) { Plugin.Log.LogWarning($"Villagers: couldn't keep settlements running: {e.Message}"); }
         }
 
@@ -138,6 +146,7 @@ namespace Villagers
                 if (Settlements >= max) { Skipped++; continue; }
                 Settlements++;
                 AddZones(ZoneSystem.GetZone(at), r);
+                if (s_viaFgn) Fgn.Want("vlg_stone_" + s.Key.m_uid, s.Key.m_uid);
                 if (!VillagerConfig.KeepLoadedWorkers.Value) continue;
                 // Workers out beyond the stone's zones (a forest or mine marker far off) keep their own zones loaded,
                 // so they aren't left frozen where the loaded area ends.
@@ -149,6 +158,7 @@ namespace Villagers
                     if (s_zones.Contains(vz) || NearPlayer(vp, players)) continue;
                     Workers++;
                     AddZones(vz, 1);
+                    if (s_viaFgn) Fgn.Want("vlg_worker_" + v.m_uid, v.m_uid);
                 }
             }
         }
@@ -163,6 +173,8 @@ namespace Villagers
             long me = ZDOMan.GetSessionID();
             foreach (Vector2s z in s_zoneList)
             {
+                // Only what this game has loaded: owning an object it doesn't run would leave it frozen.
+                if (!ZoneSystem.instance.IsZoneLoaded(z)) continue;
                 s_temp.Clear();
                 s_tempVisited.Clear();
                 ZDOMan.instance.FindObjects(z, s_temp, s_tempVisited);
@@ -172,6 +184,7 @@ namespace Villagers
                     long owner = zdo.GetOwner();
                     if (owner == me) continue;
                     if (owner != 0L && ZDOMan.instance.IsInPeerActiveArea(zdo.GetPosition(), owner)) continue;
+                    if (ZNetScene.instance.FindInstance(zdo) == null) continue; // not made here (yet): owning it would freeze it
                     zdo.SetOwner(me);
                     Claimed++;
                 }
@@ -275,7 +288,8 @@ namespace Villagers
         {
             if (!Net.IsServer) return "decided by the server";
             if (!On) return ZNet.instance != null && ZNet.instance.IsDedicated() ? "off (KeepLoadedServer)" : "off on this game (KeepLoadedHost)";
-            return $"{Settlements} settlement{(Settlements == 1 ? "" : "s")} kept running in {Zones} zones, {Workers} workers out beyond them" +
+            return $"{Settlements} settlement{(Settlements == 1 ? "" : "s")} kept running " +
+                   $"{(s_viaFgn ? $"through FGN's keep-alive ({Fgn.Areas} areas; {Fgn.SampleState()})" : $"in {Zones} zones")}, {Workers} workers out beyond them" +
                    $"{(Skipped > 0 ? $", {Skipped} more over KeepLoadedMax" : "")}; took charge of {Claimed} objects last pass";
         }
     }

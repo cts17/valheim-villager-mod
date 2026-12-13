@@ -69,6 +69,7 @@ namespace Villagers
         public static ConfigEntry<int> NewcomerFood, NewcomerMax; // 0.69.0
         public static ConfigEntry<float> HealerRate, HealerAbove; public static ConfigEntry<bool> HealerOmens; // 0.73.0
         public static ConfigEntry<bool> KeepLoadedServer, KeepLoadedHost, KeepLoadedWorkers; public static ConfigEntry<int> KeepLoadedMax, KeepLoadedZones; // 0.74.0
+        public static ConfigEntry<bool> KeepLoadedViaFgn; // 0.75.0
         public static ConfigEntry<bool> Chatter, Greetings, NeedTags; public static ConfigEntry<float> ChatterSeconds, GreetMinutes; // 0.72.0
         public static ConfigEntry<bool> Pastimes; public static ConfigEntry<float> PastimeCheer; // 0.71.0
         public static ConfigEntry<bool> Saga, Bynames; public static ConfigEntry<int> SagaMax, BynameRaids; public static ConfigEntry<float> BynameHours; // 0.70.0
@@ -793,6 +794,8 @@ namespace Villagers
                 "0.74.0: how many zones (64 m each) round a settlement stone are kept loaded: 0 = only the stone's own zone, 1 = a 3 by 3 block (about 190 m across), at most 3.");
             KeepLoadedWorkers = Admin(cfg, c35, "KeepLoadedWorkers", true,
                 "0.74.0: a worker out beyond those zones (at a far forest or mine marker) keeps the zones round it loaded too, so it isn't left frozen at the edge.");
+            KeepLoadedViaFgn = Admin(cfg, c35, "KeepLoadedViaFgn", true,
+                "0.75.0: with Fire's Ghetto Networking's server-side simulation on, kept settlements are handed to its keep-alive instead of loaded by Villagers (FGN then decides how much round each is loaded; KeepLoadedZones is not used).");
             const string c28 = "28 - Job quality";
             RespectWards = Admin(cfg, c28, "RespectWards", true,
                 "0.42.0: villagers leave chests, stations and doors inside another player's active ward alone, unless that ward lists their owner (the settlement stone's builder for the settlement's chests), as a player must.");

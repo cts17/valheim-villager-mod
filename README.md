@@ -3,7 +3,7 @@
 Hire wandering Vikings, take them adventuring with you, or settle them down to chop, mine, farm, cook, smith and
 trade in a village of your own.
 
-Version **0.74.0**, a test build. It works in single player and multiplayer, but much of it hasn't been played much
+Version **0.75.0**, a test build. It works in single player and multiplayer, but much of it hasn't been played much
 yet, so expect rough edges and please report them (see [Reporting problems](#reporting-problems)).
 
 ---
@@ -319,6 +319,11 @@ around the clock. Workers out at a far forest or mine marker keep their own patc
 their game takes over as usual. The server keeps up to 4 settlements running, those with the most villagers first.
 Raids only start near players, so nothing attacks an empty settlement. To leave one settlement out, stand in it
 and type `villager_keeploaded off` in the console (`on` to put it back).
+
+**With Fire's Ghetto Networking.** If the server runs Fire's Ghetto Networking with its server-side simulation on,
+kept settlements are handed to its keep-alive, so only one mod decides what the server loads, and villagers are
+left out of its server simulation so the two mods don't take turns running them. Leave its "Server ZDO Ownership"
+off. Set `KeepLoadedViaFgn = false` to have Villagers load settlements itself anyway.
 
 In single player, or on a world you host, a settlement only runs while you're nearby unless you turn on
 `KeepLoadedHost` (it costs frame rate). Otherwise, when you come back, it catches up on up to 3 days of work, and
