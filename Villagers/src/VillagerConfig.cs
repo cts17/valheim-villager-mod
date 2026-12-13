@@ -196,6 +196,7 @@ namespace Villagers
         public static ConfigEntry<bool> Formations;
         public static ConfigEntry<bool> RaidAlarm;
         public static ConfigEntry<int> RaidEnemyCount;
+        public static ConfigEntry<bool> CrowdAlarm, CallGuards; public static ConfigEntry<float> DangerRange, GuardCallSeconds; // 0.77.0
         public static ConfigEntry<KeyboardShortcut> RoleKey;
 
         // 14 - Guards and patrols (phase 6)
@@ -586,7 +587,13 @@ namespace Villagers
             ReviveHealth = Admin(cfg, c13, "ReviveHealth", 0.25f, "The share of their health a villager gets back when helped up.");
             Formations = Admin(cfg, c13, "Formations", true, "Followers walk in a column on paths, a wedge in the open, and stand in a ring when you stop.");
             RaidAlarm = Admin(cfg, c13, "RaidAlarm", true, "A raid, or a crowd of enemies in the settlement, sends workers indoors and guards to the trouble.");
-            RaidEnemyCount = Admin(cfg, c13, "RaidEnemyCount", 4, "How many enemies inside the settlement sound the raid alarm.");
+            RaidEnemyCount = Admin(cfg, c13, "RaidEnemyCount", 4, "With CrowdAlarm on: how many enemies inside the settlement sound the raid alarm.");
+            CrowdAlarm = Admin(cfg, c13, "CrowdAlarm", false,
+                "0.77.0: a crowd of enemies (RaidEnemyCount) inside a settlement also sounds the raid alarm. Off: only the game's raids, and the alarm you sound from the settlement panel, send workers indoors.");
+            CallGuards = Admin(cfg, c13, "CallGuards", true,
+                "0.77.0: a worker in danger calls the guards and runs to the nearest one, and the settlement's guards run to them. Off, or with no guard: the worker takes cover.");
+            DangerRange = Admin(cfg, c13, "DangerRange", 8f, "0.77.0: an enemy this close (metres) puts a worker in danger, even before it goes for them (one after them counts within 15 m).");
+            GuardCallSeconds = Admin(cfg, c13, "GuardCallSeconds", 15f, "0.77.0: how long guards answer a call after the worker last called.");
 
             const string c14 = "14 - Guards and patrols";
             GuardEngageRange = Admin(cfg, c14, "GuardEngageRange", 25f, "How far a guard leaves its route or post to go after an enemy.");

@@ -7,7 +7,7 @@ namespace Villagers
 {
     /// <summary>
     /// Phase 6: the raid alarm. A settlement's alarm sounds when one of the game's raids (a random event) is on near it,
-    /// or when RaidEnemyCount or more enemies are inside its area (plus 10 m). It stays on for 30 s after the last sign
+    /// or (0.77.0: only with CrowdAlarm on) when RaidEnemyCount or more enemies are inside its area (plus 10 m). It stays on for 30 s after the last sign
     /// of trouble. While it sounds, workers run for their house or the tavern and fight only when cornered, and guards
     /// head for the patrol point nearest the trouble. Each game works this out for itself from what it can see.
     /// </summary>
@@ -80,7 +80,8 @@ namespace Villagers
             }
             catch { }
 
-            // Or a crowd of enemies inside the settlement.
+            // Or a crowd of enemies inside the settlement (0.77.0: only with CrowdAlarm on; otherwise the guards handle it).
+            if (!VillagerConfig.CrowdAlarm.Value) return false;
             List<Threats.Entry> near = Threats.Near(center, radius + 10f);
             if (near.Count < Mathf.Max(1, VillagerConfig.RaidEnemyCount.Value)) return false;
             Vector3 sum = Vector3.zero;

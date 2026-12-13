@@ -3,7 +3,7 @@
 Hire wandering Vikings, take them adventuring with you, or settle them down to chop, mine, farm, cook, smith and
 trade in a village of your own.
 
-Version **0.76.0**, a test build. It works in single player and multiplayer, but much of it hasn't been played much
+Version **0.77.0**, a test build. It works in single player and multiplayer, but much of it hasn't been played much
 yet, so expect rough edges and please report them (see [Reporting problems](#reporting-problems)).
 
 ---
@@ -310,8 +310,13 @@ so on. The numbers are in the `31 - Saga` settings.
 | **Zones** | A map of the settlement's markers |
 | **Saga** | What has happened there, newest first, and the bynames its villagers have earned |
 
-**Raids.** When a raid comes or enemies get in, the **raid alarm** sounds. Workers then run for cover and guards
-head for the trouble.
+**Raids.** When one of the game's raids comes, or you sound the alarm from the settlement panel, the **raid alarm**
+sounds. Workers then run for cover and guards head for the trouble.
+
+**Calling the guards.** A worker who meets danger (an enemy after them, or one within 8 m) shouts for the guards
+and runs to the nearest one, and the settlement's guards run to them. Everyone else carries on working. A worker
+with no guard to call takes cover instead. Set `CrowdAlarm = true` to have a crowd of enemies inside the
+settlement sound the full raid alarm as well.
 
 **While you're away.** On a dedicated server with Villagers installed, settlements keep running while nobody is
 near: the server loads the area round each settlement stone and runs it itself, so villagers work, eat and sleep

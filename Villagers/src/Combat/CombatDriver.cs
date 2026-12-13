@@ -18,7 +18,7 @@ namespace Villagers
     /// </summary>
     internal partial class CombatDriver
     {
-        public enum Stance { None, Fight, HoldBack, Retreat, Flee, Alarm }
+        public enum Stance { None, Fight, HoldBack, Retreat, Flee, Alarm, CallGuards } // 0.77.0: CallGuards
 
         private readonly Villager V;
         public Character Target { get; private set; }
@@ -38,6 +38,7 @@ namespace Villagers
         private bool m_hasGoal;
         private float m_goalAt;
         private Vector3 m_alarmGoal;
+        private Villager m_guardTo; // 0.77.0: the guard a worker in danger runs to
 
         // attack bursts
         private int m_burstLeft;
@@ -260,10 +261,35 @@ namespace Villagers
             bool asleep = worker && Routine.IsSleepTime(V);
             bool alarm = RaidAlarm.On(V.Center, V.Radius) && !(asleep && Traits.Has(V, Traits.T.HeavySleeper));
             bool noise = asleep && Traits.Has(V, Traits.T.LightSleeper) && Closest(near, 30f, 2, null) != null;
-            if (worker && (alarm || noise || Closest(near, 15f, 3, V.m_humanoid) != null))
+            // 0.77.0: only a raid (or the alarm sounded by hand) sends workers indoors. A worker in danger (an enemy after
+            // them, or awake with one close by) calls the guards and runs to the nearest one; everyone else carries on.
+            if (worker && alarm)
             {
                 Now = Stance.Flee;
-                Why = alarm ? "raid alarm" : noise ? "woke at a noise" : "an enemy is after me";
+                Why = "raid alarm";
+                return;
+            }
+            bool afterMe = Closest(near, 15f, 3, V.m_humanoid) != null;
+            bool close = !asleep && Closest(near, Mathf.Max(0f, VillagerConfig.DangerRange.Value), 2, null) != null;
+            if (worker && (afterMe || close || noise))
+            {
+                Why = afterMe ? "an enemy is after me" : noise ? "woke at a noise" : "an enemy close by";
+                Villager g = VillagerConfig.CallGuards.Value ? GuardCall.NearestGuard(V) : null;
+                if (g != null)
+                {
+                    GuardCall.Raise(V);
+                    m_guardTo = g;
+                    Now = Stance.CallGuards;
+                    return;
+                }
+                Now = Stance.Flee; // no guard to call: take cover as before
+                return;
+            }
+            if (guard && GuardCall.For(V, out Vector3 caller, out string who))
+            {
+                Now = Stance.Alarm;
+                m_alarmGoal = caller;
+                Why = $"{who} called the guards";
                 return;
             }
             if (guard && RaidAlarm.On(V.Center, V.Radius, out Vector3 trouble))
@@ -397,6 +423,7 @@ namespace Villagers
             {
                 case Stance.Flee: FleeTick(dt); return false;
                 case Stance.Alarm: AlarmTick(dt); return false;
+                case Stance.CallGuards: CallGuardsTick(dt); return false;
             }
 
             if (Target == null || !Target || Target.IsDead())
@@ -816,12 +843,27 @@ namespace Villagers
         {
             if (Vector3.Distance(V.transform.position, m_alarmGoal) > 3f)
             {
-                V.SetStatus("raid alarm: heading to the trouble");
+                V.SetStatus($"{Why}: heading there");
                 Steer(m_alarmGoal, 2.5f, dt);
                 return;
             }
             V.StopMoving();
-            V.SetStatus("raid alarm: on watch");
+            V.SetStatus($"{Why}: on watch");
+        }
+
+        /// <summary>0.77.0: a worker in danger runs to the nearest guard and stays by them.</summary>
+        private void CallGuardsTick(float dt)
+        {
+            if (m_guardTo == null || !m_guardTo || !m_guardTo.IsValid || m_guardTo.IsDown) { FleeTick(dt); return; }
+            Vector3 g = m_guardTo.transform.position;
+            if (Vector3.Distance(V.transform.position, g) > 3f)
+            {
+                V.SetStatus($"running to {m_guardTo.VName} ({Why})");
+                Steer(g, 2f, dt);
+                return;
+            }
+            V.StopMoving();
+            V.SetStatus($"staying by {m_guardTo.VName} ({Why})");
         }
 
         /// <summary>When another layer takes over.</summary>

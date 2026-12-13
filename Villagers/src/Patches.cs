@@ -50,6 +50,7 @@ namespace Villagers
             Ownership.RegisterRpcs();
             Roster.Register(); // 0.21.0: the villager list
             Omens.Register();  // 0.73.0: when the next raid roll is due
+            GuardCall.Register(); // 0.77.0: workers in danger call the guards
             Plugin.Log.LogInfo($"Villagers: server = {Net.IsServer}, Serverbound = {Net.ServerboundLoaded}, " +
                                $"server can run villagers = {Net.ServerCanRun}, this PC is willing = {Ownership.WillingHere}");
         }
