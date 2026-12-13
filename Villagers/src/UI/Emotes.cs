@@ -38,8 +38,12 @@ namespace Villagers
                     s_params = new Dictionary<string, AnimatorControllerParameterType>();
                     foreach (AnimatorControllerParameter par in a.parameters) s_params[par.name] = par.type;
                 }
-                string name = "emote_" + emote;
-                if (!s_params.TryGetValue(name, out AnimatorControllerParameterType type)) return;
+                // 0.72.0: "wave|thumbsup": the first one the body knows.
+                string name = null;
+                AnimatorControllerParameterType type = AnimatorControllerParameterType.Trigger;
+                foreach (string e in emote.Split('|'))
+                    if (s_params.TryGetValue("emote_" + e, out type)) { name = "emote_" + e; break; }
+                if (name == null) return;
                 if (type == AnimatorControllerParameterType.Trigger) a.SetTrigger(name);
                 else if (type == AnimatorControllerParameterType.Bool)
                 {

@@ -67,6 +67,7 @@ namespace Villagers
         public static ConfigEntry<bool> StairLinks, PassThroughTames, NoDigging; // 0.67.0
         public static ConfigEntry<bool> Newcomers; public static ConfigEntry<float> NewcomerChance, NewcomerHappiness; // 0.69.0
         public static ConfigEntry<int> NewcomerFood, NewcomerMax; // 0.69.0
+        public static ConfigEntry<bool> Chatter, Greetings, NeedTags; public static ConfigEntry<float> ChatterSeconds, GreetMinutes; // 0.72.0
         public static ConfigEntry<bool> Pastimes; public static ConfigEntry<float> PastimeCheer; // 0.71.0
         public static ConfigEntry<bool> Saga, Bynames; public static ConfigEntry<int> SagaMax, BynameRaids; public static ConfigEntry<float> BynameHours; // 0.70.0
         public static ConfigEntry<float> PenRadius; public static ConfigEntry<int> HerderMin, HerderMax, HerderMeatTarget; public static ConfigEntry<string> HerderButcher, HerderDrops; // 0.62.0
@@ -770,6 +771,12 @@ namespace Villagers
             Pastimes = Admin(cfg, c32, "Pastimes", true,
                 "0.71.0: after work, villagers toast at the settlement's fire, spar (at a training dummy or with each other) or tell stories, by their traits. Off: the Tavern only.");
             PastimeCheer = Admin(cfg, c32, "PastimeCheer", 5f, "0.71.0: happiness an evening's pastime gives (once an evening, after a minute of it).");
+            const string c33 = "33 - Chatter"; // 0.72.0
+            Chatter = Admin(cfg, c33, "Chatter", true, "0.72.0: residents near each other talk in pairs about the last two days of their settlement's saga (deaths, raids, bosses, newcomers, bynames).");
+            ChatterSeconds = Admin(cfg, c33, "ChatterSeconds", 180f, "0.72.0: the least time (seconds) between two talks for one villager.");
+            Greetings = Admin(cfg, c33, "Greetings", true, "0.72.0: villagers greet players who come near by name, with a wave.");
+            GreetMinutes = Admin(cfg, c33, "GreetMinutes", 10f, "0.72.0: the least time (minutes) before a villager greets the same player again.");
+            NeedTags = cfg.Bind(c33, "NeedTags", true, "0.72.0: \"Hungry\" and \"No bed\" float over residents who lack them, within 12 m of you (this PC only).");
             const string c28 = "28 - Job quality";
             RespectWards = Admin(cfg, c28, "RespectWards", true,
                 "0.42.0: villagers leave chests, stations and doors inside another player's active ward alone, unless that ward lists their owner (the settlement stone's builder for the settlement's chests), as a player must.");

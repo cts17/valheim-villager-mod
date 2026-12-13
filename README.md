@@ -3,7 +3,7 @@
 Hire wandering Vikings, take them adventuring with you, or settle them down to chop, mine, farm, cook, smith and
 trade in a village of your own.
 
-Version **0.71.0**, a test build. It works in single player and multiplayer, but much of it hasn't been played much
+Version **0.72.0**, a test build. It works in single player and multiplayer, but much of it hasn't been played much
 yet, so expect rough edges and please report them (see [Reporting problems](#reporting-problems)).
 
 ---
@@ -267,6 +267,12 @@ villagers). **Stories** at the fire: the most experienced teller there tells tal
 saga, and the rest listen and laugh (mentors, intelligent and curious villagers). A **quiet evening** at the Tavern
 (loners and grumpy villagers). The fire is a burning one in the Tavern, or else the one nearest the settlement stone.
 Without one, toasts and stories become a quiet evening. An evening's pastime cheers them a little.
+
+**Chatter.** Villagers near each other talk in pairs about the last two days of their settlement's saga: who fell,
+the raid, a slain boss, the newcomer, someone's new byname. One speaks and the other answers. Each talks at most every
+3 minutes. They greet you by name with a wave when you come near (each at most every 10 minutes, and only one at a
+time), with "Welcome home" for your own villagers at home. A resident who has nothing to eat or no bed shows
+**Hungry** or **No bed** over their head while you're within 12 m. The settings are in `33 - Chatter`.
 
 Needs that are met keep them **happy**, and happy workers work harder and learn faster. Unhappy ones take breaks.
 Wages are off by default. With `DailyWage` set, workers are paid from the settlement's chests, or by a Steward, and
