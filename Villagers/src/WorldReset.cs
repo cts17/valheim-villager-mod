@@ -70,6 +70,7 @@ namespace Villagers
             Step("quest boards", QuestBoard.ResetWorld); // 0.60.0
             Step("game rules", GameRules.ResetWorld);
             Step("keep running", KeepLoaded.ResetWorld); // 0.74.0
+            Step("piece grid", PieceGrid.ResetWorld); // 0.76.0
             Step("log", VLog.ResetWorld);
         }
 

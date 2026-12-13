@@ -35,6 +35,9 @@ namespace Villagers
         public static int Settlements, Workers, Claimed, Skipped;
         public static int Zones => s_zoneList.Count;
 
+        /// <summary>0.76.0: whether this point is in a zone this game keeps running.</summary>
+        public static bool Covers(Vector3 pos) => s_zoneList.Count > 0 && s_zones.Contains(ZoneSystem.GetZone(pos));
+
         /// <summary>Whether this game keeps settlements running.</summary>
         public static bool On
         {

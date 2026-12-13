@@ -694,10 +694,7 @@ namespace Villagers
 
         protected static bool NearBuilding(Vector3 pos, float dist)
         {
-            if (dist <= 0f) return false;
-            var pieces = new List<Piece>();
-            Piece.GetAllPiecesInRadius(pos, dist, pieces);
-            return pieces.Count > 0;
+            return PieceGrid.AnyWithin(pos, dist); // 0.76.0: was a walk over every loaded piece, for every tree
         }
     }
 }

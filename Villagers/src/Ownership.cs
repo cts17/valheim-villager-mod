@@ -146,7 +146,10 @@ namespace Villagers
 
             long owner = z.GetOwner();
             long server = Net.MyUid;
-            bool serverCan = Net.ServerCanRun;
+            // 0.76.0: on a hosted or single-player world, only where this game has the villager loaded (round its player, or
+            // a settlement kept running). Elsewhere the game gives it straight back to nobody, and it went round and round.
+            bool serverCan = Net.ServerCanRun && (ZNet.instance.IsDedicated()
+                || ZNetScene.InActiveArea(pos, ZNet.instance.GetReferencePosition()) || KeepLoaded.Covers(pos));
             float now = Time.time;
 
             if (s_pausedUntil.TryGetValue(z.m_uid, out float until) && now < until)
