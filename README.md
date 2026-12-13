@@ -3,7 +3,7 @@
 Hire wandering Vikings, take them adventuring with you, or settle them down to chop, mine, farm, cook, smith and
 trade in a village of your own.
 
-Version **0.80.0**, a test build. It works in single player and multiplayer, but much of it hasn't been played much
+Version **0.81.0**, a test build. It works in single player and multiplayer, but much of it hasn't been played much
 yet, so expect rough edges and please report them (see [Reporting problems](#reporting-problems)).
 
 ---
@@ -68,7 +68,7 @@ under `[5 - Keys]`; keys still on the old single-letter defaults move to the new
 | **Shift+V** | look at something | **Point order** (see below) |
 | **Shift+Y** | in a settlement | **Settlement panel** (or **E** on the settlement stone) |
 | **E** | a quest board | Read the board: take, hand in and abandon quests |
-| **Shift+O** | anywhere | List of all your villagers, wherever they are. They're also pinned on your map, each with an icon for their job (or, for followers, their combat role) |
+| **Shift+O** | anywhere | List of all your villagers, wherever they are (**Open** shows the panel of one near you). They're also pinned on your map, each with an icon for their job (or, for followers, their combat role) |
 
 ---
 
@@ -309,10 +309,10 @@ so on. The numbers are in the `31 - Saga` settings.
 
 | Tab | What's on it |
 |---|---|
-| **Overview** | Who's in bed, hurt, hungry or idle; problems that need a look; the raid alarm; coins |
-| **Villagers** | Every resident with their jobs, health, food and status, and buttons to change them |
+| **Overview** | Who's in bed, hurt, hungry or idle; problems that need a look; the raid alarm; coins; call everyone to the stone, or your followers to you |
+| **Villagers** | Every resident with their jobs, health, food and status, and buttons to change them. **Open** shows their villager panel |
 | **Stock** | Stock targets against what the chests hold |
-| **Buildings** | Every sign, its residents, beds and contents |
+| **Buildings** | Every sign, its residents, beds and contents. **Small**, **Medium** and **Large** set how far the building reaches (6, 10 or 15 m) |
 | **Requests** | What workers have asked the Blacksmith, Cook and Brewer for, in the order they'll be served. For a tool or armor, **Make:** picks the version the Blacksmith makes (best in stock by default) |
 | **Zones** | A map of the settlement's markers |
 | **Saga** | What has happened there, newest first, and the bynames its villagers have earned |

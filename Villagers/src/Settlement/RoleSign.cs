@@ -280,10 +280,16 @@ namespace Villagers
             return true;
         }
 
-        public void CycleReach(Player p)
+        public void CycleReach(Player p) => SetReach(p, (ReachIndex + 1) % s_reach.Length);
+
+        /// <summary>0.81.0: the reach by number (0 small, 1 medium, 2 large), for the settlement panel's Buildings tab.</summary>
+        public int ReachLevel => ReachIndex;
+        public static string ReachLabel(int i) => $"{char.ToUpper(s_reachName[i][0])}{s_reachName[i].Substring(1)} ({s_reach[i]:0} m)";
+
+        public void SetReach(Player p, int next)
         {
             if (!IsValid || !PrivateArea.CheckAccess(transform.position)) return;
-            int next = (ReachIndex + 1) % s_reach.Length;
+            next = Mathf.Clamp(next, 0, s_reach.Length - 1);
             Write(K_Reach, next);
             MarkStale();
             Settlement.PieceChanged(transform.position);

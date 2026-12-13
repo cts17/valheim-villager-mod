@@ -366,6 +366,18 @@ namespace Villagers
                 where.color = UiKit.Beige;
                 Vector3 pos = e.Pos;
                 UiKit.Btn(r, "Map", rowW - 100f, 12f, 88f, 38f, () => { Close(); Roster.ShowOnMap(pos); }, UiKit.SizeSmall);
+                if (!e.Fallen) // 0.81.0: their villager panel, when they're loaded near you
+                {
+                    string who = e.Name;
+                    UiKit.Btn(r, "Open", rowW - 196f, 12f, 88f, 38f, () =>
+                    {
+                        Player me = Player.m_localPlayer;
+                        Villager v = Villager.Instances.Where(x => x && x.IsValid && x.IsMine(me) && (x.VName == who || x.FullName == who))
+                            .OrderBy(x => Vector3.Distance(x.transform.position, pos)).FirstOrDefault();
+                        if (v == null) { me?.Message(MessageHud.MessageType.Center, $"{who} is too far away to open their panel; Map shows where they are"); return; }
+                        SettlementPanel.OpenVillager(v);
+                    }, UiKit.SizeSmall);
+                }
                 row++;
             }
             UiKit.SetContentHeight(m_content, Mathf.Max(1, row) * (rowH + gap));

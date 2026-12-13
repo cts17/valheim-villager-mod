@@ -597,7 +597,8 @@ namespace Villagers
             float half = (rightW - 8f) / 2f;
             UiKit.Btn(b, "Sound the alarm", rightX, 34f, half, 42f, () => { m_banner.SetAlarm(true); Soon(); });
             UiKit.Btn(b, "Clear the alarm", rightX + half + 8f, 34f, half, 42f, () => { m_banner.SetAlarm(false); Soon(); });
-            UiKit.Btn(b, "Call everyone to the stone", rightX, 84f, rightW, 42f, () =>
+            UiKit.Btn(b, "Call my followers to me", rightX + half + 8f, 84f, half, 42f, () => { Villager.RecallAll(Player.m_localPlayer); Soon(); }); // 0.81.0
+            UiKit.Btn(b, "Call all to the stone", rightX, 84f, half, 42f, () =>
             {
                 Player p = Player.m_localPlayer;
                 int n = 0;
@@ -730,12 +731,25 @@ namespace Villagers
             hint.color = UiKit.Dim;
         }
 
+        /// <summary>0.81.0: the villager panel of one of your villagers, from a button instead of the panel key.</summary>
+        internal static void OpenVillager(Villager v)
+        {
+            Player p = Player.m_localPlayer;
+            if (p == null) return;
+            if (v == null || !v.IsValid) { p.Message(MessageHud.MessageType.Center, "That villager isn't near you"); return; }
+            if (!v.IsMine(p)) { p.Message(MessageHud.MessageType.Center, $"{v.VName} works for {v.OwnerName}"); return; }
+            Close();
+            RosterWindow.Close();
+            if (!VillagerPanel.Open(v)) p.Message(MessageHud.MessageType.Center, "The villager panel couldn't open (see the log)");
+        }
+
         private void BuildRow(Transform r, Villager v, float rowW, float rowH)
         {
             UiKit.Inset(r, 0f, 0f, rowW, rowH, 0.38f);
 
             // Who and what.
-            Text name = UiKit.Label(r, "", 16f, 8f, 440f, 28f, 19);
+            Text name = UiKit.Label(r, "", 16f, 8f, 356f, 28f, 19);
+            UiKit.Btn(r, "Open", 376f, 6f, 80f, 30f, () => OpenVillager(v), UiKit.SizeSmall); // 0.81.0: their villager panel
             name.color = UiKit.Orange;
             Text job = UiKit.Label(r, "", 16f, 38f, 440f, 24f, UiKit.SizeSmall + 1);
             Text status = UiKit.Label(r, "", 16f, 62f, 440f, 40f, UiKit.SizeSmall - 1);
@@ -989,7 +1003,23 @@ namespace Villagers
                 Sprite icon = RoleIcon(s.CurrentRole);
                 UiKit.Icon(c, icon, 12f, 12f, 48f);
                 float tx = icon != null ? 72f : 16f;
-                Text head = UiKit.Label(c, "", tx, 8f, cardW - tx - 12f, 26f, UiKit.SizeBody + 1);
+                Text head = UiKit.Label(c, "", tx, 8f, cardW - tx - 12f - 196f, 26f, UiKit.SizeBody + 1);
+                // 0.81.0: the building's reach, as the job key on the sign sets it.
+                var reach = new List<Button>();
+                string[] rn = { "Small", "Medium", "Large" };
+                for (int k = 0; k < 3; k++)
+                {
+                    int level = k;
+                    Button rb = UiKit.Tab(c, rn[k], cardW - 8f - (3 - k) * 64f, 8f, 62f, 26f, () =>
+                    {
+                        if (!s) return;
+                        s.SetReach(Player.m_localPlayer, level);
+                        Soon();
+                    });
+                    UiKit.ButtonText(rb).fontSize = UiKit.SizeSmall - 2;
+                    reach.Add(rb);
+                }
+                m_refreshers.Add(() => { if (s) for (int k = 0; k < reach.Count; k++) UiKit.SetTabSelected(reach[k], s.ReachLevel == k); });
                 head.color = UiKit.Orange;
                 Text dist = UiKit.Label(c, "", tx, 34f, cardW - tx - 12f, 22f, UiKit.SizeSmall - 1);
                 dist.color = UiKit.Dim;
