@@ -103,6 +103,14 @@ namespace Villagers
             return Result.Found;
         }
 
+        /// <summary>0.67.0: something was built or taken down: found ways may run through it now. Failures stay (BuildWatch).</summary>
+        public static void ForgetAll()
+        {
+            var old = new List<string>();
+            foreach (var kv in s_cache) if (kv.Value.Ok) old.Add(kv.Key);
+            foreach (string k in old) s_cache.Remove(k);
+        }
+
         /// <summary>Forget answers near a spot, for example when a villager got stuck on a route.</summary>
         public static void Forget(Vector3 from, Vector3 to, Pathfinding.AgentType agent)
         {

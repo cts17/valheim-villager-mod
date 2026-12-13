@@ -21,11 +21,13 @@ namespace Villagers
         private static MethodInfo s_applyDamage;
         private static bool s_finishing;
         private static readonly HashSet<Character> s_down = new HashSet<Character>();
+        private static readonly HashSet<Character> s_meantToDie = new HashSet<Character>(); // 0.67.0: finished on purpose
 
         /// <summary>0.17.1: leaving a world (see WorldReset).</summary>
         internal static void ResetWorld()
         {
             s_down.Clear();
+            s_meantToDie.Clear();
             s_finishing = false;
         }
 
@@ -111,6 +113,18 @@ namespace Villagers
             return true;
         }
 
+        /// <summary>
+        /// 0.67.0: the game is about to kill a villager whose health reached 0 without a hit we saw (another mod or effect
+        /// set it straight): knocked out instead, as from a hit. False when it should die (finished, down, wild, or off).
+        /// </summary>
+        internal static bool CatchDeath(Villager v, HitData lastHit)
+        {
+            if (!Enabled || s_finishing || !v.IsRunHere || v.CurrentMode == Villager.Mode.Wild || v.IsDown) return false;
+            if (s_meantToDie.Remove(v.m_humanoid)) return false;
+            GoDown(v, lastHit != null ? lastHit.GetAttacker() : null);
+            return true;
+        }
+
         private static void GoDown(Villager v, Character by)
         {
             v.m_humanoid.SetHealth(1f);
@@ -149,6 +163,8 @@ namespace Villagers
             v.m_pose.Release(false);
             v.Zdo.Set(K_DownAt, 0L);
             Track(v);
+            if (s_meantToDie.Count > 200) s_meantToDie.Clear();
+            s_meantToDie.Add(v.m_humanoid);
             var hit = new HitData();
             hit.m_damage.m_damage = 1e6f;
             hit.m_point = v.transform.position;

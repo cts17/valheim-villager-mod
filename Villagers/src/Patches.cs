@@ -8,7 +8,9 @@ namespace Villagers
         private static bool Prefix(MonsterAI __instance, float dt)
         {
             if (!__instance.TryGetComponent(out Villager v)) return true;
-            return v.LetVanillaAIRun(dt);
+            // 0.67.0: an error in our brain mustn't reach the game's loop (see UpdateGuard): the game's AI runs this tick.
+            try { return v.LetVanillaAIRun(dt); }
+            catch (System.Exception e) { UpdateGuard.Report("brain", e); return true; }
         }
     }
 

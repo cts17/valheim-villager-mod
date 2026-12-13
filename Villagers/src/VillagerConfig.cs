@@ -64,6 +64,7 @@ namespace Villagers
         public static ConfigEntry<Perf.Mode> PerformanceMode; // 0.63.0
         public static ConfigEntry<bool> VillagerNavMesh; public static ConfigEntry<float> NavMeshStep; // 0.64.0
         public static ConfigEntry<float> NavMeshHeight; // 0.66.0
+        public static ConfigEntry<bool> StairLinks, PassThroughTames, NoDigging; // 0.67.0
         public static ConfigEntry<float> PenRadius; public static ConfigEntry<int> HerderMin, HerderMax, HerderMeatTarget; public static ConfigEntry<string> HerderButcher, HerderDrops; // 0.62.0
         public static HashSet<string> HerderDropSet = new HashSet<string>();
         public static ConfigEntry<float> ForestRadius;
@@ -413,6 +414,12 @@ namespace Villagers
             NavMeshHeight = Admin(cfg, "9 - Movement", "NavMeshHeight", 1.8f,
                 "0.66.0: the headroom (metres) the villager walking map needs (the game's own map: 1.8). If villagers can't get into low upstairs rooms, " +
                 "try 1.6. Restart the game after changing it.");
+            StairLinks = Admin(cfg, "9 - Movement", "StairLinks", true,
+                "0.67.0: join stairs and ladders near villagers into the villager walking map, so paths go up and down them.");
+            PassThroughTames = Admin(cfg, "9 - Movement", "PassThroughTames", true,
+                "0.67.0: villagers and tamed animals walk through each other instead of pushing and blocking.");
+            NoDigging = Admin(cfg, "9 - Movement", "NoDigging", true,
+                "0.67.0: villagers' swings (pickaxes, sledges, any weapon) never dig or raise the ground.");
             PathMsPerFrame = Admin(cfg, "9 - Movement", "PathMsPerFrame", 1f,
                 "0.65.0: how much of each frame (milliseconds) all villagers' path searches together may take; at least one search a frame always runs. " +
                 "PerformanceMode High doubles it, Low halves it.");

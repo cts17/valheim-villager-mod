@@ -300,6 +300,8 @@ namespace Villagers
                         m_path.Clear();
                         m_path.AddRange(fresh);
                         m_corner = 0;
+                        m_mapRoute = false;
+                        NavLinks.MarkLadders(m_path, m_ladderAt); // 0.67.0: a ladder on the game's way is climbed
                         m_cornerNearIdx = -1;
                         m_pathFailed = false;
                         CheckShort(goal);
@@ -328,7 +330,7 @@ namespace Villagers
                 return goal;
             }
 
-            if (m_mapRoute && ClimbIfThere(me)) return m_path[Mathf.Min(m_corner, m_path.Count - 1)];
+            if (m_ladderAt.Count > 0 && ClimbIfThere(me)) return m_path[Mathf.Min(m_corner, m_path.Count - 1)]; // 0.67.0: any way
             if (m_path.Count == 0) return goal; // the map's way was dropped just now
             // 0.45.0: a corner counts as reached only on its own floor. One straight above or below (stairs that turn back on
             // themselves) counts after 3 s, so it never stands still under it.
@@ -398,6 +400,14 @@ namespace Villagers
             if (c >= m_path.Count - 1 || c >= m_ladderAt.Count) return false;
             Component ladder = m_ladderAt[c];
             if (ReferenceEquals(ladder, null)) return false;
+            if (ladder == null && !m_mapRoute)
+            {
+                // 0.67.0: a ladder on the game's way, taken down since: search again.
+                m_path.Clear();
+                m_ladderAt.Clear();
+                m_nextPath = 0f;
+                return false;
+            }
             if (ladder == null)
             {
                 // Taken down since the map was made.
@@ -440,7 +450,7 @@ namespace Villagers
             for (int i = m_corner; i < m_path.Count; i++)
             {
                 pts.Add(m_path[i]);
-                ladder.Add(m_mapRoute && i - 1 >= 0 && i - 1 < m_ladderAt.Count && !ReferenceEquals(m_ladderAt[i - 1], null));
+                ladder.Add(i - 1 >= 0 && i - 1 < m_ladderAt.Count && !ReferenceEquals(m_ladderAt[i - 1], null));
             }
             if (pts.Count == 0 || Flat(pts[pts.Count - 1] - m_goal) > 0.3f) { pts.Add(m_goal); ladder.Add(false); }
             return true;
