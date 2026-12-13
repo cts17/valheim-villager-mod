@@ -39,6 +39,27 @@ namespace Villagers
 
         public override void Tick(float dt)
         {
+            if (Tend(dt)) return;
+            Mend();
+            Idle("nobody to tend: everyone's well", dt);
+        }
+
+        internal bool HasPatient => m_patient != null;
+        internal string PatientName => m_patient ? m_patient.VName : "";
+
+        /// <summary>0.82.0: the healer between patients mends themselves (also called by the steward).</summary>
+        internal void Mend()
+        {
+            if (V.m_humanoid.GetHealth() < V.m_humanoid.GetMaxHealth() && Time.time >= m_healAt)
+            {
+                m_healAt = Time.time + 1f;
+                V.m_humanoid.Heal(Amount(V), false);
+            }
+        }
+
+        /// <summary>0.82.0: tends the next hurt resident. False when nobody needs it (the steward then does its other work).</summary>
+        internal bool Tend(float dt)
+        {
             if (m_patient != null && (!m_patient || !m_patient.IsValid || m_patient.m_humanoid.IsDead() || !Hurt(m_patient) || (m_patient.InCombat && !m_patient.IsDown)))
             {
                 if (m_patient && m_patient.IsValid && !Hurt(m_patient)) Speech.Say(V, Pick("There. Good as new.", "Off you go. Be more careful.", "That'll mend."));
@@ -51,21 +72,12 @@ namespace Villagers
                 m_knelt = false;
                 if (m_patient != null) Progress();
             }
-            if (m_patient == null)
-            {
-                if (V.m_humanoid.GetHealth() < V.m_humanoid.GetMaxHealth() && Time.time >= m_healAt)
-                {
-                    m_healAt = Time.time + 1f;
-                    V.m_humanoid.Heal(Amount(V), false);
-                }
-                Idle("nobody to tend: everyone's well", dt);
-                return;
-            }
+            if (m_patient == null) return false;
 
             V.SetStatus(m_patient.IsDown ? $"running to help {m_patient.VName} up" : $"going to tend {m_patient.VName}");
             Go g = GoTo(m_patient, m_patient.transform.position, 1.6f, dt, false);
-            if (g == Go.GaveUp) { m_patient = null; return; }
-            if (g != Go.Arrived) return;
+            if (g == Go.GaveUp) { m_patient = null; return true; }
+            if (g != Go.Arrived) return true;
             V.Face(m_patient.transform.position - V.transform.position);
             if (!m_knelt) { m_knelt = true; Emotes.Play(V, "kneel|comehere"); }
             if (m_patient.IsDown)
@@ -75,15 +87,16 @@ namespace Villagers
                 WorkLog.Add(V, "#revived", 1);
                 Leveling.Work(V, 2f);
                 Saga.Note(V.HomePos, $"{V.FullName} helped {m_patient.VName} back on their feet");
-                return;
+                return true;
             }
             V.SetStatus($"tending {m_patient.VName} ({m_patient.m_humanoid.GetHealthPercentage() * 100f:0}%)");
-            if (Time.time < m_healAt) return;
+            if (Time.time < m_healAt) return true;
             m_healAt = Time.time + 1f;
             float hp = Amount(m_patient);
             m_patient.m_nview.InvokeRPC(HealRpc, hp);
             WorkLog.Add(V, "#healed", Mathf.RoundToInt(hp));
             Leveling.Work(V, 0.25f);
+            return true;
         }
 
         internal const string HealRpc = "VLG_Heal";

@@ -28,7 +28,7 @@ namespace Villagers
 
             // The choices.
             var jobs = new List<int>();
-            if (slot == 1) for (int i = 0; i < Villager.JobCount; i++) jobs.Add(i);
+            if (slot == 1) { for (int i = 0; i < Villager.JobCount; i++) if (Villager.Offered(i)) jobs.Add(i); }
             else
             {
                 jobs.Add(-1);

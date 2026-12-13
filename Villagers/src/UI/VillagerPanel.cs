@@ -149,17 +149,21 @@ namespace Villagers
             UiKit.Heading(t, "Job", ColA, Top, ColAW);
             const float bw = 166f, bh = 26f, gx = 8f, gy = 3f; // 0.58.0: eight rows with the steward
             var buttons = new List<Button>();
-            for (int i = 0; i < Villager.JobCount; i++)
+            var jobsShown = new List<Villager.JobType>();
+            for (int j = 0; j < Villager.JobCount; j++)
             {
-                var job = (Villager.JobType)i;
+                if (!Villager.Offered(j)) continue; // 0.82.0: no Healer (the Steward heals)
+                int i = jobsShown.Count;
+                var job = (Villager.JobType)j;
                 float x = ColA + (i % 2) * (bw + gx);
                 float y = Top + 34f + (i / 2) * (bh + gy);
                 Button b = UiKit.Tab(t, Villager.JobName(job), x, y, bw, bh, () => { m_v.RequestJob(Me, job); Soon(); });
                 buttons.Add(b);
+                jobsShown.Add(job);
             }
-            m_refreshers.Add(() => { for (int i = 0; i < buttons.Count; i++) UiKit.SetTabSelected(buttons[i], (int)m_v.Job == i); });
+            m_refreshers.Add(() => { for (int i = 0; i < buttons.Count; i++) UiKit.SetTabSelected(buttons[i], m_v.Job == jobsShown[i]); });
 
-            float yx = Top + 34f + ((Villager.JobCount + 1) / 2) * (bh + gy) + 8f;
+            float yx = Top + 34f + ((jobsShown.Count + 1) / 2) * (bh + gy) + 8f;
             ExtraRow(t, 2, "Second job", yx);
             ExtraRow(t, 3, "Third job", yx + 36f);
             Text note = UiKit.Label(t, "", ColA, yx + 72f, ColAW, 22f, UiKit.SizeSmall - 2);

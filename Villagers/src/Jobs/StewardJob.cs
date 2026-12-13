@@ -13,15 +13,18 @@ namespace Villagers
     /// </summary>
     internal class StewardJob : VillagerJob
     {
-        public StewardJob(Villager v) : base(v) { }
+        public StewardJob(Villager v) : base(v) { m_care = new HealerJob(v); }
+
+        // 0.82.0: the steward is the settlement's healer too: the hurt (the knocked-out first) come before wages.
+        private readonly HealerJob m_care;
         public override Villager.JobType Type => Villager.JobType.Steward;
 
         private const string Coins = "$item_coins";
         private Villager m_payee;
         private Container m_strayFrom;
 
-        protected override bool Busy => m_payee != null;
-        protected override string BusyWith => m_payee != null ? "paying " + m_payee.VName : "the treasury";
+        protected override bool Busy => m_payee != null || m_care.HasPatient;
+        protected override string BusyWith => m_care.HasPatient ? "tending " + m_care.PatientName : m_payee != null ? "paying " + m_payee.VName : "the treasury";
         protected override RoleSign.Role[] StoreIn => new[] { RoleSign.Role.Market };
 
         /// <summary>True when this settlement has a steward at work (workers then wait to be paid).</summary>
@@ -34,6 +37,8 @@ namespace Villagers
 
         public override void Tick(float dt)
         {
+            if (m_care.Tend(dt)) return; // 0.82.0
+            m_care.Mend();
             if (Wages.Wage <= 0) { Upkeep(dt, "no wages to pay (DailyWage is 0)"); return; }
             List<Villager> owed = Owed();
             if (m_payee != null && (!m_payee || !m_payee.IsValid || Wages.Owed(m_payee) <= 0)) m_payee = null;
@@ -130,6 +135,7 @@ namespace Villagers
 
         public override void Leave()
         {
+            m_care.Leave();
             m_payee = null;
             m_treasury = null;
             m_strayFrom = null;

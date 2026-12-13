@@ -204,7 +204,7 @@ namespace Villagers
         private void Evening(float dt)
         {
             // 0.71.0: a pastime for the evening (toasts, sparring, stories); a quiet evening at the Tavern otherwise.
-            if (V.Job == Villager.JobType.Healer) Omens.Evening(V); // 0.73.0: a warning of tomorrow's raid
+            if (V.Job == Villager.JobType.Steward) Omens.Evening(V); // 0.73.0: a warning of tomorrow's raid (0.82.0: the steward's)
             if (m_pastime == null) m_pastime = new Pastimes(V);
             if (m_pastime.Tick(dt)) { Say(m_pastime.Status, "pastime"); return; }
             Vector3? spot = Routine.TavernSpot(V, out string what, out Chair seat);

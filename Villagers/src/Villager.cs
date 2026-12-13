@@ -76,7 +76,13 @@ namespace Villagers
         public long OwnerId => Zdo.GetLong(K_Owner, 0L);
         public string OwnerName => Zdo.GetString(K_OwnerName, "someone");
         public Mode CurrentMode => (Mode)Zdo.GetInt(K_Mode, 0);
-        public JobType Job => (JobType)Zdo.GetInt(K_Job, 0);
+        public JobType Job => Choosable(Zdo.GetInt(K_Job, 0)); // 0.82.0: an old Healer is a Steward
+
+        /// <summary>0.82.0: the healer's work is the steward's now; a saved Healer reads as a Steward.</summary>
+        internal static JobType Choosable(int j) => j == (int)JobType.Healer ? JobType.Steward : (JobType)j;
+
+        /// <summary>0.82.0: the jobs offered in lists and pickers (every job but the old Healer).</summary>
+        internal static bool Offered(int j) => j >= 0 && j < JobCount && j != (int)JobType.Healer;
 
         /// <summary>Main job first, then the second and third jobs if set (phase 3).</summary>
         public List<JobType> JobList
@@ -835,6 +841,7 @@ namespace Villagers
         {
             if (!IsMine(p) || CurrentMode == Mode.Wild) return;
             int next = ((int)Job + 1) % JobCount;
+            if (!Offered(next)) next = (next + 1) % JobCount;
             m_nview.InvokeRPC("VLG_SetJob", next);
             string extra = CurrentMode == Mode.Work ? "" : " (starts when set to Work at a settlement stone)";
             p.Message(MessageHud.MessageType.Center, $"{VName} is now a {JobName((JobType)next)}{extra}");
@@ -1430,7 +1437,7 @@ namespace Villagers
                 case JobType.Fisher: return "Fisher";
                 case JobType.Keeper: return "Herder"; // 0.62.0: was the animal keeper
                 case JobType.Brewer: return "Brewer";
-                case JobType.Steward: return "Steward"; // 0.58.0
+                case JobType.Steward: return "Steward"; // 0.58.0; 0.82.0: also the healer
                 case JobType.Healer: return "Healer";   // 0.73.0
                 default: return "Guard";
             }

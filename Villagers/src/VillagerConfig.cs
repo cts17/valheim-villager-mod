@@ -788,9 +788,9 @@ namespace Villagers
             GreetMinutes = Admin(cfg, c33, "GreetMinutes", 10f, "0.72.0: the least time (minutes) before a villager greets the same player again.");
             NeedTags = cfg.Bind(c33, "NeedTags", true, "0.72.0: \"Hungry\" and \"No bed\" float over residents who lack them, within 12 m of you (this PC only).");
             const string c34 = "34 - Healer"; // 0.73.0
-            HealerRate = Admin(cfg, c34, "HealerRate", 0.02f, "0.73.0: the share of a patient's health a healer gives back each second (0.02 = 2%), +5% of that for each healer level.");
+            HealerRate = Admin(cfg, c34, "HealerRate", 0.02f, "0.73.0: the share of a patient's health a steward (healer) gives back each second (0.02 = 2%), +5% of that for each healer level.");
             HealerAbove = Admin(cfg, c34, "HealerAbove", 0.9f, "0.73.0: residents with less health than this share (0.9 = 90%) are tended.");
-            HealerOmens = Admin(cfg, c34, "HealerOmens", true, "0.73.0: at dusk a healer warns if the game's next raid roll comes before the next dusk.");
+            HealerOmens = Admin(cfg, c34, "HealerOmens", true, "0.73.0: at dusk a steward (0.82.0: the healer is the steward now) warns if the game's next raid roll comes before the next dusk.");
             const string c35 = "35 - Keep running"; // 0.74.0
             KeepLoadedServer = Admin(cfg, c35, "KeepLoadedServer", true,
                 "0.74.0: a dedicated server keeps settlements running while no player is near: it loads the area round each settlement stone and runs it itself, until a player comes. Needs this mod on the server.");
