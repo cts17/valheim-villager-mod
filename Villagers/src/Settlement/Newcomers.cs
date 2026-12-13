@@ -47,6 +47,7 @@ namespace Villagers
                 Player local = Player.m_localPlayer;
                 if (local != null && local.GetPlayerID() == p.Owner)
                     local.Message(MessageHud.MessageType.TopLeft, $"A stranger, {p.V.VName}, has moved into your settlement");
+                Saga.Note(p.Home, $"{p.V.VName} moved in, a stranger looking for a home"); // 0.70.0
             }
 
             if (Time.time < s_checkAt) return;

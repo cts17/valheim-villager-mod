@@ -57,6 +57,9 @@ namespace Villagers
         }
 
         /// <summary>Saved counts plus what this PC hasn't written yet.</summary>
+        /// <summary>0.70.0: one count from the log.</summary>
+        public static long Count(Villager v, string key) => Read(v).TryGetValue(key, out long n) ? n : 0L;
+
         public static Dictionary<string, long> Read(Villager v)
         {
             if (v == null || !v.IsValid) return new Dictionary<string, long>();

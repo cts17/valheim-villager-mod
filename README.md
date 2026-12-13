@@ -3,7 +3,7 @@
 Hire wandering Vikings, take them adventuring with you, or settle them down to chop, mine, farm, cook, smith and
 trade in a village of your own.
 
-Version **0.69.0**, a test build. It works in single player and multiplayer, but much of it hasn't been played much
+Version **0.70.0**, a test build. It works in single player and multiplayer, but much of it hasn't been played much
 yet, so expect rough edges and please report them (see [Reporting problems](#reporting-problems)).
 
 ---
@@ -269,6 +269,13 @@ and moves in, free. They're yours (or whoever owns most of the settlement's vill
 settlement has fewest of. At most one a day, and none once it has 12 villagers. Stand in a settlement and type
 `villager_debug` to see what it's still missing. The numbers are in the `30 - Newcomers` settings.
 
+**Saga and bynames.** Each settlement keeps a **saga**, on the Saga tab of its panel: raids it held off, villagers
+who fell (and to what), quests finished at its board, levels reached, newcomers, bynames earned, and word of each
+boss slain, with the day each happened. Villagers earn a **byname** that's shown after their name from then on:
+**the Unbroken** after standing through 3 raids at home, **the Slayer** after 100 kills, or their job's own after 3
+hours at work in it: the Woodsman, the Delver (miner), the Forager, the Sower (farmer), the Smith, the Herdsman and
+so on. The numbers are in the `31 - Saga` settings.
+
 ### The settlement panel (Y, or E on the settlement stone)
 
 | Tab | What's on it |
@@ -279,6 +286,7 @@ settlement has fewest of. At most one a day, and none once it has 12 villagers. 
 | **Buildings** | Every sign, its residents, beds and contents |
 | **Requests** | What workers have asked the Blacksmith, Cook and Brewer for, in the order they'll be served |
 | **Zones** | A map of the settlement's markers |
+| **Saga** | What has happened there, newest first, and the bynames its villagers have earned |
 
 **Raids.** When a raid comes or enemies get in, the **raid alarm** sounds. Workers then run for cover and guards
 head for the trouble.

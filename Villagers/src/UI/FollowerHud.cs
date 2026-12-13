@@ -127,7 +127,7 @@ namespace Villagers
             if (c.Icon.sprite != icon) { c.Icon.sprite = icon; c.Icon.gameObject.SetActive(icon != null); }
 
             int level = Leveling.Level(v);
-            string name = $"{v.VName} <color={UiKit.HexDim}><size={UiKit.SizeSmall - 3}>lv {level}</size></color>";
+            string name = $"{v.FullName} <color={UiKit.HexDim}><size={UiKit.SizeSmall - 3}>lv {level}</size></color>";
             if (c.Name.text != name) c.Name.text = name;
 
             Stances.Stance stance = Stances.Active(v);

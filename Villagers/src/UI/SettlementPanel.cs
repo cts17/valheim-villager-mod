@@ -23,7 +23,7 @@ namespace Villagers
         private const float Pad = 36f;
         private const float BodyTop = 142f;
         private const float BodyW = W - 2f * Pad, BodyH = H - BodyTop - 22f;
-        private static readonly string[] Tabs = { "Overview", "Villagers", "Stock", "Buildings", "Requests", "Zones" }; // 0.29.0: Requests; 0.57.0: Zones
+        private static readonly string[] Tabs = { "Overview", "Villagers", "Stock", "Buildings", "Requests", "Zones", "Saga" }; // 0.70.0: Saga // 0.29.0: Requests; 0.57.0: Zones
         private const int TabRequests = 4;
 
         private static SettlementPanel s_open;
@@ -227,7 +227,7 @@ namespace Villagers
             for (int i = 0; i < Tabs.Length; i++)
             {
                 int tab = i;
-                m_tabButtons.Add(UiKit.Tab(t, Tabs[i], Pad + i * 170f, 88f, 164f, 42f, () => // 0.57.0: six tabs
+                m_tabButtons.Add(UiKit.Tab(t, Tabs[i], Pad + i * 147f, 88f, 141f, 42f, () => // 0.70.0: seven tabs
                 {
                     if (m_tab == tab) return;
                     m_tab = tab;
@@ -284,6 +284,7 @@ namespace Villagers
                 case 3: BuildBuildings(); break;
                 case TabRequests: BuildRequests(); break;
                 case TabZones: BuildZones(); break; // 0.57.0
+                case TabSaga: BuildSaga(); break;   // 0.70.0
                 default: BuildOverview(); break;
             }
             m_pageScroll[tab] = m_scroll;
@@ -743,7 +744,7 @@ namespace Villagers
                     job.text = status.text = flags.text = "";
                     return;
                 }
-                name.text = $"<b>{v.VName}</b>";
+                name.text = $"<b>{v.FullName}</b>";
                 job.text = JobText(v);
                 status.text = v.Status;
                 float max = v.m_humanoid.GetMaxHealth();

@@ -34,6 +34,7 @@ namespace Villagers
             Step("stair links", NavLinks.ResetWorld); // 0.67.0
             Step("tames", TamePass.ResetWorld);       // 0.67.0
             Step("newcomers", Newcomers.ResetWorld);  // 0.69.0
+            Step("saga", Saga.ResetWorld);            // 0.70.0
             Step("fires", FireZones.ResetWorld);
             Step("ships", ShipSeats.ResetWorld);
             Step("travel", Travel.ResetWorld);

@@ -82,6 +82,7 @@ namespace Villagers
                 m_marker.gameObject.SetActive(m_ghost);
             }
             if (!m_ghost) All.Add(this);
+            if (!m_ghost) m_nview.Register<string>(Saga.Rpc, (s, text) => Saga.RPC_Note(this, text)); // 0.70.0
         }
 
         private void OnDestroy()

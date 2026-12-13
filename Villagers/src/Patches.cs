@@ -28,7 +28,7 @@ namespace Villagers
     {
         private static void Postfix(Character __instance, ref string __result)
         {
-            if (__instance.TryGetComponent(out Villager v) && v.IsValid) __result = v.VName;
+            if (__instance.TryGetComponent(out Villager v) && v.IsValid) __result = v.FullName; // 0.70.0: with their byname
         }
     }
 

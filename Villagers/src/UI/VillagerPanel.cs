@@ -126,7 +126,7 @@ namespace Villagers
             m_refreshers.Add(() =>
             {
                 string traits = Traits.Names(m_v); // 0.59.0: what each does is under Work
-                m_title.text = $"<b>{m_v.VName}</b>  <size={UiKit.SizeSmall}>{Leveling.Label(m_v, true)}{(traits.Length > 0 ? "  ·  " + traits : "")}</size>";
+                m_title.text = $"<b>{m_v.FullName}</b>  <size={UiKit.SizeSmall}>{Leveling.Label(m_v, true)}{(traits.Length > 0 ? "  ·  " + traits : "")}</size>";
                 string what = m_v.CurrentMode == Villager.Mode.Work ? $"Working as {Villager.JobName(m_v.Job)}"
                     : m_v.CurrentMode == Villager.Mode.Follow ? "Following you" : "Waiting";
                 string status = m_v.Status;

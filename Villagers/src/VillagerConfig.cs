@@ -67,6 +67,7 @@ namespace Villagers
         public static ConfigEntry<bool> StairLinks, PassThroughTames, NoDigging; // 0.67.0
         public static ConfigEntry<bool> Newcomers; public static ConfigEntry<float> NewcomerChance, NewcomerHappiness; // 0.69.0
         public static ConfigEntry<int> NewcomerFood, NewcomerMax; // 0.69.0
+        public static ConfigEntry<bool> Saga, Bynames; public static ConfigEntry<int> SagaMax, BynameRaids; public static ConfigEntry<float> BynameHours; // 0.70.0
         public static ConfigEntry<float> PenRadius; public static ConfigEntry<int> HerderMin, HerderMax, HerderMeatTarget; public static ConfigEntry<string> HerderButcher, HerderDrops; // 0.62.0
         public static HashSet<string> HerderDropSet = new HashSet<string>();
         public static ConfigEntry<float> ForestRadius;
@@ -756,6 +757,14 @@ namespace Villagers
                 "0.69.0: the average happiness (0 to 100) of the settlement's villagers needed for a stranger to move in.");
             NewcomerMax = Admin(cfg, c30, "NewcomerMax", 12,
                 "0.69.0: no strangers move into a settlement that already has this many villagers.");
+            const string c31 = "31 - Saga"; // 0.70.0
+            Saga = Admin(cfg, c31, "Saga", true,
+                "0.70.0: each settlement keeps a saga (the Saga tab of its panel): raids held off, villagers who fell, quests done, levels reached, newcomers, bynames and slain bosses.");
+            SagaMax = Admin(cfg, c31, "SagaMax", 100, "0.70.0: the most entries a saga keeps; the oldest go first.");
+            Bynames = Admin(cfg, c31, "Bynames", true,
+                "0.70.0: villagers earn a byname: \"the Unbroken\" after BynameRaids raids, \"the Slayer\" after 100 kills, or their job's (\"the Woodsman\") after BynameHours at it.");
+            BynameRaids = Admin(cfg, c31, "BynameRaids", 3, "0.70.0: raids a villager must stand through at home to be called \"the Unbroken\".");
+            BynameHours = Admin(cfg, c31, "BynameHours", 3f, "0.70.0: hours (real time) at work in one job for its byname.");
             const string c28 = "28 - Job quality";
             RespectWards = Admin(cfg, c28, "RespectWards", true,
                 "0.42.0: villagers leave chests, stations and doors inside another player's active ward alone, unless that ward lists their owner (the settlement stone's builder for the settlement's chests), as a player must.");

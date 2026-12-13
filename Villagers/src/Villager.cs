@@ -69,6 +69,10 @@ namespace Villagers
         internal ZDO Zdo => m_nview.GetZDO();
         public bool IsValid => m_nview != null && m_nview.IsValid();
         public string VName => IsValid ? Zdo.GetString(K_Name, "Villager") : "Villager";
+        /// <summary>0.70.0: the byname they've earned ("the Unbroken"), or empty.</summary>
+        public string Byname => IsValid ? Zdo.GetString(Bynames.K_Byname, "") : "";
+        /// <summary>0.70.0: name and byname: "Sigrid the Unbroken".</summary>
+        public string FullName { get { string b = Byname; return string.IsNullOrEmpty(b) ? VName : VName + " " + b; } }
         public long OwnerId => Zdo.GetLong(K_Owner, 0L);
         public string OwnerName => Zdo.GetString(K_OwnerName, "someone");
         public Mode CurrentMode => (Mode)Zdo.GetInt(K_Mode, 0);
@@ -170,6 +174,7 @@ namespace Villagers
             m_nview.Register<int>("VLG_SetJob", RPC_SetJob);
             m_nview.Register<int>(Wages.PaidRpc, (s, n) => Wages.RPC_Paid(this, n)); // 0.58.0: the steward pays in person
             m_nview.Register<float>(Needs.CheerRpc, (s, n) => Needs.RPC_Cheer(this, n)); // 0.60.0: a finished quest
+            m_nview.Register(Bynames.RaidedRpc, s => Bynames.RPC_Raided(this));          // 0.70.0: stood through a raid
             m_nview.Register<int, int>("VLG_SetExtraJob", RPC_SetExtraJob);
             m_nview.Register<int>("VLG_TradeIncome", RPC_TradeIncome);
             m_nview.Register<Vector3, float>("VLG_Repair", RPC_Repair);
@@ -397,6 +402,7 @@ namespace Villagers
                 WorkLog.Flush(this);
                 Wages.Tick(this);
                 Needs.Tick(this); // 0.58.0
+                Bynames.Tick(this, m_brain != null && m_brain.ActiveName == "work", 10f); // 0.70.0
             }
             // 0.32.0: the pack carries the villager's id, so a tombstone it turns into later is still theirs.
             if (PackReady && m_packObj != null) m_packObj.SetVillagerUid(TombReclaim.EnsureUid(Zdo));
@@ -1156,7 +1162,7 @@ namespace Villagers
         {
             if (!IsValid) return "";
             var sb = new StringBuilder();
-            sb.Append(VName);
+            sb.Append(FullName); // 0.70.0: with their byname
             if (CurrentMode == Mode.Wild)
             {
                 sb.Append($"\n<color=#bbbbbb>Wandering villager from the {HiringConfig.Names[BiomeTier]}, {Leveling.Label(this, false)}</color>"); // 0.23.0
@@ -1678,6 +1684,11 @@ namespace Villagers
 
             // The server keeps the record and brings the villager back.
             WorkLog.Flush(this); // 0.33.0: so the record carries all of it
+            if (HasHome) // 0.70.0: the saga
+            {
+                Character by = m_humanoid.m_lastHit != null ? m_humanoid.m_lastHit.GetAttacker() : null;
+                Saga.Note(HomePos, $"{FullName} fell{(by != null && by != m_humanoid ? " to " + (by is Player pl ? pl.GetPlayerName() : Localization.instance.Localize(by.m_name)) : "")}");
+            }
             DeathRecord rec = ToRecord();
             rec.HasTomb = hadGear;
             rec.TombPos = transform.position + Vector3.up;
