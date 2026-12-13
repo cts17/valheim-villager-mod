@@ -267,7 +267,16 @@ namespace Villagers
                         .Where(r => r && r.m_enabled && r.m_item && r.m_craftingStation && CraftUtil.Affordable(r, have)).ToList();
                 List<Recipe> known = recipes.Where(r => KnownRecipes.Knows(o.OwnerId, r)).ToList();
                 Recipe pick = null;
-                if (q.What == "tool:axe") pick = BestTool(s, known, Skills.SkillType.Axes);
+                Recipe chosen = GearChoice.Chosen(o, q.What); // 0.79.0: the version you chose on the Requests tab
+                if (chosen != null)
+                {
+                    if (CraftUtil.Affordable(chosen, have) && CraftUtil.StationFor(s, chosen, V.transform.position, s_where) != null) pick = chosen;
+                    else if (SmithWhy.Length == 0)
+                        SmithWhy = $"{o.VName}'s {CraftUtil.Name(chosen)} waits for " +
+                                   (CraftUtil.Affordable(chosen, have) ? CraftUtil.StationText(chosen) : CraftUtil.ShortText(chosen, have));
+                    if (pick == null) continue; // wait for that one rather than make another
+                }
+                else if (q.What == "tool:axe") pick = BestTool(s, known, Skills.SkillType.Axes);
                 else if (q.What == "tool:pickaxe") pick = BestTool(s, known, Skills.SkillType.Pickaxes);
                 else if (q.What.StartsWith("armor:") && System.Enum.TryParse(q.What.Substring(6), out ItemDrop.ItemData.ItemType slot))
                     pick = known.Where(x => x.m_item.m_itemData.m_shared.m_itemType == slot)

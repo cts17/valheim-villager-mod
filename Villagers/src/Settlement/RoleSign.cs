@@ -194,10 +194,10 @@ namespace Villagers
                 Add(m_fires, "fire", "fires");
                 sb.Append($"\nFound {m_pieces} pieces{(parts.Count > 0 ? ": " + string.Join(", ", parts) : "")}");
             }
-            if (Houses.IsHomeRole(CurrentRole))
+            if (Houses.IsHomeRole(CurrentRole) || (Houses.IsWorkBedRole(CurrentRole) && m_beds > 0)) // 0.79.0: work buildings with beds
             {
                 if (VillagerConfig.Houses.Value) sb.Append("\n" + Villagers.Houses.Residents(this));
-                if (m_chests > 0) sb.Append("\n<color=#bbbbbb>Chests here belong to the villagers who sleep here</color>");
+                if (m_chests > 0 && Houses.IsHomeRole(CurrentRole)) sb.Append("\n<color=#bbbbbb>Chests here belong to the villagers who sleep here</color>");
             }
             if (HasList(CurrentRole)) sb.Append("\n" + TargetsSummary());
             string who = WhoWorks(CurrentRole);

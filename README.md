@@ -3,7 +3,7 @@
 Hire wandering Vikings, take them adventuring with you, or settle them down to chop, mine, farm, cook, smith and
 trade in a village of your own.
 
-Version **0.78.0**, a test build. It works in single player and multiplayer, but much of it hasn't been played much
+Version **0.79.0**, a test build. It works in single player and multiplayer, but much of it hasn't been played much
 yet, so expect rough edges and please report them (see [Reporting problems](#reporting-problems)).
 
 ---
@@ -60,7 +60,7 @@ All keys can be changed in the config, under `[5 - Keys]`.
 | **N** | your villager | **Villager panel**: jobs, gear, orders, stance, food, pay and needs, work done |
 | **J** / **H** / **Shift+H** | your villager | Change their main, second and third job |
 | **U** | your villager | Change their fighting role |
-| **K** | your villager | Give them a bed (then **E** on a bed in a House), or a trader a seat |
+| **K** | your villager | Give them a bed (then **E** on a bed in a House or where they work), or a trader a seat |
 | **L** / **Shift+L** | your guard | Set a patrol route (then **E** on up to 12 lights) / change their shift |
 | **G** | anywhere | Call your followers to you, and out of a fight |
 | **T** (hold) | anywhere | **Companion wheel**: orders for everyone with you |
@@ -221,6 +221,11 @@ A **building sign** (Hammer → Misc) turns the roofed building around it into o
 
 Without any signs, villagers simply use every chest in the settlement.
 
+**Beds where they work.** A bed in a work building is kept for the people who work there: a blacksmith sleeps in the
+Blacksmith, a stoker in the Smelter, a cook in the Tavern, a brewer in the Brewery, farmers and animal keepers in
+the Farm, traders and stewards in the Market. Workers take a free bed there before one in a House, and move over
+from a House when one frees up. Everyone else sleeps in a House.
+
 ### Work markers
 
 Markers (Hammer → Misc) keep a job inside an area: **Field**, **Forest**, **Fishing**, **Hunting**, **Mining** and **Pen**.
@@ -306,7 +311,7 @@ so on. The numbers are in the `31 - Saga` settings.
 | **Villagers** | Every resident with their jobs, health, food and status, and buttons to change them |
 | **Stock** | Stock targets against what the chests hold |
 | **Buildings** | Every sign, its residents, beds and contents |
-| **Requests** | What workers have asked the Blacksmith, Cook and Brewer for, in the order they'll be served |
+| **Requests** | What workers have asked the Blacksmith, Cook and Brewer for, in the order they'll be served. For a tool or armor, **Make:** picks the version the Blacksmith makes (best in stock by default) |
 | **Zones** | A map of the settlement's markers |
 | **Saga** | What has happened there, newest first, and the bynames its villagers have earned |
 

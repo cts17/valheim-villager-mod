@@ -172,6 +172,7 @@ namespace Villagers
             m_nview.Register<int>("VLG_QuestGive", (s, n) => Errands.RPC_Give(this, n));                 // 0.24.0
             m_nview.Register<int, Vector3>("VLG_SetMode", RPC_SetMode);
             m_nview.Register<int>("VLG_SetJob", RPC_SetJob);
+            m_nview.Register<string, string>(GearChoice.Rpc, (s, what, prefab) => GearChoice.RPC_Set(this, what, prefab)); // 0.79.0
             m_nview.Register<int>(Wages.PaidRpc, (s, n) => Wages.RPC_Paid(this, n)); // 0.58.0: the steward pays in person
             m_nview.Register<float>(Needs.CheerRpc, (s, n) => Needs.RPC_Cheer(this, n)); // 0.60.0: a finished quest
             m_nview.Register(Bynames.RaidedRpc, s => Bynames.RPC_Raided(this));          // 0.70.0: stood through a raid
@@ -968,7 +969,7 @@ namespace Villagers
             if (!m_nview.IsOwner()) return;
             GameObject go = ZNetScene.instance != null ? ZNetScene.instance.FindInstance(new ZDOID(user, (uint)id)) : null;
             Bed bed = go ? go.GetComponentInChildren<Bed>() : null;
-            if (bed == null || !Houses.IsVillagerBed(bed)) return;
+            if (bed == null || !Houses.IsBedFor(this, bed)) return;
             Houses.SetHome(this, bed, true);
         }
 

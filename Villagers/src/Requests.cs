@@ -29,6 +29,9 @@ namespace Villagers
         {
             if (it == null || it.m_equipped) return false;
             ItemDrop.ItemData.SharedData sh = it.m_shared;
+            // 0.79.0: with a version chosen for the Blacksmith, only that version fills it.
+            string chosen = GearChoice.Of(From, What);
+            if (chosen.Length > 0) return ItemUtil.PrefabName(it) == chosen;
             if (What == "tool:axe") return sh.m_skillType == Skills.SkillType.Axes;
             if (What == "tool:pickaxe") return sh.m_skillType == Skills.SkillType.Pickaxes;
             if (What.StartsWith("armor:"))

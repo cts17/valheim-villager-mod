@@ -13,13 +13,21 @@ namespace Villagers
         public StokerJob(Villager v) : base(v) { }
         public override Villager.JobType Type => Villager.JobType.Stoker;
 
-        private class Task
+        /// <summary>0.79.0: one thing to put in a station (a station's whole load is fetched, then put in at once).</summary>
+        private class Load
         {
-            public Component Station;
             public string Prefab;      // item prefab name, for the smelter RPC
             public string SharedName;  // item's $name, to match inventory items
             public int Amount;
             public bool IsOre;
+        }
+
+        private class Task
+        {
+            public Component Station;
+            public readonly List<Load> Loads = new List<Load>();
+            public string SharedName => Loads.Count > 0 ? Loads[0].SharedName : "";
+            public bool Carries(string shared) { foreach (Load l in Loads) if (l.SharedName == shared) return true; return false; }
         }
 
         private Task m_task;
@@ -31,7 +39,7 @@ namespace Villagers
 
         // 0.53.0: what we're carrying to a station isn't stored back first (coal fetched for a smelter is also a kiln's output).
         private bool IsOutputToStore(ItemDrop.ItemData it) =>
-            IsOutput(it) && (m_task == null || it.m_shared.m_name != m_task.SharedName);
+            IsOutput(it) && (m_task == null || !m_task.Carries(it.m_shared.m_name));
 
         /// <summary>
         /// 0.53.0: a kiln (every conversion makes Coal) is only fed the wood named in StokerKilnWood, so fine wood and
@@ -81,10 +89,19 @@ namespace Villagers
                 return;
             }
 
-            int carried = V.Pack.CountItems(m_task.SharedName);
-            if (carried <= 0) { Fetch(dt); return; }
-            Deliver(dt, carried);
+            // 0.79.0: gather the whole load (fuel and every kind of ore that fits, from as many chests as it takes),
+            // then put it all in at one visit.
+            if (!m_loaded && Fetch(dt)) return;
+            m_loaded = true;
+            bool any = false;
+            foreach (Load l in m_task.Loads) if (V.Pack.CountItems(l.SharedName) > 0) { any = true; break; }
+            if (!any) { m_task = null; return; }
+            Deliver(dt);
         }
+
+        private bool m_loaded;
+
+        private int Short(Load l) => Mathf.Max(0, l.Amount - V.Pack.CountItems(l.SharedName));
 
         /// <summary>Every smelter is fed. The Blacksmith (phase 5) does its smithing here.</summary>
         protected virtual void NothingToStoke(float dt) => Idle(StokeWhy, dt);
@@ -97,38 +114,52 @@ namespace Villagers
 
         private static string L(string shared) => Localization.instance.Localize(shared);
 
-        private void Fetch(float dt)
+        /// <summary>Still gathering: true while there's more of the load to fetch from a chest that has it.</summary>
+        private bool Fetch(float dt)
         {
+            bool Wanted(ItemDrop.ItemData it)
+            {
+                foreach (Load l in m_task.Loads) if (l.SharedName == it.m_shared.m_name && Short(l) > 0) return true;
+                return false;
+            }
             if (m_fetchChest == null || !ChestUtil.IsUsableChest(m_fetchChest))
             {
-                m_fetchChest = ChestUtil.FindChestWith(V.Center, V.Radius, it => it.m_shared.m_name == m_task.SharedName, V.transform.position);
-                if (m_fetchChest == null) { m_task = null; return; }
+                m_fetchChest = ChestUtil.FindChestWith(V.Center, V.Radius, Wanted, V.transform.position);
+                if (m_fetchChest == null) return false; // nothing more to be had: take what we have
             }
-            V.SetStatus("fetching " + Localization.instance.Localize(m_task.SharedName));
+            V.SetStatus("fetching " + Localization.instance.Localize(m_task.SharedName) + (m_task.Loads.Count > 1 ? $" and {m_task.Loads.Count - 1} more" : ""));
             Go g = GoTo(m_fetchChest, m_fetchChest.transform.position, 2f, dt);
-            if (g == Go.GaveUp) { m_fetchChest = null; m_task = null; return; }
-            if (g == Go.Arrived)
+            if (g == Go.GaveUp) { Ignore(m_fetchChest, 60f); m_fetchChest = null; return false; } // can't reach it: load what we have
+            if (g != Go.Arrived) return true;
+            int took = 0;
+            foreach (Load l in m_task.Loads)
             {
-                if (ChestUtil.Take(m_fetchChest, V.Pack, it => it.m_shared.m_name == m_task.SharedName, m_task.Amount) > 0) Progress();
-                m_fetchChest = null;
-                if (V.Pack.CountItems(m_task.SharedName) <= 0) m_task = null;
+                int want = Short(l);
+                if (want > 0) took += ChestUtil.Take(m_fetchChest, V.Pack, it => it.m_shared.m_name == l.SharedName, want);
             }
+            if (took > 0) Progress();
+            m_fetchChest = null;
+            foreach (Load l in m_task.Loads) if (Short(l) > 0) return true; // another chest may have the rest
+            return false;
         }
 
-        private void Deliver(float dt, int carried)
+        private void Deliver(float dt)
         {
             V.SetStatus("feeding " + Localization.instance.Localize(StationName(m_task.Station)));
             Go g = GoTo(m_task.Station, m_task.Station.transform.position, 2.2f, dt);
             if (g == Go.GaveUp) { m_task = null; return; }
             if (g != Go.Arrived) return;
 
-            int n = Mathf.Min(carried, m_task.Amount);
             ZNetView nview = m_task.Station.GetComponent<ZNetView>();
-            for (int i = 0; i < n; i++)
+            foreach (Load l in m_task.Loads)
             {
-                if (m_task.IsOre) nview.InvokeRPC("RPC_AddOre", m_task.Prefab, false); // 0.78.0: the game now also takes "cheated"
-                else nview.InvokeRPC("RPC_AddFuel");
-                V.Pack.RemoveItem(m_task.SharedName, 1);
+                int n = Mathf.Min(V.Pack.CountItems(l.SharedName), l.Amount);
+                for (int i = 0; i < n; i++)
+                {
+                    if (l.IsOre) nview.InvokeRPC("RPC_AddOre", l.Prefab, false); // 0.78.0: the game now also takes "cheated"
+                    else nview.InvokeRPC("RPC_AddFuel");
+                }
+                if (n > 0) V.Pack.RemoveItem(l.SharedName, n);
             }
             if (m_task.Station is Smelter s && s.m_emptyOreSwitch != null) nview.InvokeRPC("RPC_EmptyProcessed");
             m_task = null;
@@ -153,6 +184,13 @@ namespace Villagers
             if (c is Smelter s) return s.m_name;
             if (c is Fireplace f) return f.m_name;
             return "fire";
+        }
+
+        private Task Begin(Task t)
+        {
+            m_loaded = false;
+            m_fetchChest = null;
+            return t;
         }
 
         private Task Plan()
@@ -184,31 +222,46 @@ namespace Villagers
             foreach (Smelter s in smelters.OrderBy(x => Vector3.Distance(V.transform.position, x.transform.position)))
             {
                 if (!Free(s)) continue;
-                if (s.m_fuelItem != null && s.m_maxFuel > 0)
-                {
-                    int need = Mathf.FloorToInt(s.m_maxFuel - s.GetFuel());
-                    string name = s.m_fuelItem.m_itemData.m_shared.m_name;
-                    if (need >= Mathf.Max(1, s.m_maxFuel / 2))
-                    {
-                        if (Available(name) > 0)
-                            return new Task { Station = s, Prefab = s.m_fuelItem.gameObject.name, SharedName = name, Amount = need };
-                        why.Add($"no {L(name)} in the chests for the {L(s.m_name)} ({s.GetFuel():0} of {s.m_maxFuel} in it)");
-                    }
-                }
+                // 0.79.0: a station that wants feeding (fuel or ore down to half) gets its whole load in one visit:
+                // fuel topped up to full, and as much ore of every kind it takes as fits.
+                int fuelNeed = s.m_fuelItem != null && s.m_maxFuel > 0 ? Mathf.FloorToInt(s.m_maxFuel - s.GetFuel()) : 0;
                 int oreRoom = s.m_maxOre - s.GetQueueSize();
-                if (oreRoom >= Mathf.Max(1, s.m_maxOre / 2))
+                bool fuelLow = fuelNeed >= Mathf.Max(1, s.m_maxFuel / 2);
+                bool oreLow = oreRoom >= Mathf.Max(1, s.m_maxOre / 2);
+                if (!fuelLow && !oreLow) continue;
+                var task = new Task { Station = s };
+                if (fuelNeed > 0)
+                {
+                    string name = s.m_fuelItem.m_itemData.m_shared.m_name;
+                    int have = Available(name);
+                    if (have > 0) task.Loads.Add(new Load { Prefab = s.m_fuelItem.gameObject.name, SharedName = name, Amount = Mathf.Min(fuelNeed, have) });
+                    else if (fuelLow) why.Add($"no {L(name)} in the chests for the {L(s.m_name)} ({s.GetFuel():0} of {s.m_maxFuel} in it)");
+                }
+                if (oreRoom > 0)
                 {
                     var inputs = new List<string>();
+                    int room = oreRoom;
                     foreach (Smelter.ItemConversion conv in s.m_conversion)
                     {
+                        if (room <= 0) break;
                         if (!conv.m_from || !Allowed(s, conv)) continue; // 0.53.0
                         string name = conv.m_from.m_itemData.m_shared.m_name;
-                        if (Available(name) > 0)
-                            return new Task { Station = s, Prefab = conv.m_from.gameObject.name, SharedName = name, Amount = oreRoom, IsOre = true };
-                        if (inputs.Count < 4) inputs.Add(L(name));
+                        if (task.Carries(name)) continue;
+                        int have = Available(name);
+                        if (have > 0)
+                        {
+                            int take = Mathf.Min(room, have);
+                            task.Loads.Add(new Load { Prefab = conv.m_from.gameObject.name, SharedName = name, Amount = take, IsOre = true });
+                            room -= take;
+                        }
+                        else if (inputs.Count < 4) inputs.Add(L(name));
                     }
-                    if (inputs.Count > 0) why.Add($"no {string.Join(" or ", inputs)} in the chests for the {L(s.m_name)}");
+                    if (oreLow && room == oreRoom && inputs.Count > 0) why.Add($"no {string.Join(" or ", inputs)} in the chests for the {L(s.m_name)}");
                 }
+                // Worth a trip only if it fills what was low (fuel alone for a station low on ore isn't).
+                bool fillsLow = false;
+                foreach (Load l in task.Loads) if (l.IsOre ? oreLow : fuelLow) { fillsLow = true; break; }
+                if (fillsLow) return Begin(task);
             }
 
             if (VillagerConfig.StokerFillFires.Value)
@@ -222,7 +275,11 @@ namespace Villagers
                     if (fuel < f.m_maxFuel * 0.5f && need >= 1)
                     {
                         if (Available(name) > 0)
-                            return new Task { Station = f, Prefab = f.m_fuelItem.gameObject.name, SharedName = name, Amount = need };
+                        {
+                            var task = new Task { Station = f };
+                            task.Loads.Add(new Load { Prefab = f.m_fuelItem.gameObject.name, SharedName = name, Amount = Mathf.Min(need, Available(name)) });
+                            return Begin(task);
+                        }
                         why.Add($"no {L(name)} in the chests for the {L(f.m_name)}");
                     }
                 }

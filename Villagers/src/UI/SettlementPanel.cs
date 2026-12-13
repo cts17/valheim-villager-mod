@@ -168,7 +168,7 @@ namespace Villagers
             SettlementPanel sp = s_open;
             s_open = null;
             UiKit.Block(false);
-            if (sp) sp.Drop();
+            if (sp) { sp.CloseJobPicker(); sp.Drop(); }
         }
 
         /// <summary>The panel key: closes the panel, or opens it for the settlement you're standing in.</summary>
@@ -230,6 +230,7 @@ namespace Villagers
                 m_tabButtons.Add(UiKit.Tab(t, Tabs[i], Pad + i * 147f, 88f, 141f, 42f, () => // 0.70.0: seven tabs
                 {
                     if (m_tab == tab) return;
+                    CloseJobPicker();
                     m_tab = tab;
                     m_talker = null;
                     ShowTab();
@@ -344,7 +345,7 @@ namespace Villagers
                         sb.Append('#');
                         // The rows' words, waiting minutes included, are written when the page is built.
                         foreach (VillagerRequest q in Requests.Ranked(Center, Radius, k))
-                            sb.Append(q.Key).Append(':').Append(q.Label).Append(':').Append((int)q.MinutesWaiting).Append(':')
+                            sb.Append(q.Key).Append(':').Append(q.Label).Append(':').Append(GearChoice.Of(q.From, q.What)).Append(':').Append((int)q.MinutesWaiting).Append(':')
                               .Append(Requests.IsPinned(m_banner, q) ? 'p' : 'o').Append(';');
                     }
                     break;
@@ -474,13 +475,28 @@ namespace Villagers
             UiKit.Inset(r, 0f, 0f, rowW, rowH, pinned ? 0.5f : 0.35f);
             Text n = UiKit.Label(r, $"{i + 1}.", 10f, 8f, 40f, 28f, 19, TextAnchor.UpperRight);
             n.color = UiKit.Orange;
-            UiKit.Label(r, $"<b>{q.From.VName}</b> wants {q.Label}", 58f, 6f, rowW - 400f, 28f, UiKit.SizeBody);
-            Text sub = UiKit.Label(r, SubLine(q, pinned), 58f, 32f, rowW - 400f, 24f, UiKit.SizeSmall - 1);
+            bool choose = q.Kind == RequestKind.Gear && GearChoice.Choosable(q.What); // 0.79.0
+            float textW = rowW - (choose ? 636f : 400f);
+            UiKit.Label(r, $"<b>{q.From.VName}</b> wants {q.Label}", 58f, 6f, textW, 28f, UiKit.SizeBody);
+            Text sub = UiKit.Label(r, SubLine(q, pinned), 58f, 32f, textW, 24f, UiKit.SizeSmall - 1);
             sub.color = UiKit.Dim;
 
             const float bw = 76f, bh = 36f, g = 4f;
             float x = rowW - 4f * (bw + g) - 8f, y = (rowH - bh) / 2f;
             const int fs = UiKit.SizeSmall;
+            if (choose)
+            {
+                Villager from = q.From;
+                string what = q.What;
+                UiKit.Btn(r, GearChoice.Label(from, what), x - 236f, y, 228f, bh, () =>
+                {
+                    Player p = Player.m_localPlayer;
+                    if (!from || !from.IsValid) return;
+                    if (!from.IsMine(p)) { p?.Message(MessageHud.MessageType.Center, $"{from.VName} works for {from.OwnerName}"); return; }
+                    from.m_nview.InvokeRPC(GearChoice.Rpc, what, GearChoice.Next(from, what));
+                    Soon();
+                }, fs);
+            }
             UiKit.Btn(r, "Top", x, y, bw, bh, () => { Requests.Top(m_banner, q); Soon(); }, fs);
             UiKit.Btn(r, "Up", x + (bw + g), y, bw, bh, () => { Requests.Move(m_banner, list, i, -1); Soon(); }, fs);
             UiKit.Btn(r, "Down", x + 2f * (bw + g), y, bw, bh, () => { Requests.Move(m_banner, list, i, 1); Soon(); }, fs);
@@ -709,7 +725,7 @@ namespace Villagers
                 row++;
             }
             UiKit.SetContentHeight(content, row * (rowH + gap));
-            Text hint = UiKit.Label(m_body, "Job, 2nd job and 3rd job step through the jobs as J, H and Shift+H do. Call brings them to the stone for 20 s.",
+            Text hint = UiKit.Label(m_body, "Job, 2nd job and 3rd job open a list of jobs to pick from. Call brings them to the stone for 20 s.",
                 0f, listH + 10f, BodyW, 26f, UiKit.SizeSmall);
             hint.color = UiKit.Dim;
         }
@@ -764,9 +780,9 @@ namespace Villagers
             Player p = Player.m_localPlayer;
             const float bw = 64f, bh = 38f, gap = 4f;
             const int fs = UiKit.SizeSmall;
-            UiKit.Btn(parent, "Job", x, y, bw, bh, () => { v.RequestNextJob(p); Soon(); }, fs);
-            UiKit.Btn(parent, "2nd job", x + (bw + gap), y, bw, bh, () => { v.RequestExtraJob(p, 2); Soon(); }, fs);
-            UiKit.Btn(parent, "3rd job", x + 2 * (bw + gap), y, bw, bh, () => { v.RequestExtraJob(p, 3); Soon(); }, fs);
+            UiKit.Btn(parent, "Job", x, y, bw, bh, () => OpenJobPicker(v, 1), fs); // 0.79.0: a picker, not the next job
+            UiKit.Btn(parent, "2nd job", x + (bw + gap), y, bw, bh, () => OpenJobPicker(v, 2), fs);
+            UiKit.Btn(parent, "3rd job", x + 2 * (bw + gap), y, bw, bh, () => OpenJobPicker(v, 3), fs);
             UiKit.Btn(parent, "Role", x + 3 * (bw + gap), y, bw, bh, () => { v.RequestNextRole(p); Soon(); }, fs);
             UiKit.Btn(parent, "Call", x + 4 * (bw + gap), y, bw, bh, () =>
             {

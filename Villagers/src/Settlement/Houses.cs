@@ -89,8 +89,58 @@ namespace Villagers
             catch { return false; }
         }
 
-        /// <summary>A bed villagers may sleep in: in a House or Guardhouse, and not claimed by a player.</summary>
-        public static bool IsVillagerBed(Bed b) => b != null && HomeBuildingAt(b.transform.position) != null && !PlayerOwned(b);
+        /// <summary>
+        /// 0.79.0: the building a job works in, whose beds its workers sleep in first (a smith over the forge, a cook
+        /// above the tavern). Null for jobs without one (they sleep in a House).
+        /// </summary>
+        public static RoleSign.Role? WorkRole(Villager.JobType j)
+        {
+            switch (j)
+            {
+                case Villager.JobType.Guard: return RoleSign.Role.Guardhouse;
+                case Villager.JobType.Blacksmith: return RoleSign.Role.Blacksmith;
+                case Villager.JobType.Stoker: return RoleSign.Role.Smelter;
+                case Villager.JobType.Cook: return RoleSign.Role.Tavern;
+                case Villager.JobType.Brewer: return RoleSign.Role.Brewery;
+                case Villager.JobType.Farmer:
+                case Villager.JobType.Keeper: return RoleSign.Role.Farm;
+                case Villager.JobType.Trader:
+                case Villager.JobType.Steward: return RoleSign.Role.Market;
+                default: return null;
+            }
+        }
+
+        /// <summary>0.79.0: a work building whose beds its workers may have.</summary>
+        public static bool IsWorkBedRole(RoleSign.Role r) =>
+            r == RoleSign.Role.Blacksmith || r == RoleSign.Role.Smelter || r == RoleSign.Role.Tavern || r == RoleSign.Role.Brewery
+            || r == RoleSign.Role.Farm || r == RoleSign.Role.Market;
+
+        /// <summary>0.79.0: the building holding a villager bed: a House or Guardhouse, or a work building.</summary>
+        public static RoleSign BedBuildingAt(Vector3 pos)
+        {
+            RoleSign s = RoleSign.Owning(pos);
+            return s != null && (IsHomeRole(s.CurrentRole) || IsWorkBedRole(s.CurrentRole)) ? s : null;
+        }
+
+        /// <summary>A bed some villager may sleep in: in a House, Guardhouse or work building, and not claimed by a player.</summary>
+        public static bool IsVillagerBed(Bed b) => b != null && BedBuildingAt(b.transform.position) != null && !PlayerOwned(b);
+
+        /// <summary>0.79.0: a bed this villager may sleep in: in a House or Guardhouse, or in the building of its own job.</summary>
+        public static bool IsBedFor(Villager v, Bed b)
+        {
+            if (b == null || PlayerOwned(b)) return false;
+            RoleSign s = BedBuildingAt(b.transform.position);
+            if (s == null) return false;
+            if (IsHomeRole(s.CurrentRole)) return true;
+            return v != null && WorkRole(v.Job) == s.CurrentRole;
+        }
+
+        private static bool InWorkBuilding(Villager v, Bed b)
+        {
+            RoleSign.Role? r = WorkRole(v.Job);
+            RoleSign s = b != null ? BedBuildingAt(b.transform.position) : null;
+            return r.HasValue && s != null && s.CurrentRole == r.Value;
+        }
 
         // ---------- keeping each villager housed (runs on whoever runs the villager) ----------
 
@@ -108,7 +158,7 @@ namespace Villagers
                 if (bed != null)
                 {
                     Villager holder = OwnerOfBed(bedId);
-                    bool lost = !IsVillagerBed(bed) || (holder != null && holder != v);
+                    bool lost = !IsBedFor(v, bed) || (holder != null && holder != v);
                     if (lost)
                     {
                         if (VLog.On) VLog.Job(v, "house", "lost my bed (moved, taken by a player, or no longer in a House)");
@@ -132,20 +182,33 @@ namespace Villagers
                 return;
             }
 
+            // 0.79.0: a free bed in the building where it works comes first, even for a villager already housed.
+            if (bed != null && !InWorkBuilding(v, bed) && WorkRole(v.Job).HasValue)
+            {
+                Bed better = FindFreeBed(v, true);
+                if (better != null)
+                {
+                    if (VLog.On) VLog.Job(v, "house", "moving to a bed where I work");
+                    SetHome(v, better, false);
+                    return;
+                }
+            }
+
             if (bed != null && ChestOf(v) == null) PairChest(v, bed);
         }
 
-        public static Bed FindFreeBed(Villager v)
+        public static Bed FindFreeBed(Villager v, bool workOnly = false)
         {
             Settlement s = Settlement.For(v.Center, v.Radius);
             bool guard = v.Job == Villager.JobType.Guard;
             return s.PiecesWith<Bed>()
-                .Where(b => b != null && IsVillagerBed(b) && OwnerOfBed(IdOf(b)) == null)
+                .Where(b => b != null && IsBedFor(v, b) && OwnerOfBed(IdOf(b)) == null && (!workOnly || InWorkBuilding(v, b)))
                 .OrderBy(b =>
                 {
-                    RoleSign home = HomeBuildingAt(b.transform.position);
+                    if (InWorkBuilding(v, b)) return 0; // 0.79.0: where it works first
+                    RoleSign home = BedBuildingAt(b.transform.position);
                     bool guardhouse = home != null && home.CurrentRole == RoleSign.Role.Guardhouse;
-                    return guard == guardhouse ? 0 : 1; // guards to the Guardhouse, everyone else to a House
+                    return guard == guardhouse ? 1 : 2; // guards to the Guardhouse, everyone else to a House
                 })
                 .ThenBy(b => Vector3.Distance(b.transform.position, v.transform.position))
                 .FirstOrDefault();
@@ -157,7 +220,7 @@ namespace Villagers
             ZdoLinks.Set(v.Zdo, K_Bed, IdOf(bed));
             ZdoLinks.Clear(v.Zdo, K_Chest);
             v.Zdo.Set(K_BedAt, Now());
-            RoleSign home = HomeBuildingAt(bed.transform.position);
+            RoleSign home = BedBuildingAt(bed.transform.position);
             if (VLog.On) VLog.Job(v, "house", $"{(moved ? "moved to" : "was given")} a bed in {Describe(home)}");
             PairChest(v, bed);
         }
@@ -173,7 +236,7 @@ namespace Villagers
         private static void PairChest(Villager v, Bed bed)
         {
             RoleSign home = HomeBuildingAt(bed.transform.position);
-            if (home == null) return;
+            if (home == null) return; // 0.79.0: a bed in a work building gets no chest (its chests are the work's)
             Settlement s = Settlement.For(v.Center, v.Radius);
             Container chest = s.AllChests
                 .Where(c => c != null && ChestUtil.IsUsableChest(c) && RoleSign.Owning(c.transform.position) == home)
@@ -187,7 +250,8 @@ namespace Villagers
         public static string Describe(RoleSign home)
         {
             if (home == null) return "a house";
-            string role = home.CurrentRole == RoleSign.Role.Guardhouse ? "the Guardhouse" : "a House";
+            string role = home.CurrentRole == RoleSign.Role.Guardhouse ? "the Guardhouse" : home.CurrentRole == RoleSign.Role.House ? "a House"
+                : "the " + home.CurrentRole; // 0.79.0: a work building
             return home.BuildingName.Length > 0 ? $"{role} \"{home.BuildingName}\"" : role;
         }
 
@@ -196,7 +260,7 @@ namespace Villagers
         {
             if (BedId(v).IsNone()) return "<color=#ffaa55>No bed (put beds in a House)</color>";
             Bed b = BedOf(v);
-            string where = b != null ? Describe(HomeBuildingAt(b.transform.position)) : "a house";
+            string where = b != null ? Describe(BedBuildingAt(b.transform.position)) : "a house";
             return $"Home: bed in {where}{(ChestId(v).IsNone() ? ", no chest of their own" : ", with a chest")}";
         }
 
@@ -292,7 +356,7 @@ namespace Villagers
             s_movingUntil = Time.time + 30f;
             p.Message(MessageHud.MessageType.Center, v.Job == Villager.JobType.Trader
                 ? $"Press E on a chair in the Market for {v.VName}'s seat, or on a bed in a House"
-                : $"Press E on a bed in a House to give it to {v.VName}");
+                : $"Press E on a bed in a House, or where they work, to give it to {v.VName}");
         }
 
         /// <summary>Called from the bed's Interact. True when the press was used for Move to.</summary>
@@ -302,9 +366,11 @@ namespace Villagers
             if (v == null || !(who is Player p) || p != Player.m_localPlayer) return false;
             s_moving = null;
             if (!v || !v.IsValid) return true;
-            if (HomeBuildingAt(bed.transform.position) == null)
+            if (!PlayerOwned(bed) && !IsBedFor(v, bed))
             {
-                p.Message(MessageHud.MessageType.Center, "That bed isn't in a House. Hang a building sign set to House in that room.");
+                p.Message(MessageHud.MessageType.Center, BedBuildingAt(bed.transform.position) == null
+                    ? "That bed isn't in a House. Hang a building sign set to House in that room."
+                    : $"That bed is for the building's own workers. {v.VName} can have one in a House, or where they work.");
                 return true;
             }
             if (PlayerOwned(bed))
@@ -412,7 +478,7 @@ namespace Villagers
     {
         private static void Postfix(Bed __instance, ref string __result)
         {
-            if (!VillagerConfig.Houses.Value || Houses.HomeBuildingAt(__instance.transform.position) == null) return;
+            if (!VillagerConfig.Houses.Value || Houses.BedBuildingAt(__instance.transform.position) == null) return;
             Villager o = Houses.OwnerOfBed(Houses.IdOf(__instance));
             string line = o != null ? $"\n<color=#bbbbbb>{o.VName}'s bed</color>" : "\n<color=#bbbbbb>Free villager bed</color>";
             Villager moving = Houses.Moving;
