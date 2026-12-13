@@ -175,6 +175,7 @@ namespace Villagers
             m_nview.Register<int>(Wages.PaidRpc, (s, n) => Wages.RPC_Paid(this, n)); // 0.58.0: the steward pays in person
             m_nview.Register<float>(Needs.CheerRpc, (s, n) => Needs.RPC_Cheer(this, n)); // 0.60.0: a finished quest
             m_nview.Register(Bynames.RaidedRpc, s => Bynames.RPC_Raided(this));          // 0.70.0: stood through a raid
+            m_nview.Register<string>(Emotes.Rpc, (s, e) => Emotes.RPC_Play(this, e));      // 0.71.0
             m_nview.Register<int, int>("VLG_SetExtraJob", RPC_SetExtraJob);
             m_nview.Register<int>("VLG_TradeIncome", RPC_TradeIncome);
             m_nview.Register<Vector3, float>("VLG_Repair", RPC_Repair);

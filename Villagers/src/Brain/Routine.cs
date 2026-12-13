@@ -120,6 +120,7 @@ namespace Villagers
         private static readonly int K_Routine = "vlg_routine".GetStableHashCode();
         private enum Doing { None, Evening, Sleep, Shelter }
         private Doing m_doing;
+        private Pastimes m_pastime; // 0.71.0
         private float m_asleepFor;
         private bool m_tidied;
         private string m_said = "";
@@ -202,6 +203,9 @@ namespace Villagers
 
         private void Evening(float dt)
         {
+            // 0.71.0: a pastime for the evening (toasts, sparring, stories); a quiet evening at the Tavern otherwise.
+            if (m_pastime == null) m_pastime = new Pastimes(V);
+            if (m_pastime.Tick(dt)) { Say(m_pastime.Status, "pastime"); return; }
             Vector3? spot = Routine.TavernSpot(V, out string what, out Chair seat);
             if (spot == null)
             {
@@ -248,6 +252,7 @@ namespace Villagers
             }
             m_asleepFor = 0f;
             m_tidied = false;
+            m_pastime?.Reset();
             m_said = "";
             if (V.IsRunHere) V.Zdo.Set(K_Routine, "");
         }

@@ -67,6 +67,7 @@ namespace Villagers
         public static ConfigEntry<bool> StairLinks, PassThroughTames, NoDigging; // 0.67.0
         public static ConfigEntry<bool> Newcomers; public static ConfigEntry<float> NewcomerChance, NewcomerHappiness; // 0.69.0
         public static ConfigEntry<int> NewcomerFood, NewcomerMax; // 0.69.0
+        public static ConfigEntry<bool> Pastimes; public static ConfigEntry<float> PastimeCheer; // 0.71.0
         public static ConfigEntry<bool> Saga, Bynames; public static ConfigEntry<int> SagaMax, BynameRaids; public static ConfigEntry<float> BynameHours; // 0.70.0
         public static ConfigEntry<float> PenRadius; public static ConfigEntry<int> HerderMin, HerderMax, HerderMeatTarget; public static ConfigEntry<string> HerderButcher, HerderDrops; // 0.62.0
         public static HashSet<string> HerderDropSet = new HashSet<string>();
@@ -765,6 +766,10 @@ namespace Villagers
                 "0.70.0: villagers earn a byname: \"the Unbroken\" after BynameRaids raids, \"the Slayer\" after 100 kills, or their job's (\"the Woodsman\") after BynameHours at it.");
             BynameRaids = Admin(cfg, c31, "BynameRaids", 3, "0.70.0: raids a villager must stand through at home to be called \"the Unbroken\".");
             BynameHours = Admin(cfg, c31, "BynameHours", 3f, "0.70.0: hours (real time) at work in one job for its byname.");
+            const string c32 = "32 - Evenings"; // 0.71.0
+            Pastimes = Admin(cfg, c32, "Pastimes", true,
+                "0.71.0: after work, villagers toast at the settlement's fire, spar (at a training dummy or with each other) or tell stories, by their traits. Off: the Tavern only.");
+            PastimeCheer = Admin(cfg, c32, "PastimeCheer", 5f, "0.71.0: happiness an evening's pastime gives (once an evening, after a minute of it).");
             const string c28 = "28 - Job quality";
             RespectWards = Admin(cfg, c28, "RespectWards", true,
                 "0.42.0: villagers leave chests, stations and doors inside another player's active ward alone, unless that ward lists their owner (the settlement stone's builder for the settlement's chests), as a player must.");

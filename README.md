@@ -3,7 +3,7 @@
 Hire wandering Vikings, take them adventuring with you, or settle them down to chop, mine, farm, cook, smith and
 trade in a village of your own.
 
-Version **0.70.0**, a test build. It works in single player and multiplayer, but much of it hasn't been played much
+Version **0.71.0**, a test build. It works in single player and multiplayer, but much of it hasn't been played much
 yet, so expect rough edges and please report them (see [Reporting problems](#reporting-problems)).
 
 ---
@@ -258,6 +258,15 @@ also take shelter from heavy rain. Each worker has four **needs**:
 - **A mead a day:** from the chests.
 - **A bed:** of their own.
 - **Wages:** if you turn wages on.
+
+**Evenings.** After work each villager picks a pastime for the evening, by their traits. **Toasting** round the
+settlement's fire (sociable, cheerful and hard-drinking villagers like it; teetotallers never), raising a drink now
+and then, to the fallen if anyone fell lately. **Sparring** at a training dummy if you've built one (any building piece
+with "dummy" in its name), otherwise in pairs near the fire, swinging but never hitting (strong, confident and nimble
+villagers). **Stories** at the fire: the most experienced teller there tells tales, some from the settlement's
+saga, and the rest listen and laugh (mentors, intelligent and curious villagers). A **quiet evening** at the Tavern
+(loners and grumpy villagers). The fire is a burning one in the Tavern, or else the one nearest the settlement stone.
+Without one, toasts and stories become a quiet evening. An evening's pastime cheers them a little.
 
 Needs that are met keep them **happy**, and happy workers work harder and learn faster. Unhappy ones take breaks.
 Wages are off by default. With `DailyWage` set, workers are paid from the settlement's chests, or by a Steward, and
