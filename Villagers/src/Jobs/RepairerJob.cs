@@ -19,21 +19,27 @@ namespace Villagers
 
         public override void Tick(float dt)
         {
+            if (Fix(dt)) return;
+            Idle(RepairUtil.StationsIn(V.Center, V.Radius).Count == 0 ? "needs a workbench or forge here" : "ready to repair", dt);
+        }
+
+        internal bool HasWork => m_visit != null;
+
+        /// <summary>0.83.0: one step of repairs (also the steward's). False when there's nothing to repair.</summary>
+        internal bool Fix(float dt)
+        {
+            if (m_visit != null && !m_visit) m_visit = null;
             if (m_visit == null && Time.time >= m_planAt)
             {
                 m_planAt = Time.time + 15f;
                 m_visit = FindWorn();
             }
-            if (m_visit == null)
-            {
-                Idle(RepairUtil.StationsIn(V.Center, V.Radius).Count == 0 ? "needs a workbench or forge here" : "ready to repair", dt);
-                return;
-            }
+            if (m_visit == null) return false;
 
             V.SetStatus(m_visit is WearNTear ? "fixing a building" : "repairing");
             Go g = GoTo(m_visit, m_visit.transform.position, 2.2f, dt);
-            if (g == Go.GaveUp) { m_visit = null; return; }
-            if (g != Go.Arrived) return;
+            if (g == Go.GaveUp) { m_visit = null; return true; }
+            if (g != Go.Arrived) return true;
 
             if (m_visit is Container c)
             {
@@ -51,6 +57,15 @@ namespace Villagers
                 other.RequestRepair(V.Center, V.Radius);
             }
             m_visit = null;
+            Progress();
+            Leveling.Work(V, 0.5f);
+            return true;
+        }
+
+        public override void Leave()
+        {
+            m_visit = null;
+            base.Leave();
         }
 
         private Component FindWorn()

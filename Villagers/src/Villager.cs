@@ -78,11 +78,15 @@ namespace Villagers
         public Mode CurrentMode => (Mode)Zdo.GetInt(K_Mode, 0);
         public JobType Job => Choosable(Zdo.GetInt(K_Job, 0)); // 0.82.0: an old Healer is a Steward
 
-        /// <summary>0.82.0: the healer's work is the steward's now; a saved Healer reads as a Steward.</summary>
-        internal static JobType Choosable(int j) => j == (int)JobType.Healer ? JobType.Steward : (JobType)j;
+        /// <summary>
+        /// 0.82.0: jobs folded into others read as the one they went into: a saved Healer is a Steward; 0.83.0: a
+        /// Repairer is a Steward too, and a Stoker a Blacksmith (who always kept the fires fed).
+        /// </summary>
+        internal static JobType Choosable(int j) =>
+            j == (int)JobType.Healer || j == (int)JobType.Repairer ? JobType.Steward : j == (int)JobType.Stoker ? JobType.Blacksmith : (JobType)j;
 
-        /// <summary>0.82.0: the jobs offered in lists and pickers (every job but the old Healer).</summary>
-        internal static bool Offered(int j) => j >= 0 && j < JobCount && j != (int)JobType.Healer;
+        /// <summary>0.82.0: the jobs offered in lists and pickers (none of the folded ones).</summary>
+        internal static bool Offered(int j) => j >= 0 && j < JobCount && (int)Choosable(j) == j;
 
         /// <summary>Main job first, then the second and third jobs if set (phase 3).</summary>
         public List<JobType> JobList
@@ -94,7 +98,7 @@ namespace Villagers
                 foreach (string k in new[] { K_Job2, K_Job3 })
                 {
                     int j = Zdo.GetInt(k, -1);
-                    if (j >= 0 && j < JobCount && !list.Contains((JobType)j)) list.Add((JobType)j);
+                    if (j >= 0 && j < JobCount && !list.Contains(Choosable(j))) list.Add(Choosable(j)); // 0.83.0: folded jobs
                 }
                 return list;
             }
@@ -707,7 +711,7 @@ namespace Villagers
                 TraderShop.Open(this, p);
                 return true;
             }
-            if (!alt && CurrentMode == Mode.Work && Job == JobType.Repairer)
+            if (!alt && CurrentMode == Mode.Work && Job == JobType.Steward) // 0.83.0: the steward repairs now
             {
                 int fixedCount = RepairUtil.RepairInventory(p.GetInventory(), Center, Radius);
                 p.Message(MessageHud.MessageType.Center, fixedCount > 0
@@ -841,7 +845,7 @@ namespace Villagers
         {
             if (!IsMine(p) || CurrentMode == Mode.Wild) return;
             int next = ((int)Job + 1) % JobCount;
-            if (!Offered(next)) next = (next + 1) % JobCount;
+            while (!Offered(next)) next = (next + 1) % JobCount;
             m_nview.InvokeRPC("VLG_SetJob", next);
             string extra = CurrentMode == Mode.Work ? "" : " (starts when set to Work at a settlement stone)";
             p.Message(MessageHud.MessageType.Center, $"{VName} is now a {JobName((JobType)next)}{extra}");
@@ -1215,14 +1219,14 @@ namespace Villagers
                 sb.Append($"\n[<color=yellow><b>{VillagerConfig.VillagerPanelKey.Value}</b></color>] Villager panel"); // 0.33.0
 
             Player local = Player.m_localPlayer;
-            bool serving = CurrentMode == Mode.Work && (Job == JobType.Trader || Job == JobType.Repairer);
+            bool serving = CurrentMode == Mode.Work && (Job == JobType.Trader || Job == JobType.Steward);
             if (serving)
                 sb.Append(Job == JobType.Trader
                     ? "\n[<color=yellow><b>$KEY_Use</b></color>] Buy\nUse an item on them to sell it"
                     : "\n[<color=yellow><b>$KEY_Use</b></color>] Repair your gear");
             if (IsMine(local))
             {
-                if (serving) sb.Append("\n<color=#bbbbbb>Change their job to open their pack</color>");
+                if (serving) sb.Append("\n<color=#bbbbbb>Their pack opens from the villager panel</color>");
                 else sb.Append("\n[<color=yellow><b>$KEY_Use</b></color>] Open pack");
                 sb.Append("\n[<color=yellow><b>$KEY_AltPlace + $KEY_Use</b></color>] Follow, wait or work");
                 sb.Append($"\n[<color=yellow><b>{VillagerConfig.JobKey.Value}</b></color>] Change job");
@@ -1503,7 +1507,11 @@ namespace Villagers
             m_nview.InvokeRPC("VLG_SetExtraJob", slot, job);
         }
 
-        internal int ExtraJob(int slot) => IsValid ? Zdo.GetInt(slot == 3 ? K_Job3 : K_Job2, -1) : -1;
+        internal int ExtraJob(int slot)
+        {
+            int j = IsValid ? Zdo.GetInt(slot == 3 ? K_Job3 : K_Job2, -1) : -1;
+            return j >= 0 && j < JobCount ? (int)Choosable(j) : j; // 0.83.0: folded jobs
+        }
 
         /// <summary>Equips the item with the best positive score. False if none scores above zero.</summary>
         internal bool EquipTool(System.Func<ItemDrop.ItemData, float> score)

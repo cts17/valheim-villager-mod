@@ -433,6 +433,7 @@ namespace Villagers
             Line(sb, "Buildings repaired", WorkLog.Count(d, "#fixed"));
             Line(sb, "Coins taken in trading", WorkLog.Count(d, "#coins"));
             Line(sb, "Wages paid out as steward", WorkLog.Count(d, "#paid")); // 0.58.0
+            Line(sb, "Seconds spent training others", WorkLog.Count(d, "#trained")); // 0.83.0
             Items(sb, "Stored in chests", WorkLog.Items(d, "s:", 10));
             Items(sb, "Made", WorkLog.Items(d, "c:", 8));
             Items(sb, "Ate", WorkLog.Items(d, "e:", 6));

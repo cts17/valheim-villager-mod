@@ -3,7 +3,7 @@
 Hire wandering Vikings, take them adventuring with you, or settle them down to chop, mine, farm, cook, smith and
 trade in a village of your own.
 
-Version **0.82.0**, a test build. It works in single player and multiplayer, but much of it hasn't been played much
+Version **0.83.0**, a test build. It works in single player and multiplayer, but much of it hasn't been played much
 yet, so expect rough edges and please report them (see [Reporting problems](#reporting-problems)).
 
 ---
@@ -56,7 +56,7 @@ under `[5 - Keys]`; keys still on the old single-letter defaults move to the new
 |---|---|---|
 | **E** | a wanderer | Hire them for coins |
 | **Shift+E** | a wanderer | Take on their "kill" errand |
-| **E** | your villager | Open their pack (a trader opens their shop; a repairer repairs your gear) |
+| **E** | your villager | Open their pack (a trader opens their shop; a steward repairs your gear) |
 | **Shift+E** | your villager | Follow → Wait → Work |
 | **Shift+N** | your villager | **Villager panel**: jobs, gear, orders, stance, food, pay and needs, work done |
 | **Shift+J** / **Shift+H** / **Shift+I** | your villager | Change their main, second and third job |
@@ -185,14 +185,12 @@ more than one, they work on whatever the settlement is shortest of, measured aga
 | **Hunter** | Hunts deer, boar and other wild animals, and brings back meat and hides |
 | **Fisher** | Fishes from the shore with a rod and bait |
 | **Herder** | Feeds your tamed animals so they breed, butchers the extra ones (with a butcher knife) and collects eggs |
-| **Stoker** | Keeps smelters, kilns, furnaces, hearths and lights fed |
 | **Cook** | Cooks on stations and ovens, makes cauldron meals and bakes |
 | **Brewer** | Makes mead bases, fills fermenters and taps them |
-| **Blacksmith** | Repairs and upgrades workers' gear, makes tools and armor, fills orders |
-| **Repairer** | Repairs buildings, and your gear when you press E on them |
+| **Blacksmith** | Keeps smelters, kilns, furnaces, hearths and lights fed (a whole load at a time); repairs and upgrades workers' gear, makes tools and armor, fills orders |
 | **Trader** | Runs a shop for you and other players |
 | **Guard** | Patrols, lights the way and fights off attackers |
-| **Steward** | The settlement's healer and treasurer: tends hurt residents and helps knocked-out ones up, pays wages from the treasury and gathers stray coins; at dusk, warns if a raid may come before the next dusk |
+| **Steward** | Looks after the settlement and its people, in this order: tends hurt residents and helps knocked-out ones up; pays wages from the treasury; repairs damaged buildings and worn gear (and yours when you press **E** on them); gathers stray coins; trains residents of a lower level. At dusk, warns if a raid may come before the next dusk |
 
 Workers take tools, fuel, ingredients and materials from the settlement's chests, and put what they make back. When
 a worker has nothing to do, their hover text says exactly why, for example: "needs a pickaxe of tier 2 or better" or
@@ -208,7 +206,7 @@ A **building sign** (Hammer → Misc) turns the roofed building around it into o
 | **Guardhouse** | Beds for guards |
 | **Tavern** | Where cooks work, and where everyone eats and gathers in the evening |
 | **Blacksmith** | Where the blacksmith crafts |
-| **Smelter** | Where stokers feed smelters, kilns and furnaces |
+| **Smelter** | Where the blacksmith feeds smelters, kilns and furnaces |
 | **Brewery** | Where brewers work |
 | **Market** | Where the trader works; its chests are the treasury |
 | **Farm** | Where farmers store their harvest |
@@ -223,7 +221,7 @@ A **building sign** (Hammer → Misc) turns the roofed building around it into o
 Without any signs, villagers simply use every chest in the settlement.
 
 **Beds where they work.** A bed in a work building is kept for the people who work there: a blacksmith sleeps in the
-Blacksmith, a stoker in the Smelter, a cook in the Tavern, a brewer in the Brewery, farmers and animal keepers in
+Blacksmith, a cook in the Tavern, a brewer in the Brewery, farmers and animal keepers in
 the Farm, traders and stewards in the Market. Workers take a free bed there before one in a House, and move over
 from a House when one frees up. Everyone else sleeps in a House.
 
@@ -280,6 +278,14 @@ the raid, a slain boss, the newcomer, someone's new byname. One speaks and the o
 3 minutes. They greet you by name with a wave when you come near (each at most every 10 minutes, and only one at a
 time), with "Welcome home" for your own villagers at home. A resident who has nothing to eat or no bed shows
 **Hungry** or **No bed** over their head while you're within 12 m. The settings are in `33 - Chatter`.
+
+**Folded jobs.** The Stoker's work is the Blacksmith's, and the Healer's and Repairer's are the Steward's. Villagers
+who had one of those jobs (main, second or third) carry on as a Blacksmith or Steward.
+
+**Training.** When a Steward has nobody to heal or pay and nothing to repair, they train a working resident of a lower
+level: they walk over, coach them for 10 s, and the resident gains 2 experience a second. Each resident is trained at
+most once every 10 minutes. Settings `StewardTrainXp`, `StewardTrainSeconds` and `StewardTrainMinutes` in
+`2 - Survival` (needs levels on).
 
 **The steward as healer.** The Steward is also the settlement's healer (there's no separate Healer job any more; an old
 Healer is now a Steward). Healing comes first, then wages and the treasury. The Steward tends residents who are hurt (under 90% health) or knocked out, the knocked-out first, then

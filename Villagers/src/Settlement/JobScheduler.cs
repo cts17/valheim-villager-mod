@@ -31,7 +31,7 @@ namespace Villagers
         public static readonly Villager.JobType[] Extras =
         {
             Villager.JobType.Woodcutter, Villager.JobType.Miner, Villager.JobType.Gatherer,
-            Villager.JobType.Stoker, Villager.JobType.Farmer, Villager.JobType.Cook,
+            Villager.JobType.Blacksmith, Villager.JobType.Farmer, Villager.JobType.Cook, // 0.83.0: the blacksmith (who stokes) for the stoker
             Villager.JobType.Hunter, Villager.JobType.Fisher, // 0.19.0
             Villager.JobType.Keeper, // 0.22.0
             Villager.JobType.Brewer  // 0.25.0

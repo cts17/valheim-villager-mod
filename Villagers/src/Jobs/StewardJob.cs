@@ -13,7 +13,14 @@ namespace Villagers
     /// </summary>
     internal class StewardJob : VillagerJob
     {
-        public StewardJob(Villager v) : base(v) { m_care = new HealerJob(v); }
+        public StewardJob(Villager v) : base(v) { m_care = new HealerJob(v); m_fix = new RepairerJob(v); }
+
+        // 0.83.0: the steward is the repairer too (buildings, worn gear, and yours on E), and trains residents.
+        private readonly RepairerJob m_fix;
+        private Villager m_pupil;
+        private float m_trainLeft, m_trainTickAt, m_trainPlanAt;
+        private bool m_trainSaid;
+        private static readonly Dictionary<ZDOID, float> s_trainedAt = new Dictionary<ZDOID, float>();
 
         // 0.82.0: the steward is the settlement's healer too: the hurt (the knocked-out first) come before wages.
         private readonly HealerJob m_care;
@@ -23,8 +30,9 @@ namespace Villagers
         private Villager m_payee;
         private Container m_strayFrom;
 
-        protected override bool Busy => m_payee != null || m_care.HasPatient;
-        protected override string BusyWith => m_care.HasPatient ? "tending " + m_care.PatientName : m_payee != null ? "paying " + m_payee.VName : "the treasury";
+        protected override bool Busy => m_payee != null || m_care.HasPatient || m_fix.HasWork || m_pupil != null;
+        protected override string BusyWith => m_care.HasPatient ? "tending " + m_care.PatientName : m_payee != null ? "paying " + m_payee.VName
+            : m_fix.HasWork ? "repairs" : m_pupil != null ? "training " + m_pupil.VName : "the treasury";
         protected override RoleSign.Role[] StoreIn => new[] { RoleSign.Role.Market };
 
         /// <summary>True when this settlement has a steward at work (workers then wait to be paid).</summary>
@@ -39,11 +47,11 @@ namespace Villagers
         {
             if (m_care.Tend(dt)) return; // 0.82.0
             m_care.Mend();
-            if (Wages.Wage <= 0) { Upkeep(dt, "no wages to pay (DailyWage is 0)"); return; }
+            if (Wages.Wage <= 0) { if (!m_fix.Fix(dt)) Upkeep(dt, null); return; } // 0.83.0: repairs after care
             List<Villager> owed = Owed();
             if (m_payee != null && (!m_payee || !m_payee.IsValid || Wages.Owed(m_payee) <= 0)) m_payee = null;
             if (m_payee == null) m_payee = owed.FirstOrDefault(v => Vector3.Distance(v.transform.position, V.Center) < V.Radius * 1.2f);
-            if (m_payee == null) { Upkeep(dt, null); return; }
+            if (m_payee == null) { if (!m_fix.Fix(dt)) Upkeep(dt, null); return; }
 
             int want = Wages.Owed(m_payee);
             int have = V.Pack.CountItems(Coins);
@@ -121,8 +129,71 @@ namespace Villagers
                     return;
                 }
             }
-            Idle(why ?? TreasuryText(), dt);
+            if (Train(dt)) return; // 0.83.0
+            Idle(why ?? (Wages.Wage <= 0 ? "everyone's well, everything's mended" : TreasuryText()), dt);
         }
+
+        // ---------- 0.83.0: training ----------
+
+        /// <summary>
+        /// With nothing else to do, the steward trains a resident of a lower level: walks over, coaches them for
+        /// StewardTrainSeconds, and each second they gain StewardTrainXp. Each resident at most once in StewardTrainMinutes.
+        /// </summary>
+        private bool Train(float dt)
+        {
+            if (!Leveling.On || VillagerConfig.StewardTrainXp.Value <= 0f) return false;
+            if (m_pupil != null && (!m_pupil || !m_pupil.IsValid || m_pupil.InCombat || m_pupil.IsDown)) m_pupil = null;
+            if (m_pupil == null)
+            {
+                if (Time.time < m_trainPlanAt) return false;
+                m_trainPlanAt = Time.time + 20f;
+                int mine = Leveling.Level(V);
+                float gap = Mathf.Max(0.5f, VillagerConfig.StewardTrainMinutes.Value) * 60f;
+                m_pupil = Requests.Around(V.Center, V.Radius)
+                    .Where(v => v != V && v.IsValid && v.CurrentMode == Villager.Mode.Work && !v.InCombat && !v.IsDown
+                                && Leveling.Level(v) < mine && Leveling.Level(v) < Leveling.MaxLevel
+                                && Vector3.Distance(v.transform.position, V.Center) < V.Radius
+                                && (!s_trainedAt.TryGetValue(v.Zdo.m_uid, out float at) || Time.time - at > gap))
+                    .OrderBy(Leveling.Level).ThenBy(v => Vector3.Distance(v.transform.position, V.transform.position))
+                    .FirstOrDefault();
+                if (m_pupil == null) return false;
+                m_trainLeft = Mathf.Max(2f, VillagerConfig.StewardTrainSeconds.Value);
+                m_trainSaid = false;
+                Progress();
+            }
+            V.SetStatus($"going to train {m_pupil.VName}");
+            Go g = GoTo(m_pupil, m_pupil.transform.position, 2f, dt, false);
+            if (g == Go.GaveUp) { s_trainedAt[m_pupil.Zdo.m_uid] = Time.time; m_pupil = null; return true; }
+            if (g != Go.Arrived) return true;
+            V.Face(m_pupil.transform.position - V.transform.position);
+            if (!m_trainSaid)
+            {
+                m_trainSaid = true;
+                Emotes.Play(V, "point|comehere");
+                Speech.Say(V, Pick($"Watch your footing, {m_pupil.VName}.", "Like this. Again.", "Slower. Now faster.", "Keep your guard up while you work."));
+            }
+            V.SetStatus($"training {m_pupil.VName} ({Mathf.CeilToInt(m_trainLeft)} s)");
+            if (Time.time >= m_trainTickAt)
+            {
+                m_trainTickAt = Time.time + 1f;
+                m_trainLeft -= 1f;
+                m_pupil.m_nview.InvokeRPC(Leveling.XpRpc, Mathf.Clamp(VillagerConfig.StewardTrainXp.Value, 0f, 10f));
+                WorkLog.Add(V, "#trained", 1);
+                Leveling.Work(V, 0.2f);
+            }
+            if (m_trainLeft <= 0f)
+            {
+                s_trainedAt[m_pupil.Zdo.m_uid] = Time.time;
+                Saga.Note(V.HomePos, $"{V.FullName} trained {m_pupil.VName}");
+                m_pupil = null;
+                Progress();
+            }
+            return true;
+        }
+
+        internal static void ResetWorld() => s_trainedAt.Clear();
+
+        private static string Pick(params string[] s) => s[Random.Range(0, s.Length)];
 
         private string TreasuryText()
         {
@@ -136,6 +207,8 @@ namespace Villagers
         public override void Leave()
         {
             m_care.Leave();
+            m_fix.Leave();
+            m_pupil = null;
             m_payee = null;
             m_treasury = null;
             m_strayFrom = null;

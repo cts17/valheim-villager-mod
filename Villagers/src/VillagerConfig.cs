@@ -48,6 +48,7 @@ namespace Villagers
         public static ConfigEntry<float> LandingHoldSeconds; // 0.53.0
         public static ConfigEntry<bool> AvoidLava;          // 0.53.0
         public static ConfigEntry<bool> NeedsOn, NeedsSkillGain, UnhappyBreaks, StewardGathersCoins; // 0.58.0
+        public static ConfigEntry<float> StewardTrainXp, StewardTrainSeconds, StewardTrainMinutes; // 0.83.0
         public static ConfigEntry<bool> TraitsOn; public static ConfigEntry<int> TraitsPerVillager; // 0.59.0; renamed 0.60.4
         public static ConfigEntry<bool> QuestBoardOn; public static ConfigEntry<int> QuestBoardMax, QuestsPerDay, QuestCoins; // 0.60.0, 0.60.3
         public static ConfigEntry<float> QuestHappiness, QuestXp; // 0.60.0
@@ -375,6 +376,10 @@ namespace Villagers
                 "0.58.0: workers learn from work at 25% of the usual rate with no needs met, up to 125% with all four.");
             UnhappyBreaks = Admin(cfg, "2 - Survival", "UnhappyBreaks", true,
                 "0.58.0: a worker under 35 happiness stops for 30 seconds now and then, more often the unhappier they are. Workers at 75 or more use a fifth less stamina per swing.");
+            StewardTrainXp = Admin(cfg, "2 - Survival", "StewardTrainXp", 2f,
+                "0.83.0: a steward with nothing else to do trains a resident of a lower level; they gain this much experience each second of it (10 at most, 0 turns training off).");
+            StewardTrainSeconds = Admin(cfg, "2 - Survival", "StewardTrainSeconds", 10f, "0.83.0: how long one training session lasts.");
+            StewardTrainMinutes = Admin(cfg, "2 - Survival", "StewardTrainMinutes", 10f, "0.83.0: each resident is trained at most once in this many minutes.");
             StewardGathersCoins = Admin(cfg, "2 - Survival", "StewardGathersCoins", true,
                 "0.58.0: with nobody to pay, a steward brings coins from other chests into a Market chest (the treasury). The steward only pays wages when DailyWage is above 0.");
             AvoidLava = Admin(cfg, "4 - Settlement", "AvoidLava", true, "0.53.0: villagers keep their routes and goals off Ashlands lava, and walk off it if they end up on it.");
