@@ -76,6 +76,16 @@ namespace Villagers
             "Charred:8, Morgen:1, Asksvin:4, Volture:4, FallenValkyrie:1",
         };
 
+        /// <summary>0.80.0: the board as drawn in game (blueprints/Tested_Quest_board.blueprint): a wall between two posts, under a roof.</summary>
+        private const string Look =
+            "wood_pole;BuildingWorkbench;0;0;0;0;0;0;1;null;1;1;1\n" +
+            "wood_pole;BuildingWorkbench;2;0;0;0;8.742278E-08;0;1;null;1;1;1\n" +
+            "wood_pole2;BuildingWorkbench;0;1.5;0;0;0;0;1;null;1;1;1\n" +
+            "woodwall;BuildingWorkbench;1;1.5;0;0;8.742278E-08;0;1;null;1;1;1\n" +
+            "wood_pole2;BuildingWorkbench;2;1.5;0;0;8.742278E-08;0;1;null;1;1;1\n" +
+            "wood_roof_top;BuildingWorkbench;0;2;0;0;0;0;1;null;1;1;1\n" +
+            "wood_roof_top;BuildingWorkbench;2;2;0;0;0;0;1;null;1;1;1";
+
         public static void RegisterPiece()
         {
             // 0.60.7: a notice board: the game's wood wall, as it is, with strips of paper pinned to both faces, to put up
@@ -86,6 +96,9 @@ namespace Villagers
             {
                 try { BuildNoticeBoard(go); }
                 catch (Exception e) { Plugin.Log.LogWarning("Villagers: the notice board didn't build fully, it may look plain: " + e); }
+                // 0.80.0: the posts and roof around it, from the blueprint (the wall is the 4th part).
+                try { Blueprint.Build(go, Blueprint.Parse(Look), 3); }
+                catch (Exception e) { Plugin.Log.LogWarning("Villagers: the quest board's posts and roof didn't build: " + e); }
             }
             go.AddComponent<QuestBoard>();
             var config = new PieceConfig

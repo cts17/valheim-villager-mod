@@ -344,7 +344,7 @@ namespace Villagers
 
             SettlementRadius = Admin(cfg, "4 - Settlement", "SettlementRadius", 30f, "Radius of a settlement stone's area, in meters.");
             SettlementStoneColour = Admin(cfg, "4 - Settlement", "SettlementStoneColour", "Red",
-                "0.60.5: the settlement stone is the rune table with its purple changed to this: Red or Grey. Needs a restart.");
+                "0.60.5: only for the old rune-table stone (used when a game lacks the marble post, block or torch the stone is built from since 0.80.0): its purple changed to this, Red or Grey. Needs a restart.");
             AvoidBuildingsDistance = Admin(cfg, "4 - Settlement", "AvoidBuildingsDistance", 8f, "Woodcutters skip standing trees this close to a building piece.");
             WoodItems = Admin(cfg, "4 - Settlement", "WoodItems", "Wood, FineWood, RoundLog, ElderBark, YggdrasilWood, Blackwood, Resin, BeechSeeds, PineCone, FirCone, BirchSeeds, Acorn", "What woodcutters pick up and store.");
             MineItems = Admin(cfg, "4 - Settlement", "MineItems", "Stone, Flint, CopperOre, TinOre, IronScrap, SilverOre, Obsidian, BlackMarble, CopperScrap, Grausten", "What miners pick up and store.");
@@ -566,7 +566,7 @@ namespace Villagers
             RetreatCooldown = Admin(cfg, c13, "RetreatCooldown", 60f,
                 "0.60.5: a villager backs off at most once in this many seconds; between retreats they fight on, however hurt.");
             BreakOffSeconds = Admin(cfg, c13, "BreakOffSeconds", 10f,
-                "0.38.0: after the wheel's Break off, or calling followers back with G, they leave the fight and come back for this long, unless something hits them up close. 0 turns it off for G.");
+                "0.38.0: after the wheel's Break off, or calling followers back (RecallKey), they leave the fight and come back for this long, unless something hits them up close. 0 turns it off for the recall key.");
             IndoorFights = Admin(cfg, c13, "IndoorFights", true,
                 "0.38.0: inside a dungeon or under a roof, villagers only go after enemies that are already after someone, and in a dungeon they stay within DefendRange of you.");
             DefendRange = Admin(cfg, c13, "DefendRange", 10f, "0.38.0: in a dungeon, how far from you a following villager goes after an enemy.");
@@ -657,7 +657,7 @@ namespace Villagers
             ZoneMapShaded = cfg.Bind(c22, "ZoneMapShaded", true,
                 "0.60.7: the settlement panel's Zones map is drawn like the big map (hills and forests). Off: plain biome colours, if the shaded one looks wrong.");
             RosterSeconds = cfg.Bind(c22, "RosterSeconds", 10f, "How often your game asks the server for your villager list while pins are on or the list is open.");
-            RosterKey = cfg.Bind(c22, "RosterKey", new KeyboardShortcut(KeyCode.O), "Opens or closes the list of every villager you've hired.");
+            RosterKey = cfg.Bind(c22, "RosterKey", new KeyboardShortcut(KeyCode.O, KeyCode.LeftShift), "Opens or closes the list of every villager you've hired.");
             const string c23 = "23 - Herder"; // 0.62.0: was "23 - Animal keeper" (ConfigTidy moves the settings)
             KeeperFoodFetch = Admin(cfg, c23, "KeeperFoodFetch", 10,
                 "How many of an animal's food a herder takes from the chests at a time. They put one down for each hungry animal of that kind nearby.");
@@ -750,11 +750,11 @@ namespace Villagers
             MimicOrders = Admin(cfg, c17, "DoAsIDo", true, "0.55.0: the wheel's \"Do as I do\": followers copy your chopping, mining and picking nearby.");
             MimicRange = Admin(cfg, c17, "DoAsIDoRange", 20f, "0.55.0: how far from you followers look for something like what you're working on.");
             PointGiveUpSeconds = Admin(cfg, c17, "PointGiveUpSeconds", 60f, "0.52.0: a villager who hasn't reached the spot, seat or chest you pointed at by then gives up and waits where they are.");
-            PointKey = cfg.Bind("5 - Keys", "PointKey", new KeyboardShortcut(KeyCode.V),
+            PointKey = cfg.Bind("5 - Keys", "PointKey", new KeyboardShortcut(KeyCode.V, KeyCode.LeftShift),
                 "0.52.0: look at a creature, seat, chest or spot and press this to send the villagers with you there. Look at one of your villagers first to pick just them.");
-            WheelKey = cfg.Bind("5 - Keys", "WheelKey", new KeyboardShortcut(KeyCode.T),
+            WheelKey = cfg.Bind("5 - Keys", "WheelKey", new KeyboardShortcut(KeyCode.T, KeyCode.LeftShift),
                 "Hold for the companion wheel, point at a slice and let go. A slice with > opens more; then click. Look at a villager first for their own slices.");
-            PanelKey = cfg.Bind("5 - Keys", "PanelKey", new KeyboardShortcut(KeyCode.Y), "Opens or closes the panel of the settlement you're standing in.");
+            PanelKey = cfg.Bind("5 - Keys", "PanelKey", new KeyboardShortcut(KeyCode.Y, KeyCode.LeftShift), "Opens or closes the panel of the settlement you're standing in.");
             GuardFuelTopUp = Admin(cfg, c14, "GuardFuelTopUp", true, "Guards top up a light on their route when it is below 30% fuel.");
 
             const string c30 = "30 - Newcomers"; // 0.69.0
@@ -867,18 +867,20 @@ namespace Villagers
             StuckWatchSeconds = cfg.Bind("7 - Debug", "StuckWatchSeconds", 12f,
                 "0.41.0: a working villager trying to walk somewhere that hasn't moved 1 m or done any work for this long is noted as stuck (panel Job view, villager_jobs, and the log with JobLog on). 0 turns the watcher off.");
 
-            JobKey = cfg.Bind("5 - Keys", "JobKey", new KeyboardShortcut(KeyCode.J), "Look at your villager and press this to change their job.");
-            VillagerPanelKey = cfg.Bind("5 - Keys", "VillagerPanelKey", new KeyboardShortcut(KeyCode.N),
+            JobKey = cfg.Bind("5 - Keys", "JobKey", new KeyboardShortcut(KeyCode.J, KeyCode.LeftShift), "Look at your villager and press this to change their job.");
+            VillagerPanelKey = cfg.Bind("5 - Keys", "VillagerPanelKey", new KeyboardShortcut(KeyCode.N, KeyCode.LeftShift),
                 "0.33.0: look at your villager and press this to open their panel: jobs, gear, orders, food, pay and the work they've done. Press it again (or Esc) to close.");
             VillagerPanel = cfg.Bind("27 - Villager panel", "VillagerPanel", true, "0.33.0: the villager panel (VillagerPanelKey on one of your villagers).");
-            RecallKey = cfg.Bind("5 - Keys", "RecallKey", new KeyboardShortcut(KeyCode.G), "Calls your following villagers to you.");
-            Job2Key = cfg.Bind("5 - Keys", "SecondJobKey", new KeyboardShortcut(KeyCode.H), "Look at your villager and press this to change their second job (or clear it).");
-            MoveKey = cfg.Bind("5 - Keys", "MoveToBedKey", new KeyboardShortcut(KeyCode.K), "Look at your villager and press this, then press E on a bed in a House to make it theirs.");
-            RoleKey = cfg.Bind("5 - Keys", "RoleKey", new KeyboardShortcut(KeyCode.U), "Look at your villager and press this to change their fighting role.");
-            PatrolKey = cfg.Bind("5 - Keys", "PatrolKey", new KeyboardShortcut(KeyCode.L),
+            RecallKey = cfg.Bind("5 - Keys", "RecallKey", new KeyboardShortcut(KeyCode.G, KeyCode.LeftShift), "Calls your following villagers to you.");
+            Job2Key = cfg.Bind("5 - Keys", "SecondJobKey", new KeyboardShortcut(KeyCode.H, KeyCode.LeftShift), "Look at your villager and press this to change their second job (or clear it).");
+            MoveKey = cfg.Bind("5 - Keys", "MoveToBedKey", new KeyboardShortcut(KeyCode.K, KeyCode.LeftShift), "Look at your villager and press this, then press E on a bed in a House to make it theirs.");
+            RoleKey = cfg.Bind("5 - Keys", "RoleKey", new KeyboardShortcut(KeyCode.U, KeyCode.LeftShift), "Look at your villager and press this to change their fighting role.");
+            PatrolKey = cfg.Bind("5 - Keys", "PatrolKey", new KeyboardShortcut(KeyCode.L, KeyCode.LeftShift),
                 "Look at your guard and press this, then E on lights in order and E on the guard to set their patrol route. Again to cancel.");
-            ShiftKey = cfg.Bind("5 - Keys", "ShiftKey", new KeyboardShortcut(KeyCode.L, KeyCode.LeftShift), "Look at your guard and press this to change their shift (all day, day, night).");
-            Job3Key = cfg.Bind("5 - Keys", "ThirdJobKey", new KeyboardShortcut(KeyCode.H, KeyCode.LeftShift), "Look at your villager and press this to change their third job (or clear it).");
+            ShiftKey = cfg.Bind("5 - Keys", "ShiftKey", new KeyboardShortcut(KeyCode.P, KeyCode.LeftShift), "Look at your guard and press this to change their shift (all day, day, night).");
+            Job3Key = cfg.Bind("5 - Keys", "ThirdJobKey", new KeyboardShortcut(KeyCode.I, KeyCode.LeftShift), "Look at your villager and press this to change their third job (or clear it).");
+
+            ShiftKeys(); // 0.80.0
 
             SettingChanged();
             cfg.SettingChanged += (_, __) => SettingChanged();
@@ -1007,6 +1009,27 @@ namespace Villagers
         public static Dictionary<string, string> ParseAges() => TraderConfig.Current.Ages;
 
         /// <summary>Item:amount list (comma, semicolon or new line between entries). Item names match prefab names, any case.</summary>
+        /// <summary>
+        /// 0.80.0: every key is Shift plus a letter (plain letters clashed with other mods). A key still on its old
+        /// plain default, or on an old Shift default that moved, is set to the new one; a key you chose yourself is kept.
+        /// </summary>
+        private static void ShiftKeys()
+        {
+            void Move(ConfigEntry<KeyboardShortcut> e, KeyCode was, bool wasShift)
+            {
+                if (e == null) return;
+                KeyboardShortcut k = e.Value;
+                var mods = new List<KeyCode>(k.Modifiers);
+                bool same = k.MainKey == was && (wasShift ? mods.Count == 1 && mods[0] == KeyCode.LeftShift : mods.Count == 0);
+                if (same) e.Value = (KeyboardShortcut)e.DefaultValue;
+            }
+            Move(RosterKey, KeyCode.O, false); Move(PointKey, KeyCode.V, false); Move(WheelKey, KeyCode.T, false);
+            Move(PanelKey, KeyCode.Y, false); Move(JobKey, KeyCode.J, false); Move(VillagerPanelKey, KeyCode.N, false);
+            Move(RecallKey, KeyCode.G, false); Move(Job2Key, KeyCode.H, false); Move(MoveKey, KeyCode.K, false);
+            Move(RoleKey, KeyCode.U, false); Move(PatrolKey, KeyCode.L, false);
+            Move(ShiftKey, KeyCode.L, true); Move(Job3Key, KeyCode.H, true);
+        }
+
         public static Dictionary<string, int> ParseTargets(string s)
         {
             var d = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);

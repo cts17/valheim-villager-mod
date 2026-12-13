@@ -14,7 +14,7 @@ namespace Villagers
     {
         public const string PluginGUID = "villagers.valheim";
         public const string PluginName = "Villagers";
-        public const string PluginVersion = "0.79.0";
+        public const string PluginVersion = "0.80.0";
 
         internal static Plugin Instance;
         internal static BepInEx.Logging.ManualLogSource Log;
@@ -139,7 +139,7 @@ namespace Villagers
                 Villager v = Villager.FromHover(p);
                 if (v != null && v.Job == Villager.JobType.Guard && v.CurrentMode != Villager.Mode.Wild) v.RequestNextShift(p);
             }
-            else if (VillagerConfig.PatrolKey.Value.IsDown() && !ZInput.GetKey(KeyCode.LeftShift) && !ZInput.GetKey(KeyCode.RightShift))
+            else if (VillagerConfig.PatrolKey.Value.IsDown())
             {
                 // Cancels a route being set, or starts one for the guard you're looking at.
                 Patrol.StartOrCancel(p, Villager.FromHover(p));
@@ -166,13 +166,12 @@ namespace Villagers
                 if (v != null) Houses.StartMove(p, v);
             }
 
-            // Third job first: Shift+H also counts as H on some setups.
             if (VillagerConfig.Job3Key.Value.IsDown())
             {
                 Villager v = Villager.FromHover(p);
                 if (v != null) v.RequestExtraJob(p, 3);
             }
-            else if (VillagerConfig.Job2Key.Value.IsDown() && !ZInput.GetKey(KeyCode.LeftShift) && !ZInput.GetKey(KeyCode.RightShift))
+            else if (VillagerConfig.Job2Key.Value.IsDown())
             {
                 Villager v = Villager.FromHover(p);
                 if (v != null) v.RequestExtraJob(p, 2);

@@ -3,7 +3,7 @@
 Hire wandering Vikings, take them adventuring with you, or settle them down to chop, mine, farm, cook, smith and
 trade in a village of your own.
 
-Version **0.79.0**, a test build. It works in single player and multiplayer, but much of it hasn't been played much
+Version **0.80.0**, a test build. It works in single player and multiplayer, but much of it hasn't been played much
 yet, so expect rough edges and please report them (see [Reporting problems](#reporting-problems)).
 
 ---
@@ -41,15 +41,16 @@ change the same parts of the game.
 5. **Build a settlement.** Put up a **Settlement stone** (Hammer → Misc, 10 stone, near a workbench). Its area is a 30 m circle. Add a few
    chests inside it.
 6. **Put them to work.** Stand inside the circle, press **Shift+E** on a villager until they show *Work*, then press
-   **J** to pick a job. Give them the right tool: an axe for a woodcutter, a pickaxe for a miner.
+   **Shift+J** to pick a job. Give them the right tool: an axe for a woodcutter, a pickaxe for a miner.
 
-From there the settlement panel (**Y**) shows how everyone is doing.
+From there the settlement panel (**Shift+Y**) shows how everyone is doing.
 
 ---
 
 ## Controls
 
-All keys can be changed in the config, under `[5 - Keys]`.
+Every villager key is **Shift** plus a letter, so it doesn't clash with other mods. All keys can be changed in the config,
+under `[5 - Keys]`; keys still on the old single-letter defaults move to the new ones by themselves.
 
 | Key | Where | What it does |
 |---|---|---|
@@ -57,17 +58,17 @@ All keys can be changed in the config, under `[5 - Keys]`.
 | **Shift+E** | a wanderer | Take on their "kill" errand |
 | **E** | your villager | Open their pack (a trader opens their shop; a repairer repairs your gear) |
 | **Shift+E** | your villager | Follow → Wait → Work |
-| **N** | your villager | **Villager panel**: jobs, gear, orders, stance, food, pay and needs, work done |
-| **J** / **H** / **Shift+H** | your villager | Change their main, second and third job |
-| **U** | your villager | Change their fighting role |
-| **K** | your villager | Give them a bed (then **E** on a bed in a House or where they work), or a trader a seat |
-| **L** / **Shift+L** | your guard | Set a patrol route (then **E** on up to 12 lights) / change their shift |
-| **G** | anywhere | Call your followers to you, and out of a fight |
-| **T** (hold) | anywhere | **Companion wheel**: orders for everyone with you |
-| **V** | look at something | **Point order** (see below) |
-| **Y** | in a settlement | **Settlement panel** (or **E** on the settlement stone) |
+| **Shift+N** | your villager | **Villager panel**: jobs, gear, orders, stance, food, pay and needs, work done |
+| **Shift+J** / **Shift+H** / **Shift+I** | your villager | Change their main, second and third job |
+| **Shift+U** | your villager | Change their fighting role |
+| **Shift+K** | your villager | Give them a bed (then **E** on a bed in a House or where they work), or a trader a seat |
+| **Shift+L** / **Shift+P** | your guard | Set a patrol route (then **E** on up to 12 lights) / change their shift |
+| **Shift+G** | anywhere | Call your followers to you, and out of a fight |
+| **Shift+T** (hold) | anywhere | **Companion wheel**: orders for everyone with you |
+| **Shift+V** | look at something | **Point order** (see below) |
+| **Shift+Y** | in a settlement | **Settlement panel** (or **E** on the settlement stone) |
 | **E** | a quest board | Read the board: take, hand in and abandon quests |
-| **O** | anywhere | List of all your villagers, wherever they are. They're also pinned on your map, each with an icon for their job (or, for followers, their combat role) |
+| **Shift+O** | anywhere | List of all your villagers, wherever they are. They're also pinned on your map, each with an icon for their job (or, for followers, their combat role) |
 
 ---
 
@@ -104,7 +105,7 @@ And four without an opposite:
 - **Protective:** goes for whatever hits a villager nearby, and hits it harder.
 
 **Gear and food.** Villagers wear the best armor in their pack and hold the weapon that suits their role. In the
-villager panel (**N**) you can fix any slot to one particular item. They eat the foods in their pack and drink meads
+villager panel (**Shift+N**) you can fix any slot to one particular item. They eat the foods in their pack and drink meads
 when they need them: healing when hurt, resistance meads against the element hurting them. Their **quick slots**
 (beside the pack) mark foods and meads to use first. Weapons, tools, shields and armor wear down as yours do, and
 broken gear is swapped for the next best.
@@ -127,7 +128,7 @@ stamina. Turn it off or move it with `FollowerHud`, `FollowerHudX` and `Follower
 **Fighting.** Followers fight like players. They combo, block, parry, roll out of the way, keep just out of reach,
 flank enemies busy with you, and back off for a few seconds when badly hurt (to drink a healing mead if they carry
 one), then go back in. They back off at most once a minute; in between they fight on, however hurt. Archers draw their bows like you do. Each villager has a
-**role** (**U**):
+**role** (**Shift+U**):
 
 - **Melee:** the default.
 - **Tank:** needs a shield; holds enemies' attention.
@@ -157,7 +158,7 @@ When you hit something, your followers go for it too.
 | the ground | everyone walks there and waits |
 | one of your villagers | the next order goes to them alone |
 
-**G** brings anyone you sent off back to following you.
+**Shift+G** brings anyone you sent off back to following you.
 
 **Travel.** Followers come with you through portals (as long as they don't carry anything a portal refuses) and
 dungeon doors, and take a seat on your ship. A follower who falls more than 50 m behind catches up on their own.
@@ -167,11 +168,12 @@ dungeon doors, and take a seat on your ship. A follower who falls more than 50 m
 ## Settlements
 
 A **Settlement stone** marks out a village with a 30 m radius. It's built with the hammer (Misc) near a workbench,
-for 10 stone. Workers live, work and store things inside it.
+for 10 stone: a marble post with a stone block on top and a torch that never goes out. Workers live, work and store
+things inside it.
 
 ### Jobs
 
-Each worker has a main job and can have a second and third (**J**, **H**, **Shift+H**, or the villager panel). With
+Each worker has a main job and can have a second and third (**Shift+J**, **Shift+H**, **Shift+I**, the villager panel, or the settlement panel's job picker). With
 more than one, they work on whatever the settlement is shortest of, measured against its **stock targets**.
 
 | Job | What they do |
@@ -235,7 +237,7 @@ with your villagers on it (each with their job's icon), where you can move, resi
 **Field gate.** For a proper farm, fence in a patch of ground and put a **Field gate** (Hammer → Misc, 4 wood, near a
 workbench) in the fence. Farmers plant and harvest the ground fenced in behind it, whatever its shape, keeping half a
 metre clear of the fence. Anything you've built counts as fence: fences, stakes, walls, the side of a house. The gate
-opens like any gate. Use a seed on it to choose the crop, or **Shift+E** to let the farmer choose. Its hover text says
+is the game's fence gate and opens like one. Use a seed on it to choose the crop, or **Shift+E** to let the farmer choose. Its hover text says
 how big the field is, or why there isn't one (usually a gap in the fence). Change the fence and the gate finds the new
 field within a few seconds. A field can reach up to `FieldGateMaxSize` (40 m) from its gate. Field markers still work
 for quick round plots.
@@ -341,8 +343,8 @@ you get a message saying what was made and eaten. Catch-up also covers any time 
 
 ### The quest board
 
-A **Quest board** (Hammer → Misc, 10 wood, near a workbench) is a wood wall with notices pinned to it; it snaps like a
-wall, so you can put it up on its own or in a wall. Inside a settlement, it
+A **Quest board** (Hammer → Misc, 10 wood, near a workbench) is a wood wall with notices pinned to it, between two posts under
+a little roof. It stands on its own. Inside a settlement, it
 offers every player **their own quests**. Press **E** to read
 it.
 

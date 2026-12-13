@@ -124,3 +124,101 @@ namespace Villagers
         }
     }
 }
+
+namespace Villagers
+{
+    /// <summary>
+    /// 0.80.0: builds a piece from a PlanBuild blueprint (the settlement stone and quest board, as drawn in game):
+    /// the piece is a copy of one part, and every other part's look is added at its place, each with a box to hover and
+    /// stand on. Lit torches stay lit (for show; they need no fuel). The whole thing is then lifted so it stands on the
+    /// ground where it is placed. The blueprint files are in the repository's Villagers/blueprints folder.
+    /// </summary>
+    internal static class Blueprint
+    {
+        public class Part
+        {
+            public string Prefab;
+            public Vector3 Pos;
+            public Quaternion Rot = Quaternion.identity;
+            public Vector3 Scale = Vector3.one;
+        }
+
+        private static float F(string s) => float.Parse(s, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture);
+
+        /// <summary>The #Pieces lines: name;category;x;y;z;qx;qy;qz;qw;info;sx;sy;sz.</summary>
+        public static System.Collections.Generic.List<Part> Parse(string text)
+        {
+            var list = new System.Collections.Generic.List<Part>();
+            foreach (string raw in text.Split('\n'))
+            {
+                string line = raw.Trim();
+                if (line.Length == 0 || line.StartsWith("#")) continue;
+                string[] f = line.Split(';');
+                if (f.Length < 9) continue;
+                try
+                {
+                    var p = new Part
+                    {
+                        Prefab = f[0],
+                        Pos = new Vector3(F(f[2]), F(f[3]), F(f[4])),
+                        Rot = new Quaternion(F(f[5]), F(f[6]), F(f[7]), F(f[8])).normalized,
+                    };
+                    if (f.Length >= 13) p.Scale = new Vector3(F(f[10]), F(f[11]), F(f[12]));
+                    list.Add(p);
+                }
+                catch (FormatException) { }
+            }
+            return list;
+        }
+
+        /// <summary>Adds every part but the one at baseIndex (which root is a copy of) to root. False if a part was missing.</summary>
+        public static bool Build(GameObject root, System.Collections.Generic.List<Part> parts, int baseIndex)
+        {
+            Part b = parts[baseIndex];
+            Quaternion inv = Quaternion.Inverse(b.Rot);
+            bool all = true;
+            for (int i = 0; i < parts.Count; i++)
+            {
+                if (i == baseIndex) continue;
+                Part p = parts[i];
+                GameObject look = LitLook(p.Prefab, root.transform);
+                if (look == null) { all = false; continue; }
+                look.transform.localPosition = inv * (p.Pos - b.Pos);
+                look.transform.localRotation = inv * p.Rot;
+                look.transform.localScale = p.Scale;
+                if (PieceKit.MeshBounds(look.transform, look, out Bounds lb))
+                {
+                    BoxCollider box = look.AddComponent<BoxCollider>();
+                    box.center = lb.center;
+                    box.size = lb.size;
+                }
+            }
+            // Stand on the ground: lift (or lower) everything so the lowest point is at the piece's origin.
+            if (PieceKit.MeshBounds(root.transform, root, out Bounds rb) && Mathf.Abs(rb.min.y) > 0.05f)
+            {
+                Vector3 up = new Vector3(0f, -rb.min.y, 0f);
+                foreach (Transform t in root.transform) t.localPosition += up;
+            }
+            return all;
+        }
+
+        /// <summary>A part's look, as PieceKit.Look; a fire's whole prefab with its flame shown.</summary>
+        private static GameObject LitLook(string prefab, Transform parent)
+        {
+            GameObject src = PrefabManager.Cache.GetPrefab<GameObject>(prefab);
+            if (src == null || src.GetComponent<Fireplace>() == null) return PieceKit.Look(prefab, parent);
+            GameObject go = UnityEngine.Object.Instantiate(src, parent, false);
+            go.name = prefab + " (look)";
+            Fireplace fp = go.GetComponent<Fireplace>();
+            void Set(GameObject o, bool on) { if (o != null) o.SetActive(on); }
+            Set(fp.m_enabledObject, true); Set(fp.m_enabledObjectHigh, true); Set(fp.m_enabledObjectLow, false);
+            Set(fp.m_fullObject, true); Set(fp.m_halfObject, false); Set(fp.m_emptyObject, false);
+            Set(fp.m_playerBaseObject, false); Set(fp.m_snowMelter, false);
+            WearNTear wn = go.GetComponent<WearNTear>();
+            if (wn != null) { Set(wn.m_new, true); Set(wn.m_worn, false); Set(wn.m_broken, false); }
+            PieceKit.Strip(go);
+            go.SetActive(true);
+            return go;
+        }
+    }
+}

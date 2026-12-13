@@ -87,7 +87,7 @@ namespace Villagers
                 return;
             }
             if (s_open.m_sticky) { if (key.IsDown()) Close(); return; }
-            if (key.IsUp()) s_open.Release();
+            if (key.IsUp() || BepInEx.UnityInput.Current.GetKeyUp(key.MainKey)) s_open.Release(); // 0.80.0: letting go of the letter is enough
         }
 
         private static void Open(Player p)

@@ -149,11 +149,13 @@ namespace Villagers
                                                               "fenced in behind it: they feed them so they breed, and butcher the extra ones.");
         }
 
-        /// <summary>0.61.0: the field gate (0.62.0: and the pen gate), the game's wooden gate with a marker on it.</summary>
+        /// <summary>0.61.0: the field gate (0.62.0: and the pen gate), the game's fence gate (0.80.0) with a marker on it.</summary>
         private static void RegisterGate(string prefabName, Kind kind, string name, string description)
         {
-            if (PrefabManager.Cache.GetPrefab<GameObject>("wood_gate") == null) { Plugin.Log.LogWarning($"Villagers: no wood_gate in this game, so no {name.ToLower()}"); return; }
-            GameObject go = PrefabManager.Instance.CreateClonedPrefab(prefabName, "wood_gate");
+            // 0.80.0: the fence gate (it fits a fence), or the big wooden gate in a game without one.
+            string from = PrefabManager.Cache.GetPrefab<GameObject>("wood_fence_gate") != null ? "wood_fence_gate" : "wood_gate";
+            if (PrefabManager.Cache.GetPrefab<GameObject>(from) == null) { Plugin.Log.LogWarning($"Villagers: no wood_gate in this game, so no {name.ToLower()}"); return; }
+            GameObject go = PrefabManager.Instance.CreateClonedPrefab(prefabName, from);
             AreaMarker marker = go.AddComponent<AreaMarker>();
             marker.m_kind = kind;
             marker.m_fenced = true;
@@ -168,7 +170,7 @@ namespace Villagers
                 Requirements = new[] { new RequirementConfig { Item = "Wood", Amount = 4, Recover = true } }
             };
             PieceManager.Instance.AddPiece(new CustomPiece(go, false, config));
-            Plugin.Log.LogInfo($"Villagers: {name.ToLower()} registered ({2f * marker.m_gateHalf:0.0} m wide)");
+            Plugin.Log.LogInfo($"Villagers: {name.ToLower()} registered from {from} ({2f * marker.m_gateHalf:0.0} m wide)");
         }
 
         private static void Register(string prefabName, Kind kind, string name, string description)

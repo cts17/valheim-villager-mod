@@ -1,0 +1,12 @@
+#Name:Quest board
+#Creator:Tested
+#Description:""
+#Category:Blueprints
+#Pieces
+wood_pole;BuildingWorkbench;0;0;0;0;0;0;1;null;1;1;1
+wood_pole;BuildingWorkbench;2;0;0;0;8.742278E-08;0;1;null;1;1;1
+wood_pole2;BuildingWorkbench;0;1.5;0;0;0;0;1;null;1;1;1
+woodwall;BuildingWorkbench;1;1.5;0;0;8.742278E-08;0;1;null;1;1;1
+wood_pole2;BuildingWorkbench;2;1.5;0;0;8.742278E-08;0;1;null;1;1;1
+wood_roof_top;BuildingWorkbench;0;2;0;0;0;0;1;null;1;1;1
+wood_roof_top;BuildingWorkbench;2;2;0;0;0;0;1;null;1;1;1

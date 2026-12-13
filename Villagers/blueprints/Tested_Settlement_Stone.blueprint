@@ -1,0 +1,8 @@
+#Name:Settlement Stone
+#Creator:Tested
+#Description:""
+#Category:Blueprints
+#Pieces
+blackmarble_post01;BuildingStonecutter;0.180603;0;0.02783203;0;0.8314697;0;0.5555702;null;1;1;1
+stone_wall_1x1;BuildingStonecutter;0;1.5;0;0;0.8314697;0;0.5555702;null;1;1;1
+piece_groundtorch;Furniture;0.1433105;2.653587;0.003837585;0;0.8314697;0;0.5555702;null;1;1;1

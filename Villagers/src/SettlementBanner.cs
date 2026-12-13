@@ -27,12 +27,25 @@ namespace Villagers
         public const string Template = "piece_magetable_ext"; // 0.60.5: the rune table
         public const string DisplayName = "Settlement stone";
 
+        /// <summary>0.80.0: the stone as drawn in game (blueprints/Tested_Settlement_Stone.blueprint): a marble post, a stone block and a torch.</summary>
+        private const string Look =
+            "blackmarble_post01;BuildingStonecutter;0.180603;0;0.02783203;0;0.8314697;0;0.5555702;null;1;1;1\n" +
+            "stone_wall_1x1;BuildingStonecutter;0;1.5;0;0;0.8314697;0;0.5555702;null;1;1;1\n" +
+            "piece_groundtorch;Furniture;0.1433105;2.653587;0.003837585;0;0.8314697;0;0.5555702;null;1;1;1";
+
         public static void RegisterPiece()
         {
-            bool stone = PrefabManager.Cache.GetPrefab<GameObject>(Template) != null;
+            System.Collections.Generic.List<Blueprint.Part> parts = Blueprint.Parse(Look);
+            bool drawn = parts.Count > 0 && parts.TrueForAll(x => PrefabManager.Cache.GetPrefab<GameObject>(x.Prefab) != null);
+            bool stone = drawn || PrefabManager.Cache.GetPrefab<GameObject>(Template) != null;
             if (!stone) Plugin.Log.LogWarning($"Villagers: no {Template} in this game; the settlement stone is a banner instead");
-            GameObject go = PrefabManager.Instance.CreateClonedPrefab(PrefabName, stone ? Template : "piece_banner01");
-            if (stone)
+            GameObject go = PrefabManager.Instance.CreateClonedPrefab(PrefabName, drawn ? parts[0].Prefab : stone ? Template : "piece_banner01");
+            if (drawn)
+            {
+                try { Blueprint.Build(go, parts, 0); }
+                catch (System.Exception e) { Plugin.Log.LogWarning("Villagers: the settlement stone didn't build fully, it may be only a post: " + e); }
+            }
+            else if (stone)
             {
                 // A stone, not a rune table: nothing that makes it part of a crafting station.
                 foreach (StationExtension x in go.GetComponentsInChildren<StationExtension>(true)) DestroyImmediate(x);
