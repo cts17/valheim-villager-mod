@@ -266,6 +266,7 @@ namespace Villagers
                 case Villager.JobType.Keeper: return "the Herdsman";
                 case Villager.JobType.Brewer: return "the Mead-maker";
                 case Villager.JobType.Steward: return "the Steward";
+                case Villager.JobType.Healer: return "the Kind-handed";
                 default: return "the Watchful";
             }
         }

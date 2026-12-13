@@ -3,7 +3,7 @@
 Hire wandering Vikings, take them adventuring with you, or settle them down to chop, mine, farm, cook, smith and
 trade in a village of your own.
 
-Version **0.72.0**, a test build. It works in single player and multiplayer, but much of it hasn't been played much
+Version **0.73.0**, a test build. It works in single player and multiplayer, but much of it hasn't been played much
 yet, so expect rough edges and please report them (see [Reporting problems](#reporting-problems)).
 
 ---
@@ -191,6 +191,7 @@ more than one, they work on whatever the settlement is shortest of, measured aga
 | **Trader** | Runs a shop for you and other players |
 | **Guard** | Patrols, lights the way and fights off attackers |
 | **Steward** | Pays wages from the treasury and gathers stray coins |
+| **Healer** | Tends hurt residents at home and helps knocked-out ones up; at dusk, warns if a raid may come before the next dusk |
 
 Workers take tools, fuel, ingredients and materials from the settlement's chests, and put what they make back. When
 a worker has nothing to do, their hover text says exactly why, for example: "needs a pickaxe of tier 2 or better" or
@@ -273,6 +274,12 @@ the raid, a slain boss, the newcomer, someone's new byname. One speaks and the o
 3 minutes. They greet you by name with a wave when you come near (each at most every 10 minutes, and only one at a
 time), with "Welcome home" for your own villagers at home. A resident who has nothing to eat or no bed shows
 **Hungry** or **No bed** over their head while you're within 12 m. The settings are in `33 - Chatter`.
+
+**The healer.** A Healer tends residents who are hurt (under 90% health) or knocked out, the knocked-out first, then
+whoever is worst. They kneel by them and heal 2% of their health a second, more as the healer levels up, and mend
+themselves between patients. At dusk the healer reads the omens. The game rolls for a raid now and then, and if its
+next roll comes before the next dusk, the healer warns the settlement: you get a message with the game's chance and
+it goes in the saga. It's a warning, not a promise. Settings in `34 - Healer`.
 
 Needs that are met keep them **happy**, and happy workers work harder and learn faster. Unhappy ones take breaks.
 Wages are off by default. With `DailyWage` set, workers are paid from the settlement's chests, or by a Steward, and

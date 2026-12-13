@@ -67,6 +67,7 @@ namespace Villagers
         public static ConfigEntry<bool> StairLinks, PassThroughTames, NoDigging; // 0.67.0
         public static ConfigEntry<bool> Newcomers; public static ConfigEntry<float> NewcomerChance, NewcomerHappiness; // 0.69.0
         public static ConfigEntry<int> NewcomerFood, NewcomerMax; // 0.69.0
+        public static ConfigEntry<float> HealerRate, HealerAbove; public static ConfigEntry<bool> HealerOmens; // 0.73.0
         public static ConfigEntry<bool> Chatter, Greetings, NeedTags; public static ConfigEntry<float> ChatterSeconds, GreetMinutes; // 0.72.0
         public static ConfigEntry<bool> Pastimes; public static ConfigEntry<float> PastimeCheer; // 0.71.0
         public static ConfigEntry<bool> Saga, Bynames; public static ConfigEntry<int> SagaMax, BynameRaids; public static ConfigEntry<float> BynameHours; // 0.70.0
@@ -777,6 +778,10 @@ namespace Villagers
             Greetings = Admin(cfg, c33, "Greetings", true, "0.72.0: villagers greet players who come near by name, with a wave.");
             GreetMinutes = Admin(cfg, c33, "GreetMinutes", 10f, "0.72.0: the least time (minutes) before a villager greets the same player again.");
             NeedTags = cfg.Bind(c33, "NeedTags", true, "0.72.0: \"Hungry\" and \"No bed\" float over residents who lack them, within 12 m of you (this PC only).");
+            const string c34 = "34 - Healer"; // 0.73.0
+            HealerRate = Admin(cfg, c34, "HealerRate", 0.02f, "0.73.0: the share of a patient's health a healer gives back each second (0.02 = 2%), +5% of that for each healer level.");
+            HealerAbove = Admin(cfg, c34, "HealerAbove", 0.9f, "0.73.0: residents with less health than this share (0.9 = 90%) are tended.");
+            HealerOmens = Admin(cfg, c34, "HealerOmens", true, "0.73.0: at dusk a healer warns if the game's next raid roll comes before the next dusk.");
             const string c28 = "28 - Job quality";
             RespectWards = Admin(cfg, c28, "RespectWards", true,
                 "0.42.0: villagers leave chests, stations and doors inside another player's active ward alone, unless that ward lists their owner (the settlement stone's builder for the settlement's chests), as a player must.");

@@ -26,6 +26,7 @@ namespace Villagers
             "TrophyBoar",      // Herder
             "Honey",           // Brewer
             "Amber",           // Steward
+            "MeadHealthMinor", // Healer (0.73.0)
         };
 
         private static readonly string[] RoleItems =

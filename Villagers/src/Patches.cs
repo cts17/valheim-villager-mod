@@ -49,6 +49,7 @@ namespace Villagers
             ZRoutedRpc.instance.Register<long, long, long, long>(CombatDriver.TauntRpc, CombatDriver.RPC_Taunt); // 0.17.0
             Ownership.RegisterRpcs();
             Roster.Register(); // 0.21.0: the villager list
+            Omens.Register();  // 0.73.0: when the next raid roll is due
             Plugin.Log.LogInfo($"Villagers: server = {Net.IsServer}, Serverbound = {Net.ServerboundLoaded}, " +
                                $"server can run villagers = {Net.ServerCanRun}, this PC is willing = {Ownership.WillingHere}");
         }

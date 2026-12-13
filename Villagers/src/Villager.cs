@@ -8,8 +8,8 @@ namespace Villagers
     public class Villager : MonoBehaviour, Interactable
     {
         public enum Mode { Wild = 0, Follow = 1, Wait = 2, Work = 3 }
-        public enum JobType { Guard = 0, Woodcutter = 1, Miner = 2, Gatherer = 3, Stoker = 4, Trader = 5, Farmer = 6, Cook = 7, Repairer = 8, Blacksmith = 9, Hunter = 10, Fisher = 11, Keeper = 12, Brewer = 13, Steward = 14 } // 0.19.0: hunter and fisher; 0.22.0: animal keeper; 0.25.0: brewer
-        public const int JobCount = 15; // 0.58.0: steward
+        public enum JobType { Guard = 0, Woodcutter = 1, Miner = 2, Gatherer = 3, Stoker = 4, Trader = 5, Farmer = 6, Cook = 7, Repairer = 8, Blacksmith = 9, Hunter = 10, Fisher = 11, Keeper = 12, Brewer = 13, Steward = 14, Healer = 15 } // 0.19.0: hunter and fisher; 0.22.0: animal keeper; 0.25.0: brewer
+        public const int JobCount = 16; // 0.58.0: steward; 0.73.0: healer
 
         public static readonly List<Villager> Instances = new List<Villager>();
 
@@ -176,6 +176,7 @@ namespace Villagers
             m_nview.Register<float>(Needs.CheerRpc, (s, n) => Needs.RPC_Cheer(this, n)); // 0.60.0: a finished quest
             m_nview.Register(Bynames.RaidedRpc, s => Bynames.RPC_Raided(this));          // 0.70.0: stood through a raid
             m_nview.Register<string>(Emotes.Rpc, (s, e) => Emotes.RPC_Play(this, e));      // 0.71.0
+            m_nview.Register<float>(HealerJob.HealRpc, (s, hp) => HealerJob.RPC_Heal(this, hp)); // 0.73.0
             m_nview.Register<int, int>("VLG_SetExtraJob", RPC_SetExtraJob);
             m_nview.Register<int>("VLG_TradeIncome", RPC_TradeIncome);
             m_nview.Register<Vector3, float>("VLG_Repair", RPC_Repair);
@@ -1429,6 +1430,7 @@ namespace Villagers
                 case JobType.Keeper: return "Herder"; // 0.62.0: was the animal keeper
                 case JobType.Brewer: return "Brewer";
                 case JobType.Steward: return "Steward"; // 0.58.0
+                case JobType.Healer: return "Healer";   // 0.73.0
                 default: return "Guard";
             }
         }

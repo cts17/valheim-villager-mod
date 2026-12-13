@@ -133,6 +133,7 @@ namespace Villagers
                 case Villager.JobType.Keeper: return new KeeperJob(v);   // 0.22.0
                 case Villager.JobType.Brewer: return new BrewerJob(v);   // 0.25.0
                 case Villager.JobType.Steward: return new StewardJob(v); // 0.58.0
+                case Villager.JobType.Healer: return new HealerJob(v);   // 0.73.0
                 default: return null; // Guard uses the game's own patrol AI
             }
         }

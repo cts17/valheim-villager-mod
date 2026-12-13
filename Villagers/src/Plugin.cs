@@ -14,7 +14,7 @@ namespace Villagers
     {
         public const string PluginGUID = "villagers.valheim";
         public const string PluginName = "Villagers";
-        public const string PluginVersion = "0.72.0";
+        public const string PluginVersion = "0.73.0";
 
         internal static Plugin Instance;
         internal static BepInEx.Logging.ManualLogSource Log;
@@ -89,6 +89,7 @@ namespace Villagers
             Saga.Tick();             // 0.70.0: raids and bosses for the saga
             Emotes.Tick();           // 0.71.0
             Chatter.Tick();          // 0.72.0
+            Omens.Tick();            // 0.73.0: the server shares the raid timer
             PerfMeter.End(PerfMeter.Slot.Map, mapT);
             UiKit.LayerTick(); // 0.50.0
             WindowCache.Tick(); // 0.51.0

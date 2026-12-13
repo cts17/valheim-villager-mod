@@ -1,0 +1,156 @@
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
+
+namespace Villagers
+{
+    /// <summary>
+    /// 0.73.0: the settlement healer.
+    ///
+    /// - Tends hurt residents at home: the knocked-out first (helps them up), then whoever has the least health left
+    ///   under HealerAbove (90%). Walks over and heals them each second by HealerRate of their health, more with the
+    ///   healer's level, until they're well. The healer also mends themselves between patients. Fighting residents are
+    ///   left alone until it's over, unless they're down.
+    /// - Omens: at dusk, if the game's next roll for a raid comes before the next dusk, the healer warns the settlement
+    ///   the night before ("the bones speak of trouble"). It's a chance, not a promise: the game still rolls, and
+    ///   raids still need the game's own conditions. The server tells every game when that roll is due (Omens).
+    /// Our own code; healers and seers are a common idea in colony games and other mods' public pages.
+    /// </summary>
+    internal class HealerJob : VillagerJob
+    {
+        public HealerJob(Villager v) : base(v) { }
+        public override Villager.JobType Type => Villager.JobType.Healer;
+
+        private Villager m_patient;
+        private float m_healAt;
+        private bool m_knelt;
+
+        protected override bool Busy => m_patient != null;
+        protected override string BusyWith => m_patient != null ? "tending " + m_patient.VName : "the sick";
+
+        private static bool Hurt(Villager v) =>
+            v.IsDown || v.m_humanoid.GetHealth() < v.m_humanoid.GetMaxHealth() * Mathf.Clamp01(VillagerConfig.HealerAbove.Value);
+
+        private List<Villager> Patients() =>
+            Villager.Instances.Where(v => v && v != V && v.IsValid && !v.m_humanoid.IsDead() && v.HasHome
+                    && Vector3.Distance(v.HomePos, V.HomePos) < 1f && (v.CurrentMode == Villager.Mode.Work || v.CurrentMode == Villager.Mode.Wait)
+                    && Vector3.Distance(v.transform.position, V.Center) < V.Radius + 5f && Hurt(v) && (v.IsDown || !v.InCombat))
+                .OrderBy(v => v.IsDown ? 0 : 1).ThenBy(v => v.m_humanoid.GetHealthPercentage()).ToList();
+
+        public override void Tick(float dt)
+        {
+            if (m_patient != null && (!m_patient || !m_patient.IsValid || m_patient.m_humanoid.IsDead() || !Hurt(m_patient) || (m_patient.InCombat && !m_patient.IsDown)))
+            {
+                if (m_patient && m_patient.IsValid && !Hurt(m_patient)) Speech.Say(V, Pick("There. Good as new.", "Off you go. Be more careful.", "That'll mend."));
+                m_patient = null;
+                m_knelt = false;
+            }
+            if (m_patient == null)
+            {
+                m_patient = Patients().FirstOrDefault();
+                m_knelt = false;
+                if (m_patient != null) Progress();
+            }
+            if (m_patient == null)
+            {
+                if (V.m_humanoid.GetHealth() < V.m_humanoid.GetMaxHealth() && Time.time >= m_healAt)
+                {
+                    m_healAt = Time.time + 1f;
+                    V.m_humanoid.Heal(Amount(V), false);
+                }
+                Idle("nobody to tend: everyone's well", dt);
+                return;
+            }
+
+            V.SetStatus(m_patient.IsDown ? $"running to help {m_patient.VName} up" : $"going to tend {m_patient.VName}");
+            Go g = GoTo(m_patient, m_patient.transform.position, 1.6f, dt, false);
+            if (g == Go.GaveUp) { m_patient = null; return; }
+            if (g != Go.Arrived) return;
+            V.Face(m_patient.transform.position - V.transform.position);
+            if (!m_knelt) { m_knelt = true; Emotes.Play(V, "kneel|comehere"); }
+            if (m_patient.IsDown)
+            {
+                V.SetStatus($"helping {m_patient.VName} up");
+                m_patient.m_nview.InvokeRPC("VLG_Revive", V.VName);
+                WorkLog.Add(V, "#revived", 1);
+                Leveling.Work(V, 2f);
+                Saga.Note(V.HomePos, $"{V.FullName} helped {m_patient.VName} back on their feet");
+                return;
+            }
+            V.SetStatus($"tending {m_patient.VName} ({m_patient.m_humanoid.GetHealthPercentage() * 100f:0}%)");
+            if (Time.time < m_healAt) return;
+            m_healAt = Time.time + 1f;
+            float hp = Amount(m_patient);
+            m_patient.m_nview.InvokeRPC(HealRpc, hp);
+            WorkLog.Add(V, "#healed", Mathf.RoundToInt(hp));
+            Leveling.Work(V, 0.25f);
+        }
+
+        internal const string HealRpc = "VLG_Heal";
+
+        /// <summary>Health a second: HealerRate of the patient's, +5% of that for each of the healer's levels.</summary>
+        private float Amount(Villager patient) =>
+            Mathf.Max(1f, patient.m_humanoid.GetMaxHealth() * Mathf.Max(0f, VillagerConfig.HealerRate.Value) * (1f + 0.05f * (Leveling.Level(V) - 1)));
+
+        internal static void RPC_Heal(Villager v, float hp)
+        {
+            if (v == null || !v.IsValid || !v.m_nview.IsOwner() || v.m_humanoid.IsDead() || hp <= 0f) return;
+            v.m_humanoid.Heal(hp, true);
+        }
+
+        public override void Leave()
+        {
+            base.Leave();
+            m_patient = null;
+        }
+
+        private static string Pick(params string[] s) => s[Random.Range(0, s.Length)];
+    }
+
+    /// <summary>
+    /// 0.73.0: the healer's omens. The server knows when the game will next roll for a raid (its random-event timer);
+    /// every 30 s it tells every game how long until that roll and its chance. At dusk, a healer at work warns their
+    /// settlement if the roll comes before the next dusk. Once an evening for each settlement.
+    /// </summary>
+    internal static class Omens
+    {
+        internal const string Rpc = "VLG_Omen";
+        private static float s_rollIn = -1f, s_heardAt, s_chance, s_sendAt;
+        private static readonly Dictionary<Vector3Int, int> s_warned = new Dictionary<Vector3Int, int>();
+
+        internal static void Register() => ZRoutedRpc.instance.Register<float, float>(Rpc, RPC_Omen);
+        internal static void ResetWorld() { s_rollIn = -1f; s_warned.Clear(); s_sendAt = 0f; }
+
+        private static void RPC_Omen(long sender, float rollIn, float chance) { s_rollIn = rollIn; s_chance = chance; s_heardAt = Time.time; }
+
+        /// <summary>Seconds until the game next rolls for a raid, or -1 if not known.</summary>
+        public static float RollIn => s_rollIn < 0f || Time.time - s_heardAt > 120f ? -1f : Mathf.Max(0f, s_rollIn - (Time.time - s_heardAt));
+
+        internal static void Tick()
+        {
+            if (ZNet.instance == null || !ZNet.instance.IsServer() || RandEventSystem.instance == null || ZRoutedRpc.instance == null) return;
+            if (Time.time < s_sendAt) return;
+            s_sendAt = Time.time + 30f;
+            RandEventSystem r = RandEventSystem.instance;
+            float left = r.m_eventIntervalMin * 60f - r.m_eventTimer;
+            ZRoutedRpc.instance.InvokeRoutedRPC(ZRoutedRpc.Everybody, Rpc, Mathf.Max(0f, left), r.m_eventChance);
+        }
+
+        /// <summary>From the healer's evening: warns once an evening if the next roll comes before the next dusk.</summary>
+        internal static void Evening(Villager healer)
+        {
+            if (!VillagerConfig.HealerOmens.Value || !healer.IsRunHere || !healer.HasHome || EnvMan.instance == null) return;
+            var key = new Vector3Int(Mathf.RoundToInt(healer.HomePos.x), Mathf.RoundToInt(healer.HomePos.y), Mathf.RoundToInt(healer.HomePos.z));
+            int day = EnvMan.instance.GetDay();
+            if (s_warned.TryGetValue(key, out int d) && d == day) return;
+            s_warned[key] = day;
+            float rollIn = RollIn;
+            if (rollIn < 0f || rollIn > EnvMan.instance.m_dayLengthSec) return;
+            SettlementBanner b = SettlementBanner.FindAtHome(healer.HomePos);
+            if (b != null && Saga.Recent(b, 0).Any(e => e.Text.Contains("warned of a raid"))) return; // another healer did tonight
+            Speech.Say(healer, "The bones speak of trouble before tomorrow's dusk. Keep your weapons close tonight.");
+            Saga.Note(healer.HomePos, $"{healer.FullName} warned of a raid coming before the next dusk (a {s_chance:0}% chance)");
+            Net.Tell(healer.OwnerId, $"{healer.VName} the healer warns: a raid may come before tomorrow's dusk ({s_chance:0}% chance)", true);
+        }
+    }
+}
