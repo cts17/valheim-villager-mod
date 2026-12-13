@@ -51,6 +51,10 @@ namespace Villagers
             if (p == null) return;
             var near = Villager.Instances.Where(v => v && v.IsValid && Vector3.Distance(v.transform.position, p.transform.position) < 15f).ToList();
             string self = $"This PC runs villagers: {(Ownership.WillingHere ? "yes" : "no")} (RunVillagersOnThisPC). Window layer: {UiKit.LayerText}. Windows: {UiKit.WindowText}.";
+            SettlementBanner here = SettlementBanner.FindCovering(p.transform.position); // 0.69.0
+            if (here != null)
+                self += Newcomers.Ready(here.transform.position, out string why, out _) ? " Newcomers: this settlement would take a stranger today."
+                    : $" Newcomers: not yet ({why}).";
             global::Console.instance.Print(self);
             Plugin.Log.LogInfo("[villager_debug] " + self);
             if (near.Count == 0) { global::Console.instance.Print("No villagers within 15 m."); return; }

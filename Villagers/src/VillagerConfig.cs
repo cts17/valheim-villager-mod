@@ -65,6 +65,8 @@ namespace Villagers
         public static ConfigEntry<bool> VillagerNavMesh; public static ConfigEntry<float> NavMeshStep; // 0.64.0
         public static ConfigEntry<float> NavMeshHeight; // 0.66.0
         public static ConfigEntry<bool> StairLinks, PassThroughTames, NoDigging; // 0.67.0
+        public static ConfigEntry<bool> Newcomers; public static ConfigEntry<float> NewcomerChance, NewcomerHappiness; // 0.69.0
+        public static ConfigEntry<int> NewcomerFood, NewcomerMax; // 0.69.0
         public static ConfigEntry<float> PenRadius; public static ConfigEntry<int> HerderMin, HerderMax, HerderMeatTarget; public static ConfigEntry<string> HerderButcher, HerderDrops; // 0.62.0
         public static HashSet<string> HerderDropSet = new HashSet<string>();
         public static ConfigEntry<float> ForestRadius;
@@ -742,6 +744,18 @@ namespace Villagers
             PanelKey = cfg.Bind("5 - Keys", "PanelKey", new KeyboardShortcut(KeyCode.Y), "Opens or closes the panel of the settlement you're standing in.");
             GuardFuelTopUp = Admin(cfg, c14, "GuardFuelTopUp", true, "Guards top up a light on their route when it is below 30% fuel.");
 
+            const string c30 = "30 - Newcomers"; // 0.69.0
+            Newcomers = Admin(cfg, c30, "Newcomers", true,
+                "0.69.0: a stranger may move into a settlement (once a day at most) when it has a free villager bed, spare food in its chests and happy villagers. " +
+                "They join for free, belong to whoever owns most of the settlement's villagers, and take the job the settlement has fewest of.");
+            NewcomerChance = Admin(cfg, c30, "NewcomerChance", 0.5f,
+                "0.69.0: the chance each day (0 to 1) that a stranger moves in while everything is right.");
+            NewcomerFood = Admin(cfg, c30, "NewcomerFood", 30,
+                "0.69.0: food (any edible item, counted one by one) the settlement's chests must hold for a stranger to move in.");
+            NewcomerHappiness = Admin(cfg, c30, "NewcomerHappiness", 70f,
+                "0.69.0: the average happiness (0 to 100) of the settlement's villagers needed for a stranger to move in.");
+            NewcomerMax = Admin(cfg, c30, "NewcomerMax", 12,
+                "0.69.0: no strangers move into a settlement that already has this many villagers.");
             const string c28 = "28 - Job quality";
             RespectWards = Admin(cfg, c28, "RespectWards", true,
                 "0.42.0: villagers leave chests, stations and doors inside another player's active ward alone, unless that ward lists their owner (the settlement stone's builder for the settlement's chests), as a player must.");

@@ -856,6 +856,21 @@ namespace Villagers
             m_job = null;
         }
 
+        /// <summary>
+        /// 0.69.0: a stranger moving into a settlement (on the game that made them, after their first-time setup):
+        /// belongs to the owner, works at the settlement stone at 'home', with this job. Nothing to pay.
+        /// </summary>
+        internal void JoinAsNewcomer(long owner, string ownerName, Vector3 home, JobType job)
+        {
+            if (!IsValid || !m_nview.IsOwner()) return;
+            RPC_Hire(0L, owner, ownerName);
+            Wages.Hired(Zdo, 0, "a free bed");
+            Zdo.Set(K_Job, (int)job);
+            RPC_SetMode(0L, (int)Mode.Work, home);
+        }
+
+        internal bool SetUp => IsValid && Zdo.GetBool(K_Init, false);
+
         private void RPC_SetMode(long sender, int mode, Vector3 home)
         {
             if (!m_nview.IsOwner()) return;

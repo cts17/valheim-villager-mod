@@ -3,7 +3,7 @@
 Hire wandering Vikings, take them adventuring with you, or settle them down to chop, mine, farm, cook, smith and
 trade in a village of your own.
 
-Version **0.68.0**, a test build. It works in single player and multiplayer, but much of it hasn't been played much
+Version **0.69.0**, a test build. It works in single player and multiplayer, but much of it hasn't been played much
 yet, so expect rough edges and please report them (see [Reporting problems](#reporting-problems)).
 
 ---
@@ -262,6 +262,12 @@ also take shelter from heavy rain. Each worker has four **needs**:
 Needs that are met keep them **happy**, and happy workers work harder and learn faster. Unhappy ones take breaks.
 Wages are off by default. With `DailyWage` set, workers are paid from the settlement's chests, or by a Steward, and
 strike when they're owed too long.
+
+**Newcomers.** A settlement with a free bed in a House, at least 30 food in its chests and villagers who are 70% happy
+or more on average draws strangers. Each day everything is right there's an even chance one walks in from the edge
+and moves in, free. They're yours (or whoever owns most of the settlement's villagers) and take the job the
+settlement has fewest of. At most one a day, and none once it has 12 villagers. Stand in a settlement and type
+`villager_debug` to see what it's still missing. The numbers are in the `30 - Newcomers` settings.
 
 ### The settlement panel (Y, or E on the settlement stone)
 
