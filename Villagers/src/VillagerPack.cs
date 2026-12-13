@@ -150,10 +150,26 @@ namespace Villagers
             if (IsOpen) { m_orphanStrikes = 0; return; }
             ZDOID vid = VillagerId;
             bool gone = vid.IsNone() || ZDOMan.instance.GetZDO(vid) == null;
+            if (gone && RelinkByUid()) gone = false; // 0.78.0: its villager may be loaded with a new id (world reloaded)
             m_orphanStrikes = gone ? m_orphanStrikes + 1 : 0;
             if (m_orphanStrikes < 3) return;
             VLogPack($"villager is gone, so the pack becomes a tombstone ({Inventory.NrOfItems()} stacks)");
             TurnIntoTombstone();
+        }
+
+        /// <summary>0.78.0: finds this pack's villager among those loaded here by their lasting id, and links to them again.</summary>
+        private bool RelinkByUid()
+        {
+            long uid = m_nview.GetZDO().GetLong(TombReclaim.K_Uid, 0L);
+            if (uid == 0L) return false;
+            foreach (Villager v in Villager.Instances)
+            {
+                if (v == null || !v.IsValid || v.Zdo.GetLong(TombReclaim.K_Uid, 0L) != uid) continue;
+                ZdoLinks.Set(m_nview.GetZDO(), K_Villager, v.Zdo.m_uid);
+                VLogPack("found its villager again after the world loaded");
+                return true;
+            }
+            return false;
         }
 
         /// <summary>0.32.0: the villager's id, so a tombstone this pack turns into is marked as theirs.</summary>

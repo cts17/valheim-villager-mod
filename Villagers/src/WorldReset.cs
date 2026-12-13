@@ -72,6 +72,7 @@ namespace Villagers
             Step("keep running", KeepLoaded.ResetWorld); // 0.74.0
             Step("piece grid", PieceGrid.ResetWorld); // 0.76.0
             Step("guard calls", GuardCall.ResetWorld); // 0.77.0
+            Step("object links", ZdoLinks.ResetWorld); // 0.78.0
             Step("log", VLog.ResetWorld);
         }
 

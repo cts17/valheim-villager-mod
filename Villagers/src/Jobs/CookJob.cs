@@ -102,14 +102,14 @@ namespace Villagers
                 case Kind.TakeOff:
                     // One RPC takes off one finished item; the station's owner drops it next to the station.
                     for (int i = 0; i < st.m_slots.Length; i++)
-                        st.m_nview.InvokeRPC("RPC_RemoveDoneItem", V.transform.position);
+                        st.m_nview.InvokeRPC("RPC_RemoveDoneItem", V.transform.position, 1); // 0.78.0: the game now also takes how many
                     break;
                 case Kind.AddRaw:
                 {
                     int n = Mathf.Min(m_task.Amount, V.Pack.CountItems(m_task.SharedName));
                     for (int i = 0; i < n; i++)
                     {
-                        st.m_nview.InvokeRPC("RPC_AddItem", m_task.Prefab);
+                        st.m_nview.InvokeRPC("RPC_AddItem", m_task.Prefab, false); // 0.78.0: the game now also takes "cheated"
                         V.Pack.RemoveItem(m_task.SharedName, 1);
                     }
                     break;

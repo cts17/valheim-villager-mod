@@ -148,42 +148,186 @@ namespace Villagers
         }
     }
 
-    /// <summary>Stores a link to another object in a ZDO as two numbers.</summary>
+    /// <summary>
+    /// Stores a link to another object in a ZDO.
+    ///
+    /// 0.78.0: the game's chunked world saves give every object a new id each time the world loads, so an id kept in a
+    /// ZDO points at nothing (or at something else) after a reload. That is how villagers lost their packs (each pack,
+    /// finding no villager, turned into a tombstone) and their beds, chests and seats. A link now also keeps the
+    /// target's prefab and where it stood, and is checked on every read:
+    ///  - a villager's pack and a pack's villager are matched by the villager's own lasting id (vlg_uid, which both carry);
+    ///  - a bed, chest or seat must be the same kind of piece within 1 m of where it stood.
+    /// When the kept id no longer fits, the objects round the link (the linking object, or where the target stood) are
+    /// searched for the right one, at most every 3 s per link, and the id is brought up to date.
+    /// </summary>
     internal static class ZdoLinks
     {
-        // 0.27.0: the two keys' numbers are worked out once per link name, not on every read.
-        private static readonly Dictionary<string, KeyValuePair<int, int>> s_keys = new Dictionary<string, KeyValuePair<int, int>>();
+        private class Keys { public int U, I, Prefab, Pos; }
+        private static readonly Dictionary<string, Keys> s_keys = new Dictionary<string, Keys>();
+        private static readonly int K_Uid = TombReclaim.K_Uid.GetStableHashCode();
+        private static readonly int PackHash = VillagerPack.PrefabName.GetStableHashCode();
+        private static readonly int VillagerHash = VillagerPrefab.PrefabName.GetStableHashCode();
 
-        private static KeyValuePair<int, int> Keys(string key)
+        /// <summary>Links found again here when this game couldn't write them (it doesn't own the linking object).</summary>
+        private static readonly Dictionary<ZDOID, Dictionary<string, ZDOID>> s_found = new Dictionary<ZDOID, Dictionary<string, ZDOID>>();
+        private static readonly Dictionary<ZDOID, Dictionary<string, float>> s_triedAt = new Dictionary<ZDOID, Dictionary<string, float>>();
+        private static readonly List<ZDO> s_temp = new List<ZDO>();
+        private static readonly HashSet<ZoneSystem.SectorIndex> s_visited = new HashSet<ZoneSystem.SectorIndex>();
+        public static int Relinked, Missed; // for villager_debug
+
+        private static Keys KeysOf(string key)
         {
-            if (!s_keys.TryGetValue(key, out KeyValuePair<int, int> k))
+            if (!s_keys.TryGetValue(key, out Keys k))
             {
-                k = new KeyValuePair<int, int>((key + "_u").GetStableHashCode(), (key + "_i").GetStableHashCode());
+                k = new Keys
+                {
+                    U = (key + "_u").GetStableHashCode(),
+                    I = (key + "_i").GetStableHashCode(),
+                    Prefab = (key + "_pf").GetStableHashCode(),
+                    Pos = (key + "_at").GetStableHashCode(),
+                };
                 s_keys[key] = k;
             }
             return k;
         }
 
+        /// <summary>The pack and villager links: matched by the villager's lasting id rather than by place.</summary>
+        private static int UidPrefab(string key) => key == "vlg_pack" ? PackHash : key == "vlg_villager" ? VillagerHash : 0;
+
+        /// <summary>For links kept before 0.78.0: a bed link must lead to a bed, a chest link to a container, a seat to a chair.</summary>
+        private static bool RightKind(string key, int prefabHash)
+        {
+            System.Type need = key == "vlg_bed" ? typeof(Bed) : key == "vlg_hchest" ? typeof(Container) : key == "vlg_seat" ? typeof(Chair) : null;
+            if (need == null) return true;
+            GameObject prefab = ZNetScene.instance != null ? ZNetScene.instance.GetPrefab(prefabHash) : null;
+            return prefab != null && prefab.GetComponentInChildren(need, true) != null;
+        }
+
+        private static ZDOID Raw(ZDO z, Keys k)
+        {
+            long user = z.GetLong(k.U, 0L);
+            long id = z.GetLong(k.I, 0L);
+            return user == 0L && id == 0L ? ZDOID.None : new ZDOID(user, (uint)id);
+        }
+
         public static ZDOID Get(ZDO z, string key)
         {
-            KeyValuePair<int, int> k = Keys(key);
-            long user = z.GetLong(k.Key, 0L);
-            long id = z.GetLong(k.Value, 0L);
-            return user == 0L && id == 0L ? ZDOID.None : new ZDOID(user, (uint)id);
+            if (z == null) return ZDOID.None;
+            Keys k = KeysOf(key);
+            ZDOID raw = Raw(z, k);
+            if (s_found.TryGetValue(z.m_uid, out var found) && found.TryGetValue(key, out ZDOID f))
+            {
+                if (Fits(z, key, k, f)) return f;
+                found.Remove(key);
+            }
+            if (raw.IsNone()) return raw;
+            if (ZDOMan.instance == null) return raw;
+            if (z.GetInt(k.Prefab, 0) == 0 && UidPrefab(key) == 0)
+            {
+                // Kept before 0.78.0, with nothing to check it by. Keep it only if it is still the right kind of piece,
+                // and note what it is from now on.
+                ZDO t = ZDOMan.instance.GetZDO(raw);
+                if (t == null || !RightKind(key, t.GetPrefab())) return ZDOID.None;
+                if (z.IsOwner()) { z.Set(k.Prefab, t.GetPrefab()); z.Set(k.Pos, t.GetPosition()); }
+                return raw;
+            }
+            if (Fits(z, key, k, raw)) return raw;
+
+            // The kept id doesn't fit (the world was loaded since, or the target is gone): look for the right object.
+            if (!s_triedAt.TryGetValue(z.m_uid, out var tried)) s_triedAt[z.m_uid] = tried = new Dictionary<string, float>();
+            if (tried.TryGetValue(key, out float at) && Time.time - at < 3f) return raw;
+            tried[key] = Time.time;
+            ZDOID again = Search(z, key, k);
+            if (again.IsNone()) { Missed++; return raw; }
+            Relinked++;
+            if (z.IsOwner()) Write(z, k, again);
+            else
+            {
+                if (found == null) s_found[z.m_uid] = found = new Dictionary<string, ZDOID>();
+                found[key] = again;
+            }
+            return again;
+        }
+
+        /// <summary>Whether this id is still the linked object.</summary>
+        private static bool Fits(ZDO z, string key, Keys k, ZDOID id)
+        {
+            ZDO t = ZDOMan.instance != null ? ZDOMan.instance.GetZDO(id) : null;
+            if (t == null) return false;
+            int uidPrefab = UidPrefab(key);
+            if (uidPrefab != 0)
+            {
+                if (t.GetPrefab() != uidPrefab) return false;
+                long mine = z.GetLong(K_Uid, 0L), theirs = t.GetLong(K_Uid, 0L);
+                return mine == 0L || theirs == 0L || mine == theirs;
+            }
+            int prefab = z.GetInt(k.Prefab, 0);
+            if (prefab == 0) return true; // a link kept before 0.78.0: nothing to check it by
+            if (t.GetPrefab() != prefab) return false;
+            Vector3 was = z.GetVec3(k.Pos, Vector3.zero);
+            return (t.GetPosition() - was).sqrMagnitude < 1f;
+        }
+
+        private static ZDOID Search(ZDO z, string key, Keys k)
+        {
+            int uidPrefab = UidPrefab(key);
+            long uid = z.GetLong(K_Uid, 0L);
+            int prefab = uidPrefab != 0 ? uidPrefab : z.GetInt(k.Prefab, 0);
+            if (prefab == 0 || (uidPrefab != 0 && uid == 0L)) return ZDOID.None;
+            Vector3 centre = uidPrefab != 0 ? z.GetPosition() : z.GetVec3(k.Pos, z.GetPosition());
+            Vector2s sector = ZoneSystem.GetZone(centre);
+            s_temp.Clear();
+            s_visited.Clear();
+            for (int dx = -1; dx <= 1; dx++)
+                for (int dy = -1; dy <= 1; dy++)
+                    ZDOMan.instance.FindObjects(new Vector2s(sector.x + dx, sector.y + dy), s_temp, s_visited);
+            ZDO best = null;
+            float bestD = float.MaxValue;
+            foreach (ZDO t in s_temp)
+            {
+                if (t == null || t == z || t.GetPrefab() != prefab) continue;
+                if (uidPrefab != 0 && t.GetLong(K_Uid, 0L) != uid) continue;
+                float d = (t.GetPosition() - centre).sqrMagnitude;
+                if (uidPrefab == 0 && d >= 1f) continue;
+                if (d < bestD) { bestD = d; best = t; }
+            }
+            return best != null ? best.m_uid : ZDOID.None;
+        }
+
+        private static void Write(ZDO z, Keys k, ZDOID value)
+        {
+            z.Set(k.U, value.UserID);
+            z.Set(k.I, (long)value.ID);
         }
 
         public static void Set(ZDO z, string key, ZDOID value)
         {
-            KeyValuePair<int, int> k = Keys(key);
-            z.Set(k.Key, value.UserID);
-            z.Set(k.Value, (long)value.ID);
+            Keys k = KeysOf(key);
+            Write(z, k, value);
+            if (s_found.TryGetValue(z.m_uid, out var found)) found.Remove(key);
+            ZDO t = ZDOMan.instance != null && !value.IsNone() ? ZDOMan.instance.GetZDO(value) : null;
+            if (t != null)
+            {
+                z.Set(k.Prefab, t.GetPrefab());
+                z.Set(k.Pos, t.GetPosition());
+            }
         }
 
         public static void Clear(ZDO z, string key)
         {
-            KeyValuePair<int, int> k = Keys(key);
-            z.Set(k.Key, 0L);
-            z.Set(k.Value, 0L);
+            Keys k = KeysOf(key);
+            z.Set(k.U, 0L);
+            z.Set(k.I, 0L);
+            z.Set(k.Prefab, 0);
+            if (s_found.TryGetValue(z.m_uid, out var found)) found.Remove(key);
+        }
+
+        /// <summary>Leaving a world.</summary>
+        internal static void ResetWorld()
+        {
+            s_found.Clear();
+            s_triedAt.Clear();
+            Relinked = Missed = 0;
         }
     }
 

@@ -126,7 +126,7 @@ namespace Villagers
             ZNetView nview = m_task.Station.GetComponent<ZNetView>();
             for (int i = 0; i < n; i++)
             {
-                if (m_task.IsOre) nview.InvokeRPC("RPC_AddOre", m_task.Prefab);
+                if (m_task.IsOre) nview.InvokeRPC("RPC_AddOre", m_task.Prefab, false); // 0.78.0: the game now also takes "cheated"
                 else nview.InvokeRPC("RPC_AddFuel");
                 V.Pack.RemoveItem(m_task.SharedName, 1);
             }
