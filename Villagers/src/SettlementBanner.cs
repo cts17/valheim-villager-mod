@@ -83,6 +83,7 @@ namespace Villagers
             }
             if (!m_ghost) All.Add(this);
             if (!m_ghost) m_nview.Register<string>(Saga.Rpc, (s, text) => Saga.RPC_Note(this, text)); // 0.70.0
+            if (!m_ghost) m_nview.Register<bool>(KeepLoaded.Rpc, (s, off) => KeepLoaded.RPC_SetOff(this, off)); // 0.74.0
         }
 
         private void OnDestroy()

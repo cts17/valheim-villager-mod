@@ -68,6 +68,7 @@ namespace Villagers
         public static ConfigEntry<bool> Newcomers; public static ConfigEntry<float> NewcomerChance, NewcomerHappiness; // 0.69.0
         public static ConfigEntry<int> NewcomerFood, NewcomerMax; // 0.69.0
         public static ConfigEntry<float> HealerRate, HealerAbove; public static ConfigEntry<bool> HealerOmens; // 0.73.0
+        public static ConfigEntry<bool> KeepLoadedServer, KeepLoadedHost, KeepLoadedWorkers; public static ConfigEntry<int> KeepLoadedMax, KeepLoadedZones; // 0.74.0
         public static ConfigEntry<bool> Chatter, Greetings, NeedTags; public static ConfigEntry<float> ChatterSeconds, GreetMinutes; // 0.72.0
         public static ConfigEntry<bool> Pastimes; public static ConfigEntry<float> PastimeCheer; // 0.71.0
         public static ConfigEntry<bool> Saga, Bynames; public static ConfigEntry<int> SagaMax, BynameRaids; public static ConfigEntry<float> BynameHours; // 0.70.0
@@ -782,6 +783,16 @@ namespace Villagers
             HealerRate = Admin(cfg, c34, "HealerRate", 0.02f, "0.73.0: the share of a patient's health a healer gives back each second (0.02 = 2%), +5% of that for each healer level.");
             HealerAbove = Admin(cfg, c34, "HealerAbove", 0.9f, "0.73.0: residents with less health than this share (0.9 = 90%) are tended.");
             HealerOmens = Admin(cfg, c34, "HealerOmens", true, "0.73.0: at dusk a healer warns if the game's next raid roll comes before the next dusk.");
+            const string c35 = "35 - Keep running"; // 0.74.0
+            KeepLoadedServer = Admin(cfg, c35, "KeepLoadedServer", true,
+                "0.74.0: a dedicated server keeps settlements running while no player is near: it loads the area round each settlement stone and runs it itself, until a player comes. Needs this mod on the server.");
+            KeepLoadedHost = cfg.Bind(c35, "KeepLoadedHost", false,
+                "0.74.0: the same on a world you host or play alone: your game also runs your settlements while you are elsewhere in the world (costs frame rate). Off: catch-up adds up their work when you come back.");
+            KeepLoadedMax = Admin(cfg, c35, "KeepLoadedMax", 4, "0.74.0: at most this many settlements are kept running, those with the most villagers first.");
+            KeepLoadedZones = Admin(cfg, c35, "KeepLoadedZones", 1,
+                "0.74.0: how many zones (64 m each) round a settlement stone are kept loaded: 0 = only the stone's own zone, 1 = a 3 by 3 block (about 190 m across), at most 3.");
+            KeepLoadedWorkers = Admin(cfg, c35, "KeepLoadedWorkers", true,
+                "0.74.0: a worker out beyond those zones (at a far forest or mine marker) keeps the zones round it loaded too, so it isn't left frozen at the edge.");
             const string c28 = "28 - Job quality";
             RespectWards = Admin(cfg, c28, "RespectWards", true,
                 "0.42.0: villagers leave chests, stations and doors inside another player's active ward alone, unless that ward lists their owner (the settlement stone's builder for the settlement's chests), as a player must.");

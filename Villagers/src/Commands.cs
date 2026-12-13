@@ -81,6 +81,7 @@ namespace Villagers
                     $"shared scans reused {Scan.CacheHits} times, fresh {Scan.CacheMisses}; claims kept others off {Claims.Blocked} times. " +
                     $"Settlement: {SettlementLine(v)}. " +
                     $"Catch-up: {(banner != null ? (CatchUp.Summary(banner.GetComponent<ZNetView>()) is string cu && cu.Length > 0 ? cu : "none yet") : "-")}. " +
+                    $"Kept running while nobody is near (0.74.0): {(banner != null && KeepLoaded.IsOff(banner) ? "off for this settlement" : KeepLoaded.Describe())}. " +
                     $"Home: {Houses.HomeLine(v)}. Day: {Routine.DayFraction():0.00} ({Routine.PhaseOf(v)}), heavy rain: {Routine.HeavyRain()}. " +
                     $"Stamina: {v.m_food.DescribeStamina()}. " +
                     $"Combat (phase 6): {(VillagerConfig.SmartCombat.Value ? v.m_combat.Describe() : "game AI")}, enemies in the shared list {Threats.Count}, " +

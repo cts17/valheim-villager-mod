@@ -14,7 +14,7 @@ namespace Villagers
     {
         public const string PluginGUID = "villagers.valheim";
         public const string PluginName = "Villagers";
-        public const string PluginVersion = "0.73.0";
+        public const string PluginVersion = "0.74.0";
 
         internal static Plugin Instance;
         internal static BepInEx.Logging.ManualLogSource Log;
@@ -33,6 +33,7 @@ namespace Villagers
             CommandManager.Instance.AddConsoleCommand(new DebugVillagersCommand());
             CommandManager.Instance.AddConsoleCommand(new PerfCommand()); // 0.63.0
             CommandManager.Instance.AddConsoleCommand(new RoutesCommand());   // phase 10
+            CommandManager.Instance.AddConsoleCommand(new KeepLoadedCommand()); // 0.74.0
             CommandManager.Instance.AddConsoleCommand(new LevelVillagerCommand()); // 0.20.0
             CommandManager.Instance.AddConsoleCommand(new JobsCommand());          // 0.41.0
             CommandManager.Instance.AddConsoleCommand(new GotoCommand());          // 0.49.0
@@ -90,6 +91,7 @@ namespace Villagers
             Emotes.Tick();           // 0.71.0
             Chatter.Tick();          // 0.72.0
             Omens.Tick();            // 0.73.0: the server shares the raid timer
+            KeepLoaded.Tick();       // 0.74.0: settlements keep running while nobody is near
             PerfMeter.End(PerfMeter.Slot.Map, mapT);
             UiKit.LayerTick(); // 0.50.0
             WindowCache.Tick(); // 0.51.0

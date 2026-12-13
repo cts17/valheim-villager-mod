@@ -69,6 +69,7 @@ namespace Villagers
             Step("traits", Traits.ResetWorld); // 0.59.0
             Step("quest boards", QuestBoard.ResetWorld); // 0.60.0
             Step("game rules", GameRules.ResetWorld);
+            Step("keep running", KeepLoaded.ResetWorld); // 0.74.0
             Step("log", VLog.ResetWorld);
         }
 

@@ -3,7 +3,7 @@
 Hire wandering Vikings, take them adventuring with you, or settle them down to chop, mine, farm, cook, smith and
 trade in a village of your own.
 
-Version **0.73.0**, a test build. It works in single player and multiplayer, but much of it hasn't been played much
+Version **0.74.0**, a test build. It works in single player and multiplayer, but much of it hasn't been played much
 yet, so expect rough edges and please report them (see [Reporting problems](#reporting-problems)).
 
 ---
@@ -313,8 +313,16 @@ so on. The numbers are in the `31 - Saga` settings.
 **Raids.** When a raid comes or enemies get in, the **raid alarm** sounds. Workers then run for cover and guards
 head for the trouble.
 
-**While you're away.** A settlement only runs while someone is nearby. When you come back, it catches up on up to
-3 days of work, and you get a message saying what was made and eaten.
+**While you're away.** On a dedicated server with Villagers installed, settlements keep running while nobody is
+near: the server loads the area round each settlement stone and runs it itself, so villagers work, eat and sleep
+around the clock. Workers out at a far forest or mine marker keep their own patch loaded too. When a player comes,
+their game takes over as usual. The server keeps up to 4 settlements running, those with the most villagers first.
+Raids only start near players, so nothing attacks an empty settlement. To leave one settlement out, stand in it
+and type `villager_keeploaded off` in the console (`on` to put it back).
+
+In single player, or on a world you host, a settlement only runs while you're nearby unless you turn on
+`KeepLoadedHost` (it costs frame rate). Otherwise, when you come back, it catches up on up to 3 days of work, and
+you get a message saying what was made and eaten. Catch-up also covers any time a server didn't keep a settlement running.
 
 ### The quest board
 
@@ -393,6 +401,8 @@ A few settings players often look for:
 | `QuestBoardMax` / `QuestsPerDay` | 12 / 3 | Quests a board offers each player, and new ones a day |
 | `RetreatSeconds` / `RetreatCooldown` | 8 / 60 | How long a hurt villager backs off, and how often |
 | `ArmorScale` | 1 | Lower it if geared villagers are too hard to kill |
+| `KeepLoadedServer` / `KeepLoadedHost` | true / false | Settlements keep running with nobody near, on a dedicated server / on your own game |
+| `KeepLoadedMax` | 4 | Most settlements kept running at once |
 | `PerformanceMode` | Balanced | How much of your PC's time villagers use: Low, Balanced or High (see below) |
 
 **Walking map.** Villagers find their way on their own walking map (`VillagerNavMesh`), built by the game the same way
