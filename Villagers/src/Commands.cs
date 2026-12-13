@@ -68,7 +68,7 @@ namespace Villagers
                     $"Brain: {v.m_brain.ActiveName} ({v.m_brain.Thinks} decisions{(v.m_brain.Far ? ", far from players: thinks every 2 s, game AI fights" : "")}). Mover: {v.m_mover.State}, stuck {v.m_mover.StuckEvents} times, " +
                     $"teleported {v.m_mover.Teleports} times, ways that stopped on another floor {v.m_mover.ShortRoutes}, settlement-map ways {v.m_mover.MapRoutes}, ladders climbed {v.m_mover.LadderClimbs}, stopped at ledges {v.m_mover.LedgeStops}, safe drops {v.m_mover.SafeDrops}, doorways lined up {v.m_mover.DoorLineups}, doors held open {v.m_mover.OpenDoors}. " +
                     $"Village path searches: {PathBudget.Searches} made, {PathBudget.Hits} reused ({PathBudget.Remembered} known impossible), {PathBudget.Waits} waited a frame. " +
-                    $"Shared scans: {Scan.SharedHits} reused, {Scan.SharedMisses} made. " +
+                    $"Shared scans: {Scan.SharedHits} reused, {Scan.SharedMisses} made; work lists: {Scan.ListsReused} reused, {Scan.ListsSorted} sorted. " +
                     $"Walking map: {NavLinks.Stairs} stairs and {NavLinks.Ladders} ladders joined, {NavLinks.TilesRefreshed} pieces of it rebuilt after building. " +
                     $"Errors caught: {UpdateGuard.Caught}; deaths turned into knock-outs: {DeathNet.Caught}. " +
                     $"Walking map: {(VillagerNavMesh.Ready && VillagerConfig.VillagerNavMesh.Value ? $"villagers' own, {VillagerNavMesh.TilesBuilt} tiles built, {VillagerNavMesh.DoorsLeftOut} door parts left out" : "the game's")}. " +

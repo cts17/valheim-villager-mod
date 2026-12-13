@@ -254,12 +254,8 @@ namespace Villagers
 
         private Task Plan()
         {
-            var stations = new List<CookingStation>();
-            foreach (Collider col in Scan.Shared(V.Center, V.Radius)) // 0.65.0
-            {
-                CookingStation s = col.GetComponentInParent<CookingStation>();
-                if (s && !stations.Contains(s) && s.m_nview && s.m_nview.IsValid()) stations.Add(s);
-            }
+            List<CookingStation> stations = Scan.Of<CookingStation>(V.Center, V.Radius); // 0.68.0: the settlement's shared work list
+            stations.RemoveAll(s => !s.m_nview || !s.m_nview.IsValid());
             // Phase 3: once the settlement has a Tavern sign, cooks only use stations inside the Tavern.
             Settlement here = Settlement.For(V.Center, V.Radius);
             stations.RemoveAll(s => here.IsWarded(s)); // 0.42.0: another player's ward

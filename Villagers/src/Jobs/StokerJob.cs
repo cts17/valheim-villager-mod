@@ -161,15 +161,11 @@ namespace Villagers
             int Available(string sharedName) =>
                 V.Pack.CountItems(sharedName) + chests.Sum(c => c.GetInventory().CountItems(sharedName));
 
-            var smelters = new List<Smelter>();
-            var fires = new List<Fireplace>();
-            foreach (Collider col in Scan.Shared(V.Center, V.Radius)) // 0.65.0
-            {
-                Smelter s = col.GetComponentInParent<Smelter>();
-                if (s && !smelters.Contains(s) && s.m_nview && s.m_nview.IsValid()) smelters.Add(s);
-                Fireplace f = col.GetComponentInParent<Fireplace>();
-                if (f && !fires.Contains(f) && f.m_nview && f.m_nview.IsValid() && !f.m_infiniteFuel) fires.Add(f);
-            }
+            // 0.68.0: from the settlement's shared work lists
+            List<Smelter> smelters = Scan.Of<Smelter>(V.Center, V.Radius);
+            smelters.RemoveAll(s => !s.m_nview || !s.m_nview.IsValid());
+            List<Fireplace> fires = Scan.Of<Fireplace>(V.Center, V.Radius);
+            fires.RemoveAll(f => !f.m_nview || !f.m_nview.IsValid() || f.m_infiniteFuel);
 
             // 0.25.0: once the settlement has a Smelter sign, only the smelters inside a Smelter building.
             Settlement here = Settlement.For(V.Center, V.Radius);

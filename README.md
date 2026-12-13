@@ -3,7 +3,7 @@
 Hire wandering Vikings, take them adventuring with you, or settle them down to chop, mine, farm, cook, smith and
 trade in a village of your own.
 
-Version **0.67.0**, a test build. It works in single player and multiplayer, but much of it hasn't been played much
+Version **0.68.0**, a test build. It works in single player and multiplayer, but much of it hasn't been played much
 yet, so expect rough edges and please report them (see [Reporting problems](#reporting-problems)).
 
 ---
@@ -378,7 +378,9 @@ ground (`NoDigging`).
   down;
 - path searches and settlement-map building get a share of each frame's time (`PathMsPerFrame` 1 ms,
   `MapMsPerFrame` 1.5 ms) instead of a fixed count, so a fast PC does more each frame and a slow one less;
-- villagers don't run into sharp corners, and nearby villagers share their looks around for work.
+- villagers don't run into sharp corners;
+- each settlement keeps one shared work list, sorted by kind (crops, trees, rocks, fires, pickups and so on), that all
+  its villagers and jobs search, instead of each villager going through everything around it.
 
 **High** is for strong PCs:
 - followers decide four times a second, and fights are decided two to three times as often;

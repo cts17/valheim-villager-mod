@@ -237,26 +237,29 @@ namespace Villagers
 
         private static Collider[] s_buf = new Collider[1024];
 
-        private struct CachedScan { public float Until; public List<Collider> Hits; }
+        private struct CachedScan { public float Until; public List<Collider> Hits; public int Stamp; }
+        private static int s_stamp; // 0.68.0: each fresh scan gets a new number, so work lists know when to sort again
         private static readonly Dictionary<Vector3Int, CachedScan> s_cache = new Dictionary<Vector3Int, CachedScan>();
 
         /// <summary>0.17.1: leaving a world (see WorldReset).</summary>
-        internal static void ResetWorld() { s_cache.Clear(); s_shared.Clear(); }
+        internal static void ResetWorld() { s_cache.Clear(); s_shared.Clear(); s_lists.Clear(); }
         public static int CacheHits, CacheMisses;
 
         /// <summary>
         /// Phase 3: the same area scan reused for 10 s, for things that don't move (trees, rocks, stumps).
         /// Villagers of one settlement share it. Entries can be destroyed meanwhile, so callers skip nulls.
         /// </summary>
-        public static List<Collider> AroundCached(Vector3 center, float radius)
+        public static List<Collider> AroundCached(Vector3 center, float radius) => CachedEntry(center, radius).Hits;
+
+        private static CachedScan CachedEntry(Vector3 center, float radius)
         {
             var key = new Vector3Int(Mathf.RoundToInt(center.x), Mathf.RoundToInt(center.z), Mathf.RoundToInt(radius));
-            if (s_cache.TryGetValue(key, out CachedScan c) && Time.time < c.Until) { CacheHits++; return c.Hits; }
+            if (s_cache.TryGetValue(key, out CachedScan c) && Time.time < c.Until) { CacheHits++; return c; }
             CacheMisses++;
             if (s_cache.Count > 64) s_cache.Clear();
-            List<Collider> hits = Around(center, radius);
-            s_cache[key] = new CachedScan { Until = Time.time + 10f, Hits = hits };
-            return hits;
+            c = new CachedScan { Until = Time.time + 10f, Hits = Around(center, radius), Stamp = ++s_stamp };
+            s_cache[key] = c;
+            return c;
         }
 
         // 0.65.0: one scan of a spot shared by every villager looking there for a moment (ScanShareSeconds).
@@ -267,15 +270,90 @@ namespace Villagers
         /// 0.65.0: like Around, but the same spot and size scanned in the last moment (1 to 4 s by PerformanceMode) is reused.
         /// Fine for finding work; not for checking a spot that was just changed (planting room). Callers skip destroyed entries.
         /// </summary>
-        public static List<Collider> Shared(Vector3 center, float radius)
+        public static List<Collider> Shared(Vector3 center, float radius) => SharedEntry(center, radius).Hits;
+
+        private static Vector4 SharedKey(Vector3 center, float radius) =>
+            new Vector4(Mathf.Round(center.x), Mathf.Round(center.y * 0.5f), Mathf.Round(center.z), Mathf.Round(radius * 2f));
+
+        private static CachedScan SharedEntry(Vector3 center, float radius)
         {
-            var key = new Vector4(Mathf.Round(center.x), Mathf.Round(center.y * 0.5f), Mathf.Round(center.z), Mathf.Round(radius * 2f));
-            if (s_shared.TryGetValue(key, out CachedScan c) && Time.time < c.Until) { SharedHits++; return c.Hits; }
+            Vector4 key = SharedKey(center, radius);
+            if (s_shared.TryGetValue(key, out CachedScan c) && Time.time < c.Until) { SharedHits++; return c; }
             SharedMisses++;
             if (s_shared.Count > 128) s_shared.Clear();
-            List<Collider> hits = Around(center, radius);
-            s_shared[key] = new CachedScan { Until = Time.time + Perf.ScanShareSeconds, Hits = hits };
-            return hits;
+            c = new CachedScan { Until = Time.time + Perf.ScanShareSeconds, Hits = Around(center, radius), Stamp = ++s_stamp };
+            s_shared[key] = c;
+            return c;
+        }
+
+        // ---------- 0.68.0: work lists ----------
+        //
+        // Before, every villager's search went through every collider of the settlement scan (often thousands: walls,
+        // floors, trees, rocks) asking each "are you a T?" (GetComponentInParent). Now each scan is sorted by kind once,
+        // the first time anyone asks for that kind, and every villager and job of the settlement uses that list until
+        // the scan itself is renewed (2 s, or 10 s for standing trees and rocks). The game's objects can be destroyed
+        // meanwhile, so users skip dead entries as before.
+
+        private sealed class WorkList
+        {
+            public int Stamp;
+            public readonly List<Component> PerCollider = new List<Component>(); // with Cols: one entry per collider
+            public readonly List<Collider> Cols = new List<Collider>();
+            public readonly List<Component> Each = new List<Component>();        // each thing once
+        }
+
+        private struct ListKey : IEquatable<ListKey>
+        {
+            public Vector4 Area; public bool Cached; public Type Kind;
+            public bool Equals(ListKey o) => Area == o.Area && Cached == o.Cached && Kind == o.Kind;
+            public override bool Equals(object o) => o is ListKey k && Equals(k);
+            public override int GetHashCode() => (Area.GetHashCode() * 397 ^ Kind.GetHashCode()) * 2 + (Cached ? 1 : 0);
+        }
+
+        private static readonly Dictionary<ListKey, WorkList> s_lists = new Dictionary<ListKey, WorkList>();
+        public static int ListsSorted, ListsReused;
+
+        private static WorkList ListOf<T>(Vector3 center, float radius, bool cached) where T : Component
+        {
+            CachedScan scan = cached ? CachedEntry(center, radius) : SharedEntry(center, radius);
+            var key = new ListKey
+            {
+                Area = cached ? new Vector4(Mathf.Round(center.x), 0f, Mathf.Round(center.z), Mathf.Round(radius)) : SharedKey(center, radius),
+                Cached = cached,
+                Kind = typeof(T),
+            };
+            if (s_lists.TryGetValue(key, out WorkList wl) && wl.Stamp == scan.Stamp) { ListsReused++; return wl; }
+            ListsSorted++;
+            if (wl == null)
+            {
+                if (s_lists.Count > 256) s_lists.Clear();
+                wl = new WorkList();
+                s_lists[key] = wl;
+            }
+            wl.Stamp = scan.Stamp;
+            wl.PerCollider.Clear(); wl.Cols.Clear(); wl.Each.Clear();
+            var seen = new HashSet<int>();
+            foreach (Collider col in scan.Hits)
+            {
+                if (col == null) continue;
+                T comp = col.GetComponentInParent<T>();
+                if (comp == null) continue;
+                wl.PerCollider.Add(comp);
+                wl.Cols.Add(col);
+                if (seen.Add(comp.GetInstanceID())) wl.Each.Add(comp);
+            }
+            return wl;
+        }
+
+        /// <summary>0.68.0: every T in the area (each once, still alive), from the shared work list. A fresh list each call.</summary>
+        public static List<T> Of<T>(Vector3 center, float radius, bool cached = false) where T : Component
+        {
+            long t0 = PerfMeter.Begin();
+            WorkList wl = ListOf<T>(center, radius, cached);
+            var list = new List<T>(wl.Each.Count);
+            foreach (Component c in wl.Each) if (c != null) list.Add((T)c);
+            PerfMeter.End(PerfMeter.Slot.Scans, t0);
+            return list;
         }
 
         /// <summary>Nearest component of type T (found on a collider or its parents) that passes the filter.</summary>
@@ -293,11 +371,12 @@ namespace Villagers
             hitCollider = null;
             float bestDist = float.MaxValue;
             var verdict = new Dictionary<int, bool>();
-            foreach (Collider col in cached ? AroundCached(center, radius) : Shared(center, radius)) // 0.65.0: shared for a moment
+            WorkList wl = ListOf<T>(center, radius, cached); // 0.68.0: only the T's, sorted once for everyone
+            for (int i = 0; i < wl.Cols.Count; i++)
             {
-                if (col == null) continue; // destroyed since a cached scan
-                T comp = col.GetComponentInParent<T>();
-                if (comp == null) continue;
+                Collider col = wl.Cols[i];
+                T comp = (T)wl.PerCollider[i];
+                if (col == null || comp == null) continue; // destroyed since the scan
                 int id = comp.GetInstanceID();
                 if (!verdict.TryGetValue(id, out bool good)) verdict[id] = good = ok(comp);
                 if (!good) continue;
