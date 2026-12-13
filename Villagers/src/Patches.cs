@@ -92,3 +92,21 @@ namespace Villagers
         private static void Postfix() => WorldReset.Run();
     }
 }
+
+namespace Villagers
+{
+    /// <summary>
+    /// 0.66.0: the game's creature regen heals by the real time since it last ran. It only runs while the game's own AI
+    /// drives a villager, so after an hour under our brain the first tick healed them to full at once (knocked out too).
+    /// For villagers the gap counts as at most one regen tick, and as nothing while knocked out.
+    /// </summary>
+    [HarmonyLib.HarmonyPatch(typeof(BaseAI), "GetWorldTimeDelta")]
+    internal static class BaseAI_RegenGap_Patch
+    {
+        private static void Postfix(BaseAI __instance, ref float __result)
+        {
+            if (__result <= 0f || !__instance.TryGetComponent(out Villager v)) return;
+            __result = v.IsDown ? 0f : UnityEngine.Mathf.Min(__result, 2.5f);
+        }
+    }
+}

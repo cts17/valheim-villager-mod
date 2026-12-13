@@ -245,6 +245,7 @@ namespace Villagers
             GameRules.UndoWorldModifiers(this, true); // 0.26.0: on every game, so nobody sees them grown
             GameRules.Track(m_humanoid, true); // 0.60.1: world modifiers' speed is undone while they walk
             Traits.ApplySpeed(this); // 0.59.0: nimble and clumsy
+            if (m_ai != null) m_ai.m_pathAgentType = VillagerNavMesh.For(m_ai.m_pathAgentType); // 0.66.0: the game's AI on our map too
 
             // The villager fights and dresses from its pack, so both use the same inventory.
             // Wanderers use the built-in pack; a hired villager switches to its own pack object once it's loaded.
@@ -1574,7 +1575,22 @@ namespace Villagers
             long t0 = PerfMeter.Begin(); // 0.63.0
             bool vanilla = m_brain.Tick(dt);
             PerfMeter.End(PerfMeter.Slot.Brain, t0);
+            if (vanilla) m_mover.VanillaDoors(dt); // 0.66.0: the game's AI walks our map through doors: open them for it
+            else m_ai.m_timeSinceHurt += dt;       // 0.66.0: the game's AI keeps this only while it runs
             return vanilla;
+        }
+
+        /// <summary>
+        /// 0.66.0: turn to face a way. The game turns creatures toward their look direction every tick, so setting the body
+        /// alone was undone within a few frames.
+        /// </summary>
+        internal void Face(Vector3 dir)
+        {
+            dir.y = 0f;
+            if (dir.sqrMagnitude < 0.0001f) return;
+            dir.Normalize();
+            transform.rotation = Quaternion.LookRotation(dir);
+            m_humanoid.SetLookDir(dir);
         }
 
         /// <summary>The work itself, called by the brain's work layer.</summary>

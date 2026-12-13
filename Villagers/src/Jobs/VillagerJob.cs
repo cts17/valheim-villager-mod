@@ -608,7 +608,7 @@ namespace Villagers
             Progress();
             Leveling.Work(V, 0.5f);
             Vector3 look = pos - V.transform.position; look.y = 0f;
-            if (look.sqrMagnitude > 0.01f) V.transform.rotation = Quaternion.LookRotation(look);
+            if (look.sqrMagnitude > 0.01f) V.Face(look); // 0.66.0: and the look direction, or the game turns them back
             m_batchNext = Time.time + 0.35f;
             return true;
         }

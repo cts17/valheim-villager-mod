@@ -3,7 +3,7 @@
 Hire wandering Vikings, take them adventuring with you, or settle them down to chop, mine, farm, cook, smith and
 trade in a village of your own.
 
-Version **0.65.0**, a test build. It works in single player and multiplayer, but much of it hasn't been played much
+Version **0.66.0**, a test build. It works in single player and multiplayer, but much of it hasn't been played much
 yet, so expect rough edges and please report them (see [Reporting problems](#reporting-problems)).
 
 ---
@@ -361,8 +361,9 @@ A few settings players often look for:
 
 **Walking map.** Villagers find their way on their own walking map (`VillagerNavMesh`), built by the game the same way
 as its own but with doors left out (villagers open them as they go) and steps up to 0.6 m (`NavMeshStep`; the game's
-own map stops at 0.3 m). That gets them through closed doors and up most stairs. Turn it off to use the game's map;
-restart the game after changing either setting.
+own map stops at 0.3 m). That gets them through closed doors and up most stairs, also when the game's own AI is
+walking them. If they can't get into low upstairs rooms, try `NavMeshHeight` 1.6 (default 1.8). Turn the map off to
+use the game's; restart the game after changing any of these.
 
 **PerformanceMode** is set on each PC, for the villagers that PC runs. On **Balanced** (the default):
 - followers decide twice a second and workers about one and a half times a second; villagers more than 60 m from

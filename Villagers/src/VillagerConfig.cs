@@ -63,6 +63,7 @@ namespace Villagers
         public static ConfigEntry<int> FarmerGrid; // 0.62.1
         public static ConfigEntry<Perf.Mode> PerformanceMode; // 0.63.0
         public static ConfigEntry<bool> VillagerNavMesh; public static ConfigEntry<float> NavMeshStep; // 0.64.0
+        public static ConfigEntry<float> NavMeshHeight; // 0.66.0
         public static ConfigEntry<float> PenRadius; public static ConfigEntry<int> HerderMin, HerderMax, HerderMeatTarget; public static ConfigEntry<string> HerderButcher, HerderDrops; // 0.62.0
         public static HashSet<string> HerderDropSet = new HashSet<string>();
         public static ConfigEntry<float> ForestRadius;
@@ -409,6 +410,9 @@ namespace Villagers
                 "and up steps up to NavMeshStep high. Off = the game's map, where closed doors are walls. Restart the game after changing it.");
             NavMeshStep = Admin(cfg, "9 - Movement", "NavMeshStep", 0.6f,
                 "0.64.0: the highest step (metres) the villager walking map climbs (the game's own map: 0.3). Restart the game after changing it.");
+            NavMeshHeight = Admin(cfg, "9 - Movement", "NavMeshHeight", 1.8f,
+                "0.66.0: the headroom (metres) the villager walking map needs (the game's own map: 1.8). If villagers can't get into low upstairs rooms, " +
+                "try 1.6. Restart the game after changing it.");
             PathMsPerFrame = Admin(cfg, "9 - Movement", "PathMsPerFrame", 1f,
                 "0.65.0: how much of each frame (milliseconds) all villagers' path searches together may take; at least one search a frame always runs. " +
                 "PerformanceMode High doubles it, Low halves it.");

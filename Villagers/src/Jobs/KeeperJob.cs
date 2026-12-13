@@ -243,8 +243,11 @@ namespace Villagers
             {
                 if (!V.m_humanoid.IsItemEquiped(blade)) V.m_humanoid.EquipItem(blade);
                 Vector3 to = m_cull.transform.position - V.transform.position; to.y = 0f;
-                if (to.sqrMagnitude > 0.01f) V.transform.rotation = Quaternion.LookRotation(to);
-                V.m_humanoid.StartAttack(null, false); // the swing; the cut itself is ours, so it never misses
+                if (to.sqrMagnitude > 0.01f) V.Face(to);
+                // 0.66.0: only the swing's animation. A real attack with the butcher knife (it hits only tamed animals)
+                // could wound or kill the animal next to this one; the cut itself is ours, so it never misses.
+                string anim = blade.m_shared.m_attack != null ? blade.m_shared.m_attack.m_attackAnimation : "";
+                if (V.m_humanoid.m_zanim != null && !string.IsNullOrEmpty(anim)) V.m_humanoid.m_zanim.SetTrigger(anim);
                 m_cutAt = Time.time + 0.45f;
                 return true;
             }

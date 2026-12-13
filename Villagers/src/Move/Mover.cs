@@ -161,6 +161,17 @@ namespace Villagers
             return false;
         }
 
+        /// <summary>
+        /// 0.66.0: while the game's own AI walks the villager (on our walking map, which goes through doors), open the doors
+        /// in its way and close them behind, as on our own trips.
+        /// </summary>
+        public void VanillaDoors(float dt)
+        {
+            Vector3 vel = V.m_humanoid.GetVelocity();
+            vel.y = 0f;
+            m_doors.Tick(dt, V.transform.position, vel.sqrMagnitude > 0.25f ? vel : Vector3.zero);
+        }
+
         public void Stop()
         {
             m_hasGoal = false;

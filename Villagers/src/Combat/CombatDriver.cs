@@ -639,7 +639,7 @@ namespace Villagers
             m_dodgeUntil = Time.time + 0.6f;
             m_dodgeSafeFrom = Time.time + 0.05f;
             m_dodgeSafeUntil = Time.time + 0.45f;
-            V.transform.rotation = Quaternion.LookRotation(dir);
+            V.Face(dir); // 0.66.0: and the look direction, or the game turns them back mid-roll
             if (V.m_humanoid.m_zanim != null) V.m_humanoid.m_zanim.SetTrigger("dodge");
             Dodges++;
             if (VLog.On) VLog.Job(V, "combat", $"rolled away from {Name(attacker)}'s swing");

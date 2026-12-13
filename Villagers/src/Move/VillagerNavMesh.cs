@@ -28,7 +28,8 @@ namespace Villagers
 
         /// <summary>The agent type to ask the game for paths with, for a villager whose own type is 'own'.</summary>
         internal static Pathfinding.AgentType For(Pathfinding.AgentType own) =>
-            Ready && VillagerConfig.VillagerNavMesh.Value && own == Pathfinding.AgentType.Humanoid ? Agent : own;
+            Ready && VillagerConfig.VillagerNavMesh.Value && (own == Pathfinding.AgentType.Humanoid || own == Agent) ? Agent
+            : own == Agent ? Pathfinding.AgentType.Humanoid : own; // 0.66.0: the game's AI may hold ours
 
         [HarmonyPatch(typeof(Pathfinding), nameof(Pathfinding.SetupAgents))]
         private static class SetupPatch
@@ -43,12 +44,13 @@ namespace Villagers
                     if (human == null) return;
                     Pathfinding.AgentSettings mine = __instance.AddAgent(Agent, human); // copies height, radius, climb and slope
                     mine.m_build.agentClimb = Mathf.Clamp(VillagerConfig.NavMeshStep.Value, 0.3f, 1f);
+                    mine.m_build.agentHeight = Mathf.Clamp(VillagerConfig.NavMeshHeight.Value, 1.4f, 2f); // 0.66.0
                     mine.m_canWalk = human.m_canWalk;
                     mine.m_canSwim = human.m_canSwim;
                     mine.m_swimDepth = human.m_swimDepth;
                     mine.m_avoidWater = human.m_avoidWater;
                     Ready = true;
-                    Plugin.Log.LogInfo($"Villagers: villager walking map ready (doors left out, steps up to {mine.m_build.agentClimb:0.0} m)");
+                    Plugin.Log.LogInfo($"Villagers: villager walking map ready (doors left out, steps up to {mine.m_build.agentClimb:0.0} m, {mine.m_build.agentHeight:0.0} m headroom)");
                 }
                 catch (System.Exception e)
                 {
