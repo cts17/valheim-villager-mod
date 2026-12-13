@@ -78,7 +78,7 @@ namespace Villagers
         public static ConfigEntry<bool> RunOnThisPC;
 
         // Movement (phase 2)
-        public static ConfigEntry<int> PathSearchesPerFrame;
+        public static ConfigEntry<float> PathMsPerFrame; // 0.65.0: was PathSearchesPerFrame
         public static ConfigEntry<float> FireMargin;
         public static ConfigEntry<float> TeleportMinPlayerDistance;
         public static ConfigEntry<float> SameFloorHeight;
@@ -87,7 +87,7 @@ namespace Villagers
         public static ConfigEntry<bool> UiLayer;
         public static ConfigEntry<int> UiSortingOrder;
         public static ConfigEntry<bool> UiBuildOnce, UiPrebuild;   // 0.51.0
-        public static ConfigEntry<int> MapWorkPerFrame;
+        public static ConfigEntry<float> MapMsPerFrame; // 0.65.0: was MapWorkPerFrame
         public static ConfigEntry<bool> Ladders;
         public static ConfigEntry<bool> LedgeCheck;
         public static ConfigEntry<float> SafeDrop;
@@ -409,8 +409,9 @@ namespace Villagers
                 "and up steps up to NavMeshStep high. Off = the game's map, where closed doors are walls. Restart the game after changing it.");
             NavMeshStep = Admin(cfg, "9 - Movement", "NavMeshStep", 0.6f,
                 "0.64.0: the highest step (metres) the villager walking map climbs (the game's own map: 0.3). Restart the game after changing it.");
-            PathSearchesPerFrame = Admin(cfg, "9 - Movement", "PathSearchesPerFrame", 2,
-                "How many new path searches all villagers together may start in one frame. Others wait a frame (they don't give up).");
+            PathMsPerFrame = Admin(cfg, "9 - Movement", "PathMsPerFrame", 1f,
+                "0.65.0: how much of each frame (milliseconds) all villagers' path searches together may take; at least one search a frame always runs. " +
+                "PerformanceMode High doubles it, Low halves it.");
             FireMargin = Admin(cfg, "9 - Movement", "FireMargin", 0.8f,
                 "How far (metres) villagers keep from the edge of campfires, hearths and other fires that hurt. Torches don't count.");
             TeleportMinPlayerDistance = Admin(cfg, "9 - Movement", "TeleportMinPlayerDistance", 40f,
@@ -419,8 +420,9 @@ namespace Villagers
                 "0.45.0: a villager counts as at its goal only when the height difference is under this (metres), or under 2.5 m with no floor in between. Stops them stopping under a chest one floor up.");
             SettlementMap = Admin(cfg, "9 - Movement", "SettlementMap", true,
                 "0.46.0: each settlement maps its own floors, stairs, ramps, doors and ladders on a 1 m grid, and villagers use it when the game finds no way, or a way that ends on another floor.");
-            MapWorkPerFrame = Admin(cfg, "9 - Movement", "MapWorkPerFrame", 200,
-                "0.46.0: how many grid columns (or links) a settlement map checks per frame while it is being built. Lower if building one stutters.");
+            MapMsPerFrame = Admin(cfg, "9 - Movement", "MapMsPerFrame", 1.5f,
+                "0.65.0: how much of each frame (milliseconds) building settlement maps may take. Lower it if building one stutters. " +
+                "PerformanceMode High doubles it, Low halves it.");
             Ladders = Admin(cfg, "9 - Movement", "Ladders", true,
                 "0.47.0: the settlement map joins the foot and top of each of the game's ladders, and villagers climb them up and down the way a player does.");
             LedgeCheck = Admin(cfg, "9 - Movement", "LedgeCheck", true,

@@ -241,7 +241,7 @@ namespace Villagers
         private static readonly Dictionary<Vector3Int, CachedScan> s_cache = new Dictionary<Vector3Int, CachedScan>();
 
         /// <summary>0.17.1: leaving a world (see WorldReset).</summary>
-        internal static void ResetWorld() => s_cache.Clear();
+        internal static void ResetWorld() { s_cache.Clear(); s_shared.Clear(); }
         public static int CacheHits, CacheMisses;
 
         /// <summary>
@@ -256,6 +256,25 @@ namespace Villagers
             if (s_cache.Count > 64) s_cache.Clear();
             List<Collider> hits = Around(center, radius);
             s_cache[key] = new CachedScan { Until = Time.time + 10f, Hits = hits };
+            return hits;
+        }
+
+        // 0.65.0: one scan of a spot shared by every villager looking there for a moment (ScanShareSeconds).
+        private static readonly Dictionary<Vector4, CachedScan> s_shared = new Dictionary<Vector4, CachedScan>();
+        public static int SharedHits, SharedMisses;
+
+        /// <summary>
+        /// 0.65.0: like Around, but the same spot and size scanned in the last moment (1 to 4 s by PerformanceMode) is reused.
+        /// Fine for finding work; not for checking a spot that was just changed (planting room). Callers skip destroyed entries.
+        /// </summary>
+        public static List<Collider> Shared(Vector3 center, float radius)
+        {
+            var key = new Vector4(Mathf.Round(center.x), Mathf.Round(center.y * 0.5f), Mathf.Round(center.z), Mathf.Round(radius * 2f));
+            if (s_shared.TryGetValue(key, out CachedScan c) && Time.time < c.Until) { SharedHits++; return c.Hits; }
+            SharedMisses++;
+            if (s_shared.Count > 128) s_shared.Clear();
+            List<Collider> hits = Around(center, radius);
+            s_shared[key] = new CachedScan { Until = Time.time + Perf.ScanShareSeconds, Hits = hits };
             return hits;
         }
 
@@ -274,7 +293,7 @@ namespace Villagers
             hitCollider = null;
             float bestDist = float.MaxValue;
             var verdict = new Dictionary<int, bool>();
-            foreach (Collider col in cached ? AroundCached(center, radius) : Around(center, radius))
+            foreach (Collider col in cached ? AroundCached(center, radius) : Shared(center, radius)) // 0.65.0: shared for a moment
             {
                 if (col == null) continue; // destroyed since a cached scan
                 T comp = col.GetComponentInParent<T>();

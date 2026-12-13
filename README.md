@@ -3,7 +3,7 @@
 Hire wandering Vikings, take them adventuring with you, or settle them down to chop, mine, farm, cook, smith and
 trade in a village of your own.
 
-Version **0.64.0**, a test build. It works in single player and multiplayer, but much of it hasn't been played much
+Version **0.65.0**, a test build. It works in single player and multiplayer, but much of it hasn't been played much
 yet, so expect rough edges and please report them (see [Reporting problems](#reporting-problems)).
 
 ---
@@ -364,11 +364,20 @@ as its own but with doors left out (villagers open them as they go) and steps up
 own map stops at 0.3 m). That gets them through closed doors and up most stairs. Turn it off to use the game's map;
 restart the game after changing either setting.
 
-**PerformanceMode** is set on each PC, for the villagers that PC runs. **Balanced** is how villagers have always
-behaved. **High** is for strong PCs:
+**PerformanceMode** is set on each PC, for the villagers that PC runs. On **Balanced** (the default):
+- followers decide twice a second and workers about one and a half times a second; villagers more than 60 m from
+  everyone decide once a second;
+- paths are planned again soon when where they're going moves on (you, an enemy) or they've been pushed off the way;
+- a place they've twice failed to find a way to is left alone for a minute, or until something is built or taken
+  down;
+- path searches and settlement-map building get a share of each frame's time (`PathMsPerFrame` 1 ms,
+  `MapMsPerFrame` 1.5 ms) instead of a fixed count, so a fast PC does more each frame and a slow one less;
+- villagers don't run into sharp corners, and nearby villagers share their looks around for work.
+
+**High** is for strong PCs:
 - followers decide four times a second, and fights are decided two to three times as often;
 - villagers far from you still fight with their own combat (roles, blocking, retreating) when an enemy is near;
-- paths to something that moves (you, an enemy) are planned every second;
+- twice the time per frame for paths and maps;
 - workers go straight on to the next crop, spot or item instead of pausing, and wait less after finding nothing.
 
 **Low** does about half as much as Balanced, for weak PCs and busy servers. To see what it costs, type

@@ -49,7 +49,7 @@ namespace Villagers
             int total = 0, picked = 0, excluded = 0, ignored = 0;
             var names = new System.Collections.Generic.HashSet<string>();
             var seen = new System.Collections.Generic.HashSet<int>();
-            foreach (Collider col in Scan.Around(V.Center, V.Radius))
+            foreach (Collider col in Scan.Shared(V.Center, V.Radius)) // 0.65.0
             {
                 Pickable p = col.GetComponentInParent<Pickable>();
                 if (p == null || !seen.Add(p.GetInstanceID())) continue;

@@ -163,7 +163,7 @@ namespace Villagers
 
             var smelters = new List<Smelter>();
             var fires = new List<Fireplace>();
-            foreach (Collider col in Scan.Around(V.Center, V.Radius))
+            foreach (Collider col in Scan.Shared(V.Center, V.Radius)) // 0.65.0
             {
                 Smelter s = col.GetComponentInParent<Smelter>();
                 if (s && !smelters.Contains(s) && s.m_nview && s.m_nview.IsValid()) smelters.Add(s);

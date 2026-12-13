@@ -79,7 +79,7 @@ namespace Villagers
         private List<Fermenter> Fermenters()
         {
             var list = new List<Fermenter>();
-            foreach (Collider col in Scan.Around(V.Center, V.Radius))
+            foreach (Collider col in Scan.Shared(V.Center, V.Radius)) // 0.65.0
             {
                 Fermenter f = col.GetComponentInParent<Fermenter>();
                 if (f && !list.Contains(f) && f.m_nview && f.m_nview.IsValid()) list.Add(f);

@@ -30,6 +30,8 @@ namespace Villagers
         private static readonly Dictionary<string, string> Dead = new Dictionary<string, string>
         {
             { "HireCoinCost", "cost per biome in villagers.hiring.yaml (0.24.0)" },
+            { "PathSearchesPerFrame", "PathMsPerFrame: a time per frame, not a count (0.65.0)" },
+            { "MapWorkPerFrame", "MapMsPerFrame: a time per frame, not a count (0.65.0)" },
             { "QuestAbandonKey", "the Abandon button in the quest board's window (0.60.5)" },
             { "FarmerSeedFetch", "FarmerSeedTake, 200 by default (0.62.2)" },
             { "FarmerGrid", "FarmerGridMax: the square grows with the farmer's level (0.62.2)" },

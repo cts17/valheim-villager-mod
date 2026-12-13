@@ -14,7 +14,7 @@ namespace Villagers
     /// on stairs or a ramp, no ledge, no wall; closed doors count as open), and the ladders and doors it found.
     /// When the game's walking map finds no way, or a way that ends on another floor, the mover asks this map instead.
     ///
-    /// Built only when a villager first asks, spread over frames (MapWorkPerFrame), and built again in the background when
+    /// Built only when a villager first asks, spread over frames (0.65.0: MapMsPerFrame of each frame), and built again in the background when
     /// pieces are added or removed (the old map is used until the new one is ready). Each game keeps its own; nothing is
     /// saved or sent. Our own code.
     /// </summary>
@@ -114,13 +114,23 @@ namespace Villagers
         internal static void TickAll()
         {
             if (s_building.Count == 0) return;
-            int budget = Mathf.Max(20, VillagerConfig.MapWorkPerFrame.Value);
-            for (int i = s_building.Count - 1; i >= 0 && budget > 0; i--)
+            // 0.65.0: by time, not by count: small batches until this frame's share (MapMsPerFrame) is used up.
+            double ms = Perf.MapMs;
+            long start = System.Diagnostics.Stopwatch.GetTimestamp();
+            double freq = System.Diagnostics.Stopwatch.Frequency;
+            for (int i = s_building.Count - 1; i >= 0; i--)
             {
                 SettlementMap m = s_building[i];
                 try
                 {
-                    if (m.m_build == null || !m.Work(ref budget)) s_building.RemoveAt(i);
+                    bool more = true;
+                    while ((System.Diagnostics.Stopwatch.GetTimestamp() - start) * 1000.0 / freq < ms)
+                    {
+                        int budget = 20;
+                        if (m.m_build == null || !m.Work(ref budget)) { more = false; break; }
+                    }
+                    if (!more) s_building.RemoveAt(i);
+                    if ((System.Diagnostics.Stopwatch.GetTimestamp() - start) * 1000.0 / freq >= ms) break;
                 }
                 catch (Exception e)
                 {

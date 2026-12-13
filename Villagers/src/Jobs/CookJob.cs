@@ -255,7 +255,7 @@ namespace Villagers
         private Task Plan()
         {
             var stations = new List<CookingStation>();
-            foreach (Collider col in Scan.Around(V.Center, V.Radius))
+            foreach (Collider col in Scan.Shared(V.Center, V.Radius)) // 0.65.0
             {
                 CookingStation s = col.GetComponentInParent<CookingStation>();
                 if (s && !stations.Contains(s) && s.m_nview && s.m_nview.IsValid()) stations.Add(s);

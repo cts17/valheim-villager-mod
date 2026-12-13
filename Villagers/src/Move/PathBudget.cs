@@ -6,7 +6,10 @@ namespace Villagers
     /// <summary>
     /// One gate for every path search the village makes (phase 2).
     ///
-    /// - Only a few new searches run per frame across all villagers run by this game (config PathSearchesPerFrame).
+    /// - New searches by all villagers run by this game share a time per frame (0.65.0: PathMsPerFrame; at least one runs).
+    /// - 0.65.0: a trip that failed twice, 5 s or more apart, is remembered as impossible for 60 s, or until something is
+    ///   built or taken down (BuildWatch). Once isn't enough: the game builds its walking map only where it's asked for,
+    ///   so a first search in a new place can fail just because the map there isn't built yet.
     /// - The same trip from about the same spot reuses an answer from the last few seconds.
     /// - A villager over the limit is told to wait a frame, never given a false "no path".
     ///
@@ -22,7 +25,13 @@ namespace Villagers
             public float Time;
             public bool Ok;
             public List<Vector3> Path;
+            public float FirstFail;   // 0.65.0: when this trip first failed (failed again later: remembered for long)
+            public bool Long;
+            public int Build;         // BuildWatch.Version when it last failed
         }
+        private const float FailSeconds = 60f, FailAgainAfter = 5f;
+        public static int Remembered; // impossible trips answered from memory, for villager_debug
+        private static long s_spent;  // stopwatch ticks spent on searches this frame
 
         private static readonly Dictionary<string, Entry> s_cache = new Dictionary<string, Entry>();
         private static int s_frame = -1;
@@ -48,16 +57,23 @@ namespace Villagers
             string key = Key(from, to, agent);
             float now = Time.time;
 
-            if (s_cache.TryGetValue(key, out Entry e) && now - e.Time < CacheSeconds)
+            bool had = s_cache.TryGetValue(key, out Entry e);
+            if (had && now - e.Time < CacheSeconds)
             {
                 Hits++;
                 if (!e.Ok) return Result.NoPath;
                 into.AddRange(e.Path);
                 return Result.Found;
             }
+            if (had && !e.Ok && e.Long && e.Build == BuildWatch.Version && now - e.Time < FailSeconds)
+            {
+                Hits++;
+                Remembered++;
+                return Result.NoPath;
+            }
 
-            if (Time.frameCount != s_frame) { s_frame = Time.frameCount; s_used = 0; }
-            if (s_used >= Perf.PathsPerFrame) // 0.63.0
+            if (Time.frameCount != s_frame) { s_frame = Time.frameCount; s_used = 0; s_spent = 0; }
+            if (s_used > 0 && s_spent * 1000.0 / System.Diagnostics.Stopwatch.Frequency >= Perf.PathMs) // 0.65.0: by time
             {
                 Waits++;
                 return Result.Wait;
@@ -66,11 +82,20 @@ namespace Villagers
             Searches++;
 
             var path = new List<Vector3>();
-            long t0 = PerfMeter.Begin();
+            long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
             bool ok = Pathfinding.instance != null && Pathfinding.instance.GetPath(from, to, path, agent, false, true, false);
-            PerfMeter.End(PerfMeter.Slot.Paths, t0);
+            long took = System.Diagnostics.Stopwatch.GetTimestamp() - t0;
+            s_spent += took;
+            if (PerfMeter.On) PerfMeter.End(PerfMeter.Slot.Paths, t0);
             ok = ok && path.Count > 0;
-            s_cache[key] = new Entry { Time = now, Ok = ok, Path = path };
+            var fresh = new Entry { Time = now, Ok = ok, Path = path, Build = BuildWatch.Version };
+            if (!ok)
+            {
+                bool before = had && !e.Ok && e.FirstFail > 0f && e.Build == BuildWatch.Version;
+                fresh.FirstFail = before ? e.FirstFail : now;
+                fresh.Long = before && now - e.FirstFail >= FailAgainAfter;
+            }
+            s_cache[key] = fresh;
             Sweep(now);
 
             if (!ok) return Result.NoPath;
@@ -96,7 +121,8 @@ namespace Villagers
             if (now < s_nextSweep) return;
             s_nextSweep = now + 10f;
             var old = new List<string>();
-            foreach (var kv in s_cache) if (now - kv.Value.Time > CacheSeconds) old.Add(kv.Key);
+            foreach (var kv in s_cache)
+                if (now - kv.Value.Time > (kv.Value.Ok ? CacheSeconds : FailSeconds)) old.Add(kv.Key); // 0.65.0: failures kept longer
             foreach (string k in old) s_cache.Remove(k);
         }
     }

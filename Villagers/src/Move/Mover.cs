@@ -28,7 +28,7 @@ namespace Villagers
         private readonly List<Vector3> m_path = new List<Vector3>();
         private int m_corner;
         private float m_nextPath;
-        private float m_pathAt; private Vector3 m_pathGoal; // 0.63.0: when and to where the path was planned
+        private float m_pathAt; private Vector3 m_pathGoal, m_pathFrom; // 0.63.0: when, from and to where the path was planned
         private bool m_pathFailed;
 
         private Vector3 m_lastPos;
@@ -151,6 +151,12 @@ namespace Villagers
             dir = Lava.Deflect(me, dir); // 0.53.0
             if (dir.sqrMagnitude < 0.0001f) return false;
             if (VillagerConfig.LedgeCheck.Value && !LedgeOk(me, next, dir)) return false; // 0.48.0
+            // 0.65.0: don't run into a sharp corner: within 3 m of a turn of more than 60 degrees, walk round it.
+            if (run && next != goal)
+            {
+                Vector3 vel = V.m_humanoid.GetVelocity(); vel.y = 0f;
+                if (Flat(next - me) < 3f && vel.sqrMagnitude > 1f && Vector3.Angle(vel, dir) > 60f) run = false;
+            }
             m_ai.MoveTowards(dir.normalized, run);
             return false;
         }
@@ -262,9 +268,10 @@ namespace Villagers
                 m_nextPath = 0f;
             }
 
-            // 0.63.0 (PerformanceMode High): a goal that moved on (you, an enemy) gets a new path every second.
-            if (Perf.RepathMoving < Perf.Repath && m_memRoute == null && m_path.Count > 0 && Time.time >= m_pathAt + Perf.RepathMoving
-                && Time.time < m_nextPath && Flat(goal - m_pathGoal) > 1.5f)
+            // 0.63.0, 0.65.0 (every PerformanceMode): a new path soon when the goal moved on over a metre (you, an enemy), or
+            // when the villager has drifted 6 m off the way (pushed, knocked back, detoured), at most every RepathMoving.
+            if (!m_mapRoute && m_memRoute == null && m_path.Count > 0 && Time.time < m_nextPath && Time.time >= m_pathAt + Perf.RepathMoving
+                && (Flat(goal - m_pathGoal) > 1f || OffPath(me) > 6f))
                 m_nextPath = 0f;
 
             if (m_path.Count == 0 || Time.time >= m_nextPath)
@@ -289,6 +296,7 @@ namespace Villagers
                         m_nextPath = Time.time + Perf.Repath;
                         m_pathAt = Time.time;
                         m_pathGoal = goal;
+                        m_pathFrom = me;
                         break;
                     case PathBudget.Result.NoPath:
                         m_pathFailed = true;
@@ -731,6 +739,17 @@ namespace Villagers
         }
 
         private static float Flat(Vector3 v) => new Vector2(v.x, v.z).magnitude;
+
+        /// <summary>0.65.0: how far (flat) the villager is from the stretch of the path it's walking.</summary>
+        private float OffPath(Vector3 me)
+        {
+            if (m_path.Count == 0) return 0f;
+            int c = Mathf.Clamp(m_corner, 0, m_path.Count - 1);
+            Vector3 b = m_path[c], a = c > 0 ? m_path[c - 1] : m_pathFrom;
+            Vector2 p = new Vector2(me.x, me.z), pa = new Vector2(a.x, a.z), pb = new Vector2(b.x, b.z), ab = pb - pa;
+            float t = ab.sqrMagnitude > 0.0001f ? Mathf.Clamp01(Vector2.Dot(p - pa, ab) / ab.sqrMagnitude) : 0f;
+            return (p - (pa + ab * t)).magnitude;
+        }
     }
 
     /// <summary>

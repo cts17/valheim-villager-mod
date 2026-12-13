@@ -19,19 +19,20 @@ namespace Villagers
         public static bool High => Now == Mode.High;
         public static bool Low => Now == Mode.Low;
 
-        /// <summary>Seconds between a villager's decisions with a player nearby (followers on High: four a second).</summary>
+        /// <summary>Seconds between a villager's decisions with a player nearby. 0.65.0: followers decide more often than the rest.</summary>
         public static float ThinkNear(Villager v)
         {
+            bool follow = v.CurrentMode == Villager.Mode.Follow;
             switch (Now)
             {
-                case Mode.High: return v.CurrentMode == Villager.Mode.Follow ? 0.25f : 0.5f;
-                case Mode.Low: return v.CurrentMode == Villager.Mode.Follow ? 0.5f : 1f;
-                default: return 0.5f;
+                case Mode.High: return follow ? 0.25f : 0.5f;
+                case Mode.Low: return follow ? 0.5f : 1f;
+                default: return follow ? 0.5f : 0.7f; // 0.65.0: workers 0.7 s (was 0.5)
             }
         }
 
-        /// <summary>Seconds between decisions with no player within 60 m.</summary>
-        public static float ThinkFar => High ? 1f : Low ? 3f : 2f;
+        /// <summary>Seconds between decisions with no player within 60 m. 0.65.0: Balanced 1 s (was 2).</summary>
+        public static float ThinkFar => High ? 0.5f : Low ? 2f : 1f;
 
         /// <summary>High: a villager far from players still fights with its own combat while an enemy is this close.</summary>
         public const float FarFightRange = 30f;
@@ -52,21 +53,23 @@ namespace Villagers
         /// <summary>Seconds between rebuilds of the shared list of enemies near villagers.</summary>
         public static float ThreatRefresh => High ? 0.25f : Low ? 1f : 0.5f;
 
-        public static int PathsPerFrame
-        {
-            get
-            {
-                int set = Mathf.Max(1, VillagerConfig.PathSearchesPerFrame.Value);
-                return High ? Mathf.Max(set, 4) : Low ? Mathf.Max(1, set / 2) : set;
-            }
-        }
-
-        /// <summary>Seconds before a path is planned again; on High, a goal that moves (you, an enemy) gets a new one every second.</summary>
+        /// <summary>Seconds before a path is planned again anyway.</summary>
         public static float Repath => Low ? 3f : 2f;
-        public static float RepathMoving => High ? 1f : Repath;
+        /// <summary>0.65.0: the soonest a path is planned again when its goal moved over a metre, or the villager drifted 6 m off it.</summary>
+        public static float RepathMoving => High ? 0.5f : Low ? 2f : 1f;
 
-        /// <summary>A wait after a search found nothing (or between looks), scaled: High waits less, Low more.</summary>
-        public static float Wait(float seconds) => High ? seconds * 0.6f : Low ? seconds * 1.5f : seconds;
+        /// <summary>0.65.0: milliseconds of each frame for path searches, and for building settlement maps.</summary>
+        public static double PathMs => Mathf.Max(0.1f, VillagerConfig.PathMsPerFrame.Value) * (High ? 2.0 : Low ? 0.5 : 1.0);
+        public static double MapMs => Mathf.Max(0.1f, VillagerConfig.MapMsPerFrame.Value) * (High ? 2.0 : Low ? 0.5 : 1.0);
+
+        /// <summary>0.65.0: how long one area scan is shared by every villager looking at the same spot.</summary>
+        public static float ScanShareSeconds => High ? 1f : Low ? 4f : 2f;
+
+        /// <summary>
+        /// A wait after a search found nothing (or between looks), scaled: High waits less, Low more.
+        /// 0.65.0: with 20% either way at random, so villagers that started together don't all search on the same frame.
+        /// </summary>
+        public static float Wait(float seconds) => (High ? seconds * 0.6f : Low ? seconds * 1.5f : seconds) * Random.Range(0.8f, 1.2f);
 
         /// <summary>High: after finishing a task, look for the next one at once instead of at the next timed look.</summary>
         public static bool NextTaskAtOnce => High;
