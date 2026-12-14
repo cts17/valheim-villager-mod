@@ -210,8 +210,7 @@ namespace Villagers
         {
             if (s_villager == null || !s_villager.IsValid)
             {
-                GameObject go = ZNetScene.instance != null ? ZNetScene.instance.FindInstance(pack.VillagerId) : null;
-                s_villager = go ? go.GetComponent<Villager>() : null;
+                s_villager = Net.Find<Villager>(pack.VillagerId);
             }
             Villager v = s_villager;
             Inventory inv = pack.Inventory;

@@ -315,13 +315,8 @@ namespace Villagers
             v.SetStatus(status);
         }
 
-        private static T Find<T>(Villager v) where T : Component
-        {
-            var id = new ZDOID(v.Zdo.GetLong(K_U, 0L), (uint)v.Zdo.GetLong(K_I, 0L));
-            if (id.IsNone() || ZNetScene.instance == null) return null;
-            GameObject go = ZNetScene.instance.FindInstance(id);
-            return go ? go.GetComponentInChildren<T>() : null;
-        }
+        private static T Find<T>(Villager v) where T : Component =>
+            Net.Find<T>(new ZDOID(v.Zdo.GetLong(K_U, 0L), (uint)v.Zdo.GetLong(K_I, 0L)));
 
         /// <summary>From the orders layer while the villager waits. True while a pointing order is being carried out.</summary>
         internal static bool Tick(Villager v, float dt)
@@ -492,8 +487,7 @@ namespace Villagers
         private static Component FindWorkTarget(Villager v)
         {
             var id = new ZDOID(v.Zdo.GetLong(K_U, 0L), (uint)v.Zdo.GetLong(K_I, 0L));
-            if (id.IsNone() || ZNetScene.instance == null) return null;
-            GameObject go = ZNetScene.instance.FindInstance(id);
+            GameObject go = Net.Find(id);
             if (!go) return null;
             Collider col = go.GetComponentInChildren<Collider>();
             return col != null ? Workable(col) : null;

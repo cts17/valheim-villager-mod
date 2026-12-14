@@ -337,8 +337,7 @@ namespace Villagers
     internal static class ItemAge
     {
         /// <summary>Boss keys in the order the game's ages open up.</summary>
-        public static readonly string[] Order =
-            { "", "defeated_eikthyr", "defeated_gdking", "defeated_bonemass", "defeated_dragon", "defeated_goblinking", "defeated_queen", "defeated_fader" };
+        public static readonly string[] Order = new[] { "" }.Concat(BiomeInfo.BossKeys).ToArray();
 
         /// <summary>The boss key an item's age opens with, or "" when it isn't listed (0.18.0: the ages list in villagers.traders.yaml).</summary>
         public static string KeyOf(string prefab)

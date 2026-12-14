@@ -22,7 +22,6 @@ namespace Villagers
         public static readonly Color Red = new Color(1f, 0.38f, 0.32f, 1f);
         public static readonly Color Green = new Color(0.55f, 0.86f, 0.45f, 1f);
         public static readonly Color Yellow = new Color(1f, 0.85f, 0.40f, 1f);
-        public static readonly Color Blue = new Color(0.45f, 0.70f, 1f, 1f);
 
         // The same colours for rich text.
         public const string HexOrange = "#ffa13c", HexDim = "#b8ab94", HexRed = "#ff6152", HexGreen = "#8cdb73", HexYellow = "#ffd966";
@@ -651,8 +650,6 @@ namespace Villagers
             try { GUIManager.BlockInput(s_blocks > 0); }
             catch (Exception e) { VLog.Once("ui-block", "Couldn't block game input for a screen: " + e.Message); }
         }
-
-        public static string Pct(float a, float b) => b > 0f ? $"{100f * a / b:0}%" : "-";
 
         public static string Col(string hex, string s) => $"<color={hex}>{s}</color>";
 

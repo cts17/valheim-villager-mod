@@ -43,11 +43,11 @@ namespace Villagers
         private static readonly float[] s_spread = { 12f, 24f, 40f }; // 0.95.0: how far the building may spread from the sign
         private static readonly string[] s_reachName = { "small", "medium", "large" };
 
-        private const string K_Role = "vlg_role";
-        private const string K_Name = "vlg_bname";
-        private const string K_Reach = "vlg_reach";
-        private const string K_Targets = "vlg_targets";
-        private const string K_Outline = "vlg_outline"; // 0.97.0: the building's kept outline (see EnsureBuilding)
+        private static readonly int K_Role = "vlg_role".GetStableHashCode();
+        private static readonly int K_Name = "vlg_bname".GetStableHashCode();
+        private static readonly int K_Reach = "vlg_reach".GetStableHashCode();
+        private static readonly int K_Targets = "vlg_targets".GetStableHashCode();
+        private static readonly int K_Outline = "vlg_outline".GetStableHashCode(); // 0.97.0: the building's kept outline (see EnsureBuilding)
 
         public static readonly List<RoleSign> All = new List<RoleSign>();
 
@@ -156,9 +156,6 @@ namespace Villagers
 
         public float SpreadLimit => s_spread[ReachIndex];
 
-        /// <summary>The pieces of this building (empty when the sign isn't on one).</summary>
-        public List<Piece> Members { get { EnsureBuilding(); return m_members; } }
-
         private static long CellKey(int x, int z) => ((long)x << 32) ^ (uint)z;
 
         private bool InFootprint(Vector3 p)
@@ -195,7 +192,6 @@ namespace Villagers
         public bool Drawn { get { EnsureBuilding(); return m_kind == 'd'; } }
         /// <summary>Changes whenever the kept outline does (for the Zones map).</summary>
         public int OutlineVersion { get { EnsureBuilding(); return (m_parsed ?? "").GetHashCode() ^ m_cells.Count; } }
-        public bool HasOutline { get { EnsureBuilding(); return m_cells.Count > 0; } }
 
         private void EnsureBuilding()
         {
@@ -747,7 +743,6 @@ namespace Villagers
 
         /// <summary>0.81.0: the reach by number (0 small, 1 medium, 2 large), for the settlement panel's Buildings tab.</summary>
         public int ReachLevel => ReachIndex;
-        public static string ReachLabel(int i) => $"{char.ToUpper(s_reachName[i][0])}{s_reachName[i].Substring(1)} ({s_reach[i]:0} m)";
 
         public void SetReach(Player p, int next)
         {
@@ -794,8 +789,8 @@ namespace Villagers
 
         internal ZDO Zdo => m_nview.GetZDO();
 
-        private void Write(string key, int value) { m_nview.ClaimOwnership(); Zdo.Set(key, value); }
-        private void Write(string key, string value) { m_nview.ClaimOwnership(); Zdo.Set(key, value); }
+        private void Write(int key, int value) { m_nview.ClaimOwnership(); Zdo.Set(key, value); }
+        private void Write(int key, string value) { m_nview.ClaimOwnership(); Zdo.Set(key, value); }
 
         private void WriteLabelIfMissing()
         {

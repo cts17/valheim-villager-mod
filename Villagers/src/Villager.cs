@@ -491,10 +491,8 @@ namespace Villagers
 
             if (m_packObj == null || !m_packObj.IsValid)
             {
-                m_packObj = null;
                 ZDOID id = ZdoLinks.Get(Zdo, K_Pack);
-                GameObject go = ZNetScene.instance.FindInstance(id);
-                if (go) m_packObj = go.GetComponent<VillagerPack>();
+                m_packObj = Net.Find<VillagerPack>(id);
                 if (m_packObj != null)
                 {
                     m_packMissing = 0;
@@ -560,8 +558,7 @@ namespace Villagers
             }
             if (m_packObj == null || !m_packObj.IsValid)
             {
-                GameObject go = ZNetScene.instance.FindInstance(ZdoLinks.Get(Zdo, K_Pack));
-                m_packObj = go ? go.GetComponent<VillagerPack>() : null;
+                m_packObj = Net.Find<VillagerPack>(ZdoLinks.Get(Zdo, K_Pack));
             }
             if (m_packObj == null)
             {
@@ -579,8 +576,7 @@ namespace Villagers
                 if (!HasPackLink) return "built-in (not hired yet)";
                 if (m_packObj == null || !m_packObj.IsValid)
                 {
-                    GameObject go = ZNetScene.instance.FindInstance(ZdoLinks.Get(Zdo, K_Pack));
-                    m_packObj = go ? go.GetComponent<VillagerPack>() : null;
+                    m_packObj = Net.Find<VillagerPack>(ZdoLinks.Get(Zdo, K_Pack));
                 }
                 if (m_packObj == null) return "not loaded here";
                 return $"{(m_packObj.IsOpen ? "open" : "closed")}, run by {Net.RunnerLabel(m_packObj.Owner)}, {m_packObj.Inventory.NrOfItems()} stacks";
@@ -618,7 +614,7 @@ namespace Villagers
             Errands.Pick(this, b); // 0.24.0
         }
 
-        internal const string K_Biome = "vlg_biome"; // 0.23.0: tier of the biome a wanderer spawned in (0 Meadows .. 7 Deep North)
+        internal static readonly int K_Biome = "vlg_biome".GetStableHashCode(); // 0.23.0: tier of the biome a wanderer spawned in (0 Meadows .. 7 Deep North)
 
         /// <summary>0.23.0: the tier of the biome this villager came from (0, Meadows, if not known).</summary>
         internal int BiomeTier => IsValid ? Mathf.Clamp(Zdo.GetInt(K_Biome, 0), 0, HiringConfig.Ids.Length - 1) : 0;
@@ -996,8 +992,7 @@ namespace Villagers
         private void RPC_SetBed(long sender, long user, long id)
         {
             if (!m_nview.IsOwner()) return;
-            GameObject go = ZNetScene.instance != null ? ZNetScene.instance.FindInstance(new ZDOID(user, (uint)id)) : null;
-            Bed bed = go ? go.GetComponentInChildren<Bed>() : null;
+            Bed bed = Net.Find<Bed>(new ZDOID(user, (uint)id));
             if (bed == null || !Houses.IsBedFor(this, bed)) return;
             Houses.SetHome(this, bed, true);
         }

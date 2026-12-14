@@ -99,7 +99,7 @@ namespace Villagers
         {
             foreach (Fire f in Near(pos))
             {
-                if (Flat(pos - f.Pos) < f.Radius + Margin + extra && Mathf.Abs(pos.y - f.Pos.y) < 2.5f)
+                if (Geo.FlatLen(pos - f.Pos) < f.Radius + Margin + extra && Mathf.Abs(pos.y - f.Pos.y) < 2.5f)
                 {
                     fire = f;
                     return true;
@@ -143,7 +143,7 @@ namespace Villagers
                 to.y = 0f;
                 float along = Vector3.Dot(to, d);
                 if (along < 0f || along > 2.5f + f.Radius) continue;
-                float side = Flat(to - d * along);
+                float side = Geo.FlatLen(to - d * along);
                 float keep = f.Radius + Margin;
                 if (side >= keep) continue;
                 // Pass on whichever side we're already leaning toward.
@@ -154,6 +154,5 @@ namespace Villagers
             return d;
         }
 
-        private static float Flat(Vector3 v) => new Vector2(v.x, v.z).magnitude;
     }
 }

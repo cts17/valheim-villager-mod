@@ -180,9 +180,6 @@ namespace Villagers
             return false;
         }
 
-        /// <summary>Puts new items (for example coins) into a chest. True only when all of them went in. Phase 5.</summary>
-        public static bool AddTo(Container c, string prefab, int amount) => amount > 0 && Put(c, prefab, amount) >= amount;
-
         /// <summary>0.60.1: puts up to amount new items into a chest, a stack at a time; returns how many went in.</summary>
         public static int Put(Container c, string prefab, int amount)
         {
@@ -252,12 +249,6 @@ namespace Villagers
         /// <summary>0.17.1: leaving a world (see WorldReset).</summary>
         internal static void ResetWorld() { s_cache.Clear(); s_shared.Clear(); s_lists.Clear(); s_boards.Clear(); }
         public static int CacheHits, CacheMisses;
-
-        /// <summary>
-        /// Phase 3: the same area scan reused for 10 s, for things that don't move (trees, rocks, stumps).
-        /// Villagers of one settlement share it. Entries can be destroyed meanwhile, so callers skip nulls.
-        /// </summary>
-        public static List<Collider> AroundCached(Vector3 center, float radius) => CachedEntry(center, radius).Hits;
 
         private static CachedScan CachedEntry(Vector3 center, float radius)
         {

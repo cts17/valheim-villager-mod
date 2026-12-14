@@ -29,7 +29,6 @@ namespace Villagers
             s_next = 0f;
         }
 
-        private static readonly Character[] s_none = new Character[0];
 
         public static int Count => s_all.Count;
 

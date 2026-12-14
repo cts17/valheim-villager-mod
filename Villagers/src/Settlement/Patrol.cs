@@ -282,7 +282,6 @@ namespace Villagers
             s_drawCheck = 0f;
         }
 
-
         public static void DrawTick()
         {
             if (s_noShader || Time.time < s_drawCheck) return;
@@ -349,11 +348,6 @@ namespace Villagers
             return p;
         }
 
-        public static void ClearDrawings()
-        {
-            foreach (Drawn d in s_drawn.Values) if (d.Line != null) UnityEngine.Object.Destroy(d.Line.gameObject);
-            s_drawn.Clear();
-        }
     }
 
     /// <summary>One guard walking its route (on the game that runs it).</summary>
@@ -424,7 +418,7 @@ namespace Villagers
             }
             m_autoLast = Time.time;
             Vector3 goal = m_auto[m_autoI];
-            if (Flat(V.transform.position - goal) > 1.6f)
+            if (Geo.FlatLen(V.transform.position - goal) > 1.6f)
             {
                 V.MoveTo(goal, 1.2f, dt);
                 V.SetStatus("on patrol round the settlement");
@@ -462,7 +456,7 @@ namespace Villagers
             float bd = float.MaxValue;
             for (int i = 0; i < m_auto.Count; i++)
             {
-                float d = Flat(m_auto[i] - pos);
+                float d = Geo.FlatLen(m_auto[i] - pos);
                 if (d < bd) { bd = d; best = i; }
             }
             return best;
@@ -494,7 +488,7 @@ namespace Villagers
 
             int stop = m_stops.IndexOf(m_i);
             Vector3 goal = m_curve[m_i];
-            if (Flat(V.transform.position - goal) > 1.4f)
+            if (Geo.FlatLen(V.transform.position - goal) > 1.4f)
             {
                 V.MoveTo(goal, stop >= 0 ? 1f : 1.3f, dt);
                 int next = NextStop();
@@ -583,13 +577,11 @@ namespace Villagers
             float bd = float.MaxValue;
             for (int i = 0; i < m_curve.Count; i++)
             {
-                float d = Flat(m_curve[i] - pos);
+                float d = Geo.FlatLen(m_curve[i] - pos);
                 if (d < bd) { bd = d; best = i; }
             }
             return best;
         }
-
-        private static float Flat(Vector3 v) { v.y = 0f; return v.magnitude; }
 
         /// <summary>Tops up a light below 30% fuel: from the pack, else the Storehouse, else any settlement chest.</summary>
         private void TopUp(int stop)

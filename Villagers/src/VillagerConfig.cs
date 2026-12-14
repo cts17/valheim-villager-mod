@@ -1058,15 +1058,5 @@ namespace Villagers
             return d;
         }
 
-        public static IEnumerable<KeyValuePair<string, int>> ParseAmounts(string s)
-        {
-            foreach (string part in Split(s))
-            {
-                string[] kv = part.Split(':');
-                int amount = 1;
-                if (kv.Length > 1) int.TryParse(kv[1].Trim(), out amount);
-                yield return new KeyValuePair<string, int>(kv[0].Trim(), Mathf.Max(1, amount));
-            }
-        }
     }
 }

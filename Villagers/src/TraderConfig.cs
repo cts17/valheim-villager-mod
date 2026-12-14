@@ -587,8 +587,8 @@ ages:                     # the boss each item's age opens with. A trader never 
     internal static class TraderBiomes
     {
         public const string K_Biome = "vlg_tbiome";
-        public static readonly string[] Ids = { "meadows", "blackforest", "swamp", "mountain", "plains", "mistlands", "ashlands", "deepnorth", "ocean", "mixed" };
-        public static readonly string[] Names = { "Meadows", "Black Forest", "Swamp", "Mountain", "Plains", "Mistlands", "Ashlands", "Deep North", "Ocean", "Mixed" };
+        public static readonly string[] Ids = BiomeInfo.Ids.Concat(new[] { "ocean", "mixed" }).ToArray();
+        public static readonly string[] Names = BiomeInfo.Names.Concat(new[] { "Ocean", "Mixed" }).ToArray();
 
         public static int Choice(Villager v) => v != null && v.IsValid ? Mathf.Clamp(v.Zdo.GetInt(K_Biome, 0), 0, Ids.Length) : 0;
 
@@ -662,18 +662,8 @@ ages:                     # the boss each item's age opens with. A trader never 
         /// </summary>
         public static string DefaultFull(string id)
         {
-            switch (id)
-            {
-                case "meadows": return "defeated_eikthyr";
-                case "blackforest": return "defeated_gdking";
-                case "swamp": return "defeated_bonemass";
-                case "mountain": return "defeated_dragon";
-                case "plains": return "defeated_goblinking";
-                case "mistlands": return "defeated_queen";
-                case "ashlands": return "defeated_fader";
-                case "ocean": return "defeated_gdking";
-                default: return Never; // Deep North, and biomes the game doesn't have
-            }
+            string key = BiomeInfo.BossKeyOf(id == "ocean" ? "blackforest" : id);
+            return key.Length > 0 ? key : Never; // Deep North, and biomes the game doesn't have
         }
 
         public static string FullOf(BiomeStock b) => b.Full ?? DefaultFull(b.Id);
@@ -730,17 +720,7 @@ ages:                     # the boss each item's age opens with. A trader never 
 
         public static string BossName(string key)
         {
-            switch (key)
-            {
-                case "defeated_eikthyr": return "Eikthyr";
-                case "defeated_gdking": return "The Elder";
-                case "defeated_bonemass": return "Bonemass";
-                case "defeated_dragon": return "Moder";
-                case "defeated_goblinking": return "Yagluth";
-                case "defeated_queen": return "the Queen";
-                case "defeated_fader": return "Fader";
-                default: return key;
-            }
+            return key == "defeated_queen" ? "the Queen" : BiomeInfo.BossName(key);
         }
     }
 }

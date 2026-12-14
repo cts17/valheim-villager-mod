@@ -59,7 +59,6 @@ namespace Villagers
             s_books.Clear();
         }
 
-
         /// <summary>For villager_debug: trips that used a remembered route, routes saved, routes dropped.</summary>
         public static int Hits, Saved, Dropped;
         /// <summary>0.16.0: trips that used a road between settlements, detours round trouble spots.</summary>
@@ -108,7 +107,7 @@ namespace Villagers
             if (!On) return null;
             SettlementBanner b = SettlementBanner.FindCovering(from);
             if (b == null) return null;
-            if (Flat(goal - b.transform.position) > SettlementBanner.Radius) return TryRoad(b, from, goal, into);
+            if (Geo.FlatLen(goal - b.transform.position) > SettlementBanner.Radius) return TryRoad(b, from, goal, into);
             Book book = BookOf(b);
             if (book == null || book.Routes.Count == 0) return null;
 
@@ -121,7 +120,7 @@ namespace Villagers
                 for (int dir = 0; dir < 2; dir++)
                 {
                     Vector3 end = dir == 0 ? r.To : r.From;
-                    if (Flat(end - goal) > 3f) continue;
+                    if (Geo.FlatLen(end - goal) > 3f) continue;
                     List<Vector3> pts = dir == 0 ? r.Pts : Reversed(r.Pts);
                     // Join where we stand: the nearest corner within 4 m, in the first three quarters of the route.
                     int join = -1;
@@ -129,7 +128,7 @@ namespace Villagers
                     int last = Mathf.Max(1, (pts.Count * 3) / 4);
                     for (int i = 0; i < last; i++)
                     {
-                        float d = Flat(pts[i] - from);
+                        float d = Geo.FlatLen(pts[i] - from);
                         if (d < jd) { jd = d; join = i; }
                     }
                     if (join < 0) continue;
@@ -155,7 +154,7 @@ namespace Villagers
             }
 
             into.AddRange(bestPts);
-            if (Flat(into[into.Count - 1] - goal) > 0.5f) into.Add(goal);
+            if (Geo.FlatLen(into[into.Count - 1] - goal) > 0.5f) into.Add(goal);
             best.Uses++;
             best.LastUsed = Time.time;
             Hits++;
@@ -188,17 +187,17 @@ namespace Villagers
                     {
                         List<Vector3> pts = dir == 0 ? r.Pts : Reversed(r.Pts);
                         Vector3 end = pts[pts.Count - 1];
-                        if (Flat(end - there) > SettlementBanner.Radius) continue; // must end in the goal's settlement
+                        if (Geo.FlatLen(end - there) > SettlementBanner.Radius) continue; // must end in the goal's settlement
                         int join = -1;
                         float jd = RoadJoin;
                         int last = Mathf.Max(1, (pts.Count * 3) / 4);
                         for (int i = 0; i < last; i++)
                         {
-                            float d = Flat(pts[i] - from);
+                            float d = Geo.FlatLen(pts[i] - from);
                             if (d < jd) { jd = d; join = i; }
                         }
                         if (join < 0) continue;
-                        float len = jd + Length(pts, join) + Flat(end - goal);
+                        float len = jd + Length(pts, join) + Geo.FlatLen(end - goal);
                         if (len >= bestLen) continue;
                         if (!ClearPast(from, pts[join])) continue;
                         best = r;
@@ -221,7 +220,7 @@ namespace Villagers
             }
 
             into.AddRange(bestPts);
-            if (Flat(into[into.Count - 1] - goal) <= 3f) into.Add(goal);
+            if (Geo.FlatLen(into[into.Count - 1] - goal) <= 3f) into.Add(goal);
             best.Uses++;
             best.LastUsed = Time.time;
             Hits++;
@@ -246,7 +245,7 @@ namespace Villagers
             SettlementBanner b = SettlementBanner.FindCovering(from);
             if (b == null) return;
             // 0.16.0: a trip that ends in another settlement is kept as a road.
-            bool road = Flat(goal - b.transform.position) > SettlementBanner.Radius;
+            bool road = Geo.FlatLen(goal - b.transform.position) > SettlementBanner.Radius;
             if (road)
             {
                 if (!VillagerConfig.Roads.Value) return;
@@ -263,7 +262,7 @@ namespace Villagers
             foreach (Route r in book.Routes)
             {
                 if (r.Road != road) continue;
-                bool same = (Flat(r.From - from) < 3f && Flat(r.To - goal) < 3f) || (Flat(r.From - goal) < 3f && Flat(r.To - from) < 3f);
+                bool same = (Geo.FlatLen(r.From - from) < 3f && Geo.FlatLen(r.To - goal) < 3f) || (Geo.FlatLen(r.From - goal) < 3f && Geo.FlatLen(r.To - from) < 3f);
                 if (!same) continue;
                 if (Length(pts, 0) < Length(r.Pts, 0) - 2f)
                 {
@@ -417,7 +416,7 @@ namespace Villagers
                 r.From = r.Pts[0];
                 r.To = r.Pts[r.Pts.Count - 1];
                 Vector3 home = b.transform.position;
-                r.Road = Flat(r.From - home) > SettlementBanner.Radius || Flat(r.To - home) > SettlementBanner.Radius;
+                r.Road = Geo.FlatLen(r.From - home) > SettlementBanner.Radius || Geo.FlatLen(r.To - home) > SettlementBanner.Radius;
                 book.Routes.Add(r);
             }
         }
@@ -444,7 +443,7 @@ namespace Villagers
                 Vector3 next = path[i];
                 foreach (Vector3 c in spots)
                 {
-                    if (Flat(c - me) < Cell || Flat(c - goal) < Cell) continue; // starting or ending in it: nothing to steer round
+                    if (Geo.FlatLen(c - me) < Cell || Geo.FlatLen(c - goal) < Cell) continue; // starting or ending in it: nothing to steer round
                     if (FlatDistToSegment(c, prev, next) > 2.5f) continue;
                     if (!Detour(prev, next, c, out Vector3 around)) continue;
                     path.Insert(i, around);
@@ -524,7 +523,7 @@ namespace Villagers
             return q;
         }
 
-        private static float FlatDistToSegment(Vector3 p, Vector3 a, Vector3 b) => Flat(p - ClosestOnSegment(p, a, b));
+        private static float FlatDistToSegment(Vector3 p, Vector3 a, Vector3 b) => Geo.FlatLen(p - ClosestOnSegment(p, a, b));
 
         // ---------- geometry ----------
 
@@ -540,7 +539,7 @@ namespace Villagers
                 int far = Mathf.Min(trail.Count - 1, i + 12);
                 int pick = i + 1;
                 for (j = far; j > i + 1; j--)
-                    if (Flat(trail[j] - trail[i]) < 30f && ClearPast(trail[i], trail[j])) { pick = j; break; }
+                    if (Geo.FlatLen(trail[j] - trail[i]) < 30f && ClearPast(trail[i], trail[j])) { pick = j; break; }
                 pts.Add(trail[pick]);
                 i = pick;
             }
@@ -576,10 +575,9 @@ namespace Villagers
         private static float Length(List<Vector3> pts, int start)
         {
             float len = 0f;
-            for (int i = start; i + 1 < pts.Count; i++) len += Flat(pts[i + 1] - pts[i]);
+            for (int i = start; i + 1 < pts.Count; i++) len += Geo.FlatLen(pts[i + 1] - pts[i]);
             return len;
         }
 
-        private static float Flat(Vector3 v) => new Vector2(v.x, v.z).magnitude;
     }
 }

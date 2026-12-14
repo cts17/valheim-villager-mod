@@ -15,11 +15,11 @@ namespace Villagers
     /// </summary>
     internal static class TombReclaim
     {
-        internal const string K_Uid = "vlg_uid";           // on villagers and their packs
-        internal const string K_TombUid = "vlg_tombuid";   // on a villager's tombstone
-        private const string K_Pending = "vlg_tomb";       // on the villager: 1 = a tombstone to get back
-        private const string K_Pos = "vlg_tombpos";
-        private const string K_Retry = "vlg_tombretry";    // game time (s) before trying again after giving up
+        internal static readonly int K_Uid = "vlg_uid".GetStableHashCode();           // on villagers and their packs
+        internal static readonly int K_TombUid = "vlg_tombuid".GetStableHashCode();   // on a villager's tombstone
+        private static readonly int K_Pending = "vlg_tomb".GetStableHashCode();       // on the villager: 1 = a tombstone to get back
+        private static readonly int K_Pos = "vlg_tombpos".GetStableHashCode();
+        private static readonly int K_Retry = "vlg_tombretry".GetStableHashCode();    // game time (s) before trying again after giving up
 
         internal const float GiveUpSeconds = 120f;
 
@@ -52,8 +52,6 @@ namespace Villagers
 
         internal static void Clear(Villager v) => v.Zdo.Set(K_Pending, 0);
 
-        private static float Flat(Vector3 a, Vector3 b) { a.y = 0f; b.y = 0f; return Vector3.Distance(a, b); }
-
         private static double Now => ZNet.instance != null ? ZNet.instance.GetTimeSeconds() : 0.0;
 
         /// <summary>Close enough to go now (and not resting after giving up).</summary>
@@ -65,10 +63,10 @@ namespace Villagers
             if (v.CurrentMode == Villager.Mode.Follow)
             {
                 Player owner = v.FindOwnerPlayer();
-                return Flat(owner ? owner.transform.position : v.transform.position, pos) <= VillagerConfig.ReclaimFollowRange.Value;
+                return Geo.FlatDist(owner ? owner.transform.position : v.transform.position, pos) <= VillagerConfig.ReclaimFollowRange.Value;
             }
             if (v.CurrentMode == Villager.Mode.Work)
-                return v.HasHome && Flat(v.HomePos, pos) <= VillagerConfig.ReclaimHomeRange.Value;
+                return v.HasHome && Geo.FlatDist(v.HomePos, pos) <= VillagerConfig.ReclaimHomeRange.Value;
             return false;
         }
 
@@ -76,7 +74,7 @@ namespace Villagers
         public static string HoverLine(Villager v)
         {
             if (!VillagerConfig.ReclaimTombstone.Value || !Pending(v)) return "";
-            float d = Flat(v.transform.position, Pos(v));
+            float d = Geo.FlatDist(v.transform.position, Pos(v));
             if (InReach(v)) return $"\n<color=#bbbbbb>Getting their things back from their tombstone ({d:0} m)</color>";
             if (Now < v.Zdo.GetLong(K_Retry, 0L)) return $"\n<color=#ffcc66>Couldn't reach their tombstone ({d:0} m away); they'll try again later</color>";
             string how = v.CurrentMode == Villager.Mode.Work

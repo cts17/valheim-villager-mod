@@ -26,9 +26,7 @@ namespace Villagers
         {
             if (!sign.IsValid || ZNetScene.instance == null) return null;
             ZDOID id = ZdoLinks.Get(sign.Zdo, K_Chest);
-            if (id.IsNone()) return null;
-            GameObject go = ZNetScene.instance.FindInstance(id);
-            Container c = go ? go.GetComponentInChildren<Container>() : null;
+            Container c = Net.Find<Container>(id);
             return c != null && ChestUtil.IsUsableChest(c) && RoleSign.Owning(c.transform.position) == sign ? c : null;
         }
 

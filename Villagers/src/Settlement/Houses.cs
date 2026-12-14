@@ -29,19 +29,12 @@ namespace Villagers
             return nv != null && nv.GetZDO() != null ? nv.GetZDO().m_uid : ZDOID.None;
         }
 
-        private static T Find<T>(ZDOID id) where T : Component
-        {
-            if (id.IsNone() || ZNetScene.instance == null) return null;
-            GameObject go = ZNetScene.instance.FindInstance(id);
-            return go ? go.GetComponentInChildren<T>() : null;
-        }
-
         public static ZDOID BedId(Villager v) => v.IsValid ? ZdoLinks.Get(v.Zdo, K_Bed) : ZDOID.None;
         public static ZDOID ChestId(Villager v) => v.IsValid ? ZdoLinks.Get(v.Zdo, K_Chest) : ZDOID.None;
-        public static Bed BedOf(Villager v) => Find<Bed>(BedId(v));
+        public static Bed BedOf(Villager v) => Net.Find<Bed>(BedId(v));
         public static Container ChestOf(Villager v)
         {
-            Container c = Find<Container>(ChestId(v));
+            Container c = Net.Find<Container>(ChestId(v));
             return c != null && ChestUtil.IsUsableChest(c) ? c : null;
         }
 
@@ -391,10 +384,7 @@ namespace Villagers
         public static Chair SeatOf(Villager v)
         {
             if (!v.IsValid) return null;
-            ZDOID id = ZdoLinks.Get(v.Zdo, Villager.K_Seat);
-            if (id.IsNone() || ZNetScene.instance == null) return null;
-            GameObject go = ZNetScene.instance.FindInstance(id);
-            return go ? go.GetComponentInChildren<Chair>() : null;
+            return Net.Find<Chair>(ZdoLinks.Get(v.Zdo, Villager.K_Seat));
         }
 
         public static bool InMarket(Component c)

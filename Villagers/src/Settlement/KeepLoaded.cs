@@ -50,8 +50,6 @@ namespace Villagers
 
         /// <summary>0.75.0: FGN's keep-alive loads the kept areas, so our own loading stands down (see Fgn).</summary>
         private static bool s_viaFgn;
-        public static bool ViaFgn => s_viaFgn;
-
         private static bool Active => !s_viaFgn && s_zoneList.Count > 0 && ZNet.instance != null && ZoneSystem.instance != null && ZDOMan.instance != null;
 
         internal static void ResetWorld()

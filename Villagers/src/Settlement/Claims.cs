@@ -88,7 +88,7 @@ namespace Villagers
             double left = z.GetFloat(K_Until, 0f) - Now;
             if (left <= 0) return "none";
             ZDOID id = ZdoLinks.Get(z, K_Target);
-            GameObject go = ZNetScene.instance ? ZNetScene.instance.FindInstance(id) : null;
+            GameObject go = Net.Find(id);
             return $"{(go ? Utils.GetPrefabName(go) : id.ToString())} for {left:0} s more";
         }
     }

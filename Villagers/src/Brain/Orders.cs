@@ -29,9 +29,7 @@ namespace Villagers
             if (v == null || !v.IsValid) return null;
             if (SecondsSince(v.Zdo.GetLong(K_AttackAt, 0L)) > AttackSeconds) return null;
             var id = new ZDOID(v.Zdo.GetLong(K_AttackUser, 0L), (uint)v.Zdo.GetLong(K_AttackId, 0L));
-            if (id.IsNone() || ZNetScene.instance == null) return null;
-            GameObject go = ZNetScene.instance.FindInstance(id);
-            Character c = go ? go.GetComponent<Character>() : null;
+            Character c = Net.Find<Character>(id);
             return c != null && !c.IsDead() ? c : null;
         }
 

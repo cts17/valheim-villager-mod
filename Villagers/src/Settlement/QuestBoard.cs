@@ -54,15 +54,6 @@ namespace Villagers
             public bool Live => !string.IsNullOrEmpty(Target) && Amount > 0;
         }
 
-        private static readonly string[] BiomeNames =
-            { "Meadows", "Black Forest", "Swamp", "Mountain", "Plains", "Mistlands", "Ashlands", "Deep North" };
-
-        // Each biome's boss, by tier: the game's defeat key and the boss's trophy.
-        private static readonly string[] BossKeys =
-            { "defeated_eikthyr", "defeated_gdking", "defeated_bonemass", "defeated_dragon", "defeated_goblinking", "defeated_queen", "defeated_fader" };
-        private static readonly string[] BossTrophies =
-            { "TrophyEikthyr", "TrophyTheElder", "TrophyBonemass", "TrophyDragonQueen", "TrophyGoblinKing", "TrophySeekerQueen", "TrophyFader" };
-
         /// <summary>Creatures a board posts by biome tier (0 Meadows .. 7 Deep North), "prefix:kills".</summary>
         private static readonly string[] DefaultHunts =
         {
@@ -221,12 +212,12 @@ namespace Villagers
         private static int LastBoss(Player p)
         {
             int best = -1;
-            for (int i = 0; i < BossKeys.Length; i++)
+            for (int i = 0; i < BiomeInfo.BossKeys.Length; i++)
             {
-                bool beaten = p.HaveUniqueKey(BossKeys[i]);
+                bool beaten = p.HaveUniqueKey(BiomeInfo.BossKeys[i]);
                 if (!beaten)
                 {
-                    ItemDrop.ItemData.SharedData t = Errands.ItemShared(BossTrophies[i]);
+                    ItemDrop.ItemData.SharedData t = Errands.ItemShared(BiomeInfo.BossTrophies[i]);
                     beaten = t != null && p.m_knownMaterial != null && p.m_knownMaterial.Contains(t.m_name);
                 }
                 if (beaten) best = i;
@@ -285,7 +276,7 @@ namespace Villagers
             q.Kind == Kind.Hunt ? $"Kill {q.Amount} {Errands.CreatureName(q.Target)}"
             : $"Bring {q.Amount} {Errands.ItemName(q.Target)}";
 
-        private static string Where(Quest q) => BiomeNames[Mathf.Clamp(q.Tier, 0, BiomeNames.Length - 1)];
+        private static string Where(Quest q) => BiomeInfo.Names[Mathf.Clamp(q.Tier, 0, BiomeInfo.Names.Length - 1)];
 
         private static string IdOf(Quest q) => (q.Kind == Kind.Hunt ? "h:" : "t:") + q.Target;
 
@@ -327,7 +318,7 @@ namespace Villagers
             return notes;
         }
 
-        internal static string Biomes(Player p) => string.Join(" and ", TiersFor(p).Select(t => BiomeNames[t]));
+        internal static string Biomes(Player p) => string.Join(" and ", TiersFor(p).Select(t => BiomeInfo.Names[t]));
         internal static int NewPerDay => PerDay;
 
         private bool Find(Player p, string id, out List<Quest> all, out int i, out string msg)

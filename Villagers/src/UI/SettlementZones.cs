@@ -80,10 +80,8 @@ namespace Villagers
             return s;
         }
 
-        private static float Flat(Vector3 v) => new Vector2(v.x, v.z).magnitude;
-
         private List<AreaMarker> ZoneMarkers() =>
-            AreaMarker.All.Where(m => m && m.IsValid && Flat(m.transform.position - Center) <= AreaMarker.RangeFor(m.m_kind, Radius) + m.Radius)
+            AreaMarker.All.Where(m => m && m.IsValid && Geo.FlatLen(m.transform.position - Center) <= AreaMarker.RangeFor(m.m_kind, Radius) + m.Radius)
                           .OrderBy(m => (int)m.m_kind).ThenBy(m => m.Id.ID).ToList();
 
         private AreaMarker ZoneSelected() => m_zoneSel.IsNone() ? null : AreaMarker.All.FirstOrDefault(m => m && m.IsValid && m.Id == m_zoneSel);
@@ -91,7 +89,7 @@ namespace Villagers
         private float ZoneView(List<AreaMarker> markers)
         {
             float r = Radius * 1.12f;
-            foreach (AreaMarker m in markers) r = Mathf.Max(r, Flat(m.transform.position - Center) + m.Radius + 3f);
+            foreach (AreaMarker m in markers) r = Mathf.Max(r, Geo.FlatLen(m.transform.position - Center) + m.Radius + 3f);
             return Mathf.Min(r, Radius * 4f);
         }
 
@@ -241,7 +239,7 @@ namespace Villagers
                     icon.color = sp != null ? Color.white : mc;
                 }
                 Player me = Player.m_localPlayer;
-                bool near = me != null && Flat(me.transform.position - Center) < view;
+                bool near = me != null && Geo.FlatLen(me.transform.position - Center) < view;
                 you.gameObject.SetActive(near);
                 if (near) you.rectTransform.anchoredPosition = ToMap(me.transform.position);
             });
@@ -299,7 +297,7 @@ namespace Villagers
             {
                 AreaMarker m = ZoneSelected();
                 if (m == null) { info.text = "That marker is gone."; return; }
-                float d = Flat(m.transform.position - Center);
+                float d = Geo.FlatLen(m.transform.position - Center);
                 if (m.m_fenced) // 0.61.0
                 {
                     FenceField f = m.m_field;
@@ -427,7 +425,7 @@ namespace Villagers
             Vector3 world = m_zoneCenter + new Vector3(fromCentre.x / m_zoneScale, 0f, fromCentre.y / m_zoneScale);
             Player p = Player.m_localPlayer;
             if (!PrivateArea.CheckAccess(world, 0f, true, false) || !ZoneAllowed(m)) { m_zoneMoving = false; Rebuild(); return; }
-            if (Flat(world - Center) > AreaMarker.RangeFor(m.m_kind, Radius))
+            if (Geo.FlatLen(world - Center) > AreaMarker.RangeFor(m.m_kind, Radius))
             {
                 p?.Message(MessageHud.MessageType.Center, $"Too far from the stone for a {KindName(m.m_kind).ToLower()} marker to count");
                 return;

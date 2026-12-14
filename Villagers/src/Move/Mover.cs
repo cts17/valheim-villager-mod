@@ -128,7 +128,7 @@ namespace Villagers
             // 0.91.0: steered ten times a second; the game keeps them walking the way they were sent in between. Arriving
             // is still noticed at once, so nobody overshoots.
             Vector3 me = V.transform.position;
-            bool there = Flat(m_wantPos - me) <= m_wantReach;
+            bool there = Geo.FlatLen(m_wantPos - me) <= m_wantReach;
             if (!there && Time.time < m_steerAt) return;
             m_steerAt = Time.time + Perf.SteerEvery;
             float step = m_steerDt;
@@ -147,7 +147,7 @@ namespace Villagers
 
             if (!m_hasGoal || (goal - m_goal).sqrMagnitude > 1f) NewGoal(goal, me);
 
-            float dist = Flat(goal - me);
+            float dist = Geo.FlatLen(goal - me);
             if (dist <= reach && SameFloor(me, goal)) // 0.45.0: not when it is one floor up or down
             {
                 FinishTrip(goal, me);
@@ -159,7 +159,7 @@ namespace Villagers
             m_doors.Tick(dt, me, NoNewDoors ? Vector3.zero : goal - me); // 0.36.0: a fight opens no doors
             CheckProgress(dt, me, dist);
             if (!m_hasGoal) return false; // teleported this frame
-            if (m_trail.Count < MaxTrail && Flat(me - m_trail[m_trail.Count - 1]) > 2.5f) m_trail.Add(me);
+            if (m_trail.Count < MaxTrail && Geo.FlatLen(me - m_trail[m_trail.Count - 1]) > 2.5f) m_trail.Add(me);
 
             bool run = dist > 12f && V.m_food.CanRun(dt); // phase 4: running uses stamina
             if (Time.time < m_detourUntil)
@@ -185,7 +185,7 @@ namespace Villagers
             if (run && next != goal)
             {
                 Vector3 vel = V.m_humanoid.GetVelocity(); vel.y = 0f;
-                if (Flat(next - me) < 3f && vel.sqrMagnitude > 1f && Vector3.Angle(vel, dir) > 60f) run = false;
+                if (Geo.FlatLen(next - me) < 3f && vel.sqrMagnitude > 1f && Vector3.Angle(vel, dir) > 60f) run = false;
             }
             m_ai.MoveTowards(dir.normalized, run);
             return false;
@@ -240,7 +240,7 @@ namespace Villagers
             m_corner = 0;
             m_nextPath = 0f;
             m_pathFailed = false;
-            m_bestDist = Flat(goal - me);
+            m_bestDist = Geo.FlatLen(goal - me);
             m_progressAt = Time.time;
             m_lastPos = me;
             m_stuckTimer = 0f;
@@ -273,7 +273,7 @@ namespace Villagers
             if (!m_searched || m_tripStuck > 1) return;
             if (m_trail.Count >= MaxTrail) return; // too long to have kept every step
             var trail = new List<Vector3>(m_trail);
-            if (Flat(trail[trail.Count - 1] - me) > 0.5f) trail.Add(me);
+            if (Geo.FlatLen(trail[trail.Count - 1] - me) > 0.5f) trail.Add(me);
             try { RouteMemory.Remember(m_tripStart, goal, trail); }
             catch (System.Exception e) { VLog.Once("routes-remember", "Couldn't remember a route: " + e.Message); }
         }
@@ -309,7 +309,7 @@ namespace Villagers
 
             // 0.16.0: a road ends somewhere in the goal's settlement. At its last corner, search the rest of the way.
             if (m_memRoute != null && m_memRoute.Road && !m_roadDone && m_path.Count > 0 && m_corner >= m_path.Count - 1
-                && Flat(m_path[m_path.Count - 1] - me) < 2f && Flat(m_path[m_path.Count - 1] - goal) > 0.5f)
+                && Geo.FlatLen(m_path[m_path.Count - 1] - me) < 2f && Geo.FlatLen(m_path[m_path.Count - 1] - goal) > 0.5f)
             {
                 m_roadDone = true;
                 m_path.Clear();
@@ -320,7 +320,7 @@ namespace Villagers
             // 0.63.0, 0.65.0 (every PerformanceMode): a new path soon when the goal moved on over a metre (you, an enemy), or
             // when the villager has drifted 6 m off the way (pushed, knocked back, detoured), at most every RepathMoving.
             if (!m_mapRoute && m_memRoute == null && m_path.Count > 0 && Time.time < m_nextPath && Time.time >= m_pathAt + Perf.RepathMoving
-                && (Flat(goal - m_pathGoal) > 1f || OffPath(me) > 6f))
+                && (Geo.FlatLen(goal - m_pathGoal) > 1f || OffPath(me) > 6f))
                 m_nextPath = 0f;
 
             bool pathsWay = false;
@@ -385,7 +385,7 @@ namespace Villagers
             if (m_path.Count == 0) return goal; // the map's way was dropped just now
             // 0.45.0: a corner counts as reached only on its own floor. One straight above or below (stairs that turn back on
             // themselves) counts after 3 s, so it never stands still under it.
-            while (m_corner < m_path.Count - 1 && Flat(m_path[m_corner] - me) < 0.8f)
+            while (m_corner < m_path.Count - 1 && Geo.FlatLen(m_path[m_corner] - me) < 0.8f)
             {
                 if (Mathf.Abs(m_path[m_corner].y - me.y) < 1.2f) { m_corner++; continue; }
                 if (m_cornerNearIdx != m_corner) { m_cornerNearIdx = m_corner; m_cornerNear = Time.time; }
@@ -393,9 +393,9 @@ namespace Villagers
                 m_corner++;
             }
             // Skip ahead when a later corner is in plain sight (smoother, fewer zigzags), but only on this floor.
-            if (m_corner < m_path.Count - 1 && Flat(m_path[m_corner + 1] - me) < 6f && Mathf.Abs(m_path[m_corner + 1].y - me.y) < 1.2f
+            if (m_corner < m_path.Count - 1 && Geo.FlatLen(m_path[m_corner + 1] - me) < 6f && Mathf.Abs(m_path[m_corner + 1].y - me.y) < 1.2f
                 && Clear(me, m_path[m_corner + 1])) m_corner++;
-            if (ShortRoute && m_corner >= m_path.Count - 1 && Flat(m_path[m_path.Count - 1] - me) < 1.5f)
+            if (ShortRoute && m_corner >= m_path.Count - 1 && Geo.FlatLen(m_path[m_path.Count - 1] - me) < 1.5f)
             {
                 // 0.45.0: at the end of a way that stops on another floor: walking on won't help.
                 if (m_shortAt < 0f) m_shortAt = Time.time;
@@ -420,8 +420,8 @@ namespace Villagers
         private bool PathsFirst(Vector3 me, Vector3 goal)
         {
             if (!VillagerConfig.PreferPaths.Value || !V.HasHome || Time.time < m_mapOffUntil || m_pathsFailed) return false;
-            if (Flat(goal - me) < 6f) return false; // a few steps: straight there
-            if (Flat(me - V.Center) > V.Radius + 2f || Flat(goal - V.Center) > V.Radius + 2f) return false;
+            if (Geo.FlatLen(goal - me) < 6f) return false; // a few steps: straight there
+            if (Geo.FlatLen(me - V.Center) > V.Radius + 2f || Geo.FlatLen(goal - V.Center) > V.Radius + 2f) return false;
             SettlementMap map = SettlementMap.For(V.Center, V.Radius);
             return map != null && map.Ready && map.HasPaths;
         }
@@ -429,7 +429,7 @@ namespace Villagers
         private bool TryMap(Vector3 me, Vector3 goal, bool forPaths = false)
         {
             if (Time.time < m_mapOffUntil || !V.HasHome) return false;
-            if (Flat(me - V.Center) > V.Radius + 2f || Flat(goal - V.Center) > V.Radius + 2f) return false;
+            if (Geo.FlatLen(me - V.Center) > V.Radius + 2f || Geo.FlatLen(goal - V.Center) > V.Radius + 2f) return false;
             SettlementMap map = SettlementMap.For(V.Center, V.Radius);
             if (map == null) return false;
             var route = new List<Vector3>();
@@ -443,7 +443,7 @@ namespace Villagers
             Vector3 end = route[route.Count - 1];
             m_path.Clear();
             m_path.AddRange(route);
-            if (Flat(end - goal) > 0.3f && SameFloor(end, goal)) { m_path.Add(goal); m_ladderAt.Add(null); }
+            if (Geo.FlatLen(end - goal) > 0.3f && SameFloor(end, goal)) { m_path.Add(goal); m_ladderAt.Add(null); }
             m_corner = 0;
             m_cornerNearIdx = -1;
             m_mapRoute = true;
@@ -489,7 +489,7 @@ namespace Villagers
                 return false;
             }
             Vector3 foot = m_path[c];
-            if (Flat(foot - me) > 1.2f || !SameFloor(me, foot)) return false;
+            if (Geo.FlatLen(foot - me) > 1.2f || !SameFloor(me, foot)) return false;
             Vector3 to = m_path[c + 1] + Vector3.up * 0.2f;
             bool up = to.y > me.y;
             V.TeleportTo(to);
@@ -497,7 +497,7 @@ namespace Villagers
             m_corner = c + 1;
             m_lastPos = to;
             m_progressAt = Time.time;
-            m_bestDist = Flat(m_goal - to);
+            m_bestDist = Geo.FlatLen(m_goal - to);
             State = up ? "climbing a ladder" : "climbing down a ladder";
             if (VLog.On) VLog.Job(V, "mover", $"{State} to {to:F1}", 5f);
             return true;
@@ -521,7 +521,7 @@ namespace Villagers
                 pts.Add(m_path[i]);
                 ladder.Add(i - 1 >= 0 && i - 1 < m_ladderAt.Count && !ReferenceEquals(m_ladderAt[i - 1], null));
             }
-            if (pts.Count == 0 || Flat(pts[pts.Count - 1] - m_goal) > 0.3f) { pts.Add(m_goal); ladder.Add(false); }
+            if (pts.Count == 0 || Geo.FlatLen(pts[pts.Count - 1] - m_goal) > 0.3f) { pts.Add(m_goal); ladder.Add(false); }
             return true;
         }
 
@@ -580,7 +580,7 @@ namespace Villagers
                 Vector3 c = DoorCenter(m_lineDoor);
                 if (!m_lineInDone)
                 {
-                    if (Flat(m_lineIn - me) < 0.35f) m_lineInDone = true;
+                    if (Geo.FlatLen(m_lineIn - me) < 0.35f) m_lineInDone = true;
                     else return m_lineIn;
                 }
                 // Through once it's past the door's plane by half a metre.
@@ -597,7 +597,7 @@ namespace Villagers
                 if (door == null) continue;
                 Vector3 n = DoorNormal(door), c = DoorCenter(door);
                 float sideMe = Vector3.Dot(me - c, n), sideNext = Vector3.Dot(next - c, n);
-                if (sideMe * sideNext >= 0f && Flat(next - c) > 1.5f) continue;   // not going through it
+                if (sideMe * sideNext >= 0f && Geo.FlatLen(next - c) > 1.5f) continue;   // not going through it
                 Vector3 across = Vector3.Cross(Vector3.up, n);
                 if (Mathf.Abs(Vector3.Dot(me - c, across)) < 0.3f && Mathf.Abs(Vector3.Angle(Flat3(dir), sideMe > 0f ? -n : n)) < 25f) return next; // already lined up
                 float s = sideMe >= 0f ? 1f : -1f;
@@ -635,7 +635,7 @@ namespace Villagers
         private void CheckShort(Vector3 goal)
         {
             Vector3 end = m_path[m_path.Count - 1];
-            bool shortNow = Flat(end - goal) > 1.5f || !SameFloor(end, goal);
+            bool shortNow = Geo.FlatLen(end - goal) > 1.5f || !SameFloor(end, goal);
             shortNow = shortNow && Mathf.Abs(goal.y - end.y) >= VillagerConfig.SameFloorHeight.Value; // flat misses are the stuck check's job
             if (shortNow && !ShortRoute)
             {
@@ -731,7 +731,7 @@ namespace Villagers
             if (m_stuckTimer >= 1f)
             {
                 m_stuckTimer = 0f;
-                float moved = Flat(me - m_lastPos);
+                float moved = Geo.FlatLen(me - m_lastPos);
                 m_lastPos = me;
                 if (moved < 0.3f && Time.time >= m_detourUntil) Unstick(me);
                 else if (moved >= 0.3f) m_stuckCount = 0;
@@ -827,8 +827,6 @@ namespace Villagers
             Teleports++;
             NewGoal(m_goal, to);
         }
-
-        private static float Flat(Vector3 v) => new Vector2(v.x, v.z).magnitude;
 
         /// <summary>0.65.0: how far (flat) the villager is from the stretch of the path it's walking.</summary>
         private float OffPath(Vector3 me)

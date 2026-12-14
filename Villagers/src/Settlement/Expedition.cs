@@ -80,8 +80,6 @@ namespace Villagers
         }
 
         private static List<Camp> s_camps = new List<Camp>();
-        public static IReadOnlyList<Camp> Camps => s_camps;
-
         /// <summary>
         /// The nearest open camp of this villager's owner with ore their pickaxe tier can break, or (0.86.0) by a crypt
         /// when enough guards in bronze or better can go along.
@@ -503,7 +501,7 @@ namespace Villagers
         public static GameObject VehicleOf(Villager v)
         {
             ZDOID id = ZdoLinks.Get(v.Zdo, K_VehicleLink);
-            return id.IsNone() || ZNetScene.instance == null ? null : ZNetScene.instance.FindInstance(id);
+            return Net.Find(id);
         }
 
         /// <summary>The trip is over: everything carried in. Says so and notes it in the saga.</summary>

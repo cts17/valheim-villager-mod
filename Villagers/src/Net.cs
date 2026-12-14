@@ -16,6 +16,16 @@ namespace Villagers
         private static bool? s_serverbound;
 
         public static bool IsServer => ZNet.instance != null && ZNet.instance.IsServer();
+
+        /// <summary>The object with this id, when it is loaded in this game; otherwise null.</summary>
+        public static GameObject Find(ZDOID id) => id.IsNone() || ZNetScene.instance == null ? null : ZNetScene.instance.FindInstance(id);
+
+        /// <summary>The component on (or under) the object with this id, when it is loaded in this game; otherwise null.</summary>
+        public static T Find<T>(ZDOID id) where T : Component
+        {
+            GameObject go = Find(id);
+            return go ? go.GetComponentInChildren<T>() : null;
+        }
         public static long MyUid => ZDOMan.GetSessionID();
 
         /// <summary>The server's id as this game sees it (its own id when this game is the server).</summary>
@@ -164,7 +174,7 @@ namespace Villagers
     {
         private class Keys { public int U, I, Prefab, Pos; }
         private static readonly Dictionary<string, Keys> s_keys = new Dictionary<string, Keys>();
-        private static readonly int K_Uid = TombReclaim.K_Uid.GetStableHashCode();
+        private static readonly int K_Uid = TombReclaim.K_Uid;
         private static readonly int PackHash = VillagerPack.PrefabName.GetStableHashCode();
         private static readonly int VillagerHash = VillagerPrefab.PrefabName.GetStableHashCode();
 

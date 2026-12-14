@@ -26,8 +26,6 @@ namespace Villagers
         private static readonly Dictionary<SettlementBanner, Raid> s_raids = new Dictionary<SettlementBanner, Raid>();
         private static float s_at;
 
-        private static readonly string[] BossKeys = { "defeated_eikthyr", "defeated_gdking", "defeated_bonemass", "defeated_dragon", "defeated_goblinking", "defeated_queen", "defeated_fader" };
-        private static readonly string[] BossNames = { "Eikthyr", "The Elder", "Bonemass", "Moder", "Yagluth", "The Queen", "Fader" };
 
         internal static void ResetWorld() { s_raids.Clear(); s_at = 0f; }
 
@@ -172,19 +170,19 @@ namespace Villagers
             ZDO z = b.NView.GetZDO();
             string had = z.GetString(K_Bosses, null);
             var now = new List<string>();
-            for (int i = 0; i < BossKeys.Length; i++) if (ZoneSystem.instance.GetGlobalKey(BossKeys[i])) now.Add(BossKeys[i]);
+            for (int i = 0; i < BiomeInfo.BossKeys.Length; i++) if (ZoneSystem.instance.GetGlobalKey(BiomeInfo.BossKeys[i])) now.Add(BiomeInfo.BossKeys[i]);
             string joined = string.Join(",", now);
             if (had == null) { z.Set(K_Bosses, joined); return; } // a new saga: what was slain before isn't news
             if (had == joined) return;
             var before = new HashSet<string>(had.Split(','));
-            for (int i = 0; i < BossKeys.Length; i++)
-                if (now.Contains(BossKeys[i]) && !before.Contains(BossKeys[i])) Append(b, $"Word came that {BossNames[i]} has been slain");
+            for (int i = 0; i < BiomeInfo.BossKeys.Length; i++)
+                if (now.Contains(BiomeInfo.BossKeys[i]) && !before.Contains(BiomeInfo.BossKeys[i])) Append(b, $"Word came that {BiomeInfo.BossNames[i]} has been slain");
             z.Set(K_Bosses, joined);
         }
 
         internal static string BossOf(string sagaText)
         {
-            foreach (string n in BossNames) if (sagaText.Contains(n + " has been slain")) return n;
+            foreach (string n in BiomeInfo.BossNames) if (sagaText.Contains(n + " has been slain")) return n;
             return null;
         }
     }

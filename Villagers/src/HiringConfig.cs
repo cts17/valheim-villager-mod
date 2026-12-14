@@ -36,8 +36,8 @@ namespace Villagers
         public const string AskRpc = "VLG_HiringAsk";
         public const string TextRpc = "VLG_HiringText";
 
-        public static readonly string[] Ids = { "meadows", "blackforest", "swamp", "mountain", "plains", "mistlands", "ashlands", "deepnorth" };
-        public static readonly string[] Names = { "Meadows", "Black Forest", "Swamp", "Mountain", "Plains", "Mistlands", "Ashlands", "Deep North" };
+        public static readonly string[] Ids = BiomeInfo.Ids;
+        public static readonly string[] Names = BiomeInfo.Names;
         public static readonly Heightmap.Biome[] GameBiomes =
         {
             Heightmap.Biome.Meadows, Heightmap.Biome.BlackForest, Heightmap.Biome.Swamp, Heightmap.Biome.Mountain,
