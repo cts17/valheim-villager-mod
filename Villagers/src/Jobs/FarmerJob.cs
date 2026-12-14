@@ -53,9 +53,12 @@ namespace Villagers
 
         protected override RoleSign.Role[] StoreIn => new[] { RoleSign.Role.Farm, RoleSign.Role.Storehouse };
 
-        private bool Ripe(Pickable p)
+        private bool Ripe(Pickable p) => p && !IsIgnored(p) && RipeShared(p);
+
+        /// <summary>0.90.0: the part of Ripe that's the same for every farmer (for the work board).</summary>
+        private static bool RipeShared(Pickable p)
         {
-            if (!p || !p.m_nview || !p.m_nview.IsValid() || p.m_picked || IsIgnored(p)) return false;
+            if (!p || !p.m_nview || !p.m_nview.IsValid() || p.m_picked) return false;
             PlantInfo info = PlantTable.ByGrown(Utils.GetPrefabName(p.gameObject));
             return info != null && !info.IsTree;
         }
@@ -67,7 +70,7 @@ namespace Villagers
                 m_harvest = null;
                 if (Time.time < m_scanAt || !TakeSearch()) return false;
                 m_scanAt = Time.time + Perf.Wait(3f); // 0.63.0
-                m_harvest = Scan.Nearest<Pickable>(V.Center, V.Radius, V.transform.position, p => Ripe(p) && Free(p), out _);
+                m_harvest = Scan.NearestOnBoard<Pickable>(V.Center, V.Radius, V.transform.position, "ripe", RipeShared, p => Free(p), out _, false, null, out _);
                 if (m_harvest == null) return false;
                 Claims.Claim(V, m_harvest);
                 Progress();

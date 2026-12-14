@@ -231,7 +231,7 @@ namespace Villagers
         private static readonly Dictionary<Vector3Int, CachedScan> s_cache = new Dictionary<Vector3Int, CachedScan>();
 
         /// <summary>0.17.1: leaving a world (see WorldReset).</summary>
-        internal static void ResetWorld() { s_cache.Clear(); s_shared.Clear(); s_lists.Clear(); }
+        internal static void ResetWorld() { s_cache.Clear(); s_shared.Clear(); s_lists.Clear(); s_boards.Clear(); }
         public static int CacheHits, CacheMisses;
 
         /// <summary>
@@ -346,6 +346,97 @@ namespace Villagers
         }
 
         /// <summary>Nearest component of type T (found on a collider or its parents) that passes the filter.</summary>
+        // ---------- 0.90.0: the work board ----------
+        // One settlement's list of work of one kind (the trees that may be felled, the rocks to mine, the ripe crops): the
+        // job's rules are checked once for the whole settlement and kept for ScanShareSeconds, or until the area is
+        // scanned again. Each worker then only skips what's claimed or what they gave up on, and takes the nearest.
+
+        private sealed class Board
+        {
+            public int Stamp;
+            public float Until;
+            public readonly List<Component> Comps = new List<Component>();
+            public readonly List<List<Collider>> Cols = new List<List<Collider>>();
+            public string Note = "";
+        }
+
+        private static readonly Dictionary<string, Board> s_boards = new Dictionary<string, Board>();
+        private static readonly Dictionary<int, int> s_boardIndex = new Dictionary<int, int>();
+        public static int BoardsBuilt, BoardsUsed;
+
+        /// <summary>
+        /// The nearest T on the board for this area and rule. 'rule' names the shared test (and anything it depends on,
+        /// such as a tool tier); 'shared' must give the same answer for every worker, 'mine' is this worker's own test.
+        /// 'note' is read after a rebuild (the job's "skipped for the stock limit" text) and handed to every worker as boardNote.
+        /// </summary>
+        public static T NearestOnBoard<T>(Vector3 center, float radius, Vector3 from, string rule, Func<T, bool> shared, Func<T, bool> mine,
+                                          out Collider hit, bool cached, Func<string> note, out string boardNote) where T : Component
+        {
+            long t0 = PerfMeter.Begin();
+            hit = null;
+            WorkList wl = ListOf<T>(center, radius, cached);
+            string key = typeof(T).Name + "|" + rule + "|" + (cached ? 1 : 0) + "|" + Mathf.RoundToInt(center.x) + "," + Mathf.RoundToInt(center.z) + "," + Mathf.RoundToInt(radius);
+            if (!s_boards.TryGetValue(key, out Board b))
+            {
+                if (s_boards.Count > 256) s_boards.Clear();
+                b = new Board();
+                s_boards[key] = b;
+                b.Stamp = -1;
+            }
+            if (b.Stamp != wl.Stamp || Time.time >= b.Until)
+            {
+                BoardsBuilt++;
+                b.Stamp = wl.Stamp;
+                b.Until = Time.time + Perf.ScanShareSeconds;
+                b.Comps.Clear();
+                b.Cols.Clear();
+                s_boardIndex.Clear();
+                for (int i = 0; i < wl.Cols.Count; i++)
+                {
+                    Collider col = wl.Cols[i];
+                    T comp = wl.PerCollider[i] as T;
+                    if (col == null || comp == null) continue;
+                    int id = comp.GetInstanceID();
+                    if (!s_boardIndex.TryGetValue(id, out int at))
+                    {
+                        at = shared(comp) ? b.Comps.Count : -1;
+                        s_boardIndex[id] = at;
+                        if (at >= 0) { b.Comps.Add(comp); b.Cols.Add(new List<Collider>(1)); }
+                    }
+                    if (at >= 0) b.Cols[at].Add(col);
+                }
+                b.Note = note != null ? note() ?? "" : "";
+            }
+            else BoardsUsed++;
+            boardNote = b.Note;
+
+            int best = -1;
+            float bestD = float.MaxValue;
+            for (int i = 0; i < b.Comps.Count; i++)
+            {
+                T comp = b.Comps[i] as T;
+                if (comp == null || !comp) continue; // gone since
+                float d = (comp.transform.position - from).sqrMagnitude;
+                if (d >= bestD || !mine(comp)) continue;
+                bestD = d;
+                best = i;
+            }
+            T found = null;
+            if (best >= 0)
+            {
+                found = (T)b.Comps[best];
+                float cd = float.MaxValue;
+                foreach (Collider col in b.Cols[best])
+                {
+                    if (col == null) continue;
+                    float d = Vector3.Distance(from, col.ClosestPointOnBounds(from));
+                    if (d < cd) { cd = d; hit = col; }
+                }
+            }
+            PerfMeter.End(PerfMeter.Slot.Scans, t0);
+            return found;
+        }
+
         public static T Nearest<T>(Vector3 center, float radius, Vector3 from, Func<T, bool> ok, out Collider hitCollider, bool cached = false) where T : Component
         {
             long t0 = PerfMeter.Begin(); // 0.63.0

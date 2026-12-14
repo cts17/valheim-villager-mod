@@ -116,6 +116,7 @@ namespace Villagers
     {
         public RoutineLayer(Villager v) : base(v) { }
         public override string Name => "routine";
+        public override bool Throttled => true; // 0.90.0
 
         private static readonly int K_Routine = "vlg_routine".GetStableHashCode();
         private enum Doing { None, Evening, Sleep, Shelter }

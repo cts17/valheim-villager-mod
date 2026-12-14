@@ -109,6 +109,7 @@ namespace Villagers
             }
 
             m_preyPos = m_prey.transform.position;
+            V.HurryUntil = Time.time + 1f; // 0.90.0: prey moves; the chase keeps the near rate
             bool bow = CombatRole.EquipRanged(V);
             if (!bow && !CombatRole.EquipMelee(V))
             {

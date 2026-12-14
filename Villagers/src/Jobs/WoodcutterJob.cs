@@ -84,12 +84,12 @@ namespace Villagers
             {
                 // Felled logs and stumps first: they're already down and in the way.
                 // Logs and stumps appear when a tree falls, so look for them fresh; standing trees come from the shared scan.
-                var log = Nearest<TreeLog>(l => l.m_nview && l.m_nview.IsValid(), false);
+                var log = NearestOnBoard<TreeLog>("log", l => l.m_nview && l.m_nview.IsValid(), false);
                 if (log != null) return log;
-                var stump = Nearest<Destructible>(d => d.m_nview && d.m_nview.IsValid() && d.m_destructibleType == DestructibleType.Tree, false);
+                var stump = NearestOnBoard<Destructible>("stump", d => d.m_nview && d.m_nview.IsValid() && d.m_destructibleType == DestructibleType.Tree, false);
                 if (stump != null) return stump;
                 m_limitSkipped = "";
-                return Nearest<TreeBase>(t => t.m_nview && t.m_nview.IsValid() && MayFell(t) && UnderLimit(t)); // 0.43.0: stock limit (logs and stumps are cleared anyway)
+                return NearestOnBoard<TreeBase>("tree", t => t.m_nview && t.m_nview.IsValid() && MayFell(t) && UnderLimit(t)); // 0.43.0: stock limit (logs and stumps are cleared anyway)
             });
         }
 

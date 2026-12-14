@@ -41,18 +41,18 @@ namespace Villagers
                 m_limitSkipped = "";
                 if (m_mines.Count > 0)
                 {
-                    var m5 = NearestInMarkers<MineRock5>(m_mines, r => r.m_nview && r.m_nview.IsValid() && NameMatches(r) && UnderLimit(r));
+                    var m5 = NearestOnBoardInMarkers<MineRock5>(m_mines, "mine", r => r.m_nview && r.m_nview.IsValid() && NameMatches(r) && UnderLimit(r));
                     if (m5 != null) return m5;
-                    var m1 = NearestInMarkers<MineRock>(m_mines, x => x.m_nview && x.m_nview.IsValid() && NameMatches(x) && UnderLimit(x));
+                    var m1 = NearestOnBoardInMarkers<MineRock>(m_mines, "mine", x => x.m_nview && x.m_nview.IsValid() && NameMatches(x) && UnderLimit(x));
                     if (m1 != null) return m1;
-                    return NearestInMarkers<Destructible>(m_mines, d => d.m_nview && d.m_nview.IsValid()
+                    return NearestOnBoardInMarkers<Destructible>(m_mines, "mine", d => d.m_nview && d.m_nview.IsValid()
                         && d.m_destructibleType != DestructibleType.Tree && d.GetComponent<Piece>() == null && NameMatches(d) && UnderLimit(d));
                 }
-                var r5 = Nearest<MineRock5>(r => r.m_nview && r.m_nview.IsValid() && NameMatches(r) && UnderLimit(r));
+                var r5 = NearestOnBoard<MineRock5>("mine", r => r.m_nview && r.m_nview.IsValid() && NameMatches(r) && UnderLimit(r));
                 if (r5 != null) return r5;
-                var r = Nearest<MineRock>(x => x.m_nview && x.m_nview.IsValid() && NameMatches(x) && UnderLimit(x));
+                var r = NearestOnBoard<MineRock>("mine", x => x.m_nview && x.m_nview.IsValid() && NameMatches(x) && UnderLimit(x));
                 if (r != null) return r;
-                return Nearest<Destructible>(d => d.m_nview && d.m_nview.IsValid()
+                return NearestOnBoard<Destructible>("mine", d => d.m_nview && d.m_nview.IsValid()
                     && d.m_destructibleType != DestructibleType.Tree && d.GetComponent<Piece>() == null && NameMatches(d) && UnderLimit(d));
             });
             if (!found)

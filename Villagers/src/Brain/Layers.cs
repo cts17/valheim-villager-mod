@@ -165,6 +165,7 @@ namespace Villagers
     {
         public NeedsLayer(Villager v) : base(v) { }
         public override string Name => "needs";
+        public override bool Throttled => true; // 0.90.0
 
         public override bool Wants()
         {
@@ -197,6 +198,7 @@ namespace Villagers
     {
         public WorkLayer(Villager v) : base(v) { }
         public override string Name => "work";
+        public override bool Throttled => true; // 0.90.0
 
         public override bool Wants() => V.CurrentMode == Villager.Mode.Work;
 
@@ -214,6 +216,7 @@ namespace Villagers
     {
         public IdleLayer(Villager v) : base(v) { }
         public override string Name => "idle";
+        public override bool Throttled => true; // 0.90.0
         public override bool Wants() => true;
 
         public override bool Tick(float dt)

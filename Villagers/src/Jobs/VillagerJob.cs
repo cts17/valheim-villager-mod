@@ -348,6 +348,7 @@ namespace Villagers
         protected void WorkOnTarget(float dt, string status)
         {
             V.SetStatus(status);
+            V.HurryUntil = Time.time + 1f; // 0.90.0: swinging keeps the near rate, far from players too
             if (m_standFor != m_target.GetInstanceID()) ResetSpot(m_target); // 0.42.0
             Vector3 from = m_stand ?? V.transform.position;
             Vector3 p = m_targetCollider ? m_targetCollider.ClosestPointOnBounds(from) : m_target.transform.position;
@@ -434,8 +435,30 @@ namespace Villagers
         protected virtual List<AreaMarker> ExtraAreas() => s_noAreas;
         private static readonly List<AreaMarker> s_noAreas = new List<AreaMarker>();
 
-        /// <summary>0.25.0: nearest matching T inside any of these markers (wherever they stand).</summary>
-        protected Component NearestInMarkers<T>(List<AreaMarker> markers, Func<T, bool> ok) where T : Component
+        /// <summary>
+        /// 0.90.0: the nearest T on the settlement's work board for this rule: 'shared' is the job's test, the same for
+        /// every worker (checked once for the settlement); this worker then skips only what's claimed, warded or given up.
+        /// cached: from the settlement's 10 s scan (standing trees and rocks), else the shared one of a few seconds.
+        /// </summary>
+        protected Component NearestOnBoard<T>(string rule, Func<T, bool> shared, bool cached = true) where T : Component
+        {
+            string before = m_limitSkipped;
+            m_limitSkipped = "";
+            T found = Scan.NearestOnBoard(V.Center, V.Radius, V.transform.position, rule, shared, (T c) => Free(c), out Collider col, cached,
+                                          () => m_limitSkipped, out string note);
+            m_limitSkipped = note.Length > 0 ? note : before;
+            if (found != null) { m_scanCollider = col; return found; }
+            foreach (AreaMarker m in ExtraAreas()) // also inside this job's markers where they reach past the settlement's edge
+            {
+                if (!m || Vector3.Distance(m.transform.position, V.Center) + m.Radius <= V.Radius) continue;
+                found = Scan.NearestOnBoard(m.transform.position, m.Radius, V.transform.position, rule, shared, (T c) => Free(c), out col, false, null, out _);
+                if (found != null) { m_scanCollider = col; break; }
+            }
+            return found;
+        }
+
+        /// <summary>0.90.0: the nearest T on the board of any of these markers (the marker's own area is part of the rule).</summary>
+        protected Component NearestOnBoardInMarkers<T>(List<AreaMarker> markers, string rule, Func<T, bool> shared) where T : Component
         {
             T best = null;
             Collider bestCol = null;
@@ -443,29 +466,15 @@ namespace Villagers
             foreach (AreaMarker m in markers)
             {
                 if (!m) continue;
-                T found = Scan.Nearest(m.transform.position, m.Radius, V.transform.position, (T c) => Free(c) && ok(c) && m.Covers(c.transform.position), out Collider col, false);
+                AreaMarker mk = m;
+                T found = Scan.NearestOnBoard(m.transform.position, m.Radius, V.transform.position, rule, (T c) => shared(c) && mk.Covers(c.transform.position),
+                                              (T c) => Free(c), out Collider col, false, null, out _);
                 if (found == null) continue;
                 float d = Vector3.Distance(found.transform.position, V.transform.position);
                 if (d < bestDist) { best = found; bestCol = col; bestDist = d; }
             }
             if (best != null) m_scanCollider = bestCol;
             return best;
-        }
-
-        /// <summary>Nearest matching T in the settlement; remembers its collider for KeepOrFindTarget.</summary>
-        /// <summary>cached: reuse the settlement's 10 s scan (fine for standing trees and rocks, not for things that just appeared).</summary>
-        protected Component Nearest<T>(Func<T, bool> ok, bool cached = true) where T : Component
-        {
-            T found = Scan.Nearest(V.Center, V.Radius, V.transform.position, (T c) => Free(c) && ok(c), out Collider col, cached);
-            if (found != null) m_scanCollider = col;
-            if (found == null) // 0.84.0: also inside this job's markers where they reach past the settlement's edge
-                foreach (AreaMarker m in ExtraAreas())
-                {
-                    if (!m || Vector3.Distance(m.transform.position, V.Center) + m.Radius <= V.Radius) continue;
-                    found = Scan.Nearest(m.transform.position, m.Radius, V.transform.position, (T c) => Free(c) && ok(c), out col, false);
-                    if (found != null) { m_scanCollider = col; break; }
-                }
-            return found;
         }
 
         // ---------- fetching from settlement chests ----------

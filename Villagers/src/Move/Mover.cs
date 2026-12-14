@@ -109,8 +109,26 @@ namespace Villagers
         public float LastMoveCall { get; private set; } = -100f;
         public bool Walking => Time.time - LastMoveCall < 0.5f && State != "arrived";
 
+        // 0.90.0: the goal the last run of a throttled layer walked toward, kept up every frame until the next run.
+        private bool m_want, m_continuing;
+        private Vector3 m_wantPos;
+        private float m_wantReach;
+
+        /// <summary>A throttled layer is about to run: it sets a new goal by walking, or none.</summary>
+        public void BeginTick() => m_want = false;
+
+        /// <summary>Between runs of a throttled layer: keeps walking toward the goal its last run walked to.</summary>
+        public void Continue(float dt)
+        {
+            if (!m_want) return;
+            m_continuing = true;
+            try { MoveTo(m_wantPos, m_wantReach, dt); }
+            finally { m_continuing = false; }
+        }
+
         public bool MoveTo(Vector3 pos, float reach, float dt)
         {
+            if (!m_continuing) { m_want = true; m_wantPos = pos; m_wantReach = reach; }
             LastMoveCall = Time.time;
             Vector3 me = V.transform.position;
             Vector3 goal = Lava.SafeGoal(FireZones.SafeGoal(pos, me), me); // 0.53.0: lava too
@@ -174,6 +192,7 @@ namespace Villagers
 
         public void Stop()
         {
+            m_want = false;
             m_hasGoal = false;
             m_path.Clear();
             m_ai.StopMoving();

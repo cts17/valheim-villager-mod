@@ -7,9 +7,10 @@ namespace Villagers
     /// The villager's brain (phase 2): a short list of layers checked in order. The first layer that wants control
     /// takes it, and the ones below wait. Each layer answers one question: do I want control now, and what do I do.
     ///
-    /// The brain decides twice a second (once every 2 s when no player is within 60 m; 0.63.0: PerformanceMode changes both), with villagers spread over
-    /// different frames. Between decisions the chosen layer keeps running every frame, which is only the cheap part:
-    /// steering toward the next point, or letting the game's own AI run.
+    /// The brain decides twice a second (once every 2 s when no player is within 60 m; PerformanceMode changes both), with
+    /// villagers spread over different frames. Between decisions the chosen layer runs: the urgent ones (fights, being
+    /// knocked out, orders, following) every frame; the everyday ones (work, needs, routine, idle) 0.90.0: only every
+    /// Perf.WorkNear / WorkFar seconds, with the mover walking on toward their last goal in between.
     /// </summary>
     internal class Brain
     {
@@ -17,6 +18,9 @@ namespace Villagers
         private readonly List<BrainLayer> m_layers;
         private BrainLayer m_active;
         private float m_nextThink;
+        private float m_layerDue, m_layerDt; // 0.90.0: the everyday layers' timer and the time gathered for their next run
+        private bool m_lastVanilla;
+        public int LayerRuns { get; private set; }
 
         public string ActiveName => m_active != null ? m_active.Name : "none";
         public int Thinks { get; private set; }
@@ -43,6 +47,7 @@ namespace Villagers
             };
             // Spread villagers over frames so they don't all think at once.
             m_nextThink = Time.time + Random.Range(0f, 0.5f);
+            m_layerDue = Time.time + Random.Range(0f, 0.3f);
         }
 
         /// <summary>Called from the AI update patch on whoever runs the villager. True = let the game's AI run this frame.</summary>
@@ -62,7 +67,24 @@ namespace Villagers
 
             V.m_mover.Idle(dt);
             if (m_active == null) return true;
-            return m_active.Tick(dt);
+            if (!m_active.Throttled) return m_active.Tick(dt);
+
+            // 0.90.0: the everyday layers run on a timer; in between, the villager walks on to the last goal they were given.
+            m_layerDt += dt;
+            if (Time.time < m_layerDue)
+            {
+                V.m_mover.Continue(dt);
+                return m_lastVanilla;
+            }
+            bool hurry = Time.time < V.HurryUntil;
+            float every = Far && !hurry ? Perf.WorkFar : Perf.WorkNear;
+            m_layerDue = Time.time + every * Random.Range(0.9f, 1.1f);
+            float step = m_layerDt;
+            m_layerDt = 0f;
+            LayerRuns++;
+            V.m_mover.BeginTick();
+            m_lastVanilla = m_active.Tick(step);
+            return m_lastVanilla;
         }
 
         private void Think()
@@ -76,6 +98,8 @@ namespace Villagers
             if (chosen != m_active)
             {
                 if (m_active != null) m_active.Leave();
+                m_layerDue = 0f; // a new layer runs at once
+                m_layerDt = 0f;
                 if (VLog.On) VLog.Job(V, "brain", $"{(m_active != null ? m_active.Name : "nothing")} -> {(chosen != null ? chosen.Name : "nothing")}");
                 m_active = chosen;
             }
@@ -101,8 +125,11 @@ namespace Villagers
         /// <summary>Does this layer want control now? Called twice a second.</summary>
         public abstract bool Wants();
 
-        /// <summary>Runs every frame while this layer has control. True = let the game's own AI run this frame.</summary>
+        /// <summary>Runs while this layer has control: every frame, or on the work timer when Throttled. True = let the game's own AI run.</summary>
         public abstract bool Tick(float dt);
+
+        /// <summary>0.90.0: runs on the brain's work timer rather than every frame (the everyday layers).</summary>
+        public virtual bool Throttled => false;
 
         /// <summary>Something that can't wait for the next decision (checked every frame, keep it cheap).</summary>
         public virtual bool Urgent() => false;

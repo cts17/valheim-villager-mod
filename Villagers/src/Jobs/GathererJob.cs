@@ -51,8 +51,11 @@ namespace Villagers
         private static int TierOf(Component c) =>
             c is MineRock5 r5 ? r5.m_minToolTier : c is MineRock r ? r.m_minToolTier : c is Destructible d ? d.m_minToolTier : 99;
 
-        private bool StoneOk(Component c, int tier) =>
-            c != null && c.GetComponent<ZNetView>() is ZNetView nv && nv.IsValid() && TierOf(c) <= tier && StoneOnly(c) && !IsIgnored(c);
+        private bool StoneOk(Component c, int tier) => StoneShared(c, tier) && !IsIgnored(c);
+
+        /// <summary>0.90.0: the part of StoneOk that's the same for every gatherer (for the work board).</summary>
+        private static bool StoneShared(Component c, int tier) =>
+            c != null && c.GetComponent<ZNetView>() is ZNetView nv && nv.IsValid() && TierOf(c) <= tier && StoneOnly(c);
 
         /// <summary>True while breaking stone.</summary>
         private bool BreakStone(float dt)
@@ -63,11 +66,12 @@ namespace Villagers
             int tier = best.m_shared.m_toolTier;
             bool found = KeepOrFindTarget(c => StoneOk(c, tier), () =>
             {
-                Component r5 = Nearest<MineRock5>(r => StoneOk(r, tier));
+                string rule = "stone" + tier;
+                Component r5 = NearestOnBoard<MineRock5>(rule, r => StoneShared(r, tier));
                 if (r5 != null) return r5;
-                Component r1 = Nearest<MineRock>(r => StoneOk(r, tier));
+                Component r1 = NearestOnBoard<MineRock>(rule, r => StoneShared(r, tier));
                 if (r1 != null) return r1;
-                return Nearest<Destructible>(d => d.m_destructibleType != DestructibleType.Tree && d.GetComponent<Piece>() == null && StoneOk(d, tier));
+                return NearestOnBoard<Destructible>(rule, d => d.m_destructibleType != DestructibleType.Tree && d.GetComponent<Piece>() == null && StoneShared(d, tier));
             });
             if (!found) return false;
             if (!V.EquipTool(PickScore)) return false;
@@ -103,9 +107,12 @@ namespace Villagers
             return ex;
         }
 
-        private bool CanPick(Pickable p)
+        private bool CanPick(Pickable p) => p != null && !IsIgnored(p) && CanPickShared(p);
+
+        /// <summary>0.90.0: the part of CanPick that's the same for every gatherer (for the work board).</summary>
+        private bool CanPickShared(Pickable p)
         {
-            if (p == null || !p.m_nview || !p.m_nview.IsValid() || p.m_picked || IsIgnored(p)) return false;
+            if (p == null || !p.m_nview || !p.m_nview.IsValid() || p.m_picked) return false;
             if (p.m_itemPrefab != null && AtLimit(p.m_itemPrefab.name)) { m_limitSkipped = Clean(p.name); return false; } // 0.43.0
             return !Excluded(p);
         }
@@ -147,7 +154,9 @@ namespace Villagers
                 {
                     m_scan = Time.time + Perf.Wait(3f); // 0.63.0
                     m_limitSkipped = "";
-                    m_pick = Scan.Nearest<Pickable>(V.Center, V.Radius, V.transform.position, p => CanPick(p) && Free(p), out m_pickCollider);
+                    m_pick = Scan.NearestOnBoard<Pickable>(V.Center, V.Radius, V.transform.position, "pick", CanPickShared, p => Free(p), out m_pickCollider,
+                                                           false, () => m_limitSkipped, out string note);
+                    if (note.Length > 0) m_limitSkipped = note;
                     m_foundNothing = m_pick == null;
                     if (m_pick != null) { Claims.Claim(V, m_pick); Progress(); }
                     if (m_pick != null)

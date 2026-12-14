@@ -1545,6 +1545,9 @@ namespace Villagers
         /// <summary>Every trip goes through the mover (phase 2): path budget, fire, stuck check, doors.</summary>
         internal bool MoveTo(Vector3 pos, float dist, float dt) => m_mover.MoveTo(pos, dist, dt);
 
+        /// <summary>0.90.0: until then, the work timer runs at the near rate (set while working at something).</summary>
+        internal float HurryUntil;
+
         internal void StopMoving() => m_mover.Stop();
 
         /// <summary>

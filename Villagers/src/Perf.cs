@@ -34,6 +34,14 @@ namespace Villagers
         /// <summary>Seconds between decisions with no player within 60 m. 0.65.0: Balanced 1 s (was 2).</summary>
         public static float ThinkFar => High ? 0.5f : Low ? 2f : 1f;
 
+        /// <summary>
+        /// 0.90.0: how often the everyday layers (work, needs, routine, idle) run: the job's own logic. Between runs the
+        /// villager keeps walking to where the last run sent them. Working at something (swinging at a tree or rock) runs
+        /// at the near rate wherever they are, so nothing gets done slower.
+        /// </summary>
+        public static float WorkNear => High ? 0.2f : Low ? 0.5f : 0.3f;
+        public static float WorkFar => High ? 0.75f : Low ? 2f : 1.5f;
+
         /// <summary>High: a villager far from players still fights with its own combat while an enemy is this close.</summary>
         public const float FarFightRange = 30f;
 
