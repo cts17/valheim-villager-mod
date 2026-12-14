@@ -99,7 +99,7 @@ namespace Villagers
                 if (Expedition.AnyCampFor(V))
                 {
                     m_campTier = BestToolTier(it => it.m_shared.m_damages.m_pickaxe > 0f);
-                    m_camp = Expedition.CampFor(V, Mathf.Max(0, m_campTier));
+                    m_camp = Expedition.CampFor(V, Mathf.Max(0, m_campTier), GuardsReady());
                 }
             }
             if (m_camp == null) return false;
@@ -108,16 +108,25 @@ namespace Villagers
             if (pick == ToolState.Fetching) return true;
             if (pick == ToolState.None) { m_camp = null; m_campCheck = Time.time + 60f; return false; }
             int tier = BestToolTier(it => it.m_shared.m_damages.m_pickaxe > 0f);
-            if (tier != m_campTier) { m_campTier = tier; m_camp = Expedition.CampFor(V, Mathf.Max(0, tier)); if (m_camp == null) return false; }
+            if (tier != m_campTier) { m_campTier = tier; m_camp = Expedition.CampFor(V, Mathf.Max(0, tier), GuardsReady()); if (m_camp == null) return false; }
             Vector3 dock = Expedition.DockPoint(V, out DockPost post);
             V.SetStatus("off to the work camp");
             Go g = GoTo((UnityEngine.Object)post ?? V, dock, 2.5f, dt);
             if (g == Go.GaveUp) { m_campCheck = Time.time + 30f; m_camp = null; return false; }
             if (g != Go.Arrived) return true;
-            Expedition.Depart(V, m_camp, Mathf.Max(0, tier), post);
+            List<Villager> escorts = null;
+            if (m_camp.Crypt) // 0.86.0: a crypt run takes its guards; without enough, the deposits there if any
+            {
+                List<Villager> guards = Expedition.Escorts(V);
+                if (guards.Count >= Expedition.GuardsNeeded) escorts = guards.Take(Expedition.GuardsNeeded).ToList();
+                else if (m_camp.OreFor(Mathf.Max(0, tier)) <= 0) { m_camp = null; m_campCheck = Time.time + 30f; return false; }
+            }
+            Expedition.Depart(V, m_camp, Mathf.Max(0, tier), post, escorts);
             m_camp = null;
             return true;
         }
+
+        private bool GuardsReady() => Expedition.Escorts(V).Count >= Expedition.GuardsNeeded;
 
         private static bool StillThere(UnityEngine.Component c)
         {

@@ -35,6 +35,10 @@ namespace Villagers
         internal static readonly int K_Tier = "vlg_exp_tier".GetStableHashCode();
         internal static readonly int K_Arrived = "vlg_exp_arrived".GetStableHashCode();
         internal static readonly int K_PackAway = "vlg_away".GetStableHashCode();
+        internal static readonly int K_Escort = "vlg_exp_escort".GetStableHashCode(); // 0.86.0: a guard along on a crypt run
+        internal static readonly int K_CryptTrip = "vlg_exp_crypt".GetStableHashCode();
+        internal static readonly int K_Crypt = "vlg_camp_crypt".GetStableHashCode(); // 0.86.0: the camp stands by a sunken crypt
+        internal const string EscortRpc = "VLG_Escort";
 
         internal static readonly int K_Veins = "vlg_camp_veins".GetStableHashCode();
         internal static readonly int K_Closed = "vlg_camp_closed".GetStableHashCode();
@@ -62,6 +66,7 @@ namespace Villagers
             public string Ores = "";
             public int Miners;
             public float NextBack = -1f;
+            public bool Crypt; // 0.86.0
 
             public int OreFor(int tier)
             {
@@ -74,22 +79,64 @@ namespace Villagers
         private static List<Camp> s_camps = new List<Camp>();
         public static IReadOnlyList<Camp> Camps => s_camps;
 
-        /// <summary>The nearest open camp of this villager's owner with ore their pickaxe tier can break.</summary>
-        public static Camp CampFor(Villager v, int tier)
+        /// <summary>
+        /// The nearest open camp of this villager's owner with ore their pickaxe tier can break, or (0.86.0) by a crypt
+        /// when enough guards in bronze or better can go along.
+        /// </summary>
+        public static Camp CampFor(Villager v, int tier, bool guards)
         {
             if (!On || v == null) return null;
             Camp best = null;
             float bd = float.MaxValue;
             foreach (Camp c in s_camps)
             {
-                if (!c.Open || c.Creator != v.OwnerId || c.OreFor(tier) <= 0) continue;
+                if (!c.Open || c.Creator != v.OwnerId) continue;
+                if (!(c.Crypt && guards) && c.OreFor(tier) <= 0) continue;
                 float d = Vector3.Distance(c.Pos, v.Center);
                 if (d < bd) { bd = d; best = c; }
             }
             return best;
         }
 
-        public static bool AnyCampFor(Villager v) => On && v != null && s_camps.Any(c => c.Open && c.Creator == v.OwnerId && c.OreFor(7) > 0);
+        public static bool AnyCampFor(Villager v) => On && v != null && s_camps.Any(c => c.Open && c.Creator == v.OwnerId && (c.Crypt || c.OreFor(7) > 0));
+
+        // ---------- 0.86.0: crypt runs and their guards ----------
+
+        private static float s_bronzeChest = -1f, s_bronzeLegs = -1f;
+
+        private static float ArmorOf(int hash)
+        {
+            if (hash == 0 || ObjectDB.instance == null) return 0f;
+            GameObject go = ObjectDB.instance.GetItemPrefab(hash);
+            ItemDrop d = go ? go.GetComponent<ItemDrop>() : null;
+            return d != null ? d.m_itemData.m_shared.m_armor : 0f;
+        }
+
+        /// <summary>A guard wearing a chest and legs of bronze or better (as much armor as the bronze ones, or more).</summary>
+        public static bool InBronze(Villager g)
+        {
+            if (g == null || !g.IsValid) return false;
+            if (s_bronzeChest < 0f) { s_bronzeChest = ArmorOf("ArmorBronzeChest".GetStableHashCode()); s_bronzeLegs = ArmorOf("ArmorBronzeLegs".GetStableHashCode()); }
+            if (s_bronzeChest <= 0f) return false;
+            return ArmorOf(g.Zdo.GetInt(ZDOVars.s_chestItem, 0)) >= s_bronzeChest && ArmorOf(g.Zdo.GetInt(ZDOVars.s_legItem, 0)) >= s_bronzeLegs;
+        }
+
+        /// <summary>Guards of this settlement who can go along on a crypt run: at work, at home, in bronze or better.</summary>
+        public static List<Villager> Escorts(Villager miner) =>
+            Villager.Instances.Where(g => g && g != miner && g.IsValid && g.Job == Villager.JobType.Guard && g.CurrentMode == Villager.Mode.Work
+                    && g.HasHome && Vector3.Distance(g.HomePos, miner.Center) < 3f && State(g) == Home && !g.InCombat && InBronze(g))
+                .OrderBy(g => Vector3.Distance(g.transform.position, miner.transform.position)).ToList();
+
+        public static int GuardsNeeded => Mathf.Max(0, VillagerConfig.ExpeditionCryptGuards.Value);
+
+        /// <summary>A guard told to go along: moves out to the camp with the miner (on the game that runs the guard).</summary>
+        internal static void RPC_Escort(Villager g, Vector3 camp, long backAt)
+        {
+            if (!g.IsRunHere || State(g) != Home) return;
+            g.Zdo.Set(K_Escort, true);
+            Speech.Say(g, "I'll watch your back down there.");
+            SendAway(g, camp, backAt);
+        }
 
         public static Camp CampAt(Vector3 pos) => s_camps.FirstOrDefault(c => (c.Pos - pos).sqrMagnitude < 4f);
 
@@ -162,21 +209,31 @@ namespace Villagers
         }
 
         /// <summary>Sends the villager (and their pack) to the camp. Runs on the game that runs them.</summary>
-        public static void Depart(Villager v, Camp camp, int tier, DockPost dock)
+        public static void Depart(Villager v, Camp camp, int tier, DockPost dock, List<Villager> escorts)
         {
             if (!v.IsRunHere) return;
             ZDO z = v.Zdo;
-            z.Set(K_State, Away);
-            z.Set(K_Camp, camp.Pos);
+            long backAt = Orders.Now + (long)(Mathf.Max(1f, VillagerConfig.ExpeditionMinutes.Value) * TimeSpan.TicksPerMinute);
+            bool crypt = escorts != null; // 0.86.0
             z.Set(K_Tier, tier);
             z.Set(K_Load, "");
-            z.Set(K_BackAt, Orders.Now + (long)(Mathf.Max(1f, VillagerConfig.ExpeditionMinutes.Value) * TimeSpan.TicksPerMinute));
+            z.Set(K_CryptTrip, crypt);
             if (dock != null) ZRoutedRpc.instance.InvokeRoutedRPC(ZRoutedRpc.Everybody, BoatRpc, dock.transform.position, 25f);
-            Speech.Say(v, "Off to the camp. Back with ore!");
-            if (VLog.On) VLog.Job(v, "expedition", $"left for the work camp at {camp.Pos:F0}");
+            Speech.Say(v, crypt ? "Down into the crypt for iron. Guards, with me!" : "Off to the camp. Back with ore!");
+            if (VLog.On) VLog.Job(v, "expedition", $"left for the work camp at {camp.Pos:F0}{(crypt ? $" (a crypt run, {escorts.Count} guards along)" : "")}");
+            if (crypt) foreach (Villager g in escorts) g.m_nview.InvokeRPC(EscortRpc, camp.Pos, backAt);
+            SendAway(v, camp.Pos, backAt);
+        }
 
+        /// <summary>Moves a villager and their pack out to the camp, with nobody running them.</summary>
+        private static void SendAway(Villager v, Vector3 campPos, long backAt)
+        {
+            ZDO z = v.Zdo;
+            z.Set(K_State, Away);
+            z.Set(K_Camp, campPos);
+            z.Set(K_BackAt, backAt);
             Vector2 r = UnityEngine.Random.insideUnitCircle * 3f;
-            Vector3 at = camp.Pos + new Vector3(r.x, 0.2f, r.y);
+            Vector3 at = campPos + new Vector3(r.x, 0.2f, r.y);
             ZDO pack = ZDOMan.instance.GetZDO(ZdoLinks.Get(z, K_PackLink));
             if (pack != null)
             {
@@ -272,7 +329,8 @@ namespace Villagers
                 float next = -1f;
                 foreach (ZDO v in villagers)
                 {
-                    if (v == null || !v.IsValid() || v.GetInt(K_State, Home) != Away || (v.GetVec3(K_Camp, Vector3.zero) - p).sqrMagnitude > 4f) continue;
+                    if (v == null || !v.IsValid() || v.GetInt(K_State, Home) != Away || v.GetBool(K_Escort, false)
+                        || (v.GetVec3(K_Camp, Vector3.zero) - p).sqrMagnitude > 4f) continue;
                     miners++;
                     float left = MinutesLeft(v);
                     if (next < 0f || left < next) next = left;
@@ -281,7 +339,7 @@ namespace Villagers
                   .Append(c.GetLong(ZDOVars.s_creator, 0L)).Append('|').Append(c.GetBool(K_Closed, false) ? 0 : 1).Append('|')
                   .Append(string.Join(",", byTier)).Append('|')
                   .Append(string.Join("+", ores.Where(kv => kv.Value > 0).Select(kv => kv.Key + "=" + kv.Value))).Append('|')
-                  .Append(miners).Append('|').Append(next.ToString("0.#", CI)).Append(';');
+                  .Append(miners).Append('|').Append(next.ToString("0.#", CI)).Append('|').Append(c.GetBool(K_Crypt, false) ? 1 : 0).Append(';');
             }
             return sb.ToString();
         }
@@ -305,6 +363,7 @@ namespace Villagers
                         Miners = int.Parse(f[5], CI),
                         NextBack = float.Parse(f[6], CI),
                     };
+                    c.Crypt = f.Length > 7 && f[7] == "1";
                     string[] t = f[3].Split(',');
                     for (int i = 0; i < t.Length && i < 8; i++) c.OreByTier[i] = int.Parse(t[i], CI);
                     list.Add(c);
@@ -336,7 +395,11 @@ namespace Villagers
             Vector3 campPos = v.GetVec3(K_Camp, Vector3.zero);
             ZDO camp = s_campScan.Last.FirstOrDefault(c => c != null && c.IsValid() && (c.GetPosition() - campPos).sqrMagnitude < 4f);
             var load = new Dictionary<string, int>();
-            if (camp != null)
+            bool escort = v.GetBool(K_Escort, false), crypt = v.GetBool(K_CryptTrip, false);
+            if (escort) { } // 0.86.0: a guard brings nothing back
+            else if (crypt && camp != null) // 0.86.0: a crypt run: scrap iron, and no deposit is touched
+                load["IronScrap"] = Mathf.Max(1, Mathf.RoundToInt(VillagerConfig.ExpeditionCryptIron.Value));
+            else if (camp != null)
             {
                 int tier = v.GetInt(K_Tier, 0);
                 int level = Mathf.Max(1, v.GetInt(Leveling.K_Level, 1));
@@ -377,7 +440,9 @@ namespace Villagers
             to += new Vector3(r.x, 0.3f, r.y);
 
             v.SetOwner(Net.MyUid);
-            v.Set(K_State, Back);
+            v.Set(K_Escort, false);
+            v.Set(K_CryptTrip, false);
+            v.Set(K_State, escort ? Home : Back);
             v.Set(K_Load, string.Join(",", load.Where(kv => kv.Value > 0).Select(kv => kv.Key + ":" + kv.Value)));
             v.Set(K_Arrived, Orders.Now);
             v.SetPosition(to);
@@ -657,6 +722,16 @@ namespace Villagers
                 if (drop != null) Add(d, d.m_minToolTier, drop.m_dropWhenDestroyed, 1f);
             }
             veins = veins.OrderBy(v => Vector3.Distance(v.Pos, c)).Take(40).ToList();
+            // 0.86.0: a sunken crypt's entrance close by (its inside is built far overhead, so its scrap piles aren't counted above).
+            bool crypt = false;
+            foreach (Location l in FindObjectsByType<Location>(FindObjectsSortMode.None))
+            {
+                if (!l || !l.name.StartsWith("SunkenCrypt", StringComparison.OrdinalIgnoreCase)) continue;
+                Vector3 d = l.transform.position - c;
+                d.y = 0f;
+                if (d.magnitude <= Mathf.Max(30f, l.m_exteriorRadius + 10f)) { crypt = true; break; }
+            }
+            if (crypt != m_nview.GetZDO().GetBool(Expedition.K_Crypt, false)) m_nview.GetZDO().Set(Expedition.K_Crypt, crypt);
             string text = Expedition.VeinsText(veins);
             if (text != m_nview.GetZDO().GetString(Expedition.K_Veins, "")) m_nview.GetZDO().Set(Expedition.K_Veins, text);
         }
@@ -680,6 +755,9 @@ namespace Villagers
                 foreach (KeyValuePair<string, float> kv in v.Ore) { ores.TryGetValue(kv.Key, out float had); ores[kv.Key] = had + kv.Value; }
             }
             sb.Append(closed ? "\n<color=orange>Closed: no expeditions come here</color>" : "\nOpen for your miners' expeditions");
+            if (z.GetBool(Expedition.K_Crypt, false)) // 0.86.0
+                sb.Append($"\nBy a sunken crypt: each miner brings back {VillagerConfig.ExpeditionCryptIron.Value:0} scrap iron, " +
+                          $"with {Expedition.GuardsNeeded} guards in bronze armor or better along");
             sb.Append(veins == 0 ? "\nNo ore deposits seen within " + VillagerConfig.ExpeditionCampRadius.Value.ToString("0") + " m"
                 : $"\n{veins} deposit{(veins == 1 ? "" : "s")}: " + string.Join(", ", ores.Select(kv => $"about {kv.Value:0} {UiKit.ItemName(kv.Key)}")));
             Expedition.Camp camp = Expedition.CampAt(transform.position);

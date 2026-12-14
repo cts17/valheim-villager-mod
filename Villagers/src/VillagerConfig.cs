@@ -70,6 +70,7 @@ namespace Villagers
         public static ConfigEntry<int> NewcomerFood, NewcomerMax; // 0.69.0
         public static ConfigEntry<float> HealerRate, HealerAbove; public static ConfigEntry<bool> HealerOmens; // 0.73.0
         public static ConfigEntry<bool> Expeditions; public static ConfigEntry<float> ExpeditionMinutes, ExpeditionOre, ExpeditionCampRadius; // 0.85.0
+        public static ConfigEntry<float> ExpeditionCryptIron; public static ConfigEntry<int> ExpeditionCryptGuards; // 0.86.0
         public static ConfigEntry<bool> KeepLoadedServer, KeepLoadedHost, KeepLoadedWorkers; public static ConfigEntry<int> KeepLoadedMax, KeepLoadedZones; // 0.74.0
         public static ConfigEntry<bool> KeepLoadedViaFgn; // 0.75.0
         public static ConfigEntry<bool> Chatter, Greetings, NeedTags; public static ConfigEntry<float> ChatterSeconds, GreetMinutes; // 0.72.0
@@ -815,6 +816,8 @@ namespace Villagers
             ExpeditionMinutes = Admin(cfg, c36, "ExpeditionMinutes", 30f, "0.85.0: how long a miner is away on one expedition (real minutes; time skipped by sleeping counts).");
             ExpeditionOre = Admin(cfg, c36, "ExpeditionOre", 40f, "0.85.0: ore one miner brings back from a trip, +5% for each of their levels, as long as the camp's deposits hold out.");
             ExpeditionCampRadius = Admin(cfg, c36, "ExpeditionCampRadius", 40f, "0.85.0: how far around a work camp its deposits count.");
+            ExpeditionCryptIron = Admin(cfg, c36, "ExpeditionCryptIron", 200f, "0.86.0: scrap iron one miner brings back from a work camp by a sunken crypt (no deposits are removed).");
+            ExpeditionCryptGuards = Admin(cfg, c36, "ExpeditionCryptGuards", 2, "0.86.0: guards in bronze armor or better (chest and legs) who must go along on a crypt run.");
 
             const string c28 = "28 - Job quality";
             RespectWards = Admin(cfg, c28, "RespectWards", true,

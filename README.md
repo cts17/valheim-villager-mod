@@ -3,7 +3,7 @@
 Hire wandering Vikings, take them adventuring with you, or settle them down to chop, mine, farm, cook, smith and
 trade in a village of your own.
 
-Version **0.85.0**, a test build. It works in single player and multiplayer, but much of it hasn't been played much
+Version **0.86.0**, a test build. It works in single player and multiplayer, but much of it hasn't been played much
 yet, so expect rough edges and please report them (see [Reporting problems](#reporting-problems)).
 
 ---
@@ -274,6 +274,12 @@ Metal is rarely near home, so miners go out for it.
 4. **They come back by boat**, with about 40 ore each (+5% per level), taken from the camp's deposits. A deposit that's
    worked out is gone from the world, so a camp runs dry in the end: build a new one elsewhere. A boat waits at the
    dock for a couple of minutes while they come ashore and carry the ore to the chests.
+
+**Crypts.** Iron lies inside sunken crypts, which a camp can't see into. A Work camp in front of a sunken crypt's
+entrance (its hover text says so) works differently: each miner brings back 200 scrap iron a trip, and nothing in
+the crypt is used up. A crypt run needs 2 of the settlement's guards at work, wearing a chest and legs of bronze or
+better, to go along; they leave with the miner and come back with them. Without them, the miner works the camp's
+ordinary deposits if it has any.
 
 If you visit a camp while miners are there, you'll find them at work; they come home once you've left. Miners
 without an open camp mine around the settlement as before. Settings in `36 - Expeditions`.
