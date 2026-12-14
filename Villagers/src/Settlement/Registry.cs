@@ -219,35 +219,68 @@ namespace Villagers
         /// A chest in a House never counts (those are homes). Once there are signs for work or storage buildings,
         /// only chests inside a signed building count. (0.7.1: a House sign alone used to switch every other chest off.)
         /// </summary>
+        // 0.98.1: the usable chests and the building each is in, worked out at most once a second (and again after the
+        // piece list is read), instead of for every chest search of every villager.
+        private readonly List<Container> m_chests = new List<Container>();
+        private readonly Dictionary<Container, RoleSign> m_chestIn = new Dictionary<Container, RoleSign>();
+        private readonly HashSet<ZDOID> m_ownChests = new HashSet<ZDOID>();
+        private float m_chestsUntil = -1f;
+        private int m_chestsAs = -1;
+
+        /// <summary>Shared: read it, never change it.</summary>
         public List<Container> Chests()
         {
-            var list = new List<Container>();
+            if (Time.time < m_chestsUntil && m_chestsAs == Refreshes)
+            {
+                // A chest taken down since: look again.
+                bool gone = false;
+                foreach (Container c in m_chests) if (!c) { gone = true; break; }
+                if (!gone) return m_chests;
+            }
+            m_chestsUntil = Time.time + 1f;
+            m_chestsAs = Refreshes;
+            m_chests.Clear();
+            m_chestIn.Clear();
+            m_ownChests.Clear();
+            if (VillagerConfig.Houses.Value)
+                foreach (Villager v in Villager.Instances)
+                    if (v && v.IsValid) { ZDOID id = Houses.ChestId(v); if (!id.IsNone()) m_ownChests.Add(id); }
             bool workSigns = HasWorkSigns;
             foreach (Container c in AllChests)
             {
                 if (!ChestUtil.IsUsableChest(c)) continue;
                 if (IsWarded(c)) continue; // 0.42.0
+                RoleSign b = HasSigns ? BuildingAt(c.transform.position) : null;
                 if (HasSigns)
                 {
-                    RoleSign b = BuildingAt(c.transform.position);
                     if (b != null && b.CurrentRole == RoleSign.Role.House) continue;
                     if (b == null && workSigns) continue;
                 }
                 // A chest that is a villager's own (phase 4) is theirs, not the settlement's.
-                if (VillagerConfig.Houses.Value && Houses.OwnerOfChest(Houses.IdOf(c)) != null) continue;
-                list.Add(c);
+                if (m_ownChests.Count > 0 && m_ownChests.Contains(Houses.IdOf(c))) continue;
+                m_chests.Add(c);
+                m_chestIn[c] = b;
             }
-            return list;
+            return m_chests;
+        }
+
+        /// <summary>The building a settlement chest is in (null for none, or a chest that isn't one of Chests()).</summary>
+        public RoleSign BuildingOfChest(Container c)
+        {
+            Chests();
+            return c != null && m_chestIn.TryGetValue(c, out RoleSign b) ? b : null;
         }
 
         /// <summary>Chests inside buildings with one of these roles, in the order given.</summary>
         public List<Container> ChestsIn(params RoleSign.Role[] roles)
         {
-            return Chests().Where(c =>
+            var list = new List<Container>();
+            foreach (Container c in Chests())
             {
-                RoleSign b = BuildingAt(c.transform.position);
-                return b != null && roles.Contains(b.CurrentRole);
-            }).ToList();
+                RoleSign b = m_chestIn.TryGetValue(c, out RoleSign r) ? r : null;
+                if (b != null && Array.IndexOf(roles, b.CurrentRole) >= 0) list.Add(c);
+            }
+            return list;
         }
 
         public List<T> PiecesWith<T>() where T : Component

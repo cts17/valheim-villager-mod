@@ -156,7 +156,7 @@ namespace Villagers
                 if (need <= 0) continue;
                 string n = req.m_resItem.m_itemData.m_shared.m_name;
                 have.TryGetValue(n, out int x);
-                if (x < need && parts.Count < 3) parts.Add($"{Localization.instance.Localize(n)} {x}/{need}");
+                if (x < need && parts.Count < 3) parts.Add($"{Loc.Of(n)} {x}/{need}");
             }
             return string.Join(", ", parts);
         }
@@ -166,10 +166,10 @@ namespace Villagers
         {
             if (!r || !r.m_craftingStation) return "no station";
             int lvl = StationLevel(r, quality);
-            return $"a {Localization.instance.Localize(r.m_craftingStation.m_name)}{(lvl > 1 ? $" (level {lvl})" : "")} with any fire it needs";
+            return $"a {Loc.Of(r.m_craftingStation.m_name)}{(lvl > 1 ? $" (level {lvl})" : "")} with any fire it needs";
         }
 
-        public static string Name(Recipe r) => r && r.m_item ? Localization.instance.Localize(r.m_item.m_itemData.m_shared.m_name) : "something";
+        public static string Name(Recipe r) => r && r.m_item ? Loc.Of(r.m_item.m_itemData.m_shared.m_name) : "something";
     }
 
     internal abstract partial class VillagerJob
@@ -232,12 +232,12 @@ namespace Villagers
             {
                 string shared = missing.m_resItem.m_itemData.m_shared.m_name;
                 bool Same(ItemDrop.ItemData it) => it.m_shared.m_name == shared;
-                Trip t = ChestTrip(dt, ref m_craftChest, Same, $"fetching {Localization.instance.Localize(shared)} for {CraftUtil.Name(m_craft.Recipe)}",
+                Trip t = ChestTrip(dt, ref m_craftChest, Same, $"fetching {Loc.Of(shared)} for {CraftUtil.Name(m_craft.Recipe)}",
                     c => ChestUtil.Take(c, V.Pack, Same, more));
                 if (t == Trip.NoChest)
                 {
                     if (VLog.On) VLog.Job(V, "craft", $"no {shared} in the chests for {CraftUtil.Name(m_craft.Recipe)}; giving up for now");
-                    JobReport.Problem(V, $"no {Localization.instance.Localize(shared)} left in the chests for {CraftUtil.Name(m_craft.Recipe)} (someone took it first?); tries again in 30 s"); // 0.41.0
+                    JobReport.Problem(V, $"no {Loc.Of(shared)} left in the chests for {CraftUtil.Name(m_craft.Recipe)} (someone took it first?); tries again in 30 s"); // 0.41.0
                     DropCraft(30f);
                     return false;
                 }

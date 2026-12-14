@@ -93,7 +93,7 @@ namespace Villagers
                 m_castStart = -1f;
                 if (FetchFromChests(dt, c.BaitShared, Mathf.Max(1, VillagerConfig.FishBaitFetch.Value))) return;
                 if (HandleStore(dt, IsFish, true)) return;
-                Idle($"needs {Localization.instance.Localize(c.BaitShared)} in their pack or a chest", dt);
+                Idle($"needs {Loc.Of(c.BaitShared)} in their pack or a chest", dt);
                 return;
             }
 
@@ -124,7 +124,7 @@ namespace Villagers
             V.StopMoving(); // 0.95.0: stand still at the edge, not drifting over it
 
             V.m_ai.LookAt(spot.Water + Vector3.up * 0.5f);
-            V.SetStatus($"fishing for {Localization.instance.Localize(c.FishShared)}");
+            V.SetStatus($"fishing for {Loc.Of(c.FishShared)}");
             if (m_castStart < 0f) { m_castStart = Time.time; Progress(); return; }
             if (Time.time - m_castStart < CastSeconds()) return;
 

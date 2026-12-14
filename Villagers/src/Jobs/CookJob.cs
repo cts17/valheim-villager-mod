@@ -160,7 +160,7 @@ namespace Villagers
             Dictionary<string, int> stock = s.Stock();
             Dictionary<string, int> have = CraftUtil.Available(s, V.Pack);
             int Stock(string prefab) { stock.TryGetValue(prefab, out int x); return x; }
-            string L(string n) => Localization.instance.Localize(n);
+            string L(string n) => Loc.Of(n);
             var wants = new List<Want>();
             var seen = new HashSet<string>();
 
@@ -267,7 +267,7 @@ namespace Villagers
             var limited = new List<string>(); // 0.43.0
             var reserved = new List<string>();
             bool cooking = false;
-            string L(string n) => Localization.instance.Localize(n);
+            string L(string n) => Loc.Of(n);
 
             // Taking finished food off comes first, so nothing burns.
             foreach (CookingStation s in ordered)

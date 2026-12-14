@@ -104,7 +104,7 @@ namespace Villagers
         {
             GameObject go = ObjectDB.instance != null ? ObjectDB.instance.GetItemPrefab(prefab) : null;
             ItemDrop d = go ? go.GetComponent<ItemDrop>() : null;
-            return d ? Localization.instance.Localize(d.m_itemData.m_shared.m_name) : prefab;
+            return d ? Loc.Of(d.m_itemData.m_shared.m_name) : prefab;
         }
 
         // ---------- reading ----------

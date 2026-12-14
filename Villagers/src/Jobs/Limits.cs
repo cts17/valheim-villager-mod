@@ -109,7 +109,7 @@ namespace Villagers
                 V.Pack.RemoveItem(it);
                 s_junked[prefab] = Time.time + 600f;
                 stacks++;
-                if (names.Count < 3) names.Add(Localization.instance.Localize(it.m_shared.m_name));
+                if (names.Count < 3) names.Add(Loc.Of(it.m_shared.m_name));
             }
             if (stacks > 0)
             {

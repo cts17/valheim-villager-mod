@@ -371,7 +371,7 @@ namespace Villagers
         {
             string prefab = ItemUtil.PrefabName(item);
             int from = item.m_quality;
-            string what = $"{owner.VName}'s {Localization.instance.Localize(item.m_shared.m_name)} to quality {from + 1}";
+            string what = $"{owner.VName}'s {Loc.Of(item.m_shared.m_name)} to quality {from + 1}";
             s_lastGift[owner.Zdo.m_uid] = Time.time;
             return new CraftPlan
             {
@@ -400,7 +400,7 @@ namespace Villagers
                 KeepLeftovers();
                 return;
             }
-            string name = Localization.instance.Localize(item.m_shared.m_name);
+            string name = Loc.Of(item.m_shared.m_name);
             V.SetStatus($"fitting {o.VName}'s upgraded {name}");
             Go g = GoTo(o, o.transform.position, 2.2f, dt);
             if (g == Go.GaveUp) { KeepLeftovers(); return; }
@@ -437,7 +437,7 @@ namespace Villagers
                 StoreInstead(item);
                 return;
             }
-            V.SetStatus($"taking {Localization.instance.Localize(item.m_shared.m_name)} to {o.VName}");
+            V.SetStatus($"taking {Loc.Of(item.m_shared.m_name)} to {o.VName}");
             Go g = GoTo(o, o.transform.position, 2.2f, dt);
             if (g == Go.GaveUp) { StoreInstead(item); return; }
             if (g != Go.Arrived) return;
@@ -471,7 +471,7 @@ namespace Villagers
             ItemDrop.ItemData item = V.Pack.GetAllItems().FirstOrDefault(it => !it.m_equipped && Pickup.Reserved(it));
             if (item == null) { m_pickupChest = null; m_deliverTo = null; return; }
             string who = item.m_customData.TryGetValue(Pickup.K_ForName, out string n) ? n : "a villager";
-            string what = Localization.instance.Localize(item.m_shared.m_name);
+            string what = Loc.Of(item.m_shared.m_name);
             if (!ChestUtil.IsUsableChest(m_pickupChest) || Time.time - m_deliverSince > 90f) { GiveByHand(item); return; }
             V.SetStatus($"leaving {what} for {who} in the pickup chest");
             Go g = GoTo(m_pickupChest, m_pickupChest.transform.position, 2f, dt);

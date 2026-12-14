@@ -74,10 +74,29 @@ namespace Villagers
         public string Byname => IsValid ? Zdo.GetString(Bynames.K_Byname, "") : "";
         /// <summary>0.70.0: name and byname: "Sigrid the Unbroken".</summary>
         public string FullName { get { string b = Byname; return string.IsNullOrEmpty(b) ? VName : VName + " " + b; } }
-        public long OwnerId => Zdo.GetLong(K_Owner, 0L);
+        public long OwnerId { get { Fresh(); return m_ownerC; } }
         public string OwnerName => Zdo.GetString(K_OwnerName, "someone");
-        public Mode CurrentMode => (Mode)Zdo.GetInt(K_Mode, 0);
-        public JobType Job => Choosable(Zdo.GetInt(K_Job, 0));
+        public Mode CurrentMode { get { Fresh(); return m_modeC; } }
+        public JobType Job { get { Fresh(); return m_jobC; } }
+
+        // 0.98.1: owner, mode and job are asked for all the time (often for every villager in a loop); they're read
+        // from the saved data again only when that has changed (the game counts every change, here or sent to us).
+        private ZDO m_cacheZdo;
+        private uint m_cacheRev;
+        private long m_ownerC;
+        private Mode m_modeC;
+        private JobType m_jobC;
+
+        private void Fresh()
+        {
+            ZDO z = Zdo;
+            if (ReferenceEquals(z, m_cacheZdo) && z.DataRevision == m_cacheRev) return;
+            m_ownerC = z.GetLong(K_Owner, 0L);
+            m_modeC = (Mode)z.GetInt(K_Mode, 0);
+            m_jobC = Choosable(z.GetInt(K_Job, 0));
+            m_cacheZdo = z;
+            m_cacheRev = z.DataRevision;
+        }
 
         /// <summary>
         /// Healer, Repairer and Stoker are parts of other jobs, not jobs of their own: the Steward heals and repairs, and
@@ -161,6 +180,9 @@ namespace Villagers
 
         private void Awake()
         {
+            // 0.98.1: villagers loaded on the same frame don't all do their once-a-second checks on the same frame.
+            m_packCheck = UnityEngine.Random.Range(0f, 1f);
+            m_slowTick = UnityEngine.Random.Range(0f, 1f);
             m_nview = GetComponent<ZNetView>();
             m_humanoid = GetComponent<Humanoid>();
             m_ai = GetComponent<MonsterAI>();

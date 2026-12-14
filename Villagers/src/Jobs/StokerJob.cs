@@ -112,7 +112,7 @@ namespace Villagers
         /// </summary>
         protected string StokeWhy { get; private set; } = "everything is fed";
 
-        private static string L(string shared) => Localization.instance.Localize(shared);
+        private static string L(string shared) => Loc.Of(shared);
 
         /// <summary>Still gathering: true while there's more of the load to fetch from a chest that has it.</summary>
         private bool Fetch(float dt)
@@ -132,7 +132,7 @@ namespace Villagers
                 }
                 return took;
             }
-            string status = "fetching " + Localization.instance.Localize(m_task.SharedName) + (m_task.Loads.Count > 1 ? $" and {m_task.Loads.Count - 1} more" : "");
+            string status = "fetching " + Loc.Of(m_task.SharedName) + (m_task.Loads.Count > 1 ? $" and {m_task.Loads.Count - 1} more" : "");
             Trip t = ChestTrip(dt, ref m_fetchChest, Wanted, status, TakeLoads, 60f);
             if (t == Trip.Walking) return true;
             if (t == Trip.NoChest || t == Trip.Unreachable) return false; // nothing more to be had, or can't reach it: load what we have
@@ -142,7 +142,7 @@ namespace Villagers
 
         private void Deliver(float dt)
         {
-            V.SetStatus("feeding " + Localization.instance.Localize(StationName(m_task.Station)));
+            V.SetStatus("feeding " + Loc.Of(StationName(m_task.Station)));
             Go g = GoTo(m_task.Station, m_task.Station.transform.position, 2.2f, dt);
             if (g == Go.GaveUp) { m_task = null; return; }
             if (g != Go.Arrived) return;

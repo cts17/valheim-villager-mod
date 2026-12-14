@@ -233,7 +233,7 @@ namespace Villagers
             }
             m_noKnife = false;
 
-            string name = Localization.instance.Localize(m_cull.m_name);
+            string name = Loc.Of(m_cull.m_name);
             V.SetStatus("butchering " + name);
             Go g = GoTo(m_cull, m_cull.transform.position, 1.8f, dt);
             if (g == Go.GaveUp) { Ignore(m_cull, 60f); m_cull = null; Claims.Release(V); return false; }
@@ -346,7 +346,7 @@ namespace Villagers
                 return;
             }
 
-            V.SetStatus("feeding " + Localization.instance.Localize(m_animal.m_name));
+            V.SetStatus("feeding " + Loc.Of(m_animal.m_name));
             Go g = GoTo(m_animal, m_animal.transform.position, 2.2f, dt);
             if (g == Go.GaveUp) { m_animal = null; m_food = null; Claims.Release(V); return; }
             if (g != Go.Arrived) return;

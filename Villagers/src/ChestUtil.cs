@@ -49,7 +49,7 @@ namespace Villagers
             int Rank(Container c)
             {
                 if (prefer == null || !s.HasSigns) return 0;
-                RoleSign b = s.BuildingAt(c.transform.position);
+                RoleSign b = s.BuildingOfChest(c);
                 int i = b == null ? -1 : Array.IndexOf(prefer, b.CurrentRole);
                 if (i >= 0) return i;
                 return b != null && b.CurrentRole == RoleSign.Role.Storehouse ? prefer.Length : prefer.Length + 1;

@@ -123,7 +123,7 @@ namespace Villagers
                 slots.Add(new Slot
                 {
                     Item = ItemUtil.PrefabName(best),
-                    Display = Localization.instance.Localize(best.m_shared.m_name),
+                    Display = Loc.Of(best.m_shared.m_name),
                     Burn = best.m_shared.m_foodBurnTime,
                     Time = best.m_shared.m_foodBurnTime,
                     Health = best.m_shared.m_food,
@@ -318,7 +318,7 @@ namespace Villagers
 
             seman.AddStatusEffect(pickSe, true);
             if (pickScore / 2 == 1) m_stamina = Mathf.Min(MaxStamina, Stamina + Field(pickSe, "m_staminaUpFront", 0f));
-            if (VLog.On) VLog.Job(m_v, "mead", $"drank {Localization.instance.Localize(pick.m_shared.m_name)} ({why})");
+            if (VLog.On) VLog.Job(m_v, "mead", $"drank {Loc.Of(pick.m_shared.m_name)} ({why})");
             m_v.Pack.RemoveOneItem(pick);
         }
 

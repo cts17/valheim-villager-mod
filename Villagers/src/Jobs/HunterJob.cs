@@ -125,7 +125,7 @@ namespace Villagers
 
             float range = bow ? Mathf.Max(5f, VillagerConfig.HuntBowRange.Value * Traits.SightFactor(V)) : V.Reach() + m_prey.GetRadius(); // 0.60.4
             float dist = Vector3.Distance(V.transform.position, m_preyPos);
-            V.SetStatus($"hunting {Localization.instance.Localize(m_prey.m_name)}");
+            V.SetStatus($"hunting {Loc.Of(m_prey.m_name)}");
             if (dist > range || (bow && !ClearShot(m_prey)))
             {
                 Go g = GoTo(m_prey, m_preyPos, bow ? range * 0.8f : range * 0.9f, dt);

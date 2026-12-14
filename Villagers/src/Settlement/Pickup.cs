@@ -198,7 +198,7 @@ namespace Villagers
             ItemDrop.ItemData first = m_chest.GetInventory().GetAllItems().FirstOrDefault(it => Pickup.IsFor(it, id));
             if (first == null) { m_chest = null; return false; }
 
-            m_v.SetStatus($"collecting {Localization.instance.Localize(first.m_shared.m_name)} from the Blacksmith");
+            m_v.SetStatus($"collecting {Loc.Of(first.m_shared.m_name)} from the Blacksmith");
             if (Vector3.Distance(m_v.transform.position, m_chest.transform.position) > 2.2f)
             {
                 m_v.MoveTo(m_chest.transform.position, 1.8f, dt);
@@ -240,7 +240,7 @@ namespace Villagers
             RoleSign choosing = Pickup.Choosing;
             if (choosing != null)
             {
-                __result += $"\n[<color=yellow><b>{Localization.instance.Localize("$KEY_Use")}</b></color>] Make this the {RoleSign.RoleName(choosing.CurrentRole)}'s pickup chest";
+                __result += $"\n[<color=yellow><b>{Loc.Of("$KEY_Use")}</b></color>] Make this the {RoleSign.RoleName(choosing.CurrentRole)}'s pickup chest";
                 return;
             }
             RoleSign sign = RoleSign.Owning(__instance.transform.position);
@@ -251,7 +251,7 @@ namespace Villagers
                     if (Pickup.Reserved(it) && waiting.Count < 4)
                     {
                         it.m_customData.TryGetValue(Pickup.K_ForName, out string who);
-                        waiting.Add($"{Localization.instance.Localize(it.m_shared.m_name)} for {who ?? "a villager"}");
+                        waiting.Add($"{Loc.Of(it.m_shared.m_name)} for {who ?? "a villager"}");
                     }
             __result += $"\n<color=#bbbbbb>{RoleSign.RoleName(sign.CurrentRole)}'s pickup chest" +
                         (waiting.Count > 0 ? ": " + string.Join(", ", waiting) : "") + "</color>";

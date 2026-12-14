@@ -294,7 +294,7 @@ namespace Villagers
                     V.SetStatus("no chest with room");
                     // 0.41.0: which items, so it's clear whether chests are full or the signs send them nowhere
                     ItemDrop.ItemData first = V.Pack.GetAllItems().FirstOrDefault(it => !it.m_equipped && pred(it));
-                    JobReport.Problem(V, $"no chest with room for {(first != null ? Localization.instance.Localize(first.m_shared.m_name) : "what they carry")}"
+                    JobReport.Problem(V, $"no chest with room for {(first != null ? Loc.Of(first.m_shared.m_name) : "what they carry")}"
                         + $" in the settlement's {string.Join(" or ", StoreIn.Select(r => r.ToString()))} chests, or its other chests when it has no such sign (tries again in 20 s)");
                     m_storing = false;
                     m_noChestUntil = Time.time + 20f;
@@ -500,7 +500,7 @@ namespace Villagers
         protected bool FetchFromChests(float dt, string sharedName, int amount)
         {
             bool Same(ItemDrop.ItemData it) => it.m_shared.m_name == sharedName;
-            Trip t = ChestTrip(dt, ref m_fetchFrom, Same, "fetching " + Localization.instance.Localize(sharedName),
+            Trip t = ChestTrip(dt, ref m_fetchFrom, Same, "fetching " + Loc.Of(sharedName),
                 c => ChestUtil.Take(c, V.Pack, Same, amount));
             if (t == Trip.Walking) return true;
             return (t == Trip.Took || t == Trip.Nothing) && V.Pack.CountItems(sharedName) > 0;

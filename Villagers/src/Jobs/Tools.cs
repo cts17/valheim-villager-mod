@@ -94,7 +94,7 @@ namespace Villagers
                     loans.Add(new Loan { Prefab = prefab, From = m_toolChest.transform.position });
                     SaveLoans(loans);
                     Progress();
-                    JobReport.Problem(V, $"took {Localization.instance.Localize(best.m_shared.m_name)} from a chest for the job (goes back when there's nothing to do)");
+                    JobReport.Problem(V, $"took {Loc.Of(best.m_shared.m_name)} from a chest for the job (goes back when there's nothing to do)");
                     if (VLog.On) VLog.Job(V, "tool", $"borrowed {prefab} from the chest at {m_toolChest.transform.position:F0}");
                 }
             }
@@ -122,7 +122,7 @@ namespace Villagers
                     ?? chests.Where(c => c.GetInventory().CanAddItem(item)).OrderBy(c => Vector3.Distance(c.transform.position, V.transform.position)).FirstOrDefault();
                 if (m_returnChest == null) return false; // nowhere to put it: keep it for now
             }
-            V.SetStatus($"putting {Localization.instance.Localize(item.m_shared.m_name)} back in a chest");
+            V.SetStatus($"putting {Loc.Of(item.m_shared.m_name)} back in a chest");
             Go g = GoTo(m_returnChest, m_returnChest.transform.position, 2f, dt);
             if (g == Go.GaveUp) { m_returnChest = null; return false; }
             if (g != Go.Arrived) return true;

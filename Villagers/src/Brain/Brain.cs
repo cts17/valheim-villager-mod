@@ -62,7 +62,8 @@ namespace Villagers
                 bool far = !Players.AnyWithin(V.transform.position, 60f);
                 Far = far;
                 // 0.63.0: on High, a far villager in a fight decides at the near rate (it fights with its own combat there)
-                m_nextThink = Time.time + (far && !(Perf.High && V.m_combat.Engaged) ? Perf.ThinkFar : Perf.ThinkNear(V));
+                // 0.98.1: up to 10% either way, so villagers made to think at once (an alarm, an order) drift apart again.
+                m_nextThink = Time.time + (far && !(Perf.High && V.m_combat.Engaged) ? Perf.ThinkFar : Perf.ThinkNear(V)) * Random.Range(0.9f, 1.1f);
                 long t0 = PerfMeter.Begin();
                 Think();
                 PerfMeter.End(PerfMeter.Slot.Decisions, t0);

@@ -104,7 +104,7 @@ namespace Villagers
             int Rank(Container c)
             {
                 if (!s.HasSigns) return 1;
-                RoleSign b = s.BuildingAt(c.transform.position);
+                RoleSign b = s.BuildingOfChest(c);
                 return b != null && b.CurrentRole == RoleSign.Role.Market ? 0 : b != null && b.CurrentRole == RoleSign.Role.Storehouse ? 1 : 2;
             }
             int got = 0;
