@@ -39,8 +39,14 @@ namespace Villagers
         /// villager keeps walking to where the last run sent them. Working at something (swinging at a tree or rock) runs
         /// at the near rate wherever they are, so nothing gets done slower.
         /// </summary>
-        public static float WorkNear => High ? 0.2f : Low ? 0.5f : 0.3f;
-        public static float WorkFar => High ? 0.75f : Low ? 2f : 1.5f;
+        public static float WorkNear => High ? 0.25f : Low ? 0.75f : 0.5f;   // 0.91.0: Balanced at 0.5 s, like Vikings for Hire's workers
+        public static float WorkFar => High ? 1f : Low ? 2.5f : 2f;
+        /// <summary>0.91.0: the rate while working at something (swinging, chasing): wherever the villager is.</summary>
+        public static float WorkHurry => High ? 0.2f : Low ? 0.4f : 0.3f;
+        /// <summary>0.91.0: a worker who found nothing to do runs again only after this long (or when there's new work).</summary>
+        public static float IdleRetry => (High ? 3f : Low ? 5f : 4f) * Random.Range(0.85f, 1.15f);
+        /// <summary>0.91.0: how often a walking villager is steered between job runs (the game keeps them walking meanwhile).</summary>
+        public const float SteerEvery = 0.1f;
 
         /// <summary>High: a villager far from players still fights with its own combat while an enemy is this close.</summary>
         public const float FarFightRange = 30f;

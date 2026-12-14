@@ -113,6 +113,7 @@ namespace Villagers
         private bool m_want, m_continuing;
         private Vector3 m_wantPos;
         private float m_wantReach;
+        private float m_steerAt, m_steerDt; // 0.91.0: steered every Perf.SteerEvery between runs
 
         /// <summary>A throttled layer is about to run: it sets a new goal by walking, or none.</summary>
         public void BeginTick() => m_want = false;
@@ -121,8 +122,17 @@ namespace Villagers
         public void Continue(float dt)
         {
             if (!m_want) return;
+            m_steerDt += dt;
+            // 0.91.0: steered ten times a second; the game keeps them walking the way they were sent in between. Arriving
+            // is still noticed at once, so nobody overshoots.
+            Vector3 me = V.transform.position;
+            bool there = Flat(m_wantPos - me) <= m_wantReach;
+            if (!there && Time.time < m_steerAt) return;
+            m_steerAt = Time.time + Perf.SteerEvery;
+            float step = m_steerDt;
+            m_steerDt = 0f;
             m_continuing = true;
-            try { MoveTo(m_wantPos, m_wantReach, dt); }
+            try { MoveTo(m_wantPos, m_wantReach, step); }
             finally { m_continuing = false; }
         }
 
@@ -199,10 +209,16 @@ namespace Villagers
             m_doors.Tick(0f, V.transform.position, Vector3.zero);
         }
 
-        /// <summary>Called every frame, also when the villager isn't walking, so doors still close behind it.</summary>
+        private float m_idleDoorsAt, m_idleDoorsDt;
+
+        /// <summary>Called every frame, also when the villager isn't walking, so doors still close behind it (0.91.0: four times a second).</summary>
         public void Idle(float dt)
         {
-            m_doors.Tick(dt, V.transform.position, Vector3.zero);
+            m_idleDoorsDt += dt;
+            if (Time.time < m_idleDoorsAt) return;
+            m_idleDoorsAt = Time.time + 0.25f;
+            m_doors.Tick(m_idleDoorsDt, V.transform.position, Vector3.zero);
+            m_idleDoorsDt = 0f;
         }
 
         public int OpenDoors => m_doors.Count;

@@ -363,6 +363,8 @@ namespace Villagers
         private static readonly Dictionary<string, Board> s_boards = new Dictionary<string, Board>();
         private static readonly Dictionary<int, int> s_boardIndex = new Dictionary<int, int>();
         public static int BoardsBuilt, BoardsUsed;
+        /// <summary>0.91.0: goes up whenever a rebuilt board holds more work than before: idle workers look again.</summary>
+        public static int BoardsGrew;
 
         /// <summary>
         /// The nearest T on the board for this area and rule. 'rule' names the shared test (and anything it depends on,
@@ -386,6 +388,7 @@ namespace Villagers
             if (b.Stamp != wl.Stamp || Time.time >= b.Until)
             {
                 BoardsBuilt++;
+                int had = b.Comps.Count;
                 b.Stamp = wl.Stamp;
                 b.Until = Time.time + Perf.ScanShareSeconds;
                 b.Comps.Clear();
@@ -406,6 +409,7 @@ namespace Villagers
                     if (at >= 0) b.Cols[at].Add(col);
                 }
                 b.Note = note != null ? note() ?? "" : "";
+                if (b.Comps.Count > had) BoardsGrew++;
             }
             else BoardsUsed++;
             boardNote = b.Note;

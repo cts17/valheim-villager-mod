@@ -296,9 +296,13 @@ namespace Villagers
         private void UpdateInner()
         {
             if (!IsValid) return;
-            TrackOwner();
-            KnockOut.Track(this);
-            GameRules.UndoWorldModifiers(this, false);
+            if (Time.time >= m_houseAt) // 0.91.0: housekeeping four times a second, not every frame
+            {
+                m_houseAt = Time.time + 0.25f;
+                TrackOwner();
+                KnockOut.Track(this);
+                GameRules.UndoWorldModifiers(this, false);
+            }
             bool owner = m_nview.IsOwner();
             if (!owner)
             {
@@ -1547,6 +1551,9 @@ namespace Villagers
 
         /// <summary>0.90.0: until then, the work timer runs at the near rate (set while working at something).</summary>
         internal float HurryUntil;
+        private float m_houseAt;
+        /// <summary>0.91.0: set by a job run that found nothing to do (the brain then waits a few seconds).</summary>
+        internal bool IdleRun;
 
         internal void StopMoving() => m_mover.Stop();
 

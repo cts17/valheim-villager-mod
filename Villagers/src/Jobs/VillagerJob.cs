@@ -81,6 +81,7 @@ namespace Villagers
         {
             if (Waiting) return;
             m_idled = true;
+            V.IdleRun = true; // 0.91.0
             V.SetStatus(reason);
             JobReport.Blocked(V, reason); // 0.41.0
             if (V.IdleSince < 0f) V.IdleSince = Time.time;

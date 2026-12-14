@@ -3,7 +3,7 @@
 Hire wandering Vikings, take them adventuring with you, or settle them down to chop, mine, farm, cook, smith and
 trade in a village of your own.
 
-Version **0.90.0**, a test build. It works in single player and multiplayer, but much of it hasn't been played much
+Version **0.91.0**, a test build. It works in single player and multiplayer, but much of it hasn't been played much
 yet, so expect rough edges and please report them (see [Reporting problems](#reporting-problems)).
 
 ---
@@ -483,9 +483,10 @@ ground (`NoDigging`).
 - path searches and settlement-map building get a share of each frame's time (`PathMsPerFrame` 1 ms,
   `MapMsPerFrame` 1.5 ms) instead of a fixed count, so a fast PC does more each frame and a slow one less;
 - villagers don't run into sharp corners;
-- a worker's job runs about three times a second (every 1.5 s when nobody is within 60 m), not every frame; in
-  between they keep walking where it sent them. While chopping, mining or chasing prey it stays at three times a
-  second wherever they are, so work isn't slower;
+- a worker's job runs twice a second (every 2 s when nobody is within 60 m), not every frame; in between they keep
+  walking where it sent them, steered ten times a second. While chopping, mining or chasing prey it runs about three
+  times a second wherever they are, so work isn't slower. A worker with nothing to do looks again after about 4 s, or
+  as soon as new work turns up on their settlement's work board;
 - each settlement keeps a work board for each kind of work (trees to fell, rocks to mine, ripe crops, things to
   pick, logs and stumps): the job's rules (stock limits, forest markers, which rocks count) are checked once for the
   whole settlement every couple of seconds, and each worker just takes the nearest one nobody else has claimed.
@@ -495,7 +496,8 @@ ground (`NoDigging`).
 - villagers far from you still fight with their own combat (roles, blocking, retreating) when an enemy is near;
 - twice the time per frame for paths and maps;
 - workers go straight on to the next crop, spot or item instead of pausing, and wait less after finding nothing;
-- jobs run five times a second (every 0.75 s far from everyone). On **Low**, twice a second (every 2 s far away).
+- jobs run four times a second (every second far from everyone), and idle workers look again after about 3 s. On
+  **Low**, jobs run every 0.75 s (2.5 s far away), and idle workers look again after about 5 s.
 
 **Low** does about half as much as Balanced, for weak PCs and busy servers. To see what it costs, type
 `villager_perf` in the console (F5): it measures for 30 seconds and writes a table to the log.

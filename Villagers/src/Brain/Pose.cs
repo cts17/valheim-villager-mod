@@ -17,7 +17,7 @@ namespace Villagers
     {
         private const string AnimBed = "attach_bed";
         private const string AnimChair = "attach_chair";
-        private const float LetGoAfter = 3f; // 0.90.0: longer than the slowest work timer (2 s, plus a little)
+        private const float LetGoAfter = 6.5f; // longer than the slowest work run (an idle worker's 5 s, plus a little)
 
         // Pieces in use on this game: one villager to a bed or chair.
         private static readonly Dictionary<int, Villager> s_inUse = new Dictionary<int, Villager>();
