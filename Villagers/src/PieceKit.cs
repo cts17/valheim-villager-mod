@@ -172,10 +172,18 @@ namespace Villagers
         }
 
         /// <summary>Adds every part but the one at baseIndex (which root is a copy of) to root. False if a part was missing.</summary>
+        /// <summary>The first part that is a buildable piece in this game (the one to copy as the piece itself), or -1.</summary>
+        public static int PieceIndex(System.Collections.Generic.List<Part> parts) =>
+            parts.FindIndex(x => PrefabManager.Cache.GetPrefab<GameObject>(x.Prefab) is GameObject g && g.GetComponent<Piece>() != null);
+
         public static bool Build(GameObject root, System.Collections.Generic.List<Part> parts, int baseIndex, bool ground = true)
         {
             Part b = parts[baseIndex];
             Quaternion inv = Quaternion.Inverse(b.Rot);
+            // The extra parts reach into the ground and round the base, so the copied piece's "may not clip into anything"
+            // test (banners and posts have it) would refuse every spot.
+            Piece piece = root.GetComponent<Piece>();
+            if (piece != null) piece.m_noClipping = false;
             bool all = true;
             for (int i = 0; i < parts.Count; i++)
             {

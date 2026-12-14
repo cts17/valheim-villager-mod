@@ -36,13 +36,16 @@ namespace Villagers
         public static void RegisterPiece()
         {
             System.Collections.Generic.List<Blueprint.Part> parts = Blueprint.Parse(Look);
-            bool drawn = parts.Count > 0 && parts.TrueForAll(x => PrefabManager.Cache.GetPrefab<GameObject>(x.Prefab) != null);
+            // Copied from a part that's a real piece (the marble post isn't one in the base game: a copy of it has nothing
+            // the hammer can build), with the rest drawn round it.
+            int baseIndex = Blueprint.PieceIndex(parts);
+            bool drawn = baseIndex >= 0 && parts.TrueForAll(x => PrefabManager.Cache.GetPrefab<GameObject>(x.Prefab) != null);
             bool stone = drawn || PrefabManager.Cache.GetPrefab<GameObject>(Template) != null;
             if (!stone) Plugin.Log.LogWarning($"Villagers: no {Template} in this game; the settlement stone is a banner instead");
-            GameObject go = PrefabManager.Instance.CreateClonedPrefab(PrefabName, drawn ? parts[0].Prefab : stone ? Template : "piece_banner01");
+            GameObject go = PrefabManager.Instance.CreateClonedPrefab(PrefabName, drawn ? parts[baseIndex].Prefab : stone ? Template : "piece_banner01");
             if (drawn)
             {
-                try { Blueprint.Build(go, parts, 0); }
+                try { Blueprint.Build(go, parts, baseIndex); }
                 catch (System.Exception e) { Plugin.Log.LogWarning("Villagers: the settlement stone didn't build fully, it may be only a post: " + e); }
             }
             else if (stone)

@@ -115,7 +115,7 @@ namespace Villagers
             Plugin.Log.LogInfo("Quest board registered");
         }
 
-        /// <summary>0.60.7: a plain wood wall, as the game builds it, with strips of paper pinned to both faces.</summary>
+        /// <summary>A plain wood wall, as the game builds it, with scraps of paper on both faces (and nothing else).</summary>
         private static void BuildNoticeBoard(GameObject go)
         {
             Transform root = go.transform;
@@ -136,7 +136,6 @@ namespace Villagers
                 PieceKit.Plain(basis, new Color(0.86f, 0.80f, 0.64f), "notice paper (old)"),
                 PieceKit.Plain(basis, new Color(0.96f, 0.93f, 0.84f), "notice paper (new)"),
             };
-            Material pin = PieceKit.Plain(basis, new Color(0.45f, 0.10f, 0.07f), "notice pin");
             var rng = new System.Random(1207);
             for (int face = -1; face <= 1; face += 2)
             {
@@ -154,10 +153,6 @@ namespace Villagers
                     note.transform.localPosition = surface + right * x + Vector3.up * y + n * (0.002f * k);
                     note.transform.localRotation = facing * Quaternion.Euler(0f, 0f, tilt);
                     note.transform.localScale = new Vector3(w, h, 1f);
-                    GameObject p = PieceKit.Shape(PrimitiveType.Cube, root, pin, "pin");
-                    p.transform.localPosition = note.transform.localPosition + note.transform.localRotation * new Vector3(0f, h * 0.42f, 0f) + n * 0.012f;
-                    p.transform.localRotation = note.transform.localRotation;
-                    p.transform.localScale = Vector3.one * 0.03f;
                 }
             }
             Plugin.Log.LogInfo($"Villagers: notice board: a {2f * half:0.0} x {b.size.y:0.0} m wall with paper on it");
