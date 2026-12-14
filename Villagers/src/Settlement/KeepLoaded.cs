@@ -156,6 +156,7 @@ namespace Villagers
                 foreach (ZDO v in s.Value)
                 {
                     if (v.GetInt(Villager.K_Mode, 0) != (int)Villager.Mode.Work) continue;
+                    if (v.GetInt(Expedition.K_State, Expedition.Home) == Expedition.Away) continue; // 0.85.0: out at a work camp
                     Vector3 vp = v.GetPosition();
                     Vector2s vz = ZoneSystem.GetZone(vp);
                     if (s_zones.Contains(vz) || NearPlayer(vp, players)) continue;

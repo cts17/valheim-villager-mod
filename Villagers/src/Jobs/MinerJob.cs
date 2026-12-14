@@ -31,6 +31,8 @@ namespace Villagers
                 m_mineCheck = Time.time + 10f;
                 m_mines = AreaMarker.For(AreaMarker.Kind.Mining, V.Center, V.Radius);
             }
+            if (Expedition.State(V) == Expedition.Back) { if (!Expedition.Unload(V)) { V.SetStatus("back from the camp, unpacking"); return; } }
+            if (ExpeditionTick(dt)) return; // 0.85.0
             if (HandleStore(dt, IsMined, false)) return;
             if (HandlePickup(dt, n => VillagerConfig.MineSet.Contains(n))) return;
 
@@ -75,6 +77,46 @@ namespace Villagers
                 return;
             }
             WorkOnTarget(dt, "mining");
+        }
+
+        // ---------- 0.85.0: expeditions ----------
+
+        private float m_campCheck;
+        private Expedition.Camp m_camp;
+        private int m_campTier;
+
+        private static float PickScore(ItemDrop.ItemData it) =>
+            it.m_shared.m_damages.m_pickaxe > 0f ? it.m_shared.m_damages.m_pickaxe + 100f * it.m_shared.m_toolTier : 0f;
+
+        /// <summary>With an open work camp of their owner's: stores what they carry, takes a pickaxe, walks to the dock and goes.</summary>
+        private bool ExpeditionTick(float dt)
+        {
+            if (!Expedition.On) return false;
+            if (Time.time >= m_campCheck)
+            {
+                m_campCheck = Time.time + 10f;
+                m_camp = null;
+                if (Expedition.AnyCampFor(V))
+                {
+                    m_campTier = BestToolTier(it => it.m_shared.m_damages.m_pickaxe > 0f);
+                    m_camp = Expedition.CampFor(V, Mathf.Max(0, m_campTier));
+                }
+            }
+            if (m_camp == null) return false;
+            if (HandleStore(dt, IsMined, true)) return true;
+            ToolState pick = EnsureTool(dt, PickScore, "a pickaxe");
+            if (pick == ToolState.Fetching) return true;
+            if (pick == ToolState.None) { m_camp = null; m_campCheck = Time.time + 60f; return false; }
+            int tier = BestToolTier(it => it.m_shared.m_damages.m_pickaxe > 0f);
+            if (tier != m_campTier) { m_campTier = tier; m_camp = Expedition.CampFor(V, Mathf.Max(0, tier)); if (m_camp == null) return false; }
+            Vector3 dock = Expedition.DockPoint(V, out DockPost post);
+            V.SetStatus("off to the work camp");
+            Go g = GoTo((UnityEngine.Object)post ?? V, dock, 2.5f, dt);
+            if (g == Go.GaveUp) { m_campCheck = Time.time + 30f; m_camp = null; return false; }
+            if (g != Go.Arrived) return true;
+            Expedition.Depart(V, m_camp, Mathf.Max(0, tier), post);
+            m_camp = null;
+            return true;
         }
 
         private static bool StillThere(UnityEngine.Component c)

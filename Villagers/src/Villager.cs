@@ -1612,6 +1612,8 @@ namespace Villagers
         {
             if (!IsValid || !m_nview.IsOwner()) return true;
             if (m_humanoid.IsDead()) return true;
+            if (Expedition.IsAway(this)) { Expedition.AwayTick(this); return false; } // 0.85.0: out at the work camp
+            if (Expedition.State(this) == Expedition.Back) Expedition.Unload(this); // 0.85.0: whatever their job is now
             long t0 = PerfMeter.Begin(); // 0.63.0
             bool vanilla = m_brain.Tick(dt);
             PerfMeter.End(PerfMeter.Slot.Brain, t0);

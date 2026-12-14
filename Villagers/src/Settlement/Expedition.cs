@@ -1,0 +1,735 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Text;
+using Jotunn.Configs;
+using Jotunn.Entities;
+using Jotunn.Managers;
+using UnityEngine;
+
+namespace Villagers
+{
+    /// <summary>
+    /// 0.85.0: mining expeditions. You build a Work camp near ore deposits somewhere you've travelled to. Whenever the camp's
+    /// area is loaded, it notes the deposits around it and how much ore each holds. A miner whose owner has an open camp
+    /// with ore their pickaxe can break walks to the settlement's Dock post (or the stone), and is away: they and their
+    /// pack move to the camp, where nobody's game runs them unless you go there. After ExpeditionMinutes the server brings
+    /// them back to the dock with a load of ore taken from the camp's deposits; a deposit worked out is removed from the
+    /// world. A boat waits at the dock for a while as they come ashore (if the dock is by water), and they carry the ore
+    /// to the chests. Miners without an open camp mine around the settlement as before.
+    /// </summary>
+    internal static class Expedition
+    {
+        public const string CampPrefab = "VLG_WorkCamp";
+        public const string DockPrefab = "VLG_DockPost";
+        private const string CampsRpc = "VLG_Camps";
+        private const string BoatRpc = "VLG_Boat";
+        private const string K_PackLink = "vlg_pack";
+
+        public const int Home = 0, Away = 1, Back = 2;
+        internal static readonly int K_State = "vlg_exp".GetStableHashCode();
+        internal static readonly int K_Camp = "vlg_exp_camp".GetStableHashCode();
+        internal static readonly int K_BackAt = "vlg_exp_back".GetStableHashCode();
+        internal static readonly int K_Load = "vlg_exp_load".GetStableHashCode();
+        internal static readonly int K_Tier = "vlg_exp_tier".GetStableHashCode();
+        internal static readonly int K_Arrived = "vlg_exp_arrived".GetStableHashCode();
+        internal static readonly int K_PackAway = "vlg_away".GetStableHashCode();
+
+        internal static readonly int K_Veins = "vlg_camp_veins".GetStableHashCode();
+        internal static readonly int K_Closed = "vlg_camp_closed".GetStableHashCode();
+
+        private static readonly CultureInfo CI = CultureInfo.InvariantCulture;
+
+        public static bool On => VillagerConfig.Expeditions.Value;
+
+        // ---------- a villager's state ----------
+
+        public static int State(Villager v) => v != null && v.IsValid ? v.Zdo.GetInt(K_State, Home) : Home;
+        public static bool IsAway(Villager v) => State(v) == Away;
+
+        private static float MinutesLeft(ZDO z) =>
+            Mathf.Max(0f, (z.GetLong(K_BackAt, 0L) - Orders.Now) / (float)TimeSpan.TicksPerMinute);
+
+        // ---------- camps, as the server tells every game ----------
+
+        internal class Camp
+        {
+            public Vector3 Pos;
+            public long Creator;
+            public bool Open;
+            public int[] OreByTier = new int[8];
+            public string Ores = "";
+            public int Miners;
+            public float NextBack = -1f;
+
+            public int OreFor(int tier)
+            {
+                int n = 0;
+                for (int i = 0; i <= Mathf.Clamp(tier, 0, 7); i++) n += OreByTier[i];
+                return n;
+            }
+        }
+
+        private static List<Camp> s_camps = new List<Camp>();
+        public static IReadOnlyList<Camp> Camps => s_camps;
+
+        /// <summary>The nearest open camp of this villager's owner with ore their pickaxe tier can break.</summary>
+        public static Camp CampFor(Villager v, int tier)
+        {
+            if (!On || v == null) return null;
+            Camp best = null;
+            float bd = float.MaxValue;
+            foreach (Camp c in s_camps)
+            {
+                if (!c.Open || c.Creator != v.OwnerId || c.OreFor(tier) <= 0) continue;
+                float d = Vector3.Distance(c.Pos, v.Center);
+                if (d < bd) { bd = d; best = c; }
+            }
+            return best;
+        }
+
+        public static bool AnyCampFor(Villager v) => On && v != null && s_camps.Any(c => c.Open && c.Creator == v.OwnerId && c.OreFor(7) > 0);
+
+        public static Camp CampAt(Vector3 pos) => s_camps.FirstOrDefault(c => (c.Pos - pos).sqrMagnitude < 4f);
+
+        // ---------- registration ----------
+
+        internal static void Register()
+        {
+            ZRoutedRpc.instance.Register<string>(CampsRpc, RPC_Camps);
+            ZRoutedRpc.instance.Register<Vector3, float>(BoatRpc, (s, at, secs) => ShowBoat(at, secs));
+        }
+
+        internal static void ResetWorld()
+        {
+            s_camps = new List<Camp>();
+            s_campScan.Reset();
+            s_dockScan.Reset();
+            s_sendAt = 0f;
+            foreach (GameObject b in s_boats.Values) if (b) UnityEngine.Object.Destroy(b);
+            s_boats.Clear();
+        }
+
+        public static void RegisterPieces()
+        {
+            // The work camp: a banner by a campfire.
+            GameObject camp = PrefabManager.Instance.CreateClonedPrefab(CampPrefab, "piece_banner01");
+            if (camp != null)
+            {
+                try { Blueprint.Build(camp, Blueprint.Parse("piece_banner01;Misc;0;0;0;0;0;0;1;null;1;1;1\nfire_pit;Misc;1.8;0;0.4;0;0;0;1;null;1;1;1"), 0); }
+                catch (Exception e) { Plugin.Log.LogWarning("Villagers: the work camp's fire didn't build: " + e.Message); }
+                camp.AddComponent<WorkCamp>();
+                PieceManager.Instance.AddPiece(new CustomPiece(camp, false, new PieceConfig
+                {
+                    Name = "Work camp",
+                    Description = "A camp for your miners, built near ore deposits anywhere in the world. Miners of yours go on expeditions to it " +
+                                  "and come back with ore. Visit it once so it can see the deposits around it.",
+                    PieceTable = "Hammer",
+                    Category = "Misc",
+                    Requirements = new[]
+                    {
+                        new RequirementConfig { Item = "Wood", Amount = 10, Recover = true },
+                        new RequirementConfig { Item = "Stone", Amount = 4, Recover = true },
+                    }
+                }));
+            }
+            // The dock post: where miners leave and come back.
+            GameObject dock = PrefabManager.Instance.CreateClonedPrefab(DockPrefab, "wood_pole2");
+            if (dock != null)
+            {
+                dock.AddComponent<DockPost>();
+                PieceManager.Instance.AddPiece(new CustomPiece(dock, false, new PieceConfig
+                {
+                    Name = "Dock post",
+                    Description = "Put it by the water inside your settlement. Miners leave for the work camp from here and come back by boat.",
+                    PieceTable = "Hammer",
+                    Category = "Misc",
+                    Requirements = new[] { new RequirementConfig { Item = "Wood", Amount = 4, Recover = true } }
+                }));
+            }
+            Plugin.Log.LogInfo("Work camp and dock post registered");
+        }
+
+        // ---------- the miner's side (whoever runs the villager) ----------
+
+        /// <summary>Where miners leave and arrive: the settlement's dock post, or beside the stone.</summary>
+        public static Vector3 DockPoint(Villager v, out DockPost dock)
+        {
+            dock = DockPost.All.Where(d => d && Vector3.Distance(d.transform.position, v.Center) <= v.Radius)
+                .OrderBy(d => Vector3.Distance(d.transform.position, v.Center)).FirstOrDefault();
+            return dock != null ? dock.transform.position : v.Center + new Vector3(2.5f, 0f, 2.5f);
+        }
+
+        /// <summary>Sends the villager (and their pack) to the camp. Runs on the game that runs them.</summary>
+        public static void Depart(Villager v, Camp camp, int tier, DockPost dock)
+        {
+            if (!v.IsRunHere) return;
+            ZDO z = v.Zdo;
+            z.Set(K_State, Away);
+            z.Set(K_Camp, camp.Pos);
+            z.Set(K_Tier, tier);
+            z.Set(K_Load, "");
+            z.Set(K_BackAt, Orders.Now + (long)(Mathf.Max(1f, VillagerConfig.ExpeditionMinutes.Value) * TimeSpan.TicksPerMinute));
+            if (dock != null) ZRoutedRpc.instance.InvokeRoutedRPC(ZRoutedRpc.Everybody, BoatRpc, dock.transform.position, 25f);
+            Speech.Say(v, "Off to the camp. Back with ore!");
+            if (VLog.On) VLog.Job(v, "expedition", $"left for the work camp at {camp.Pos:F0}");
+
+            Vector2 r = UnityEngine.Random.insideUnitCircle * 3f;
+            Vector3 at = camp.Pos + new Vector3(r.x, 0.2f, r.y);
+            ZDO pack = ZDOMan.instance.GetZDO(ZdoLinks.Get(z, K_PackLink));
+            if (pack != null)
+            {
+                pack.Set(K_PackAway, true);
+                pack.SetPosition(at + Vector3.up);
+                GameObject pgo = ZNetScene.instance.FindInstance(pack.m_uid);
+                if (pgo) pgo.transform.position = at + Vector3.up;
+                pack.SetOwner(0L);
+            }
+            v.StopMoving();
+            z.SetPosition(at);
+            v.transform.position = at;
+            z.SetOwner(0L); // nobody runs them out there unless a player goes to the camp
+        }
+
+        /// <summary>Back at the dock: puts the load in the pack. True once done (or nothing to do).</summary>
+        public static bool Unload(Villager v)
+        {
+            if (!v.IsRunHere || State(v) != Back) return true;
+            if (!v.PackReady) return false;
+            string load = v.Zdo.GetString(K_Load, "");
+            var got = new List<string>();
+            foreach (KeyValuePair<string, int> kv in ParseLoad(load))
+            {
+                ItemUtil.AddOrDrop(v.Pack, kv.Key, kv.Value, v.transform.position);
+                got.Add($"{kv.Value} {UiKit.ItemName(kv.Key)}");
+                WorkLog.Add(v, "#expore", kv.Value);
+            }
+            v.Zdo.Set(K_State, Home);
+            v.Zdo.Set(K_Load, "");
+            WorkLog.Add(v, "#expedition", 1);
+            Leveling.Work(v, 3f);
+            string what = got.Count > 0 ? string.Join(", ", got) : "nothing: the camp's deposits were worked out";
+            Speech.Say(v, got.Count > 0 ? $"Back from the camp with {string.Join(", ", got)}!" : "The camp's dry. Nothing left out there.");
+            Saga.Note(v.Center, $"{v.FullName} came back from the work camp with {what}");
+            return true;
+        }
+
+        /// <summary>From the villager's AI while away (only when a player's game has the camp loaded): they work the camp.</summary>
+        public static void AwayTick(Villager v)
+        {
+            v.StopMoving();
+            float left = MinutesLeft(v.Zdo);
+            v.SetStatus(left > 0f ? $"working the camp; back in {Mathf.CeilToInt(left)} min" : "packing up at the camp; sails home once you leave");
+        }
+
+        // ---------- the server ----------
+
+        private static readonly ZdoScan s_campScan = new ZdoScan(CampPrefab);
+        private static readonly ZdoScan s_dockScan = new ZdoScan(DockPrefab);
+        private static float s_sendAt, s_returnAt;
+        private static readonly List<ZDO> s_temp = new List<ZDO>();
+        private static readonly HashSet<ZoneSystem.SectorIndex> s_visited = new HashSet<ZoneSystem.SectorIndex>();
+
+        internal static void Tick()
+        {
+            ClientTick();
+            if (!Net.IsServer || ZDOMan.instance == null || ZRoutedRpc.instance == null) return;
+            s_campScan.Step();
+            s_dockScan.Step();
+            if (!s_campScan.Ready) return;
+            if (Time.time >= s_returnAt)
+            {
+                s_returnAt = Time.time + 2f;
+                ReturnDue();
+            }
+            if (Time.time >= s_sendAt)
+            {
+                s_sendAt = Time.time + 10f;
+                ZRoutedRpc.instance.InvokeRoutedRPC(ZRoutedRpc.Everybody, CampsRpc, CampsText());
+            }
+        }
+
+        private static string CampsText()
+        {
+            List<ZDO> villagers = Ownership.AllVillagers ?? new List<ZDO>();
+            var sb = new StringBuilder();
+            foreach (ZDO c in s_campScan.Last)
+            {
+                if (c == null || !c.IsValid()) continue;
+                Vector3 p = c.GetPosition();
+                var byTier = new int[8];
+                var ores = new Dictionary<string, int>();
+                foreach (Vein vein in ParseVeins(c.GetString(K_Veins, "")))
+                    foreach (KeyValuePair<string, float> kv in vein.Ore)
+                    {
+                        int n = Mathf.FloorToInt(kv.Value);
+                        byTier[Mathf.Clamp(vein.Tier, 0, 7)] += n;
+                        ores.TryGetValue(kv.Key, out int had);
+                        ores[kv.Key] = had + n;
+                    }
+                int miners = 0;
+                float next = -1f;
+                foreach (ZDO v in villagers)
+                {
+                    if (v == null || !v.IsValid() || v.GetInt(K_State, Home) != Away || (v.GetVec3(K_Camp, Vector3.zero) - p).sqrMagnitude > 4f) continue;
+                    miners++;
+                    float left = MinutesLeft(v);
+                    if (next < 0f || left < next) next = left;
+                }
+                sb.Append(p.x.ToString("0.##", CI)).Append(',').Append(p.y.ToString("0.##", CI)).Append(',').Append(p.z.ToString("0.##", CI)).Append('|')
+                  .Append(c.GetLong(ZDOVars.s_creator, 0L)).Append('|').Append(c.GetBool(K_Closed, false) ? 0 : 1).Append('|')
+                  .Append(string.Join(",", byTier)).Append('|')
+                  .Append(string.Join("+", ores.Where(kv => kv.Value > 0).Select(kv => kv.Key + "=" + kv.Value))).Append('|')
+                  .Append(miners).Append('|').Append(next.ToString("0.#", CI)).Append(';');
+            }
+            return sb.ToString();
+        }
+
+        private static void RPC_Camps(long sender, string text)
+        {
+            var list = new List<Camp>();
+            foreach (string row in (text ?? "").Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                string[] f = row.Split('|');
+                if (f.Length < 7) continue;
+                try
+                {
+                    string[] p = f[0].Split(',');
+                    var c = new Camp
+                    {
+                        Pos = new Vector3(float.Parse(p[0], CI), float.Parse(p[1], CI), float.Parse(p[2], CI)),
+                        Creator = long.Parse(f[1], CI),
+                        Open = f[2] == "1",
+                        Ores = f[4],
+                        Miners = int.Parse(f[5], CI),
+                        NextBack = float.Parse(f[6], CI),
+                    };
+                    string[] t = f[3].Split(',');
+                    for (int i = 0; i < t.Length && i < 8; i++) c.OreByTier[i] = int.Parse(t[i], CI);
+                    list.Add(c);
+                }
+                catch (FormatException) { }
+            }
+            s_camps = list;
+        }
+
+        /// <summary>Brings home every miner whose time is up and whom no player's game is running out at the camp.</summary>
+        private static void ReturnDue()
+        {
+            List<ZDO> villagers = Ownership.AllVillagers;
+            if (villagers == null) return;
+            long now = Orders.Now;
+            foreach (ZDO v in villagers)
+            {
+                if (v == null || !v.IsValid() || v.GetInt(K_State, Home) != Away || v.GetLong(K_BackAt, 0L) > now) continue;
+                long owner = v.GetOwner();
+                bool free = owner == 0L || owner == Net.MyUid || ZNet.instance.GetPeer(owner) == null;
+                if (!free) continue; // a player is at the camp with them: once they leave
+                try { Return(v); }
+                catch (Exception e) { VLog.Once("exp-return", "Villagers: an expedition couldn't come back: " + e.Message); }
+            }
+        }
+
+        private static void Return(ZDO v)
+        {
+            Vector3 campPos = v.GetVec3(K_Camp, Vector3.zero);
+            ZDO camp = s_campScan.Last.FirstOrDefault(c => c != null && c.IsValid() && (c.GetPosition() - campPos).sqrMagnitude < 4f);
+            var load = new Dictionary<string, int>();
+            if (camp != null)
+            {
+                int tier = v.GetInt(K_Tier, 0);
+                int level = Mathf.Max(1, v.GetInt(Leveling.K_Level, 1));
+                float want = Mathf.Max(1f, VillagerConfig.ExpeditionOre.Value) * (1f + 0.05f * (level - 1));
+                List<Vein> veins = ParseVeins(camp.GetString(K_Veins, ""));
+                foreach (Vein vein in veins)
+                {
+                    if (want <= 0f) break;
+                    if (vein.Tier > tier) continue;
+                    foreach (string ore in vein.Ore.Keys.ToList())
+                    {
+                        if (want <= 0f) break;
+                        float take = Mathf.Min(want, vein.Ore[ore]);
+                        if (take <= 0f) continue;
+                        vein.Ore[ore] -= take;
+                        want -= take;
+                        load.TryGetValue(ore, out int had);
+                        load[ore] = had + Mathf.RoundToInt(take);
+                    }
+                    if (vein.Ore.Values.All(x => x < 1f)) { vein.Done = true; RemoveDeposit(vein); }
+                }
+                if (!camp.IsOwner()) camp.SetOwner(Net.MyUid);
+                camp.Set(K_Veins, VeinsText(veins.Where(x => !x.Done)));
+                if (camp.GetOwner() == Net.MyUid) camp.SetOwner(0L);
+            }
+
+            // Home: the dock post nearest their stone, else beside the stone.
+            Vector3 home = v.GetVec3(Villager.K_Home, v.GetPosition());
+            Vector3 to = home + new Vector3(2.5f, 0f, 2.5f);
+            float bd = VillagerConfig.SettlementRadius.Value + 1f;
+            foreach (ZDO d in s_dockScan.Last)
+            {
+                if (d == null || !d.IsValid()) continue;
+                float dist = Vector3.Distance(d.GetPosition(), home);
+                if (dist < bd) { bd = dist; to = d.GetPosition(); }
+            }
+            Vector2 r = UnityEngine.Random.insideUnitCircle * 1.5f;
+            to += new Vector3(r.x, 0.3f, r.y);
+
+            v.SetOwner(Net.MyUid);
+            v.Set(K_State, Back);
+            v.Set(K_Load, string.Join(",", load.Where(kv => kv.Value > 0).Select(kv => kv.Key + ":" + kv.Value)));
+            v.Set(K_Arrived, Orders.Now);
+            v.SetPosition(to);
+            ZDO pack = ZDOMan.instance.GetZDO(ZdoLinks.Get(v, K_PackLink));
+            if (pack != null)
+            {
+                pack.SetOwner(Net.MyUid);
+                pack.Set(K_PackAway, false);
+                pack.SetPosition(to + Vector3.up);
+                pack.SetOwner(0L);
+            }
+            v.SetOwner(0L);
+            Plugin.Log.LogInfo($"Villagers: {v.GetString(Villager.K_Name, "a miner")} came back from the work camp with {(load.Count == 0 ? "nothing" : string.Join(", ", load.Select(kv => kv.Value + " " + kv.Key)))}");
+        }
+
+        private static void RemoveDeposit(Vein vein)
+        {
+            Vector2s sector = ZoneSystem.GetZone(vein.Pos);
+            s_temp.Clear();
+            s_visited.Clear();
+            for (int dx = -1; dx <= 1; dx++)
+                for (int dy = -1; dy <= 1; dy++)
+                    ZDOMan.instance.FindObjects(new Vector2s(sector.x + dx, sector.y + dy), s_temp, s_visited);
+            foreach (ZDO z in s_temp)
+            {
+                if (z == null || !z.IsValid() || z.GetPrefab() != vein.Prefab || (z.GetPosition() - vein.Pos).sqrMagnitude > 1f) continue;
+                z.SetOwner(Net.MyUid);
+                ZDOMan.instance.DestroyZDO(z);
+                return;
+            }
+        }
+
+        // ---------- veins (a camp's deposits) ----------
+
+        internal class Vein
+        {
+            public int Prefab;
+            public Vector3 Pos;
+            public int Tier;
+            public Dictionary<string, float> Ore = new Dictionary<string, float>();
+            public bool Done;
+        }
+
+        internal static List<Vein> ParseVeins(string s)
+        {
+            var list = new List<Vein>();
+            foreach (string row in (s ?? "").Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                string[] f = row.Split(',');
+                if (f.Length < 6) continue;
+                try
+                {
+                    var v = new Vein
+                    {
+                        Prefab = int.Parse(f[0], CI),
+                        Pos = new Vector3(float.Parse(f[1], CI), float.Parse(f[2], CI), float.Parse(f[3], CI)),
+                        Tier = int.Parse(f[4], CI),
+                    };
+                    foreach (string o in f[5].Split('+'))
+                    {
+                        string[] kv = o.Split('=');
+                        if (kv.Length == 2) v.Ore[kv[0]] = float.Parse(kv[1], CI);
+                    }
+                    list.Add(v);
+                }
+                catch (FormatException) { }
+            }
+            return list;
+        }
+
+        internal static string VeinsText(IEnumerable<Vein> veins)
+        {
+            var sb = new StringBuilder();
+            foreach (Vein v in veins)
+            {
+                sb.Append(v.Prefab).Append(',').Append(v.Pos.x.ToString("0.##", CI)).Append(',').Append(v.Pos.y.ToString("0.##", CI)).Append(',')
+                  .Append(v.Pos.z.ToString("0.##", CI)).Append(',').Append(v.Tier).Append(',')
+                  .Append(string.Join("+", v.Ore.Select(kv => kv.Key + "=" + kv.Value.ToString("0.#", CI)))).Append(';');
+            }
+            return sb.ToString();
+        }
+
+        private static IEnumerable<KeyValuePair<string, int>> ParseLoad(string s)
+        {
+            foreach (string part in (s ?? "").Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                string[] kv = part.Split(':');
+                if (kv.Length == 2 && int.TryParse(kv[1], NumberStyles.Integer, CI, out int n) && n > 0) yield return new KeyValuePair<string, int>(kv[0], n);
+            }
+        }
+
+        /// <summary>The metal a deposit's drops count as (what miners store, less stone and flint).</summary>
+        internal static bool IsOre(string prefab) =>
+            VillagerConfig.MineSet.Contains(prefab) && prefab != "Stone" && prefab != "Flint";
+
+        /// <summary>Roughly how much of each ore a drop table gives, times as many times as it drops.</summary>
+        internal static void AddDrops(DropTable t, float times, Dictionary<string, float> into)
+        {
+            if (t == null || t.m_drops == null || t.m_drops.Count == 0 || times <= 0f) return;
+            float rolls = (t.m_oneOfEach ? 1f : (t.m_dropMin + t.m_dropMax) / 2f) * Mathf.Clamp01(t.m_dropChance);
+            float total = t.m_drops.Sum(d => Mathf.Max(0f, d.m_weight));
+            foreach (DropTable.DropData d in t.m_drops)
+            {
+                if (d.m_item == null || !IsOre(d.m_item.name)) continue;
+                float share = t.m_oneOfEach ? 1f : total > 0f ? Mathf.Max(0f, d.m_weight) / total : 0f;
+                float stack = (Mathf.Max(1, d.m_stackMin) + Mathf.Max(1, d.m_stackMax)) / 2f;
+                into.TryGetValue(d.m_item.name, out float had);
+                into[d.m_item.name] = had + times * rolls * share * stack;
+            }
+        }
+
+        // ---------- the boat (only a look: nothing of it is saved or sent) ----------
+
+        private static readonly Dictionary<Vector3Int, GameObject> s_boats = new Dictionary<Vector3Int, GameObject>();
+        private static readonly Dictionary<Vector3Int, float> s_boatUntil = new Dictionary<Vector3Int, float>();
+        private static float s_clientAt;
+
+        private static Vector3Int Key(Vector3 p) => new Vector3Int(Mathf.RoundToInt(p.x), 0, Mathf.RoundToInt(p.z));
+
+        private static void ClientTick()
+        {
+            if (Time.time < s_clientAt) return;
+            s_clientAt = Time.time + 1f;
+            // Boats whose time is up sail off.
+            foreach (Vector3Int k in s_boatUntil.Where(kv => Time.time > kv.Value).Select(kv => kv.Key).ToList())
+            {
+                if (s_boats.TryGetValue(k, out GameObject b) && b) UnityEngine.Object.Destroy(b);
+                s_boats.Remove(k);
+                s_boatUntil.Remove(k);
+            }
+            // A miner just back from the camp: the boat they came on waits at the dock for a while.
+            Player p = Player.m_localPlayer;
+            if (p == null) return;
+            long now = Orders.Now;
+            foreach (Villager v in Villager.Instances)
+            {
+                if (!v || !v.IsValid || Vector3.Distance(v.transform.position, p.transform.position) > 120f) continue;
+                long at = v.Zdo.GetLong(K_Arrived, 0L);
+                if (at == 0L) continue;
+                float ago = (now - at) / (float)TimeSpan.TicksPerSecond;
+                if (ago < 0f || ago > 120f) continue;
+                DockPost dock = DockPost.All.FirstOrDefault(d => d && Vector3.Distance(d.transform.position, v.transform.position) < 20f);
+                if (dock != null) ShowBoat(dock.transform.position, 120f - ago);
+            }
+        }
+
+        internal static void ShowBoat(Vector3 dock, float seconds)
+        {
+            if (seconds <= 0f || ZoneSystem.instance == null) return;
+            Vector3Int k = Key(dock);
+            float until = Time.time + seconds;
+            if (s_boats.TryGetValue(k, out GameObject have) && have)
+            {
+                if (until > s_boatUntil[k]) s_boatUntil[k] = until;
+                return;
+            }
+            if (!WaterBeside(dock, out Vector3 at, out Vector3 dir)) return;
+            GameObject look = BoatLook();
+            if (look == null) return;
+            look.transform.position = at;
+            look.transform.rotation = Quaternion.LookRotation(Vector3.Cross(Vector3.up, dir), Vector3.up);
+            s_boats[k] = look;
+            s_boatUntil[k] = until;
+        }
+
+        /// <summary>Deep enough water 4 to 14 m from the dock, the nearest first.</summary>
+        private static bool WaterBeside(Vector3 dock, out Vector3 at, out Vector3 dir)
+        {
+            float water = ZoneSystem.instance.m_waterLevel;
+            for (float d = 4f; d <= 14f; d += 2f)
+                for (int i = 0; i < 16; i++)
+                {
+                    float a = i * Mathf.PI / 8f;
+                    dir = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a));
+                    Vector3 p = dock + dir * d;
+                    if (ZoneSystem.instance.GetGroundHeight(p, out float h) && h < water - 1f)
+                    {
+                        at = new Vector3(p.x, water - 0.3f, p.z);
+                        return true;
+                    }
+                }
+            at = dock;
+            dir = Vector3.forward;
+            return false;
+        }
+
+        private static GameObject BoatLook()
+        {
+            GameObject src = PrefabManager.Cache.GetPrefab<GameObject>("Karve") ?? PrefabManager.Cache.GetPrefab<GameObject>("Raft");
+            if (src == null) return null;
+            // Made under a sleeping holder so nothing on the copy wakes up (no network object, no physics), then stripped.
+            var holder = new GameObject("vlg boat holder");
+            holder.SetActive(false);
+            GameObject go = UnityEngine.Object.Instantiate(src, holder.transform, false);
+            foreach (Joint j in go.GetComponentsInChildren<Joint>(true)) UnityEngine.Object.DestroyImmediate(j);
+            foreach (MonoBehaviour m in go.GetComponentsInChildren<MonoBehaviour>(true)) UnityEngine.Object.DestroyImmediate(m);
+            foreach (Rigidbody rb in go.GetComponentsInChildren<Rigidbody>(true)) UnityEngine.Object.DestroyImmediate(rb);
+            foreach (Collider c in go.GetComponentsInChildren<Collider>(true)) UnityEngine.Object.DestroyImmediate(c);
+            go.name = "vlg expedition boat";
+            go.transform.SetParent(null, false);
+            UnityEngine.Object.Destroy(holder);
+            go.SetActive(true);
+            return go;
+        }
+
+        // ---------- villager_debug ----------
+
+        internal static string Describe()
+        {
+            int away = 0, back = 0;
+            List<ZDO> all = Ownership.AllVillagers;
+            if (all != null)
+                foreach (ZDO v in all)
+                {
+                    int st = v != null && v.IsValid() ? v.GetInt(K_State, Home) : Home;
+                    if (st == Away) away++;
+                    else if (st == Back) back++;
+                }
+            return $"Expeditions: {(On ? "on" : "off")}, {s_camps.Count} camp(s) known here, {away} miner(s) away, {back} back and unloading";
+        }
+    }
+
+    /// <summary>0.85.0: the work camp: notes the ore deposits around it whenever its area is loaded.</summary>
+    public class WorkCamp : MonoBehaviour, Hoverable, Interactable
+    {
+        private ZNetView m_nview;
+        private Piece m_piece;
+        private float m_scanAt;
+
+        private bool IsValid => m_nview != null && m_nview.IsValid();
+
+        private void Awake()
+        {
+            m_nview = GetComponent<ZNetView>();
+            m_piece = GetComponent<Piece>();
+            m_scanAt = Time.time + 3f;
+        }
+
+        private void Update()
+        {
+            if (!IsValid || !m_nview.IsOwner() || Time.time < m_scanAt) return;
+            m_scanAt = Time.time + 15f;
+            try { Scan(); }
+            catch (Exception e) { VLog.Once("camp-scan", "Villagers: the work camp couldn't look at its deposits: " + e.Message); }
+        }
+
+        /// <summary>The deposits within ExpeditionCampRadius, how much ore each holds; a deposit already worked keeps what's left.</summary>
+        private void Scan()
+        {
+            float r = Mathf.Max(5f, VillagerConfig.ExpeditionCampRadius.Value);
+            Vector3 c = transform.position;
+            Dictionary<string, Expedition.Vein> old = Expedition.ParseVeins(m_nview.GetZDO().GetString(Expedition.K_Veins, ""))
+                .GroupBy(v => VeinKey(v.Prefab, v.Pos)).ToDictionary(g => g.Key, g => g.First());
+            var veins = new List<Expedition.Vein>();
+
+            void Add(Component d, int tier, DropTable t, float times)
+            {
+                ZNetView nv = d.GetComponent<ZNetView>();
+                if (nv == null || !nv.IsValid() || Vector3.Distance(d.transform.position, c) > r) return;
+                var ore = new Dictionary<string, float>();
+                Expedition.AddDrops(t, times, ore);
+                if (ore.Count == 0 || ore.Values.Sum() < 1f) return;
+                var vein = new Expedition.Vein { Prefab = nv.GetZDO().GetPrefab(), Pos = d.transform.position, Tier = tier, Ore = ore };
+                if (old.TryGetValue(VeinKey(vein.Prefab, vein.Pos), out Expedition.Vein was))
+                    foreach (string k in vein.Ore.Keys.ToList())
+                        if (was.Ore.TryGetValue(k, out float left)) vein.Ore[k] = Mathf.Min(vein.Ore[k], left);
+                veins.Add(vein);
+            }
+            foreach (MineRock5 m in FindObjectsByType<MineRock5>(FindObjectsSortMode.None))
+                if (m && Vector3.Distance(m.transform.position, c) <= r) Add(m, m.m_minToolTier, m.m_dropItems, Mathf.Max(1, m.GetComponentsInChildren<Collider>().Length));
+            foreach (MineRock m in FindObjectsByType<MineRock>(FindObjectsSortMode.None))
+                if (m && Vector3.Distance(m.transform.position, c) <= r) Add(m, m.m_minToolTier, m.m_dropItems, Mathf.Max(1, m.GetComponentsInChildren<Collider>().Length));
+            foreach (Destructible d in FindObjectsByType<Destructible>(FindObjectsSortMode.None))
+            {
+                if (!d || d.m_destructibleType == DestructibleType.Tree || d.GetComponent<Piece>() != null || Vector3.Distance(d.transform.position, c) > r) continue;
+                DropOnDestroyed drop = d.GetComponent<DropOnDestroyed>();
+                if (drop != null) Add(d, d.m_minToolTier, drop.m_dropWhenDestroyed, 1f);
+            }
+            veins = veins.OrderBy(v => Vector3.Distance(v.Pos, c)).Take(40).ToList();
+            string text = Expedition.VeinsText(veins);
+            if (text != m_nview.GetZDO().GetString(Expedition.K_Veins, "")) m_nview.GetZDO().Set(Expedition.K_Veins, text);
+        }
+
+        private static string VeinKey(int prefab, Vector3 p) => $"{prefab}:{Mathf.RoundToInt(p.x)}:{Mathf.RoundToInt(p.z)}";
+
+        public string GetHoverName() => "Work camp";
+        public float GetHoverOffset() => 0f;
+
+        public string GetHoverText()
+        {
+            if (!IsValid) return "Work camp";
+            var sb = new StringBuilder("Work camp");
+            ZDO z = m_nview.GetZDO();
+            bool closed = z.GetBool(Expedition.K_Closed, false);
+            var ores = new Dictionary<string, float>();
+            int veins = 0;
+            foreach (Expedition.Vein v in Expedition.ParseVeins(z.GetString(Expedition.K_Veins, "")))
+            {
+                veins++;
+                foreach (KeyValuePair<string, float> kv in v.Ore) { ores.TryGetValue(kv.Key, out float had); ores[kv.Key] = had + kv.Value; }
+            }
+            sb.Append(closed ? "\n<color=orange>Closed: no expeditions come here</color>" : "\nOpen for your miners' expeditions");
+            sb.Append(veins == 0 ? "\nNo ore deposits seen within " + VillagerConfig.ExpeditionCampRadius.Value.ToString("0") + " m"
+                : $"\n{veins} deposit{(veins == 1 ? "" : "s")}: " + string.Join(", ", ores.Select(kv => $"about {kv.Value:0} {UiKit.ItemName(kv.Key)}")));
+            Expedition.Camp camp = Expedition.CampAt(transform.position);
+            if (camp != null && camp.Miners > 0)
+                sb.Append($"\n{camp.Miners} miner{(camp.Miners == 1 ? "" : "s")} here, the next back in {Mathf.CeilToInt(Mathf.Max(0f, camp.NextBack))} min");
+            if (!Expedition.On) sb.Append("\n<color=orange>Expeditions are off (Expeditions in the config)</color>");
+            sb.Append($"\n[<color=yellow><b>$KEY_Use</b></color>] {(closed ? "Open" : "Close")} the camp");
+            return Localization.instance.Localize(sb.ToString());
+        }
+
+        public bool Interact(Humanoid user, bool hold, bool alt)
+        {
+            if (hold || !IsValid || !(user is Player p)) return false;
+            if (m_piece != null && m_piece.GetCreator() != 0L && m_piece.GetCreator() != p.GetPlayerID())
+            {
+                p.Message(MessageHud.MessageType.Center, "Only whoever built this camp can open or close it");
+                return true;
+            }
+            if (!m_nview.IsOwner()) m_nview.ClaimOwnership();
+            bool closed = !m_nview.GetZDO().GetBool(Expedition.K_Closed, false);
+            m_nview.GetZDO().Set(Expedition.K_Closed, closed);
+            p.Message(MessageHud.MessageType.Center, closed ? "The work camp is closed" : "The work camp is open for your miners");
+            return true;
+        }
+
+        public bool UseItem(Humanoid user, ItemDrop.ItemData item) => false;
+    }
+
+    /// <summary>0.85.0: where miners leave for the work camp and come back by boat.</summary>
+    public class DockPost : MonoBehaviour, Hoverable
+    {
+        public static readonly List<DockPost> All = new List<DockPost>();
+        private ZNetView m_nview;
+
+        private void Awake()
+        {
+            m_nview = GetComponent<ZNetView>();
+            if (m_nview != null && m_nview.GetZDO() != null) All.Add(this);
+        }
+
+        private void OnDestroy() => All.Remove(this);
+
+        public string GetHoverName() => "Dock post";
+        public float GetHoverOffset() => 0f;
+
+        public string GetHoverText()
+        {
+            string t = "Dock post\nMiners leave for the work camp from here and come back by boat";
+            if (SettlementBanner.FindCovering(transform.position) == null) t += "\n<color=orange>Outside any settlement, so nobody uses it</color>";
+            return t;
+        }
+    }
+}

@@ -14,7 +14,7 @@ namespace Villagers
     {
         public const string PluginGUID = "villagers.valheim";
         public const string PluginName = "Villagers";
-        public const string PluginVersion = "0.84.0";
+        public const string PluginVersion = "0.85.0";
 
         internal static Plugin Instance;
         internal static BepInEx.Logging.ManualLogSource Log;
@@ -66,6 +66,8 @@ namespace Villagers
             catch (Exception e) { Log.LogError($"Could not create the building sign: {e}"); }
             try { QuestBoard.RegisterPiece(); } // 0.60.0
             catch (Exception e) { Log.LogError($"Could not create the quest board: {e}"); }
+            try { Expedition.RegisterPieces(); } // 0.85.0
+            catch (Exception e) { Log.LogError($"Could not create the work camp: {e}"); }
             try { Respawner.RegisterSpiritPrefab(); }
             catch (Exception e) { Log.LogError($"Could not create the respawn marker: {e}"); }
         }
@@ -92,6 +94,7 @@ namespace Villagers
             Chatter.Tick();          // 0.72.0
             Omens.Tick();            // 0.73.0: the server shares the raid timer
             KeepLoaded.Tick();       // 0.74.0: settlements keep running while nobody is near
+            Expedition.Tick();       // 0.85.0: miners' expeditions to work camps
             PerfMeter.End(PerfMeter.Slot.Map, mapT);
             UiKit.LayerTick(); // 0.50.0
             WindowCache.Tick(); // 0.51.0

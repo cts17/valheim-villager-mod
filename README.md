@@ -3,7 +3,7 @@
 Hire wandering Vikings, take them adventuring with you, or settle them down to chop, mine, farm, cook, smith and
 trade in a village of your own.
 
-Version **0.84.0**, a test build. It works in single player and multiplayer, but much of it hasn't been played much
+Version **0.85.0**, a test build. It works in single player and multiplayer, but much of it hasn't been played much
 yet, so expect rough edges and please report them (see [Reporting problems](#reporting-problems)).
 
 ---
@@ -179,8 +179,8 @@ more than one, they work on whatever the settlement is shortest of, measured aga
 | Job | What they do |
 |---|---|
 | **Woodcutter** | Fells trees, splits logs and stumps, replants saplings (needs an axe) |
-| **Miner** | Mines rocks and ore (needs a pickaxe of the right tier) |
-| **Gatherer** | Picks berries, mushrooms, flax, stones and the like |
+| **Miner** | Goes on expeditions to your work camps and comes back by boat with ore; with no camp, mines rocks and ore around the settlement (needs a pickaxe of the right tier) |
+| **Gatherer** | Picks berries, mushrooms, flax, stones and the like. Given a pickaxe of their own, also breaks plain rocks for stone (they never ask for one) |
 | **Farmer** | Tills, plants, harvests and replants fields |
 | **Hunter** | Hunts deer, boar and other wild animals, and brings back meat and hides |
 | **Fisher** | Fishes from the shore with a rod and bait |
@@ -258,6 +258,25 @@ whatever you fence in behind it. For each kind of animal (young ones count with 
 
 Butchering needs a **butcher knife** in the herder's pack or a settlement chest. The herder picks up what the animal
 leaves and stores it. A pen's hover text shows the animals in it.
+
+### Expeditions and work camps
+
+Metal is rarely near home, so miners go out for it.
+
+1. **Build a Work camp** (Hammer → Misc, 10 wood and 4 stone) next to ore deposits anywhere: copper in the Black Forest,
+   silver in the Mountains, and so on. Stay a moment: whenever its area is loaded, the camp notes the deposits within
+   40 m and about how much ore each holds. Its hover text shows them. **E** opens or closes it.
+2. **Put a Dock post** (Hammer → Misc, 4 wood) by the water inside your settlement. It's optional: without one, miners
+   leave from beside the stone.
+3. **Your miners go.** A miner at work whose owner has an open camp with ore their pickaxe can break stores what they
+   carry, takes a pickaxe (from a chest if need be), walks to the dock and is gone. They're out at the camp for 30
+   minutes, even while nobody is near the settlement or the camp.
+4. **They come back by boat**, with about 40 ore each (+5% per level), taken from the camp's deposits. A deposit that's
+   worked out is gone from the world, so a camp runs dry in the end: build a new one elsewhere. A boat waits at the
+   dock for a couple of minutes while they come ashore and carry the ore to the chests.
+
+If you visit a camp while miners are there, you'll find them at work; they come home once you've left. Miners
+without an open camp mine around the settlement as before. Settings in `36 - Expeditions`.
 
 ### Daily life
 

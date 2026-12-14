@@ -8,6 +8,73 @@ namespace Villagers
     {
         public GathererJob(Villager v) : base(v) { }
         public override Villager.JobType Type => Villager.JobType.Gatherer;
+        public override bool HoldsTool => m_mining; // 0.85.0: while breaking stone
+
+        // ---------- 0.85.0: stone, with a pickaxe of their own ----------
+        // A gatherer with a pickaxe in their pack breaks plain rocks (ones that only give stone) when there's nothing left
+        // to pick. Without one they only pick: they never fetch or ask for a pickaxe.
+
+        private bool m_mining;
+        private static readonly System.Collections.Generic.Dictionary<int, bool> s_stoneOnly = new System.Collections.Generic.Dictionary<int, bool>();
+
+        private static float PickScore(ItemDrop.ItemData it) =>
+            it.m_shared.m_damages.m_pickaxe > 0f && !(it.m_shared.m_useDurability && it.m_durability <= 0f) ? it.m_shared.m_damages.m_pickaxe + 100f * it.m_shared.m_toolTier : 0f;
+
+        private static DropTable DropsOf(Component c)
+        {
+            if (c is MineRock5 r5) return r5.m_dropItems;
+            if (c is MineRock r) return r.m_dropItems;
+            DropOnDestroyed d = c.GetComponent<DropOnDestroyed>();
+            return d != null ? d.m_dropWhenDestroyed : null;
+        }
+
+        private static bool StoneOnly(Component c)
+        {
+            ZNetView nv = c.GetComponent<ZNetView>();
+            if (nv == null || !nv.IsValid()) return false;
+            int kind = nv.GetZDO().GetPrefab();
+            if (s_stoneOnly.TryGetValue(kind, out bool yes)) return yes;
+            DropTable t = DropsOf(c);
+            bool stone = false, other = false;
+            if (t != null && t.m_drops != null)
+                foreach (DropTable.DropData d in t.m_drops)
+                {
+                    if (d.m_item == null) continue;
+                    if (d.m_item.name == "Stone") stone = true;
+                    else if (Expedition.IsOre(d.m_item.name)) other = true;
+                }
+            yes = stone && !other;
+            s_stoneOnly[kind] = yes;
+            return yes;
+        }
+
+        private static int TierOf(Component c) =>
+            c is MineRock5 r5 ? r5.m_minToolTier : c is MineRock r ? r.m_minToolTier : c is Destructible d ? d.m_minToolTier : 99;
+
+        private bool StoneOk(Component c, int tier) =>
+            c != null && c.GetComponent<ZNetView>() is ZNetView nv && nv.IsValid() && TierOf(c) <= tier && StoneOnly(c) && !IsIgnored(c);
+
+        /// <summary>True while breaking stone.</summary>
+        private bool BreakStone(float dt)
+        {
+            m_mining = false;
+            ItemDrop.ItemData best = V.Pack.GetAllItems().Where(it => PickScore(it) > 0f).OrderByDescending(PickScore).FirstOrDefault();
+            if (best == null || AtLimit("Stone")) return false;
+            int tier = best.m_shared.m_toolTier;
+            bool found = KeepOrFindTarget(c => StoneOk(c, tier), () =>
+            {
+                Component r5 = Nearest<MineRock5>(r => StoneOk(r, tier));
+                if (r5 != null) return r5;
+                Component r1 = Nearest<MineRock>(r => StoneOk(r, tier));
+                if (r1 != null) return r1;
+                return Nearest<Destructible>(d => d.m_destructibleType != DestructibleType.Tree && d.GetComponent<Piece>() == null && StoneOk(d, tier));
+            });
+            if (!found) return false;
+            if (!V.EquipTool(PickScore)) return false;
+            m_mining = true;
+            WorkOnTarget(dt, "breaking stone");
+            return true;
+        }
 
         private Pickable m_pick;
         private Collider m_pickCollider;
@@ -97,11 +164,13 @@ namespace Villagers
                     V.SetStatus("gathering");
                     return;
                 }
+                if (BreakStone(dt)) return; // 0.85.0
                 if (HandleStore(dt, IsGathered, true)) return;
                 Idle(NothingLeft("nothing left to gather"), dt);
                 return;
             }
 
+            m_mining = false;
             V.SetStatus("gathering");
             // Walk to the near edge of the bush, not its middle: bushes are solid, so the middle can't be reached.
             Vector3 spot = m_pickCollider ? m_pickCollider.ClosestPointOnBounds(V.transform.position) : m_pick.transform.position;
