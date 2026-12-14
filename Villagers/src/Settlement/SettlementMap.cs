@@ -57,6 +57,9 @@ namespace Villagers
         private float m_buildStart;
 
         public int Builds { get; private set; }
+        /// <summary>0.96.2: maps finished on this PC, and how long the last one took (for villager_perf).</summary>
+        public static int AllBuilds;
+        public static float LastAnySeconds;
         public int Routes, Misses;
         /// <summary>0.95.0: the last Route was turned away for this frame's share of searches, not for having no way.</summary>
         public bool LastBusy { get; private set; }
@@ -255,7 +258,9 @@ namespace Villagers
             m_ready = m_build;
             m_build = null;
             Builds++;
+            AllBuilds++;
             LastBuildSeconds = Time.time - m_buildStart;
+            LastAnySeconds = LastBuildSeconds;
             if (VLog.On) Plugin.Log.LogInfo($"[Villagers] settlement map at {S.Center:F0}: {Text} (took {LastBuildSeconds:0.0} s)");
             return false;
         }

@@ -326,7 +326,11 @@ namespace Villagers
         public List<ZDO> Last { get; private set; } = new List<ZDO>();
         public bool Ready { get; private set; }
 
-        public ZdoScan(string prefab) { m_prefab = prefab; }
+        private readonly float m_rest;
+        private float m_restUntil;
+
+        /// <param name="rest">0.96.2: seconds to wait after a full pass before starting the next (0: straight on).</param>
+        public ZdoScan(string prefab, float rest = 0f) { m_prefab = prefab; m_rest = rest; }
 
         /// <summary>0.17.1: start over (leaving a world).</summary>
         public void Reset()
@@ -334,14 +338,16 @@ namespace Villagers
             m_work = new List<ZDO>();
             Last = new List<ZDO>();
             m_index = 0;
+            m_restUntil = 0f;
             Ready = false;
         }
 
         public void Step()
         {
-            if (ZDOMan.instance == null) return;
+            if (ZDOMan.instance == null || Time.time < m_restUntil) return;
             if (ZDOMan.instance.GetAllZDOsWithPrefabIterative(m_prefab, m_work, ref m_index))
             {
+                m_restUntil = Time.time + m_rest;
                 Last = m_work;
                 m_work = new List<ZDO>();
                 m_index = 0;

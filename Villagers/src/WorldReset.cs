@@ -19,6 +19,7 @@ namespace Villagers
             Step("settlement maps", SettlementMap.ResetWorld); // 0.46.0
             Step("paths", PathGround.ResetWorld); // 0.92.0
             Step("pickup chests", Pickup.ResetWorld); // 0.96.0
+            Step("building outlines", RoleSign.ResetCaches); // 0.96.2
             Step("movement overlay", MoveTests.ResetWorld); // 0.49.0
             Step("window prebuild", WindowCache.Reset); // 0.51.0
             Step("pointing", Pointing.ResetWorld); // 0.52.0

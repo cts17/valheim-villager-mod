@@ -539,7 +539,7 @@ namespace Villagers
 
         // ---------- the server ----------
 
-        private static readonly ZdoScan s_campScan = new ZdoScan(CampPrefab);
+        private static readonly ZdoScan s_campScan = new ZdoScan(CampPrefab, 10f); // 0.96.2: a fresh list every 10 s is plenty
         private static float s_sendAt, s_returnAt;
         private static readonly List<ZDO> s_temp = new List<ZDO>();
         private static readonly HashSet<ZoneSystem.SectorIndex> s_visited = new HashSet<ZoneSystem.SectorIndex>();

@@ -191,7 +191,36 @@ namespace Villagers
             PerfMeter.End(PerfMeter.Slot.Outline, t0);
         }
 
+        // 0.96.2: a piece's solid bounds and a collider's piece are kept between traces (pieces rarely move), so tracing a
+        // big building no longer gathers every piece's colliders again each time.
+        private class Solid { public Vector3 At; public bool Any; public Bounds B; }
+        private static readonly Dictionary<int, Solid> s_solid = new Dictionary<int, Solid>();
+        private static readonly Dictionary<int, Piece> s_colPiece = new Dictionary<int, Piece>();
+
+        internal static void ResetCaches() { s_solid.Clear(); s_colPiece.Clear(); }
+
         private static bool SolidBounds(Piece p, out Bounds b)
+        {
+            int id = p.GetInstanceID();
+            Vector3 at = p.transform.position;
+            if (s_solid.TryGetValue(id, out Solid known) && (known.At - at).sqrMagnitude < 0.0001f) { b = known.B; return known.Any; }
+            if (s_solid.Count > 20000) s_solid.Clear();
+            bool any = SolidBoundsNow(p, out b);
+            s_solid[id] = new Solid { At = at, Any = any, B = b };
+            return any;
+        }
+
+        private static Piece PieceOf(Collider col)
+        {
+            int id = col.GetInstanceID();
+            if (s_colPiece.TryGetValue(id, out Piece p) && p != null) return p;
+            if (s_colPiece.Count > 40000) s_colPiece.Clear();
+            p = col.GetComponentInParent<Piece>();
+            s_colPiece[id] = p;
+            return p;
+        }
+
+        private static bool SolidBoundsNow(Piece p, out Bounds b)
         {
             b = default;
             bool any = false;
@@ -215,7 +244,7 @@ namespace Villagers
             void Offer(Collider col)
             {
                 if (col == null) return;
-                Piece p = col.GetComponentInParent<Piece>();
+                Piece p = PieceOf(col);
                 if (p == null || p.gameObject == gameObject || !seen.Add(p.GetInstanceID())) return;
                 if (p.GetComponent<RoleSign>() != null || p.m_nview == null || !p.m_nview.IsValid()) return;
                 Vector3 d = p.transform.position - c; d.y = 0f;

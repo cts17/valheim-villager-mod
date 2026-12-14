@@ -21,6 +21,7 @@ namespace Villagers
             // The parent (a cloned prefab) is inactive, so nothing on the copy wakes up.
             GameObject go = UnityEngine.Object.Instantiate(from, parent, false);
             go.name = prefab + " (look)";
+            PlaceAsInPiece(go.transform, src.transform, from.transform);
             Strip(go);
             go.SetActive(true);
             return go;
@@ -41,6 +42,35 @@ namespace Villagers
                 if (s != null) piece.m_icon = s;
             }
             catch (System.Exception e) { Plugin.Log.LogWarning($"Villagers: couldn't draw a picture of {prefab.name}, it keeps the copied one: {e.Message}"); }
+        }
+
+        /// <summary>
+        /// 0.96.2: puts a copy where it sits inside its own piece, whatever the prefab stored: a whole prefab at the
+        /// holder's origin, unturned, at size 1 (as a built piece is); a model from inside one (its "new" look) at its offset,
+        /// turn and size within that piece. A prefab's own stored place is not carried over (it put the stone's post and
+        /// torch far up in the air).
+        /// </summary>
+        public static void PlaceAsInPiece(Transform copy, Transform pieceRoot, Transform model)
+        {
+            if (model == pieceRoot)
+            {
+                copy.localPosition = Vector3.zero;
+                copy.localRotation = Quaternion.identity;
+                copy.localScale = Vector3.one;
+                return;
+            }
+            Vector3 pos = Vector3.zero;
+            Quaternion rot = Quaternion.identity;
+            Vector3 scale = Vector3.one;
+            for (Transform t = model; t != null && t != pieceRoot; t = t.parent)
+            {
+                pos = t.localPosition + t.localRotation * Vector3.Scale(t.localScale, pos);
+                rot = t.localRotation * rot;
+                scale = Vector3.Scale(t.localScale, scale);
+            }
+            copy.localPosition = pos;
+            copy.localRotation = rot;
+            copy.localScale = scale;
         }
 
         /// <summary>Removes colliders and scripts, leaving only what's drawn.</summary>
@@ -253,6 +283,7 @@ namespace Villagers
             if (src == null || src.GetComponent<Fireplace>() == null) return PieceKit.Look(prefab, parent);
             GameObject go = UnityEngine.Object.Instantiate(src, parent, false);
             go.name = prefab + " (look)";
+            PieceKit.PlaceAsInPiece(go.transform, src.transform, src.transform); // 0.96.2
             Fireplace fp = go.GetComponent<Fireplace>();
             void Set(GameObject o, bool on) { if (o != null) o.SetActive(on); }
             Set(fp.m_enabledObject, true); Set(fp.m_enabledObjectHigh, true); Set(fp.m_enabledObjectLow, false);
