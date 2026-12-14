@@ -71,132 +71,28 @@ namespace Villagers
 
         // ---------- the current copy ----------
 
-        private static TraderConfig s_current;
-        private static TraderConfig s_fromServer;
-        private static DateTime s_fileTime = DateTime.MinValue;
-        private static float s_nextCheck;
-        private static bool s_asked;
-        private static int s_version;
+        private static readonly ServerFile<TraderConfig> s_file = new ServerFile<TraderConfig>(FileName, "trader", AskRpc, TextRpc,
+            () => DefaultText, Parse, c => c.Text,
+            c => $"{c.Biomes.Count} biomes, {c.Biomes.Values.Sum(b => b.Sells.Count)} items for sale, {c.Buys.Count} bought");
 
         /// <summary>Goes up each time a new copy is read, so caches can tell.</summary>
-        public static int Version => s_version;
-
-        public static string FilePath => Path.Combine(Paths.ConfigPath, FileName);
-
-        public static TraderConfig Current
-        {
-            get
-            {
-                if (s_fromServer != null && !Net.IsServer) return s_fromServer;
-                if (s_current == null || Time.realtimeSinceStartup >= s_nextCheck) ReadFile();
-                return s_current;
-            }
-        }
-
-        /// <summary>Reads the file if it changed (writing the default file first if there's none). Keeps the last good copy on errors.</summary>
-        private static void ReadFile()
-        {
-            s_nextCheck = Time.realtimeSinceStartup + 3f;
-            try
-            {
-                string path = FilePath;
-                if (!File.Exists(path))
-                {
-                    File.WriteAllText(path, DefaultText);
-                    Plugin.Log.LogInfo($"Villagers: wrote the default trader file to {path}");
-                }
-                DateTime t = File.GetLastWriteTimeUtc(path);
-                if (s_current != null && t == s_fileTime) return;
-                s_fileTime = t;
-                TraderConfig c = Parse(File.ReadAllText(path), "the trader file");
-                bool changed = s_current != null;
-                s_current = c;
-                s_version++;
-                Plugin.Log.LogInfo($"Villagers: read {FileName}: {c.Biomes.Count} biomes, {c.Biomes.Values.Sum(b => b.Sells.Count)} items for sale, {c.Buys.Count} bought");
-                if (changed && Net.IsServer) SendToAll();
-            }
-            catch (Exception e)
-            {
-                Plugin.Log.LogWarning($"Villagers: couldn't read {FileName}: {e.Message}");
-                if (s_current == null) { s_current = Parse(DefaultText, "the built-in defaults"); s_version++; }
-            }
-        }
+        public static int Version => s_file.Version;
+        public static string FilePath => s_file.FilePath;
+        public static TraderConfig Current => s_file.Current;
 
         // ---------- multiplayer ----------
 
-        public static void Register()
-        {
-            ZRoutedRpc.instance.Register(AskRpc, RPC_Ask);
-            ZRoutedRpc.instance.Register<string>(TextRpc, RPC_Text);
-        }
-
-        /// <summary>From Plugin.Update on the server: reads the file again when it changes (and sends it to everyone).</summary>
-        public static void ServerTick()
-        {
-            if (s_current == null || Time.realtimeSinceStartup >= s_nextCheck) ReadFile();
-        }
-
-        /// <summary>From Plugin.Update: a player's game asks the server for its trader file once per world.</summary>
-        public static void Tick()
-        {
-            if (s_asked || ZNet.instance == null || ZRoutedRpc.instance == null || Net.IsServer || Player.m_localPlayer == null) return;
-            long server = Net.ServerUid;
-            if (server == 0L) return;
-            s_asked = true;
-            ZRoutedRpc.instance.InvokeRoutedRPC(server, AskRpc);
-        }
-
-        private static void RPC_Ask(long sender)
-        {
-            if (!Net.IsServer) return;
-            TraderConfig c = Current;
-            ZRoutedRpc.instance.InvokeRoutedRPC(sender, TextRpc, c.Text);
-        }
-
-        private static void SendToAll()
-        {
-            if (ZRoutedRpc.instance == null || s_current == null) return;
-            ZRoutedRpc.instance.InvokeRoutedRPC(ZRoutedRpc.Everybody, TextRpc, s_current.Text);
-        }
-
-        private static void RPC_Text(long sender, string text)
-        {
-            if (Net.IsServer || sender != Net.ServerUid || string.IsNullOrEmpty(text)) return;
-            s_fromServer = Parse(text, "the server's trader file");
-            s_version++;
-            Plugin.Log.LogInfo("Villagers: using the server's trader file");
-        }
-
-        /// <summary>0.18.0: leaving a world.</summary>
-        internal static void ResetWorld()
-        {
-            s_fromServer = null;
-            s_asked = false;
-            s_version++;
-        }
+        public static void Register() => s_file.Register();
+        public static void ServerTick() => s_file.ServerTick();
+        public static void Tick() => s_file.Tick();
+        internal static void ResetWorld() => s_file.ResetWorld();
 
         // ---------- reading ----------
 
         public static string NormBiome(string s) =>
             new string((s ?? "").Where(char.IsLetterOrDigit).ToArray()).ToLowerInvariant();
 
-        private static string Unquote(string s)
-        {
-            s = (s ?? "").Trim();
-            if (s.Length >= 2 && ((s[0] == '"' && s[s.Length - 1] == '"') || (s[0] == '\'' && s[s.Length - 1] == '\'')))
-                s = s.Substring(1, s.Length - 2);
-            return s.Trim();
-        }
-
-        private static bool Bool(string v, bool fallback)
-        {
-            switch (v.ToLowerInvariant())
-            {
-                case "true": case "yes": case "on": case "1": return true;
-                case "false": case "no": case "off": case "0": return false;
-                default: return fallback;
-            }
-        }
+        private static bool Bool(string v, bool fallback) => YamlLines.Bool(v, fallback);
 
         private static float Float(string v, float fallback) =>
             float.TryParse(v, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float f) ? f : fallback;
@@ -207,31 +103,12 @@ namespace Villagers
         {
             var c = new TraderConfig { Text = text ?? "" };
             var stack = new List<KeyValuePair<int, string>>(); // (indent, key) of the open sections
-            string[] lines = c.Text.Replace("\r", "").Split('\n');
-            for (int n = 0; n < lines.Length; n++)
+            YamlLines.Read(c.Text, where, "traders", " (use 'Item: amount, price')", (indent, key, value, line) =>
             {
-                string raw = lines[n].Replace("\t", "  ");
-                int hash = raw.IndexOf('#');
-                if (hash >= 0) raw = raw.Substring(0, hash);
-                if (raw.Trim().Length == 0) continue;
-                int indent = raw.Length - raw.TrimStart(' ').Length;
-                string body = raw.Trim();
-                int colon = body.IndexOf(':');
-                if (colon <= 0 || body.StartsWith("-") || body.StartsWith("{"))
-                {
-                    VLog.Once($"traders-line-{n}", $"{where}, line {n + 1}: can't read '{body}' (use 'Item: amount, price')");
-                    continue;
-                }
-                string key = Unquote(body.Substring(0, colon));
-                string value = Unquote(body.Substring(colon + 1));
-
                 while (stack.Count > 0 && stack[stack.Count - 1].Key >= indent) stack.RemoveAt(stack.Count - 1);
-                if (value.Length == 0) { stack.Add(new KeyValuePair<int, string>(indent, key)); continue; }
-
-                string[] path = stack.Select(kv => kv.Value.ToLowerInvariant()).ToArray();
-                try { c.Take(path, key, value, where, n + 1); }
-                catch (Exception e) { VLog.Once($"traders-line-{n}", $"{where}, line {n + 1}: {e.Message}"); }
-            }
+                if (value.Length == 0) { stack.Add(new KeyValuePair<int, string>(indent, key)); return; }
+                c.Take(stack.Select(kv => kv.Value.ToLowerInvariant()).ToArray(), key, value, where, line);
+            });
             return c;
         }
 

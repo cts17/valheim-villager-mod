@@ -19,7 +19,7 @@ namespace Villagers
     /// bars. The slice under the mouse is picked by the mouse's direction from the middle, so you don't have to land
     /// on the slice itself; the small circle in the middle picks nothing. What each slice does is unchanged.
     /// </summary>
-    internal class CompanionWheel : MonoBehaviour
+    internal class CompanionWheel : UiWindow<CompanionWheel>
     {
         private class Slice
         {
@@ -38,10 +38,6 @@ namespace Villagers
         private static readonly Color SliceCurrent = new Color(0.38f, 0.26f, 0.13f, 0.94f);
         private static readonly Color SliceHot = new Color(0.93f, 0.58f, 0.20f, 0.96f);
 
-        private static CompanionWheel s_open;
-        public static bool IsOpen => s_open != null;
-        private static CompanionWheel s_built;   // 0.51.0: the one wheel, kept hidden between uses
-        public static bool IsBuilt => s_built != null;
 
         private const float StatusW = 820f, StatusRowH = 30f, StatusTop = 46f;
 
@@ -81,13 +77,14 @@ namespace Villagers
         public static void KeyTick(Player p, bool blocked)
         {
             KeyboardShortcut key = VillagerConfig.WheelKey.Value;
-            if (s_open == null)
+            CompanionWheel open = Shown;
+            if (open == null)
             {
                 if (!blocked && VillagerConfig.CompanionWheel.Value && key.IsDown()) Open(p);
                 return;
             }
-            if (s_open.m_sticky) { if (key.IsDown()) Close(); return; }
-            if (key.IsUp() || BepInEx.UnityInput.Current.GetKeyUp(key.MainKey)) s_open.Release(); // 0.80.0: letting go of the letter is enough
+            if (open.m_sticky) { if (key.IsDown()) Close(); return; }
+            if (key.IsUp() || BepInEx.UnityInput.Current.GetKeyUp(key.MainKey)) open.Release(); // 0.80.0: letting go of the letter is enough
         }
 
         private static void Open(Player p)
@@ -116,11 +113,10 @@ namespace Villagers
             catch (Exception e)
             {
                 Plugin.Log.LogWarning("Villagers: the companion wheel failed to show: " + e);
-                w.Drop();
+                w.Hide();
                 return;
             }
-            s_open = w;
-            UiKit.Block(true);
+            MarkShown(w);
         }
 
         /// <summary>
@@ -132,9 +128,8 @@ namespace Villagers
         {
             Transform root = UiKit.Root;
             if (root == null) return null;
-            bool keep = VillagerConfig.UiBuildOnce.Value;
-            if (s_built != null && keep && s_built.transform.parent == root) return s_built;
-            if (s_built != null) { Destroy(s_built.gameObject); s_built = null; }
+            CompanionWheel kept = Reusable();
+            if (kept != null) return kept;
 
             // The whole screen, so the mouse is tracked wherever it goes; see WheelPointer.
             GameObject go = new GameObject("VLG_CompanionWheel", typeof(RectTransform));
@@ -159,49 +154,24 @@ namespace Villagers
             }
             go.SetActive(false);
             UiKit.WheelBuilds++;
-            if (keep) s_built = w;
+            KeepBuilt(w);
             return w;
         }
 
         /// <summary>0.51.0: builds the wheel ahead of time, hidden, so the first press doesn't hitch.</summary>
         public static void Prewarm()
         {
-            if (s_open == null && s_built == null && VillagerConfig.UiBuildOnce.Value) Ready();
+            if (WantsPrewarm) Ready();
         }
 
-        public static void Close()
+        protected override void OnHide()
         {
-            if (s_open == null) return;
-            CompanionWheel w = s_open;
-            s_open = null;
-            UiKit.Block(false);
-            if (w) w.Drop();
+            m_aimed = null;
+            m_target = null;
         }
 
-        /// <summary>Hides the kept wheel, or throws away one built just for this use.</summary>
-        private void Drop()
+        protected override void Tick(Player p)
         {
-            if (VillagerConfig.UiBuildOnce.Value && s_built == this)
-            {
-                m_aimed = null;
-                m_target = null;
-                gameObject.SetActive(false);
-                return;
-            }
-            if (s_built == this) s_built = null;
-            Destroy(gameObject);
-        }
-
-        private void OnDestroy()
-        {
-            if (s_built == this) s_built = null;
-            if (s_open == this) { s_open = null; UiKit.Block(false); }
-        }
-
-        private void Update()
-        {
-            Player p = Player.m_localPlayer;
-            if (p == null || p.IsDead() || Menu.IsVisible() || InventoryGui.IsVisible()) { Close(); return; }
             if (Time.time < m_refreshAt) return;
             m_refreshAt = Time.time + 0.5f;
             try { RefreshStatus(p); } catch (Exception e) { VLog.Once("wheel-status", "companion wheel status: " + e.Message); }
@@ -243,7 +213,7 @@ namespace Villagers
 
         // ---------- layout ----------
 
-        private void Build()
+        protected override void Build()
         {
             var wheelGo = new GameObject("wheel", typeof(RectTransform));
             wheelGo.transform.SetParent(transform, false);

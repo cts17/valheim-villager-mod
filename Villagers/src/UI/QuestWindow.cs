@@ -12,7 +12,7 @@ namespace Villagers
     /// over, and Abandon (a second click within 5 s confirms; it costs half the reward); what's posted on the right, each
     /// with Take. Esc or walking away closes it.
     /// </summary>
-    internal class QuestWindow : MonoBehaviour
+    internal class QuestWindow : UiWindow<QuestWindow>
     {
         private const float W = 1080f, H = 720f;
         private const float Pad = 36f;
@@ -22,9 +22,6 @@ namespace Villagers
         private const float ListH = H - ListTop - 78f;
         private const float RowH = 84f;
         private const float RowGap = 6f;
-
-        private static QuestWindow s_open;
-        public static bool IsOpen => s_open != null;
 
         private QuestBoard m_board;
         private Text m_sub, m_status;
@@ -38,49 +35,17 @@ namespace Villagers
         public static bool Open(QuestBoard board, Player p)
         {
             if (board == null || p == null) return false;
-            if (s_open != null && s_open.m_board == board) return true;
-            Close();
-            GameObject root;
-            try { root = UiKit.Window("VLG_QuestWindow", W, H); }
-            catch (Exception e) { VLog.Once("quest-open", "Couldn't open the quest board window: " + e.Message); return false; }
-            if (root == null) return false;
-            QuestWindow qw = root.AddComponent<QuestWindow>();
-            qw.m_board = board;
-            try { qw.BuildFrame(); qw.Rebuild(); }
-            catch (Exception e)
-            {
-                Plugin.Log.LogWarning("Villagers: the quest board window failed to build: " + e);
-                Destroy(root);
-                return false;
-            }
-            s_open = qw;
-            UiKit.Block(true);
-            return true;
+            if (Shown != null && Shown.m_board == board) return true;
+            return Show("VLG_QuestWindow", W, H, "quest board window", qw => qw.m_board = board) != null;
         }
 
-        public static void Close()
-        {
-            if (s_open == null) return;
-            QuestWindow qw = s_open;
-            s_open = null;
-            UiKit.Block(false);
-            if (qw) Destroy(qw.gameObject);
-        }
+        protected override void Build() { BuildFrame(); Rebuild(); }
 
-        private void OnDestroy()
-        {
-            if (s_open == this) { s_open = null; UiKit.Block(false); }
-        }
+        protected override bool StillWanted(Player p) =>
+            m_board != null && m_board.Usable(out _) && Vector3.Distance(p.transform.position, m_board.transform.position) <= 8f;
 
-        private void Update()
+        protected override void Tick(Player p)
         {
-            Player p = Player.m_localPlayer;
-            if (p == null || p.IsDead() || Menu.IsVisible() || InventoryGui.IsVisible() || m_board == null || !m_board.Usable(out _)
-                || Vector3.Distance(p.transform.position, m_board.transform.position) > 8f)
-            {
-                Close();
-                return;
-            }
             if (m_status != null && m_statusUntil > 0f && Time.time > m_statusUntil) { m_statusUntil = 0f; ShowHint(); }
             if (m_confirmId != null && Time.time > m_confirmUntil) { m_confirmId = null; Rebuild(); return; }
             if (Time.time < m_tick) return;

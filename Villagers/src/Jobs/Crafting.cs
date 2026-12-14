@@ -231,28 +231,17 @@ namespace Villagers
             if (missing != null)
             {
                 string shared = missing.m_resItem.m_itemData.m_shared.m_name;
-                if (m_craftChest == null || !ChestUtil.IsUsableChest(m_craftChest))
+                bool Same(ItemDrop.ItemData it) => it.m_shared.m_name == shared;
+                Trip t = ChestTrip(dt, ref m_craftChest, Same, $"fetching {Localization.instance.Localize(shared)} for {CraftUtil.Name(m_craft.Recipe)}",
+                    c => ChestUtil.Take(c, V.Pack, Same, more));
+                if (t == Trip.NoChest)
                 {
-                    m_craftChest = Settlement.For(V.Center, V.Radius).Chests()
-                        .Where(c => c.GetInventory().CountItems(shared) > 0)
-                        .OrderBy(c => Vector3.Distance(c.transform.position, V.transform.position))
-                        .FirstOrDefault();
-                    if (m_craftChest == null)
-                    {
-                        if (VLog.On) VLog.Job(V, "craft", $"no {shared} in the chests for {CraftUtil.Name(m_craft.Recipe)}; giving up for now");
-                        JobReport.Problem(V, $"no {Localization.instance.Localize(shared)} left in the chests for {CraftUtil.Name(m_craft.Recipe)} (someone took it first?); tries again in 30 s"); // 0.41.0
-                        DropCraft(30f);
-                        return false;
-                    }
+                    if (VLog.On) VLog.Job(V, "craft", $"no {shared} in the chests for {CraftUtil.Name(m_craft.Recipe)}; giving up for now");
+                    JobReport.Problem(V, $"no {Localization.instance.Localize(shared)} left in the chests for {CraftUtil.Name(m_craft.Recipe)} (someone took it first?); tries again in 30 s"); // 0.41.0
+                    DropCraft(30f);
+                    return false;
                 }
-                V.SetStatus($"fetching {Localization.instance.Localize(shared)} for {CraftUtil.Name(m_craft.Recipe)}");
-                Go g = GoTo(m_craftChest, m_craftChest.transform.position, 2f, dt);
-                if (g == Go.GaveUp) { DropCraft(20f); return false; }
-                if (g == Go.Arrived)
-                {
-                    if (ChestUtil.Take(m_craftChest, V.Pack, it => it.m_shared.m_name == shared, more) > 0) Progress();
-                    m_craftChest = null;
-                }
+                if (t == Trip.Unreachable) { DropCraft(20f); return false; }
                 return true;
             }
 

@@ -86,21 +86,7 @@ namespace Villagers
         /// 0.79.0: the building a job works in, whose beds its workers sleep in first (a smith over the forge, a cook
         /// above the tavern). Null for jobs without one (they sleep in a House).
         /// </summary>
-        public static RoleSign.Role? WorkRole(Villager.JobType j)
-        {
-            switch (j)
-            {
-                case Villager.JobType.Guard: return RoleSign.Role.Guardhouse;
-                case Villager.JobType.Blacksmith: return RoleSign.Role.Blacksmith;
-                case Villager.JobType.Cook: return RoleSign.Role.Tavern;
-                case Villager.JobType.Brewer: return RoleSign.Role.Brewery;
-                case Villager.JobType.Farmer:
-                case Villager.JobType.Keeper: return RoleSign.Role.Farm;
-                case Villager.JobType.Trader:
-                case Villager.JobType.Steward: return RoleSign.Role.Market;
-                default: return null;
-            }
-        }
+        public static RoleSign.Role? WorkRole(Villager.JobType j) => JobInfo.Of(j).WorkRole;
 
         /// <summary>0.79.0: a work building whose beds its workers may have.</summary>
         public static bool IsWorkBedRole(RoleSign.Role r) =>

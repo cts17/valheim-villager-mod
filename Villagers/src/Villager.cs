@@ -1436,28 +1436,7 @@ namespace Villagers
             }
         }
 
-        public static string JobName(JobType j)
-        {
-            switch (j)
-            {
-                case JobType.Woodcutter: return "Woodcutter";
-                case JobType.Miner: return "Miner";
-                case JobType.Gatherer: return "Gatherer";
-                case JobType.Stoker: return "Stoker";
-                case JobType.Trader: return "Trader";
-                case JobType.Farmer: return "Farmer";
-                case JobType.Cook: return "Cook";
-                case JobType.Repairer: return "Repairer";
-                case JobType.Blacksmith: return "Blacksmith";
-                case JobType.Hunter: return "Hunter";
-                case JobType.Fisher: return "Fisher";
-                case JobType.Keeper: return "Herder"; // 0.62.0: was the animal keeper
-                case JobType.Brewer: return "Brewer";
-                case JobType.Steward: return "Steward"; // 0.58.0; 0.82.0: also the healer
-                case JobType.Healer: return "Healer";   // 0.73.0
-                default: return "Guard";
-            }
-        }
+        public static string JobName(JobType j) => JobInfo.Of(j).Name;
 
         internal void SetStatus(string s)
         {

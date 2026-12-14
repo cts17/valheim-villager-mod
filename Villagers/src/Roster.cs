@@ -267,11 +267,9 @@ namespace Villagers
     /// One row per villager you've hired: name, level, job or what they're doing, how far and which way from you,
     /// and a Map button. Fallen villagers show when they'll be back.
     /// </summary>
-    internal class RosterWindow : MonoBehaviour
+    internal class RosterWindow : UiWindow<RosterWindow>
     {
         private const float W = 900f, H = 640f, Pad = 30f;
-        private static RosterWindow s_open;
-        public static bool IsOpen => s_open != null;
 
         private RectTransform m_content;
         private ScrollRect m_scroll;
@@ -283,38 +281,12 @@ namespace Villagers
         public static void Toggle(Player p)
         {
             if (IsOpen) { Close(); return; }
-            GameObject root;
-            try { root = UiKit.Window("VLG_RosterWindow", W, H); }
-            catch (Exception e) { VLog.Once("roster-open", "Couldn't open the villager list: " + e.Message); return; }
-            if (root == null) return;
-            RosterWindow w = root.AddComponent<RosterWindow>();
-            try { w.Build(); }
-            catch (Exception e)
-            {
-                Plugin.Log.LogWarning("Villagers: the villager list failed to build: " + e);
-                Destroy(root);
-                return;
-            }
-            s_open = w;
-            UiKit.Block(true);
-            Roster.Ask(p);
+            if (Show("VLG_RosterWindow", W, H, "villager list", null) != null) Roster.Ask(p);
         }
 
-        public static void Close()
-        {
-            if (s_open == null) return;
-            RosterWindow w = s_open;
-            s_open = null;
-            UiKit.Block(false);
-            if (w) Destroy(w.gameObject);
-        }
+        protected override bool ClosesWithInventory => false;
 
-        private void OnDestroy()
-        {
-            if (s_open == this) { s_open = null; UiKit.Block(false); }
-        }
-
-        private void Build()
+        protected override void Build()
         {
             Transform t = transform;
             m_title = UiKit.Label(t, "Your villagers", Pad, 20f, 600f, 36f, UiKit.SizeTitle);
@@ -327,10 +299,8 @@ namespace Villagers
             m_content = UiKit.ScrollArea(t, Pad, 98f, W - 2f * Pad, H - 98f - 24f, out m_scroll);
         }
 
-        private void Update()
+        protected override void Tick(Player p)
         {
-            Player p = Player.m_localPlayer;
-            if (p == null || p.IsDead() || Menu.IsVisible()) { Close(); return; }
             if (Time.time < m_refreshAt) return;
             m_refreshAt = Time.time + 1f;
             float age = Roster.Age;

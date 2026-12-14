@@ -51,23 +51,16 @@ namespace Villagers
         public bool HireWithFood = false;
         public int QuestDiscount = 50;   // percent off the coin cost once a wanderer's errand is done
 
-        private static HiringConfig s_current;
-        private static HiringConfig s_fromServer;
-        private static DateTime s_fileTime = DateTime.MinValue;
-        private static float s_nextCheck;
-        private static bool s_asked;
+        private static readonly ServerFile<HiringConfig> s_file = new ServerFile<HiringConfig>(FileName, "hiring", AskRpc, TextRpc,
+            DefaultText, Parse, c => c.Text,
+            c => "wanderers spawn in " + string.Join(", ", Enumerable.Range(0, Ids.Length).Where(i => c.Tier(i).Spawn).Select(i => Names[i])));
 
-        public static string FilePath => Path.Combine(Paths.ConfigPath, FileName);
-
-        public static HiringConfig Current
-        {
-            get
-            {
-                if (s_fromServer != null && !Net.IsServer) return s_fromServer;
-                if (s_current == null || Time.realtimeSinceStartup >= s_nextCheck) ReadFile();
-                return s_current;
-            }
-        }
+        public static string FilePath => s_file.FilePath;
+        public static HiringConfig Current => s_file.Current;
+        public static void Register() => s_file.Register();
+        public static void ServerTick() => s_file.ServerTick();
+        public static void Tick() => s_file.Tick();
+        internal static void ResetWorld() => s_file.ResetWorld();
 
         /// <summary>The biome section for a tier (0 Meadows .. 7 Deep North), never null.</summary>
         public BiomeHire Tier(int tier)
@@ -95,99 +88,9 @@ namespace Villagers
             return mask;
         }
 
-        private static void ReadFile()
-        {
-            s_nextCheck = Time.realtimeSinceStartup + 3f;
-            try
-            {
-                string path = FilePath;
-                if (!File.Exists(path))
-                {
-                    File.WriteAllText(path, DefaultText());
-                    Plugin.Log.LogInfo($"Villagers: wrote the default hiring file to {path}");
-                }
-                DateTime t = File.GetLastWriteTimeUtc(path);
-                if (s_current != null && t == s_fileTime) return;
-                s_fileTime = t;
-                HiringConfig c = Parse(File.ReadAllText(path), "the hiring file");
-                bool changed = s_current != null;
-                s_current = c;
-                Plugin.Log.LogInfo($"Villagers: read {FileName}: wanderers spawn in {string.Join(", ", Enumerable.Range(0, Ids.Length).Where(i => c.Tier(i).Spawn).Select(i => Names[i]))}");
-                if (changed && Net.IsServer) SendToAll();
-            }
-            catch (Exception e)
-            {
-                Plugin.Log.LogWarning($"Villagers: couldn't read {FileName}: {e.Message}");
-                if (s_current == null) s_current = Parse(DefaultText(), "the built-in defaults");
-            }
-        }
-
-        // ---------- multiplayer ----------
-
-        public static void Register()
-        {
-            ZRoutedRpc.instance.Register(AskRpc, RPC_Ask);
-            ZRoutedRpc.instance.Register<string>(TextRpc, RPC_Text);
-        }
-
-        public static void ServerTick()
-        {
-            if (s_current == null || Time.realtimeSinceStartup >= s_nextCheck) ReadFile();
-        }
-
-        public static void Tick()
-        {
-            if (s_asked || ZNet.instance == null || ZRoutedRpc.instance == null || Net.IsServer || Player.m_localPlayer == null) return;
-            long server = Net.ServerUid;
-            if (server == 0L) return;
-            s_asked = true;
-            ZRoutedRpc.instance.InvokeRoutedRPC(server, AskRpc);
-        }
-
-        private static void RPC_Ask(long sender)
-        {
-            if (!Net.IsServer) return;
-            ZRoutedRpc.instance.InvokeRoutedRPC(sender, TextRpc, Current.Text);
-        }
-
-        private static void SendToAll()
-        {
-            if (ZRoutedRpc.instance == null || s_current == null) return;
-            ZRoutedRpc.instance.InvokeRoutedRPC(ZRoutedRpc.Everybody, TextRpc, s_current.Text);
-        }
-
-        private static void RPC_Text(long sender, string text)
-        {
-            if (Net.IsServer || sender != Net.ServerUid || string.IsNullOrEmpty(text)) return;
-            s_fromServer = Parse(text, "the server's hiring file");
-            Plugin.Log.LogInfo("Villagers: using the server's hiring file");
-        }
-
-        internal static void ResetWorld()
-        {
-            s_fromServer = null;
-            s_asked = false;
-        }
-
         // ---------- reading ----------
 
-        private static string Unquote(string s)
-        {
-            s = (s ?? "").Trim();
-            if (s.Length >= 2 && ((s[0] == '"' && s[s.Length - 1] == '"') || (s[0] == '\'' && s[s.Length - 1] == '\'')))
-                s = s.Substring(1, s.Length - 2);
-            return s.Trim();
-        }
-
-        private static bool Bool(string v, bool fallback)
-        {
-            switch (v.ToLowerInvariant())
-            {
-                case "true": case "yes": case "on": case "1": return true;
-                case "false": case "no": case "off": case "0": return false;
-                default: return fallback;
-            }
-        }
+        private static bool Bool(string v, bool fallback) => YamlLines.Bool(v, fallback);
 
         private static List<string> Items(string v) =>
             v.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries).Select(x => x.Trim()).Where(x => x.Length > 0).ToList();
@@ -210,27 +113,12 @@ namespace Villagers
             var c = new HiringConfig { Text = text ?? "" };
             for (int t = 0; t < Ids.Length; t++) c.Biomes[Ids[t]] = Defaults(t);
             string section = null;
-            string[] lines = c.Text.Replace("\r", "").Split('\n');
-            for (int n = 0; n < lines.Length; n++)
+            YamlLines.Read(c.Text, where, "hiring", "", (indent, k, value, line) =>
             {
-                string raw = lines[n].Replace("\t", "  ");
-                int hash = raw.IndexOf('#');
-                if (hash >= 0) raw = raw.Substring(0, hash);
-                if (raw.Trim().Length == 0) continue;
-                int indent = raw.Length - raw.TrimStart(' ').Length;
-                string body = raw.Trim();
-                int colon = body.IndexOf(':');
-                if (colon <= 0)
-                {
-                    VLog.Once($"hiring-line-{n}", $"{where}, line {n + 1}: can't read '{body}'");
-                    continue;
-                }
-                string key = Unquote(body.Substring(0, colon)).ToLowerInvariant();
-                string value = Unquote(body.Substring(colon + 1));
-                if (indent == 0) { section = TraderConfig.NormBiome(key); if (value.Length == 0) continue; }
-                try { c.Take(section, key, value, where, n + 1); }
-                catch (Exception e) { VLog.Once($"hiring-line-{n}", $"{where}, line {n + 1}: {e.Message}"); }
-            }
+                string key = k.ToLowerInvariant();
+                if (indent == 0) { section = TraderConfig.NormBiome(key); if (value.Length == 0) return; }
+                c.Take(section, key, value, where, line);
+            });
             return c;
         }
 

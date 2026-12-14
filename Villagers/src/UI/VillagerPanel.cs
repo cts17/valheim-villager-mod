@@ -16,7 +16,7 @@ namespace Villagers
     /// done since you hired them (WorkLog). Every button sends the same requests as the keys, the wheel and the
     /// settlement panel, so only the owner can change anything. The panel closes when you walk more than 40 m away.
     /// </summary>
-    internal class VillagerPanel : MonoBehaviour
+    internal class VillagerPanel : UiWindow<VillagerPanel>
     {
         private const float W = 1120f, H = 720f;
         private const float Pad = 34f;
@@ -24,9 +24,6 @@ namespace Villagers
         private const float ColB = 394f, ColBW = 346f;
         private const float ColC = 762f, ColCW = 326f;
         private const float Top = 96f;
-
-        private static VillagerPanel s_open;
-        public static bool IsOpen => s_open != null;
 
         private Villager m_v;
         private bool m_jobView;   // 0.41.0
@@ -51,49 +48,17 @@ namespace Villagers
         public static bool Open(Villager v)
         {
             if (v == null || !VillagerConfig.VillagerPanel.Value) return false;
-            Close();
-            GameObject root;
-            try { root = UiKit.Window("VLG_VillagerPanel", W, H); }
-            catch (Exception e) { VLog.Once("vpanel-open", "Couldn't open the villager panel: " + e.Message); return false; }
-            if (root == null) return false;
-            VillagerPanel vp = root.AddComponent<VillagerPanel>();
-            vp.m_v = v;
-            try { vp.Build(); }
-            catch (Exception e)
-            {
-                Plugin.Log.LogWarning("Villagers: the villager panel failed to build: " + e);
-                Destroy(root);
-                return false;
-            }
-            s_open = vp;
-            UiKit.Block(true);
+            VillagerPanel vp = Show("VLG_VillagerPanel", W, H, "villager panel", w => w.m_v = v);
+            if (vp == null) return false;
             vp.Refresh();
             return true;
         }
 
-        public static void Close()
-        {
-            if (s_open == null) return;
-            VillagerPanel vp = s_open;
-            s_open = null;
-            UiKit.Block(false);
-            if (vp) Destroy(vp.gameObject);
-        }
+        protected override bool StillWanted(Player p) =>
+            m_v != null && m_v.IsValid && m_v.CurrentMode != Villager.Mode.Wild && Vector3.Distance(p.transform.position, m_v.transform.position) <= 40f;
 
-        private void OnDestroy()
+        protected override void Tick(Player p)
         {
-            if (s_open == this) { s_open = null; UiKit.Block(false); }
-        }
-
-        private void Update()
-        {
-            Player p = Player.m_localPlayer;
-            if (m_v == null || !m_v.IsValid || p == null || p.IsDead() || Menu.IsVisible() || InventoryGui.IsVisible()
-                || m_v.CurrentMode == Villager.Mode.Wild || Vector3.Distance(p.transform.position, m_v.transform.position) > 40f)
-            {
-                Close();
-                return;
-            }
             if (Time.time < m_refreshAt) return;
             Refresh();
         }
@@ -115,7 +80,7 @@ namespace Villagers
 
         // ---------- building ----------
 
-        private void Build()
+        protected override void Build()
         {
             Transform t = transform;
             m_title = UiKit.Label(t, "", Pad, 20f, 760f, 36f, UiKit.SizeTitle);

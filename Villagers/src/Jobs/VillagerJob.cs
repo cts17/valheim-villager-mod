@@ -70,6 +70,7 @@ namespace Villagers
             if (m_target) Ignore(m_target, 120f);
             m_target = null;
             m_targetCollider = null;
+            m_fetchFrom = null;
             Claims.Release(V);
         }
 
@@ -116,28 +117,7 @@ namespace Villagers
             }
         }
 
-        public static VillagerJob Create(Villager v, Villager.JobType type)
-        {
-            switch (type)
-            {
-                case Villager.JobType.Woodcutter: return new WoodcutterJob(v);
-                case Villager.JobType.Miner: return new MinerJob(v);
-                case Villager.JobType.Gatherer: return new GathererJob(v);
-                case Villager.JobType.Stoker: return new StokerJob(v);
-                case Villager.JobType.Trader: return new TraderJob(v);
-                case Villager.JobType.Farmer: return new FarmerJob(v);
-                case Villager.JobType.Cook: return new CookJob(v);
-                case Villager.JobType.Repairer: return new RepairerJob(v);
-                case Villager.JobType.Blacksmith: return new BlacksmithJob(v);
-                case Villager.JobType.Hunter: return new HunterJob(v);   // 0.19.0
-                case Villager.JobType.Fisher: return new FisherJob(v);   // 0.19.0
-                case Villager.JobType.Keeper: return new KeeperJob(v);   // 0.22.0
-                case Villager.JobType.Brewer: return new BrewerJob(v);   // 0.25.0
-                case Villager.JobType.Steward: return new StewardJob(v); // 0.58.0
-                case Villager.JobType.Healer: return new StewardJob(v);  // 0.73.0; 0.82.0: the steward heals
-                default: return null; // Guard uses the game's own patrol AI
-            }
-        }
+        public static VillagerJob Create(Villager v, Villager.JobType type) => JobInfo.Of(type).Make(v);
 
         // ---------- targets we gave up on ----------
 
@@ -480,6 +460,37 @@ namespace Villagers
 
         // ---------- fetching from settlement chests ----------
 
+        protected enum Trip { Walking, Took, Nothing, NoChest, Unreachable }
+
+        /// <summary>
+        /// One trip to a settlement chest: finds the nearest holding something wanted (unless one is already chosen),
+        /// walks there and, on arriving, runs take (which says how many it took). Unreachable chests are left alone for
+        /// ignoreFor seconds when that's above 0. The chest is forgotten once the trip is over, either way.
+        /// </summary>
+        protected Trip ChestTrip(float dt, ref Container chest, Func<ItemDrop.ItemData, bool> wanted, string status,
+            Func<Container, int> take, float ignoreFor = 0f)
+        {
+            if (chest == null || !ChestUtil.IsUsableChest(chest))
+            {
+                chest = ChestUtil.FindChestWith(V.Center, V.Radius, wanted, V.transform.position);
+                if (chest == null) return Trip.NoChest;
+            }
+            V.SetStatus(status);
+            Go g = GoTo(chest, chest.transform.position, 2f, dt);
+            if (g == Go.GaveUp)
+            {
+                if (ignoreFor > 0f) Ignore(chest, ignoreFor);
+                chest = null;
+                return Trip.Unreachable;
+            }
+            if (g != Go.Arrived) return Trip.Walking;
+            int took = take(chest);
+            chest = null;
+            if (took <= 0) return Trip.Nothing;
+            Progress();
+            return Trip.Took;
+        }
+
         private Container m_fetchFrom;
 
         /// <summary>
@@ -488,21 +499,11 @@ namespace Villagers
         /// </summary>
         protected bool FetchFromChests(float dt, string sharedName, int amount)
         {
-            if (m_fetchFrom == null || !ChestUtil.IsUsableChest(m_fetchFrom))
-            {
-                m_fetchFrom = ChestUtil.FindChestWith(V.Center, V.Radius, it => it.m_shared.m_name == sharedName, V.transform.position);
-                if (m_fetchFrom == null) return false;
-            }
-            V.SetStatus("fetching " + Localization.instance.Localize(sharedName));
-            Go g = GoTo(m_fetchFrom, m_fetchFrom.transform.position, 2f, dt);
-            if (g == Go.GaveUp) { m_fetchFrom = null; return false; }
-            if (g == Go.Arrived)
-            {
-                if (ChestUtil.Take(m_fetchFrom, V.Pack, it => it.m_shared.m_name == sharedName, amount) > 0) Progress();
-                m_fetchFrom = null;
-                return V.Pack.CountItems(sharedName) > 0;
-            }
-            return true;
+            bool Same(ItemDrop.ItemData it) => it.m_shared.m_name == sharedName;
+            Trip t = ChestTrip(dt, ref m_fetchFrom, Same, "fetching " + Localization.instance.Localize(sharedName),
+                c => ChestUtil.Take(c, V.Pack, Same, amount));
+            if (t == Trip.Walking) return true;
+            return (t == Trip.Took || t == Trip.Nothing) && V.Pack.CountItems(sharedName) > 0;
         }
 
         // ---------- planting inside field and forest markers ----------

@@ -17,7 +17,7 @@ namespace Villagers
     /// 0.13.0 gave it the game's look: wood panel, tab and button sprites, orange headings, count tiles, health and
     /// food bars, item icons and scrolling lists in place of pages. What it shows and what the buttons do are unchanged.
     /// </summary>
-    internal partial class SettlementPanel : MonoBehaviour // 0.57.0: partial, the Zones tab is in SettlementZones.cs
+    internal partial class SettlementPanel : UiWindow<SettlementPanel> // 0.57.0: partial, the Zones tab is in SettlementZones.cs
     {
         private const float W = 1100f, H = 720f;
         private const float Pad = 36f;
@@ -26,10 +26,6 @@ namespace Villagers
         private static readonly string[] Tabs = { "Overview", "Villagers", "Stock", "Buildings", "Requests", "Zones", "Saga" }; // 0.70.0: Saga // 0.29.0: Requests; 0.57.0: Zones
         private const int TabRequests = 4;
 
-        private static SettlementPanel s_open;
-        public static bool IsOpen => s_open != null;
-        private static SettlementPanel s_built;   // 0.51.0: the one panel, kept hidden between uses
-        public static bool IsBuilt => s_built != null;
 
         private SettlementBanner m_banner;
         private Text m_title;
@@ -56,7 +52,7 @@ namespace Villagers
         public static bool Open(SettlementBanner banner)
         {
             if (banner == null || !VillagerConfig.ShowSettlementPanel.Value) return false;
-            if (s_open != null && s_open.m_banner == banner) return true;
+            if (Shown != null && Shown.m_banner == banner) return true;
             Close();
             SettlementPanel sp = Ready();
             if (sp == null) return false;
@@ -73,11 +69,10 @@ namespace Villagers
             {
                 Plugin.Log.LogWarning("Villagers: the settlement panel failed to build: " + e);
                 sp.ForgetPages();
-                sp.Drop();
+                sp.Hide();
                 return false;
             }
-            s_open = sp;
-            UiKit.Block(true);
+            MarkShown(sp);
             return true;
         }
 
@@ -87,11 +82,9 @@ namespace Villagers
         /// </summary>
         private static SettlementPanel Ready()
         {
-            Transform root = UiKit.Root;
-            if (root == null) return null;
-            bool keep = VillagerConfig.UiBuildOnce.Value;
-            if (s_built != null && keep && s_built.transform.parent == root) return s_built;
-            if (s_built != null) { Destroy(s_built.gameObject); s_built = null; }
+            if (UiKit.Root == null) return null;
+            SettlementPanel kept = Reusable();
+            if (kept != null) return kept;
             GameObject go;
             try { go = UiKit.Window("VLG_SettlementPanel", W, H); }
             catch (Exception e) { VLog.Once("panel-open", "Couldn't open the settlement panel: " + e.Message); return null; }
@@ -106,27 +99,22 @@ namespace Villagers
             }
             go.SetActive(false);
             UiKit.PanelBuilds++;
-            if (keep) s_built = sp;
+            KeepBuilt(sp);
             return sp;
         }
 
         /// <summary>0.51.0: builds the panel's frame ahead of time, hidden, so the first E on a banner doesn't hitch.</summary>
         public static void Prewarm()
         {
-            if (s_open == null && s_built == null && VillagerConfig.UiBuildOnce.Value) Ready();
+            if (WantsPrewarm) Ready();
         }
 
-        /// <summary>Hides the kept panel, or throws away one built just for this use.</summary>
-        private void Drop()
+        protected override void Build() => BuildFrame();
+
+        protected override void OnHide()
         {
             m_rebuildAt = -1f;
-            if (VillagerConfig.UiBuildOnce.Value && s_built == this)
-            {
-                gameObject.SetActive(false);
-                return;
-            }
-            if (s_built == this) s_built = null;
-            Destroy(gameObject);
+            CloseJobPicker();
         }
 
         /// <summary>Another settlement: its pages are built when first shown.</summary>
@@ -153,22 +141,14 @@ namespace Villagers
         {
             if (v == null || !VillagerConfig.VillagerRequests.Value || !v.FillsRequests(out RequestKind kind)) return false;
             SettlementBanner b = (v.HasHome ? SettlementBanner.FindAtHome(v.HomePos) : null) ?? SettlementBanner.FindCovering(v.transform.position);
-            if (b == null || !Open(b) || s_open == null) return false;
-            s_open.m_tab = TabRequests;
-            s_open.m_reqFilter = (int)kind;
-            s_open.m_talker = v;
-            s_open.m_scrollTop = true;
-            s_open.ShowTab();
+            if (b == null || !Open(b) || Shown == null) return false;
+            SettlementPanel sp = Shown;
+            sp.m_tab = TabRequests;
+            sp.m_reqFilter = (int)kind;
+            sp.m_talker = v;
+            sp.m_scrollTop = true;
+            sp.ShowTab();
             return true;
-        }
-
-        public static void Close()
-        {
-            if (s_open == null) return;
-            SettlementPanel sp = s_open;
-            s_open = null;
-            UiKit.Block(false);
-            if (sp) { sp.CloseJobPicker(); sp.Drop(); }
         }
 
         /// <summary>The panel key: closes the panel, or opens it for the settlement you're standing in.</summary>
@@ -180,21 +160,13 @@ namespace Villagers
             if (!Open(b)) p.Message(MessageHud.MessageType.Center, "The settlement panel couldn't open (see the log)");
         }
 
-        private void OnDestroy()
-        {
-            if (s_built == this) s_built = null;
-            if (s_open == this) { s_open = null; UiKit.Block(false); }
-        }
+        protected override bool ClosesWithInventory => false;
 
-        private void Update()
+        protected override bool StillWanted(Player p) =>
+            m_banner != null && Vector3.Distance(p.transform.position, m_banner.transform.position) <= SettlementBanner.Radius + 30f;
+
+        protected override void Tick(Player p)
         {
-            Player p = Player.m_localPlayer;
-            if (m_banner == null || p == null || p.IsDead() || Menu.IsVisible()
-                || Vector3.Distance(p.transform.position, m_banner.transform.position) > SettlementBanner.Radius + 30f)
-            {
-                Close();
-                return;
-            }
             if (m_rebuildAt > 0f && Time.time >= m_rebuildAt) { m_rebuildAt = -1f; Rebuild(); return; }
             // 0.51.0: the shown page is built again only when what it lays out has changed.
             if (Time.time >= m_shapeAt)

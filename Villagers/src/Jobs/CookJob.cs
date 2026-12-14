@@ -31,7 +31,6 @@ namespace Villagers
 
         private Task m_task;
         private float m_planAt;
-        private Container m_fetchChest;
         private readonly HashSet<string> m_outputs = new HashSet<string>();
 
         private bool IsOutput(ItemDrop.ItemData it) => m_outputs.Contains(ItemUtil.PrefabName(it));
@@ -73,20 +72,7 @@ namespace Villagers
 
         private void Fetch(float dt)
         {
-            if (m_fetchChest == null || !ChestUtil.IsUsableChest(m_fetchChest))
-            {
-                m_fetchChest = ChestUtil.FindChestWith(V.Center, V.Radius, it => it.m_shared.m_name == m_task.SharedName, V.transform.position);
-                if (m_fetchChest == null) { m_task = null; return; }
-            }
-            V.SetStatus("fetching " + Localization.instance.Localize(m_task.SharedName));
-            Go g = GoTo(m_fetchChest, m_fetchChest.transform.position, 2f, dt);
-            if (g == Go.GaveUp) { m_fetchChest = null; m_task = null; return; }
-            if (g == Go.Arrived)
-            {
-                if (ChestUtil.Take(m_fetchChest, V.Pack, it => it.m_shared.m_name == m_task.SharedName, m_task.Amount) > 0) Progress();
-                m_fetchChest = null;
-                if (V.Pack.CountItems(m_task.SharedName) <= 0) m_task = null;
-            }
+            if (!FetchFromChests(dt, m_task.SharedName, m_task.Amount)) m_task = null;
         }
 
         private void Work(float dt)
@@ -143,7 +129,6 @@ namespace Villagers
         {
             if (m_task != null && m_task.Station) Ignore(m_task.Station, 120f);
             m_task = null;
-            m_fetchChest = null;
             DropCraft(60f);
             base.Abandon();
         }

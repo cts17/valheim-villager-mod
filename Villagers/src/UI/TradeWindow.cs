@@ -12,7 +12,7 @@ namespace Villagers
     /// TraderMarket buys, at its falling price), your coins at the top. Using an item on the trader opens it with
     /// that item at the top of the Sell side. If it can't be built, the game's shop window opens instead.
     /// </summary>
-    internal class TradeWindow : MonoBehaviour
+    internal class TradeWindow : UiWindow<TradeWindow>
     {
         private const float W = 1080f, H = 720f;
         private const float Pad = 36f;
@@ -22,9 +22,6 @@ namespace Villagers
         private const float ListH = H - ListTop - 66f;
         private const float RowH = 70f;
         private const float RowGap = 6f;
-
-        private static TradeWindow s_open;
-        public static bool IsOpen => s_open != null;
 
         private Villager m_villager;
         private string m_focus;              // the item used on the trader, shown first on the Sell side
@@ -46,56 +43,26 @@ namespace Villagers
         public static bool Open(Villager v, Player p, string focusPrefab)
         {
             if (v == null || p == null) return false;
-            if (s_open != null && s_open.m_villager == v)
+            if (Shown != null && Shown.m_villager == v)
             {
-                if (!string.IsNullOrEmpty(focusPrefab)) { s_open.m_focus = focusPrefab; s_open.Rebuild(); }
+                if (!string.IsNullOrEmpty(focusPrefab)) { Shown.m_focus = focusPrefab; Shown.Rebuild(); }
                 return true;
             }
-            Close();
-            GameObject root;
-            try { root = UiKit.Window("VLG_TradeWindow", W, H); }
-            catch (Exception e) { VLog.Once("trade-open", "Couldn't open the trade window: " + e.Message); return false; }
-            if (root == null) return false;
-            TradeWindow tw = root.AddComponent<TradeWindow>();
-            tw.m_villager = v;
-            tw.m_focus = focusPrefab;
-            try { tw.BuildFrame(); tw.Rebuild(); }
-            catch (Exception e)
-            {
-                Plugin.Log.LogWarning("Villagers: the trade window failed to build, using the game's shop instead: " + e);
-                Destroy(root);
-                return false;
-            }
-            s_open = tw;
-            UiKit.Block(true);
-            return true;
+            return Show("VLG_TradeWindow", W, H, "trade window", tw => { tw.m_villager = v; tw.m_focus = focusPrefab; }) != null;
         }
 
-        public static void Close()
-        {
-            if (s_open == null) return;
-            TradeWindow tw = s_open;
-            s_open = null;
-            UiKit.Block(false);
-            if (tw) Destroy(tw.gameObject);
-        }
+        protected override void Build() { BuildFrame(); Rebuild(); }
 
-        private void OnDestroy()
+        protected override bool StillWanted(Player p)
         {
-            if (s_open == this) { s_open = null; UiKit.Block(false); }
-        }
-
-        private void Update()
-        {
-            Player p = Player.m_localPlayer;
             Villager v = m_villager;
-            if (p == null || p.IsDead() || Menu.IsVisible() || InventoryGui.IsVisible() || v == null || !v.IsValid
-                || v.CurrentMode != Villager.Mode.Work || v.Job != Villager.JobType.Trader
-                || Vector3.Distance(p.transform.position, v.transform.position) > 8f)
-            {
-                Close();
-                return;
-            }
+            return v != null && v.IsValid && v.CurrentMode == Villager.Mode.Work && v.Job == Villager.JobType.Trader
+                && Vector3.Distance(p.transform.position, v.transform.position) <= 8f;
+        }
+
+        protected override void Tick(Player p)
+        {
+            Villager v = m_villager;
             if (m_status != null && m_statusUntil > 0f && Time.time > m_statusUntil) { m_statusUntil = 0f; ShowHint(); }
             if (Time.time < m_tick) return;
             m_tick = Time.time + 0.5f;

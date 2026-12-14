@@ -122,23 +122,20 @@ namespace Villagers
                 foreach (Load l in m_task.Loads) if (l.SharedName == it.m_shared.m_name && Short(l) > 0) return true;
                 return false;
             }
-            if (m_fetchChest == null || !ChestUtil.IsUsableChest(m_fetchChest))
+            int TakeLoads(Container c)
             {
-                m_fetchChest = ChestUtil.FindChestWith(V.Center, V.Radius, Wanted, V.transform.position);
-                if (m_fetchChest == null) return false; // nothing more to be had: take what we have
+                int took = 0;
+                foreach (Load l in m_task.Loads)
+                {
+                    int want = Short(l);
+                    if (want > 0) took += ChestUtil.Take(c, V.Pack, it => it.m_shared.m_name == l.SharedName, want);
+                }
+                return took;
             }
-            V.SetStatus("fetching " + Localization.instance.Localize(m_task.SharedName) + (m_task.Loads.Count > 1 ? $" and {m_task.Loads.Count - 1} more" : ""));
-            Go g = GoTo(m_fetchChest, m_fetchChest.transform.position, 2f, dt);
-            if (g == Go.GaveUp) { Ignore(m_fetchChest, 60f); m_fetchChest = null; return false; } // can't reach it: load what we have
-            if (g != Go.Arrived) return true;
-            int took = 0;
-            foreach (Load l in m_task.Loads)
-            {
-                int want = Short(l);
-                if (want > 0) took += ChestUtil.Take(m_fetchChest, V.Pack, it => it.m_shared.m_name == l.SharedName, want);
-            }
-            if (took > 0) Progress();
-            m_fetchChest = null;
+            string status = "fetching " + Localization.instance.Localize(m_task.SharedName) + (m_task.Loads.Count > 1 ? $" and {m_task.Loads.Count - 1} more" : "");
+            Trip t = ChestTrip(dt, ref m_fetchChest, Wanted, status, TakeLoads, 60f);
+            if (t == Trip.Walking) return true;
+            if (t == Trip.NoChest || t == Trip.Unreachable) return false; // nothing more to be had, or can't reach it: load what we have
             foreach (Load l in m_task.Loads) if (Short(l) > 0) return true; // another chest may have the rest
             return false;
         }

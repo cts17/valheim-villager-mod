@@ -384,17 +384,11 @@ namespace Villagers
 
             if (!V.Pack.GetAllItems().Any(m_req.Matches))
             {
-                if (m_reqChest == null || !ChestUtil.IsUsableChest(m_reqChest)) { DropRequest(); m_reqPlanAt = Time.time + 10f; return false; }
-                V.SetStatus($"fetching {m_req.Label} for {o.VName}");
-                Go g = GoTo(m_reqChest, m_reqChest.transform.position, 2f, dt);
-                if (g == Go.GaveUp) { Ignore(m_reqChest, 60f); DropRequest(); return false; }
-                if (g == Go.Arrived)
-                {
-                    int n = ChestUtil.Take(m_reqChest, V.Pack, m_req.Matches, take);
-                    m_reqChest = null;
-                    if (n <= 0) { DropRequest(); return false; }
-                    Progress();
-                }
+                VillagerRequest req = m_req;
+                Trip t = ChestTrip(dt, ref m_reqChest, req.Matches, $"fetching {req.Label} for {o.VName}",
+                    c => ChestUtil.Take(c, V.Pack, req.Matches, take), 60f);
+                if (t == Trip.NoChest) { DropRequest(); m_reqPlanAt = Time.time + 10f; return false; }
+                if (t == Trip.Unreachable || t == Trip.Nothing) { DropRequest(); return false; }
                 return true;
             }
 

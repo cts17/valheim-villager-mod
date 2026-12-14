@@ -136,45 +136,28 @@ namespace Villagers
 
         public static string Names(Villager v) => string.Join(", ", Of(v).Select(Name));
 
-        public static string Describe(T t)
+        // What each does, in short, in T order.
+        private static readonly string[] s_about =
         {
-            switch (t)
-            {
-                case T.Curious: return "learns faster from work";
-                case T.Intelligent: return "learns faster from everything";
-                case T.Patient: return "slow to get unhappy";
-                case T.Impatient: return "quick to get unhappy";
-                case T.Strong: return "hits harder";
-                case T.Weak: return "hits softer, tires faster";
-                case T.Nimble: return "quick on their feet";
-                case T.Clumsy: return "slow, rarely dodges";
-                case T.Confident: return "fights on when hurt";
-                case T.Nervous: return "backs off early";
-                case T.Sociable: return "happiest with company";
-                case T.Loner: return "happiest alone";
-                case T.Cheerful: return "cheers up those nearby";
-                case T.Grumpy: return "brings down those nearby";
-                case T.Hardworking: return "short breaks, tires less at work";
-                case T.Lazy: return "takes idle spells";
-                case T.Tough: return "more health";
-                case T.Frail: return "less health";
-                case T.Thrifty: return "asks less in wages";
-                case T.Greedy: return "asks more in wages, strikes sooner";
-                case T.EarlyRiser: return "up and to bed early";
-                case T.NightOwl: return "up and to bed late";
-                case T.SharpEyed: return "spots things further off";
-                case T.ShortSighted: return "spots things late";
-                case T.LightEater: return "food lasts longer";
-                case T.Glutton: return "food runs out sooner";
-                case T.Teetotal: return "needs no mead";
-                case T.HeavyDrinker: return "needs two meads a day, loves them";
-                case T.LightSleeper: return "wakes at any danger";
-                case T.HeavySleeper: return "sleeps through alarms, wakes happy";
-                case T.Mentor: return "others nearby learn faster";
-                case T.Protective: return "defends other villagers";
-                default: return "";
-            }
-        }
+            "learns faster from work", "learns faster from everything",
+            "slow to get unhappy", "quick to get unhappy",
+            "hits harder", "hits softer, tires faster",
+            "quick on their feet", "slow, rarely dodges",
+            "fights on when hurt", "backs off early",
+            "happiest with company", "happiest alone",
+            "cheers up those nearby", "brings down those nearby",
+            "short breaks, tires less at work", "takes idle spells",
+            "more health", "less health",
+            "asks less in wages", "asks more in wages, strikes sooner",
+            "up and to bed early", "up and to bed late",
+            "spots things further off", "spots things late",
+            "food lasts longer", "food runs out sooner",
+            "needs no mead", "needs two meads a day, loves them",
+            "wakes at any danger", "sleeps through alarms, wakes happy",
+            "others nearby learn faster", "defends other villagers",
+        };
+
+        public static string Describe(T t) => (int)t >= 0 && (int)t < s_about.Length ? s_about[(int)t] : "";
 
         // ---------- learning ----------
 

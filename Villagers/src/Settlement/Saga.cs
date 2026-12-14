@@ -246,24 +246,6 @@ namespace Villagers
             if (local != null && local.GetPlayerID() == v.OwnerId) local.Message(MessageHud.MessageType.TopLeft, $"{v.VName} is now known as {v.VName} {name}");
         }
 
-        public static string ForJob(Villager.JobType j)
-        {
-            switch (j)
-            {
-                case Villager.JobType.Woodcutter: return "the Woodsman";
-                case Villager.JobType.Miner: return "the Delver";
-                case Villager.JobType.Gatherer: return "the Forager";
-                case Villager.JobType.Trader: return "the Shrewd";
-                case Villager.JobType.Farmer: return "the Sower";
-                case Villager.JobType.Cook: return "the Hearth-cook";
-                case Villager.JobType.Blacksmith: return "the Smith";
-                case Villager.JobType.Hunter: return "the Tracker";
-                case Villager.JobType.Fisher: return "the Netcaster";
-                case Villager.JobType.Keeper: return "the Herdsman";
-                case Villager.JobType.Brewer: return "the Mead-maker";
-                case Villager.JobType.Steward: return "the Steward";
-                default: return "the Watchful";
-            }
-        }
+        public static string ForJob(Villager.JobType j) => JobInfo.Of(j).Title;
     }
 }
