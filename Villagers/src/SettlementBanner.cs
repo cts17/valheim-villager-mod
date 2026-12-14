@@ -27,19 +27,14 @@ namespace Villagers
         public const string Template = "piece_magetable_ext"; // 0.60.5: the rune table
         public const string DisplayName = "Settlement stone";
 
-        /// <summary>0.80.0: the stone as drawn in game (blueprints/Tested_Settlement_Stone.blueprint): a marble post, a stone block and a torch.</summary>
-        private const string Look =
-            "blackmarble_post01;BuildingStonecutter;0.180603;0;0.02783203;0;0.8314697;0;0.5555702;null;1;1;1\n" +
-            "stone_wall_1x1;BuildingStonecutter;0;1.5;0;0;0.8314697;0;0.5555702;null;1;1;1\n" +
-            "piece_groundtorch;Furniture;0.1433105;2.653587;0.003837585;0;0.8314697;0;0.5555702;null;1;1;1";
-
         public static void RegisterPiece()
         {
-            System.Collections.Generic.List<Blueprint.Part> parts = Blueprint.Parse(Look);
+            // 0.96.0: read from blueprints/Tested_Settlement_Stone.blueprint, as drawn in game: a marble post, a stone block and a torch.
+            System.Collections.Generic.List<Blueprint.Part> parts = Blueprint.Parse(Blueprint.FromFile("Tested_Settlement_Stone.blueprint"));
             // Copied from a part that's a real piece (the marble post isn't one in the base game: a copy of it has nothing
             // the hammer can build), with the rest drawn round it.
             int baseIndex = Blueprint.PieceIndex(parts);
-            bool drawn = baseIndex >= 0 && parts.TrueForAll(x => PrefabManager.Cache.GetPrefab<GameObject>(x.Prefab) != null);
+            bool drawn = parts.Count > 0 && baseIndex >= 0 && parts.TrueForAll(x => PrefabManager.Cache.GetPrefab<GameObject>(x.Prefab) != null);
             bool stone = drawn || PrefabManager.Cache.GetPrefab<GameObject>(Template) != null;
             if (!stone) Plugin.Log.LogWarning($"Villagers: no {Template} in this game; the settlement stone is a banner instead");
             GameObject go = PrefabManager.Instance.CreateClonedPrefab(PrefabName, drawn ? parts[baseIndex].Prefab : stone ? Template : "piece_banner01");

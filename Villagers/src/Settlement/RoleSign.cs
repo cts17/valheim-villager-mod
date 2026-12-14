@@ -56,7 +56,6 @@ namespace Villagers
         private bool m_editingTargets;
 
         public bool IsValid => m_nview != null && m_nview.IsValid();
-        private ZDO Zdo => m_nview.GetZDO();
         public Role CurrentRole => IsValid ? (Role)Mathf.Clamp(Zdo.GetInt(K_Role, 0), 0, RoleCount - 1) : Role.House;
         public string BuildingName => IsValid ? Zdo.GetString(K_Name, "") : "";
         public string TargetsText => IsValid ? Zdo.GetString(K_Targets, "") : "";
@@ -146,6 +145,7 @@ namespace Villagers
         // Worked out again when something is built or removed nearby, when next asked.
 
         private bool m_buildingStale = true;
+        private bool m_insideStale = true;
         private int m_buildingAs = -1;
         private readonly List<Piece> m_members = new List<Piece>();
         private readonly HashSet<long> m_cells = new HashSet<long>();
@@ -185,8 +185,10 @@ namespace Villagers
             if (!m_buildingStale && asNow == m_buildingAs) return;
             m_buildingStale = false;
             m_buildingAs = asNow;
+            long t0 = PerfMeter.Begin();
             try { FindBuilding(); }
             catch (System.Exception e) { VLog.Once("sign-building", "Villagers: couldn't follow a building's pieces: " + e.Message); m_members.Clear(); m_cells.Clear(); }
+            PerfMeter.End(PerfMeter.Slot.Outline, t0);
         }
 
         private static bool SolidBounds(Piece p, out Bounds b)
@@ -296,7 +298,9 @@ namespace Villagers
         public int Changes { get; private set; }
 
         /// <summary>Something was built or removed around here: look again when next asked.</summary>
-        public void MarkStale() { m_stale = true; m_buildingStale = true; Changes++; }
+        /// <summary>The building's contents are read again; with shape, its outline is traced again too (0.96.0: only when
+        /// pieces were added, removed or moved, since tracing it is the costly part).</summary>
+        public void MarkStale(bool shape = true) { m_stale = true; m_insideStale = true; if (shape) m_buildingStale = true; Changes++; }
 
         private void ScanContents()
         {
@@ -318,30 +322,63 @@ namespace Villagers
         }
 
         /// <summary>0.95.0: the pieces this building holds: its connected pieces, else what's in reach and owned by it.</summary>
+        // 0.96.0: what's inside is kept until the building or its contents change (MarkStale), not gathered for every ask.
+        private List<Piece> m_inside;
+        private int m_insideAs = -1;
+        private float m_insideAt;
+
         public List<Piece> PiecesInside()
         {
             EnsureBuilding();
+            int asNow = (int)CurrentRole * 10 + ReachIndex;
+            if (m_inside != null && !m_insideStale && asNow == m_insideAs && Time.time - m_insideAt < 30f)
+            {
+                m_inside.RemoveAll(p => p == null);
+                return m_inside;
+            }
+            m_insideStale = false;
+            m_insideAs = asNow;
+            m_insideAt = Time.time;
             var list = new List<Piece>();
+            var seen = new HashSet<Piece>();
             if (m_cells.Count > 0)
             {
-                foreach (Piece p in m_members) if (p != null && (!NeedsRoof || UnderRoof(p.transform.position))) list.Add(p);
+                foreach (Piece p in m_members)
+                {
+                    if (p == null) continue;
+                    seen.Add(p);
+                    if (!NeedsRoof || UnderRoof(p.transform.position)) list.Add(p);
+                }
                 // Loose furniture inside the walls that touches nothing of the building.
                 var near = new List<Piece>();
                 Piece.GetAllPiecesInRadius(transform.position, m_extent, near);
                 foreach (Piece p in near)
-                    if (p != null && p.gameObject != gameObject && !list.Contains(p) && !m_members.Contains(p) && Owning(p.transform.position) == this) list.Add(p);
-                return list;
+                    if (p != null && p.gameObject != gameObject && seen.Add(p) && InFootprint(p.transform.position) && Owning(p.transform.position) == this) list.Add(p);
             }
-            var around = new List<Piece>();
-            Piece.GetAllPiecesInRadius(transform.position, s_reach[ReachIndex], around);
-            foreach (Piece p in around)
-                if (p != null && p.gameObject != gameObject && Owning(p.transform.position) == this) list.Add(p);
+            else
+            {
+                var around = new List<Piece>();
+                Piece.GetAllPiecesInRadius(transform.position, s_reach[ReachIndex], around);
+                foreach (Piece p in around)
+                    if (p != null && p.gameObject != gameObject && Owning(p.transform.position) == this) list.Add(p);
+            }
+            m_inside = list;
             return list;
         }
 
         public static string RoleName(Role r) => r.ToString();
 
         private string Label() => BuildingName.Length > 0 ? $"{RoleName(CurrentRole)}\n{BuildingName}" : RoleName(CurrentRole);
+
+        /// <summary>0.96.0: where gear made for villagers waits for them.</summary>
+        public string PickupText()
+        {
+            Container c = Pickup.ChestOf(this);
+            if (c == null) return "<color=#ffaa55>Pickup chest: none (put a chest in the building); gear is carried to them</color>";
+            float d = Vector3.Distance(c.transform.position, transform.position);
+            return Pickup.IsChosen(this) ? $"Pickup chest: the one you chose, {d:0} m from the sign"
+                                         : $"Pickup chest: the one nearest the sign ({d:0} m); choose another on the Buildings tab";
+        }
 
         public string HoverText()
         {
@@ -370,6 +407,7 @@ namespace Villagers
                 if (m_chests > 0 && Houses.IsHomeRole(CurrentRole)) sb.Append("\n<color=#bbbbbb>Chests here belong to the villagers who sleep here</color>");
             }
             if (HasList(CurrentRole)) sb.Append("\n" + TargetsSummary());
+            if (Pickup.HasPickup(this)) sb.Append("\n" + PickupText()); // 0.96.0
             string who = WhoWorks(CurrentRole);
             if (who.Length > 0) sb.Append($"\n<color=#bbbbbb>{who}</color>"); // 0.25.0
 
@@ -487,6 +525,16 @@ namespace Villagers
                 WriteLabel();
             }
         }
+
+        /// <summary>0.96.0: a link to another object (the pickup chest), or None to clear it.</summary>
+        internal void SetLink(string key, ZDOID id)
+        {
+            if (!IsValid) return;
+            m_nview.ClaimOwnership();
+            if (id.IsNone()) ZdoLinks.Clear(Zdo, key); else ZdoLinks.Set(Zdo, key, id);
+        }
+
+        internal ZDO Zdo => m_nview.GetZDO();
 
         private void Write(string key, int value) { m_nview.ClaimOwnership(); Zdo.Set(key, value); }
         private void Write(string key, string value) { m_nview.ClaimOwnership(); Zdo.Set(key, value); }

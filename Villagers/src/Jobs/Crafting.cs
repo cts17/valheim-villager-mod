@@ -21,13 +21,25 @@ namespace Villagers
         public static Recipe RecipeFor(string prefab)
         {
             if (ObjectDB.instance == null) return null;
-            return ObjectDB.instance.m_recipes.FirstOrDefault(r => r && r.m_enabled && r.m_item && r.m_craftingStation && Prefab(r.m_item) == prefab);
+            // 0.96.0: a recipe that only upgrades isn't one to make the item new with; it's still the one to upgrade by.
+            return ObjectDB.instance.m_recipes.Where(r => r && r.m_enabled && r.m_item && r.m_craftingStation && !r.m_craftingStation.m_upgrader && Prefab(r.m_item) == prefab)
+                .OrderBy(r => r.m_noCraftOnlyUpgrade).FirstOrDefault();
         }
+
+        /// <summary>0.96.0: a recipe a villager may make an item new with: enabled, at an ordinary station, not upgrade-only.</summary>
+        public static bool Makes(Recipe r) =>
+            r && r.m_enabled && r.m_item && r.m_craftingStation && !r.m_craftingStation.m_upgrader && !r.m_noCraftOnlyUpgrade;
+
+        /// <summary>
+        /// 0.96.0: an ingredient paid at an ordinary station. Upgrade materials (the game's idols, m_upgraderResource) are
+        /// only for the Refinement Forge's upgrades, which villagers leave to players, as the game skips them at other stations.
+        /// </summary>
+        public static bool Paid(Piece.Requirement req) => req != null && req.m_resItem && !req.m_upgraderResource;
 
         public static IEnumerable<Recipe> RecipesAtStation(string stationName)
         {
             if (ObjectDB.instance == null) return Enumerable.Empty<Recipe>();
-            return ObjectDB.instance.m_recipes.Where(r => r && r.m_enabled && r.m_item && r.m_craftingStation && r.m_craftingStation.m_name == stationName);
+            return ObjectDB.instance.m_recipes.Where(r => Makes(r) && r.m_craftingStation.m_name == stationName);
         }
 
         public static int Level(CraftingStation st)
@@ -51,7 +63,7 @@ namespace Villagers
         public static int StationLevel(Recipe r, int quality) => Mathf.Max(1, r.m_minStationLevel) + Mathf.Max(1, quality) - 1;
 
         public static bool CanMakeAt(Recipe r, CraftingStation st, int quality = 1) =>
-            st && r.m_craftingStation && st.m_name == r.m_craftingStation.m_name && Level(st) >= StationLevel(r, quality) && HasFire(st);
+            st && !st.m_upgrader && r.m_craftingStation && st.m_name == r.m_craftingStation.m_name && Level(st) >= StationLevel(r, quality) && HasFire(st);
 
         /// <summary>
         /// A station for this recipe in the settlement: in a building with one of these roles when the settlement has one,
@@ -79,7 +91,7 @@ namespace Villagers
                 have.TryGetValue(n, out int x);
                 have[n] = x + it.m_stack;
             }
-            foreach (Container c in s.Chests()) foreach (ItemDrop.ItemData it in c.GetInventory().GetAllItems()) Count(it);
+            foreach (Container c in s.Chests()) foreach (ItemDrop.ItemData it in c.GetInventory().GetAllItems()) if (!Pickup.Reserved(it)) Count(it);
             foreach (ItemDrop.ItemData it in pack.GetAllItems()) if (!it.m_equipped) Count(it);
             return have;
         }
@@ -88,7 +100,7 @@ namespace Villagers
         {
             foreach (Piece.Requirement req in r.m_resources)
             {
-                if (req == null || !req.m_resItem) continue;
+                if (!Paid(req)) continue;
                 int need = req.GetAmount(quality) * times;
                 if (need <= 0) continue;
                 have.TryGetValue(req.m_resItem.m_itemData.m_shared.m_name, out int x);
@@ -103,7 +115,7 @@ namespace Villagers
             more = 0;
             foreach (Piece.Requirement req in r.m_resources)
             {
-                if (req == null || !req.m_resItem) continue;
+                if (!Paid(req)) continue;
                 int need = req.GetAmount(quality);
                 int has = pack.CountItems(req.m_resItem.m_itemData.m_shared.m_name);
                 if (has < need) { more = need - has; return req; }
@@ -115,7 +127,7 @@ namespace Villagers
         {
             foreach (Piece.Requirement req in r.m_resources)
             {
-                if (req == null || !req.m_resItem) continue;
+                if (!Paid(req)) continue;
                 int need = req.GetAmount(quality);
                 if (need > 0) pack.RemoveItem(req.m_resItem.m_itemData.m_shared.m_name, need);
             }
@@ -139,7 +151,7 @@ namespace Villagers
             var parts = new List<string>();
             foreach (Piece.Requirement req in r.m_resources)
             {
-                if (req == null || !req.m_resItem) continue;
+                if (!Paid(req)) continue;
                 int need = req.GetAmount(quality) * times;
                 if (need <= 0) continue;
                 string n = req.m_resItem.m_itemData.m_shared.m_name;
@@ -203,7 +215,9 @@ namespace Villagers
             {
                 if (Time.time < m_craftPlanAt) return false;
                 m_craftPlanAt = Time.time + Perf.Wait(5f); // 0.63.0
+                long tp = PerfMeter.Begin();
                 m_craft = plan();
+                PerfMeter.End(PerfMeter.Slot.Crafting, tp);
                 if (m_craft == null) return false;
                 m_craftStarted = -1f;
                 Claims.Claim(V, m_craft.Station);

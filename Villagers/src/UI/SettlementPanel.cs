@@ -1061,7 +1061,29 @@ namespace Villagers
                 head.color = UiKit.Orange;
                 Text dist = UiKit.Label(c, "", tx, 34f, cardW - tx - 12f, 22f, UiKit.SizeSmall - 1);
                 dist.color = UiKit.Dim;
-                Text body = UiKit.Label(c, "", tx, 58f, cardW - tx - 12f, cardH - 62f, UiKit.SizeSmall - 1);
+                bool pick = Pickup.HasPickup(s);
+                Text body = UiKit.Label(c, "", tx, 58f, cardW - tx - 12f - (pick ? 132f : 0f), cardH - 62f, UiKit.SizeSmall - 1);
+                if (pick)
+                {
+                    // 0.96.0: the Blacksmith's pickup chest: choose one (then E on it), or the one nearest the sign.
+                    Text pl = UiKit.Label(c, "Pickup chest", cardW - 136f, 58f, 128f, 20f, UiKit.SizeSmall - 2);
+                    pl.color = UiKit.Dim;
+                    Button choose = UiKit.Tab(c, "Choose", cardW - 136f, 80f, 62f, 26f, () =>
+                    {
+                        if (!s) return;
+                        Pickup.StartChoosing(s, Player.m_localPlayer);
+                        Close();
+                    });
+                    Button nearest = UiKit.Tab(c, "Nearest", cardW - 72f, 80f, 62f, 26f, () =>
+                    {
+                        if (!s) return;
+                        Pickup.Reset(s, Player.m_localPlayer);
+                        Soon();
+                    });
+                    UiKit.ButtonText(choose).fontSize = UiKit.SizeSmall - 2;
+                    UiKit.ButtonText(nearest).fontSize = UiKit.SizeSmall - 2;
+                    m_refreshers.Add(() => { if (s) UiKit.SetTabSelected(nearest, !Pickup.IsChosen(s)); });
+                }
                 m_refreshers.Add(() =>
                 {
                     if (!s) { head.text = "(gone)"; dist.text = body.text = ""; return; }
@@ -1086,7 +1108,9 @@ namespace Villagers
             string body;
             try
             {
-                body = Houses.IsHomeRole(s.CurrentRole) ? Houses.Describe(s) + "\n" + Houses.Residents(s) : s.HoverText();
+                body = Houses.IsHomeRole(s.CurrentRole) ? Houses.Describe(s) + "\n" + Houses.Residents(s)
+                    : Pickup.HasPickup(s) ? s.PickupText() + "\n" + s.HoverText() // 0.96.0
+                    : s.HoverText();
             }
             catch (Exception e) { body = "(couldn't read: " + e.Message + ")"; }
             return string.Join("\n", (body ?? "").Split('\n').Where(l => l.Trim().Length > 0 && !l.Contains("$KEY")).Take(3));

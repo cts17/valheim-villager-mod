@@ -53,6 +53,7 @@ namespace Villagers
 
         private VillagerJob m_job;
         internal FoodErrand m_foodErrand;
+        internal PickupErrand m_pickupErrand; // 0.96.0
         internal Mover m_mover;
         internal Brain m_brain;
         internal JobScheduler m_scheduler;
@@ -170,6 +171,7 @@ namespace Villagers
             m_combat = new CombatDriver(this);
             m_patrol = new PatrolWalker(this);
             m_foodErrand = new FoodErrand(this);
+            m_pickupErrand = new PickupErrand(this);
             m_mover = new Mover(this, m_ai, m_humanoid);
             m_brain = new Brain(this);
             m_scheduler = new JobScheduler(this);
@@ -384,15 +386,20 @@ namespace Villagers
         {
             m_food.Tick(1f);
             Leveling.Tick(this); // 0.20.0: writes experience that has waited
+            long tq = PerfMeter.Begin();
             Requests.OwnerTick(this); // 0.29.0: posts what it needs, every 20 s
+            PerfMeter.End(PerfMeter.Slot.Requests, tq);
 
             m_houseTimer -= 1f;
             if (m_houseTimer <= 0f)
             {
                 m_houseTimer = 10f;
+                long th = PerfMeter.Begin();
                 Houses.Tick(this);
+                PerfMeter.End(PerfMeter.Slot.Houses, th);
             }
 
+            long te = PerfMeter.Begin();
             if (m_packDirty && PackReady)
             {
                 m_packDirty = false;
@@ -406,6 +413,7 @@ namespace Villagers
                 m_equipTimer = 0f;
                 EquipBest();
             }
+            PerfMeter.End(PerfMeter.Slot.Equip, te);
 
             // 0.32.0: what they have equipped shows on their body, for everyone. Only with the pack ready
             // (before that they hold nothing and would show bare).
@@ -1673,6 +1681,9 @@ namespace Villagers
                 IdleNearHome(dt);
                 return;
             }
+
+            // 0.96.0: gear the Blacksmith left for them in the pickup chest.
+            if (m_pickupErrand != null && m_pickupErrand.Tick(dt)) return;
 
             JobType now = m_scheduler.Choose();
             if (m_job == null || m_job.Type != now)

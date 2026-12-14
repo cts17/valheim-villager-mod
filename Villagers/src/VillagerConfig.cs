@@ -349,8 +349,8 @@ namespace Villagers
             SpawnInterval = Admin(cfg, "3 - Spawning", "SpawnInterval", 900f, "Seconds between spawn checks. Needs a restart.");
 
             SettlementRadius = Admin(cfg, "4 - Settlement", "SettlementRadius", 30f, "Radius of a settlement stone's area, in meters.");
-            SettlementStoneSink = Admin(cfg, "4 - Settlement", "SettlementStoneSink", 0.9f,
-                "0.93.0: how far (metres) the settlement stone stands sunk into the ground, as it was drawn. Restart the game after changing it.");
+            SettlementStoneSink = Admin(cfg, "4 - Settlement", "SettlementStoneSink", 1.9f,
+                "0.93.0 (1.9 since 0.96.0): how far (metres) the settlement stone stands sunk into the ground, as it was drawn. Restart the game after changing it.");
             SettlementStoneColour = Admin(cfg, "4 - Settlement", "SettlementStoneColour", "Red",
                 "0.60.5: only for the old rune-table stone (used when a game lacks the marble post, block or torch the stone is built from since 0.80.0): its purple changed to this, Red or Grey. Needs a restart.");
             AvoidBuildingsDistance = Admin(cfg, "4 - Settlement", "AvoidBuildingsDistance", 8f, "Woodcutters skip standing trees this close to a building piece.");

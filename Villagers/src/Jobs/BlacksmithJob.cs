@@ -36,6 +36,8 @@ namespace Villagers
         private Recipe m_fitRecipe;
         private float m_fitSince;
         private readonly HashSet<string> m_leftover = new HashSet<string>(); // materials of an upgrade that didn't happen: store them
+        // 0.96.0: gear made for a villager, on its way to the pickup chest
+        private Container m_pickupChest;
 
         /// <summary>0.17.1: leaving a world (see WorldReset).</summary>
         internal static void ResetWorld()
@@ -52,6 +54,7 @@ namespace Villagers
             if (HandleStore(dt, IsOrder, true)) return;
             if (m_leftover.Count > 0 && m_fitTo == null && !Crafting) m_leftover.Clear(); // all stored
             if (m_fitTo != null) { Fit(dt); return; }
+            if (m_pickupChest != null) { ToPickup(dt); return; }
             if (m_deliverTo != null) { Deliver(dt); return; }
             if (OnRequest) { HandleRequests(dt, RequestKind.Gear, 1); return; } // 0.29.0
             if (Crafting) { CraftTick(dt, PlanSmith); return; }
@@ -68,7 +71,7 @@ namespace Villagers
                 + (StokeWhy != "everything is fed" && !StokeWhy.StartsWith("no smelter") ? "; smelters: " + StokeWhy : ""), dt); // 0.41.0
         }
 
-        protected override bool Busy => base.Busy || Crafting || m_deliverTo != null || m_visit != null || m_fitTo != null || OnRequest;
+        protected override bool Busy => base.Busy || Crafting || m_pickupChest != null || m_deliverTo != null || m_visit != null || m_fitTo != null || OnRequest;
         protected override string BusyWith => m_fitTo != null ? "upgrading " + m_fitTo.VName + "'s gear"
             : m_deliverTo != null ? "carrying gear to " + m_deliverTo.VName : base.BusyWith;
 
@@ -79,6 +82,8 @@ namespace Villagers
             if (m_visit != null) Ignore(m_visit, 120f);
             m_visit = null;
             m_deliverTo = null; // the item stays in the pack; it goes into a chest with the next store
+            if (m_pickupChest != null) UnmarkPack();
+            m_pickupChest = null;
             if (m_fitTo != null) KeepLeftovers();
             DropRequest();
         }
@@ -174,7 +179,7 @@ namespace Villagers
         {
             if (!VillagerConfig.BlacksmithMakesGear.Value) return null;
             List<Recipe> recipes = ObjectDB.instance.m_recipes
-                .Where(r => r && r.m_enabled && r.m_item && r.m_craftingStation && CraftUtil.Affordable(r, have)).ToList();
+                .Where(r => CraftUtil.Makes(r) && CraftUtil.Affordable(r, have)).ToList();
             if (recipes.Count == 0) return null;
 
             foreach (Villager o in Villager.Instances)
@@ -183,6 +188,7 @@ namespace Villagers
                 if (Vector3.Distance(o.transform.position, V.Center) > V.Radius) continue;
                 ZDOID id = o.Zdo.m_uid;
                 if (s_lastGift.TryGetValue(id, out float last) && Time.time - last < VillagerConfig.GearCooldownSeconds.Value) continue;
+                if (Pickup.Waiting(o)) continue; // 0.96.0
 
                 List<Recipe> known = recipes.Where(r => KnownRecipes.Knows(o.OwnerId, r)).ToList(); // 0.28.0
                 if (known.Count == 0) continue;
@@ -231,7 +237,17 @@ namespace Villagers
             return new CraftPlan
             {
                 Recipe = r, Station = st, Why = why,
-                Done = it => { m_deliverTo = o; m_deliverItem = ItemUtil.PrefabName(it); m_deliverSince = Time.time; }
+                Done = it =>
+                {
+                    m_deliverTo = o; m_deliverItem = ItemUtil.PrefabName(it); m_deliverSince = Time.time;
+                    // 0.96.0: into the building's pickup chest, marked for them, when it has one; else carried to them.
+                    Container pick = Pickup.ChestFor(s, st.transform.position);
+                    if (pick != null && it != null)
+                    {
+                        Pickup.Mark(it, o);
+                        m_pickupChest = pick;
+                    }
+                }
             };
         }
 
@@ -251,6 +267,7 @@ namespace Villagers
             {
                 Villager o = q.From;
                 if (!o || !o.IsValid || o == V || IsIgnored(o)) continue;
+                if (Pickup.Waiting(o)) continue; // 0.96.0: it's in the pickup chest for them already
                 if (q.What.StartsWith("upgrade:"))
                 {
                     if (!VillagerConfig.BlacksmithUpgrades.Value || !o.IsRunHere || !o.PackReady) continue;
@@ -264,7 +281,7 @@ namespace Villagers
                 if (!VillagerConfig.BlacksmithMakesGear.Value) continue;
                 if (recipes == null)
                     recipes = ObjectDB.instance.m_recipes
-                        .Where(r => r && r.m_enabled && r.m_item && r.m_craftingStation && CraftUtil.Affordable(r, have)).ToList();
+                        .Where(r => CraftUtil.Makes(r) && CraftUtil.Affordable(r, have)).ToList();
                 List<Recipe> known = recipes.Where(r => KnownRecipes.Knows(o.OwnerId, r)).ToList();
                 Recipe pick = null;
                 Recipe chosen = GearChoice.Chosen(o, q.What); // 0.79.0: the version you chose on the Requests tab
@@ -328,7 +345,7 @@ namespace Villagers
                     int next = it.m_quality + 1;
                     Recipe r = CraftUtil.RecipeFor(ItemUtil.PrefabName(it));
                     if (r == null || !KnownRecipes.Knows(o.OwnerId, r) || !CraftUtil.Affordable(r, have, 1, next)) continue;
-                    float cost = r.m_resources.Where(q => q != null && q.m_resItem).Sum(q => q.GetAmount(next));
+                    float cost = r.m_resources.Where(CraftUtil.Paid).Sum(q => q.GetAmount(next));
                     float score = (it.m_equipped ? 0f : 1000f) + it.m_quality * 100f + cost;
                     if (score >= bestScore) continue;
                     CraftingStation st = CraftUtil.StationForQuality(s, r, next, V.transform.position, s_where);
@@ -446,6 +463,40 @@ namespace Villagers
                 return;
             }
             StoreInstead(item);
+        }
+
+        /// <summary>0.96.0: carries the gear to the pickup chest and leaves it there, marked for whoever it's for.</summary>
+        private void ToPickup(float dt)
+        {
+            ItemDrop.ItemData item = V.Pack.GetAllItems().FirstOrDefault(it => !it.m_equipped && Pickup.Reserved(it));
+            if (item == null) { m_pickupChest = null; m_deliverTo = null; return; }
+            string who = item.m_customData.TryGetValue(Pickup.K_ForName, out string n) ? n : "a villager";
+            string what = Localization.instance.Localize(item.m_shared.m_name);
+            if (!ChestUtil.IsUsableChest(m_pickupChest) || Time.time - m_deliverSince > 90f) { GiveByHand(item); return; }
+            V.SetStatus($"leaving {what} for {who} in the pickup chest");
+            Go g = GoTo(m_pickupChest, m_pickupChest.transform.position, 2f, dt);
+            if (g == Go.GaveUp) { GiveByHand(item); return; }
+            if (g != Go.Arrived) return;
+            int put = ChestUtil.Deposit(m_pickupChest, V.Pack, it => it == item);
+            if (put <= 0) { GiveByHand(item); return; }
+            if (VLog.On) VLog.Job(V, "gift", $"left {what} for {who} in the pickup chest");
+            m_pickupChest = null;
+            m_deliverTo = null;
+            Progress();
+        }
+
+        /// <summary>The pickup chest couldn't take it: carried to them by hand, as before 0.96.0.</summary>
+        private void GiveByHand(ItemDrop.ItemData item)
+        {
+            m_pickupChest = null;
+            Pickup.Unmark(item);
+            m_deliverSince = Time.time;
+            if (m_deliverTo == null) StoreInstead(item);
+        }
+
+        private void UnmarkPack()
+        {
+            foreach (ItemDrop.ItemData it in V.Pack.GetAllItems()) Pickup.Unmark(it);
         }
 
         private void StoreInstead(ItemDrop.ItemData item)

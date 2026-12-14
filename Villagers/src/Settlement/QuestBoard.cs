@@ -76,25 +76,20 @@ namespace Villagers
             "Charred:8, Morgen:1, Asksvin:4, Volture:4, FallenValkyrie:1",
         };
 
-        /// <summary>0.80.0: the board as drawn in game (blueprints/Tested_Quest_board.blueprint): a wall between two posts, under a roof.</summary>
-        private const string Look =
-            "wood_pole;BuildingWorkbench;0;0;0;0;0;0;1;null;1;1;1\n" +
-            "wood_pole;BuildingWorkbench;2;0;0;0;8.742278E-08;0;1;null;1;1;1\n" +
-            "wood_pole2;BuildingWorkbench;0;1.5;0;0;0;0;1;null;1;1;1\n" +
-            "woodwall;BuildingWorkbench;1;1.5;0;0;8.742278E-08;0;1;null;1;1;1\n" +
-            "wood_pole2;BuildingWorkbench;2;1.5;0;0;8.742278E-08;0;1;null;1;1;1\n" +
-            "wood_roof_top;BuildingWorkbench;0;2;0;0;0;0;1;null;1;1;1\n" +
-            "wood_roof_top;BuildingWorkbench;2;2;0;0;0;0;1;null;1;1;1";
-
         public static void RegisterPiece()
         {
-            // 0.93.0: exactly the board as drawn in game (blueprints/Tested_Quest_board.blueprint), nothing added: a wood
-            // wall between two posts, under a roof. Without the wall in this game, the small sign.
+            // 0.96.0: the board is read from blueprints/Tested_Quest_board.blueprint as drawn in game, nothing added or
+            // changed: a wood wall between two posts, under a roof. Without the wall in this game, the small sign.
             bool board = PrefabManager.Cache.GetPrefab<GameObject>("woodwall") != null;
             GameObject go = PrefabManager.Instance.CreateClonedPrefab(PrefabName, board ? "woodwall" : "sign");
             if (board)
             {
-                try { Blueprint.Build(go, Blueprint.Parse(Look), 3); } // the wall is the 4th part
+                try
+                {
+                    System.Collections.Generic.List<Blueprint.Part> parts = Blueprint.Parse(Blueprint.FromFile("Tested_Quest_board.blueprint"));
+                    int wall = parts.FindIndex(x => x.Prefab == "woodwall");
+                    if (wall >= 0) Blueprint.Build(go, parts, wall);
+                }
                 catch (Exception e) { Plugin.Log.LogWarning("Villagers: the quest board's posts and roof didn't build: " + e); }
             }
             go.AddComponent<QuestBoard>();

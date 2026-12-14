@@ -14,7 +14,7 @@ namespace Villagers
     {
         public const string PluginGUID = "villagers.valheim";
         public const string PluginName = "Villagers";
-        public const string PluginVersion = "0.95.0";
+        public const string PluginVersion = "0.96.0";
 
         internal static Plugin Instance;
         internal static BepInEx.Logging.ManualLogSource Log;
@@ -86,16 +86,24 @@ namespace Villagers
             Ownership.ClientTick();
             PerfMeter.Tick(); // 0.63.0: villager_perf
             long mapT = PerfMeter.Begin();
+            long subT = PerfMeter.Begin();
             SettlementMap.TickAll(); // 0.46.0: settlement maps are built a little each frame
+            PerfMeter.End(PerfMeter.Slot.MapBuild, subT);
+            subT = PerfMeter.Begin();
             NavLinks.Tick();         // 0.67.0: stairs and ladders in the walking map
+            PerfMeter.End(PerfMeter.Slot.NavLinks, subT);
             TamePass.Tick();         // 0.67.0: villagers walk through tames
             Newcomers.Tick();        // 0.69.0: strangers moving in
             Saga.Tick();             // 0.70.0: raids and bosses for the saga
             Emotes.Tick();           // 0.71.0
             Chatter.Tick();          // 0.72.0
             Omens.Tick();            // 0.73.0: the server shares the raid timer
+            subT = PerfMeter.Begin();
             KeepLoaded.Tick();       // 0.74.0: settlements keep running while nobody is near
+            PerfMeter.End(PerfMeter.Slot.KeepLoaded, subT);
+            subT = PerfMeter.Begin();
             Expedition.Tick();       // 0.85.0: miners' expeditions to work camps
+            PerfMeter.End(PerfMeter.Slot.Expeditions, subT);
             PerfMeter.End(PerfMeter.Slot.Map, mapT);
             UiKit.LayerTick(); // 0.50.0
             WindowCache.Tick(); // 0.51.0

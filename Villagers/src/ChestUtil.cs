@@ -33,7 +33,7 @@ namespace Villagers
         public static Container FindChestWith(Vector3 center, float radius, Func<ItemDrop.ItemData, bool> pred, Vector3 from)
         {
             return ChestsAround(center, radius)
-                .Where(c => c.GetInventory().GetAllItems().Any(pred))
+                .Where(c => c.GetInventory().GetAllItems().Any(it => !Pickup.Reserved(it) && pred(it)))
                 .OrderBy(c => Vector3.Distance(from, c.transform.position))
                 .FirstOrDefault();
         }
@@ -136,7 +136,7 @@ namespace Villagers
             foreach (ItemDrop.ItemData it in chest.GetAllItems().ToList())
             {
                 if (moved >= max) break;
-                if (!pred(it)) continue;
+                if (Pickup.Reserved(it) || !pred(it)) continue; // 0.96.0: set aside for someone
                 int amount = Mathf.Min(it.m_stack, max - moved);
                 ItemDrop.ItemData copy = it.Clone();
                 copy.m_stack = amount;
@@ -148,12 +148,31 @@ namespace Villagers
             return moved;
         }
 
+        /// <summary>0.96.0: takes what's set aside for this villager (by lasting id) and clears the mark. Names go in got.</summary>
+        public static int TakeReserved(Container c, Inventory into, string id, List<string> got)
+        {
+            if (!Claim(c)) return 0;
+            Inventory chest = c.GetInventory();
+            int moved = 0;
+            foreach (ItemDrop.ItemData it in chest.GetAllItems().ToList())
+            {
+                if (!Pickup.IsFor(it, id)) continue;
+                ItemDrop.ItemData copy = it.Clone();
+                Pickup.Unmark(copy);
+                if (!into.CanAddItem(copy) || !into.AddItem(copy)) continue;
+                chest.RemoveItem(it);
+                moved += copy.m_stack;
+                got?.Add(Localization.instance.Localize(copy.m_shared.m_name));
+            }
+            return moved;
+        }
+
         /// <summary>Takes one of an item (by prefab name) out of the first of these chests that has one. Phase 5.</summary>
         public static bool TakeOne(IEnumerable<Container> chests, string prefab)
         {
             foreach (Container c in chests)
             {
-                ItemDrop.ItemData it = c.GetInventory().GetAllItems().FirstOrDefault(i => ItemUtil.PrefabName(i) == prefab);
+                ItemDrop.ItemData it = c.GetInventory().GetAllItems().FirstOrDefault(i => !Pickup.Reserved(i) && ItemUtil.PrefabName(i) == prefab);
                 if (it == null || !Claim(c)) continue;
                 c.GetInventory().RemoveItem(it, 1);
                 return true;

@@ -3,7 +3,7 @@
 Hire wandering Vikings, take them adventuring with you, or settle them down to chop, mine, farm, cook, smith and
 trade in a village of your own.
 
-Version **0.95.0**, a test build. It works in single player and multiplayer, but much of it hasn't been played much
+Version **0.96.0**, a test build. It works in single player and multiplayer, but much of it hasn't been played much
 yet, so expect rough edges and please report them (see [Reporting problems](#reporting-problems)).
 
 ---
@@ -208,7 +208,7 @@ not on anything covers a plain circle of 6, 10 or 15 m instead.
 | **House** | Beds and chests for villagers to live in |
 | **Guardhouse** | Beds for guards |
 | **Tavern** | Where cooks work, and where everyone eats and gathers in the evening |
-| **Blacksmith** | Where the blacksmith crafts |
+| **Blacksmith** | Where the blacksmith crafts. Gear made for a villager goes into its **pickup chest**, and they come and collect it |
 | **Smelter** | Where the blacksmith feeds smelters, kilns and furnaces |
 | **Brewery** | Where brewers work |
 | **Dock** | A dock you build out over the water (no roof needed). Fishers fish off its edges; miners sail for the work camp from it in a karve or longship moored there |
@@ -221,6 +221,14 @@ not on anything covers a plain circle of 6, 10 or 15 m instead.
 - **Storehouse sign:** stock targets, such as `Wood:200, Stone:100`.
 - **Tavern sign:** meals to keep, such as `CarrotSoup:10`.
 - **Blacksmith sign:** orders, such as `AxeBronze:1`.
+
+**The Blacksmith's pickup chest.** Gear the blacksmith makes for a villager (a tool, a piece of armor they asked for)
+goes into the pickup chest of the Blacksmith building, marked with that villager's name, and they walk over and collect
+it. Hover over the chest to see what's waiting and for whom; nobody else takes it. The pickup chest is the chest nearest
+the sign unless you choose one: on the Settlement panel's **Buildings** tab, press **Choose** on the Blacksmith's card,
+then **E** on a chest in the building (**Nearest** goes back). With no chest in the building, the blacksmith carries
+the gear to them as before. Upgrades are still fitted in person. Villagers never use the game's idols: those are only
+for upgrades at the Refinement Forge, which is left to players.
 
 Without any signs, villagers simply use every chest in the settlement.
 

@@ -162,6 +162,20 @@ namespace Villagers
 
         private static float F(string s) => float.Parse(s, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture);
 
+        /// <summary>
+        /// 0.96.0: a blueprint file from the repository's Villagers/blueprints folder, built into the mod as it is (so the
+        /// piece is exactly what was drawn in game). Empty when it's missing.
+        /// </summary>
+        public static string FromFile(string file)
+        {
+            var asm = typeof(Blueprint).Assembly;
+            using (var stream = asm.GetManifestResourceStream("Villagers.blueprints." + file))
+            {
+                if (stream == null) { Plugin.Log.LogWarning($"Villagers: the blueprint {file} isn't in the mod"); return ""; }
+                using (var reader = new System.IO.StreamReader(stream)) return reader.ReadToEnd();
+            }
+        }
+
         /// <summary>The #Pieces lines: name;category;x;y;z;qx;qy;qz;qw;info;sx;sy;sz.</summary>
         public static System.Collections.Generic.List<Part> Parse(string text)
         {
@@ -207,11 +221,16 @@ namespace Villagers
             {
                 if (i == baseIndex) continue;
                 Part p = parts[i];
-                GameObject look = LitLook(p.Prefab, root.transform);
-                if (look == null) { all = false; continue; }
-                look.transform.localPosition = inv * (p.Pos - b.Pos);
-                look.transform.localRotation = inv * p.Rot;
-                look.transform.localScale = p.Scale;
+                // 0.96.0: each part sits in a holder placed as the blueprint says; the copied model keeps its own offset,
+                // turn and size inside the game's piece (overwriting them is what made the quest board's wood oversized).
+                var holder = new GameObject(p.Prefab + " (part)");
+                holder.layer = root.layer;
+                holder.transform.SetParent(root.transform, false);
+                holder.transform.localPosition = inv * (p.Pos - b.Pos);
+                holder.transform.localRotation = inv * p.Rot;
+                holder.transform.localScale = p.Scale;
+                GameObject look = LitLook(p.Prefab, holder.transform);
+                if (look == null) { all = false; UnityEngine.Object.DestroyImmediate(holder); continue; }
                 if (PieceKit.MeshBounds(look.transform, look, out Bounds lb))
                 {
                     BoxCollider box = look.AddComponent<BoxCollider>();

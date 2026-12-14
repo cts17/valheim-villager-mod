@@ -100,11 +100,14 @@ namespace Villagers
             {
                 foreach (Piece p in Pieces)
                 {
+                    // 0.96.0: ships rock and carts roll: they don't change the buildings or the walking map.
+                    if (p.GetComponent<Ship>() != null || p.GetComponent<Vagon>() != null) continue;
                     Vector3 pos = p.transform.position;
                     sig = sig * 31 + Mathf.RoundToInt(pos.x * 4f) * 73856093 + Mathf.RoundToInt(pos.y * 4f) * 19349663 + Mathf.RoundToInt(pos.z * 4f) * 83492791;
                 }
             }
-            if (sig != m_pieceSig) { m_pieceSig = sig; m_map?.MarkStale(); }
+            bool moved = sig != m_pieceSig;
+            if (moved) { m_pieceSig = sig; m_map?.MarkStale(); }
 
             AllChests.Clear();
             Signs.Clear();
@@ -115,7 +118,7 @@ namespace Villagers
                 RoleSign rs = p.GetComponent<RoleSign>();
                 if (rs != null) Signs.Add(rs);
             }
-            foreach (RoleSign rs in Signs) rs.MarkStale();
+            foreach (RoleSign rs in Signs) rs.MarkStale(moved);
 
             // 0.42.0: pieces behind another player's ward are left alone, as a player would have to.
             Owner = Wards.SettlementOwner(Pieces, Center);

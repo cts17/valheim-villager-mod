@@ -28,6 +28,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- 0.96.0: the settlement stone and quest board are read from these, exactly as drawn in game -->
+    <EmbeddedResource Include="blueprints\*.blueprint" LogicalName="Villagers.blueprints.%(Filename)%(Extension)" />
+  </ItemGroup>
+  <ItemGroup>
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
     <PackageReference Include="BepInEx.AssemblyPublicizer.MSBuild" Version="0.4.*" PrivateAssets="all" />
   </ItemGroup>
