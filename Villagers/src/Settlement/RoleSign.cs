@@ -20,8 +20,8 @@ namespace Villagers
     public class RoleSign : MonoBehaviour, TextReceiver
     {
         public const string PrefabName = "VLG_RoleSign";
-        public enum Role { House = 0, Tavern = 1, Blacksmith = 2, Market = 3, Farm = 4, Storehouse = 5, Guardhouse = 6, Smelter = 7, Brewery = 8 } // 0.25.0: smelter, brewery
-        private const int RoleCount = 9;
+        public enum Role { House = 0, Tavern = 1, Blacksmith = 2, Market = 3, Farm = 4, Storehouse = 5, Guardhouse = 6, Smelter = 7, Brewery = 8, Dock = 9 } // 0.25.0: smelter, brewery
+        private const int RoleCount = 10; // 0.88.0: dock
 
         /// <summary>0.25.0: one line on who works in a building of this role, for the sign's hover.</summary>
         public static string WhoWorks(Role r)
@@ -35,6 +35,7 @@ namespace Villagers
                 case Role.Storehouse: return "Everyone stores here when their own building has no room";
                 case Role.Smelter: return "Stokers feed only the smelters, kilns and furnaces in a Smelter once there is one";
                 case Role.Brewery: return "Brewers use only the fermenters and cauldrons in a Brewery once there is one";
+                case Role.Dock: return "Fishers fish off its edges; miners leave from it for the work camp and come back here by boat";
                 default: return "";
             }
         }
@@ -60,7 +61,7 @@ namespace Villagers
         public string TargetsText => IsValid ? Zdo.GetString(K_Targets, "") : "";
         private int ReachIndex => IsValid ? Mathf.Clamp(Zdo.GetInt(K_Reach, 1), 0, 2) : 1;
         public float Reach => s_reach[ReachIndex];
-        public bool NeedsRoof => CurrentRole != Role.Farm && CurrentRole != Role.Market;
+        public bool NeedsRoof => CurrentRole != Role.Farm && CurrentRole != Role.Market && CurrentRole != Role.Dock;
 
         public static void RegisterPiece()
         {

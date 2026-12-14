@@ -3,7 +3,7 @@
 Hire wandering Vikings, take them adventuring with you, or settle them down to chop, mine, farm, cook, smith and
 trade in a village of your own.
 
-Version **0.87.0**, a test build. It works in single player and multiplayer, but much of it hasn't been played much
+Version **0.88.0**, a test build. It works in single player and multiplayer, but much of it hasn't been played much
 yet, so expect rough edges and please report them (see [Reporting problems](#reporting-problems)).
 
 ---
@@ -183,7 +183,7 @@ more than one, they work on whatever the settlement is shortest of, measured aga
 | **Gatherer** | Picks berries, mushrooms, flax, stones and the like. Given a pickaxe of their own, also breaks plain rocks for stone (they never ask for one) |
 | **Farmer** | Tills, plants, harvests and replants fields |
 | **Hunter** | Hunts deer, boar and other wild animals, and brings back meat and hides |
-| **Fisher** | Fishes with a rod and bait: off the end of a Dock if the settlement has one, else from the shore |
+| **Fisher** | Fishes with a rod and bait: off a Dock if the settlement has one, else from the shore |
 | **Herder** | Feeds your tamed animals so they breed, butchers the extra ones (with a butcher knife) and collects eggs |
 | **Cook** | Cooks on stations and ovens, makes cauldron meals and bakes |
 | **Brewer** | Makes mead bases, fills fermenters and taps them |
@@ -208,6 +208,7 @@ A **building sign** (Hammer → Misc) turns the roofed building around it into o
 | **Blacksmith** | Where the blacksmith crafts |
 | **Smelter** | Where the blacksmith feeds smelters, kilns and furnaces |
 | **Brewery** | Where brewers work |
+| **Dock** | A dock you build out over the water (no roof needed). Fishers fish off its edges; miners leave from it for the work camp and come back here by boat |
 | **Market** | Where the trader works; its chests are the treasury |
 | **Farm** | Where farmers store their harvest |
 | **Storehouse** | Main storage |
@@ -266,10 +267,11 @@ Metal is rarely near home, so miners go out for it.
 1. **Build a Work camp** (Hammer → Misc, 10 wood and 4 stone) next to ore deposits anywhere: copper in the Black Forest,
    silver in the Mountains, and so on. Stay a moment: whenever its area is loaded, the camp notes the deposits within
    40 m and about how much ore each holds. Its hover text shows them. **E** opens or closes it.
-2. **Build a Dock** (Hammer → Misc, 16 wood, needs a workbench) at the water's edge inside your settlement,
-   reaching out over the water: an 8 m wooden pier on posts. It's optional: without one, miners leave from beside the
-   stone. Miners leave from its end, the boat moors beside it when they come back, and fishers fish off its end (two
-   at a time) before trying the shore. Dock posts built before 0.87.0 still work but can no longer be built.
+2. **Build a dock** of your own: floors out over deep water inside your settlement. Put a building sign on it and
+   set it to **Dock**, with a reach that covers it. It's optional: without one, miners leave from beside the stone.
+   Miners leave from the dock's edge nearest the sign, the boat moors alongside when they come back, and fishers fish
+   off its edges before trying the shore. The ready-made dock and dock post from 0.85.0–0.87.0 can no longer be
+   built, but ones already standing still work.
 3. **Your miners go.** A miner at work whose owner has an open camp with ore their pickaxe can break stores what they
    carry, takes a pickaxe (from a chest if need be), walks to the dock and is gone. They're out at the camp for 30
    minutes, even while nobody is near the settlement or the camp.

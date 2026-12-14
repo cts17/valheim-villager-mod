@@ -1068,6 +1068,7 @@ namespace Villagers
                 case RoleSign.Role.Storehouse: return UiKit.ItemIcon("Wood");
                 case RoleSign.Role.Smelter: return UiKit.ItemIcon("Coal");            // 0.25.0
                 case RoleSign.Role.Brewery: return UiKit.ItemIcon("MeadHealthMinor"); // 0.25.0
+                case RoleSign.Role.Dock: return UiKit.ItemIcon("FishingRod");         // 0.88.0
                 default: return null;
             }
         }

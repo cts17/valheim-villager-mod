@@ -49,6 +49,7 @@ namespace Villagers
         internal static readonly int K_Load = "vlg_exp_load".GetStableHashCode();
         internal static readonly int K_Tier = "vlg_exp_tier".GetStableHashCode();
         internal static readonly int K_Arrived = "vlg_exp_arrived".GetStableHashCode();
+        internal static readonly int K_DockAt = "vlg_exp_dock".GetStableHashCode(); // 0.88.0
         internal static readonly int K_PackAway = "vlg_away".GetStableHashCode();
         internal static readonly int K_Escort = "vlg_exp_escort".GetStableHashCode(); // 0.86.0: a guard along on a crypt run
         internal static readonly int K_CryptTrip = "vlg_exp_crypt".GetStableHashCode();
@@ -216,32 +217,38 @@ namespace Villagers
                 if (wn != null) { wn.m_noSupportWear = false; wn.m_noRoofWear = false; } // it stands in the water on its own posts
                 DockPost dp = pier.AddComponent<DockPost>();
                 dp.m_pier = true;
-                PieceManager.Instance.AddPiece(new CustomPiece(pier, false, new PieceConfig
-                {
-                    Name = "Dock",
-                    Description = "A wooden dock, 8 m long. Build it at the water's edge inside your settlement, reaching out over the water. " +
-                                  "Miners leave from its end for the work camp and come back by boat, and fishers fish off it.",
-                    PieceTable = "Hammer",
-                    Category = "Misc",
-                    CraftingStation = CraftingStations.Workbench,
-                    Requirements = new[] { new RequirementConfig { Item = "Wood", Amount = 16, Recover = true } }
-                }));
+                Piece pp = pier.GetComponent<Piece>();
+                if (pp != null) pp.m_name = "Dock";
+                PrefabManager.Instance.AddPrefab(new CustomPrefab(pier, false)); // 0.88.0: no longer built (a Dock sign instead); standing ones still work
             }
             Plugin.Log.LogInfo("Work camp and dock post registered");
         }
 
         // ---------- the miner's side (whoever runs the villager) ----------
 
-        /// <summary>Where miners leave and arrive: the settlement's dock post, or beside the stone.</summary>
-        public static Vector3 DockPoint(Villager v, out DockPost dock)
+        /// <summary>
+        /// Where miners leave and arrive: the edge of a Dock (0.88.0: a building with a Dock sign), else an old dock piece,
+        /// else beside the stone. The key is what walking there times out on; hasDock says whether a boat comes.
+        /// </summary>
+        public static Vector3 DockPoint(Villager v, out UnityEngine.Object key, out bool hasDock)
         {
-            dock = DockPost.All.Where(d => d && Vector3.Distance(d.transform.position, v.Center) <= v.Radius)
+            RoleSign sign = DockSigns.In(v.Center, v.Radius).OrderBy(s => Vector3.Distance(s.transform.position, v.Center)).FirstOrDefault();
+            if (sign != null)
+            {
+                List<FishSpots.Spot> spots = DockSigns.Spots(sign);
+                key = spots.Count > 0 && spots[0].Key ? (UnityEngine.Object)spots[0].Key : sign;
+                hasDock = true;
+                return DockSigns.Point(sign);
+            }
+            DockPost dock = DockPost.All.Where(d => d && Vector3.Distance(d.transform.position, v.Center) <= v.Radius)
                 .OrderBy(d => d.m_pier ? 0 : 1).ThenBy(d => Vector3.Distance(d.transform.position, v.Center)).FirstOrDefault();
+            key = dock != null ? (UnityEngine.Object)dock : v;
+            hasDock = dock != null;
             return dock != null ? dock.Point : v.Center + new Vector3(2.5f, 0f, 2.5f);
         }
 
         /// <summary>Sends the villager (and their pack) to the camp. Runs on the game that runs them.</summary>
-        public static void Depart(Villager v, Camp camp, int tier, DockPost dock, List<Villager> escorts)
+        public static void Depart(Villager v, Camp camp, int tier, Vector3 leaveAt, bool hasDock, List<Villager> escorts)
         {
             if (!v.IsRunHere) return;
             ZDO z = v.Zdo;
@@ -250,7 +257,8 @@ namespace Villagers
             z.Set(K_Tier, tier);
             z.Set(K_Load, "");
             z.Set(K_CryptTrip, crypt);
-            if (dock != null) ZRoutedRpc.instance.InvokeRoutedRPC(ZRoutedRpc.Everybody, BoatRpc, dock.Point, 25f);
+            z.Set(K_DockAt, hasDock ? leaveAt : Vector3.zero); // 0.88.0: they come back where they left
+            if (hasDock) ZRoutedRpc.instance.InvokeRoutedRPC(ZRoutedRpc.Everybody, BoatRpc, leaveAt, 25f);
             Speech.Say(v, crypt ? "Down into the crypt for iron. Guards, with me!" : "Off to the camp. Back with ore!");
             if (VLog.On) VLog.Job(v, "expedition", $"left for the work camp at {camp.Pos:F0}{(crypt ? $" (a crypt run, {escorts.Count} guards along)" : "")}");
             if (crypt) foreach (Villager g in escorts) g.m_nview.InvokeRPC(EscortRpc, camp.Pos, backAt);
@@ -473,7 +481,9 @@ namespace Villagers
                 if (pier) dist -= 0.5f; // a dock over a post, at the same distance
                 if (dist < bd) { bd = dist; to = point; }
             }
-            Vector2 r = UnityEngine.Random.insideUnitCircle * 1.5f;
+            Vector3 dockAt = v.GetVec3(K_DockAt, Vector3.zero); // 0.88.0: the dock they left from
+            if (dockAt != Vector3.zero) to = dockAt;
+            Vector2 r = UnityEngine.Random.insideUnitCircle * (dockAt != Vector3.zero ? 0.5f : 1.5f);
             to += new Vector3(r.x, 0.3f, r.y);
 
             v.SetOwner(Net.MyUid);
@@ -621,6 +631,8 @@ namespace Villagers
                 if (at == 0L) continue;
                 float ago = (now - at) / (float)TimeSpan.TicksPerSecond;
                 if (ago < 0f || ago > 120f) continue;
+                Vector3 dockAt = v.Zdo.GetVec3(K_DockAt, Vector3.zero); // 0.88.0
+                if (dockAt != Vector3.zero && Vector3.Distance(dockAt, v.transform.position) < 30f) { ShowBoat(dockAt, 120f - ago); continue; }
                 DockPost dock = DockPost.All.FirstOrDefault(d => d && Vector3.Distance(d.Point, v.transform.position) < 20f);
                 if (dock != null) ShowBoat(dock.Point, 120f - ago);
             }

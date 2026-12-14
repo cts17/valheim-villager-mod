@@ -109,9 +109,9 @@ namespace Villagers
             if (pick == ToolState.None) { m_camp = null; m_campCheck = Time.time + 60f; return false; }
             int tier = BestToolTier(it => it.m_shared.m_damages.m_pickaxe > 0f);
             if (tier != m_campTier) { m_campTier = tier; m_camp = Expedition.CampFor(V, Mathf.Max(0, tier), GuardsReady()); if (m_camp == null) return false; }
-            Vector3 dock = Expedition.DockPoint(V, out DockPost post);
+            Vector3 dock = Expedition.DockPoint(V, out UnityEngine.Object key, out bool hasDock);
             V.SetStatus("off to the work camp");
-            Go g = GoTo((UnityEngine.Object)post ?? V, dock, 2.5f, dt);
+            Go g = GoTo(key, dock, 2f, dt);
             if (g == Go.GaveUp) { m_campCheck = Time.time + 30f; m_camp = null; return false; }
             if (g != Go.Arrived) return true;
             List<Villager> escorts = null;
@@ -121,7 +121,7 @@ namespace Villagers
                 if (guards.Count >= Expedition.GuardsNeeded) escorts = guards.Take(Expedition.GuardsNeeded).ToList();
                 else if (m_camp.OreFor(Mathf.Max(0, tier)) <= 0) { m_camp = null; m_campCheck = Time.time + 30f; return false; }
             }
-            Expedition.Depart(V, m_camp, Mathf.Max(0, tier), post, escorts);
+            Expedition.Depart(V, m_camp, Mathf.Max(0, tier), dock, hasDock, escorts);
             m_camp = null;
             return true;
         }
