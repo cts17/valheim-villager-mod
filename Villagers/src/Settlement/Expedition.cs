@@ -149,12 +149,15 @@ namespace Villagers
         internal static void Register()
         {
             ZRoutedRpc.instance.Register<string>(CampsRpc, RPC_Camps);
+            ZRoutedRpc.instance.Register<ZDOID>(CampNoticeRpc, RPC_CampNotice); // 0.96.3
         }
 
         internal static void ResetWorld()
         {
             s_camps = new List<Camp>();
             s_campScan.Reset();
+            s_campList.Clear();
+            s_campListed = false;
             s_sendAt = 0f;
         }
 
@@ -539,7 +542,33 @@ namespace Villagers
 
         // ---------- the server ----------
 
-        private static readonly ZdoScan s_campScan = new ZdoScan(CampPrefab, 10f); // 0.96.2: a fresh list every 10 s is plenty
+        // 0.96.3: the server lists the camps once when the world starts (for camps from before a restart); after that each
+        // camp tells it when it's placed or loaded and after it looks at its deposits (Notice), and camps taken down drop out.
+        private static readonly ZdoScan s_campScan = new ZdoScan(CampPrefab, float.PositiveInfinity);
+        private static readonly List<ZDO> s_campList = new List<ZDO>();
+        private static bool s_campListed;
+        private const string CampNoticeRpc = "VLG_CampNotice";
+
+        /// <summary>0.96.3: from a camp's own game: this camp is here (or its deposits changed).</summary>
+        internal static void Notice(ZNetView nv)
+        {
+            if (nv == null || !nv.IsValid() || ZRoutedRpc.instance == null) return;
+            ZRoutedRpc.instance.InvokeRoutedRPC(ZRoutedRpc.instance.GetServerPeerID(), CampNoticeRpc, nv.GetZDO().m_uid);
+        }
+
+        private static void RPC_CampNotice(long sender, ZDOID id)
+        {
+            if (!Net.IsServer || ZDOMan.instance == null) return;
+            AddCamp(ZDOMan.instance.GetZDO(id));
+            s_sendAt = Mathf.Min(s_sendAt, Time.time + 1f); // tell everyone soon
+        }
+
+        private static void AddCamp(ZDO z)
+        {
+            if (z == null || !z.IsValid()) return;
+            for (int i = 0; i < s_campList.Count; i++) if (s_campList[i] == z) return;
+            s_campList.Add(z);
+        }
         private static float s_sendAt, s_returnAt;
         private static readonly List<ZDO> s_temp = new List<ZDO>();
         private static readonly HashSet<ZoneSystem.SectorIndex> s_visited = new HashSet<ZoneSystem.SectorIndex>();
@@ -549,8 +578,13 @@ namespace Villagers
             ClientTick();
             LaunchTick(); // 0.95.0
             if (!Net.IsServer || ZDOMan.instance == null || ZRoutedRpc.instance == null) return;
-            s_campScan.Step();
-            if (!s_campScan.Ready) return;
+            if (!s_campListed)
+            {
+                s_campScan.Step();
+                if (!s_campScan.Ready) return;
+                foreach (ZDO z in s_campScan.Last) AddCamp(z);
+                s_campListed = true;
+            }
             if (Time.time >= s_returnAt)
             {
                 s_returnAt = Time.time + 2f;
@@ -567,7 +601,8 @@ namespace Villagers
         {
             List<ZDO> villagers = Ownership.AllVillagers ?? new List<ZDO>();
             var sb = new StringBuilder();
-            foreach (ZDO c in s_campScan.Last)
+            s_campList.RemoveAll(z => z == null || !z.IsValid()); // taken down
+            foreach (ZDO c in s_campList)
             {
                 if (c == null || !c.IsValid()) continue;
                 Vector3 p = c.GetPosition();
@@ -649,7 +684,7 @@ namespace Villagers
         private static void Return(ZDO v)
         {
             Vector3 campPos = v.GetVec3(K_Camp, Vector3.zero);
-            ZDO camp = s_campScan.Last.FirstOrDefault(c => c != null && c.IsValid() && (c.GetPosition() - campPos).sqrMagnitude < 4f);
+            ZDO camp = s_campList.FirstOrDefault(c => c != null && c.IsValid() && (c.GetPosition() - campPos).sqrMagnitude < 4f);
             var load = new Dictionary<string, int>();
             bool escort = v.GetBool(K_Escort, false), crypt = v.GetBool(K_CryptTrip, false);
             if (escort) { } // 0.86.0: a guard brings nothing back
@@ -871,6 +906,7 @@ namespace Villagers
         private Piece m_piece;
         private float m_scanAt;
         private int m_scans;
+        private bool m_noticed;
 
         private bool IsValid => m_nview != null && m_nview.IsValid();
 
@@ -883,6 +919,7 @@ namespace Villagers
 
         private void Update()
         {
+            if (!m_noticed && IsValid) { m_noticed = true; Expedition.Notice(m_nview); } // 0.96.3: placed or loaded
             if (m_scans >= 2 || !IsValid || !m_nview.IsOwner() || Time.time < m_scanAt) return;
             m_scans++;
             m_scanAt = Time.time + 20f;
@@ -942,6 +979,7 @@ namespace Villagers
             if (crypt != m_nview.GetZDO().GetBool(Expedition.K_Crypt, false)) m_nview.GetZDO().Set(Expedition.K_Crypt, crypt);
             string text = Expedition.VeinsText(veins);
             if (text != m_nview.GetZDO().GetString(Expedition.K_Veins, "")) m_nview.GetZDO().Set(Expedition.K_Veins, text);
+            Expedition.Notice(m_nview); // 0.96.3: what it found reaches the server's list now
         }
 
         private static string VeinKey(int prefab, Vector3 p) => $"{prefab}:{Mathf.RoundToInt(p.x)}:{Mathf.RoundToInt(p.z)}";
