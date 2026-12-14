@@ -1031,7 +1031,7 @@ namespace Villagers
             }
             RectTransform content = UiKit.ScrollArea(m_body, 0f, 0f, BodyW, BodyH, out m_scroll);
             float cardW = (BodyW - 18f - 10f) / 2f;
-            const float cardH = 132f, cg = 10f;
+            const float cardH = 150f, cg = 10f;
             int shown = Mathf.Min(signs.Count, 40);
             for (int i = 0; i < shown; i++)
             {
@@ -1062,7 +1062,18 @@ namespace Villagers
                 Text dist = UiKit.Label(c, "", tx, 34f, cardW - tx - 12f, 22f, UiKit.SizeSmall - 1);
                 dist.color = UiKit.Dim;
                 bool pick = Pickup.HasPickup(s);
-                Text body = UiKit.Label(c, "", tx, 58f, cardW - tx - 12f - (pick ? 132f : 0f), cardH - 62f, UiKit.SizeSmall - 1);
+                Text body = UiKit.Label(c, "", tx, 58f, cardW - tx - 12f - 140f, cardH - 62f, UiKit.SizeSmall - 1);
+                // 0.97.0: the building's kept outline: trace it again from its pieces, or draw it on the Zones map.
+                Button retrace = UiKit.Tab(c, "Trace again", cardW - 136f, cardH - 34f, 70f, 26f, () =>
+                {
+                    if (!s) return;
+                    s.TraceAgain(Player.m_localPlayer);
+                    Soon();
+                });
+                Button draw = UiKit.Tab(c, "Draw", cardW - 62f, cardH - 34f, 54f, 26f, () => { if (s) StartDrawing(s); });
+                UiKit.ButtonText(retrace).fontSize = UiKit.SizeSmall - 3;
+                UiKit.ButtonText(draw).fontSize = UiKit.SizeSmall - 2;
+                m_refreshers.Add(() => { if (s) UiKit.SetTabSelected(draw, s.Drawn); });
                 if (pick)
                 {
                     // 0.96.0: the Blacksmith's pickup chest: choose one (then E on it), or the one nearest the sign.

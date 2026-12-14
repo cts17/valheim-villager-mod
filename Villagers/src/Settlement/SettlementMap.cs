@@ -163,8 +163,109 @@ namespace Villagers
         /// <summary>Pieces were added or removed: build again when next asked (the old map stays in use meanwhile).</summary>
         public void MarkStale() => m_stale = true;
 
+        // ---------- 0.97.0: mending the map where something was built ----------
+
+        private readonly List<Bounds> m_changes = new List<Bounds>();
+        private float m_patchAt;
+        public int Patches { get; private set; }
+        public static int AllPatches;
+        private const int MaxPatchColumns = 4000; // more changed than this at once: build the whole map again
+
+        /// <summary>
+        /// 0.97.0: a piece was built, taken down or moved within these bounds: the map is mended there (soon, a few changes
+        /// at a time) instead of built again whole. Before the first map, or while one is being built, it waits for that one.
+        /// </summary>
+        public void Changed(Bounds b)
+        {
+            if (m_ready == null || m_build != null) { m_stale = true; return; }
+            float top = b.max.y + 6f, bottom = b.min.y - 6f;
+            if (top > m_top || bottom < m_bottom) { m_stale = true; return; } // above or below what the map reaches
+            m_changes.Add(b);
+            if (m_patchAt < Time.time) m_patchAt = Time.time + 1f;
+        }
+
+        private void PatchIfDue()
+        {
+            if (m_changes.Count == 0 || Time.time < m_patchAt) return;
+            if (m_ready == null || m_build != null || m_stale) { m_changes.Clear(); m_stale = true; return; }
+            var cols = new HashSet<long>();
+            const int margin = 2; // walls and doors change the ways between neighbours too
+            foreach (Bounds b in m_changes)
+            {
+                int x0 = Mathf.FloorToInt((b.min.x - S.Center.x) / Cell) - margin, x1 = Mathf.CeilToInt((b.max.x - S.Center.x) / Cell) + margin;
+                int z0 = Mathf.FloorToInt((b.min.z - S.Center.z) / Cell) - margin, z1 = Mathf.CeilToInt((b.max.z - S.Center.z) / Cell) + margin;
+                if ((long)(x1 - x0 + 1) * (z1 - z0 + 1) > MaxPatchColumns) { cols = null; break; }
+                for (int x = x0; x <= x1; x++)
+                    for (int z = z0; z <= z1; z++)
+                        if (x * x + z * z <= m_half * m_half) cols.Add(ColumnKey(x, z));
+                if (cols.Count > MaxPatchColumns) { cols = null; break; }
+            }
+            m_changes.Clear();
+            if (cols == null) { m_stale = true; return; }
+            // A ladder there: its links run between far spots, so the whole map is built again.
+            foreach (KeyValuePair<Vector3, Vector3> l in m_ready.Ladders)
+                if (InCols(cols, l.Key) || InCols(cols, l.Value)) { m_stale = true; return; }
+            long t0 = PerfMeter.Begin();
+            try { Patch(m_ready, cols); Patches++; AllPatches++; }
+            catch (Exception e) { VLog.Once("map-patch", "Couldn't mend a settlement map, building it again: " + e.Message); m_stale = true; }
+            PerfMeter.End(PerfMeter.Slot.MapBuild, t0);
+        }
+
+        private bool InCols(HashSet<long> cols, Vector3 p) =>
+            cols.Contains(ColumnKey(Mathf.RoundToInt((p.x - S.Center.x) / Cell), Mathf.RoundToInt((p.z - S.Center.z) / Cell)));
+
+        /// <summary>
+        /// Drops the spots of these columns (and every way to them), looks at the columns again, and joins what's there to
+        /// its neighbours. Ways between spots outside the columns are kept as they were. Dropped spots stay in the list
+        /// unreachable, so nothing else's numbering changes; the next whole build tidies them away.
+        /// </summary>
+        private void Patch(Data d, HashSet<long> cols)
+        {
+            var dead = new HashSet<int>();
+            foreach (long k in cols)
+                if (d.ByColumn.TryGetValue(k, out List<int> col)) { foreach (int i in col) dead.Add(i); d.ByColumn.Remove(k); }
+            // Ways into the dropped spots: both-way links are listed at the other end; a drop (one way) from a neighbour too.
+            var ring = new HashSet<long>();
+            foreach (long k in cols)
+            {
+                int x = (int)(k >> 32), z = (int)(k & 0xffffffffL);
+                for (int dx = -1; dx <= 1; dx++)
+                    for (int dz = -1; dz <= 1; dz++)
+                    {
+                        long n = ColumnKey(x + dx, z + dz);
+                        if (!cols.Contains(n)) ring.Add(n);
+                    }
+            }
+            foreach (int i in dead) d.Links[i].Clear();
+            foreach (long k in ring)
+                if (d.ByColumn.TryGetValue(k, out List<int> col))
+                    foreach (int i in col) d.Links[i].RemoveAll(dead.Contains);
+            // Look again.
+            int before = d.Spots.Count;
+            foreach (long k in cols) SampleColumn(d, (int)(k >> 32), (int)(k & 0xffffffffL));
+            if (d.Spots.Count > d.Links.Length)
+            {
+                var grown = new List<int>[Math.Max(d.Spots.Count, d.Links.Length + d.Links.Length / 4)];
+                Array.Copy(d.Links, grown, d.Links.Length);
+                for (int i = d.Links.Length; i < grown.Length; i++) grown[i] = new List<int>(4);
+                d.Links = grown;
+            }
+            // Join: every pair with a new spot in it, once (LinkSpot looks one way round from each spot).
+            m_patchCols = cols;
+            try
+            {
+                foreach (long k in cols) if (d.ByColumn.TryGetValue(k, out List<int> col)) foreach (int i in col) LinkSpot(d, i);
+                foreach (long k in ring) if (d.ByColumn.TryGetValue(k, out List<int> col)) foreach (int i in col) LinkSpot(d, i);
+            }
+            finally { m_patchCols = null; }
+            d.Floors = CountFloors(d);
+        }
+
+        private HashSet<long> m_patchCols; // while mending: only pairs with a spot in these columns are joined
+
         private void Asked()
         {
+            PatchIfDue(); // 0.97.0
             if (!m_stale || m_build != null || Time.time < m_nextBuild) return;
             m_stale = false;
             m_nextBuild = Time.time + 20f;
@@ -318,6 +419,7 @@ namespace Villagers
                 foreach (int j in col)
                 {
                     Spot b = d.Spots[j];
+                    if (m_patchCols != null && !m_patchCols.Contains(ColumnKey(a.X, a.Z)) && !m_patchCols.Contains(ColumnKey(b.X, b.Z))) continue; // 0.97.0
                     float dy = b.Y - a.Y;
                     if (Mathf.Abs(dy) > MaxRise)
                     {

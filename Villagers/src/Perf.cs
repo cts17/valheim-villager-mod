@@ -113,7 +113,7 @@ namespace Villagers
         private static readonly long[] s_total = new long[N], s_frame = new long[N], s_worst = new long[N];
         private static readonly int[] s_calls = new int[N];
         private static bool s_on;
-        private static int s_mapsAtStart;
+        private static int s_mapsAtStart, s_patchesAtStart;
         private static float s_until, s_started;
         private static int s_frameNo = -1, s_frames;
         private static long s_frameStart, s_worstFrame, s_allFrames;
@@ -145,6 +145,7 @@ namespace Villagers
             s_until = s_started + Mathf.Clamp(seconds, 5f, 600f);
             s_on = true;
             s_mapsAtStart = SettlementMap.AllBuilds;
+            s_patchesAtStart = SettlementMap.AllPatches;
         }
 
         /// <summary>Called every frame from the plugin.</summary>
@@ -192,7 +193,7 @@ namespace Villagers
             sb.AppendLine($"Villagers load, {secs:0} s, PerformanceMode {Perf.Now}: {frames} frames, {frames / secs:0} fps on average, " +
                           $"frame time {Ms(s_allFrames) / frames:0.00} ms on average, {Ms(s_worstFrame):0.0} ms at worst");
             sb.AppendLine($"Villagers run by this PC at the end: {run} ({follow} following, {fighting} fighting, {far} far from players)");
-            sb.AppendLine($"Settlement maps finished while measuring: {SettlementMap.AllBuilds - s_mapsAtStart} (the last took {SettlementMap.LastAnySeconds:0.0} s)");
+            sb.AppendLine($"Settlement maps built whole while measuring: {SettlementMap.AllBuilds - s_mapsAtStart} (the last took {SettlementMap.LastAnySeconds:0.0} s); mended where something was built: {SettlementMap.AllPatches - s_patchesAtStart}");
             sb.AppendLine(string.Format("{0,-62} {1,10} {2,10} {3,10}", "System", "ms/frame", "worst ms", "runs/s"));
             for (int i = 0; i < N; i++)
                 sb.AppendLine(string.Format("{0,-62} {1,10:0.000} {2,10:0.00} {3,10:0}", s_names[i], Ms(s_total[i]) / frames, Ms(s_worst[i]), s_calls[i] / secs));

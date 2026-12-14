@@ -22,6 +22,24 @@ namespace Villagers
         private RectTransform m_zoneMap;
         private float m_zoneScale = 1f;
         private static Sprite s_disc, s_ring;
+        // 0.97.0: drawing a building's area: two clicks (opposite corners) add a rectangle; the map is centred on it
+        private RoleSign m_drawSign;
+        private bool m_drawHas, m_drawFresh;
+        private Vector3 m_drawFirst;
+        private Vector3 m_zoneCenter;
+
+        /// <summary>0.97.0: from the Buildings tab: draw this building's area on the Zones map.</summary>
+        private void StartDrawing(RoleSign s)
+        {
+            if (s == null || !PrivateArea.CheckAccess(s.transform.position)) return;
+            m_drawSign = s;
+            m_drawHas = false;
+            m_drawFresh = true;
+            m_zoneSel = ZDOID.None;
+            m_zoneMoving = false;
+            m_tab = TabZones;
+            Rebuild();
+        }
 
         private static Color KindColor(AreaMarker.Kind k)
         {
@@ -78,12 +96,13 @@ namespace Villagers
         }
 
         /// <summary>Map point (from the map's centre, y up) for a place in the world.</summary>
-        private Vector2 ToMap(Vector3 world) => new Vector2((world.x - Center.x) * m_zoneScale, (world.z - Center.z) * m_zoneScale);
+        private Vector2 ToMap(Vector3 world) => new Vector2((world.x - m_zoneCenter.x) * m_zoneScale, (world.z - m_zoneCenter.z) * m_zoneScale);
 
         private string ZoneShape()
         {
             var sb = new StringBuilder();
             sb.Append(m_zoneSel.ID).Append(m_zoneMoving ? 'm' : '-').Append('|');
+            sb.Append(m_drawSign ? m_drawSign.GetInstanceID() : 0).Append(m_drawHas ? 'h' : '-').Append(m_drawFresh ? 'f' : '-').Append('|');
             foreach (AreaMarker m in ZoneMarkers())
             {
                 Vector3 p = m.transform.position;
@@ -91,7 +110,7 @@ namespace Villagers
                   .Append(':').Append(Mathf.RoundToInt(m.Radius * 2f)).Append(m.Paused ? 'p' : 'o').Append(';');
             }
             foreach (RoleSign s in Place.Signs)
-                if (s) sb.Append(s.GetInstanceID()).Append(':').Append((int)s.CurrentRole).Append(';');
+                if (s) sb.Append(s.GetInstanceID()).Append(':').Append((int)s.CurrentRole).Append(':').Append(s.OutlineVersion).Append(';');
             return sb.ToString();
         }
 
@@ -100,7 +119,20 @@ namespace Villagers
             Transform b = m_body;
             List<AreaMarker> markers = ZoneMarkers();
             if (ZoneSelected() == null) { m_zoneSel = ZDOID.None; m_zoneMoving = false; }
+            if (m_drawSign == null) { m_drawHas = false; }
             float view = ZoneView(markers);
+            m_zoneCenter = Center;
+            if (m_drawSign != null)
+            {
+                // 0.97.0: drawing: close in on the building
+                m_zoneCenter = m_drawSign.transform.position;
+                view = 18f;
+                if (m_drawSign.OutlineBox(out Bounds ob))
+                {
+                    m_zoneCenter = new Vector3(ob.center.x, m_zoneCenter.y, ob.center.z);
+                    view = Mathf.Max(view, Mathf.Max(ob.extents.x, ob.extents.z) + 8f);
+                }
+            }
             m_zoneScale = (ZoneMapSize / 2f) / Mathf.Max(5f, view);
 
             // The map: a dark square you can click (to move the picked marker, or to drop the pick).
@@ -118,8 +150,26 @@ namespace Villagers
             WorldMapUnder(map, view); // 0.60.7: the game's own map of the ground, under everything else
 
             // The settlement's edge.
-            Image edge = Dot(map, Round(true), new Color(1f, 0.63f, 0.24f, 0.9f), Vector2.zero, Radius * 2f * m_zoneScale);
+            Image edge = Dot(map, Round(true), new Color(1f, 0.63f, 0.24f, 0.9f), ToMap(Center), Radius * 2f * m_zoneScale);
             edge.raycastTarget = false;
+            // 0.97.0: each building's outline (traced or drawn), the one being drawn brighter.
+            foreach (RoleSign s in Place.Signs)
+            {
+                if (!s) continue;
+                Texture2D pic = s.OutlinePicture(out Rect w);
+                if (pic == null) continue;
+                var go = new GameObject("building outline", typeof(RectTransform));
+                go.transform.SetParent(map, false);
+                RawImage img = go.AddComponent<RawImage>();
+                img.texture = pic;
+                img.raycastTarget = false;
+                bool drawing = s == m_drawSign;
+                img.color = drawing ? new Color(1f, 0.75f, 0.35f, 0.55f) : s.Drawn ? new Color(0.95f, 0.70f, 0.40f, 0.30f) : new Color(0.75f, 0.55f, 0.35f, 0.28f);
+                Vector2 wc = ToMap(new Vector3(w.center.x, 0f, w.center.y));
+                UiKit.PlaceCentered(go, wc.x, wc.y, w.width * m_zoneScale, w.height * m_zoneScale);
+            }
+            if (m_drawSign != null && m_drawHas)
+                Dot(map, Round(false), UiKit.Yellow, ToMap(m_drawFirst), 10f).raycastTarget = false;
             // Buildings: their role sign, as a small square with the building type's icon.
             foreach (RoleSign s in Place.Signs)
             {
@@ -210,8 +260,32 @@ namespace Villagers
             key.Append($"\n{UiKit.Col(UiKit.HexOrange, "○")} settlement edge   {UiKit.Col(UiKit.HexGreen, "●")} at work   {UiKit.Col(UiKit.HexYellow, "●")} you");
             UiKit.Label(b, key.ToString(), rx, 38f, rw, 110f, UiKit.SizeSmall);
 
-            AreaMarker selm = ZoneSelected();
             UiKit.Inset(b, rx, 156f, rw, BodyH - 156f, 0.35f);
+            if (m_drawSign != null)
+            {
+                RoleSign ds = m_drawSign;
+                Text how = UiKit.Label(b, "", rx + 16f, 168f, rw - 32f, 130f);
+                m_refreshers.Add(() =>
+                {
+                    if (!ds) { how.text = "That sign is gone."; return; }
+                    string named = ds.BuildingName.Length > 0 ? $" \"{ds.BuildingName}\"" : "";
+                    how.text = $"<b>Drawing the {RoleSign.RoleName(ds.CurrentRole)}{named}</b>\n" +
+                               (m_drawHas ? UiKit.Col(UiKit.HexYellow, "Now click the opposite corner") : "Click one corner of the building, then the opposite corner.") +
+                               "\nEach pair of clicks adds a rectangle, so an L-shaped or angled building takes a few." +
+                               (ds.Drawn ? $"\n{UiKit.Col(UiKit.HexGreen, "Kept as drawn")}" : "");
+                });
+                float dy = 310f, dw = (rw - 32f - 8f) / 2f;
+                UiKit.Btn(b, "Done", rx + 16f, dy, dw, 40f, () => { m_drawSign = null; Rebuild(); });
+                UiKit.Btn(b, "Start over", rx + 24f + dw, dy, dw, 40f, () => { m_drawFresh = true; m_drawHas = false; Rebuild(); });
+                UiKit.Btn(b, "Trace instead", rx + 16f, dy + 48f, rw - 32f, 40f, () =>
+                {
+                    if (ds) ds.TraceAgain(Player.m_localPlayer);
+                    m_drawSign = null;
+                    Rebuild();
+                });
+                return;
+            }
+            AreaMarker selm = ZoneSelected();
             if (selm == null)
             {
                 UiKit.Label(b, markers.Count == 0
@@ -278,7 +352,7 @@ namespace Villagers
                 Material mat = mm.m_mapImageLarge != null ? mm.m_mapImageLarge.material : null;
                 if (mat != null && VillagerConfig.ZoneMapShaded.Value) img.material = mat; // shaded like the big map (hills, forests)
                 float span = mm.m_textureSize * mm.m_pixelSize;
-                Vector3 c = Center;
+                Vector3 c = m_zoneCenter;
                 float u = c.x / span + 0.5f, v = c.z / span + 0.5f, h = view / span;
                 img.uvRect = new Rect(u - h, v - h, 2f * h, 2f * h);
                 img.color = new Color(1f, 1f, 1f, 0.9f);
@@ -331,12 +405,26 @@ namespace Villagers
         private void OnZoneMapClick(PointerEventData e)
         {
             if (e == null || m_zoneMap == null) return;
+            if (m_drawSign != null)
+            {
+                // 0.97.0: a corner of the building's area
+                if (!m_drawSign) { m_drawSign = null; Rebuild(); return; }
+                if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(m_zoneMap, e.position, e.pressEventCamera, out Vector2 at)) return;
+                Vector2 fc = new Vector2(at.x - ZoneMapSize / 2f, at.y + ZoneMapSize / 2f);
+                Vector3 corner = m_zoneCenter + new Vector3(fc.x / m_zoneScale, 0f, fc.y / m_zoneScale);
+                if (!m_drawHas) { m_drawFirst = corner; m_drawHas = true; Rebuild(); return; }
+                m_drawSign.DrawRect(m_drawFirst, corner, m_drawFresh);
+                m_drawFresh = false;
+                m_drawHas = false;
+                Rebuild();
+                return;
+            }
             AreaMarker m = ZoneSelected();
             if (!m_zoneMoving || m == null) { if (m_zoneSel.ID != 0) { m_zoneSel = ZDOID.None; Rebuild(); } return; }
             if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(m_zoneMap, e.position, e.pressEventCamera, out Vector2 local)) return;
             // The map's pivot is its top-left corner: x right, y down.
             Vector2 fromCentre = new Vector2(local.x - ZoneMapSize / 2f, local.y + ZoneMapSize / 2f);
-            Vector3 world = Center + new Vector3(fromCentre.x / m_zoneScale, 0f, fromCentre.y / m_zoneScale);
+            Vector3 world = m_zoneCenter + new Vector3(fromCentre.x / m_zoneScale, 0f, fromCentre.y / m_zoneScale);
             Player p = Player.m_localPlayer;
             if (!PrivateArea.CheckAccess(world, 0f, true, false) || !ZoneAllowed(m)) { m_zoneMoving = false; Rebuild(); return; }
             if (Flat(world - Center) > AreaMarker.RangeFor(m.m_kind, Radius))

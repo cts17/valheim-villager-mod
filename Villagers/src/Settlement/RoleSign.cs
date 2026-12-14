@@ -47,6 +47,7 @@ namespace Villagers
         private const string K_Name = "vlg_bname";
         private const string K_Reach = "vlg_reach";
         private const string K_Targets = "vlg_targets";
+        private const string K_Outline = "vlg_outline"; // 0.97.0: the building's kept outline (see EnsureBuilding)
 
         public static readonly List<RoleSign> All = new List<RoleSign>();
 
@@ -179,17 +180,241 @@ namespace Villagers
             return list;
         }
 
+        // ---------- 0.97.0: the outline is kept on the sign ----------
+        // Traced once from the connected pieces and saved on the sign ("t|minY|maxY|count|rows"), or drawn by hand on the
+        // Zones map ("d|..."). A traced outline is traced again only when a piece is built, taken down or moved next to it
+        // (or with Trace again on the Buildings tab, or a new spread size); a drawn one stays as drawn. Rows are
+        // "z:x0-x1,x0-x1;" for the 1 m squares inside.
+
+        private string m_parsed;          // the saved text the outline was read from
+        private char m_kind;              // 't' traced, 'd' drawn, '\0' none (a circle)
+        private int m_traced;             // pieces found when traced
+        private float m_retraceAt;        // something was built next to it: trace again then
+        private bool m_localTried;        // nothing saved and this game can't save: traced here once
+
+        public bool Drawn { get { EnsureBuilding(); return m_kind == 'd'; } }
+        /// <summary>Changes whenever the kept outline does (for the Zones map).</summary>
+        public int OutlineVersion { get { EnsureBuilding(); return (m_parsed ?? "").GetHashCode() ^ m_cells.Count; } }
+        public bool HasOutline { get { EnsureBuilding(); return m_cells.Count > 0; } }
+
         private void EnsureBuilding()
         {
-            int asNow = ReachIndex;
-            if (!m_buildingStale && asNow == m_buildingAs) return;
+            if (!IsValid) return;
+            string saved = Zdo.GetString(K_Outline, "");
+            bool due = m_retraceAt > 0f && Time.time >= m_retraceAt;
+            if (saved.Length > 0 && !due)
+            {
+                if (!ReferenceEquals(saved, m_parsed) && saved != m_parsed) ReadOutline(saved);
+                return;
+            }
+            if (saved.Length > 0 && saved[0] == 'd') { m_retraceAt = 0f; if (saved != m_parsed) ReadOutline(saved); return; }
+            // Nothing saved yet (or due again): trace it.
+            if (!due && !m_buildingStale && m_buildingAs == ReachIndex && m_localTried) return;
             m_buildingStale = false;
-            m_buildingAs = asNow;
+            m_buildingAs = ReachIndex;
+            m_retraceAt = 0f;
+            Trace();
+        }
+
+        private void Trace()
+        {
             long t0 = PerfMeter.Begin();
             try { FindBuilding(); }
             catch (System.Exception e) { VLog.Once("sign-building", "Villagers: couldn't follow a building's pieces: " + e.Message); m_members.Clear(); m_cells.Clear(); }
             PerfMeter.End(PerfMeter.Slot.Outline, t0);
+            m_traced = m_members.Count;
+            m_kind = m_cells.Count > 0 ? 't' : '\0';
+            m_insideStale = true;
+            if (m_cells.Count > 0 && m_nview.IsOwner())
+            {
+                string text = OutlineText('t');
+                Zdo.Set(K_Outline, text);
+                m_parsed = text;
+                m_localTried = false;
+            }
+            else m_localTried = true;
         }
+
+        private string OutlineText(char kind)
+        {
+            var rows = new SortedDictionary<int, List<int>>();
+            foreach (long k in m_cells)
+            {
+                int x = (int)(k >> 32), z = (int)(k & 0xffffffffL);
+                if (!rows.TryGetValue(z, out List<int> xs)) rows[z] = xs = new List<int>();
+                xs.Add(x);
+            }
+            var sb = new StringBuilder();
+            var ci = System.Globalization.CultureInfo.InvariantCulture;
+            sb.Append(kind).Append('|').Append(m_minY.ToString("0.##", ci)).Append('|').Append(m_maxY.ToString("0.##", ci)).Append('|').Append(m_traced).Append('|');
+            foreach (KeyValuePair<int, List<int>> row in rows)
+            {
+                row.Value.Sort();
+                sb.Append(row.Key).Append(':');
+                int i = 0;
+                bool first = true;
+                while (i < row.Value.Count)
+                {
+                    int a = row.Value[i], b = a;
+                    while (i + 1 < row.Value.Count && row.Value[i + 1] == b + 1) { i++; b++; }
+                    i++;
+                    if (!first) sb.Append(',');
+                    first = false;
+                    sb.Append(a).Append('-').Append(b);
+                }
+                sb.Append(';');
+            }
+            return sb.ToString();
+        }
+
+        private void ReadOutline(string text)
+        {
+            m_parsed = text;
+            m_cells.Clear();
+            m_members.Clear();
+            m_insideStale = true;
+            m_kind = '\0';
+            try
+            {
+                string[] f = text.Split('|');
+                if (f.Length < 5) return;
+                var ci = System.Globalization.CultureInfo.InvariantCulture;
+                m_minY = float.Parse(f[1], ci);
+                m_maxY = float.Parse(f[2], ci);
+                int.TryParse(f[3], out m_traced);
+                foreach (string row in f[4].Split(';'))
+                {
+                    int colon = row.IndexOf(':');
+                    if (colon <= 0) continue;
+                    int z = int.Parse(row.Substring(0, colon), ci);
+                    foreach (string run in row.Substring(colon + 1).Split(','))
+                    {
+                        int dash = run.IndexOf('-', 1); // the first may be a minus sign
+                        if (dash < 0) continue;
+                        int a = int.Parse(run.Substring(0, dash), ci), b = int.Parse(run.Substring(dash + 1), ci);
+                        for (int x = a; x <= b; x++) m_cells.Add(CellKey(x, z));
+                    }
+                }
+                m_kind = m_cells.Count > 0 ? f[0][0] : '\0';
+            }
+            catch (System.Exception e) { VLog.Once("sign-outline", "Villagers: a building's kept outline couldn't be read, it's traced again: " + e.Message); m_cells.Clear(); }
+            Vector3 c = transform.position;
+            m_extent = 0f;
+            foreach (long k in m_cells)
+            {
+                int x = (int)(k >> 32), z = (int)(k & 0xffffffffL);
+                float d = new Vector2(x + 0.5f - c.x, z + 0.5f - c.z).magnitude + 1f;
+                if (d > m_extent) m_extent = d;
+            }
+        }
+
+        /// <summary>The kept outline's world box (empty bounds when none).</summary>
+        public bool OutlineBox(out Bounds box)
+        {
+            EnsureBuilding();
+            box = default;
+            if (m_cells.Count == 0) return false;
+            int x0 = int.MaxValue, x1 = int.MinValue, z0 = int.MaxValue, z1 = int.MinValue;
+            foreach (long k in m_cells)
+            {
+                int x = (int)(k >> 32), z = (int)(k & 0xffffffffL);
+                if (x < x0) x0 = x; if (x > x1) x1 = x; if (z < z0) z0 = z; if (z > z1) z1 = z;
+            }
+            box.SetMinMax(new Vector3(x0, m_minY, z0), new Vector3(x1 + 1, m_maxY, z1 + 1));
+            return true;
+        }
+
+        /// <summary>
+        /// 0.97.0: from the settlement: pieces were built, taken down or moved here. A traced outline next to them is traced
+        /// again in a few seconds (so a run of building is one trace); a drawn one is left as drawn.
+        /// </summary>
+        internal void PiecesChanged(List<Bounds> changes)
+        {
+            if (!IsValid || changes == null || changes.Count == 0) return;
+            string saved = Zdo.GetString(K_Outline, "");
+            if (saved.Length > 0 && saved[0] == 'd') return;
+            Bounds near;
+            if (OutlineBox(out Bounds box)) { near = box; near.Expand(new Vector3(4f, 4f, 4f)); }
+            else near = new Bounds(transform.position, Vector3.one * (SpreadLimit * 2f));
+            foreach (Bounds b in changes)
+                if (near.Intersects(b)) { m_retraceAt = Time.time + 3f; m_buildingStale = true; return; }
+        }
+
+        /// <summary>0.97.0: Buildings tab: forget the outline (drawn or traced) and trace it again now.</summary>
+        public void TraceAgain(Player p)
+        {
+            if (!IsValid || !PrivateArea.CheckAccess(transform.position)) return;
+            m_nview.ClaimOwnership();
+            Zdo.Set(K_Outline, "");
+            m_parsed = null;
+            m_buildingStale = true;
+            m_localTried = false;
+            m_kind = '\0';
+            EnsureBuilding();
+            Settlement.PieceChanged(transform.position);
+            p?.Message(MessageHud.MessageType.Center, m_cells.Count > 0 ? $"Traced again: {m_traced} connected pieces" : "Found no building around the sign: it covers a circle");
+        }
+
+        /// <summary>0.97.0: Zones map: adds a drawn rectangle (world x/z corners) to the outline, which is then kept as drawn.</summary>
+        public void DrawRect(Vector3 a, Vector3 b, bool startOver)
+        {
+            if (!IsValid || !PrivateArea.CheckAccess(transform.position)) return;
+            EnsureBuilding();
+            if (startOver || m_kind != 'd') m_cells.Clear();
+            int x0 = Mathf.FloorToInt(Mathf.Min(a.x, b.x)), x1 = Mathf.FloorToInt(Mathf.Max(a.x, b.x));
+            int z0 = Mathf.FloorToInt(Mathf.Min(a.z, b.z)), z1 = Mathf.FloorToInt(Mathf.Max(a.z, b.z));
+            if ((long)(x1 - x0 + 1) * (z1 - z0 + 1) > 6400) return; // 80 x 80 m at most
+            for (int x = x0; x <= x1; x++) for (int z = z0; z <= z1; z++) m_cells.Add(CellKey(x, z));
+            // Its height: what's built inside, else round the sign.
+            float lo = float.MaxValue, hi = float.MinValue;
+            var near = new List<Piece>();
+            Vector3 mid = new Vector3((x0 + x1 + 1) / 2f, transform.position.y, (z0 + z1 + 1) / 2f);
+            Piece.GetAllPiecesInRadius(mid, Mathf.Max(x1 - x0, z1 - z0) + 2f, near);
+            foreach (Piece p in near)
+            {
+                if (p == null) continue;
+                Vector3 q = p.transform.position;
+                if (!m_cells.Contains(CellKey(Mathf.FloorToInt(q.x), Mathf.FloorToInt(q.z)))) continue;
+                if (SolidBounds(p, out Bounds pb)) { lo = Mathf.Min(lo, pb.min.y); hi = Mathf.Max(hi, pb.max.y); }
+            }
+            if (lo > hi) { lo = transform.position.y - 2f; hi = transform.position.y + 8f; }
+            if (m_kind == 'd' && !startOver) { lo = Mathf.Min(lo, m_minY); hi = Mathf.Max(hi, m_maxY); }
+            m_minY = lo; m_maxY = hi;
+            m_traced = 0;
+            m_nview.ClaimOwnership();
+            string text = OutlineText('d');
+            Zdo.Set(K_Outline, text);
+            ReadOutline(text);
+            Settlement.PieceChanged(transform.position);
+        }
+
+        /// <summary>0.97.0: the outline as a picture for the Zones map (white squares inside), and the world area it covers.</summary>
+        public Texture2D OutlinePicture(out Rect world)
+        {
+            world = default;
+            if (!OutlineBox(out Bounds box)) return null;
+            int w = Mathf.RoundToInt(box.size.x), h = Mathf.RoundToInt(box.size.z);
+            if (w <= 0 || h <= 0 || w * h > 40000) return null;
+            if (m_picture != null && ReferenceEquals(m_pictureOf, m_parsed) && m_parsed != null) { world = m_pictureRect; return m_picture; }
+            var tex = new Texture2D(w, h, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
+            var px = new Color32[w * h];
+            int bx = Mathf.RoundToInt(box.min.x), bz = Mathf.RoundToInt(box.min.z);
+            foreach (long k in m_cells)
+            {
+                int x = (int)(k >> 32) - bx, z = (int)(k & 0xffffffffL) - bz;
+                if (x >= 0 && x < w && z >= 0 && z < h) px[z * w + x] = new Color32(255, 255, 255, 255);
+            }
+            tex.SetPixels32(px);
+            tex.Apply();
+            world = new Rect(box.min.x, box.min.z, w, h);
+            if (m_picture != null) Destroy(m_picture);
+            m_picture = tex; m_pictureOf = m_parsed; m_pictureRect = world;
+            return tex;
+        }
+
+        private Texture2D m_picture;
+        private string m_pictureOf;
+        private Rect m_pictureRect;
 
         // 0.96.2: a piece's solid bounds and a collider's piece are kept between traces (pieces rarely move), so tracing a
         // big building no longer gathers every piece's colliders again each time.
@@ -418,7 +643,8 @@ namespace Villagers
             if (BuildingName.Length > 0) sb.Append($" \"{BuildingName}\"");
             EnsureBuilding();
             sb.Append(m_cells.Count > 0
-                ? $"\nThe whole building it's on: {m_members.Count} connected pieces (spreads up to {SpreadLimit:0} m, {s_reachName[ReachIndex]}){(NeedsRoof ? ", under a roof" : "")}"
+                ? (m_kind == 'd' ? $"\nIts area: drawn on the Zones map ({m_cells.Count} m²){(NeedsRoof ? ", under a roof" : "")}"
+                             : $"\nThe whole building it's on: traced from {m_traced} connected pieces (spreads up to {SpreadLimit:0} m, {s_reachName[ReachIndex]}){(NeedsRoof ? ", under a roof" : "")}")
                 : $"\nNot on a building: everything within {s_reach[ReachIndex]:0} m ({s_reachName[ReachIndex]}){(NeedsRoof ? ", under a roof" : "")}");
             if (m_pieces == 0) sb.Append("\n<color=#ffaa55>Found no pieces. Hang it on a wall or post inside a building with a roof.</color>");
             else
@@ -528,9 +754,12 @@ namespace Villagers
             if (!IsValid || !PrivateArea.CheckAccess(transform.position)) return;
             next = Mathf.Clamp(next, 0, s_reach.Length - 1);
             Write(K_Reach, next);
+            // 0.97.0: a traced outline is traced again with the new spread; a drawn one stays.
+            if (Zdo.GetString(K_Outline, "").StartsWith("t")) { Zdo.Set(K_Outline, ""); m_parsed = null; m_localTried = false; }
             MarkStale();
             Settlement.PieceChanged(transform.position);
-            p.Message(MessageHud.MessageType.Center, $"Building reach: {s_reachName[next]} ({s_reach[next]:0} m)");
+            p.Message(MessageHud.MessageType.Center, Drawn ? "This building's area is drawn on the Zones map; the size only matters for tracing"
+                : $"Building size: {s_reachName[next]} (spreads up to {s_spread[next]:0} m; {s_reach[next]:0} m circle when not on a building)");
         }
 
         public string GetText() => m_editingTargets ? VillagerConfig.TargetsToText(ListOrDefault()) : BuildingName;

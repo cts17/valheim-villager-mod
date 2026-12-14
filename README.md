@@ -3,7 +3,7 @@
 Hire wandering Vikings, take them adventuring with you, or settle them down to chop, mine, farm, cook, smith and
 trade in a village of your own.
 
-Version **0.96.4**, a test build. It works in single player and multiplayer, but much of it hasn't been played much
+Version **0.97.0**, a test build. It works in single player and multiplayer, but much of it hasn't been played much
 yet, so expect rough edges and please report them (see [Reporting problems](#reporting-problems)).
 
 ---
@@ -199,9 +199,14 @@ a worker has nothing to do, their hover text says exactly why, for example: "nee
 ### Building signs
 
 A **building sign** (Hammer → Misc) turns the roofed building around it into one of these. Hang it on a wall, post
-or floor of the building: the building is every piece connected to that one (walls, floors, roof, and the furniture
-standing on them), however it's shaped, up to 12, 24 or 40 m from the sign (**Small**, **Medium**, **Large**). A sign
-not on anything covers a plain circle of 6, 10 or 15 m instead.
+or floor of the building: the sign traces every piece connected to that one (walls, floors, roof, and the furniture
+standing on them), however it's shaped, up to 12, 24 or 40 m from the sign (**Small**, **Medium**, **Large**), and
+keeps that outline. It's traced again by itself only when something is built, taken down or moved next to the
+building, or when you press **Trace again** on its card on the Settlement panel's **Buildings** tab. If the tracing
+gets it wrong (a shed joined on by a fence, an open-sided smithy), press **Draw** on the card: the **Zones** map
+closes in on the building, and each two clicks (opposite corners) add a rectangle to its area. A drawn area stays as
+drawn until you trace it again. Every building's area shows on the Zones map. A sign not on anything covers a plain
+circle of 6, 10 or 15 m instead.
 
 | Sign | What it's for |
 |---|---|
@@ -365,9 +370,9 @@ so on. The numbers are in the `31 - Saga` settings.
 | **Overview** | Who's in bed, hurt, hungry or idle; problems that need a look; the raid alarm; coins; call everyone to the stone, or your followers to you |
 | **Villagers** | Every resident with their jobs, health, food and status, and buttons to change them. **Open** shows their villager panel |
 | **Stock** | Stock targets against what the chests hold |
-| **Buildings** | Every sign, its residents, beds and contents. **Small**, **Medium** and **Large** set how far the building may spread from its sign |
+| **Buildings** | Every sign, its residents, beds and contents. **Small**, **Medium** and **Large** set how far the building may spread from its sign; **Trace again** and **Draw** set its area |
 | **Requests** | What workers have asked the Blacksmith, Cook and Brewer for, in the order they'll be served. For a tool or armor, **Make:** picks the version the Blacksmith makes (best in stock by default) |
-| **Zones** | A map of the settlement's markers |
+| **Zones** | A map of the settlement's markers and buildings' areas; where you draw a building's area |
 | **Saga** | What has happened there, newest first, and the bynames its villagers have earned |
 
 **Raids.** When one of the game's raids comes, or you sound the alarm from the settlement panel, the **raid alarm**

@@ -35,7 +35,12 @@ namespace Villagers
         private bool m_dirty = true;
         private float m_minNext;
         private float m_lastUsed;
-        private int m_pieceSig;
+        // 0.97.0: every piece seen here this session, by its id, with where it stood
+        private class Seen { public Vector3 At; public Bounds B; }
+        private readonly Dictionary<ZDOID, Seen> m_known = new Dictionary<ZDOID, Seen>();
+        private bool m_knownOnce;
+        private readonly List<Bounds> m_lastChanges = new List<Bounds>();
+        public int RealChanges;
         private SettlementMap m_map;
 
         /// <summary>0.46.0: this settlement's own map of floors, stairs, doors and ladders (built when first asked).</summary>
@@ -82,6 +87,62 @@ namespace Villagers
                 s_all.Remove(k);
         }
 
+        private static Bounds BoundsOf(Piece p)
+        {
+            Vector3 at = p.transform.position;
+            Bounds b = new Bounds(at, Vector3.one);
+            foreach (Collider c in p.GetComponentsInChildren<Collider>())
+                if (c != null && !c.isTrigger && c.enabled) b.Encapsulate(c.bounds);
+            return b;
+        }
+
+        /// <summary>True when something was built, taken down or moved (each change is passed to the map as a place).</summary>
+        private bool TrackPieces()
+        {
+            var now = new HashSet<ZDOID>();
+            var changes = m_lastChanges;
+            changes.Clear();
+            foreach (Piece p in Pieces)
+            {
+                // 0.96.0: ships rock and carts roll: they don't change the buildings or the walking map.
+                if (p.GetComponent<Ship>() != null || p.GetComponent<Vagon>() != null) continue;
+                ZDO z = p.m_nview.GetZDO();
+                if (z == null) continue;
+                now.Add(z.m_uid);
+                Vector3 at = p.transform.position;
+                if (m_known.TryGetValue(z.m_uid, out Seen was))
+                {
+                    if ((was.At - at).sqrMagnitude < 0.01f) continue;
+                    Bounds b = BoundsOf(p);
+                    changes.Add(was.B); changes.Add(b);
+                    was.At = at; was.B = b;
+                    continue;
+                }
+                Bounds nb = BoundsOf(p);
+                m_known[z.m_uid] = new Seen { At = at, B = nb };
+                if (m_knownOnce) changes.Add(nb); // first seen: built now, or its area loaded in for the first time
+            }
+            // Gone while its area is loaded: taken down. Gone with its area: only unloaded, still standing.
+            var gone = new List<ZDOID>();
+            foreach (KeyValuePair<ZDOID, Seen> kv in m_known)
+            {
+                if (now.Contains(kv.Key)) continue;
+                bool unloaded = ZoneSystem.instance == null || !ZoneSystem.instance.IsZoneLoaded(kv.Value.At)
+                                || (ZDOMan.instance != null && ZDOMan.instance.GetZDO(kv.Key) != null);
+                if (unloaded) continue;
+                gone.Add(kv.Key);
+                changes.Add(kv.Value.B);
+            }
+            foreach (ZDOID id in gone) m_known.Remove(id);
+            bool first = !m_knownOnce;
+            m_knownOnce = true;
+            if (first) { m_map?.MarkStale(); return true; }
+            if (changes.Count == 0) return false;
+            RealChanges += changes.Count;
+            if (m_map != null) foreach (Bounds b in changes) m_map.Changed(b);
+            return true;
+        }
+
         private void RefreshIfNeeded()
         {
             if (!m_dirty) return; // only once something was built, removed or loaded in around here
@@ -94,20 +155,9 @@ namespace Villagers
             Piece.GetAllPiecesInRadius(Center, Radius, Pieces);
             Pieces.RemoveAll(p => p == null || p.m_nview == null || !p.m_nview.IsValid());
 
-            // 0.46.0: pieces added, removed or moved: the map is built again when next asked.
-            int sig = Pieces.Count;
-            unchecked
-            {
-                foreach (Piece p in Pieces)
-                {
-                    // 0.96.0: ships rock and carts roll: they don't change the buildings or the walking map.
-                    if (p.GetComponent<Ship>() != null || p.GetComponent<Vagon>() != null) continue;
-                    Vector3 pos = p.transform.position;
-                    sig = sig * 31 + Mathf.RoundToInt(pos.x * 4f) * 73856093 + Mathf.RoundToInt(pos.y * 4f) * 19349663 + Mathf.RoundToInt(pos.z * 4f) * 83492791;
-                }
-            }
-            bool moved = sig != m_pieceSig;
-            if (moved) { m_pieceSig = sig; m_map?.MarkStale(); }
+            // 0.97.0: what was really built, taken down or moved is mended in the map, there. Pieces that only loaded in
+            // or out with their area (walking about a big settlement) change nothing, so the map isn't built again for them.
+            bool moved = TrackPieces();
 
             AllChests.Clear();
             Signs.Clear();
@@ -118,7 +168,11 @@ namespace Villagers
                 RoleSign rs = p.GetComponent<RoleSign>();
                 if (rs != null) Signs.Add(rs);
             }
-            foreach (RoleSign rs in Signs) rs.MarkStale(moved);
+            foreach (RoleSign rs in Signs)
+            {
+                rs.MarkStale(false); // contents read again; the outline is kept (0.97.0)
+                if (m_lastChanges.Count > 0) rs.PiecesChanged(m_lastChanges);
+            }
 
             // 0.42.0: pieces behind another player's ward are left alone, as a player would have to.
             Owner = Wards.SettlementOwner(Pieces, Center);
