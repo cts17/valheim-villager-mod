@@ -45,7 +45,7 @@ namespace Villagers
             GameObject go = PrefabManager.Instance.CreateClonedPrefab(PrefabName, drawn ? parts[baseIndex].Prefab : stone ? Template : "piece_banner01");
             if (drawn)
             {
-                try { Blueprint.Build(go, parts, baseIndex); }
+                try { Blueprint.Build(go, parts, baseIndex, true, Mathf.Clamp(VillagerConfig.SettlementStoneSink.Value, 0f, 3f)); } // 0.93.0
                 catch (System.Exception e) { Plugin.Log.LogWarning("Villagers: the settlement stone didn't build fully, it may be only a post: " + e); }
             }
             else if (stone)

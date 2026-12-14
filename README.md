@@ -3,7 +3,7 @@
 Hire wandering Vikings, take them adventuring with you, or settle them down to chop, mine, farm, cook, smith and
 trade in a village of your own.
 
-Version **0.92.0**, a test build. It works in single player and multiplayer, but much of it hasn't been played much
+Version **0.93.0**, a test build. It works in single player and multiplayer, but much of it hasn't been played much
 yet, so expect rough edges and please report them (see [Reporting problems](#reporting-problems)).
 
 ---
@@ -265,7 +265,7 @@ leaves and stores it. A pen's hover text shows the animals in it.
 Metal is rarely near home, so miners go out for it.
 
 1. **Build a Work camp** (Hammer → Misc, 10 wood and 4 stone) next to ore deposits anywhere: copper in the Black Forest,
-   silver in the Mountains, and so on. Stay a moment: whenever its area is loaded, the camp notes the deposits within
+   silver in the Mountains, and so on. It's a traders' tent with a fire in front. Stay a moment: whenever its area is loaded, the camp notes the deposits within
    40 m and about how much ore each holds. Its hover text shows them. **E** opens or closes it.
 2. **Give them a way there.** Miners need a vehicle, and it goes with them:
    - **By sea:** a **karve or longship** moored at your settlement's **Dock**. A Dock is one you build yourself, floors
@@ -384,8 +384,7 @@ you get a message saying what was made and eaten. Catch-up also covers any time 
 
 ### The quest board
 
-A **Quest board** (Hammer → Misc, 10 wood, near a workbench) is a wood wall with notices pinned to it, between two posts under
-a little roof. It stands on its own. Inside a settlement, it
+A **Quest board** (Hammer → Misc, 10 wood, near a workbench) is a wood wall between two posts under a little roof. It stands on its own. Inside a settlement, it
 offers every player **their own quests**. Press **E** to read
 it.
 

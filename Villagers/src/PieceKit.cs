@@ -176,7 +176,8 @@ namespace Villagers
         public static int PieceIndex(System.Collections.Generic.List<Part> parts) =>
             parts.FindIndex(x => PrefabManager.Cache.GetPrefab<GameObject>(x.Prefab) is GameObject g && g.GetComponent<Piece>() != null);
 
-        public static bool Build(GameObject root, System.Collections.Generic.List<Part> parts, int baseIndex, bool ground = true)
+        /// <param name="sink">0.93.0: how far (metres) below the ground the lowest point goes, for a look meant to stand sunk in.</param>
+        public static bool Build(GameObject root, System.Collections.Generic.List<Part> parts, int baseIndex, bool ground = true, float sink = 0f)
         {
             Part b = parts[baseIndex];
             Quaternion inv = Quaternion.Inverse(b.Rot);
@@ -202,9 +203,9 @@ namespace Villagers
                 }
             }
             // Stand on the ground: lift (or lower) everything so the lowest point is at the piece's origin.
-            if (ground && PieceKit.MeshBounds(root.transform, root, out Bounds rb) && Mathf.Abs(rb.min.y) > 0.05f)
+            if (ground && PieceKit.MeshBounds(root.transform, root, out Bounds rb) && Mathf.Abs(rb.min.y + sink) > 0.05f)
             {
-                Vector3 up = new Vector3(0f, -rb.min.y, 0f);
+                Vector3 up = new Vector3(0f, -rb.min.y - sink, 0f);
                 foreach (Transform t in root.transform) t.localPosition += up;
             }
             return all;

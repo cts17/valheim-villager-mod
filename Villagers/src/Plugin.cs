@@ -14,7 +14,7 @@ namespace Villagers
     {
         public const string PluginGUID = "villagers.valheim";
         public const string PluginName = "Villagers";
-        public const string PluginVersion = "0.92.0";
+        public const string PluginVersion = "0.93.0";
 
         internal static Plugin Instance;
         internal static BepInEx.Logging.ManualLogSource Log;
@@ -28,6 +28,7 @@ namespace Villagers
             ConfigTidy.Run(Config);      // drop settings this version no longer has
 
             PrefabManager.OnVanillaPrefabsAvailable += OnVanillaPrefabsAvailable;
+            ZoneManager.OnVanillaLocationsAvailable += Expedition.AddTent; // 0.93.0: the work camp's tent
             CommandManager.Instance.AddConsoleCommand(new SpawnVillagerCommand());
             CommandManager.Instance.AddConsoleCommand(new ListVillagersCommand());
             CommandManager.Instance.AddConsoleCommand(new DebugVillagersCommand());

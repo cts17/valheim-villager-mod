@@ -30,7 +30,7 @@ namespace Villagers
     /// The creatures come from a built-in list per biome plus the hiring file's slay lines (and its trophy fetch lines);
     /// a creature or trophy this game doesn't have is skipped. Idea from Vikings for Hire's quest board; our own code.
     /// </summary>
-    public class QuestBoard : MonoBehaviour, Hoverable, Interactable // 0.60.6: a notice board; on the old sign, hover and E came through RoleSign.cs's patches
+    public class QuestBoard : MonoBehaviour, Hoverable, Interactable
     {
         public const string PrefabName = "VLG_QuestBoard";
         private const string K_Player = "vlg_qb_";   // on the player's custom data, + board id: the player's quests here
@@ -88,16 +88,13 @@ namespace Villagers
 
         public static void RegisterPiece()
         {
-            // 0.60.7: a notice board: the game's wood wall, as it is, with strips of paper pinned to both faces, to put up
-            // on its own or against a wall. Without the wall in this game, the small sign it was before.
+            // 0.93.0: exactly the board as drawn in game (blueprints/Tested_Quest_board.blueprint), nothing added: a wood
+            // wall between two posts, under a roof. Without the wall in this game, the small sign.
             bool board = PrefabManager.Cache.GetPrefab<GameObject>("woodwall") != null;
             GameObject go = PrefabManager.Instance.CreateClonedPrefab(PrefabName, board ? "woodwall" : "sign");
             if (board)
             {
-                try { BuildNoticeBoard(go); }
-                catch (Exception e) { Plugin.Log.LogWarning("Villagers: the notice board didn't build fully, it may look plain: " + e); }
-                // 0.80.0: the posts and roof around it, from the blueprint (the wall is the 4th part).
-                try { Blueprint.Build(go, Blueprint.Parse(Look), 3); }
+                try { Blueprint.Build(go, Blueprint.Parse(Look), 3); } // the wall is the 4th part
                 catch (Exception e) { Plugin.Log.LogWarning("Villagers: the quest board's posts and roof didn't build: " + e); }
             }
             go.AddComponent<QuestBoard>();
@@ -113,49 +110,6 @@ namespace Villagers
             };
             PieceManager.Instance.AddPiece(new CustomPiece(go, false, config));
             Plugin.Log.LogInfo("Quest board registered");
-        }
-
-        /// <summary>A plain wood wall, as the game builds it, with scraps of paper on both faces (and nothing else).</summary>
-        private static void BuildNoticeBoard(GameObject go)
-        {
-            Transform root = go.transform;
-            WearNTear wn = go.GetComponent<WearNTear>();
-            GameObject panel = wn != null && wn.m_new != null ? wn.m_new : go;
-            if (!PieceKit.MeshBounds(root, panel, out Bounds b)) throw new Exception("the wall has no meshes");
-
-            bool alongX = b.size.x >= b.size.z;
-            Vector3 right = alongX ? Vector3.right : Vector3.forward;
-            Vector3 front = alongX ? Vector3.forward : Vector3.right;
-            float half = (alongX ? b.size.x : b.size.z) / 2f;
-            float thick = alongX ? b.size.z : b.size.x;
-
-            Material basis = PieceKit.FirstMaterial(panel);
-            Material[] paper =
-            {
-                PieceKit.Plain(basis, new Color(0.93f, 0.88f, 0.74f), "notice paper"),
-                PieceKit.Plain(basis, new Color(0.86f, 0.80f, 0.64f), "notice paper (old)"),
-                PieceKit.Plain(basis, new Color(0.96f, 0.93f, 0.84f), "notice paper (new)"),
-            };
-            var rng = new System.Random(1207);
-            for (int face = -1; face <= 1; face += 2)
-            {
-                Vector3 n = front * face; // out of this face
-                Quaternion facing = Quaternion.LookRotation(-n, Vector3.up); // a quad shows its face along -forward
-                Vector3 surface = new Vector3(b.center.x, b.center.y, b.center.z) + n * (thick / 2f + 0.012f);
-                const int strips = 5;
-                for (int k = 0; k < strips; k++)
-                {
-                    float w = 0.16f + (float)rng.NextDouble() * 0.08f, h = 0.38f + (float)rng.NextDouble() * 0.18f;
-                    float x = (k - (strips - 1) / 2f) * (half * 1.5f / strips) + ((float)rng.NextDouble() - 0.5f) * 0.06f;
-                    float y = ((float)rng.NextDouble() - 0.5f) * 0.3f + 0.1f;
-                    float tilt = ((float)rng.NextDouble() - 0.5f) * 10f;
-                    GameObject note = PieceKit.Shape(PrimitiveType.Quad, root, paper[rng.Next(paper.Length)], "note");
-                    note.transform.localPosition = surface + right * x + Vector3.up * y + n * (0.002f * k);
-                    note.transform.localRotation = facing * Quaternion.Euler(0f, 0f, tilt);
-                    note.transform.localScale = new Vector3(w, h, 1f);
-                }
-            }
-            Plugin.Log.LogInfo($"Villagers: notice board: a {2f * half:0.0} x {b.size.y:0.0} m wall with paper on it");
         }
 
         internal static void ResetWorld() { QuestWindow.Close(); }

@@ -41,6 +41,10 @@
       <HintPath>$(ManagedPath)/assembly_utils.dll</HintPath>
       <Private>false</Private>
     </Reference>
+    <Reference Include="SoftReferenceableAssets">
+      <HintPath>$(ManagedPath)/SoftReferenceableAssets.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
     <Reference Include="assembly_guiutils">
       <HintPath>$(ManagedPath)/assembly_guiutils.dll</HintPath>
       <Private>false</Private>
