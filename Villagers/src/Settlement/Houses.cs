@@ -99,7 +99,6 @@ namespace Villagers
             {
                 case Villager.JobType.Guard: return RoleSign.Role.Guardhouse;
                 case Villager.JobType.Blacksmith: return RoleSign.Role.Blacksmith;
-                case Villager.JobType.Stoker: return RoleSign.Role.Smelter;
                 case Villager.JobType.Cook: return RoleSign.Role.Tavern;
                 case Villager.JobType.Brewer: return RoleSign.Role.Brewery;
                 case Villager.JobType.Farmer:

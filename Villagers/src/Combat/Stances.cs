@@ -2,7 +2,7 @@ namespace Villagers
 {
     /// <summary>
     /// 0.30.0: how keen a follower is to fight. Idea from Innangard's follower stances; written fresh here.
-    ///  - Normal: as before 0.30.0. Fights what's after you, your villagers or itself, then the nearest enemy.
+    ///  - Normal: fights what's after you, your villagers or itself, then the nearest enemy.
     ///  - Aggressive: goes after every enemy in a wider ring, and chases a little further from you.
     ///  - Defensive: the old "hold back" order. Blocks, lets enemies come to it, and only fights what's after you,
     ///    your villagers or itself.
@@ -31,12 +31,12 @@ namespace Villagers
         /// <summary>The game item that stands for each stance on the wheel.</summary>
         public static readonly string[] Icons = { "SwordIron", "AxeBronze", "ShieldWood", "Feathers" };
 
-        /// <summary>This villager's stance. Before 0.30.0 "hold back" was its own order; that reads as Defensive.</summary>
+        /// <summary>This villager's stance.</summary>
         public static Stance Of(Villager v)
         {
             if (v == null || !v.IsValid) return Stance.Normal;
             int s = v.Zdo.GetInt(K_Stance, 0);
-            if (s <= 0 || s >= Count) return v.Zdo.GetInt(Orders.K_HoldBack, 0) == 1 ? Stance.Defensive : Stance.Normal;
+            if (s <= 0 || s >= Count) return Stance.Normal;
             return (Stance)s;
         }
 

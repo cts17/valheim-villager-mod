@@ -83,7 +83,6 @@ namespace Villagers
         // that write is its own), and the PC that handed a chest to an opener leaves it alone for a few seconds, until that
         // mark arrives.
 
-        internal static readonly int K_InUse = "vlg_inuse".GetStableHashCode();
         private const float HandOverGrace = 5f;
         private static readonly Dictionary<ZDOID, float> s_handedAt = new Dictionary<ZDOID, float>();
 
@@ -97,9 +96,9 @@ namespace Villagers
                 if (Time.time - at < HandOverGrace) return true;
                 s_handedAt.Remove(z.m_uid);
             }
-            // 0.26.0: the game shares "in use" itself (ZDOVars.s_inUse, written by Container.UpdateUseVisual), so a chest
-            // opened by anyone, with or without this mod, counts. Our own mark is still read, for players on older versions.
-            if (z.GetInt(ZDOVars.s_inUse, 0) != 1 && z.GetInt(K_InUse, 0) != 1) return false;
+            // The game shares "in use" itself (ZDOVars.s_inUse, written by Container.UpdateUseVisual), so a chest
+            // opened by anyone, with or without this mod, counts.
+            if (z.GetInt(ZDOVars.s_inUse, 0) != 1) return false;
             long owner = z.GetOwner();
             if (owner == 0L || owner == ZDOMan.GetSessionID()) return false; // ours: IsInUse() covers it
             return InGame(owner); // the opener left without closing it: the mark is stale
@@ -112,16 +111,6 @@ namespace Villagers
             foreach (ZNet.PlayerInfo info in ZNet.instance.GetPlayerList())
                 if (info.m_characterID.UserID == uid) return true;
             return false;
-        }
-
-        /// <summary>From Container.SetInUse: the opener (the owner by then) marks the chest open or closed. Since 0.26.0 the
-        /// game's own mark is what counts; this one is kept so players still on 0.17.1 to 0.25.0 see the chest as open.</summary>
-        internal static void OnUseChanged(Container c, bool inUse)
-        {
-            if (c == null || c.m_nview == null || !c.m_nview.IsValid() || !c.m_nview.IsOwner()) return;
-            ZDO z = c.m_nview.GetZDO();
-            int v = inUse ? 1 : 0;
-            if (z.GetInt(K_InUse, 0) != v) z.Set(K_InUse, v);
         }
 
         /// <summary>From Container.RPC_RequestOpen on the owner: if it handed the chest to the opener, keep off it a moment.</summary>

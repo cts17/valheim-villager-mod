@@ -11,35 +11,18 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// 0.85.0: mining expeditions. You build a Work camp near ore deposits somewhere you've travelled to. Whenever the camp's
-    /// area is loaded, it notes the deposits around it and how much ore each holds. A miner whose owner has an open camp
-    /// with ore their pickaxe can break walks to the settlement's Dock post (or the stone), and is away: they and their
-    /// pack move to the camp, where nobody's game runs them unless you go there. After ExpeditionMinutes the server brings
-    /// them back to the dock with a load of ore taken from the camp's deposits; a deposit worked out is removed from the
-    /// world. A boat waits at the dock for a while as they come ashore (if the dock is by water), and they carry the ore
-    /// to the chests. Miners without an open camp mine around the settlement as before.
+    /// Mining expeditions. You build a Work camp near ore deposits somewhere you've travelled to. Whenever the camp's area
+    /// is loaded, it notes the deposits around it and how much ore each holds. A miner whose owner has an open camp with ore
+    /// their pickaxe can break needs a way there: a karve or longship moored at the settlement's Dock (a building sign set
+    /// to Dock), or else a cart in the settlement. They walk to it and leave with it: they, their pack and the vehicle move
+    /// out to the camp, where nobody's game runs them unless you go there. After ExpeditionMinutes the server brings them
+    /// and the vehicle back to where they left, with a load of ore taken from the camp's deposits (a deposit worked out is
+    /// removed from the world). The ore stays in the vehicle until the miner has carried it all to the chests.
     /// </summary>
     internal static class Expedition
     {
         public const string CampPrefab = "VLG_WorkCamp";
-        public const string DockPrefab = "VLG_DockPost";
-        public const string PierPrefab = "VLG_Dock"; // 0.87.0: the wooden dock
-
-        /// <summary>0.87.0: the dock: four floors out over the water on posts, with a mooring post at the far end.</summary>
-        private const string PierLook =
-            "wood_floor;Misc;0;0;0;0;0;0;1;null;1;1;1\n" +
-            "wood_floor;Misc;0;0;2;0;0;0;1;null;1;1;1\n" +
-            "wood_floor;Misc;0;0;4;0;0;0;1;null;1;1;1\n" +
-            "wood_floor;Misc;0;0;6;0;0;0;1;null;1;1;1\n" +
-            "wood_pole2;Misc;-0.9;-1.1;1;0;0;0;1;null;1;1;1\n" +
-            "wood_pole2;Misc;0.9;-1.1;1;0;0;0;1;null;1;1;1\n" +
-            "wood_pole2;Misc;-0.9;-1.1;4;0;0;0;1;null;1;1;1\n" +
-            "wood_pole2;Misc;0.9;-1.1;4;0;0;0;1;null;1;1;1\n" +
-            "wood_pole2;Misc;-0.9;-1.1;6.9;0;0;0;1;null;1;1;1\n" +
-            "wood_pole2;Misc;0.9;-1.1;6.9;0;0;0;1;null;1;1;1\n" +
-            "wood_pole2;Misc;0.9;0.9;6.9;0;0;0;1;null;1;1;1";
         private const string CampsRpc = "VLG_Camps";
-        private const string BoatRpc = "VLG_Boat";
         private const string K_PackLink = "vlg_pack";
 
         public const int Home = 0, Away = 1, Back = 2;
@@ -48,8 +31,12 @@ namespace Villagers
         internal static readonly int K_BackAt = "vlg_exp_back".GetStableHashCode();
         internal static readonly int K_Load = "vlg_exp_load".GetStableHashCode();
         internal static readonly int K_Tier = "vlg_exp_tier".GetStableHashCode();
-        internal static readonly int K_Arrived = "vlg_exp_arrived".GetStableHashCode();
-        internal static readonly int K_DockAt = "vlg_exp_dock".GetStableHashCode(); // 0.88.0
+        internal static readonly int K_DockAt = "vlg_exp_dock".GetStableHashCode(); // where they left from, and come back to
+        internal static readonly int K_Haul = "vlg_exp_haul".GetStableHashCode();   // the whole load, for the saga
+        private const string K_VehicleLink = "vlg_exp_vehicle";
+        internal static readonly int K_VehAway = "vlg_veh_away".GetStableHashCode();  // on the vehicle: out at a camp
+        internal static readonly int K_VehHome = "vlg_veh_home".GetStableHashCode();
+        internal static readonly int K_VehRot = "vlg_veh_rot".GetStableHashCode();
         internal static readonly int K_PackAway = "vlg_away".GetStableHashCode();
         internal static readonly int K_Escort = "vlg_exp_escort".GetStableHashCode(); // 0.86.0: a guard along on a crypt run
         internal static readonly int K_CryptTrip = "vlg_exp_crypt".GetStableHashCode();
@@ -146,10 +133,11 @@ namespace Villagers
         public static int GuardsNeeded => Mathf.Max(0, VillagerConfig.ExpeditionCryptGuards.Value);
 
         /// <summary>A guard told to go along: moves out to the camp with the miner (on the game that runs the guard).</summary>
-        internal static void RPC_Escort(Villager g, Vector3 camp, long backAt)
+        internal static void RPC_Escort(Villager g, Vector3 camp, long backAt, Vector3 board)
         {
             if (!g.IsRunHere || State(g) != Home) return;
             g.Zdo.Set(K_Escort, true);
+            g.Zdo.Set(K_DockAt, board);
             Speech.Say(g, "I'll watch your back down there.");
             SendAway(g, camp, backAt);
         }
@@ -161,18 +149,13 @@ namespace Villagers
         internal static void Register()
         {
             ZRoutedRpc.instance.Register<string>(CampsRpc, RPC_Camps);
-            ZRoutedRpc.instance.Register<Vector3, float>(BoatRpc, (s, at, secs) => ShowBoat(at, secs));
         }
 
         internal static void ResetWorld()
         {
             s_camps = new List<Camp>();
             s_campScan.Reset();
-            s_dockScan.Reset();
-            s_pierScan.Reset();
             s_sendAt = 0f;
-            foreach (GameObject b in s_boats.Values) if (b) UnityEngine.Object.Destroy(b);
-            s_boats.Clear();
         }
 
         public static void RegisterPieces()
@@ -198,71 +181,102 @@ namespace Villagers
                     }
                 }));
             }
-            // The dock post (0.85.0): no longer built since the dock (0.87.0); kept so posts already standing still work.
-            GameObject dock = PrefabManager.Instance.CreateClonedPrefab(DockPrefab, "wood_pole2");
-            if (dock != null)
-            {
-                dock.AddComponent<DockPost>();
-                Piece pc = dock.GetComponent<Piece>();
-                if (pc != null) pc.m_name = "Dock post";
-                PrefabManager.Instance.AddPrefab(new CustomPrefab(dock, false));
-            }
-            // 0.87.0: the dock: miners leave from its end and the boat moors beside it; fishers fish off it.
-            GameObject pier = PrefabManager.Instance.CreateClonedPrefab(PierPrefab, "wood_floor");
-            if (pier != null)
-            {
-                try { Blueprint.Build(pier, Blueprint.Parse(PierLook), 0, false); }
-                catch (Exception e) { Plugin.Log.LogWarning("Villagers: the dock didn't build fully: " + e.Message); }
-                WearNTear wn = pier.GetComponent<WearNTear>();
-                if (wn != null) { wn.m_noSupportWear = false; wn.m_noRoofWear = false; } // it stands in the water on its own posts
-                DockPost dp = pier.AddComponent<DockPost>();
-                dp.m_pier = true;
-                Piece pp = pier.GetComponent<Piece>();
-                if (pp != null) pp.m_name = "Dock";
-                PrefabManager.Instance.AddPrefab(new CustomPrefab(pier, false)); // 0.88.0: no longer built (a Dock sign instead); standing ones still work
-            }
-            Plugin.Log.LogInfo("Work camp and dock post registered");
+            Plugin.Log.LogInfo("Work camp registered");
         }
 
         // ---------- the miner's side (whoever runs the villager) ----------
 
-        /// <summary>
-        /// Where miners leave and arrive: the edge of a Dock (0.88.0: a building with a Dock sign), else an old dock piece,
-        /// else beside the stone. The key is what walking there times out on; hasDock says whether a boat comes.
-        /// </summary>
-        public static Vector3 DockPoint(Villager v, out UnityEngine.Object key, out bool hasDock)
+        // ---------- vehicles: a karve or longship at the dock, or a cart ----------
+
+        private static readonly int[] s_ships = { "Karve".GetStableHashCode(), "VikingShip".GetStableHashCode(), "VikingShip_Ashlands".GetStableHashCode() };
+        private static readonly int s_cart = "Cart".GetStableHashCode();
+        private static System.Reflection.FieldInfo s_carts;
+
+        /// <summary>How a miner gets to the camp: the vehicle, where to board it, and what walking there times out on.</summary>
+        internal class Ride
         {
-            RoleSign sign = DockSigns.In(v.Center, v.Radius).OrderBy(s => Vector3.Distance(s.transform.position, v.Center)).FirstOrDefault();
-            if (sign != null)
-            {
-                List<FishSpots.Spot> spots = DockSigns.Spots(sign);
-                key = spots.Count > 0 && spots[0].Key ? (UnityEngine.Object)spots[0].Key : sign;
-                hasDock = true;
-                return DockSigns.Point(sign);
-            }
-            DockPost dock = DockPost.All.Where(d => d && Vector3.Distance(d.transform.position, v.Center) <= v.Radius)
-                .OrderBy(d => d.m_pier ? 0 : 1).ThenBy(d => Vector3.Distance(d.transform.position, v.Center)).FirstOrDefault();
-            key = dock != null ? (UnityEngine.Object)dock : v;
-            hasDock = dock != null;
-            return dock != null ? dock.Point : v.Center + new Vector3(2.5f, 0f, 2.5f);
+            public ZNetView Vehicle;
+            public bool Sea;
+            public Vector3 Board;
+            public UnityEngine.Object Key;
+            public string Name => Sea ? (Vehicle.GetZDO().GetPrefab() == s_ships[0] ? "karve" : "longship") : "cart";
         }
 
-        /// <summary>Sends the villager (and their pack) to the camp. Runs on the game that runs them.</summary>
-        public static void Depart(Villager v, Camp camp, int tier, Vector3 leaveAt, bool hasDock, List<Villager> escorts)
+        private static bool Free(ZNetView nv) => nv != null && nv.IsValid() && !nv.GetZDO().GetBool(K_VehAway, false);
+
+        private static IEnumerable<Vagon> Carts()
         {
-            if (!v.IsRunHere) return;
+            if (s_carts == null) s_carts = HarmonyLib.AccessTools.Field(typeof(Vagon), "m_instances");
+            return (s_carts?.GetValue(null) as List<Vagon>) ?? Enumerable.Empty<Vagon>();
+        }
+
+        /// <summary>A free karve or longship moored at one of the settlement's Docks, else a free cart in the settlement; or null.</summary>
+        public static Ride FindRide(Villager v)
+        {
+            foreach (RoleSign sign in DockSigns.In(v.Center, v.Radius).OrderBy(x => Vector3.Distance(x.transform.position, v.transform.position)))
+                foreach (IMonoUpdater u in Ship.Instances)
+                {
+                    if (!(u is Ship ship) || !ship || !ship.CanBeRemoved()) continue; // nobody aboard
+                    ZNetView nv = ship.GetComponent<ZNetView>();
+                    if (!Free(nv) || Array.IndexOf(s_ships, nv.GetZDO().GetPrefab()) < 0) continue;
+                    if (Vector3.Distance(ship.transform.position, sign.transform.position) > sign.Reach + 15f) continue;
+                    FishSpots.Spot edge = DockSigns.Spots(sign).OrderBy(e => Vector3.Distance(e.Stand, ship.transform.position)).FirstOrDefault();
+                    return new Ride
+                    {
+                        Vehicle = nv, Sea = true,
+                        Board = edge != null ? edge.Stand : sign.transform.position,
+                        Key = edge != null && edge.Key ? (UnityEngine.Object)edge.Key : sign,
+                    };
+                }
+            foreach (Vagon cart in Carts())
+            {
+                if (!cart || cart.InUse()) continue;
+                ZNetView nv = cart.GetComponent<ZNetView>();
+                if (!Free(nv) || nv.GetZDO().GetPrefab() != s_cart || Vector3.Distance(cart.transform.position, v.Center) > v.Radius) continue;
+                return new Ride { Vehicle = nv, Sea = false, Board = cart.transform.position, Key = cart };
+            }
+            return null;
+        }
+
+        /// <summary>Still there, free and near where the miner boards it.</summary>
+        public static bool StillOk(Ride r) =>
+            r != null && Free(r.Vehicle) && Vector3.Distance(r.Vehicle.transform.position, r.Board) < (r.Sea ? 40f : 4f)
+            && !(r.Sea && r.Vehicle.GetComponent<Ship>() is Ship s && !s.CanBeRemoved())
+            && !(!r.Sea && r.Vehicle.GetComponent<Vagon>() is Vagon c && c.InUse());
+
+        /// <summary>Sends the villager, their pack and the vehicle to the camp. Runs on the game that runs the villager.</summary>
+        public static bool Depart(Villager v, Camp camp, int tier, Ride ride, List<Villager> escorts)
+        {
+            if (!v.IsRunHere || !StillOk(ride)) return false;
             ZDO z = v.Zdo;
             long backAt = Orders.Now + (long)(Mathf.Max(1f, VillagerConfig.ExpeditionMinutes.Value) * TimeSpan.TicksPerMinute);
-            bool crypt = escorts != null; // 0.86.0
+            bool crypt = escorts != null;
             z.Set(K_Tier, tier);
             z.Set(K_Load, "");
+            z.Set(K_Haul, "");
             z.Set(K_CryptTrip, crypt);
-            z.Set(K_DockAt, hasDock ? leaveAt : Vector3.zero); // 0.88.0: they come back where they left
-            if (hasDock) ZRoutedRpc.instance.InvokeRoutedRPC(ZRoutedRpc.Everybody, BoatRpc, leaveAt, 25f);
-            Speech.Say(v, crypt ? "Down into the crypt for iron. Guards, with me!" : "Off to the camp. Back with ore!");
-            if (VLog.On) VLog.Job(v, "expedition", $"left for the work camp at {camp.Pos:F0}{(crypt ? $" (a crypt run, {escorts.Count} guards along)" : "")}");
-            if (crypt) foreach (Villager g in escorts) g.m_nview.InvokeRPC(EscortRpc, camp.Pos, backAt);
+            z.Set(K_DockAt, ride.Board);
+
+            // The vehicle goes too: noted where it stood, then out to the camp.
+            ZNetView nv = ride.Vehicle;
+            nv.ClaimOwnership();
+            ZDO vz = nv.GetZDO();
+            vz.Set(K_VehHome, nv.transform.position);
+            vz.Set(K_VehRot, nv.transform.rotation.eulerAngles);
+            vz.Set(K_VehAway, true);
+            Vector3 park = camp.Pos + new Vector3(5f, 0.5f, 5f);
+            Rigidbody rb = nv.GetComponent<Rigidbody>();
+            if (rb != null) { rb.velocity = Vector3.zero; rb.angularVelocity = Vector3.zero; rb.isKinematic = true; }
+            nv.transform.position = park;
+            vz.SetPosition(park);
+            ZdoLinks.Set(z, K_VehicleLink, vz.m_uid);
+            vz.SetOwner(0L);
+
+            Speech.Say(v, crypt ? $"Down into the crypt for iron. Guards, to the {ride.Name}!" : $"Off to the camp by {ride.Name}. Back with ore!");
+            if (VLog.On) VLog.Job(v, "expedition", $"left for the work camp at {camp.Pos:F0} by {ride.Name}{(crypt ? $" (a crypt run, {escorts.Count} guards along)" : "")}");
+            if (crypt) foreach (Villager g in escorts) g.m_nview.InvokeRPC(EscortRpc, camp.Pos, backAt, ride.Board);
             SendAway(v, camp.Pos, backAt);
+            return true;
         }
 
         /// <summary>Moves a villager and their pack out to the camp, with nobody running them.</summary>
@@ -289,27 +303,43 @@ namespace Villagers
             z.SetOwner(0L); // nobody runs them out there unless a player goes to the camp
         }
 
-        /// <summary>Back at the dock: puts the load in the pack. True once done (or nothing to do).</summary>
-        public static bool Unload(Villager v)
+        /// <summary>What's still in the vehicle, by item.</summary>
+        public static Dictionary<string, int> LoadLeft(Villager v) => ParseLoad(v.Zdo.GetString(K_Load, "")).ToDictionary(kv => kv.Key, kv => kv.Value);
+
+        public static void SetLoadLeft(Villager v, Dictionary<string, int> load) =>
+            v.Zdo.Set(K_Load, string.Join(",", load.Where(kv => kv.Value > 0).Select(kv => kv.Key + ":" + kv.Value)));
+
+        /// <summary>The vehicle they came back with, if it's loaded here (for walking to it).</summary>
+        public static GameObject VehicleOf(Villager v)
         {
-            if (!v.IsRunHere || State(v) != Back) return true;
-            if (!v.PackReady) return false;
-            string load = v.Zdo.GetString(K_Load, "");
-            var got = new List<string>();
-            foreach (KeyValuePair<string, int> kv in ParseLoad(load))
-            {
-                ItemUtil.AddOrDrop(v.Pack, kv.Key, kv.Value, v.transform.position);
-                got.Add($"{kv.Value} {UiKit.ItemName(kv.Key)}");
-                WorkLog.Add(v, "#expore", kv.Value);
-            }
+            ZDOID id = ZdoLinks.Get(v.Zdo, K_VehicleLink);
+            return id.IsNone() || ZNetScene.instance == null ? null : ZNetScene.instance.FindInstance(id);
+        }
+
+        /// <summary>The trip is over: everything carried in. Says so and notes it in the saga.</summary>
+        public static void FinishTrip(Villager v)
+        {
+            if (!v.IsRunHere || State(v) != Back) return;
+            string haul = v.Zdo.GetString(K_Haul, "");
+            var got = ParseLoad(haul).Select(kv => $"{kv.Value} {UiKit.ItemName(kv.Key)}").ToList();
             v.Zdo.Set(K_State, Home);
             v.Zdo.Set(K_Load, "");
+            v.Zdo.Set(K_Haul, "");
+            ZdoLinks.Clear(v.Zdo, K_VehicleLink);
             WorkLog.Add(v, "#expedition", 1);
+            foreach (KeyValuePair<string, int> kv in ParseLoad(haul)) WorkLog.Add(v, "#expore", kv.Value);
             Leveling.Work(v, 3f);
             string what = got.Count > 0 ? string.Join(", ", got) : "nothing: the camp's deposits were worked out";
-            Speech.Say(v, got.Count > 0 ? $"Back from the camp with {string.Join(", ", got)}!" : "The camp's dry. Nothing left out there.");
+            Speech.Say(v, got.Count > 0 ? $"That's the last of it: {what}." : "The camp's dry. Nothing left out there.");
             Saga.Note(v.Center, $"{v.FullName} came back from the work camp with {what}");
-            return true;
+        }
+
+        /// <summary>Back with a different job than miner: the load goes into their pack (what doesn't fit, at their feet).</summary>
+        public static void Unload(Villager v)
+        {
+            if (!v.IsRunHere || State(v) != Back || v.Job == Villager.JobType.Miner || !v.PackReady) return;
+            foreach (KeyValuePair<string, int> kv in LoadLeft(v)) ItemUtil.AddOrDrop(v.Pack, kv.Key, kv.Value, v.transform.position);
+            FinishTrip(v);
         }
 
         /// <summary>From the villager's AI while away (only when a player's game has the camp loaded): they work the camp.</summary>
@@ -323,8 +353,6 @@ namespace Villagers
         // ---------- the server ----------
 
         private static readonly ZdoScan s_campScan = new ZdoScan(CampPrefab);
-        private static readonly ZdoScan s_dockScan = new ZdoScan(DockPrefab);
-        private static readonly ZdoScan s_pierScan = new ZdoScan(PierPrefab); // 0.87.0
         private static float s_sendAt, s_returnAt;
         private static readonly List<ZDO> s_temp = new List<ZDO>();
         private static readonly HashSet<ZoneSystem.SectorIndex> s_visited = new HashSet<ZoneSystem.SectorIndex>();
@@ -334,8 +362,6 @@ namespace Villagers
             ClientTick();
             if (!Net.IsServer || ZDOMan.instance == null || ZRoutedRpc.instance == null) return;
             s_campScan.Step();
-            s_dockScan.Step();
-            s_pierScan.Step();
             if (!s_campScan.Ready) return;
             if (Time.time >= s_returnAt)
             {
@@ -468,30 +494,32 @@ namespace Villagers
                 if (camp.GetOwner() == Net.MyUid) camp.SetOwner(0L);
             }
 
-            // Home: the dock post nearest their stone, else beside the stone.
-            Vector3 home = v.GetVec3(Villager.K_Home, v.GetPosition());
-            Vector3 to = home + new Vector3(2.5f, 0f, 2.5f);
-            float bd = VillagerConfig.SettlementRadius.Value + 1f;
-            foreach (ZDO d in s_dockScan.Last.Concat(s_pierScan.Last))
-            {
-                if (d == null || !d.IsValid()) continue;
-                float dist = Vector3.Distance(d.GetPosition(), home);
-                bool pier = d.GetPrefab() == PierPrefab.GetStableHashCode();
-                Vector3 point = pier ? d.GetPosition() + d.GetRotation() * DockPost.EndOffset : d.GetPosition();
-                if (pier) dist -= 0.5f; // a dock over a post, at the same distance
-                if (dist < bd) { bd = dist; to = point; }
-            }
-            Vector3 dockAt = v.GetVec3(K_DockAt, Vector3.zero); // 0.88.0: the dock they left from
-            if (dockAt != Vector3.zero) to = dockAt;
-            Vector2 r = UnityEngine.Random.insideUnitCircle * (dockAt != Vector3.zero ? 0.5f : 1.5f);
+            // Back where they left (the dock's edge, or by the cart), else beside their stone.
+            Vector3 dockAt = v.GetVec3(K_DockAt, Vector3.zero);
+            Vector3 to = dockAt != Vector3.zero ? dockAt : v.GetVec3(Villager.K_Home, v.GetPosition()) + new Vector3(2.5f, 0f, 2.5f);
+            Vector2 r = UnityEngine.Random.insideUnitCircle * 0.5f;
             to += new Vector3(r.x, 0.3f, r.y);
+
+            // The vehicle comes back to where it stood.
+            ZDO veh = escort ? null : ZDOMan.instance.GetZDO(ZdoLinks.Get(v, K_VehicleLink));
+            if (veh != null)
+            {
+                veh.SetOwner(Net.MyUid);
+                veh.SetPosition(veh.GetVec3(K_VehHome, to));
+                veh.SetRotation(Quaternion.Euler(veh.GetVec3(K_VehRot, Vector3.zero)));
+                veh.Set(K_VehAway, false);
+                veh.SetOwner(0L);
+                if (!v.IsOwner()) v.SetOwner(Net.MyUid);
+                ZdoLinks.Set(v, K_VehicleLink, veh.m_uid); // now where it stands at home
+            }
 
             v.SetOwner(Net.MyUid);
             v.Set(K_Escort, false);
             v.Set(K_CryptTrip, false);
             v.Set(K_State, escort ? Home : Back);
-            v.Set(K_Load, string.Join(",", load.Where(kv => kv.Value > 0).Select(kv => kv.Key + ":" + kv.Value)));
-            v.Set(K_Arrived, Orders.Now);
+            string loadText = string.Join(",", load.Where(kv => kv.Value > 0).Select(kv => kv.Key + ":" + kv.Value));
+            v.Set(K_Load, loadText);
+            v.Set(K_Haul, loadText);
             v.SetPosition(to);
             ZDO pack = ZDOMan.instance.GetZDO(ZdoLinks.Get(v, K_PackLink));
             if (pack != null)
@@ -601,100 +629,31 @@ namespace Villagers
             }
         }
 
-        // ---------- the boat (only a look: nothing of it is saved or sent) ----------
+        // ---------- vehicles out at a camp ----------
 
-        private static readonly Dictionary<Vector3Int, GameObject> s_boats = new Dictionary<Vector3Int, GameObject>();
-        private static readonly Dictionary<Vector3Int, float> s_boatUntil = new Dictionary<Vector3Int, float>();
         private static float s_clientAt;
 
-        private static Vector3Int Key(Vector3 p) => new Vector3Int(Mathf.RoundToInt(p.x), 0, Mathf.RoundToInt(p.z));
-
+        /// <summary>
+        /// A vehicle parked out at a camp is held still while its area is loaded (a ship on dry land would otherwise slide
+        /// and knock itself about); back home it's let go again.
+        /// </summary>
         private static void ClientTick()
         {
             if (Time.time < s_clientAt) return;
             s_clientAt = Time.time + 1f;
-            // Boats whose time is up sail off.
-            foreach (Vector3Int k in s_boatUntil.Where(kv => Time.time > kv.Value).Select(kv => kv.Key).ToList())
-            {
-                if (s_boats.TryGetValue(k, out GameObject b) && b) UnityEngine.Object.Destroy(b);
-                s_boats.Remove(k);
-                s_boatUntil.Remove(k);
-            }
-            // A miner just back from the camp: the boat they came on waits at the dock for a while.
-            Player p = Player.m_localPlayer;
-            if (p == null) return;
-            long now = Orders.Now;
-            foreach (Villager v in Villager.Instances)
-            {
-                if (!v || !v.IsValid || Vector3.Distance(v.transform.position, p.transform.position) > 120f) continue;
-                long at = v.Zdo.GetLong(K_Arrived, 0L);
-                if (at == 0L) continue;
-                float ago = (now - at) / (float)TimeSpan.TicksPerSecond;
-                if (ago < 0f || ago > 120f) continue;
-                Vector3 dockAt = v.Zdo.GetVec3(K_DockAt, Vector3.zero); // 0.88.0
-                if (dockAt != Vector3.zero && Vector3.Distance(dockAt, v.transform.position) < 30f) { ShowBoat(dockAt, 120f - ago); continue; }
-                DockPost dock = DockPost.All.FirstOrDefault(d => d && Vector3.Distance(d.Point, v.transform.position) < 20f);
-                if (dock != null) ShowBoat(dock.Point, 120f - ago);
-            }
+            foreach (IMonoUpdater u in Ship.Instances)
+                if (u is Ship ship && ship) Hold(ship.GetComponent<ZNetView>());
+            foreach (Vagon cart in Carts())
+                if (cart) Hold(cart.GetComponent<ZNetView>());
         }
 
-        internal static void ShowBoat(Vector3 dock, float seconds)
+        private static void Hold(ZNetView nv)
         {
-            if (seconds <= 0f || ZoneSystem.instance == null) return;
-            Vector3Int k = Key(dock);
-            float until = Time.time + seconds;
-            if (s_boats.TryGetValue(k, out GameObject have) && have)
-            {
-                if (until > s_boatUntil[k]) s_boatUntil[k] = until;
-                return;
-            }
-            if (!WaterBeside(dock, out Vector3 at, out Vector3 dir)) return;
-            GameObject look = BoatLook();
-            if (look == null) return;
-            look.transform.position = at;
-            look.transform.rotation = Quaternion.LookRotation(Vector3.Cross(Vector3.up, dir), Vector3.up);
-            s_boats[k] = look;
-            s_boatUntil[k] = until;
-        }
-
-        /// <summary>Deep enough water 4 to 14 m from the dock, the nearest first.</summary>
-        private static bool WaterBeside(Vector3 dock, out Vector3 at, out Vector3 dir)
-        {
-            float water = ZoneSystem.instance.m_waterLevel;
-            for (float d = 4f; d <= 14f; d += 2f)
-                for (int i = 0; i < 16; i++)
-                {
-                    float a = i * Mathf.PI / 8f;
-                    dir = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a));
-                    Vector3 p = dock + dir * d;
-                    if (ZoneSystem.instance.GetGroundHeight(p, out float h) && h < water - 1f)
-                    {
-                        at = new Vector3(p.x, water - 0.3f, p.z);
-                        return true;
-                    }
-                }
-            at = dock;
-            dir = Vector3.forward;
-            return false;
-        }
-
-        private static GameObject BoatLook()
-        {
-            GameObject src = PrefabManager.Cache.GetPrefab<GameObject>("Karve") ?? PrefabManager.Cache.GetPrefab<GameObject>("Raft");
-            if (src == null) return null;
-            // Made under a sleeping holder so nothing on the copy wakes up (no network object, no physics), then stripped.
-            var holder = new GameObject("vlg boat holder");
-            holder.SetActive(false);
-            GameObject go = UnityEngine.Object.Instantiate(src, holder.transform, false);
-            foreach (Joint j in go.GetComponentsInChildren<Joint>(true)) UnityEngine.Object.DestroyImmediate(j);
-            foreach (MonoBehaviour m in go.GetComponentsInChildren<MonoBehaviour>(true)) UnityEngine.Object.DestroyImmediate(m);
-            foreach (Rigidbody rb in go.GetComponentsInChildren<Rigidbody>(true)) UnityEngine.Object.DestroyImmediate(rb);
-            foreach (Collider c in go.GetComponentsInChildren<Collider>(true)) UnityEngine.Object.DestroyImmediate(c);
-            go.name = "vlg expedition boat";
-            go.transform.SetParent(null, false);
-            UnityEngine.Object.Destroy(holder);
-            go.SetActive(true);
-            return go;
+            if (nv == null || !nv.IsValid()) return;
+            Rigidbody rb = nv.GetComponent<Rigidbody>();
+            if (rb == null) return;
+            bool away = nv.GetZDO().GetBool(K_VehAway, false);
+            if (rb.isKinematic != away) rb.isKinematic = away;
         }
 
         // ---------- villager_debug ----------
@@ -714,12 +673,16 @@ namespace Villagers
         }
     }
 
-    /// <summary>0.85.0: the work camp: notes the ore deposits around it whenever its area is loaded.</summary>
+    /// <summary>
+    /// The work camp: notes the ore deposits around it when its area is loaded: twice (once the nearest have loaded, and
+    /// again once the rest of the area has), then not again until the next time the area loads.
+    /// </summary>
     public class WorkCamp : MonoBehaviour, Hoverable, Interactable
     {
         private ZNetView m_nview;
         private Piece m_piece;
         private float m_scanAt;
+        private int m_scans;
 
         private bool IsValid => m_nview != null && m_nview.IsValid();
 
@@ -732,8 +695,9 @@ namespace Villagers
 
         private void Update()
         {
-            if (!IsValid || !m_nview.IsOwner() || Time.time < m_scanAt) return;
-            m_scanAt = Time.time + 15f;
+            if (m_scans >= 2 || !IsValid || !m_nview.IsOwner() || Time.time < m_scanAt) return;
+            m_scans++;
+            m_scanAt = Time.time + 20f;
             try { Scan(); }
             catch (Exception e) { VLog.Once("camp-scan", "Villagers: the work camp couldn't look at its deposits: " + e.Message); }
         }
@@ -833,63 +797,5 @@ namespace Villagers
         }
 
         public bool UseItem(Humanoid user, ItemDrop.ItemData item) => false;
-    }
-
-    /// <summary>0.85.0: where miners leave for the work camp and come back by boat.</summary>
-    public class DockPost : MonoBehaviour, Hoverable
-    {
-        public static readonly List<DockPost> All = new List<DockPost>();
-        private ZNetView m_nview;
-        public bool m_pier; // 0.87.0: the wooden dock (else the old dock post)
-
-        /// <summary>0.87.0: from the dock's origin (its first floor), the end where people stand: the boat moors and fishers cast there.</summary>
-        public static readonly Vector3 EndOffset = new Vector3(0f, 0.15f, 6.3f);
-
-        /// <summary>Where miners leave and come ashore.</summary>
-        public Vector3 Point => m_pier ? transform.TransformPoint(EndOffset) : transform.position;
-
-        private readonly FishSpots.Spot[] m_spots = new FishSpots.Spot[2];
-
-        /// <summary>0.87.0: one of the two places at the end of the dock to fish from; null on a dock post or over dry ground.</summary>
-        internal FishSpots.Spot FishSpot(int i)
-        {
-            if (!m_pier || ZoneSystem.instance == null) return null;
-            i = Mathf.Clamp(i, 0, 1);
-            if (m_spots[i] != null && m_spots[i].Key) { m_spots[i].Key.transform.position = m_spots[i].Stand; return m_spots[i]; }
-            float side = i == 0 ? -0.55f : 0.55f;
-            Vector3 stand = transform.TransformPoint(new Vector3(side, 0.15f, 6.6f));
-            Vector3 w = transform.TransformPoint(new Vector3(side, 0f, 10f));
-            float water = ZoneSystem.instance.m_waterLevel;
-            if (!ZoneSystem.instance.GetGroundHeight(w, out float h) || h > water - 0.8f) return null;
-            w.y = water;
-            string biome = WorldGenerator.instance != null ? TraderConfig.NormBiome(WorldGenerator.instance.GetBiome(w).ToString()) : "meadows";
-            var go = new GameObject("vlg_dockspot");
-            go.transform.position = stand;
-            m_spots[i] = new FishSpots.Spot { Stand = stand, Water = w, Biome = biome, Key = go };
-            return m_spots[i];
-        }
-
-        private void Awake()
-        {
-            m_nview = GetComponent<ZNetView>();
-            if (m_nview != null && m_nview.GetZDO() != null) All.Add(this);
-        }
-
-        private void OnDestroy()
-        {
-            All.Remove(this);
-            foreach (FishSpots.Spot s in m_spots) if (s != null && s.Key) Destroy(s.Key);
-        }
-
-        public string GetHoverName() => m_pier ? "Dock" : "Dock post";
-        public float GetHoverOffset() => 0f;
-
-        public string GetHoverText()
-        {
-            string t = m_pier ? "Dock\nMiners leave for the work camp from its end and come back by boat; fishers fish off it"
-                : "Dock post\nMiners leave for the work camp from here and come back by boat";
-            if (SettlementBanner.FindCovering(transform.position) == null) t += "\n<color=orange>Outside any settlement, so nobody uses it</color>";
-            return t;
-        }
     }
 }

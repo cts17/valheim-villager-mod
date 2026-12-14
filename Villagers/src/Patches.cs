@@ -65,7 +65,6 @@ namespace Villagers
         {
             VillagerPack pack = __instance.GetComponent<VillagerPack>();
             if (pack != null) pack.OnUseChanged(inUse);
-            else ChestUtil.OnUseChanged(__instance, inUse); // 0.17.1: other PCs can see the chest is open
         }
     }
 

@@ -29,6 +29,7 @@ namespace Villagers
         public int Version { get; private set; }
         private float m_next;
         private int m_sig = int.MinValue;
+        private int m_buildSeen = -1; // BuildWatch.Version at the last look
         private static readonly Collider[] s_hits = new Collider[32];
         private static int s_mask = -1;
 
@@ -45,11 +46,12 @@ namespace Villagers
         public bool Contains(Vector3 p) => Closed && m_cells.Contains(Key(Grid(p.x), Grid(p.z)));
         public bool Has(int x, int z) => m_cells.Contains(Key(x, z));
 
-        /// <summary>Every frame from the gate: checks again when the pieces around it change (every 5 s).</summary>
+        /// <summary>Every frame from the gate: checks again only once something was built or removed (at most every 5 s).</summary>
         public void Tick()
         {
-            if (Working || Time.time < m_next) return;
+            if (Working || Time.time < m_next || BuildWatch.Version == m_buildSeen) return;
             m_next = Time.time + 5f;
+            m_buildSeen = BuildWatch.Version;
             int sig = Signature();
             if (sig == m_sig) return;
             m_sig = sig;

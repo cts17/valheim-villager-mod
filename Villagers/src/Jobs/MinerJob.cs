@@ -31,8 +31,8 @@ namespace Villagers
                 m_mineCheck = Time.time + 10f;
                 m_mines = AreaMarker.For(AreaMarker.Kind.Mining, V.Center, V.Radius);
             }
-            if (Expedition.State(V) == Expedition.Back) { if (!Expedition.Unload(V)) { V.SetStatus("back from the camp, unpacking"); return; } }
-            if (ExpeditionTick(dt)) return; // 0.85.0
+            if (Expedition.State(V) == Expedition.Back && CarryIn(dt)) return;
+            if (ExpeditionTick(dt)) return;
             if (HandleStore(dt, IsMined, false)) return;
             if (HandlePickup(dt, n => VillagerConfig.MineSet.Contains(n))) return;
 
@@ -59,7 +59,8 @@ namespace Villagers
             {
                 if (Waiting) return;
                 if (HandleStore(dt, IsMined, true)) return;
-                Idle(NothingLeft(m_mines.Count > 0 ? "nothing left to mine inside the mining markers" : "nothing left to mine"), dt); // 0.43.0
+                string none = m_mines.Count > 0 ? "nothing left to mine inside the mining markers" : "nothing left to mine";
+                Idle(NothingLeft(m_noRide.Length > 0 ? none + "; " + m_noRide : none), dt);
                 return;
             }
 
@@ -88,7 +89,15 @@ namespace Villagers
         private static float PickScore(ItemDrop.ItemData it) =>
             it.m_shared.m_damages.m_pickaxe > 0f ? it.m_shared.m_damages.m_pickaxe + 100f * it.m_shared.m_toolTier : 0f;
 
-        /// <summary>With an open work camp of their owner's: stores what they carry, takes a pickaxe, walks to the dock and goes.</summary>
+        /// <summary>The way to the camp for this trip, kept while walking to it.</summary>
+        private Expedition.Ride m_ride;
+        /// <summary>Why a camp is waiting but they can't go (no vehicle), for the idle status.</summary>
+        private string m_noRide = "";
+
+        /// <summary>
+        /// With an open work camp of their owner's and a way there (a karve or longship at the Dock, or a cart): stores what
+        /// they carry, takes a pickaxe, walks to the vehicle and goes.
+        /// </summary>
         private bool ExpeditionTick(float dt)
         {
             if (!Expedition.On) return false;
@@ -96,33 +105,71 @@ namespace Villagers
             {
                 m_campCheck = Time.time + 10f;
                 m_camp = null;
+                m_noRide = "";
                 if (Expedition.AnyCampFor(V))
                 {
                     m_campTier = BestToolTier(it => it.m_shared.m_damages.m_pickaxe > 0f);
                     m_camp = Expedition.CampFor(V, Mathf.Max(0, m_campTier), GuardsReady());
                 }
+                if (m_camp != null && !Expedition.StillOk(m_ride)) m_ride = Expedition.FindRide(V);
+                if (m_camp != null && m_ride == null)
+                {
+                    m_noRide = "a work camp is waiting, but there's no karve or longship at a Dock and no cart to get there";
+                    m_camp = null;
+                }
             }
             if (m_camp == null) return false;
+            if (!Expedition.StillOk(m_ride)) { m_ride = null; m_campCheck = 0f; return false; }
             if (HandleStore(dt, IsMined, true)) return true;
             ToolState pick = EnsureTool(dt, PickScore, "a pickaxe");
             if (pick == ToolState.Fetching) return true;
             if (pick == ToolState.None) { m_camp = null; m_campCheck = Time.time + 60f; return false; }
             int tier = BestToolTier(it => it.m_shared.m_damages.m_pickaxe > 0f);
             if (tier != m_campTier) { m_campTier = tier; m_camp = Expedition.CampFor(V, Mathf.Max(0, tier), GuardsReady()); if (m_camp == null) return false; }
-            Vector3 dock = Expedition.DockPoint(V, out UnityEngine.Object key, out bool hasDock);
-            V.SetStatus("off to the work camp");
-            Go g = GoTo(key, dock, 2f, dt);
-            if (g == Go.GaveUp) { m_campCheck = Time.time + 30f; m_camp = null; return false; }
+            V.SetStatus($"off to the work camp by {m_ride.Name}");
+            Go g = GoTo(m_ride.Key, m_ride.Board, 2.5f, dt);
+            if (g == Go.GaveUp) { m_campCheck = Time.time + 30f; m_camp = null; m_ride = null; return false; }
             if (g != Go.Arrived) return true;
             List<Villager> escorts = null;
-            if (m_camp.Crypt) // 0.86.0: a crypt run takes its guards; without enough, the deposits there if any
+            if (m_camp.Crypt) // a crypt run takes its guards; without enough, the deposits there if any
             {
                 List<Villager> guards = Expedition.Escorts(V);
                 if (guards.Count >= Expedition.GuardsNeeded) escorts = guards.Take(Expedition.GuardsNeeded).ToList();
                 else if (m_camp.OreFor(Mathf.Max(0, tier)) <= 0) { m_camp = null; m_campCheck = Time.time + 30f; return false; }
             }
-            Expedition.Depart(V, m_camp, Mathf.Max(0, tier), dock, hasDock, escorts);
+            if (!Expedition.Depart(V, m_camp, Mathf.Max(0, tier), m_ride, escorts)) m_campCheck = 0f;
             m_camp = null;
+            m_ride = null;
+            return true;
+        }
+
+        /// <summary>
+        /// Back from the camp: the ore is in the vehicle. Walks to it, takes what fits in the pack, stores it, and again
+        /// until it's all in; then the trip is done. True while busy with it.
+        /// </summary>
+        private bool CarryIn(float dt)
+        {
+            Dictionary<string, int> left = Expedition.LoadLeft(V);
+            if (left.Values.Sum() <= 0) { Expedition.FinishTrip(V); return false; }
+            GameObject veh = Expedition.VehicleOf(V);
+            Vector3 at = veh ? veh.transform.position : V.Zdo.GetVec3(Expedition.K_DockAt, V.transform.position);
+            bool room = left.Keys.Any(k => ObjectDB.instance.GetItemPrefab(k) is GameObject go && V.Pack.CanAddItem(go, 1));
+            if (!room)
+            {
+                if (HandleStore(dt, IsMined, true)) { V.SetStatus($"carrying in the ore ({left.Values.Sum()} still in the {(veh ? "vehicle" : "load")})"); return true; }
+                Idle($"the chests are full; {left.Values.Sum()} ore still waiting to be carried in", dt);
+                return true;
+            }
+            UnityEngine.Object key = veh ? (UnityEngine.Object)veh : V;
+            Go g = GoTo(key, at, 3.5f, dt);
+            if (g == Go.Moving) { V.SetStatus("going to unload the ore"); return true; }
+            // Arrived (or can't get closer): take what fits.
+            foreach (string k in left.Keys.ToList())
+            {
+                int n = ItemUtil.AddCount(V.Pack, k, left[k]);
+                left[k] -= n;
+            }
+            Expedition.SetLoadLeft(V, left);
             return true;
         }
 

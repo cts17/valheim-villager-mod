@@ -131,22 +131,13 @@ namespace Villagers
         /// <summary>0.87.0: a place at the end of a dock in this settlement (each fisher keeps to one side), or null.</summary>
         private FishSpots.Spot DockSpot()
         {
-            // 0.88.0: Dock signs: each fisher keeps to one edge spot, by their id, while it's free.
+            // Each fisher keeps to one of the dock's edges, by their id, while it's free.
             foreach (RoleSign sign in DockSigns.In(V.Center, V.Radius).OrderBy(s => Vector3.Distance(s.transform.position, V.transform.position)))
             {
                 List<FishSpots.Spot> spots = DockSigns.Spots(sign).Where(s => Time.time >= s.BadUntil).ToList();
                 if (spots.Count == 0) continue;
                 int pick = (int)((V.Zdo.m_uid.ID & 0x7fffffff) % spots.Count);
                 return spots[pick];
-            }
-            int side = (int)(V.Zdo.m_uid.ID % 2);
-            foreach (DockPost d in DockPost.All.Where(x => x && x.m_pier && Vector3.Distance(x.transform.position, V.Center) <= V.Radius + 10f)
-                         .OrderBy(x => Vector3.Distance(x.transform.position, V.transform.position)))
-            {
-                FishSpots.Spot s = d.FishSpot(side);
-                if (s != null && Time.time >= s.BadUntil) return s;
-                s = d.FishSpot(1 - side);
-                if (s != null && Time.time >= s.BadUntil) return s;
             }
             return null;
         }

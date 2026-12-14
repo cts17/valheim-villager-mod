@@ -24,7 +24,7 @@ namespace Villagers
     /// 0.76.0: where the loaded building pieces stand, in 8 m squares, so "is there a building near here?" looks at a
     /// few squares instead of every piece in the loaded world (the game's GetAllPiecesInRadius walks them all, which a
     /// woodcutter did for every tree it considered: slower and slower as a village grew).
-    /// Built again when pieces have come or gone (BuildWatch.Version, at most once a second) and every 30 s (carts move).
+    /// Built again when pieces have come or gone (BuildWatch.Version, at most once a second).
     /// </summary>
     internal static class PieceGrid
     {
@@ -41,7 +41,7 @@ namespace Villagers
         {
             float now = UnityEngine.Time.time;
             bool changed = s_version != BuildWatch.Version;
-            if (!(changed && now - s_builtAt >= 1f) && now - s_builtAt < 30f) return;
+            if (!changed || now - s_builtAt < 1f) return;
             s_version = BuildWatch.Version;
             s_builtAt = now;
             Builds++;

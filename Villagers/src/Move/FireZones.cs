@@ -24,7 +24,9 @@ namespace Villagers
         private class Cell
         {
             public float Time;
-            public List<Fire> Fires = new List<Fire>();
+            public int Build = -1;                                   // BuildWatch.Version when the fireplaces were listed
+            public List<Fireplace> Places = new List<Fireplace>();   // the fireplaces in the cell (listed again only after building)
+            public List<Fire> Fires = new List<Fire>();              // the ones burning (checked every 5 s)
         }
 
         private static readonly Dictionary<Vector2Int, Cell> s_cells = new Dictionary<Vector2Int, Cell>();
@@ -52,15 +54,21 @@ namespace Villagers
             c.Time = Time.time;
             c.Fires.Clear();
 
-            Vector3 center = new Vector3((key.x + 0.5f) * CellSize, pos.y, (key.y + 0.5f) * CellSize);
-            s_pieces.Clear();
-            Piece.GetAllPiecesInRadius(center, CellSize, s_pieces);
-            foreach (Piece p in s_pieces)
+            if (c.Build != BuildWatch.Version)
             {
-                if (!p) continue;
-                Fireplace fp = p.GetComponent<Fireplace>();
-                if (fp != null && Hurts(fp)) c.Fires.Add(new Fire { Pos = p.transform.position, Radius = RadiusOf(p) });
+                c.Build = BuildWatch.Version;
+                c.Places.Clear();
+                Vector3 center = new Vector3((key.x + 0.5f) * CellSize, pos.y, (key.y + 0.5f) * CellSize);
+                s_pieces.Clear();
+                Piece.GetAllPiecesInRadius(center, CellSize, s_pieces);
+                foreach (Piece p in s_pieces)
+                {
+                    Fireplace fp = p ? p.GetComponent<Fireplace>() : null;
+                    if (fp != null) c.Places.Add(fp);
+                }
             }
+            foreach (Fireplace fp in c.Places)
+                if (fp && Hurts(fp)) c.Fires.Add(new Fire { Pos = fp.transform.position, Radius = RadiusOf(fp.GetComponent<Piece>()) });
             return c.Fires;
         }
 

@@ -59,7 +59,6 @@ namespace Villagers
         public static readonly TraderValue<float> MarketRecoveryDays = new TraderValue<float>(c => c.SellLimitDays); // 0.18.0: villagers.traders.yaml; 0.61.2: sellLimitDays
         public static readonly TraderValue<int> MarketSellLimit = new TraderValue<int>(c => c.SellLimit); // 0.61.2
         public static ConfigEntry<int> FarmerSeedFetch;
-        public static ConfigEntry<float> FieldRadius;
         public static ConfigEntry<float> FieldGateMaxSize; // 0.61.0
         public static ConfigEntry<int> FarmerGrid; // 0.62.1
         public static ConfigEntry<Perf.Mode> PerformanceMode; // 0.63.0
@@ -386,12 +385,10 @@ namespace Villagers
                 "0.58.0: with nobody to pay, a steward brings coins from other chests into a Market chest (the treasury). The steward only pays wages when DailyWage is above 0.");
             AvoidLava = Admin(cfg, "4 - Settlement", "AvoidLava", true, "0.53.0: villagers keep their routes and goals off Ashlands lava, and walk off it if they end up on it.");
 
-            FieldRadius = Admin(cfg, "6 - Jobs v2", "FieldRadius", 6f, "Size of the area a field marker gives your farmer to plant.");
             PenRadius = Admin(cfg, "6 - Jobs v2", "PenRadius", 8f, "0.62.0: size of the area a pen marker gives your herder.");
             FieldGateMaxSize = Admin(cfg, "6 - Jobs v2", "FieldGateMaxSize", 40f,
                 "0.61.0: how far (metres) a field gate's fenced field may reach from the gate. Ground that runs on further isn't fenced in, so it's no field (6 to 100).");
-            ForestRadius = Admin(cfg, "6 - Jobs v2", "ForestRadius", 25f, "Size of the area a forest marker gives your woodcutter to cut and replant (0.84.0: 25 m, was 10). The Zones tab can set one marker up to 80 m.");
-            if (Mathf.Approximately(ForestRadius.Value, 10f)) ForestRadius.Value = 25f; // 0.84.0: the old default moves up
+            ForestRadius = Admin(cfg, "6 - Jobs v2", "ForestRadius", 25f, "Size of the area a forest marker gives your woodcutter to cut and replant The Zones tab can set one marker up to 80 m.");
             FishMarkerRadius = Admin(cfg, "6 - Jobs v2", "FishMarkerRadius", 15f,
                 "0.25.0: how far from a fishing marker a fisher looks for a place on the shore to fish from. Markers count within FishRange of the stone.");
             HuntMarkerRadius = Admin(cfg, "6 - Jobs v2", "HuntMarkerRadius", 40f,
@@ -896,7 +893,6 @@ namespace Villagers
             ShiftKey = cfg.Bind("5 - Keys", "ShiftKey", new KeyboardShortcut(KeyCode.P, KeyCode.LeftShift), "Look at your guard and press this to change their shift (all day, day, night).");
             Job3Key = cfg.Bind("5 - Keys", "ThirdJobKey", new KeyboardShortcut(KeyCode.I, KeyCode.LeftShift), "Look at your villager and press this to change their third job (or clear it).");
 
-            ShiftKeys(); // 0.80.0
 
             SettingChanged();
             cfg.SettingChanged += (_, __) => SettingChanged();
@@ -1025,27 +1021,6 @@ namespace Villagers
         public static Dictionary<string, string> ParseAges() => TraderConfig.Current.Ages;
 
         /// <summary>Item:amount list (comma, semicolon or new line between entries). Item names match prefab names, any case.</summary>
-        /// <summary>
-        /// 0.80.0: every key is Shift plus a letter (plain letters clashed with other mods). A key still on its old
-        /// plain default, or on an old Shift default that moved, is set to the new one; a key you chose yourself is kept.
-        /// </summary>
-        private static void ShiftKeys()
-        {
-            void Move(ConfigEntry<KeyboardShortcut> e, KeyCode was, bool wasShift)
-            {
-                if (e == null) return;
-                KeyboardShortcut k = e.Value;
-                var mods = new List<KeyCode>(k.Modifiers);
-                bool same = k.MainKey == was && (wasShift ? mods.Count == 1 && mods[0] == KeyCode.LeftShift : mods.Count == 0);
-                if (same) e.Value = (KeyboardShortcut)e.DefaultValue;
-            }
-            Move(RosterKey, KeyCode.O, false); Move(PointKey, KeyCode.V, false); Move(WheelKey, KeyCode.T, false);
-            Move(PanelKey, KeyCode.Y, false); Move(JobKey, KeyCode.J, false); Move(VillagerPanelKey, KeyCode.N, false);
-            Move(RecallKey, KeyCode.G, false); Move(Job2Key, KeyCode.H, false); Move(MoveKey, KeyCode.K, false);
-            Move(RoleKey, KeyCode.U, false); Move(PatrolKey, KeyCode.L, false);
-            Move(ShiftKey, KeyCode.L, true); Move(Job3Key, KeyCode.H, true);
-        }
-
         public static Dictionary<string, int> ParseTargets(string s)
         {
             var d = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);

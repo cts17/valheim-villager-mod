@@ -6,7 +6,7 @@ namespace Villagers
 {
     /// <summary>
     /// Harvests ripe crops inside the settlement and replants each spot with the right seed.
-    /// Inside field markers it also cultivates the ground and plants new crops on its own,
+    /// Inside fenced fields (field gates) it also cultivates the ground and plants new crops on its own,
     /// using seeds from its pack or the settlement chests. Stores the harvest.
     /// </summary>
     internal class FarmerJob : VillagerJob
@@ -46,7 +46,7 @@ namespace Villagers
 
             if (Waiting) return;
             Idle(AreaMarker.In(AreaMarker.Kind.Field, V.Center, V.Radius).Count > 0
-                ? "crops are growing" : "crops are growing (build a field marker for more)", dt);
+                ? "crops are growing" : "crops are growing (build a field gate in a fence for more)", dt);
         }
 
         // ---------- harvesting ----------

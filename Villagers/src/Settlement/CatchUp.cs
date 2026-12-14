@@ -91,7 +91,7 @@ namespace Villagers
             int stokers = 0;
             foreach (Villager v in workers)
             {
-                if (v.Job == Villager.JobType.Stoker || v.Job == Villager.JobType.Blacksmith) stokers++;
+                if (v.Job == Villager.JobType.Blacksmith) stokers++;
                 if (!outputs.TryGetValue(v.Job, out Output o)) continue;
                 string item = o.Item;
                 string input = o.Input;

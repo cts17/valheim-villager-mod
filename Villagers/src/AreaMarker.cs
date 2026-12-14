@@ -8,17 +8,16 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// A marker post you build inside a settlement to give a job an area:
-    /// a field marker for the farmer to plant crops, a forest marker for the woodcutter to cut and replant trees.
-    /// Use a seed on it to choose what grows there; press E to let the worker choose by what's in the chests.
-    /// 0.61.0: the field gate is a field marker too (m_fenced): the game's wooden gate, whose field is the ground fenced in
-    /// on one side of it (FenceField) instead of a circle. It opens like any gate; Shift+E lets the farmer choose the crop.
+    /// A marker post you build inside a settlement to give a job an area: a forest marker for the woodcutter to cut and
+    /// replant trees, and markers for fishing, hunting, mining and pens. Use a seed on a forest marker to choose what grows
+    /// there; press E to let the worker choose by what's in the chests.
+    /// Fields are made with the field gate (m_fenced): the game's fence gate, whose field is the ground fenced in on one
+    /// side of it (FenceField) instead of a circle. It opens like any gate; Shift+E lets the farmer choose the crop.
     /// </summary>
     public class AreaMarker : MonoBehaviour, Hoverable, Interactable
     {
         public enum Kind { Field = 0, Forest = 1, Fishing = 2, Hunting = 3, Mining = 4, Pen = 5 } // 0.25.0: fishing, hunting, mining; 0.62.0: pen
 
-        public const string FieldPrefab = "VLG_FieldMarker";
         public const string ForestPrefab = "VLG_ForestMarker";
         public const string FishingPrefab = "VLG_FishingMarker";
         public const string HuntingPrefab = "VLG_HuntingMarker";
@@ -48,7 +47,6 @@ namespace Villagers
                 if (IsValid) { float own = m_nview.GetZDO().GetFloat(K_Radius, 0f); if (own > 0f) return own; } // 0.57.0
                 switch (m_kind)
                 {
-                    case Kind.Field: return VillagerConfig.FieldRadius.Value;
                     case Kind.Forest: return VillagerConfig.ForestRadius.Value;
                     case Kind.Fishing: return VillagerConfig.FishMarkerRadius.Value;
                     case Kind.Hunting: return VillagerConfig.HuntMarkerRadius.Value;
@@ -129,9 +127,6 @@ namespace Villagers
 
         public static void RegisterPieces()
         {
-            // 0.84.0: no longer built (the field gate makes fields); kept so field markers already standing still work and can be taken down.
-            Register(FieldPrefab, Kind.Field, "Field marker",
-                "Marks a field inside your settlement. A farmer working there cultivates the ground and plants it, then harvests and replants.", false);
             Register(ForestPrefab, Kind.Forest, "Forest marker",
                 "Marks a forest inside your settlement. A woodcutter working there only cuts trees inside it, and plants saplings where there's room.");
             // 0.25.0
@@ -174,7 +169,7 @@ namespace Villagers
             Plugin.Log.LogInfo($"Villagers: {name.ToLower()} registered from {from} ({2f * marker.m_gateHalf:0.0} m wide)");
         }
 
-        private static void Register(string prefabName, Kind kind, string name, string description, bool buildable = true)
+        private static void Register(string prefabName, Kind kind, string name, string description)
         {
             GameObject go = PrefabManager.Instance.CreateClonedPrefab(prefabName, "wood_pole2")
                          ?? PrefabManager.Instance.CreateClonedPrefab(prefabName, "wood_pole");
@@ -195,13 +190,6 @@ namespace Villagers
                 marker.m_ring = ring.GetComponent<CircleProjector>();
             }
 
-            if (!buildable)
-            {
-                Piece piece = go.GetComponent<Piece>();
-                if (piece != null) { piece.m_name = name; piece.m_description = description; }
-                PrefabManager.Instance.AddPrefab(new CustomPrefab(go, false));
-                return;
-            }
             var config = new PieceConfig
             {
                 Name = name,
@@ -269,7 +257,7 @@ namespace Villagers
         {
             switch (m_kind)
             {
-                case Kind.Field: return m_fenced ? "Field gate" : "Field marker";
+                case Kind.Field: return "Field gate";
                 case Kind.Forest: return "Forest marker";
                 case Kind.Fishing: return "Fishing marker";
                 case Kind.Hunting: return "Hunting marker";

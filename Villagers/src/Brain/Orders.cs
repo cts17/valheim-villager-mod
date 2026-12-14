@@ -15,7 +15,6 @@ namespace Villagers
         public static readonly int K_AttackUser = "vlg_attack_u".GetStableHashCode();  // the creature you pointed at (its ZDOID in two parts)
         public static readonly int K_AttackId = "vlg_attack_i".GetStableHashCode();
         public static readonly int K_AttackAt = "vlg_attack_at".GetStableHashCode();   // ticks; the order holds 30 s or until it dies
-        public const string K_HoldBack = "vlg_holdback";    // 1 = block and don't chase
         public const string K_Form = "vlg_form";            // 0 auto, 1 wedge, 2 column, 3 ring, 4 spread out
 
         public static readonly int K_BreakAt = "vlg_break_at".GetStableHashCode();     // 0.38.0: ticks; "break off" from the wheel or G
@@ -55,7 +54,7 @@ namespace Villagers
 
         /// <summary>The standing orders the wheel and the panel may set (0.18.0: a trader's biome; 0.30.0: the stance).</summary>
         internal static bool Settable(string key) =>
-            key == K_HoldBack || key == K_Form || key == TraderBiomes.K_Biome || key == Stances.K_Stance;
+            key == K_Form || key == TraderBiomes.K_Biome || key == Stances.K_Stance;
 
         public const float GatherSeconds = 20f;
 

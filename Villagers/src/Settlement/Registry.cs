@@ -33,7 +33,6 @@ namespace Villagers
         public int Refreshes;
 
         private bool m_dirty = true;
-        private float m_refreshAt;
         private float m_minNext;
         private float m_lastUsed;
         private int m_pieceSig;
@@ -85,11 +84,10 @@ namespace Villagers
 
         private void RefreshIfNeeded()
         {
-            if (!m_dirty && Time.time < m_refreshAt) return;
+            if (!m_dirty) return; // only once something was built, removed or loaded in around here
             if (Time.time < m_minNext) return; // pieces loading in can mark it often: list at most every 2 s
             m_minNext = Time.time + 2f;
             m_dirty = false;
-            m_refreshAt = Time.time + 30f;
             Refreshes++;
 
             Pieces.Clear();
@@ -301,8 +299,8 @@ namespace Villagers
     }
 
     /// <summary>
-    /// Marks settlements stale when a building piece appears or goes. Patched by hand, so a game update that
-    /// renames these methods only costs the quick refresh (settlements still refresh every 30 s), not the whole mod.
+    /// Marks settlements stale when a building piece appears or goes, or a ward is switched on or off. Patched by hand, so
+    /// a game update that renames these methods only costs the refresh, not the whole mod.
     /// </summary>
     internal static class PieceWatch
     {
@@ -310,6 +308,17 @@ namespace Villagers
         {
             TryPatch(h, "Awake");
             TryPatch(h, "OnDestroy");
+            try // a ward switched on or off changes which pieces villagers may use
+            {
+                var m = AccessTools.Method(typeof(PrivateArea), "Interact");
+                if (m != null) h.Patch(m, postfix: new HarmonyMethod(typeof(PieceWatch), nameof(WardChanged)));
+            }
+            catch (Exception e) { Plugin.Log.LogWarning($"Couldn't watch wards: {e.Message}"); }
+        }
+
+        private static void WardChanged(PrivateArea __instance)
+        {
+            if (__instance != null) Settlement.PieceChanged(__instance.transform.position);
         }
 
         private static void TryPatch(Harmony h, string method)
@@ -317,7 +326,7 @@ namespace Villagers
             try
             {
                 var m = AccessTools.Method(typeof(Piece), method);
-                if (m == null) { Plugin.Log.LogWarning($"Piece.{method} not found; settlements refresh every 30 s instead"); return; }
+                if (m == null) { Plugin.Log.LogWarning($"Piece.{method} not found; settlements won't notice new building"); return; }
                 h.Patch(m, postfix: new HarmonyMethod(typeof(PieceWatch), nameof(Changed)));
             }
             catch (Exception e) { Plugin.Log.LogWarning($"Couldn't watch Piece.{method}: {e.Message}"); }

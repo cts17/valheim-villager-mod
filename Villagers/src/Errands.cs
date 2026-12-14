@@ -75,9 +75,8 @@ namespace Villagers
         }
 
         /// <summary>
-        /// This wanderer's errand. Wanderers from before 0.24.0, and wanderers whose errand can no longer be used (a "bring"
-        /// errand for something that isn't a trophy, from before 0.60.3), get one from their biome's list by their id, so it
-        /// doesn't change from one look to the next.
+        /// This wanderer's errand. A wanderer without one, or whose errand can no longer be used (the hiring file changed),
+        /// gets one from their biome's list by their id, so it doesn't change from one look to the next.
         /// </summary>
         public static Errand Of(Villager v)
         {

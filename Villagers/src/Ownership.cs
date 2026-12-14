@@ -22,7 +22,6 @@ namespace Villagers
         public const string WillingRpc = "VLG_Willing";
         public const string WhyAskRpc = "VLG_WhyAsk";   // 0.17.1: a PC asks the server why it runs a villager
         public const string WhyIsRpc = "VLG_WhyIs";     // 0.17.1: the server's answer
-        internal static readonly int K_Why = "vlg_why".GetStableHashCode();        // up to 0.17.0 the reason was written here; now only cleared
 
         private const string K_Pack = "vlg_pack";
         private static readonly int K_PackOpen = "vlg_open".GetStableHashCode();
@@ -263,8 +262,6 @@ namespace Villagers
         private static void SetWhy(ZDO z, string why)
         {
             s_why[z.m_uid] = why;
-            // Clear the reason older versions wrote, once, when the server owns the ZDO and may write it.
-            if (z.IsOwner() && z.GetString(K_Why, "") != "") z.Set(K_Why, "");
         }
 
         // ---------- 0.17.1: the reason, for villager_debug ----------

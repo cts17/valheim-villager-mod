@@ -86,13 +86,11 @@ namespace Villagers
 
         internal static readonly int K_Record = "vlg_rec".GetStableHashCode();
         internal static readonly int K_Due = "vlg_due".GetStableHashCode();
-        private const string LegacyKey = "Villagers.Fallen";
 
         private static ZdoScan s_spirits;
         private static ZdoScan s_banners;
         private static readonly HashSet<ZDOID> s_done = new HashSet<ZDOID>();
         private static float s_timer;
-        private static float s_legacyTimer;
 
         /// <summary>0.21.0: every fallen villager waiting to come back, for the villager list (server; null until the first pass).</summary>
         internal static List<ZDO> Spirits => s_spirits != null && s_spirits.Ready ? s_spirits.Last : null;
@@ -104,7 +102,6 @@ namespace Villagers
             s_banners = null;
             s_done.Clear();
             s_timer = 0f;
-            s_legacyTimer = 0f;
         }
 
 
@@ -213,24 +210,6 @@ namespace Villagers
             GameObject inst = ZNetScene.instance.FindInstance(z.m_uid);
             if (inst) ZNetScene.instance.Destroy(inst);
             else ZDOMan.instance.DestroyZDO(z);
-        }
-
-        /// <summary>
-        /// Version 2 kept fallen villagers on your character. Hands any of those to the server once.
-        /// Runs on your PC.
-        /// </summary>
-        public static void MigrateLegacy(Player p)
-        {
-            s_legacyTimer += Time.deltaTime;
-            if (s_legacyTimer < 10f) return;
-            s_legacyTimer = 0f;
-            if (!p.m_customData.TryGetValue(LegacyKey, out string data) || string.IsNullOrEmpty(data)) return;
-            if (ZRoutedRpc.instance == null) return;
-
-            foreach (DeathRecord rec in data.Split('\n').Select(DeathRecord.Parse).Where(r => r != null))
-                ReportDeath(rec, p.transform.position);
-            p.m_customData.Remove(LegacyKey);
-            Plugin.Log.LogInfo("Handed version 2's fallen villagers to the server");
         }
     }
 }

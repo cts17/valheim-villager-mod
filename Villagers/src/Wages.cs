@@ -125,7 +125,7 @@ namespace Villagers
         {
             ZDO z = v.Zdo;
             int price = z.GetInt(K_HirePrice, -1);
-            if (price < 0) return "Hired before 0.33.0 (price not known)";
+            if (price < 0) return "Price not known";
             string what = z.GetString(K_HireWhat, "coins");
             string paid = what == "coins" ? $"{price} coins" : $"{price} {UiKit.ItemName(what)}";
             int day = z.GetInt(K_HireDay, 0);

@@ -20,10 +20,8 @@ namespace Villagers
     {
         private const string ListRpc = "VLG_KnownList";
         private const string AskRpc = "VLG_KnownAsk";
-        private static readonly int K_Known = "vlg_known".GetStableHashCode(); // 0.28.0 to 0.39.0: cleared once, no longer written
         private static float s_nextPublish;
         private static int s_publishedCount = -1;
-        private static bool s_clearedOld;
         private static readonly Dictionary<long, HashSet<string>> s_byOwner = new Dictionary<long, HashSet<string>>();
         private static readonly Dictionary<long, float> s_askedAt = new Dictionary<long, float>();
 
@@ -37,7 +35,6 @@ namespace Villagers
         {
             s_nextPublish = 0f;
             s_publishedCount = -1;
-            s_clearedOld = false;
             s_byOwner.Clear();
             s_askedAt.Clear();
         }
@@ -55,12 +52,6 @@ namespace Villagers
             s_nextPublish = Time.time + 30f;
             Player p = Local();
             if (p == null || ZRoutedRpc.instance == null) return;
-            if (!s_clearedOld)
-            {
-                s_clearedOld = true;
-                ZDO z = p.m_nview.GetZDO();
-                if (z.GetString(K_Known, "").Length > 0) z.Set(K_Known, ""); // stop resending the old list
-            }
             HashSet<string> known = p.m_knownRecipes;
             if (known == null || known.Count == s_publishedCount) return;
             s_publishedCount = known.Count;

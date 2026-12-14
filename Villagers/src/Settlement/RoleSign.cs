@@ -147,15 +147,22 @@ namespace Villagers
 
         // ---------- what the building holds (for the hover text) ----------
 
-        private float m_scanAt;
+        private bool m_stale = true;
+        private int m_scannedAs = -1; // role and reach at the last look
         private int m_pieces, m_chests, m_beds, m_cooking, m_crafting, m_smelters, m_fires;
 
-        public void MarkStale() => m_scanAt = 0f;
+        /// <summary>Goes up each time something was built or removed around the building (or its reach changed).</summary>
+        public int Changes { get; private set; }
+
+        /// <summary>Something was built or removed around here: look again when next asked.</summary>
+        public void MarkStale() { m_stale = true; Changes++; }
 
         private void ScanContents()
         {
-            if (Time.time < m_scanAt) return;
-            m_scanAt = Time.time + 5f;
+            int scannedAs = (int)CurrentRole * 10 + ReachIndex;
+            if (!m_stale && scannedAs == m_scannedAs) return;
+            m_stale = false;
+            m_scannedAs = scannedAs;
             m_pieces = m_chests = m_beds = m_cooking = m_crafting = m_smelters = m_fires = 0;
             var list = new List<Piece>();
             Piece.GetAllPiecesInRadius(transform.position, Reach, list);

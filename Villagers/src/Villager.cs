@@ -76,16 +76,16 @@ namespace Villagers
         public long OwnerId => Zdo.GetLong(K_Owner, 0L);
         public string OwnerName => Zdo.GetString(K_OwnerName, "someone");
         public Mode CurrentMode => (Mode)Zdo.GetInt(K_Mode, 0);
-        public JobType Job => Choosable(Zdo.GetInt(K_Job, 0)); // 0.82.0: an old Healer is a Steward
+        public JobType Job => Choosable(Zdo.GetInt(K_Job, 0));
 
         /// <summary>
-        /// 0.82.0: jobs folded into others read as the one they went into: a saved Healer is a Steward; 0.83.0: a
-        /// Repairer is a Steward too, and a Stoker a Blacksmith (who always kept the fires fed).
+        /// Healer, Repairer and Stoker are parts of other jobs, not jobs of their own: the Steward heals and repairs, and
+        /// the Blacksmith keeps the fires fed. As a villager's job, each reads as the job it's part of.
         /// </summary>
         internal static JobType Choosable(int j) =>
             j == (int)JobType.Healer || j == (int)JobType.Repairer ? JobType.Steward : j == (int)JobType.Stoker ? JobType.Blacksmith : (JobType)j;
 
-        /// <summary>0.82.0: the jobs offered in lists and pickers (none of the folded ones).</summary>
+        /// <summary>The jobs offered in lists and pickers (none of the parts).</summary>
         internal static bool Offered(int j) => j >= 0 && j < JobCount && (int)Choosable(j) == j;
 
         /// <summary>Main job first, then the second and third jobs if set (phase 3).</summary>
@@ -182,7 +182,7 @@ namespace Villagers
             m_nview.Register<int>("VLG_QuestGive", (s, n) => Errands.RPC_Give(this, n));                 // 0.24.0
             m_nview.Register<int, Vector3>("VLG_SetMode", RPC_SetMode);
             m_nview.Register<int>("VLG_SetJob", RPC_SetJob);
-            m_nview.Register<Vector3, long>(Expedition.EscortRpc, (s, camp, back) => Expedition.RPC_Escort(this, camp, back)); // 0.86.0
+            m_nview.Register<Vector3, long, Vector3>(Expedition.EscortRpc, (s, camp, back, board) => Expedition.RPC_Escort(this, camp, back, board));
             m_nview.Register<string, string>(GearChoice.Rpc, (s, what, prefab) => GearChoice.RPC_Set(this, what, prefab)); // 0.79.0
             m_nview.Register<int>(Wages.PaidRpc, (s, n) => Wages.RPC_Paid(this, n)); // 0.58.0: the steward pays in person
             m_nview.Register<float>(Needs.CheerRpc, (s, n) => Needs.RPC_Cheer(this, n)); // 0.60.0: a finished quest
@@ -603,7 +603,7 @@ namespace Villagers
 
         internal const string K_Biome = "vlg_biome"; // 0.23.0: tier of the biome a wanderer spawned in (0 Meadows .. 7 Deep North)
 
-        /// <summary>0.23.0: the tier of the biome this villager came from (0 for villagers from before 0.23.0).</summary>
+        /// <summary>0.23.0: the tier of the biome this villager came from (0, Meadows, if not known).</summary>
         internal int BiomeTier => IsValid ? Mathf.Clamp(Zdo.GetInt(K_Biome, 0), 0, HiringConfig.Ids.Length - 1) : 0;
 
         private void GiveStarterItems(BiomeHire b)
@@ -1376,7 +1376,6 @@ namespace Villagers
             if (!m_nview.IsOwner()) return;
             if (!Orders.Settable(key)) return;
             Zdo.Set(key, value);
-            if (key == Stances.K_Stance) Zdo.Set(Orders.K_HoldBack, 0); // 0.30.0: the stance replaces the old hold-back order
             m_combat.Nudge();
         }
 
@@ -1614,7 +1613,7 @@ namespace Villagers
             if (!IsValid || !m_nview.IsOwner()) return true;
             if (m_humanoid.IsDead()) return true;
             if (Expedition.IsAway(this)) { Expedition.AwayTick(this); return false; } // 0.85.0: out at the work camp
-            if (Expedition.State(this) == Expedition.Back) Expedition.Unload(this); // 0.85.0: whatever their job is now
+            if (Expedition.State(this) == Expedition.Back) Expedition.Unload(this); // no longer a miner: into the pack
             long t0 = PerfMeter.Begin(); // 0.63.0
             bool vanilla = m_brain.Tick(dt);
             PerfMeter.End(PerfMeter.Slot.Brain, t0);

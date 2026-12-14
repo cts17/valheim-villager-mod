@@ -5,16 +5,15 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// 0.88.0: a Dock is a building you build yourself (floors out over the water) with a building sign set to Dock. Within
+    /// A Dock is a building you build yourself (floors out over the water) with a building sign set to Dock. Within
     /// the sign's reach, the dock's edges are the places with a floor of yours underfoot, deep water beneath and open water
-    /// beside: fishers fish from them, miners leave for the work camp from the one nearest the sign, and the boat moors
-    /// alongside when they come back.
+    /// beside: fishers fish from them, and miners board a karve or longship moored there for the work camp.
     /// </summary>
     internal static class DockSigns
     {
         private class Edges
         {
-            public float RedoAt;
+            public int Seen = -1; // the sign's Changes and reach at the last look
             public readonly List<FishSpots.Spot> Spots = new List<FishSpots.Spot>();
         }
 
@@ -26,13 +25,14 @@ namespace Villagers
         public static IEnumerable<RoleSign> In(Vector3 center, float radius) =>
             RoleSign.All.Where(s => s && s.IsValid && s.CurrentRole == RoleSign.Role.Dock && Vector3.Distance(s.transform.position, center) <= radius + 5f);
 
-        /// <summary>The dock's edges, nearest the sign first (looked for again every minute).</summary>
+        /// <summary>The dock's edges, nearest the sign first (looked for again only once something was built or removed there).</summary>
         public static List<FishSpots.Spot> Spots(RoleSign sign)
         {
             if (!s_edges.TryGetValue(sign, out Edges e)) { e = new Edges(); s_edges[sign] = e; }
-            if (Time.time >= e.RedoAt)
+            int now = sign.Changes * 4 + sign.ReachLevel;
+            if (now != e.Seen)
             {
-                e.RedoAt = Time.time + 60f;
+                e.Seen = now;
                 foreach (FishSpots.Spot old in e.Spots) if (old.Key) Object.Destroy(old.Key);
                 e.Spots.Clear();
                 try { Find(sign, e.Spots); }

@@ -255,18 +255,15 @@ namespace Villagers
                 case Villager.JobType.Woodcutter: return "the Woodsman";
                 case Villager.JobType.Miner: return "the Delver";
                 case Villager.JobType.Gatherer: return "the Forager";
-                case Villager.JobType.Stoker: return "the Fire-keeper";
                 case Villager.JobType.Trader: return "the Shrewd";
                 case Villager.JobType.Farmer: return "the Sower";
                 case Villager.JobType.Cook: return "the Hearth-cook";
-                case Villager.JobType.Repairer: return "the Mender";
                 case Villager.JobType.Blacksmith: return "the Smith";
                 case Villager.JobType.Hunter: return "the Tracker";
                 case Villager.JobType.Fisher: return "the Netcaster";
                 case Villager.JobType.Keeper: return "the Herdsman";
                 case Villager.JobType.Brewer: return "the Mead-maker";
                 case Villager.JobType.Steward: return "the Steward";
-                case Villager.JobType.Healer: return "the Kind-handed";
                 default: return "the Watchful";
             }
         }

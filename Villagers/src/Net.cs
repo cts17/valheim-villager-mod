@@ -194,15 +194,6 @@ namespace Villagers
         /// <summary>The pack and villager links: matched by the villager's lasting id rather than by place.</summary>
         private static int UidPrefab(string key) => key == "vlg_pack" ? PackHash : key == "vlg_villager" ? VillagerHash : 0;
 
-        /// <summary>For links kept before 0.78.0: a bed link must lead to a bed, a chest link to a container, a seat to a chair.</summary>
-        private static bool RightKind(string key, int prefabHash)
-        {
-            System.Type need = key == "vlg_bed" ? typeof(Bed) : key == "vlg_hchest" ? typeof(Container) : key == "vlg_seat" ? typeof(Chair) : null;
-            if (need == null) return true;
-            GameObject prefab = ZNetScene.instance != null ? ZNetScene.instance.GetPrefab(prefabHash) : null;
-            return prefab != null && prefab.GetComponentInChildren(need, true) != null;
-        }
-
         private static ZDOID Raw(ZDO z, Keys k)
         {
             long user = z.GetLong(k.U, 0L);
@@ -222,15 +213,6 @@ namespace Villagers
             }
             if (raw.IsNone()) return raw;
             if (ZDOMan.instance == null) return raw;
-            if (z.GetInt(k.Prefab, 0) == 0 && UidPrefab(key) == 0)
-            {
-                // Kept before 0.78.0, with nothing to check it by. Keep it only if it is still the right kind of piece,
-                // and note what it is from now on.
-                ZDO t = ZDOMan.instance.GetZDO(raw);
-                if (t == null || !RightKind(key, t.GetPrefab())) return ZDOID.None;
-                if (z.IsOwner()) { z.Set(k.Prefab, t.GetPrefab()); z.Set(k.Pos, t.GetPosition()); }
-                return raw;
-            }
             if (Fits(z, key, k, raw)) return raw;
 
             // The kept id doesn't fit (the world was loaded since, or the target is gone): look for the right object.
@@ -262,7 +244,7 @@ namespace Villagers
                 return mine == 0L || theirs == 0L || mine == theirs;
             }
             int prefab = z.GetInt(k.Prefab, 0);
-            if (prefab == 0) return true; // a link kept before 0.78.0: nothing to check it by
+            if (prefab == 0) return true; // linked to something not saved with a prefab: nothing to check it by
             if (t.GetPrefab() != prefab) return false;
             Vector3 was = z.GetVec3(k.Pos, Vector3.zero);
             return (t.GetPosition() - was).sqrMagnitude < 1f;

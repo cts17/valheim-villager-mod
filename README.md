@@ -3,7 +3,7 @@
 Hire wandering Vikings, take them adventuring with you, or settle them down to chop, mine, farm, cook, smith and
 trade in a village of your own.
 
-Version **0.88.0**, a test build. It works in single player and multiplayer, but much of it hasn't been played much
+Version **0.89.0**, a test build. It works in single player and multiplayer, but much of it hasn't been played much
 yet, so expect rough edges and please report them (see [Reporting problems](#reporting-problems)).
 
 ---
@@ -179,7 +179,7 @@ more than one, they work on whatever the settlement is shortest of, measured aga
 | Job | What they do |
 |---|---|
 | **Woodcutter** | Fells trees, splits logs and stumps, replants saplings (needs an axe) |
-| **Miner** | Goes on expeditions to your work camps and comes back by boat with ore; with no camp, mines rocks and ore around the settlement (needs a pickaxe of the right tier) |
+| **Miner** | Goes on expeditions to your work camps by ship or cart and comes back with ore; with no camp, mines rocks and ore around the settlement (needs a pickaxe of the right tier) |
 | **Gatherer** | Picks berries, mushrooms, flax, stones and the like. Given a pickaxe of their own, also breaks plain rocks for stone (they never ask for one) |
 | **Farmer** | Tills, plants, harvests and replants fields |
 | **Hunter** | Hunts deer, boar and other wild animals, and brings back meat and hides |
@@ -208,7 +208,7 @@ A **building sign** (Hammer → Misc) turns the roofed building around it into o
 | **Blacksmith** | Where the blacksmith crafts |
 | **Smelter** | Where the blacksmith feeds smelters, kilns and furnaces |
 | **Brewery** | Where brewers work |
-| **Dock** | A dock you build out over the water (no roof needed). Fishers fish off its edges; miners leave from it for the work camp and come back here by boat |
+| **Dock** | A dock you build out over the water (no roof needed). Fishers fish off its edges; miners sail for the work camp from it in a karve or longship moored there |
 | **Market** | Where the trader works; its chests are the treasury |
 | **Farm** | Where farmers store their harvest |
 | **Storehouse** | Main storage |
@@ -267,22 +267,27 @@ Metal is rarely near home, so miners go out for it.
 1. **Build a Work camp** (Hammer → Misc, 10 wood and 4 stone) next to ore deposits anywhere: copper in the Black Forest,
    silver in the Mountains, and so on. Stay a moment: whenever its area is loaded, the camp notes the deposits within
    40 m and about how much ore each holds. Its hover text shows them. **E** opens or closes it.
-2. **Build a dock** of your own: floors out over deep water inside your settlement. Put a building sign on it and
-   set it to **Dock**, with a reach that covers it. It's optional: without one, miners leave from beside the stone.
-   Miners leave from the dock's edge nearest the sign, the boat moors alongside when they come back, and fishers fish
-   off its edges before trying the shore. The ready-made dock and dock post from 0.85.0–0.87.0 can no longer be
-   built, but ones already standing still work.
+2. **Give them a way there.** Miners need a vehicle, and it goes with them:
+   - **By sea:** a **karve or longship** moored at your settlement's **Dock**. A Dock is one you build yourself, floors
+     out over deep water, with a building sign on it set to **Dock** and a reach that covers it. Fishers fish off its
+     edges too.
+   - **Overland:** a **cart** inside the settlement, if there's no ship at a dock.
+
+   Without either, miners stay home and mine around the settlement (their status says why). Nobody may be aboard the
+   ship or pulling the cart when they leave.
 3. **Your miners go.** A miner at work whose owner has an open camp with ore their pickaxe can break stores what they
-   carry, takes a pickaxe (from a chest if need be), walks to the dock and is gone. They're out at the camp for 30
-   minutes, even while nobody is near the settlement or the camp.
-4. **They come back by boat**, with about 40 ore each (+5% per level), taken from the camp's deposits. A deposit that's
-   worked out is gone from the world, so a camp runs dry in the end: build a new one elsewhere. A boat waits at the
-   dock for a couple of minutes while they come ashore and carry the ore to the chests.
+   carry, takes a pickaxe (from a chest if need be), walks to the ship or cart and leaves with it. They're out at the
+   camp for 30 minutes, even while nobody is near the settlement or the camp. If you go to the camp meanwhile, you'll
+   find the vehicle parked there.
+4. **They come back** with the vehicle, to where it stood, with about 40 ore each (+5% per level) taken from the
+   camp's deposits. A deposit that's worked out is gone from the world, so a camp runs dry in the end: build a new one
+   elsewhere. The ore is in the ship or cart; the miner carries it to the chests a packful at a time, and only goes
+   again once it's all in.
 
 **Crypts.** Iron lies inside sunken crypts, which a camp can't see into. A Work camp in front of a sunken crypt's
 entrance (its hover text says so) works differently: each miner brings back 200 scrap iron a trip, and nothing in
 the crypt is used up. A crypt run needs 2 of the settlement's guards at work, wearing a chest and legs of bronze or
-better, to go along; they leave with the miner and come back with them. Without them, the miner works the camp's
+better, to go along; they leave with the miner and come back with them (to the dock or cart they left from). Without them, the miner works the camp's
 ordinary deposits if it has any.
 
 If you visit a camp while miners are there, you'll find them at work; they come home once you've left. Miners
@@ -313,16 +318,12 @@ the raid, a slain boss, the newcomer, someone's new byname. One speaks and the o
 time), with "Welcome home" for your own villagers at home. A resident who has nothing to eat or no bed shows
 **Hungry** or **No bed** over their head while you're within 12 m. The settings are in `33 - Chatter`.
 
-**Folded jobs.** The Stoker's work is the Blacksmith's, and the Healer's and Repairer's are the Steward's. Villagers
-who had one of those jobs (main, second or third) carry on as a Blacksmith or Steward.
-
 **Training.** When a Steward has nobody to heal or pay and nothing to repair, they train a working resident of a lower
 level: they walk over, coach them for 10 s, and the resident gains 2 experience a second. Each resident is trained at
 most once every 10 minutes. Settings `StewardTrainXp`, `StewardTrainSeconds` and `StewardTrainMinutes` in
 `2 - Survival` (needs levels on).
 
-**The steward as healer.** The Steward is also the settlement's healer (there's no separate Healer job any more; an old
-Healer is now a Steward). Healing comes first, then wages and the treasury. The Steward tends residents who are hurt (under 90% health) or knocked out, the knocked-out first, then
+**The steward as healer.** The Steward is also the settlement's healer. Healing comes first, then wages and the treasury. The Steward tends residents who are hurt (under 90% health) or knocked out, the knocked-out first, then
 whoever is worst. They kneel by them and heal 2% of their health a second, more as they level up, and mend
 themselves between patients. At dusk the Steward reads the omens. The game rolls for a raid now and then, and if its
 next roll comes before the next dusk, the Steward warns the settlement: you get a message with the game's chance and

@@ -14,7 +14,7 @@ namespace Villagers
     {
         public const string PluginGUID = "villagers.valheim";
         public const string PluginName = "Villagers";
-        public const string PluginVersion = "0.88.0";
+        public const string PluginVersion = "0.89.0";
 
         internal static Plugin Instance;
         internal static BepInEx.Logging.ManualLogSource Log;
@@ -25,7 +25,7 @@ namespace Villagers
             Instance = this;
             Log = Logger;
             VillagerConfig.Bind(Config);
-            ConfigTidy.Run(Config);      // 0.27.0: carry renamed settings over, drop dead ones
+            ConfigTidy.Run(Config);      // drop settings this version no longer has
 
             PrefabManager.OnVanillaPrefabsAvailable += OnVanillaPrefabsAvailable;
             CommandManager.Instance.AddConsoleCommand(new SpawnVillagerCommand());
@@ -102,7 +102,6 @@ namespace Villagers
 
             Player p = Player.m_localPlayer;
             if (p == null) return;
-            Respawner.MigrateLegacy(p);
             Travel.Tick(p); // 0.15.0: portals and dungeon doors
             FollowerCatchUp.Tick(p); // 0.30.0: followers left behind come to you
             TraderConfig.Tick(); // 0.18.0: asks the server for its trader file
