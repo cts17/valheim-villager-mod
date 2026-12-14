@@ -458,6 +458,13 @@ namespace Villagers
         {
             T found = Scan.Nearest(V.Center, V.Radius, V.transform.position, (T c) => Free(c) && ok(c), out Collider col, cached);
             if (found != null) m_scanCollider = col;
+            if (found == null) // 0.84.0: also inside this job's markers where they reach past the settlement's edge
+                foreach (AreaMarker m in ExtraAreas())
+                {
+                    if (!m || Vector3.Distance(m.transform.position, V.Center) + m.Radius <= V.Radius) continue;
+                    found = Scan.Nearest(m.transform.position, m.Radius, V.transform.position, (T c) => Free(c) && ok(c), out col, false);
+                    if (found != null) { m_scanCollider = col; break; }
+                }
             return found;
         }
 

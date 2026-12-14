@@ -388,7 +388,8 @@ namespace Villagers
             PenRadius = Admin(cfg, "6 - Jobs v2", "PenRadius", 8f, "0.62.0: size of the area a pen marker gives your herder.");
             FieldGateMaxSize = Admin(cfg, "6 - Jobs v2", "FieldGateMaxSize", 40f,
                 "0.61.0: how far (metres) a field gate's fenced field may reach from the gate. Ground that runs on further isn't fenced in, so it's no field (6 to 100).");
-            ForestRadius = Admin(cfg, "6 - Jobs v2", "ForestRadius", 10f, "Size of the area a forest marker gives your woodcutter to cut and replant.");
+            ForestRadius = Admin(cfg, "6 - Jobs v2", "ForestRadius", 25f, "Size of the area a forest marker gives your woodcutter to cut and replant (0.84.0: 25 m, was 10). The Zones tab can set one marker up to 80 m.");
+            if (Mathf.Approximately(ForestRadius.Value, 10f)) ForestRadius.Value = 25f; // 0.84.0: the old default moves up
             FishMarkerRadius = Admin(cfg, "6 - Jobs v2", "FishMarkerRadius", 15f,
                 "0.25.0: how far from a fishing marker a fisher looks for a place on the shore to fish from. Markers count within FishRange of the stone.");
             HuntMarkerRadius = Admin(cfg, "6 - Jobs v2", "HuntMarkerRadius", 40f,

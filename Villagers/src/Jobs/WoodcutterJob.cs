@@ -63,6 +63,7 @@ namespace Villagers
         }
 
         private List<AreaMarker> m_forests = new List<AreaMarker>();
+        protected override List<AreaMarker> ExtraAreas() => m_forests; // 0.84.0: big forests reach past the edge
         private float m_forestCheck;
 
         /// <summary>Where standing trees may be felled: inside forest markers if there are any.</summary>

@@ -95,7 +95,7 @@ namespace Villagers
         {
             if (!IsValid || m_fenced) return; // a field gate's field is its fence
             Own();
-            m_nview.GetZDO().Set(K_Radius, r <= 0f ? 0f : Mathf.Clamp(r, 2f, 40f));
+            m_nview.GetZDO().Set(K_Radius, r <= 0f ? 0f : Mathf.Clamp(r, 2f, m_kind == Kind.Forest ? 80f : 40f)); // 0.84.0: forests up to 80 m
             if (m_ring != null) m_ring.m_radius = Radius;
         }
 
@@ -129,8 +129,9 @@ namespace Villagers
 
         public static void RegisterPieces()
         {
+            // 0.84.0: no longer built (the field gate makes fields); kept so field markers already standing still work and can be taken down.
             Register(FieldPrefab, Kind.Field, "Field marker",
-                "Marks a field inside your settlement. A farmer working there cultivates the ground and plants it, then harvests and replants.");
+                "Marks a field inside your settlement. A farmer working there cultivates the ground and plants it, then harvests and replants.", false);
             Register(ForestPrefab, Kind.Forest, "Forest marker",
                 "Marks a forest inside your settlement. A woodcutter working there only cuts trees inside it, and plants saplings where there's room.");
             // 0.25.0
@@ -173,7 +174,7 @@ namespace Villagers
             Plugin.Log.LogInfo($"Villagers: {name.ToLower()} registered from {from} ({2f * marker.m_gateHalf:0.0} m wide)");
         }
 
-        private static void Register(string prefabName, Kind kind, string name, string description)
+        private static void Register(string prefabName, Kind kind, string name, string description, bool buildable = true)
         {
             GameObject go = PrefabManager.Instance.CreateClonedPrefab(prefabName, "wood_pole2")
                          ?? PrefabManager.Instance.CreateClonedPrefab(prefabName, "wood_pole");
@@ -194,6 +195,13 @@ namespace Villagers
                 marker.m_ring = ring.GetComponent<CircleProjector>();
             }
 
+            if (!buildable)
+            {
+                Piece piece = go.GetComponent<Piece>();
+                if (piece != null) { piece.m_name = name; piece.m_description = description; }
+                PrefabManager.Instance.AddPrefab(new CustomPrefab(go, false));
+                return;
+            }
             var config = new PieceConfig
             {
                 Name = name,
