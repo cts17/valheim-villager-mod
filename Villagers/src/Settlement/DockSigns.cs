@@ -62,6 +62,17 @@ namespace Villagers
             return any;
         }
 
+        private static bool FloorAround(Vector3 p, float water, float y)
+        {
+            for (int i = 0; i < 8; i++)
+            {
+                float a = i * Mathf.PI / 4f;
+                Vector3 q = p + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * 0.6f;
+                if (!FloorAt(q, water, out Vector3 t) || Mathf.Abs(t.y - y) > 0.3f) return false;
+            }
+            return true;
+        }
+
         private static bool Deep(Vector3 p, float water) =>
             ZoneSystem.instance.GetGroundHeight(p, out float h) && h < water - 0.8f;
 
@@ -72,12 +83,22 @@ namespace Villagers
             Vector3 c = sign.transform.position;
             float r = sign.Reach;
             var found = new List<KeyValuePair<Vector3, Vector3>>(); // stand, water
-            for (float x = -r; x <= r; x += 1f)
-                for (float z = -r; z <= r; z += 1f)
+            // 0.95.0: over the dock's own footprint where the sign is on it, else a circle round the sign.
+            List<Vector3> grid = sign.FootprintPoints();
+            if (grid.Count == 0)
+                for (float x = -r; x <= r; x += 1f)
+                    for (float z = -r; z <= r; z += 1f)
+                        if (x * x + z * z <= r * r) grid.Add(c + new Vector3(x, 0f, z));
+            // 0.95.0: half-metre steps, and only where there's floor all round (0.6 m each way at the same height), so a
+            // fisher standing there isn't on the very edge and doesn't step off it.
+            var fine = new List<Vector3>(grid.Count * 4);
+            foreach (Vector3 g in grid)
+                for (int dx = 0; dx < 2; dx++)
+                    for (int dz = 0; dz < 2; dz++)
+                        fine.Add(new Vector3(Mathf.Floor(g.x) + 0.25f + dx * 0.5f, g.y, Mathf.Floor(g.z) + 0.25f + dz * 0.5f));
+            foreach (Vector3 p in fine)
                 {
-                    if (x * x + z * z > r * r) continue;
-                    Vector3 p = c + new Vector3(x, 0f, z);
-                    if (!Deep(p, water) || !FloorAt(p, water, out Vector3 top)) continue;
+                    if (!Deep(p, water) || !FloorAt(p, water, out Vector3 top) || !FloorAround(p, water, top.y)) continue;
                     // Open water beside it: no floor 2 m out, and deep.
                     for (int i = 0; i < 8; i++)
                     {
@@ -90,7 +111,7 @@ namespace Villagers
                 }
             foreach (KeyValuePair<Vector3, Vector3> f in found.OrderBy(f => Vector3.Distance(f.Key, c)))
             {
-                if (into.Any(s => Vector3.Distance(s.Stand, f.Key) < 1.8f)) continue;
+                if (into.Any(s => Vector3.Distance(s.Stand, f.Key) < 2.5f)) continue;
                 string biome = WorldGenerator.instance != null ? TraderConfig.NormBiome(WorldGenerator.instance.GetBiome(f.Value).ToString()) : "meadows";
                 var go = new GameObject("vlg_dockspot");
                 go.transform.position = f.Key;

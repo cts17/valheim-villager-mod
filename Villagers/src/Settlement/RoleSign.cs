@@ -39,7 +39,8 @@ namespace Villagers
                 default: return "";
             }
         }
-        private static readonly float[] s_reach = { 6f, 10f, 15f };
+        private static readonly float[] s_reach = { 6f, 10f, 15f };   // with no building to follow: a circle this wide
+        private static readonly float[] s_spread = { 12f, 24f, 40f }; // 0.95.0: how far the building may spread from the sign
         private static readonly string[] s_reachName = { "small", "medium", "large" };
 
         private const string K_Role = "vlg_role";
@@ -60,7 +61,11 @@ namespace Villagers
         public string BuildingName => IsValid ? Zdo.GetString(K_Name, "") : "";
         public string TargetsText => IsValid ? Zdo.GetString(K_Targets, "") : "";
         private int ReachIndex => IsValid ? Mathf.Clamp(Zdo.GetInt(K_Reach, 1), 0, 2) : 1;
-        public float Reach => s_reach[ReachIndex];
+        /// <summary>
+        /// 0.95.0: how far the building reaches from the sign: as far as its connected pieces go (see Building), or, when the
+        /// sign isn't on a building, the old circle.
+        /// </summary>
+        public float Reach { get { EnsureBuilding(); return m_cells.Count > 0 ? m_extent : s_reach[ReachIndex]; } }
         public bool NeedsRoof => CurrentRole != Role.Farm && CurrentRole != Role.Market && CurrentRole != Role.Dock;
 
         public static void RegisterPiece()
@@ -124,11 +129,147 @@ namespace Villagers
             return roof;
         }
 
-        /// <summary>Within reach, and under a roof where this role needs one.</summary>
+        /// <summary>Inside the building (or, with none, within reach), and under a roof where this role needs one.</summary>
         public bool Covers(Vector3 pos)
         {
-            if (!IsValid || Vector3.Distance(transform.position, pos) > Reach) return false;
+            if (!IsValid) return false;
+            EnsureBuilding();
+            if (m_cells.Count > 0) { if (!InFootprint(pos)) return false; }
+            else if (Vector3.Distance(transform.position, pos) > s_reach[ReachIndex]) return false;
             return !NeedsRoof || UnderRoof(pos);
+        }
+
+        // ---------- 0.95.0: the building, as the pieces connected to the sign ----------
+        // From the piece the sign hangs on, every piece touching it, every piece touching those, and so on, up to
+        // SpreadLimit from the sign; furniture standing on the floors counts as it touches them. The building's footprint
+        // is the 1 m squares its pieces cover, with the squares they enclose (walled in along both the x and z lines).
+        // Worked out again when something is built or removed nearby, when next asked.
+
+        private bool m_buildingStale = true;
+        private int m_buildingAs = -1;
+        private readonly List<Piece> m_members = new List<Piece>();
+        private readonly HashSet<long> m_cells = new HashSet<long>();
+        private float m_minY, m_maxY, m_extent;
+        private static int s_pieceMask;
+        private static readonly Collider[] s_touch = new Collider[128];
+
+        public float SpreadLimit => s_spread[ReachIndex];
+
+        /// <summary>The pieces of this building (empty when the sign isn't on one).</summary>
+        public List<Piece> Members { get { EnsureBuilding(); return m_members; } }
+
+        private static long CellKey(int x, int z) => ((long)x << 32) ^ (uint)z;
+
+        private bool InFootprint(Vector3 p)
+        {
+            if (p.y < m_minY - 1.5f || p.y > m_maxY + 1f) return false;
+            return m_cells.Contains(CellKey(Mathf.FloorToInt(p.x), Mathf.FloorToInt(p.z)));
+        }
+
+        /// <summary>The middles of the building's footprint squares, at the sign's height.</summary>
+        public List<Vector3> FootprintPoints()
+        {
+            EnsureBuilding();
+            var list = new List<Vector3>(m_cells.Count);
+            foreach (long k in m_cells)
+            {
+                int x = (int)(k >> 32), z = (int)(k & 0xffffffffL);
+                list.Add(new Vector3(x + 0.5f, transform.position.y, z + 0.5f));
+            }
+            return list;
+        }
+
+        private void EnsureBuilding()
+        {
+            int asNow = ReachIndex;
+            if (!m_buildingStale && asNow == m_buildingAs) return;
+            m_buildingStale = false;
+            m_buildingAs = asNow;
+            try { FindBuilding(); }
+            catch (System.Exception e) { VLog.Once("sign-building", "Villagers: couldn't follow a building's pieces: " + e.Message); m_members.Clear(); m_cells.Clear(); }
+        }
+
+        private static bool SolidBounds(Piece p, out Bounds b)
+        {
+            b = default;
+            bool any = false;
+            foreach (Collider c in p.GetComponentsInChildren<Collider>())
+            {
+                if (c == null || c.isTrigger || !c.enabled) continue;
+                if (!any) { b = c.bounds; any = true; } else b.Encapsulate(c.bounds);
+            }
+            return any;
+        }
+
+        private void FindBuilding()
+        {
+            m_members.Clear();
+            m_cells.Clear();
+            if (s_pieceMask == 0) s_pieceMask = LayerMask.GetMask("piece", "piece_nonsolid");
+            Vector3 c = transform.position;
+            float limit = SpreadLimit;
+            var seen = new HashSet<int> { GetInstanceID() };
+            var queue = new Queue<Piece>();
+            void Offer(Collider col)
+            {
+                if (col == null) return;
+                Piece p = col.GetComponentInParent<Piece>();
+                if (p == null || p.gameObject == gameObject || !seen.Add(p.GetInstanceID())) return;
+                if (p.GetComponent<RoleSign>() != null || p.m_nview == null || !p.m_nview.IsValid()) return;
+                Vector3 d = p.transform.position - c; d.y = 0f;
+                if (d.magnitude > limit) return;
+                queue.Enqueue(p);
+            }
+            // What the sign hangs on or stands by.
+            int n = Physics.OverlapSphereNonAlloc(c, 1.2f, s_touch, s_pieceMask, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < n; i++) Offer(s_touch[i]);
+            while (queue.Count > 0 && m_members.Count < 3000)
+            {
+                Piece p = queue.Dequeue();
+                m_members.Add(p);
+                if (!SolidBounds(p, out Bounds b)) continue;
+                n = Physics.OverlapBoxNonAlloc(b.center, b.extents + Vector3.one * 0.15f, s_touch, Quaternion.identity, s_pieceMask, QueryTriggerInteraction.Ignore);
+                for (int i = 0; i < n; i++) Offer(s_touch[i]);
+            }
+            if (m_members.Count == 0) return;
+
+            // The footprint: the squares the pieces cover, then the squares they enclose.
+            var covered = new HashSet<long>();
+            m_minY = float.MaxValue; m_maxY = float.MinValue;
+            int x0 = int.MaxValue, x1 = int.MinValue, z0 = int.MaxValue, z1 = int.MinValue;
+            foreach (Piece p in m_members)
+            {
+                if (!SolidBounds(p, out Bounds b)) { Vector3 q = p.transform.position; b = new Bounds(q, Vector3.one * 0.5f); }
+                m_minY = Mathf.Min(m_minY, b.min.y); m_maxY = Mathf.Max(m_maxY, b.max.y);
+                int bx0 = Mathf.FloorToInt(b.min.x), bx1 = Mathf.FloorToInt(b.max.x), bz0 = Mathf.FloorToInt(b.min.z), bz1 = Mathf.FloorToInt(b.max.z);
+                if ((bx1 - bx0 + 1) * (bz1 - bz0 + 1) > 400) continue; // something huge (a long beam): leave it out of the footprint
+                for (int x = bx0; x <= bx1; x++)
+                    for (int z = bz0; z <= bz1; z++) covered.Add(CellKey(x, z));
+                x0 = Mathf.Min(x0, bx0); x1 = Mathf.Max(x1, bx1); z0 = Mathf.Min(z0, bz0); z1 = Mathf.Max(z1, bz1);
+            }
+            if (covered.Count == 0) return;
+            var rowMin = new Dictionary<int, int>(); var rowMax = new Dictionary<int, int>();
+            var colMin = new Dictionary<int, int>(); var colMax = new Dictionary<int, int>();
+            foreach (long k in covered)
+            {
+                int x = (int)(k >> 32), z = (int)(k & 0xffffffffL);
+                rowMin[z] = rowMin.TryGetValue(z, out int a) ? Mathf.Min(a, x) : x;
+                rowMax[z] = rowMax.TryGetValue(z, out int bb) ? Mathf.Max(bb, x) : x;
+                colMin[x] = colMin.TryGetValue(x, out int cc) ? Mathf.Min(cc, z) : z;
+                colMax[x] = colMax.TryGetValue(x, out int dd) ? Mathf.Max(dd, z) : z;
+            }
+            m_extent = 0f;
+            for (int x = x0; x <= x1; x++)
+                for (int z = z0; z <= z1; z++)
+                {
+                    long k = CellKey(x, z);
+                    bool inside = covered.Contains(k)
+                        || (rowMin.TryGetValue(z, out int r0) && x > r0 && x < rowMax[z] && colMin.TryGetValue(x, out int c0) && z > c0 && z < colMax[x]);
+                    if (!inside) continue;
+                    m_cells.Add(k);
+                    float d = new Vector2(x + 0.5f - c.x, z + 0.5f - c.z).magnitude + 1f;
+                    if (d > m_extent) m_extent = d;
+                }
         }
 
         /// <summary>The sign whose building holds this point: the nearest sign that covers it.</summary>
@@ -140,7 +281,7 @@ namespace Villagers
             {
                 if (!s || !s.IsValid) continue;
                 float d = Vector3.Distance(s.transform.position, pos);
-                if (d < bestDist && d <= s.Reach && s.Covers(pos)) { best = s; bestDist = d; }
+                if (d < bestDist && s.Covers(pos)) { best = s; bestDist = d; }
             }
             return best;
         }
@@ -155,7 +296,7 @@ namespace Villagers
         public int Changes { get; private set; }
 
         /// <summary>Something was built or removed around here: look again when next asked.</summary>
-        public void MarkStale() { m_stale = true; Changes++; }
+        public void MarkStale() { m_stale = true; m_buildingStale = true; Changes++; }
 
         private void ScanContents()
         {
@@ -164,12 +305,8 @@ namespace Villagers
             m_stale = false;
             m_scannedAs = scannedAs;
             m_pieces = m_chests = m_beds = m_cooking = m_crafting = m_smelters = m_fires = 0;
-            var list = new List<Piece>();
-            Piece.GetAllPiecesInRadius(transform.position, Reach, list);
-            foreach (Piece p in list)
+            foreach (Piece p in PiecesInside())
             {
-                if (p == null || p.gameObject == gameObject) continue;
-                if (Owning(p.transform.position) != this) continue;
                 m_pieces++;
                 if (p.GetComponent<Container>()) m_chests++;
                 if (p.GetComponent<Bed>()) m_beds++;
@@ -178,6 +315,28 @@ namespace Villagers
                 if (p.GetComponent<Smelter>()) m_smelters++;
                 if (p.GetComponent<Fireplace>()) m_fires++;
             }
+        }
+
+        /// <summary>0.95.0: the pieces this building holds: its connected pieces, else what's in reach and owned by it.</summary>
+        public List<Piece> PiecesInside()
+        {
+            EnsureBuilding();
+            var list = new List<Piece>();
+            if (m_cells.Count > 0)
+            {
+                foreach (Piece p in m_members) if (p != null && (!NeedsRoof || UnderRoof(p.transform.position))) list.Add(p);
+                // Loose furniture inside the walls that touches nothing of the building.
+                var near = new List<Piece>();
+                Piece.GetAllPiecesInRadius(transform.position, m_extent, near);
+                foreach (Piece p in near)
+                    if (p != null && p.gameObject != gameObject && !list.Contains(p) && !m_members.Contains(p) && Owning(p.transform.position) == this) list.Add(p);
+                return list;
+            }
+            var around = new List<Piece>();
+            Piece.GetAllPiecesInRadius(transform.position, s_reach[ReachIndex], around);
+            foreach (Piece p in around)
+                if (p != null && p.gameObject != gameObject && Owning(p.transform.position) == this) list.Add(p);
+            return list;
         }
 
         public static string RoleName(Role r) => r.ToString();
@@ -191,8 +350,11 @@ namespace Villagers
             var sb = new StringBuilder();
             sb.Append($"Building sign: {RoleName(CurrentRole)}");
             if (BuildingName.Length > 0) sb.Append($" \"{BuildingName}\"");
-            sb.Append($"\nReach {s_reachName[ReachIndex]} ({Reach:0} m){(NeedsRoof ? ", pieces under a roof" : ", roof not needed")}");
-            if (m_pieces == 0) sb.Append("\n<color=#ffaa55>Found no pieces. Hang it inside a building with a roof.</color>");
+            EnsureBuilding();
+            sb.Append(m_cells.Count > 0
+                ? $"\nThe whole building it's on: {m_members.Count} connected pieces (spreads up to {SpreadLimit:0} m, {s_reachName[ReachIndex]}){(NeedsRoof ? ", under a roof" : "")}"
+                : $"\nNot on a building: everything within {s_reach[ReachIndex]:0} m ({s_reachName[ReachIndex]}){(NeedsRoof ? ", under a roof" : "")}");
+            if (m_pieces == 0) sb.Append("\n<color=#ffaa55>Found no pieces. Hang it on a wall or post inside a building with a roof.</color>");
             else
             {
                 var parts = new List<string>();

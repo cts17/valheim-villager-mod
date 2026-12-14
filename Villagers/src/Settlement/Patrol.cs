@@ -360,6 +360,113 @@ namespace Villagers
     internal class PatrolWalker
     {
         private readonly Villager V;
+
+        // ---------- 0.95.0: the automatic patrol, for a guard with no route of lights ----------
+        // Twelve points round the settlement's outskirts (at 80% of its radius, moved onto the settlement map's nearest
+        // open ground) and its centre. A lap goes half way round, straight through the centre back to where it began,
+        // round the other half, and through the centre again; each lap starts two points further on, so the crossings
+        // change. Guards pause at every third point and in the centre. Several guards start spread over the route.
+
+        private readonly List<Vector3> m_auto = new List<Vector3>();
+        private readonly List<bool> m_autoStop = new List<bool>();
+        private int m_autoMap = -1, m_autoI = -1, m_autoLap;
+        private float m_autoPause = -1f, m_autoLast = -100f;
+        private int m_autoPausedAt = -1;
+        private const int Ring = 12;
+
+        private void BuildAuto(SettlementMap map)
+        {
+            m_auto.Clear();
+            m_autoStop.Clear();
+            m_autoMap = map.Version;
+            var ring = new List<Vector3>(Ring);
+            float r = V.Radius * 0.8f;
+            for (int i = 0; i < Ring; i++)
+            {
+                float a = i * Mathf.PI * 2f / Ring;
+                Vector3 want = V.Center + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * r;
+                // Water or a cliff out there: come inward until there's ground.
+                Vector3 at = want;
+                bool ok = false;
+                for (float k = 1f; k >= 0.4f && !ok; k -= 0.15f)
+                    ok = map.WalkableNear(V.Center + (want - V.Center) * k, 4, out at);
+                ring.Add(ok ? at : Vector3.zero);
+            }
+            bool centreOk = map.WalkableNear(V.Center, 6, out Vector3 centre);
+            int start = (m_autoLap * 2) % Ring;
+            void Add(Vector3 p, bool stop) { if (p != Vector3.zero) { m_auto.Add(p); m_autoStop.Add(stop); } }
+            for (int k = 0; k <= Ring / 2; k++) { int i = (start + k) % Ring; Add(ring[i], i % 3 == 0); }
+            if (centreOk) Add(centre, true);
+            for (int k = 0; k <= Ring / 2; k++) { int i = ((start - k) % Ring + Ring) % Ring; Add(ring[i], i % 3 == 0); }
+            if (centreOk) Add(centre, true);
+        }
+
+        /// <summary>Walks the automatic route. False when there's no settlement map yet (the game's guard AI runs instead).</summary>
+        public bool TickAuto(float dt)
+        {
+            if (!VillagerConfig.GuardAutoPatrol.Value || !V.HasHome) return false;
+            SettlementMap map = SettlementMap.For(V.Center, V.Radius);
+            if (map == null || !map.Ready) return false;
+            if (m_auto.Count == 0 || m_autoMap != map.Version)
+            {
+                BuildAuto(map);
+                m_autoI = -1;
+            }
+            if (m_auto.Count < 3) return false;
+            if (m_autoI < 0 || m_autoI >= m_auto.Count || Time.time - m_autoLast > 5f)
+            {
+                // Back after a fight or a break, or just starting: the nearest point (several guards: spread out by rank).
+                List<Villager> guards = Villager.Instances.Where(o => o != null && o.IsValid && o.CurrentMode == Villager.Mode.Work
+                    && o.Job == Villager.JobType.Guard && !Patrol.HasRoute(o) && Vector3.Distance(o.Center, V.Center) < 1f)
+                    .OrderBy(o => o.Zdo.m_uid.ID).ToList();
+                int rank = Mathf.Max(0, guards.IndexOf(V));
+                m_autoI = m_autoI < 0 && guards.Count > 1 ? rank * m_auto.Count / guards.Count : NearestAuto(V.transform.position);
+            }
+            m_autoLast = Time.time;
+            Vector3 goal = m_auto[m_autoI];
+            if (Flat(V.transform.position - goal) > 1.6f)
+            {
+                V.MoveTo(goal, 1.2f, dt);
+                V.SetStatus("on patrol round the settlement");
+                return true;
+            }
+            if (m_autoStop[m_autoI] && m_autoPausedAt != m_autoI)
+            {
+                m_autoPausedAt = m_autoI;
+                m_autoPause = Time.time + VillagerConfig.PatrolPause.Value;
+            }
+            if (m_autoStop[m_autoI] && Time.time < m_autoPause)
+            {
+                V.StopMoving();
+                if (Time.time >= m_lookAt)
+                {
+                    m_lookAt = Time.time + 1.5f;
+                    V.m_ai.LookAt(V.transform.position + Quaternion.Euler(0f, UnityEngine.Random.Range(-150f, 150f), 0f) * V.transform.forward * 5f);
+                }
+                V.SetStatus("on patrol, keeping watch");
+                return true;
+            }
+            m_autoI++;
+            if (m_autoI >= m_auto.Count)
+            {
+                m_autoLap++;
+                BuildAuto(map); // the next lap crosses somewhere else
+                m_autoI = 0;
+            }
+            return true;
+        }
+
+        private int NearestAuto(Vector3 pos)
+        {
+            int best = 0;
+            float bd = float.MaxValue;
+            for (int i = 0; i < m_auto.Count; i++)
+            {
+                float d = Flat(m_auto[i] - pos);
+                if (d < bd) { bd = d; best = i; }
+            }
+            return best;
+        }
         private List<Vector3> m_curve = new List<Vector3>();
         private List<int> m_stops = new List<int>();
         private bool m_loop;

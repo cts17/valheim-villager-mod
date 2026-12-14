@@ -23,7 +23,29 @@ namespace Villagers
         [HarmonyPatch(typeof(Heightmap), nameof(Heightmap.Regenerate))]
         private static class Heightmap_Regenerate
         {
-            private static void Postfix() => PaintVersion++;
+            private static void Postfix(Heightmap __instance)
+            {
+                PaintVersion++;
+                s_changed.Add(__instance);
+                s_changedAt.Add(PaintVersion);
+                if (s_changed.Count > 64) { s_changed.RemoveAt(0); s_changedAt.RemoveAt(0); }
+            }
+        }
+
+        // 0.95.0: which ground was generated again, and when, so a settlement only re-reads its paths when its own changed.
+        private static readonly List<Heightmap> s_changed = new List<Heightmap>();
+        private static readonly List<int> s_changedAt = new List<int>();
+
+        /// <summary>Was any ground within this circle generated again since 'since'? (Unknown, i.e. long ago: yes.)</summary>
+        public static bool ChangedNear(Vector3 center, float radius, int since)
+        {
+            if (s_changedAt.Count == 0 || s_changedAt[0] > since + 1) return true; // older than we remember
+            for (int i = s_changed.Count - 1; i >= 0 && s_changedAt[i] > since; i--)
+            {
+                Heightmap hm = s_changed[i];
+                if (hm != null && hm.IsPointInside(center, radius)) return true;
+            }
+            return false;
         }
 
         /// <summary>What the surface a ray hit is: a piece by its material, the ground by its paint.</summary>
@@ -120,6 +142,6 @@ namespace Villagers
             return best < 0 ? Ground.None : Of(s_hit[best].collider, s_hit[best].point);
         }
 
-        internal static void ResetWorld() { s_readAt = -100f; }
+        internal static void ResetWorld() { s_readAt = -100f; s_changed.Clear(); s_changedAt.Clear(); }
     }
 }

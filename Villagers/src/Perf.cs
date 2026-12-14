@@ -95,12 +95,14 @@ namespace Villagers
     /// </summary>
     internal static class PerfMeter
     {
-        public enum Slot { Villagers, Brain, Decisions, Combat, Threats, Paths, Scans, Map, Count }
+        public enum Slot { Villagers, SlowTick, Brain, Decisions, Combat, Threats, Paths, MapRoutes, Scans, Jobs, Steer, Map, PathPaint, Count }
 
         private static readonly string[] s_names =
         {
-            "Villager updates (pack, needs, slow tick)", "Brain (decisions + every-frame work, includes the rows below)",
-            "  Decisions", "  Combat decisions", "  Enemy list", "  Path searches", "  Work searches", "Settlement maps (building)"
+            "Villager updates (pack, needs, slow tick)", "  Slow tick (food, requests, houses; once a second)",
+            "Brain (decisions + every-frame work, includes the rows below)",
+            "  Decisions", "  Combat decisions", "  Enemy list", "  Path searches (game)", "  Settlement-map routes", "  Work searches",
+            "  Job runs (work, needs, routine, idle)", "  Steering between job runs", "Settlement maps (building)", "Paved ground re-read"
         };
 
         private const int N = (int)Slot.Count;

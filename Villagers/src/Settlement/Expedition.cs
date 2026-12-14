@@ -328,10 +328,113 @@ namespace Villagers
             && !(r.Sea && r.Vehicle.GetComponent<Ship>() is Ship s && !s.CanBeRemoved())
             && !(!r.Sea && r.Vehicle.GetComponent<Vagon>() is Vagon c && c.InUse());
 
-        /// <summary>Sends the villager, their pack and the vehicle to the camp. Runs on the game that runs the villager.</summary>
-        public static bool Depart(Villager v, Camp camp, int tier, Ride ride, List<Villager> escorts)
+        // ---------- 0.95.0: setting off ----------
+        // Before vanishing to the camp, they're seen to go: a boat sails out about 30 m from the dock with the miner aboard
+        // (stopping early before shallows), a cart is pulled about 30 m towards the camp. Runs every frame on the game that
+        // runs the miner; the miner's job waits for it to finish, then departs as before.
+
+        internal class Launch
         {
-            if (!v.IsRunHere || !StillOk(ride)) return false;
+            public Villager V;
+            public Ride Ride;
+            public Vector3 Dir, Start, WalkTo;
+            public Vector3 Deck;   // the boat's deck, in the boat's own space
+            public float Speed, Began;
+            public bool Done;
+        }
+
+        private static readonly List<Launch> s_launches = new List<Launch>();
+        private const float LaunchDistance = 30f;
+
+        public static Launch StartLaunch(Villager v, Ride ride, Vector3 campPos)
+        {
+            ZNetView nv = ride.Vehicle;
+            nv.ClaimOwnership();
+            Rigidbody rb = nv.GetComponent<Rigidbody>();
+            if (rb != null) { rb.velocity = Vector3.zero; rb.angularVelocity = Vector3.zero; rb.isKinematic = true; }
+            Transform t = nv.transform;
+            var l = new Launch { V = v, Ride = ride, Start = t.position, Began = Time.time };
+            Vector3 dir;
+            if (ride.Sea)
+            {
+                dir = t.position - ride.Board; // out from the dock
+                dir.y = 0f;
+                if (dir.sqrMagnitude < 1f) { dir = t.forward; dir.y = 0f; }
+                // The deck: the highest part of the boat under its middle.
+                l.Deck = new Vector3(0f, 1f, 0f);
+                float best = float.MinValue;
+                foreach (RaycastHit h in Physics.RaycastAll(t.position + Vector3.up * 8f, Vector3.down, 12f))
+                    if (h.collider != null && h.collider.GetComponentInParent<ZNetView>() == nv && !h.collider.isTrigger && h.point.y > best)
+                    { best = h.point.y; l.Deck = t.InverseTransformPoint(h.point); }
+            }
+            else
+            {
+                dir = campPos - t.position;
+                dir.y = 0f;
+                l.WalkTo = v.transform.position + dir.normalized * LaunchDistance;
+            }
+            l.Dir = dir.sqrMagnitude > 0.01f ? dir.normalized : Vector3.forward;
+            s_launches.Add(l);
+            return l;
+        }
+
+        private static void LaunchTick()
+        {
+            for (int i = s_launches.Count - 1; i >= 0; i--)
+            {
+                Launch l = s_launches[i];
+                ZNetView nv = l.Ride != null ? l.Ride.Vehicle : null;
+                if (l.Done || l.V == null || !l.V.IsRunHere || nv == null || !nv.IsValid()) { l.Done = true; s_launches.RemoveAt(i); continue; }
+                try { if (l.Ride.Sea ? Sail(l, nv) : Pull(l, nv)) { l.Done = true; s_launches.RemoveAt(i); } }
+                catch (Exception e) { VLog.Once("launch", "Villagers: setting off went wrong, they leave at once: " + e.Message); l.Done = true; s_launches.RemoveAt(i); }
+            }
+        }
+
+        /// <summary>True when they're far enough out.</summary>
+        private static bool Sail(Launch l, ZNetView nv)
+        {
+            float dt = Time.deltaTime;
+            Transform t = nv.transform;
+            l.Speed = Mathf.MoveTowards(l.Speed, 5f, 1.5f * dt);
+            Vector3 next = t.position + l.Dir * l.Speed * dt;
+            float water = ZoneSystem.instance != null ? ZoneSystem.instance.m_waterLevel : t.position.y;
+            bool shallow = ZoneSystem.instance != null && ZoneSystem.instance.GetGroundHeight(next + l.Dir * 6f, out float g) && g > water - 1.2f;
+            if (!shallow)
+            {
+                t.position = next;
+                t.rotation = Quaternion.RotateTowards(t.rotation, Quaternion.LookRotation(l.Dir, Vector3.up), 25f * dt);
+                nv.GetZDO().SetPosition(next);
+                nv.GetZDO().SetRotation(t.rotation);
+            }
+            // The miner rides on the deck.
+            Vector3 deck = t.TransformPoint(l.Deck) + Vector3.up * 0.1f;
+            l.V.StopMoving();
+            l.V.transform.position = deck;
+            Rigidbody body = l.V.GetComponent<Rigidbody>();
+            if (body) { body.position = deck; body.velocity = Vector3.zero; }
+            Vector3 moved = t.position - l.Start; moved.y = 0f;
+            return shallow || moved.magnitude >= LaunchDistance || Time.time - l.Began > 25f;
+        }
+
+        /// <summary>The cart follows the miner a couple of metres behind; true when they've walked far enough (or got stuck).</summary>
+        private static bool Pull(Launch l, ZNetView nv)
+        {
+            Transform t = nv.transform;
+            Vector3 me = l.V.transform.position;
+            Vector3 behind = me - l.Dir * 2.4f;
+            if (ZoneSystem.instance != null && ZoneSystem.instance.GetSolidHeight(behind, out float h, 1000)) behind.y = h + 0.1f;
+            t.position = Vector3.Lerp(t.position, behind, 8f * Time.deltaTime);
+            t.rotation = Quaternion.RotateTowards(t.rotation, Quaternion.LookRotation(l.Dir, Vector3.up), 90f * Time.deltaTime);
+            nv.GetZDO().SetPosition(t.position);
+            nv.GetZDO().SetRotation(t.rotation);
+            Vector3 moved = me - l.Start; moved.y = 0f;
+            return moved.magnitude >= LaunchDistance - 3f || Time.time - l.Began > 30f;
+        }
+
+        /// <summary>Sends the villager, their pack and the vehicle to the camp. Runs on the game that runs the villager.</summary>
+        public static bool Depart(Villager v, Camp camp, int tier, Ride ride, List<Villager> escorts, bool launched = false)
+        {
+            if (!v.IsRunHere || !(launched ? ride != null && ride.Vehicle != null && ride.Vehicle.IsValid() : StillOk(ride))) return false;
             ZDO z = v.Zdo;
             long backAt = Orders.Now + (long)(Mathf.Max(1f, VillagerConfig.ExpeditionMinutes.Value) * TimeSpan.TicksPerMinute);
             bool crypt = escorts != null;
@@ -444,6 +547,7 @@ namespace Villagers
         internal static void Tick()
         {
             ClientTick();
+            LaunchTick(); // 0.95.0
             if (!Net.IsServer || ZDOMan.instance == null || ZRoutedRpc.instance == null) return;
             s_campScan.Step();
             if (!s_campScan.Ready) return;

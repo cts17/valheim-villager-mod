@@ -266,8 +266,7 @@ namespace Villagers
         /// <summary>For a House or Guardhouse sign: who lives there and how many beds are free.</summary>
         public static string Residents(RoleSign sign)
         {
-            var list = new List<Piece>();
-            Piece.GetAllPiecesInRadius(sign.transform.position, sign.Reach, list);
+            List<Piece> list = sign.PiecesInside(); // 0.95.0: the whole connected building
             var names = new List<string>();
             int free = 0, players = 0;
             foreach (Piece p in list)

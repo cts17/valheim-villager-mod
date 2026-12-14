@@ -77,7 +77,9 @@ namespace Villagers
             if (m_sleeping && Scan.BoardsGrew != m_idleBoards) { m_layerDue = 0f; m_sleeping = false; } // new work turned up
             if (Time.time < m_layerDue)
             {
+                long ts = PerfMeter.Begin();
                 V.m_mover.Continue(dt);
+                PerfMeter.End(PerfMeter.Slot.Steer, ts);
                 return m_lastVanilla;
             }
             float step = m_layerDt;
@@ -85,7 +87,9 @@ namespace Villagers
             LayerRuns++;
             V.m_mover.BeginTick();
             V.IdleRun = false;
+            long tj = PerfMeter.Begin();
             m_lastVanilla = m_active.Tick(step);
+            PerfMeter.End(PerfMeter.Slot.Jobs, tj);
             // When next: working at something keeps the quick rate anywhere; a worker with nothing to do waits a few
             // seconds (0.91.0), or less once there's new work on a board; otherwise near or far.
             float every;

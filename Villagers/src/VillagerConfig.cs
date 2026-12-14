@@ -208,6 +208,7 @@ namespace Villagers
         public static ConfigEntry<float> GuardEngageRange;
         public static ConfigEntry<int> MaxPatrolPoints;
         public static ConfigEntry<float> PatrolPause;
+        public static ConfigEntry<bool> GuardAutoPatrol; // 0.95.0
         public static ConfigEntry<float> PatrolLoopDistance;
         public static ConfigEntry<bool> GuardFuelTopUp;
         public static ConfigEntry<KeyboardShortcut> PatrolKey;
@@ -615,6 +616,8 @@ namespace Villagers
             GuardEngageRange = Admin(cfg, c14, "GuardEngageRange", 25f, "How far a guard leaves its route or post to go after an enemy.");
             MaxPatrolPoints = Admin(cfg, c14, "MaxPatrolPoints", 12, "The most lights in one patrol route.");
             PatrolPause = Admin(cfg, c14, "PatrolPause", 3f, "Seconds a guard stops at each patrol point.");
+            GuardAutoPatrol = Admin(cfg, c14, "GuardAutoPatrol", true,
+                "0.95.0: a guard with no route of lights set walks the settlement's outskirts once its map is built, crossing through the centre twice a lap (the crossings move round each lap), and stops to keep watch at every third point and in the centre.");
             PatrolLoopDistance = Admin(cfg, c14, "PatrolLoopDistance", 15f,
                 "A route whose last point is this close to its first is walked as a loop; otherwise there and back.");
             const string c15 = "15 - While away";

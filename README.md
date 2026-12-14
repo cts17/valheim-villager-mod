@@ -3,7 +3,7 @@
 Hire wandering Vikings, take them adventuring with you, or settle them down to chop, mine, farm, cook, smith and
 trade in a village of your own.
 
-Version **0.94.0**, a test build. It works in single player and multiplayer, but much of it hasn't been played much
+Version **0.95.0**, a test build. It works in single player and multiplayer, but much of it hasn't been played much
 yet, so expect rough edges and please report them (see [Reporting problems](#reporting-problems)).
 
 ---
@@ -189,7 +189,7 @@ more than one, they work on whatever the settlement is shortest of, measured aga
 | **Brewer** | Makes mead bases, fills fermenters and taps them |
 | **Blacksmith** | Keeps smelters, kilns, furnaces, hearths and lights fed (a whole load at a time); repairs and upgrades workers' gear, makes tools and armor, fills orders |
 | **Trader** | Runs a shop for you and other players |
-| **Guard** | Patrols, lights the way and fights off attackers |
+| **Guard** | Patrols, lights the way and fights off attackers. With no route of lights set, walks the settlement's outskirts once its map is built, crossing through the middle twice a lap |
 | **Steward** | Looks after the settlement and its people, in this order: tends hurt residents and helps knocked-out ones up; pays wages from the treasury; repairs damaged buildings and worn gear (and yours when you press **E** on them); gathers stray coins; trains residents of a lower level. At dusk, warns if a raid may come before the next dusk |
 
 Workers take tools, fuel, ingredients and materials from the settlement's chests, and put what they make back. When
@@ -198,7 +198,10 @@ a worker has nothing to do, their hover text says exactly why, for example: "nee
 
 ### Building signs
 
-A **building sign** (Hammer → Misc) turns the roofed building around it into one of these:
+A **building sign** (Hammer → Misc) turns the roofed building around it into one of these. Hang it on a wall, post
+or floor of the building: the building is every piece connected to that one (walls, floors, roof, and the furniture
+standing on them), however it's shaped, up to 12, 24 or 40 m from the sign (**Small**, **Medium**, **Large**). A sign
+not on anything covers a plain circle of 6, 10 or 15 m instead.
 
 | Sign | What it's for |
 |---|---|
@@ -269,14 +272,15 @@ Metal is rarely near home, so miners go out for it.
    40 m and about how much ore each holds. Its hover text shows them. **E** opens or closes it.
 2. **Give them a way there.** Miners need a vehicle, and it goes with them:
    - **By sea:** a **karve or longship** moored at your settlement's **Dock**. A Dock is one you build yourself, floors
-     out over deep water, with a building sign on it set to **Dock** and a reach that covers it. Fishers fish off its
+     out over deep water, with a building sign on it set to **Dock**. Fishers fish off its
      edges too.
    - **Overland:** a **cart** inside the settlement, if there's no ship at a dock.
 
    Without either, miners stay home and mine around the settlement (their status says why). Nobody may be aboard the
    ship or pulling the cart when they leave.
 3. **Your miners go.** A miner at work whose owner has an open camp with ore their pickaxe can break stores what they
-   carry, takes a pickaxe (from a chest if need be), walks to the ship or cart and leaves with it. They're out at the
+   carry, takes a pickaxe (from a chest if need be), walks to the ship or cart and leaves with it: a ship sails out about 30 m with them aboard before it's gone, and a
+   cart is pulled about 30 m towards the camp. They're out at the
    camp for 30 minutes, even while nobody is near the settlement or the camp. If you go to the camp meanwhile, you'll
    find the vehicle parked there.
 4. **They come back** with the vehicle, to where it stood, with about 40 ore each (+5% per level) taken from the
@@ -353,7 +357,7 @@ so on. The numbers are in the `31 - Saga` settings.
 | **Overview** | Who's in bed, hurt, hungry or idle; problems that need a look; the raid alarm; coins; call everyone to the stone, or your followers to you |
 | **Villagers** | Every resident with their jobs, health, food and status, and buttons to change them. **Open** shows their villager panel |
 | **Stock** | Stock targets against what the chests hold |
-| **Buildings** | Every sign, its residents, beds and contents. **Small**, **Medium** and **Large** set how far the building reaches (6, 10 or 15 m) |
+| **Buildings** | Every sign, its residents, beds and contents. **Small**, **Medium** and **Large** set how far the building may spread from its sign |
 | **Requests** | What workers have asked the Blacksmith, Cook and Brewer for, in the order they'll be served. For a tool or armor, **Make:** picks the version the Blacksmith makes (best in stock by default) |
 | **Zones** | A map of the settlement's markers |
 | **Saga** | What has happened there, newest first, and the bynames its villagers have earned |

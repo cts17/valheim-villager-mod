@@ -58,6 +58,8 @@ namespace Villagers
 
         public int Builds { get; private set; }
         public int Routes, Misses;
+        /// <summary>0.95.0: the last Route was turned away for this frame's share of searches, not for having no way.</summary>
+        public bool LastBusy { get; private set; }
         public float LastBuildSeconds { get; private set; }
         public bool Ready => m_ready != null;
         public bool Building => m_build != null;
@@ -97,15 +99,19 @@ namespace Villagers
             Data d = m_ready;
             if (d == null || d.PaintVersion == PathGround.PaintVersion || Time.time < m_pathsAt) return;
             m_pathsAt = Time.time + 3f;
+            int since = d.PaintVersion;
             d.PaintVersion = PathGround.PaintVersion;
+            if (!PathGround.ChangedNear(S.Center, S.Radius, since)) return; // 0.95.0: ground elsewhere
+            long t0 = PerfMeter.Begin();
             int count = 0;
+            Heightmap hm = null;
             for (int i = 0; i < d.Spots.Count; i++)
             {
                 Spot s = d.Spots[i];
                 if (!s.Piece)
                 {
                     Vector3 p = Pos(s);
-                    Heightmap hm = Heightmap.FindHeightmap(p);
+                    if (hm == null || !hm.IsPointInside(p)) hm = Heightmap.FindHeightmap(p);
                     bool path = false;
                     if (hm != null)
                         try { Color c = hm.GetPaintMask(p); path = c.b > 0.5f && c.r < 0.5f; } catch { }
@@ -114,7 +120,42 @@ namespace Villagers
                 if (s.Path) count++;
             }
             d.PathSpots = count;
+            PerfMeter.End(PerfMeter.Slot.PathPaint, t0);
         }
+
+        /// <summary>
+        /// 0.95.0: a well-joined spot (three or more ways on) near this point on the map, outdoors ground first: for guards'
+        /// patrol points. Looks outward square by square up to 'search' metres. False with no map or nothing near.
+        /// </summary>
+        public bool WalkableNear(Vector3 p, int search, out Vector3 at)
+        {
+            at = p;
+            Data d = m_ready;
+            if (d == null || d.Links == null) return false;
+            int cx = Mathf.RoundToInt((p.x - S.Center.x) / Cell), cz = Mathf.RoundToInt((p.z - S.Center.z) / Cell);
+            for (int r = 0; r <= search; r++)
+            {
+                int best = -1;
+                float bestD = float.MaxValue;
+                for (int dx = -r; dx <= r; dx++)
+                    for (int dz = -r; dz <= r; dz++)
+                    {
+                        if (Mathf.Max(Mathf.Abs(dx), Mathf.Abs(dz)) != r) continue;
+                        if (!d.ByColumn.TryGetValue(ColumnKey(cx + dx, cz + dz), out List<int> col)) continue;
+                        foreach (int i in col)
+                        {
+                            if (d.Links[i].Count < 3) continue;
+                            float score = dx * dx + dz * dz + (d.Spots[i].Piece ? 50f : 0f);
+                            if (score < bestD) { bestD = score; best = i; }
+                        }
+                    }
+                if (best >= 0) { at = Pos(d.Spots[best]); return true; }
+            }
+            return false;
+        }
+
+        /// <summary>How many times this map has been built (a new one means new patrol points).</summary>
+        public int Version => Builds;
 
         /// <summary>Pieces were added or removed: build again when next asked (the old map stays in use meanwhile).</summary>
         public void MarkStale() => m_stale = true;
@@ -423,20 +464,28 @@ namespace Villagers
         /// A way from one point to another over the map, as corners to walk to. False when the map isn't built yet, either
         /// point is off the map, or the map has no way between them (then nothing short of building stairs will help).
         /// </summary>
-        public bool Route(Vector3 from, Vector3 to, List<Vector3> into, List<Component> ladderAt = null)
+        public bool Route(Vector3 from, Vector3 to, List<Vector3> into, List<Component> ladderAt = null, int maxSteps = 25000)
+        {
+            long t0 = PerfMeter.Begin();
+            try { return RouteInner(from, to, into, ladderAt, maxSteps); }
+            finally { PerfMeter.End(PerfMeter.Slot.MapRoutes, t0); }
+        }
+
+        private bool RouteInner(Vector3 from, Vector3 to, List<Vector3> into, List<Component> ladderAt, int maxSteps)
         {
             into.Clear();
             ladderAt?.Clear();
             Data d = m_ready;
             if (d == null || d.Links == null) return false;
             if (Time.frameCount != s_frame) { s_frame = Time.frameCount; s_routesThisFrame = 0; }
-            if (s_routesThisFrame >= 2) return false;
+            LastBusy = false;
+            if (s_routesThisFrame >= 2) { LastBusy = true; return false; }
             s_routesThisFrame++;
 
             int start = Nearest(d, from, 0.9f, 0.6f);
             int goal = Nearest(d, to, 1.2f, 1.2f);
             if (start < 0 || goal < 0) { Misses++; return false; }
-            if (!Search(d, start, goal, out List<int> cells)) { Misses++; return false; }
+            if (!Search(d, start, goal, out List<int> cells, maxSteps)) { Misses++; return false; }
             Routes++;
 
             var pts = new List<Vector3>(cells.Count);
@@ -486,7 +535,7 @@ namespace Villagers
         }
 
         /// <summary>A* over the spots; gives up after 25,000 steps.</summary>
-        private bool Search(Data d, int start, int goal, out List<int> cells)
+        private bool Search(Data d, int start, int goal, out List<int> cells, int maxSteps)
         {
             cells = null;
             var g = new Dictionary<int, float> { [start] = 0f };
@@ -500,7 +549,7 @@ namespace Villagers
             float est = Mathf.Min(1f, pathCost);
             open.Push(start, Vector3.Distance(Pos(d.Spots[start]), gp) * est);
             int steps = 0;
-            while (open.Count > 0 && steps++ < 25000)
+            while (open.Count > 0 && steps++ < maxSteps)
             {
                 int cur = open.Pop();
                 if (cur == goal)

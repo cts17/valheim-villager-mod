@@ -338,7 +338,9 @@ namespace Villagers
             if (m_slowTick >= 1f)
             {
                 m_slowTick -= 1f;
+                long ts = PerfMeter.Begin();
                 SlowTick();
+                PerfMeter.End(PerfMeter.Slot.SlowTick, ts);
             }
         }
 

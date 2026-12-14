@@ -62,6 +62,7 @@ namespace Villagers
         // 0.46.0: following a way from the settlement map.
         private bool m_mapRoute;
         private float m_mapOffUntil;
+        private bool m_pathsFailed, m_mapBusy; // 0.95.0
         public int MapRoutes { get; private set; }
         public int PathRoutes { get; private set; } // 0.92.0: map ways taken to keep to paths
 
@@ -258,6 +259,7 @@ namespace Villagers
             ShortRoute = false;
             ShortBy = 0f;
             m_mapRoute = false;
+            m_pathsFailed = false;
             m_ladderAt.Clear();
             m_lineDoor = null;
             m_dropping = false;
@@ -321,7 +323,13 @@ namespace Villagers
                 && (Flat(goal - m_pathGoal) > 1f || OffPath(me) > 6f))
                 m_nextPath = 0f;
 
-            if ((m_path.Count == 0 || Time.time >= m_nextPath) && PathsFirst(me, goal) && TryMap(me, goal, true))
+            bool pathsWay = false;
+            if ((m_path.Count == 0 || Time.time >= m_nextPath) && PathsFirst(me, goal))
+            {
+                pathsWay = TryMap(me, goal, true);
+                if (!pathsWay && !m_mapBusy) m_pathsFailed = true; // 0.95.0: no way on the map this trip: the game's way, without asking again
+            }
+            if (pathsWay)
             {
                 m_searched = true;
                 m_pathAt = Time.time;
@@ -411,7 +419,7 @@ namespace Villagers
         /// <summary>0.92.0: a trip inside a settlement that has paths: its map's way (which keeps to them) comes first.</summary>
         private bool PathsFirst(Vector3 me, Vector3 goal)
         {
-            if (!VillagerConfig.PreferPaths.Value || !V.HasHome || Time.time < m_mapOffUntil) return false;
+            if (!VillagerConfig.PreferPaths.Value || !V.HasHome || Time.time < m_mapOffUntil || m_pathsFailed) return false;
             if (Flat(goal - me) < 6f) return false; // a few steps: straight there
             if (Flat(me - V.Center) > V.Radius + 2f || Flat(goal - V.Center) > V.Radius + 2f) return false;
             SettlementMap map = SettlementMap.For(V.Center, V.Radius);
@@ -425,7 +433,13 @@ namespace Villagers
             SettlementMap map = SettlementMap.For(V.Center, V.Radius);
             if (map == null) return false;
             var route = new List<Vector3>();
-            if (!map.Route(me, goal, route, m_ladderAt) || route.Count == 0) { m_ladderAt.Clear(); return false; }
+            m_mapBusy = false;
+            if (!map.Route(me, goal, route, m_ladderAt, forPaths ? 8000 : 25000) || route.Count == 0)
+            {
+                m_mapBusy = map.LastBusy; // over this frame's share of searches: not a failure
+                m_ladderAt.Clear();
+                return false;
+            }
             Vector3 end = route[route.Count - 1];
             m_path.Clear();
             m_path.AddRange(route);

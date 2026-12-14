@@ -93,6 +93,7 @@ namespace Villagers
         private Expedition.Ride m_ride;
         /// <summary>Why a camp is waiting but they can't go (no vehicle), for the idle status.</summary>
         private string m_noRide = "";
+        private Expedition.Launch m_launch; // 0.95.0
 
         /// <summary>
         /// With an open work camp of their owner's and a way there (a karve or longship at the Dock, or a cart): stores what
@@ -101,6 +102,26 @@ namespace Villagers
         private bool ExpeditionTick(float dt)
         {
             if (!Expedition.On) return false;
+            // 0.95.0: setting off: sailing out or pulling the cart away, then gone.
+            if (m_launch != null && m_camp != null && m_ride != null)
+            {
+                if (!m_launch.Done)
+                {
+                    V.SetStatus(m_ride.Sea ? $"sailing out in the {m_ride.Name}" : "off with the cart");
+                    if (!m_ride.Sea) V.MoveTo(m_launch.WalkTo, 1.5f, dt);
+                    return true;
+                }
+                Expedition.Launch done = m_launch;
+                m_launch = null;
+                List<Villager> along = null;
+                if (m_camp.Crypt)
+                {
+                    List<Villager> guards = Expedition.Escorts(V);
+                    if (guards.Count >= Expedition.GuardsNeeded) along = guards.Take(Expedition.GuardsNeeded).ToList();
+                }
+                if (!Expedition.Depart(V, m_camp, Mathf.Max(0, BestToolTier(it => it.m_shared.m_damages.m_pickaxe > 0f)), done.Ride, along, true)) m_campCheck = 0f;
+                return true;
+            }
             if (Time.time >= m_campCheck)
             {
                 m_campCheck = Time.time + 10f;
@@ -137,7 +158,9 @@ namespace Villagers
                 if (guards.Count >= Expedition.GuardsNeeded) escorts = guards.Take(Expedition.GuardsNeeded).ToList();
                 else if (m_camp.OreFor(Mathf.Max(0, tier)) <= 0) { m_camp = null; m_campCheck = Time.time + 30f; return false; }
             }
-            if (!Expedition.Depart(V, m_camp, Mathf.Max(0, tier), m_ride, escorts)) m_campCheck = 0f;
+            if (!Expedition.StillOk(m_ride)) { m_campCheck = 0f; return true; }
+            m_launch = Expedition.StartLaunch(V, m_ride, m_camp.Pos); // 0.95.0: seen to go first
+            if (VLog.On) VLog.Job(V, "expedition", m_ride.Sea ? "aboard; sailing out" : "pulling the cart away");
             m_camp = null;
             m_ride = null;
             return true;

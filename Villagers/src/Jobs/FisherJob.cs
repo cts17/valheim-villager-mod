@@ -18,6 +18,7 @@ namespace Villagers
         public override bool HoldsTool => true;
 
         private float m_castStart = -1f;
+        private float m_wetSince = -1f; // 0.95.0
         public static int Casts, Catches;
 
         internal static bool IsFish(ItemDrop.ItemData it) =>
@@ -96,7 +97,22 @@ namespace Villagers
                 return;
             }
 
-            Go g = GoTo(spot.Key, spot.Stand, 1.5f, dt);
+            // 0.95.0: fell in: after a few seconds in the water, they climb back up onto the spot (docks have no ladders).
+            if (V.m_humanoid.InWater())
+            {
+                if (m_wetSince < 0f) m_wetSince = Time.time;
+                else if (Time.time - m_wetSince > 3f && Vector3.Distance(V.transform.position, spot.Stand) < 25f)
+                {
+                    m_wetSince = -1f;
+                    V.StopMoving();
+                    V.TeleportTo(spot.Stand + Vector3.up * 0.2f);
+                    if (VLog.On) VLog.Job(V, "fish", "fell in the water; climbed back out at the fishing spot");
+                    return;
+                }
+            }
+            else m_wetSince = -1f;
+
+            Go g = GoTo(spot.Key, spot.Stand, spot.Key != null && spot.Key.name == "vlg_dockspot" ? 0.6f : 1.5f, dt);
             if (g == Go.GaveUp)
             {
                 if (VLog.On) VLog.Job(V, "fish", $"couldn't reach the fishing spot at {spot.Stand:F0}; trying another for 10 minutes");
@@ -105,6 +121,7 @@ namespace Villagers
                 return;
             }
             if (g != Go.Arrived) { V.SetStatus("going fishing"); return; }
+            V.StopMoving(); // 0.95.0: stand still at the edge, not drifting over it
 
             V.m_ai.LookAt(spot.Water + Vector3.up * 0.5f);
             V.SetStatus($"fishing for {Localization.instance.Localize(c.FishShared)}");
