@@ -23,6 +23,21 @@ namespace Villagers
     {
         public const string CampPrefab = "VLG_WorkCamp";
         public const string DockPrefab = "VLG_DockPost";
+        public const string PierPrefab = "VLG_Dock"; // 0.87.0: the wooden dock
+
+        /// <summary>0.87.0: the dock: four floors out over the water on posts, with a mooring post at the far end.</summary>
+        private const string PierLook =
+            "wood_floor;Misc;0;0;0;0;0;0;1;null;1;1;1\n" +
+            "wood_floor;Misc;0;0;2;0;0;0;1;null;1;1;1\n" +
+            "wood_floor;Misc;0;0;4;0;0;0;1;null;1;1;1\n" +
+            "wood_floor;Misc;0;0;6;0;0;0;1;null;1;1;1\n" +
+            "wood_pole2;Misc;-0.9;-1.1;1;0;0;0;1;null;1;1;1\n" +
+            "wood_pole2;Misc;0.9;-1.1;1;0;0;0;1;null;1;1;1\n" +
+            "wood_pole2;Misc;-0.9;-1.1;4;0;0;0;1;null;1;1;1\n" +
+            "wood_pole2;Misc;0.9;-1.1;4;0;0;0;1;null;1;1;1\n" +
+            "wood_pole2;Misc;-0.9;-1.1;6.9;0;0;0;1;null;1;1;1\n" +
+            "wood_pole2;Misc;0.9;-1.1;6.9;0;0;0;1;null;1;1;1\n" +
+            "wood_pole2;Misc;0.9;0.9;6.9;0;0;0;1;null;1;1;1";
         private const string CampsRpc = "VLG_Camps";
         private const string BoatRpc = "VLG_Boat";
         private const string K_PackLink = "vlg_pack";
@@ -153,6 +168,7 @@ namespace Villagers
             s_camps = new List<Camp>();
             s_campScan.Reset();
             s_dockScan.Reset();
+            s_pierScan.Reset();
             s_sendAt = 0f;
             foreach (GameObject b in s_boats.Values) if (b) UnityEngine.Object.Destroy(b);
             s_boats.Clear();
@@ -181,18 +197,34 @@ namespace Villagers
                     }
                 }));
             }
-            // The dock post: where miners leave and come back.
+            // The dock post (0.85.0): no longer built since the dock (0.87.0); kept so posts already standing still work.
             GameObject dock = PrefabManager.Instance.CreateClonedPrefab(DockPrefab, "wood_pole2");
             if (dock != null)
             {
                 dock.AddComponent<DockPost>();
-                PieceManager.Instance.AddPiece(new CustomPiece(dock, false, new PieceConfig
+                Piece pc = dock.GetComponent<Piece>();
+                if (pc != null) pc.m_name = "Dock post";
+                PrefabManager.Instance.AddPrefab(new CustomPrefab(dock, false));
+            }
+            // 0.87.0: the dock: miners leave from its end and the boat moors beside it; fishers fish off it.
+            GameObject pier = PrefabManager.Instance.CreateClonedPrefab(PierPrefab, "wood_floor");
+            if (pier != null)
+            {
+                try { Blueprint.Build(pier, Blueprint.Parse(PierLook), 0, false); }
+                catch (Exception e) { Plugin.Log.LogWarning("Villagers: the dock didn't build fully: " + e.Message); }
+                WearNTear wn = pier.GetComponent<WearNTear>();
+                if (wn != null) { wn.m_noSupportWear = false; wn.m_noRoofWear = false; } // it stands in the water on its own posts
+                DockPost dp = pier.AddComponent<DockPost>();
+                dp.m_pier = true;
+                PieceManager.Instance.AddPiece(new CustomPiece(pier, false, new PieceConfig
                 {
-                    Name = "Dock post",
-                    Description = "Put it by the water inside your settlement. Miners leave for the work camp from here and come back by boat.",
+                    Name = "Dock",
+                    Description = "A wooden dock, 8 m long. Build it at the water's edge inside your settlement, reaching out over the water. " +
+                                  "Miners leave from its end for the work camp and come back by boat, and fishers fish off it.",
                     PieceTable = "Hammer",
                     Category = "Misc",
-                    Requirements = new[] { new RequirementConfig { Item = "Wood", Amount = 4, Recover = true } }
+                    CraftingStation = CraftingStations.Workbench,
+                    Requirements = new[] { new RequirementConfig { Item = "Wood", Amount = 16, Recover = true } }
                 }));
             }
             Plugin.Log.LogInfo("Work camp and dock post registered");
@@ -204,8 +236,8 @@ namespace Villagers
         public static Vector3 DockPoint(Villager v, out DockPost dock)
         {
             dock = DockPost.All.Where(d => d && Vector3.Distance(d.transform.position, v.Center) <= v.Radius)
-                .OrderBy(d => Vector3.Distance(d.transform.position, v.Center)).FirstOrDefault();
-            return dock != null ? dock.transform.position : v.Center + new Vector3(2.5f, 0f, 2.5f);
+                .OrderBy(d => d.m_pier ? 0 : 1).ThenBy(d => Vector3.Distance(d.transform.position, v.Center)).FirstOrDefault();
+            return dock != null ? dock.Point : v.Center + new Vector3(2.5f, 0f, 2.5f);
         }
 
         /// <summary>Sends the villager (and their pack) to the camp. Runs on the game that runs them.</summary>
@@ -218,7 +250,7 @@ namespace Villagers
             z.Set(K_Tier, tier);
             z.Set(K_Load, "");
             z.Set(K_CryptTrip, crypt);
-            if (dock != null) ZRoutedRpc.instance.InvokeRoutedRPC(ZRoutedRpc.Everybody, BoatRpc, dock.transform.position, 25f);
+            if (dock != null) ZRoutedRpc.instance.InvokeRoutedRPC(ZRoutedRpc.Everybody, BoatRpc, dock.Point, 25f);
             Speech.Say(v, crypt ? "Down into the crypt for iron. Guards, with me!" : "Off to the camp. Back with ore!");
             if (VLog.On) VLog.Job(v, "expedition", $"left for the work camp at {camp.Pos:F0}{(crypt ? $" (a crypt run, {escorts.Count} guards along)" : "")}");
             if (crypt) foreach (Villager g in escorts) g.m_nview.InvokeRPC(EscortRpc, camp.Pos, backAt);
@@ -284,6 +316,7 @@ namespace Villagers
 
         private static readonly ZdoScan s_campScan = new ZdoScan(CampPrefab);
         private static readonly ZdoScan s_dockScan = new ZdoScan(DockPrefab);
+        private static readonly ZdoScan s_pierScan = new ZdoScan(PierPrefab); // 0.87.0
         private static float s_sendAt, s_returnAt;
         private static readonly List<ZDO> s_temp = new List<ZDO>();
         private static readonly HashSet<ZoneSystem.SectorIndex> s_visited = new HashSet<ZoneSystem.SectorIndex>();
@@ -294,6 +327,7 @@ namespace Villagers
             if (!Net.IsServer || ZDOMan.instance == null || ZRoutedRpc.instance == null) return;
             s_campScan.Step();
             s_dockScan.Step();
+            s_pierScan.Step();
             if (!s_campScan.Ready) return;
             if (Time.time >= s_returnAt)
             {
@@ -430,11 +464,14 @@ namespace Villagers
             Vector3 home = v.GetVec3(Villager.K_Home, v.GetPosition());
             Vector3 to = home + new Vector3(2.5f, 0f, 2.5f);
             float bd = VillagerConfig.SettlementRadius.Value + 1f;
-            foreach (ZDO d in s_dockScan.Last)
+            foreach (ZDO d in s_dockScan.Last.Concat(s_pierScan.Last))
             {
                 if (d == null || !d.IsValid()) continue;
                 float dist = Vector3.Distance(d.GetPosition(), home);
-                if (dist < bd) { bd = dist; to = d.GetPosition(); }
+                bool pier = d.GetPrefab() == PierPrefab.GetStableHashCode();
+                Vector3 point = pier ? d.GetPosition() + d.GetRotation() * DockPost.EndOffset : d.GetPosition();
+                if (pier) dist -= 0.5f; // a dock over a post, at the same distance
+                if (dist < bd) { bd = dist; to = point; }
             }
             Vector2 r = UnityEngine.Random.insideUnitCircle * 1.5f;
             to += new Vector3(r.x, 0.3f, r.y);
@@ -584,8 +621,8 @@ namespace Villagers
                 if (at == 0L) continue;
                 float ago = (now - at) / (float)TimeSpan.TicksPerSecond;
                 if (ago < 0f || ago > 120f) continue;
-                DockPost dock = DockPost.All.FirstOrDefault(d => d && Vector3.Distance(d.transform.position, v.transform.position) < 20f);
-                if (dock != null) ShowBoat(dock.transform.position, 120f - ago);
+                DockPost dock = DockPost.All.FirstOrDefault(d => d && Vector3.Distance(d.Point, v.transform.position) < 20f);
+                if (dock != null) ShowBoat(dock.Point, 120f - ago);
             }
         }
 
@@ -791,6 +828,34 @@ namespace Villagers
     {
         public static readonly List<DockPost> All = new List<DockPost>();
         private ZNetView m_nview;
+        public bool m_pier; // 0.87.0: the wooden dock (else the old dock post)
+
+        /// <summary>0.87.0: from the dock's origin (its first floor), the end where people stand: the boat moors and fishers cast there.</summary>
+        public static readonly Vector3 EndOffset = new Vector3(0f, 0.15f, 6.3f);
+
+        /// <summary>Where miners leave and come ashore.</summary>
+        public Vector3 Point => m_pier ? transform.TransformPoint(EndOffset) : transform.position;
+
+        private readonly FishSpots.Spot[] m_spots = new FishSpots.Spot[2];
+
+        /// <summary>0.87.0: one of the two places at the end of the dock to fish from; null on a dock post or over dry ground.</summary>
+        internal FishSpots.Spot FishSpot(int i)
+        {
+            if (!m_pier || ZoneSystem.instance == null) return null;
+            i = Mathf.Clamp(i, 0, 1);
+            if (m_spots[i] != null && m_spots[i].Key) { m_spots[i].Key.transform.position = m_spots[i].Stand; return m_spots[i]; }
+            float side = i == 0 ? -0.55f : 0.55f;
+            Vector3 stand = transform.TransformPoint(new Vector3(side, 0.15f, 6.6f));
+            Vector3 w = transform.TransformPoint(new Vector3(side, 0f, 10f));
+            float water = ZoneSystem.instance.m_waterLevel;
+            if (!ZoneSystem.instance.GetGroundHeight(w, out float h) || h > water - 0.8f) return null;
+            w.y = water;
+            string biome = WorldGenerator.instance != null ? TraderConfig.NormBiome(WorldGenerator.instance.GetBiome(w).ToString()) : "meadows";
+            var go = new GameObject("vlg_dockspot");
+            go.transform.position = stand;
+            m_spots[i] = new FishSpots.Spot { Stand = stand, Water = w, Biome = biome, Key = go };
+            return m_spots[i];
+        }
 
         private void Awake()
         {
@@ -798,14 +863,19 @@ namespace Villagers
             if (m_nview != null && m_nview.GetZDO() != null) All.Add(this);
         }
 
-        private void OnDestroy() => All.Remove(this);
+        private void OnDestroy()
+        {
+            All.Remove(this);
+            foreach (FishSpots.Spot s in m_spots) if (s != null && s.Key) Destroy(s.Key);
+        }
 
-        public string GetHoverName() => "Dock post";
+        public string GetHoverName() => m_pier ? "Dock" : "Dock post";
         public float GetHoverOffset() => 0f;
 
         public string GetHoverText()
         {
-            string t = "Dock post\nMiners leave for the work camp from here and come back by boat";
+            string t = m_pier ? "Dock\nMiners leave for the work camp from its end and come back by boat; fishers fish off it"
+                : "Dock post\nMiners leave for the work camp from here and come back by boat";
             if (SettlementBanner.FindCovering(transform.position) == null) t += "\n<color=orange>Outside any settlement, so nobody uses it</color>";
             return t;
         }

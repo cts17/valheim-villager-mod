@@ -42,9 +42,10 @@ namespace Villagers
                 m_markerCheck = Time.time + 10f;
                 m_markers = AreaMarker.For(AreaMarker.Kind.Fishing, V.Center, V.Radius);
             }
-            FishSpots.Spot spot = null;
+            FishSpots.Spot spot = DockSpot(); // 0.87.0: off a dock first
             bool searching = false;
-            if (m_markers.Count == 0)
+            if (spot != null) { }
+            else if (m_markers.Count == 0)
             {
                 spot = FishSpots.For(V.Center, this);
                 searching = spot == null && FishSpots.Searching(V.Center);
@@ -125,6 +126,21 @@ namespace Villagers
                 else if (VLog.On) VLog.Job(V, "fish", $"caught a {c.Fish} but the pack had no room");
             }
             else if (VLog.On) VLog.Job(V, "fish", "a cast with no catch");
+        }
+
+        /// <summary>0.87.0: a place at the end of a dock in this settlement (each fisher keeps to one side), or null.</summary>
+        private FishSpots.Spot DockSpot()
+        {
+            int side = (int)(V.Zdo.m_uid.ID % 2);
+            foreach (DockPost d in DockPost.All.Where(x => x && x.m_pier && Vector3.Distance(x.transform.position, V.Center) <= V.Radius + 10f)
+                         .OrderBy(x => Vector3.Distance(x.transform.position, V.transform.position)))
+            {
+                FishSpots.Spot s = d.FishSpot(side);
+                if (s != null && Time.time >= s.BadUntil) return s;
+                s = d.FishSpot(1 - side);
+                if (s != null && Time.time >= s.BadUntil) return s;
+            }
+            return null;
         }
 
         /// <summary>Seconds per cast; 0.20.0: shorter at higher levels.</summary>
