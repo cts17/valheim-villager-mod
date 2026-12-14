@@ -267,13 +267,42 @@ namespace Villagers
                     box.size = lb.size;
                 }
             }
-            // Stand on the ground: lift (or lower) everything so the lowest point is at the piece's origin.
-            if (ground && PieceKit.MeshBounds(root.transform, root, out Bounds rb) && Mathf.Abs(rb.min.y) > 0.05f)
+            // Stand on the ground: lift (or lower) everything so the lowest point is at the piece's origin. 0.96.4: measured
+            // from what's drawn: the blueprint's parts and the copied piece's own "new" model, not its hidden worn and broken
+            // models or anything else it carries (something there reached lower and left the quest board floating).
+            if (ground && DrawnBounds(root, out Bounds rb, out string parts2))
             {
-                Vector3 up = new Vector3(0f, -rb.min.y, 0f);
-                foreach (Transform t in root.transform) t.localPosition += up;
+                if (Mathf.Abs(rb.min.y) > 0.05f)
+                {
+                    Vector3 up = new Vector3(0f, -rb.min.y, 0f);
+                    foreach (Transform t in root.transform) t.localPosition += up;
+                }
+                Plugin.Log.LogInfo($"Villagers: {root.name} built from its blueprint, lifted {-rb.min.y:0.00} m so it stands on the ground ({parts2})");
             }
             return all;
+        }
+
+        /// <summary>0.96.4: the bounds of what's drawn, in root's space, and each part's lowest point for the log.</summary>
+        private static bool DrawnBounds(GameObject root, out Bounds all, out string text)
+        {
+            Bounds acc = default;
+            bool any = false;
+            var sb = new System.Text.StringBuilder();
+            void Take(GameObject go, string name)
+            {
+                if (go == null || !PieceKit.MeshBounds(root.transform, go, out Bounds b)) return;
+                if (!any) { acc = b; any = true; } else acc.Encapsulate(b);
+                if (sb.Length > 0) sb.Append(", ");
+                sb.Append(name).Append(' ').Append(b.min.y.ToString("0.00")).Append("..").Append(b.max.y.ToString("0.00"));
+            }
+            WearNTear wn = root.GetComponent<WearNTear>();
+            Take(wn != null && wn.m_new != null ? wn.m_new : null, "base");
+            foreach (Transform t in root.transform)
+                if (t.name.EndsWith(" (part)")) Take(t.gameObject, t.name.Substring(0, t.name.Length - 7));
+            all = acc;
+            if (!any) any = PieceKit.MeshBounds(root.transform, root, out all);
+            text = sb.ToString();
+            return any;
         }
 
         /// <summary>A part's look, as PieceKit.Look; a fire's whole prefab with its flame shown.</summary>
