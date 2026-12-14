@@ -148,7 +148,7 @@ namespace Villagers
         private float m_houseTimer = 5f;
         public bool HasHome => Zdo.GetBool(K_HasHome, false);
         public Vector3 HomePos => Zdo.GetVec3(K_Home, transform.position);
-        public string Status => Zdo.GetString(K_Status, "");
+        public string Status => m_statusLocal != null && m_nview.IsOwner() ? m_statusLocal : Zdo.GetString(K_Status, "");
         /// <summary>True once the villager has its own pack object (hired villagers).</summary>
         public bool HasPackLink => IsValid && !ZdoLinks.Get(Zdo, K_Pack).IsNone();
 
@@ -313,8 +313,14 @@ namespace Villagers
         private void Update()
         {
             long t0 = PerfMeter.Begin(); // 0.63.0
+            LooksTick();
+            if (m_statusLocal != null && IsValid)
+            {
+                if (!m_nview.IsOwner()) { m_statusLocal = null; m_statusPending = false; } // run elsewhere now
+                else if (m_statusPending && Time.time >= m_statusSyncAt) SyncStatus();
+            }
             UpdateInner();
-            PerfMeter.End(PerfMeter.Slot.Villagers, t0);
+            PerfMeter.End(PerfMeter.Slot.Villagers, t0, this);
         }
 
         private void UpdateInner()
@@ -1460,11 +1466,60 @@ namespace Villagers
 
         public static string JobName(JobType j) => JobInfo.Of(j).Name;
 
+        // 0.98.2: the status shows at once on the game running the villager, and goes out to the other players at most
+        // every 2 s (each change re-sent the villager's saved data to everyone, and villagers change status a lot).
+        private string m_statusLocal;
+        private bool m_statusPending;
+        private float m_statusSyncAt;
+
         internal void SetStatus(string s)
         {
-            if (Zdo.GetString(K_Status, "") == s) return;
-            Zdo.Set(K_Status, s);
+            s = s ?? "";
+            if (!m_nview.IsOwner())
+            {
+                m_statusLocal = null; // run elsewhere now: theirs counts until we run it again
+                if (Zdo.GetString(K_Status, "") != s) Zdo.Set(K_Status, s);
+                return;
+            }
+            if (m_statusLocal == s) return;
+            m_statusLocal = s;
             if (VLog.On) VLog.Job(this, "status", "status: " + (s.Length > 0 ? s : "(none)"));
+            if (Time.time >= m_statusSyncAt) SyncStatus();
+            else m_statusPending = true;
+        }
+
+        // 0.98.2: simpler looks far from this PC's player (each PC decides for itself; nothing is sent).
+        private float m_looksAt;
+        private bool m_looksFar;
+        private Animator m_anim;
+
+        private void LooksTick()
+        {
+            if (Time.time < m_looksAt) return;
+            m_looksAt = Time.time + (m_looksFar ? 4f : 1f) * UnityEngine.Random.Range(0.8f, 1.2f);
+            float beyond = VillagerConfig.SimpleLooksBeyond.Value;
+            Player me = Player.m_localPlayer;
+            bool far = beyond > 0f && me != null && (me.transform.position - transform.position).sqrMagnitude > beyond * beyond;
+            if (far == m_looksFar && !far) return;
+            m_looksFar = far;
+            try
+            {
+                if (m_anim == null) m_anim = GetComponentInChildren<Animator>();
+                // Out of sight and far: the animation still runs (attacks still land), only the body isn't posed.
+                if (m_anim != null) m_anim.cullingMode = far ? AnimatorCullingMode.CullUpdateTransforms : AnimatorCullingMode.AlwaysAnimate;
+                // Far: capes hang still (looked at again each second, since changing gear makes new ones).
+                foreach (Cloth c in GetComponentsInChildren<Cloth>(true)) if (c.enabled == far) c.enabled = !far;
+                foreach (Behaviour b in GetComponentsInChildren<Behaviour>(true))
+                    if (b != null && b.enabled == far && b.GetType().Name.StartsWith("MagicaCloth")) b.enabled = !far;
+            }
+            catch (System.Exception e) { VLog.Once("looks-lod", "Couldn't simplify a far villager's looks: " + e.Message); }
+        }
+
+        private void SyncStatus()
+        {
+            m_statusPending = false;
+            m_statusSyncAt = Time.time + 2f;
+            if (Zdo.GetString(K_Status, "") != m_statusLocal) Zdo.Set(K_Status, m_statusLocal);
         }
 
         // ---------- gear ----------
@@ -1637,7 +1692,7 @@ namespace Villagers
             if (Expedition.State(this) == Expedition.Back) Expedition.Unload(this); // no longer a miner: into the pack
             long t0 = PerfMeter.Begin(); // 0.63.0
             bool vanilla = m_brain.Tick(dt);
-            PerfMeter.End(PerfMeter.Slot.Brain, t0);
+            PerfMeter.End(PerfMeter.Slot.Brain, t0, this);
             if (vanilla) m_mover.VanillaDoors(dt); // 0.66.0: the game's AI walks our map through doors: open them for it
             else m_ai.m_timeSinceHurt += dt;       // 0.66.0: the game's AI keeps this only while it runs
             return vanilla;

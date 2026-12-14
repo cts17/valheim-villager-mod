@@ -3,7 +3,7 @@
 Hire wandering Vikings, take them adventuring with you, or settle them down to chop, mine, farm, cook, smith and
 trade in a village of your own.
 
-Version **0.98.1**, a test build. It works in single player and multiplayer, but much of it hasn't been played much
+Version **0.98.2**, a test build. It works in single player and multiplayer, but much of it hasn't been played much
 yet, so expect rough edges and please report them (see [Reporting problems](#reporting-problems)).
 
 ---
@@ -478,6 +478,7 @@ A few settings players often look for:
 | `KeepLoadedServer` / `KeepLoadedHost` | true / false | Settlements keep running with nobody near, on a dedicated server / on your own game |
 | `KeepLoadedMax` | 4 | Most settlements kept running at once |
 | `PerformanceMode` | Balanced | How much of your PC's time villagers use: Low, Balanced or High (see below) |
+| `SimpleLooksBeyond` | 50 | Villagers further than this (m) from you look simpler on your PC: capes hang still, and out of sight their bodies aren't posed. 0 turns it off |
 
 **Walking map.** Villagers find their way on their own walking map (`VillagerNavMesh`), built by the game the same way
 as its own but with doors left out (villagers open them as they go) and steps up to 0.6 m (`NavMeshStep`; the game's
@@ -523,7 +524,8 @@ settings (`PathSpeed`); Useful Paths on its own only speeds up players. Trips be
   **Low**, jobs run every 0.75 s (2.5 s far away), and idle workers look again after about 5 s.
 
 **Low** does about half as much as Balanced, for weak PCs and busy servers. To see what it costs, type
-`villager_perf` in the console (F5): it measures for 30 seconds and writes a table to the log.
+`villager_perf` in the console (F5): it measures for 30 seconds and writes a table to the log. The table also says how often the game
+paused to clean up memory, and which villager cost the most (and what it was doing).
 
 ---
 

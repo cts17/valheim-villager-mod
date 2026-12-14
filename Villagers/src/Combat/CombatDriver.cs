@@ -395,7 +395,9 @@ namespace Villagers
         {
             UpdateRecovering(); // 0.34.0
             BowMaintain(dt); // 0.37.0: the bow string, every frame
+            long tb = PerfMeter.Begin();
             UpdateBlock();
+            PerfMeter.End(PerfMeter.Slot.Reactions, tb);
             if (Time.time < m_dodgeUntil)
             {
                 // 0.17.0: mid-roll, nothing else this frame.

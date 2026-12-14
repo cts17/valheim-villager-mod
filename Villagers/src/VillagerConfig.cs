@@ -62,6 +62,7 @@ namespace Villagers
         public static ConfigEntry<float> FieldGateMaxSize; // 0.61.0
         public static ConfigEntry<int> FarmerGrid; // 0.62.1
         public static ConfigEntry<Perf.Mode> PerformanceMode; // 0.63.0
+        public static ConfigEntry<float> SimpleLooksBeyond; // 0.98.2
         public static ConfigEntry<bool> VillagerNavMesh; public static ConfigEntry<float> NavMeshStep; // 0.64.0
         public static ConfigEntry<float> NavMeshHeight; // 0.66.0
         public static ConfigEntry<bool> StairLinks, PassThroughTames, NoDigging; // 0.67.0
@@ -405,6 +406,9 @@ namespace Villagers
                 "fights are decided two to three times as often, villagers far from you still fight with their own combat when an enemy is near, " +
                 "paths to a moving goal are planned every second, and workers go straight on to their next task. Low (weak PCs, busy servers): " +
                 "about half as often as Balanced. The console command villager_perf measures what it costs.");
+            SimpleLooksBeyond = cfg.Bind("0 - Performance", "SimpleLooksBeyond", 50f,
+                "0.98.2: villagers further than this (m) from you look simpler on this PC: capes stop moving in the wind, and while " +
+                "out of sight their bodies aren't posed. What they do is the same. 0 turns it off.");
             FarmerSeedFetch = Admin(cfg, "6 - Jobs v2", "FarmerSeedTake", 200, "0.62.2: how many seeds a farmer (or woodcutter) takes from a chest at a time.");
             FarmerGrid = Admin(cfg, "6 - Jobs v2", "FarmerGridMax", 7,
                 "0.62.2: farmers plant a square at each stop that grows with their level: levels 1 to 3 one at a time, 4 to 7 two by two, 8 to 11 three by three, and so on, up to this size (1 to 7).");

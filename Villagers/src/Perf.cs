@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Text;
 using UnityEngine;
@@ -95,7 +96,7 @@ namespace Villagers
     /// </summary>
     internal static class PerfMeter
     {
-        public enum Slot { Villagers, SlowTick, Houses, Requests, Equip, Brain, Decisions, Combat, Threats, Paths, MapRoutes, Scans, Jobs, Crafting, Steer, Map, MapBuild, NavLinks, KeepLoaded, Expeditions, Outline, PathPaint, Count }
+        public enum Slot { Villagers, SlowTick, Houses, Requests, Equip, Brain, Decisions, Combat, Threats, Paths, MapRoutes, Scans, Jobs, Crafting, Steer, Map, MapBuild, NavLinks, KeepLoaded, Expeditions, Outline, PathPaint, Reactions, Hits, Count }
 
         private static readonly string[] s_names =
         {
@@ -106,7 +107,8 @@ namespace Villagers
             "  Job runs (work, needs, routine, idle)", "    Crafting plans (what to make)", "  Steering between job runs",
             "Every frame, settlement-wide (includes the rows below)", "  Settlement-map building", "  Stairs and ladders",
             "  Keep-loaded areas", "  Expeditions",
-            "Building outlines (counted in the rows above too)", "Paved ground re-read"
+            "Building outlines (counted in the rows above too)", "Paved ground re-read",
+            "Watching swings (block, parry, dodge; in Brain too)", "Hits on villagers (rolls, armor, meads)"
         };
 
         private const int N = (int)Slot.Count;
@@ -119,6 +121,21 @@ namespace Villagers
         private static long s_frameStart, s_worstFrame, s_allFrames;
 
         public static bool On => s_on;
+
+        // 0.98.2: each villager's own time (updates and brain), to find one that costs far more than the rest.
+        private static readonly Dictionary<Villager, long> s_byVillager = new Dictionary<Villager, long>();
+        private static int s_gcAtStart;
+
+        /// <summary>End, and the time counts toward this villager too.</summary>
+        public static void End(Slot slot, long t0, Villager v)
+        {
+            if (!s_on || t0 == 0L) return;
+            long before = s_total[(int)slot];
+            End(slot, t0);
+            if (v == null) return;
+            s_byVillager.TryGetValue(v, out long had);
+            s_byVillager[v] = had + (s_total[(int)slot] - before);
+        }
 
         public static long Begin() => s_on ? Stopwatch.GetTimestamp() : 0L;
 
@@ -144,6 +161,8 @@ namespace Villagers
             s_started = Time.realtimeSinceStartup;
             s_until = s_started + Mathf.Clamp(seconds, 5f, 600f);
             s_on = true;
+            s_byVillager.Clear();
+            s_gcAtStart = System.GC.CollectionCount(0);
             s_mapsAtStart = SettlementMap.AllBuilds;
             s_patchesAtStart = SettlementMap.AllPatches;
         }
@@ -197,6 +216,19 @@ namespace Villagers
             sb.AppendLine(string.Format("{0,-62} {1,10} {2,10} {3,10}", "System", "ms/frame", "worst ms", "runs/s"));
             for (int i = 0; i < N; i++)
                 sb.AppendLine(string.Format("{0,-62} {1,10:0.000} {2,10:0.00} {3,10:0}", s_names[i], Ms(s_total[i]) / frames, Ms(s_worst[i]), s_calls[i] / secs));
+            // 0.98.2: memory clean-ups (each one a short pause for the whole game, from every mod's throwaway objects)
+            int gc = System.GC.CollectionCount(0) - s_gcAtStart;
+            sb.AppendLine($"Memory clean-ups (the whole game, every mod): {gc}, one every {(gc > 0 ? secs / gc : secs):0.0} s");
+            Villager worst = null; long worstT = 0, sum = 0;
+            foreach (KeyValuePair<Villager, long> kv in s_byVillager)
+            {
+                sum += kv.Value;
+                if (kv.Key != null && kv.Value > worstT) { worst = kv.Key; worstT = kv.Value; }
+            }
+            if (worst != null && s_byVillager.Count > 1)
+                sb.AppendLine($"Costliest villager: {worst.FullName} ({Villager.JobName(worst.Job)}, {worst.CurrentMode}, \"{worst.Status}\"): " +
+                              $"{Ms(worstT) / frames:0.000} ms/frame, {100.0 * worstT / System.Math.Max(1L, sum):0}% of all villagers' time; the average is {Ms(sum) / frames / s_byVillager.Count:0.000}");
+            s_byVillager.Clear();
             string text = sb.ToString().TrimEnd();
             Plugin.Log.LogInfo(text);
             if (Console.instance != null) foreach (string line in text.Split('\n')) Console.instance.Print(line.TrimEnd());
