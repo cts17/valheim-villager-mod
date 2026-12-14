@@ -120,15 +120,20 @@ namespace Villagers
             // The settlement's edge.
             Image edge = Dot(map, Round(true), new Color(1f, 0.63f, 0.24f, 0.9f), Vector2.zero, Radius * 2f * m_zoneScale);
             edge.raycastTarget = false;
-            // Buildings: their role sign, as a small square with the role's first letter.
+            // Buildings: their role sign, as a small square with the building type's icon.
             foreach (RoleSign s in Place.Signs)
             {
                 if (!s) continue;
                 Vector2 at = ToMap(s.transform.position);
                 GameObject sq = UiKit.Box(map, new Color(0.55f, 0.40f, 0.25f, 0.95f));
                 UiKit.PlaceCentered(sq, at.x, at.y, 18f, 18f);
-                Text t = UiKit.Label(sq.transform, s.CurrentRole.ToString().Substring(0, 1), 0f, 0f, 18f, 18f, UiKit.SizeSmall - 2, TextAnchor.MiddleCenter);
-                t.raycastTarget = false;
+                Sprite ic = VillagerIcons.Building(s.CurrentRole); // 0.94.0: the building type's icon, else its first letter
+                if (ic != null) { UiKit.PlaceCentered(sq, at.x, at.y, 22f, 22f); UiKit.Icon(sq.transform, ic, 1f, 1f, 20f).raycastTarget = false; }
+                else
+                {
+                    Text t = UiKit.Label(sq.transform, s.CurrentRole.ToString().Substring(0, 1), 0f, 0f, 18f, 18f, UiKit.SizeSmall - 2, TextAnchor.MiddleCenter);
+                    t.raycastTarget = false;
+                }
             }
             // Work areas at their real size, each with a button to pick it.
             foreach (AreaMarker m in markers)

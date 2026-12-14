@@ -437,6 +437,23 @@ namespace Villagers
             return b;
         }
 
+        /// <summary>0.94.0: a small icon at the left of a button or tab, its label moved over to make room.</summary>
+        public static Image ButtonIcon(Button b, Sprite s, float size = 24f)
+        {
+            if (b == null || s == null) return null;
+            RectTransform br = b.GetComponent<RectTransform>();
+            float h = br.rect.height > 1f ? br.rect.height : br.sizeDelta.y;
+            Image img = Icon(b.transform, s, 8f, Mathf.Max(0f, (h - size) / 2f), size);
+            img.raycastTarget = false;
+            Text t = b.GetComponentInChildren<Text>(true);
+            if (t != null)
+            {
+                RectTransform tr = t.GetComponent<RectTransform>();
+                tr.offsetMin = new Vector2(tr.offsetMin.x + size + 6f, tr.offsetMin.y);
+            }
+            return img;
+        }
+
         public static void SetTabSelected(Button b, bool on)
         {
             if (b == null) return;

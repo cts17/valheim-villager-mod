@@ -158,6 +158,7 @@ namespace Villagers
                 float x = ColA + (i % 2) * (bw + gx);
                 float y = Top + 34f + (i / 2) * (bh + gy);
                 Button b = UiKit.Tab(t, Villager.JobName(job), x, y, bw, bh, () => { m_v.RequestJob(Me, job); Soon(); });
+                UiKit.ButtonIcon(b, VillagerIcons.Job(job), 20f); // 0.94.0
                 buttons.Add(b);
                 jobsShown.Add(job);
             }
@@ -240,13 +241,16 @@ namespace Villagers
             // Fighting role.
             if (VillagerConfig.SmartCombat.Value)
             {
-                Text role = UiKit.Label(t, "", ColA, y0 + 180f, 220f, 26f, UiKit.SizeSmall);
+                Image roleIcon = UiKit.Icon(t, null, ColA, y0 + 180f, 24f); // 0.94.0
+                Text role = UiKit.Label(t, "", ColA + 30f, y0 + 180f, 190f, 26f, UiKit.SizeSmall);
                 UiKit.Btn(t, "Change role", ColA + 222f, y0 + 176f, 116f, 32f, () => { m_v.RequestNextRole(Me); Soon(); }, UiKit.SizeSmall);
                 m_refreshers.Add(() =>
                 {
                     CombatRole.Role chosen = CombatRole.Chosen(m_v);
                     CombatRole.Role eff = CombatRole.Effective(m_v);
-                    role.text = "Fighting role: " + CombatRole.Name(chosen) + (eff != chosen ? $" (as {CombatRole.Name(eff)} for now)" : "");
+                    Sprite rs = VillagerIcons.Role(chosen);
+                    if (roleIcon.sprite != rs) { roleIcon.sprite = rs; roleIcon.gameObject.SetActive(rs != null); }
+                    role.text = "Role: " + CombatRole.Name(chosen) + (eff != chosen ? $" (as {CombatRole.Name(eff)} for now)" : "");
                 });
             }
         }
@@ -334,10 +338,12 @@ namespace Villagers
             var names = new Text[3];
             var bars = new UiKit.Bar[3];
             var mins = new Text[3];
+            var foodIcons = new Image[3];
             for (int i = 0; i < 3; i++)
             {
                 float y = Top + 34f + i * 28f;
-                names[i] = UiKit.Label(t, "", ColC, y, 170f, 24f, UiKit.SizeSmall);
+                foodIcons[i] = UiKit.Icon(t, null, ColC, y, 22f); // 0.94.0
+                names[i] = UiKit.Label(t, "", ColC + 26f, y, 144f, 24f, UiKit.SizeSmall);
                 bars[i] = new UiKit.Bar(t, ColC + 174f, y + 5f, 90f, 13f, UiKit.Green);
                 mins[i] = UiKit.Label(t, "", ColC + 268f, y, 58f, 24f, UiKit.SizeSmall - 2);
                 mins[i].color = UiKit.Dim;
@@ -351,6 +357,8 @@ namespace Villagers
                 {
                     bool has = i < foods.Count;
                     bars[i].Show(has);
+                    Sprite fsp = has ? VillagerIcons.Item(foods[i].Item) : null;
+                    if (foodIcons[i].sprite != fsp) { foodIcons[i].sprite = fsp; foodIcons[i].gameObject.SetActive(fsp != null); }
                     if (!has)
                     {
                         names[i].text = i == 0 ? $"<color={UiKit.HexRed}>Hungry: nothing eaten</color>" : "";

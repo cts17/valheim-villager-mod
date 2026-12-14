@@ -167,6 +167,7 @@ namespace Villagers
                 try { Blueprint.Build(camp, Blueprint.Parse("piece_banner01;Misc;0;0;0;0;0;0;1;null;1;1;1\nfire_pit;Misc;1.8;0;0.4;0;0;0;1;null;1;1;1"), 0); }
                 catch (Exception e) { Plugin.Log.LogWarning("Villagers: the work camp's fire didn't build: " + e.Message); }
                 camp.AddComponent<WorkCamp>();
+                PieceKit.RenderIcon(camp); // 0.94.0 (again once the tent is on)
                 PieceManager.Instance.AddPiece(new CustomPiece(camp, false, new PieceConfig
                 {
                     Name = "Work camp",
@@ -263,6 +264,7 @@ namespace Villagers
             }
             Transform fire = camp.transform.Find("fire_pit (look)");
             if (fire != null) fire.localPosition = new Vector3(0f, fire.localPosition.y, b.size.z / 2f + 1.8f);
+            PieceKit.RenderIcon(camp); // 0.94.0: the hammer menu shows the tent
             Plugin.Log.LogInfo($"Villagers: the work camp has {from}'s tent ({tent.name}, {b.size.x:0.0} x {b.size.z:0.0} m)");
         }
 

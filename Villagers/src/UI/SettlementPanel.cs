@@ -235,6 +235,7 @@ namespace Villagers
                     m_talker = null;
                     ShowTab();
                 }));
+                UiKit.ButtonIcon(m_tabButtons[i], TabIcon(i), 26f); // 0.94.0
             }
             UiKit.Divider(t, Pad, 134f, BodyW);
             m_bodyRoot = UiKit.Group(t, Pad, BodyTop, BodyW, BodyH);
@@ -243,6 +244,37 @@ namespace Villagers
 
         /// <summary>Builds the shown tab's page again now (after a button, or Refresh).</summary>
         private void Rebuild() => ShowTab(true);
+
+        /// <summary>0.94.0: each tab's icon (Overview, Villagers, Stock, Buildings, Requests, Zones, Saga).</summary>
+        private static Sprite TabIcon(int tab)
+        {
+            switch (tab)
+            {
+                case 0: return VillagerIcons.Piece(SettlementBanner.PrefabName) ?? VillagerIcons.Piece("piece_banner01");
+                case 1: return VillagerIcons.Item("ArmorRagsChest");
+                case 2: return VillagerIcons.Piece("piece_chest_wood");
+                case 3: return VillagerIcons.Piece("wood_roof");
+                case 4: return VillagerIcons.Piece("sign");
+                case 5: return VillagerIcons.Piece("piece_banner01");
+                case 6: return VillagerIcons.Item("Feathers");
+                default: return null;
+            }
+        }
+
+        /// <summary>0.94.0: the overview's count tiles (Villagers, In bed, Knocked out, Hungry, Idle, No bed).</summary>
+        private static Sprite TileIcon(int i)
+        {
+            switch (i)
+            {
+                case 0: return VillagerIcons.Item("ArmorRagsChest");
+                case 1: return VillagerIcons.Piece("bed");
+                case 2: return VillagerIcons.Item("Club");
+                case 3: return VillagerIcons.Item("CookedMeat");
+                case 4: return VillagerIcons.Piece("piece_chair");
+                case 5: return VillagerIcons.Piece("bed");
+                default: return null;
+            }
+        }
 
         /// <summary>
         /// 0.51.0: shows the current tab. Its page is kept from the last time it was shown and only built again when
@@ -473,8 +505,9 @@ namespace Villagers
             VillagerRequest q = list[i];
             bool pinned = Requests.IsPinned(m_banner, q);
             UiKit.Inset(r, 0f, 0f, rowW, rowH, pinned ? 0.5f : 0.35f);
-            Text n = UiKit.Label(r, $"{i + 1}.", 10f, 8f, 40f, 28f, 19, TextAnchor.UpperRight);
+            Text n = UiKit.Label(r, $"{i + 1}.", 0f, 8f, 26f, 28f, 19, TextAnchor.UpperRight);
             n.color = UiKit.Orange;
+            UiKit.Icon(r, VillagerIcons.Request(q), 28f, 10f, 26f); // 0.94.0: what they want
             bool choose = q.Kind == RequestKind.Gear && GearChoice.Choosable(q.What); // 0.79.0
             float textW = rowW - (choose ? 636f : 400f);
             UiKit.Label(r, $"<b>{q.From.VName}</b> wants {q.Label}", 58f, 6f, textW, 28f, UiKit.SizeBody);
@@ -559,6 +592,8 @@ namespace Villagers
             {
                 float x = i * (tileW + tileGap);
                 UiKit.Inset(b, x, tileY, tileW, 80f);
+                Image ti = UiKit.Icon(b, TileIcon(i), x + 6f, tileY + 6f, 26f); // 0.94.0
+                if (i == 5) ti.color = new Color(1f, 0.55f, 0.5f, 0.9f); // no bed: the bed, reddened
                 numbers[i] = UiKit.Label(b, "0", x, tileY + 6f, tileW, 40f, 32, TextAnchor.MiddleCenter);
                 Text cap = UiKit.Label(b, captions[i], x, tileY + 48f, tileW, 26f, UiKit.SizeSmall - 1, TextAnchor.MiddleCenter);
                 cap.color = UiKit.Dim;
@@ -748,11 +783,12 @@ namespace Villagers
             UiKit.Inset(r, 0f, 0f, rowW, rowH, 0.38f);
 
             // Who and what.
-            Text name = UiKit.Label(r, "", 16f, 8f, 356f, 28f, 19);
+            Image face = UiKit.Icon(r, null, 10f, 10f, 44f); // 0.94.0: their job's (or fighting role's) icon
+            Text name = UiKit.Label(r, "", 62f, 8f, 310f, 28f, 19);
             UiKit.Btn(r, "Open", 376f, 6f, 80f, 30f, () => OpenVillager(v), UiKit.SizeSmall); // 0.81.0: their villager panel
             name.color = UiKit.Orange;
-            Text job = UiKit.Label(r, "", 16f, 38f, 440f, 24f, UiKit.SizeSmall + 1);
-            Text status = UiKit.Label(r, "", 16f, 62f, 440f, 40f, UiKit.SizeSmall - 1);
+            Text job = UiKit.Label(r, "", 62f, 38f, 394f, 24f, UiKit.SizeSmall + 1);
+            Text status = UiKit.Label(r, "", 62f, 62f, 394f, 40f, UiKit.SizeSmall - 1);
             status.color = UiKit.Dim;
 
             // Health, food and flags.
@@ -775,6 +811,8 @@ namespace Villagers
                     return;
                 }
                 name.text = $"<b>{v.FullName}</b>";
+                Sprite fs = VillagerIcons.For(v);
+                if (face.sprite != fs) { face.sprite = fs; face.gameObject.SetActive(fs != null); }
                 job.text = JobText(v);
                 status.text = v.Status;
                 float max = v.m_humanoid.GetMaxHealth();
@@ -1000,7 +1038,7 @@ namespace Villagers
                 RoleSign s = signs[i];
                 Transform c = UiKit.Group(content, (i % 2) * (cardW + cg), (i / 2) * (cardH + cg), cardW, cardH);
                 UiKit.Inset(c, 0f, 0f, cardW, cardH, 0.38f);
-                Sprite icon = RoleIcon(s.CurrentRole);
+                Sprite icon = VillagerIcons.Building(s.CurrentRole);
                 UiKit.Icon(c, icon, 12f, 12f, 48f);
                 float tx = icon != null ? 72f : 16f;
                 Text head = UiKit.Label(c, "", tx, 8f, cardW - tx - 12f - 196f, 26f, UiKit.SizeBody + 1);
@@ -1054,23 +1092,5 @@ namespace Villagers
             return string.Join("\n", (body ?? "").Split('\n').Where(l => l.Trim().Length > 0 && !l.Contains("$KEY")).Take(3));
         }
 
-        /// <summary>A picture for each kind of building, from the game's own icons.</summary>
-        private static Sprite RoleIcon(RoleSign.Role r)
-        {
-            switch (r)
-            {
-                case RoleSign.Role.House: return UiKit.GameSprite("bed") ?? UiKit.ItemIcon("Wood");
-                case RoleSign.Role.Guardhouse: return UiKit.ItemIcon("ShieldWood");
-                case RoleSign.Role.Tavern: return UiKit.ItemIcon("CookedMeat");
-                case RoleSign.Role.Blacksmith: return UiKit.ItemIcon("Hammer");
-                case RoleSign.Role.Market: return UiKit.GameSprite("coins") ?? UiKit.ItemIcon("Coins");
-                case RoleSign.Role.Farm: return UiKit.ItemIcon("Cultivator");
-                case RoleSign.Role.Storehouse: return UiKit.ItemIcon("Wood");
-                case RoleSign.Role.Smelter: return UiKit.ItemIcon("Coal");            // 0.25.0
-                case RoleSign.Role.Brewery: return UiKit.ItemIcon("MeadHealthMinor"); // 0.25.0
-                case RoleSign.Role.Dock: return UiKit.ItemIcon("FishingRod");         // 0.88.0
-                default: return null;
-            }
-        }
     }
 }

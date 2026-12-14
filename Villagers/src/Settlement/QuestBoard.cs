@@ -108,6 +108,7 @@ namespace Villagers
                 CraftingStation = board ? CraftingStations.Workbench : null,
                 Requirements = new[] { new RequirementConfig { Item = "Wood", Amount = board ? 10 : 4, Recover = true } }
             };
+            if (board) PieceKit.RenderIcon(go); // 0.94.0: its own picture in the hammer menu
             PieceManager.Instance.AddPiece(new CustomPiece(go, false, config));
             Plugin.Log.LogInfo("Quest board registered");
         }

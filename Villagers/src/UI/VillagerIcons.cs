@@ -40,8 +40,9 @@ namespace Villagers
 
         private static readonly Dictionary<string, Sprite> s_cache = new Dictionary<string, Sprite>();
 
-        private static Sprite Item(string prefab)
+        public static Sprite Item(string prefab)
         {
+            if (string.IsNullOrEmpty(prefab)) return null;
             if (s_cache.TryGetValue(prefab, out Sprite s) && s != null) return s;
             s = UiKit.ItemIcon(prefab);
             if (s != null) s_cache[prefab] = s;
@@ -58,5 +59,69 @@ namespace Villagers
 
         public static Sprite For(Villager v) =>
             v == null ? null : For((int)v.CurrentMode, (int)v.Job, (int)CombatRole.Chosen(v));
+
+        // ---------- 0.94.0: more icons for the panels ----------
+
+        /// <summary>A job's icon (as on the map and in the job picker).</summary>
+        public static Sprite Job(Villager.JobType j) => For((int)Villager.Mode.Work, (int)j, 0);
+
+        /// <summary>A fighting role's icon.</summary>
+        public static Sprite Role(CombatRole.Role r) => For((int)Villager.Mode.Follow, 0, (int)r);
+
+        private static readonly Dictionary<string, Sprite> s_pieces = new Dictionary<string, Sprite>();
+
+        /// <summary>A buildable piece's own hammer-menu icon; null when the game has no such piece.</summary>
+        public static Sprite Piece(string prefab)
+        {
+            if (s_pieces.TryGetValue(prefab, out Sprite s) && s != null) return s;
+            GameObject go = ZNetScene.instance != null ? ZNetScene.instance.GetPrefab(prefab) : null;
+            if (go == null) go = Jotunn.Managers.PrefabManager.Cache.GetPrefab<GameObject>(prefab);
+            Piece p = go != null ? go.GetComponent<Piece>() : null;
+            s = p != null ? p.m_icon : null;
+            if (s != null) s_pieces[prefab] = s;
+            return s;
+        }
+
+        /// <summary>A building sign's type (moved here from the settlement panel, for the zones map too).</summary>
+        public static Sprite Building(RoleSign.Role r)
+        {
+            switch (r)
+            {
+                case RoleSign.Role.House: return Piece("bed") ?? UiKit.GameSprite("bed") ?? Item("Wood");
+                case RoleSign.Role.Guardhouse: return Item("ShieldWood");
+                case RoleSign.Role.Tavern: return Item("CookedMeat");
+                case RoleSign.Role.Blacksmith: return Item("Hammer");
+                case RoleSign.Role.Market: return UiKit.GameSprite("coins") ?? Item("Coins");
+                case RoleSign.Role.Farm: return Item("Cultivator");
+                case RoleSign.Role.Storehouse: return Piece("piece_chest_wood") ?? Item("Wood");
+                case RoleSign.Role.Smelter: return Item("Coal");
+                case RoleSign.Role.Brewery: return Item("MeadHealthMinor");
+                case RoleSign.Role.Dock: return Item("FishingRod");
+                default: return null;
+            }
+        }
+
+        /// <summary>What a villager asks for: the item itself where it's named, else a stand-in, else the asker's job.</summary>
+        public static Sprite Request(VillagerRequest q)
+        {
+            if (q == null) return null;
+            string w = q.What ?? "";
+            Sprite s = null;
+            if (w.StartsWith("upgrade:")) s = Item(w.Substring(8));
+            else if (w == "tool:axe") s = Item("AxeStone");
+            else if (w == "tool:pickaxe") s = Item("PickaxeAntler");
+            else if (w == "armor:Helmet") s = Item("HelmetLeather");
+            else if (w == "armor:Chest") s = Item("ArmorLeatherChest");
+            else if (w == "armor:Legs") s = Item("ArmorLeatherLegs");
+            else if (w.StartsWith("armor:")) s = Item("CapeDeerHide");
+            else if (w == "food") s = Item("CookedMeat");
+            else if (w.StartsWith("mead:"))
+            {
+                string kind = w.Substring(5);
+                s = kind == "heal" ? Item("MeadHealthMinor") : Item("Mead" + kind + "Resist") ?? Item("MeadHealthMinor");
+            }
+            else if (w.Length > 0) s = Item(w);
+            return s ?? (q.From != null ? Job(q.From.Job) : null);
+        }
     }
 }

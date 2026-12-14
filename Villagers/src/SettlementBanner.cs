@@ -83,6 +83,7 @@ namespace Villagers
                         new RequirementConfig { Item = "LeatherScraps", Amount = 2, Recover = true }
                     }
             };
+            if (drawn) PieceKit.RenderIcon(go); // 0.94.0: its own picture in the hammer menu
             PieceManager.Instance.AddPiece(new CustomPiece(go, false, config));
             Plugin.Log.LogInfo("Settlement stone registered");
         }

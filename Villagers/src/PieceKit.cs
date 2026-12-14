@@ -26,6 +26,23 @@ namespace Villagers
             return go;
         }
 
+        /// <summary>
+        /// 0.94.0: a hammer-menu picture of the piece as it's really drawn (a copied piece otherwise keeps the picture of
+        /// the game piece it was copied from), taken with Jötunn's renderer.
+        /// </summary>
+        public static void RenderIcon(GameObject prefab)
+        {
+            if (prefab == null) return;
+            try
+            {
+                Piece piece = prefab.GetComponent<Piece>();
+                if (piece == null) return;
+                Sprite s = Jotunn.Managers.RenderManager.Instance.Render(prefab, Jotunn.Managers.RenderManager.IsometricRotation);
+                if (s != null) piece.m_icon = s;
+            }
+            catch (System.Exception e) { Plugin.Log.LogWarning($"Villagers: couldn't draw a picture of {prefab.name}, it keeps the copied one: {e.Message}"); }
+        }
+
         /// <summary>Removes colliders and scripts, leaving only what's drawn.</summary>
         public static void Strip(GameObject go)
         {
