@@ -192,12 +192,16 @@ namespace Villagers
             private static void Prefix(Character __instance, out Speeds __state)
             {
                 __state = default;
-                bool worldLevel = Game.m_worldLevel > 0 && Game.instance != null;
-                if (Game.m_enemySpeedSize == 1f && !worldLevel) return;              // no modifiers: the usual case, nothing to do
-                if (!VillagerConfig.IgnoreWorldModifiers.Value || !s_villagers.Contains(__instance)) return;
+                if (!s_villagers.Contains(__instance)) return;
                 float f = 1f;
-                if (!__instance.InInterior()) f *= Game.m_enemySpeedSize;
-                if (worldLevel) f *= 1f + Game.m_worldLevel * Game.instance.m_worldLevelEnemyMoveSpeedMultiplier;
+                bool worldLevel = Game.m_worldLevel > 0 && Game.instance != null;
+                if ((Game.m_enemySpeedSize != 1f || worldLevel) && VillagerConfig.IgnoreWorldModifiers.Value)
+                {
+                    if (!__instance.InInterior()) f *= Game.m_enemySpeedSize;
+                    if (worldLevel) f *= 1f + Game.m_worldLevel * Game.instance.m_worldLevelEnemyMoveSpeedMultiplier;
+                }
+                // 0.92.0: UsefulPaths' speed for the ground underfoot (the fields are divided by f, so a boost divides it)
+                if (__instance.TryGetComponent(out Villager v) && v.PathSpeed > 0.01f) f /= v.PathSpeed;
                 if (f <= 0.01f || Mathf.Abs(f - 1f) < 0.001f) return;
                 __state = new Speeds { Walk = __instance.m_walkSpeed, Run = __instance.m_runSpeed, Normal = __instance.m_speed, Crouch = __instance.m_crouchSpeed };
                 __instance.m_walkSpeed /= f;

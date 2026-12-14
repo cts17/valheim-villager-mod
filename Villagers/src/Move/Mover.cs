@@ -63,6 +63,7 @@ namespace Villagers
         private bool m_mapRoute;
         private float m_mapOffUntil;
         public int MapRoutes { get; private set; }
+        public int PathRoutes { get; private set; } // 0.92.0: map ways taken to keep to paths
 
         // 0.47.0: ladders on the map's way: entry i set means corner i to corner i+1 is that ladder.
         private readonly List<Component> m_ladderAt = new List<Component>();
@@ -287,7 +288,7 @@ namespace Villagers
             }
 
             // Phase 10: a remembered route from here to the goal saves the search (and the new searches every 2 s).
-            if (m_path.Count == 0 && !m_triedMemory)
+            if (m_path.Count == 0 && !m_triedMemory && !PathsFirst(me, goal)) // 0.92.0: not inside a settlement with paths
             {
                 m_triedMemory = true;
                 var mem = new List<Vector3>();
@@ -320,7 +321,14 @@ namespace Villagers
                 && (Flat(goal - m_pathGoal) > 1f || OffPath(me) > 6f))
                 m_nextPath = 0f;
 
-            if (m_path.Count == 0 || Time.time >= m_nextPath)
+            if ((m_path.Count == 0 || Time.time >= m_nextPath) && PathsFirst(me, goal) && TryMap(me, goal, true))
+            {
+                m_searched = true;
+                m_pathAt = Time.time;
+                m_pathGoal = goal;
+                m_pathFrom = me;
+            }
+            else if (m_path.Count == 0 || Time.time >= m_nextPath)
             {
                 m_searched = true;
                 var fresh = new List<Vector3>();
@@ -400,7 +408,17 @@ namespace Villagers
         /// 0.46.0: the game found no way, or one that ends on another floor: ask the settlement's own map. Its way is kept
         /// (no new searches every 2 s) until the villager gets stuck on it.
         /// </summary>
-        private bool TryMap(Vector3 me, Vector3 goal)
+        /// <summary>0.92.0: a trip inside a settlement that has paths: its map's way (which keeps to them) comes first.</summary>
+        private bool PathsFirst(Vector3 me, Vector3 goal)
+        {
+            if (!VillagerConfig.PreferPaths.Value || !V.HasHome || Time.time < m_mapOffUntil) return false;
+            if (Flat(goal - me) < 6f) return false; // a few steps: straight there
+            if (Flat(me - V.Center) > V.Radius + 2f || Flat(goal - V.Center) > V.Radius + 2f) return false;
+            SettlementMap map = SettlementMap.For(V.Center, V.Radius);
+            return map != null && map.Ready && map.HasPaths;
+        }
+
+        private bool TryMap(Vector3 me, Vector3 goal, bool forPaths = false)
         {
             if (Time.time < m_mapOffUntil || !V.HasHome) return false;
             if (Flat(me - V.Center) > V.Radius + 2f || Flat(goal - V.Center) > V.Radius + 2f) return false;
@@ -421,7 +439,9 @@ namespace Villagers
             ShortBy = 0f;
             m_shortAt = -1f;
             MapRoutes++;
-            if (VLog.On) VLog.Job(V, "mover", $"the game's walking map has no way to {goal:F1}; following the settlement map ({route.Count} corners)", 10f);
+            if (forPaths) PathRoutes++;
+            if (VLog.On) VLog.Job(V, "mover", forPaths ? $"keeping to the paths to {goal:F1} ({route.Count} corners)"
+                : $"the game's walking map has no way to {goal:F1}; following the settlement map ({route.Count} corners)", 10f);
             return true;
         }
 

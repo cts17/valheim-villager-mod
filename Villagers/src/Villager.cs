@@ -302,6 +302,9 @@ namespace Villagers
                 TrackOwner();
                 KnockOut.Track(this);
                 GameRules.UndoWorldModifiers(this, false);
+                if (VillagerConfig.PathSpeed.Value && m_nview.IsOwner()) // 0.92.0: what they're walking on, for UsefulPaths' speeds
+                    PathSpeed = m_humanoid.IsOnGround() ? PathGround.SpeedOn(PathGround.Under(transform.position)) : PathSpeed;
+                else PathSpeed = 1f;
             }
             bool owner = m_nview.IsOwner();
             if (!owner)
@@ -1552,6 +1555,8 @@ namespace Villagers
         /// <summary>0.90.0: until then, the work timer runs at the near rate (set while working at something).</summary>
         internal float HurryUntil;
         private float m_houseAt;
+        /// <summary>0.92.0: UsefulPaths' speed for the ground underfoot (1 when off or not installed).</summary>
+        internal float PathSpeed = 1f;
         /// <summary>0.91.0: set by a job run that found nothing to do (the brain then waits a few seconds).</summary>
         internal bool IdleRun;
 

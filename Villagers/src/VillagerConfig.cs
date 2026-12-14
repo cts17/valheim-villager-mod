@@ -103,6 +103,8 @@ namespace Villagers
         public static ConfigEntry<bool> Ladders;
         public static ConfigEntry<bool> LedgeCheck;
         public static ConfigEntry<float> SafeDrop;
+        public static ConfigEntry<bool> PreferPaths, PathSpeed;  // 0.92.0
+        public static ConfigEntry<float> PathCost;
         public static ConfigEntry<bool> DoorLineup;
 
         // Jobs v3 (phase 3)
@@ -454,6 +456,12 @@ namespace Villagers
                 "0.48.0: villagers look before they step: they stop at a ledge they don't mean to go down, and never sidestep or back off one when stuck.");
             SafeDrop = Admin(cfg, "9 - Movement", "SafeDrop", 3f,
                 "0.48.0: the highest drop (metres) a villager will jump down on purpose, on the game's way or the settlement map's. The game hurts from about 4 m.");
+            PreferPaths = Admin(cfg, "9 - Movement", "PreferPaths", true,
+                "0.92.0: in a settlement with paved ground (or outdoor wood and stone floors), villagers walk its own map's way for trips inside it, keeping to the paths instead of cutting across.");
+            PathCost = Admin(cfg, "9 - Movement", "PathCost", 0.5f,
+                "0.92.0: what a metre on a path counts as against a metre off it, when choosing the way. 0.5 means a villager takes a path up to about twice as long as cutting across; 1 means paths don't matter.");
+            PathSpeed = Admin(cfg, "9 - Movement", "PathSpeed", true,
+                "0.92.0: with RustyMods' UsefulPaths installed, villagers get the same speed it gives players on paved ground, floors and the rest (its own settings, read every 30 s). UsefulPaths only boosts players itself.");
             DoorLineup = Admin(cfg, "9 - Movement", "DoorLineup", true,
                 "0.48.0: a villager walking through a doorway first lines up in front of it, then walks straight through, instead of catching the frame.");
             ShortRouteSeconds = Admin(cfg, "9 - Movement", "ShortRouteSeconds", 8f,

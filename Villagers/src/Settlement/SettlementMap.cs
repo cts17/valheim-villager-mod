@@ -29,6 +29,7 @@ namespace Villagers
             public int X, Z;
             public float Y;
             public bool Piece;
+            public bool Path; // 0.92.0: paved ground or an outdoor floor
         }
 
         private class Data
@@ -40,6 +41,8 @@ namespace Villagers
             public readonly List<Component> LadderParts = new List<Component>();
             public readonly Dictionary<long, int> LadderLink = new Dictionary<long, int>(); // 0.47.0: spot pair -> ladder
             public int StairLinks, DoorLinks, Floors, LadderLinks, DropLinks;
+            public int PathSpots;       // 0.92.0
+            public int PaintVersion;    // PathGround.PaintVersion when the ground's paths were last read
         }
 
         private readonly Settlement S;
@@ -76,6 +79,43 @@ namespace Villagers
             return m;
         }
 
+        /// <summary>0.92.0: the map is built and has paths (paved ground or outdoor floors) to prefer.</summary>
+        public bool HasPaths
+        {
+            get
+            {
+                RefreshPaths();
+                return m_ready != null && m_ready.PathSpots > 0;
+            }
+        }
+
+        private float m_pathsAt;
+
+        /// <summary>0.92.0: the ground was painted (or dug) since: read which ground spots are paved again, every few seconds at most.</summary>
+        private void RefreshPaths()
+        {
+            Data d = m_ready;
+            if (d == null || d.PaintVersion == PathGround.PaintVersion || Time.time < m_pathsAt) return;
+            m_pathsAt = Time.time + 3f;
+            d.PaintVersion = PathGround.PaintVersion;
+            int count = 0;
+            for (int i = 0; i < d.Spots.Count; i++)
+            {
+                Spot s = d.Spots[i];
+                if (!s.Piece)
+                {
+                    Vector3 p = Pos(s);
+                    Heightmap hm = Heightmap.FindHeightmap(p);
+                    bool path = false;
+                    if (hm != null)
+                        try { Color c = hm.GetPaintMask(p); path = c.b > 0.5f && c.r < 0.5f; } catch { }
+                    if (path != s.Path) { s.Path = path; d.Spots[i] = s; }
+                }
+                if (s.Path) count++;
+            }
+            d.PathSpots = count;
+        }
+
         /// <summary>Pieces were added or removed: build again when next asked (the old map stays in use meanwhile).</summary>
         public void MarkStale() => m_stale = true;
 
@@ -106,6 +146,7 @@ namespace Villagers
             }
             m_top = Mathf.Min(top, S.Center.y + 80f);
             m_bottom = Mathf.Max(bottom, S.Center.y - 60f);
+            m_build.PaintVersion = PathGround.PaintVersion;
             FindLadders(m_build);
             if (!s_building.Contains(this)) s_building.Add(this);
         }
@@ -211,7 +252,9 @@ namespace Villagers
                         d.ByColumn[ColumnKey(ix, iz)] = column;
                     }
                     column.Add(d.Spots.Count);
-                    d.Spots.Add(new Spot { X = ix, Z = iz, Y = h.point.y, Piece = piece });
+                    bool path = PathGround.IsPath(h.collider, h.point);
+                    if (path) d.PathSpots++;
+                    d.Spots.Add(new Spot { X = ix, Z = iz, Y = h.point.y, Piece = piece, Path = path });
                     lastY = h.point.y;
                 }
                 if (!piece) break; // the ground: nothing below it counts
@@ -407,7 +450,15 @@ namespace Villagers
                 ladder.Add(li >= 0 && li < d.LadderParts.Count ? d.LadderParts[li] : null);
                 keep.Add(li >= 0 || (k > 0 && !ReferenceEquals(ladder[k - 1], null))); // both ends of a ladder stay corners
             }
-            Simplify(pts, keep, ladder, into, ladderAt);
+            // 0.92.0: on a map with paths, a straight stretch may not leave or join a path in its middle (it would cut across
+            // the grass), and stays short along a path so the way follows its bends.
+            List<bool> onPath = null;
+            if (d.PathSpots > 0 && VillagerConfig.PreferPaths.Value)
+            {
+                onPath = new List<bool>(cells.Count);
+                foreach (int c in cells) onPath.Add(d.Spots[c].Path);
+            }
+            Simplify(pts, keep, ladder, into, ladderAt, onPath);
             return true;
         }
 
@@ -443,7 +494,11 @@ namespace Villagers
             var closed = new HashSet<int>();
             var open = new Heap();
             Vector3 gp = Pos(d.Spots[goal]);
-            open.Push(start, Vector3.Distance(Pos(d.Spots[start]), gp));
+            // 0.92.0: a metre on a path costs PathCost of a metre off it, so villagers keep to paths; the estimate to the
+            // goal is scaled the same way so the search still finds the cheapest way.
+            float pathCost = d.PathSpots > 0 && VillagerConfig.PreferPaths.Value ? Mathf.Clamp(VillagerConfig.PathCost.Value, 0.2f, 1f) : 1f;
+            float est = Mathf.Min(1f, pathCost);
+            open.Push(start, Vector3.Distance(Pos(d.Spots[start]), gp) * est);
             int steps = 0;
             while (open.Count > 0 && steps++ < 25000)
             {
@@ -461,20 +516,26 @@ namespace Villagers
                 {
                     if (closed.Contains(nb)) continue;
                     Vector3 np = Pos(d.Spots[nb]);
-                    float cost = g[cur] + Vector3.Distance(cp, np) + (Mathf.Abs(np.y - cp.y) > 0.2f ? 0.3f : 0f)
+                    float along = Vector3.Distance(cp, np);
+                    if (pathCost < 1f)
+                    {
+                        bool a = d.Spots[cur].Path, b = d.Spots[nb].Path;
+                        along *= a && b ? pathCost : a || b ? (1f + pathCost) * 0.5f : 1f;
+                    }
+                    float cost = g[cur] + along + (Mathf.Abs(np.y - cp.y) > 0.2f ? 0.3f : 0f)
                         + (d.LadderLink.ContainsKey(PairKey(cur, nb)) ? 2f : 0f) // 0.47.0: stairs first when both go
                         + (cp.y - np.y > MaxRise ? 1f : 0f); // 0.48.0: a drop costs a little
                     if (g.TryGetValue(nb, out float old) && old <= cost) continue;
                     g[nb] = cost;
                     came[nb] = cur;
-                    open.Push(nb, cost + Vector3.Distance(np, gp));
+                    open.Push(nb, cost + Vector3.Distance(np, gp) * est);
                 }
             }
             return false;
         }
 
         /// <summary>Keeps only the corners: a run of spots on one level that can be walked straight is one line.</summary>
-        private static void Simplify(List<Vector3> pts, List<bool> keep, List<Component> ladder, List<Vector3> into, List<Component> ladderAt)
+        private static void Simplify(List<Vector3> pts, List<bool> keep, List<Component> ladder, List<Vector3> into, List<Component> ladderAt, List<bool> onPath = null)
         {
             if (pts.Count == 0) return;
             int i = 0;
@@ -485,7 +546,8 @@ namespace Villagers
                 int j = i + 1;
                 if (ReferenceEquals(ladder[i], null))
                     while (j + 1 < pts.Count && !keep[j] && Mathf.Abs(pts[j + 1].y - pts[i].y) < 0.25f && Mathf.Abs(pts[j].y - pts[i].y) < 0.25f
-                           && Vector3.Distance(pts[i], pts[j + 1]) < 12f && Mover.Clear(pts[i], pts[j + 1]))
+                           && Vector3.Distance(pts[i], pts[j + 1]) < (onPath != null && onPath[i] ? 5f : 12f)
+                           && (onPath == null || onPath[j + 1] == onPath[i]) && Mover.Clear(pts[i], pts[j + 1]))
                         j++;
                 into.Add(pts[j]);
                 ladderAt?.Add(ladder[j]);
@@ -550,7 +612,7 @@ namespace Villagers
                 Data d = m_ready;
                 if (d == null) return m_build != null ? "being built" : "not built yet";
                 return $"{d.Spots.Count} spots on {d.Floors} built floor{(d.Floors == 1 ? "" : "s")}, {d.StairLinks} stair or ramp steps, " +
-                       $"{d.DoorLinks} through doors, {d.Ladders.Count} ladder{(d.Ladders.Count == 1 ? "" : "s")} ({d.LadderLinks} usable), {d.DropLinks} safe drops; {Routes} ways found, {Misses} not" +
+                       $"{d.DoorLinks} through doors, {d.Ladders.Count} ladder{(d.Ladders.Count == 1 ? "" : "s")} ({d.LadderLinks} usable), {d.DropLinks} safe drops, {d.PathSpots} on paths; {Routes} ways found, {Misses} not" +
                        (m_build != null ? "; a newer one is being built" : "");
             }
         }

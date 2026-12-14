@@ -3,7 +3,7 @@
 Hire wandering Vikings, take them adventuring with you, or settle them down to chop, mine, farm, cook, smith and
 trade in a village of your own.
 
-Version **0.91.0**, a test build. It works in single player and multiplayer, but much of it hasn't been played much
+Version **0.92.0**, a test build. It works in single player and multiplayer, but much of it hasn't been played much
 yet, so expect rough edges and please report them (see [Reporting problems](#reporting-problems)).
 
 ---
@@ -473,6 +473,13 @@ Stairs and ladders near villagers are joined into that map (`StairLinks`), so pa
 climb ladders both ways. When you build or take something down, the map there is redone at once. Villagers walk
 through tamed animals instead of pushing them about (`PassThroughTames`), and their swings never dig or raise the
 ground (`NoDigging`).
+
+**Paths.** In a settlement with paved ground (the hoe's paving) or outdoor wood and stone floors such as boardwalks,
+villagers keep to the paths for trips inside it instead of cutting across yards and fields. They take a path even when
+it's up to about twice as long as the straight way (`PathCost` 0.5; 1 makes paths not matter). House floors don't
+count, and newly paved ground counts within a few seconds. Turn it off with `PreferPaths`. With RustyMods' **Useful
+Paths** installed, villagers also get the speed it gives players on paved ground, floors, dirt and so on, from its own
+settings (`PathSpeed`); Useful Paths on its own only speeds up players. Trips between settlements are unchanged.
 
 **PerformanceMode** is set on each PC, for the villagers that PC runs. On **Balanced** (the default):
 - followers decide twice a second and workers about one and a half times a second; villagers more than 60 m from
