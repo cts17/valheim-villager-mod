@@ -8,8 +8,10 @@ namespace Villagers
     /// <summary>Safety: standing in fire, or swimming while at work. Gets out first, whatever else is going on.</summary>
     internal class SafetyLayer : BrainLayer
     {
-        public SafetyLayer(Villager v) : base(v) { }
+        public SafetyLayer(Villager v) : base(v) { m_water = new WaterExit(v); }
         public override string Name => "safety";
+
+        private readonly WaterExit m_water; // 0.100.1
 
         private string m_what = "";
 
@@ -18,8 +20,28 @@ namespace Villagers
             if (V.CurrentMode == Villager.Mode.Wild) return false;
             if (FireZones.Inside(V.transform.position, out _)) { m_what = "fire"; return true; }
             if (Lava.At(V.transform.position)) { m_what = "lava"; return true; } // 0.53.0
-            if (V.CurrentMode == Villager.Mode.Work && V.m_humanoid.IsSwimming()) { m_what = "water"; return true; }
+            if (V.m_humanoid.IsSwimming() && WantsOut()) { m_what = "water"; return true; }
+            m_water.Reset();
             return false;
+        }
+
+        /// <summary>
+        /// 0.100.1: every hired villager gets out of the water (it was only workers), except one following you while
+        /// you're in the water too, or one standing guard or waiting where you put them.
+        /// </summary>
+        private bool WantsOut()
+        {
+            switch (V.CurrentMode)
+            {
+                case Villager.Mode.Work: return true;
+                case Villager.Mode.Follow:
+                    Player leader = V.FindOwnerPlayer();
+                    if (leader != null && ShipSeats.LeaderShip(leader) != null) return false; // they board your ship
+                    GameObject t = V.m_ai.GetFollowTarget();
+                    Character c = t ? t.GetComponent<Character>() : null;
+                    return c == null || !(c.IsSwimming() || c.InWater() || c.IsAttached());
+                default: return V.CurrentMode != Villager.Mode.Wait;
+            }
         }
 
         // Fire under its feet can't wait half a second.
@@ -42,8 +64,8 @@ namespace Villagers
                 V.m_mover.MoveTo(Lava.SafeGoal(me, me), 0.3f, dt);
                 return false;
             }
-            V.SetStatus("getting out of the water");
-            V.m_mover.MoveTo(V.Center, 4f, dt);
+            Vector3 toward = V.CurrentMode == Villager.Mode.Follow && V.m_ai.GetFollowTarget() ? V.m_ai.GetFollowTarget().transform.position : V.Center;
+            m_water.Tick(dt, toward);
             return false;
         }
     }

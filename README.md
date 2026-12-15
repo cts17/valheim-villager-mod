@@ -3,7 +3,7 @@
 Hire wandering Vikings, take them adventuring with you, or settle them down to chop, mine, farm, cook, smith and
 trade in a village of your own.
 
-Version **0.100.0**, a test build. It works in single player and multiplayer, but much of it hasn't been played much
+Version **0.100.1**, a test build. It works in single player and multiplayer, but much of it hasn't been played much
 yet, so expect rough edges and please report them (see [Reporting problems](#reporting-problems)).
 
 ---
@@ -509,6 +509,12 @@ climb ladders both ways. When you build or take something down, the map there is
 through tamed animals instead of pushing them about (`PassThroughTames`), through each other and through you, and you
 through them, so nobody gets shoved about in a doorway (`PassThroughPeople`), and their swings never dig or raise the
 ground (`NoDigging`).
+
+**Out of the water.** A villager who ends up swimming (at work, or following you while you're on land) looks for the
+nearest dry ground low enough to climb onto, such as a beach, a low bank or a dock's edge, and swims straight to it,
+leaning toward where they were headed. At the edge they climb out, as you would with a jump. A bank they can't reach is
+skipped for a while; after 45 seconds in the water they climb out at the best spot found. Followers stay with you when
+you swim, and board your ship when you're on one.
 
 **Paths.** In a settlement with paved ground (the hoe's paving) or outdoor wood and stone floors such as boardwalks,
 villagers keep to the paths for trips inside it instead of cutting across yards and fields. They take a path even when
