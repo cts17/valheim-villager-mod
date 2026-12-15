@@ -90,8 +90,9 @@ namespace Villagers
             V.m_mover.BeginTick();
             V.IdleRun = false;
             long tj = PerfMeter.Begin();
+            int gc0 = PerfMeter.GcNow();
             m_lastVanilla = m_active.Tick(step);
-            PerfMeter.JobRun(V, tj); // 0.100.4: before End, so it's this run alone
+            PerfMeter.JobRun(V, tj, gc0, m_active.Name); // 0.100.4: before End, so it's this run alone
             PerfMeter.End(PerfMeter.Slot.Jobs, tj);
             // When next: working at something keeps the quick rate anywhere; a worker with nothing to do waits a few
             // seconds (0.91.0), or less once there's new work on a board; otherwise near or far.

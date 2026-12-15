@@ -129,14 +129,21 @@ namespace Villagers
         private static string s_worstRunWho = "";
 
         /// <summary>A whole job run just measured: kept when it's the longest yet.</summary>
-        public static void JobRun(Villager v, long t0)
+        public static void JobRun(Villager v, long t0, int gcBefore, string layer)
         {
             if (!s_on || t0 == 0L || v == null) return;
             long d = Stopwatch.GetTimestamp() - t0;
             if (d <= s_worstRun) return;
             s_worstRun = d;
-            s_worstRunWho = $"{v.FullName} ({Villager.JobName(v.Job)}, {v.CurrentMode}, \"{v.Status}\")";
+            // 0.100.5: what it was doing then (not at the end of the measuring), and whether the game's memory clean-up
+            // ran inside it: that pause lands in whatever code happens to be running, ours or not.
+            bool gc = System.GC.CollectionCount(0) != gcBefore;
+            s_worstRunWho = $"{v.FullName} ({Villager.JobName(v.Job)}, {layer}, \"{v.Status}\")"
+                            + (gc ? "; a memory clean-up (the whole game's) ran during it, so most of that is the clean-up's pause" : "");
         }
+
+        /// <summary>The memory clean-up count, for JobRun (0 when not measuring).</summary>
+        public static int GcNow() => s_on ? System.GC.CollectionCount(0) : 0;
         private static int s_gcAtStart;
 
         /// <summary>End, and the time counts toward this villager too.</summary>
