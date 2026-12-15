@@ -20,13 +20,9 @@ namespace Villagers
         /// <summary>The game's recipe that makes this item at a station, or null.</summary>
         public static Recipe RecipeFor(string prefab)
         {
-            if (!Fresh()) return null;
-            if (s_recipeFor.TryGetValue(prefab, out Recipe known)) return known;
-            // 0.96.0: a recipe that only upgrades isn't one to make the item new with; it's still the one to upgrade by.
-            Recipe found = ObjectDB.instance.m_recipes.Where(r => r && r.m_enabled && r.m_item && r.m_craftingStation && !r.m_craftingStation.m_upgrader && Prefab(r.m_item) == prefab)
-                .OrderBy(r => r.m_noCraftOnlyUpgrade).FirstOrDefault();
-            s_recipeFor[prefab] = found; // 0.99.0: once per item (each look made a new name for every recipe in the game)
-            return found;
+            if (!Fresh() || prefab == null) return null;
+            // 0.100.4: every item's recipe is filed in one pass (Fresh); before, each new item walked the whole recipe list.
+            return s_recipeFor.TryGetValue(prefab, out Recipe known) ? known : null;
         }
 
         // 0.99.0: the game's recipes looked at once, again when the recipe list changes (another world, a mod adding some).
@@ -44,7 +40,15 @@ namespace Villagers
             s_dbCount = db.m_recipes.Count;
             s_recipeFor.Clear();
             s_makeable.Clear();
-            foreach (Recipe r in db.m_recipes) if (Makes(r)) s_makeable.Add(r);
+            foreach (Recipe r in db.m_recipes)
+            {
+                if (Makes(r)) s_makeable.Add(r);
+                // 0.96.0: a recipe that only upgrades isn't one to make the item new with; it's still the one to upgrade by.
+                if (!r || !r.m_enabled || !r.m_item || !r.m_craftingStation || r.m_craftingStation.m_upgrader) continue;
+                string name = Prefab(r.m_item);
+                if (!s_recipeFor.TryGetValue(name, out Recipe had) || (had.m_noCraftOnlyUpgrade && !r.m_noCraftOnlyUpgrade))
+                    s_recipeFor[name] = r;
+            }
             return true;
         }
 
@@ -99,11 +103,50 @@ namespace Villagers
         /// <summary>0.28.0: the same, for a station that can make the item at this quality (an upgrade needs a higher level).</summary>
         public static CraftingStation StationForQuality(Settlement s, Recipe r, int quality, Vector3 near, params RoleSign.Role[] roles)
         {
-            List<CraftingStation> all = s.PiecesWith<CraftingStation>().Where(st => CanMakeAt(r, st, quality)).ToList();
-            if (roles.Length > 0 && roles.Any(s.HasRole))
-                all = all.Where(st => { RoleSign b = RoleSign.Owning(st.transform.position); return b != null && roles.Contains(b.CurrentRole); }).ToList();
-            return all.OrderBy(st => Vector3.Distance(st.transform.position, near)).FirstOrDefault();
+            if (r == null || !r.m_craftingStation) return null;
+            // 0.100.4: from the settlement's station index (renewed each second) instead of every station, its level and the
+            // building it stands in looked up again for every recipe a plan weighs.
+            if (!StationIndex(s).TryGetValue(r.m_craftingStation.m_name, out List<StationInfo> list)) return null;
+            bool byRole = false;
+            for (int i = 0; i < roles.Length; i++) if (s.HasRole(roles[i])) { byRole = true; break; }
+            int need = StationLevel(r, quality);
+            CraftingStation best = null;
+            float bd = float.MaxValue;
+            foreach (StationInfo si in list)
+            {
+                if (!si.Station || si.Level < need || !HasFire(si.Station)) continue;
+                if (byRole && (si.Role == null || Array.IndexOf(roles, si.Role.Value) < 0)) continue;
+                float d = (si.Station.transform.position - near).sqrMagnitude;
+                if (d < bd) { bd = d; best = si.Station; }
+            }
+            return best;
         }
+
+        private sealed class StationInfo { public CraftingStation Station; public int Level; public RoleSign.Role? Role; }
+        private sealed class StationSet { public float Until; public readonly Dictionary<string, List<StationInfo>> ByName = new Dictionary<string, List<StationInfo>>(); }
+        private static readonly Dictionary<Settlement, StationSet> s_stations = new Dictionary<Settlement, StationSet>();
+
+        private static Dictionary<string, List<StationInfo>> StationIndex(Settlement s)
+        {
+            if (s_stations.TryGetValue(s, out StationSet set) && Time.time < set.Until) return set.ByName;
+            if (set == null)
+            {
+                if (s_stations.Count > 32) s_stations.Clear();
+                s_stations[s] = set = new StationSet();
+            }
+            set.Until = Time.time + 1f;
+            set.ByName.Clear();
+            foreach (CraftingStation st in s.PiecesWith<CraftingStation>())
+            {
+                if (!st || st.m_upgrader) continue;
+                RoleSign b = RoleSign.Owning(st.transform.position);
+                if (!set.ByName.TryGetValue(st.m_name, out List<StationInfo> l)) set.ByName[st.m_name] = l = new List<StationInfo>();
+                l.Add(new StationInfo { Station = st, Level = Level(st), Role = b != null ? b.CurrentRole : (RoleSign.Role?)null });
+            }
+            return set.ByName;
+        }
+
+        internal static void ResetStations() => s_stations.Clear();
 
         /// <summary>What the settlement's chests hold, by item name ($name), plus what is already in the pack.</summary>
         public static Dictionary<string, int> Available(Settlement s, Inventory pack)

@@ -247,7 +247,7 @@ namespace Villagers
         private static readonly Dictionary<Vector3Int, CachedScan> s_cache = new Dictionary<Vector3Int, CachedScan>();
 
         /// <summary>0.17.1: leaving a world (see WorldReset).</summary>
-        internal static void ResetWorld() { s_cache.Clear(); s_shared.Clear(); s_lists.Clear(); s_boards.Clear(); }
+        internal static void ResetWorld() { s_cache.Clear(); s_shared.Clear(); s_lists.Clear(); s_boards.Clear(); s_parentOf.Clear(); }
         public static int CacheHits, CacheMisses;
 
         private static CachedScan CachedEntry(Vector3 center, float radius)
@@ -310,6 +310,7 @@ namespace Villagers
         }
 
         private static readonly Dictionary<ListKey, WorkList> s_lists = new Dictionary<ListKey, WorkList>();
+        private static readonly Dictionary<Type, Dictionary<int, Component>> s_parentOf = new Dictionary<Type, Dictionary<int, Component>>(); // 0.100.4
         public static int ListsSorted, ListsReused;
 
         private static WorkList ListOf<T>(Vector3 center, float radius, bool cached) where T : Component
@@ -332,10 +333,18 @@ namespace Villagers
             wl.Stamp = scan.Stamp;
             wl.PerCollider.Clear(); wl.Cols.Clear(); wl.Each.Clear();
             var seen = new HashSet<int>();
+            // 0.100.4: what each collider belongs to is remembered between scans (buildings, trees and rocks don't move to
+            // another parent), so a renewed scan costs a dictionary look per collider instead of a walk up its parents.
+            if (!s_parentOf.TryGetValue(typeof(T), out Dictionary<int, Component> known))
+                s_parentOf[typeof(T)] = known = new Dictionary<int, Component>();
+            if (known.Count > 200000) known.Clear();
             foreach (Collider col in scan.Hits)
             {
                 if (col == null) continue;
-                T comp = col.GetComponentInParent<T>();
+                int cid = col.GetInstanceID();
+                T comp;
+                if (known.TryGetValue(cid, out Component kc)) comp = kc as T;
+                else { comp = col.GetComponentInParent<T>(); known[cid] = comp; }
                 if (comp == null) continue;
                 wl.PerCollider.Add(comp);
                 wl.Cols.Add(col);

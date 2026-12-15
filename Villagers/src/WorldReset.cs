@@ -29,6 +29,7 @@ namespace Villagers
             Step("junk list", VillagerJob.ResetLimits); // 0.43.0
             Step("idle speech", VillagerJob.ResetIdle); // 0.44.0
             Step("scans", Scan.ResetWorld);
+            Step("stations", CraftUtil.ResetStations); // 0.100.4
             Step("ownership", Ownership.ResetWorld);
             Step("respawner", Respawner.ResetWorld);
             Step("settlements", Settlement.ResetWorld);

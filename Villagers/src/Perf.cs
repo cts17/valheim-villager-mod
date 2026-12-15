@@ -124,6 +124,19 @@ namespace Villagers
 
         // 0.98.2: each villager's own time (updates and brain), to find one that costs far more than the rest.
         private static readonly Dictionary<Villager, long> s_byVillager = new Dictionary<Villager, long>();
+        // 0.100.4: the longest single job run, and whose it was (what a stutter comes from).
+        private static long s_worstRun;
+        private static string s_worstRunWho = "";
+
+        /// <summary>A whole job run just measured: kept when it's the longest yet.</summary>
+        public static void JobRun(Villager v, long t0)
+        {
+            if (!s_on || t0 == 0L || v == null) return;
+            long d = Stopwatch.GetTimestamp() - t0;
+            if (d <= s_worstRun) return;
+            s_worstRun = d;
+            s_worstRunWho = $"{v.FullName} ({Villager.JobName(v.Job)}, {v.CurrentMode}, \"{v.Status}\")";
+        }
         private static int s_gcAtStart;
 
         /// <summary>End, and the time counts toward this villager too.</summary>
@@ -155,6 +168,8 @@ namespace Villagers
             for (int i = 0; i < N; i++) { s_total[i] = 0; s_frame[i] = 0; s_worst[i] = 0; s_calls[i] = 0; }
             s_frames = 0;
             s_worstFrame = 0;
+            s_worstRun = 0;
+            s_worstRunWho = "";
             s_allFrames = 0;
             s_frameNo = Time.frameCount;
             s_frameStart = Stopwatch.GetTimestamp();
@@ -228,6 +243,7 @@ namespace Villagers
             if (worst != null && s_byVillager.Count > 1)
                 sb.AppendLine($"Costliest villager: {worst.FullName} ({Villager.JobName(worst.Job)}, {worst.CurrentMode}, \"{worst.Status}\"): " +
                               $"{Ms(worstT) / frames:0.000} ms/frame, {100.0 * worstT / System.Math.Max(1L, sum):0}% of all villagers' time; the average is {Ms(sum) / frames / s_byVillager.Count:0.000}");
+            if (s_worstRun > 0L) sb.AppendLine($"Longest single job run: {Ms(s_worstRun):0.0} ms, {s_worstRunWho}"); // 0.100.4
             s_byVillager.Clear();
             string text = sb.ToString().TrimEnd();
             Plugin.Log.LogInfo(text);
