@@ -141,13 +141,14 @@ namespace Villagers
             if (it == null || v == null || !v.IsValid) return;
             if (it.m_customData == null) it.m_customData = new Dictionary<string, string>();
             it.m_customData[K_For] = IdText(v);
+            CraftUtil.MarksVersion++; // 0.101.0
             it.m_customData[K_ForName] = v.VName;
         }
 
         public static void Unmark(ItemDrop.ItemData it)
         {
             if (it?.m_customData == null) return;
-            it.m_customData.Remove(K_For);
+            if (it.m_customData.Remove(K_For)) CraftUtil.MarksVersion++; // 0.101.0
             it.m_customData.Remove(K_ForName);
         }
 

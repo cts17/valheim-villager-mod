@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using HarmonyLib;
+using Unity.Collections;
+using Unity.Jobs;
 using UnityEngine;
 
 namespace Villagers
@@ -10,14 +12,20 @@ namespace Villagers
     /// 0.46.0: the settlement's own map of where a villager can stand and walk, floor by floor.
     ///
     /// The game's walking map (navmesh) often misses second floors: stairs too narrow for it, floors it never joined up.
-    /// So each settlement samples its own area on a 1 m grid: every surface a villager could stand on (ground, floors,
-    /// stair treads, ramps), with room for their head, links between neighbouring spots they can step between (a gentle rise
-    /// on stairs or a ramp, no ledge, no wall; closed doors count as open), and the ladders and doors it found.
-    /// When the game's walking map finds no way, or a way that ends on another floor, the mover asks this map instead.
+    /// So each settlement samples its own area on a grid (MapCellSize): every surface a villager could stand on (ground,
+    /// floors, stair treads, ramps), with room for their body, links between neighbouring spots they can step between (a
+    /// gentle rise on stairs or a ramp, no ledge, no wall; closed doors count as open), and the ladders and doors it found.
     ///
-    /// Built only when a villager first asks, spread over frames (0.65.0: MapMsPerFrame of each frame), and built again in the background when
-    /// pieces are added or removed (the old map is used until the new one is ready). Each game keeps its own; nothing is
-    /// saved or sent. Our own code.
+    /// 0.101.0: how it's kept.
+    /// - The links are a frozen snapshot (Graph): flat arrays, one block of ways per spot, with each way's length and extra
+    ///   cost worked out once. Searches (on our own thread) read a snapshot; a new map, or a mend where something was
+    ///   built, makes a new snapshot and swaps it in whole. Nothing a search reads is ever changed under it, so there are no
+    ///   locks and mends never wait.
+    /// - Building and mending ask Unity's physics in batches (RaycastCommand, OverlapCapsuleCommand), which Unity runs on
+    ///   its own worker threads: each frame queues the next batch and reads the last one. If batches ever fail, the map
+    ///   falls back to asking one at a time within MapMsPerFrame of each frame.
+    /// - Mends (0.97.0) are spread over frames like builds, instead of done all at once in one frame.
+    /// Each game keeps its own map; nothing is saved or sent. Our own code.
     /// </summary>
     internal class SettlementMap
     {
@@ -28,7 +36,7 @@ namespace Villagers
         // and never less than a tread's height on a fine grid.
         private static float MaxRise => Mathf.Max(0.6f, 1.05f * Cell);
         private const float Step = 0.45f;      // a rise this small needs no slope under it
-        private const float BodyRadius = 0.35f; // 0.100.7: room around a spot to stand in (0.25 before, on the 1 m grid)
+        private const float BodyRadius = 0.35f; // 0.100.7: room around a spot to stand in
         /// <summary>0.100.7: how many squares make this many metres.</summary>
         private static int Squares(float metres) => Mathf.Max(1, Mathf.CeilToInt(metres / Cell));
 
@@ -40,50 +48,70 @@ namespace Villagers
             public bool Path; // 0.92.0: paved ground or an outdoor floor
         }
 
+        /// <summary>0.101.0: where a column's spots are in the spot list (a column's spots are always together).</summary>
+        internal struct ColRange { public int Start, Count; }
+
+        // Kinds of way.
+        private const byte KLevel = 0, KStairs = 1, KDrop = 2, KLadder = 3;
+
+        /// <summary>0.101.0: the frozen links searches read. Never changed once made (but for a spot's Path flag).</summary>
+        internal sealed class Graph
+        {
+            public Spot[] Spots;
+            public int Count;
+            public int[] Off;      // spot i's ways are To[Off[i] .. Off[i+1]-1]
+            public int[] To;
+            public float[] Len;    // metres
+            public float[] Extra;  // stairs, ladder, drop
+            public byte[] Kind;
+            public int[] Part;     // 0.100.7: which joined-up part of the map each spot is in (ways either way)
+            public int Ways(int i) => Off[i + 1] - Off[i];
+        }
+
         internal class Data
         {
-            public readonly List<Spot> Spots = new List<Spot>();
-            public readonly Dictionary<long, List<int>> ByColumn = new Dictionary<long, List<int>>();
-            public List<int>[] Links;
+            public volatile Graph G;
+            public Dictionary<long, ColRange> ByColumn = new Dictionary<long, ColRange>();
             public readonly List<KeyValuePair<Vector3, Vector3>> Ladders = new List<KeyValuePair<Vector3, Vector3>>();
             public readonly List<Component> LadderParts = new List<Component>();
             public readonly Dictionary<long, int> LadderLink = new Dictionary<long, int>(); // 0.47.0: spot pair -> ladder
             public int StairLinks, DoorLinks, Floors, LadderLinks, DropLinks;
             public int PathSpots;       // 0.92.0
             public int PaintVersion;    // PathGround.PaintVersion when the ground's paths were last read
-            public int[] Part;          // 0.100.7: which joined-up part of the map each spot is in (ways either way)
         }
 
         private readonly Settlement S;
-        private Data m_ready;      // the map in use
-        private Data m_build;      // the one being built
+        private Data m_ready;        // the map in use
+        private Builder m_full;      // a whole new map being built
+        private Builder m_mend;      // 0.101.0: a mend under way
         private int m_half;
         private float m_top, m_bottom;
-        private int m_next;
-        private bool m_linking;
         private bool m_stale = true;
         private float m_nextBuild;
-        private float m_buildStart;
 
         public int Builds { get; private set; }
         /// <summary>0.96.2: maps finished on this PC, and how long the last one took (for villager_perf).</summary>
         public static int AllBuilds;
         public static float LastAnySeconds;
         public int Routes, Misses;
-        /// <summary>0.95.0: the last Route was turned away for this frame's share of searches, not for having no way.</summary>
+        /// <summary>0.95.0: the last ask was turned away for this frame's share of searches, not for having no way.</summary>
         public bool LastBusy { get; private set; }
         public float LastBuildSeconds { get; private set; }
-        public bool Ready => m_ready != null;
-        public bool Building => m_build != null;
+        public bool Ready => m_ready != null && m_ready.G != null;
+        public bool Building => m_full != null;
 
-        private static readonly List<SettlementMap> s_building = new List<SettlementMap>();
+        private static readonly List<Builder> s_building = new List<Builder>();
         private static int s_frame = -1, s_routesThisFrame;
+        /// <summary>0.101.0: batched physics failed once: ask one at a time from then on.</summary>
+        private static bool s_noBatch;
+        public static int BatchesRun;
 
         public SettlementMap(Settlement s) { S = s; }
 
         /// <summary>0.17.1 pattern: leaving a world.</summary>
         internal static void ResetWorld()
         {
+            foreach (Builder b in s_building) b.Abort();
             s_building.Clear(); s_kindOf.Clear(); s_cell = -1f;
             s_epoch++; // 0.100.8: searches asked in the old world are dropped
             lock (s_queue) s_queue.Clear();
@@ -104,24 +132,22 @@ namespace Villagers
             get
             {
                 RefreshPaths();
-                return m_ready != null && m_ready.PathSpots > 0;
+                return Ready && m_ready.PathSpots > 0;
             }
         }
 
         private float m_pathsAt;
 
-        /// <summary>0.92.0: the ground was painted (or dug) since: read which ground spots are paved again, every few seconds at most.</summary>
+        /// <summary>
+        /// 0.92.0: the ground was painted (or dug) since: read which ground spots are paved again, every few seconds at most.
+        /// 0.101.0: written straight into the snapshot's spots (one flag each; a search reading it meanwhile just sees the
+        /// old or the new flag).
+        /// </summary>
         private void RefreshPaths()
         {
             Data d = m_ready;
-            if (d == null || d.PaintVersion == PathGround.PaintVersion || Time.time < m_pathsAt) return;
-            if (!s_lock.TryEnterWriteLock(0)) return; // 0.100.8: a search is reading the map: next time
-            try { RefreshPathsLocked(d); }
-            finally { s_lock.ExitWriteLock(); }
-        }
-
-        private void RefreshPathsLocked(Data d)
-        {
+            Graph g = d?.G;
+            if (g == null || d.PaintVersion == PathGround.PaintVersion || Time.time < m_pathsAt) return;
             m_pathsAt = Time.time + 3f;
             int since = d.PaintVersion;
             d.PaintVersion = PathGround.PaintVersion;
@@ -129,19 +155,18 @@ namespace Villagers
             long t0 = PerfMeter.Begin();
             int count = 0;
             Heightmap hm = null;
-            for (int i = 0; i < d.Spots.Count; i++)
+            for (int i = 0; i < g.Count; i++)
             {
-                Spot s = d.Spots[i];
-                if (!s.Piece)
+                if (!g.Spots[i].Piece)
                 {
-                    Vector3 p = Pos(s);
+                    Vector3 p = Pos(g.Spots[i]);
                     if (hm == null || !hm.IsPointInside(p)) hm = Heightmap.FindHeightmap(p);
                     bool path = false;
                     if (hm != null)
                         try { Color c = hm.GetPaintMask(p); path = c.b > 0.5f && c.r < 0.5f; } catch { }
-                    if (path != s.Path) { s.Path = path; d.Spots[i] = s; }
+                    g.Spots[i].Path = path;
                 }
-                if (s.Path) count++;
+                if (g.Spots[i].Path) count++;
             }
             d.PathSpots = count;
             PerfMeter.End(PerfMeter.Slot.PathPaint, t0);
@@ -155,7 +180,8 @@ namespace Villagers
         {
             at = p;
             Data d = m_ready;
-            if (d == null || d.Links == null) return false;
+            Graph g = d?.G;
+            if (g == null) return false;
             int cx = Mathf.RoundToInt((p.x - S.Center.x) / Cell), cz = Mathf.RoundToInt((p.z - S.Center.z) / Cell);
             int squares = Squares(search); // 0.100.7: search is in metres
             for (int r = 0; r <= squares; r++)
@@ -166,15 +192,15 @@ namespace Villagers
                     for (int dz = -r; dz <= r; dz++)
                     {
                         if (Mathf.Max(Mathf.Abs(dx), Mathf.Abs(dz)) != r) continue;
-                        if (!d.ByColumn.TryGetValue(ColumnKey(cx + dx, cz + dz), out List<int> col)) continue;
-                        foreach (int i in col)
+                        if (!d.ByColumn.TryGetValue(ColumnKey(cx + dx, cz + dz), out ColRange col)) continue;
+                        for (int i = col.Start; i < col.Start + col.Count; i++)
                         {
-                            if (d.Links[i].Count < 3) continue;
-                            float score = (dx * dx + dz * dz) * Cell * Cell + (d.Spots[i].Piece ? 50f : 0f);
+                            if (g.Ways(i) < 3) continue;
+                            float score = (dx * dx + dz * dz) * Cell * Cell + (g.Spots[i].Piece ? 50f : 0f);
                             if (score < bestD) { bestD = score; best = i; }
                         }
                     }
-                if (best >= 0) { at = Pos(d.Spots[best]); return true; }
+                if (best >= 0) { at = Pos(g.Spots[best]); return true; }
             }
             return false;
         }
@@ -191,7 +217,8 @@ namespace Villagers
         private float m_patchAt;
         public int Patches { get; private set; }
         public static int AllPatches;
-        private const int MaxPatchColumns = 4000; // more changed than this at once: build the whole map again
+        // More changed than this at once: build the whole map again. 0.101.0: by area, whatever the grid (about 1,500 m²).
+        private static int MaxPatchColumns => Mathf.RoundToInt(1500f / (Cell * Cell));
 
         /// <summary>
         /// 0.97.0: a piece was built, taken down or moved within these bounds: the map is mended there (soon, a few changes
@@ -199,7 +226,7 @@ namespace Villagers
         /// </summary>
         public void Changed(Bounds b)
         {
-            if (m_ready == null || m_build != null) { m_stale = true; return; }
+            if (!Ready || m_full != null) { m_stale = true; return; }
             float top = b.max.y + 6f, bottom = b.min.y - 6f;
             if (top > m_top || bottom < m_bottom) { m_stale = true; return; } // above or below what the map reaches
             m_changes.Add(b);
@@ -208,95 +235,37 @@ namespace Villagers
 
         private void PatchIfDue()
         {
-            if (m_changes.Count == 0 || Time.time < m_patchAt) return;
-            if (!s_lock.TryEnterWriteLock(0)) return; // 0.100.8: a search is reading the map: mend it next time, never wait
-            try { PatchLocked(); }
-            finally { s_lock.ExitWriteLock(); }
-        }
-
-        private void PatchLocked()
-        {
-            if (m_ready == null || m_build != null || m_stale) { m_changes.Clear(); m_stale = true; return; }
+            if (m_changes.Count == 0 || Time.time < m_patchAt || m_mend != null) return; // 0.101.0: one mend at a time
+            if (!Ready || m_full != null || m_stale) { m_changes.Clear(); m_stale = true; return; }
             var cols = new HashSet<long>();
             int margin = Squares(2f); // walls and doors change the ways between neighbours too
+            int max = MaxPatchColumns;
             foreach (Bounds b in m_changes)
             {
                 int x0 = Mathf.FloorToInt((b.min.x - S.Center.x) / Cell) - margin, x1 = Mathf.CeilToInt((b.max.x - S.Center.x) / Cell) + margin;
                 int z0 = Mathf.FloorToInt((b.min.z - S.Center.z) / Cell) - margin, z1 = Mathf.CeilToInt((b.max.z - S.Center.z) / Cell) + margin;
-                if ((long)(x1 - x0 + 1) * (z1 - z0 + 1) > MaxPatchColumns) { cols = null; break; }
+                if ((long)(x1 - x0 + 1) * (z1 - z0 + 1) > max) { cols = null; break; }
                 for (int x = x0; x <= x1; x++)
                     for (int z = z0; z <= z1; z++)
                         if (x * x + z * z <= m_half * m_half) cols.Add(ColumnKey(x, z));
-                if (cols.Count > MaxPatchColumns) { cols = null; break; }
+                if (cols.Count > max) { cols = null; break; }
             }
             m_changes.Clear();
             if (cols == null) { m_stale = true; return; }
             // A ladder there: its links run between far spots, so the whole map is built again.
             foreach (KeyValuePair<Vector3, Vector3> l in m_ready.Ladders)
                 if (InCols(cols, l.Key) || InCols(cols, l.Value)) { m_stale = true; return; }
-            long t0 = PerfMeter.Begin();
-            try { Patch(m_ready, cols); Patches++; AllPatches++; }
-            catch (Exception e) { VLog.Once("map-patch", "Couldn't mend a settlement map, building it again: " + e.Message); m_stale = true; }
-            PerfMeter.End(PerfMeter.Slot.MapBuild, t0);
+            m_mend = Builder.ForMend(this, m_ready, cols);
+            s_building.Add(m_mend);
         }
 
         private bool InCols(HashSet<long> cols, Vector3 p) =>
             cols.Contains(ColumnKey(Mathf.RoundToInt((p.x - S.Center.x) / Cell), Mathf.RoundToInt((p.z - S.Center.z) / Cell)));
 
-        /// <summary>
-        /// Drops the spots of these columns (and every way to them), looks at the columns again, and joins what's there to
-        /// its neighbours. Ways between spots outside the columns are kept as they were. Dropped spots stay in the list
-        /// unreachable, so nothing else's numbering changes; the next whole build tidies them away.
-        /// </summary>
-        private void Patch(Data d, HashSet<long> cols)
-        {
-            var dead = new HashSet<int>();
-            foreach (long k in cols)
-                if (d.ByColumn.TryGetValue(k, out List<int> col)) { foreach (int i in col) dead.Add(i); d.ByColumn.Remove(k); }
-            // Ways into the dropped spots: both-way links are listed at the other end; a drop (one way) from a neighbour too.
-            var ring = new HashSet<long>();
-            foreach (long k in cols)
-            {
-                int x = (int)(k >> 32), z = (int)(k & 0xffffffffL);
-                for (int dx = -1; dx <= 1; dx++)
-                    for (int dz = -1; dz <= 1; dz++)
-                    {
-                        long n = ColumnKey(x + dx, z + dz);
-                        if (!cols.Contains(n)) ring.Add(n);
-                    }
-            }
-            foreach (int i in dead) d.Links[i].Clear();
-            foreach (long k in ring)
-                if (d.ByColumn.TryGetValue(k, out List<int> col))
-                    foreach (int i in col) d.Links[i].RemoveAll(dead.Contains);
-            // Look again.
-            int before = d.Spots.Count;
-            foreach (long k in cols) SampleColumn(d, (int)(k >> 32), (int)(k & 0xffffffffL));
-            if (d.Spots.Count > d.Links.Length)
-            {
-                var grown = new List<int>[Math.Max(d.Spots.Count, d.Links.Length + d.Links.Length / 4)];
-                Array.Copy(d.Links, grown, d.Links.Length);
-                for (int i = d.Links.Length; i < grown.Length; i++) grown[i] = new List<int>(4);
-                d.Links = grown;
-            }
-            // Join: every pair with a new spot in it, once (LinkSpot looks one way round from each spot).
-            m_patchCols = cols;
-            try
-            {
-                foreach (long k in cols) if (d.ByColumn.TryGetValue(k, out List<int> col)) foreach (int i in col) LinkSpot(d, i);
-                foreach (long k in ring) if (d.ByColumn.TryGetValue(k, out List<int> col)) foreach (int i in col) LinkSpot(d, i);
-            }
-            finally { m_patchCols = null; }
-            d.Floors = CountFloors(d);
-            Components(d); // 0.100.7
-        }
-
-        private HashSet<long> m_patchCols; // while mending: only pairs with a spot in these columns are joined
-
         private void Asked()
         {
             PatchIfDue(); // 0.97.0
-            if (!m_stale || m_build != null || Time.time < m_nextBuild) return;
+            if (!m_stale || m_full != null || Time.time < m_nextBuild) return;
             m_stale = false;
             m_nextBuild = Time.time + 20f;
             Start();
@@ -306,11 +275,8 @@ namespace Villagers
 
         private void Start()
         {
-            m_build = new Data();
+            if (m_mend != null) { m_mend.Abort(); s_building.Remove(m_mend); m_mend = null; } // the new map covers it
             m_half = Mathf.CeilToInt(S.Radius / Cell);
-            m_next = 0;
-            m_linking = false;
-            m_buildStart = Time.time;
             float top = S.Center.y + 10f, bottom = S.Center.y - 10f;
             foreach (Piece p in S.Pieces)
             {
@@ -321,166 +287,90 @@ namespace Villagers
             }
             m_top = Mathf.Min(top, S.Center.y + 80f);
             m_bottom = Mathf.Max(bottom, S.Center.y - 60f);
-            m_build.PaintVersion = PathGround.PaintVersion;
-            FindLadders(m_build);
-            if (!s_building.Contains(this)) s_building.Add(this);
+            var d = new Data { PaintVersion = PathGround.PaintVersion };
+            FindLadders(d);
+            m_full = Builder.ForBuild(this, d);
+            s_building.Add(m_full);
         }
 
-        /// <summary>Called every frame from the plugin: the maps being built get a little more done.</summary>
+        private static long s_tickStart;
+        private static double s_tickMs;
+        private static bool TimeLeft() =>
+            (System.Diagnostics.Stopwatch.GetTimestamp() - s_tickStart) * 1000.0 / System.Diagnostics.Stopwatch.Frequency < s_tickMs;
+
+        /// <summary>Called every frame from the plugin: the maps being built or mended get a little more done.</summary>
         internal static void TickAll()
         {
             if (s_building.Count == 0) return;
-            // 0.65.0: by time, not by count: small batches until this frame's share (MapMsPerFrame) is used up.
-            double ms = Perf.MapMs;
-            long start = System.Diagnostics.Stopwatch.GetTimestamp();
-            double freq = System.Diagnostics.Stopwatch.Frequency;
+            s_tickMs = Perf.MapMs;
+            s_tickStart = System.Diagnostics.Stopwatch.GetTimestamp();
+            bool queued = false;
             for (int i = s_building.Count - 1; i >= 0; i--)
             {
-                SettlementMap m = s_building[i];
+                Builder b = s_building[i];
+                bool more;
                 try
                 {
-                    bool more = true;
-                    while ((System.Diagnostics.Stopwatch.GetTimestamp() - start) * 1000.0 / freq < ms)
-                    {
-                        int budget = 20;
-                        if (m.m_build == null || !m.Work(ref budget)) { more = false; break; }
-                    }
-                    if (!more) s_building.RemoveAt(i);
-                    if ((System.Diagnostics.Stopwatch.GetTimestamp() - start) * 1000.0 / freq >= ms) break;
+                    if (s_noBatch || b.Sync) more = b.StepSync();
+                    else { more = b.StepBatched(); queued = true; }
                 }
                 catch (Exception e)
                 {
-                    VLog.Once("map-build", "Couldn't build a settlement map: " + e.Message);
-                    m.m_build = null;
+                    b.Abort();
+                    if (!s_noBatch && !b.Sync)
+                    {
+                        // The batched way failed: this one and every later map ask one at a time.
+                        VLog.Once("map-batch", "Settlement maps: batched physics checks failed, checking one at a time: " + e.Message);
+                        s_noBatch = true;
+                        b.Restart();
+                        continue;
+                    }
+                    VLog.Once("map-build", "Couldn't build or mend a settlement map: " + e.Message);
                     s_building.RemoveAt(i);
+                    b.Map.Dropped(b);
+                    continue;
                 }
+                if (!more)
+                {
+                    s_building.RemoveAt(i);
+                    b.Map.Done(b);
+                }
+                if ((s_noBatch || b.Sync) && !TimeLeft()) break;
             }
+            if (queued) JobHandle.ScheduleBatchedJobs(); // start the batches queued this frame now
         }
 
-        /// <summary>True while there is more to do.</summary>
-        private bool Work(ref int budget)
+        private void Dropped(Builder b)
         {
-            int side = m_half * 2 + 1;
-            if (!m_linking)
-            {
-                while (budget > 0 && m_next < side * side)
-                {
-                    int ix = m_next % side - m_half, iz = m_next / side - m_half;
-                    m_next++;
-                    if (ix * ix + iz * iz > m_half * m_half) continue;
-                    budget--;
-                    SampleColumn(m_build, ix, iz);
-                }
-                if (m_next < side * side) return true;
-                m_linking = true;
-                m_next = 0;
-                m_build.Links = new List<int>[m_build.Spots.Count];
-                for (int i = 0; i < m_build.Links.Length; i++) m_build.Links[i] = new List<int>(4);
-            }
-            while (budget > 0 && m_next < m_build.Spots.Count)
-            {
-                budget -= 2;
-                LinkSpot(m_build, m_next++);
-            }
-            if (m_next < m_build.Spots.Count) return true;
+            if (b == m_full) m_full = null;
+            if (b == m_mend) { m_mend = null; m_stale = true; }
+        }
 
-            if (VillagerConfig.Ladders.Value) LinkLadders(m_build); // 0.47.0
-            m_build.Floors = CountFloors(m_build);
-            Components(m_build); // 0.100.7
-            m_ready = m_build;
-            m_build = null;
-            Builds++;
-            AllBuilds++;
-            LastBuildSeconds = Time.time - m_buildStart;
-            LastAnySeconds = LastBuildSeconds;
-            if (VLog.On) Plugin.Log.LogInfo($"[Villagers] settlement map at {S.Center:F0}: {Text} (took {LastBuildSeconds:0.0} s)");
-            return false;
+        private void Done(Builder b)
+        {
+            if (b == m_full)
+            {
+                m_full = null;
+                m_ready = b.Into;
+                Builds++;
+                AllBuilds++;
+                LastBuildSeconds = Time.time - b.Started;
+                LastAnySeconds = LastBuildSeconds;
+                if (VLog.On) Plugin.Log.LogInfo($"[Villagers] settlement map at {S.Center:F0}: {Text} (took {LastBuildSeconds:0.0} s)");
+            }
+            else if (b == m_mend)
+            {
+                m_mend = null;
+                Patches++;
+                AllPatches++;
+            }
         }
 
         private Vector3 CellCenter(int ix, int iz) => new Vector3(S.Center.x + ix * Cell, 0f, S.Center.z + iz * Cell);
 
         private static long ColumnKey(int ix, int iz) => ((long)ix << 32) ^ (uint)iz;
-
-        private static readonly RaycastHit[] s_hits = new RaycastHit[64];
-        private static readonly Dictionary<int, byte> s_kindOf = new Dictionary<int, byte>(); // 0.100.7: 1 piece, 2 door
-        private static readonly Comparison<RaycastHit> s_byDistance = (a, b) => a.distance.CompareTo(b.distance);
-
-        private void SampleColumn(Data d, int ix, int iz)
-        {
-            Vector3 c = CellCenter(ix, iz);
-            Vector3 from = new Vector3(c.x, m_top, c.z);
-            int n = Physics.RaycastNonAlloc(from, Vector3.down, s_hits, m_top - m_bottom, Mover.SolidMask, QueryTriggerInteraction.Ignore);
-            if (n == 0) return;
-            var hits = new List<RaycastHit>(n);
-            for (int i = 0; i < n; i++) hits.Add(s_hits[i]);
-            hits.Sort(s_byDistance);
-            float water = ZoneSystem.instance != null ? ZoneSystem.instance.m_waterLevel : -10000f;
-            float lastY = float.MaxValue;
-            List<int> column = null;
-            foreach (RaycastHit h in hits)
-            {
-                int cid = h.collider.GetInstanceID();
-                // 0.100.7: what a collider is part of, looked up once per collider (a fine grid hits each many times).
-                if (!s_kindOf.TryGetValue(cid, out byte kind))
-                {
-                    kind = (byte)((h.collider.GetComponentInParent<Piece>() != null ? 1 : 0) | (h.collider.GetComponentInParent<Door>() != null ? 2 : 0));
-                    if (s_kindOf.Count > 300000) s_kindOf.Clear();
-                    s_kindOf[cid] = kind;
-                }
-                bool piece = (kind & 1) != 0;
-                bool walkable = h.normal.y >= 0.64f && h.point.y > water - 0.6f && lastY - h.point.y > 0.3f
-                    && (kind & 2) == 0
-                    && !Physics.CheckCapsule(h.point + Vector3.up * (BodyRadius + 0.2f), h.point + Vector3.up * 1.7f, BodyRadius, Mover.SolidMask, QueryTriggerInteraction.Ignore);
-                if (walkable)
-                {
-                    if (column == null)
-                    {
-                        column = new List<int>(2);
-                        d.ByColumn[ColumnKey(ix, iz)] = column;
-                    }
-                    column.Add(d.Spots.Count);
-                    bool path = PathGround.IsPath(h.collider, h.point);
-                    if (path) d.PathSpots++;
-                    d.Spots.Add(new Spot { X = ix, Z = iz, Y = h.point.y, Piece = piece, Path = path });
-                    lastY = h.point.y;
-                }
-                if (!piece) break; // the ground: nothing below it counts
-            }
-        }
-
-        private static readonly int[,] s_dirs = { { 1, 0 }, { 0, 1 }, { 1, 1 }, { 1, -1 } };
-
-        private void LinkSpot(Data d, int i)
-        {
-            Spot a = d.Spots[i];
-            for (int k = 0; k < 4; k++)
-            {
-                if (!d.ByColumn.TryGetValue(ColumnKey(a.X + s_dirs[k, 0], a.Z + s_dirs[k, 1]), out List<int> col)) continue;
-                foreach (int j in col)
-                {
-                    Spot b = d.Spots[j];
-                    if (m_patchCols != null && !m_patchCols.Contains(ColumnKey(a.X, a.Z)) && !m_patchCols.Contains(ColumnKey(b.X, b.Z))) continue; // 0.97.0
-                    float dy = b.Y - a.Y;
-                    if (Mathf.Abs(dy) > MaxRise)
-                    {
-                        // 0.48.0: a safe drop is a way down only.
-                        if (Mathf.Abs(dy) <= VillagerConfig.SafeDrop.Value)
-                        {
-                            int hi = dy < 0f ? i : j, lo = dy < 0f ? j : i;
-                            if (DropOpen(Pos(d.Spots[hi]), Pos(d.Spots[lo]))) { d.Links[hi].Add(lo); d.DropLinks++; }
-                        }
-                        continue;
-                    }
-                    Vector3 pa = Pos(a), pb = Pos(b);
-                    if (Mathf.Abs(dy) > Step && !SlopeBetween(pa, pb)) continue; // a ledge, not stairs
-                    if (!Open(pa, pb, out bool door)) continue;
-                    d.Links[i].Add(j);
-                    d.Links[j].Add(i);
-                    if (Mathf.Abs(dy) > 0.2f && (a.Piece || b.Piece)) d.StairLinks++;
-                    if (door) d.DoorLinks++;
-                }
-            }
-        }
+        private static int KeyX(long k) => (int)(k >> 32);
+        private static int KeyZ(long k) => (int)(uint)(k & 0xffffffffL);
 
         private Vector3 Pos(Spot s)
         {
@@ -489,54 +379,699 @@ namespace Villagers
             return c;
         }
 
-        /// <summary>Halfway between, the surface is about halfway up: a stair or ramp, not a ledge.</summary>
-        private static bool SlopeBetween(Vector3 a, Vector3 b)
+        private static readonly Dictionary<int, byte> s_kindOf = new Dictionary<int, byte>(); // 0.100.7: 1 piece, 2 door
+
+        /// <summary>0.100.7: what a collider is part of (1 a piece, 2 a door), looked up once per collider.</summary>
+        private static byte KindOf(int id, Collider c)
         {
-            Vector3 mid = (a + b) * 0.5f;
-            float top = Mathf.Max(a.y, b.y);
-            if (!Physics.Raycast(new Vector3(mid.x, top + 0.6f, mid.z), Vector3.down, out RaycastHit h, Mathf.Abs(a.y - b.y) + 1.2f, Mover.SolidMask, QueryTriggerInteraction.Ignore))
-                return false;
-            return Mathf.Abs(h.point.y - mid.y) < 0.35f;
+            if (s_kindOf.TryGetValue(id, out byte kind)) return kind;
+            if (c == null) return 0;
+            kind = (byte)((c.GetComponentInParent<Piece>() != null ? 1 : 0) | (c.GetComponentInParent<Door>() != null ? 2 : 0));
+            if (s_kindOf.Count > 300000) s_kindOf.Clear();
+            s_kindOf[id] = kind;
+            return kind;
         }
 
-        private static readonly RaycastHit[] s_wall = new RaycastHit[16];
+        /// <summary>A batched hit's kind, fetching its collider only when not known yet.</summary>
+        private static byte KindOf(RaycastHit h) =>
+            s_kindOf.TryGetValue(h.colliderInstanceID, out byte kind) ? kind : KindOf(h.colliderInstanceID, h.collider);
 
-        /// <summary>No wall between two spots at knee and chest height. Doors don't count: villagers open them.</summary>
-        private static bool Open(Vector3 a, Vector3 b, out bool door)
+        private static QueryParameters Query => new QueryParameters(Mover.SolidMask, false, QueryTriggerInteraction.Ignore, false);
+
+        /// <summary>
+        /// 0.101.0: one build of a whole map, or one mend of some columns of the map in use. Samples its columns, then links
+        /// the spots, then freezes the result into a new snapshot. In a mend, spots of the columns redone stay in the list
+        /// unreachable, so nothing else's numbering changes; the next whole build tidies them away.
+        /// </summary>
+        private sealed class Builder
         {
-            door = false;
-            foreach (float h in new[] { 0.6f, 1.4f })
+            public SettlementMap Map;
+            public Data Into;
+            public Graph Base;            // a mend: the snapshot it starts from
+            public int BaseCount;
+            public bool[] Dead;           // a mend: base spots of the columns redone
+            public HashSet<long> Cols;    // a mend: the columns redone (null: a whole build)
+            public readonly List<long> Todo = new List<long>();
+            public int NextCol;
+            public readonly List<Spot> NewSpots = new List<Spot>();
+            public readonly Dictionary<long, ColRange> NewCols = new Dictionary<long, ColRange>();
+            public readonly List<int> LinkFrom = new List<int>();
+            public int NextLink;
+            public bool Linking, Sync;
+            public float Started;
+            // Ways found (one-way each; a two-way link is two of them).
+            private readonly List<int> m_ef = new List<int>(), m_et = new List<int>();
+            private readonly List<float> m_el = new List<float>(), m_ex = new List<float>();
+            private readonly List<byte> m_ek = new List<byte>();
+            private int m_stairs, m_doors, m_drops;
+
+            public static Builder ForBuild(SettlementMap map, Data d)
             {
-                Vector3 from = a + Vector3.up * h, to = b + Vector3.up * h;
-                Vector3 d = to - from;
-                int n = Physics.RaycastNonAlloc(from, d.normalized, s_wall, d.magnitude, Mover.SolidMask, QueryTriggerInteraction.Ignore);
-                for (int i = 0; i < n; i++)
+                var b = new Builder { Map = map, Into = d, Started = Time.time };
+                int h = map.m_half;
+                for (int iz = -h; iz <= h; iz++)
+                    for (int ix = -h; ix <= h; ix++)
+                        if (ix * ix + iz * iz <= h * h) b.Todo.Add(ColumnKey(ix, iz));
+                return b;
+            }
+
+            public static Builder ForMend(SettlementMap map, Data d, HashSet<long> cols)
+            {
+                Graph g = d.G;
+                var b = new Builder { Map = map, Into = d, Base = g, BaseCount = g.Count, Cols = cols, Started = Time.time };
+                b.Dead = new bool[g.Count];
+                foreach (long k in cols)
                 {
-                    if (s_wall[i].collider.GetComponentInParent<Door>() != null) { door = true; continue; }
-                    return false;
+                    b.Todo.Add(k);
+                    if (d.ByColumn.TryGetValue(k, out ColRange r))
+                        for (int i = r.Start; i < r.Start + r.Count; i++) b.Dead[i] = true;
+                }
+                return b;
+            }
+
+            /// <summary>Back to the start, to do it again one check at a time.</summary>
+            public void Restart()
+            {
+                NextCol = 0; NextLink = 0; Linking = false; Sync = true;
+                NewSpots.Clear(); NewCols.Clear(); LinkFrom.Clear();
+                m_ef.Clear(); m_et.Clear(); m_el.Clear(); m_ex.Clear(); m_ek.Clear();
+                m_stairs = m_doors = m_drops = 0;
+            }
+
+            public Spot SpotAt(int i) => i < BaseCount ? Base.Spots[i] : NewSpots[i - BaseCount];
+
+            /// <summary>The spots of a column: redone ones from this build, the rest (in a mend) from the map in use.</summary>
+            public bool ColumnOf(long key, out ColRange r)
+            {
+                if (Cols == null || Cols.Contains(key)) return NewCols.TryGetValue(key, out r);
+                return Into.ByColumn.TryGetValue(key, out r);
+            }
+
+            // ---------- sampling, batched ----------
+
+            private struct Candidate { public Vector3 Point; public bool Piece; public Collider Collider; public bool Room; }
+            private readonly List<Candidate> m_cands = new List<Candidate>();
+            private readonly List<int> m_candCols = new List<int>(); // per column of the batch: first candidate, count
+            private readonly List<long> m_batchKeys = new List<long>();
+
+            private const int ChunkCols = 2048, MaxHits = 16, ChunkSpots = 1024, OpenHits = 4;
+
+            private NativeArray<RaycastCommand> m_rayCmds;
+            private NativeArray<RaycastHit> m_rayHits;
+            private JobHandle m_rayJob;
+            private bool m_rayPending;
+            private NativeArray<OverlapCapsuleCommand> m_capCmds;
+            private NativeArray<ColliderHit> m_capHits;
+            private JobHandle m_capJob;
+            private bool m_capPending;
+            private readonly List<Candidate> m_capCands = new List<Candidate>();
+            private readonly List<int> m_capCandCols = new List<int>();
+            private readonly List<long> m_capKeys = new List<long>();
+
+            // ---------- linking ----------
+
+            private struct PairRef { public int A, B; public bool Drop; }
+            private struct Pair { public int A, B; public bool Drop; public int Multi, Single; public float MidY; }
+            private readonly List<PairRef> m_found = new List<PairRef>();
+            private readonly List<Pair> m_pairs = new List<Pair>();
+            private NativeArray<RaycastCommand> m_openCmds, m_oneCmds;
+            private NativeArray<RaycastHit> m_openHits, m_oneHits;
+            private JobHandle m_openJob, m_oneJob;
+            private bool m_linkPending;
+
+            private static readonly RaycastHit[] s_sorted = new RaycastHit[64];
+
+            /// <summary>One frame of the batched way: read what's back, queue what's next. False when finished.</summary>
+            public bool StepBatched()
+            {
+                if (m_capPending) { m_capJob.Complete(); BatchesRun++; CommitCapsules(); }
+                if (m_rayPending) { m_rayJob.Complete(); BatchesRun++; ReadRays(); ScheduleCapsules(); }
+                if (!Linking)
+                {
+                    if (NextCol < Todo.Count) { ScheduleRays(); return true; }
+                    if (m_rayPending || m_capPending) return true;
+                    StartLinking();
+                }
+                if (m_linkPending) { m_openJob.Complete(); m_oneJob.Complete(); BatchesRun++; ReadLinks(); }
+                if (NextLink < LinkFrom.Count) { ScheduleLinks(); return true; }
+                if (m_linkPending) return true;
+                Finish();
+                return false;
+            }
+
+            private void ScheduleRays()
+            {
+                SettlementMap M = Map;
+                int n = Math.Min(ChunkCols, Todo.Count - NextCol);
+                m_batchKeys.Clear();
+                m_rayCmds = new NativeArray<RaycastCommand>(n, Allocator.TempJob);
+                m_rayHits = new NativeArray<RaycastHit>(n * MaxHits, Allocator.TempJob);
+                m_rayPending = true;
+                QueryParameters q = Query;
+                float dist = M.m_top - M.m_bottom;
+                for (int k = 0; k < n; k++)
+                {
+                    long key = Todo[NextCol + k];
+                    m_batchKeys.Add(key);
+                    Vector3 c = M.CellCenter(KeyX(key), KeyZ(key));
+                    m_rayCmds[k] = new RaycastCommand(new Vector3(c.x, M.m_top, c.z), Vector3.down, q, dist);
+                }
+                NextCol += n;
+                m_rayJob = RaycastCommand.ScheduleBatch(m_rayCmds, m_rayHits, 32, MaxHits, default(JobHandle));
+            }
+
+            /// <summary>The rays down each column are back: the surfaces worth a look, each needing a check for room.</summary>
+            private void ReadRays()
+            {
+                m_rayPending = false;
+                m_cands.Clear();
+                m_candCols.Clear();
+                float water = ZoneSystem.instance != null ? ZoneSystem.instance.m_waterLevel : -10000f;
+                try
+                {
+                    for (int k = 0; k < m_batchKeys.Count; k++)
+                    {
+                        int n = 0;
+                        for (int h = 0; h < MaxHits; h++)
+                        {
+                            RaycastHit hit = m_rayHits[k * MaxHits + h];
+                            if (hit.colliderInstanceID != 0) s_sorted[n++] = hit;
+                        }
+                        SortByDistance(s_sorted, n);
+                        int first = m_cands.Count;
+                        for (int h = 0; h < n; h++)
+                        {
+                            RaycastHit hit = s_sorted[h];
+                            byte kind = KindOf(hit);
+                            bool piece = (kind & 1) != 0;
+                            if (hit.normal.y >= 0.64f && hit.point.y > water - 0.6f && (kind & 2) == 0)
+                                m_cands.Add(new Candidate { Point = hit.point, Piece = piece, Collider = hit.collider });
+                            if (!piece) break; // the ground: nothing below it counts
+                        }
+                        m_candCols.Add(first);
+                        m_candCols.Add(m_cands.Count - first);
+                    }
+                }
+                finally { m_rayCmds.Dispose(); m_rayHits.Dispose(); }
+            }
+
+            private static void SortByDistance(RaycastHit[] a, int n)
+            {
+                for (int i = 1; i < n; i++)
+                {
+                    RaycastHit x = a[i];
+                    int j = i - 1;
+                    while (j >= 0 && a[j].distance > x.distance) { a[j + 1] = a[j]; j--; }
+                    a[j + 1] = x;
                 }
             }
-            return true;
-        }
 
-        /// <summary>0.48.0: room to step off the edge at the top, and nothing in the way of the fall.</summary>
-        private static bool DropOpen(Vector3 hi, Vector3 lo)
-        {
-            Vector3 over = new Vector3(lo.x, hi.y, lo.z);
-            foreach (float h in new[] { 0.6f, 1.4f })
+            private void ScheduleCapsules()
             {
-                Vector3 a = hi + Vector3.up * h, b = over + Vector3.up * h;
-                if (Physics.Raycast(a, (b - a).normalized, (b - a).magnitude, Mover.SolidMask, QueryTriggerInteraction.Ignore)) return false;
+                // Hand the candidates over to the capsule batch (the ray lists are reused for the next batch).
+                m_capCands.Clear(); m_capCands.AddRange(m_cands);
+                m_capCandCols.Clear(); m_capCandCols.AddRange(m_candCols);
+                m_capKeys.Clear(); m_capKeys.AddRange(m_batchKeys);
+                int n = m_capCands.Count;
+                if (n == 0) { CommitColumns(); return; }
+                m_capCmds = new NativeArray<OverlapCapsuleCommand>(n, Allocator.TempJob);
+                m_capHits = new NativeArray<ColliderHit>(n, Allocator.TempJob);
+                m_capPending = true;
+                QueryParameters q = Query;
+                for (int i = 0; i < n; i++)
+                {
+                    Vector3 p = m_capCands[i].Point;
+                    m_capCmds[i] = new OverlapCapsuleCommand(p + Vector3.up * (BodyRadius + 0.2f), p + Vector3.up * 1.7f, BodyRadius, q);
+                }
+                m_capJob = OverlapCapsuleCommand.ScheduleBatch(m_capCmds, m_capHits, 32, 1, default(JobHandle));
             }
-            Vector3 top = over + Vector3.up * 0.6f, bottom = lo + Vector3.up * 0.6f;
-            return !Physics.Raycast(top, Vector3.down, top.y - bottom.y, Mover.SolidMask, QueryTriggerInteraction.Ignore);
+
+            private void CommitCapsules()
+            {
+                m_capPending = false;
+                try
+                {
+                    for (int i = 0; i < m_capCands.Count; i++)
+                    {
+                        Candidate c = m_capCands[i];
+                        c.Room = m_capHits[i].instanceID == 0;
+                        m_capCands[i] = c;
+                    }
+                }
+                finally { m_capCmds.Dispose(); m_capHits.Dispose(); }
+                CommitColumns();
+            }
+
+            /// <summary>Each column's surfaces, top down: one with room, well below the last kept, is a spot.</summary>
+            private void CommitColumns()
+            {
+                for (int k = 0; k < m_capKeys.Count; k++)
+                {
+                    int first = m_capCandCols[k * 2], count = m_capCandCols[k * 2 + 1];
+                    float lastY = float.MaxValue;
+                    int start = BaseCount + NewSpots.Count;
+                    long key = m_capKeys[k];
+                    for (int i = first; i < first + count; i++)
+                    {
+                        Candidate c = m_capCands[i];
+                        if (!c.Room || lastY - c.Point.y <= 0.3f) continue;
+                        AddSpot(key, c.Point, c.Piece, c.Collider);
+                        lastY = c.Point.y;
+                    }
+                    int added = BaseCount + NewSpots.Count - start;
+                    if (added > 0) NewCols[key] = new ColRange { Start = start, Count = added };
+                }
+                m_capKeys.Clear();
+            }
+
+            private void AddSpot(long key, Vector3 p, bool piece, Collider col)
+            {
+                bool path = col != null && PathGround.IsPath(col, p);
+                NewSpots.Add(new Spot { X = KeyX(key), Z = KeyZ(key), Y = p.y, Piece = piece, Path = path });
+            }
+
+            private void StartLinking()
+            {
+                Linking = true;
+                NextLink = 0;
+                LinkFrom.Clear();
+                for (int i = 0; i < NewSpots.Count; i++) LinkFrom.Add(BaseCount + i);
+                if (Cols != null)
+                {
+                    // The ring round the columns redone: ways from there into them are made again too.
+                    var ring = new HashSet<long>();
+                    foreach (long k in Cols)
+                        for (int dx = -1; dx <= 1; dx++)
+                            for (int dz = -1; dz <= 1; dz++)
+                            {
+                                long n = ColumnKey(KeyX(k) + dx, KeyZ(k) + dz);
+                                if (!Cols.Contains(n)) ring.Add(n);
+                            }
+                    foreach (long k in ring)
+                        if (Into.ByColumn.TryGetValue(k, out ColRange r))
+                            for (int i = r.Start; i < r.Start + r.Count; i++) LinkFrom.Add(i);
+                }
+            }
+
+            private static readonly int[,] s_dirs = { { 1, 0 }, { 0, 1 }, { 1, 1 }, { 1, -1 } };
+
+            /// <summary>
+            /// Every neighbouring pair from spot i that could be a way (looking one way round, so each pair comes once), with
+            /// whether it's a drop, added to m_found. In a mend only pairs with a redone spot in them.
+            /// </summary>
+            private void CollectPairs(int i)
+            {
+                Spot a = SpotAt(i);
+                float maxRise = MaxRise, safeDrop = VillagerConfig.SafeDrop.Value;
+                for (int k = 0; k < 4; k++)
+                {
+                    if (!ColumnOf(ColumnKey(a.X + s_dirs[k, 0], a.Z + s_dirs[k, 1]), out ColRange col)) continue;
+                    for (int j = col.Start; j < col.Start + col.Count; j++)
+                    {
+                        if (Cols != null && i < BaseCount && j < BaseCount) continue; // 0.97.0: both kept as they were
+                        float dy = SpotAt(j).Y - a.Y;
+                        if (Mathf.Abs(dy) > maxRise)
+                        {
+                            if (Mathf.Abs(dy) <= safeDrop) m_found.Add(new PairRef { A = i, B = j, Drop = true }); // 0.48.0: a way down only
+                            continue;
+                        }
+                        m_found.Add(new PairRef { A = i, B = j });
+                    }
+                }
+            }
+
+            private void ScheduleLinks()
+            {
+                SettlementMap M = Map;
+                m_found.Clear();
+                int end = Math.Min(LinkFrom.Count, NextLink + ChunkSpots);
+                for (int n = NextLink; n < end; n++) CollectPairs(LinkFrom[n]);
+                NextLink = end;
+                m_pairs.Clear();
+                int multi = 0, single = 0;
+                foreach (PairRef f in m_found)
+                {
+                    var p = new Pair { A = f.A, B = f.B, Drop = f.Drop, Multi = -1, Single = -1 };
+                    if (f.Drop) { p.Single = single; single += 3; }
+                    else
+                    {
+                        p.Multi = multi; multi += 2;
+                        if (Mathf.Abs(SpotAt(f.B).Y - SpotAt(f.A).Y) > Step) { p.Single = single; single++; }
+                    }
+                    m_pairs.Add(p);
+                }
+                m_openCmds = new NativeArray<RaycastCommand>(Math.Max(1, multi), Allocator.TempJob);
+                m_openHits = new NativeArray<RaycastHit>(Math.Max(1, multi) * OpenHits, Allocator.TempJob);
+                m_oneCmds = new NativeArray<RaycastCommand>(Math.Max(1, single), Allocator.TempJob);
+                m_oneHits = new NativeArray<RaycastHit>(Math.Max(1, single), Allocator.TempJob);
+                m_linkPending = true;
+                QueryParameters q = Query;
+                for (int k = 0; k < m_pairs.Count; k++)
+                {
+                    Pair p = m_pairs[k];
+                    Vector3 pa = M.Pos(SpotAt(p.A)), pb = M.Pos(SpotAt(p.B));
+                    if (p.Drop)
+                    {
+                        Vector3 hi = pa.y > pb.y ? pa : pb, lo = pa.y > pb.y ? pb : pa;
+                        Vector3 over = new Vector3(lo.x, hi.y, lo.z);
+                        m_oneCmds[p.Single] = Ray(hi + Vector3.up * 0.6f, over + Vector3.up * 0.6f, q);
+                        m_oneCmds[p.Single + 1] = Ray(hi + Vector3.up * 1.4f, over + Vector3.up * 1.4f, q);
+                        Vector3 top = over + Vector3.up * 0.6f;
+                        m_oneCmds[p.Single + 2] = new RaycastCommand(top, Vector3.down, q, Mathf.Max(0.01f, top.y - (lo.y + 0.6f)));
+                        continue;
+                    }
+                    m_openCmds[p.Multi] = Ray(pa + Vector3.up * 0.6f, pb + Vector3.up * 0.6f, q);
+                    m_openCmds[p.Multi + 1] = Ray(pa + Vector3.up * 1.4f, pb + Vector3.up * 1.4f, q);
+                    if (p.Single >= 0)
+                    {
+                        // Halfway between, the surface should be about halfway up: a stair or ramp, not a ledge.
+                        Vector3 mid = (pa + pb) * 0.5f;
+                        p.MidY = mid.y;
+                        m_pairs[k] = p;
+                        m_oneCmds[p.Single] = new RaycastCommand(new Vector3(mid.x, Mathf.Max(pa.y, pb.y) + 0.6f, mid.z), Vector3.down, q, Mathf.Abs(pa.y - pb.y) + 1.2f);
+                    }
+                }
+                m_openJob = RaycastCommand.ScheduleBatch(m_openCmds, m_openHits, 32, OpenHits, default(JobHandle));
+                m_oneJob = RaycastCommand.ScheduleBatch(m_oneCmds, m_oneHits, 32, 1, default(JobHandle));
+            }
+
+            private static RaycastCommand Ray(Vector3 from, Vector3 to, QueryParameters q)
+            {
+                Vector3 d = to - from;
+                float len = d.magnitude;
+                return new RaycastCommand(from, len > 0f ? d / len : Vector3.forward, q, len);
+            }
+
+            private void ReadLinks()
+            {
+                m_linkPending = false;
+                try
+                {
+                    foreach (Pair p in m_pairs)
+                    {
+                        if (p.Drop)
+                        {
+                            if (m_oneHits[p.Single].colliderInstanceID != 0 || m_oneHits[p.Single + 1].colliderInstanceID != 0
+                                || m_oneHits[p.Single + 2].colliderInstanceID != 0) continue;
+                            AddDrop(p.A, p.B);
+                            continue;
+                        }
+                        if (p.Single >= 0)
+                        {
+                            RaycastHit h = m_oneHits[p.Single];
+                            if (h.colliderInstanceID == 0 || Mathf.Abs(h.point.y - p.MidY) >= 0.35f) continue; // a ledge, not stairs
+                        }
+                        bool open = true, door = false;
+                        for (int r = 0; r < 2 && open; r++)
+                            for (int h = 0; h < OpenHits; h++)
+                            {
+                                RaycastHit hit = m_openHits[(p.Multi + r) * OpenHits + h];
+                                if (hit.colliderInstanceID == 0) continue;
+                                if ((KindOf(hit) & 2) != 0) { door = true; continue; } // villagers open doors
+                                open = false;
+                                break;
+                            }
+                        if (open) AddLink(p.A, p.B, door);
+                    }
+                }
+                finally { m_openCmds.Dispose(); m_openHits.Dispose(); m_oneCmds.Dispose(); m_oneHits.Dispose(); }
+            }
+
+            // ---------- one check at a time (the fallback) ----------
+
+            private static readonly RaycastHit[] s_hits = new RaycastHit[64];
+            private static readonly RaycastHit[] s_wall = new RaycastHit[16];
+            private static readonly float[] s_heights = { 0.6f, 1.4f };
+
+            public bool StepSync()
+            {
+                SettlementMap M = Map;
+                float water = ZoneSystem.instance != null ? ZoneSystem.instance.m_waterLevel : -10000f;
+                while (!Linking)
+                {
+                    if (NextCol >= Todo.Count) { StartLinking(); break; }
+                    if (!TimeLeft()) return true;
+                    for (int n = 0; n < 20 && NextCol < Todo.Count; n++) SampleSync(M, Todo[NextCol++], water);
+                }
+                while (NextLink < LinkFrom.Count)
+                {
+                    if (!TimeLeft()) return true;
+                    m_found.Clear();
+                    for (int n = 0; n < 10 && NextLink < LinkFrom.Count; n++) CollectPairs(LinkFrom[NextLink++]);
+                    foreach (PairRef f in m_found)
+                    {
+                        Vector3 pa = M.Pos(SpotAt(f.A)), pb = M.Pos(SpotAt(f.B));
+                        if (f.Drop)
+                        {
+                            bool down = pb.y < pa.y;
+                            if (DropOpen(down ? pa : pb, down ? pb : pa)) AddDrop(f.A, f.B);
+                            continue;
+                        }
+                        if (Mathf.Abs(pb.y - pa.y) > Step && !SlopeBetween(pa, pb)) continue;
+                        if (Open(pa, pb, out bool door)) AddLink(f.A, f.B, door);
+                    }
+                }
+                Finish();
+                return false;
+            }
+
+            private void SampleSync(SettlementMap M, long key, float water)
+            {
+                Vector3 c = M.CellCenter(KeyX(key), KeyZ(key));
+                int n = Physics.RaycastNonAlloc(new Vector3(c.x, M.m_top, c.z), Vector3.down, s_hits, M.m_top - M.m_bottom, Mover.SolidMask, QueryTriggerInteraction.Ignore);
+                if (n == 0) return;
+                SortByDistance(s_hits, n);
+                float lastY = float.MaxValue;
+                int start = BaseCount + NewSpots.Count;
+                for (int i = 0; i < n; i++)
+                {
+                    RaycastHit h = s_hits[i];
+                    byte kind = KindOf(h.collider.GetInstanceID(), h.collider);
+                    bool piece = (kind & 1) != 0;
+                    if (h.normal.y >= 0.64f && h.point.y > water - 0.6f && lastY - h.point.y > 0.3f && (kind & 2) == 0
+                        && !Physics.CheckCapsule(h.point + Vector3.up * (BodyRadius + 0.2f), h.point + Vector3.up * 1.7f, BodyRadius, Mover.SolidMask, QueryTriggerInteraction.Ignore))
+                    {
+                        AddSpot(key, h.point, piece, h.collider);
+                        lastY = h.point.y;
+                    }
+                    if (!piece) break; // the ground: nothing below it counts
+                }
+                int added = BaseCount + NewSpots.Count - start;
+                if (added > 0) NewCols[key] = new ColRange { Start = start, Count = added };
+            }
+
+            /// <summary>No wall between two spots at knee and chest height. Doors don't count: villagers open them.</summary>
+            private static bool Open(Vector3 a, Vector3 b, out bool door)
+            {
+                door = false;
+                foreach (float h in s_heights)
+                {
+                    Vector3 from = a + Vector3.up * h, to = b + Vector3.up * h;
+                    Vector3 d = to - from;
+                    int n = Physics.RaycastNonAlloc(from, d.normalized, s_wall, d.magnitude, Mover.SolidMask, QueryTriggerInteraction.Ignore);
+                    for (int i = 0; i < n; i++)
+                    {
+                        if ((KindOf(s_wall[i].collider.GetInstanceID(), s_wall[i].collider) & 2) != 0) { door = true; continue; }
+                        return false;
+                    }
+                }
+                return true;
+            }
+
+            /// <summary>Halfway between, the surface is about halfway up: a stair or ramp, not a ledge.</summary>
+            private static bool SlopeBetween(Vector3 a, Vector3 b)
+            {
+                Vector3 mid = (a + b) * 0.5f;
+                float top = Mathf.Max(a.y, b.y);
+                if (!Physics.Raycast(new Vector3(mid.x, top + 0.6f, mid.z), Vector3.down, out RaycastHit h, Mathf.Abs(a.y - b.y) + 1.2f, Mover.SolidMask, QueryTriggerInteraction.Ignore))
+                    return false;
+                return Mathf.Abs(h.point.y - mid.y) < 0.35f;
+            }
+
+            /// <summary>0.48.0: room to step off the edge at the top, and nothing in the way of the fall.</summary>
+            private static bool DropOpen(Vector3 hi, Vector3 lo)
+            {
+                Vector3 over = new Vector3(lo.x, hi.y, lo.z);
+                foreach (float h in s_heights)
+                {
+                    Vector3 a = hi + Vector3.up * h, b = over + Vector3.up * h;
+                    if (Physics.Raycast(a, (b - a).normalized, (b - a).magnitude, Mover.SolidMask, QueryTriggerInteraction.Ignore)) return false;
+                }
+                Vector3 top = over + Vector3.up * 0.6f, bottom = lo + Vector3.up * 0.6f;
+                return !Physics.Raycast(top, Vector3.down, top.y - bottom.y, Mover.SolidMask, QueryTriggerInteraction.Ignore);
+            }
+
+            // ---------- ways ----------
+
+            private void AddWay(int from, int to, byte kind, float extra)
+            {
+                SettlementMap M = Map;
+                Vector3 a = M.Pos(SpotAt(from)), b = M.Pos(SpotAt(to));
+                m_ef.Add(from); m_et.Add(to);
+                m_el.Add(Vector3.Distance(a, b));
+                m_ex.Add(extra + (Mathf.Abs(b.y - a.y) > 0.2f ? 0.3f * Cell : 0f));
+                m_ek.Add(kind);
+            }
+
+            private void AddLink(int i, int j, bool door)
+            {
+                Spot a = SpotAt(i), b = SpotAt(j);
+                byte kind = Mathf.Abs(b.Y - a.Y) > 0.2f ? KStairs : KLevel;
+                AddWay(i, j, kind, 0f);
+                AddWay(j, i, kind, 0f);
+                if (kind == KStairs && (a.Piece || b.Piece)) m_stairs++;
+                if (door) m_doors++;
+            }
+
+            private void AddDrop(int i, int j)
+            {
+                bool down = SpotAt(j).Y < SpotAt(i).Y;
+                AddWay(down ? i : j, down ? j : i, KDrop, 1f); // 0.48.0: a drop costs a little
+                m_drops++;
+            }
+
+            /// <summary>0.47.0: each ladder joins the spot at its foot to the spot at its top, both ways. Whole builds only.</summary>
+            private void LinkLadders()
+            {
+                Data d = Into;
+                for (int k = 0; k < d.Ladders.Count; k++)
+                {
+                    int a = NearestFree(d.Ladders[k].Key, 1.5f), b = NearestFree(d.Ladders[k].Value, 1.2f);
+                    if (a < 0 || b < 0 || a == b || Mathf.Abs(SpotAt(a).Y - SpotAt(b).Y) < 1f) continue;
+                    bool up = SpotAt(b).Y > SpotAt(a).Y;
+                    // 0.47.0: stairs first when both go; going down a ladder costs like a drop too.
+                    AddWay(a, b, KLadder, 2f + (up ? 0f : 1f));
+                    AddWay(b, a, KLadder, 2f + (up ? 1f : 0f));
+                    d.LadderLink[PairKey(a, b)] = k;
+                    d.LadderLink[PairKey(b, a)] = k;
+                    d.LadderLinks++;
+                }
+            }
+
+            /// <summary>The nearest spot within 2 m that is about level with a point (linked or not: a ladder top may be a lone ledge).</summary>
+            private int NearestFree(Vector3 p, float up)
+            {
+                SettlementMap M = Map;
+                int cx = Mathf.RoundToInt((p.x - M.S.Center.x) / Cell), cz = Mathf.RoundToInt((p.z - M.S.Center.z) / Cell);
+                int best = -1;
+                float bestD = 4f;
+                int w = Squares(2f);
+                for (int dx = -w; dx <= w; dx++)
+                    for (int dz = -w; dz <= w; dz++)
+                    {
+                        if (!ColumnOf(ColumnKey(cx + dx, cz + dz), out ColRange col)) continue;
+                        for (int i = col.Start; i < col.Start + col.Count; i++)
+                        {
+                            Vector3 q = M.Pos(SpotAt(i));
+                            float dy = q.y - p.y;
+                            if (dy < -1.2f || dy > up) continue;
+                            float dist = (q - p).sqrMagnitude;
+                            if (dist < bestD) { bestD = dist; best = i; }
+                        }
+                    }
+                return best;
+            }
+
+            // ---------- freezing ----------
+
+            private void Finish()
+            {
+                if (Cols == null && VillagerConfig.Ladders.Value) LinkLadders(); // 0.47.0
+                int n = BaseCount + NewSpots.Count;
+                var g = new Graph { Count = n, Spots = new Spot[n], Off = new int[n + 1] };
+                if (Base != null) Array.Copy(Base.Spots, g.Spots, BaseCount);
+                for (int i = 0; i < NewSpots.Count; i++) g.Spots[BaseCount + i] = NewSpots[i];
+                // Count the ways out of each spot: the kept ones of the old snapshot, then the new.
+                int[] deg = new int[n];
+                if (Base != null)
+                    for (int i = 0; i < BaseCount; i++)
+                    {
+                        if (Dead[i]) continue;
+                        for (int e = Base.Off[i]; e < Base.Off[i + 1]; e++) if (!Dead[Base.To[e]]) deg[i]++;
+                    }
+                for (int e = 0; e < m_ef.Count; e++) deg[m_ef[e]]++;
+                for (int i = 0; i < n; i++) g.Off[i + 1] = g.Off[i] + deg[i];
+                int total = g.Off[n];
+                g.To = new int[total]; g.Len = new float[total]; g.Extra = new float[total]; g.Kind = new byte[total];
+                int[] at = deg; // reused: where each spot's next way goes
+                for (int i = 0; i < n; i++) at[i] = g.Off[i];
+                if (Base != null)
+                    for (int i = 0; i < BaseCount; i++)
+                    {
+                        if (Dead[i]) continue;
+                        for (int e = Base.Off[i]; e < Base.Off[i + 1]; e++)
+                        {
+                            int j = Base.To[e];
+                            if (Dead[j]) continue;
+                            int w = at[i]++;
+                            g.To[w] = j; g.Len[w] = Base.Len[e]; g.Extra[w] = Base.Extra[e]; g.Kind[w] = Base.Kind[e];
+                        }
+                    }
+                for (int e = 0; e < m_ef.Count; e++)
+                {
+                    int w = at[m_ef[e]]++;
+                    g.To[w] = m_et[e]; g.Len[w] = m_el[e]; g.Extra[w] = m_ex[e]; g.Kind[w] = m_ek[e];
+                }
+                g.Part = Components(g);
+
+                Data d = Into;
+                if (Cols == null) d.ByColumn = new Dictionary<long, ColRange>(NewCols);
+                else
+                {
+                    foreach (long k in Cols) d.ByColumn.Remove(k);
+                    foreach (KeyValuePair<long, ColRange> kv in NewCols) d.ByColumn[kv.Key] = kv.Value;
+                }
+                d.StairLinks += m_stairs; d.DoorLinks += m_doors; d.DropLinks += m_drops;
+                int paths = 0;
+                var levels = new HashSet<int>();
+                foreach (ColRange r in d.ByColumn.Values)
+                    for (int i = r.Start; i < r.Start + r.Count; i++)
+                    {
+                        if (g.Spots[i].Path) paths++;
+                        if (g.Spots[i].Piece) levels.Add(Mathf.RoundToInt(g.Spots[i].Y / 2f));
+                    }
+                d.PathSpots = paths;
+                d.Floors = levels.Count;
+                d.G = g; // the swap: searches asked from now on use it
+            }
+
+            /// <summary>Waits for anything queued and lets go of it.</summary>
+            public void Abort()
+            {
+                if (m_rayPending) { m_rayJob.Complete(); m_rayCmds.Dispose(); m_rayHits.Dispose(); m_rayPending = false; }
+                if (m_capPending) { m_capJob.Complete(); m_capCmds.Dispose(); m_capHits.Dispose(); m_capPending = false; }
+                if (m_linkPending)
+                {
+                    m_openJob.Complete(); m_oneJob.Complete();
+                    m_openCmds.Dispose(); m_openHits.Dispose(); m_oneCmds.Dispose(); m_oneHits.Dispose();
+                    m_linkPending = false;
+                }
+            }
         }
 
-        private static int CountFloors(Data d)
+        /// <summary>
+        /// 0.100.7: the joined-up parts of the map (links taken both ways), so a search between two parts that never meet
+        /// stops at once instead of looking at every spot it can reach.
+        /// </summary>
+        private static int[] Components(Graph g)
         {
-            var levels = new HashSet<int>();
-            foreach (Spot s in d.Spots) if (s.Piece) levels.Add(Mathf.RoundToInt(s.Y / 2f));
-            return levels.Count;
+            int n = g.Count;
+            var part = new int[n];
+            for (int i = 0; i < n; i++) part[i] = i;
+            for (int i = 0; i < n; i++)
+                for (int e = g.Off[i]; e < g.Off[i + 1]; e++)
+                {
+                    int a = Root(part, i), b = Root(part, g.To[e]);
+                    if (a != b) part[a < b ? b : a] = a < b ? a : b;
+                }
+            for (int i = 0; i < n; i++) part[i] = Root(part, i);
+            return part;
+        }
+
+        private static int Root(int[] part, int x)
+        {
+            while (part[x] != x) { part[x] = part[part[x]]; x = part[x]; }
+            return x;
         }
 
         private static Type s_ladderType;
@@ -565,69 +1100,21 @@ namespace Villagers
 
         private static long PairKey(int a, int b) => ((long)a << 32) ^ (uint)b;
 
-        /// <summary>
-        /// 0.47.0: each ladder joins the spot at its foot to the spot at its top, both ways (a villager climbs down the
-        /// same ladder it can climb up). A ladder with no free spot near either end is left out.
-        /// </summary>
-        private void LinkLadders(Data d)
-        {
-            for (int k = 0; k < d.Ladders.Count; k++)
-            {
-                Vector3 foot = d.Ladders[k].Key, top = d.Ladders[k].Value;
-                int a = NearestFree(d, foot, 1.5f), b = NearestFree(d, top, 1.2f);
-                if (a < 0 || b < 0 || a == b || Mathf.Abs(d.Spots[a].Y - d.Spots[b].Y) < 1f) continue;
-                if (!d.Links[a].Contains(b)) { d.Links[a].Add(b); d.Links[b].Add(a); }
-                d.LadderLink[PairKey(a, b)] = k;
-                d.LadderLink[PairKey(b, a)] = k;
-                d.LadderLinks++;
-            }
-        }
-
-        /// <summary>The nearest spot within 2 m that is about level with a point (linked or not: a ladder top may be a lone ledge).</summary>
-        private int NearestFree(Data d, Vector3 p, float up)
-        {
-            int cx = Mathf.RoundToInt((p.x - S.Center.x) / Cell), cz = Mathf.RoundToInt((p.z - S.Center.z) / Cell);
-            int best = -1;
-            float bestD = 4f;
-            int w = Squares(2f); // 0.100.7: 2 m whatever the grid
-            for (int dx = -w; dx <= w; dx++)
-                for (int dz = -w; dz <= w; dz++)
-                {
-                    if (!d.ByColumn.TryGetValue(ColumnKey(cx + dx, cz + dz), out List<int> col)) continue;
-                    foreach (int i in col)
-                    {
-                        Vector3 q = Pos(d.Spots[i]);
-                        float dy = q.y - p.y;
-                        if (dy < -1.2f || dy > up) continue;
-                        float dist = (q - p).sqrMagnitude;
-                        if (dist < bestD) { bestD = dist; best = i; }
-                    }
-                }
-            return best;
-        }
-
-        // ---------- finding a way ----------
-
-        /// <summary>
-        /// A way from one point to another over the map, as corners to walk to. False when the map isn't built yet, either
-        /// point is off the map, or the map has no way between them (then nothing short of building stairs will help).
-        /// </summary>
         // ---------- 0.100.8: searches on a background thread ----------
         //
-        // The search itself only reads the map's own lists and does plain arithmetic, so it runs on one worker thread of
-        // ours and never costs the game's main thread a frame. The main thread asks (picks the start and goal spots), the
-        // worker searches, and the mover picks the way up a frame or two later and straightens it into corners (that part
-        // casts rays, so it stays on the main thread). While the main thread mends a map (something built) or re-reads its
-        // paths, it holds the write lock; a search holds the read lock, so neither sees the other half-done. A whole new map
-        // is a new set of lists, so a search on the old one finishes undisturbed.
+        // The search only reads a frozen snapshot (Graph) and does plain arithmetic, so it runs on one worker thread of ours
+        // and never costs the game's main thread a frame. The main thread asks (picks the start and goal spots), the worker
+        // searches, and the mover picks the way up a frame or two later and straightens it into corners (that part casts
+        // rays, so it stays on the main thread). 0.101.0: no locks: a mend makes a new snapshot instead of changing this one.
 
-        /// <summary>One way asked for. Done once State is no longer Pending.</summary>
+        /// <summary>One way asked for. Done once State is no longer 0.</summary>
         internal sealed class RouteTicket
         {
             internal SettlementMap Map;
             internal Data D;
+            internal Graph G;
             internal int Start, Goal, Limit, Epoch;
-            internal float Est, PathCost, MaxRise;
+            internal float Est, PathCost;
             internal List<int> Cells;
             internal volatile int State; // 0 waiting, 1 found, 2 no way
             internal string Error;
@@ -637,7 +1124,6 @@ namespace Villagers
             public bool Found => State == 1;
         }
 
-        private static readonly ReaderWriterLockSlim s_lock = new ReaderWriterLockSlim(LockRecursionPolicy.NoRecursion);
         private static readonly Queue<RouteTicket> s_queue = new Queue<RouteTicket>();
         private static readonly AutoResetEvent s_wake = new AutoResetEvent(false);
         private static Thread s_worker;
@@ -659,24 +1145,25 @@ namespace Villagers
             {
                 LastBusy = false;
                 Data d = m_ready;
-                if (d == null || d.Links == null) return null;
+                Graph g = d?.G;
+                if (g == null) return null;
                 if (Time.frameCount != s_frame) { s_frame = Time.frameCount; s_routesThisFrame = 0; }
                 int queued;
                 lock (s_queue) queued = s_queue.Count;
                 if (s_routesThisFrame >= MaxAskPerFrame || queued >= MaxQueued) { LastBusy = true; return null; }
                 s_routesThisFrame++;
-                int start = Nearest(d, from, 0.9f, 0.6f);
-                int goal = Nearest(d, to, 1.2f, 1.2f);
+                int start = Nearest(d, g, from, 0.9f, 0.6f);
+                int goal = Nearest(d, g, to, 1.2f, 1.2f);
                 if (start < 0 || goal < 0) { Misses++; return null; }
                 float pathCost = d.PathSpots > 0 && VillagerConfig.PreferPaths.Value ? Mathf.Clamp(VillagerConfig.PathCost.Value, 0.2f, 1f) : 1f;
                 var t = new RouteTicket
                 {
-                    Map = this, D = d, Start = start, Goal = goal, To = to, Epoch = s_epoch, AskedAt = Time.time,
+                    Map = this, D = d, G = g, Start = start, Goal = goal, To = to, Epoch = s_epoch, AskedAt = Time.time,
                     Limit = Mathf.Min(400000, Mathf.RoundToInt(maxSteps / (Cell * Cell))),
-                    PathCost = pathCost, Est = Mathf.Min(1f, pathCost) * (Cell < 0.9f ? 1.25f : 1f), MaxRise = MaxRise,
+                    PathCost = pathCost, Est = Mathf.Min(1f, pathCost) * (Cell < 0.9f ? 1.25f : 1f),
                 };
                 // Parts of the map that never meet: no way, at once.
-                if (d.Part != null && start < d.Part.Length && goal < d.Part.Length && d.Part[start] != d.Part[goal]) { t.State = 2; Misses++; return t; }
+                if (g.Part[start] != g.Part[goal]) { t.State = 2; Misses++; return t; }
                 SearchesAsked++;
                 EnsureWorker();
                 lock (s_queue) s_queue.Enqueue(t);
@@ -696,6 +1183,7 @@ namespace Villagers
             try
             {
                 Data d = t.D;
+                Graph g = t.G;
                 List<int> cells = t.Cells;
                 Routes++;
                 var pts = new List<Vector3>(cells.Count);
@@ -703,7 +1191,7 @@ namespace Villagers
                 var ladder = new List<Component>(cells.Count);
                 for (int k = 0; k < cells.Count; k++)
                 {
-                    pts.Add(Pos(d.Spots[cells[k]]));
+                    pts.Add(Pos(g.Spots[cells[k]]));
                     int li = -1;
                     if (k + 1 < cells.Count && !d.LadderLink.TryGetValue(PairKey(cells[k], cells[k + 1]), out li)) li = -1;
                     ladder.Add(li >= 0 && li < d.LadderParts.Count ? d.LadderParts[li] : null);
@@ -715,7 +1203,7 @@ namespace Villagers
                 if (d.PathSpots > 0 && VillagerConfig.PreferPaths.Value)
                 {
                     onPath = new List<bool>(cells.Count);
-                    foreach (int c in cells) onPath.Add(d.Spots[c].Path);
+                    foreach (int c in cells) onPath.Add(g.Spots[c].Path);
                 }
                 Simplify(pts, keep, ladder, into, ladderAt, onPath);
                 return into.Count > 0;
@@ -747,9 +1235,7 @@ namespace Villagers
                     long w0 = System.Diagnostics.Stopwatch.GetTimestamp();
                     try
                     {
-                        s_lock.EnterReadLock();
-                        try { t.Cells = t.Map.Search(t); }
-                        finally { s_lock.ExitReadLock(); }
+                        t.Cells = t.Map.Search(t);
                         t.State = t.Cells != null ? 1 : 2;
                     }
                     catch (Exception e)
@@ -759,14 +1245,13 @@ namespace Villagers
                         t.State = 2;
                     }
                     SearchesAnswered++;
-                    long ticks = System.Diagnostics.Stopwatch.GetTimestamp() - w0;
-                    Interlocked.Add(ref s_workerTicks, ticks);
+                    Interlocked.Add(ref s_workerTicks, System.Diagnostics.Stopwatch.GetTimestamp() - w0);
                 }
             }
         }
 
         /// <summary>The nearest spot to a point, on its floor: at most `below` under it and `above` over it, within 2 m.</summary>
-        private int Nearest(Data d, Vector3 p, float below, float above)
+        private int Nearest(Data d, Graph g, Vector3 p, float below, float above)
         {
             int cx = Mathf.RoundToInt((p.x - S.Center.x) / Cell), cz = Mathf.RoundToInt((p.z - S.Center.z) / Cell);
             int best = -1;
@@ -775,42 +1260,18 @@ namespace Villagers
             for (int dx = -w; dx <= w; dx++)
                 for (int dz = -w; dz <= w; dz++)
                 {
-                    if (!d.ByColumn.TryGetValue(ColumnKey(cx + dx, cz + dz), out List<int> col)) continue;
-                    foreach (int i in col)
+                    if (!d.ByColumn.TryGetValue(ColumnKey(cx + dx, cz + dz), out ColRange col)) continue;
+                    for (int i = col.Start; i < col.Start + col.Count; i++)
                     {
-                        Spot s = d.Spots[i];
+                        Spot s = g.Spots[i];
                         float dy = s.Y - p.y;
-                        if (dy < -below || dy > above || d.Links[i].Count == 0) continue;
+                        if (dy < -below || dy > above || g.Ways(i) == 0) continue;
                         Vector3 q = Pos(s);
                         float dist = new Vector2(q.x - p.x, q.z - p.z).sqrMagnitude + dy * dy * 4f;
                         if (dist < bestD) { bestD = dist; best = i; }
                     }
                 }
             return best;
-        }
-
-        /// <summary>
-        /// 0.100.7: the joined-up parts of the map (links taken both ways), so a search between two parts that never meet
-        /// stops at once instead of looking at every spot it can reach.
-        /// </summary>
-        private static void Components(Data d)
-        {
-            int n = d.Spots.Count;
-            int[] part = d.Part != null && d.Part.Length >= n ? d.Part : new int[n];
-            for (int i = 0; i < n; i++) part[i] = i;
-            int Find(int x)
-            {
-                while (part[x] != x) { part[x] = part[part[x]]; x = part[x]; }
-                return x;
-            }
-            for (int i = 0; i < n && i < d.Links.Length; i++)
-                foreach (int j in d.Links[i])
-                {
-                    int a = Find(i), b = Find(j);
-                    if (a != b) part[a < b ? b : a] = a < b ? a : b;
-                }
-            for (int i = 0; i < n; i++) part[i] = Find(i);
-            d.Part = part;
         }
 
         // 0.100.7: the search's working arrays, kept between searches (marked by search number instead of cleared).
@@ -821,15 +1282,15 @@ namespace Villagers
         private static readonly Heap s_open = new Heap();
 
         /// <summary>
-        /// A* over the spots. 0.100.7: arrays instead of dictionaries, a quick no when the two spots are in parts of the map
-        /// that never meet, the step limit scaled to the grid, and on a fine grid the estimate leans on a little (the way
-        /// found may be a few percent longer than the shortest, for far fewer spots looked at).
+        /// A* over the spots. 0.100.7: arrays instead of dictionaries, the step limit scaled to the grid, and on a fine grid
+        /// the estimate leans on a little (a few percent longer way, far fewer spots looked at). 0.101.0: over the snapshot's
+        /// flat arrays, with each way's length and extra cost worked out when the map was made.
         /// </summary>
         private List<int> Search(RouteTicket t)
         {
-            Data d = t.D;
+            Graph d = t.G;
             int start = t.Start, goal = t.Goal;
-            int n = d.Spots.Count;
+            int n = d.Count;
             if (s_g.Length < n)
             {
                 int size = Math.Max(n, s_g.Length * 2);
@@ -837,14 +1298,17 @@ namespace Villagers
             }
             if (++s_search == int.MaxValue) { s_search = 1; Array.Clear(s_seen, 0, s_seen.Length); Array.Clear(s_done, 0, s_done.Length); }
             int mark = s_search;
-            Vector3 gp = Pos(d.Spots[goal]);
+            Spot[] spots = d.Spots;
+            Vector3 gp = Pos(spots[goal]);
             // 0.92.0: a metre on a path costs PathCost of a metre off it, so villagers keep to paths (read on the main thread).
-            float pathCost = t.PathCost, est = t.Est, maxRise = t.MaxRise;
+            float pathCost = t.PathCost, est = t.Est, mixed = (1f + pathCost) * 0.5f;
             int limit = t.Limit;
+            int[] off = d.Off, to = d.To;
+            float[] len = d.Len, extra = d.Extra;
             Heap open = s_open;
             open.Clear();
             s_g[start] = 0f; s_came[start] = -1; s_seen[start] = mark;
-            open.Push(start, Vector3.Distance(Pos(d.Spots[start]), gp) * est);
+            open.Push(start, Vector3.Distance(Pos(spots[start]), gp) * est);
             int steps = 0;
             while (open.Count > 0 && steps++ < limit)
             {
@@ -858,26 +1322,24 @@ namespace Villagers
                 }
                 if (s_done[cur] == mark) continue;
                 s_done[cur] = mark;
-                Vector3 cp = Pos(d.Spots[cur]);
                 float gc = s_g[cur];
-                foreach (int nb in d.Links[cur])
+                bool curPath = spots[cur].Path;
+                for (int e = off[cur]; e < off[cur + 1]; e++)
                 {
+                    int nb = to[e];
                     if (s_done[nb] == mark) continue;
-                    Vector3 np = Pos(d.Spots[nb]);
-                    float along = Vector3.Distance(cp, np);
+                    float along = len[e];
                     if (pathCost < 1f)
                     {
-                        bool a = d.Spots[cur].Path, b = d.Spots[nb].Path;
-                        along *= a && b ? pathCost : a || b ? (1f + pathCost) * 0.5f : 1f;
+                        bool b = spots[nb].Path;
+                        along *= curPath && b ? pathCost : curPath || b ? mixed : 1f;
                     }
-                    float cost = gc + along + (Mathf.Abs(np.y - cp.y) > 0.2f ? 0.3f * Cell : 0f)
-                        + (d.LadderLink.Count > 0 && d.LadderLink.ContainsKey(PairKey(cur, nb)) ? 2f : 0f) // 0.47.0: stairs first when both go
-                        + (cp.y - np.y > maxRise ? 1f : 0f); // 0.48.0: a drop costs a little
+                    float cost = gc + along + extra[e];
                     if (s_seen[nb] == mark && s_g[nb] <= cost) continue;
                     s_seen[nb] = mark;
                     s_g[nb] = cost;
                     s_came[nb] = cur;
-                    open.Push(nb, cost + Vector3.Distance(np, gp) * est);
+                    open.Push(nb, cost + Vector3.Distance(Pos(spots[nb]), gp) * est);
                 }
             }
             return null;
@@ -960,10 +1422,14 @@ namespace Villagers
             get
             {
                 Data d = m_ready;
-                if (d == null) return m_build != null ? "being built" : "not built yet";
-                return $"{d.Spots.Count} spots on {d.Floors} built floor{(d.Floors == 1 ? "" : "s")}, {d.StairLinks} stair or ramp steps, " +
+                Graph g = d?.G;
+                if (g == null) return m_full != null ? "being built" : "not built yet";
+                int spots = 0;
+                foreach (ColRange r in d.ByColumn.Values) spots += r.Count;
+                return $"{spots} spots on {d.Floors} built floor{(d.Floors == 1 ? "" : "s")}, {d.StairLinks} stair or ramp steps, " +
                        $"{d.DoorLinks} through doors, {d.Ladders.Count} ladder{(d.Ladders.Count == 1 ? "" : "s")} ({d.LadderLinks} usable), {d.DropLinks} safe drops, {d.PathSpots} on paths; {Routes} ways found, {Misses} not" +
-                       (m_build != null ? "; a newer one is being built" : "");
+                       (s_noBatch ? "; checked one at a time" : "") +
+                       (m_full != null ? "; a newer one is being built" : m_mend != null ? "; being mended" : "");
             }
         }
 
@@ -971,26 +1437,27 @@ namespace Villagers
         public void Lines(Vector3 near, float range, List<Vector3> a, List<Vector3> b, List<Color> col, Color level, Color stairs, Color ladder, Color drop)
         {
             Data d = m_ready;
-            if (d == null || d.Links == null) return;
+            Graph g = d?.G;
+            if (g == null) return;
             int r = Mathf.CeilToInt(range / Cell);
             int cx = Mathf.RoundToInt((near.x - S.Center.x) / Cell), cz = Mathf.RoundToInt((near.z - S.Center.z) / Cell);
             for (int dx = -r; dx <= r; dx++)
                 for (int dz = -r; dz <= r; dz++)
                 {
-                    if (!d.ByColumn.TryGetValue(ColumnKey(cx + dx, cz + dz), out List<int> column)) continue;
-                    foreach (int i in column)
+                    if (!d.ByColumn.TryGetValue(ColumnKey(cx + dx, cz + dz), out ColRange column)) continue;
+                    for (int i = column.Start; i < column.Start + column.Count; i++)
                     {
-                        Vector3 p = Pos(d.Spots[i]);
+                        Vector3 p = Pos(g.Spots[i]);
                         if (Mathf.Abs(p.y - near.y) > 8f) continue;
-                        foreach (int j in d.Links[i])
+                        for (int e = g.Off[i]; e < g.Off[i + 1]; e++)
                         {
-                            Vector3 q = Pos(d.Spots[j]);
-                            bool isLadder = d.LadderLink.ContainsKey(PairKey(i, j));
-                            bool isDrop = !isLadder && p.y - q.y > MaxRise;
+                            int j = g.To[e];
+                            Vector3 q = Pos(g.Spots[j]);
+                            bool isLadder = g.Kind[e] == KLadder, isDrop = g.Kind[e] == KDrop;
                             if (!isLadder && !isDrop && j < i) continue; // two-way links once
                             a.Add(p);
                             b.Add(isDrop || isLadder ? q : Vector3.Lerp(p, q, 0.9f));
-                            col.Add(isLadder ? ladder : isDrop ? drop : Mathf.Abs(q.y - p.y) > 0.2f ? stairs : level);
+                            col.Add(isLadder ? ladder : isDrop ? drop : g.Kind[e] == KStairs ? stairs : level);
                         }
                     }
                 }

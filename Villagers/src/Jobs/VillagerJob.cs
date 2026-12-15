@@ -695,19 +695,21 @@ namespace Villagers
                 return info != null && Available(info.SeedShared) > keep ? info : null;
             }
             int reserve = trees ? 0 : Mathf.Max(0, VillagerConfig.FarmerSeedReserve.Value); // 0.43.0: seeds kept for replanting
-            return PlantTable.All
-                .Where(i => i.IsTree == trees && PlantTable.GrowsIn(i, marker.transform.position) && !Seasons.Kills(i)) // 0.99.1
-                .Select(i => new { i, n = Available(i.SeedShared) })
-                .Where(x => x.n > reserve)
-                .OrderByDescending(x => x.n)
-                .Select(x => x.i)
-                .FirstOrDefault();
+            // The plant with the most seeds to spare (0.101.0: a plain loop, the first best kept as before).
+            PlantInfo best = null;
+            int bestN = reserve;
+            foreach (PlantInfo i in PlantTable.All)
+            {
+                if (i.IsTree != trees || !PlantTable.GrowsIn(i, marker.transform.position) || Seasons.Kills(i)) continue; // 0.99.1
+                int n = Available(i.SeedShared);
+                if (n > bestN) { bestN = n; best = i; }
+            }
+            return best;
         }
 
         private int Available(string sharedName)
         {
-            return V.Pack.CountItems(sharedName)
-                + ChestUtil.CountInChests(V.Center, V.Radius, it => it.m_shared.m_name == sharedName);
+            return V.Pack.CountItems(sharedName) + CraftUtil.InChests(Settlement.For(V.Center, V.Radius), sharedName); // 0.101.0
         }
 
         private static Vector3Int Cell(Vector3 p) => new Vector3Int(Mathf.RoundToInt(p.x * 2f), 0, Mathf.RoundToInt(p.z * 2f));

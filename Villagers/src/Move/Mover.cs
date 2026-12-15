@@ -86,7 +86,27 @@ namespace Villagers
         public int RememberedTrips { get; private set; }
 
         /// <summary>What the mover is doing, for villager_debug.</summary>
-        public string State { get; private set; } = "idle";
+        // 0.101.0: the walking states written every tick are kept as numbers and put into words only when read.
+        private string m_state = "idle";
+        private int m_stateKind; // 0 m_state, 1 the way ends on another floor, 2 following a way
+        private int m_stateCorners, m_stateSource; // 2: corners left; 0 map, 1 road, 2 route, 3 path
+        private float m_stateShort;
+        public string State
+        {
+            get
+            {
+                switch (m_stateKind)
+                {
+                    case 1: return $"the way there ends {Mathf.Abs(m_stateShort):0.0} m {(m_stateShort > 0f ? "below" : "above")} it";
+                    case 2:
+                        return m_stateSource == 0 ? $"following the settlement map ({m_stateCorners} corners left)"
+                            : m_stateSource == 3 ? $"following a path ({m_stateCorners} corners left)"
+                            : $"following a remembered {(m_stateSource == 1 ? "road" : "route")} ({m_stateCorners} corners left)";
+                    default: return m_state;
+                }
+            }
+            private set { m_state = value; m_stateKind = 0; }
+        }
         public int Teleports { get; private set; }
         public int StuckEvents { get; private set; }
 
@@ -112,7 +132,7 @@ namespace Villagers
         /// <summary>Walks toward pos. True once within reach.</summary>
         /// <summary>0.41.0: when MoveTo was last called (the job stuck watcher counts only while the villager is trying to walk).</summary>
         public float LastMoveCall { get; private set; } = -100f;
-        public bool Walking => Time.time - LastMoveCall < 0.5f && State != "arrived";
+        public bool Walking => Time.time - LastMoveCall < 0.5f && !(m_stateKind == 0 && m_state == "arrived");
 
         // 0.90.0: the goal the last run of a throttled layer walked toward, kept up every frame until the next run.
         private bool m_want, m_continuing;
@@ -351,7 +371,7 @@ namespace Villagers
             else if (m_path.Count == 0 || Time.time >= m_nextPath)
             {
                 m_searched = true;
-                var fresh = new List<Vector3>();
+                List<Vector3> fresh = s_route; // 0.101.0: reused (PathBudget clears it; m_path takes a copy)
                 switch (PathBudget.Get(me, goal, VillagerNavMesh.For(m_ai.m_pathAgentType), fresh))
                 {
                     case PathBudget.Result.Found:
@@ -411,7 +431,7 @@ namespace Villagers
             {
                 // 0.45.0: at the end of a way that stops on another floor: walking on won't help.
                 if (m_shortAt < 0f) m_shortAt = Time.time;
-                State = $"the way there ends {Mathf.Abs(ShortBy):0.0} m {(ShortBy > 0f ? "below" : "above")} it";
+                m_stateKind = 1; m_stateShort = ShortBy;
                 if (Time.time - m_shortAt > VillagerConfig.ShortRouteSeconds.Value)
                 {
                     m_shortAt = Time.time;
@@ -420,8 +440,9 @@ namespace Villagers
                 }
                 return m_path[m_path.Count - 1];
             }
-            State = m_mapRoute ? $"following the settlement map ({m_path.Count - m_corner} corners left)"
-                : m_memRoute != null && !m_roadDone ? $"following a remembered {(m_memRoute.Road ? "road" : "route")} ({m_path.Count - m_corner} corners left)" : $"following a path ({m_path.Count - m_corner} corners left)";
+            m_stateKind = 2;
+            m_stateCorners = m_path.Count - m_corner;
+            m_stateSource = m_mapRoute ? 0 : m_memRoute != null && !m_roadDone ? (m_memRoute.Road ? 1 : 2) : 3;
             if (m_corner >= m_path.Count) m_corner = m_path.Count - 1; // 0.99.0: never past the end
             return m_path[m_corner];
         }
@@ -475,8 +496,8 @@ namespace Villagers
             m_mapTicket = null;
             bool forPaths = m_ticketForPaths;
             if (Geo.FlatLen(t.To - goal) > 1f) return false; // the goal moved on: ask again next time
-            var route = new List<Vector3>();
-            var ladders = new List<Component>();
+            List<Vector3> route = s_route;
+            List<Component> ladders = s_ladders;
             if (!m_ticketMap.Finish(t, route, ladders) || route.Count == 0)
             {
                 if (forPaths) m_pathsFailed = true; // no way on the map this trip: the game's way, without asking again
@@ -490,6 +511,9 @@ namespace Villagers
             m_ladderAt.AddRange(ladders);
             return UseMapRoute(route, goal, forPaths);
         }
+
+        private static readonly List<Vector3> s_route = new List<Vector3>(); // 0.101.0: reused (main thread only)
+        private static readonly List<Component> s_ladders = new List<Component>();
 
         private bool UseMapRoute(List<Vector3> route, Vector3 goal, bool forPaths)
         {
@@ -712,13 +736,16 @@ namespace Villagers
             return !FloorBetween(a, b);
         }
 
+        private static readonly float[] s_landRings = { 1.2f, 2f, 0.7f }, s_clearHeights = { 0.5f, 1.4f }; // 0.101.0: made once
+
         internal static bool FloorBetween(Vector3 a, Vector3 b)
         {
             float lo = Mathf.Min(a.y, b.y) + 0.15f;
             float hi = Mathf.Max(a.y, b.y) - 0.15f;
             if (hi <= lo) return false;
-            foreach (Vector3 at in new[] { a, b })
+            for (int k = 0; k < 2; k++)
             {
+                Vector3 at = k == 0 ? a : b;
                 // Upward rays: a ray that starts inside something doesn't hit it, and terrain isn't hit from below,
                 // so only floors and ceilings that are pieces count.
                 if (Physics.Raycast(new Vector3(at.x, lo, at.z), Vector3.up, hi - lo, SolidMask, QueryTriggerInteraction.Ignore)) return true;
@@ -735,7 +762,7 @@ namespace Villagers
             Vector3 away = from - goal;
             away.y = 0f;
             Vector3 first = away.sqrMagnitude > 0.01f ? away.normalized : Vector3.forward;
-            foreach (float r in new[] { 1.2f, 2f, 0.7f })
+            foreach (float r in s_landRings)
             {
                 for (int i = 0; i < 8; i++)
                 {
@@ -760,7 +787,7 @@ namespace Villagers
         /// <summary>Nothing solid between two points at knee and chest height.</summary>
         internal static bool Clear(Vector3 a, Vector3 b)
         {
-            foreach (float h in new[] { 0.5f, 1.4f })
+            foreach (float h in s_clearHeights)
             {
                 Vector3 from = a + Vector3.up * h;
                 Vector3 to = b + Vector3.up * h;

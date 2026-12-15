@@ -469,7 +469,7 @@ namespace Villagers
             MapFirst = Admin(cfg, "9 - Movement", "MapFirst", false,
                 "0.100.7: for trips inside the settlement, villagers follow the settlement map's way first once it's built, and the game's own walking map only when the settlement map has no way. Off: the settlement map is only asked when the game's finds no way (or, with paths, to keep to them).");
             MapMsPerFrame = Admin(cfg, "9 - Movement", "MapMsPerFrame", 1.5f,
-                "0.65.0: how much of each frame (milliseconds) building settlement maps may take. Lower it if building one stutters. " +
+                "0.65.0: how much of each frame (milliseconds) building settlement maps may take, when they check one thing at a time (0.101.0: normally their checks run in batches on Unity's worker threads and this isn't used). Lower it if building one stutters. " +
                 "PerformanceMode High doubles it, Low halves it.");
             Ladders = Admin(cfg, "9 - Movement", "Ladders", true,
                 "0.47.0: the settlement map joins the foot and top of each of the game's ladders, and villagers climb them up and down the way a player does.");

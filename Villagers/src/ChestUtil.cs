@@ -32,16 +32,25 @@ namespace Villagers
 
         public static Container FindChestWith(Vector3 center, float radius, Func<ItemDrop.ItemData, bool> pred, Vector3 from)
         {
-            return ChestsAround(center, radius)
-                .Where(c => c.GetInventory().GetAllItems().Any(it => !Pickup.Reserved(it) && pred(it)))
-                .OrderBy(c => Vector3.Distance(from, c.transform.position))
-                .FirstOrDefault();
+            // 0.101.0: plain loops (no LINQ garbage): the nearest chest holding a free one.
+            Container best = null;
+            float bestD = float.MaxValue;
+            foreach (Container c in ChestsAround(center, radius))
+            {
+                float d = (c.transform.position - from).sqrMagnitude;
+                if (d >= bestD) continue;
+                foreach (ItemDrop.ItemData it in c.GetInventory().GetAllItems())
+                    if (!Pickup.Reserved(it) && pred(it)) { best = c; bestD = d; break; }
+            }
+            return best;
         }
 
         public static Container FindChestWithRoom(Vector3 center, float radius, Inventory from, Func<ItemDrop.ItemData, bool> pred, Vector3 near,
             RoleSign.Role[] prefer = null)
         {
-            List<ItemDrop.ItemData> toStore = from.GetAllItems().Where(it => !it.m_equipped && pred(it)).ToList();
+            List<ItemDrop.ItemData> toStore = s_toStore;
+            toStore.Clear();
+            foreach (ItemDrop.ItemData it in from.GetAllItems()) if (!it.m_equipped && pred(it)) toStore.Add(it);
             if (toStore.Count == 0) return null;
             Settlement s = Settlement.For(center, radius);
             List<Container> chests = s.Chests();
@@ -55,17 +64,41 @@ namespace Villagers
                 return b != null && b.CurrentRole == RoleSign.Role.Storehouse ? prefer.Length : prefer.Length + 1;
             }
             // Prefer a chest that already holds the same kind of item, then the nearest with room.
-            return chests
-                .Where(c => toStore.Any(it => c.GetInventory().CanAddItem(it)))
-                .OrderBy(Rank)
-                .ThenByDescending(c => toStore.Any(it => c.GetInventory().GetAllItems().Any(x => x.m_shared.m_name == it.m_shared.m_name)))
-                .ThenBy(c => Vector3.Distance(near, c.transform.position))
-                .FirstOrDefault();
+            // 0.101.0: one plain pass (same order as before: rank, then same kind held, then distance; the first of equals).
+            Container best = null;
+            int bestRank = int.MaxValue;
+            bool bestSame = false;
+            float bestD = float.MaxValue;
+            foreach (Container c in chests)
+            {
+                Inventory inv = c.GetInventory();
+                bool room = false;
+                foreach (ItemDrop.ItemData it in toStore) if (inv.CanAddItem(it)) { room = true; break; }
+                if (!room) continue;
+                int rank = Rank(c);
+                if (rank > bestRank) continue;
+                bool same = false;
+                foreach (ItemDrop.ItemData it in toStore)
+                {
+                    if (inv.HaveItem(it.m_shared.m_name)) { same = true; break; }
+                }
+                float d = Vector3.Distance(near, c.transform.position);
+                bool better = rank < bestRank || (same && !bestSame) || (same == bestSame && d < bestD);
+                if (!better) continue;
+                best = c; bestRank = rank; bestSame = same; bestD = d;
+            }
+            return best;
         }
+
+        private static readonly List<ItemDrop.ItemData> s_toStore = new List<ItemDrop.ItemData>();
 
         public static int CountInChests(Vector3 center, float radius, Func<ItemDrop.ItemData, bool> pred)
         {
-            return ChestsAround(center, radius).Sum(c => c.GetInventory().GetAllItems().Where(pred).Sum(it => it.m_stack));
+            int n = 0;
+            foreach (Container c in ChestsAround(center, radius))
+                foreach (ItemDrop.ItemData it in c.GetInventory().GetAllItems())
+                    if (pred(it)) n += it.m_stack;
+            return n;
         }
 
         internal static bool Claim(Container c)

@@ -3,7 +3,7 @@
 Hire wandering Vikings, take them adventuring with you, or settle them down to chop, mine, farm, cook, smith and
 trade in a village of your own.
 
-Version **0.100.8**, a test build. It works in single player and multiplayer, but much of it hasn't been played much
+Version **0.101.0**, a test build. It works in single player and multiplayer, but much of it hasn't been played much
 yet, so expect rough edges and please report them (see [Reporting problems](#reporting-problems)).
 
 ---
@@ -513,10 +513,11 @@ use the game's; restart the game after changing any of these.
 **Settlement map.** Each settlement also keeps its own map of where a villager can stand: every floor, stair tread,
 ramp, door and ladder, sampled on a 0.33 m grid (`MapCellSize`, 0.2 to 1; read when a world loads). Villagers use it
 when the walking map above finds no way, or one that ends on the wrong floor, and for trips that keep to paths. With
-`MapFirst` on, they follow it first for every trip inside the settlement. It's built a little each frame
-(`MapMsPerFrame`) and takes about a minute or two the first time on a 0.33 m grid; until then the walking map is used.
-Ways across it are searched on a thread of their own, so they don't take from your frame rate; a villager waits a
-frame or two for the answer.
+`MapFirst` on, they follow it first for every trip inside the settlement. Its physics checks run in batches on Unity's
+worker threads, so building it takes a few seconds and barely touches your frame rate; until it's ready the walking
+map is used. When you build something, the map is mended around it the same way, over a few frames. Ways across it
+are searched on a thread of their own, so they don't take from your frame rate either; a villager waits a frame or two
+for the answer.
 
 Stairs and ladders near villagers are joined into that map (`StairLinks`), so paths go up and down them; villagers
 climb ladders both ways. When you build or take something down, the map there is redone at once. Villagers walk

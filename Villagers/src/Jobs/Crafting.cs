@@ -146,20 +146,87 @@ namespace Villagers
             return set.ByName;
         }
 
-        internal static void ResetStations() => s_stations.Clear();
+        internal static void ResetStations() { s_stations.Clear(); s_counts.Clear(); }
+
+        // ---------- 0.101.0: what the chests hold, read again only when a chest changed ----------
+
+        /// <summary>Bumped whenever an item is marked or unmarked for pickup (that changes what's free, not the chest's data).</summary>
+        public static int MarksVersion;
+
+        private sealed class ChestCounts
+        {
+            public long Stamp = long.MinValue;
+            public float At;
+            public int Frame = -1; // checked this frame already
+            public readonly Dictionary<string, int> Free = new Dictionary<string, int>(); // not set aside for pickup
+            public readonly Dictionary<string, int> All = new Dictionary<string, int>();
+        }
+
+        private static readonly Dictionary<Settlement, ChestCounts> s_counts = new Dictionary<Settlement, ChestCounts>();
+
+        /// <summary>
+        /// A number that changes whenever any of the settlement's chests changes: the game raises a chest's data revision
+        /// each time its contents are saved (here or on another PC), and the chest list itself is in it too.
+        /// </summary>
+        private static long ChestStamp(List<Container> chests)
+        {
+            long st = MarksVersion * 1000003L + chests.Count;
+            foreach (Container c in chests)
+            {
+                ZDO z = c != null && c.m_nview != null ? c.m_nview.GetZDO() : null;
+                st = st * 31 + (z == null ? 0 : (long)z.DataRevision * 7919 + z.m_uid.GetHashCode());
+            }
+            return st;
+        }
+
+        /// <summary>The settlement's chests' counts, by $name, read again when the stamp moves (or after 15 s anyway).</summary>
+        private static ChestCounts Counts(Settlement s)
+        {
+            if (!s_counts.TryGetValue(s, out ChestCounts cc)) s_counts[s] = cc = new ChestCounts();
+            if (cc.Frame == Time.frameCount) return cc;
+            cc.Frame = Time.frameCount;
+            List<Container> chests = s.Chests();
+            long stamp = ChestStamp(chests);
+            if (stamp == cc.Stamp && Time.time - cc.At < 15f) return cc;
+            cc.Stamp = stamp;
+            cc.At = Time.time;
+            cc.Free.Clear();
+            cc.All.Clear();
+            foreach (Container c in chests)
+            {
+                if (c == null) continue;
+                foreach (ItemDrop.ItemData it in c.GetInventory().GetAllItems())
+                {
+                    string n = it.m_shared.m_name;
+                    cc.All.TryGetValue(n, out int a);
+                    cc.All[n] = a + it.m_stack;
+                    if (Pickup.Reserved(it)) continue;
+                    cc.Free.TryGetValue(n, out int f);
+                    cc.Free[n] = f + it.m_stack;
+                }
+            }
+            return cc;
+        }
+
+        /// <summary>0.101.0: how many of an item ($name) the settlement's chests hold, set aside for pickup or not.</summary>
+        public static int InChests(Settlement s, string sharedName, bool free = false)
+        {
+            ChestCounts cc = Counts(s);
+            (free ? cc.Free : cc.All).TryGetValue(sharedName, out int n);
+            return n;
+        }
 
         /// <summary>What the settlement's chests hold, by item name ($name), plus what is already in the pack.</summary>
         public static Dictionary<string, int> Available(Settlement s, Inventory pack)
         {
-            var have = new Dictionary<string, int>();
-            void Count(ItemDrop.ItemData it)
+            var have = new Dictionary<string, int>(Counts(s).Free);
+            foreach (ItemDrop.ItemData it in pack.GetAllItems())
             {
+                if (it.m_equipped) continue;
                 string n = it.m_shared.m_name;
                 have.TryGetValue(n, out int x);
                 have[n] = x + it.m_stack;
             }
-            foreach (Container c in s.Chests()) foreach (ItemDrop.ItemData it in c.GetInventory().GetAllItems()) if (!Pickup.Reserved(it)) Count(it);
-            foreach (ItemDrop.ItemData it in pack.GetAllItems()) if (!it.m_equipped) Count(it);
             return have;
         }
 

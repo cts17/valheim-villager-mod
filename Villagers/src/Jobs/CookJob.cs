@@ -261,8 +261,9 @@ namespace Villagers
             }
 
             List<Container> chests = ChestUtil.ChestsAround(V.Center, V.Radius);
+            Settlement settlement = Settlement.For(V.Center, V.Radius);
             int Available(string sharedName) =>
-                V.Pack.CountItems(sharedName) + chests.Sum(c => c.GetInventory().CountItems(sharedName));
+                V.Pack.CountItems(sharedName) + CraftUtil.InChests(settlement, sharedName); // 0.101.0: counted once per chest change
 
             var ordered = stations.OrderBy(x => Vector3.Distance(V.transform.position, x.transform.position)).ToList();
 
