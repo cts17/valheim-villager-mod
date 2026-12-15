@@ -365,6 +365,15 @@ namespace Villagers
         protected bool OnRequest => m_req != null;
         protected void DropRequest() { m_req = null; m_reqChest = null; }
 
+        /// <summary>0.100.2: this item fills the request being served now (so it isn't put away on the way).</summary>
+        protected bool ServingRequest(ItemDrop.ItemData it) => m_req != null && m_req.Matches(it);
+
+        /// <summary>
+        /// 0.100.2: once the worker has the item: true when it's been left for the villager some other way (the Blacksmith's
+        /// pickup chest), so it isn't carried to them.
+        /// </summary>
+        protected virtual bool HandOver(VillagerRequest r) => false;
+
         /// <summary>
         /// Serves the settlement's requests of this kind from the top: something that fills one, from the worker's pack or the
         /// nearest chest, carried to the villager (up to take of it). True while busy.
@@ -379,6 +388,7 @@ namespace Villagers
                 foreach (VillagerRequest r in Requests.Ranked(V.Center, V.Radius, kind))
                 {
                     if (!r.From || r.From == V || IsIgnored(r.From)) continue;
+                    if (kind == RequestKind.Gear && Pickup.Waiting(r.From)) continue; // 0.100.2: it's in the pickup chest already
                     if (V.Pack.GetAllItems().Any(r.Matches)) { m_req = r; m_reqChest = null; break; }
                     Container c = ChestUtil.FindChestWith(V.Center, V.Radius, r.Matches, V.transform.position);
                     if (c != null) { m_req = r; m_reqChest = c; break; }
@@ -400,6 +410,15 @@ namespace Villagers
                     c => ChestUtil.Take(c, V.Pack, req.Matches, take), 60f);
                 if (t == Trip.NoChest) { DropRequest(); m_reqPlanAt = Time.time + 10f; return false; }
                 if (t == Trip.Unreachable || t == Trip.Nothing) { DropRequest(); return false; }
+                return true;
+            }
+
+            if (HandOver(m_req))
+            {
+                if (VLog.On) VLog.Job(V, "request", $"leaving {m_req.Label} for {o.VName} to collect");
+                Ignore(o, 90f);
+                DropRequest();
+                Progress();
                 return true;
             }
 

@@ -47,7 +47,9 @@ namespace Villagers
 
 
         private bool IsOrder(ItemDrop.ItemData it) =>
-            !it.m_equipped && (m_orders.Contains(ItemUtil.PrefabName(it)) || (m_fitTo == null && !Crafting && m_leftover.Contains(it.m_shared.m_name)));
+            // 0.100.2: not what's on its way to someone
+            !it.m_equipped && !Pickup.Reserved(it) && !ServingRequest(it) && (
+                m_orders.Contains(ItemUtil.PrefabName(it)) || (m_fitTo == null && !Crafting && m_leftover.Contains(it.m_shared.m_name)));
 
         // 0.100.0: armory gear and recycled materials go to the Blacksmith's chests first.
         private static readonly RoleSign.Role[] s_armoryStore = { RoleSign.Role.Blacksmith, RoleSign.Role.Storehouse, RoleSign.Role.Smelter };
@@ -366,6 +368,25 @@ namespace Villagers
         // ---------- 0.29.0: requests ----------
 
         /// <summary>
+        /// 0.100.2: gear for a request, taken from a chest: left in the Blacksmith's pickup chest, marked for them, and they
+        /// come and collect it. Carried to them only when the settlement has no pickup chest.
+        /// </summary>
+        protected override bool HandOver(VillagerRequest r)
+        {
+            if (r == null || r.Kind != RequestKind.Gear || !r.From) return false;
+            ItemDrop.ItemData it = V.Pack.GetAllItems().FirstOrDefault(r.Matches);
+            if (it == null) return false;
+            Container pick = Pickup.ChestFor(Settlement.For(V.Center, V.Radius), V.transform.position);
+            if (pick == null) return false;
+            Pickup.Mark(it, r.From);
+            m_deliverTo = r.From;
+            m_deliverItem = ItemUtil.PrefabName(it);
+            m_deliverSince = Time.time;
+            m_pickupChest = pick;
+            return true;
+        }
+
+        /// <summary>
         /// The villagers' gear requests, in the order they're served: a tool or a piece of armor is made (with the best
         /// recipe their owner knows and the chests can pay for) and carried to them; an upgrade is done as in 0.28.0.
         /// Requests skip the gift wait (GearCooldownSeconds), since the villager asked.
@@ -597,13 +618,17 @@ namespace Villagers
             Progress();
         }
 
-        /// <summary>The pickup chest couldn't take it: carried to them by hand, as before 0.96.0.</summary>
+        /// <summary>
+        /// The pickup chest couldn't take it (full, gone or out of reach). 0.100.2: stored in the Blacksmith's chests rather
+        /// than carried to them; their request stands, and it's set out for them again once there's room.
+        /// </summary>
         private void GiveByHand(ItemDrop.ItemData item)
         {
             m_pickupChest = null;
             Pickup.Unmark(item);
-            m_deliverSince = Time.time;
-            if (m_deliverTo == null) StoreInstead(item);
+            if (m_deliverTo != null) Ignore(m_deliverTo, 60f);
+            if (VLog.On) VLog.Job(V, "gift", $"the pickup chest couldn't take {Loc.Of(item.m_shared.m_name)}; storing it for now");
+            StoreInstead(item);
         }
 
         private void UnmarkPack()

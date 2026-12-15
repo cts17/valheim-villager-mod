@@ -3,7 +3,7 @@
 Hire wandering Vikings, take them adventuring with you, or settle them down to chop, mine, farm, cook, smith and
 trade in a village of your own.
 
-Version **0.100.1**, a test build. It works in single player and multiplayer, but much of it hasn't been played much
+Version **0.100.2**, a test build. It works in single player and multiplayer, but much of it hasn't been played much
 yet, so expect rough edges and please report them (see [Reporting problems](#reporting-problems)).
 
 ---
@@ -235,18 +235,18 @@ everything else, as before.
 set** takes the whole set), then capes, shields, weapons and tools. Tick a piece to keep 3 of it in the Blacksmith's
 chests. The smith makes them once villagers' requests are done, and only while the chests keep at least 10 of every
 material it takes (**ArmoryReserve**), so the armory never eats your last iron. Villagers whose armor is weaker than a
-piece the armory keeps ask for it, and the smith brings it over (never for a slot you locked in the villager panel).
+piece the armory keeps ask for it, and the smith sets it out for them in the pickup chest (never for a slot you locked in the villager panel).
 They hand their old piece back. With Azumatt's **Recycle_N_Reclaim** installed, the smith takes it to the station that
 makes it and recycles it by that mod's settings: its recycling rate, rounded down; at least one material back for a
 single item; nothing for items it leaves out or recipes nobody knows. Without it (or with **ArmoryRecycle** off), the
 old piece is stored in the Blacksmith's chests. **ArmorySwaps** turns swapping off.
 
-**The Blacksmith's pickup chest.** Gear the blacksmith makes for a villager (a tool, a piece of armor they asked for)
-goes into the pickup chest of the Blacksmith building, marked with that villager's name, and they walk over and collect
+**The Blacksmith's pickup chest.** Gear for a villager (a tool or piece of armor they asked for, made for them or
+taken from the chests) goes into the pickup chest of the Blacksmith building, marked with that villager's name, and they walk over and collect
 it. Hover over the chest to see what's waiting and for whom; nobody else takes it. The pickup chest is the chest nearest
 the sign unless you choose one: on the Settlement panel's **Buildings** tab, press **Choose** on the Blacksmith's card,
-then **E** on a chest in the building (**Nearest** goes back). With no chest in the building, the blacksmith carries
-the gear to them as before. Upgrades are still fitted in person. Villagers never use the game's idols: those are only
+then **E** on a chest in the building (**Nearest** goes back). When the pickup chest is full, the gear waits in the
+Blacksmith's chests until there's room. Only a settlement with no Blacksmith chest at all has the gear carried to them. Upgrades are still fitted in person. Villagers never use the game's idols: those are only
 for upgrades at the Refinement Forge, which is left to players.
 
 Without any signs, villagers simply use every chest in the settlement.
