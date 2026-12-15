@@ -3,7 +3,7 @@
 Hire wandering Vikings, take them adventuring with you, or settle them down to chop, mine, farm, cook, smith and
 trade in a village of your own.
 
-Version **0.100.7**, a test build. It works in single player and multiplayer, but much of it hasn't been played much
+Version **0.100.8**, a test build. It works in single player and multiplayer, but much of it hasn't been played much
 yet, so expect rough edges and please report them (see [Reporting problems](#reporting-problems)).
 
 ---
@@ -515,6 +515,8 @@ ramp, door and ladder, sampled on a 0.33 m grid (`MapCellSize`, 0.2 to 1; read w
 when the walking map above finds no way, or one that ends on the wrong floor, and for trips that keep to paths. With
 `MapFirst` on, they follow it first for every trip inside the settlement. It's built a little each frame
 (`MapMsPerFrame`) and takes about a minute or two the first time on a 0.33 m grid; until then the walking map is used.
+Ways across it are searched on a thread of their own, so they don't take from your frame rate; a villager waits a
+frame or two for the answer.
 
 Stairs and ladders near villagers are joined into that map (`StairLinks`), so paths go up and down them; villagers
 climb ladders both ways. When you build or take something down, the map there is redone at once. Villagers walk

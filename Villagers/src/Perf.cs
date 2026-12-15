@@ -116,6 +116,7 @@ namespace Villagers
         private static readonly int[] s_calls = new int[N];
         private static bool s_on;
         private static int s_mapsAtStart, s_patchesAtStart;
+        private static int s_searchesAtStart; private static double s_workerMsAtStart; // 0.100.8
         private static float s_until, s_started;
         private static int s_frameNo = -1, s_frames;
         private static long s_frameStart, s_worstFrame, s_allFrames;
@@ -186,6 +187,7 @@ namespace Villagers
             s_byVillager.Clear();
             s_gcAtStart = System.GC.CollectionCount(0);
             s_mapsAtStart = SettlementMap.AllBuilds;
+            s_searchesAtStart = SettlementMap.SearchesAnswered; s_workerMsAtStart = SettlementMap.WorkerMs; // 0.100.8
             s_patchesAtStart = SettlementMap.AllPatches;
         }
 
@@ -235,6 +237,7 @@ namespace Villagers
                           $"frame time {Ms(s_allFrames) / frames:0.00} ms on average, {Ms(s_worstFrame):0.0} ms at worst");
             sb.AppendLine($"Villagers run by this PC at the end: {run} ({follow} following, {fighting} fighting, {far} far from players)");
             sb.AppendLine($"Settlement maps built whole while measuring: {SettlementMap.AllBuilds - s_mapsAtStart} (the last took {SettlementMap.LastAnySeconds:0.0} s); mended where something was built: {SettlementMap.AllPatches - s_patchesAtStart}");
+            sb.AppendLine($"Settlement-map searches on their own thread (not in the frame times above): {SettlementMap.SearchesAnswered - s_searchesAtStart}, {SettlementMap.WorkerMs - s_workerMsAtStart:0} ms in all");
             sb.AppendLine(string.Format("{0,-62} {1,10} {2,10} {3,10}", "System", "ms/frame", "worst ms", "runs/s"));
             for (int i = 0; i < N; i++)
                 sb.AppendLine(string.Format("{0,-62} {1,10:0.000} {2,10:0.00} {3,10:0}", s_names[i], Ms(s_total[i]) / frames, Ms(s_worst[i]), s_calls[i] / secs));

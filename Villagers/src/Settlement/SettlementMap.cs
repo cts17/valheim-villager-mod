@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using HarmonyLib;
 using UnityEngine;
 
@@ -31,7 +32,7 @@ namespace Villagers
         /// <summary>0.100.7: how many squares make this many metres.</summary>
         private static int Squares(float metres) => Mathf.Max(1, Mathf.CeilToInt(metres / Cell));
 
-        private struct Spot
+        internal struct Spot
         {
             public int X, Z;
             public float Y;
@@ -39,7 +40,7 @@ namespace Villagers
             public bool Path; // 0.92.0: paved ground or an outdoor floor
         }
 
-        private class Data
+        internal class Data
         {
             public readonly List<Spot> Spots = new List<Spot>();
             public readonly Dictionary<long, List<int>> ByColumn = new Dictionary<long, List<int>>();
@@ -81,7 +82,12 @@ namespace Villagers
         public SettlementMap(Settlement s) { S = s; }
 
         /// <summary>0.17.1 pattern: leaving a world.</summary>
-        internal static void ResetWorld() { s_building.Clear(); s_kindOf.Clear(); s_cell = -1f; }
+        internal static void ResetWorld()
+        {
+            s_building.Clear(); s_kindOf.Clear(); s_cell = -1f;
+            s_epoch++; // 0.100.8: searches asked in the old world are dropped
+            lock (s_queue) s_queue.Clear();
+        }
 
         /// <summary>The map of the settlement at this home, or null when maps are off. Starts a build if needed.</summary>
         public static SettlementMap For(Vector3 center, float radius)
@@ -109,6 +115,13 @@ namespace Villagers
         {
             Data d = m_ready;
             if (d == null || d.PaintVersion == PathGround.PaintVersion || Time.time < m_pathsAt) return;
+            if (!s_lock.TryEnterWriteLock(0)) return; // 0.100.8: a search is reading the map: next time
+            try { RefreshPathsLocked(d); }
+            finally { s_lock.ExitWriteLock(); }
+        }
+
+        private void RefreshPathsLocked(Data d)
+        {
             m_pathsAt = Time.time + 3f;
             int since = d.PaintVersion;
             d.PaintVersion = PathGround.PaintVersion;
@@ -196,6 +209,13 @@ namespace Villagers
         private void PatchIfDue()
         {
             if (m_changes.Count == 0 || Time.time < m_patchAt) return;
+            if (!s_lock.TryEnterWriteLock(0)) return; // 0.100.8: a search is reading the map: mend it next time, never wait
+            try { PatchLocked(); }
+            finally { s_lock.ExitWriteLock(); }
+        }
+
+        private void PatchLocked()
+        {
             if (m_ready == null || m_build != null || m_stale) { m_changes.Clear(); m_stale = true; return; }
             var cols = new HashSet<long>();
             int margin = Squares(2f); // walls and doors change the ways between neighbours too
@@ -592,51 +612,157 @@ namespace Villagers
         /// A way from one point to another over the map, as corners to walk to. False when the map isn't built yet, either
         /// point is off the map, or the map has no way between them (then nothing short of building stairs will help).
         /// </summary>
-        public bool Route(Vector3 from, Vector3 to, List<Vector3> into, List<Component> ladderAt = null, int maxSteps = 25000)
+        // ---------- 0.100.8: searches on a background thread ----------
+        //
+        // The search itself only reads the map's own lists and does plain arithmetic, so it runs on one worker thread of
+        // ours and never costs the game's main thread a frame. The main thread asks (picks the start and goal spots), the
+        // worker searches, and the mover picks the way up a frame or two later and straightens it into corners (that part
+        // casts rays, so it stays on the main thread). While the main thread mends a map (something built) or re-reads its
+        // paths, it holds the write lock; a search holds the read lock, so neither sees the other half-done. A whole new map
+        // is a new set of lists, so a search on the old one finishes undisturbed.
+
+        /// <summary>One way asked for. Done once State is no longer Pending.</summary>
+        internal sealed class RouteTicket
+        {
+            internal SettlementMap Map;
+            internal Data D;
+            internal int Start, Goal, Limit, Epoch;
+            internal float Est, PathCost, MaxRise;
+            internal List<int> Cells;
+            internal volatile int State; // 0 waiting, 1 found, 2 no way
+            internal string Error;
+            public Vector3 To;
+            public float AskedAt;
+            public bool Done => State != 0;
+            public bool Found => State == 1;
+        }
+
+        private static readonly ReaderWriterLockSlim s_lock = new ReaderWriterLockSlim(LockRecursionPolicy.NoRecursion);
+        private static readonly Queue<RouteTicket> s_queue = new Queue<RouteTicket>();
+        private static readonly AutoResetEvent s_wake = new AutoResetEvent(false);
+        private static Thread s_worker;
+        private static volatile int s_epoch;
+        private const int MaxQueued = 24, MaxAskPerFrame = 4;
+        public static int SearchesAsked, SearchesAnswered, WorkerErrors;
+        private static long s_workerTicks;
+        /// <summary>0.100.8: milliseconds the worker thread has spent searching (off the game's frame), for villager_perf.</summary>
+        public static double WorkerMs => Interlocked.Read(ref s_workerTicks) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+
+        /// <summary>
+        /// Asks for a way from one point to another, searched in the background. Null when the map isn't built, either point
+        /// is off it, or too many are waiting this frame (LastBusy). A ticket may come back already done (no way at all).
+        /// </summary>
+        internal RouteTicket RouteAsync(Vector3 from, Vector3 to, int maxSteps = 25000)
         {
             long t0 = PerfMeter.Begin();
-            try { return RouteInner(from, to, into, ladderAt, maxSteps); }
+            try
+            {
+                LastBusy = false;
+                Data d = m_ready;
+                if (d == null || d.Links == null) return null;
+                if (Time.frameCount != s_frame) { s_frame = Time.frameCount; s_routesThisFrame = 0; }
+                int queued;
+                lock (s_queue) queued = s_queue.Count;
+                if (s_routesThisFrame >= MaxAskPerFrame || queued >= MaxQueued) { LastBusy = true; return null; }
+                s_routesThisFrame++;
+                int start = Nearest(d, from, 0.9f, 0.6f);
+                int goal = Nearest(d, to, 1.2f, 1.2f);
+                if (start < 0 || goal < 0) { Misses++; return null; }
+                float pathCost = d.PathSpots > 0 && VillagerConfig.PreferPaths.Value ? Mathf.Clamp(VillagerConfig.PathCost.Value, 0.2f, 1f) : 1f;
+                var t = new RouteTicket
+                {
+                    Map = this, D = d, Start = start, Goal = goal, To = to, Epoch = s_epoch, AskedAt = Time.time,
+                    Limit = Mathf.Min(400000, Mathf.RoundToInt(maxSteps / (Cell * Cell))),
+                    PathCost = pathCost, Est = Mathf.Min(1f, pathCost) * (Cell < 0.9f ? 1.25f : 1f), MaxRise = MaxRise,
+                };
+                // Parts of the map that never meet: no way, at once.
+                if (d.Part != null && start < d.Part.Length && goal < d.Part.Length && d.Part[start] != d.Part[goal]) { t.State = 2; Misses++; return t; }
+                SearchesAsked++;
+                EnsureWorker();
+                lock (s_queue) s_queue.Enqueue(t);
+                s_wake.Set();
+                return t;
+            }
             finally { PerfMeter.End(PerfMeter.Slot.MapRoutes, t0); }
         }
 
-        private bool RouteInner(Vector3 from, Vector3 to, List<Vector3> into, List<Component> ladderAt, int maxSteps)
+        /// <summary>On the main thread, once the ticket is done: the way as corners (false when there was none).</summary>
+        internal bool Finish(RouteTicket t, List<Vector3> into, List<Component> ladderAt = null)
         {
             into.Clear();
             ladderAt?.Clear();
-            Data d = m_ready;
-            if (d == null || d.Links == null) return false;
-            if (Time.frameCount != s_frame) { s_frame = Time.frameCount; s_routesThisFrame = 0; }
-            LastBusy = false;
-            if (s_routesThisFrame >= 2) { LastBusy = true; return false; }
-            s_routesThisFrame++;
-
-            int start = Nearest(d, from, 0.9f, 0.6f);
-            int goal = Nearest(d, to, 1.2f, 1.2f);
-            if (start < 0 || goal < 0) { Misses++; return false; }
-            if (!Search(d, start, goal, out List<int> cells, maxSteps)) { Misses++; return false; }
-            Routes++;
-
-            var pts = new List<Vector3>(cells.Count);
-            var keep = new List<bool>(cells.Count);
-            var ladder = new List<Component>(cells.Count);
-            for (int k = 0; k < cells.Count; k++)
+            if (t == null || !t.Found || t.Cells == null) { if (t?.Error != null) VLog.Once("map-search", "A settlement-map search failed: " + t.Error); return false; }
+            long t0 = PerfMeter.Begin();
+            try
             {
-                pts.Add(Pos(d.Spots[cells[k]]));
-                int li = -1;
-                if (k + 1 < cells.Count && !d.LadderLink.TryGetValue(PairKey(cells[k], cells[k + 1]), out li)) li = -1;
-                ladder.Add(li >= 0 && li < d.LadderParts.Count ? d.LadderParts[li] : null);
-                keep.Add(li >= 0 || (k > 0 && !ReferenceEquals(ladder[k - 1], null))); // both ends of a ladder stay corners
+                Data d = t.D;
+                List<int> cells = t.Cells;
+                Routes++;
+                var pts = new List<Vector3>(cells.Count);
+                var keep = new List<bool>(cells.Count);
+                var ladder = new List<Component>(cells.Count);
+                for (int k = 0; k < cells.Count; k++)
+                {
+                    pts.Add(Pos(d.Spots[cells[k]]));
+                    int li = -1;
+                    if (k + 1 < cells.Count && !d.LadderLink.TryGetValue(PairKey(cells[k], cells[k + 1]), out li)) li = -1;
+                    ladder.Add(li >= 0 && li < d.LadderParts.Count ? d.LadderParts[li] : null);
+                    keep.Add(li >= 0 || (k > 0 && !ReferenceEquals(ladder[k - 1], null))); // both ends of a ladder stay corners
+                }
+                // 0.92.0: on a map with paths, a straight stretch may not leave or join a path in its middle (it would cut across
+                // the grass), and stays short along a path so the way follows its bends.
+                List<bool> onPath = null;
+                if (d.PathSpots > 0 && VillagerConfig.PreferPaths.Value)
+                {
+                    onPath = new List<bool>(cells.Count);
+                    foreach (int c in cells) onPath.Add(d.Spots[c].Path);
+                }
+                Simplify(pts, keep, ladder, into, ladderAt, onPath);
+                return into.Count > 0;
             }
-            // 0.92.0: on a map with paths, a straight stretch may not leave or join a path in its middle (it would cut across
-            // the grass), and stays short along a path so the way follows its bends.
-            List<bool> onPath = null;
-            if (d.PathSpots > 0 && VillagerConfig.PreferPaths.Value)
+            finally { PerfMeter.End(PerfMeter.Slot.MapRoutes, t0); }
+        }
+
+        private static void EnsureWorker()
+        {
+            if (s_worker != null && s_worker.IsAlive) return;
+            s_worker = new Thread(WorkerLoop) { IsBackground = true, Name = "Villagers map search", Priority = System.Threading.ThreadPriority.BelowNormal };
+            s_worker.Start();
+        }
+
+        private static void WorkerLoop()
+        {
+            while (true)
             {
-                onPath = new List<bool>(cells.Count);
-                foreach (int c in cells) onPath.Add(d.Spots[c].Path);
+                s_wake.WaitOne(500);
+                while (true)
+                {
+                    RouteTicket t;
+                    lock (s_queue)
+                    {
+                        if (s_queue.Count == 0) break;
+                        t = s_queue.Dequeue();
+                    }
+                    if (t.Epoch != s_epoch) { t.State = 2; continue; } // left the world since
+                    long w0 = System.Diagnostics.Stopwatch.GetTimestamp();
+                    try
+                    {
+                        s_lock.EnterReadLock();
+                        try { t.Cells = t.Map.Search(t); }
+                        finally { s_lock.ExitReadLock(); }
+                        t.State = t.Cells != null ? 1 : 2;
+                    }
+                    catch (Exception e)
+                    {
+                        t.Error = e.Message;
+                        WorkerErrors++;
+                        t.State = 2;
+                    }
+                    SearchesAnswered++;
+                    long ticks = System.Diagnostics.Stopwatch.GetTimestamp() - w0;
+                    Interlocked.Add(ref s_workerTicks, ticks);
+                }
             }
-            Simplify(pts, keep, ladder, into, ladderAt, onPath);
-            return true;
         }
 
         /// <summary>The nearest spot to a point, on its floor: at most `below` under it and `above` over it, within 2 m.</summary>
@@ -688,6 +814,7 @@ namespace Villagers
         }
 
         // 0.100.7: the search's working arrays, kept between searches (marked by search number instead of cleared).
+        // 0.100.8: only the worker thread uses them.
         private static float[] s_g = new float[0];
         private static int[] s_came = new int[0], s_seen = new int[0], s_done = new int[0];
         private static int s_search;
@@ -698,10 +825,10 @@ namespace Villagers
         /// that never meet, the step limit scaled to the grid, and on a fine grid the estimate leans on a little (the way
         /// found may be a few percent longer than the shortest, for far fewer spots looked at).
         /// </summary>
-        private bool Search(Data d, int start, int goal, out List<int> cells, int maxSteps)
+        private List<int> Search(RouteTicket t)
         {
-            cells = null;
-            if (d.Part != null && start < d.Part.Length && goal < d.Part.Length && d.Part[start] != d.Part[goal]) return false;
+            Data d = t.D;
+            int start = t.Start, goal = t.Goal;
             int n = d.Spots.Count;
             if (s_g.Length < n)
             {
@@ -711,12 +838,9 @@ namespace Villagers
             if (++s_search == int.MaxValue) { s_search = 1; Array.Clear(s_seen, 0, s_seen.Length); Array.Clear(s_done, 0, s_done.Length); }
             int mark = s_search;
             Vector3 gp = Pos(d.Spots[goal]);
-            // 0.92.0: a metre on a path costs PathCost of a metre off it, so villagers keep to paths; the estimate to the
-            // goal is scaled the same way so the search still finds the cheapest way.
-            float pathCost = d.PathSpots > 0 && VillagerConfig.PreferPaths.Value ? Mathf.Clamp(VillagerConfig.PathCost.Value, 0.2f, 1f) : 1f;
-            float est = Mathf.Min(1f, pathCost) * (Cell < 0.9f ? 1.25f : 1f);
-            float maxRise = MaxRise;
-            int limit = Mathf.Min(400000, Mathf.RoundToInt(maxSteps / (Cell * Cell)));
+            // 0.92.0: a metre on a path costs PathCost of a metre off it, so villagers keep to paths (read on the main thread).
+            float pathCost = t.PathCost, est = t.Est, maxRise = t.MaxRise;
+            int limit = t.Limit;
             Heap open = s_open;
             open.Clear();
             s_g[start] = 0f; s_came[start] = -1; s_seen[start] = mark;
@@ -727,10 +851,10 @@ namespace Villagers
                 int cur = open.Pop();
                 if (cur == goal)
                 {
-                    cells = new List<int>();
+                    var cells = new List<int>();
                     for (int c = cur; c >= 0; c = s_came[c]) cells.Add(c);
                     cells.Reverse();
-                    return true;
+                    return cells;
                 }
                 if (s_done[cur] == mark) continue;
                 s_done[cur] = mark;
@@ -756,7 +880,7 @@ namespace Villagers
                     open.Push(nb, cost + Vector3.Distance(np, gp) * est);
                 }
             }
-            return false;
+            return null;
         }
 
         /// <summary>Keeps only the corners: a run of spots on one level that can be walked straight is one line.</summary>

@@ -63,6 +63,9 @@ namespace Villagers
         private bool m_mapRoute;
         private float m_mapOffUntil;
         private bool m_pathsFailed, m_mapBusy; // 0.95.0
+        private SettlementMap.RouteTicket m_mapTicket; // 0.100.8: a settlement-map way being searched in the background
+        private SettlementMap m_ticketMap;
+        private bool m_ticketForPaths;
         public int MapRoutes { get; private set; }
         public int PathRoutes { get; private set; } // 0.92.0: map ways taken to keep to paths
 
@@ -260,6 +263,7 @@ namespace Villagers
             ShortBy = 0f;
             m_mapRoute = false;
             m_pathsFailed = false;
+            m_mapTicket = null; // 0.100.8: an answer for the last trip isn't wanted
             m_ladderAt.Clear();
             m_lineDoor = null;
             m_dropping = false;
@@ -323,13 +327,21 @@ namespace Villagers
                 && (Geo.FlatLen(goal - m_pathGoal) > 1f || OffPath(me) > 6f))
                 m_nextPath = 0f;
 
-            bool pathsWay = false;
-            if ((m_path.Count == 0 || Time.time >= m_nextPath) && PathsFirst(me, goal))
+            // 0.100.8: a settlement-map way searched in the background has come back.
+            bool pathsWay = PollMap(goal);
+            bool waitMap = false;
+            if (!pathsWay && m_mapTicket == null && (m_path.Count == 0 || Time.time >= m_nextPath) && PathsFirst(me, goal))
             {
                 pathsWay = TryMap(me, goal, true);
-                if (!pathsWay && !m_mapBusy) m_pathsFailed = true; // 0.95.0: no way on the map this trip: the game's way, without asking again
+                if (!pathsWay && m_mapTicket != null) waitMap = true; // being searched: wait a frame or two for it
+                else if (!pathsWay && !m_mapBusy) m_pathsFailed = true; // 0.95.0: no way on the map this trip: the game's way, without asking again
             }
-            if (pathsWay)
+            else if (!pathsWay && m_mapTicket != null && m_ticketForPaths) waitMap = true;
+            if (waitMap)
+            {
+                if (m_path.Count == 0) { State = "waiting for the settlement map's way"; return goal; }
+            }
+            else if (pathsWay)
             {
                 m_searched = true;
                 m_pathAt = Time.time;
@@ -429,20 +441,58 @@ namespace Villagers
             return map != null && map.Ready && (first || (VillagerConfig.PreferPaths.Value && map.HasPaths));
         }
 
+        /// <summary>
+        /// 0.100.8: asks the settlement map for a way, searched in the background; PollMap takes it up when it's back. True
+        /// only when an answer was already there (a way at once is never the case now; kept for the callers' shape).
+        /// </summary>
         private bool TryMap(Vector3 me, Vector3 goal, bool forPaths = false)
         {
+            m_mapBusy = false;
             if (Time.time < m_mapOffUntil || !V.HasHome) return false;
             if (Geo.FlatLen(me - V.Center) > V.Radius + 2f || Geo.FlatLen(goal - V.Center) > V.Radius + 2f) return false;
+            if (m_mapTicket != null) return false; // one at a time
             SettlementMap map = SettlementMap.For(V.Center, V.Radius);
             if (map == null) return false;
-            var route = new List<Vector3>();
-            m_mapBusy = false;
-            if (!map.Route(me, goal, route, m_ladderAt, forPaths && !VillagerConfig.MapFirst.Value ? 8000 : 25000) || route.Count == 0)
+            SettlementMap.RouteTicket t = map.RouteAsync(me, goal, forPaths && !VillagerConfig.MapFirst.Value ? 8000 : 25000);
+            if (t == null) { m_mapBusy = map.LastBusy; return false; } // over this frame's share of searches: not a failure
+            if (t.Done && !t.Found) return false; // parts of the map that never meet
+            m_mapTicket = t;
+            m_ticketMap = map;
+            m_ticketForPaths = forPaths;
+            return false;
+        }
+
+        /// <summary>0.100.8: the background search is done: follow its way (true), or note there was none.</summary>
+        private bool PollMap(Vector3 goal)
+        {
+            SettlementMap.RouteTicket t = m_mapTicket;
+            if (t == null) return false;
+            if (!t.Done)
             {
-                m_mapBusy = map.LastBusy; // over this frame's share of searches: not a failure
-                m_ladderAt.Clear();
+                if (Time.time - t.AskedAt > 3f) { m_mapTicket = null; if (m_ticketForPaths) m_pathsFailed = true; } // never came back
                 return false;
             }
+            m_mapTicket = null;
+            bool forPaths = m_ticketForPaths;
+            if (Geo.FlatLen(t.To - goal) > 1f) return false; // the goal moved on: ask again next time
+            var route = new List<Vector3>();
+            var ladders = new List<Component>();
+            if (!m_ticketMap.Finish(t, route, ladders) || route.Count == 0)
+            {
+                if (forPaths) m_pathsFailed = true; // no way on the map this trip: the game's way, without asking again
+                return false;
+            }
+            m_searched = true;
+            m_pathAt = Time.time;
+            m_pathGoal = goal;
+            m_pathFrom = V.transform.position;
+            m_ladderAt.Clear();
+            m_ladderAt.AddRange(ladders);
+            return UseMapRoute(route, goal, forPaths);
+        }
+
+        private bool UseMapRoute(List<Vector3> route, Vector3 goal, bool forPaths)
+        {
             Vector3 end = route[route.Count - 1];
             m_path.Clear();
             m_path.AddRange(route);
