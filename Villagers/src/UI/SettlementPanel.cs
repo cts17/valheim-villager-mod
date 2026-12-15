@@ -969,7 +969,7 @@ namespace Villagers
             foreach (RoleSign.Role role in new[] { RoleSign.Role.Storehouse, RoleSign.Role.Tavern, RoleSign.Role.Blacksmith })
             {
                 RoleSign sign = place.Signs.FirstOrDefault(s => s && s.CurrentRole == role);
-                string label = role == RoleSign.Role.Tavern ? "Edit the Tavern's meals" : role == RoleSign.Role.Blacksmith ? "Edit the Blacksmith's orders" : "Edit the stock targets";
+                string label = role == RoleSign.Role.Tavern ? "Tavern menu" : role == RoleSign.Role.Blacksmith ? "Armory" : "Edit the stock targets"; // 0.100.0
                 if (sign == null)
                 {
                     Text t = UiKit.Label(b, $"{label}: put up a {role} sign first", rightX, y0 + 9f, rightW, 26f, UiKit.SizeSmall - 1);

@@ -49,9 +49,22 @@ namespace Villagers
         private bool IsOrder(ItemDrop.ItemData it) =>
             !it.m_equipped && (m_orders.Contains(ItemUtil.PrefabName(it)) || (m_fitTo == null && !Crafting && m_leftover.Contains(it.m_shared.m_name)));
 
+        // 0.100.0: armory gear and recycled materials go to the Blacksmith's chests first.
+        private static readonly RoleSign.Role[] s_armoryStore = { RoleSign.Role.Blacksmith, RoleSign.Role.Storehouse, RoleSign.Role.Smelter };
+        private bool m_armoryStoring;
+        protected override RoleSign.Role[] StoreIn => m_armoryStoring ? s_armoryStore : base.StoreIn;
+
+        private bool StoreOrders(float dt)
+        {
+            m_armoryStoring = true;
+            try { return HandleStore(dt, IsOrder, true); }
+            finally { m_armoryStoring = false; }
+        }
+
         public override void Tick(float dt)
         {
-            if (HandleStore(dt, IsOrder, true)) return;
+            if (StoreOrders(dt)) return;
+            if (m_recycleAt != null) { RecycleTick(dt); return; }
             if (m_leftover.Count > 0 && m_fitTo == null && !Crafting) m_leftover.Clear(); // all stored
             if (m_fitTo != null) { Fit(dt); return; }
             if (m_pickupChest != null) { ToPickup(dt); return; }
@@ -65,13 +78,14 @@ namespace Villagers
         {
             if (Repairs(dt)) return;
             if (HandleRequests(dt, RequestKind.Gear, 1)) return; // 0.29.0: a tool or armor that's already in a chest
+            if (Recycle(dt)) return; // 0.100.0: old pieces handed back
             if (CraftTick(dt, PlanSmith)) return;
             Idle((Settlement.For(V.Center, V.Radius).PiecesWith<CraftingStation>().Count == 0
                 ? "needs a forge or workbench here" : SmithWhy.Length > 0 ? SmithWhy : "no orders and nobody needs gear")
                 + (StokeWhy != "everything is fed" && !StokeWhy.StartsWith("no smelter") ? "; smelters: " + StokeWhy : ""), dt); // 0.41.0
         }
 
-        protected override bool Busy => base.Busy || Crafting || m_pickupChest != null || m_deliverTo != null || m_visit != null || m_fitTo != null || OnRequest;
+        protected override bool Busy => base.Busy || m_recycleAt != null || Crafting || m_pickupChest != null || m_deliverTo != null || m_visit != null || m_fitTo != null || OnRequest;
         protected override string BusyWith => m_fitTo != null ? "upgrading " + m_fitTo.VName + "'s gear"
             : m_deliverTo != null ? "carrying gear to " + m_deliverTo.VName : base.BusyWith;
 
@@ -86,6 +100,83 @@ namespace Villagers
             m_pickupChest = null;
             if (m_fitTo != null) KeepLeftovers();
             DropRequest();
+            m_recycleAt = null;
+            m_recycleChest = null;
+        }
+
+        // ---------- recycling (0.100.0) ----------
+
+        private CraftingStation m_recycleAt;
+        private Container m_recycleChest;
+        private float m_recyclePlanAt, m_recycleSince;
+
+        private bool IsMarked(ItemDrop.ItemData it) => !it.m_equipped && Armory.ToRecycle(it);
+
+        /// <summary>
+        /// An old piece handed back (in the pack, or left marked in a chest): carried to the station that makes it and
+        /// recycled there by Recycle_N_Reclaim's rules, or stored in the Blacksmith's chests when it can't be.
+        /// </summary>
+        private bool Recycle(float dt)
+        {
+            if (!V.PackReady) return false;
+            ItemDrop.ItemData it = V.Pack.GetAllItems().FirstOrDefault(IsMarked);
+            if (it == null)
+            {
+                if (m_recycleChest == null && Time.time < m_recyclePlanAt) return false;
+                m_recyclePlanAt = Time.time + 30f;
+                Trip t = ChestTrip(dt, ref m_recycleChest, IsMarked, "fetching an old piece to recycle",
+                    c => ChestUtil.Take(c, V.Pack, IsMarked, 1), 60f);
+                return t == Trip.Walking || t == Trip.Took;
+            }
+            Settlement s = Settlement.For(V.Center, V.Radius);
+            List<Recycler.Yield> back = Recycler.YieldOf(it, V.OwnerId, out Recipe r, out string why);
+            CraftingStation st = back != null ? CraftUtil.StationFor(s, r, V.transform.position, s_where) : null;
+            if (back == null || st == null)
+            {
+                if (back != null) why = "needs " + CraftUtil.StationText(r);
+                if (VLog.On) VLog.Job(V, "recycle", $"keeping {Loc.Of(it.m_shared.m_name)} in the armory: {why}");
+                Armory.Unmark(it);
+                m_orders.Add(ItemUtil.PrefabName(it)); // stored with the armory
+                return true;
+            }
+            m_recycleAt = st;
+            m_recycleSince = Time.time;
+            Progress();
+            return true;
+        }
+
+        private void RecycleTick(float dt)
+        {
+            ItemDrop.ItemData it = V.PackReady ? V.Pack.GetAllItems().FirstOrDefault(IsMarked) : null;
+            if (it == null || !m_recycleAt || Time.time - m_recycleSince > 90f) { m_recycleAt = null; return; }
+            V.SetStatus($"recycling {Loc.Of(it.m_shared.m_name)}");
+            Go g = GoTo(m_recycleAt, m_recycleAt.transform.position, 2.5f, dt);
+            if (g == Go.GaveUp) { Ignore(m_recycleAt, 60f); m_recycleAt = null; Armory.Unmark(it); m_orders.Add(ItemUtil.PrefabName(it)); return; }
+            if (g != Go.Arrived) return;
+            m_recycleAt = null;
+            List<Recycler.Yield> back = Recycler.YieldOf(it, V.OwnerId, out _, out string why);
+            if (back == null) { Armory.Unmark(it); m_orders.Add(ItemUtil.PrefabName(it)); return; }
+            string name = Loc.Of(it.m_shared.m_name);
+            V.Pack.RemoveItem(it);
+            var got = new List<string>();
+            foreach (Recycler.Yield y in back)
+            {
+                int n = ItemUtil.AddCount(V.Pack, y.Prefab, y.Amount);
+                int lost = y.Amount - n;
+                if (lost > 0)
+                {
+                    GameObject pf = ObjectDB.instance.GetItemPrefab(y.Prefab);
+                    if (pf) ItemDrop.DropItem(pf.GetComponent<ItemDrop>().m_itemData, lost, V.transform.position + Vector3.up, Quaternion.identity);
+                }
+                GameObject p = ObjectDB.instance.GetItemPrefab(y.Prefab);
+                if (p) m_leftover.Add(p.GetComponent<ItemDrop>().m_itemData.m_shared.m_name); // stored with the next store
+                got.Add($"{y.Amount} {y.Name}");
+            }
+            V.SetStatus($"recycled {name}: {string.Join(", ", got)}");
+            if (VLog.On) VLog.Job(V, "recycle", $"recycled {name} into {string.Join(", ", got)}");
+            WorkLog.Add(V, "#recycled", 1);
+            Leveling.Work(V, 0.5f);
+            Progress();
         }
 
         // ---------- repairs ----------
@@ -126,15 +217,32 @@ namespace Villagers
             Settlement s = Settlement.For(V.Center, V.Radius);
             Dictionary<string, int> have = CraftUtil.Available(s, V.Pack);
             SmithWhy = "";
-            return PlanOrder(s, have) ?? PlanRequested(s, have) ?? PlanGear(s, have) ?? PlanUpgrade(s, have);
+            // 0.100.0: villagers' requests first, then the armory list.
+            return PlanRequested(s, have) ?? PlanOrder(s, have) ?? PlanGear(s, have) ?? PlanUpgrade(s, have);
         }
 
         /// <summary>0.41.0: why the first unmet order can't be made, e.g. "order Bronze: Copper 4/2, Tin 0/1".</summary>
         private string SmithWhy = "";
 
+        /// <summary>0.100.0: making this leaves at least ArmoryReserve of every material in the chests.</summary>
+        private static bool KeepsReserve(Recipe r, Dictionary<string, int> have, out string shortOf)
+        {
+            shortOf = "";
+            int keep = Mathf.Max(0, VillagerConfig.ArmoryReserve.Value);
+            if (keep == 0) return true;
+            foreach (Piece.Requirement req in r.m_resources)
+            {
+                if (!CraftUtil.Paid(req)) continue;
+                int need = req.GetAmount(1);
+                have.TryGetValue(req.m_resItem.m_itemData.m_shared.m_name, out int x);
+                if (need > 0 && x - need < keep) { shortOf = Loc.Of(req.m_resItem.m_itemData.m_shared.m_name); return false; }
+            }
+            return true;
+        }
+
         private CraftPlan PlanOrder(Settlement s, Dictionary<string, int> have)
         {
-            Dictionary<string, int> stock = s.Stock();
+            Dictionary<string, int> stock = KeepLists.ArmoryStock(s); // 0.100.0: what the Blacksmith's chests keep
             foreach (RoleSign sign in s.Signs.Where(x => x && x.CurrentRole == RoleSign.Role.Blacksmith && x.TargetsText.Length > 0))
             {
                 foreach (var kv in sign.ListOrDefault())
@@ -149,7 +257,12 @@ namespace Villagers
                     }
                     if (!CraftUtil.Affordable(r, have))
                     {
-                        if (SmithWhy.Length == 0) SmithWhy = $"order {CraftUtil.Name(r)} ({n} of {kv.Value} kept) is short of {CraftUtil.ShortText(r, have)}";
+                        if (SmithWhy.Length == 0) SmithWhy = $"armory {CraftUtil.Name(r)} ({n} of {kv.Value} kept) is short of {CraftUtil.ShortText(r, have)}";
+                        continue;
+                    }
+                    if (!KeepsReserve(r, have, out string low))
+                    {
+                        if (SmithWhy.Length == 0) SmithWhy = $"armory {CraftUtil.Name(r)} ({n} of {kv.Value} kept) waits: {low} is below the reserve of {VillagerConfig.ArmoryReserve.Value}";
                         continue;
                     }
                     CraftingStation st = CraftUtil.StationFor(s, r, V.transform.position, s_where);
@@ -160,7 +273,7 @@ namespace Villagers
                     }
                     return new CraftPlan
                     {
-                        Recipe = r, Station = st, Why = $"order: {n} of {kv.Value} {kv.Key}",
+                        Recipe = r, Station = st, Why = $"armory: {n} of {kv.Value} {CraftUtil.Name(r)}",
                         Done = it => m_orders.Add(ItemUtil.PrefabName(it))
                     };
                 }
@@ -277,6 +390,7 @@ namespace Villagers
                     if (up != null) { Requests.OnIt(q, V.VName); return up; }
                     continue;
                 }
+                if (q.What.StartsWith(Armory.BetterPrefix)) continue; // 0.100.0: served from the armory's stock, never made
                 if (!VillagerConfig.BlacksmithMakesGear.Value) continue;
                 if (recipes == null)
                     recipes = CraftUtil.Makeable.Where(r => CraftUtil.Affordable(r, have)).ToList();

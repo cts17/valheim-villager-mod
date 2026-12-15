@@ -29,6 +29,7 @@ namespace Villagers
         {
             if (it == null || it.m_equipped) return false;
             ItemDrop.ItemData.SharedData sh = it.m_shared;
+            if (What.StartsWith(Armory.BetterPrefix)) return Armory.MatchesBetter(What, it); // 0.100.0: from the armory
             // 0.79.0: with a version chosen for the Blacksmith, only that version fills it.
             string chosen = GearChoice.Of(From, What);
             if (chosen.Length > 0) return ItemUtil.PrefabName(it) == chosen;
@@ -62,6 +63,7 @@ namespace Villagers
                     case "food": return "a meal";
                     case "mead:heal": return "a healing mead";
                 }
+                if (Armory.ParseBetter(What, out ItemDrop.ItemData.ItemType better, out _)) return "a stronger " + Armory.SlotLabel(better) + " from the armory";
                 if (What.StartsWith("upgrade:")) return "an upgrade for their " + Requests.ItemName(What.Substring(8));
                 if (What.StartsWith("item:")) return Requests.ItemName(What.Substring(5)) + " for a quick slot";
                 if (What.StartsWith("mead:")) return "a mead against " + What.Substring(5).ToLowerInvariant();
@@ -229,6 +231,11 @@ namespace Villagers
                         }
                     }
                 }
+                if (list.Count == 0)
+                {
+                    string better = Armory.BetterWanted(v, items); // 0.100.0
+                    if (better != null) Add(RequestKind.Gear, better, "the armory keeps a stronger one", jobs.Contains(Villager.JobType.Guard) ? 130 : 110);
+                }
                 if (list.Count == 0 && VillagerConfig.BlacksmithUpgrades.Value)
                 {
                     ItemDrop.ItemData up = items
@@ -270,7 +277,10 @@ namespace Villagers
         // ---------- handing over ----------
 
         /// <summary>Moves up to max of the items that fill the request from the worker's pack to the villager.</summary>
-        internal static int Give(Villager from, Villager to, Func<ItemDrop.ItemData, bool> pred, int max)
+        internal static int Give(Villager from, Villager to, Func<ItemDrop.ItemData, bool> pred, int max) => Give(from, to, pred, max, null);
+
+        /// <summary>0.100.0: mark changes what's handed over (the armory's recycle mark) before it goes.</summary>
+        internal static int Give(Villager from, Villager to, Func<ItemDrop.ItemData, bool> pred, int max, Action<ItemDrop.ItemData> mark)
         {
             int left = max;
             foreach (ItemDrop.ItemData it in from.Pack.GetAllItems().Where(x => !x.m_equipped && pred(x)).ToList())
@@ -279,6 +289,7 @@ namespace Villagers
                 int n = Mathf.Min(left, it.m_stack);
                 ItemDrop.ItemData part = it.Clone();
                 part.m_stack = n;
+                mark?.Invoke(part);
                 if (to.IsRunHere)
                 {
                     if (!to.PackReady || !to.Pack.AddItem(part))

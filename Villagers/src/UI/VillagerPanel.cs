@@ -403,6 +403,7 @@ namespace Villagers
             sb.Append($"Time at work: {sec / 3600} h {sec % 3600 / 60} min");
             Line(sb, "Kills", WorkLog.Count(d, "#kill"));
             Line(sb, "Items repaired", WorkLog.Count(d, "#repair"));
+            Line(sb, "Old pieces recycled", WorkLog.Count(d, "#recycled")); // 0.100.0
             Line(sb, "Buildings repaired", WorkLog.Count(d, "#fixed"));
             Line(sb, "Coins taken in trading", WorkLog.Count(d, "#coins"));
             Line(sb, "Wages paid out as steward", WorkLog.Count(d, "#paid")); // 0.58.0

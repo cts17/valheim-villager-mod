@@ -142,6 +142,9 @@ namespace Villagers
         public static ConfigEntry<bool> CookUsesCauldron;
         public static ConfigEntry<string> CauldronMeals;
         public static ConfigEntry<bool> BlacksmithRepairs;
+        public static ConfigEntry<int> ArmoryReserve;   // 0.100.0
+        public static ConfigEntry<bool> ArmorySwaps;    // 0.100.0
+        public static ConfigEntry<bool> ArmoryRecycle;  // 0.100.0
         public static ConfigEntry<bool> BlacksmithMakesGear;
         public static ConfigEntry<float> GearCooldownSeconds;
         public static ConfigEntry<bool> BlacksmithUpgrades, OnlyKnownRecipes; // 0.28.0
@@ -532,6 +535,12 @@ namespace Villagers
                 "QueensJam:10, CarrotSoup:10, Sausages:10, TurnipStew:10, BlackSoup:10, OnionSoup:10, ShocklateSmoothie:10, MinceMeatSauce:10",
                 "Meals the cook keeps made, as Item:amount. A Tavern sign's list (Shift+E on it) replaces this for its settlement.");
             BlacksmithRepairs = Admin(cfg, "12 - Crafting and trade", "BlacksmithRepairs", true, "The Blacksmith repairs the worn gear of the settlement's workers.");
+            ArmoryReserve = Admin(cfg, "12 - Crafting and trade", "ArmoryReserve", 10,
+                "0.100.0: the Blacksmith makes armory gear (ticked in the Armory window) only while the chests keep at least this many of every material it takes. Requests from villagers don't wait for this.");
+            ArmorySwaps = Admin(cfg, "12 - Crafting and trade", "ArmorySwaps", true,
+                "0.100.0: villagers ask for a stronger piece of armor when the Blacksmith's chests keep one on the armory list, and hand their old piece back to the smith. Never for a slot you locked in the villager panel.");
+            ArmoryRecycle = Admin(cfg, "12 - Crafting and trade", "ArmoryRecycle", true,
+                "0.100.0: with Azumatt's Recycle_N_Reclaim installed, the Blacksmith recycles handed-back pieces by its rules and settings (rate, at least one back, unknown recipes, items it leaves out). Without it, or with this off, they're stored in the Blacksmith's chests.");
             BlacksmithMakesGear = Admin(cfg, "12 - Crafting and trade", "BlacksmithMakesGear", true,
                 "The Blacksmith makes better armor, or a missing axe or pickaxe, for workers who need it when the materials are in the chests.");
             GearCooldownSeconds = Admin(cfg, "12 - Crafting and trade", "GearCooldownSeconds", 300f,

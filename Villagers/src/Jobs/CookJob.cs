@@ -136,9 +136,13 @@ namespace Villagers
         // ---------- cauldron meals (phase 5) ----------
 
         /// <summary>The meals to keep: the Tavern sign's list, else the config's.</summary>
-        private static Dictionary<string, int> MealsToKeep(Settlement s)
+        private static Dictionary<string, int> MealsToKeep(Settlement s) => MealsToKeep(s, out _);
+
+        /// <summary>0.100.0: menu is true when a Tavern menu is set: then the cook prepares only what's on it.</summary>
+        private static Dictionary<string, int> MealsToKeep(Settlement s, out bool menu)
         {
             RoleSign tavern = s.Signs.FirstOrDefault(x => x && x.CurrentRole == RoleSign.Role.Tavern && x.TargetsText.Length > 0);
+            menu = tavern != null;
             return tavern != null ? tavern.ListOrDefault() : VillagerConfig.DefaultMeals;
         }
 
@@ -155,7 +159,7 @@ namespace Villagers
         {
             if (!VillagerConfig.CookUsesCauldron.Value || !V.PackReady) return null;
             Settlement s = Here;
-            Dictionary<string, int> keep = MealsToKeep(s);
+            Dictionary<string, int> keep = MealsToKeep(s, out bool menu);
             m_mealWhy = "";
             Dictionary<string, int> stock = s.Stock();
             Dictionary<string, int> have = CraftUtil.Available(s, V.Pack);
@@ -179,6 +183,7 @@ namespace Villagers
                         if (seen.Contains(from)) continue;
                         Recipe r = CraftUtil.RecipeFor(from);
                         if (r == null) continue; // raw meat and fish come from hunters and fishers
+                        if (menu && !keep.ContainsKey(to)) continue; // 0.100.0: only for what's on the menu
                         int target = keep.TryGetValue(to, out int k) ? k : VillagerConfig.CookPrepTarget.Value;
                         int now = Stock(to) + Stock(from) + V.Pack.CountItems(conv.m_from.m_itemData.m_shared.m_name);
                         seen.Add(from);
@@ -187,7 +192,7 @@ namespace Villagers
                 }
             }
 
-            if (VillagerConfig.CookOtherFoods.Value > 0)
+            if (VillagerConfig.CookOtherFoods.Value > 0 && !menu) // 0.100.0: with a menu, nothing else
             {
                 foreach (string station in VillagerConfig.CookStationSet)
                     foreach (Recipe r in CraftUtil.RecipesAtStation(station))
@@ -268,6 +273,7 @@ namespace Villagers
             var reserved = new List<string>();
             bool cooking = false;
             string L(string n) => Loc.Of(n);
+            Dictionary<string, int> keepNow = MealsToKeep(here, out bool menu); // 0.100.0
 
             // Taking finished food off comes first, so nothing burns.
             foreach (CookingStation s in ordered)
@@ -297,6 +303,12 @@ namespace Villagers
                     // made itself, in its pack, have no reserve)
                     int cooked = conv.m_to ? Stocked(conv.m_to.gameObject.name) : 0;
                     int limit = VillagerConfig.CookCookedLimit.Value;
+                    if (menu)
+                    {
+                        // 0.100.0: with a Tavern menu, only what's on it, up to its amount.
+                        if (!conv.m_to || !keepNow.TryGetValue(conv.m_to.gameObject.name, out int onMenu)) continue;
+                        limit = onMenu;
+                    }
                     if (limit > 0 && cooked >= limit) { limited.Add(conv.m_to ? L(conv.m_to.m_itemData.m_shared.m_name) : L(raw)); continue; }
                     int inPack = V.Pack.CountItems(raw);
                     int spare = inPack + Mathf.Max(0, Available(raw) - inPack - VillagerConfig.CookRawReserve.Value);

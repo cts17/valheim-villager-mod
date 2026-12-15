@@ -440,6 +440,7 @@ namespace Villagers
                     m_gearSig = sig;
                     ValidateEquipment();
                     EquipBest();
+                    Armory.ReturnSpare(this); // 0.100.0: a piece swapped out goes back to the smith
                 }
             }
 
@@ -988,6 +989,7 @@ namespace Villagers
             pkg.Write(it.m_variant);
             pkg.Write(it.m_crafterID);
             pkg.Write(it.m_crafterName ?? "");
+            pkg.Write(Armory.ToRecycle(it)); // 0.100.0
             m_nview.InvokeRPC("VLG_Give", pkg);
         }
 
@@ -1000,6 +1002,7 @@ namespace Villagers
             int variant = pkg.ReadInt();
             long crafterId = pkg.ReadLong();
             string crafter = pkg.ReadString();
+            bool recycle = pkg.GetPos() < pkg.Size() && pkg.ReadBool();
             GameObject go = ObjectDB.instance != null ? ObjectDB.instance.GetItemPrefab(prefab) : null;
             ItemDrop drop = go ? go.GetComponent<ItemDrop>() : null;
             if (drop == null) return;
@@ -1011,6 +1014,7 @@ namespace Villagers
             it.m_variant = variant;
             it.m_crafterID = crafterId;
             it.m_crafterName = crafter;
+            if (recycle) Armory.MarkRecycle(it);
             if (!PackReady || !Pack.AddItem(it))
                 ItemDrop.DropItem(it, it.m_stack, transform.position + Vector3.up, Quaternion.identity);
         }

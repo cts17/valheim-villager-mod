@@ -3,7 +3,7 @@
 Hire wandering Vikings, take them adventuring with you, or settle them down to chop, mine, farm, cook, smith and
 trade in a village of your own.
 
-Version **0.99.1**, a test build. It works in single player and multiplayer, but much of it hasn't been played much
+Version **0.100.0**, a test build. It works in single player and multiplayer, but much of it hasn't been played much
 yet, so expect rough edges and please report them (see [Reporting problems](#reporting-problems)).
 
 ---
@@ -187,7 +187,7 @@ more than one, they work on whatever the settlement is shortest of, measured aga
 | **Herder** | Feeds your tamed animals so they breed, butchers the extra ones (with a butcher knife) and collects eggs |
 | **Cook** | Cooks on stations and ovens, makes cauldron meals and bakes |
 | **Brewer** | Makes mead bases, fills fermenters and taps them |
-| **Blacksmith** | Keeps smelters, kilns, furnaces, hearths and lights fed: only once one has run out, then as full as the chests allow in one go; repairs and upgrades workers' gear, makes tools and armor, fills orders |
+| **Blacksmith** | Keeps smelters, kilns, furnaces, hearths and lights fed: only once one has run out, then as full as the chests allow in one go; repairs and upgrades workers' gear, makes tools and armor, keeps the armory stocked and recycles old pieces |
 | **Trader** | Runs a shop for you and other players |
 | **Guard** | Patrols, lights the way and fights off attackers. With no route of lights set, walks the settlement's outskirts once its map is built, crossing through the middle twice a lap |
 | **Steward** | Looks after the settlement and its people, in this order: tends hurt residents and helps knocked-out ones up; pays wages from the treasury; repairs damaged buildings and worn gear (and yours when you press **E** on them); gathers stray coins; trains residents of a lower level. At dusk, warns if a raid may come before the next dusk |
@@ -221,11 +221,25 @@ circle of 6, 10 or 15 m instead.
 | **Farm** | Where farmers store their harvest |
 | **Storehouse** | Main storage |
 
-**E** on the sign changes its role. **Shift+E** writes a list on it:
+**E** on the sign changes its role. **Shift+E** on a Storehouse sign writes its stock targets, such as
+`Wood:200, Stone:100`. On a Tavern or Blacksmith sign, **Shift+E** opens a window (also on the Settlement panel's
+**Buildings** tab). Anyone the ward lets in can change them.
 
-- **Storehouse sign:** stock targets, such as `Wood:200, Stone:100`.
-- **Tavern sign:** meals to keep, such as `CarrotSoup:10`.
-- **Blacksmith sign:** orders, such as `AxeBronze:1`.
+**The Tavern menu.** It lists every food you've discovered that a cook can make, grouped by where it's made. Tick a
+food to keep 20 made, and use **−** and **+** to change the amount. Each line shows how many are kept now and what
+stands in the way: a missing station, or what it's short of. Once anything is ticked, the cook prepares only what's on
+the menu (and the prep those foods need). With nothing ticked, the cook makes its usual meals and a few of
+everything else, as before.
+
+**The Armory.** It lists every piece of gear you know how to make at the Blacksmith's stations: armor by set (**Tick
+set** takes the whole set), then capes, shields, weapons and tools. Tick a piece to keep 3 of it in the Blacksmith's
+chests. The smith makes them once villagers' requests are done, and only while the chests keep at least 10 of every
+material it takes (**ArmoryReserve**), so the armory never eats your last iron. Villagers whose armor is weaker than a
+piece the armory keeps ask for it, and the smith brings it over (never for a slot you locked in the villager panel).
+They hand their old piece back. With Azumatt's **Recycle_N_Reclaim** installed, the smith takes it to the station that
+makes it and recycles it by that mod's settings: its recycling rate, rounded down; at least one material back for a
+single item; nothing for items it leaves out or recipes nobody knows. Without it (or with **ArmoryRecycle** off), the
+old piece is stored in the Blacksmith's chests. **ArmorySwaps** turns swapping off.
 
 **The Blacksmith's pickup chest.** Gear the blacksmith makes for a villager (a tool, a piece of armor they asked for)
 goes into the pickup chest of the Blacksmith building, marked with that villager's name, and they walk over and collect

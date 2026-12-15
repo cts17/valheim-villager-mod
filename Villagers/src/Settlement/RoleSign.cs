@@ -677,7 +677,7 @@ namespace Villagers
         public static bool HasList(Role r) => r == Role.Storehouse || r == Role.Tavern || r == Role.Blacksmith;
 
         private static string ListAction(Role r) =>
-            r == Role.Tavern ? "Set meals to keep" : r == Role.Blacksmith ? "Set orders" : "Set stock targets";
+            r == Role.Tavern ? "Tavern menu" : r == Role.Blacksmith ? "Armory" : "Set stock targets"; // 0.100.0: windows
 
         private static string ListPrompt(Role r) =>
             r == Role.Tavern ? "Meals to keep made, as Item:amount (for example CarrotSoup:10, QueensJam:10)"
@@ -697,8 +697,8 @@ namespace Villagers
         {
             SettlementBanner banner = SettlementBanner.FindCovering(transform.position);
             Dictionary<string, int> targets = ListOrDefault();
-            string what = CurrentRole == Role.Tavern ? "Meals to keep" : CurrentRole == Role.Blacksmith ? "Orders" : "Stock targets";
-            string head = TargetsText.Length > 0 ? $"{what} (this sign):" : CurrentRole == Role.Blacksmith ? "No orders" : $"{what} (config default):";
+            string what = CurrentRole == Role.Tavern ? "Menu" : CurrentRole == Role.Blacksmith ? "Armory" : "Stock targets";
+            string head = TargetsText.Length > 0 ? $"{what}:" : CurrentRole == Role.Blacksmith ? "Armory: nothing kept" : $"{what} (config default):";
             if (targets.Count == 0) return head;
             if (banner == null) return head + " " + VillagerConfig.TargetsToText(targets) + "\n<color=#ffaa55>Not inside a settlement stone's area</color>";
             Dictionary<string, int> stock = Settlement.For(banner.transform.position, SettlementBanner.Radius).Stock();
@@ -719,6 +719,7 @@ namespace Villagers
             if (!PrivateArea.CheckAccess(transform.position)) return true;
             if (alt)
             {
+                if (CurrentRole == Role.Tavern || CurrentRole == Role.Blacksmith) { KeepListWindow.Open(this); return true; } // 0.100.0
                 m_editingTargets = HasList(CurrentRole);
                 TextInput.instance.RequestText(this, m_editingTargets ? ListPrompt(CurrentRole) : "Building name", m_editingTargets ? 400 : 40);
                 return true;
@@ -734,8 +735,20 @@ namespace Villagers
         public bool EditList()
         {
             if (!IsValid || !HasList(CurrentRole) || !PrivateArea.CheckAccess(transform.position)) return false;
+            if (CurrentRole == Role.Tavern || CurrentRole == Role.Blacksmith) return KeepListWindow.Open(this); // 0.100.0
             m_editingTargets = true;
             TextInput.instance.RequestText(this, ListPrompt(CurrentRole), 400);
+            return true;
+        }
+
+        /// <summary>0.100.0: this player may change the sign (no ward keeps them out). Checked without flashing the ward.</summary>
+        public bool CanEdit => IsValid && PrivateArea.CheckAccess(transform.position, 0f, false, false);
+
+        /// <summary>0.100.0: the list from the Tavern menu or armory window. False when a ward keeps this player out.</summary>
+        public bool SetList(Dictionary<string, int> list)
+        {
+            if (!CanEdit || !HasList(CurrentRole)) return false;
+            Write(K_Targets, list != null && list.Count > 0 ? VillagerConfig.TargetsToText(list) : "");
             return true;
         }
 
