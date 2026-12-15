@@ -280,8 +280,8 @@ namespace Villagers
                     float fuel = s.m_nview.GetZDO().GetFloat(ZDOVars.s_fuel, 0f);
                     int need = Mathf.FloorToInt(s.m_maxFuel - fuel);
                     string fuelName = s.m_fuelItem.m_itemData.m_shared.m_name;
-                    if (fuel < s.m_maxFuel * 0.5f && need >= 1 && Available(fuelName) > 0)
-                        return new Task { Station = s, Kind = Kind.AddFuel, SharedName = fuelName, Amount = need };
+                    if (Refuel.Dead(fuel) && need >= 1 && Available(fuelName) > 0) // 0.99.0: only once it's out (was: half)
+                        return new Task { Station = s, Kind = Kind.AddFuel, SharedName = fuelName, Amount = Mathf.Min(need, Available(fuelName)) };
                     if (fuel <= 0f) { why.Add($"no {L(fuelName)} in the chests for the {L(s.m_name)}"); continue; } // an oven with no fuel can't take food
                 }
                 if (s.m_requireFire && !s.IsFireLit()) { why.Add($"no lit fire under the {L(s.m_name)}"); continue; }

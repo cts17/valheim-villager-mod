@@ -65,7 +65,7 @@ namespace Villagers
         public static ConfigEntry<float> SimpleLooksBeyond; // 0.98.2
         public static ConfigEntry<bool> VillagerNavMesh; public static ConfigEntry<float> NavMeshStep; // 0.64.0
         public static ConfigEntry<float> NavMeshHeight; // 0.66.0
-        public static ConfigEntry<bool> StairLinks, PassThroughTames, NoDigging; // 0.67.0
+        public static ConfigEntry<bool> StairLinks, PassThroughTames, PassThroughPeople, NoDigging; // 0.67.0; 0.99.0: people
         public static ConfigEntry<bool> Newcomers; public static ConfigEntry<float> NewcomerChance, NewcomerHappiness; // 0.69.0
         public static ConfigEntry<int> NewcomerFood, NewcomerMax; // 0.69.0
         public static ConfigEntry<float> HealerRate, HealerAbove; public static ConfigEntry<bool> HealerOmens; // 0.73.0
@@ -439,6 +439,8 @@ namespace Villagers
                 "0.67.0: join stairs and ladders near villagers into the villager walking map, so paths go up and down them.");
             PassThroughTames = Admin(cfg, "9 - Movement", "PassThroughTames", true,
                 "0.67.0: villagers and tamed animals walk through each other instead of pushing and blocking.");
+            PassThroughPeople = Admin(cfg, "9 - Movement", "PassThroughPeople", true,
+                "0.99.0: villagers walk through each other and through players (and players through them), so nobody pushes anyone about in doorways.");
             NoDigging = Admin(cfg, "9 - Movement", "NoDigging", true,
                 "0.67.0: villagers' swings (pickaxes, sledges, any weapon) never dig or raise the ground.");
             PathMsPerFrame = Admin(cfg, "9 - Movement", "PathMsPerFrame", 1f,

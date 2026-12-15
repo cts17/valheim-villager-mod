@@ -431,8 +431,16 @@ namespace Villagers
             if (m_packDirty && PackReady)
             {
                 m_packDirty = false;
-                ValidateEquipment();
-                EquipBest();
+                // 0.99.0: the pack changes on every fetch and store; dress again only when its gear changed (or something
+                // worn left it, or a new role or lock asked for it).
+                int sig = GearSig();
+                if (m_gearForce || sig != m_gearSig || WornMissing())
+                {
+                    m_gearForce = false;
+                    m_gearSig = sig;
+                    ValidateEquipment();
+                    EquipBest();
+                }
             }
 
             m_equipTimer += 1f;
@@ -506,6 +514,7 @@ namespace Villagers
             // m_inventory is readonly in the game's code, so set it through reflection (fix found in the first real build of 0.2.1).
             s_invField.SetValue(m_humanoid, inv);
             m_packDirty = true;
+            m_gearForce = true;
         }
 
         /// <summary>Once a second on whoever runs the villager: finds, makes or waits for its pack.</summary>
@@ -543,6 +552,7 @@ namespace Villagers
                 foreach (ItemDrop.ItemData it in Pack.GetAllItems())
                     if (it.m_equipped && !m_humanoid.IsItemEquiped(it)) it.m_equipped = false;
                 m_packDirty = true;
+                m_gearForce = true;
                 int due = Zdo.GetInt(K_CoinsDue, 0);
                 if (due > 0)
                 {
@@ -1309,6 +1319,7 @@ namespace Villagers
             if (!m_nview.IsOwner()) return;
             Zdo.Set(CombatRole.K_Role, Mathf.Clamp(role, 0, CombatRole.Count - 1));
             m_packDirty = true; // re-arm for the new role
+            m_gearForce = true;
         }
 
         internal void RequestPatrol(string route) => m_nview.InvokeRPC("VLG_SetPatrol", route ?? "");
@@ -1524,13 +1535,55 @@ namespace Villagers
 
         // ---------- gear ----------
 
+        private bool m_gearForce;
+        private int m_gearSig;
+
+        private ItemDrop.ItemData Worn(int i)
+        {
+            Humanoid h = m_humanoid;
+            switch (i)
+            {
+                case 0: return h.m_rightItem; case 1: return h.m_leftItem; case 2: return h.m_chestItem; case 3: return h.m_legItem;
+                case 4: return h.m_helmetItem; case 5: return h.m_shoulderItem; case 6: return h.m_utilityItem; default: return h.m_ammoItem;
+            }
+        }
+
         private void ValidateEquipment()
         {
             Inventory inv = Pack;
-            var slots = new[] { m_humanoid.m_rightItem, m_humanoid.m_leftItem, m_humanoid.m_chestItem, m_humanoid.m_legItem,
-                                m_humanoid.m_helmetItem, m_humanoid.m_shoulderItem, m_humanoid.m_utilityItem, m_humanoid.m_ammoItem };
-            foreach (ItemDrop.ItemData it in slots)
+            for (int i = 0; i < 8; i++)
+            {
+                ItemDrop.ItemData it = Worn(i);
                 if (it != null && !inv.ContainsItem(it)) m_humanoid.UnequipItem(it, false);
+            }
+        }
+
+        /// <summary>0.99.0: something worn is no longer in the pack.</summary>
+        private bool WornMissing()
+        {
+            Inventory inv = Pack;
+            for (int i = 0; i < 8; i++)
+            {
+                ItemDrop.ItemData it = Worn(i);
+                if (it != null && !inv.ContainsItem(it)) return true;
+            }
+            return false;
+        }
+
+        /// <summary>0.99.0: a fingerprint of the gear in the pack (what, how good, broken or not), in any order.</summary>
+        private int GearSig()
+        {
+            int sig = 0;
+            foreach (ItemDrop.ItemData it in Pack.GetAllItems())
+            {
+                if (it == null || !it.IsEquipable()) continue;
+                unchecked
+                {
+                    int one = it.m_shared.m_name.GetHashCode() * 31 + it.m_quality * 7 + (it.m_shared.m_useDurability && it.m_durability <= 0f ? 1 : 0);
+                    sig += one * 16777619 ^ it.m_stack;
+                }
+            }
+            return sig;
         }
 
         internal bool HoldingJobTool => CurrentMode == Mode.Work && m_job != null && m_job.HoldsTool;
@@ -1561,6 +1614,7 @@ namespace Villagers
             if (prefab.Length > 0 && (ObjectDB.instance == null || ObjectDB.instance.GetItemPrefab(prefab) == null)) return;
             Zdo.Set(GearLocks.Key((GearLocks.Slot)slot), prefab);
             m_packDirty = true; // dress again on the next slow tick
+            m_gearForce = true;
         }
 
         internal void RequestJob(Player p, JobType j)

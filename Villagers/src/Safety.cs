@@ -86,38 +86,46 @@ namespace Villagers
     }
 
     /// <summary>
-    /// 0.67.0: villagers and tamed animals walk through each other (herders in pens, villagers past livestock), checked
-    /// every 3 s for animals and villagers that came into the world since.
+    /// 0.67.0: villagers and tamed animals walk through each other (herders in pens, villagers past livestock).
+    /// 0.99.0: villagers through each other and through players too (PassThroughPeople), so nobody shoves anyone in a
+    /// doorway. Checked every 3 s for whoever came into the world since; each pair is set once (the physics engine keeps it).
     /// </summary>
     internal static class TamePass
     {
         private static float s_at;
         private static readonly HashSet<long> s_done = new HashSet<long>();
-        private static readonly List<Character> s_tames = new List<Character>();
+        private static readonly List<Character> s_others = new List<Character>();
 
-        internal static void ResetWorld() { s_done.Clear(); s_tames.Clear(); s_at = 0f; }
+        internal static void ResetWorld() { s_done.Clear(); s_others.Clear(); s_at = 0f; }
 
         internal static void Tick()
         {
-            if (Time.time < s_at || !VillagerConfig.PassThroughTames.Value || Villager.Instances.Count == 0) return;
+            bool tames = VillagerConfig.PassThroughTames.Value, people = VillagerConfig.PassThroughPeople.Value;
+            if (Time.time < s_at || !(tames || people) || Villager.Instances.Count == 0) return;
             s_at = Time.time + 3f;
             if (s_done.Count > 50000) s_done.Clear();
-            s_tames.Clear();
+            s_others.Clear();
             foreach (Character c in Character.GetAllCharacters())
-                if (c != null && !c.IsPlayer() && c.IsTamed() && !c.TryGetComponent(out Villager _)) s_tames.Add(c);
-            if (s_tames.Count == 0) return;
+            {
+                if (c == null) continue;
+                bool villager = c.TryGetComponent(out Villager _);
+                if (people && (villager || c.IsPlayer())) s_others.Add(c);
+                else if (tames && !villager && !c.IsPlayer() && c.IsTamed()) s_others.Add(c);
+            }
+            if (s_others.Count == 0) return;
             foreach (Villager v in Villager.Instances)
             {
                 if (v == null || v.m_humanoid == null || v.m_humanoid.m_collider == null) continue;
                 Collider mine = v.m_humanoid.m_collider;
                 Vector3 at = v.transform.position;
-                foreach (Character t in s_tames)
+                foreach (Character t in s_others)
                 {
-                    if (t == null || (t.transform.position - at).sqrMagnitude > 80f * 80f) continue;
-                    long key = ((long)mine.GetInstanceID() << 32) ^ (uint)t.GetInstanceID();
+                    if (t == null || t == v.m_humanoid || (t.transform.position - at).sqrMagnitude > 80f * 80f) continue;
+                    int a = mine.GetInstanceID(), b = t.GetInstanceID();
+                    long key = a < b ? ((long)a << 32) ^ (uint)b : ((long)b << 32) ^ (uint)a; // one per pair, either way round
                     if (!s_done.Add(key)) continue;
                     foreach (Collider c in t.GetComponentsInChildren<Collider>())
-                        if (c != null && !c.isTrigger) Physics.IgnoreCollision(mine, c, true);
+                        if (c != null && !c.isTrigger && c != mine) Physics.IgnoreCollision(mine, c, true);
                 }
             }
         }

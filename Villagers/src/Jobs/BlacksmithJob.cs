@@ -178,8 +178,7 @@ namespace Villagers
         private CraftPlan PlanGear(Settlement s, Dictionary<string, int> have)
         {
             if (!VillagerConfig.BlacksmithMakesGear.Value) return null;
-            List<Recipe> recipes = ObjectDB.instance.m_recipes
-                .Where(r => CraftUtil.Makes(r) && CraftUtil.Affordable(r, have)).ToList();
+            List<Recipe> recipes = CraftUtil.Makeable.Where(r => CraftUtil.Affordable(r, have)).ToList();
             if (recipes.Count == 0) return null;
 
             foreach (Villager o in Villager.Instances)
@@ -280,8 +279,7 @@ namespace Villagers
                 }
                 if (!VillagerConfig.BlacksmithMakesGear.Value) continue;
                 if (recipes == null)
-                    recipes = ObjectDB.instance.m_recipes
-                        .Where(r => CraftUtil.Makes(r) && CraftUtil.Affordable(r, have)).ToList();
+                    recipes = CraftUtil.Makeable.Where(r => CraftUtil.Affordable(r, have)).ToList();
                 List<Recipe> known = recipes.Where(r => KnownRecipes.Knows(o.OwnerId, r)).ToList();
                 Recipe pick = null;
                 Recipe chosen = GearChoice.Chosen(o, q.What); // 0.79.0: the version you chose on the Requests tab

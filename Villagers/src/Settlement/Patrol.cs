@@ -605,7 +605,7 @@ namespace Villagers
             ZNetView nv = f.GetComponent<ZNetView>();
             if (nv == null || !nv.IsValid()) return;
             float fuel = nv.GetZDO().GetFloat(ZDOVars.s_fuel, 0f);
-            if (fuel >= f.m_maxFuel * 0.3f) return;
+            if (!Refuel.Dead(fuel)) return; // 0.99.0: only a fire that has gone out (was: under 30%)
 
             string prefab = f.m_fuelItem.gameObject.name;
             int need = Mathf.FloorToInt(f.m_maxFuel - fuel);

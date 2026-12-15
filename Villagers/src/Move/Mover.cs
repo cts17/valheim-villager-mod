@@ -404,11 +404,13 @@ namespace Villagers
                 {
                     m_shortAt = Time.time;
                     LastResort(me);
+                    if (m_path.Count == 0) return goal; // 0.99.0: the teleport started a new trip (its way was cleared)
                 }
                 return m_path[m_path.Count - 1];
             }
             State = m_mapRoute ? $"following the settlement map ({m_path.Count - m_corner} corners left)"
                 : m_memRoute != null && !m_roadDone ? $"following a remembered {(m_memRoute.Road ? "road" : "route")} ({m_path.Count - m_corner} corners left)" : $"following a path ({m_path.Count - m_corner} corners left)";
+            if (m_corner >= m_path.Count) m_corner = m_path.Count - 1; // 0.99.0: never past the end
             return m_path[m_corner];
         }
 

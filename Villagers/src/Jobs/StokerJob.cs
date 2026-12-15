@@ -7,7 +7,15 @@ namespace Villagers
     /// <summary>
     /// Keeps smelters, kilns, furnaces (and, if enabled, fires and torches) fed from settlement chests,
     /// and stores what they produce.
+    /// 0.99.0: a station is fed only once it has run out (a fire gone out, a smelter out of fuel or ore), and then
+    /// filled as full as the chests allow in one visit; it burns through that before anyone comes back.
     /// </summary>
+    internal static class Refuel
+    {
+        /// <summary>A fire, torch or oven that has gone out.</summary>
+        public static bool Dead(float fuel) => fuel < 0.05f;
+    }
+
     internal class StokerJob : VillagerJob
     {
         public StokerJob(Villager v) : base(v) { }
@@ -144,7 +152,7 @@ namespace Villagers
         {
             V.SetStatus("feeding " + Loc.Of(StationName(m_task.Station)));
             Go g = GoTo(m_task.Station, m_task.Station.transform.position, 2.2f, dt);
-            if (g == Go.GaveUp) { m_task = null; return; }
+            if (g == Go.GaveUp) { Ignore(m_task.Station, 60f); m_task = null; Claims.Release(V); return; } // 0.99.0: not straight back to it
             if (g != Go.Arrived) return;
 
             ZNetView nview = m_task.Station.GetComponent<ZNetView>();
@@ -219,12 +227,12 @@ namespace Villagers
             foreach (Smelter s in smelters.OrderBy(x => Vector3.Distance(V.transform.position, x.transform.position)))
             {
                 if (!Free(s)) continue;
-                // 0.79.0: a station that wants feeding (fuel or ore down to half) gets its whole load in one visit:
-                // fuel topped up to full, and as much ore of every kind it takes as fits.
+                // 0.79.0: a station that wants feeding gets its whole load in one visit: fuel topped up to full, and as
+                // much ore of every kind it takes as fits. 0.99.0: only once it has run out of fuel or of ore (was: half).
                 int fuelNeed = s.m_fuelItem != null && s.m_maxFuel > 0 ? Mathf.FloorToInt(s.m_maxFuel - s.GetFuel()) : 0;
                 int oreRoom = s.m_maxOre - s.GetQueueSize();
-                bool fuelLow = fuelNeed >= Mathf.Max(1, s.m_maxFuel / 2);
-                bool oreLow = oreRoom >= Mathf.Max(1, s.m_maxOre / 2);
+                bool fuelLow = s.m_fuelItem != null && s.m_maxFuel > 0 && s.GetFuel() < 1f;
+                bool oreLow = s.m_maxOre > 0 && s.GetQueueSize() == 0;
                 if (!fuelLow && !oreLow) continue;
                 var task = new Task { Station = s };
                 if (fuelNeed > 0)
@@ -255,9 +263,11 @@ namespace Villagers
                     }
                     if (oreLow && room == oreRoom && inputs.Count > 0) why.Add($"no {string.Join(" or ", inputs)} in the chests for the {L(s.m_name)}");
                 }
-                // Worth a trip only if it fills what was low (fuel alone for a station low on ore isn't).
-                bool fillsLow = false;
-                foreach (Load l in task.Loads) if (l.IsOre ? oreLow : fuelLow) { fillsLow = true; break; }
+                // Worth a trip only if it fills what ran out (fuel alone for a station out of ore isn't: with nothing to
+                // smelt, the fuel would only wait there).
+                bool fillsLow = false, bringsOre = false;
+                foreach (Load l in task.Loads) { if (l.IsOre) bringsOre = true; if (l.IsOre ? oreLow : fuelLow) fillsLow = true; }
+                if (fillsLow && !bringsOre && s.GetQueueSize() == 0) fillsLow = false;
                 if (fillsLow) return Begin(task);
             }
 
@@ -269,7 +279,7 @@ namespace Villagers
                     float fuel = f.m_nview.GetZDO().GetFloat(ZDOVars.s_fuel, 0f);
                     int need = Mathf.FloorToInt(f.m_maxFuel - fuel);
                     string name = f.m_fuelItem.m_itemData.m_shared.m_name;
-                    if (fuel < f.m_maxFuel * 0.5f && need >= 1)
+                    if (Refuel.Dead(fuel) && need >= 1) // 0.99.0: only a fire that has gone out (was: half)
                     {
                         if (Available(name) > 0)
                         {

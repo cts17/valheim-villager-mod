@@ -125,7 +125,6 @@ namespace Villagers
         // 0.98.2: each villager's own time (updates and brain), to find one that costs far more than the rest.
         private static readonly Dictionary<Villager, long> s_byVillager = new Dictionary<Villager, long>();
         private static int s_gcAtStart;
-        private static readonly Dictionary<Villager, uint> s_revAtStart = new Dictionary<Villager, uint>(); // 0.98.3
 
         /// <summary>End, and the time counts toward this villager too.</summary>
         public static void End(Slot slot, long t0, Villager v)
@@ -163,9 +162,6 @@ namespace Villagers
             s_until = s_started + Mathf.Clamp(seconds, 5f, 600f);
             s_on = true;
             s_byVillager.Clear();
-            s_revAtStart.Clear();
-            foreach (Villager v in Villager.Instances)
-                if (v != null && v.IsValid && v.IsRunHere) s_revAtStart[v] = v.Zdo.DataRevision;
             s_gcAtStart = System.GC.CollectionCount(0);
             s_mapsAtStart = SettlementMap.AllBuilds;
             s_patchesAtStart = SettlementMap.AllPatches;
@@ -229,19 +225,6 @@ namespace Villagers
                 sum += kv.Value;
                 if (kv.Key != null && kv.Value > worstT) { worst = kv.Key; worstT = kv.Value; }
             }
-            // 0.98.3: how often villagers' saved data changed (each change goes out to the other players)
-            int counted = 0; long changes = 0; uint most = 0; Villager chatty = null;
-            foreach (KeyValuePair<Villager, uint> kv in s_revAtStart)
-            {
-                if (kv.Key == null || !kv.Key.IsValid) continue;
-                uint d = kv.Key.Zdo.DataRevision - kv.Value;
-                counted++; changes += d;
-                if (d > most) { most = d; chatty = kv.Key; }
-            }
-            s_revAtStart.Clear();
-            if (counted > 0)
-                sb.AppendLine($"Saved-data changes (sent to other players; walking and the game's own values count too): {changes / (double)counted / secs:0.00} per villager per second" +
-                              (chatty != null ? $"; most: {chatty.FullName} ({Villager.JobName(chatty.Job)}), {most / secs:0.00}/s" : ""));
             if (worst != null && s_byVillager.Count > 1)
                 sb.AppendLine($"Costliest villager: {worst.FullName} ({Villager.JobName(worst.Job)}, {worst.CurrentMode}, \"{worst.Status}\"): " +
                               $"{Ms(worstT) / frames:0.000} ms/frame, {100.0 * worstT / System.Math.Max(1L, sum):0}% of all villagers' time; the average is {Ms(sum) / frames / s_byVillager.Count:0.000}");

@@ -3,7 +3,7 @@
 Hire wandering Vikings, take them adventuring with you, or settle them down to chop, mine, farm, cook, smith and
 trade in a village of your own.
 
-Version **0.98.3**, a test build. It works in single player and multiplayer, but much of it hasn't been played much
+Version **0.99.0**, a test build. It works in single player and multiplayer, but much of it hasn't been played much
 yet, so expect rough edges and please report them (see [Reporting problems](#reporting-problems)).
 
 ---
@@ -187,7 +187,7 @@ more than one, they work on whatever the settlement is shortest of, measured aga
 | **Herder** | Feeds your tamed animals so they breed, butchers the extra ones (with a butcher knife) and collects eggs |
 | **Cook** | Cooks on stations and ovens, makes cauldron meals and bakes |
 | **Brewer** | Makes mead bases, fills fermenters and taps them |
-| **Blacksmith** | Keeps smelters, kilns, furnaces, hearths and lights fed (a whole load at a time); repairs and upgrades workers' gear, makes tools and armor, fills orders |
+| **Blacksmith** | Keeps smelters, kilns, furnaces, hearths and lights fed: only once one has run out, then as full as the chests allow in one go; repairs and upgrades workers' gear, makes tools and armor, fills orders |
 | **Trader** | Runs a shop for you and other players |
 | **Guard** | Patrols, lights the way and fights off attackers. With no route of lights set, walks the settlement's outskirts once its map is built, crossing through the middle twice a lap |
 | **Steward** | Looks after the settlement and its people, in this order: tends hurt residents and helps knocked-out ones up; pays wages from the treasury; repairs damaged buildings and worn gear (and yours when you press **E** on them); gathers stray coins; trains residents of a lower level. At dusk, warns if a raid may come before the next dusk |
@@ -488,7 +488,8 @@ use the game's; restart the game after changing any of these.
 
 Stairs and ladders near villagers are joined into that map (`StairLinks`), so paths go up and down them; villagers
 climb ladders both ways. When you build or take something down, the map there is redone at once. Villagers walk
-through tamed animals instead of pushing them about (`PassThroughTames`), and their swings never dig or raise the
+through tamed animals instead of pushing them about (`PassThroughTames`), through each other and through you, and you
+through them, so nobody gets shoved about in a doorway (`PassThroughPeople`), and their swings never dig or raise the
 ground (`NoDigging`).
 
 **Paths.** In a settlement with paved ground (the hoe's paving) or outdoor wood and stone floors such as boardwalks,

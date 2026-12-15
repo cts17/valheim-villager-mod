@@ -20,11 +20,36 @@ namespace Villagers
         /// <summary>The game's recipe that makes this item at a station, or null.</summary>
         public static Recipe RecipeFor(string prefab)
         {
-            if (ObjectDB.instance == null) return null;
+            if (!Fresh()) return null;
+            if (s_recipeFor.TryGetValue(prefab, out Recipe known)) return known;
             // 0.96.0: a recipe that only upgrades isn't one to make the item new with; it's still the one to upgrade by.
-            return ObjectDB.instance.m_recipes.Where(r => r && r.m_enabled && r.m_item && r.m_craftingStation && !r.m_craftingStation.m_upgrader && Prefab(r.m_item) == prefab)
+            Recipe found = ObjectDB.instance.m_recipes.Where(r => r && r.m_enabled && r.m_item && r.m_craftingStation && !r.m_craftingStation.m_upgrader && Prefab(r.m_item) == prefab)
                 .OrderBy(r => r.m_noCraftOnlyUpgrade).FirstOrDefault();
+            s_recipeFor[prefab] = found; // 0.99.0: once per item (each look made a new name for every recipe in the game)
+            return found;
         }
+
+        // 0.99.0: the game's recipes looked at once, again when the recipe list changes (another world, a mod adding some).
+        private static ObjectDB s_db;
+        private static int s_dbCount = -1;
+        private static readonly List<Recipe> s_makeable = new List<Recipe>();
+        private static readonly Dictionary<string, Recipe> s_recipeFor = new Dictionary<string, Recipe>();
+
+        private static bool Fresh()
+        {
+            ObjectDB db = ObjectDB.instance;
+            if (db == null) return false;
+            if (ReferenceEquals(db, s_db) && db.m_recipes.Count == s_dbCount) return true;
+            s_db = db;
+            s_dbCount = db.m_recipes.Count;
+            s_recipeFor.Clear();
+            s_makeable.Clear();
+            foreach (Recipe r in db.m_recipes) if (Makes(r)) s_makeable.Add(r);
+            return true;
+        }
+
+        /// <summary>0.99.0: every recipe a villager may make an item new with (Makes), looked up once. Don't change the list.</summary>
+        public static List<Recipe> Makeable => Fresh() ? s_makeable : new List<Recipe>();
 
         /// <summary>0.96.0: a recipe a villager may make an item new with: enabled, at an ordinary station, not upgrade-only.</summary>
         public static bool Makes(Recipe r) =>
@@ -38,8 +63,7 @@ namespace Villagers
 
         public static IEnumerable<Recipe> RecipesAtStation(string stationName)
         {
-            if (ObjectDB.instance == null) return Enumerable.Empty<Recipe>();
-            return ObjectDB.instance.m_recipes.Where(r => Makes(r) && r.m_craftingStation.m_name == stationName);
+            return Makeable.Where(r => r.m_craftingStation.m_name == stationName);
         }
 
         public static int Level(CraftingStation st)

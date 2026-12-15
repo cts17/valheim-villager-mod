@@ -43,9 +43,8 @@ namespace Villagers
             var list = new List<Recipe>();
             if (ObjectDB.instance == null || v == null) return list;
             var seen = new HashSet<string>();
-            foreach (Recipe r in ObjectDB.instance.m_recipes)
+            foreach (Recipe r in CraftUtil.Makeable)
             {
-                if (!CraftUtil.Makes(r)) continue;
                 if (!Fits(what, r.m_item.m_itemData.m_shared) || !KnownRecipes.Knows(v.OwnerId, r)) continue;
                 if (seen.Add(r.m_item.gameObject.name)) list.Add(r);
             }

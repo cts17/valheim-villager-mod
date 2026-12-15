@@ -268,7 +268,9 @@ namespace Villagers
                 if (f == null || f.m_infiniteFuel || f.m_fuelItem == null || f.m_maxFuel <= 0f) continue;
                 ZNetView nv = f.GetComponent<ZNetView>();
                 if (nv == null || !nv.IsValid()) continue;
-                int need = Mathf.FloorToInt(f.m_maxFuel - nv.GetZDO().GetFloat(ZDOVars.s_fuel, 0f));
+                float fuel = nv.GetZDO().GetFloat(ZDOVars.s_fuel, 0f);
+                if (!Refuel.Dead(fuel)) continue; // 0.99.0: as a stoker would: only fires that went out
+                int need = Mathf.FloorToInt(f.m_maxFuel - fuel);
                 string prefab = f.m_fuelItem.gameObject.name;
                 for (int i = 0; i < need; i++)
                 {
