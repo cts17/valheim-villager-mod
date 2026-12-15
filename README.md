@@ -3,7 +3,7 @@
 Hire wandering Vikings, take them adventuring with you, or settle them down to chop, mine, farm, cook, smith and
 trade in a village of your own.
 
-Version **0.100.5**, a test build. It works in single player and multiplayer, but much of it hasn't been played much
+Version **0.100.6**, a test build. It works in single player and multiplayer, but much of it hasn't been played much
 yet, so expect rough edges and please report them (see [Reporting problems](#reporting-problems)).
 
 ---
@@ -514,7 +514,9 @@ Stairs and ladders near villagers are joined into that map (`StairLinks`), so pa
 climb ladders both ways. When you build or take something down, the map there is redone at once. Villagers walk
 through tamed animals instead of pushing them about (`PassThroughTames`), through each other and through you, and you
 through them, so nobody gets shoved about in a doorway (`PassThroughPeople`), and their swings never dig or raise the
-ground (`NoDigging`).
+ground (`NoDigging`). A villager who gets no closer to where they're going for 5 seconds (and reaches no corner of
+their way) is moved there, or after 10 seconds when you're within 40 m (`StuckTeleportSeconds`,
+`StuckTeleportSecondsWatched`, `TeleportMinPlayerDistance`).
 
 **Out of the water.** A villager who ends up swimming (at work, or following you while you're on land) looks for the
 nearest dry ground low enough to climb onto, such as a beach, a low bank or a dock's edge, and swims straight to it,

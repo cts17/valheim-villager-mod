@@ -728,6 +728,13 @@ namespace Villagers
                 m_bestDist = dist;
                 m_progressAt = Time.time;
             }
+            // 0.100.6: reaching the next corner of the way counts too, so a way round a building (away from the goal for a
+            // while) isn't taken for being stuck now that the wait is short.
+            if (m_corner != m_progressCorner)
+            {
+                m_progressCorner = m_corner;
+                m_progressAt = Time.time;
+            }
 
             m_stuckTimer += dt;
             if (m_stuckTimer >= 1f)
@@ -739,7 +746,20 @@ namespace Villagers
                 else if (moved >= 0.3f) m_stuckCount = 0;
             }
 
-            if (Time.time - m_progressAt > 20f) LastResort(me);
+            if (Time.time - m_progressAt > StuckWait(me)) LastResort(me);
+        }
+
+        private int m_progressCorner = -1;
+
+        /// <summary>
+        /// 0.100.6: how long without getting closer before they're moved there: StuckTeleportSeconds (5), or
+        /// StuckTeleportSecondsWatched (10) while a player is within TeleportMinPlayerDistance of them or their goal.
+        /// </summary>
+        private float StuckWait(Vector3 me)
+        {
+            float far = VillagerConfig.TeleportMinPlayerDistance.Value;
+            bool watched = Players.AnyWithin(me, far) || Players.AnyWithin(m_goal, far);
+            return Mathf.Max(1f, watched ? VillagerConfig.StuckTeleportSecondsWatched.Value : VillagerConfig.StuckTeleportSeconds.Value);
         }
 
         private void Unstick(Vector3 me)
@@ -814,17 +834,17 @@ namespace Villagers
 
         private void LastResort(Vector3 me)
         {
-            m_progressAt = Time.time; // check again in 20 s whatever happens
-            float far = VillagerConfig.TeleportMinPlayerDistance.Value;
-            if (Players.AnyWithin(me, far) || Players.AnyWithin(m_goal, far))
+            m_progressAt = Time.time; // check again after the wait, whatever happens
+            float wait = StuckWait(me);
+            if (wait >= 999f) // the setting's way of saying never
             {
-                if (VLog.On) VLog.Job(V, "mover", $"no progress for 20 s, but a player is within {far:0} m, so no teleport", 20f);
+                if (VLog.On) VLog.Job(V, "mover", "no progress, but teleporting is off", 20f);
                 return;
             }
 
             Vector3 to = LandingNear(m_goal, me); // 0.45.0: on the goal's floor, not its roof
             if (FireZones.Inside(to, out _)) to = FireZones.SafeGoal(to, me);
-            if (VLog.On) VLog.Job(V, "mover", $"no progress for 20 s and no player near: teleporting to {to}");
+            if (VLog.On) VLog.Job(V, "mover", $"no progress for {wait:0} s: teleporting to {to}");
             V.TeleportTo(to);
             Teleports++;
             NewGoal(m_goal, to);

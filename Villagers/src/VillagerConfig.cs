@@ -94,6 +94,7 @@ namespace Villagers
         public static ConfigEntry<float> PathMsPerFrame; // 0.65.0: was PathSearchesPerFrame
         public static ConfigEntry<float> FireMargin;
         public static ConfigEntry<float> TeleportMinPlayerDistance;
+        public static ConfigEntry<float> StuckTeleportSeconds, StuckTeleportSecondsWatched; // 0.100.6
         public static ConfigEntry<float> SameFloorHeight;
         public static ConfigEntry<float> ShortRouteSeconds;
         public static ConfigEntry<bool> SettlementMap;
@@ -453,7 +454,11 @@ namespace Villagers
             FireMargin = Admin(cfg, "9 - Movement", "FireMargin", 0.8f,
                 "How far (metres) villagers keep from the edge of campfires, hearths and other fires that hurt. Torches don't count.");
             TeleportMinPlayerDistance = Admin(cfg, "9 - Movement", "TeleportMinPlayerDistance", 40f,
-                "A villager stuck for 20 seconds teleports to where it was going only when no player is this close (metres) to it or its goal.");
+                "0.100.6: a player this close (metres) to a stuck villager or its goal counts as watching (StuckTeleportSecondsWatched).");
+            StuckTeleportSeconds = Admin(cfg, "9 - Movement", "StuckTeleportSeconds", 5f,
+                "0.100.6: seconds a villager gets no closer to where it's going (and reaches no corner of its way) before it's moved there. Up to 0.100.5 it was 20, and never with a player near.");
+            StuckTeleportSecondsWatched = Admin(cfg, "9 - Movement", "StuckTeleportSecondsWatched", 10f,
+                "0.100.6: the same while a player is within TeleportMinPlayerDistance. 999 or more: never while watched.");
             SameFloorHeight = Admin(cfg, "9 - Movement", "SameFloorHeight", 1.2f,
                 "0.45.0: a villager counts as at its goal only when the height difference is under this (metres), or under 2.5 m with no floor in between. Stops them stopping under a chest one floor up.");
             SettlementMap = Admin(cfg, "9 - Movement", "SettlementMap", true,
