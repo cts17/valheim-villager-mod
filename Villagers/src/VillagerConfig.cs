@@ -98,6 +98,7 @@ namespace Villagers
         public static ConfigEntry<float> SameFloorHeight;
         public static ConfigEntry<float> ShortRouteSeconds;
         public static ConfigEntry<bool> SettlementMap;
+        public static ConfigEntry<float> MapCellSize; public static ConfigEntry<bool> MapFirst; // 0.100.7
         public static ConfigEntry<bool> UiLayer;
         public static ConfigEntry<int> UiSortingOrder;
         public static ConfigEntry<bool> UiBuildOnce, UiPrebuild;   // 0.51.0
@@ -462,7 +463,11 @@ namespace Villagers
             SameFloorHeight = Admin(cfg, "9 - Movement", "SameFloorHeight", 1.2f,
                 "0.45.0: a villager counts as at its goal only when the height difference is under this (metres), or under 2.5 m with no floor in between. Stops them stopping under a chest one floor up.");
             SettlementMap = Admin(cfg, "9 - Movement", "SettlementMap", true,
-                "0.46.0: each settlement maps its own floors, stairs, ramps, doors and ladders on a 1 m grid, and villagers use it when the game finds no way, or a way that ends on another floor.");
+                "0.46.0: each settlement maps its own floors, stairs, ramps, doors and ladders on a grid (MapCellSize), and villagers use it when the game finds no way, or a way that ends on another floor.");
+            MapCellSize = Admin(cfg, "9 - Movement", "MapCellSize", 0.33f,
+                "0.100.7: the settlement map's grid (metres, 0.2 to 1). Finer finds narrower gaps and stairs but takes longer to build (about 9 times longer at 0.33 than at 1) and to search. Read when a world is loaded.");
+            MapFirst = Admin(cfg, "9 - Movement", "MapFirst", false,
+                "0.100.7: for trips inside the settlement, villagers follow the settlement map's way first once it's built, and the game's own walking map only when the settlement map has no way. Off: the settlement map is only asked when the game's finds no way (or, with paths, to keep to them).");
             MapMsPerFrame = Admin(cfg, "9 - Movement", "MapMsPerFrame", 1.5f,
                 "0.65.0: how much of each frame (milliseconds) building settlement maps may take. Lower it if building one stutters. " +
                 "PerformanceMode High doubles it, Low halves it.");

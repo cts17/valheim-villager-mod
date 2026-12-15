@@ -421,11 +421,12 @@ namespace Villagers
         /// <summary>0.92.0: a trip inside a settlement that has paths: its map's way (which keeps to them) comes first.</summary>
         private bool PathsFirst(Vector3 me, Vector3 goal)
         {
-            if (!VillagerConfig.PreferPaths.Value || !V.HasHome || Time.time < m_mapOffUntil || m_pathsFailed) return false;
+            bool first = VillagerConfig.MapFirst.Value; // 0.100.7: the settlement map first for every trip inside it
+            if (!(first || VillagerConfig.PreferPaths.Value) || !V.HasHome || Time.time < m_mapOffUntil || m_pathsFailed) return false;
             if (Geo.FlatLen(goal - me) < 6f) return false; // a few steps: straight there
             if (Geo.FlatLen(me - V.Center) > V.Radius + 2f || Geo.FlatLen(goal - V.Center) > V.Radius + 2f) return false;
             SettlementMap map = SettlementMap.For(V.Center, V.Radius);
-            return map != null && map.Ready && map.HasPaths;
+            return map != null && map.Ready && (first || (VillagerConfig.PreferPaths.Value && map.HasPaths));
         }
 
         private bool TryMap(Vector3 me, Vector3 goal, bool forPaths = false)
@@ -436,7 +437,7 @@ namespace Villagers
             if (map == null) return false;
             var route = new List<Vector3>();
             m_mapBusy = false;
-            if (!map.Route(me, goal, route, m_ladderAt, forPaths ? 8000 : 25000) || route.Count == 0)
+            if (!map.Route(me, goal, route, m_ladderAt, forPaths && !VillagerConfig.MapFirst.Value ? 8000 : 25000) || route.Count == 0)
             {
                 m_mapBusy = map.LastBusy; // over this frame's share of searches: not a failure
                 m_ladderAt.Clear();
@@ -456,7 +457,7 @@ namespace Villagers
             m_shortAt = -1f;
             MapRoutes++;
             if (forPaths) PathRoutes++;
-            if (VLog.On) VLog.Job(V, "mover", forPaths ? $"keeping to the paths to {goal:F1} ({route.Count} corners)"
+            if (VLog.On) VLog.Job(V, "mover", forPaths ? $"settlement map's way to {goal:F1} ({route.Count} corners)"
                 : $"the game's walking map has no way to {goal:F1}; following the settlement map ({route.Count} corners)", 10f);
             return true;
         }

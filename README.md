@@ -3,7 +3,7 @@
 Hire wandering Vikings, take them adventuring with you, or settle them down to chop, mine, farm, cook, smith and
 trade in a village of your own.
 
-Version **0.100.6**, a test build. It works in single player and multiplayer, but much of it hasn't been played much
+Version **0.100.7**, a test build. It works in single player and multiplayer, but much of it hasn't been played much
 yet, so expect rough edges and please report them (see [Reporting problems](#reporting-problems)).
 
 ---
@@ -509,6 +509,12 @@ as its own but with doors left out (villagers open them as they go) and steps up
 own map stops at 0.3 m). That gets them through closed doors and up most stairs, also when the game's own AI is
 walking them. If they can't get into low upstairs rooms, try `NavMeshHeight` 1.6 (default 1.8). Turn the map off to
 use the game's; restart the game after changing any of these.
+
+**Settlement map.** Each settlement also keeps its own map of where a villager can stand: every floor, stair tread,
+ramp, door and ladder, sampled on a 0.33 m grid (`MapCellSize`, 0.2 to 1; read when a world loads). Villagers use it
+when the walking map above finds no way, or one that ends on the wrong floor, and for trips that keep to paths. With
+`MapFirst` on, they follow it first for every trip inside the settlement. It's built a little each frame
+(`MapMsPerFrame`) and takes about a minute or two the first time on a 0.33 m grid; until then the walking map is used.
 
 Stairs and ladders near villagers are joined into that map (`StairLinks`), so paths go up and down them; villagers
 climb ladders both ways. When you build or take something down, the map there is redone at once. Villagers walk

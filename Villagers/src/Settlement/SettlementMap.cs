@@ -20,9 +20,16 @@ namespace Villagers
     /// </summary>
     internal class SettlementMap
     {
-        private const float Cell = 1f;
-        private const float MaxRise = 1.05f;   // between neighbouring spots, only on a slope (stairs, ramps)
+        // 0.100.7: the grid is MapCellSize (0.33 m by default; 1 m before), read once per game session.
+        private static float s_cell = -1f;
+        private static float Cell => s_cell > 0f ? s_cell : (s_cell = Mathf.Clamp(VillagerConfig.MapCellSize.Value, 0.2f, 1f));
+        // Between neighbouring spots, only on a slope (stairs, ramps): about as much as the spots are apart (45 degrees),
+        // and never less than a tread's height on a fine grid.
+        private static float MaxRise => Mathf.Max(0.6f, 1.05f * Cell);
         private const float Step = 0.45f;      // a rise this small needs no slope under it
+        private const float BodyRadius = 0.35f; // 0.100.7: room around a spot to stand in (0.25 before, on the 1 m grid)
+        /// <summary>0.100.7: how many squares make this many metres.</summary>
+        private static int Squares(float metres) => Mathf.Max(1, Mathf.CeilToInt(metres / Cell));
 
         private struct Spot
         {
@@ -43,6 +50,7 @@ namespace Villagers
             public int StairLinks, DoorLinks, Floors, LadderLinks, DropLinks;
             public int PathSpots;       // 0.92.0
             public int PaintVersion;    // PathGround.PaintVersion when the ground's paths were last read
+            public int[] Part;          // 0.100.7: which joined-up part of the map each spot is in (ways either way)
         }
 
         private readonly Settlement S;
@@ -73,7 +81,7 @@ namespace Villagers
         public SettlementMap(Settlement s) { S = s; }
 
         /// <summary>0.17.1 pattern: leaving a world.</summary>
-        internal static void ResetWorld() => s_building.Clear();
+        internal static void ResetWorld() { s_building.Clear(); s_kindOf.Clear(); s_cell = -1f; }
 
         /// <summary>The map of the settlement at this home, or null when maps are off. Starts a build if needed.</summary>
         public static SettlementMap For(Vector3 center, float radius)
@@ -136,7 +144,8 @@ namespace Villagers
             Data d = m_ready;
             if (d == null || d.Links == null) return false;
             int cx = Mathf.RoundToInt((p.x - S.Center.x) / Cell), cz = Mathf.RoundToInt((p.z - S.Center.z) / Cell);
-            for (int r = 0; r <= search; r++)
+            int squares = Squares(search); // 0.100.7: search is in metres
+            for (int r = 0; r <= squares; r++)
             {
                 int best = -1;
                 float bestD = float.MaxValue;
@@ -148,7 +157,7 @@ namespace Villagers
                         foreach (int i in col)
                         {
                             if (d.Links[i].Count < 3) continue;
-                            float score = dx * dx + dz * dz + (d.Spots[i].Piece ? 50f : 0f);
+                            float score = (dx * dx + dz * dz) * Cell * Cell + (d.Spots[i].Piece ? 50f : 0f);
                             if (score < bestD) { bestD = score; best = i; }
                         }
                     }
@@ -189,7 +198,7 @@ namespace Villagers
             if (m_changes.Count == 0 || Time.time < m_patchAt) return;
             if (m_ready == null || m_build != null || m_stale) { m_changes.Clear(); m_stale = true; return; }
             var cols = new HashSet<long>();
-            const int margin = 2; // walls and doors change the ways between neighbours too
+            int margin = Squares(2f); // walls and doors change the ways between neighbours too
             foreach (Bounds b in m_changes)
             {
                 int x0 = Mathf.FloorToInt((b.min.x - S.Center.x) / Cell) - margin, x1 = Mathf.CeilToInt((b.max.x - S.Center.x) / Cell) + margin;
@@ -259,6 +268,7 @@ namespace Villagers
             }
             finally { m_patchCols = null; }
             d.Floors = CountFloors(d);
+            Components(d); // 0.100.7
         }
 
         private HashSet<long> m_patchCols; // while mending: only pairs with a spot in these columns are joined
@@ -356,6 +366,7 @@ namespace Villagers
 
             if (VillagerConfig.Ladders.Value) LinkLadders(m_build); // 0.47.0
             m_build.Floors = CountFloors(m_build);
+            Components(m_build); // 0.100.7
             m_ready = m_build;
             m_build = null;
             Builds++;
@@ -371,6 +382,7 @@ namespace Villagers
         private static long ColumnKey(int ix, int iz) => ((long)ix << 32) ^ (uint)iz;
 
         private static readonly RaycastHit[] s_hits = new RaycastHit[64];
+        private static readonly Dictionary<int, byte> s_kindOf = new Dictionary<int, byte>(); // 0.100.7: 1 piece, 2 door
         private static readonly Comparison<RaycastHit> s_byDistance = (a, b) => a.distance.CompareTo(b.distance);
 
         private void SampleColumn(Data d, int ix, int iz)
@@ -387,10 +399,18 @@ namespace Villagers
             List<int> column = null;
             foreach (RaycastHit h in hits)
             {
-                bool piece = h.collider.GetComponentInParent<Piece>() != null;
+                int cid = h.collider.GetInstanceID();
+                // 0.100.7: what a collider is part of, looked up once per collider (a fine grid hits each many times).
+                if (!s_kindOf.TryGetValue(cid, out byte kind))
+                {
+                    kind = (byte)((h.collider.GetComponentInParent<Piece>() != null ? 1 : 0) | (h.collider.GetComponentInParent<Door>() != null ? 2 : 0));
+                    if (s_kindOf.Count > 300000) s_kindOf.Clear();
+                    s_kindOf[cid] = kind;
+                }
+                bool piece = (kind & 1) != 0;
                 bool walkable = h.normal.y >= 0.64f && h.point.y > water - 0.6f && lastY - h.point.y > 0.3f
-                    && h.collider.GetComponentInParent<Door>() == null
-                    && !Physics.CheckCapsule(h.point + Vector3.up * 0.45f, h.point + Vector3.up * 1.7f, 0.25f, Mover.SolidMask, QueryTriggerInteraction.Ignore);
+                    && (kind & 2) == 0
+                    && !Physics.CheckCapsule(h.point + Vector3.up * (BodyRadius + 0.2f), h.point + Vector3.up * 1.7f, BodyRadius, Mover.SolidMask, QueryTriggerInteraction.Ignore);
                 if (walkable)
                 {
                     if (column == null)
@@ -549,8 +569,9 @@ namespace Villagers
             int cx = Mathf.RoundToInt((p.x - S.Center.x) / Cell), cz = Mathf.RoundToInt((p.z - S.Center.z) / Cell);
             int best = -1;
             float bestD = 4f;
-            for (int dx = -2; dx <= 2; dx++)
-                for (int dz = -2; dz <= 2; dz++)
+            int w = Squares(2f); // 0.100.7: 2 m whatever the grid
+            for (int dx = -w; dx <= w; dx++)
+                for (int dz = -w; dz <= w; dz++)
                 {
                     if (!d.ByColumn.TryGetValue(ColumnKey(cx + dx, cz + dz), out List<int> col)) continue;
                     foreach (int i in col)
@@ -624,8 +645,9 @@ namespace Villagers
             int cx = Mathf.RoundToInt((p.x - S.Center.x) / Cell), cz = Mathf.RoundToInt((p.z - S.Center.z) / Cell);
             int best = -1;
             float bestD = float.MaxValue;
-            for (int dx = -2; dx <= 2; dx++)
-                for (int dz = -2; dz <= 2; dz++)
+            int w = Squares(2f); // 0.100.7: 2 m whatever the grid
+            for (int dx = -w; dx <= w; dx++)
+                for (int dz = -w; dz <= w; dz++)
                 {
                     if (!d.ByColumn.TryGetValue(ColumnKey(cx + dx, cz + dz), out List<int> col)) continue;
                     foreach (int i in col)
@@ -641,36 +663,82 @@ namespace Villagers
             return best;
         }
 
-        /// <summary>A* over the spots; gives up after 25,000 steps.</summary>
+        /// <summary>
+        /// 0.100.7: the joined-up parts of the map (links taken both ways), so a search between two parts that never meet
+        /// stops at once instead of looking at every spot it can reach.
+        /// </summary>
+        private static void Components(Data d)
+        {
+            int n = d.Spots.Count;
+            int[] part = d.Part != null && d.Part.Length >= n ? d.Part : new int[n];
+            for (int i = 0; i < n; i++) part[i] = i;
+            int Find(int x)
+            {
+                while (part[x] != x) { part[x] = part[part[x]]; x = part[x]; }
+                return x;
+            }
+            for (int i = 0; i < n && i < d.Links.Length; i++)
+                foreach (int j in d.Links[i])
+                {
+                    int a = Find(i), b = Find(j);
+                    if (a != b) part[a < b ? b : a] = a < b ? a : b;
+                }
+            for (int i = 0; i < n; i++) part[i] = Find(i);
+            d.Part = part;
+        }
+
+        // 0.100.7: the search's working arrays, kept between searches (marked by search number instead of cleared).
+        private static float[] s_g = new float[0];
+        private static int[] s_came = new int[0], s_seen = new int[0], s_done = new int[0];
+        private static int s_search;
+        private static readonly Heap s_open = new Heap();
+
+        /// <summary>
+        /// A* over the spots. 0.100.7: arrays instead of dictionaries, a quick no when the two spots are in parts of the map
+        /// that never meet, the step limit scaled to the grid, and on a fine grid the estimate leans on a little (the way
+        /// found may be a few percent longer than the shortest, for far fewer spots looked at).
+        /// </summary>
         private bool Search(Data d, int start, int goal, out List<int> cells, int maxSteps)
         {
             cells = null;
-            var g = new Dictionary<int, float> { [start] = 0f };
-            var came = new Dictionary<int, int>();
-            var closed = new HashSet<int>();
-            var open = new Heap();
+            if (d.Part != null && start < d.Part.Length && goal < d.Part.Length && d.Part[start] != d.Part[goal]) return false;
+            int n = d.Spots.Count;
+            if (s_g.Length < n)
+            {
+                int size = Math.Max(n, s_g.Length * 2);
+                s_g = new float[size]; s_came = new int[size]; s_seen = new int[size]; s_done = new int[size];
+            }
+            if (++s_search == int.MaxValue) { s_search = 1; Array.Clear(s_seen, 0, s_seen.Length); Array.Clear(s_done, 0, s_done.Length); }
+            int mark = s_search;
             Vector3 gp = Pos(d.Spots[goal]);
             // 0.92.0: a metre on a path costs PathCost of a metre off it, so villagers keep to paths; the estimate to the
             // goal is scaled the same way so the search still finds the cheapest way.
             float pathCost = d.PathSpots > 0 && VillagerConfig.PreferPaths.Value ? Mathf.Clamp(VillagerConfig.PathCost.Value, 0.2f, 1f) : 1f;
-            float est = Mathf.Min(1f, pathCost);
+            float est = Mathf.Min(1f, pathCost) * (Cell < 0.9f ? 1.25f : 1f);
+            float maxRise = MaxRise;
+            int limit = Mathf.Min(400000, Mathf.RoundToInt(maxSteps / (Cell * Cell)));
+            Heap open = s_open;
+            open.Clear();
+            s_g[start] = 0f; s_came[start] = -1; s_seen[start] = mark;
             open.Push(start, Vector3.Distance(Pos(d.Spots[start]), gp) * est);
             int steps = 0;
-            while (open.Count > 0 && steps++ < maxSteps)
+            while (open.Count > 0 && steps++ < limit)
             {
                 int cur = open.Pop();
                 if (cur == goal)
                 {
-                    cells = new List<int> { cur };
-                    while (came.TryGetValue(cur, out int prev)) { cur = prev; cells.Add(cur); }
+                    cells = new List<int>();
+                    for (int c = cur; c >= 0; c = s_came[c]) cells.Add(c);
                     cells.Reverse();
                     return true;
                 }
-                if (!closed.Add(cur)) continue;
+                if (s_done[cur] == mark) continue;
+                s_done[cur] = mark;
                 Vector3 cp = Pos(d.Spots[cur]);
+                float gc = s_g[cur];
                 foreach (int nb in d.Links[cur])
                 {
-                    if (closed.Contains(nb)) continue;
+                    if (s_done[nb] == mark) continue;
                     Vector3 np = Pos(d.Spots[nb]);
                     float along = Vector3.Distance(cp, np);
                     if (pathCost < 1f)
@@ -678,12 +746,13 @@ namespace Villagers
                         bool a = d.Spots[cur].Path, b = d.Spots[nb].Path;
                         along *= a && b ? pathCost : a || b ? (1f + pathCost) * 0.5f : 1f;
                     }
-                    float cost = g[cur] + along + (Mathf.Abs(np.y - cp.y) > 0.2f ? 0.3f : 0f)
-                        + (d.LadderLink.ContainsKey(PairKey(cur, nb)) ? 2f : 0f) // 0.47.0: stairs first when both go
-                        + (cp.y - np.y > MaxRise ? 1f : 0f); // 0.48.0: a drop costs a little
-                    if (g.TryGetValue(nb, out float old) && old <= cost) continue;
-                    g[nb] = cost;
-                    came[nb] = cur;
+                    float cost = gc + along + (Mathf.Abs(np.y - cp.y) > 0.2f ? 0.3f * Cell : 0f)
+                        + (d.LadderLink.Count > 0 && d.LadderLink.ContainsKey(PairKey(cur, nb)) ? 2f : 0f) // 0.47.0: stairs first when both go
+                        + (cp.y - np.y > maxRise ? 1f : 0f); // 0.48.0: a drop costs a little
+                    if (s_seen[nb] == mark && s_g[nb] <= cost) continue;
+                    s_seen[nb] = mark;
+                    s_g[nb] = cost;
+                    s_came[nb] = cur;
                     open.Push(nb, cost + Vector3.Distance(np, gp) * est);
                 }
             }
@@ -717,6 +786,7 @@ namespace Villagers
             private readonly List<int> m_items = new List<int>();
             private readonly List<float> m_keys = new List<float>();
             public int Count => m_items.Count;
+            public void Clear() { m_items.Clear(); m_keys.Clear(); }
 
             public void Push(int item, float key)
             {
