@@ -307,6 +307,7 @@ namespace Villagers
         public static ConfigEntry<int> CookRawReserve;
         public static ConfigEntry<int> CookCookedLimit;
         public static ConfigEntry<int> FarmerSeedReserve;
+        public static ConfigEntry<bool> FarmersRestInWinter; // 0.99.1
         public static ConfigEntry<bool> IdleLife;
         public static ConfigEntry<float> IdleStartSeconds;
         public static ConfigEntry<float> IdleRadius;
@@ -866,6 +867,8 @@ namespace Villagers
                 "0.43.0: the cook leaves this many of each raw food in the chests uncooked, for recipes and for players.");
             CookCookedLimit = Admin(cfg, c28, "CookCookedLimit", 100,
                 "0.43.0: the cook stops cooking a raw food once the chests hold this many of what it cooks into. 0 = no limit.");
+            FarmersRestInWinter = Admin(cfg, c28, "FarmersRestInWinter", true,
+                "0.99.1: with the Seasons mod, in its winter farmers who have a second or third job do that instead, and no farmer plants a crop that winter kills (Seasons' own list of crops that survive is used).");
             FarmerSeedReserve = Admin(cfg, c28, "FarmerSeedReserve", 5,
                 "0.43.0: farmers keep this many of each seed for replanting what they harvest, and only plant new field spots with the rest.");
 

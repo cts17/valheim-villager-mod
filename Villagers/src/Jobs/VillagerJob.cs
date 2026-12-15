@@ -687,12 +687,13 @@ namespace Villagers
             if (chosen.Length > 0)
             {
                 PlantInfo info = PlantTable.BySeed(chosen);
+                if (Seasons.Kills(info)) return null; // 0.99.1: winter would kill it
                 int keep = trees ? 0 : Mathf.Max(0, VillagerConfig.FarmerSeedReserve.Value); // 0.43.0
                 return info != null && Available(info.SeedShared) > keep ? info : null;
             }
             int reserve = trees ? 0 : Mathf.Max(0, VillagerConfig.FarmerSeedReserve.Value); // 0.43.0: seeds kept for replanting
             return PlantTable.All
-                .Where(i => i.IsTree == trees && PlantTable.GrowsIn(i, marker.transform.position))
+                .Where(i => i.IsTree == trees && PlantTable.GrowsIn(i, marker.transform.position) && !Seasons.Kills(i)) // 0.99.1
                 .Select(i => new { i, n = Available(i.SeedShared) })
                 .Where(x => x.n > reserve)
                 .OrderByDescending(x => x.n)

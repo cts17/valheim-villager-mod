@@ -57,7 +57,10 @@ namespace Villagers
 
             bool idle = V.IdleSince >= 0f && Time.time - V.IdleSince > 10f;
             if (idle) m_rest[m_current] = Time.time + 60f;
-            if (!idle && Time.time - m_since < VillagerConfig.JobHoldSeconds.Value) return m_current;
+            // 0.99.1: in Seasons' winter a farmer with another job does that one, at once.
+            bool winter = jobs.Contains(Villager.JobType.Farmer) && Seasons.Winter;
+            bool leaveFarm = winter && m_current == Villager.JobType.Farmer;
+            if (!idle && !leaveFarm && Time.time - m_since < VillagerConfig.JobHoldSeconds.Value) return m_current;
 
             Settlement s = Settlement.For(V.Center, V.Radius);
             Dictionary<string, int> stock = s.Stock();
@@ -68,15 +71,23 @@ namespace Villagers
             bool any = false;
             foreach (Villager.JobType j in jobs)
             {
-                if (Resting(j)) continue;
+                if (winter && j == Villager.JobType.Farmer) continue;
+                if (Resting(j) && !(leaveFarm && j == FirstNotFarm(jobs))) continue;
                 float score = j == Villager.JobType.Keeper ? KeeperJob.HungryShare(V.Center, V.Radius) : Shortage(j, stock, targets); // 0.22.0
                 if (!any || score > bestScore + VillagerConfig.ShortageMargin.Value) { best = j; bestScore = score; any = true; }
             }
             if (!any) return m_current; // every job is resting: stay with this one (it shows why it's idle)
             if (best == m_current) return m_current;
+            if (leaveFarm) return SwitchTo(best, "winter: nothing to farm");
             return SwitchTo(best, bestScore > 0f
                 ? $"{Villager.JobName(best)} things are shortest against {from} ({bestScore:P0} short)"
                 : $"{Villager.JobName(m_current)} had nothing to do");
+        }
+
+        private static Villager.JobType FirstNotFarm(List<Villager.JobType> jobs)
+        {
+            foreach (Villager.JobType j in jobs) if (j != Villager.JobType.Farmer) return j;
+            return Villager.JobType.Farmer;
         }
 
         private bool Resting(Villager.JobType j) => m_rest.TryGetValue(j, out float until) && Time.time < until;

@@ -100,6 +100,7 @@ namespace Villagers
         {
             Replant r = m_replant.FirstOrDefault(x => Time.time >= x.NotBefore);
             if (r == null) return false;
+            if (Seasons.Kills(r.Info)) { m_replant.Remove(r); return false; } // 0.99.1: winter would kill it
 
             if (V.Pack.CountItems(r.Info.SeedShared) <= 0)
             {
