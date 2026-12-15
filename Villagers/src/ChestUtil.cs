@@ -481,3 +481,57 @@ namespace Villagers
         }
     }
 }
+
+namespace Villagers
+{
+    /// <summary>
+    /// 0.100.3: walking up to a chest. A chest against a wall or tucked between other pieces can't be walked into, so the
+    /// villager heads for a clear spot just beside it (looked for once per trip: floor under it, head room, same floor) and
+    /// is there when within reach of the chest or on that spot.
+    /// </summary>
+    internal static class ChestWalk
+    {
+        public static Vector3? SpotBy(Container c, Vector3 from)
+        {
+            if (c == null) return null;
+            Vector3 point = c.transform.position;
+            Vector3? best = null;
+            float bd = float.MaxValue;
+            foreach (float r in new[] { 1.1f, 1.5f })
+            {
+                for (int i = 0; i < 12; i++)
+                {
+                    float a = i * 30f * Mathf.Deg2Rad;
+                    Vector3 p = point + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * r;
+                    if (!Physics.Raycast(p + Vector3.up * 1.8f, Vector3.down, out RaycastHit g, 3.5f, Mover.SolidMask, QueryTriggerInteraction.Ignore)) continue;
+                    if (g.collider != null && g.collider.GetComponentInParent<Container>() == c) continue; // on the chest itself
+                    Vector3 foot = g.point;
+                    if (Mathf.Abs(foot.y - point.y) > 1.2f || Vector3.Angle(g.normal, Vector3.up) > 40f) continue;
+                    if (Physics.CheckCapsule(foot + Vector3.up * 0.55f, foot + Vector3.up * 1.6f, 0.3f, Mover.SolidMask, QueryTriggerInteraction.Ignore)) continue;
+                    float d = (foot - from).sqrMagnitude;
+                    if (d < bd) { bd = d; best = foot; }
+                }
+                if (best.HasValue) break;
+            }
+            return best;
+        }
+
+        /// <summary>One step toward the chest; true once there. spot: kept by the caller for the trip (null: not looked yet).</summary>
+        public static bool Reach(Villager v, Container c, ref Vector3? spot, ref bool looked, float dt)
+        {
+            Vector3 me = v.transform.position;
+            Vector3 d = c.transform.position - me;
+            float flat = new Vector2(d.x, d.z).magnitude;
+            if (flat <= 2.2f && Mathf.Abs(d.y) < 1.6f) return true;
+            if (!looked && flat < 15f) { looked = true; spot = SpotBy(c, me); }
+            if (spot.HasValue)
+            {
+                Vector3 ds = spot.Value - me;
+                if (new Vector2(ds.x, ds.z).magnitude <= 0.6f && flat <= 2.8f) return true;
+                v.MoveTo(spot.Value, 0.4f, dt);
+            }
+            else v.MoveTo(c.transform.position, 1.8f, dt);
+            return false;
+        }
+    }
+}

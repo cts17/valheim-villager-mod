@@ -39,7 +39,6 @@ namespace Villagers
         {
             if (HandleStore(dt, IsOutput, false)) return;
             if (HandlePickup(dt, n => m_outputs.Contains(n))) return;
-            if (OnRequest && HandleRequests(dt, RequestKind.Food, 3)) return; // 0.29.0: carrying a meal to someone who asked
             if (Crafting && CraftTick(dt, PlanMeal)) return;
 
             if (m_task == null || !m_task.Station)
@@ -54,7 +53,6 @@ namespace Villagers
             }
             if (m_task == null)
             {
-                if (HandleRequests(dt, RequestKind.Food, 3)) return; // 0.29.0
                 if (HandleStore(dt, IsOutput, true)) return;
                 if (CraftTick(dt, PlanMeal)) return;
                 Idle(!m_hadStation ? (m_tavernOnly ? "needs a cooking station in the Tavern" : "needs a cooking station here")
@@ -121,7 +119,7 @@ namespace Villagers
         private bool m_tavernOnly;
         private string m_why = "", m_mealWhy = ""; // 0.41.0: why the last plans found nothing
 
-        protected override bool Busy => m_task != null || Crafting || OnRequest;
+        protected override bool Busy => m_task != null || Crafting;
         protected override string BusyWith => m_task != null && m_task.Station ? m_task.Station.name : "a cooking station";
         protected override RoleSign.Role[] StoreIn => new[] { RoleSign.Role.Tavern, RoleSign.Role.Storehouse };
 

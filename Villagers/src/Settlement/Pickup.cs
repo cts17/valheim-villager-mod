@@ -172,6 +172,8 @@ namespace Villagers
         private Container m_chest;
         private float m_next;
         private float m_since;
+        private Vector3? m_spot;
+        private bool m_looked;
 
         public PickupErrand(Villager v) { m_v = v; }
 
@@ -188,6 +190,8 @@ namespace Villagers
                 m_chest = Pickup.AllIn(s).FirstOrDefault(c => c.GetInventory().GetAllItems().Any(it => Pickup.IsFor(it, id)));
                 if (m_chest == null) return false;
                 m_since = Time.time;
+                m_spot = null;
+                m_looked = false;
             }
             if (!ChestUtil.IsUsableChest(m_chest) || Time.time - m_since > 60f)
             {
@@ -199,11 +203,7 @@ namespace Villagers
             if (first == null) { m_chest = null; return false; }
 
             m_v.SetStatus($"collecting {Loc.Of(first.m_shared.m_name)} from the Blacksmith");
-            if (Vector3.Distance(m_v.transform.position, m_chest.transform.position) > 2.2f)
-            {
-                m_v.MoveTo(m_chest.transform.position, 1.8f, dt);
-                return true;
-            }
+            if (!ChestWalk.Reach(m_v, m_chest, ref m_spot, ref m_looked, dt)) return true; // 0.100.3
             m_v.StopMoving();
             var got = new List<string>();
             int n = ChestUtil.TakeReserved(m_chest, m_v.Pack, id, got);

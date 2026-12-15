@@ -97,16 +97,14 @@ namespace Villagers
         // ---------- handing the old piece back ----------
 
         /// <summary>
-        /// On the villager's runner, after dressing: a piece worse than the one worn in its slot goes back to the settlement's
-        /// Blacksmith, marked to be recycled. Kept when there's no Blacksmith, or the slot is locked in the villager panel.
+        /// 0.100.3: at the chest they took a stronger piece from: a piece worse than the one now worn in its slot is left in
+        /// that chest, marked for the smith to recycle. Kept when the slot is locked in the villager panel.
         /// </summary>
-        public static void ReturnSpare(Villager v)
+        public static void LeaveSpares(Villager v, Container chest)
         {
-            if (!VillagerConfig.ArmorySwaps.Value || v == null || !v.IsRunHere || !v.PackReady || !v.HasHome) return;
-            if (v.JobList.Contains(Villager.JobType.Blacksmith)) return;
-            if (List(Settlement.For(v.Center, v.Radius)).Count == 0) return; // no armory: spares stay theirs
+            if (!VillagerConfig.ArmorySwaps.Value || v == null || !v.IsRunHere || !v.PackReady || chest == null) return;
             List<ItemDrop.ItemData> items = v.Pack.GetAllItems();
-            List<ItemDrop.ItemData> spare = null;
+            var spare = new List<ItemDrop.ItemData>();
             foreach (ItemDrop.ItemData.ItemType slot in s_slots)
             {
                 if (GearLocks.Of(v, LockSlot(slot)).Length > 0) continue;
@@ -114,21 +112,13 @@ namespace Villagers
                 foreach (ItemDrop.ItemData it in items) if (it.m_equipped && it.m_shared.m_itemType == slot) { worn = it; break; }
                 if (worn == null) continue;
                 foreach (ItemDrop.ItemData it in items)
-                    if (!it.m_equipped && it.m_shared.m_itemType == slot && it.GetArmor() < worn.GetArmor() - 0.01f)
-                        (spare ?? (spare = new List<ItemDrop.ItemData>())).Add(it);
+                    if (!it.m_equipped && it.m_shared.m_itemType == slot && it.GetArmor() < worn.GetArmor() - 0.01f) spare.Add(it);
             }
-            if (spare == null) return;
-            Villager smith = null;
-            foreach (Villager o in Villager.Instances)
-                if (o && o != v && o.IsValid && o.CurrentMode == Villager.Mode.Work && o.HasHome
-                    && Vector3.Distance(o.HomePos, v.Center) <= v.Radius && o.JobList.Contains(Villager.JobType.Blacksmith)) { smith = o; break; }
-            if (smith == null) return;
-            foreach (ItemDrop.ItemData it in spare)
-            {
-                ItemDrop.ItemData piece = it;
-                Requests.Give(v, smith, x => ReferenceEquals(x, piece), 1, MarkRecycle);
-            }
-            if (VLog.On) VLog.Job(v, "armory", $"handed {spare.Count} old piece{(spare.Count == 1 ? "" : "s")} back to {smith.VName}");
+            if (spare.Count == 0) return;
+            foreach (ItemDrop.ItemData it in spare) MarkRecycle(it);
+            int put = ChestUtil.Deposit(chest, v.Pack, it => spare.Contains(it));
+            foreach (ItemDrop.ItemData it in v.Pack.GetAllItems()) if (spare.Contains(it)) Unmark(it); // no room: kept
+            if (put > 0 && VLog.On) VLog.Job(v, "armory", $"left {put} old piece{(put == 1 ? "" : "s")} for the smith");
         }
     }
 

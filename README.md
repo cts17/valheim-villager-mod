@@ -3,7 +3,7 @@
 Hire wandering Vikings, take them adventuring with you, or settle them down to chop, mine, farm, cook, smith and
 trade in a village of your own.
 
-Version **0.100.2**, a test build. It works in single player and multiplayer, but much of it hasn't been played much
+Version **0.100.3**, a test build. It works in single player and multiplayer, but much of it hasn't been played much
 yet, so expect rough edges and please report them (see [Reporting problems](#reporting-problems)).
 
 ---
@@ -235,14 +235,19 @@ everything else, as before.
 set** takes the whole set), then capes, shields, weapons and tools. Tick a piece to keep 3 of it in the Blacksmith's
 chests. The smith makes them once villagers' requests are done, and only while the chests keep at least 10 of every
 material it takes (**ArmoryReserve**), so the armory never eats your last iron. Villagers whose armor is weaker than a
-piece the armory keeps ask for it, and the smith sets it out for them in the pickup chest (never for a slot you locked in the villager panel).
-They hand their old piece back. With Azumatt's **Recycle_N_Reclaim** installed, the smith takes it to the station that
+piece the armory keeps ask for it and fetch it from the Blacksmith's chests themselves (never for a slot you locked in
+the villager panel). They leave their old piece in that chest for the smith. With Azumatt's **Recycle_N_Reclaim** installed, the smith takes it to the station that
 makes it and recycles it by that mod's settings: its recycling rate, rounded down; at least one material back for a
 single item; nothing for items it leaves out or recipes nobody knows. Without it (or with **ArmoryRecycle** off), the
 old piece is stored in the Blacksmith's chests. **ArmorySwaps** turns swapping off.
 
-**The Blacksmith's pickup chest.** Gear for a villager (a tool or piece of armor they asked for, made for them or
-taken from the chests) goes into the pickup chest of the Blacksmith building, marked with that villager's name, and they walk over and collect
+**Requests are collected, not delivered.** Workers only put what they make into chests. A villager who asked for
+something (a tool or armor, a meal or a food for a quick slot, a mead) walks to a chest that has one, the
+Blacksmith's, Tavern's or Brewery's chests first, and takes it. The Blacksmith makes gear asked for only when no chest
+has one.
+
+**The Blacksmith's pickup chest.** Gear the blacksmith makes for a villager (a tool or piece of armor they asked for)
+goes into the pickup chest of the Blacksmith building, marked with that villager's name, and they walk over and collect
 it. Hover over the chest to see what's waiting and for whom; nobody else takes it. The pickup chest is the chest nearest
 the sign unless you choose one: on the Settlement panel's **Buildings** tab, press **Choose** on the Blacksmith's card,
 then **E** on a chest in the building (**Nearest** goes back). When the pickup chest is full, the gear waits in the
@@ -369,9 +374,10 @@ Wages are off by default. With `DailyWage` set, workers are paid from the settle
 strike when they're owed too long.
 
 **Newcomers.** A settlement with a free bed in a House, at least 30 food in its chests and villagers who are 70% happy
-or more on average draws strangers. Each day everything is right there's an even chance one walks in from the edge
-and moves in, free. They're yours (or whoever owns most of the settlement's villagers) and take the job the
-settlement has fewest of. At most one a day, and none once it has 12 villagers. Stand in a settlement and type
+or more on average draws strangers. Each day everything is right there's an even chance one walks in and waits by the
+settlement stone, asking to join. You're told when one arrives. Hover over them: **E** lets them stay, free, and
+**Shift+E** sends them away. With no answer in two days they move on. Once in, they're yours (or whoever owns most of
+the settlement's villagers; anyone the ward lets in can answer) and take the job the settlement has fewest of. At most one a day, and none once it has 12 villagers. Stand in a settlement and type
 `villager_debug` to see what it's still missing. The numbers are in the `30 - Newcomers` settings.
 
 **Saga and bynames.** Each settlement keeps a **saga**, on the Saga tab of its panel: raids it held off, villagers
@@ -389,7 +395,7 @@ so on. The numbers are in the `31 - Saga` settings.
 | **Villagers** | Every resident with their jobs, health, food and status, and buttons to change them. **Open** shows their villager panel |
 | **Stock** | Stock targets against what the chests hold |
 | **Buildings** | Every sign, its residents, beds and contents. **Small**, **Medium** and **Large** set how far the building may spread from its sign; **Trace again** and **Draw** set its area |
-| **Requests** | What workers have asked the Blacksmith, Cook and Brewer for, in the order they'll be served. For a tool or armor, **Make:** picks the version the Blacksmith makes (best in stock by default) |
+| **Requests** | What workers want from the Blacksmith, Cook and Brewer. They fetch it from the chests themselves once one is there. For a tool or armor, **Make:** picks the version the Blacksmith makes (best in stock by default) |
 | **Zones** | A map of the settlement's markers and buildings' areas; where you draw a building's area |
 | **Saga** | What has happened there, newest first, and the bynames its villagers have earned |
 

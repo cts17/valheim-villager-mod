@@ -405,6 +405,8 @@ namespace Villagers
         private Container m_chest;
         private float m_retry;
         private float m_since;
+        private Vector3? m_spot;
+        private bool m_looked;
 
         public FoodErrand(Villager v) { m_v = v; }
 
@@ -439,6 +441,8 @@ namespace Villagers
                 m_chest = PickChest();
                 m_since = Time.time;
                 if (m_chest == null) { m_retry = Time.time + 20f; return false; }
+                m_spot = null;
+                m_looked = false;
             }
             if (!ChestUtil.IsUsableChest(m_chest) || Time.time - m_since > 30f)
             {
@@ -448,11 +452,7 @@ namespace Villagers
             }
 
             m_v.SetStatus("fetching food");
-            if (Vector3.Distance(m_v.transform.position, m_chest.transform.position) > 2.2f)
-            {
-                m_v.MoveTo(m_chest.transform.position, 1.8f, dt);
-                return true;
-            }
+            if (!ChestWalk.Reach(m_v, m_chest, ref m_spot, ref m_looked, dt)) return true; // 0.100.3
 
             m_v.StopMoving();
             // Up to three kinds of food, a few of each.

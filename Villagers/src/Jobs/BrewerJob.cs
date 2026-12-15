@@ -31,7 +31,7 @@ namespace Villagers
 
         private bool IsMead(ItemDrop.ItemData it) => m_outputs.Contains(ItemUtil.PrefabName(it));
         protected override RoleSign.Role[] StoreIn => new[] { RoleSign.Role.Brewery, RoleSign.Role.Storehouse };
-        protected override bool Busy => m_station != null || Crafting || OnRequest;
+        protected override bool Busy => m_station != null || Crafting;
         protected override string BusyWith => m_station ? m_station.m_name : "a fermenter";
 
         protected override void Abandon()
@@ -56,7 +56,6 @@ namespace Villagers
         {
             if (HandleStore(dt, IsMead, false)) return;
             if (HandlePickup(dt, n => m_outputs.Contains(n))) return;
-            if (m_station == null && !Crafting && HandleRequests(dt, RequestKind.Mead, 2)) return; // 0.29.0: meads people asked for
 
             if (m_station == null && !Crafting && Time.time >= m_planAt)
             {

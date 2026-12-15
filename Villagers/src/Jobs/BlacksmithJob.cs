@@ -71,7 +71,6 @@ namespace Villagers
             if (m_fitTo != null) { Fit(dt); return; }
             if (m_pickupChest != null) { ToPickup(dt); return; }
             if (m_deliverTo != null) { Deliver(dt); return; }
-            if (OnRequest) { HandleRequests(dt, RequestKind.Gear, 1); return; } // 0.29.0
             if (Crafting) { CraftTick(dt, PlanSmith); return; }
             base.Tick(dt);
         }
@@ -79,7 +78,7 @@ namespace Villagers
         protected override void NothingToStoke(float dt)
         {
             if (Repairs(dt)) return;
-            if (HandleRequests(dt, RequestKind.Gear, 1)) return; // 0.29.0: a tool or armor that's already in a chest
+            // 0.100.3: gear already in a chest is collected by whoever asked for it (RequestErrand).
             if (Recycle(dt)) return; // 0.100.0: old pieces handed back
             if (CraftTick(dt, PlanSmith)) return;
             Idle((Settlement.For(V.Center, V.Radius).PiecesWith<CraftingStation>().Count == 0
@@ -412,6 +411,8 @@ namespace Villagers
                     continue;
                 }
                 if (q.What.StartsWith(Armory.BetterPrefix)) continue; // 0.100.0: served from the armory's stock, never made
+                // 0.100.3: one is in a chest already: they come and take it themselves.
+                if (ChestUtil.FindChestWith(V.Center, V.Radius, q.Matches, V.transform.position) != null) continue;
                 if (!VillagerConfig.BlacksmithMakesGear.Value) continue;
                 if (recipes == null)
                     recipes = CraftUtil.Makeable.Where(r => CraftUtil.Affordable(r, have)).ToList();

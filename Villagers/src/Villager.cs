@@ -54,6 +54,7 @@ namespace Villagers
         private VillagerJob m_job;
         internal FoodErrand m_foodErrand;
         internal PickupErrand m_pickupErrand; // 0.96.0
+        internal RequestErrand m_requestErrand; // 0.100.3
         internal Mover m_mover;
         internal Brain m_brain;
         internal JobScheduler m_scheduler;
@@ -194,6 +195,7 @@ namespace Villagers
             m_patrol = new PatrolWalker(this);
             m_foodErrand = new FoodErrand(this);
             m_pickupErrand = new PickupErrand(this);
+            m_requestErrand = new RequestErrand(this); // 0.100.3
             m_mover = new Mover(this, m_ai, m_humanoid);
             m_brain = new Brain(this);
             m_scheduler = new JobScheduler(this);
@@ -225,6 +227,7 @@ namespace Villagers
             m_nview.Register<string>("VLG_Revive", RPC_Revive);
             m_nview.Register<int, long, long, Vector3>("VLG_Command", RPC_Command);
             m_nview.Register<string, int>("VLG_SetOrder", RPC_SetOrder);
+            m_nview.Register<int>(Petition.Rpc, (s, yes) => Petition.RPC_Answer(this, yes)); // 0.100.3
             m_nview.Register<ZPackage>("VLG_Give", RPC_Give); // 0.29.0: an item brought by a worker another game runs
             m_nview.Register<int, string>(QuickSlots.Rpc, (sender, slot, prefab) => QuickSlots.RPC_Set(this, sender, slot, prefab)); // 0.31.0
             // 0.33.0: the villager panel's work log, gear choices and hire price
@@ -440,7 +443,6 @@ namespace Villagers
                     m_gearSig = sig;
                     ValidateEquipment();
                     EquipBest();
-                    Armory.ReturnSpare(this); // 0.100.0: a piece swapped out goes back to the smith
                 }
             }
 
@@ -752,6 +754,11 @@ namespace Villagers
                 return true;
             }
 
+            if (CurrentMode == Mode.Wild && Petition.Asking(this)) // 0.100.3: asking to join
+            {
+                Petition.Answer(this, p, !alt);
+                return true;
+            }
             if (CurrentMode == Mode.Wild)
             {
                 if (!alt) TryHireWithCoins(p);
@@ -789,6 +796,7 @@ namespace Villagers
         {
             Player p = user as Player;
             if (p == null || item == null || !IsValid) return false;
+            if (CurrentMode == Mode.Wild && Petition.Asking(this)) return false; // 0.100.3
             if (CurrentMode == Mode.Wild && Errands.TryGive(this, p, item)) return true; // 0.24.0: their errand
             if (CurrentMode == Mode.Wild && ItemUtil.IsFood(item))
             {
@@ -1083,7 +1091,8 @@ namespace Villagers
             {
                 case Mode.Wild:
                     m_ai.SetFollowTarget(null);
-                    m_ai.m_randomMoveRange = 20f;
+                    if (Petition.Asking(this)) { m_ai.SetPatrolPoint(Petition.WaitSpot(this)); m_ai.m_randomMoveRange = 3f; } // 0.100.3
+                    else { m_ai.ResetPatrolPoint(); m_ai.m_randomMoveRange = 20f; }
                     break;
                 case Mode.Follow:
                     Player owner = FindOwnerPlayer();
@@ -1236,6 +1245,7 @@ namespace Villagers
             {
                 sb.Append($"\n<color=#bbbbbb>Wandering villager from the {HiringConfig.Names[BiomeTier]}, {Leveling.Label(this, false)}</color>"); // 0.23.0
                 if (Traits.Of(this).Length > 0) sb.Append($"\n<color=#bbbbbb>{Traits.Names(this)}</color>"); // 0.59.0
+                if (Petition.Asking(this)) return Localization.instance.Localize(sb.Append(Petition.Hover(this)).ToString()); // 0.100.3
                 Player me = Player.m_localPlayer;
                 int cost = me != null ? Errands.Cost(this, me) : HiringConfig.Current.Tier(BiomeTier).Cost; // 0.24.0
                 sb.Append($"\n[<color=yellow><b>$KEY_Use</b></color>] Hire for {cost} coins");
@@ -1793,6 +1803,7 @@ namespace Villagers
 
             // 0.96.0: gear the Blacksmith left for them in the pickup chest.
             if (m_pickupErrand != null && m_pickupErrand.Tick(dt)) return;
+            if (m_requestErrand != null && m_requestErrand.Tick(dt)) return; // 0.100.3: what they asked for, from the chests
 
             JobType now = m_scheduler.Choose();
             if (m_job == null || m_job.Type != now)

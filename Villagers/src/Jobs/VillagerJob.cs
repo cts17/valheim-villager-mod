@@ -176,7 +176,10 @@ namespace Villagers
             }
             // 0.42.0: no closer for a while: stand somewhere else around it (once per trip).
             if (flat < m_goBest - 0.5f) { m_goBest = flat; m_goBestAt = Time.time; }
-            if (spots && !m_goSpot.HasValue && VillagerConfig.StandSpotTries.Value > 0 && Time.time - m_goBestAt > VillagerConfig.StandSpotAfter.Value && flat < 6f)
+            // 0.100.3: a chest gets its spot at once (they're mostly against walls or among other pieces).
+            bool chest = key is Container && flat < 12f;
+            if (spots && !m_goSpot.HasValue && VillagerConfig.StandSpotTries.Value > 0
+                && (chest || (Time.time - m_goBestAt > VillagerConfig.StandSpotAfter.Value && flat < 6f)))
             {
                 m_goBestAt = Time.time;
                 m_goSpot = FindStandSpot(key as Component, pos, Mathf.Max(reach, 1.2f));

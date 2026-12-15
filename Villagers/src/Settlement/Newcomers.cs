@@ -40,18 +40,18 @@ namespace Villagers
                 if (p.V == null || Time.time > p.Until) { s_pending.RemoveAt(i); continue; }
                 if (!p.V.SetUp) continue;
                 s_pending.RemoveAt(i);
-                p.V.JoinAsNewcomer(p.Owner, p.OwnerName, p.Home, p.Job);
-                Arrived++;
+                // 0.100.3: they ask to join and wait by the stone for an answer.
+                Petition.Start(p.V, p.Owner, p.OwnerName, p.Home, p.Job);
                 Speech.Say(p.V, "I heard there was a bed going here. Mind if I stay?");
-                Plugin.Log.LogInfo($"Villagers: {p.V.VName} moved into the settlement at {p.Home:F0} as a {Villager.JobName(p.Job)}");
+                Plugin.Log.LogInfo($"Villagers: {p.V.VName} asks to join the settlement at {p.Home:F0} as a {Villager.JobName(p.Job)}");
                 Player local = Player.m_localPlayer;
                 if (local != null && local.GetPlayerID() == p.Owner)
-                    local.Message(MessageHud.MessageType.TopLeft, $"A stranger, {p.V.VName}, has moved into your settlement");
-                Saga.Note(p.Home, $"{p.V.VName} moved in, a stranger looking for a home"); // 0.70.0
+                    local.Message(MessageHud.MessageType.TopLeft, $"A stranger, {p.V.VName}, is at your settlement stone asking to join");
             }
 
             if (Time.time < s_checkAt) return;
             s_checkAt = Time.time + 60f;
+            Petition.Expire(); // 0.100.3
             if (!VillagerConfig.Newcomers.Value || EnvMan.instance == null || ZNetScene.instance == null) return;
             foreach (SettlementBanner b in SettlementBanner.All)
             {
@@ -83,6 +83,7 @@ namespace Villagers
                 && Vector3.Distance(v.HomePos, home) < 1f).ToList();
             if (people.Count == 0) { why = "nobody lives here yet"; return false; }
             if (people.Count >= VillagerConfig.NewcomerMax.Value) { why = $"full ({people.Count} villagers)"; return false; }
+            if (Petition.Pending(home)) { why = "a stranger is already asking to join"; return false; }
 
             Settlement s = Settlement.For(home, r);
             bool bed = s.PiecesWith<Bed>().Any(x => x != null && Houses.IsVillagerBed(x) && Houses.OwnerOfBed(Houses.IdOf(x)) == null);
