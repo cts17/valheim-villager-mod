@@ -86,7 +86,7 @@ namespace Villagers
             }
 
             m_saveTimer += dt;
-            if (changed || m_saveTimer >= 10f)
+            if (changed || m_saveTimer >= 30f) // 0.98.3: was 10 s; each save goes out to every player (eating still saves at once)
             {
                 m_saveTimer = 0f;
                 Save(slots);

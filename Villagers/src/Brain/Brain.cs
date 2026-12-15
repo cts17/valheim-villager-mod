@@ -18,6 +18,7 @@ namespace Villagers
         private readonly List<BrainLayer> m_layers;
         private BrainLayer m_active;
         private float m_nextThink;
+        private int m_idleStreak; // 0.98.3: empty looks in a row
         private float m_layerDue, m_layerDt; // 0.90.0: the everyday layers' timer and the time gathered for their next run
         private bool m_lastVanilla;
         private bool m_sleeping;   // 0.91.0: an idle worker waiting for new work
@@ -75,7 +76,7 @@ namespace Villagers
 
             // 0.90.0: the everyday layers run on a timer; in between, the villager walks on to the last goal they were given.
             m_layerDt += dt;
-            if (m_sleeping && Scan.BoardsGrew != m_idleBoards) { m_layerDue = 0f; m_sleeping = false; } // new work turned up
+            if (m_sleeping && Scan.BoardsGrew != m_idleBoards) { m_layerDue = 0f; m_sleeping = false; m_idleStreak = 0; } // new work turned up
             if (Time.time < m_layerDue)
             {
                 long ts = PerfMeter.Begin();
@@ -95,8 +96,17 @@ namespace Villagers
             // seconds (0.91.0), or less once there's new work on a board; otherwise near or far.
             float every;
             if (Time.time < V.HurryUntil) every = Perf.WorkHurry;
-            else if (V.IdleRun && !V.m_mover.Walking) { every = Perf.IdleRetry; m_idleBoards = Scan.BoardsGrew; IdleSleeps++; }
+            else if (V.IdleRun && !V.m_mover.Walking)
+            {
+                // 0.98.3: each empty look in a row waits a little longer, up to three times as long; new work on a board
+                // (above) or any work done starts it over.
+                every = Perf.IdleRetry * Mathf.Min(1f + 0.5f * m_idleStreak, 3f);
+                if (m_idleStreak < 4) m_idleStreak++;
+                m_idleBoards = Scan.BoardsGrew;
+                IdleSleeps++;
+            }
             else every = (Far ? Perf.WorkFar : Perf.WorkNear) * Random.Range(0.9f, 1.1f);
+            if (!V.IdleRun) m_idleStreak = 0;
             m_layerDue = Time.time + every;
             m_sleeping = V.IdleRun && every >= 2.5f;
             return m_lastVanilla;
@@ -114,6 +124,7 @@ namespace Villagers
             {
                 if (m_active != null) m_active.Leave();
                 m_layerDue = 0f; // a new layer runs at once
+                m_idleStreak = 0;
                 m_sleeping = false;
                 m_layerDt = 0f;
                 if (VLog.On) VLog.Job(V, "brain", $"{(m_active != null ? m_active.Name : "nothing")} -> {(chosen != null ? chosen.Name : "nothing")}");
