@@ -1,3 +1,5 @@
+using System.Linq;
+using BepInEx.Configuration;
 using HarmonyLib;
 using UnityEngine;
 
@@ -17,7 +19,7 @@ namespace Villagers
         [HarmonyPrefix]
         private static bool Prefix()
         {
-            if (Menu.IsVisible() || !ZInput.GetKeyDown(KeyCode.Escape)) return true;
+            if (Menu.IsVisible() || !Pressed()) return true;
             if (s_frame == Time.frameCount) return false; // already handled this press
             if (global::Console.IsVisible() || TextInput.IsVisible() || (Chat.instance != null && Chat.instance.HasFocus())) return true;
             bool any = CloseAll();
@@ -27,11 +29,20 @@ namespace Villagers
             return false;
         }
 
+        /// <summary>0.118.0: the close key (CloseWindowsKey, Esc by default).</summary>
+        private static bool Pressed()
+        {
+            KeyboardShortcut k = VillagerConfig.CloseWindowsKey.Value;
+            if (k.MainKey == KeyCode.None) return false;
+            if (k.MainKey == KeyCode.Escape && !k.Modifiers.Any()) return ZInput.GetKeyDown(KeyCode.Escape);
+            return k.IsDown();
+        }
+
         /// <summary>Closes every Villagers window that's open. True when one was.</summary>
         internal static bool CloseAll()
         {
             bool any = SettlementPanel.IsOpen || VillagerPanel.IsOpen || TradeWindow.IsOpen || QuestWindow.IsOpen || RosterWindow.IsOpen
-                       || BuildingWindow.IsOpen || KeepListWindow.IsOpen || CompanionWheel.IsOpen;
+                       || BuildingWindow.IsOpen || KeepListWindow.IsOpen || CompanionWheel.IsOpen || CommandsWindow.IsOpen;
             if (!any) return false;
             SettlementPanel.Close();
             VillagerPanel.Close();
@@ -41,6 +52,7 @@ namespace Villagers
             BuildingWindow.Close();
             KeepListWindow.Close();
             CompanionWheel.Close();
+            CommandsWindow.Close(); // 0.118.0
             return true;
         }
     }

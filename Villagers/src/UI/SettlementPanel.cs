@@ -209,6 +209,9 @@ namespace Villagers
             m_subtitle = UiKit.Label(t, "", Pad, 58f, 700f, 24f, UiKit.SizeSmall);
             m_subtitle.color = UiKit.Dim;
             UiKit.Btn(t, "Close", W - Pad - 120f, 24f, 120f, 40f, Close);
+            // 0.118.0: the console commands as buttons, for those who'd rather not type them.
+            UiKit.IconBtn(t, "Hammer|Wishbone", "Tools", W - Pad - 120f - 52f, 26f, 44f, 36f, () => { Close(); CommandsWindow.Toggle(); },
+                "Console commands as buttons: villager_perf, villager_debug, villager_panels_reset and the rest");
             for (int i = 0; i < Tabs.Length; i++)
             {
                 int tab = i;

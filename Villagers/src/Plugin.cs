@@ -13,6 +13,16 @@ namespace Villagers
     [NetworkCompatibility(CompatibilityLevel.EveryoneMustHaveMod, VersionStrictness.Minor)]
     public class Plugin : BaseUnityPlugin
     {
+        /// <summary>0.118.0: our console commands by name, so the commands window can run them as buttons.</summary>
+        internal static readonly System.Collections.Generic.Dictionary<string, Jotunn.Entities.ConsoleCommand> Commands =
+            new System.Collections.Generic.Dictionary<string, Jotunn.Entities.ConsoleCommand>();
+
+        private static void AddCommand(Jotunn.Entities.ConsoleCommand c)
+        {
+            Commands[c.Name] = c;
+            CommandManager.Instance.AddConsoleCommand(c);
+        }
+
         public const string PluginGUID = "villagers.valheim";
         public const string PluginName = "Villagers";
         public const string PluginVersion = "0.118.0";
@@ -29,18 +39,18 @@ namespace Villagers
             ConfigTidy.Run(Config);      // drop settings this version no longer has
 
             PrefabManager.OnVanillaPrefabsAvailable += OnVanillaPrefabsAvailable;
-            CommandManager.Instance.AddConsoleCommand(new SpawnVillagerCommand());
-            CommandManager.Instance.AddConsoleCommand(new ResetPanelsCommand()); // 0.117.0
-            CommandManager.Instance.AddConsoleCommand(new ListVillagersCommand());
-            CommandManager.Instance.AddConsoleCommand(new DebugVillagersCommand());
-            CommandManager.Instance.AddConsoleCommand(new PerfCommand()); // 0.63.0
-            CommandManager.Instance.AddConsoleCommand(new RoutesCommand());   // phase 10
-            CommandManager.Instance.AddConsoleCommand(new KeepLoadedCommand()); // 0.74.0
-            CommandManager.Instance.AddConsoleCommand(new LevelVillagerCommand()); // 0.20.0
-            CommandManager.Instance.AddConsoleCommand(new JobsCommand());          // 0.41.0
-            CommandManager.Instance.AddConsoleCommand(new GotoCommand());          // 0.49.0
-            CommandManager.Instance.AddConsoleCommand(new PathCommand());          // 0.49.0
-            CommandManager.Instance.AddConsoleCommand(new MapCommand());           // 0.49.0
+            AddCommand(new SpawnVillagerCommand());
+            AddCommand(new ResetPanelsCommand()); // 0.117.0
+            AddCommand(new ListVillagersCommand());
+            AddCommand(new DebugVillagersCommand());
+            AddCommand(new PerfCommand()); // 0.63.0
+            AddCommand(new RoutesCommand());   // phase 10
+            AddCommand(new KeepLoadedCommand()); // 0.74.0
+            AddCommand(new LevelVillagerCommand()); // 0.20.0
+            AddCommand(new JobsCommand());          // 0.41.0
+            AddCommand(new GotoCommand());          // 0.49.0
+            AddCommand(new PathCommand());          // 0.49.0
+            AddCommand(new MapCommand());           // 0.49.0
 
             _harmony = new Harmony(PluginGUID);
             _harmony.PatchAll(typeof(Plugin).Assembly);
@@ -176,6 +186,9 @@ namespace Villagers
             // 0.117.0: Esc is now handled before the game's menu sees it (EscCloses).
             if (VillagerConfig.RecallKey.Value.IsDown())
                 Villager.RecallAll(p);
+            // 0.118.0: the console commands as buttons (no key unless you set one).
+            if (!ChatOrConsole() && !Menu.IsVisible() && VillagerConfig.ConsolePanelKey.Value.MainKey != KeyCode.None
+                && VillagerConfig.ConsolePanelKey.Value.IsDown()) CommandsWindow.Toggle();
         }
 
         private static bool ChatOrConsole()

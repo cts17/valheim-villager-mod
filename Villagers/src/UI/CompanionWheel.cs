@@ -10,7 +10,7 @@ using UnityEngine.UI;
 namespace Villagers
 {
     /// <summary>
-    /// Phase 9: the companion wheel. Hold the wheel key (Shift+T), point at a slice and let go. A slice ending in ">"
+    /// Phase 9: the companion wheel. Hold the wheel key (Y; CompanionMenuKey), point at a slice and let go. A slice ending in ">"
     /// opens a page of more slices, which stays open until you click one.
     /// "With you" means your followers, plus your villagers waiting within WheelReach (40 m). Workers aren't on it:
     /// the settlement panel is for them.
@@ -151,7 +151,7 @@ namespace Villagers
                     return;
                 }
             }
-            if (input.GetKeyDown(KeyCode.Backspace)) GoBack();
+            if (VillagerConfig.WheelBackKey.Value.MainKey != KeyCode.None && VillagerConfig.WheelBackKey.Value.IsDown()) GoBack(); // 0.118.0: was Backspace only
         }
 
         private static void Open(Player p)

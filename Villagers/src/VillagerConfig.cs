@@ -332,6 +332,23 @@ namespace Villagers
         public static ConfigEntry<float> IdleSpeechSeconds;
         public static ConfigEntry<float> IdleSpeechRange;
         public static ConfigEntry<KeyboardShortcut> RecallKey;
+        public static ConfigEntry<KeyboardShortcut> WheelBackKey, CloseWindowsKey, ConsolePanelKey; // 0.118.0
+
+        /// <summary>0.118.0: a setting moved to another section keeps the value set under the old one.</summary>
+        private static void Carry<T>(ConfigFile cfg, string oldSection, ConfigEntry<T> moved)
+        {
+            try
+            {
+                System.Reflection.PropertyInfo prop = HarmonyLib.AccessTools.Property(typeof(ConfigFile), "OrphanedEntries");
+                if (!(prop?.GetValue(cfg, null) is Dictionary<ConfigDefinition, string> orphans)) return;
+                var old = new ConfigDefinition(oldSection, moved.Definition.Key);
+                if (!orphans.TryGetValue(old, out string text)) return;
+                moved.SetSerializedValue(text);
+                orphans.Remove(old);
+                Plugin.Log.LogInfo($"Config: {moved.Definition.Key} moved to [{moved.Definition.Section}], keeping {text}");
+            }
+            catch (System.Exception e) { Plugin.Log.LogWarning($"Config: couldn't carry {moved.Definition.Key} over: {e.Message}"); }
+        }
 
         public static void Bind(ConfigFile cfg)
         {
@@ -724,7 +741,8 @@ namespace Villagers
             ZoneMapShaded = cfg.Bind(c22, "ZoneMapShaded", true,
                 "0.60.7: the settlement panel's Zones map is drawn like the big map (hills and forests). Off: plain biome colours, if the shaded one looks wrong.");
             RosterSeconds = cfg.Bind(c22, "RosterSeconds", 10f, "How often your game asks the server for your villager list while pins are on or the list is open.");
-            RosterKey = cfg.Bind(c22, "RosterKey", new KeyboardShortcut(KeyCode.O, KeyCode.LeftShift), "Opens or closes the list of every villager you've hired.");
+            RosterKey = cfg.Bind("5 - Keys", "RosterKey", new KeyboardShortcut(KeyCode.O, KeyCode.LeftShift), "Opens or closes the list of every villager you've hired."); // 0.118.0: was under 22
+            Carry(cfg, c22, RosterKey); // keeps a key you set there
             const string c23 = "23 - Herder"; // 0.62.0: was "23 - Animal keeper" (ConfigTidy moves the settings)
             KeeperFoodFetch = Admin(cfg, c23, "KeeperFoodFetch", 10,
                 "How many of an animal's food a herder takes from the chests at a time. They put one down for each hungry animal of that kind nearby.");
@@ -852,7 +870,8 @@ namespace Villagers
             PointGiveUpSeconds = Admin(cfg, c17, "PointGiveUpSeconds", 60f, "0.52.0: a villager who hasn't reached the spot, seat or chest you pointed at by then gives up and waits where they are.");
             PointKey = cfg.Bind("5 - Keys", "PointKey", new KeyboardShortcut(KeyCode.V, KeyCode.LeftShift),
                 "0.52.0: look at a creature, seat, chest or spot and press this to send the villagers with you there. Look at one of your villagers first to pick just them.");
-            WheelKey = cfg.Bind("5 - Keys", "WheelKey", new KeyboardShortcut(KeyCode.T, KeyCode.LeftShift),
+            // 0.118.0: Y (was Shift+T in WheelKey, which ConfigTidy now removes).
+            WheelKey = cfg.Bind("5 - Keys", "CompanionMenuKey", new KeyboardShortcut(KeyCode.Y),
                 "Hold for the companion wheel, point at a slice and let go; or tap it and click. 1 to 8 pick a slice, right-click or Backspace goes back. A slice with > opens more. Look at a villager first, then click the middle for their own slices.");
             PanelKey = cfg.Bind("5 - Keys", "PanelKey", new KeyboardShortcut(KeyCode.Y, KeyCode.LeftShift), "Opens or closes the panel of the settlement you're standing in.");
             GuardFuelTopUp = Admin(cfg, c14, "GuardFuelTopUp", true, "Guards top up a light on their route when it is below 30% fuel.");
@@ -979,6 +998,14 @@ namespace Villagers
 
             VillagerPanel = cfg.Bind("27 - Villager panel", "VillagerPanel", true, "0.114.0: the big villager panel (the More button beside a villager's pack).");
             RecallKey = cfg.Bind("5 - Keys", "RecallKey", new KeyboardShortcut(KeyCode.G, KeyCode.LeftShift), "Calls your following villagers to you.");
+            // 0.118.0: the rest of our keys, so every one can be set here. E and Shift+E on a villager, sign or board are the
+            // game's own Use key (and Shift), set in the game's controls.
+            WheelBackKey = cfg.Bind("5 - Keys", "CompanionMenuBackKey", new KeyboardShortcut(KeyCode.Backspace),
+                "Goes back a page in the companion wheel (right-click does too).");
+            CloseWindowsKey = cfg.Bind("5 - Keys", "CloseWindowsKey", new KeyboardShortcut(KeyCode.Escape),
+                "Closes every Villagers window that's open, and stops setting a patrol route. With Esc, the game's menu doesn't open on the same press.");
+            ConsolePanelKey = cfg.Bind("5 - Keys", "ConsoleCommandsKey", new KeyboardShortcut(KeyCode.None),
+                "Opens or closes the console commands window (also the tools button on the settlement panel). None: no key.");
 
 
             SettingChanged();

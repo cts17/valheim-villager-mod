@@ -54,7 +54,7 @@ don't clash with other mods, and can be changed in the config under `[5 - Keys]`
 | **Shift+E** | your villager | Join your party (they follow you), or leave it (they work if they stand in a settlement's area, else wait) |
 | **E** | a trader (yours too) / someone else's steward | Their shop (yours has **Their panel** in it) / have your gear repaired |
 | **Shift+G** | anywhere | Call your followers to you, and out of a fight |
-| **Shift+T** (hold, or tap and click) | anywhere | **Companion wheel**: orders for everyone with you |
+| **Y** (hold, or tap and click) | anywhere | **Companion wheel**: orders for everyone with you |
 | **Shift+V** | look at something | **Point order** (see [Pointing](#pointing-shiftv)) |
 | **Shift+Y** | in a settlement | **Settlement panel** (or **E** on the settlement stone) |
 | **Shift+O** | anywhere | List of all your villagers, wherever they are (**Open** shows the panel of one near you) |
@@ -192,7 +192,7 @@ by working out the arrow's drop and where a moving target will be when it lands.
 **Their pack window** can be dragged by its background like the other panels, and it stays where you put it. Chests
 you open keep the game's own place.
 
-### The companion wheel (Shift+T)
+### The companion wheel (Y)
 
 Hold it, point at a slice and let go, or tap it and click. Each slice shows a picture from the game; the name of the
 slice you point at shows in the middle, and what it does on a strip under the wheel. Every slice has a fixed place, so
@@ -593,6 +593,11 @@ Settings players often look for:
 | `PerformanceMode` | Balanced | How much of your PC's time villagers use: Low, Balanced or High |
 | `SimpleLooksBeyond` | 50 | Villagers further than this (m) from you are drawn more simply. 0 turns it off |
 
+**Keys.** Every Villagers key is under `5 - Keys` in the config: `CompanionMenuKey` (Y), `CompanionMenuBackKey`
+(Backspace), `PanelKey` (Shift+Y), `PointKey` (Shift+V), `RecallKey` (Shift+G), `RosterKey` (Shift+O),
+`CloseWindowsKey` (Esc) and `ConsoleCommandsKey` (none). **E** and **Shift+E** are the game's own Use key, set in the
+game's controls.
+
 **PerformanceMode** is set on each PC. **Balanced** suits most PCs. **High** makes followers react faster, lets
 villagers far from you fight with their full combat, and has workers waste less time between tasks. **Low** does about
 half as much as Balanced, for weak PCs and busy servers. To see what villagers cost your PC, type `villager_perf` in
@@ -602,7 +607,8 @@ the console (F5): it measures for 30 seconds and writes a table to the log.
 
 ## Console commands
 
-Open the console with F5.
+Open the console with F5, or use the small tools button at the top of the settlement panel: it opens a window with a
+button for each command below and shows what it printed (`ConsoleCommandsKey` opens it too, once you set a key).
 
 | Command | What it does |
 |---|---|
