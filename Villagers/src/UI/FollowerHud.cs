@@ -110,12 +110,12 @@ namespace Villagers
             c.Name = UiKit.Label(t, "", x, 3f, w, 20f, UiKit.SizeSmall);
             c.Name.color = UiKit.Beige;
             c.Name.horizontalOverflow = HorizontalWrapMode.Overflow;
-            c.Line = UiKit.Label(t, "", x, 21f, w, 18f, UiKit.SizeSmall - 3);
+            c.Line = UiKit.Label(t, "", x, 21f, w, 18f, UiKit.SizeSmall - 2);   // 0.107.1: 13, was 12
             c.Line.color = UiKit.Dim;
             c.Line.horizontalOverflow = HorizontalWrapMode.Overflow;
 
             c.Health = new UiKit.Bar(t, x, 41f, w, 11f, UiKit.HealthColor(1f));
-            c.HealthText = UiKit.Label(c.Health.Root.transform, "", 0f, -3f, w - 4f, 16f, UiKit.SizeSmall - 5, TextAnchor.MiddleRight);
+            c.HealthText = UiKit.Label(c.Health.Root.transform, "", 0f, -3f, w - 4f, 16f, UiKit.SizeSmall - 3, TextAnchor.MiddleRight);   // 0.107.1: 12, was 10
             c.Stamina = new UiKit.Bar(t, x, 55f, w, 6f, UiKit.StaminaColor);
             return c;
         }
@@ -127,7 +127,7 @@ namespace Villagers
             if (c.Icon.sprite != icon) { c.Icon.sprite = icon; c.Icon.gameObject.SetActive(icon != null); }
 
             int level = Leveling.Level(v);
-            string name = $"{v.FullName} <color={UiKit.HexDim}><size={UiKit.SizeSmall - 3}>lv {level}</size></color>";
+            string name = $"{v.FullName} <color={UiKit.HexDim}><size={UiKit.SizeSmall - 2}>lv {level}</size></color>";
             if (c.Name.text != name) c.Name.text = name;
 
             Stances.Stance stance = Stances.Active(v);

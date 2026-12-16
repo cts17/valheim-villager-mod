@@ -427,7 +427,7 @@ namespace Villagers
             var parts = new List<string>();
             if (AbandonCoins > 0) parts.Add($"{AbandonCoins} coins");
             if (AbandonMood > 0f && Needs.On) parts.Add("the workers lose some cheer");
-            return parts.Count > 0 ? "costs " + string.Join(", ", parts) : "free";
+            return parts.Count > 0 ? "costs " + string.Join(", ", parts) : "costs nothing";   // 0.107.1: was "free", which read "Abandoning a quest free"
         }
 
         /// <summary>Gives up a taken quest, for half the reward: half of QuestCoins from the player into a settlement chest,

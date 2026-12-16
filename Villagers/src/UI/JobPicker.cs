@@ -64,14 +64,11 @@ namespace Villagers
                 float x = pad + (i % cols) * (bw + gx);
                 float y = head + (i / cols) * (bh + gy);
                 string name = job < 0 ? "None" : Villager.JobName((Villager.JobType)job);
-                Button b = UiKit.Tab(box, "      " + name, x, y, bw, bh, () => PickJob(v, slot, job));
+                Button b = UiKit.Tab(box, name, x, y, bw, bh, () => PickJob(v, slot, job));
                 UiKit.SetTabSelected(b, job == current);
+                // 0.107.1: the icon through ButtonIcon, which moves the name over, instead of spaces in front of it.
                 Sprite icon = job < 0 ? null : VillagerIcons.For((int)Villager.Mode.Work, job, 0);
-                if (icon != null)
-                {
-                    Image im = UiKit.Icon(b.transform, icon, 8f, 6f, bh - 12f);
-                    im.raycastTarget = false;
-                }
+                if (icon != null) UiKit.ButtonIcon(b, icon, bh - 12f);
             }
             UiKit.Btn(box, "Cancel", boxW - pad - 140f, boxH - 52f, 140f, 40f, CloseJobPicker, UiKit.SizeSmall);
             if (slot != 1)

@@ -191,7 +191,7 @@ namespace Villagers
             Button hand = UiKit.Btn(r, n.Hunt ? "Hand in" : "Hand over", w - btnW - 10f, 8f, btnW, 34f, () => Act(m_board.HandIn, id), UiKit.SizeSmall);
             hand.interactable = n.Ready;
             bool confirming = m_confirmId == id && Time.time <= m_confirmUntil;
-            Button ab = UiKit.Btn(r, confirming ? "Sure?" : "Abandon", w - btnW - 10f, 46f, btnW, 30f, () => AskAbandon(id), UiKit.SizeSmall - 1);
+            Button ab = UiKit.Btn(r, confirming ? "Yes, abandon" : "Abandon", w - btnW - 10f, 46f, btnW, 30f, () => AskAbandon(id), UiKit.SizeSmall - 1);
             if (confirming) { Text bt = UiKit.ButtonText(ab); if (bt != null) bt.color = UiKit.Red; }
         }
 
@@ -225,7 +225,7 @@ namespace Villagers
             {
                 m_confirmId = id;
                 m_confirmUntil = Time.time + 5f;
-                Say($"Abandoning a quest {QuestBoard.AbandonCostText()}. Click again to abandon it.", false);
+                Say($"Abandoning a quest {QuestBoard.AbandonCostText()}. Press Yes, abandon within 5 s to go ahead.", false);
                 Rebuild();
                 return;
             }
