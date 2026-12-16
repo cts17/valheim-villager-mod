@@ -14,6 +14,10 @@ namespace Villagers
     /// - Every 4 s, ones within 64 m of a villager get a "this connects" link from the floor at one end to the floor at
     ///   the other, both ways, on the villager walking map only. A piece whose ends can't be found yet (the map there
     ///   isn't built yet) is tried again later, at most 5 times, and again after the next building change.
+    /// - 0.102.1: a pass looks at up to 30 pieces as before, but spread over frames within a time limit per frame
+    ///   (0.5 ms on Balanced), instead of all in one frame (that was the 7 ms "stairs and ladders" stutter). A piece that
+    ///   failed is tried again after a growing wait (8 s, 16 s, ... up to 2 minutes) and at once when something is built
+    ///   or taken down within 8 m of it, instead of every piece starting over whenever any piece anywhere loaded in.
     /// - A ladder on a path is climbed by the mover (the game's ladders only take you up; villagers use them both ways).
     /// - Building or taking down a piece also makes the walking map under it be built again at the next search, rather
     ///   than up to 5 s later (the game's own rule).
@@ -25,9 +29,16 @@ namespace Villagers
         private static readonly List<Piece> s_candidates = new List<Piece>();
         private static readonly HashSet<Piece> s_known = new HashSet<Piece>();
         private static readonly Dictionary<Piece, Link> s_links = new Dictionary<Piece, Link>();
-        private static readonly Dictionary<Piece, int> s_tries = new Dictionary<Piece, int>();
-        private static int s_agentId = int.MinValue, s_buildSeen = -1;
+        // 0.102.1: failed tries per piece and when it may be tried again
+        private class Tries { public int N; public float Next; }
+        private static readonly Dictionary<Piece, Tries> s_tries = new Dictionary<Piece, Tries>();
+        private static readonly List<Piece> s_gone = new List<Piece>();
+        private static int s_agentId = int.MinValue;
         private static float s_at;
+        private static int s_cursor, s_passLeft; // 0.102.1: where this pass is, and how many tries it has left
+        private const int TriesPerPass = 30;
+        private const float RetryNear = 8f;
+        private static readonly System.Diagnostics.Stopwatch s_watch = new System.Diagnostics.Stopwatch();
         private static int s_mask;
         public static int Stairs, Ladders, TilesRefreshed;
 
@@ -38,6 +49,7 @@ namespace Villagers
             s_known.Clear();
             s_tries.Clear();
             s_at = 0f;
+            s_cursor = s_passLeft = 0;
         }
 
         private static void RemoveAll()
@@ -73,7 +85,8 @@ namespace Villagers
                 if (pf == null) return;
                 RefreshTile(pf, pos, Pathfinding.AgentType.Humanoid);
                 if (VillagerNavMesh.Ready) RefreshTile(pf, pos, VillagerNavMesh.Agent);
-                PathBudget.ForgetAll();
+                PathBudget.ForgetNear(pos, RetryNear); // 0.102.1: only ways that pass near the change (was every way)
+                RetryAround(pos);                      // 0.102.1: stairs here that failed may link now
             }
             catch (Exception e) { VLog.Once("nav-refresh", "Couldn't refresh the walking map after building: " + e.Message); }
         }
@@ -85,46 +98,82 @@ namespace Villagers
 
         internal static void Tick()
         {
-            if (Time.time < s_at) return;
-            s_at = Time.time + 4f;
-            try { Scan(); }
-            catch (Exception e) { VLog.Once("nav-links", "Couldn't join stairs and ladders into the walking map: " + e.Message); }
+            try
+            {
+                if (Time.time >= s_at) { s_at = Time.time + 4f; StartPass(); }
+                if (s_passLeft > 0) ScanSome(BudgetMs);
+            }
+            catch (Exception e) { s_passLeft = 0; VLog.Once("nav-links", "Couldn't join stairs and ladders into the walking map: " + e.Message); }
         }
 
-        private static void Scan()
+        /// <summary>0.102.1: milliseconds of a frame the stair and ladder checks may take (at least one check runs).</summary>
+        private static double BudgetMs => Perf.High ? 1.0 : Perf.Low ? 0.25 : 0.5;
+
+        /// <summary>Every 4 s: drop links whose piece is gone, then start a pass over the candidates.</summary>
+        private static void StartPass()
         {
+            s_passLeft = 0;
             if (!VillagerNavMesh.Ready || !VillagerConfig.StairLinks.Value || !VillagerConfig.VillagerNavMesh.Value)
             {
                 if (s_links.Count > 0) RemoveAll();
                 return;
             }
             if (VillagerNavMesh.AgentId != s_agentId) { RemoveAll(); s_agentId = VillagerNavMesh.AgentId; s_tries.Clear(); }
-            if (BuildWatch.Version != s_buildSeen) { s_buildSeen = BuildWatch.Version; s_tries.Clear(); }
 
-            List<Piece> gone = null;
+            s_gone.Clear();
             foreach (var kv in s_links)
-                if (kv.Key == null) (gone ?? (gone = new List<Piece>())).Add(kv.Key);
-            if (gone != null)
-                foreach (Piece p in gone)
-                {
-                    Link l = s_links[p];
-                    NavMesh.RemoveLink(l.Inst);
-                    if (!ReferenceEquals(l.Ladder, null)) Ladders--; else Stairs--;
-                    s_links.Remove(p);
-                }
-            s_candidates.RemoveAll(p => p == null);
-            s_known.RemoveWhere(p => p == null);
-            if (Villager.Instances.Count == 0) return;
-
-            int tries = 0;
-            foreach (Piece p in s_candidates)
+                if (kv.Key == null) s_gone.Add(kv.Key);
+            foreach (Piece p in s_gone)
             {
-                if (tries >= 30) break;
-                if (s_links.ContainsKey(p) || (s_tries.TryGetValue(p, out int n) && n >= 5)) continue;
-                if (p.m_nview == null || !p.m_nview.IsValid() || !NearVillager(p.transform.position)) continue;
-                tries++;
-                if (!Make(p)) s_tries[p] = n + 1;
+                Link l = s_links[p];
+                NavMesh.RemoveLink(l.Inst);
+                if (!ReferenceEquals(l.Ladder, null)) Ladders--; else Stairs--;
+                s_links.Remove(p);
             }
+            s_gone.Clear();
+            foreach (var kv in s_tries)
+                if (kv.Key == null) s_gone.Add(kv.Key);
+            foreach (Piece p in s_gone) s_tries.Remove(p);
+            s_gone.Clear();
+            s_candidates.RemoveAll(IsGone);
+            s_known.RemoveWhere(IsGone);
+            if (Villager.Instances.Count == 0) return;
+            s_cursor = 0;
+            s_passLeft = TriesPerPass;
+        }
+
+        private static readonly Predicate<Piece> IsGone = p => p == null;
+
+        /// <summary>0.102.1: goes on with this pass until the frame's time is spent (one try at least).</summary>
+        private static void ScanSome(double budgetMs)
+        {
+            s_watch.Reset();
+            s_watch.Start();
+            float now = Time.time;
+            while (s_passLeft > 0 && s_cursor < s_candidates.Count)
+            {
+                if (s_watch.Elapsed.TotalMilliseconds >= budgetMs) return;
+                Piece p = s_candidates[s_cursor++];
+                if (p == null || s_links.ContainsKey(p)) continue;
+                s_tries.TryGetValue(p, out Tries t);
+                if (t != null && now < t.Next) continue;
+                if (p.m_nview == null || !p.m_nview.IsValid() || !NearVillager(p.transform.position)) continue;
+                s_passLeft--;
+                if (Make(p)) { s_tries.Remove(p); continue; }
+                if (t == null) s_tries[p] = t = new Tries();
+                t.N++;
+                t.Next = now + Mathf.Min(120f, 4f * (1 << Mathf.Min(t.N, 5))); // 8, 16, 32, 64, 120 s
+            }
+            s_passLeft = 0; // went through every candidate
+        }
+
+        /// <summary>0.102.1: something was built or taken down here: stairs and ladders near it that failed are tried again soon.</summary>
+        private static void RetryAround(Vector3 pos)
+        {
+            if (s_tries.Count == 0) return;
+            float r2 = RetryNear * RetryNear;
+            foreach (var kv in s_tries)
+                if (kv.Key != null && (kv.Key.transform.position - pos).sqrMagnitude < r2) kv.Value.Next = 0f;
         }
 
         private static bool NearVillager(Vector3 pos)

@@ -3,7 +3,7 @@
 Hire wandering Vikings, take them adventuring with you, or settle them down to chop, mine, farm, cook, smith and
 trade in a village of your own.
 
-Version **0.102.0**, a test build. It works in single player and multiplayer, but much of it hasn't been played much
+Version **0.102.1**, a test build. It works in single player and multiplayer, but much of it hasn't been played much
 yet, so expect rough edges and please report them (see [Reporting problems](#reporting-problems)).
 
 ---
@@ -527,7 +527,8 @@ are searched on a thread of their own, so they don't take from your frame rate e
 for the answer.
 
 Stairs and ladders near villagers are joined into that map (`StairLinks`), so paths go up and down them; villagers
-climb ladders both ways. When you build or take something down, the map there is redone at once. Villagers walk
+climb ladders both ways. Stairs are looked at a few at a time, within half a millisecond a frame, so a big staircase
+or a new base doesn't cause a stutter. When you build or take something down, the map there is redone at once. Villagers walk
 through tamed animals instead of pushing them about (`PassThroughTames`), through each other and through you, and you
 through them, so nobody gets shoved about in a doorway (`PassThroughPeople`), and their swings never dig or raise the
 ground (`NoDigging`). A villager who gets no closer to where they're going for 5 seconds (and reaches no corner of

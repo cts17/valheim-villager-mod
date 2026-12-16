@@ -103,12 +103,47 @@ namespace Villagers
             return Result.Found;
         }
 
+        private static readonly List<string> s_old = new List<string>(); // 0.102.1: reused
+
         /// <summary>0.67.0: something was built or taken down: found ways may run through it now. Failures stay (BuildWatch).</summary>
         public static void ForgetAll()
         {
-            var old = new List<string>();
-            foreach (var kv in s_cache) if (kv.Value.Ok) old.Add(kv.Key);
-            foreach (string k in old) s_cache.Remove(k);
+            s_old.Clear();
+            foreach (var kv in s_cache) if (kv.Value.Ok) s_old.Add(kv.Key);
+            foreach (string k in s_old) s_cache.Remove(k);
+            s_old.Clear();
+        }
+
+        /// <summary>
+        /// 0.102.1: something was built or taken down at pos: forget found ways that pass within r of it (on the ground
+        /// plan), not every way in the world. Failures stay (BuildWatch).
+        /// </summary>
+        public static void ForgetNear(Vector3 pos, float r)
+        {
+            s_old.Clear();
+            float r2 = r * r;
+            foreach (var kv in s_cache)
+            {
+                if (!kv.Value.Ok || kv.Value.Path == null) continue;
+                List<Vector3> path = kv.Value.Path;
+                for (int i = 0; i < path.Count; i++)
+                {
+                    Vector3 a = path[i], b = i + 1 < path.Count ? path[i + 1] : a;
+                    if (FlatSqrDistance(pos, a, b) < r2) { s_old.Add(kv.Key); break; }
+                }
+            }
+            foreach (string k in s_old) s_cache.Remove(k);
+            s_old.Clear();
+        }
+
+        /// <summary>Squared distance on the ground plan from p to the segment a-b.</summary>
+        private static float FlatSqrDistance(Vector3 p, Vector3 a, Vector3 b)
+        {
+            float abx = b.x - a.x, abz = b.z - a.z;
+            float len2 = abx * abx + abz * abz;
+            float t = len2 > 1e-4f ? Mathf.Clamp01(((p.x - a.x) * abx + (p.z - a.z) * abz) / len2) : 0f;
+            float dx = p.x - (a.x + abx * t), dz = p.z - (a.z + abz * t);
+            return dx * dx + dz * dz;
         }
 
         /// <summary>Forget answers near a spot, for example when a villager got stuck on a route.</summary>
@@ -128,10 +163,11 @@ namespace Villagers
         {
             if (now < s_nextSweep) return;
             s_nextSweep = now + 10f;
-            var old = new List<string>();
+            s_old.Clear(); // 0.102.1: reused list
             foreach (var kv in s_cache)
-                if (now - kv.Value.Time > (kv.Value.Ok ? CacheSeconds : FailSeconds)) old.Add(kv.Key); // 0.65.0: failures kept longer
-            foreach (string k in old) s_cache.Remove(k);
+                if (now - kv.Value.Time > (kv.Value.Ok ? CacheSeconds : FailSeconds)) s_old.Add(kv.Key); // 0.65.0: failures kept longer
+            foreach (string k in s_old) s_cache.Remove(k);
+            s_old.Clear();
         }
     }
 }
