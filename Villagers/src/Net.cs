@@ -180,7 +180,6 @@ namespace Villagers
 
         /// <summary>Links found again here when this game couldn't write them (it doesn't own the linking object).</summary>
         private static readonly Dictionary<ZDOID, Dictionary<string, ZDOID>> s_found = new Dictionary<ZDOID, Dictionary<string, ZDOID>>();
-        private static readonly Dictionary<ZDOID, Dictionary<string, float>> s_triedAt = new Dictionary<ZDOID, Dictionary<string, float>>();
         private static readonly List<ZDO> s_temp = new List<ZDO>();
         private static readonly HashSet<ZoneSystem.SectorIndex> s_visited = new HashSet<ZoneSystem.SectorIndex>();
         public static int Relinked, Missed; // for villager_debug
@@ -211,36 +210,100 @@ namespace Villagers
             return user == 0L && id == 0L ? ZDOID.None : new ZDOID(user, (uint)id);
         }
 
+        // 0.102.3: the last answer per link, reused while neither the linking object's data nor the target changed.
+        private struct LinkKey
+        {
+            public ZDOID Uid;
+            public string Key;
+        }
+
+        private sealed class LinkKeyComparer : IEqualityComparer<LinkKey>
+        {
+            public bool Equals(LinkKey a, LinkKey b) => a.Uid == b.Uid && a.Key == b.Key;
+            public int GetHashCode(LinkKey k) => k.Uid.GetHashCode() * 31 + (k.Key != null ? k.Key.GetHashCode() : 0);
+        }
+
+        private sealed class Cached
+        {
+            public uint Rev;        // the linking object's data revision when this was worked out
+            public ZDOID Result;
+            public ZDO Target;      // the target's ZDO object then (null for no link)
+            public bool ByPlace;    // checked by prefab and place (not by lasting id)
+            public Vector3 Was;     // the kept place, for ByPlace
+        }
+
+        // 0.102.3: a target not found is looked for again after 3 s, 15 s, 1 min, then every 5 min (was every 3 s forever).
+        private sealed class Tried
+        {
+            public float Next;
+            public int N;
+        }
+
+        private static readonly LinkKeyComparer s_cmp = new LinkKeyComparer();
+        private static readonly Dictionary<LinkKey, Cached> s_cache = new Dictionary<LinkKey, Cached>(s_cmp);
+        private static readonly Dictionary<LinkKey, Tried> s_tried = new Dictionary<LinkKey, Tried>(s_cmp);
+        private static readonly float[] s_backoff = { 3f, 15f, 60f, 300f };
+        public static int CacheHits; // for villager_debug
+
         public static ZDOID Get(ZDO z, string key)
         {
             if (z == null) return ZDOID.None;
+            ZDOMan man = ZDOMan.instance;
+            var lk = new LinkKey { Uid = z.m_uid, Key = key };
+            if (man != null && s_cache.TryGetValue(lk, out Cached c) && c.Rev == z.DataRevision)
+            {
+                if (c.Target == null) { CacheHits++; return c.Result; }
+                ZDO t = man.GetZDO(c.Result);
+                if (ReferenceEquals(t, c.Target) && t.m_uid == c.Result && (!c.ByPlace || (t.GetPosition() - c.Was).sqrMagnitude < 1f))
+                {
+                    CacheHits++;
+                    return c.Result;
+                }
+            }
+
             Keys k = KeysOf(key);
             ZDOID raw = Raw(z, k);
             if (s_found.TryGetValue(z.m_uid, out var found) && found.TryGetValue(key, out ZDOID f))
             {
-                if (Fits(z, key, k, f)) return f;
+                if (Fits(z, key, k, f)) return Remember(lk, z, k, key, f);
                 found.Remove(key);
             }
-            if (raw.IsNone()) return raw;
-            if (ZDOMan.instance == null) return raw;
-            if (Fits(z, key, k, raw)) return raw;
+            if (raw.IsNone()) return Remember(lk, z, k, key, raw);
+            if (man == null) return raw;
+            if (Fits(z, key, k, raw)) return Remember(lk, z, k, key, raw);
 
             // The kept id doesn't fit (the world was loaded since, or the target is gone): look for the right object.
-            if (!s_triedAt.TryGetValue(z.m_uid, out var tried)) s_triedAt[z.m_uid] = tried = new Dictionary<string, float>();
-            if (tried.TryGetValue(key, out float at) && Time.time - at < 3f) return raw;
-            tried[key] = Time.time;
+            float now = Time.time;
+            if (s_tried.TryGetValue(lk, out Tried tried) && now < tried.Next) return raw;
+            if (tried == null) s_tried[lk] = tried = new Tried();
+            tried.Next = now + s_backoff[Mathf.Min(tried.N, s_backoff.Length - 1)];
+            tried.N++;
             long t0 = PerfMeter.Begin(); // 0.102.0
             ZDOID again = Search(z, key, k);
             PerfMeter.End(PerfMeter.Slot.LinkSearch, t0);
             if (again.IsNone()) { Missed++; return raw; }
             Relinked++;
+            s_tried.Remove(lk);
             if (z.IsOwner()) Write(z, k, again);
             else
             {
                 if (found == null) s_found[z.m_uid] = found = new Dictionary<string, ZDOID>();
                 found[key] = again;
             }
-            return again;
+            return Remember(lk, z, k, key, again);
+        }
+
+        /// <summary>0.102.3: keeps an answer that fits, to be reused until the linking object's data or the target changes.</summary>
+        private static ZDOID Remember(LinkKey lk, ZDO z, Keys k, string key, ZDOID result)
+        {
+            if (!s_cache.TryGetValue(lk, out Cached c)) s_cache[lk] = c = new Cached();
+            c.Rev = z.DataRevision;
+            c.Result = result;
+            c.Target = result.IsNone() || ZDOMan.instance == null ? null : ZDOMan.instance.GetZDO(result);
+            c.ByPlace = UidPrefab(key) == 0 && z.GetInt(k.Prefab, 0) != 0;
+            c.Was = c.ByPlace ? z.GetVec3(k.Pos, Vector3.zero) : Vector3.zero;
+            if (c.Target == null && !result.IsNone()) s_cache.Remove(lk); // nothing to check it by: don't keep it
+            return result;
         }
 
         /// <summary>Whether this id is still the linked object.</summary>
@@ -299,6 +362,7 @@ namespace Villagers
             Keys k = KeysOf(key);
             Write(z, k, value);
             if (s_found.TryGetValue(z.m_uid, out var found)) found.Remove(key);
+            Forget(z, key); // 0.102.3
             ZDO t = ZDOMan.instance != null && !value.IsNone() ? ZDOMan.instance.GetZDO(value) : null;
             if (t != null)
             {
@@ -314,14 +378,23 @@ namespace Villagers
             z.Set(k.I, 0L);
             z.Set(k.Prefab, 0);
             if (s_found.TryGetValue(z.m_uid, out var found)) found.Remove(key);
+            Forget(z, key); // 0.102.3
+        }
+
+        private static void Forget(ZDO z, string key)
+        {
+            var lk = new LinkKey { Uid = z.m_uid, Key = key };
+            s_cache.Remove(lk);
+            s_tried.Remove(lk);
         }
 
         /// <summary>Leaving a world.</summary>
         internal static void ResetWorld()
         {
             s_found.Clear();
-            s_triedAt.Clear();
-            Relinked = Missed = 0;
+            s_cache.Clear();
+            s_tried.Clear();
+            Relinked = Missed = CacheHits = 0;
         }
     }
 

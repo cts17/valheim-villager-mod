@@ -74,7 +74,7 @@ namespace Villagers
                     $"Village path searches: {PathBudget.Searches} made, {PathBudget.Hits} reused ({PathBudget.Remembered} known impossible), {PathBudget.Waits} waited a frame. " +
                     $"Shared scans: {Scan.SharedHits} reused, {Scan.SharedMisses} made; work lists: {Scan.ListsReused} reused, {Scan.ListsSorted} sorted; work boards: {Scan.BoardsUsed} reused, {Scan.BoardsBuilt} built. " +
                     $"Walking map: {NavLinks.Stairs} stairs and {NavLinks.Ladders} ladders joined, {NavLinks.TilesRefreshed} pieces of it rebuilt after building. " +
-                    $"Links found again after a world load: {ZdoLinks.Relinked} (not found {ZdoLinks.Missed}). Errors caught: {UpdateGuard.Caught}; deaths turned into knock-outs: {DeathNet.Caught}. " +
+                    $"Links found again after a world load: {ZdoLinks.Relinked} (not found {ZdoLinks.Missed}; answered from memory {ZdoLinks.CacheHits}). Errors caught: {UpdateGuard.Caught}; deaths turned into knock-outs: {DeathNet.Caught}. " +
                     $"Walking map: {(VillagerNavMesh.Ready && VillagerConfig.VillagerNavMesh.Value ? $"villagers' own, {VillagerNavMesh.TilesBuilt} tiles built, {VillagerNavMesh.DoorsLeftOut} door parts left out" : "the game's")}. " +
                     $"Jobs: {v.m_scheduler.Describe()}. Idle: {(v.IdleSince < 0f ? "no" : $"{UnityEngine.Time.time - v.IdleSince:0} s")}. " +
                     $"Claim: {Claims.Describe(v)}. Area searches: {SearchBudget.Granted} made, {SearchBudget.Deferred} waited a frame; " +
