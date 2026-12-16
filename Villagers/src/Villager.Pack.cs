@@ -1,0 +1,201 @@
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using UnityEngine;
+
+namespace Villagers
+{
+    // 0.106.0: part of Villager, split out of Villager.cs unchanged: the pack and gear.
+    public partial class Villager
+    {
+        // ---------- the pack ----------
+
+        private static readonly System.Reflection.FieldInfo s_invField = HarmonyLib.AccessTools.Field(typeof(Humanoid), "m_inventory");
+
+        private void Hook(Inventory inv)
+        {
+            if (inv == null || m_hookedInv == inv) return;
+            m_hookedInv = inv;
+            inv.m_onChanged += () => { if (m_hookedInv == inv) m_packDirty = true; };
+            // m_inventory is readonly in the game's code, so set it through reflection (fix found in the first real build of 0.2.1).
+            s_invField.SetValue(m_humanoid, inv);
+            m_packDirty = true;
+            m_gearForce = true;
+        }
+
+        /// <summary>Once a second on whoever runs the villager: finds, makes or waits for its pack.</summary>
+        private void UpdatePack()
+        {
+            if (!HasPackLink)
+            {
+                if (CurrentMode != Mode.Wild) CreatePack();
+                return;
+            }
+
+            if (m_packObj == null || !m_packObj.IsValid)
+            {
+                ZDOID id = ZdoLinks.Get(Zdo, K_Pack);
+                m_packObj = Net.Find<VillagerPack>(id);
+                if (m_packObj != null)
+                {
+                    m_packMissing = 0;
+                    Hook(m_packObj.Inventory);
+                }
+                else if (ZDOMan.instance.GetZDO(id) == null && ++m_packMissing >= 30)
+                {
+                    // The pack has been gone for 30 seconds (not just loading). Make a new, empty one.
+                    Plugin.Log.LogWarning($"{VName}'s pack is missing. Giving them a new, empty one.");
+                    ZdoLinks.Clear(Zdo, K_Pack);
+                    m_packMissing = 0;
+                    return;
+                }
+            }
+
+            bool ready = PackReady;
+            if (ready && !m_packWasReady)
+            {
+                // Back in our hands (first load, or you closed it). Fix stale equip marks, then dress again.
+                foreach (ItemDrop.ItemData it in Pack.GetAllItems())
+                    if (it.m_equipped && !m_humanoid.IsItemEquiped(it)) it.m_equipped = false;
+                m_packDirty = true;
+                m_gearForce = true;
+                int due = Zdo.GetInt(K_CoinsDue, 0);
+                if (due > 0)
+                {
+                    ItemUtil.AddOrDrop(Pack, "Coins", due, transform.position); // 0.60.1: over 999 or a full pack no longer loses coins
+                    Zdo.Set(K_CoinsDue, 0);
+                }
+                if (VLog.On) VLog.Job(this, "pack", "pack ready");
+            }
+            else if (!ready && m_packWasReady)
+                { if (VLog.On) VLog.Job(this, "pack", m_packObj != null && m_packObj.IsOpen ? "pack opened by a player; waiting" : "pack not usable here; waiting"); }
+            m_packWasReady = ready;
+        }
+
+        /// <summary>Gives a hired villager its own pack object and moves its things into it.</summary>
+        private void CreatePack()
+        {
+            GameObject prefab = ZNetScene.instance.GetPrefab(VillagerPack.PrefabName);
+            if (prefab == null) return;
+            GameObject go = Instantiate(prefab, transform.position + Vector3.up, Quaternion.identity);
+            VillagerPack vp = go.GetComponent<VillagerPack>();
+            if (vp == null || !vp.IsValid) { Plugin.Log.LogError("The villager pack prefab is broken"); return; }
+            vp.Link(this);
+            ZdoLinks.Set(Zdo, K_Pack, vp.ZdoId);
+
+            Inventory old = m_legacyPack.GetInventory();
+            m_humanoid.UnequipAllItems();
+            vp.Inventory.MoveAll(old);
+            m_packObj = vp;
+            Hook(vp.Inventory);
+            m_packWasReady = false;
+            if (VLog.On) VLog.Job(this, "pack", $"got its own pack object ({vp.Inventory.NrOfItems()} stacks moved in, {old.NrOfItems()} left behind)");
+        }
+
+        /// <summary>Opens the pack for you. The server hands the pack (not the villager) to your PC while it's open.</summary>
+        private bool OpenPack(Player p)
+        {
+            if (!HasPackLink)
+            {
+                p.Message(MessageHud.MessageType.Center, $"{VName} is still packing their things. Try again in a moment.");
+                return true;
+            }
+            if (m_packObj == null || !m_packObj.IsValid)
+            {
+                m_packObj = Net.Find<VillagerPack>(ZdoLinks.Get(Zdo, K_Pack));
+            }
+            if (m_packObj == null)
+            {
+                p.Message(MessageHud.MessageType.Center, $"{VName}'s pack hasn't loaded yet. Try again in a moment.");
+                return true;
+            }
+            m_packObj.SetTitle(VName);
+            return m_packObj.Container.Interact(p, false, false);
+        }
+
+        internal string PackLabel
+        {
+            get
+            {
+                if (!HasPackLink) return "built-in (not hired yet)";
+                if (m_packObj == null || !m_packObj.IsValid)
+                {
+                    m_packObj = Net.Find<VillagerPack>(ZdoLinks.Get(Zdo, K_Pack));
+                }
+                if (m_packObj == null) return "not loaded here";
+                return $"{(m_packObj.IsOpen ? "open" : "closed")}, run by {Net.RunnerLabel(m_packObj.Owner)}, {m_packObj.Inventory.NrOfItems()} stacks";
+            }
+        }
+
+        // ---------- gear ----------
+
+        private bool m_gearForce;
+        private int m_gearSig;
+
+        private ItemDrop.ItemData Worn(int i)
+        {
+            Humanoid h = m_humanoid;
+            switch (i)
+            {
+                case 0: return h.m_rightItem; case 1: return h.m_leftItem; case 2: return h.m_chestItem; case 3: return h.m_legItem;
+                case 4: return h.m_helmetItem; case 5: return h.m_shoulderItem; case 6: return h.m_utilityItem; default: return h.m_ammoItem;
+            }
+        }
+
+        private void ValidateEquipment()
+        {
+            Inventory inv = Pack;
+            for (int i = 0; i < 8; i++)
+            {
+                ItemDrop.ItemData it = Worn(i);
+                if (it != null && !inv.ContainsItem(it)) m_humanoid.UnequipItem(it, false);
+            }
+        }
+
+        /// <summary>0.99.0: something worn is no longer in the pack.</summary>
+        private bool WornMissing()
+        {
+            Inventory inv = Pack;
+            for (int i = 0; i < 8; i++)
+            {
+                ItemDrop.ItemData it = Worn(i);
+                if (it != null && !inv.ContainsItem(it)) return true;
+            }
+            return false;
+        }
+
+        /// <summary>0.99.0: a fingerprint of the gear in the pack (what, how good, broken or not), in any order.</summary>
+        private int GearSig()
+        {
+            int sig = 0;
+            foreach (ItemDrop.ItemData it in Pack.GetAllItems())
+            {
+                if (it == null || !it.IsEquipable()) continue;
+                unchecked
+                {
+                    int one = it.m_shared.m_name.GetHashCode() * 31 + it.m_quality * 7 + (it.m_shared.m_useDurability && it.m_durability <= 0f ? 1 : 0);
+                    int magic = EpicLoot.MagicSig(it); // 0.101.1: a re-enchanted item counts as a change; plain items hash as before
+                    if (magic != 0) one = one * 31 + magic;
+                    sig += one * 16777619 ^ it.m_stack;
+                }
+            }
+            return sig;
+        }
+
+        internal bool HoldingJobTool => CurrentMode == Mode.Work && m_job != null && m_job.HoldsTool;
+
+        internal void EquipBest()
+        {
+            if (!m_nview.IsOwner() || !PackReady) return;
+            List<ItemDrop.ItemData> items = Pack.GetAllItems();
+            // Phase 6: the weapon that fits their fighting role (bow for archers, staff for mages, melee for the rest).
+            if (!HoldingJobTool)
+            {
+                if (VillagerConfig.SmartCombat.Value) CombatDriver.EquipForRole(this);
+                else GearUtil.EquipBestWeapon(m_humanoid, items);
+            }
+            GearUtil.EquipBestArmor(m_humanoid, items);
+            GearLocks.Apply(this); // 0.33.0: what you picked in the villager panel
+        }
+    }
+}
