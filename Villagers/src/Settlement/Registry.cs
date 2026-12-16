@@ -446,7 +446,7 @@ namespace Villagers
             {
                 string named = store.BuildingName;
                 from = named.Length > 0 ? "the Storehouse sign " + named : "the Storehouse sign";
-                return VillagerConfig.ParseTargets(store.TargetsText);
+                return store.ListOrDefault(); // 0.103.1: parsed once per change of the sign's text
             }
             from = "the config default";
             return VillagerConfig.DefaultTargets;

@@ -193,14 +193,23 @@ namespace Villagers
         /// <summary>Changes whenever the kept outline does (for the Zones map).</summary>
         public int OutlineVersion { get { EnsureBuilding(); return (m_parsed ?? "").GetHashCode() ^ m_cells.Count; } }
 
+        // 0.103.1: the sign's saved data unchanged since the last look, and that look found a saved outline: nothing to do.
+        private ZDO m_ensuredZdo;
+        private uint m_ensuredRev;
+
         private void EnsureBuilding()
         {
             if (!IsValid) return;
-            string saved = Zdo.GetString(K_Outline, "");
+            ZDO z = Zdo;
             bool due = m_retraceAt > 0f && Time.time >= m_retraceAt;
+            if (!due && ReferenceEquals(z, m_ensuredZdo) && z.DataRevision == m_ensuredRev) return;
+            m_ensuredZdo = null;
+            string saved = z.GetString(K_Outline, "");
             if (saved.Length > 0 && !due)
             {
                 if (!ReferenceEquals(saved, m_parsed) && saved != m_parsed) ReadOutline(saved);
+                m_ensuredZdo = z;
+                m_ensuredRev = z.DataRevision;
                 return;
             }
             if (saved.Length > 0 && saved[0] == 'd') { m_retraceAt = 0f; if (saved != m_parsed) ReadOutline(saved); return; }
@@ -343,6 +352,7 @@ namespace Villagers
             m_nview.ClaimOwnership();
             Zdo.Set(K_Outline, "");
             m_parsed = null;
+            m_ensuredZdo = null; // 0.103.1
             m_buildingStale = true;
             m_localTried = false;
             m_kind = '\0';
@@ -685,13 +695,27 @@ namespace Villagers
             : "Stock targets, as Item:amount, Item:amount";
 
         /// <summary>This sign's list. The Storehouse falls back to the config's stock targets, the Tavern to its meals; the Blacksmith has none.</summary>
+        /// 0.103.1: the parsed list is kept until the sign's text changes, and shared: read it, never change it.
         public Dictionary<string, int> ListOrDefault()
         {
-            if (TargetsText.Length > 0) return VillagerConfig.ParseTargets(TargetsText);
+            string text = TargetsText;
+            if (text.Length > 0)
+            {
+                if (m_list == null || !(ReferenceEquals(text, m_listText) || text == m_listText))
+                {
+                    m_list = VillagerConfig.ParseTargets(text);
+                    m_listText = text;
+                }
+                return m_list;
+            }
             if (CurrentRole == Role.Storehouse) return VillagerConfig.DefaultTargets;
             if (CurrentRole == Role.Tavern) return VillagerConfig.DefaultMeals;
-            return new Dictionary<string, int>();
+            return s_noList;
         }
+
+        private string m_listText;
+        private Dictionary<string, int> m_list;
+        private static readonly Dictionary<string, int> s_noList = new Dictionary<string, int>();
 
         private string TargetsSummary()
         {
@@ -763,7 +787,7 @@ namespace Villagers
             next = Mathf.Clamp(next, 0, s_reach.Length - 1);
             Write(K_Reach, next);
             // 0.97.0: a traced outline is traced again with the new spread; a drawn one stays.
-            if (Zdo.GetString(K_Outline, "").StartsWith("t")) { Zdo.Set(K_Outline, ""); m_parsed = null; m_localTried = false; }
+            if (Zdo.GetString(K_Outline, "").StartsWith("t")) { Zdo.Set(K_Outline, ""); m_parsed = null; m_ensuredZdo = null; m_localTried = false; }
             MarkStale();
             Settlement.PieceChanged(transform.position);
             p.Message(MessageHud.MessageType.Center, Drawn ? "This building's area is drawn on the Zones map; the size only matters for tracing"
