@@ -190,6 +190,11 @@ namespace Villagers
             // 0.98.1: villagers loaded on the same frame don't all do their once-a-second checks on the same frame.
             m_packCheck = UnityEngine.Random.Range(0f, 1f);
             m_slowTick = UnityEngine.Random.Range(0f, 1f);
+            // 0.104.1: the chores on longer timers fall on different slow ticks of each 10 s (looks at 3 and 8, houses at
+            // 5, gear at 7, the work log, wages and needs at 9), so no single tick of a villager does them all at once.
+            m_looksTimer = 2f;
+            m_equipTimer = 3f;
+            m_logTimer = 1f;
             m_nview = GetComponent<ZNetView>();
             m_humanoid = GetComponent<Humanoid>();
             m_ai = GetComponent<MonsterAI>();
