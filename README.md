@@ -3,7 +3,7 @@
 Hire wandering Vikings, take them adventuring with you, or settle them down to chop, mine, farm, cook, smith and
 trade in a village of your own.
 
-Version **0.106.1**, a test build. It works in single player and multiplayer, but much of it hasn't been played much
+Version **0.107.0**, a test build. It works in single player and multiplayer, but much of it hasn't been played much
 yet, so expect rough edges and please report them (see [Reporting problems](#reporting-problems)).
 
 ---
@@ -64,7 +64,7 @@ under `[5 - Keys]`; keys still on the old single-letter defaults move to the new
 | **Shift+K** | your villager | Give them a bed (then **E** on a bed in a House or where they work), or a trader a seat |
 | **Shift+L** / **Shift+P** | your guard | Set a patrol route (then **E** on up to 12 lights) / change their shift |
 | **Shift+G** | anywhere | Call your followers to you, and out of a fight |
-| **Shift+T** (hold) | anywhere | **Companion wheel**: orders for everyone with you |
+| **Shift+T** (hold, or tap and click) | anywhere | **Companion wheel**: orders for everyone with you |
 | **Shift+V** | look at something | **Point order** (see below) |
 | **Shift+Y** | in a settlement | **Settlement panel** (or **E** on the settlement stone) |
 | **E** | a quest board | Read the board: take, hand in and abandon quests |
@@ -145,15 +145,30 @@ one), then go back in. They back off at most once a minute; in between they figh
 
 When you hit something, your followers go for it too.
 
-**The companion wheel (hold T).** Gives orders to everyone with you:
+**The companion wheel (Shift+T).** Hold it, point at a slice and let go, or tap it and click. Every slice has a
+fixed place, so you can learn it by feel:
 
-- **Basic orders:** Follow, Wait, Work here, Gather around me, Call back, Attack my target, Break off.
-- **Stance:** Normal, Aggressive, Defensive or Passive.
-- **Formation:** Wedge, Column, Ring or Spread out.
-- **Do as I do:** your followers copy your chopping, mining and picking on things nearby.
-- **One villager:** look at a villager as you open the wheel for orders just for them.
+```
+              Follow me
+   More >          1          Stance >
+         8                 2
+ Break off  7    (middle)    3  Attack my target
+         6                 4
+  Work here        5         Formation >
+              Wait here
+```
 
-**Pointing (V).** Look at something within 40 m and press V:
+- **Number keys 1 to 8** pick the slice in that place (the numbers are on the rim).
+- **The middle** goes back a page, or closes the wheel. Look at one of your villagers as you open it and their name
+  shows in the middle: click it for orders just for them (Follow, Wait, Work here, Stance, Role, Open pack, a
+  healing mead or Help up, Stop attacking). **Right-click** and **Backspace** go back too.
+- **More >** holds Gather around me, Call back and Do as I do (your followers copy your chopping, mining and
+  picking on things nearby).
+- **Stance:** Normal, Aggressive, Defensive or Passive. **Formation:** Auto, Wedge, Column, Ring or Spread out.
+- A slice you can't use now (Attack my target with nothing in your sights, Work here outside a settlement) stays in
+  its place, greyed.
+
+**Pointing (Shift+V).** Look at something within 40 m and press Shift+V:
 
 | You point at | What happens |
 |---|---|
@@ -161,7 +176,7 @@ When you hit something, your followers go for it too.
 | a chair or bench | the nearest villager goes and sits there |
 | a chest you may open | everyone puts what they gathered in it (they keep their gear, food and coins) |
 | a tree, log, stump, rock or ore vein | the two nearest followers chop or break it and pick up what drops |
-| a door | it's closed to villagers (V again to open it to them again) |
+| a door | it's closed to villagers (Shift+V again to open it to them again) |
 | the ground | everyone walks there and waits |
 | one of your villagers | the next order goes to them alone |
 

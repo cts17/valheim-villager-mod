@@ -779,7 +779,7 @@ namespace Villagers
             BoardRange = Admin(cfg, c19, "BoardRange", 12f,
                 "A follower within this many metres of you gets on when you board a ship.");
             const string c17 = "17 - Companion wheel";
-            CompanionWheel = cfg.Bind(c17, "CompanionWheel", true, "Hold the wheel key for a wheel of orders for the villagers with you.");
+            CompanionWheel = cfg.Bind(c17, "CompanionWheel", true, "Hold or tap the wheel key for a wheel of orders for the villagers with you.");
             WheelReach = cfg.Bind(c17, "WheelReach", 40f, "Your villagers waiting within this many metres count as with you on the wheel (followers always do).");
             WheelAttackRange = Admin(cfg, c17, "WheelAttackRange", 40f, "How far a villager goes after a creature you pointed at with \"Attack my target\".");
             PointOrders = cfg.Bind(c17, "PointOrders", true,
@@ -795,7 +795,7 @@ namespace Villagers
             PointKey = cfg.Bind("5 - Keys", "PointKey", new KeyboardShortcut(KeyCode.V, KeyCode.LeftShift),
                 "0.52.0: look at a creature, seat, chest or spot and press this to send the villagers with you there. Look at one of your villagers first to pick just them.");
             WheelKey = cfg.Bind("5 - Keys", "WheelKey", new KeyboardShortcut(KeyCode.T, KeyCode.LeftShift),
-                "Hold for the companion wheel, point at a slice and let go. A slice with > opens more; then click. Look at a villager first for their own slices.");
+                "Hold for the companion wheel, point at a slice and let go; or tap it and click. 1 to 8 pick a slice, right-click or Backspace goes back. A slice with > opens more. Look at a villager first, then click the middle for their own slices.");
             PanelKey = cfg.Bind("5 - Keys", "PanelKey", new KeyboardShortcut(KeyCode.Y, KeyCode.LeftShift), "Opens or closes the panel of the settlement you're standing in.");
             GuardFuelTopUp = Admin(cfg, c14, "GuardFuelTopUp", true, "Guards top up a light on their route when it is below 30% fuel.");
 

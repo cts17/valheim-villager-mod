@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text;
 using BepInEx.Configuration;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -9,15 +10,26 @@ using UnityEngine.UI;
 namespace Villagers
 {
     /// <summary>
-    /// Phase 9: the companion wheel. Hold the wheel key (T), point at a slice and let go. A slice ending in ">" opens
-    /// more slices; the wheel then stays open until you click one (or press the key again). Look at one of your
-    /// villagers before you open it to get slices for that villager alone.
+    /// Phase 9: the companion wheel. Hold the wheel key (Shift+T), point at a slice and let go. A slice ending in ">"
+    /// opens a page of more slices, which stays open until you click one.
     /// "With you" means your followers, plus your villagers waiting within WheelReach (40 m). Workers aren't on it:
     /// the settlement panel is for them.
-    /// 0.13.0 drew it as a real wheel: round slices that light up orange under the mouse, item icons on the slices,
-    /// the slice's name and tip in the middle, and a wood panel below with each villager's health, stamina and eitr
-    /// bars. The slice under the mouse is picked by the mouse's direction from the middle, so you don't have to land
-    /// on the slice itself; the small circle in the middle picks nothing. What each slice does is unchanged.
+    /// 0.13.0 drew it as a real wheel: round slices that light up under the mouse, item icons on the slices, the slice's
+    /// name and tip in the middle, and a panel of each villager's health, stamina and eitr bars. The slice under the
+    /// mouse is picked by the mouse's direction from the middle, so you don't have to land on the slice itself.
+    /// 0.107.0 rebuilt it around fixed places, so a slice is always in the same spot and your hand learns it:
+    /// - Every page has eight places, clockwise from the top. A page with fewer slices leaves the rest empty, and a
+    ///   slice that can't be used now stays in its place, greyed. The main page:
+    ///   top Follow me, top right Stance, right Attack my target, bottom right Formation, bottom Wait here,
+    ///   bottom left Work here, left Break off, top left More (Gather around me, Call back, Do as I do).
+    /// - Number keys 1 to 8 pick the slice in that place (the small numbers round the rim).
+    /// - The middle circle: clicking it goes back a page; on the main page it opens the orders for the villager you
+    ///   looked at when you opened the wheel (their name shows there), or closes the wheel. Right-click and Backspace
+    ///   go back too. There's no "Back" slice any more.
+    /// - A quick tap of the key opens the wheel and leaves it open for clicking; holding it works as before.
+    /// - The wheel sits in the middle of the screen, where the mouse appears, and the whole middle circle picks
+    ///   nothing. It's smaller, the "with you" panel is beside it instead of below, and the lit slice is a darker
+    ///   orange so its white name is easier to read.
     /// </summary>
     internal class CompanionWheel : UiWindow<CompanionWheel>
     {
@@ -28,50 +40,67 @@ namespace Villagers
             public bool Sub, Current, Dim;
         }
 
+        /// <summary>0.107.0: places on every page, clockwise from the top.</summary>
+        private const int Slots = 8;
+        private const int N = 0, NE = 1, E = 2, SE = 3, S = 4, SW = 5, W = 6, NW = 7;
+
         // Sizes of the wheel, in the canvas's units.
-        private const float OuterR = 280f, InnerR = 112f, CenterR = 100f, LabelR = 197f;
+        private const float OuterR = 250f, InnerR = 100f, CenterR = 90f, LabelR = 176f;
         private const float GapDeg = 1.6f;
-        private const float WheelY = 70f;
-        private const int StatusRows = 6;
+        private const float LabelW = 124f, LabelH = 92f, IconSize = 40f;
+        /// <summary>0.107.0: a press shorter than this opens the wheel and leaves it open.</summary>
+        private const float TapSeconds = 0.3f;
 
         private static readonly Color SliceColor = new Color(0.20f, 0.14f, 0.09f, 0.90f);
         private static readonly Color SliceCurrent = new Color(0.38f, 0.26f, 0.13f, 0.94f);
-        private static readonly Color SliceHot = new Color(0.93f, 0.58f, 0.20f, 0.96f);
+        // 0.107.0: darker than the old (0.93, 0.58, 0.20), so the white name on it reads about 5:1 instead of 2.4:1.
+        private static readonly Color SliceHot = new Color(0.66f, 0.35f, 0.08f, 0.97f);
+        private static readonly Color SliceEmpty = new Color(0.10f, 0.075f, 0.05f, 0.55f);
+        private static readonly Color HubColor = new Color(0.09f, 0.065f, 0.045f, 0.94f);
+        private static readonly Color HubHot = new Color(0.20f, 0.13f, 0.06f, 0.96f);
+        private static readonly Color DimIcon = new Color(1f, 1f, 1f, 0.45f);
 
+        // The "with you" panel beside the wheel.
+        private const float StatusW = 340f, StatusRowH = 58f, StatusTop = 46f;
+        private const int StatusRows = 6;
+        private const float StatusX = OuterR + 40f + StatusW / 2f;
 
-        private const float StatusW = 820f, StatusRowH = 30f, StatusTop = 46f;
-
-        /// <summary>0.51.0: one slice's pieces, kept and reused when the wheel shows other slices.</summary>
+        /// <summary>0.51.0: one place's pieces, made once and reused for every page.</summary>
         private class SliceView
         {
             public Image Fill;
             public GameObject Label;
             public Image Icon;
             public Text Text;
+            public GameObject Badge;
         }
-        private readonly List<SliceView> m_views = new List<SliceView>();
+        private readonly SliceView[] m_views = new SliceView[Slots];
+        private readonly Slice[] m_page = new Slice[Slots];
         private Transform m_fillsRoot, m_labelsRoot;
         private RectTransform m_statusPanel, m_statusMoreRt;
         private int m_statusShown = -1;
 
         private Villager m_aimed;
         private Character m_target;      // what you were looking at when the wheel opened
-        private List<Slice> m_slices = new List<Slice>();
-        private readonly List<Image> m_sliceImages = new List<Image>();
-        private readonly List<Text> m_sliceTexts = new List<Text>();
-        private readonly List<Image> m_sliceIcons = new List<Image>();
         private RectTransform m_wheel;
-        private Transform m_slicesRoot;
+        private Image m_hubDisc, m_hubRim;
         private Text m_centerTitle;
         private Text m_centerTip;
         private string m_title = "";
+        private Action m_back;           // the middle, right-click and Backspace on this page; null on the main page
+        private Action m_hub;            // the middle on the main page: the looked-at villager's orders, if any
+        private string m_hubTip = "";
         private int m_hot = -1;
+        private bool m_hubHot;
         private bool m_sticky;
+        private float m_openedAt;
         private float m_refreshAt;
         private StatusRow[] m_rows;
         private Text m_statusMore;
+        private readonly List<Villager> m_group = new List<Villager>();
+        private readonly StringBuilder m_sb = new StringBuilder(96);
 
-        // ---------- key ----------
+        // ---------- keys ----------
 
         /// <summary>Every frame from the plugin. blocked = another window or the chat is open.</summary>
         public static void KeyTick(Player p, bool blocked)
@@ -83,8 +112,25 @@ namespace Villagers
                 if (!blocked && VillagerConfig.CompanionWheel.Value && key.IsDown()) Open(p);
                 return;
             }
+            open.PageKeys();
+            if (Shown != open) return;                      // a number key ran a slice and closed it
             if (open.m_sticky) { if (key.IsDown()) Close(); return; }
             if (key.IsUp() || BepInEx.UnityInput.Current.GetKeyUp(key.MainKey)) open.Release(); // 0.80.0: letting go of the letter is enough
+        }
+
+        /// <summary>0.107.0: 1 to 8 (top row or keypad) pick the slice in that place; Backspace goes back a page.</summary>
+        private void PageKeys()
+        {
+            var input = BepInEx.UnityInput.Current;
+            for (int i = 0; i < Slots; i++)
+            {
+                if (input.GetKeyDown(KeyCode.Alpha1 + i) || input.GetKeyDown(KeyCode.Keypad1 + i))
+                {
+                    if (m_page[i] != null) { Hot(i, false); Run(i); }
+                    return;
+                }
+            }
+            if (input.GetKeyDown(KeyCode.Backspace)) GoBack();
         }
 
         private static void Open(Player p)
@@ -102,7 +148,9 @@ namespace Villagers
             w.m_aimed = aimed;
             w.m_sticky = false;
             w.m_hot = -1;
+            w.m_hubHot = false;
             w.m_refreshAt = 0f;
+            w.m_openedAt = Time.time;
             w.gameObject.SetActive(true);
             UiKit.Front(w.gameObject);
             try
@@ -168,6 +216,10 @@ namespace Villagers
         {
             m_aimed = null;
             m_target = null;
+            m_back = null;
+            m_hub = null;
+            for (int i = 0; i < Slots; i++) m_page[i] = null;
+            m_group.Clear();
         }
 
         protected override void Tick(Player p)
@@ -181,13 +233,28 @@ namespace Villagers
 
         internal static List<Villager> Companions(Player p)
         {
+            var list = new List<Villager>();
+            CompanionsInto(p, list);
+            return list;
+        }
+
+        /// <summary>0.107.0: the same villagers as Companions, into a list you keep, without LINQ.</summary>
+        internal static void CompanionsInto(Player p, List<Villager> into)
+        {
+            into.Clear();
             float reach = VillagerConfig.WheelReach.Value;
             Vector3 me = p.transform.position;
-            return Villager.Instances.Where(v => v && v.IsValid && v.IsMine(p)
-                    && (v.CurrentMode == Villager.Mode.Follow
-                        || (v.CurrentMode == Villager.Mode.Wait && Vector3.Distance(v.transform.position, me) <= reach)))
-                .OrderBy(v => v.Zdo.m_uid.ID).ToList();
+            foreach (Villager v in Villager.Instances)
+            {
+                if (!v || !v.IsValid || !v.IsMine(p)) continue;
+                if (v.CurrentMode == Villager.Mode.Follow
+                    || (v.CurrentMode == Villager.Mode.Wait && Vector3.Distance(v.transform.position, me) <= reach))
+                    into.Add(v);
+            }
+            into.Sort(ByZdo);
         }
+
+        private static readonly Comparison<Villager> ByZdo = (a, b) => a.Zdo.m_uid.ID.CompareTo(b.Zdo.m_uid.ID);
 
         /// <summary>The creature nearest the middle of your view, within reach and in plain sight.</summary>
         private static Character FindTarget(Player p)
@@ -217,34 +284,35 @@ namespace Villagers
         {
             var wheelGo = new GameObject("wheel", typeof(RectTransform));
             wheelGo.transform.SetParent(transform, false);
-            m_wheel = UiKit.PlaceCentered(wheelGo, 0f, WheelY, OuterR * 2f, OuterR * 2f);
+            m_wheel = UiKit.PlaceCentered(wheelGo, 0f, 0f, OuterR * 2f, OuterR * 2f);
             Transform wt = wheelGo.transform;
 
             // A soft shadow, an orange rim, then the slices on top.
             Disc(wt, UiKit.Ring(0.36f), OuterR + 16f, new Color(0f, 0f, 0f, 0.45f));
             Disc(wt, UiKit.Ring(0.97f), OuterR + 6f, new Color(UiKit.Orange.r, UiKit.Orange.g, UiKit.Orange.b, 0.55f));
-            m_slicesRoot = new GameObject("slices", typeof(RectTransform)).transform;
-            m_slicesRoot.SetParent(wt, false);
-            UiKit.Fill(m_slicesRoot.gameObject);
-            // 0.51.0: the fills, then every slice's icon and name above them, so a reused slice never covers a label.
+            var slicesRoot = new GameObject("slices", typeof(RectTransform)).transform;
+            slicesRoot.SetParent(wt, false);
+            UiKit.Fill(slicesRoot.gameObject);
+            // 0.51.0: the fills, then every slice's icon and name above them, so a slice never covers a label.
             m_fillsRoot = new GameObject("fills", typeof(RectTransform)).transform;
-            m_fillsRoot.SetParent(m_slicesRoot, false);
+            m_fillsRoot.SetParent(slicesRoot, false);
             UiKit.Fill(m_fillsRoot.gameObject);
             m_labelsRoot = new GameObject("labels", typeof(RectTransform)).transform;
-            m_labelsRoot.SetParent(m_slicesRoot, false);
+            m_labelsRoot.SetParent(slicesRoot, false);
             UiKit.Fill(m_labelsRoot.gameObject);
+            for (int i = 0; i < Slots; i++) m_views[i] = NewView(i);
 
             // The middle: a dark disc with its own thin rim, and the slice's name and tip.
-            Disc(wt, UiKit.Ring(0.93f), CenterR + 5f, new Color(UiKit.Orange.r, UiKit.Orange.g, UiKit.Orange.b, 0.5f));
-            Disc(wt, UiKit.Ring(0f), CenterR, new Color(0.09f, 0.065f, 0.045f, 0.94f));
+            m_hubRim = Disc(wt, UiKit.Ring(0.93f), CenterR + 5f, new Color(UiKit.Orange.r, UiKit.Orange.g, UiKit.Orange.b, 0.5f));
+            m_hubDisc = Disc(wt, UiKit.Ring(0f), CenterR, HubColor);
             var titleGo = new GameObject("title", typeof(RectTransform));
             titleGo.transform.SetParent(wt, false);
-            UiKit.PlaceCentered(titleGo, 0f, 34f, CenterR * 1.7f, 50f);
-            m_centerTitle = UiKit.Setup(titleGo, "", UiKit.SizeBody + 1, TextAnchor.LowerCenter);
+            UiKit.PlaceCentered(titleGo, 0f, 28f, CenterR * 1.8f, 46f);
+            m_centerTitle = UiKit.Setup(titleGo, "", UiKit.SizeBody, TextAnchor.LowerCenter);
             m_centerTitle.color = UiKit.Orange;
             var tipGo = new GameObject("tip", typeof(RectTransform));
             tipGo.transform.SetParent(wt, false);
-            UiKit.PlaceCentered(tipGo, 0f, -26f, CenterR * 1.75f, 112f);
+            UiKit.PlaceCentered(tipGo, 0f, -24f, CenterR * 1.8f, 96f);
             m_centerTip = UiKit.Setup(tipGo, "", UiKit.SizeSmall - 1, TextAnchor.UpperCenter);
 
             BuildStatus(StatusRows);
@@ -260,148 +328,191 @@ namespace Villagers
             return img;
         }
 
-        private void Show(string title, List<Slice> slices)
+        /// <summary>0.107.0: the pieces of place i, made once: its share of the ring, its icon and name, its number.</summary>
+        private SliceView NewView(int i)
         {
-            m_title = title;
-            m_slices = slices;
-            m_hot = -1;
-            m_sliceImages.Clear();
-            m_sliceTexts.Clear();
-            m_sliceIcons.Clear();
-
-            // 0.51.0: the slices' pieces are kept and filled in again; only a page with more slices than ever before
-            // makes new ones, and spare ones are hidden.
-            int n = Mathf.Max(1, slices.Count);
-            float step = 360f / n;
-            for (int i = 0; i < slices.Count; i++)
-            {
-                Slice s = slices[i];
-                SliceView sv = i < m_views.Count ? m_views[i] : NewView();
-
-                // The slice: a ring filled clockwise from the top for its share, turned to its place.
-                Image img = sv.Fill;
-                if (!img.gameObject.activeSelf) img.gameObject.SetActive(true);
-                img.fillAmount = Mathf.Clamp01((step - GapDeg) / 360f);
-                float start = i * step - step / 2f + GapDeg / 2f;
-                img.rectTransform.localEulerAngles = new Vector3(0f, 0f, -start);
-                m_sliceImages.Add(img);
-
-                // Its icon and name, upright, in the middle of the slice.
-                float a = i * step * Mathf.Deg2Rad;          // clockwise from the top
-                if (!sv.Label.activeSelf) sv.Label.SetActive(true);
-                UiKit.PlaceCentered(sv.Label, Mathf.Sin(a) * LabelR, Mathf.Cos(a) * LabelR, 132f, 96f);
-                Sprite icon = UiKit.ItemIcon(s.Icon);
-                sv.Icon.sprite = icon;
-                sv.Icon.gameObject.SetActive(icon != null);
-                m_sliceIcons.Add(sv.Icon);
-                if (icon != null) UiKit.Place(sv.Text.gameObject, 0f, 46f, 132f, 48f);
-                else UiKit.Place(sv.Text.gameObject, 0f, 14f, 132f, 68f);
-                sv.Text.text = s.Label + (s.Current ? "\n" + UiKit.Col(UiKit.HexOrange, $"<size={UiKit.SizeSmall - 3}>now</size>") : "");
-                sv.Text.alignment = icon != null ? TextAnchor.UpperCenter : TextAnchor.MiddleCenter;
-                m_sliceTexts.Add(sv.Text);
-            }
-            for (int i = slices.Count; i < m_views.Count; i++)
-            {
-                if (m_views[i].Fill.gameObject.activeSelf) m_views[i].Fill.gameObject.SetActive(false);
-                if (m_views[i].Label.activeSelf) m_views[i].Label.SetActive(false);
-            }
-            Hot(-1);
-            Player p = Player.m_localPlayer;
-            if (p != null) { try { RefreshStatus(p); } catch { } }
-        }
-
-        /// <summary>0.51.0: one more slice's pieces, made once and kept.</summary>
-        private SliceView NewView()
-        {
+            const float step = 360f / Slots;
             var sv = new SliceView();
+
+            // The slice: a ring filled clockwise from the top for its share, turned to its place.
             Image img = Disc(m_fillsRoot, UiKit.Ring(InnerR / OuterR), OuterR, SliceColor);
             img.gameObject.name = "slice";
             img.type = Image.Type.Filled;
             img.fillMethod = Image.FillMethod.Radial360;
             img.fillOrigin = (int)Image.Origin360.Top;
             img.fillClockwise = true;
+            img.fillAmount = (step - GapDeg) / 360f;
+            float start = i * step - step / 2f + GapDeg / 2f;
+            img.rectTransform.localEulerAngles = new Vector3(0f, 0f, -start);
             sv.Fill = img;
+
+            // Its icon and name, upright, in the middle of the slice.
+            float a = i * step * Mathf.Deg2Rad;          // clockwise from the top
             var lab = new GameObject("label", typeof(RectTransform));
             lab.transform.SetParent(m_labelsRoot, false);
-            UiKit.PlaceCentered(lab, 0f, 0f, 132f, 96f);
+            UiKit.PlaceCentered(lab, Mathf.Sin(a) * LabelR, Mathf.Cos(a) * LabelR, LabelW, LabelH);
             sv.Label = lab;
-            sv.Icon = UiKit.Icon(lab.transform, null, 66f - 21f, 2f, 42f);
+            sv.Icon = UiKit.Icon(lab.transform, null, (LabelW - IconSize) / 2f, 2f, IconSize);
             var tgo = new GameObject("text", typeof(RectTransform));
             tgo.transform.SetParent(lab.transform, false);
-            UiKit.Place(tgo, 0f, 14f, 132f, 68f);
+            UiKit.Place(tgo, 0f, 14f, LabelW, 64f);
             sv.Text = UiKit.Setup(tgo, "", UiKit.SizeSmall, TextAnchor.MiddleCenter);
             sv.Text.verticalOverflow = VerticalWrapMode.Overflow;
-            m_views.Add(sv);
+
+            // Its number, on the rim: the key that picks it.
+            GameObject badge = UiKit.Box(m_labelsRoot, new Color(0.09f, 0.065f, 0.045f, 0.95f));
+            badge.name = "key";
+            badge.GetComponent<Image>().sprite = UiKit.Ring(0f);
+            UiKit.PlaceCentered(badge, Mathf.Sin(a) * (OuterR + 4f), Mathf.Cos(a) * (OuterR + 4f), 26f, 26f);
+            var ngo = new GameObject("n", typeof(RectTransform));
+            ngo.transform.SetParent(badge.transform, false);
+            UiKit.Fill(ngo);
+            Text num = UiKit.Setup(ngo, (i + 1).ToString(), UiKit.SizeSmall - 1, TextAnchor.MiddleCenter);
+            num.color = UiKit.Beige;
+            sv.Badge = badge;
             return sv;
         }
 
-        private void Hot(int i)
+        /// <summary>0.107.0: shows a page. page has one entry per place (null = empty); back is where the middle,
+        /// right-click and Backspace go (null on the main page); hub is what the middle does on the main page.</summary>
+        private void Show(string title, Slice[] page, Action back, Action hub, string hubTip)
+        {
+            m_title = title;
+            m_back = back;
+            m_hub = hub;
+            m_hubTip = hubTip ?? "";
+            for (int i = 0; i < Slots; i++)
+            {
+                Slice s = i < page.Length ? page[i] : null;
+                m_page[i] = s;
+                SliceView sv = m_views[i];
+                bool on = s != null;
+                if (sv.Label.activeSelf != on) sv.Label.SetActive(on);
+                if (sv.Badge.activeSelf != on) sv.Badge.SetActive(on);
+                if (!on) continue;
+                Sprite icon = UiKit.ItemIcon(s.Icon);
+                sv.Icon.sprite = icon;
+                sv.Icon.gameObject.SetActive(icon != null);
+                if (icon != null) UiKit.Place(sv.Text.gameObject, 0f, IconSize + 4f, LabelW, LabelH - IconSize - 4f);
+                else UiKit.Place(sv.Text.gameObject, 0f, 14f, LabelW, 64f);
+                sv.Text.text = s.Label + (s.Current ? "\n" + UiKit.Col(UiKit.HexOrange, $"<size={UiKit.SizeSmall - 2}>now</size>") : "");
+                sv.Text.alignment = icon != null ? TextAnchor.UpperCenter : TextAnchor.MiddleCenter;
+            }
+            Hot(-1, false);
+            Player p = Player.m_localPlayer;
+            if (p != null) { try { RefreshStatus(p); } catch { } }
+        }
+
+        private void Hot(int i, bool hub)
         {
             m_hot = i;
-            for (int k = 0; k < m_sliceImages.Count; k++)
+            m_hubHot = hub;
+            for (int k = 0; k < Slots; k++)
             {
+                Slice s = m_page[k];
+                SliceView sv = m_views[k];
+                if (s == null) { sv.Fill.color = SliceEmpty; continue; }
                 bool hot = k == i;
-                Slice s = m_slices[k];
-                m_sliceImages[k].color = hot ? SliceHot : s.Current ? SliceCurrent : SliceColor;
-                m_sliceTexts[k].color = hot ? Color.white : s.Dim ? UiKit.Dim : UiKit.Beige;
-                Image ic = m_sliceIcons[k];
-                ic.transform.localScale = hot ? new Vector3(1.15f, 1.15f, 1f) : Vector3.one;
-                ic.color = s.Dim && !hot ? new Color(1f, 1f, 1f, 0.5f) : Color.white;
+                sv.Fill.color = hot ? SliceHot : s.Current ? SliceCurrent : SliceColor;
+                sv.Text.color = hot ? Color.white : s.Dim ? UiKit.Dim : UiKit.Beige;
+                sv.Icon.transform.localScale = hot ? new Vector3(1.15f, 1.15f, 1f) : Vector3.one;
+                sv.Icon.color = s.Dim && !hot ? DimIcon : Color.white;
             }
-            if (i >= 0 && i < m_slices.Count)
+            m_hubDisc.color = hub && (m_back != null || m_hub != null) ? HubHot : HubColor;
+            m_hubRim.color = new Color(UiKit.Orange.r, UiKit.Orange.g, UiKit.Orange.b, hub ? 0.9f : 0.5f);
+            if (i >= 0 && m_page[i] != null)
             {
-                m_centerTitle.text = m_slices[i].Label;
-                m_centerTip.text = m_slices[i].Tip;
+                m_centerTitle.text = m_page[i].Label;
+                m_centerTip.text = m_page[i].Tip;
             }
             else
             {
                 m_centerTitle.text = m_title;
-                m_centerTip.text = UiKit.Col(UiKit.HexDim, m_sticky ? "Click a slice" : "Point at a slice and let go");
+                m_centerTip.text = hub ? HubTip() : UiKit.Col(UiKit.HexDim, m_sticky ? "Click a slice or press its number" : "Point at a slice and let go");
             }
+        }
+
+        /// <summary>What clicking the middle does now.</summary>
+        private string HubTip()
+        {
+            if (m_back != null) return "Click here to go back";
+            if (m_hub != null) return m_hubTip;
+            return UiKit.Col(UiKit.HexDim, m_sticky ? "Click here to close" : "Let go here to close");
         }
 
         /// <summary>The slice the mouse points to, by its direction from the middle; none inside the middle circle.</summary>
         internal void PointerAt(Vector2 screen, Camera cam)
         {
-            if (m_wheel == null || m_slices.Count == 0) return;
+            if (m_wheel == null) return;
             if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(m_wheel, screen, cam, out Vector2 local)) return;
             int idx = -1;
-            if (local.magnitude >= CenterR * 0.8f)
+            bool hub = local.magnitude < CenterR;
+            if (!hub)
             {
-                float step = 360f / m_slices.Count;
+                const float step = 360f / Slots;
                 float deg = Mathf.Atan2(local.x, local.y) * Mathf.Rad2Deg;   // clockwise from the top
                 if (deg < 0f) deg += 360f;
-                idx = Mathf.FloorToInt((deg + step / 2f) / step) % m_slices.Count;
+                idx = Mathf.FloorToInt((deg + step / 2f) / step) % Slots;
+                if (m_page[idx] == null) idx = -1;
             }
-            if (idx != m_hot) Hot(idx);
+            if (idx != m_hot || hub != m_hubHot) Hot(idx, hub);
         }
 
         internal void PointerClick(Vector2 screen, Camera cam, PointerEventData.InputButton button)
         {
+            if (button == PointerEventData.InputButton.Right) { GoBack(); return; }
             if (button != PointerEventData.InputButton.Left) return;
             PointerAt(screen, cam);
             if (m_hot >= 0) Run(m_hot);
+            else if (m_hubHot) ClickHub();
+        }
+
+        private void ClickHub()
+        {
+            if (m_back != null) { GoBack(); return; }
+            if (m_hub != null)
+            {
+                Action open = m_hub;
+                try { open(); } catch (Exception e) { Plugin.Log.LogWarning("Villagers: a wheel page failed: " + e); Close(); return; }
+                m_sticky = true;
+                Hot(-1, false);
+                return;
+            }
+            Close();
+        }
+
+        /// <summary>0.107.0: back a page, or closes the wheel on the main page.</summary>
+        private void GoBack()
+        {
+            if (m_back == null) { Close(); return; }
+            Action back = m_back;
+            try { back(); } catch (Exception e) { Plugin.Log.LogWarning("Villagers: a wheel page failed: " + e); Close(); return; }
+            m_sticky = true;
+            Hot(-1, false);
         }
 
         private void Release()
         {
-            if (m_hot >= 0) Run(m_hot);
-            else if (!m_sticky) Close();
+            if (m_hot >= 0) { Run(m_hot); return; }
+            if (m_sticky) return;
+            // 0.107.0: a quick tap leaves the wheel open for clicking; letting go after a hold with nothing lit closes it.
+            if (Time.time - m_openedAt < TapSeconds) { m_sticky = true; Hot(-1, m_hubHot); }
+            else Close();
         }
 
         private void Run(int i)
         {
-            if (i < 0 || i >= m_slices.Count) return;
-            Slice s = m_slices[i];
+            if (i < 0 || i >= Slots || m_page[i] == null) return;
+            Slice s = m_page[i];
             try { s.Run(); }
             catch (Exception e) { Plugin.Log.LogWarning("Villagers: a wheel slice failed: " + e); }
-            if (s.Sub) { m_sticky = true; Hot(-1); }
+            if (Shown != this) return;               // the slice closed the wheel itself (Open pack)
+            if (s.Sub) { m_sticky = true; Hot(-1, false); }
             else Close();
         }
 
         private static Slice Do(string label, string tip, string icon, Action run) => new Slice { Label = label, Tip = tip, Icon = icon, Run = run };
         private static Slice Sub(string label, string tip, string icon, Action show) => new Slice { Label = label + " >", Tip = tip, Icon = icon, Run = show, Sub = true };
-        private static Slice Back(string tip, Action show) => new Slice { Label = "< Back", Tip = tip, Run = show, Sub = true };
 
         // ---------- the companions panel ----------
 
@@ -412,24 +523,17 @@ namespace Villagers
             public UiKit.Bar Health, Stamina, Eitr;
         }
 
+        /// <summary>0.107.0: a narrow panel to the right of the wheel, two lines a villager, instead of a wide one below.</summary>
         private void BuildStatus(int rows)
         {
             const float w = StatusW, rowH = StatusRowH, top = StatusTop;
-            float h = top + rows * rowH + 34f;
-            float y = WheelY - OuterR - 30f - h / 2f;
-            GameObject panel = UiKit.WoodPanel(transform, "companions", 0f, y, w, h, false);
+            float h = top + rows * rowH + 30f;
+            GameObject panel = UiKit.WoodPanel(transform, "companions", StatusX, 0f, w, h, false);
             m_statusPanel = panel.GetComponent<RectTransform>();
             m_statusShown = rows;
             Transform t = panel.transform;
 
-            UiKit.Heading(t, "With you", 24f, 12f, 200f, UiKit.SizeBody + 1);
-            string[] caps = { "Health", "Stamina", "Eitr" };
-            float[] capX = { 250f, 400f, 520f };
-            for (int i = 0; i < caps.Length; i++)
-            {
-                Text c = UiKit.Label(t, caps[i], capX[i], 18f, 110f, 22f, UiKit.SizeSmall - 2);
-                c.color = UiKit.Dim;
-            }
+            UiKit.Heading(t, "With you", 22f, 12f, w - 44f, UiKit.SizeBody + 1);
 
             m_rows = new StatusRow[rows];
             for (int i = 0; i < rows; i++)
@@ -437,35 +541,40 @@ namespace Villagers
                 float ry = top + i * rowH;
                 var r = new StatusRow();
                 r.Root = UiKit.Group(t, 0f, ry, w, rowH).gameObject;
-                r.Name = UiKit.Label(r.Root.transform, "", 24f, 4f, 220f, 24f, UiKit.SizeSmall);
-                r.Health = new UiKit.Bar(r.Root.transform, 250f, 9f, 136f, 12f, UiKit.HealthColor(1f));
-                r.Stamina = new UiKit.Bar(r.Root.transform, 400f, 9f, 106f, 12f, UiKit.StaminaColor);
-                r.Eitr = new UiKit.Bar(r.Root.transform, 520f, 9f, 106f, 12f, UiKit.EitrColor);
-                r.Flags = UiKit.Label(r.Root.transform, "", 640f, 5f, w - 660f, 24f, UiKit.SizeSmall - 2);
+                r.Name = UiKit.Label(r.Root.transform, "", 22f, 0f, w - 44f, 22f, UiKit.SizeSmall);
+                r.Name.horizontalOverflow = HorizontalWrapMode.Overflow;
+                r.Health = new UiKit.Bar(r.Root.transform, 22f, 25f, 128f, 11f, UiKit.HealthColor(1f));
+                r.Stamina = new UiKit.Bar(r.Root.transform, 158f, 25f, 72f, 11f, UiKit.StaminaColor);
+                r.Eitr = new UiKit.Bar(r.Root.transform, 238f, 25f, 72f, 11f, UiKit.EitrColor);
+                r.Flags = UiKit.Label(r.Root.transform, "", 22f, 37f, w - 44f, 20f, UiKit.SizeSmall - 2);
+                r.Flags.horizontalOverflow = HorizontalWrapMode.Overflow;
                 m_rows[i] = r;
             }
-            m_statusMore = UiKit.Label(t, "", 24f, top + rows * rowH + 4f, w - 48f, 24f, UiKit.SizeSmall - 2);
+            m_statusMore = UiKit.Label(t, "", 22f, top + rows * rowH, w - 44f, 22f, UiKit.SizeSmall - 2);
             m_statusMore.color = UiKit.Dim;
             m_statusMoreRt = m_statusMore.GetComponent<RectTransform>();
         }
 
-        /// <summary>0.51.0: the kept panel has room for every row; it is sized to the rows in use, as a fresh one was.</summary>
+        /// <summary>0.51.0: the kept panel has room for every row; it is sized to the rows in use.</summary>
         private void SizeStatus(int rows)
         {
             m_statusShown = rows;
             if (m_statusPanel == null) return;
-            float h = StatusTop + rows * StatusRowH + 34f;
+            float h = StatusTop + rows * StatusRowH + 30f;
             m_statusPanel.sizeDelta = new Vector2(StatusW, h);
-            m_statusPanel.anchoredPosition = new Vector2(0f, WheelY - OuterR - 30f - h / 2f);
-            if (m_statusMoreRt != null) m_statusMoreRt.anchoredPosition = new Vector2(24f, -(StatusTop + rows * StatusRowH + 4f));
+            m_statusPanel.anchoredPosition = new Vector2(StatusX, 0f);
+            if (m_statusMoreRt != null) m_statusMoreRt.anchoredPosition = new Vector2(22f, -(StatusTop + rows * StatusRowH));
         }
 
+        /// <summary>Twice a second while the wheel is open. 0.107.0: reuses its list and string builder.</summary>
         private void RefreshStatus(Player p)
         {
             if (m_rows == null) return;
-            List<Villager> group = Companions(p);
+            List<Villager> group = m_group;
+            CompanionsInto(p, group);
             int shown = Mathf.Clamp(group.Count, 1, m_rows.Length);
             if (shown != m_statusShown) SizeStatus(shown);
+            StringBuilder sb = m_sb;
             for (int i = 0; i < m_rows.Length; i++)
             {
                 StatusRow r = m_rows[i];
@@ -473,9 +582,13 @@ namespace Villagers
                 if (r.Root.activeSelf != on) r.Root.SetActive(on);
                 if (!on) continue;
                 Villager v = group[i];
-                string mode = v.CurrentMode == Villager.Mode.Follow ? "following" : "waiting";
-                string lvl = Leveling.On ? $"lv {Leveling.Level(v)}, " : ""; // 0.20.0
-                r.Name.text = $"<b>{v.VName}</b> " + UiKit.Col(UiKit.HexDim, $"{lvl}{CombatRole.Name(CombatRole.Chosen(v))}, {mode}");
+
+                sb.Length = 0;
+                sb.Append("<b>").Append(v.VName).Append("</b>  <color=").Append(UiKit.HexDim).Append('>');
+                if (Leveling.On) sb.Append("lv ").Append(Leveling.Level(v)).Append(", "); // 0.20.0
+                sb.Append(CombatRole.Name(CombatRole.Chosen(v))).Append(", ")
+                  .Append(v.CurrentMode == Villager.Mode.Follow ? "following" : "waiting").Append("</color>");
+                r.Name.text = sb.ToString();
 
                 float max = v.m_humanoid.GetMaxHealth();
                 float hp = max > 0f ? v.m_humanoid.GetHealth() / max : 0f;
@@ -487,13 +600,17 @@ namespace Villagers
                 r.Eitr.Show(eitr);
                 if (eitr) r.Eitr.Set(v.m_food.Eitr / v.m_food.MaxEitr, UiKit.EitrColor);
 
-                var flags = new List<string>();
-                if (v.IsDown) flags.Add(UiKit.Col(UiKit.HexRed, $"knocked out, {KnockOut.SecondsLeft(v):0} s"));
+                sb.Length = 0;
+                if (v.IsDown) sb.Append("<color=").Append(UiKit.HexRed).Append(">knocked out, ").Append(Mathf.RoundToInt(KnockOut.SecondsLeft(v))).Append(" s</color>");
                 Stances.Stance st = Stances.Of(v); // 0.30.0
-                if (st != Stances.Stance.Normal) flags.Add(Stances.Name(st).ToLowerInvariant());
+                if (st != Stances.Stance.Normal) { if (sb.Length > 0) sb.Append(", "); sb.Append(Stances.Name(st).ToLowerInvariant()); }
                 Character tgt = Orders.AttackTarget(v);
-                if (tgt != null) flags.Add(UiKit.Col(UiKit.HexOrange, $"after the {Localization.instance.Localize(tgt.m_name)}"));
-                r.Flags.text = string.Join(", ", flags);
+                if (tgt != null)
+                {
+                    if (sb.Length > 0) sb.Append(", ");
+                    sb.Append("<color=").Append(UiKit.HexOrange).Append(">after the ").Append(Localization.instance.Localize(tgt.m_name)).Append("</color>");
+                }
+                r.Flags.text = sb.Length > 0 ? sb.ToString() : "";
             }
             if (group.Count == 0) m_statusMore.text = "None of your villagers are with you.";
             else if (group.Count > m_rows.Length) m_statusMore.text = $"and {group.Count - m_rows.Length} more";
@@ -502,22 +619,67 @@ namespace Villagers
 
         // ---------- pages ----------
 
+        /// <summary>
+        /// 0.107.0: the main page, always in these places. Follow and Wait face each other top and bottom, Attack and
+        /// Break off right and left, so the commonest orders sit straight up, down and across, where a flick lands best.
+        /// </summary>
         private void ShowMain()
         {
             Player p = Player.m_localPlayer;
-            var list = new List<Slice>();
             List<Villager> group = Companions(p);
+            var page = new Slice[Slots];
 
-            list.Add(Do("Follow me", "Everyone with you follows you, the waiting ones too", null, () =>
-                Report(p, group, v => { v.RequestMode(p, Villager.Mode.Follow, true); return true; }, "follow you")));
-            list.Add(Do("Wait here", "Everyone following you waits where they stand", null, () =>
-                Report(p, group.Where(v => v.CurrentMode == Villager.Mode.Follow), v => { v.RequestMode(p, Villager.Mode.Wait, true); return true; }, "wait here")));
-            list.Add(Do("Work here", "Everyone with you starts work at the settlement you're in", "Hammer", () =>
+            page[N] = Do("Follow me", "Everyone with you follows you, the waiting ones too", null, () =>
+                Report(p, group, v => { v.RequestMode(p, Villager.Mode.Follow, true); return true; }, "follow you"));
+            page[S] = Do("Wait here", "Everyone following you waits where they stand", null, () =>
+                Report(p, group.Where(v => v.CurrentMode == Villager.Mode.Follow), v => { v.RequestMode(p, Villager.Mode.Wait, true); return true; }, "wait here"));
+            bool inSettlement = SettlementBanner.FindCovering(p.transform.position) != null;
+            Slice work = Do("Work here", inSettlement ? "Everyone with you starts work at the settlement you're in"
+                                                       : "Stand inside a settlement stone's area first", "Hammer", () =>
             {
-                if (SettlementBanner.FindCovering(p.transform.position) == null) { p.Message(MessageHud.MessageType.Center, "Stand inside a settlement stone's area first"); return; }
+                if (SettlementBanner.FindCovering(p.transform.position) == null) { Say(p, "Stand inside a settlement stone's area first"); return; }
                 Report(p, group, v => { v.RequestMode(p, Villager.Mode.Work, true); return true; }, "start work here");
-            }));
-            list.Add(Do("Gather around me", "Everyone with you comes close for 20 s", "Torch", () =>
+            });
+            work.Dim = !inSettlement;
+            page[SW] = work;
+
+            string targetName = m_target != null ? Localization.instance.Localize(m_target.m_name) : "";
+            Slice attack = Do("Attack my target", m_target != null ? $"Everyone with you goes after the {targetName} you're looking at" : "Look at a creature before you open the wheel (nothing in your sights now)", "SwordIron", () =>
+            {
+                ZNetView nv = m_target != null ? m_target.GetComponent<ZNetView>() : null;
+                if (nv == null || !nv.IsValid()) { Say(p, "Nothing in your sights"); return; }
+                ZDOID id = nv.GetZDO().m_uid;
+                Report(p, group, v => Orders.Send(p, v, Orders.Cmd.Attack, Vector3.zero, id), $"attack the {targetName}");
+            });
+            attack.Dim = m_target == null;
+            page[E] = attack;
+            // 0.38.0: drop the fight and come back to you for a while (unless something hits them up close).
+            page[W] = Do("Break off", $"Everyone with you stops fighting and comes back to you for {VillagerConfig.BreakOffSeconds.Value:0} s, unless something hits them up close", "ShieldWood", () =>
+                Report(p, group, v => Orders.Send(p, v, Orders.Cmd.BreakOff, Vector3.zero, ZDOID.None), "break off"));
+            // 0.30.0: stances (Normal, Aggressive, Defensive, Passive). Defensive is the old "hold back".
+            page[NE] = Sub("Stance", "Now: " + StanceSummary(group), StanceIcon(group), () => ShowStance(group, null));
+            page[SE] = Sub("Formation", $"Now: {Formation.Choices[group.Count > 0 ? Orders.Form(group[0]) : 0]}", "SpearFlint", () => ShowFormation());
+            page[NW] = Sub("More", "Gather around me, call back" + (VillagerConfig.MimicOrders.Value ? ", do as I do" : ""), null, () => ShowMore());
+
+            Action hub = null;
+            string hubTip = "";
+            if (m_aimed != null)
+            {
+                Villager v = m_aimed;
+                hub = () => ShowOne(v);
+                hubTip = $"Click here for {v.VName}'s own orders";
+            }
+            string title = m_aimed != null ? m_aimed.VName : group.Count == 1 ? "1 villager with you" : $"{group.Count} villagers with you";
+            Show(title, page, null, hub, hubTip);
+        }
+
+        /// <summary>0.107.0: the orders used less often, which had made the main page shift about.</summary>
+        private void ShowMore()
+        {
+            Player p = Player.m_localPlayer;
+            List<Villager> group = Companions(p);
+            var page = new Slice[Slots];
+            page[N] = Do("Gather around me", "Everyone with you comes close for 20 s", "Torch", () =>
             {
                 int n = 0;
                 foreach (Villager v in group)
@@ -525,36 +687,15 @@ namespace Villagers
                     float a = n * 2.1f;
                     if (Orders.Send(p, v, Orders.Cmd.Gather, p.transform.position + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * 2.5f, ZDOID.None)) n++;
                 }
-                p.Message(MessageHud.MessageType.Center, n > 0 ? $"{n} gather around you" : "Nobody to gather");
-            }));
-            string targetName = m_target != null ? Localization.instance.Localize(m_target.m_name) : "";
-            Slice attack = Do("Attack my target", m_target != null ? $"Everyone with you goes after the {targetName} you're looking at" : "Look at a creature first (nothing in your sights now)", "SwordIron", () =>
-            {
-                ZNetView nv = m_target != null ? m_target.GetComponent<ZNetView>() : null;
-                if (nv == null || !nv.IsValid()) { p.Message(MessageHud.MessageType.Center, "Nothing in your sights"); return; }
-                ZDOID id = nv.GetZDO().m_uid;
-                Report(p, group, v => Orders.Send(p, v, Orders.Cmd.Attack, Vector3.zero, id), $"attack the {targetName}");
+                Say(p, n > 0 ? $"{n} gather around you" : "Nobody to gather");
             });
-            attack.Dim = m_target == null;
-            list.Add(attack);
-            // 0.30.0: stances (Normal, Aggressive, Defensive, Passive). Defensive is the old "hold back".
-            list.Add(Sub("Stance", "Now: " + StanceSummary(group), StanceIcon(group), () => ShowStance(group, null)));
-            list.Add(Do("Call back", "Everyone following you comes to you (as G does)", null, () => Villager.RecallAll(p)));
+            page[S] = Do("Call back", $"Everyone following you comes to you, as {VillagerConfig.RecallKey.Value} does", null, () => Villager.RecallAll(p));
             // 0.55.0: "Do as I do"
             if (VillagerConfig.MimicOrders.Value)
-                list.Add(Do(Mimic.On ? "Stop copying me" : "Do as I do",
+                page[E] = Do(Mimic.On ? "Stop copying me" : "Do as I do",
                     Mimic.On ? "Your followers stop copying what you do" : "Chop, mine or pick something, and your followers do the same nearby",
-                    "AxeStone", () => Mimic.Toggle(p)));
-            // 0.38.0: drop the fight and come back to you for a while (unless something hits them up close).
-            list.Add(Do("Break off", $"Everyone with you stops fighting and comes back to you for {VillagerConfig.BreakOffSeconds.Value:0} s, unless something hits them up close", "ShieldWood", () =>
-                Report(p, group, v => Orders.Send(p, v, Orders.Cmd.BreakOff, Vector3.zero, ZDOID.None), "break off")));
-            list.Add(Sub("Formation", $"Now: {Formation.Choices[group.Count > 0 ? Orders.Form(group[0]) : 0]}", "SpearFlint", ShowFormation));
-            if (m_aimed != null)
-            {
-                Villager v = m_aimed;
-                list.Add(Sub(v.VName, $"Orders for {v.VName} alone", null, () => ShowOne(v)));
-            }
-            Show(group.Count == 1 ? "1 villager with you" : $"{group.Count} villagers with you", list);
+                    "AxeStone", () => Mimic.Toggle(p));
+            Show("More orders", page, () => ShowMain(), null, null);
         }
 
         private void ShowFormation()
@@ -568,17 +709,18 @@ namespace Villagers
                 "Two lines behind you, spreading out", "Single file behind you", "A ring around you",
                 "A wide line just behind you, 3.5 m apart"
             };
-            var list = new List<Slice>();
-            for (int i = 0; i < Formation.Choices.Length; i++)
+            // 0.107.0: Auto on top, the four shapes round it.
+            int[] places = { N, NE, SE, SW, NW };
+            var page = new Slice[Slots];
+            for (int i = 0; i < Formation.Choices.Length && i < places.Length; i++)
             {
                 int f = i;
                 Slice s = Do(Formation.Choices[i], i < tips.Length ? tips[i] : "", null, () =>
                     Report(p, group.Where(v => v.CurrentMode == Villager.Mode.Follow), v => Orders.Set(p, v, Orders.K_Form, f), "keep the formation: " + Formation.Choices[f].ToLower()));
                 s.Current = i == cur;
-                list.Add(s);
+                page[places[i]] = s;
             }
-            list.Add(Back("Back to the main slices", ShowMain));
-            Show("Formation", list);
+            Show("Formation", page, () => ShowMain(), null, null);
         }
 
         private static string StanceSummary(List<Villager> group)
@@ -591,13 +733,15 @@ namespace Villagers
         private static string StanceIcon(List<Villager> group) =>
             Stances.Icons[group.Count > 0 ? (int)Stances.Of(group[0]) : 0];
 
-        /// <summary>0.30.0: the stance page, for everyone with you or (one set) for one villager.</summary>
+        /// <summary>0.30.0: the stance page, for everyone with you or (one set) for one villager. 0.107.0: the four
+        /// stances straight up, right, down and left.</summary>
         private void ShowStance(List<Villager> group, Villager one)
         {
             Player p = Player.m_localPlayer;
             List<Villager> who = one != null ? new List<Villager> { one } : group;
-            var list = new List<Slice>();
-            for (int i = 0; i < Stances.Count; i++)
+            int[] places = { N, E, S, W };
+            var page = new Slice[Slots];
+            for (int i = 0; i < Stances.Count && i < places.Length; i++)
             {
                 Stances.Stance st = (Stances.Stance)i;
                 Slice s = Do(Stances.Names[i], Stances.Tips[i], Stances.Icons[i], () =>
@@ -609,33 +753,38 @@ namespace Villagers
                     else Report(p, who, v => Orders.Set(p, v, Stances.K_Stance, (int)st), "take the " + Stances.Name(st).ToLowerInvariant() + " stance");
                 });
                 s.Current = who.Count > 0 && who.All(v => Stances.Of(v) == st);
-                list.Add(s);
+                page[places[i]] = s;
             }
-            if (one != null) list.Add(Back($"Back to {one.VName}'s slices", () => ShowOne(one)));
-            else list.Add(Back("Back to the main slices", ShowMain));
-            Show(one != null ? $"{one.VName}'s stance" : "Stance", list);
+            if (one != null) Show($"{one.VName}'s stance", page, () => ShowOne(one), null, null);
+            else Show("Stance", page, () => ShowMain(), null, null);
         }
 
+        /// <summary>One villager's orders. 0.107.0: in the same places as the main page's where they mean the same.</summary>
         private void ShowOne(Villager v)
         {
             Player p = Player.m_localPlayer;
-            var list = new List<Slice>
+            var page = new Slice[Slots];
+            page[N] = Do("Follow", $"{v.VName} follows you", null, () => { v.RequestMode(p, Villager.Mode.Follow); Say(p, $"{v.VName} follows you"); });
+            page[S] = Do("Wait", $"{v.VName} waits here", null, () => { v.RequestMode(p, Villager.Mode.Wait); Say(p, $"{v.VName} waits here"); });
+            page[SW] = Do("Work here", $"{v.VName} works at the settlement they stand in", "Hammer", () => v.RequestMode(p, Villager.Mode.Work));
+            page[NE] = Sub("Stance", $"Now: {Stances.Name(Stances.Of(v))}", Stances.Icons[(int)Stances.Of(v)], () => ShowStance(null, v)); // 0.30.0
+            page[SE] = Sub("Role", $"Now: {CombatRole.Name(CombatRole.Chosen(v))}", RoleIcon(CombatRole.Chosen(v)), () => ShowRoles(v));
+            page[NW] = Do("Open pack", $"Look in {v.VName}'s pack", null, () => { Close(); v.OpenPackFor(p); });
+            bool hunting = Orders.AttackTarget(v) != null;
+            Slice stop = Do("Stop attacking", hunting ? "Forget the creature you pointed at" : $"{v.VName} isn't after anything now", "ShieldWood", () =>
             {
-                Do("Follow", $"{v.VName} follows you", null, () => { v.RequestMode(p, Villager.Mode.Follow); Say(p, $"{v.VName} follows you"); }),
-                Do("Wait", $"{v.VName} waits here", null, () => { v.RequestMode(p, Villager.Mode.Wait); Say(p, $"{v.VName} waits here"); }),
-                Do("Work here", $"{v.VName} works at the settlement they stand in", "Hammer", () => v.RequestMode(p, Villager.Mode.Work)),
-                Sub("Role", $"Now: {CombatRole.Name(CombatRole.Chosen(v))}", RoleIcon(CombatRole.Chosen(v)), () => ShowRoles(v)),
-                Sub("Stance", $"Now: {Stances.Name(Stances.Of(v))}", Stances.Icons[(int)Stances.Of(v)], () => ShowStance(null, v)), // 0.30.0
-                Do("Open pack", $"Look in {v.VName}'s pack", null, () => { Close(); v.OpenPackFor(p); }),
-                Do("Drink a healing mead", "Drinks one now if they carry one and aren't at full health", "MeadHealthMinor", () =>
-                {
-                    if (Orders.Send(p, v, Orders.Cmd.DrinkHeal, Vector3.zero, ZDOID.None)) Say(p, $"{v.VName} reaches for a healing mead");
-                }),
-            };
-            if (v.IsDown) list.Add(Do("Help up", $"Helps {v.VName} back on their feet", null, () => v.RequestRevive(p.GetPlayerName())));
-            if (Orders.AttackTarget(v) != null) list.Add(Do("Stop attacking", "Forget the creature you pointed at", null, () => Orders.Send(p, v, Orders.Cmd.ClearAttack, Vector3.zero, ZDOID.None)));
-            list.Add(Back("Back to the main slices", ShowMain));
-            Show(v.VName, list);
+                if (Orders.AttackTarget(v) == null) { Say(p, $"{v.VName} isn't after anything"); return; }
+                Orders.Send(p, v, Orders.Cmd.ClearAttack, Vector3.zero, ZDOID.None);
+            });
+            stop.Dim = !hunting;
+            page[E] = stop;
+            // Knocked out: help them up. Otherwise the same place gives them a healing mead.
+            if (v.IsDown) page[W] = Do("Help up", $"Helps {v.VName} back on their feet", null, () => v.RequestRevive(p.GetPlayerName()));
+            else page[W] = Do("Drink a healing mead", "Drinks one now if they carry one and aren't at full health", "MeadHealthMinor", () =>
+            {
+                if (Orders.Send(p, v, Orders.Cmd.DrinkHeal, Vector3.zero, ZDOID.None)) Say(p, $"{v.VName} reaches for a healing mead");
+            });
+            Show(v.VName, page, () => ShowMain(), null, null);
         }
 
         private void ShowRoles(Villager v)
@@ -648,16 +797,16 @@ namespace Villagers
                 "Keeps its distance with a bow or crossbow", "Casts with a staff, using eitr from food",
                 "Stays back, hands out healing meads and heals with a staff"
             };
-            var list = new List<Slice>();
-            for (int i = 0; i < CombatRole.Count; i++)
+            int[] places = { N, NE, SE, SW, NW };
+            var page = new Slice[Slots];
+            for (int i = 0; i < CombatRole.Count && i < places.Length; i++)
             {
                 CombatRole.Role r = (CombatRole.Role)i;
                 Slice s = Do(CombatRole.Name(r), i < tips.Length ? tips[i] : "", RoleIcon(r), () => { v.RequestRole(p, r); Say(p, $"{v.VName}: {CombatRole.Name(r)}"); });
                 s.Current = r == cur;
-                list.Add(s);
+                page[places[i]] = s;
             }
-            list.Add(Back($"Back to {v.VName}'s slices", () => ShowOne(v)));
-            Show($"{v.VName}'s role", list);
+            Show($"{v.VName}'s role", page, () => ShowOne(v), null, null);
         }
 
         /// <summary>The game item that stands for each role on the wheel.</summary>
@@ -689,6 +838,7 @@ namespace Villagers
     /// <summary>
     /// 0.13.0: follows the mouse over the whole screen while the wheel is open and tells the wheel where it points,
     /// so the slice is picked by direction. Uses the UI's own pointer events, which work whatever input the game reads.
+    /// 0.107.0: right-click goes back a page.
     /// </summary>
     internal class WheelPointer : MonoBehaviour, IPointerMoveHandler, IPointerClickHandler
     {
