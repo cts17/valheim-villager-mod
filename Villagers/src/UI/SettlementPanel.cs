@@ -879,10 +879,11 @@ namespace Villagers
                     }
                 }
                 int r = (int)CombatRole.Chosen(v);
-                if (last[3] != r)
+                int rk = r + (CombatRole.IsAuto(v) ? 100 : 0); // 0.112.0: Auto shows as such
+                if (last[3] != rk)
                 {
-                    last[3] = r;
-                    string rn = CombatRole.Name((CombatRole.Role)r);
+                    last[3] = rk;
+                    string rn = CombatRole.Label(v);
                     role.Set(VillagerIcons.Role((CombatRole.Role)r), rn);
                     role.Hint.Text = $"Fighting role: {rn}. Click for the next one";
                 }
@@ -899,7 +900,7 @@ namespace Villagers
             if (v.CurrentMode != Villager.Mode.Work) jobText += ", " + ModeName(v);
             else if (jobs.Count > 1) jobText += ", now " + Villager.JobName(v.ActiveJob);
 
-            string extra = CombatRole.Name(CombatRole.Chosen(v));
+            string extra = CombatRole.Label(v);
             if (Leveling.On) extra = Leveling.Label(v, false) + ", " + extra; // 0.20.0
             if (v.Job == Villager.JobType.Guard)
                 extra += $", {Patrol.ShiftName(Patrol.ShiftOf(v))} shift" + (Patrol.HasRoute(v) ? $", route of {Patrol.Points(v).Count}" : ", no route");

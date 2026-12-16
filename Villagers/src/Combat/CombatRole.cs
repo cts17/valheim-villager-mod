@@ -8,6 +8,11 @@ namespace Villagers
     /// Phase 6: a villager's fighting role. You pick it (RoleKey, default U), but the gear in their pack decides whether
     /// they can play it: a Tank needs a shield, an Archer a bow or crossbow and ammo, a Mage a staff and eitr from food,
     /// a Healer healing meads or a support staff. Without the gear they fight as Melee, and the hover says why.
+    ///
+    /// 0.112.0: a villager whose role was never set is on Auto: it plays the role its gear suits (see AutoPick), and the
+    /// panels say "Auto (Archer)". The role key cycles through Auto too. Weapon picks weigh the kind of weapon and the
+    /// role: a tank takes a one-handed weapon to go with its shield, a backup weapon for an archer, mage or healer is
+    /// preferably one-handed, and quick weapons count for a little more than their damage per hit.
     /// </summary>
     internal static class CombatRole
     {
@@ -15,7 +20,41 @@ namespace Villagers
         public const int Count = 5;
         internal static readonly int K_Role = "vlg_crole".GetStableHashCode();   // "vlg_role" is the building sign's key
 
-        public static Role Chosen(Villager v) => v.IsValid ? (Role)Mathf.Clamp(v.Zdo.GetInt(K_Role, 0), 0, Count - 1) : Role.Melee;
+        /// <summary>0.112.0: the role key's value: -1 = never set or set back to Auto.</summary>
+        public const int AutoValue = -1;
+
+        public static int Raw(Villager v) => v.IsValid ? Mathf.Clamp(v.Zdo.GetInt(K_Role, AutoValue), AutoValue, Count - 1) : 0;
+
+        /// <summary>On Auto: the role comes from what they carry.</summary>
+        public static bool IsAuto(Villager v) => VillagerConfig.AutoRole.Value && Raw(v) < 0;
+
+        /// <summary>The role they play by choice: yours, or on Auto the one their gear suits.</summary>
+        public static Role Chosen(Villager v)
+        {
+            int raw = Raw(v);
+            if (raw >= 0) return (Role)raw;
+            return VillagerConfig.AutoRole.Value ? AutoPick(v) : Role.Melee;
+        }
+
+        /// <summary>"Archer", or "Auto (Archer)" on Auto.</summary>
+        public static string Label(Villager v) => IsAuto(v) ? "Auto (" + Name(Chosen(v)) + ")" : Name(Chosen(v));
+
+        /// <summary>
+        /// 0.112.0: the role a villager's gear suits: a staff and eitr food = Mage, a support staff = Healer, a bow or
+        /// crossbow with ammo = Archer, a tower shield (no parry bonus) = Tank, otherwise Melee. Healing meads alone don't
+        /// make a healer (everyone carries some).
+        /// </summary>
+        public static Role AutoPick(Villager v)
+        {
+            if (v == null || !v.PackReady) return Role.Melee;
+            List<ItemDrop.ItemData> items = v.Pack.GetAllItems();
+            if (v.m_food != null && v.m_food.MaxEitr > 0f && BestStaff(items, Skills.SkillType.ElementalMagic) != null) return Role.Mage;
+            if (BestStaff(items, Skills.SkillType.BloodMagic) != null) return Role.Healer;
+            if (BestRanged(items) != null) return Role.Archer;
+            ItemDrop.ItemData shield = BestShield(items);
+            if (shield != null && shield.m_shared.m_timedBlockBonus <= 1.05f) return Role.Tank;
+            return Role.Melee;
+        }
 
         public static string Name(Role r)
         {
@@ -67,10 +106,16 @@ namespace Villagers
             .FirstOrDefault(it => it.m_shared.m_itemType == ItemDrop.ItemData.ItemType.Ammo && it.m_shared.m_ammoType == weapon.m_shared.m_ammoType);
 
         public static bool IsRanged(ItemDrop.ItemData it) => it != null &&
-            (it.m_shared.m_skillType == Skills.SkillType.Bows || it.m_shared.m_skillType == Skills.SkillType.Crossbows);
+            (it.m_shared.m_skillType == Skills.SkillType.Bows || it.m_shared.m_skillType == Skills.SkillType.Crossbows
+             || WeaponKind.ModRanged(it)); // 0.112.0: a mod's bow with its own skill
 
         public static bool IsStaff(ItemDrop.ItemData it) => it != null &&
-            (it.m_shared.m_skillType == Skills.SkillType.ElementalMagic || it.m_shared.m_skillType == Skills.SkillType.BloodMagic);
+            (it.m_shared.m_skillType == Skills.SkillType.ElementalMagic || it.m_shared.m_skillType == Skills.SkillType.BloodMagic
+             || WeaponKind.ModMagic(it)); // 0.112.0: a mod's staff with its own skill
+
+        /// <summary>The staff fits this kind of magic (a mod's own magic skill counts as elemental).</summary>
+        private static bool StaffFor(ItemDrop.ItemData it, Skills.SkillType skill) =>
+            it.m_shared.m_skillType == skill || (skill == Skills.SkillType.ElementalMagic && WeaponKind.ModMagic(it));
 
         public static ItemDrop.ItemData BestRanged(List<ItemDrop.ItemData> items)
         {
@@ -91,25 +136,54 @@ namespace Villagers
             float bestScore = float.MinValue;
             foreach (ItemDrop.ItemData it in items)
             {
-                if (!it.IsWeapon() || it.m_shared.m_skillType != skill || !Usable(it)) continue;
+                if (!it.IsWeapon() || !StaffFor(it, skill) || !Usable(it)) continue;
                 float score = GearUtil.WeaponScore(it);
                 if (best == null || score > bestScore) { bestScore = score; best = it; }
             }
             return best;
         }
 
-        public static ItemDrop.ItemData BestMelee(List<ItemDrop.ItemData> items)
+        public static ItemDrop.ItemData BestMelee(List<ItemDrop.ItemData> items) => BestMeleeFor(items, Role.Melee, null);
+
+        public static bool IsMeleeWeapon(ItemDrop.ItemData it) =>
+            it != null && it.IsWeapon() && Usable(it) && !IsRanged(it) && !IsStaff(it)
+            && it.m_shared.m_skillType != Skills.SkillType.Pickaxes && string.IsNullOrEmpty(it.m_shared.m_ammoType);
+
+        /// <summary>
+        /// 0.112.0: the melee weapon that suits this role. Damage per hit, weighed by how quick the kind is; a tank with
+        /// a shield only takes one-handed weapons (maces a little ahead, for the stagger); the backup weapon of an archer,
+        /// mage or healer is preferably one-handed. "skip" is left out (a spear that's just been thrown, say).
+        /// </summary>
+        public static ItemDrop.ItemData BestMeleeFor(List<ItemDrop.ItemData> items, Role role, ItemDrop.ItemData skip)
         {
+            bool aware = VillagerConfig.WeaponAwareCombat.Value;
+            bool shield = aware && role == Role.Tank && BestShield(items) != null;
             ItemDrop.ItemData best = null;
             float bestScore = float.MinValue;
             foreach (ItemDrop.ItemData it in items)
             {
-                if (!it.IsWeapon() || !Usable(it) || IsRanged(it) || IsStaff(it)
-                    || it.m_shared.m_skillType == Skills.SkillType.Pickaxes || !string.IsNullOrEmpty(it.m_shared.m_ammoType)) continue;
+                if (it == skip || !IsMeleeWeapon(it)) continue;
                 float score = GearUtil.WeaponScore(it);
+                if (aware)
+                {
+                    WeaponKind.Kind k = WeaponKind.Of(it);
+                    bool two = WeaponKind.TwoHanded(it);
+                    if (shield && two) continue;
+                    score *= WeaponKind.PaceFactor(k);
+                    if (role == Role.Tank && k == WeaponKind.Kind.Club) score *= 1.1f;
+                    if ((role == Role.Archer || role == Role.Mage || role == Role.Healer) && two) score *= 0.8f;
+                }
                 if (best == null || score > bestScore) { bestScore = score; best = it; }
             }
             return best;
+        }
+
+        /// <summary>0.112.0: another melee weapon besides this one (so a spear can be thrown).</summary>
+        public static bool HasOtherMelee(List<ItemDrop.ItemData> items, ItemDrop.ItemData not)
+        {
+            foreach (ItemDrop.ItemData it in items)
+                if (it != not && IsMeleeWeapon(it)) return true;
+            return false;
         }
 
         public static IEnumerable<ItemDrop.ItemData> HealingMeads(List<ItemDrop.ItemData> items) => items
@@ -126,10 +200,12 @@ namespace Villagers
         }
 
         /// <summary>Melee weapon, plus a shield when the weapon leaves a hand free.</summary>
-        public static bool EquipMelee(Villager v)
+        public static bool EquipMelee(Villager v) => EquipMelee(v, null);
+
+        public static bool EquipMelee(Villager v, ItemDrop.ItemData skip)
         {
             List<ItemDrop.ItemData> items = v.Pack.GetAllItems();
-            ItemDrop.ItemData w = BestMelee(items);
+            ItemDrop.ItemData w = BestMeleeFor(items, Effective(v), skip);
             if (w == null) return false;
             Equip(v.m_humanoid, w);
             if (!TwoHanded(w)) Equip(v.m_humanoid, BestShield(items));

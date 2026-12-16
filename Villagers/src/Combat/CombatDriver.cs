@@ -122,14 +122,14 @@ namespace Villagers
         /// <summary>Called by the combat layer twice a second. True = the driver wants control.</summary>
         public bool Think()
         {
-            if (!m_hitFlag && Time.time < m_nextDecide && !WantsThinkNow) return Engaged;
-            if (!CombatBudget.Take()) return Engaged; // keep the last decision until there is room this frame
+            if (!m_hitFlag && Time.time < m_nextDecide && !WantsThinkNow) return Engaged || Retrieving;
+            if (!CombatBudget.Take()) return Engaged || Retrieving; // keep the last decision until there is room this frame
             m_hitFlag = false;
             m_nextDecide = Time.time + Random.Range(Perf.CombatDecideMin, Perf.CombatDecideMax); // 0.63.0: was 0.5 to 1.5 s
             long t0 = PerfMeter.Begin();
             Decide();
             PerfMeter.End(PerfMeter.Slot.Combat, t0);
-            return Engaged;
+            return Engaged || Retrieving; // 0.112.0: or a thrown spear to pick up
         }
 
         private void Decide()
@@ -440,7 +440,7 @@ namespace Villagers
             switch (Role)
             {
                 case CombatRole.Role.Archer:
-                    if (dist < 4f && CombatRole.EquipMelee(V)) return;
+                    if (dist < 4f && CombatRole.EquipMelee(V, ThrownSkip)) return;
                     if (CombatRole.EquipRanged(V)) return;
                     break;
                 case CombatRole.Role.Mage:
@@ -448,7 +448,7 @@ namespace Villagers
                     if (staff != null && dist >= 3f && V.m_food.Eitr >= CombatRole.EitrCost(staff) && CombatRole.EquipStaff(V, Skills.SkillType.ElementalMagic)) return;
                     break; // out of eitr: fight with a melee weapon until it comes back
             }
-            if (!CombatRole.EquipMelee(V)) GearUtil.EquipBestWeapon(V.m_humanoid, V.Pack.GetAllItems());
+            if (!CombatRole.EquipMelee(V, ThrownSkip)) GearUtil.EquipBestWeapon(V.m_humanoid, V.Pack.GetAllItems());
         }
 
         // ---------- every frame ----------
@@ -494,6 +494,7 @@ namespace Villagers
             if (Target == null || !Target || Target.IsDead())
             {
                 if (Role == CombatRole.Role.Healer && m_healTarget != null) { HealTick(dt); return false; }
+                if (RetrieveTick(dt)) return false; // 0.112.0: the spear it threw
                 V.StopMoving();
                 return false;
             }
@@ -560,7 +561,10 @@ namespace Villagers
                 return false;
             }
 
+            if (ThrowTick(weapon, d, reach)) return false; // 0.112.0: a spear at one it can't get to
+            if (TryLunge(weapon, d, reach)) return false;  // 0.112.0: a knife's lunge
             if (MeleeCantReach(Target)) { CantReach(Target, "out in deep water"); if (Target == null) return false; } // 0.36.0
+            if (m_throwAt == Target) return false;          // 0.112.0: lining up the throw
             if (Tactics && MeleeTick(weapon, d, reach)) return false; // 0.34.0: stepping, spacing, getting its breath
 
             Vector3 from = me;
@@ -580,7 +584,7 @@ namespace Villagers
             else V.StopMoving();
             Face(Target);
             V.SetStatus($"fighting {Name(Target)} ({Why})");
-            if (d <= reach) TrySwing(weapon, 25f);
+            if (d <= reach) TrySwing(weapon, WeaponKind.SwingAngle(KindInHand(weapon))); // 0.112.0: wide for sweeps, narrow for stabs
             return false;
         }
 
@@ -638,13 +642,15 @@ namespace Villagers
             if (VillagerConfig.Stamina.Value && V.m_food.Stamina < stam) { if (m_burstLeft > 0) EndCombo(); return; }
             if (eitr > 0f && V.m_food.Eitr < eitr) { EquipForFight(Dist(Target)); return; }
 
+            bool second = false;
             if (tactics)
             {
                 if (m_burstLeft <= 0)
                 {
                     int size = ComboToStart(weapon);
                     if (size <= 0) return;
-                    m_burstLeft = size;
+                    second = melee && UseSecondary(weapon, stam); // 0.112.0: a combo of one heavy blow
+                    m_burstLeft = second ? 1 : size;
                 }
                 else if (!m_finishing && !Cornered() && VillagerConfig.Stamina.Value && V.m_food.Stamina - stam < Reserve * 0.5f)
                 {
@@ -652,11 +658,21 @@ namespace Villagers
                     return;
                 }
             }
-            else if (m_burstLeft <= 0) m_burstLeft = Random.Range(1, 4);
+            else if (m_burstLeft <= 0)
+            {
+                second = melee && UseSecondary(weapon, stam);
+                m_burstLeft = second ? 1 : Random.Range(1, 4);
+            }
+            if (second) stam *= WeaponKind.SecondaryCostFactor(weapon);
 
             SetBlock(false);
-            if (!V.m_humanoid.StartAttack(Target, false)) { if (chain) EndCombo(); return; }
+            if (!V.m_humanoid.StartAttack(Target, second)) { if (chain) EndCombo(); return; }
             m_lastOwnSwingAt = Time.time;
+            if (second)
+            {
+                m_secondAt = Time.time;
+                if (VLog.On) VLog.Job(V, "combat", $"heavy blow with their {WeaponKind.Name(WeaponKind.Of(weapon))} at {Name(Target)}", 2f);
+            }
             if (VillagerConfig.Stamina.Value) V.m_food.UseStamina(stam);
             if (eitr > 0f) V.m_food.UseEitr(eitr);
             m_burstLeft--;
@@ -938,6 +954,7 @@ namespace Villagers
             m_stepping = false;
             m_burstLeft = 0;
             m_hasGoal = false;
+            m_throwAt = null; // 0.112.0
             V.StopMoving();
         }
 
@@ -949,6 +966,7 @@ namespace Villagers
             SetBlock(false);
             m_stepping = false;
             m_burstLeft = 0;
+            m_throwAt = null; // 0.112.0
             m_recovering = false;
             m_hitFlag = false;
             m_lowHealth = false; // 0.60.5: a retreat starts only in a fight, and is timed
@@ -960,7 +978,7 @@ namespace Villagers
 
         public string Describe()
         {
-            string role = CombatRole.Name(CombatRole.Chosen(V));
+            string role = CombatRole.Label(V);
             if (Role != CombatRole.Chosen(V) && RoleWhy.Length > 0) role += $" ({RoleWhy}: fights as {CombatRole.Name(Role)})";
             string fight = Target != null ? $"{Now} vs {Name(Target)} ({Why})" : Now.ToString();
             return $"role {role}, {fight}, armor {VillagerArmor.BodyArmor(V.m_humanoid):0}, eitr {V.m_food.Eitr:0}/{V.m_food.MaxEitr:0}, dodged {Dodges} swings";

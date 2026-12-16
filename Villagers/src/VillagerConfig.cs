@@ -186,6 +186,7 @@ namespace Villagers
         public static ConfigEntry<int> ComboHits;
         public static ConfigEntry<float> ParryChance, ParryChanceMax, StepOutChance, StaminaReserve, BlockReaction;
         public static ConfigEntry<bool> CombatSpacing;
+        public static ConfigEntry<bool> WeaponAwareCombat, SpearThrow, AutoRole; // 0.112.0
         public static ConfigEntry<bool> GroupClear, Flanking; // 0.35.0
         public static ConfigEntry<int> GroupSize;
         public static ConfigEntry<bool> FightOnlyWhatTheySee; // 0.36.0
@@ -593,6 +594,13 @@ namespace Villagers
             BlockReaction = Admin(cfg, c13, "BlockReaction", 0.2f, "0.34.0: about how long a villager takes to react to a swing, in seconds (varies a little each time).");
             CombatSpacing = Admin(cfg, c13, "CombatSpacing", true,
                 "0.34.0: one on one, a villager waits just outside the enemy's reach and goes in when it can't swing back in time.");
+            // 0.112.0: weapon-aware fighting.
+            WeaponAwareCombat = Admin(cfg, c13, "WeaponAwareCombat", true,
+                "0.112.0: villagers fight to their weapon: real reach for spears and atgeirs (up to 3.5 m) with spacing to match, wider swings for sweeping weapons, secondary attacks where they help (mace and sword openers, atgeir spins in a crowd, knife lunges, a power hit on a staggered enemy), and a weapon that suits their role. Off = every weapon fights the same, as before.");
+            SpearThrow = Admin(cfg, c13, "SpearThrow", true,
+                "0.112.0: a villager with a spear throws it at an enemy it can't reach or that's 6 to 20 m off, only when it carries another melee weapon to fight with, and picks the spear up afterwards.");
+            AutoRole = Admin(cfg, c13, "AutoRole", true,
+                "0.112.0: a villager whose role you never set picks one from what it carries: a staff and eitr food = Mage, a support staff = Healer, a bow or crossbow with ammo = Archer, a tower shield = Tank, otherwise Melee. Off = Melee, as before.");
             GroupClear = Admin(cfg, c13, "GroupClear", true,
                 "0.35.0: with enemies on a villager from different sides, it moves until they're all on one side (a couple of seconds at most).");
             GroupSize = Admin(cfg, c13, "GroupSize", 2, "0.35.0: how many enemies on a villager count as a group to get clear of.");

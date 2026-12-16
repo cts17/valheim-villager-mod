@@ -90,6 +90,7 @@ namespace Villagers
                 }
                 return;
             }
+            if (ThrowInstead(c)) return; // 0.112.0: a spear, with another weapon to fight on with
             if (ordered) return; // you said attack: keep trying
             m_skipUntil[c] = Time.time + 15f;
             if (VLog.On) VLog.Job(V, "combat", $"can't get at {Name(c)} ({why}): leaving it for now");

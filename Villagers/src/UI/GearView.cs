@@ -256,7 +256,7 @@ namespace Villagers
                 lines.Add($"Health {v.m_humanoid.GetHealth():0}/{v.m_humanoid.GetMaxHealth():0}");
             if (v != null)
             {
-                string role = CombatRole.Name(CombatRole.Chosen(v));
+                string role = CombatRole.Label(v);
                 lines.Add(Stances.Applies(v) ? $"{role}, {Stances.Name(Stances.Of(v)).ToLowerInvariant()}" : role);
             }
             ItemDrop.ItemData weapon = s_worn[Right] ?? s_worn[Left];

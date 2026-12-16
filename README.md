@@ -3,7 +3,7 @@
 Hire wandering Vikings, take them adventuring with you, or settle them down to chop, mine, farm, cook, smith and
 trade in a village of your own.
 
-Version **0.111.0**, a test build. It works in single player and multiplayer, but much of it hasn't been played much
+Version **0.112.0**, a test build. It works in single player and multiplayer, but much of it hasn't been played much
 yet, so expect rough edges and please report them (see [Reporting problems](#reporting-problems)).
 
 ---
@@ -137,13 +137,25 @@ flank enemies busy with you, and back off for a few seconds when badly hurt (to 
 one), then go back in. They back off at most once a minute; in between they fight on, however hurt. Archers draw their bows like you do. Each villager has a
 **role** (**Shift+U**):
 
-- **Melee:** the default.
+- **Auto:** the default. They play the role their gear suits: a staff and eitr food make a Mage, a support staff a
+  Healer, a bow or crossbow with ammo an Archer, a tower shield a Tank, anything else Melee. Panels show "Auto (Archer)".
+- **Melee:** up close with the best melee weapon.
 - **Tank:** needs a shield; holds enemies' attention.
 - **Archer:** needs a bow or crossbow and ammo.
 - **Mage:** needs a staff and food that gives eitr.
 - **Healer:** needs healing meads or a support staff; heals you and the others, and helps the knocked-out up.
 
 When you hit something, your followers go for it too.
+
+**Weapons.** They fight to the weapon in hand. Spears and atgeirs keep their full reach (up to 3.5 m) and step back to
+it when an enemy gets in close. Atgeirs and two-handers swing at a wider arc. Maces and swords sometimes open with their
+heavy, staggering blow (more often on an enemy behind a shield), an atgeir spins when two or more enemies are on it,
+axes and two-handers save their power hit for a staggered enemy, and knives lunge in from just outside reach. A
+follower with a spear and another melee weapon throws the spear at an enemy it can't reach or that keeps 6 to 20 m off,
+fights on with the other weapon, and picks the spear up afterwards. Their weapon pick weighs the kind as well as the
+damage: a tank takes a one-handed weapon to go with its shield, and an archer's backup weapon is one-handed if it can
+be. Weapons from other mods sort themselves by their item data, and ones with a mod's own skill fight as plain melee,
+bows or staffs by how they attack. Turn it off with `WeaponAwareCombat`, `SpearThrow` and `AutoRole`.
 
 **The companion wheel (Shift+T).** Hold it, point at a slice and let go, or tap it and click. Each slice shows a
 picture from the game. The name of the slice you point at shows in the middle, and what it does on a strip under the wheel. Every slice has a fixed place,

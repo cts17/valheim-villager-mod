@@ -812,7 +812,7 @@ namespace Villagers
             page[S] = Do("Wait", $"{v.VName} waits here", IcoWait, () => { v.RequestMode(p, Villager.Mode.Wait); Say(p, $"{v.VName} waits here"); });
             page[SW] = Do("Work here", $"{v.VName} works at the settlement they stand in", IcoWork, () => v.RequestMode(p, Villager.Mode.Work));
             page[NE] = Sub("Stance", $"Now: {Stances.Name(Stances.Of(v))}", Stances.Icons[(int)Stances.Of(v)], () => ShowStance(null, v)); // 0.30.0
-            page[SE] = Sub("Role", $"Now: {CombatRole.Name(CombatRole.Chosen(v))}", RoleIcon(CombatRole.Chosen(v)), () => ShowRoles(v));
+            page[SE] = Sub("Role", $"Now: {CombatRole.Label(v)}", RoleIcon(CombatRole.Chosen(v)), () => ShowRoles(v));
             page[NW] = Do("Open pack", $"Look in {v.VName}'s pack", IcoPack, () => { Close(); v.OpenPackFor(p); });
             bool hunting = Orders.AttackTarget(v) != null;
             Slice stop = Do("Stop attacking", hunting ? "Forget the creature you pointed at" : $"{v.VName} isn't after anything now", IcoBreakOff, () =>
@@ -835,6 +835,7 @@ namespace Villagers
         {
             Player p = Player.m_localPlayer;
             CombatRole.Role cur = CombatRole.Chosen(v);
+            bool auto = CombatRole.IsAuto(v);
             string[] tips =
             {
                 "Up close with the best melee weapon", "Shield up, draws enemies off you and the others",
@@ -847,8 +848,16 @@ namespace Villagers
             {
                 CombatRole.Role r = (CombatRole.Role)i;
                 Slice s = Do(CombatRole.Name(r), i < tips.Length ? tips[i] : "", RoleIcon(r), () => { v.RequestRole(p, r); Say(p, $"{v.VName}: {CombatRole.Name(r)}"); });
-                s.Current = r == cur;
+                s.Current = r == cur && !auto;
                 page[places[i]] = s;
+            }
+            if (VillagerConfig.AutoRole.Value)
+            {
+                // 0.112.0: Auto, the role their gear suits (now: the one shown).
+                Slice a = Do("Auto", $"Picks the role from what they carry (now {CombatRole.Name(CombatRole.AutoPick(v))})",
+                    RoleIcon(CombatRole.AutoPick(v)), () => { v.RequestAutoRole(p); Say(p, $"{v.VName}: Auto"); });
+                a.Current = auto;
+                page[S] = a;
             }
             Show($"{v.VName}'s role", page, () => ShowOne(v), null, null);
         }

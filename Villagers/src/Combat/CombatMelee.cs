@@ -40,6 +40,7 @@ namespace Villagers
         private Vector3 m_stepDir;
         private bool m_stepRun;
         private Character m_stepFrom;
+        private float m_stepKeep;   // 0.112.0: stepping to this distance (a long weapon's own reach); 0 = out of its reach
 
         // spacing: going in for a combo
         private bool m_dipping;
@@ -252,12 +253,12 @@ namespace Villagers
         // ---------- stepping out of reach ----------
 
         /// <summary>A step out of this enemy's reach: back, back and aside, or aside, over safe ground. False = no room.</summary>
-        private bool StartStep(Character from, bool always)
+        private bool StartStep(Character from, bool always, float keepAt = 0f)
         {
             if (from == null) return false;
             Vector3 me = V.transform.position;
             float d = Vector3.Distance(me, from.transform.position);
-            float need = Danger(from) + 0.4f - d;
+            float need = (keepAt > 0f ? keepAt : Danger(from) + 0.4f) - d; // 0.112.0: or back to a long weapon's reach
             if (need <= 0f) return true;               // already out of reach
             if (!always && need > 2.5f) return false;  // too deep in to get out in time: block
 
@@ -280,6 +281,7 @@ namespace Villagers
                 m_stepping = true;
                 m_stepDir = dir;
                 m_stepFrom = from;
+                m_stepKeep = keepAt;
                 m_stepRun = need > 1.2f;
                 m_stepUntil = Time.time + len / (m_stepRun ? 5f : 3f) + 0.3f;
                 SetBlock(false);
@@ -315,7 +317,7 @@ namespace Villagers
             if (!m_stepping) return false;
             Character from = m_stepFrom;
             bool clear = from == null || from.IsDead()
-                         || Vector3.Distance(V.transform.position, from.transform.position) > Danger(from) + 0.3f;
+                         || Vector3.Distance(V.transform.position, from.transform.position) > (m_stepKeep > 0f ? m_stepKeep - 0.1f : Danger(from) + 0.3f);
             if (Time.time > m_stepUntil || clear)
             {
                 m_stepping = false;
@@ -323,7 +325,7 @@ namespace Villagers
                 return false;
             }
             MoveFacing(m_stepDir, m_stepRun, from);
-            V.SetStatus($"stepping out of {Name(from)}'s reach");
+            V.SetStatus(m_stepKeep > 0f ? $"stepping back from {Name(from)}" : $"stepping out of {Name(from)}'s reach");
             return true;
         }
 
@@ -452,7 +454,10 @@ namespace Villagers
             bool tired = VillagerConfig.Stamina.Value && StamNow < Reserve * 1.5f;
             bool group = AttackersNear().Count > 1;
             if (spacing || tired || (group && Random.value < 0.5f) || Random.value < 0.25f)
+            {
+                if (!tired && LongAfterCombo()) return; // 0.112.0: a spear or atgeir steps back to its own reach
                 StartStep(Target, false);
+            }
         }
 
         // ---------- spacing ----------
@@ -478,6 +483,7 @@ namespace Villagers
             if (StepTick()) return true;
             if (m_burstLeft > 0 || V.m_humanoid.InAttack()) return false; // committed to the combo
             if (CanPunish(weapon) || CanFinish(weapon)) return false;   // go in
+            if (LongSpacing(weapon, d, reach)) return true;             // 0.112.0: too close for a spear or atgeir
 
             Vector3 me = V.transform.position;
             Vector3 t = Target.transform.position;

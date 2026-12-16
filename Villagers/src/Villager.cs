@@ -623,9 +623,8 @@ namespace Villagers
 
         internal float Reach()
         {
-            ItemDrop.ItemData w = m_humanoid.GetCurrentWeapon();
-            float range = w != null && w.m_shared.m_attack != null ? w.m_shared.m_attack.m_attackRange : 1.5f;
-            return Mathf.Clamp(range, 1.2f, 2.5f);
+            // 0.112.0: the weapon's own reach (spears and atgeirs up to 3.5 m; it was 2.5 m for everything).
+            return WeaponKind.Reach(m_humanoid.GetCurrentWeapon());
         }
 
         internal bool TryPickup(ItemDrop drop)

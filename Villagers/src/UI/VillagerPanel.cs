@@ -243,10 +243,11 @@ namespace Villagers
                 {
                     CombatRole.Role chosen = CombatRole.Chosen(m_v);
                     CombatRole.Role eff = CombatRole.Effective(m_v);
-                    if (shownRole == (int)chosen && shownEff == (int)eff) return;
-                    shownRole = (int)chosen; shownEff = (int)eff;
+                    int key = (int)chosen + (CombatRole.IsAuto(m_v) ? 100 : 0); // 0.112.0: Auto shows as such
+                    if (shownRole == key && shownEff == (int)eff) return;
+                    shownRole = key; shownEff = (int)eff;
                     roleBtn.Set(VillagerIcons.Role(chosen), "Role");
-                    role.text = "Role: " + CombatRole.Name(chosen) + (eff != chosen ? $" (as {CombatRole.Name(eff)} for now)" : "");
+                    role.text = "Role: " + CombatRole.Label(m_v) + (eff != chosen ? $" (as {CombatRole.Name(eff)} for now)" : "");
                 });
             }
         }

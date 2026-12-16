@@ -13,16 +13,19 @@ namespace Villagers
         internal void RequestNextRole(Player p)
         {
             if (!IsMine(p)) { p.Message(MessageHud.MessageType.Center, $"{VName} works for {OwnerName}"); return; }
-            int next = ((int)CombatRole.Chosen(this) + 1) % CombatRole.Count;
+            // 0.112.0: Auto, Melee, Tank, Archer, Mage, Healer, then Auto again (no Auto when AutoRole is off).
+            int raw = CombatRole.IsAuto(this) ? CombatRole.AutoValue : (int)CombatRole.Chosen(this);
+            int next = raw + 1;
+            if (next >= CombatRole.Count) next = VillagerConfig.AutoRole.Value ? CombatRole.AutoValue : 0;
             m_nview.InvokeRPC("VLG_SetRole", next);
-            CombatRole.Role r = (CombatRole.Role)next;
-            p.Message(MessageHud.MessageType.Center, $"{VName}: {CombatRole.Name(r)}");
+            string name = next < 0 ? "Auto (picks from their gear)" : CombatRole.Name((CombatRole.Role)next);
+            p.Message(MessageHud.MessageType.Center, $"{VName}: {name}");
         }
 
         private void RPC_SetRole(long sender, int role)
         {
             if (!m_nview.IsOwner()) return;
-            Zdo.Set(CombatRole.K_Role, Mathf.Clamp(role, 0, CombatRole.Count - 1));
+            Zdo.Set(CombatRole.K_Role, Mathf.Clamp(role, CombatRole.AutoValue, CombatRole.Count - 1)); // 0.112.0: -1 = Auto
             m_packDirty = true; // re-arm for the new role
             m_gearForce = true;
         }
@@ -140,6 +143,13 @@ namespace Villagers
         {
             if (!IsMine(p)) return;
             m_nview.InvokeRPC("VLG_SetRole", (int)r);
+        }
+
+        /// <summary>0.112.0: back to Auto, the role their gear suits.</summary>
+        internal void RequestAutoRole(Player p)
+        {
+            if (!IsMine(p)) return;
+            m_nview.InvokeRPC("VLG_SetRole", CombatRole.AutoValue);
         }
 
         internal bool OpenPackFor(Player p) => IsMine(p) && OpenPack(p);

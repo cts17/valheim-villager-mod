@@ -597,7 +597,7 @@ namespace Villagers
         {
             CombatRole.Role chosen = CombatRole.Chosen(this);
             CombatRole.Role eff = CombatRole.Effective(this, out string why);
-            string line = $"Role: {CombatRole.Name(chosen)}";
+            string line = $"Role: {CombatRole.Label(this)}"; // 0.112.0: "Auto (Archer)" on Auto
             if (eff != chosen) line += $" <color=#ff8080>({why}: fights as {CombatRole.Name(eff)})</color>";
             if (chosen == CombatRole.Role.Mage || m_food.MaxEitr > 0f) line += $", eitr {m_food.Eitr:0}/{m_food.MaxEitr:0}";
             return line;
