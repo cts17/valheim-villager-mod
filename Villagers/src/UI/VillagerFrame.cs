@@ -3,30 +3,38 @@ using System.Collections.Generic;
 using System.Reflection;
 using HarmonyLib;
 using UnityEngine;
-using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace Villagers
 {
     /// <summary>
-    /// 0.120.1: a villager's pack, gear view and settings column as one panel (OnePanel). The settings column sits flush on
-    /// the left of the game's pack window and the gear view in a wide strip under it; this draws one wood frame round all
-    /// three, behind them, and keeps it with the pack window. The pieces' own wood is cleared, so it reads as one panel.
-    /// Dragging the frame (or the pack window's own frame, see PackWindowMover) moves all of it, and it's kept on screen.
+    /// 0.120.1: a villager's pack, gear view and settings column as one panel (OnePanel).
+    /// 0.120.2: its own window, not the game's chest window. While a villager's pack is open the chest window is hidden
+    /// (so no other mod's chest buttons show on it) and its item grid is moved into this window, right of the settings
+    /// column with the gear strip under it. The game still runs the pack as a container (who has it open, saving,
+    /// dragging items, shift-click); only the window is ours. Everything goes back as it was when anything else opens
+    /// or the inventory closes. Drag the window by its background; it's kept on screen.
     /// </summary>
     internal static class VillagerFrame
     {
-        public const float Gap = 6f, Pad = 10f;
-        private const string PackKey = "VLG_VillagerPack"; // PackWindowMover's saved place
+        public const float Gap = 8f, Pad = 12f;
+        private const string Key = "VLG_VillagerWindow";
 
         private static readonly FieldInfo f_container = AccessTools.Field(typeof(InventoryGui), "m_currentContainer");
-        private static GameObject s_frame;
+        private static GameObject s_win;
         private static RectTransform s_rt;
+        private static bool s_open;
         private static readonly Vector3[] s_c = new Vector3[4];
 
         public static bool On => VillagerConfig.OnePanel != null && VillagerConfig.OnePanel.Value;
 
-        /// <summary>A piece of the one panel: its own wood made see-through (still catching the mouse, so a drag on it moves the pack window).</summary>
+        /// <summary>The window the gear view and settings column are built in while a villager's pack is open, else null.</summary>
+        public static Transform Root => s_open && s_win != null ? s_win.transform : null;
+
+        /// <summary>The width of the pack grid in the window (for the gear strip under it).</summary>
+        public static float GridW { get; private set; }
+
+        /// <summary>A piece of the one panel: its own wood made see-through (still catching the mouse, so a drag on it moves the window).</summary>
         public static void Clear(GameObject panel)
         {
             Image img = panel != null ? panel.GetComponent<Image>() : null;
@@ -36,182 +44,172 @@ namespace Villagers
             img.raycastTarget = true;
         }
 
-        /// <summary>From Plugin.Update, after GearView.Tick and VillagerSide.Tick.</summary>
+        /// <summary>From Plugin.Update, before GearView.Tick and VillagerSide.Tick: opens or closes the window and moves the grid.</summary>
         public static void Tick()
         {
             try { TickInner(); }
             catch (Exception e)
             {
-                VLog.Once("villager-frame", "The villager panel's frame stopped: " + e.Message);
-                Hide();
+                VLog.Once("villager-frame", "The villager window stopped: " + e.Message);
+                Close();
             }
         }
 
         private static void TickInner()
         {
             InventoryGui gui = InventoryGui.instance;
-            bool open = On && gui != null && gui.m_container != null && f_container != null && InventoryGui.IsVisible()
-                        && f_container.GetValue(gui) is Container c && c != null && c.GetComponent<VillagerPack>() != null;
-            RectTransform gear = open ? GearView.Rect : null, side = open ? VillagerSide.Rect : null;
-            Chrome(open ? gui : null);
-            if (!open || (gear == null && side == null)) { Hide(); return; }
+            bool open = On && gui != null && gui.m_container != null && gui.m_containerGrid != null && f_container != null
+                        && InventoryGui.IsVisible() && f_container.GetValue(gui) is Container c && c != null && c.GetComponent<VillagerPack>() != null;
+            if (!open) { Close(); return; }
 
-            RectTransform pack = gui.m_container;
-            RectTransform parent = pack.parent as RectTransform;
-            if (parent == null) { Hide(); return; }
-            if (s_frame == null || s_frame.transform.parent != parent) Build(parent);
-            if (!s_frame.activeSelf) s_frame.SetActive(true);
-
-            // Behind the pack window (drawn before it).
-            int at = pack.GetSiblingIndex();
-            int mine = s_rt.GetSiblingIndex();
-            if (mine != at - 1) s_rt.SetSiblingIndex(mine < at ? at - 1 : at);
-
-            // Round all three, in the parent's space.
-            float minX = float.MaxValue, minY = float.MaxValue, maxX = float.MinValue, maxY = float.MinValue;
-            void Take(RectTransform r)
-            {
-                if (r == null) return;
-                r.GetWorldCorners(s_c);
-                for (int i = 0; i < 4; i++)
-                {
-                    Vector3 p = parent.InverseTransformPoint(s_c[i]);
-                    minX = Mathf.Min(minX, p.x); maxX = Mathf.Max(maxX, p.x);
-                    minY = Mathf.Min(minY, p.y); maxY = Mathf.Max(maxY, p.y);
-                }
-            }
-            // 0.120.1: the pack's grid and name, not its whole window (sized for 8 columns, its own wood cleared).
-            if (s_gridRoot != null) Take(s_gridRoot); else Take(pack); // the name sits inside: the column beside it reaches the top
-            Take(gear); Take(side);
-            s_rt.anchorMin = s_rt.anchorMax = new Vector2(0.5f, 0.5f);
-            s_rt.pivot = Vector2.zero;
-            s_rt.localPosition = new Vector3(minX - Pad, minY - Pad, 0f);
-            s_rt.sizeDelta = new Vector2(maxX - minX + Pad * 2f, maxY - minY + Pad * 2f);
-
-            if (!ZInput.GetMouseButton(0)) KeepOnScreen(parent);
+            RectTransform parent = gui.m_container.parent as RectTransform;
+            if (parent == null) { Close(); return; }
+            if (s_win == null || s_win.transform.parent != parent) { Close(); Build(parent); }
+            if (!s_win.activeSelf) s_win.SetActive(true);
+            if (s_win.transform.GetSiblingIndex() != parent.childCount - 1) s_win.transform.SetAsLastSibling();
+            Take(gui);
+            s_open = true;
         }
 
-        /// <summary>The whole panel on the screen: the pack window's saved place moved the least it takes.</summary>
-        private static void KeepOnScreen(RectTransform parent)
+        /// <summary>From Plugin.Update, after GearView.Tick and VillagerSide.Tick: places the three parts and sizes the window.</summary>
+        public static void Layout()
         {
-            RectTransform root = UiKit.Root as RectTransform;
-            if (root == null) return;
-            s_rt.GetWorldCorners(s_c);
-            Vector3 lo = parent.InverseTransformPoint(s_c[0]), hi = parent.InverseTransformPoint(s_c[2]);
-            root.GetWorldCorners(s_c);
-            Vector3 rlo = parent.InverseTransformPoint(s_c[0]), rhi = parent.InverseTransformPoint(s_c[2]);
-            if (rhi.x - rlo.x < 1f || rhi.y - rlo.y < 1f) return;
-            float dx = 0f, dy = 0f;
-            if (hi.x - lo.x >= rhi.x - rlo.x) dx = rlo.x - lo.x;
-            else if (lo.x < rlo.x) dx = rlo.x - lo.x;
-            else if (hi.x > rhi.x) dx = rhi.x - hi.x;
-            if (hi.y - lo.y >= rhi.y - rlo.y) dy = rhi.y - hi.y;
-            else if (hi.y > rhi.y) dy = rhi.y - hi.y;
-            else if (lo.y < rlo.y) dy = rlo.y - lo.y;
-            if (Mathf.Abs(dx) < 0.5f && Mathf.Abs(dy) < 0.5f) return;
-            PanelMover.Add(PackKey, new Vector2(dx, dy)); // PackWindowMover moves the pack window, and the rest follows it
+            if (!s_open || s_win == null || s_grid == null) return;
+            try
+            {
+                RectTransform side = VillagerSide.Rect, gear = GearView.Rect;
+                bool hasSide = side != null && side.gameObject.activeSelf && side.parent == s_win.transform;
+                bool hasGear = gear != null && gear.gameObject.activeSelf && gear.parent == s_win.transform;
+                float sideW = hasSide ? side.sizeDelta.x : 0f, sideH = hasSide ? side.sizeDelta.y : 0f;
+                float gearW = hasGear ? gear.sizeDelta.x : 0f, gearH = hasGear ? gear.sizeDelta.y : 0f;
+                float gx = Pad + (hasSide ? sideW + Gap : 0f), gy = Pad;
+
+                if (hasSide) Put(side, Pad, Pad);
+                Put(s_grid, gx, gy);
+                s_grid.sizeDelta = new Vector2(GridW, s_gridH);
+                if (hasGear) Put(gear, gx, gy + s_gridH + Gap);
+
+                float w = gx + Mathf.Max(GridW, gearW) + Pad;
+                float h = Mathf.Max(sideH + 2f * Pad, gy + s_gridH + (hasGear ? Gap + gearH : 0f) + Pad);
+                s_rt.sizeDelta = new Vector2(w, h);
+
+                // The grid about where the chest window's grid would be; then wherever you dragged the window.
+                InventoryGui gui = InventoryGui.instance;
+                RectTransform parent = s_rt.parent as RectTransform;
+                if (gui != null && gui.m_container != null && parent != null)
+                {
+                    gui.m_container.GetWorldCorners(s_c);
+                    Vector3 topLeft = parent.InverseTransformPoint(s_c[1]);
+                    s_rt.anchorMin = s_rt.anchorMax = new Vector2(0.5f, 0.5f);
+                    s_rt.pivot = new Vector2(0f, 1f);
+                    s_rt.anchoredPosition = new Vector2(topLeft.x - gx, topLeft.y) - parent.rect.center + PanelMover.Offset(Key);
+                }
+                if (!s_logged) Log();
+            }
+            catch (Exception e) { VLog.Once("villager-frame-layout", "The villager window couldn't lay itself out: " + e.Message); }
+        }
+
+        private static void Put(RectTransform r, float x, float y)
+        {
+            if (r == null) return;
+            r.anchorMin = r.anchorMax = new Vector2(0f, 1f);
+            r.pivot = new Vector2(0f, 1f);
+            r.anchoredPosition = new Vector2(x, -y);
         }
 
         private static void Build(Transform parent)
         {
-            if (s_frame != null) UnityEngine.Object.Destroy(s_frame);
-            s_frame = UiKit.WoodPanel(parent, "VLG_VillagerFrame", 0f, 0f, 100f, 100f, false);
-            s_rt = s_frame.GetComponent<RectTransform>();
-            Image img = s_frame.GetComponent<Image>();
+            if (s_win != null) UnityEngine.Object.Destroy(s_win);
+            s_win = UiKit.WoodPanel(parent, Key, 0f, 0f, 400f, 300f, false);
+            s_rt = s_win.GetComponent<RectTransform>();
+            Image img = s_win.GetComponent<Image>();
             if (img != null) img.raycastTarget = true;
-            s_frame.AddComponent<DragToPack>();
+            PanelMover.Attach(s_win, Key, false);
         }
 
-        private static void Hide()
+        // ---------- the chest window: hidden, its grid lent to us ----------
+
+        private static RectTransform s_grid, s_gridParent;
+        private static int s_gridSibling;
+        private static Vector2 s_gAnchorMin, s_gAnchorMax, s_gPivot, s_gPos, s_gSize;
+        private static float s_gridH;
+        private static CanvasGroup s_hider;
+        private static bool s_hiderAdded, s_hiderRays, s_hiderInteract;
+        private static float s_hiderAlpha;
+        private static readonly List<Behaviour> s_scrolls = new List<Behaviour>();
+        private static bool s_logged;
+
+        private static void Take(InventoryGui gui)
         {
-            if (s_frame != null && s_frame.activeSelf) s_frame.SetActive(false);
-        }
+            InventoryGrid grid = gui.m_containerGrid;
+            float es = grid.m_elementSpace > 1f ? grid.m_elementSpace : 70f;
+            GridW = GearSlots.Width * es;
+            s_gridH = GearSlots.PackRows * es;
+            if (s_grid != null) return;
 
-        // ---------- 0.120.1: the pack window's own wood and buttons, hidden while it shows a villager's pack ----------
-
-        private static readonly FieldInfo f_gridRoot = AccessTools.Field(typeof(InventoryGrid), "m_gridRoot");
-        private static readonly FieldInfo f_name = AccessTools.Field(typeof(InventoryGui), "m_containerName");
-        private static RectTransform s_gridRoot, s_name;
-        private static readonly Dictionary<Image, float> s_cleared = new Dictionary<Image, float>();
-        private static readonly List<GameObject> s_hidden = new List<GameObject>();
-        private static float s_nextScan;
-
-        /// <summary>The pack grid's corners in the pack window's space, as offsets from its bottom-left; false before it's found.</summary>
-        public static bool Content(out Vector2 lo, out Vector2 hi)
-        {
-            lo = hi = Vector2.zero;
-            InventoryGui gui = InventoryGui.instance;
-            if (!On || s_gridRoot == null || gui == null || gui.m_container == null) return false;
-            RectTransform c = gui.m_container;
-            s_gridRoot.GetWorldCorners(s_c);
-            Vector3 a = c.InverseTransformPoint(s_c[0]), b = c.InverseTransformPoint(s_c[2]);
-            Rect r = c.rect;
-            lo = new Vector2(a.x - r.xMin, a.y - r.yMin);
-            hi = new Vector2(b.x - r.xMin, b.y - r.yMin);
-            return hi.x - lo.x > 1f;
-        }
-
-        /// <summary>With a villager's pack open (gui set): the window's own wood see-through and every button on it hidden
-        /// (Take all, Place stacks and other mods' ones such as Reclaim all), checked twice a second since mods may show
-        /// theirs again. Put back as they were once it shows anything else.</summary>
-        private static void Chrome(InventoryGui gui)
-        {
-            if (gui == null) { Restore(); return; }
+            // Hide the chest window: see-through and not catching the mouse, its buttons (and other mods') with it.
             RectTransform pack = gui.m_container;
-            if (s_gridRoot == null && gui.m_containerGrid != null && f_gridRoot != null) s_gridRoot = f_gridRoot.GetValue(gui.m_containerGrid) as RectTransform;
-            if (s_name == null && f_name != null && f_name.GetValue(gui) is Component nc) s_name = nc.transform as RectTransform;
-            if (Time.unscaledTime < s_nextScan) return;
-            s_nextScan = Time.unscaledTime + 0.5f;
-            Transform grid = gui.m_containerGrid != null ? gui.m_containerGrid.transform : null;
-            foreach (Button b in pack.GetComponentsInChildren<Button>(false))
+            s_hider = pack.GetComponent<CanvasGroup>();
+            s_hiderAdded = s_hider == null;
+            if (s_hiderAdded) s_hider = pack.gameObject.AddComponent<CanvasGroup>();
+            s_hiderAlpha = s_hider.alpha; s_hiderRays = s_hider.blocksRaycasts; s_hiderInteract = s_hider.interactable;
+            s_hider.alpha = 0f; s_hider.blocksRaycasts = false; s_hider.interactable = false;
+
+            // Lend us its grid. A scroll view round it would keep moving it, so those wait until it's back.
+            s_grid = grid.transform as RectTransform;
+            s_gridParent = s_grid.parent as RectTransform;
+            s_gridSibling = s_grid.GetSiblingIndex();
+            s_gAnchorMin = s_grid.anchorMin; s_gAnchorMax = s_grid.anchorMax; s_gPivot = s_grid.pivot;
+            s_gPos = s_grid.anchoredPosition; s_gSize = s_grid.sizeDelta;
+            s_scrolls.Clear();
+            foreach (ScrollRect sr in s_grid.GetComponentsInParent<ScrollRect>(true))
             {
-                Transform t = b.transform;
-                if ((grid != null && t.IsChildOf(grid)) || Ours(t, pack)) continue;
-                if (!b.gameObject.activeSelf) continue;
-                b.gameObject.SetActive(false);
-                s_hidden.Add(b.gameObject);
+                if (sr.content == null || !(sr.content == s_grid || sr.content.IsChildOf(s_grid))) continue;
+                sr.verticalNormalizedPosition = 1f;
+                if (sr.enabled) { sr.enabled = false; s_scrolls.Add(sr); }
             }
-            foreach (Image img in pack.GetComponentsInChildren<Image>(false))
-            {
-                Transform t = img.transform;
-                if (s_cleared.ContainsKey(img) || (grid != null && t.IsChildOf(grid)) || Ours(t, pack)) continue;
-                if (t != pack && t.parent != pack) continue; // only the window's own wood and border, not the name's or weight's icons
-                if (img.color.a <= 0.001f) continue;
-                s_cleared[img] = img.color.a;
-                Color col = img.color;
-                img.color = new Color(col.r, col.g, col.b, 0f);
-            }
+            foreach (ScrollRect sr in s_grid.GetComponentsInChildren<ScrollRect>(true))
+                if (sr.enabled) { sr.verticalNormalizedPosition = 1f; sr.enabled = false; s_scrolls.Add(sr); }
+            s_grid.SetParent(s_win.transform, false);
+            s_grid.localScale = Vector3.one;
         }
 
-        private static bool Ours(Transform t, Transform pack)
+        /// <summary>Puts the grid back in the chest window, shows that again, and hides ours.</summary>
+        private static void Close()
         {
-            for (; t != null && t != pack; t = t.parent) if (t.name.StartsWith("VLG_")) return true;
-            return false;
-        }
-
-        private static void Restore()
-        {
-            if (s_hidden.Count == 0 && s_cleared.Count == 0) return;
-            foreach (GameObject go in s_hidden) if (go != null) go.SetActive(true);
-            s_hidden.Clear();
-            foreach (KeyValuePair<Image, float> kv in s_cleared)
-                if (kv.Key != null) { Color c = kv.Key.color; kv.Key.color = new Color(c.r, c.g, c.b, kv.Value); }
-            s_cleared.Clear();
-            s_nextScan = 0f;
-        }
-
-        /// <summary>A drag on the frame moves the pack window (and with it the whole panel).</summary>
-        private class DragToPack : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDragHandler
-        {
-            private static GameObject Mover()
+            s_open = false;
+            if (s_grid != null)
             {
-                InventoryGui gui = InventoryGui.instance;
-                return gui != null && gui.m_container != null ? gui.m_container.gameObject : null;
+                try
+                {
+                    if (s_gridParent != null)
+                    {
+                        s_grid.SetParent(s_gridParent, false);
+                        s_grid.SetSiblingIndex(Mathf.Min(s_gridSibling, s_gridParent.childCount - 1));
+                    }
+                    s_grid.anchorMin = s_gAnchorMin; s_grid.anchorMax = s_gAnchorMax; s_grid.pivot = s_gPivot;
+                    s_grid.anchoredPosition = s_gPos; s_grid.sizeDelta = s_gSize;
+                }
+                catch (Exception e) { VLog.Once("villager-frame-back", "Couldn't put the chest grid back: " + e.Message); }
+                foreach (Behaviour b in s_scrolls) if (b != null) b.enabled = true;
+                s_scrolls.Clear();
+                s_grid = null;
             }
+            if (s_hider != null)
+            {
+                if (s_hiderAdded) UnityEngine.Object.Destroy(s_hider);
+                else { s_hider.alpha = s_hiderAlpha; s_hider.blocksRaycasts = s_hiderRays; s_hider.interactable = s_hiderInteract; }
+                s_hider = null;
+            }
+            if (s_win != null && s_win.activeSelf) s_win.SetActive(false);
+        }
 
-            public void OnBeginDrag(PointerEventData e) { GameObject m = Mover(); if (m != null) ExecuteEvents.Execute(m, e, ExecuteEvents.beginDragHandler); }
-            public void OnDrag(PointerEventData e) { GameObject m = Mover(); if (m != null) ExecuteEvents.Execute(m, e, ExecuteEvents.dragHandler); }
-            public void OnEndDrag(PointerEventData e) { GameObject m = Mover(); if (m != null) ExecuteEvents.Execute(m, e, ExecuteEvents.endDragHandler); }
+        /// <summary>Once a game: where the parts ended up, so a layout that goes wrong on someone's screen can be read from the log.</summary>
+        private static void Log()
+        {
+            s_logged = true;
+            string R(RectTransform r) => r == null ? "none" : $"{r.name} at {r.anchoredPosition} size {r.sizeDelta} active {r.gameObject.activeInHierarchy}";
+            Plugin.Log.LogInfo($"Villager window: {R(s_rt)}; grid {R(s_grid)}; settings {R(VillagerSide.Rect)}; gear {R(GearView.Rect)}");
         }
     }
 }

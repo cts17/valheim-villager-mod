@@ -87,7 +87,9 @@ namespace Villagers
             // Opposite the gear view (or on the left when the gear view is off).
             bool one = VillagerFrame.On; // 0.120.1: on the left, flush with the pack window
             string side = !one && VillagerConfig.GearView.Value && VillagerConfig.GearViewSide.Value == "Left" ? "Right" : "Left";
-            if (s_panel == null || s_parent != gui.m_container || s_side != side || s_builtOne != one) Build(gui.m_container, side);
+            Transform host = one ? VillagerFrame.Root : gui.m_container; // 0.120.2: in the villager's own window
+            if (host == null) { Hide(); return; }
+            if (s_panel == null || s_parent != host || s_side != side || s_builtOne != one) Build(host, side);
             if (s_panel == null) return;
             if (!s_panel.activeSelf) s_panel.SetActive(true);
             Place();
@@ -178,12 +180,7 @@ namespace Villagers
         {
             if (s_rt == null) return;
             bool left = s_side == "Left";
-            if (s_builtOne) // 0.120.1: left of the pack's grid, level with the top of the window
-            {
-                float x = VillagerFrame.Content(out Vector2 lo, out _) ? lo.x : 0f;
-                s_rt.anchoredPosition = new Vector2(x - VillagerFrame.Gap, 0f);
-                return;
-            }
+            if (s_builtOne) return; // 0.120.2: the villager window places it
             s_rt.anchoredPosition = new Vector2((left ? -8f : 8f) + VillagerConfig.SettingsColumnOffsetX.Value, VillagerConfig.SettingsColumnOffsetY.Value)
                                     + PanelMover.Offset(MoverKey); // 0.117.0: where you dragged it
         }

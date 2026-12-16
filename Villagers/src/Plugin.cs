@@ -25,7 +25,7 @@ namespace Villagers
 
         public const string PluginGUID = "villagers.valheim";
         public const string PluginName = "Villagers";
-        public const string PluginVersion = "0.120.2";
+        public const string PluginVersion = "0.120.3";
 
         internal static Plugin Instance;
         internal static BepInEx.Logging.ManualLogSource Log;
@@ -166,9 +166,10 @@ namespace Villagers
             Patrol.DrawTick();
             MoveTests.Tick(p); // 0.49.0: villager_path and villager_map
             Roster.Tick(p); // 0.21.0: the villager list and its map pins
+            VillagerFrame.Tick(); // 0.120.2: the villager's own window, with the pack grid moved into it
             GearView.Tick(p); // 0.31.0: what a villager wears and their quick slots, beside their pack
             VillagerSide.Tick(p); // 0.114.0: their settings, on the other side of the pack
-            VillagerFrame.Tick(); // 0.120.1: one frame round the pack, gear and settings
+            VillagerFrame.Layout(); // 0.120.2: places the three parts in it
             FollowerHud.Tick(p); // 0.60.9: the followers' cards
             BardMusic.Tick(p); // 0.119.0: the Bards' music near you
             Faith.PlayerTick(p); // 0.119.0: blessed at a gathering

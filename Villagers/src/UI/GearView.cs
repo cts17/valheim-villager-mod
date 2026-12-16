@@ -102,10 +102,13 @@ namespace Villagers
             int quick = QuickSlots.Count;
             string side = VillagerConfig.GearViewSide.Value == "Left" ? "Left" : "Right";
             bool one = VillagerFrame.On;
-            float packW = one && VillagerFrame.Content(out Vector2 glo, out Vector2 ghi) ? ghi.x - glo.x : gui.m_container.rect.width;
-            if (s_panel == null || s_parent != gui.m_container || s_builtQuick != quick || s_side != side || s_builtOne != one
+            // 0.120.2: in the villager's own window (VillagerFrame) when there is one.
+            Transform host = one ? VillagerFrame.Root : gui.m_container;
+            if (host == null) { Hide(); return; }
+            float packW = one ? VillagerFrame.GridW : gui.m_container.rect.width;
+            if (s_panel == null || s_parent != host || s_builtQuick != quick || s_side != side || s_builtOne != one
                 || (one && Mathf.Abs(packW - s_builtPackW) > 1f))
-                Build(gui.m_container, quick, side, one, packW);
+                Build(host, quick, side, one, packW);
             if (s_panel == null) return;
             if (!s_panel.activeSelf) s_panel.SetActive(true);
             PlacePanel();
@@ -256,11 +259,7 @@ namespace Villagers
         private static void PlacePanel()
         {
             if (s_rt == null) return;
-            if (s_builtOne) // 0.120.1: right under the pack's grid
-            {
-                s_rt.anchoredPosition = VillagerFrame.Content(out Vector2 lo, out _) ? new Vector2(lo.x, lo.y - VillagerFrame.Gap) : new Vector2(0f, -VillagerFrame.Gap);
-                return;
-            }
+            if (s_builtOne) return; // 0.120.2: the villager window places it
             bool left = s_side == "Left";
             s_rt.anchoredPosition = new Vector2((left ? -8f : 8f) + VillagerConfig.GearViewOffsetX.Value, VillagerConfig.GearViewOffsetY.Value)
                                     + PanelMover.Offset("VLG_GearView"); // 0.117.0: where you dragged it
