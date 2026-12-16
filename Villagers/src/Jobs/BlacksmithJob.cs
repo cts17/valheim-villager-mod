@@ -51,7 +51,10 @@ namespace Villagers
         /// made at a workbench, the Tanner what is; either of them everything when the settlement has no one in the other job.</summary>
         protected virtual bool Mine(Recipe r) => r == null || !AtBench(r) || !PartnerHere;
 
-        private static readonly RoleSign.Role[] s_where = { RoleSign.Role.Blacksmith };
+        private static readonly RoleSign.Role[] s_smithWhere = { RoleSign.Role.Blacksmith, RoleSign.Role.Tannery }; // 0.120.0: the Tannery's benches when it fills in
+        private static readonly RoleSign.Role[] s_tannerWhere = { RoleSign.Role.Tannery, RoleSign.Role.Blacksmith }; // 0.120.0
+        /// <summary>0.120.0: the buildings whose stations this crafter uses: the Tanner's Tannery first.</summary>
+        private RoleSign.Role[] s_where => Type == Villager.JobType.Tanner ? s_tannerWhere : s_smithWhere;
         private readonly HashSet<string> m_orders = new HashSet<string>();   // made for an order: store them
         private Villager m_deliverTo;
         private string m_deliverItem;
@@ -82,7 +85,9 @@ namespace Villagers
                 m_orders.Contains(ItemUtil.PrefabName(it)) || (m_fitTo == null && !Crafting && m_leftover.Contains(it.m_shared.m_name)));
 
         // 0.100.0: armory gear and recycled materials go to the Blacksmith's chests first.
-        private static readonly RoleSign.Role[] s_armoryStore = { RoleSign.Role.Blacksmith, RoleSign.Role.Storehouse, RoleSign.Role.Smelter };
+        private static readonly RoleSign.Role[] s_smithStore = { RoleSign.Role.Blacksmith, RoleSign.Role.Tannery, RoleSign.Role.Storehouse, RoleSign.Role.Smelter };
+        private static readonly RoleSign.Role[] s_tannerStore = { RoleSign.Role.Tannery, RoleSign.Role.Blacksmith, RoleSign.Role.Storehouse }; // 0.120.0
+        private RoleSign.Role[] s_armoryStore => Type == Villager.JobType.Tanner ? s_tannerStore : s_smithStore;
         private bool m_armoryStoring;
         protected override RoleSign.Role[] StoreIn => m_armoryStoring ? s_armoryStore : base.StoreIn;
 
@@ -290,7 +295,7 @@ namespace Villagers
         private CraftPlan PlanOrder(Settlement s, Dictionary<string, int> have)
         {
             Dictionary<string, int> stock = KeepLists.ArmoryStock(s); // 0.100.0: what the Blacksmith's chests keep
-            foreach (RoleSign sign in s.Signs.Where(x => x && x.CurrentRole == RoleSign.Role.Blacksmith && x.TargetsText.Length > 0))
+            foreach (RoleSign sign in s.Signs.Where(x => x && RoleSign.IsArmory(x.CurrentRole) && x.TargetsText.Length > 0))
             {
                 foreach (var kv in sign.ListOrDefault())
                 {

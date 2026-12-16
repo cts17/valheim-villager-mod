@@ -242,6 +242,7 @@ namespace Villagers
             m_nview.Register<string>(Emotes.Rpc, (s, e) => Emotes.RPC_Play(this, e));      // 0.71.0
             m_nview.Register<float>(HealerJob.HealRpc, (s, hp) => HealerJob.RPC_Heal(this, hp)); // 0.73.0
             m_nview.Register<int, int>("VLG_SetExtraJob", RPC_SetExtraJob);
+            m_nview.Register<string, bool>(BardJob.SongRpc, (s, track, now) => BardJob.RPC_Song(this, track, now)); // 0.120.0
             m_nview.Register<int>("VLG_TradeIncome", RPC_TradeIncome);
             m_nview.Register<Vector3, float>("VLG_Repair", RPC_Repair);
             m_nview.Register<long, long>("VLG_SetBed", RPC_SetBed);
@@ -553,16 +554,49 @@ namespace Villagers
             m_gearForce = true;
         }
 
-        internal void RequestJob(Player p, JobType j)
+        internal bool RequestJob(Player p, JobType j)
         {
-            if (!IsMine(p) || CurrentMode == Mode.Wild) return;
+            if (!IsMine(p) || CurrentMode == Mode.Wild) return false;
+            if (!TierAllows(p, j)) return false; // 0.120.0
             m_nview.InvokeRPC("VLG_SetJob", (int)j);
+            return true;
         }
 
-        internal void RequestExtraJobTo(Player p, int slot, int job)
+        internal bool RequestExtraJobTo(Player p, int slot, int job)
         {
-            if (!IsMine(p) || CurrentMode == Mode.Wild) return;
+            if (!IsMine(p) || CurrentMode == Mode.Wild) return false;
+            if (job >= 0 && job < JobCount && !TierAllows(p, (JobType)job)) return false; // 0.120.0
             m_nview.InvokeRPC("VLG_SetExtraJob", slot, job);
+            return true;
+        }
+
+        /// <summary>
+        /// 0.120.0: a job their settlement's tier has opened (and room for another trader). Says why not. A villager with no
+        /// settlement may take any job; it's checked again when they work.
+        /// </summary>
+        internal bool TierAllows(Player p, JobType j)
+        {
+            SettlementBanner home = Tiers.HomeOf(this);
+            if (!Tiers.On || home == null) return true;
+            int tier = Tiers.Of(home);
+            if (!Tiers.JobOpen(j, tier))
+            {
+                p?.Message(MessageHud.MessageType.Center, $"{JobName(j)}: {Tiers.OpensAt(Tiers.JobTier(j))}");
+                return false;
+            }
+            if (j == JobType.Trader && Job != JobType.Trader)
+            {
+                int traders = 0;
+                foreach (Villager w in Tiers.Workers(home)) if (w != this && w.Job == JobType.Trader) traders++;
+                int cap = Tiers.TraderCap(tier);
+                if (traders >= cap)
+                {
+                    p?.Message(MessageHud.MessageType.Center, cap <= 1 ? $"A {Tiers.Name(tier)} has room for one trader; a second opens at Town"
+                        : $"A {Tiers.Name(tier)} has room for {cap} traders");
+                    return false;
+                }
+            }
+            return true;
         }
 
         internal int ExtraJob(int slot)
@@ -726,11 +760,31 @@ namespace Villagers
                 return;
             }
 
+            // 0.120.0: past the settlement's worker limit for its tier, they stay home and rest.
+            string tierWhy = Tiers.Blocked(this, Job);
+            if (tierWhy.StartsWith("one too many", System.StringComparison.Ordinal))
+            {
+                SetStatus(tierWhy + "; raise the settlement for more");
+                LeaveJob();
+                IdleNearHome(dt);
+                return;
+            }
+
             // 0.96.0: gear the Blacksmith left for them in the pickup chest.
             if (m_pickupErrand != null && m_pickupErrand.Tick(dt)) return;
             if (m_requestErrand != null && m_requestErrand.Tick(dt)) return; // 0.100.3: what they asked for, from the chests
 
             JobType now = m_scheduler.Choose();
+            // 0.120.0: a job the settlement's tier hasn't opened yet: their main job instead if that one is open, else rest.
+            if (Tiers.Blocked(this, now).Length > 0 && now != Job && Tiers.Blocked(this, Job).Length == 0) now = Job;
+            string locked = Tiers.Blocked(this, now);
+            if (locked.Length > 0)
+            {
+                SetStatus(locked);
+                LeaveJob();
+                IdleNearHome(dt);
+                return;
+            }
             if (m_job == null || m_job.Type != now)
             {
                 m_job?.Leave();
@@ -739,6 +793,14 @@ namespace Villagers
             }
             if (m_job == null) { IdleNearHome(dt); return; }
             m_job.Run(dt);
+        }
+
+        /// <summary>0.120.0: stops the job they were doing (a tier limit sent them home).</summary>
+        private void LeaveJob()
+        {
+            if (m_job == null) return;
+            m_job.Leave();
+            m_job = null;
         }
 
         // ---------- death ----------

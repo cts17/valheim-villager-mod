@@ -23,6 +23,15 @@ namespace Villagers
         internal static readonly int K_SongAt = "vlg_song_at".GetStableHashCode();
         internal static readonly int K_SongLen = "vlg_song_len".GetStableHashCode();
 
+        /// <summary>
+        /// 0.120.0: the song picker. A player's "play now" (a track, or "" for none waiting) and the queue of tracks to
+        /// play next (comma-separated, oldest first), both on the Bard, written by whoever runs the Bard (SongRpc).
+        /// </summary>
+        internal static readonly int K_SongNow = "vlg_song_now".GetStableHashCode();
+        internal static readonly int K_SongQueue = "vlg_song_q".GetStableHashCode();
+        internal const string SongRpc = "VLG_BardSong";
+        internal const int QueueMax = 6;
+
         /// <summary>True when this settlement has a Bard at work.</summary>
         public static bool Present(Vector3 center, float radius) =>
             Requests.Around(center, radius).Any(v => v.CurrentMode == Villager.Mode.Work && v.Job == Villager.JobType.Bard && !v.IsDown);
@@ -100,21 +109,35 @@ namespace Villagers
             double now = NowSeconds();
             double started = v.Zdo.GetLong(K_SongAt, 0L) / 1000.0;
             float len = v.Zdo.GetFloat(K_SongLen, 0f);
-            if (song.Length == 0 || now - started > len + 2.0) song = NextSong(v, now);
+            string asked = v.Zdo.GetString(K_SongNow, "");
+            if (asked.Length > 0)
+            {
+                v.Zdo.Set(K_SongNow, ""); // 0.120.0: a player picked this one to play right away
+                song = NextSong(v, now, asked);
+            }
+            else if (song.Length == 0 || now - started > len + 2.0)
+            {
+                List<string> queue = Queue(v);
+                string next = null;
+                if (queue.Count > 0) { next = queue[0]; queue.RemoveAt(0); v.Zdo.Set(K_SongQueue, string.Join(",", queue)); }
+                song = NextSong(v, now, next);
+            }
             status = $"evening: playing {TrackLabel(song)} at the Tavern";
             return true;
         }
 
-        /// <summary>Picks a track from the config's list (a different one where it can) and writes it on the Bard.</summary>
-        private static string NextSong(Villager v, double now)
+        /// <summary>
+        /// Picks a track from the config's list (a different one where it can), or plays the one a player picked
+        /// (forced), and writes it on the Bard.
+        /// </summary>
+        private static string NextSong(Villager v, double now, string forced = null)
         {
             string last = v.Zdo.GetString(K_Song, "");
             string lastTrack = last.Split('#')[0];
-            List<string> tracks = (VillagerConfig.BardTracks.Value ?? "")
-                .Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries).Select(t => t.Trim()).Where(t => t.Length > 0).ToList();
-            if (tracks.Count == 0) tracks.Add("home");
+            List<string> tracks = Tracks();
             List<string> other = tracks.Where(t => t != lastTrack).ToList();
-            string track = (other.Count > 0 ? other : tracks)[Random.Range(0, (other.Count > 0 ? other : tracks).Count)];
+            string track = !string.IsNullOrEmpty(forced) && tracks.Contains(forced) ? forced
+                : (other.Count > 0 ? other : tracks)[Random.Range(0, (other.Count > 0 ? other : tracks).Count)];
             int clips = BardMusic.ClipCount(track);
             int clip = clips > 0 ? Random.Range(0, clips) : 0;
             float len = BardMusic.ClipLength(track, clip);
@@ -124,6 +147,67 @@ namespace Villagers
             v.Zdo.Set(K_SongAt, (long)(now * 1000.0));
             v.Zdo.Set(K_SongLen, len);
             return song;
+        }
+
+        // ---------- 0.120.0: the song picker ----------
+
+        /// <summary>The tracks a Bard can play (the BardTracks setting).</summary>
+        internal static List<string> Tracks()
+        {
+            List<string> tracks = (VillagerConfig.BardTracks.Value ?? "")
+                .Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries).Select(t => t.Trim()).Where(t => t.Length > 0).Distinct().ToList();
+            if (tracks.Count == 0) tracks.Add("home");
+            return tracks;
+        }
+
+        /// <summary>The tracks waiting to be played next, oldest first.</summary>
+        internal static List<string> Queue(Villager v) =>
+            v == null || !v.IsValid ? new List<string>()
+            : v.Zdo.GetString(K_SongQueue, "").Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries).ToList();
+
+        /// <summary>The track a player picked to play right away, until the Bard starts it ("" when none).</summary>
+        internal static string Asked(Villager v) => v == null || !v.IsValid ? "" : v.Zdo.GetString(K_SongNow, "");
+
+        /// <summary>The Bard is playing right now.</summary>
+        internal static bool Playing(Villager v) => v != null && v.IsValid && v.Zdo.GetString(K_Song, "").Length > 0;
+
+        /// <summary>
+        /// Whoever runs the Bard writes a player's pick: "now" plays it at once (or first thing when the music next
+        /// starts), otherwise it joins the end of the queue. An empty track with now false clears the queue.
+        /// </summary>
+        internal static void RPC_Song(Villager v, string track, bool now)
+        {
+            if (v == null || !v.IsRunHere) return;
+            track = (track ?? "").Trim();
+            if (track.Length > 0 && !Tracks().Contains(track)) return;
+            if (now) { v.Zdo.Set(K_SongNow, track); return; }
+            if (track.Length == 0) { v.Zdo.Set(K_SongQueue, ""); return; }
+            List<string> queue = Queue(v);
+            if (queue.Count >= QueueMax) return;
+            queue.Add(track);
+            v.Zdo.Set(K_SongQueue, string.Join(",", queue));
+        }
+
+        /// <summary>The Bard who plays for the settlement covering this spot (the leader, as IsLeader picks), if one is loaded.</summary>
+        internal static Villager BardAt(Vector3 pos)
+        {
+            Villager best = null;
+            foreach (Villager v in Villager.Instances)
+            {
+                if (!v || !v.IsValid || v.Job != Villager.JobType.Bard || v.CurrentMode != Villager.Mode.Work || v.IsDown) continue;
+                if (Vector3.Distance(v.Center, pos) > v.Radius + 5f) continue;
+                if (IsLeader(v)) return v;
+                if (best == null) best = v;
+            }
+            return best;
+        }
+
+        /// <summary>A track's name for the picker ("Home", "Evening").</summary>
+        internal static string TrackTitle(string track)
+        {
+            track = (track ?? "").Trim();
+            if (track.Length == 0) return "";
+            return char.ToUpperInvariant(track[0]) + track.Substring(1).Replace('_', ' ');
         }
 
         /// <summary>The music stops (bedtime, a fight, the morning).</summary>

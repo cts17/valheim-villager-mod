@@ -45,9 +45,11 @@ namespace Villagers
         /// <summary>The armory list: the Blacksmith sign's list, by prefab (empty when nothing is kept).</summary>
         public static Dictionary<string, int> List(Settlement s)
         {
-            foreach (RoleSign sign in s.Signs)
-                if (sign && sign.CurrentRole == RoleSign.Role.Blacksmith && sign.TargetsText.Length > 0) return sign.ListOrDefault();
-            return new Dictionary<string, int>();
+            // 0.120.0: the Blacksmith's and the Tannery's lists together (the larger amount wins).
+            Dictionary<string, int> d = KeepLists.SignList(s, RoleSign.Role.Blacksmith);
+            foreach (var kv in KeepLists.SignList(s, RoleSign.Role.Tannery))
+                if (!d.TryGetValue(kv.Key, out int n) || kv.Value > n) d[kv.Key] = kv.Value;
+            return d;
         }
 
         public static string SlotLabel(ItemDrop.ItemData.ItemType t) =>
@@ -63,7 +65,7 @@ namespace Villagers
             Settlement s = Settlement.For(v.Center, v.Radius);
             Dictionary<string, int> list = List(s);
             if (list.Count == 0) return null;
-            List<Container> chests = s.ChestsIn(RoleSign.Role.Blacksmith);
+            List<Container> chests = KeepLists.ArmoryChests(s);
             if (chests.Count == 0) return null;
             foreach (ItemDrop.ItemData.ItemType slot in s_slots)
             {

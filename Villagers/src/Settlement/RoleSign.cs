@@ -20,8 +20,8 @@ namespace Villagers
     public class RoleSign : MonoBehaviour, TextReceiver
     {
         public const string PrefabName = "VLG_RoleSign";
-        public enum Role { House = 0, Tavern = 1, Blacksmith = 2, Market = 3, Farm = 4, Storehouse = 5, Guardhouse = 6, Smelter = 7, Brewery = 8, Dock = 9, ReligiousSite = 10 } // 0.25.0: smelter, brewery; 0.119.0: religious site
-        private const int RoleCount = 11; // 0.88.0: dock; 0.119.0: religious site
+        public enum Role { House = 0, Tavern = 1, Blacksmith = 2, Market = 3, Farm = 4, Storehouse = 5, Guardhouse = 6, Smelter = 7, Brewery = 8, Dock = 9, ReligiousSite = 10, Tannery = 11 } // 0.25.0: smelter, brewery; 0.119.0: religious site; 0.120.0: tannery
+        private const int RoleCount = 12; // 0.88.0: dock; 0.119.0: religious site; 0.120.0: tannery
 
         /// <summary>0.25.0: one line on who works in a building of this role, for the sign's hover.</summary>
         public static string WhoWorks(Role r)
@@ -29,7 +29,8 @@ namespace Villagers
             switch (r)
             {
                 case Role.Tavern: return "Cooks use only the cooking stations and cauldrons in a Tavern once there is one";
-                case Role.Blacksmith: return "Blacksmiths craft at the forges and tanners at the workbenches in a Blacksmith (either fills in when there is no other)";
+                case Role.Blacksmith: return "Blacksmiths craft at the forges in a Blacksmith (and the Tanner at its workbenches when there is no Tannery)";
+                case Role.Tannery: return "Tanners craft leather, troll and fur gear at the workbenches in a Tannery and leave it in its pickup chest";
                 case Role.Market: return "Traders stand and sell at the Market";
                 case Role.Farm: return "Farmers and herders store their harvest here first";
                 case Role.Storehouse: return "Everyone stores here when their own building has no room";
@@ -745,19 +746,22 @@ namespace Villagers
         /// and the Blacksmith's orders (phase 5). All are Item:amount lists, counted against the settlement's stock.
         /// </summary>
         /// 0.117.0: and the Brewery's meads and the Market's goods.
-        public static bool HasList(Role r) => r == Role.Storehouse || r == Role.Tavern || r == Role.Blacksmith || r == Role.Brewery || r == Role.Market;
+        public static bool HasList(Role r) => r == Role.Storehouse || r == Role.Tavern || IsArmory(r) || r == Role.Brewery || r == Role.Market;
+
+        /// <summary>0.120.0: a building that keeps an Armory list: the Blacksmith (forge gear) and the Tannery (workbench gear).</summary>
+        public static bool IsArmory(Role r) => r == Role.Blacksmith || r == Role.Tannery;
 
         /// <summary>0.117.0: lists kept in the menu window (KeepListWindow); the Storehouse's targets are typed.</summary>
-        public static bool HasMenuWindow(Role r) => r == Role.Tavern || r == Role.Blacksmith || r == Role.Brewery || r == Role.Market;
+        public static bool HasMenuWindow(Role r) => r == Role.Tavern || IsArmory(r) || r == Role.Brewery || r == Role.Market;
 
         /// <summary>0.117.0: what the role's list is called, for buttons' hover labels and the window's title.</summary>
         public static string ListAction(Role r) =>
-            r == Role.Tavern ? "Tavern menu" : r == Role.Blacksmith ? "Armory" : r == Role.Brewery ? "Brewery meads"
+            r == Role.Tavern ? "Tavern menu" : IsArmory(r) ? "Armory" : r == Role.Brewery ? "Brewery meads"
             : r == Role.Market ? "Market goods" : "Stock targets"; // 0.100.0: windows
 
         private static string ListPrompt(Role r) =>
             r == Role.Tavern ? "Meals to keep made, as Item:amount (for example CarrotSoup:10, QueensJam:10)"
-            : r == Role.Blacksmith ? "Orders, as Item:amount (for example ArmorBronzeChest:2, AxeBronze:1)"
+            : IsArmory(r) ? "Orders, as Item:amount (for example ArmorBronzeChest:2, AxeBronze:1)"
             : "Stock targets, as Item:amount, Item:amount";
 
         /// <summary>This sign's list. The Storehouse falls back to the config's stock targets, the Tavern to its meals; the Blacksmith has none.</summary>
@@ -789,7 +793,7 @@ namespace Villagers
             Dictionary<string, int> targets = ListOrDefault();
             string what = ListAction(CurrentRole);
             string head = TargetsText.Length > 0 ? $"{what}:"
-                : CurrentRole == Role.Blacksmith ? "Armory: nothing kept"
+                : IsArmory(CurrentRole) ? "Armory: nothing kept"
                 : CurrentRole == Role.Brewery ? "Brewery meads: none picked (the brewer makes whatever's lowest)"
                 : CurrentRole == Role.Market ? "Market goods: none picked (Storehouse surplus is sold)"
                 : $"{what} (config default):";
@@ -835,6 +839,8 @@ namespace Villagers
         {
             if (!IsValid || !CanEdit) { p?.Message(MessageHud.MessageType.Center, "You can't change that sign here (a ward keeps you out)"); return false; }
             if (r == CurrentRole) return true;
+            int tier = Tiers.At(transform.position); // 0.120.0
+            if (!Tiers.RoleOpen(r, tier)) { p?.Message(MessageHud.MessageType.Center, $"{RoleName(r)}: {Tiers.OpensAt(Tiers.RoleTier(r))}"); return false; }
             Write(K_Role, (int)r);
             if (TargetsText.Length > 0) Write(K_Targets, "");
             WriteLabel();
@@ -845,7 +851,18 @@ namespace Villagers
         }
 
         /// <summary>0.117.0: the next or previous role (by is 1 or -1).</summary>
-        public bool StepRole(Player p, int by) => SetRole(p, (Role)((((int)CurrentRole + by) % RoleCount + RoleCount) % RoleCount));
+        /// 0.120.0: roles the settlement's tier hasn't opened are skipped.
+        public bool StepRole(Player p, int by)
+        {
+            int tier = Tiers.At(transform.position);
+            int r = (int)CurrentRole;
+            for (int i = 0; i < RoleCount; i++)
+            {
+                r = ((r + by) % RoleCount + RoleCount) % RoleCount;
+                if (Tiers.RoleOpen((Role)r, tier)) break;
+            }
+            return SetRole(p, (Role)r);
+        }
 
         /// <summary>0.117.0: asks for the building's name (the game's text box).</summary>
         public void Rename()

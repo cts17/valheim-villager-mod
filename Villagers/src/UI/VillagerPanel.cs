@@ -121,7 +121,14 @@ namespace Villagers
             int shownJob = -1;
             m_refreshers.Add(() =>
             {
-                for (int i = 0; i < buttons.Count; i++) UiKit.SetTabSelected(buttons[i], m_v.Job == jobsShown[i]);
+                int tier = Tiers.Of(m_v); // 0.120.0: jobs the settlement hasn't opened are greyed
+                for (int i = 0; i < buttons.Count; i++)
+                {
+                    UiKit.SetTabSelected(buttons[i], m_v.Job == jobsShown[i]);
+                    bool open = Tiers.JobOpen(jobsShown[i], tier);
+                    UiKit.Greyed(buttons[i], !open);
+                    UiKit.Hint(buttons[i], open ? Villager.JobName(jobsShown[i]) : $"{Villager.JobName(jobsShown[i])}: {Tiers.OpensAt(Tiers.JobTier(jobsShown[i]))}");
+                }
                 if (shownJob != (int)m_v.Job) { shownJob = (int)m_v.Job; heading.text = "Job: " + Villager.JobName(m_v.Job); }
             });
 

@@ -32,7 +32,7 @@ namespace Villagers
             r == RoleSign.Role.Tavern ? FoodDefault : r == RoleSign.Role.Brewery ? MeadDefault : r == RoleSign.Role.Market ? MarketDefault : SmithDefault;
 
         /// <summary>0.117.0: how much one press of + or - changes an amount.</summary>
-        public static int Step(RoleSign.Role r) => r == RoleSign.Role.Blacksmith ? 1 : 5;
+        public static int Step(RoleSign.Role r) => RoleSign.IsArmory(r) ? 1 : 5;
 
         /// <summary>0.117.0: the smallest amount (the market's "keep back" may be none).</summary>
         public static int MinAmount(RoleSign.Role r) => r == RoleSign.Role.Market ? 0 : 1;
@@ -226,7 +226,7 @@ namespace Villagers
         private static string Title(string s) => s.Length == 0 ? s : char.ToUpperInvariant(s[0]) + s.Substring(1);
 
         /// <summary>Gear this player knows how to make at the Blacksmith's stations: armor by set, then capes, shields, weapons and tools.</summary>
-        public static List<KeepEntry> Armory(Player p)
+        public static List<KeepEntry> Armory(Player p, bool benchOnly = false)
         {
             var list = new List<KeepEntry>();
             if (p == null || ObjectDB.instance == null) return list;
@@ -235,6 +235,7 @@ namespace Villagers
             foreach (Recipe r in CraftUtil.Makeable)
             {
                 if (VillagerConfig.CookStationSet.Contains(r.m_craftingStation.m_name)) continue;
+                if (benchOnly && !BlacksmithJob.AtBench(r)) continue; // 0.120.0: the Tannery lists workbench gear only
                 ItemDrop.ItemData item = r.m_item.m_itemData;
                 ItemDrop.ItemData.SharedData sh = item.m_shared;
                 ItemDrop.ItemData.ItemType t = sh.m_itemType;
@@ -285,11 +286,19 @@ namespace Villagers
 
         // ---------- stock and status ----------
 
+        /// <summary>0.120.0: the chests inside Blacksmith and Tannery buildings.</summary>
+        public static List<Container> ArmoryChests(Settlement s)
+        {
+            List<Container> chests = s.ChestsIn(RoleSign.Role.Blacksmith);
+            foreach (Container c in s.ChestsIn(RoleSign.Role.Tannery)) if (!chests.Contains(c)) chests.Add(c);
+            return chests;
+        }
+
         /// <summary>What the armory holds: the chests inside Blacksmith buildings (every chest when there are none), by prefab.</summary>
         public static Dictionary<string, int> ArmoryStock(Settlement s)
         {
             var d = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-            List<Container> chests = s.ChestsIn(RoleSign.Role.Blacksmith);
+            List<Container> chests = ArmoryChests(s);
             if (chests.Count == 0) chests = s.Chests();
             foreach (Container c in chests)
                 foreach (ItemDrop.ItemData it in c.GetInventory().GetAllItems())

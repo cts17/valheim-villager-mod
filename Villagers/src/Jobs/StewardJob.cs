@@ -177,7 +177,8 @@ namespace Villagers
             {
                 m_trainTickAt = Time.time + 1f;
                 m_trainLeft -= 1f;
-                m_pupil.m_nview.InvokeRPC(Leveling.XpRpc, Mathf.Clamp(VillagerConfig.StewardTrainXp.Value, 0f, 10f));
+                // 0.120.0: a Town's Steward trains twice as well.
+                m_pupil.m_nview.InvokeRPC(Leveling.XpRpc, Mathf.Clamp(VillagerConfig.StewardTrainXp.Value, 0f, 10f) * Tiers.TrainBoost(Tiers.Of(V)));
                 WorkLog.Add(V, "#trained", 1);
                 Leveling.Work(V, 0.2f);
             }

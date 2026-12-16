@@ -457,6 +457,15 @@ namespace Villagers
             return img;
         }
 
+        /// <summary>0.120.0: greys a button (still clickable, so it can say why) for something the settlement's tier hasn't opened.</summary>
+        public static void Greyed(Component c, bool grey)
+        {
+            if (c == null) return;
+            CanvasGroup g = c.GetComponent<CanvasGroup>();
+            if (g == null) { if (!grey) return; g = c.gameObject.AddComponent<CanvasGroup>(); }
+            g.alpha = grey ? 0.4f : 1f;
+        }
+
         /// <summary>0.109.0: a hover label on a button or any other part that takes the mouse; returns it so its text
         /// can be changed later. A second call on the same part changes the text.</summary>
         public static HoverHint Hint(Component c, string text)

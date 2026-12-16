@@ -94,7 +94,7 @@ namespace Villagers
                 case RoleSign.Role.Tavern: m_entries = KeepLists.Menu(p); break;
                 case RoleSign.Role.Brewery: m_entries = KeepLists.Meads(p); break;
                 case RoleSign.Role.Market: m_entries = KeepLists.MarketGoods(Place(), m_keep.Keys); break;
-                default: m_entries = KeepLists.Armory(p); break;
+                default: m_entries = KeepLists.Armory(p, m_role == RoleSign.Role.Tannery); break;
             }
         }
 
@@ -139,7 +139,7 @@ namespace Villagers
             for (int i = m_list.childCount - 1; i >= 0; i--) Destroy(m_list.GetChild(i).gameObject);
 
             Settlement s = Place();
-            bool armory = m_role == RoleSign.Role.Blacksmith;
+            bool armory = RoleSign.IsArmory(m_role);
             if (m_role == RoleSign.Role.Market) LoadEntries(p); // what's in the chests changes
             Dictionary<string, int> all = s.Stock();
             Dictionary<string, int> stock = armory ? KeepLists.ArmoryStock(s) : all;
@@ -203,7 +203,7 @@ namespace Villagers
         {
             Text t = UiKit.Label(r, name, 4f, 6f, w - 200f, 30f, UiKit.SizeHeading);
             t.color = UiKit.Orange;
-            if (m_role != RoleSign.Role.Blacksmith || !name.EndsWith(" set")) return;
+            if (!RoleSign.IsArmory(m_role) || !name.EndsWith(" set")) return;
             // A whole armor set at once.
             bool all = true;
             foreach (KeepEntry e in m_entries) if (e.Group == name && !m_keep.ContainsKey(e.Prefab)) { all = false; break; }

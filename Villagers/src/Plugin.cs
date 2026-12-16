@@ -25,7 +25,7 @@ namespace Villagers
 
         public const string PluginGUID = "villagers.valheim";
         public const string PluginName = "Villagers";
-        public const string PluginVersion = "0.119.0";
+        public const string PluginVersion = "0.120.0";
 
         internal static Plugin Instance;
         internal static BepInEx.Logging.ManualLogSource Log;
@@ -136,8 +136,6 @@ namespace Villagers
             catch (Exception e) { Log.LogError($"Could not create the work camp: {e}"); }
             try { Respawner.RegisterSpiritPrefab(); }
             catch (Exception e) { Log.LogError($"Could not create the respawn marker: {e}"); }
-            try { Lyre.Register(); } // 0.119.0
-            catch (Exception e) { Log.LogWarning($"Could not build the Bard's lyre (they play without it): {e}"); }
         }
 
         private void Update()
@@ -171,7 +169,7 @@ namespace Villagers
             GearView.Tick(p); // 0.31.0: what a villager wears and their quick slots, beside their pack
             VillagerSide.Tick(p); // 0.114.0: their settings, on the other side of the pack
             FollowerHud.Tick(p); // 0.60.9: the followers' cards
-            BardMusic.Tick(p); // 0.119.0: the Bards' music and lyres near you
+            BardMusic.Tick(p); // 0.119.0: the Bards' music near you
             Faith.PlayerTick(p); // 0.119.0: blessed at a gathering
             if (!ChatOrConsole() && !SettlementPanel.IsOpen && !VillagerPanel.IsOpen && !CompanionWheel.IsOpen && !TradeWindow.IsOpen && !QuestWindow.IsOpen && !Menu.IsVisible()
                 && VillagerConfig.RosterKey.Value.IsDown()) RosterWindow.Toggle(p);

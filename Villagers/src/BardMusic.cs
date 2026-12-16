@@ -172,10 +172,8 @@ namespace Villagers
                     seen.Add(v.Zdo.m_uid);
                     if (d < range) audible = true;
                     Sync(v, range);
-                    Lyre.Hold(v);
                 }
                 foreach (ZDOID id in s_playing.Keys.Where(k => !seen.Contains(k)).ToList()) Stop(id);
-                Lyre.Tidy();
                 s_audible = audible && s_playing.Values.Any(x => x.Source != null && x.Source.isPlaying);
             }
             catch (Exception e)
@@ -246,7 +244,6 @@ namespace Villagers
         {
             foreach (ZDOID id in s_playing.Keys.ToList()) Stop(id);
             s_audible = false;
-            Lyre.ResetWorld();
         }
 
         // ---------- the game's own music, turned down while a Bard plays ----------

@@ -102,6 +102,14 @@ namespace Villagers
         private bool ExpeditionTick(float dt)
         {
             if (!Expedition.On) return false;
+            if (Tiers.Of(V) < Tiers.Hamlet) return false; // 0.120.0: work camps open at Hamlet
+            // 0.120.0: crewing someone else's ship: riding out on deck, then off to its camp once it has sailed.
+            if (Expedition.RidingOut(V)) { V.SetStatus("sailing out with the crew"); return true; }
+            if (!Expedition.CrewShip(V).IsNone() && Expedition.FollowCrew(V, Mathf.Max(0, BestToolTier(it => it.m_shared.m_damages.m_pickaxe > 0f))))
+            {
+                m_camp = null; m_ride = null; m_launch = null;
+                return true;
+            }
             // 0.95.0: setting off: sailing out or pulling the cart away, then gone.
             if (m_launch != null && m_camp != null && m_ride != null)
             {
@@ -120,6 +128,8 @@ namespace Villagers
                     if (guards.Count >= Expedition.GuardsNeeded) along = guards.Take(Expedition.GuardsNeeded).ToList();
                 }
                 if (!Expedition.Depart(V, m_camp, Mathf.Max(0, BestToolTier(it => it.m_shared.m_damages.m_pickaxe > 0f)), done.Ride, along, true)) m_campCheck = 0f;
+                m_camp = null; // 0.120.0: kept through the launch (they were cleared at its start, so leaving waited for the next camp check)
+                m_ride = null;
                 return true;
             }
             if (Time.time >= m_campCheck)
@@ -131,6 +141,7 @@ namespace Villagers
                 {
                     m_campTier = BestToolTier(it => it.m_shared.m_damages.m_pickaxe > 0f);
                     m_camp = Expedition.CampFor(V, Mathf.Max(0, m_campTier), GuardsReady());
+                    if (m_camp == null) V.Zdo.Set(Expedition.K_NoPick, Orders.Now); // 0.120.0: can't go now, so no ship waits for them
                 }
                 if (m_camp != null && !Expedition.StillOk(m_ride)) m_ride = Expedition.FindRide(V);
                 if (m_camp != null && m_ride == null)
@@ -139,18 +150,40 @@ namespace Villagers
                     m_camp = null;
                 }
             }
-            if (m_camp == null) return false;
-            if (!Expedition.StillOk(m_ride)) { m_ride = null; m_campCheck = 0f; return false; }
+            if (m_camp == null) { Expedition.LeaveCrew(V); return false; }
+            if (!Expedition.StillOk(m_ride)) { m_ride = null; m_campCheck = 0f; Expedition.LeaveCrew(V); return false; }
             if (HandleStore(dt, IsMined, true)) return true;
             ToolState pick = EnsureTool(dt, PickScore, "a pickaxe");
             if (pick == ToolState.Fetching) return true;
-            if (pick == ToolState.None) { m_camp = null; m_campCheck = Time.time + 60f; return false; }
+            if (pick == ToolState.None)
+            {
+                m_camp = null; m_campCheck = Time.time + 60f;
+                V.Zdo.Set(Expedition.K_NoPick, Orders.Now); // 0.120.0: a ship doesn't wait for them
+                Expedition.LeaveCrew(V);
+                return false;
+            }
             int tier = BestToolTier(it => it.m_shared.m_damages.m_pickaxe > 0f);
             if (tier != m_campTier) { m_campTier = tier; m_camp = Expedition.CampFor(V, Mathf.Max(0, tier), GuardsReady()); if (m_camp == null) return false; }
+            bool crew = m_ride.Sea && !m_camp.Crypt; // 0.120.0: a ship takes a crew; crypt runs keep to one miner and their guards
+            if (crew) Expedition.JoinCrew(V, m_ride.Vehicle, false);
             V.SetStatus($"off to the work camp by {m_ride.Name}");
             Go g = GoTo(m_ride.Key, m_ride.Board, 2.5f, dt);
-            if (g == Go.GaveUp) { m_campCheck = Time.time + 30f; m_camp = null; m_ride = null; return false; }
+            if (g == Go.GaveUp) { m_campCheck = Time.time + 30f; m_camp = null; m_ride = null; Expedition.LeaveCrew(V); return false; }
             if (g != Go.Arrived) return true;
+            List<Villager> crewAboard = null;
+            if (crew)
+            {
+                // 0.120.0: wait at the Dock for everyone who can go, up to a full crew; the captain sails.
+                Expedition.JoinCrew(V, m_ride.Vehicle, true);
+                if (!Expedition.CrewReady(V, m_ride.Vehicle, out crewAboard, out int wanted))
+                {
+                    int there = crewAboard.Count(c => c.Zdo.GetLong(Expedition.K_AboardAt, 0L) > 0L);
+                    V.SetStatus(there >= wanted ? $"aboard the {m_ride.Name}; {crewAboard[0].VName} will sail"
+                        : $"waiting at the Dock for a full crew ({there} of {wanted}) for the {m_ride.Name}");
+                    V.StopMoving();
+                    return true;
+                }
+            }
             List<Villager> escorts = null;
             if (m_camp.Crypt) // a crypt run takes its guards; without enough, the deposits there if any
             {
@@ -160,9 +193,8 @@ namespace Villagers
             }
             if (!Expedition.StillOk(m_ride)) { m_campCheck = 0f; return true; }
             m_launch = Expedition.StartLaunch(V, m_ride, m_camp.Pos); // 0.95.0: seen to go first
-            if (VLog.On) VLog.Job(V, "expedition", m_ride.Sea ? "aboard; sailing out" : "pulling the cart away");
-            m_camp = null;
-            m_ride = null;
+            if (crewAboard != null) foreach (Villager c in crewAboard) if (c != V && c.IsRunHere) m_launch.Crew.Add(c); // 0.120.0
+            if (VLog.On) VLog.Job(V, "expedition", m_ride.Sea ? $"aboard; sailing out{(crewAboard != null && crewAboard.Count > 1 ? $" with a crew of {crewAboard.Count}" : "")}" : "pulling the cart away");
             return true;
         }
 
@@ -196,7 +228,8 @@ namespace Villagers
             return true;
         }
 
-        private bool GuardsReady() => Expedition.Escorts(V).Count >= Expedition.GuardsNeeded;
+        // 0.120.0: crypt runs (with their guards) open at Village.
+        private bool GuardsReady() => Tiers.Of(V) >= Tiers.Village && Expedition.Escorts(V).Count >= Expedition.GuardsNeeded;
 
         private static bool StillThere(UnityEngine.Component c)
         {

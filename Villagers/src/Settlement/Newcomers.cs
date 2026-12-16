@@ -83,6 +83,11 @@ namespace Villagers
                 && Vector3.Distance(v.HomePos, home) < 1f).ToList();
             if (people.Count == 0) { why = "nobody lives here yet"; return false; }
             if (people.Count >= VillagerConfig.NewcomerMax.Value) { why = $"full ({people.Count} villagers)"; return false; }
+            // 0.120.0: strangers come to a Hamlet or bigger, and only while it has work for one more.
+            SettlementBanner stone = SettlementBanner.FindAtHome(home);
+            int tier = Tiers.Of(stone);
+            if (tier < Tiers.Hamlet) { why = "a Camp gets no newcomers (they come once it's a Hamlet)"; return false; }
+            if (people.Count >= Tiers.WorkerCap(tier)) { why = $"a {Tiers.Name(tier)} has work for {Tiers.WorkerCap(tier)}"; return false; }
             if (Petition.Pending(home)) { why = "a stranger is already asking to join"; return false; }
 
             Settlement s = Settlement.For(home, r);
@@ -129,7 +134,10 @@ namespace Villagers
             }
             if (!found) return false;
 
-            Villager.JobType job = Starters.OrderBy(j => people.Count(v => v.Job == j)).ThenBy(j => System.Array.IndexOf(Starters, j)).First();
+            int tier = Tiers.Of(SettlementBanner.FindAtHome(home)); // 0.120.0: a job the settlement has opened
+            Villager.JobType[] open = Starters.Where(j => Tiers.JobOpen(j, tier)).ToArray();
+            if (open.Length == 0) open = new[] { Villager.JobType.Woodcutter };
+            Villager.JobType job = open.OrderBy(j => people.Count(v => v.Job == j)).ThenBy(j => System.Array.IndexOf(Starters, j)).First();
             GameObject go = Object.Instantiate(prefab, at, Quaternion.LookRotation(home - at));
             Villager nv = go.GetComponent<Villager>();
             if (nv == null) { ZNetScene.instance.Destroy(go); return false; }

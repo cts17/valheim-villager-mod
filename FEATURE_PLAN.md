@@ -492,3 +492,33 @@ Moved to later: beds at night, gear wearing down for villagers, the cauldron for
 
 - Settlements only work while you're near them (the game freezes unloaded areas).
 - Untested: written without the game's DLLs, so expect a few compile fixes on first build.
+
+## Test steps for 0.120.0 (settlement tiers, song picker, no lyre)
+
+Not played yet; compile-checked against stand-ins for the game's DLLs only. In a test world with `devcommands`:
+
+1. **Camp.** Place a new Settlement stone. Overview shows a Camp card: 0 of 4 at work, Range up to 40 m. Only
+   Woodcutter, Gatherer, Hunter and Cook are open in the job picker; the rest are greyed with "Opens at ...". A building
+   sign offers only House and Storehouse. Sending a fifth villager to Work is refused. No newcomers arrive, and Camp
+   workers keep working in the evening.
+2. **Hamlet.** `setkey defeated_eikthyr`, give the Houses 4 beds and have 3 at work. The checklist turns green, the stone's
+   hover says it's ready, and **Raise to Hamlet** works (workers cheer). Farmer, Fisher, Miner, Tanner, Blacksmith and
+   Herder open, plus the Tavern, Blacksmith, Smelter, Tannery and Farm signs. Worker limit 8, Range up to 60 m.
+3. **Tannery.** Mark a Tannery with a workbench and chests: the Tanner works there, with its own armory list and pickup chest.
+4. **Cart trip.** With a cart in the settlement and a Work camp at ore, a miner leaves by cart and brings back about 41
+   ore at level 1 (`CartOre`). No ship trips at Hamlet.
+5. **Village.** `setkey defeated_gdking`, a Tavern, a Blacksmith with a forge, 6 at work and 60% average happiness. After
+   raising: Brewer, Trader, Steward, Guard and the Brewery, Market, Dock and Guardhouse open; one trader only (a second
+   gets the trader-limit message); patrol routes work.
+6. **Ship crew.** Moor a karve at the Dock, two miners and a camp: both board and the karve waits ("waiting at the Dock
+   for a full crew (1 of 2)") until the second is aboard, then sails. Each brings back about 77 at level 1 (`ShipOre`).
+   Try a longship with 4 miners, and with one miner lacking a pickaxe (the crew should go without them).
+7. **Town.** `setkey defeated_bonemass`, a Market with a trader at work, a Guardhouse with 2 guards, 10 at work. After
+   raising: Priest, Bard and the Religious site open, a second trader is allowed, limit 16. `setkey defeated_dragon`
+   makes it 18.
+8. **Songs.** With a Bard playing at the Tavern in the evening, open **Songs** on the Bard and on the Tavern sign's
+   window. Play now switches the music at once; Queue adds to Up next, played in order when each song ends; Clear queue
+   empties it. On a second PC, check both hear the same song and see the same queue. Play now during the day should
+   start that song when the evening music begins.
+9. **Lyre.** The Bard holds nothing while playing, and no lyre item or recipe exists.
+10. **Tiers off.** Set `SettlementTiers` to false: every job and sign is open, no worker limit, Range up to 100 m.

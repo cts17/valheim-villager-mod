@@ -10,8 +10,9 @@ trade in a village of your own.
   doing.
 - **Build a settlement** where they work 16 jobs, from woodcutter and miner to cook, blacksmith, tanner, trader, guard, priest and bard,
   living by day and night in houses, taverns and smithies you mark out.
-- **Watch it grow:** newcomers ask to join, villagers earn bynames, and the settlement keeps a saga of what happened
-  there.
+- **Watch it grow** from a Camp to a Hamlet, a Village and a Town as you beat the bosses: each tier opens new jobs,
+  buildings and room for more workers. Newcomers ask to join, villagers earn bynames, and the settlement keeps a saga
+  of what happened there.
 
 Works in single player and multiplayer.
 
@@ -265,6 +266,34 @@ area gives villagers more to look through, so keep it to what the village needs.
 10 stone: a marble post with a stone block on top and a torch that never goes out. Workers live, work and store things
 inside it.
 
+### Tiers
+
+A new settlement is a **Camp**. Beating a boss lets you raise it, one tier at a time, and each tier opens more jobs,
+building roles, workers and reach. A tier never goes down. With `SettlementTiers` off, every settlement works as a Town
+with no worker limit.
+
+| Tier | Raise it after | Jobs that open | Buildings that open | Workers | Range up to | Also opens |
+|---|---|---|---|---|---|---|
+| **Camp** | (where you start) | Woodcutter, Gatherer, Hunter, Cook | House, Storehouse | 4 | 40 m | |
+| **Hamlet** | Eikthyr | Farmer, Fisher, Miner, Tanner, Blacksmith, Herder | Tavern, Blacksmith, Smelter, Tannery, Farm | 8 | 60 m | Newcomers, evenings at the Tavern, cart trips to work camps |
+| **Village** | The Elder | Brewer, Trader, Steward, Guard | Brewery, Market, Dock, Guardhouse | 12 | 80 m | Ship trips and crypt runs, patrol routes, the first trader |
+| **Town** | Bonemass | Priest, Bard | Religious site | 16, +2 for each later boss | 100 m | A second trader, Steward training twice as fast |
+
+**Raising it.** The settlement panel's **Overview** shows a card with the tier, workers at work of the limit, and a
+checklist for the next tier, each line green when done:
+
+- **Hamlet:** Eikthyr beaten, beds for 4 in Houses, 3 villagers at work.
+- **Village:** the Elder beaten, a Tavern, a Blacksmith with a forge in it, 6 at work, the settlement 60% happy on average.
+- **Town:** Bonemass beaten, a Market with a trader at work, a Guardhouse with 2 guards at work, 10 at work.
+
+When every line is green, the stone's hover text says so and **Raise to …** on the card does it (the stone's builder or
+anyone with villagers there). Workers cheer, and the saga notes it.
+
+**What's locked** is greyed out with "Opens at …" on its hover: jobs in the job picker and a villager's panel, roles on a
+building sign. Hiring is never limited, but sending a villager to **Work** past the tier's limit is refused, and anyone
+over the limit (after a config change, say) waits near home instead. Settlements made before 0.120.0 start as a Camp.
+Settings are under `39 - Tiers`.
+
 ### Jobs
 
 Each worker has a main job and can have a second and third (in their
@@ -287,7 +316,7 @@ against its **stock targets**.
 | **Trader** | Runs a shop for you and other players |
 | **Guard** | Patrols, lights the way and fights off attackers. With no route of lights set, walks the settlement's outskirts, crossing through the middle twice a lap |
 | **Priest** | Keeps the Religious site and its fires lit; blesses you once a day (**E**, Ask for a blessing): while blessed you lose no skills if you die. Leads a gathering every third morning, holds a rite at dusk that raises the settlement's fallen for free, and warns of raids at dusk in the Steward's place. Called a Godi at a Nordic shrine and a Priest at a church |
-| **Bard** | By day runs errands: takes meals, meads and gear that residents asked for from the chests to them, so crafters can stay at their work. In the evening plays the game's own music at the Tavern, holding a lyre; residents gather to listen and anyone within 15 m gets extra comfort |
+| **Bard** | By day runs errands: takes meals, meads and gear that residents asked for from the chests to them, so crafters can stay at their work. In the evening plays the game's own music at the Tavern; residents gather to listen and anyone within 15 m gets extra comfort. **Songs** on the Bard, or on the Tavern sign's window, lets you play a song now or queue up to 6 to play next |
 | **Steward** | Tends hurt residents and helps knocked-out ones up; pays wages from the treasury; repairs damaged buildings and worn gear (and yours: **Repair my gear** in their panel); gathers stray coins; trains residents of a lower level; warns at dusk if a raid may come |
 
 Workers take tools, fuel, ingredients and materials from the settlement's chests, and put what they make back. When a
@@ -307,8 +336,9 @@ A **building sign** (Hammer → Misc) turns the roofed building around it into o
 |---|---|
 | **House** | Beds and chests for villagers to live in |
 | **Guardhouse** | Beds for guards |
-| **Tavern** | Where cooks work, and where everyone eats and gathers in the evening |
-| **Blacksmith** | Where the blacksmith and the tanner craft, with a pickup chest for gear made for villagers |
+| **Tavern** | Where cooks work, and where everyone eats and gathers in the evening. Its window has **Songs** for the Bard's music |
+| **Blacksmith** | Where the blacksmith crafts at the forges, with a pickup chest for gear made for villagers |
+| **Tannery** | Where the tanner crafts at the workbench, with its own armory chests and pickup chest |
 | **Smelter** | Where the blacksmith feeds smelters, kilns and furnaces |
 | **Brewery** | Where brewers work |
 | **Dock** | A dock you build out over the water (no roof needed). Fishers fish off its edges; miners sail from it |
@@ -396,13 +426,15 @@ Metal is rarely near home, so miners go out for it.
 1. **Build a Work camp** (Hammer → Misc, 10 wood and 4 stone) next to ore deposits anywhere: copper in the Black
    Forest, silver in the Mountains, and so on. It's a campfire with a log to sit on and a chopping block beside it. It notes the deposits within 40 m and about how much ore each holds;
    its hover text shows them. **E** opens or closes it.
-2. **Give them a way there.** A **karve or longship** moored at your settlement's **Dock**, or else a **cart** inside
-   the settlement. Without either, miners stay home and mine around the settlement. Nobody may be aboard the ship or
-   pulling the cart when they leave.
+2. **Give them a way there.** A **cart** inside the settlement (from Hamlet), or a **karve or longship** moored at
+   your settlement's **Dock** (from Village). Without either, miners stay home and mine around the settlement. Nobody
+   may be aboard the ship or pulling the cart when they leave.
 3. **Your miners go.** A miner whose owner has an open camp with ore their pickaxe can break takes a pickaxe and leaves
-   with the ship or cart. They're out for 30 minutes, even while nobody is near the settlement or the camp. If you
+   with the ship or cart. A cart takes one miner. A ship sails with a crew: a karve takes 2 miners and a longship 4.
+   The crew waits aboard at the Dock until every miner who can go is on board, then sails together. They're out for 30 minutes, even while nobody is near the settlement or the camp. If you
    visit the camp meanwhile, you'll find them at work there.
-4. **They come back** with about 40 ore each (+5% per level), taken from the camp's deposits, and carry it to the
+4. **They come back** with ore taken from the camp's deposits: about 41 by cart and 77 by ship for each miner, +5% per
+   level (about 80 and 150 at level 20), and carry it to the
    chests. A worked-out deposit is gone from the world, so a camp runs dry in the end: build a new one elsewhere.
 
 **Crypts.** A Work camp in front of a sunken crypt's entrance (its hover text says so) brings back 200 scrap iron per
@@ -591,9 +623,13 @@ Settings players often look for:
 | `MaxFollowers` | 3 | Followers at once |
 | `RespawnMinutes` | 10 | Time before a dead villager comes back (only with `PaidRaising` off) |
 | `PaidRaising` / `RaiseCostShare` | on / 0.5 | The dead wait to be raised at the stone for this share of their hire price, or free at a Priest's dusk rite |
-| `BardTracks` | home,evening,morning,meadows | Which of the game's music tracks a Bard plays. The log lists every track name when a Bard first plays |
+| `SettlementTiers` | on | Settlements grow from Camp to Town (see Tiers). Off: every settlement is a Town with no worker limit |
+| `TierWorkerCaps` / `TierRanges` | 4,8,12,16 / 40,60,80,100 | Workers at work and the largest Range for Camp, Hamlet, Village and Town |
+| `TierBosses` / `LateBossWorkers` | eikthyr, elder, bonemass / 2 | The boss each raise needs, and extra workers a Town gets for each boss after those |
+| `TierChecklist` | on | Raising also needs the checklist; off, the boss alone is enough |
+| `CartOre` / `ShipOre` | 41 / 77 | Ore a level 1 miner brings home from a work camp by cart and by ship (+5% per level) |
+| `BardTracks` | home,evening,morning,meadows | Which of the game's music tracks a Bard plays, and the songs you can pick from. The log lists every track name when a Bard first plays |
 | `BardVolume` / `BardMusicDuck` / `BardRange` | 0.8 / 0.25 / 30 | On your PC: how loud a Bard is, how far the game's own music drops while you hear one, and how far away you hear them |
-| `LyrePosition` / `LyreRotation` / `LyreScale` | 0,0,0 / 0,0,0 / 1 | On your PC: moves, turns and sizes the Bard's lyre in their hand. Changes show within a second |
 | `DefaultSettlementRadius` | 60 | Size of a new settlement, in metres (each stone's **Range** slider changes its own) |
 | `SettlementStoneColour` | Red | The settlement stone's glow: Red or Grey |
 | `SettlementStoneSink` | 0.25 | How far (m) the settlement stone's base sits into the ground |

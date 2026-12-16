@@ -32,6 +32,9 @@ namespace Villagers
 
         internal void RequestPatrol(string route) => m_nview.InvokeRPC("VLG_SetPatrol", route ?? "");
 
+        /// <summary>0.120.0: a player picks the Bard's song: play it now, or queue it ("" with now false clears the queue).</summary>
+        internal void RequestSong(string track, bool now) { if (IsValid) m_nview.InvokeRPC(BardJob.SongRpc, track ?? "", now); }
+
         private void RPC_SetPatrol(long sender, string route)
         {
             if (!m_nview.IsOwner()) return;
@@ -171,6 +174,18 @@ namespace Villagers
                     return;
                 }
                 home = banner.transform.position;
+                // 0.120.0: the settlement's tier sets how many may work there (hiring is never limited).
+                if (Tiers.On)
+                {
+                    int tier = Tiers.Of(banner), cap = Tiers.WorkerCap(tier);
+                    int working = 0;
+                    foreach (Villager w in Tiers.Workers(banner)) if (w != this) working++;
+                    if (working >= cap)
+                    {
+                        if (!quiet) p.Message(MessageHud.MessageType.Center, $"A {Tiers.Name(tier)} has work for {cap} villagers. Raise the settlement for more");
+                        return;
+                    }
+                }
             }
             if (next == Mode.Follow && !CanLeadMore(p))
             {

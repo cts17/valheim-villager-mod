@@ -241,6 +241,7 @@ namespace Villagers
                 case RoleSign.Role.Brewery: return Find("piece:fermenter|MeadHealthMinor");
                 case RoleSign.Role.Dock: return Find("piece:VikingShip|piece:Karve|FishingRod");
                 case RoleSign.Role.ReligiousSite: return Find("piece:piece_brazierfloor01|piece:fire_pit|SurtlingCore"); // 0.119.0
+                case RoleSign.Role.Tannery: return Find("piece:piece_workbench|LeatherScraps|ArmorLeatherChest"); // 0.120.0
                 default: return null;
             }
         }

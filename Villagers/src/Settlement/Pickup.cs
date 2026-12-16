@@ -19,7 +19,7 @@ namespace Villagers
 
         // ---------- which chest ----------
 
-        public static bool HasPickup(RoleSign sign) => sign != null && sign.CurrentRole == RoleSign.Role.Blacksmith;
+        public static bool HasPickup(RoleSign sign) => sign != null && RoleSign.IsArmory(sign.CurrentRole); // 0.120.0: and the Tannery
 
         /// <summary>The chest chosen on the sign, if it's still there, usable and in the building.</summary>
         private static Container Chosen(RoleSign sign)

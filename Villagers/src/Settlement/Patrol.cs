@@ -153,6 +153,7 @@ namespace Villagers
                 p.Message(MessageHud.MessageType.Center, $"{v.VName} isn't a guard. Make them a Guard first (in their panel)");
                 return;
             }
+            if (Tiers.Of(v) < Tiers.Village) { p.Message(MessageHud.MessageType.Center, "Patrol routes open at Village"); return; } // 0.120.0
             s_editing = v;
             s_new.Clear();
             p.Message(MessageHud.MessageType.Center,

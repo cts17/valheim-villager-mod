@@ -90,7 +90,7 @@ namespace Villagers
 
         /// <summary>0.79.0: a work building whose beds its workers may have.</summary>
         public static bool IsWorkBedRole(RoleSign.Role r) =>
-            r == RoleSign.Role.Blacksmith || r == RoleSign.Role.Smelter || r == RoleSign.Role.Tavern || r == RoleSign.Role.Brewery
+            r == RoleSign.Role.Blacksmith || r == RoleSign.Role.Tannery || r == RoleSign.Role.Smelter || r == RoleSign.Role.Tavern || r == RoleSign.Role.Brewery
             || r == RoleSign.Role.Farm || r == RoleSign.Role.Market;
 
         /// <summary>0.79.0: the building holding a villager bed: a House or Guardhouse, or a work building.</summary>

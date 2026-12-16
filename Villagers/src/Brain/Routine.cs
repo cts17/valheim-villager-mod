@@ -166,7 +166,9 @@ namespace Villagers
             switch (Routine.PhaseOf(V))
             {
                 case Routine.Phase.Sleep: m_doing = Doing.Sleep; return true;
-                case Routine.Phase.Evening: m_doing = Doing.Evening; return true;
+                case Routine.Phase.Evening:
+                    if (Tiers.Of(V) < Tiers.Hamlet) break; // 0.120.0: a Camp has no evenings; they work on until bed
+                    m_doing = Doing.Evening; return true;
             }
             if (Faith.GatheringNow(V)) { m_doing = Doing.Gathering; return true; } // 0.119.0: the first hour of every third day
             if (Routine.WorksOutdoors(V.ActiveJob) && Routine.HeavyRain() && Routine.Shelter(V) != null)

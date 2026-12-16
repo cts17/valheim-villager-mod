@@ -43,8 +43,9 @@ namespace Villagers
 
         /// <summary>The window's height: the Guardhouse has its guards' rows, the Blacksmith its pickup chest.</summary>
         private static float HeightFor(RoleSign.Role r) =>
-            450f + (r == RoleSign.Role.Guardhouse ? 190f : 0f) + (r == RoleSign.Role.Blacksmith ? 60f : 0f)
-            + (r == RoleSign.Role.ReligiousSite ? 60f : 0f); // 0.119.0: the site's style and gathering day
+            450f + (r == RoleSign.Role.Guardhouse ? 190f : 0f) + (RoleSign.IsArmory(r) ? 60f : 0f)
+            + (r == RoleSign.Role.ReligiousSite ? 60f : 0f) // 0.119.0: the site's style and gathering day
+            + (r == RoleSign.Role.Tavern ? 56f : 0f);       // 0.120.0: the Bard's songs
 
         protected override bool StillWanted(Player p) =>
             m_sign != null && m_sign.IsValid && Vector3.Distance(p.transform.position, m_sign.transform.position) < 12f;
@@ -70,7 +71,7 @@ namespace Villagers
             float y = 110f;
             UiKit.Label(t, "Role", Pad, y + 14f, 90f, 28f, UiKit.SizeBody).color = UiKit.Dim;
             int n = RoleSign.RoleTotal;
-            float bw = n > 10 ? 54f : 58f, gap = n > 10 ? 5f : 6f, x0 = Pad + 90f; // 0.119.0: eleven roles fit the row
+            float bw = n > 11 ? 51f : n > 10 ? 54f : 58f, gap = n > 11 ? 4f : n > 10 ? 5f : 6f, x0 = Pad + 90f; // 0.119.0: eleven roles fit the row; 0.120.0: twelve
             for (int i = 0; i < n; i++)
             {
                 var r = (RoleSign.Role)i;
@@ -165,6 +166,22 @@ namespace Villagers
                 y += 44f + RowGap;
             }
 
+            // 0.120.0: a Tavern's music, picked or queued for the Bard who plays here.
+            if (m_builtFor == RoleSign.Role.Tavern)
+            {
+                UiKit.Label(t, "Music", Pad, y + 8f, 90f, 28f, UiKit.SizeBody).color = UiKit.Dim;
+                Button songs = UiKit.Btn(t, "Songs", Pad + 90f, y + 2f, 130f, 38f, () =>
+                {
+                    RoleSign s = m_sign;
+                    Close();
+                    SongWindow.OpenAtTavern(s);
+                }, UiKit.SizeSmall);
+                UiKit.Hint(songs, "Pick the song the Bard plays now, or queue the next ones");
+                Text what = UiKit.Label(t, "The Bard plays here in the evening. Play a song now or queue one up.", Pad + 236f, y + 8f, W - 2f * Pad - 236f, 30f, UiKit.SizeSmall);
+                what.color = UiKit.Dim;
+                y += 44f + RowGap;
+            }
+
             // A Guardhouse's guards and their patrol routes.
             if (m_builtFor == RoleSign.Role.Guardhouse) BuildGuards(t, ref y);
 
@@ -253,7 +270,16 @@ namespace Villagers
             SettlementBanner banner = SettlementBanner.FindCovering(s.transform.position);
             string dist = banner != null ? $"{Vector3.Distance(banner.transform.position, s.transform.position):0} m" : "outside any settlement";
             m_sub.text = dist + "   " + s.AreaLine();
-            for (int i = 0; i < m_roles.Count; i++) m_roles[i].Dim(i != (int)role);
+            int tier = Tiers.At(s.transform.position); // 0.120.0: roles the settlement hasn't opened are greyed
+            for (int i = 0; i < m_roles.Count; i++)
+            {
+                var ri = (RoleSign.Role)i;
+                bool open = Tiers.RoleOpen(ri, tier);
+                m_roles[i].Dim(i != (int)role);
+                UiKit.Greyed(m_roles[i].B, !open);
+                m_roles[i].Hint.Text = open ? $"{RoleSign.RoleName(ri)}{(RoleSign.WhoWorks(ri).Length > 0 ? ": " + RoleSign.WhoWorks(ri) : "")}"
+                    : $"{RoleSign.RoleName(ri)}: {Tiers.OpensAt(Tiers.RoleTier(ri))}";
+            }
             for (int k = 0; k < m_reach.Count; k++) UiKit.SetTabSelected(m_reach[k], s.ReachLevel == k);
             UiKit.SetTabSelected(m_draw, s.Drawn);
             if (m_nearest != null) UiKit.SetTabSelected(m_nearest, !Pickup.IsChosen(s));
@@ -280,6 +306,7 @@ namespace Villagers
         private void Pick(RoleSign.Role r)
         {
             if (m_sign.CurrentRole == r) return;
+            if (!Tiers.RoleOpen(r, Tiers.At(m_sign.transform.position))) { Say($"{RoleSign.RoleName(r)}: {Tiers.OpensAt(Tiers.RoleTier(r))}", UiKit.Red); return; } // 0.120.0
             if (!m_sign.SetRole(Player.m_localPlayer, r)) Say("You can't change that sign here (a ward keeps you out)", UiKit.Red);
         }
 
@@ -297,6 +324,7 @@ namespace Villagers
             {
                 case RoleSign.Role.Tavern: return "Tankard|CookedMeat";
                 case RoleSign.Role.Blacksmith: return "piece:forge_ext4|name:Smith's anvil|Hammer";
+                case RoleSign.Role.Tannery: return "piece:piece_workbench|LeatherScraps|ArmorLeatherChest";
                 case RoleSign.Role.Brewery: return "piece:fermenter|MeadHealthMinor";
                 case RoleSign.Role.Market: return "Coins|piece:Cart";
                 case RoleSign.Role.Storehouse: return "piece:piece_chest_warderobe|name:Wardrobe|piece:piece_chest_wood";
@@ -310,6 +338,7 @@ namespace Villagers
             {
                 case RoleSign.Role.Tavern: return "the food the cook keeps made";
                 case RoleSign.Role.Blacksmith: return "the gear the smith keeps in stock";
+                case RoleSign.Role.Tannery: return "the leather, troll and fur gear the tanner keeps in stock";
                 case RoleSign.Role.Brewery: return "the meads the brewer keeps made";
                 case RoleSign.Role.Market: return "what the market sells to other players, and how many to keep back";
                 case RoleSign.Role.Storehouse: return "how much of each thing the settlement keeps";

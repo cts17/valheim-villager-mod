@@ -72,8 +72,9 @@ namespace Villagers
         public static ConfigEntry<bool> PaidRaising, Gatherings; public static ConfigEntry<float> RaiseCostShare, BlessMinutes, GatherCheer, SiteHealing; // 0.119.0
         public static ConfigEntry<int> GatherEvery, BardComfort; public static ConfigEntry<string> BardTracks; // 0.119.0
         public static ConfigEntry<float> BardVolume, BardMusicDuck, BardRange; // 0.119.0 (this PC)
-        public static ConfigEntry<string> LyrePosition, LyreRotation; public static ConfigEntry<float> LyreScale; // 0.119.0 (this PC)
-        public static ConfigEntry<bool> Expeditions; public static ConfigEntry<float> ExpeditionMinutes, ExpeditionOre, ExpeditionCampRadius; // 0.85.0
+        public static ConfigEntry<bool> Expeditions; public static ConfigEntry<float> ExpeditionMinutes, ExpeditionCampRadius; // 0.85.0
+        public static ConfigEntry<float> CartOre, ShipOre; // 0.120.0: in place of ExpeditionOre
+        public static ConfigEntry<bool> SettlementTiers, TierChecklist; public static ConfigEntry<string> TierWorkerCaps, TierRanges, TierBosses; public static ConfigEntry<int> LateBossWorkers; // 0.120.0
         public static ConfigEntry<float> ExpeditionCryptIron; public static ConfigEntry<int> ExpeditionCryptGuards; // 0.86.0
         public static ConfigEntry<bool> KeepLoadedServer, KeepLoadedHost, KeepLoadedWorkers; public static ConfigEntry<int> KeepLoadedMax, KeepLoadedZones; // 0.74.0
         public static ConfigEntry<bool> KeepLoadedViaFgn; // 0.75.0
@@ -929,10 +930,16 @@ namespace Villagers
             BardVolume = cfg.Bind(c38, "BardVolume", 0.8f, "0.119.0 (this PC): how loud the Bard's music is, 0 to 1. It also follows the game's music volume.");
             BardMusicDuck = cfg.Bind(c38, "BardMusicDuck", 0.25f, "0.119.0 (this PC): the game's own music drops to this share while you can hear a Bard (1 = leave it alone).");
             BardRange = cfg.Bind(c38, "BardRange", 30f, "0.119.0 (this PC): how far away you can hear a Bard, in metres. The music fades out towards this distance.");
-            LyrePosition = cfg.Bind(c38, "LyrePosition", "0,0,0",
-                "0.119.0 (this PC): moves the Bard's lyre in their left hand, as x,y,z in metres. Changes show on a playing Bard within a second.");
-            LyreRotation = cfg.Bind(c38, "LyreRotation", "0,0,0", "0.119.0 (this PC): turns the lyre, as x,y,z angles in degrees. Changes show on a playing Bard within a second.");
-            LyreScale = cfg.Bind(c38, "LyreScale", 1f, "0.119.0 (this PC): the lyre's size. Changes show on a playing Bard within a second.");
+            const string c39 = "39 - Tiers"; // 0.120.0
+            SettlementTiers = Admin(cfg, c39, "SettlementTiers", true,
+                "0.120.0: settlements grow from Camp to Hamlet, Village and Town. Each tier opens jobs, buildings and more workers. Off: every job and building is open, with no worker limit.");
+            TierWorkerCaps = Admin(cfg, c39, "TierWorkerCaps", "4,8,12,16", "0.120.0: villagers at work in a Camp, Hamlet, Village and Town. Hiring is never limited, only working at the stone.");
+            TierRanges = Admin(cfg, c39, "TierRanges", "40,60,80,100", "0.120.0: the largest Range a stone's slider goes to at each tier (never past SettlementRadiusMax).");
+            TierBosses = Admin(cfg, c39, "TierBosses", "eikthyr, elder, bonemass",
+                "0.120.0: the boss that must be beaten to raise a settlement to Hamlet, Village and Town. Names: eikthyr, elder, bonemass, moder, yagluth, queen, fader, none, or a game key such as defeated_gdking.");
+            TierChecklist = Admin(cfg, c39, "TierChecklist", true,
+                "0.120.0: raising a tier also needs its checklist (beds, buildings, villagers at work, happiness). Off: the boss alone is enough.");
+            LateBossWorkers = Admin(cfg, c39, "LateBossWorkers", 2, "0.120.0: extra workers a Town gets for each later boss beaten (Moder, Yagluth, the Queen, Fader).");
             const string c35 = "35 - Keep running"; // 0.74.0
             KeepLoadedServer = Admin(cfg, c35, "KeepLoadedServer", true,
                 "0.74.0: a dedicated server keeps settlements running while no player is near: it loads the area round each settlement stone and runs it itself, until a player comes. Needs this mod on the server.");
@@ -948,7 +955,8 @@ namespace Villagers
             const string c36 = "36 - Expeditions"; // 0.85.0
             Expeditions = Admin(cfg, c36, "Expeditions", true, "0.85.0: miners go on expeditions to your open work camps and come back with ore.");
             ExpeditionMinutes = Admin(cfg, c36, "ExpeditionMinutes", 30f, "0.85.0: how long a miner is away on one expedition (real minutes; time skipped by sleeping counts).");
-            ExpeditionOre = Admin(cfg, c36, "ExpeditionOre", 40f, "0.85.0: ore one miner brings back from a trip, +5% for each of their levels, as long as the camp's deposits hold out.");
+            CartOre = Admin(cfg, c36, "CartOre", 41f, "0.120.0: ore one level 1 miner brings back from a trip by cart, +5% for each level above 1 (about 80 at level 20), as long as the camp's deposits hold out.");
+            ShipOre = Admin(cfg, c36, "ShipOre", 77f, "0.120.0: ore one level 1 miner brings back from a trip by ship, +5% for each level above 1 (about 150 at level 20). A karve takes 2 miners, a longship 4, and it waits for a full crew.");
             ExpeditionCampRadius = Admin(cfg, c36, "ExpeditionCampRadius", 40f, "0.85.0: how far around a work camp its deposits count.");
             ExpeditionCryptIron = Admin(cfg, c36, "ExpeditionCryptIron", 200f, "0.86.0: scrap iron one miner brings back from a work camp by a sunken crypt (no deposits are removed).");
             ExpeditionCryptGuards = Admin(cfg, c36, "ExpeditionCryptGuards", 2, "0.86.0: guards in bronze armor or better (chest and legs) who must go along on a crypt run.");

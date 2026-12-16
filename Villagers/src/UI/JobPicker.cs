@@ -66,6 +66,11 @@ namespace Villagers
                 string name = job < 0 ? "None" : Villager.JobName((Villager.JobType)job);
                 Button b = UiKit.Tab(box, name, x, y, bw, bh, () => PickJob(v, slot, job));
                 UiKit.SetTabSelected(b, job == current);
+                if (job >= 0 && !Tiers.JobOpen((Villager.JobType)job, Tiers.Of(v))) // 0.120.0
+                {
+                    UiKit.Greyed(b, true);
+                    UiKit.Hint(b, Tiers.OpensAt(Tiers.JobTier((Villager.JobType)job)));
+                }
                 // 0.107.1: the icon through ButtonIcon, which moves the name over, instead of spaces in front of it.
                 Sprite icon = job < 0 ? null : VillagerIcons.For((int)Villager.Mode.Work, job, 0);
                 if (icon != null) UiKit.ButtonIcon(b, icon, bh - 12f);
@@ -86,13 +91,12 @@ namespace Villagers
             if (v == null || !v.IsValid || p == null) return;
             if (slot == 1)
             {
-                v.RequestJob(p, (Villager.JobType)job);
-                p.Message(MessageHud.MessageType.Center, $"{v.VName} is now a {Villager.JobName((Villager.JobType)job)}");
+                if (v.RequestJob(p, (Villager.JobType)job)) // 0.120.0: false when the tier hasn't opened it (it says why)
+                    p.Message(MessageHud.MessageType.Center, $"{v.VName} is now a {Villager.JobName((Villager.JobType)job)}");
             }
             else
             {
-                v.RequestExtraJobTo(p, slot, job);
-                p.Message(MessageHud.MessageType.Center, job < 0 ? $"{v.VName} has no {(slot == 2 ? "second" : "third")} job"
+                if (v.RequestExtraJobTo(p, slot, job)) p.Message(MessageHud.MessageType.Center, job < 0 ? $"{v.VName} has no {(slot == 2 ? "second" : "third")} job"
                     : $"{v.VName}'s {(slot == 2 ? "second" : "third")} job: {Villager.JobName((Villager.JobType)job)}");
             }
             Soon();

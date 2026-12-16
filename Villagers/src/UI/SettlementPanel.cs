@@ -346,7 +346,7 @@ namespace Villagers
                         float frac = kv.Value > 0 ? have / (float)kv.Value : 1f;
                         sb.Append(kv.Key).Append(frac >= 1f ? '+' : frac >= 0.5f ? '~' : '-').Append(';');
                     }
-                    foreach (RoleSign.Role role in new[] { RoleSign.Role.Storehouse, RoleSign.Role.Tavern, RoleSign.Role.Blacksmith })
+                    foreach (RoleSign.Role role in new[] { RoleSign.Role.Storehouse, RoleSign.Role.Tavern, RoleSign.Role.Blacksmith, RoleSign.Role.Tannery })
                     {
                         RoleSign s = place.Signs.FirstOrDefault(x => x && x.CurrentRole == role);
                         sb.Append(s != null ? s.GetInstanceID() : 0).Append(',');
@@ -599,12 +599,15 @@ namespace Villagers
                 cap.color = UiKit.Dim;
             }
 
+            // 0.120.0: the settlement's tier, what raising it needs, and the Raise button.
+            BuildTierCard(b, 0f, 176f, leftW, 150f);
+
             // Problems.
-            UiKit.Heading(b, "Needs a look", 0f, 180f, 300f);
-            Text note = UiKit.Label(b, "Only villagers loaded near you show here", 300f, 186f, leftW - 300f, 22f, UiKit.SizeSmall - 1, TextAnchor.UpperRight);
+            UiKit.Heading(b, "Needs a look", 0f, 334f, 300f);
+            Text note = UiKit.Label(b, "Only villagers loaded near you show here", 300f, 340f, leftW - 300f, 22f, UiKit.SizeSmall - 1, TextAnchor.UpperRight);
             note.color = UiKit.Dim;
-            UiKit.Inset(b, 0f, 214f, leftW, BodyH - 214f, 0.3f);
-            Text problems = UiKit.ScrollText(b, 8f, 220f, leftW - 12f, BodyH - 226f);
+            UiKit.Inset(b, 0f, 366f, leftW, BodyH - 366f, 0.3f);
+            Text problems = UiKit.ScrollText(b, 8f, 372f, leftW - 12f, BodyH - 378f);
             m_scroll = problems.GetComponentInParent<ScrollRect>();
 
             m_refreshers.Add(() =>
@@ -658,6 +661,9 @@ namespace Villagers
             UiKit.Hint(range, "How far the settlement reaches from the stone: the ring you see now. Villagers work, fetch and look for chests inside it. Bigger means more to look through.");
             m_refreshers.Add(() =>
             {
+                // 0.120.0: the slider ends at this stone's tier's range.
+                int top = Mathf.Max(1, Mathf.RoundToInt((m_banner.MaxRangeHere - SettlementBanner.MinRange) / SettlementBanner.RangeStep));
+                if (!Mathf.Approximately(range.maxValue, top)) range.maxValue = top;
                 if (m_rangeAt > 0f) return; // you're moving it
                 float r = m_banner.Range;
                 range.SetValueWithoutNotify(RangeStepOf(r));
@@ -697,6 +703,65 @@ namespace Villagers
                 RouteMemory.Clear(m_banner);
                 Player.m_localPlayer?.Message(MessageHud.MessageType.Center, "The villagers here will find their ways again");
                 Soon();
+            });
+        }
+
+        /// <summary>
+        /// 0.120.0: the tier card on the Overview: the settlement's tier, its worker limit and range, the checklist for the
+        /// next tier (done in green, still needed in red) and the Raise button, which only shows when it's ready.
+        /// </summary>
+        private void BuildTierCard(Transform b, float x, float y, float w, float h)
+        {
+            UiKit.Inset(b, x, y, w, h);
+            Text title = UiKit.Label(b, "", x + 12f, y + 8f, w - 240f, 32f, UiKit.SizeHeading);
+            title.color = UiKit.Orange;
+            Text sub = UiKit.Label(b, "", x + 12f, y + 40f, w - 24f, 24f, UiKit.SizeSmall);
+            sub.color = UiKit.Dim;
+            float colW = (w - 24f) / 2f;
+            Text left = UiKit.Label(b, "", x + 12f, y + 68f, colW, h - 74f, UiKit.SizeSmall);
+            Text right = UiKit.Label(b, "", x + 12f + colW, y + 68f, colW, h - 74f, UiKit.SizeSmall);
+            Button raise = UiKit.Btn(b, "Raise", x + w - 212f, y + 8f, 200f, 42f, () =>
+            {
+                Tiers.RequestRaise(Player.m_localPlayer, m_banner);
+                Soon();
+            });
+            Text raiseLabel = raise.GetComponentInChildren<Text>();
+
+            m_refreshers.Add(() =>
+            {
+                if (!Tiers.On)
+                {
+                    title.text = "Settlement tiers are off";
+                    sub.text = "Every job and building is open, with no limit on workers (SettlementTiers).";
+                    left.text = right.text = "";
+                    raise.gameObject.SetActive(false);
+                    return;
+                }
+                int t = Tiers.Stored(m_banner);
+                int working = Tiers.Workers(m_banner).Count;
+                title.text = $"{Tiers.Name(t)}, tier {t + 1} of {Tiers.Top + 1}";
+                sub.text = $"{working} of {Tiers.WorkerCap(t)} at work, range up to {Tiers.RangeCap(t):0} m"
+                    + (t < Tiers.Top ? $". To become a {Tiers.Name(t + 1)}:" : ". The highest tier; each later boss adds workers.");
+                if (t >= Tiers.Top) { left.text = right.text = ""; raise.gameObject.SetActive(false); return; }
+
+                List<Tiers.Item> items = Tiers.Checklist(m_banner, t + 1);
+                var l = new StringBuilder();
+                var r = new StringBuilder();
+                bool ready = true;
+                for (int i = 0; i < items.Count; i++)
+                {
+                    ready &= items[i].Done;
+                    string line = (items[i].Done ? UiKit.Col(UiKit.HexGreen, "done") : UiKit.Col(UiKit.HexRed, "needed")) + "  " + items[i].Text;
+                    (i < 3 ? l : r).AppendLine(line);
+                }
+                left.text = l.ToString().TrimEnd();
+                right.text = r.ToString().TrimEnd();
+                bool may = Tiers.CanRaise(Player.m_localPlayer, m_banner);
+                raise.gameObject.SetActive(true);
+                raise.interactable = ready && may;
+                if (raiseLabel != null) raiseLabel.text = $"Raise to {Tiers.Name(t + 1)}";
+                UiKit.Hint(raise, ready && !may ? "Only the stone's builder or someone with villagers working here can raise it."
+                    : ready ? "Raise the settlement. A tier never goes down." : "Finish the checklist first.");
             });
         }
 
@@ -1122,7 +1187,7 @@ namespace Villagers
             m_refreshers.Add(() => made.text = VillagerConfig.CatchUp.Value ? VillagerConfig.CatchUpOutput.Value : "Catch-up is off");
 
             // 0.117.0: the buildings' lists, one icon each; greyed when no such building has a sign yet.
-            RoleSign.Role[] roles = { RoleSign.Role.Storehouse, RoleSign.Role.Tavern, RoleSign.Role.Brewery, RoleSign.Role.Market, RoleSign.Role.Blacksmith };
+            RoleSign.Role[] roles = { RoleSign.Role.Storehouse, RoleSign.Role.Tavern, RoleSign.Role.Brewery, RoleSign.Role.Market, RoleSign.Role.Blacksmith, RoleSign.Role.Tannery };
             const float bw = 64f, bh = 54f;
             float gap = (rightW - roles.Length * bw) / (roles.Length - 1);
             float y0 = BodyH - bh - 24f;

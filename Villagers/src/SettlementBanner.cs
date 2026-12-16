@@ -36,9 +36,13 @@ namespace Villagers
             {
                 ZDO z = m_nview != null && m_nview.IsValid() ? m_nview.GetZDO() : null;
                 float r = z != null ? z.GetFloat(K_Range, 0f) : 0f;
-                return r > 0f ? Mathf.Clamp(r, MinRange, MaxRange) : DefaultRange;
+                float top = MaxRangeHere;
+                return r > 0f ? Mathf.Clamp(r, MinRange, top) : Mathf.Min(DefaultRange, top);
             }
         }
+
+        /// <summary>0.120.0: the top of this stone's Range slider: its tier's (Tiers.RangeCap), never past SettlementRadiusMax.</summary>
+        public float MaxRangeHere => Tiers.RangeCap(Tiers.Of(this));
 
         /// <summary>
         /// 0.114.0: the range of the settlement at this spot: the stone standing there (a villager's home is its stone's
@@ -54,14 +58,14 @@ namespace Villagers
         public void RequestRange(float r)
         {
             if (m_nview == null || !m_nview.IsValid()) return;
-            r = Mathf.Clamp(Mathf.Round(r / RangeStep) * RangeStep, MinRange, MaxRange);
+            r = Mathf.Clamp(Mathf.Round(r / RangeStep) * RangeStep, MinRange, MaxRangeHere);
             m_nview.InvokeRPC(ZNetView.Everybody, RangeRpc, r);
         }
 
         private void RPC_SetRange(long sender, float r)
         {
             if (m_nview == null || !m_nview.IsValid() || !m_nview.IsOwner()) return;
-            m_nview.GetZDO().Set(K_Range, Mathf.Clamp(r, MinRange, MaxRange));
+            m_nview.GetZDO().Set(K_Range, Mathf.Clamp(r, MinRange, MaxRangeHere));
         }
 
         public const string Template = "piece_magetable_ext"; // 0.60.5: the rune table
@@ -158,6 +162,7 @@ namespace Villagers
             if (!m_ghost) m_nview.Register<string>(Saga.Rpc, (s, text) => Saga.RPC_Note(this, text)); // 0.70.0
             if (!m_ghost) m_nview.Register<bool>(KeepLoaded.Rpc, (s, off) => KeepLoaded.RPC_SetOff(this, off)); // 0.74.0
             if (!m_ghost) m_nview.Register<float>(RangeRpc, RPC_SetRange); // 0.114.0
+            if (!m_ghost) m_nview.Register<int>(Tiers.RaiseRpc, (s, to) => Tiers.RPC_Raise(this, to)); // 0.120.0
         }
 
         private void OnDestroy()
@@ -236,8 +241,9 @@ namespace Villagers
         public string GetHoverText()
         {
             int n = Workers().Count;
+            string tier = Tiers.HoverLine(this); // 0.120.0
             return Localization.instance.Localize(
-                $"{DisplayName}\nRange {Range:0} m, {n} villager{(n == 1 ? "" : "s")} working here" +
+                $"{DisplayName}" + (tier.Length > 0 ? "\n" + tier : "") + $"\nRange {Range:0} m, {n} villager{(n == 1 ? "" : "s")} working here" +
                 (CatchUp.Summary(m_nview).Length > 0 ? $"\n<color=#bbbbbb>{CatchUp.Summary(m_nview)}</color>" : "") +
                 "\n[<color=yellow><b>$KEY_Use</b></color>] Open the settlement panel");
         }

@@ -354,7 +354,14 @@ namespace Villagers
             }
             s_refreshers.Add(() =>
             {
-                for (int i = 0; i < buttons.Count; i++) UiKit.SetTabSelected(buttons[i], s_v.Job == shown[i]);
+                int tier = Tiers.Of(s_v); // 0.120.0: jobs the settlement hasn't opened are greyed
+                for (int i = 0; i < buttons.Count; i++)
+                {
+                    UiKit.SetTabSelected(buttons[i], s_v.Job == shown[i]);
+                    bool open = Tiers.JobOpen(shown[i], tier);
+                    UiKit.Greyed(buttons[i], !open);
+                    UiKit.Hint(buttons[i], open ? Villager.JobName(shown[i]) : $"{Villager.JobName(shown[i])}: {Tiers.OpensAt(Tiers.JobTier(shown[i]))}");
+                }
                 SetText(jCap, "Job: " + UiKit.Col(UiKit.HexOrange, Villager.JobName(s_v.Job)));
             });
 
@@ -410,6 +417,7 @@ namespace Villagers
             if (v.Job == Villager.JobType.Trader) return "Open shop";
             if (v.Job == Villager.JobType.Steward) return "Repair my gear";
             if (v.Job == Villager.JobType.Priest) return "Ask for a blessing"; // 0.119.0
+            if (v.Job == Villager.JobType.Bard) return "Songs"; // 0.120.0: pick or queue the music
             if (VillagerConfig.VillagerRequests.Value && v.FillsRequests(out _)) return "Requests";
             return "";
         }
@@ -421,6 +429,7 @@ namespace Villagers
             if (v == null || p == null) return;
             if (v.Job == Villager.JobType.Steward) { v.RepairFor(p); return; }
             if (v.Job == Villager.JobType.Priest) { Faith.Bless(p, v); return; } // 0.119.0
+            if (v.Job == Villager.JobType.Bard) { Vector3 at = v.transform.position; AfterClosing(() => SongWindow.Open(BardJob.BardAt(at) ?? v, at)); return; } // 0.120.0
             if (v.Job == Villager.JobType.Trader) { AfterClosing(() => TraderShop.Open(v, p)); return; }
             AfterClosing(() =>
             {

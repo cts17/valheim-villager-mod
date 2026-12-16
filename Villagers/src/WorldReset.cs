@@ -43,6 +43,7 @@ namespace Villagers
             Step("tames", TamePass.ResetWorld);       // 0.67.0
             Step("newcomers", Newcomers.ResetWorld);  // 0.69.0
             Step("saga", Saga.ResetWorld);            // 0.70.0
+            Step("tiers", Tiers.ResetWorld);          // 0.120.0
             Step("emotes", Emotes.ResetWorld);        // 0.71.0
             Step("chatter", Chatter.ResetWorld);      // 0.72.0
             Step("omens", Omens.ResetWorld);          // 0.73.0
