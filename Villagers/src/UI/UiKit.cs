@@ -94,18 +94,21 @@ namespace Villagers
         private static int Order()
         {
             int set = VillagerConfig.UiSortingOrder.Value;
-            if (set != 0) return set;
+            if (set != 0) return Mathf.Min(set, HoverHint.Order - 1); // 0.115.0: never over the hover labels
             int max = 0;
             foreach (Canvas c in UnityEngine.Object.FindObjectsOfType<Canvas>())
             {
                 if (c == null || c == s_layerCanvas || !c.isActiveAndEnabled) continue;
                 if (c.renderMode == RenderMode.WorldSpace) continue;
+                // 0.115.0: not our own hover-label canvas (or any other of ours): counting it put the windows above it
+                // once a label had been shown, so labels drew under the panels.
+                if (c.gameObject.name.StartsWith("VLG_", StringComparison.Ordinal) && c.gameObject.name != "VLG_WindowLayer") continue;
                 if (!c.isRootCanvas && !c.overrideSorting) continue;
                 // A canvas of its own for the menu or the console stays above us; the HUD's canvas never counts as one.
                 if ((Holds(c, Menu.instance) || Holds(c, global::Console.instance)) && !Holds(c, Hud.instance)) continue;
                 max = Mathf.Max(max, c.sortingOrder);
             }
-            return max + 1;
+            return Mathf.Min(max + 1, HoverHint.Order - 1); // 0.115.0: always under the hover labels
         }
 
         private static bool Holds(Canvas c, Component thing) => thing != null && thing.transform.IsChildOf(c.transform);

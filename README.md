@@ -323,8 +323,9 @@ whom. It's the chest nearest the sign unless you press **Choose** on the Blacksm
 
 ### Work markers and fields
 
-Markers (Hammer → Misc) keep a job inside an area: **Forest**, **Fishing**, **Hunting**, **Mining** and **Pen**.
-Without a marker, the job works anywhere in range. The settlement panel's **Zones** tab shows them on the map, with
+Markers (Hammer → Misc) keep a job inside an area: **Forest** and **Fishing** markers, and the **Field** and **Pen**
+gates. Without one, the job works anywhere in range. (Hunting, mining and round pen markers were dropped in 0.115.0;
+ones already built do nothing and can be taken down with the hammer.) The settlement panel's **Zones** tab shows them on the map, with
 your villagers on it, and lets you move, resize or pause each one.
 
 **Forest marker.** Covers 25 m around it, and the Zones tab can make one as big as 80 m. A forest may reach past the
@@ -341,7 +342,7 @@ Farmers plant a square at each stop that grows with their level: one at a time a
 **3 × 3** at 8–11, and so on up to 7 × 7 (`FarmerGridMax`).
 
 **Herders and pens.** A herder looks after your tamed animals, in the settlement's pens if it has any, otherwise
-anywhere in it. A **Pen marker** gives a round pen; a **Pen gate** works like the field gate. For each kind of animal,
+anywhere in it. A **Pen gate** works like the field gate. For each kind of animal,
 the herder:
 - feeds them so they breed, up to **10** (`HerderMax`); inside a settlement animals breed past the game's usual limit,
   up to that number;

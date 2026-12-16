@@ -25,6 +25,8 @@ namespace Villagers
         private static RectTransform s_boxRt, s_textRt;
         private static Text s_text;
         private static Canvas s_canvas;
+        /// <summary>0.115.0: the labels' drawing order, the highest a canvas can have; the window layer stays under it.</summary>
+        internal const int Order = 32767;
         private static CanvasScaler s_scaler;
         private static HoverHint s_owner;
 
@@ -89,7 +91,7 @@ namespace Villagers
             s_canvas = root.AddComponent<Canvas>();
             s_canvas.renderMode = RenderMode.ScreenSpaceOverlay;
             s_canvas.overrideSorting = true;
-            s_canvas.sortingOrder = 32000;                  // above the game's menus and every mod window
+            s_canvas.sortingOrder = Order;                  // above the game's menus and every mod window (0.115.0: the highest there is)
             s_scaler = root.AddComponent<CanvasScaler>();
             s_scaler.uiScaleMode = CanvasScaler.ScaleMode.ConstantPixelSize;
             s_scaler.scaleFactor = 1f;

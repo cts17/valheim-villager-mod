@@ -704,7 +704,8 @@ namespace Villagers
             FollowerHud = cfg.Bind(c22, "FollowerHud", true,
                 "0.60.9: while villagers follow you, a card for each at the left of the screen: combat role, stance, what they're doing in a fight, health and stamina.");
             FollowerHudX = cfg.Bind(c22, "FollowerHudX", 20f, "0.60.9: the followers' cards, distance from the left edge of the screen.");
-            FollowerHudY = cfg.Bind(c22, "FollowerHudY", 220f, "0.60.9: the followers' cards, distance from the top of the screen.");
+            FollowerHudY = cfg.Bind(c22, "FollowerHudY", 265f, "0.60.9: the followers' cards, distance from the top of the screen. 0.115.0: 265, was 220 (a little lower).");
+            if (Mathf.Abs(FollowerHudY.Value - 220f) < 0.01f) FollowerHudY.Value = 265f; // 0.115.0: the old default moves down too
             PinJobIcons = cfg.Bind(c22, "PinJobIcons", true,
                 "0.60.7: villager pins on the map show what they do: a worker's job (an axe for a woodcutter...) or a follower's combat role (a sword, a shield...). Off: the PinIcon pin.");
             ZoneMapShaded = cfg.Bind(c22, "ZoneMapShaded", true,

@@ -8,7 +8,7 @@ namespace Villagers
     /// <summary>
     /// 0.60.9: party frames. While villagers follow you, a small card for each sits at the left of the screen: their
     /// combat role's icon, name and level, role and stance, what they're doing in a fight, and bars for health and
-    /// stamina like the game's. Hidden when the game's HUD is hidden, under the menu, or with FollowerHud off.
+    /// stamina like the game's. 0.115.0: a large role icon with the name and health, stamina and eitr bars beside it. Hidden when the game's HUD is hidden, under the menu, or with FollowerHud off.
     /// Cards are made once and reused; they update five times a second.
     /// </summary>
     internal static class FollowerHud
@@ -21,7 +21,7 @@ namespace Villagers
             public GameObject Root;
             public Image Icon;
             public Text Name, Line;
-            public UiKit.Bar Health, Stamina;
+            public UiKit.Bar Health, Stamina, Eitr;
             public Text HealthText;
         }
 
@@ -101,22 +101,23 @@ namespace Villagers
 
             Image back = UiKit.Inset(t, 0f, 0f, CardW, CardH, 0.5f);
             back.raycastTarget = false;
-            Image slot = UiKit.Inset(t, 6f, 7f, 52f, 52f, 0.45f);
+            // 0.115.0: the role as a large icon filling the card's height, and right next to it the name and the bars
+            // for health, stamina and eitr (the eitr bar only for one who has eaten something that gives eitr).
+            Image slot = UiKit.Inset(t, 3f, 3f, CardH - 6f, CardH - 6f, 0.45f);
             slot.raycastTarget = false;
-            c.Icon = UiKit.Icon(t, null, 10f, 11f, 44f);
+            c.Icon = UiKit.Icon(t, null, 5f, 5f, CardH - 10f);
             c.Icon.raycastTarget = false;
 
-            const float x = 66f, w = CardW - x - 8f;
-            c.Name = UiKit.Label(t, "", x, 3f, w, 20f, UiKit.SizeSmall);
+            const float x = CardH + 2f, w = CardW - x - 6f;
+            c.Name = UiKit.Label(t, "", x, 1f, w, 20f, UiKit.SizeSmall);
             c.Name.color = UiKit.Beige;
             c.Name.horizontalOverflow = HorizontalWrapMode.Overflow;
-            c.Line = UiKit.Label(t, "", x, 21f, w, 18f, UiKit.SizeSmall - 2);   // 0.107.1: 13, was 12
-            c.Line.color = UiKit.Dim;
-            c.Line.horizontalOverflow = HorizontalWrapMode.Overflow;
+            c.Line = c.Name; // 0.115.0: no second line; a few words on their state follow the name
 
-            c.Health = new UiKit.Bar(t, x, 41f, w, 11f, UiKit.HealthColor(1f));
-            c.HealthText = UiKit.Label(c.Health.Root.transform, "", 0f, -3f, w - 4f, 16f, UiKit.SizeSmall - 3, TextAnchor.MiddleRight);   // 0.107.1: 12, was 10
-            c.Stamina = new UiKit.Bar(t, x, 55f, w, 6f, UiKit.StaminaColor);
+            c.Health = new UiKit.Bar(t, x, 23f, w, 13f, UiKit.HealthColor(1f));
+            c.HealthText = UiKit.Label(c.Health.Root.transform, "", 0f, -2f, w - 4f, 16f, UiKit.SizeSmall - 3, TextAnchor.MiddleRight);
+            c.Stamina = new UiKit.Bar(t, x, 40f, w, 9f, UiKit.StaminaColor);
+            c.Eitr = new UiKit.Bar(t, x, 53f, w, 9f, UiKit.EitrColor);
             return c;
         }
 
@@ -127,14 +128,10 @@ namespace Villagers
             if (c.Icon.sprite != icon) { c.Icon.sprite = icon; c.Icon.gameObject.SetActive(icon != null); }
 
             int level = Leveling.Level(v);
-            string name = $"{v.FullName} <color={UiKit.HexDim}><size={UiKit.SizeSmall - 2}>lv {level}</size></color>";
-            if (c.Name.text != name) c.Name.text = name;
-
-            Stances.Stance stance = Stances.Active(v);
-            string style = CombatRole.Name(role) + (stance != Stances.Stance.Normal ? ", " + Stances.Name(stance).ToLowerInvariant() : "");
             string doing = Doing(v);
-            string line = doing.Length > 0 ? $"{style} · {doing}" : style;
-            if (c.Line.text != line) c.Line.text = line;
+            string name = $"{v.FullName} <color={UiKit.HexDim}><size={UiKit.SizeSmall - 2}>lv {level}</size></color>"
+                          + (doing.Length > 0 ? $" <size={UiKit.SizeSmall - 2}>{doing}</size>" : "");
+            if (c.Name.text != name) c.Name.text = name;
 
             float max = Mathf.Max(1f, v.m_humanoid.GetMaxHealth());
             float hp = Mathf.Max(0f, v.m_humanoid.GetHealth());
@@ -145,6 +142,9 @@ namespace Villagers
             bool stamina = VillagerConfig.Stamina.Value && v.m_food != null;
             c.Stamina.Show(stamina);
             if (stamina) c.Stamina.Set(v.m_food.Stamina / Mathf.Max(1f, v.m_food.MaxStamina), UiKit.StaminaColor);
+            float maxEitr = v.m_food != null ? v.m_food.MaxEitr : 0f;
+            c.Eitr.Show(maxEitr > 0f);
+            if (maxEitr > 0f) c.Eitr.Set(v.m_food.Eitr / maxEitr, UiKit.EitrColor);
         }
 
         /// <summary>A few words on their state: knocked out, fighting, backing off.</summary>

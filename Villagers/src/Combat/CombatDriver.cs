@@ -119,13 +119,19 @@ namespace Villagers
 
         // ---------- deciding ----------
 
-        /// <summary>Called by the combat layer twice a second. True = the driver wants control.</summary>
+        /// <summary>
+        /// Called by the combat layer whenever the brain thinks. A new decision (whom to fight, which stance, retreat)
+        /// comes every CombatDecideMin to Max seconds, 0.115.0: every CombatEngagedMin to Max while fighting, or at once
+        /// when hit or the target dies. True = the driver wants control.
+        /// </summary>
         public bool Think()
         {
             if (!m_hitFlag && Time.time < m_nextDecide && !WantsThinkNow) return Engaged || Retrieving;
             if (!CombatBudget.Take()) return Engaged || Retrieving; // keep the last decision until there is room this frame
             m_hitFlag = false;
-            m_nextDecide = Time.time + Random.Range(Perf.CombatDecideMin, Perf.CombatDecideMax); // 0.63.0: was 0.5 to 1.5 s
+            m_nextDecide = Time.time + (Target != null
+                ? Random.Range(Perf.CombatEngagedMin, Perf.CombatEngagedMax)   // 0.115.0: in a fight, more often
+                : Random.Range(Perf.CombatDecideMin, Perf.CombatDecideMax)); // 0.63.0: was 0.5 to 1.5 s
             long t0 = PerfMeter.Begin();
             Decide();
             PerfMeter.End(PerfMeter.Slot.Combat, t0);
@@ -208,6 +214,14 @@ namespace Villagers
                 {
                     pick = Closest(near, range, 2, null);
                     if (pick != null) reason = "nearest enemy";
+                }
+                // 0.115.0: stay on the one it's fighting unless the new pick is clearly closer: swapping between two
+                // enemies at about the same distance threw away every combo half-way.
+                if (pick != null && Target != null && pick != Target && Target && !Target.IsDead() && Why != null && Why.Length > 0
+                    && near.Exists(e => e.C == Target) && Dist(Target) <= range && Dist(Target) <= Dist(pick) + 3f)
+                {
+                    pick = Target;
+                    reason = Why;
                 }
             }
 
@@ -676,15 +690,34 @@ namespace Villagers
             if (VillagerConfig.Stamina.Value) V.m_food.UseStamina(stam);
             if (eitr > 0f) V.m_food.UseEitr(eitr);
             m_burstLeft--;
+            // 0.115.0: when the enemy is busy with someone else there's nothing to wait for between combos.
+            bool free = !TargetOnMe();
             if (tactics)
             {
                 if (m_burstLeft > 0) m_nextSwing = Time.time;
-                else { m_nextSwing = Time.time + Random.Range(0.5f, 1.1f); m_afterComboAt = Time.time + 0.5f; }
+                else
+                {
+                    m_nextSwing = Time.time + (free ? Random.Range(0.15f, 0.4f) : Random.Range(0.5f, 1.1f));
+                    m_afterComboAt = Time.time + (free ? 0.2f : 0.5f);
+                }
             }
-            else m_nextSwing = m_burstLeft > 0 ? Time.time + Random.Range(0.3f, 0.6f) : Time.time + Random.Range(0.8f, 1.6f);
+            else m_nextSwing = m_burstLeft > 0 ? Time.time + Random.Range(0.3f, 0.6f)
+                                               : Time.time + (free ? Random.Range(0.3f, 0.7f) : Random.Range(0.8f, 1.6f));
         }
 
         private float m_afterComboAt = -1f;
+
+        /// <summary>0.115.0: whether the target is going for this villager (false when it's after someone else).</summary>
+        private bool TargetOnMe()
+        {
+            if (Target == null) return false;
+            try
+            {
+                BaseAI ai = Target.GetBaseAI();
+                return ai == null || ai.GetTargetCreature() == V.m_humanoid;
+            }
+            catch { return true; }
+        }
 
         /// <summary>0.34.0: a combo cut short (stamina, the target gone).</summary>
         private void EndCombo()

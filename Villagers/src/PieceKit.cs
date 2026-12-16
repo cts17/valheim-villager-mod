@@ -172,7 +172,7 @@ namespace Villagers
         public static int PieceIndex(System.Collections.Generic.List<Part> parts) =>
             parts.FindIndex(x => PrefabManager.Cache.GetPrefab<GameObject>(x.Prefab) is GameObject g && g.GetComponent<Piece>() != null);
 
-        public static bool Build(GameObject root, System.Collections.Generic.List<Part> parts, int baseIndex, bool ground = true)
+        public static bool Build(GameObject root, System.Collections.Generic.List<Part> parts, int baseIndex, bool ground = true, bool bySnaps = false)
         {
             Part b = parts[baseIndex];
             Quaternion inv = Quaternion.Inverse(b.Rot);
@@ -207,14 +207,69 @@ namespace Villagers
             // models or anything else it carries (something there reached lower and left the quest board floating).
             if (ground && DrawnBounds(root, out Bounds rb, out string parts2))
             {
-                if (Mathf.Abs(rb.min.y) > 0.05f)
+                // 0.115.0: the pieces' own snap points (the ends of a pole, the corners of a wall) say where a piece
+                // really ends; the meshes reached a metre lower on the quest board's bottom pole. Where there are snap
+                // points they decide (the quest board asks for this), else the drawn meshes.
+                float bottom = rb.min.y;
+                string by = "meshes";
+                if (bySnaps && SnapBottom(root, out float snapY, out string snapText))
                 {
-                    Vector3 up = new Vector3(0f, -rb.min.y, 0f);
+                    bottom = snapY;
+                    by = "snap points (" + snapText + ")";
+                }
+                if (Mathf.Abs(bottom) > 0.05f)
+                {
+                    Vector3 up = new Vector3(0f, -bottom, 0f);
                     foreach (Transform t in root.transform) t.localPosition += up;
                 }
-                Plugin.Log.LogInfo($"Villagers: {root.name} built from its blueprint, lifted {-rb.min.y:0.00} m so it stands on the ground ({parts2})");
+                Plugin.Log.LogInfo($"Villagers: {root.name} built from its blueprint, lifted {-bottom:0.00} m so it stands on the ground, by its {by}; meshes: {parts2}");
             }
             return all;
+        }
+
+        /// <summary>
+        /// 0.115.0: the lowest snap point of the piece and its parts, in root's space. A part's look sits in its holder as
+        /// it does in its own prefab, so the prefab's snap points carry straight over.
+        /// </summary>
+        private static bool SnapBottom(GameObject root, out float minY, out string text)
+        {
+            float lowest = 0f;
+            bool any = false;
+            var sb = new System.Text.StringBuilder();
+            void Take(float y, string name)
+            {
+                if (!any || y < lowest) lowest = y;
+                any = true;
+                if (sb.Length > 0) sb.Append(", ");
+                sb.Append(name).Append(' ').Append(y.ToString("0.00"));
+            }
+            float baseLow = float.MaxValue;
+            foreach (Transform t in root.GetComponentsInChildren<Transform>(true))
+                if (t != root.transform && t.CompareTag("snappoint") && t.name.IndexOf("(part)", StringComparison.Ordinal) < 0)
+                {
+                    bool inPart = false;
+                    for (Transform q = t.parent; q != null && q != root.transform; q = q.parent)
+                        if (q.name.EndsWith(" (part)", StringComparison.Ordinal)) { inPart = true; break; }
+                    if (!inPart) baseLow = Mathf.Min(baseLow, root.transform.InverseTransformPoint(t.position).y);
+                }
+            if (baseLow < float.MaxValue) Take(baseLow, "base");
+            foreach (Transform holder in root.transform)
+            {
+                if (!holder.name.EndsWith(" (part)", StringComparison.Ordinal)) continue;
+                GameObject src = PrefabManager.Cache.GetPrefab<GameObject>(holder.name.Substring(0, holder.name.Length - 7));
+                if (src == null) continue;
+                float low = float.MaxValue;
+                foreach (Transform t in src.GetComponentsInChildren<Transform>(true))
+                {
+                    if (t == src.transform || !t.CompareTag("snappoint")) continue;
+                    Vector3 local = src.transform.InverseTransformPoint(t.position);
+                    Vector3 inRoot = holder.localPosition + holder.localRotation * Vector3.Scale(holder.localScale, local);
+                    low = Mathf.Min(low, inRoot.y);
+                }
+                if (low < float.MaxValue) Take(low, holder.name.Substring(0, holder.name.Length - 7));
+            }
+            text = sb.ToString();
+            return any;
         }
 
         /// <summary>0.96.4: the bounds of what's drawn, in root's space, and each part's lowest point for the log.</summary>
@@ -237,6 +292,7 @@ namespace Villagers
             all = acc;
             if (!any) any = PieceKit.MeshBounds(root.transform, root, out all);
             text = sb.ToString();
+            minY = lowest;
             return any;
         }
 

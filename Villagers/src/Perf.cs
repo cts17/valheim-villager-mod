@@ -55,6 +55,9 @@ namespace Villagers
         /// <summary>Seconds until a villager's next combat decision (a random time in this range).</summary>
         public static float CombatDecideMin => High ? 0.25f : Low ? 1f : 0.5f;
         public static float CombatDecideMax => High ? 0.6f : Low ? 2f : 1.5f;
+        /// <summary>0.115.0: how often a villager already fighting decides again (whom, which stance, retreat).</summary>
+        public static float CombatEngagedMin => High ? 0.2f : Low ? 0.6f : 0.3f;
+        public static float CombatEngagedMax => High ? 0.4f : Low ? 1.2f : 0.6f;
 
         public static int CombatPerFrame
         {

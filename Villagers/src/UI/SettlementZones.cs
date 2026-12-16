@@ -9,7 +9,7 @@ namespace Villagers
 {
     /// <summary>
     /// 0.57.0: the settlement panel's Zones tab, a top-down map of the settlement. It shows the settlement's edge, its
-    /// buildings (role signs), every work area marker (fields, forests, fishing, hunting and mining) at its real size,
+    /// buildings (role signs), every work area marker (fields, forests, fishing, pens) at its real size,
     /// your villagers and you. Click a marker to pick it, then move it (click Move, then a spot on the map), make its
     /// area bigger or smaller, or pause it so workers leave it alone. Idea from Vikings for Hire's zones window; our own code.
     /// </summary>
@@ -88,7 +88,7 @@ namespace Villagers
         }
 
         private List<AreaMarker> ZoneMarkers() =>
-            AreaMarker.All.Where(m => m && m.IsValid && Geo.FlatLen(m.transform.position - Center) <= AreaMarker.RangeFor(m.m_kind, Radius) + m.Radius)
+            AreaMarker.All.Where(m => m && m.IsValid && !m.Retired && Geo.FlatLen(m.transform.position - Center) <= AreaMarker.RangeFor(m.m_kind, Radius) + m.Radius)
                           .OrderBy(m => (int)m.m_kind).ThenBy(m => m.Id.ID).ToList();
 
         private AreaMarker ZoneSelected() => m_zoneSel.IsNone() ? null : AreaMarker.All.FirstOrDefault(m => m && m.IsValid && m.Id == m_zoneSel);
@@ -180,11 +180,17 @@ namespace Villagers
             {
                 if (!s) continue;
                 Vector2 at = ToMap(s.transform.position);
+                Sprite ic = VillagerIcons.Building(s.CurrentRole); // 0.94.0: the building type's icon, else its first letter
+                if (ic != null)
+                {
+                    // 0.115.0: just the icon, no square behind it
+                    Image bi = Dot(map, ic, Color.white, at, 24f);
+                    bi.preserveAspect = true;
+                    bi.raycastTarget = false;
+                    continue;
+                }
                 GameObject sq = UiKit.Box(map, new Color(0.55f, 0.40f, 0.25f, 0.95f));
                 UiKit.PlaceCentered(sq, at.x, at.y, 18f, 18f);
-                Sprite ic = VillagerIcons.Building(s.CurrentRole); // 0.94.0: the building type's icon, else its first letter
-                if (ic != null) { UiKit.PlaceCentered(sq, at.x, at.y, 22f, 22f); UiKit.Icon(sq.transform, ic, 1f, 1f, 20f).raycastTarget = false; }
-                else
                 {
                     Text t = UiKit.Label(sq.transform, s.CurrentRole.ToString().Substring(0, 1), 0f, 0f, 18f, 18f, UiKit.SizeSmall - 2, TextAnchor.MiddleCenter);
                     t.raycastTarget = false;
@@ -223,13 +229,12 @@ namespace Villagers
             var icons = new Dictionary<Villager, Image>();
             foreach (Villager v in people.Take(60))
             {
-                // 0.60.7: a disc in the mode's colour with the job's (or the combat role's) icon on it.
-                Image disc = Dot(map, Round(false), Color.white, Vector2.zero, 24f);
-                disc.raycastTarget = false;
-                Image icon = Dot(disc.transform, null, Color.white, Vector2.zero, 19f);
+                // 0.60.7: the job's (or the combat role's) icon. 0.115.0: just the icon, with no disc behind it; one
+                // without an icon is a small dot in the mode's colour.
+                Image icon = Dot(map, Round(false), UiKit.Dim, Vector2.zero, 10f);
                 icon.raycastTarget = false;
                 icon.preserveAspect = true;
-                dots.Add(new KeyValuePair<Villager, Image>(v, disc));
+                dots.Add(new KeyValuePair<Villager, Image>(v, icon));
                 icons[v] = icon;
             }
             Image you = Dot(map, Round(false), UiKit.Yellow, Vector2.zero, 12f);
@@ -243,10 +248,13 @@ namespace Villagers
                     if (!show) continue;
                     kv.Value.rectTransform.anchoredPosition = ToMap(v.transform.position);
                     Color mc = v.CurrentMode == Villager.Mode.Work ? UiKit.Green : UiKit.Dim;
-                    kv.Value.color = new Color(mc.r * 0.45f, mc.g * 0.45f, mc.b * 0.45f, 0.95f);
                     Image icon = icons[v];
                     Sprite sp = VillagerIcons.For(v);
-                    if (icon.sprite != sp) icon.sprite = sp;
+                    if (icon.sprite != sp)
+                    {
+                        icon.sprite = sp != null ? sp : Round(false);
+                        icon.rectTransform.sizeDelta = sp != null ? new Vector2(24f, 24f) : new Vector2(10f, 10f);
+                    }
                     icon.color = sp != null ? Color.white : mc;
                 }
                 Player me = Player.m_localPlayer;
@@ -259,12 +267,12 @@ namespace Villagers
             float rx = ZoneMapSize + 30f, rw = BodyW - rx;
             UiKit.Heading(b, "Work areas", rx, 0f, rw);
             var key = new StringBuilder();
-            foreach (AreaMarker.Kind k in new[] { AreaMarker.Kind.Field, AreaMarker.Kind.Forest, AreaMarker.Kind.Fishing, AreaMarker.Kind.Hunting, AreaMarker.Kind.Mining, AreaMarker.Kind.Pen })
+            foreach (AreaMarker.Kind k in new[] { AreaMarker.Kind.Field, AreaMarker.Kind.Forest, AreaMarker.Kind.Fishing, AreaMarker.Kind.Pen }) // 0.115.0: no hunting or mining markers
             {
                 Color c = KindColor(k);
                 int n = markers.Count(m => m.m_kind == k);
                 key.Append($"<color=#{ColorUtility.ToHtmlStringRGB(c)}>●</color> {KindName(k)}: {n}    ");
-                if (k == AreaMarker.Kind.Forest || k == AreaMarker.Kind.Hunting) key.Append('\n');
+                if (k == AreaMarker.Kind.Forest) key.Append('\n');
             }
             key.Append($"\n{UiKit.Col(UiKit.HexOrange, "○")} settlement edge   {UiKit.Col(UiKit.HexGreen, "●")} at work   {UiKit.Col(UiKit.HexYellow, "●")} you");
             UiKit.Label(b, key.ToString(), rx, 38f, rw, 110f, UiKit.SizeSmall);
@@ -298,7 +306,7 @@ namespace Villagers
             if (selm == null)
             {
                 UiKit.Label(b, markers.Count == 0
-                    ? "No work areas yet. Build field, forest, fishing, hunting or mining markers with the hammer (Misc tab) to give workers an area."
+                    ? "No work areas yet. Build forest or fishing markers, or field or pen gates, with the hammer (Misc tab) to give workers an area."
                     : "Click a marker on the map to pick it. Then you can move it, make its area bigger or smaller, or pause it so workers leave it alone.",
                     rx + 16f, 172f, rw - 32f, 160f);
                 return;
@@ -357,6 +365,16 @@ namespace Villagers
                 UiKit.Fill(go);
                 RawImage img = go.AddComponent<RawImage>();
                 img.raycastTarget = false;
+                // 0.115.0: a picture of just this patch of ground, made here from the game's map data (its colours,
+                // heights and forests), so it no longer depends on the big map's material, which left the map grey
+                // when the big map hadn't set it up. Where that can't be read, the old way.
+                Texture2D own = Patch(mm, m_zoneCenter, view);
+                if (own != null)
+                {
+                    img.texture = own;
+                    img.color = new Color(1f, 1f, 1f, 0.92f);
+                    return;
+                }
                 img.texture = mm.m_mapTexture;
                 Material mat = mm.m_mapImageLarge != null ? mm.m_mapImageLarge.material : null;
                 if (mat != null && VillagerConfig.ZoneMapShaded.Value) img.material = mat; // shaded like the big map (hills, forests)
@@ -367,6 +385,71 @@ namespace Villagers
                 img.color = new Color(1f, 1f, 1f, 0.9f);
             }
             catch (System.Exception e) { VLog.Once("zones-worldmap", "Couldn't put the world map under the zones map: " + e.Message); }
+        }
+
+        // 0.115.0: the last patch made, kept while the zones map shows the same place
+        private static Texture2D s_patch;
+        private static Vector3 s_patchAt;
+        private static float s_patchView, s_patchMade = -100f;
+        private static bool s_patchShaded;
+        private const int PatchSize = 192;
+
+        /// <summary>
+        /// 0.115.0: the ground round a point, view metres each way: the map's biome colours, water where the ground is
+        /// below the sea, hills shaded from the north-west and forests darkened, as the big map draws them. Null when
+        /// the game's map isn't made yet or can't be read.
+        /// </summary>
+        private static Texture2D Patch(Minimap mm, Vector3 center, float view)
+        {
+            bool shaded = VillagerConfig.ZoneMapShaded.Value;
+            if (s_patch != null && Time.unscaledTime - s_patchMade < 60f && s_patchShaded == shaded
+                && Mathf.Abs(s_patchView - view) < 0.5f && Geo.FlatLen(s_patchAt - center) < 0.5f) return s_patch;
+            Texture2D colours = mm.m_mapTexture;
+            if (colours == null || !colours.isReadable) { VLog.Once("zones-patch-unreadable", "The game's map can't be read; the zones map uses the big map's picture"); return null; }
+            Texture2D heights = shaded && mm.m_heightTexture != null && mm.m_heightTexture.isReadable ? mm.m_heightTexture : null;
+            Texture2D forest = shaded && mm.m_forestMaskTexture != null && mm.m_forestMaskTexture.isReadable ? mm.m_forestMaskTexture : null;
+            float span = mm.m_textureSize * mm.m_pixelSize;
+            float water = ZoneSystem.instance != null ? ZoneSystem.instance.m_waterLevel : 30f;
+            float step = 2f * view / PatchSize;
+            var px = new Color[PatchSize * PatchSize];
+            float sum = 0f;
+            for (int y = 0; y < PatchSize; y++)
+                for (int x = 0; x < PatchSize; x++)
+                {
+                    float wx = center.x - view + (x + 0.5f) * step, wz = center.z - view + (y + 0.5f) * step;
+                    float u = wx / span + 0.5f, v = wz / span + 0.5f;
+                    Color c = colours.GetPixelBilinear(u, v);
+                    if (heights != null)
+                    {
+                        float h = heights.GetPixelBilinear(u, v).r;
+                        float d = step / span;
+                        float hx = heights.GetPixelBilinear(u + d, v).r - heights.GetPixelBilinear(u - d, v).r;
+                        float hz = heights.GetPixelBilinear(u, v + d).r - heights.GetPixelBilinear(u, v - d).r;
+                        float light = Mathf.Clamp((hx - hz) / (2f * step) * 0.6f, -0.35f, 0.35f); // lit from the north-west
+                        if (h < water)
+                        {
+                            float deep = Mathf.Clamp01((water - h) / 6f);
+                            c = Color.Lerp(c, new Color(0.20f, 0.36f, 0.52f), 0.55f + 0.4f * deep);
+                        }
+                        else
+                        {
+                            c = new Color(c.r * (1f + light), c.g * (1f + light), c.b * (1f + light));
+                            if (forest != null && forest.GetPixelBilinear(u, v).r > 0.5f) c = Color.Lerp(c, new Color(0.10f, 0.22f, 0.08f), 0.35f);
+                        }
+                    }
+                    c.a = 1f;
+                    px[y * PatchSize + x] = c;
+                    sum += c.r + c.g + c.b;
+                }
+            if (sum <= 0.001f) { VLog.Once("zones-patch-black", "The game's map isn't drawn yet; the zones map uses the big map's picture"); return null; }
+            if (s_patch == null) s_patch = new Texture2D(PatchSize, PatchSize, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+            s_patch.SetPixels(px);
+            s_patch.Apply();
+            s_patchAt = center;
+            s_patchView = view;
+            s_patchShaded = shaded;
+            s_patchMade = Time.unscaledTime;
+            return s_patch;
         }
 
         /// <summary>0.61.0: a field gate's fenced field, drawn square by square.</summary>

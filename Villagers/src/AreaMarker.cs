@@ -132,15 +132,14 @@ namespace Villagers
             // 0.25.0
             Register(FishingPrefab, Kind.Fishing, "Fishing marker",
                 "Put it on a shore near your settlement. Fishers fish only from the shore around fishing markers when there are any.");
-            Register(HuntingPrefab, Kind.Hunting, "Hunting marker",
-                "Marks hunting grounds near your settlement. Hunters only hunt animals inside hunting markers when there are any.");
-            Register(MiningPrefab, Kind.Mining, "Mining marker",
-                "Marks rocks or ore to mine, inside your settlement or a little past its edge. Miners only mine inside mining markers when there are any.");
+            // 0.115.0: no more hunting, mining or pen poles: the hammer doesn't offer them. Ones already built still load
+            // (so they can be taken down with the hammer), do nothing, and say so when you look at them.
+            RegisterRetired(HuntingPrefab, Kind.Hunting);
+            RegisterRetired(MiningPrefab, Kind.Mining);
             RegisterGate(GatePrefab, Kind.Field, "Field gate", "A gate for a fenced field inside your settlement. Farmers plant and harvest the ground fenced in behind it, " +
                                                                 "whatever its shape. Use a seed on it to choose the crop."); // 0.61.0
             // 0.62.0: pens for the herder
-            Register(PenPrefab, Kind.Pen, "Pen marker",
-                "Marks a pen inside your settlement. Herders look after (feed, breed and butcher) the tamed animals inside pens when there are any.");
+            RegisterRetired(PenPrefab, Kind.Pen); // 0.115.0: the pen gate stays
             RegisterGate(PenGatePrefab, Kind.Pen, "Pen gate", "A gate for a fenced pen inside your settlement. Herders look after the tamed animals " +
                                                               "fenced in behind it: they feed them so they breed, and butcher the extra ones.");
         }
@@ -168,6 +167,20 @@ namespace Villagers
             PieceManager.Instance.AddPiece(new CustomPiece(go, false, config));
             Plugin.Log.LogInfo($"Villagers: {name.ToLower()} registered from {from} ({2f * marker.m_gateHalf:0.0} m wide)");
         }
+
+        /// <summary>0.115.0: a marker the hammer no longer builds, kept as a plain prefab so built ones load and can be removed.</summary>
+        private static void RegisterRetired(string prefabName, Kind kind)
+        {
+            GameObject go = PrefabManager.Instance.CreateClonedPrefab(prefabName, "wood_pole2")
+                         ?? PrefabManager.Instance.CreateClonedPrefab(prefabName, "wood_pole");
+            if (go == null) return;
+            AreaMarker marker = go.AddComponent<AreaMarker>();
+            marker.m_kind = kind;
+            PrefabManager.Instance.AddPrefab(new CustomPrefab(go, false));
+        }
+
+        /// <summary>0.115.0: a hunting, mining or pen pole from before; it marks nothing now.</summary>
+        public bool Retired => !m_fenced && (m_kind == Kind.Hunting || m_kind == Kind.Mining || m_kind == Kind.Pen);
 
         private static void Register(string prefabName, Kind kind, string name, string description)
         {
@@ -239,6 +252,7 @@ namespace Villagers
         public static List<AreaMarker> In(Kind kind, Vector3 center, float radius)
         {
             return All.Where(m => m && m.IsValid && m.m_kind == kind && !m.Paused // 0.57.0: paused areas don't count
+                && !m.Retired // 0.115.0
                 && (!m.m_fenced || (m.m_field != null && m.m_field.Closed)) // 0.61.0: a gate counts once its field is fenced in
                 && Vector3.Distance(m.transform.position, center) <= radius).ToList();
         }
@@ -271,6 +285,7 @@ namespace Villagers
 
         public string GetHoverText()
         {
+            if (Retired) return Localization.instance.Localize($"{GetHoverName()}\n<color=orange>No longer used: villagers ignore it. Take it down with the hammer.</color>"); // 0.115.0
             if (m_kind == Kind.Pen) return PenHoverText(); // 0.62.0
             if (!Plants)
             {

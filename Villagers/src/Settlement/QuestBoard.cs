@@ -79,7 +79,7 @@ namespace Villagers
                 {
                     System.Collections.Generic.List<Blueprint.Part> parts = Blueprint.Parse(Blueprint.FromFile("Tested_Quest_board.blueprint"));
                     int wall = parts.FindIndex(x => x.Prefab == "woodwall");
-                    if (wall >= 0) Blueprint.Build(go, parts, wall);
+                    if (wall >= 0) Blueprint.Build(go, parts, wall, true, true); // 0.115.0: stood on its poles' snap points
                 }
                 catch (Exception e) { Plugin.Log.LogWarning("Villagers: the quest board's posts and roof didn't build: " + e); }
             }

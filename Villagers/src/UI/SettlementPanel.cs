@@ -238,10 +238,10 @@ namespace Villagers
             switch (tab)
             {
                 case 0: return VillagerIcons.Piece(SettlementBanner.PrefabName) ?? VillagerIcons.Piece("piece_banner01");
-                case 1: return VillagerIcons.Item("ArmorRagsChest");
+                case 1: return VillagerIcons.Find(VillagerIcons.TabVillagers);   // 0.115.0: celebratory cap
                 case 2: return VillagerIcons.Piece("piece_chest_wood");
-                case 3: return VillagerIcons.Piece("wood_roof");
-                case 4: return VillagerIcons.Piece("sign");
+                case 3: return VillagerIcons.Find(VillagerIcons.TabBuildings);   // 0.115.0: darkwood gate
+                case 4: return VillagerIcons.Find(VillagerIcons.TabRequests);    // 0.115.0: stone throne
                 case 5: return VillagerIcons.Piece("piece_cartographytable") ?? VillagerIcons.Piece("piece_banner01"); // 0.110.0: a map table
                 case 6: return VillagerIcons.Item("Feathers");
                 default: return null;
@@ -253,7 +253,7 @@ namespace Villagers
         {
             switch (i)
             {
-                case 0: return VillagerIcons.Item("ArmorRagsChest");
+                case 0: return VillagerIcons.Find(VillagerIcons.TabVillagers);
                 case 1: return VillagerIcons.Piece("bed");
                 case 2: return VillagerIcons.Item("Club");
                 case 3: return VillagerIcons.Item("CookedMeat");
@@ -814,16 +814,21 @@ namespace Villagers
             Text status = UiKit.Label(r, "", 62f, 62f, 394f, 40f, UiKit.SizeSmall - 1);
             status.color = UiKit.Dim;
 
-            // Health, food and flags.
+            // Health, food and flags. 0.115.0: the player's own health icon (the word where it can't be found) and, like the
+            // player's food on the HUD, each eaten food's own icon with how much of it is left under it.
             const float mx = 470f;
-            Text hpCap = UiKit.Label(r, "Health", mx, 9f, 60f, 22f, UiKit.SizeSmall - 1);
-            hpCap.color = UiKit.Dim;
+            Sprite heart = VillagerIcons.PlayerHealth();
+            if (heart != null) UiKit.Icon(r, heart, mx + 30f, 8f, 24f);
+            else UiKit.Label(r, "Health", mx, 9f, 60f, 22f, UiKit.SizeSmall - 1).color = UiKit.Dim;
             var hp = new UiKit.Bar(r, mx + 62f, 14f, 112f, 13f, UiKit.HealthColor(1f));
-            Text foodCap = UiKit.Label(r, "Food", mx, 33f, 60f, 22f, UiKit.SizeSmall - 1);
-            foodCap.color = UiKit.Dim;
+            var foodIcons = new Image[3];
             var pips = new UiKit.Bar[3];
-            for (int i = 0; i < 3; i++) pips[i] = new UiKit.Bar(r, mx + 62f + i * 38f, 38f, 34f, 13f, UiKit.Green);
-            Text flags = UiKit.Label(r, "", mx, 58f, 186f, 44f, UiKit.SizeSmall - 2);
+            for (int i = 0; i < 3; i++)
+            {
+                foodIcons[i] = UiKit.Icon(r, null, mx + 62f + i * 38f + 5f, 32f, 24f);
+                pips[i] = new UiKit.Bar(r, mx + 62f + i * 38f, 57f, 34f, 4f, UiKit.Green);
+            }
+            Text flags = UiKit.Label(r, "", mx, 62f, 186f, 40f, UiKit.SizeSmall - 2);
 
             m_refreshers.Add(() =>
             {
@@ -840,8 +845,15 @@ namespace Villagers
                 float max = v.m_humanoid.GetMaxHealth();
                 float frac = max > 0f ? v.m_humanoid.GetHealth() / max : 0f;
                 hp.Set(frac, UiKit.HealthColor(frac));
-                int food = v.m_food.SlotCount;
-                for (int i = 0; i < 3; i++) pips[i].Set(i < food ? 1f : 0f, UiKit.Green);
+                var foods = v.m_food.Current();
+                for (int i = 0; i < 3; i++)
+                {
+                    bool has = i < foods.Count;
+                    Sprite fs = has ? VillagerIcons.Item(foods[i].Item) : null;
+                    foodIcons[i].sprite = fs;
+                    foodIcons[i].gameObject.SetActive(fs != null);
+                    pips[i].Set(has ? foods[i].Frac : 0f, UiKit.Green);
+                }
                 flags.text = FlagText(v);
             });
 

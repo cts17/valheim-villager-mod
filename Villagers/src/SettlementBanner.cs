@@ -82,6 +82,7 @@ namespace Villagers
             {
                 try { Blueprint.Build(go, parts, baseIndex, false); } // 0.96.1: exactly as the blueprint places each part round the stone block, no lifting or sinking
                 catch (System.Exception e) { Plugin.Log.LogWarning("Villagers: the settlement stone didn't build fully, it may be only a post: " + e); }
+                HidePlacementBlock(go);
             }
             else if (stone)
             {
@@ -121,6 +122,25 @@ namespace Villagers
             if (drawn) PieceKit.RenderIcon(go); // 0.94.0: its own picture in the hammer menu
             PieceManager.Instance.AddPiece(new CustomPiece(go, false, config));
             Plugin.Log.LogInfo("Settlement stone registered");
+        }
+
+        /// <summary>
+        /// 0.115.0: the stone block the piece is copied from is only there to place and hit it: its look is hidden, so
+        /// what you see is the black marble lamppost (the post and its torch). Its boxes stay, to hover and to stand on.
+        /// </summary>
+        private static void HidePlacementBlock(GameObject go)
+        {
+            int hidden = 0;
+            foreach (Renderer r in go.GetComponentsInChildren<Renderer>(true))
+            {
+                bool part = false;
+                for (Transform t = r.transform; t != null && t != go.transform; t = t.parent)
+                    if (t.name.EndsWith(" (part)", System.StringComparison.Ordinal)) { part = true; break; }
+                if (part || r is ParticleSystemRenderer) continue;
+                r.enabled = false;
+                hidden++;
+            }
+            Plugin.Log.LogInfo($"Villagers: the settlement stone's placement block is hidden ({hidden} renderers); the lamppost shows");
         }
 
         private void Awake()
