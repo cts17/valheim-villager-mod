@@ -461,7 +461,8 @@ namespace Villagers
                 if (m_reqFilter >= 0 && (int)k != m_reqFilter) continue;
                 string worker = VillagerRequest.WorkerName(k);
                 Villager.JobType job = k == RequestKind.Gear ? Villager.JobType.Blacksmith : k == RequestKind.Food ? Villager.JobType.Cook : Villager.JobType.Brewer;
-                List<string> workers = people.Where(v => v.CurrentMode == Villager.Mode.Work && v.Job == job).Select(v => v.VName).ToList();
+                List<string> workers = people.Where(v => v.CurrentMode == Villager.Mode.Work
+                    && (v.Job == job || (job == Villager.JobType.Blacksmith && v.Job == Villager.JobType.Tanner))).Select(v => v.VName).ToList(); // 0.118.0
                 UiKit.Heading(content, $"For the {worker}", 0f, y, 360f);
                 Text who = UiKit.Label(content, workers.Count > 0 ? string.Join(", ", workers) + (workers.Count == 1 ? " works as one" : " work as one")
                     : UiKit.Col(UiKit.HexYellow, $"Nobody here works as a {worker.ToLowerInvariant()}"), 360f, y + 4f, rowW - 360f, 26f, UiKit.SizeSmall, TextAnchor.UpperRight);
@@ -546,7 +547,7 @@ namespace Villagers
         private string TalkLine(Villager w, RequestKind k)
         {
             List<VillagerRequest> list = Requests.Ranked(Center, Radius, k);
-            string me = $"{w.VName} ({VillagerRequest.WorkerName(k).ToLowerInvariant()}): ";
+            string me = $"{w.VName} ({(k == RequestKind.Gear ? Villager.JobName(w.Job) : VillagerRequest.WorkerName(k)).ToLowerInvariant()}): ";
             if (list.Count == 0) return me + "\"Nobody has asked me for anything.\"";
             VillagerRequest first = list[0];
             string more = list.Count == 1 ? "That's the only one." : $"{list.Count - 1} more after that.";

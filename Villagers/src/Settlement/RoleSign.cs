@@ -29,7 +29,7 @@ namespace Villagers
             switch (r)
             {
                 case Role.Tavern: return "Cooks use only the cooking stations and cauldrons in a Tavern once there is one";
-                case Role.Blacksmith: return "Blacksmiths craft only at the forges and workbenches in a Blacksmith";
+                case Role.Blacksmith: return "Blacksmiths craft at the forges and tanners at the workbenches in a Blacksmith (either fills in when there is no other)";
                 case Role.Market: return "Traders stand and sell at the Market";
                 case Role.Farm: return "Farmers and herders store their harvest here first";
                 case Role.Storehouse: return "Everyone stores here when their own building has no room";

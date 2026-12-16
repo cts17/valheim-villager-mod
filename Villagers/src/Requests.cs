@@ -20,7 +20,7 @@ namespace Villagers
         public string Key => Requests.KeyOf(From, Kind);
 
         public static string WorkerName(RequestKind k) =>
-            k == RequestKind.Gear ? "Blacksmith" : k == RequestKind.Food ? "Cook" : "Brewer";
+            k == RequestKind.Gear ? "Blacksmith or Tanner" : k == RequestKind.Food ? "Cook" : "Brewer";
 
         public float MinutesWaiting => Mathf.Max(0f, (Orders.Now - Since) / (float)TimeSpan.TicksPerMinute);
 
@@ -213,7 +213,7 @@ namespace Villagers
                 list.Add(new VillagerRequest { From = v, Kind = k, What = what, Why = why, Since = now, Urgency = urgency });
 
             // Gear, from the Blacksmith: a missing work tool, then a missing piece of armor, then an upgrade.
-            if (v.Job != Villager.JobType.Blacksmith)
+            if (v.Job != Villager.JobType.Blacksmith && v.Job != Villager.JobType.Tanner) // 0.118.0: the crafters make their own
             {
                 if (VillagerConfig.BlacksmithMakesGear.Value)
                 {

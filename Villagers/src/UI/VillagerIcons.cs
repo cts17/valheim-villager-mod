@@ -30,6 +30,7 @@ namespace Villagers
             "name:Barrel|piece:barrell|piece:piece_barrel|Honey", // Brewer: barrel
             "Lantern|Amber",                                   // Steward: Dvergr lantern
             "MeadHealthMinor",                                 // Healer (0.73.0)
+            "ArmorLeatherChest|DeerHide|LeatherScraps",        // Tanner (0.118.0): leather tunic
         };
 
         private static readonly string[] RoleItems =

@@ -83,7 +83,7 @@ namespace Villagers
             if (m_task == null || !m_task.Station)
             {
                 m_task = null;
-                if (Time.time >= m_planAt)
+                if (Stokes && Time.time >= m_planAt)
                 {
                     m_planAt = Time.time + Perf.Wait(4f); // 0.63.0
                     m_task = Plan();
@@ -113,6 +113,9 @@ namespace Villagers
 
         /// <summary>Every smelter is fed. The Blacksmith (phase 5) does its smithing here.</summary>
         protected virtual void NothingToStoke(float dt) => Idle(StokeWhy, dt);
+
+        /// <summary>0.118.0: whether this job feeds the smelters (the Tanner does only when the settlement has no Blacksmith).</summary>
+        protected virtual bool Stokes => true;
 
         /// <summary>
         /// 0.41.0: why the last plan found nothing to carry, with names: "no Copper ore or Tin ore in the chests for the smelter",

@@ -33,6 +33,7 @@ namespace Villagers
             new JobInfo("Brewer", "the Mead-maker", RoleSign.Role.Brewery, v => new BrewerJob(v)),
             new JobInfo("Steward", "the Steward", RoleSign.Role.Market, v => new StewardJob(v)),
             new JobInfo("Healer", "the Watchful", null, v => new StewardJob(v)), // the steward heals
+            new JobInfo("Tanner", "the Tanner", RoleSign.Role.Blacksmith, v => new TannerJob(v)), // 0.118.0: works the workbench in the Blacksmith
         };
 
         public static JobInfo Of(Villager.JobType j)

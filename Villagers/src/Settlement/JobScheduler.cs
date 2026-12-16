@@ -34,7 +34,8 @@ namespace Villagers
             Villager.JobType.Blacksmith, Villager.JobType.Farmer, Villager.JobType.Cook, // 0.83.0: the blacksmith (who stokes) for the stoker
             Villager.JobType.Hunter, Villager.JobType.Fisher, // 0.19.0
             Villager.JobType.Keeper, // 0.22.0
-            Villager.JobType.Brewer  // 0.25.0
+            Villager.JobType.Brewer, // 0.25.0
+            Villager.JobType.Tanner  // 0.118.0
         };
 
         public void Reset() { m_started = false; m_nextPick = 0f; m_rest.Clear(); }

@@ -115,7 +115,7 @@ namespace Villagers
                     m_status.text = "Tick what the market sells to other players, and how many of each to keep back.\nNothing ticked: it sells what the Storehouse holds above the stock targets, as before.";
                     break;
                 default:
-                    m_status.text = "Tick gear to keep that many in the Blacksmith's chests. The smith makes them once villagers' requests are done.\nVillagers take a stronger piece from here when one is kept, and hand their old one back.";
+                    m_status.text = "Tick gear to keep that many in the Blacksmith's chests. The Blacksmith (forge pieces) and the Tanner (workbench pieces) make them once villagers' requests are done.\nVillagers take a stronger piece from here when one is kept, and hand their old one back.";
                     break;
             }
         }

@@ -10,8 +10,8 @@ namespace Villagers
     public partial class Villager : MonoBehaviour, Interactable
     {
         public enum Mode { Wild = 0, Follow = 1, Wait = 2, Work = 3 }
-        public enum JobType { Guard = 0, Woodcutter = 1, Miner = 2, Gatherer = 3, Stoker = 4, Trader = 5, Farmer = 6, Cook = 7, Repairer = 8, Blacksmith = 9, Hunter = 10, Fisher = 11, Keeper = 12, Brewer = 13, Steward = 14, Healer = 15 } // 0.19.0: hunter and fisher; 0.22.0: animal keeper; 0.25.0: brewer
-        public const int JobCount = 16; // 0.58.0: steward; 0.73.0: healer
+        public enum JobType { Guard = 0, Woodcutter = 1, Miner = 2, Gatherer = 3, Stoker = 4, Trader = 5, Farmer = 6, Cook = 7, Repairer = 8, Blacksmith = 9, Hunter = 10, Fisher = 11, Keeper = 12, Brewer = 13, Steward = 14, Healer = 15, Tanner = 16 } // 0.19.0: hunter and fisher; 0.22.0: animal keeper; 0.25.0: brewer
+        public const int JobCount = 17; // 0.58.0: steward; 0.73.0: healer; 0.118.0: tanner
 
         public static readonly List<Villager> Instances = new List<Villager>();
 

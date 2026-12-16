@@ -573,7 +573,8 @@ namespace Villagers
             if (!IsValid || CurrentMode != Mode.Work) return false;
             switch (Job)
             {
-                case JobType.Blacksmith: kind = RequestKind.Gear; return true;
+                case JobType.Blacksmith:
+                case JobType.Tanner: kind = RequestKind.Gear; return true; // 0.118.0
                 case JobType.Cook: kind = RequestKind.Food; return true;
                 case JobType.Brewer: kind = RequestKind.Mead; return true;
                 default: return false;

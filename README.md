@@ -8,7 +8,7 @@ trade in a village of your own.
   role: melee, tank, archer, mage or healer.
 - **Order them about** with a companion wheel, by pointing at things, and with party cards that show how each one is
   doing.
-- **Build a settlement** where they work 13 jobs, from woodcutter and miner to cook, blacksmith, trader and guard,
+- **Build a settlement** where they work 14 jobs, from woodcutter and miner to cook, blacksmith, tanner, trader and guard,
   living by day and night in houses, taverns and smithies you mark out.
 - **Watch it grow:** newcomers ask to join, villagers earn bynames, and the settlement keeps a saga of what happened
   there.
@@ -278,7 +278,8 @@ against its **stock targets**.
 | **Herder** | Feeds your tamed animals so they breed, butchers the extra ones and collects eggs |
 | **Cook** | Cooks on stations and ovens, makes cauldron meals and bakes |
 | **Brewer** | Makes mead bases, fills fermenters and taps them |
-| **Blacksmith** | Keeps smelters, kilns, furnaces, hearths and lights fed; repairs and upgrades workers' gear, makes tools and armor, keeps the armory stocked and recycles old pieces |
+| **Blacksmith** | Keeps smelters, kilns, furnaces, hearths and lights fed; repairs and upgrades workers' gear; at the forges makes metal tools, weapons and armor, keeps the armory stocked and recycles old pieces |
+| **Tanner** | The same work at the workbench: leather, troll and fur armor, capes, bows, clubs and wooden shields. Shares the Blacksmith building and its armory. With no Blacksmith in the settlement the Tanner also works the forges and feeds the smelters; with no Tanner the Blacksmith also works the workbench |
 | **Trader** | Runs a shop for you and other players |
 | **Guard** | Patrols, lights the way and fights off attackers. With no route of lights set, walks the settlement's outskirts, crossing through the middle twice a lap |
 | **Steward** | Tends hurt residents and helps knocked-out ones up; pays wages from the treasury; repairs damaged buildings and worn gear (and yours: **Repair my gear** in their panel); gathers stray coins; trains residents of a lower level; warns at dusk if a raid may come |
@@ -289,7 +290,7 @@ Coal in the chests for the Smelter". Idle workers tidy up, sit down or wander ne
 
 **Requests are collected, not delivered.** A villager who needs something (a tool or armor, a meal or a food for a
 quick slot, a mead) walks to a chest that has one, the Blacksmith's, Tavern's or Brewery's chests first, and takes it.
-The Blacksmith makes gear asked for only when no chest has one.
+The Blacksmith or Tanner makes gear asked for only when no chest has one, each at its own station.
 
 ### Building signs
 
@@ -300,7 +301,7 @@ A **building sign** (Hammer → Misc) turns the roofed building around it into o
 | **House** | Beds and chests for villagers to live in |
 | **Guardhouse** | Beds for guards |
 | **Tavern** | Where cooks work, and where everyone eats and gathers in the evening |
-| **Blacksmith** | Where the blacksmith crafts, with a pickup chest for gear made for villagers |
+| **Blacksmith** | Where the blacksmith and the tanner craft, with a pickup chest for gear made for villagers |
 | **Smelter** | Where the blacksmith feeds smelters, kilns and furnaces |
 | **Brewery** | Where brewers work |
 | **Dock** | A dock you build out over the water (no roof needed). Fishers fish off its edges; miners sail from it |
@@ -320,7 +321,7 @@ outline (**Trace again**, **Draw**), its pieces, chests and beds and who lives t
 On a Guardhouse it also lists the guards, each with **Map route** to set their patrol. **Shift+E** on a sign does
 nothing. You can also change a building's role with the arrows on the settlement panel's **Buildings** tab.
 
-**Beds where they work.** A bed in a work building is kept for the people who work there: a blacksmith sleeps in the
+**Beds where they work.** A bed in a work building is kept for the people who work there: blacksmiths and tanners sleep in the
 Blacksmith, a cook in the Tavern, a brewer in the Brewery, farmers and herders in the Farm, traders and stewards in the
 Market. Everyone else sleeps in a House.
 
@@ -331,7 +332,7 @@ ticked, the cook makes its usual meals and a few of everything else.
 
 **The Armory** (from the Blacksmith sign's window, or its icon on the Stock or Buildings tab). It lists every piece of gear you know how to
 make at the Blacksmith's stations: armor by set (**Tick set** takes the whole set), then capes, shields, weapons and
-tools. Tick a piece to keep 3 of it in the Blacksmith's chests. The smith makes them once villagers' own requests are
+tools. Tick a piece to keep 3 of it in the Blacksmith's chests. The Blacksmith makes the forge pieces and the Tanner the workbench pieces, once villagers' own requests are
 done, and only while the chests keep at least 10 of every material it takes (`ArmoryReserve`), so the armory never eats
 your last iron. Villagers whose armor is weaker than a piece the armory keeps fetch it themselves (never for a slot you
 locked) and leave their old piece for the smith to recycle or store.
@@ -460,7 +461,7 @@ shows.
 | **Villagers** | Every resident with their jobs, health, food and status, and buttons to change their jobs, role, guard shift and route, and bed. Click a villager's picture to open their panel |
 | **Stock** | Stock targets against what the chests hold, and an icon for each building's list (Storehouse, Tavern, Brewery, Market, Blacksmith) |
 | **Buildings** | One row per building: its icon and name, distance, pieces, chests, beds and who lives there, arrows to change its role, and its list's icon |
-| **Requests** | What workers want from the Blacksmith, Cook and Brewer. For a tool or armor, **Make:** picks the version the Blacksmith makes |
+| **Requests** | What workers want from the Blacksmith or Tanner, Cook and Brewer. For a tool or armor, **Make:** picks the version the Blacksmith makes |
 | **Zones** | A map of the settlement's markers and buildings' areas, where you draw a building's area |
 | **Saga** | What has happened there, newest first, and the bynames its villagers have earned |
 

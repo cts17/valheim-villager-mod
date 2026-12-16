@@ -21,6 +21,36 @@ namespace Villagers
         public BlacksmithJob(Villager v) : base(v) { }
         public override Villager.JobType Type => Villager.JobType.Blacksmith;
 
+        // ---------- 0.118.0: the Blacksmith and the Tanner split the work by station ----------
+
+        /// <summary>A recipe made at a workbench (leather, troll and fur armor, capes, bows, clubs, wooden shields...).</summary>
+        internal static bool AtBench(Recipe r) => r != null && r.m_craftingStation && r.m_craftingStation.m_name == "$piece_workbench";
+
+        /// <summary>The other crafter: the Tanner for the Blacksmith, and the other way round.</summary>
+        protected virtual Villager.JobType Partner => Villager.JobType.Tanner;
+
+        private float m_partnerAt = -1f;
+        private bool m_partnerHere;
+
+        /// <summary>Whether another villager of this settlement works the other crafter's job (checked every 5 s).
+        /// Without one, this crafter fills in at the other's stations, so a village with one crafter still gets everything.</summary>
+        protected bool PartnerHere
+        {
+            get
+            {
+                if (Time.time < m_partnerAt) return m_partnerHere;
+                m_partnerAt = Time.time + 5f;
+                Villager.JobType other = Partner;
+                m_partnerHere = Villager.Instances.Any(o => o && o != V && o.IsValid && o.CurrentMode == Villager.Mode.Work
+                    && Vector3.Distance(o.Center, V.Center) < 1f && o.JobList.Contains(other));
+                return m_partnerHere;
+            }
+        }
+
+        /// <summary>Whether this crafter makes, upgrades and recycles what this recipe makes: the Blacksmith everything not
+        /// made at a workbench, the Tanner what is; either of them everything when the settlement has no one in the other job.</summary>
+        protected virtual bool Mine(Recipe r) => r == null || !AtBench(r) || !PartnerHere;
+
         private static readonly RoleSign.Role[] s_where = { RoleSign.Role.Blacksmith };
         private readonly HashSet<string> m_orders = new HashSet<string>();   // made for an order: store them
         private Villager m_deliverTo;
@@ -111,7 +141,7 @@ namespace Villagers
         private Container m_recycleChest;
         private float m_recyclePlanAt, m_recycleSince;
 
-        private bool IsMarked(ItemDrop.ItemData it) => !it.m_equipped && Armory.ToRecycle(it);
+        private bool IsMarked(ItemDrop.ItemData it) => !it.m_equipped && Armory.ToRecycle(it) && Mine(CraftUtil.RecipeFor(ItemUtil.PrefabName(it)));
 
         /// <summary>
         /// An old piece handed back (in the pack, or left marked in a chest): carried to the station that makes it and
@@ -224,7 +254,7 @@ namespace Villagers
             unchecked
             {
                 return (CraftUtil.ChestStampOf(s) * 31 + V.Pack.NrOfItems()) * 31
-                    + Requests.Ranked(V.Center, V.Radius, RequestKind.Gear).Count * 7 + 1;
+                    + Requests.Ranked(V.Center, V.Radius, RequestKind.Gear).Count * 7 + (PartnerHere ? 3 : 1);
             }
         }
 
@@ -272,6 +302,7 @@ namespace Villagers
                         VLog.Once("order-" + kv.Key, $"Blacksmith order '{kv.Key}': the game has no recipe that makes it at a station");
                         continue;
                     }
+                    if (!Mine(r)) continue; // 0.118.0: the other crafter's station
                     if (!CraftUtil.Affordable(r, have))
                     {
                         if (SmithWhy.Length == 0) SmithWhy = $"armory {CraftUtil.Name(r)} ({n} of {kv.Value} kept) is short of {CraftUtil.ShortText(r, have)}";
@@ -353,13 +384,15 @@ namespace Villagers
                     .OrderByDescending(x => x.m_item.m_itemData.m_shared.m_armor)
                     .FirstOrDefault(x => CraftUtil.StationFor(s, x, V.transform.position, s_where) != null);
                 if (r == null) continue;
-                return Gift(s, o, r, $"better {slot} for {o.VName}");
+                CraftPlan g = Gift(s, o, r, $"better {slot} for {o.VName}");
+                if (g != null) return g; // 0.118.0: else the next slot (this one may be the other crafter's)
             }
             return null;
         }
 
         private CraftPlan Gift(Settlement s, Villager o, Recipe r, string why)
         {
+            if (!Mine(r)) return null; // 0.118.0: the best piece is the other crafter's to make
             CraftingStation st = CraftUtil.StationFor(s, r, V.transform.position, s_where);
             if (st == null || !Free(st)) return null;
             s_lastGift[o.Zdo.m_uid] = Time.time;
@@ -416,6 +449,8 @@ namespace Villagers
                 Villager o = q.From;
                 if (!o || !o.IsValid || o == V || IsIgnored(o)) continue;
                 if (Pickup.Waiting(o)) continue; // 0.96.0: it's in the pickup chest for them already
+                string onIt = Requests.WhoIsOnIt(q); // 0.118.0: the Blacksmith or the Tanner has it in hand already
+                if (onIt != null && onIt != V.VName) continue;
                 if (q.What.StartsWith("upgrade:"))
                 {
                     if (!VillagerConfig.BlacksmithUpgrades.Value || !o.IsRunHere || !o.PackReady) continue;
@@ -437,6 +472,7 @@ namespace Villagers
                 Recipe chosen = GearChoice.Chosen(o, q.What); // 0.79.0: the version you chose on the Requests tab
                 if (chosen != null)
                 {
+                    if (!Mine(chosen)) continue; // 0.118.0: the other crafter's
                     if (CraftUtil.Affordable(chosen, have) && CraftUtil.StationFor(s, chosen, V.transform.position, s_where) != null) pick = chosen;
                     else if (SmithWhy.Length == 0)
                         SmithWhy = $"{o.VName}'s {CraftUtil.Name(chosen)} waits for " +
@@ -494,7 +530,7 @@ namespace Villagers
                     if (it.m_quality >= it.m_shared.m_maxQuality) continue;
                     int next = it.m_quality + 1;
                     Recipe r = CraftUtil.RecipeFor(ItemUtil.PrefabName(it));
-                    if (r == null || !KnownRecipes.Knows(o.OwnerId, r) || !CraftUtil.Affordable(r, have, 1, next)) continue;
+                    if (r == null || !Mine(r) || !KnownRecipes.Knows(o.OwnerId, r) || !CraftUtil.Affordable(r, have, 1, next)) continue;
                     float cost = r.m_resources.Where(CraftUtil.Paid).Sum(q => q.GetAmount(next));
                     float score = (it.m_equipped ? 0f : 1000f) + it.m_quality * 100f + cost;
                     if (score >= bestScore) continue;
@@ -511,7 +547,7 @@ namespace Villagers
         {
             int next = it.m_quality + 1;
             Recipe r = CraftUtil.RecipeFor(ItemUtil.PrefabName(it));
-            if (r == null || !KnownRecipes.Knows(o.OwnerId, r) || !CraftUtil.Affordable(r, have, 1, next)) return null;
+            if (r == null || !Mine(r) || !KnownRecipes.Knows(o.OwnerId, r) || !CraftUtil.Affordable(r, have, 1, next)) return null;
             CraftingStation st = CraftUtil.StationForQuality(s, r, next, V.transform.position, s_where);
             if (st == null || !Free(st)) return null;
             return UpgradePlan(o, it, r, st);
