@@ -228,10 +228,61 @@ namespace Villagers
         /// The floor just past the bottom and the top of a stair piece. Looks down along the piece's two flat axes for
         /// where its own surface starts and ends; the axis that rises most is the way up.
         /// </summary>
+        // 0.105.0: a stair piece's shape, kept per prefab in the piece's own space, so the next stair of the same kind is
+        // checked with four rays instead of measured with about seventy. Kept only from a stair measured whole (its
+        // surface rose nearly its full height, and floor was found past both ends).
+        private sealed class StairShape
+        {
+            public Vector3 LowTop, HighTop; // the first and last points of its own surface along the way up, local
+        }
+
+        private static readonly Dictionary<string, StairShape> s_shapes = new Dictionary<string, StairShape>();
+        public static int ShapesUsed, ShapesMeasured;
+
         private static bool StairEnds(Piece p, out Vector3 low, out Vector3 high)
         {
             low = high = Vector3.zero;
             if (s_mask == 0) s_mask = LayerMask.GetMask("piece", "terrain", "static_solid", "Default", "piece_nonsolid");
+            string kind = Utils.GetPrefabName(p.gameObject);
+            if (s_shapes.TryGetValue(kind, out StairShape shape) && QuickEnds(p, shape, out low, out high))
+            {
+                ShapesUsed++;
+                return true;
+            }
+            ShapesMeasured++;
+            return MeasureEnds(p, kind, out low, out high);
+        }
+
+        /// <summary>0.105.0: the kept shape placed on this stair: both ends confirmed on its own surface, floor past both.</summary>
+        private static bool QuickEnds(Piece p, StairShape shape, out Vector3 low, out Vector3 high)
+        {
+            low = high = Vector3.zero;
+            Transform tr = p.transform;
+            Vector3 lo = tr.TransformPoint(shape.LowTop), hi = tr.TransformPoint(shape.HighTop);
+            if (!OnOwnSurface(p, lo) || !OnOwnSurface(p, hi)) return false;
+            Vector3 dir = hi - lo; dir.y = 0f;
+            if (dir.sqrMagnitude < 0.01f) return false;
+            dir.Normalize();
+            Vector3? h = Floor(hi + dir * 0.45f, hi.y, 0.5f, 0.4f);
+            Vector3? l = Floor(lo - dir * 0.45f, lo.y, 0.4f, 0.8f);
+            if (h == null || l == null) return false; // something odd here: measure it the long way
+            high = h.Value;
+            low = l.Value;
+            return true;
+        }
+
+        /// <summary>True when a ray down onto this point meets this piece's own surface within 0.3 m of it.</summary>
+        private static bool OnOwnSurface(Piece p, Vector3 at)
+        {
+            Vector3 from = at + Vector3.up * 0.6f;
+            if (!Physics.Raycast(from, Vector3.down, out RaycastHit hit, 1.2f, s_mask, QueryTriggerInteraction.Ignore)) return false;
+            if (Mathf.Abs(hit.point.y - at.y) > 0.3f) return false;
+            return hit.collider.GetComponentInParent<Piece>() == p;
+        }
+
+        private static bool MeasureEnds(Piece p, string kind, out Vector3 low, out Vector3 high)
+        {
+            low = high = Vector3.zero;
             Bounds bb = default;
             bool any = false;
             foreach (Collider c in p.GetComponentsInChildren<Collider>())
@@ -249,7 +300,8 @@ namespace Villagers
             float bestLoT = 0f, bestHiT = 0f, bestLoY = 0f, bestHiY = 0f;
             Vector3 fwd = p.transform.forward; fwd.y = 0f;
             Vector3 right = p.transform.right; right.y = 0f;
-            foreach (Vector3 axis0 in new[] { fwd, right })
+            s_axes[0] = fwd; s_axes[1] = right;
+            foreach (Vector3 axis0 in s_axes)
             {
                 if (axis0.sqrMagnitude < 0.01f) continue;
                 Vector3 axis = axis0.normalized;
@@ -275,10 +327,17 @@ namespace Villagers
             float outSign = Mathf.Sign(bestHiT - bestLoT);
             Vector3 hiOut = centre + bestAxis * (bestHiT + outSign * 0.45f);
             Vector3 loOut = centre + bestAxis * (bestLoT - outSign * 0.45f);
-            high = Floor(hiOut, bestHiY, 0.5f, 0.4f) ?? (centre + bestAxis * bestHiT + Vector3.up * bestHiY);
-            low = Floor(loOut, bestLoY, 0.4f, 0.8f) ?? (centre + bestAxis * bestLoT + Vector3.up * bestLoY);
+            Vector3? hiFloor = Floor(hiOut, bestHiY, 0.5f, 0.4f), loFloor = Floor(loOut, bestLoY, 0.4f, 0.8f);
+            Vector3 hiTop = centre + bestAxis * bestHiT + Vector3.up * bestHiY, loTop = centre + bestAxis * bestLoT + Vector3.up * bestLoY;
+            high = hiFloor ?? hiTop;
+            low = loFloor ?? loTop;
+            // 0.105.0: a stair measured whole gives its shape to the rest of its kind.
+            if (hiFloor != null && loFloor != null && bestRise >= bb.size.y * 0.7f && !s_shapes.ContainsKey(kind))
+                s_shapes[kind] = new StairShape { LowTop = p.transform.InverseTransformPoint(loTop), HighTop = p.transform.InverseTransformPoint(hiTop) };
             return true;
         }
+
+        private static readonly Vector3[] s_axes = new Vector3[2];
 
         /// <summary>The floor at a flat spot, within 'above' over or 'below' under a height; null if none.</summary>
         private static Vector3? Floor(Vector3 flat, float y, float above, float below)
