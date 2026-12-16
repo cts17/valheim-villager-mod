@@ -43,8 +43,9 @@ namespace Villagers
                 m_markerCheck = Time.time + 10f;
                 m_markers = AreaMarker.For(AreaMarker.Kind.Fishing, V.Center, V.Radius);
             }
-            FishSpots.Spot spot = DockSpot(); // 0.87.0: off a dock first
+            FishSpots.Spot spot = DockSpot(out bool dockLooking); // 0.87.0: off a dock first
             bool searching = false;
+            if (spot == null && dockLooking) { V.SetStatus("looking over the dock"); V.IdleNearHome(dt); return; } // 0.109.1
             if (spot != null) { }
             else if (m_markers.Count == 0)
             {
@@ -146,13 +147,14 @@ namespace Villagers
         }
 
         /// <summary>0.87.0: a place at the end of a dock in this settlement (each fisher keeps to one side), or null.</summary>
-        private FishSpots.Spot DockSpot()
+        private FishSpots.Spot DockSpot(out bool looking)
         {
+            looking = false;
             // Each fisher keeps to one of the dock's edges, by their id, while it's free.
             foreach (RoleSign sign in DockSigns.In(V.Center, V.Radius).OrderBy(s => Vector3.Distance(s.transform.position, V.transform.position)))
             {
                 List<FishSpots.Spot> spots = DockSigns.Spots(sign).Where(s => Time.time >= s.BadUntil).ToList();
-                if (spots.Count == 0) continue;
+                if (spots.Count == 0) { if (DockSigns.Looking(sign)) looking = true; continue; }
                 int pick = (int)((V.Zdo.m_uid.ID & 0x7fffffff) % spots.Count);
                 return spots[pick];
             }

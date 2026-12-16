@@ -15,7 +15,22 @@ namespace Villagers
         {
             public int Seen = -1; // the sign's Changes and reach at the last look
             public readonly List<FishSpots.Spot> Spots = new List<FishSpots.Spot>();
+            public Look Pending;  // 0.109.1: a look over the dock under way (the old spots are used meanwhile)
         }
+
+        /// <summary>0.109.1: one look over a dock, done a few points at a time within DockMsPerFrame of each frame.</summary>
+        private class Look
+        {
+            public Vector3 Center;
+            public float Water;
+            public List<Vector3> Points;
+            public int Next;
+            public readonly List<KeyValuePair<Vector3, Vector3>> Found = new List<KeyValuePair<Vector3, Vector3>>(); // stand, water
+        }
+
+        private const double DockMsPerFrame = 1.0;
+        private static int s_frame = -1;
+        private static double s_usedMs;
 
         private static readonly Dictionary<RoleSign, Edges> s_edges = new Dictionary<RoleSign, Edges>();
         private static int s_mask;
@@ -33,13 +48,33 @@ namespace Villagers
             if (now != e.Seen)
             {
                 e.Seen = now;
-                foreach (FishSpots.Spot old in e.Spots) if (old.Key) Object.Destroy(old.Key);
-                e.Spots.Clear();
-                try { Find(sign, e.Spots); }
-                catch (System.Exception ex) { VLog.Once("dock-edges", "Villagers: couldn't look over a dock: " + ex.Message); }
+                // 0.109.1: start a new look (a newer change restarts it); the spots found last time stay in use until it's done.
+                e.Pending = ZoneSystem.instance != null ? Begin(sign) : null;
+            }
+            if (e.Pending != null)
+            {
+                try
+                {
+                    if (Step(e.Pending))
+                    {
+                        foreach (FishSpots.Spot old in e.Spots) if (old.Key) Object.Destroy(old.Key);
+                        e.Spots.Clear();
+                        Finish(e.Pending, e.Spots);
+                        e.Pending = null;
+                    }
+                }
+                catch (System.Exception ex)
+                {
+                    VLog.Once("dock-edges", "Villagers: couldn't look over a dock: " + ex.Message);
+                    e.Pending = null;
+                }
             }
             return e.Spots;
         }
+
+        /// <summary>0.109.1: a look over this dock is still under way and nothing was found before it.</summary>
+        public static bool Looking(RoleSign sign) =>
+            sign != null && s_edges.TryGetValue(sign, out Edges e) && e.Pending != null && e.Spots.Count == 0;
 
         /// <summary>Where miners leave from and come ashore at: the dock's edge nearest the sign, or the sign.</summary>
         public static Vector3 Point(RoleSign sign)
@@ -48,15 +83,30 @@ namespace Villagers
             return spots.Count > 0 ? spots[0].Stand : sign.transform.position;
         }
 
+        private static readonly RaycastHit[] s_hits = new RaycastHit[32];
+        private static readonly Dictionary<int, bool> s_isPiece = new Dictionary<int, bool>(); // 0.109.1: per collider, once
+
+        private static bool IsPiece(Collider c)
+        {
+            int id = c.GetInstanceID();
+            if (s_isPiece.TryGetValue(id, out bool piece)) return piece;
+            piece = c.GetComponentInParent<Piece>() != null;
+            if (s_isPiece.Count > 50000) s_isPiece.Clear();
+            s_isPiece[id] = piece;
+            return piece;
+        }
+
         private static bool FloorAt(Vector3 xz, float water, out Vector3 top)
         {
             top = xz;
             if (s_mask == 0) s_mask = LayerMask.GetMask("piece", "piece_nonsolid", "Default", "static_solid");
             // The lowest floor above the water (a roof over the dock isn't where anyone stands).
             bool any = false;
-            foreach (RaycastHit hit in Physics.RaycastAll(new Vector3(xz.x, water + 8f, xz.z), Vector3.down, 9f, s_mask))
+            int n = Physics.RaycastNonAlloc(new Vector3(xz.x, water + 8f, xz.z), Vector3.down, s_hits, 9f, s_mask); // 0.109.1: no array each time
+            for (int k = 0; k < n; k++)
             {
-                if (hit.point.y < water + 0.1f || hit.collider.GetComponentInParent<Piece>() == null) continue;
+                RaycastHit hit = s_hits[k];
+                if (hit.point.y < water + 0.1f || !IsPiece(hit.collider)) continue;
                 if (!any || hit.point.y < top.y) { top = hit.point; any = true; }
             }
             return any;
@@ -76,13 +126,10 @@ namespace Villagers
         private static bool Deep(Vector3 p, float water) =>
             ZoneSystem.instance.GetGroundHeight(p, out float h) && h < water - 0.8f;
 
-        private static void Find(RoleSign sign, List<FishSpots.Spot> into)
+        private static Look Begin(RoleSign sign)
         {
-            if (ZoneSystem.instance == null) return;
-            float water = ZoneSystem.instance.m_waterLevel;
             Vector3 c = sign.transform.position;
             float r = sign.Reach;
-            var found = new List<KeyValuePair<Vector3, Vector3>>(); // stand, water
             // 0.95.0: over the dock's own footprint where the sign is on it, else a circle round the sign.
             List<Vector3> grid = sign.FootprintPoints();
             if (grid.Count == 0)
@@ -96,20 +143,43 @@ namespace Villagers
                 for (int dx = 0; dx < 2; dx++)
                     for (int dz = 0; dz < 2; dz++)
                         fine.Add(new Vector3(Mathf.Floor(g.x) + 0.25f + dx * 0.5f, g.y, Mathf.Floor(g.z) + 0.25f + dz * 0.5f));
-            foreach (Vector3 p in fine)
+            return new Look { Center = c, Water = ZoneSystem.instance.m_waterLevel, Points = fine };
+        }
+
+        /// <summary>Looks at points until this frame's share is used (shared by every dock). True once every point was seen.</summary>
+        private static bool Step(Look l)
+        {
+            if (ZoneSystem.instance == null) return false;
+            if (Time.frameCount != s_frame) { s_frame = Time.frameCount; s_usedMs = 0.0; }
+            if (s_usedMs >= DockMsPerFrame) return false;
+            long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
+            double freq = System.Diagnostics.Stopwatch.Frequency;
+            float water = l.Water;
+            while (l.Next < l.Points.Count)
+            {
+                Vector3 p = l.Points[l.Next++];
+                if (Deep(p, water) && FloorAt(p, water, out Vector3 top) && FloorAround(p, water, top.y))
                 {
-                    if (!Deep(p, water) || !FloorAt(p, water, out Vector3 top) || !FloorAround(p, water, top.y)) continue;
                     // Open water beside it: no floor 2 m out, and deep.
                     for (int i = 0; i < 8; i++)
                     {
                         float a = i * Mathf.PI / 4f;
                         Vector3 w = p + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * 2f;
                         if (!Deep(w, water) || FloorAt(w, water, out _)) continue;
-                        found.Add(new KeyValuePair<Vector3, Vector3>(top, new Vector3(w.x, water, w.z) + (w - p).normalized * 2f));
+                        l.Found.Add(new KeyValuePair<Vector3, Vector3>(top, new Vector3(w.x, water, w.z) + (w - p).normalized * 2f));
                         break;
                     }
                 }
-            foreach (KeyValuePair<Vector3, Vector3> f in found.OrderBy(f => Vector3.Distance(f.Key, c)))
+                if ((l.Next & 7) == 0 && s_usedMs + (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / freq >= DockMsPerFrame) break;
+            }
+            s_usedMs += (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / freq;
+            return l.Next >= l.Points.Count;
+        }
+
+        private static void Finish(Look l, List<FishSpots.Spot> into)
+        {
+            Vector3 c = l.Center;
+            foreach (KeyValuePair<Vector3, Vector3> f in l.Found.OrderBy(f => Vector3.Distance(f.Key, c)))
             {
                 if (into.Any(s => Vector3.Distance(s.Stand, f.Key) < 2.5f)) continue;
                 string biome = WorldGenerator.instance != null ? TraderConfig.NormBiome(WorldGenerator.instance.GetBiome(f.Value).ToString()) : "meadows";
@@ -125,6 +195,7 @@ namespace Villagers
         {
             foreach (Edges e in s_edges.Values) foreach (FishSpots.Spot s in e.Spots) if (s.Key) Object.Destroy(s.Key);
             s_edges.Clear();
+            s_isPiece.Clear();
         }
     }
 }
