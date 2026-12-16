@@ -111,7 +111,7 @@ namespace Villagers
             for (int i = 0; i < opts.Length && s == null; i++) { s = FindOne(opts[i].Trim()); if (s != null) used = i; }
             if (s != null) s_found[spec] = s;
             if (used > 0) VLog.Once("icon-fallback-" + spec, $"Icon \"{opts[0].Trim()}\" not found; using \"{opts[used].Trim()}\" instead");
-            else VLog.Once("icon-miss-" + spec, $"No game icon found for \"{spec}\"; its name shows instead");
+            else if (used < 0) VLog.Once("icon-miss-" + spec, $"No game icon found for \"{spec}\"; its name shows instead");
             return s;
         }
 
