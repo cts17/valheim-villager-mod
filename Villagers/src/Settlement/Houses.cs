@@ -179,17 +179,29 @@ namespace Villagers
         {
             Settlement s = Settlement.For(v.Center, v.Radius);
             bool guard = v.Job == Villager.JobType.Guard;
-            return s.PiecesWith<Bed>()
-                .Where(b => b != null && IsBedFor(v, b) && OwnerOfBed(IdOf(b)) == null && (!workOnly || InWorkBuilding(v, b)))
-                .OrderBy(b =>
-                {
-                    if (InWorkBuilding(v, b)) return 0; // 0.79.0: where it works first
-                    RoleSign home = BedBuildingAt(b.transform.position);
-                    bool guardhouse = home != null && home.CurrentRole == RoleSign.Role.Guardhouse;
-                    return guard == guardhouse ? 1 : 2; // guards to the Guardhouse, everyone else to a House
-                })
-                .ThenBy(b => Vector3.Distance(b.transform.position, v.transform.position))
-                .FirstOrDefault();
+            RoleSign.Role? work = WorkRole(v.Job);
+            // 0.109.4: one plain pass, each bed's building looked up once (was LINQ looking it up three times a bed).
+            // Same order: where it works first, then guards to the Guardhouse and everyone else to a House, then nearest.
+            Bed best = null;
+            int bestRank = int.MaxValue;
+            float bestD = float.MaxValue;
+            foreach (Bed b in s.PiecesWith<Bed>())
+            {
+                if (b == null || PlayerOwned(b)) continue;
+                RoleSign home = BedBuildingAt(b.transform.position);
+                if (home == null) continue;
+                bool inWork = work.HasValue && home.CurrentRole == work.Value;
+                if (!IsHomeRole(home.CurrentRole) && !inWork) continue; // IsBedFor
+                if (workOnly && !inWork) continue;
+                bool guardhouse = home.CurrentRole == RoleSign.Role.Guardhouse;
+                int rank = inWork ? 0 : guard == guardhouse ? 1 : 2;
+                if (rank > bestRank) continue;
+                float d = Vector3.Distance(b.transform.position, v.transform.position);
+                if (rank == bestRank && d >= bestD) continue;
+                if (OwnerOfBed(IdOf(b)) != null) continue; // the dearest check last
+                best = b; bestRank = rank; bestD = d;
+            }
+            return best;
         }
 
         public static void SetHome(Villager v, Bed bed, bool moved)

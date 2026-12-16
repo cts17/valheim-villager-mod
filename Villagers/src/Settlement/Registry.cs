@@ -23,6 +23,7 @@ namespace Villagers
         {
             s_all.Clear();
             s_sweep = 0f;
+            s_compOf.Clear(); // 0.109.4
             PieceInfo.ResetWorld(); // 0.103.0
         }
 
@@ -215,6 +216,7 @@ namespace Villagers
             m_next.Clear();
             AllChests.Clear(); AllChests.AddRange(m_nextChests); m_nextChests.Clear();
             Signs.Clear(); Signs.AddRange(m_nextSigns); m_nextSigns.Clear();
+            m_with.Clear(); // 0.109.4: the PiecesWith lists are made again from the new pieces (0.109.2 left this out)
             Refreshes++;
 
             // 0.97.0: what was really built, taken down or moved is mended in the map, there. Pieces that only loaded in
@@ -403,10 +405,16 @@ namespace Villagers
             }
             var list = new List<T>();
             var seen = new HashSet<int>();
+            // 0.109.4: what each piece holds of this type is asked of Unity once per piece, not again after every refresh
+            // (10,000 GetComponentInChildren calls in one frame each time the list was made again).
+            if (!s_compOf.TryGetValue(typeof(T), out Dictionary<int, Component> of)) s_compOf[typeof(T)] = of = new Dictionary<int, Component>();
+            if (of.Count > 200000) of.Clear();
             foreach (Piece p in Pieces)
             {
                 if (p == null || Warded.Contains(p)) continue; // 0.42.0
-                T c = p.GetComponentInChildren<T>();
+                int id = p.GetInstanceID();
+                if (!of.TryGetValue(id, out Component found)) { found = p.GetComponentInChildren<T>(); of[id] = found; }
+                T c = found as T;
                 if (c != null && seen.Add(c.GetInstanceID())) list.Add(c);
             }
             m_with[typeof(T)] = list;
@@ -415,6 +423,7 @@ namespace Villagers
 
         // 0.103.0: PiecesWith lists by type, emptied whenever the pieces are listed again.
         private readonly Dictionary<Type, object> m_with = new Dictionary<Type, object>();
+        private static readonly Dictionary<Type, Dictionary<int, Component>> s_compOf = new Dictionary<Type, Dictionary<int, Component>>(); // 0.109.4
 
         // ---------- stock (for the scheduler) ----------
 
