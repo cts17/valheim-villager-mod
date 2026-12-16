@@ -37,8 +37,8 @@ namespace Villagers
         {
             foreach (Piece p in pieces)
             {
-                if (p == null || p.GetComponent<SettlementBanner>() == null) continue;
-                if (Vector3.Distance(p.transform.position, center) > 1.5f) continue;
+                if (p == null || (p.transform.position - center).sqrMagnitude > 2.25f) continue; // 0.109.2: distance first, it's cheap
+                if (p.GetComponent<SettlementBanner>() == null) continue;
                 return p.GetCreator();
             }
             return 0L;

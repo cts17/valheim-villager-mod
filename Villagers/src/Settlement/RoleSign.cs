@@ -200,6 +200,7 @@ namespace Villagers
         private void EnsureBuilding()
         {
             if (!IsValid) return;
+            if (m_trace != null) { Trace(); return; } // 0.109.2: a trace under way goes on (the old outline is used meanwhile)
             ZDO z = Zdo;
             bool due = m_retraceAt > 0f && Time.time >= m_retraceAt;
             if (!due && ReferenceEquals(z, m_ensuredZdo) && z.DataRevision == m_ensuredRev) return;
@@ -224,9 +225,15 @@ namespace Villagers
         private void Trace()
         {
             long t0 = PerfMeter.Begin();
-            try { FindBuilding(); }
-            catch (System.Exception e) { VLog.Once("sign-building", "Villagers: couldn't follow a building's pieces: " + e.Message); m_members.Clear(); m_cells.Clear(); }
+            bool done;
+            try { done = FindBuilding(); }
+            catch (System.Exception e)
+            {
+                VLog.Once("sign-building", "Villagers: couldn't follow a building's pieces: " + e.Message);
+                m_trace = null; m_members.Clear(); m_cells.Clear(); done = true;
+            }
             PerfMeter.End(PerfMeter.Slot.Outline, t0);
+            if (!done) return; // 0.109.2: more next frame
             m_traced = m_members.Count;
             m_kind = m_cells.Count > 0 ? 't' : '\0';
             m_insideStale = true;
@@ -350,6 +357,7 @@ namespace Villagers
         {
             if (!IsValid || !PrivateArea.CheckAccess(transform.position)) return;
             m_nview.ClaimOwnership();
+            m_trace = null; // 0.109.2: a trace under way starts over
             Zdo.Set(K_Outline, "");
             m_parsed = null;
             m_ensuredZdo = null; // 0.103.1
@@ -463,37 +471,70 @@ namespace Villagers
             return any;
         }
 
-        private void FindBuilding()
+        // 0.109.2: a trace is followed a few pieces at a time, within TraceMsPerFrame of each frame shared by every sign
+        // (it was done whole in one frame: up to 3,000 pieces with a physics check each). Until it's done the outline
+        // found before stays in use.
+        private class TraceState
         {
-            m_members.Clear();
-            m_cells.Clear();
+            public readonly HashSet<int> Seen = new HashSet<int>();
+            public readonly Queue<Piece> Queue = new Queue<Piece>();
+            public readonly List<Piece> Members = new List<Piece>();
+        }
+
+        private TraceState m_trace;
+        private const double TraceMsPerFrame = 1.0;
+        private static int s_traceFrame = -1;
+        private static double s_traceUsed;
+
+        /// <summary>True once the trace is finished and m_members and m_cells hold the result.</summary>
+        private bool FindBuilding()
+        {
             if (s_pieceMask == 0) s_pieceMask = LayerMask.GetMask("piece", "piece_nonsolid");
             Vector3 c = transform.position;
             float limit = SpreadLimit;
-            var seen = new HashSet<int> { GetInstanceID() };
-            var queue = new Queue<Piece>();
+            TraceState t = m_trace;
             void Offer(Collider col)
             {
                 if (col == null) return;
                 Piece p = PieceOf(col);
-                if (p == null || p.gameObject == gameObject || !seen.Add(p.GetInstanceID())) return;
+                if (p == null || p.gameObject == gameObject || !t.Seen.Add(p.GetInstanceID())) return;
                 if (p.GetComponent<RoleSign>() != null || p.m_nview == null || !p.m_nview.IsValid()) return;
                 Vector3 d = p.transform.position - c; d.y = 0f;
                 if (d.magnitude > limit) return;
-                queue.Enqueue(p);
+                t.Queue.Enqueue(p);
             }
-            // What the sign hangs on or stands by.
-            int n = Physics.OverlapSphereNonAlloc(c, 1.2f, s_touch, s_pieceMask, QueryTriggerInteraction.Ignore);
-            for (int i = 0; i < n; i++) Offer(s_touch[i]);
-            while (queue.Count > 0 && m_members.Count < 3000)
+            int n;
+            if (t == null)
             {
-                Piece p = queue.Dequeue();
-                m_members.Add(p);
+                m_trace = t = new TraceState();
+                t.Seen.Add(GetInstanceID());
+                // What the sign hangs on or stands by.
+                n = Physics.OverlapSphereNonAlloc(c, 1.2f, s_touch, s_pieceMask, QueryTriggerInteraction.Ignore);
+                for (int i = 0; i < n; i++) Offer(s_touch[i]);
+            }
+            if (Time.frameCount != s_traceFrame) { s_traceFrame = Time.frameCount; s_traceUsed = 0.0; }
+            long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
+            double freq = System.Diagnostics.Stopwatch.Frequency;
+            while (t.Queue.Count > 0 && t.Members.Count < 3000)
+            {
+                if (s_traceUsed + (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / freq >= TraceMsPerFrame)
+                {
+                    s_traceUsed += (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / freq;
+                    return false;
+                }
+                Piece p = t.Queue.Dequeue();
+                if (!p) continue; // taken down meanwhile
+                t.Members.Add(p);
                 if (!SolidBounds(p, out Bounds b)) continue;
                 n = Physics.OverlapBoxNonAlloc(b.center, b.extents + Vector3.one * 0.15f, s_touch, Quaternion.identity, s_pieceMask, QueryTriggerInteraction.Ignore);
                 for (int i = 0; i < n; i++) Offer(s_touch[i]);
             }
-            if (m_members.Count == 0) return;
+            s_traceUsed += (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / freq;
+            m_trace = null;
+            m_members.Clear();
+            m_cells.Clear();
+            foreach (Piece p in t.Members) if (p) m_members.Add(p);
+            if (m_members.Count == 0) return true;
 
             // The footprint: the squares the pieces cover, then the squares they enclose.
             var covered = new HashSet<long>();
@@ -509,7 +550,7 @@ namespace Villagers
                     for (int z = bz0; z <= bz1; z++) covered.Add(CellKey(x, z));
                 x0 = Mathf.Min(x0, bx0); x1 = Mathf.Max(x1, bx1); z0 = Mathf.Min(z0, bz0); z1 = Mathf.Max(z1, bz1);
             }
-            if (covered.Count == 0) return;
+            if (covered.Count == 0) return true;
             var rowMin = new Dictionary<int, int>(); var rowMax = new Dictionary<int, int>();
             var colMin = new Dictionary<int, int>(); var colMax = new Dictionary<int, int>();
             foreach (long k in covered)
@@ -532,6 +573,7 @@ namespace Villagers
                     float d = new Vector2(x + 0.5f - c.x, z + 0.5f - c.z).magnitude + 1f;
                     if (d > m_extent) m_extent = d;
                 }
+            return true;
         }
 
         /// <summary>The sign whose building holds this point: the nearest sign that covers it.</summary>

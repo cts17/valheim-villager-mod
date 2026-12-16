@@ -69,7 +69,7 @@ namespace Villagers
             s.m_lastUsed = Time.time;
             // 0.102.2: a new settlement lists its pieces at once (callers need its chests now); after that a refresh is
             // queued and done by TickAll, so no villager's job run pays for re-reading a whole base.
-            if (s.Refreshes == 0) s.RefreshIfNeeded();
+            if (s.Refreshes == 0) s.RefreshIfNeeded(whole: true);
             return s;
         }
 
@@ -81,12 +81,13 @@ namespace Villagers
         {
             if (s_all.Count == 0) return;
             float now = Time.time;
+            Settlement next = null;
             foreach (Settlement s in s_all.Values)
             {
-                if (!s.m_dirty || now < s.m_minNext || now - s.m_lastUsed > 60f) continue;
-                s.RefreshIfNeeded();
-                break;
+                if (s.m_pos >= 0) { next = s; break; } // 0.109.2: one under way goes on first
+                if (next == null && s.m_dirty && now >= s.m_minNext && now - s.m_lastUsed <= 60f) next = s;
             }
+            next?.RefreshIfNeeded();
             Sweep();
         }
 
@@ -121,100 +122,112 @@ namespace Villagers
             return b;
         }
 
-        /// <summary>True when something was built, taken down or moved (each change is passed to the map as a place).</summary>
-        private bool TrackPieces()
+        // ---------- 0.109.2: a refresh is done a slice at a time ----------
+        // Reading 10,000 pieces took tens of milliseconds in one frame. Now the piece list is gathered in one frame, then
+        // RefreshMsPerFrame of each later frame works through it, and the lists everyone reads (Pieces, AllChests, Signs)
+        // are swapped for the new ones only at the end. The first refresh of a settlement is still done whole (its callers
+        // need its chests at once).
+
+        private const double RefreshMsPerFrame = 1.5;
+        private readonly List<Piece> m_next = new List<Piece>();
+        private readonly List<Container> m_nextChests = new List<Container>();
+        private readonly List<RoleSign> m_nextSigns = new List<RoleSign>();
+        private int m_pos = -1; // -1: no refresh under way
+
+        private void BeginRefresh()
         {
+            m_next.Clear();
+            Piece.GetAllPiecesInRadius(Center, Radius, m_next);
+            m_pos = 0;
             m_measured = 0;
-            HashSet<ZDOID> now = m_nowIds; // 0.103.0: kept between refreshes instead of made each time
-            now.Clear();
-            var changes = m_lastChanges;
-            changes.Clear();
-            foreach (Piece p in Pieces)
+            m_nowIds.Clear();
+            m_lastChanges.Clear();
+            m_nextChests.Clear();
+            m_nextSigns.Clear();
+        }
+
+        /// <summary>Works through the gathered pieces until 'ms' is used (no limit when ms &lt;= 0). True when all are done.</summary>
+        private bool StepRefresh(double ms)
+        {
+            long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
+            double freq = System.Diagnostics.Stopwatch.Frequency;
+            while (m_pos < m_next.Count)
             {
-                // 0.96.0: ships rock and carts roll: they don't change the buildings or the walking map.
-                if ((PieceInfo.Of(p).Kind & PieceKind.Moves) != 0) continue;
-                ZDO z = p.m_nview.GetZDO();
-                if (z == null) continue;
-                now.Add(z.m_uid);
-                Vector3 at = p.transform.position;
-                if (m_known.TryGetValue(z.m_uid, out Seen was))
-                {
-                    if ((was.At - at).sqrMagnitude < 0.01f) continue;
-                    Bounds b = BoundsOf(p);
-                    m_measured++;
-                    changes.Add(was.B); changes.Add(b);
-                    was.At = at; was.B = b;
-                    continue;
-                }
-                Bounds nb = BoundsOf(p);
-                m_measured++;
-                m_known[z.m_uid] = new Seen { At = at, B = nb };
-                if (m_knownOnce) changes.Add(nb); // first seen: built now, or its area loaded in for the first time
+                if (ms > 0 && (m_pos & 63) == 0 && (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / freq >= ms) return false;
+                Piece p = m_next[m_pos];
+                if (p == null || p.m_nview == null || !p.m_nview.IsValid()) { m_next[m_pos++] = null; continue; }
+                m_pos++;
+                TrackPiece(p);
+                // 0.103.0: what kind of piece each is was worked out once (PieceInfo), not asked of Unity again every refresh.
+                PieceInfo info = PieceInfo.Of(p);
+                if (info.Chest != null) m_nextChests.Add(info.Chest);
+                if (info.Sign != null) m_nextSigns.Add(info.Sign);
             }
+            return true;
+        }
+
+        /// <summary>One piece: seen before where it stands now, moved, or new (each change is passed to the map as a place).</summary>
+        private void TrackPiece(Piece p)
+        {
+            // 0.96.0: ships rock and carts roll: they don't change the buildings or the walking map.
+            if ((PieceInfo.Of(p).Kind & PieceKind.Moves) != 0) return;
+            ZDO z = p.m_nview.GetZDO();
+            if (z == null) return;
+            m_nowIds.Add(z.m_uid);
+            Vector3 at = p.transform.position;
+            if (m_known.TryGetValue(z.m_uid, out Seen was))
+            {
+                if ((was.At - at).sqrMagnitude < 0.01f) return;
+                Bounds b = BoundsOf(p);
+                m_measured++;
+                m_lastChanges.Add(was.B); m_lastChanges.Add(b);
+                was.At = at; was.B = b;
+                return;
+            }
+            Bounds nb = BoundsOf(p);
+            m_measured++;
+            m_known[z.m_uid] = new Seen { At = at, B = nb };
+            if (m_knownOnce) m_lastChanges.Add(nb); // first seen: built now, or its area loaded in for the first time
+        }
+
+        private void FinishRefresh()
+        {
+            m_pos = -1;
             // Gone while its area is loaded: taken down. Gone with its area: only unloaded, still standing.
             List<ZDOID> gone = m_goneIds;
             gone.Clear();
             foreach (KeyValuePair<ZDOID, Seen> kv in m_known)
             {
-                if (now.Contains(kv.Key)) continue;
+                if (m_nowIds.Contains(kv.Key)) continue;
                 bool unloaded = ZoneSystem.instance == null || !ZoneSystem.instance.IsZoneLoaded(kv.Value.At)
                                 || (ZDOMan.instance != null && ZDOMan.instance.GetZDO(kv.Key) != null);
                 if (unloaded) continue;
                 gone.Add(kv.Key);
-                changes.Add(kv.Value.B);
+                m_lastChanges.Add(kv.Value.B);
             }
             foreach (ZDOID id in gone) m_known.Remove(id);
             gone.Clear();
-            now.Clear();
-            bool first = !m_knownOnce;
-            m_knownOnce = true;
-            if (first) { m_map?.MarkStale(); return true; }
-            if (changes.Count == 0) return false;
-            RealChanges += changes.Count;
-            if (m_map != null) foreach (Bounds b in changes) m_map.Changed(b);
-            return true;
-        }
+            m_nowIds.Clear();
 
-        private void RefreshIfNeeded()
-        {
-            if (!m_dirty) return; // only once something was built, removed or loaded in around here
-            if (Time.time < m_minNext) return; // pieces loading in can mark it often: list at most every 2 s
-            m_minNext = Time.time + 2f;
-            m_dirty = false;
-            Refreshes++;
-            long t0 = PerfMeter.Begin(); // 0.102.0: villager_perf times each refresh
-            try { Refresh(); }
-            finally
-            {
-                PerfMeter.End(PerfMeter.Slot.SettlementRefresh, t0);
-                PerfMeter.RefreshRun(t0, Center, Pieces.Count, m_measured);
-            }
-        }
-
-        private int m_measured; // 0.102.0: pieces measured for size in the last refresh (for villager_perf)
-        private readonly HashSet<ZDOID> m_nowIds = new HashSet<ZDOID>();
-        private readonly List<ZDOID> m_goneIds = new List<ZDOID>();
-
-        private void Refresh()
-        {
+            // The new lists, swapped in at once.
             Pieces.Clear();
-            Piece.GetAllPiecesInRadius(Center, Radius, Pieces);
-            Pieces.RemoveAll(p => p == null || p.m_nview == null || !p.m_nview.IsValid());
+            foreach (Piece p in m_next) if (p != null) Pieces.Add(p);
+            m_next.Clear();
+            AllChests.Clear(); AllChests.AddRange(m_nextChests); m_nextChests.Clear();
+            Signs.Clear(); Signs.AddRange(m_nextSigns); m_nextSigns.Clear();
+            Refreshes++;
 
             // 0.97.0: what was really built, taken down or moved is mended in the map, there. Pieces that only loaded in
             // or out with their area (walking about a big settlement) change nothing, so the map isn't built again for them.
-            bool moved = TrackPieces();
-
-            // 0.103.0: what kind of piece each is was worked out once (PieceInfo), not asked of Unity again every refresh.
-            AllChests.Clear();
-            Signs.Clear();
-            m_with.Clear();
-            foreach (Piece p in Pieces)
+            bool first = !m_knownOnce;
+            m_knownOnce = true;
+            if (first) m_map?.MarkStale();
+            else if (m_lastChanges.Count > 0)
             {
-                PieceInfo info = PieceInfo.Of(p);
-                if (info.Chest != null) AllChests.Add(info.Chest);
-                if (info.Sign != null) Signs.Add(info.Sign);
+                RealChanges += m_lastChanges.Count;
+                if (m_map != null) foreach (Bounds b in m_lastChanges) m_map.Changed(b);
             }
+
             foreach (RoleSign rs in Signs)
             {
                 rs.MarkStale(false); // contents read again; the outline is kept (0.97.0)
@@ -230,6 +243,38 @@ namespace Villagers
                         Warded.Add(p);
             if (Warded.Count > 0 && VLog.On) Plugin.Log.LogInfo($"[Villagers] settlement at {Center:F0}: {Warded.Count} chests, stations or doors are behind another player's ward and left alone");
         }
+
+        /// <summary>
+        /// Starts a refresh if something changed (at most every 2 s), or goes on with one under way. 'whole': all of it now
+        /// (a new settlement); otherwise a slice of this frame.
+        /// </summary>
+        private void RefreshIfNeeded(bool whole = false)
+        {
+            if (m_pos < 0)
+            {
+                if (!m_dirty) return; // only once something was built, removed or loaded in around here
+                if (Time.time < m_minNext) return; // pieces loading in can mark it often: list at most every 2 s
+                m_minNext = Time.time + 2f;
+                m_dirty = false;
+            }
+            long t0 = PerfMeter.Begin(); // 0.102.0: villager_perf times each refresh (0.109.2: each slice of one)
+            try
+            {
+                if (m_pos < 0) BeginRefresh();
+                if (StepRefresh(whole ? 0.0 : RefreshMsPerFrame)) FinishRefresh();
+            }
+            finally
+            {
+                PerfMeter.End(PerfMeter.Slot.SettlementRefresh, t0);
+                PerfMeter.RefreshRun(t0, Center, m_pos < 0 ? Pieces.Count : m_next.Count, m_measured);
+            }
+        }
+
+        public bool Refreshing => m_pos >= 0;
+
+        private int m_measured; // 0.102.0: pieces measured for size in the last refresh (for villager_perf)
+        private readonly HashSet<ZDOID> m_nowIds = new HashSet<ZDOID>();
+        private readonly List<ZDOID> m_goneIds = new List<ZDOID>();
 
         /// <summary>0.42.0: the banner's builder, whose ward permission the settlement goes by (0 = none found).</summary>
         public long Owner;
