@@ -83,6 +83,7 @@ namespace Villagers
                 try { Blueprint.Build(go, parts, baseIndex, false); } // 0.96.1: exactly as the blueprint places each part round the stone block, no lifting or sinking
                 catch (System.Exception e) { Plugin.Log.LogWarning("Villagers: the settlement stone didn't build fully, it may be only a post: " + e); }
                 HidePlacementBlock(go);
+                GroundSettler.Add(go, "settlement stone", false, 0.05f, () => VillagerConfig.SettlementStoneSink.Value); // 0.118.0
             }
             else if (stone)
             {

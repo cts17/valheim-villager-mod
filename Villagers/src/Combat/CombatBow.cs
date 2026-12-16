@@ -16,7 +16,7 @@ namespace Villagers
     /// - Stamina: drawing costs stamina each second (half once fully drawn). A villager that can't afford the draw waits for
     ///   half its stamina back first; running dry mid-draw lets the arrow go if it's drawn enough, otherwise drops it.
     /// - Aim: only lets go when facing the enemy and nothing solid is between its eyes or bow hand and the enemy; aims ahead
-    ///   of a moving enemy and a little high for a long shot.
+    ///   of a moving enemy and high enough for the arrow's drop (0.118.0: from its real speed and gravity, ArrowFlight).
     /// - A clear shot: blocked by a tree or rock, it steps to the side (up to 6 m, over safe ground) to find a clear line.
     /// </summary>
     internal partial class CombatDriver
@@ -162,20 +162,41 @@ namespace Villagers
             return Mathf.Clamp(need * m_drawJitter, min, 1f);
         }
 
-        /// <summary>Where to aim: ahead of a moving enemy, a little high for a long shot.</summary>
+        /// <summary>
+        /// Where to aim: ahead of a moving enemy, and high enough for the arrow's drop. 0.118.0: from the arrow's real
+        /// speed at the draw it will let go at and its real gravity (BetterArchery's, when villagers' arrows match it;
+        /// ArrowFlight), solving the launch angle and flight time instead of a rough allowance, twice over so the lead
+        /// uses the true flight time.
+        /// </summary>
         private Vector3 AimPoint(ItemDrop.ItemData w)
         {
             Vector3 at = Target.GetCenterPoint();
             if (!VillagerConfig.BowLead.Value) return at;
-            Attack a = w.m_shared.m_attack;
-            float speed = Mathf.Lerp(Mathf.Max(5f, a.m_projectileVelMin), Mathf.Max(5f, a.m_projectileVel), DrawPct(w));
             Vector3 eye = V.m_humanoid.GetEyePoint();
-            float t = Mathf.Min(1.5f, Vector3.Distance(eye, at) / speed);
+            float dist = Vector3.Distance(eye, at);
+            float pct = Mathf.Max(DrawPct(w), ReleaseAt(w, dist));
+            float speed = ArrowFlight.Speed(w, pct);
+            float g = ArrowFlight.Gravity(w, V.m_humanoid.GetAmmoItem());
             Vector3 vel = Target.GetVelocity();
             vel.y = 0f;
-            at += vel * t;
-            at.y += Mathf.Min(2f, 0.5f * 9.81f * t * t * 0.5f);
-            return at;
+            Vector3 aim = at;
+            float t = dist / speed;
+            for (int pass = 0; pass < 2; pass++)
+            {
+                aim = at + vel * Mathf.Min(2f, t);
+                Vector3 flat = aim - eye;
+                float y = flat.y;
+                flat.y = 0f;
+                float x = flat.magnitude;
+                if (x < 0.5f || g <= 0.01f) { t = Vector3.Distance(eye, aim) / speed; continue; }
+                // the lower of the two angles that reach (x, y) at this speed and gravity
+                float v2 = speed * speed;
+                float root = v2 * v2 - g * (g * x * x + 2f * y * v2);
+                float angle = root >= 0f ? Mathf.Atan((v2 - Mathf.Sqrt(root)) / (g * x)) : Mathf.PI / 4f; // out of reach: the farthest angle
+                t = x / (speed * Mathf.Max(0.05f, Mathf.Cos(angle)));
+                aim.y = eye.y + x * Mathf.Tan(angle);
+            }
+            return aim;
         }
 
         /// <summary>Nothing solid between its eyes, or its bow hand, and the enemy.</summary>

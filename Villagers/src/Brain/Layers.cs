@@ -172,6 +172,7 @@ namespace Villagers
                 else if (V.CurrentMode == Villager.Mode.Work) V.SetStatus("coming, I was called");
                 return false;
             }
+            if (V.CurrentMode == Villager.Mode.Follow && V.FollowerLootTick(dt)) return false; // 0.118.0
             if (V.CurrentMode == Villager.Mode.Follow && Formation.Tick(V, dt)) return false;
             if (V.CurrentMode == Villager.Mode.Work && V.Job == Villager.JobType.Guard && Patrol.HasRoute(V) && V.m_patrol.Tick(dt)) return false;
             if (V.CurrentMode == Villager.Mode.Work && V.Job == Villager.JobType.Guard && !Patrol.HasRoute(V) && V.m_patrol.TickAuto(dt)) return false; // 0.95.0

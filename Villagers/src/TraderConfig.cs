@@ -201,7 +201,7 @@ namespace Villagers
 # and players' games get it when they join or when it changes. Delete the file to get these defaults back.
 #
 # Each trader is set to one biome (in their trade window, the Change biome button; their owner only) and sells that
-# biome's list below. 'Mixed' sells from every biome. A new trader sells the biome they stand in until you pick one.
+# biome's list below. A new trader sells the biome they stand in until you pick one. A change starts the next morning.
 #
 # Each biome has   unlock: boss   (gate: bosses opens the list then) and   full: boss   (gate: discovered opens the whole
 # list then; before that only what you've found). full: never means only what you've found, ever.
@@ -463,11 +463,53 @@ ages:                     # the boss each item's age opens with. A trader never 
     /// </summary>
     internal static class TraderBiomes
     {
-        public const string K_Biome = "vlg_tbiome";
-        public static readonly string[] Ids = BiomeInfo.Ids.Concat(new[] { "ocean", "mixed" }).ToArray();
-        public static readonly string[] Names = BiomeInfo.Names.Concat(new[] { "Ocean", "Mixed" }).ToArray();
+        public const string K_Biome = "vlg_tbiome";         // the choice their owner made (maybe not in effect yet)
+        public const string K_BiomePrev = "vlg_tbiome_prev"; // 0.118.0: the choice in effect on the day of a change
+        public const string K_BiomeDay = "vlg_tbiome_day";   // 0.118.0: the day it was last changed
+        // 0.118.0: one biome each; no "Mixed" (a trader set to it goes back to where they stand)
+        public static readonly string[] Ids = BiomeInfo.Ids.Concat(new[] { "ocean" }).ToArray();
+        public static readonly string[] Names = BiomeInfo.Names.Concat(new[] { "Ocean" }).ToArray();
 
-        public static int Choice(Villager v) => v != null && v.IsValid ? Mathf.Clamp(v.Zdo.GetInt(K_Biome, 0), 0, Ids.Length) : 0;
+        private static int Today => EnvMan.instance != null ? EnvMan.instance.GetDay() : 0;
+        private static int Clean(int c) => c < 0 || c > Ids.Length ? 0 : c;
+
+        /// <summary>The choice their owner made last, in effect or not.</summary>
+        public static int Wanted(Villager v) => v != null && v.IsValid ? Clean(v.Zdo.GetInt(K_Biome, 0)) : 0;
+
+        /// <summary>
+        /// 0.118.0: the choice in effect today. A change takes effect once the trader has slept on it: until the next
+        /// day, they sell what they were set to that morning.
+        /// </summary>
+        public static int Choice(Villager v)
+        {
+            if (v == null || !v.IsValid) return 0;
+            int day = v.Zdo.GetInt(K_BiomeDay, -1);
+            if (day < 0 || Today > day) return Wanted(v);
+            return Clean(v.Zdo.GetInt(K_BiomePrev, 0));
+        }
+
+        /// <summary>True when a change is waiting for tomorrow; name is what they'll sell then.</summary>
+        public static bool Pending(Villager v, out string name)
+        {
+            name = "";
+            int want = Wanted(v), now = Choice(v);
+            if (want == now) return false;
+            name = want == 0 ? NameOf(AutoId(v.Center)) : Names[want - 1];
+            return true;
+        }
+
+        /// <summary>
+        /// 0.118.0: on the trader's runner, before the new choice is stored: remembers what's in effect today, so the
+        /// change waits for the next day. A second change on the same day keeps today's.
+        /// </summary>
+        internal static void OnChange(ZDO z)
+        {
+            if (z == null) return;
+            int today = Today;
+            int day = z.GetInt(K_BiomeDay, -1);
+            if (day < 0 || today > day) z.Set(K_BiomePrev, Clean(z.GetInt(K_Biome, 0)));
+            z.Set(K_BiomeDay, today);
+        }
 
         public static string IdOf(Villager v)
         {
@@ -497,19 +539,19 @@ ages:                     # the boss each item's age opens with. A trader never 
             return Choice(v) == 0 ? name + " (where they stand)" : name;
         }
 
-        /// <summary>The next choice for the Biome button: auto, then each biome in turn.</summary>
-        public static int Next(Villager v) => (Choice(v) + 1) % (Ids.Length + 1);
+        /// <summary>The next choice for the Biome button: auto, then each biome in turn (from the one they'll sell next).</summary>
+        public static int Next(Villager v) => (Wanted(v) + 1) % (Ids.Length + 1);
 
         /// <summary>
         /// The stock lines a trader on this biome offers, before the gate: each line's boss is the later of its own and
-        /// its biome's unlock boss. Mixed: every biome, the first line for an item wins.
+        /// its biome's unlock boss.
         /// </summary>
         public static List<VillagerConfig.StockLine> Lines(string id)
         {
             TraderConfig c = TraderConfig.Current;
             var list = new List<VillagerConfig.StockLine>();
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            IEnumerable<BiomeStock> biomes = id == "mixed" ? c.Biomes.Values : c.Biomes.Values.Where(b => b.Id == id);
+            IEnumerable<BiomeStock> biomes = c.Biomes.Values.Where(b => b.Id == id);
             foreach (BiomeStock b in biomes)
                 foreach (VillagerConfig.StockLine l in b.Sells)
                 {
@@ -574,7 +616,6 @@ ages:                     # the boss each item's age opens with. A trader never 
         public static string LockedNote(Villager v)
         {
             string id = IdOf(v);
-            if (id == "mixed") return "";
             if (!TraderConfig.Current.Biomes.ContainsKey(id)) return $"The trader file has no {NameOf(id)} list.";
             string g = TraderConfig.Current.Gate;
             if (IsDiscovered(g)) return $"{v.VName} only sells {NameOf(id)} goods you've found yourself. {FullNote(id)}";
@@ -589,7 +630,7 @@ ages:                     # the boss each item's age opens with. A trader never 
         /// <summary>0.39.0: "Everything once The Elder is beaten." for the trade window, or "" when not under gate: discovered.</summary>
         public static string FullNote(string id)
         {
-            if (!IsDiscovered(TraderConfig.Current.Gate) || id == "mixed") return "";
+            if (!IsDiscovered(TraderConfig.Current.Gate)) return "";
             string key = TraderConfig.Current.Biomes.TryGetValue(id, out BiomeStock b) ? FullOf(b) : DefaultFull(id);
             if (key == Never || string.IsNullOrEmpty(key)) return "Only what you've found.";
             return Progression.Has(key) ? "" : $"Everything once {BossName(key)} is beaten.";

@@ -84,6 +84,7 @@ namespace Villagers
                 catch (Exception e) { Plugin.Log.LogWarning("Villagers: the quest board's posts and roof didn't build: " + e); }
             }
             go.AddComponent<QuestBoard>();
+            if (board) GroundSettler.Add(go, "quest board"); // 0.118.0: measured where it's placed
             var config = new PieceConfig
             {
                 Name = "Quest board",
@@ -111,8 +112,6 @@ namespace Villagers
         {
             m_nview = GetComponent<ZNetView>();
             m_sign = GetComponent<Sign>();
-            if (transform.Find("woodwall (part)") != null || transform.Find("wood_pole (part)") != null)
-                PieceKit.SettleOnOrigin(gameObject, "quest board"); // 0.117.0: it still floated; the build ghost too
             if (m_nview != null && m_nview.GetZDO() != null) All.Add(this);
         }
 

@@ -52,7 +52,7 @@ don't clash with other mods, and can be changed in the config under `[5 - Keys]`
 | **Shift+E** | a wanderer | Take on their "kill" errand |
 | **E** | your villager | **Their panel** (see below) |
 | **Shift+E** | your villager | Join your party (they follow you), or leave it (they work if they stand in a settlement's area, else wait) |
-| **E** | someone else's trader / steward | Buy from them / have your gear repaired |
+| **E** | a trader (yours too) / someone else's steward | Their shop (yours has **Their panel** in it) / have your gear repaired |
 | **Shift+G** | anywhere | Call your followers to you, and out of a fight |
 | **Shift+T** (hold, or tap and click) | anywhere | **Companion wheel**: orders for everyone with you |
 | **Shift+V** | look at something | **Point order** (see [Pointing](#pointing-shiftv)) |
@@ -62,7 +62,7 @@ don't clash with other mods, and can be changed in the config under `[5 - Keys]`
 
 ### A villager's panel (E)
 
-**E** on one of your villagers opens their pack in the game's inventory window. Their gear and quick slots sit on one
+**E** on one of your villagers (a working trader: **Their panel** in their shop) opens their pack in the game's inventory window. Their gear and quick slots sit on one
 side of it, and their settings on the other:
 
 - **At the top:** Follow me, Wait here and Work here, and **More**, their full panel with gear choices, food, pay and
@@ -72,7 +72,7 @@ side of it, and their settings on the other:
   healing mead, Stop attacking and, when they're knocked out, Help up.
 - **While they work:** their job (a picture for each), their second and third jobs, their fighting role, **Bed** (then
   **E** on a bed in a House or where they work, or a seat for a trader), and for a guard their **Shift** and patrol
-  **Route** (then **E** on up to 12 lights in order and **E** on the guard or the Guardhouse sign; **Esc** cancels; the Guardhouse sign's window has **Map route** too). A trader has **Open
+  **Route** (then **E** on up to 12 lights in order, which they wait beside, within 3 m, and **E** on the guard or the Guardhouse sign; **Esc** cancels; the Guardhouse sign's window has **Map route** too). A trader has **Open
   shop**, a steward **Repair my gear**, and a blacksmith, cook or brewer **Requests**.
 
 Move this column with `SettingsColumnOffsetX` and `SettingsColumnOffsetY`, or turn it off with `SettingsColumn`.
@@ -181,6 +181,17 @@ Their weapon pick weighs the kind as well as the damage: a tank takes a one-hand
 archer's backup weapon is one-handed if it can be. Weapons from other mods sort themselves by their item data. Turn
 these off with `WeaponAwareCombat`, `SpearThrow` and `AutoRole`.
 
+**Picking things up.** Followers pick up what drops near you (within 10 m of them, `FollowerPickupRange`) while
+nothing needs fighting and their pack has room. Things you dropped yourself stay where they are. Turn it off with
+`FollowersPickUp`.
+
+**Archers and Better Archery.** With ishid4's Better Archery installed, its faster, heavier arrows only apply to
+players. Followers' arrows get the same speed, drop and accuracy (`ArrowsLikeBetterArchery`), and every archer aims
+by working out the arrow's drop and where a moving target will be when it lands.
+
+**Their pack window** can be dragged by its background like the other panels, and it stays where you put it. Chests
+you open keep the game's own place.
+
 ### The companion wheel (Shift+T)
 
 Hold it, point at a slice and let go, or tap it and click. Each slice shows a picture from the game; the name of the
@@ -235,8 +246,9 @@ fire and walls, and away from enemies. They then run twice as fast for 10 second
 stamina. The numbers are under `19 - Travel` in the config.
 
 **Pace.** Followers run at 130% of other villagers' speed (`FollowerSpeed`) and use no stamina running
-(`FollowerFreeRunning`). When they catch up, or come when you call them, they arrive about 10 m ahead of you, off to
-one side (45° from straight ahead), not behind you. They also react faster in a fight and take it to the enemy sooner
+(`FollowerFreeRunning`). When they catch up, or come when you call them, each has a place of their own: the first
+about 10 m ahead of you and to the left (45°), the second ahead and to the right, the third a few metres behind and
+to the left, the fourth behind and to the right. No message pops up when they do. They also react faster in a fight and take it to the enemy sooner
 than workers do, and a spear they throw stays in their pack.
 
 ---
@@ -495,9 +507,13 @@ Finishing a quest cheers up the settlement's workers and teaches them a little. 
 
 ## Traders
 
-A Trader works from the Market. Each trader sells goods from one biome; their owner can change which in the shop
-window. Only goods you've found yourself are for sale, until that biome's boss is beaten. Traders also buy many things,
-1 or 5 at a time. Their price drops with each one you sell, down to nothing by the 200th, and recovers over 10 days.
+A Trader works from the Market. **E** on a trader opens their shop; on your own trader the shop has **Their panel**
+too. Each trader sells goods from one biome. Their owner can change which with **Change biome** in the shop, and the
+change starts the next day, once the trader has slept: for the rest of the day they sell what they had. Only goods
+you've found yourself are for sale, until that biome's boss is beaten. Hover over an item for its details.
+
+Traders also buy many things: **Sell 1**, **Sell 5** or **Sell all** (up to 200 at once, `TraderSellAllLimit`). Their
+price drops with each one you sell, down to nothing by the 200th, and recovers over 10 days.
 What they sell, buy and charge is in `villagers.traders.yaml`.
 
 ---
@@ -567,6 +583,7 @@ Settings players often look for:
 | `RespawnMinutes` | 10 | Time before a dead villager comes back |
 | `DefaultSettlementRadius` | 60 | Size of a new settlement, in metres (each stone's **Range** slider changes its own) |
 | `SettlementStoneColour` | Red | The settlement stone's glow: Red or Grey |
+| `SettlementStoneSink` | 0.25 | How far (m) the settlement stone's base sits into the ground |
 | `DailyWage` | 0 | Wages per game day (0 = no wages) |
 | `TraitsOn` / `NeedsOn` | on | Traits, and needs with happiness |
 | `QuestCoins` | 0 | Coins paid for a finished quest |

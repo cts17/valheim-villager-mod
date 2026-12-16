@@ -164,8 +164,17 @@ namespace Villagers
                 changed = true;
             }
             s_strays.Clear();
-            if (changed) inv.Changed();
+            m_wornKey = WornKey(); // 0.118.0
+            if (changed)
+            {
+                // 0.118.0: filing that moves something every time is a loop; say so once a minute in the log.
+                m_fileMoves++;
+                if (m_fileMoves >= 3 && VLog.On) VLog.Job(this, "gear", $"gear filed again {m_fileMoves} checks in a row", 60f);
+                inv.Changed();
+            }
+            else m_fileMoves = 0;
         }
+        private int m_fileMoves;
 
         // ---------- choosing ----------
 
@@ -242,6 +251,13 @@ namespace Villagers
         /// </summary>
         private void UpkeepExtras()
         {
+            // 0.118.0: nothing in our slots and no effect of theirs to take off: nothing to do.
+            if (m_extraSE.Count == 0 && m_adrenaline <= 0f)
+            {
+                bool any = false;
+                for (int i = 0; i < m_extra.Length; i++) if (m_extra[i] != null) { any = true; break; }
+                if (!any) return;
+            }
             SEMan se = m_humanoid.GetSEMan();
             if (se == null) return;
             s_wantSE.Clear();

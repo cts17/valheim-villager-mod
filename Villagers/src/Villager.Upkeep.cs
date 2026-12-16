@@ -62,6 +62,7 @@ namespace Villagers
             }
 
             long te = PerfMeter.Begin();
+            long tr = PerfMeter.Begin();
             if (m_packDirty && PackReady)
             {
                 m_packDirty = false;
@@ -81,12 +82,25 @@ namespace Villagers
             if (m_equipTimer >= 10f && !InCombat && PackReady)
             {
                 m_equipTimer = 0f;
-                EquipBest();
+                // 0.118.0: only when something they dress by changed since the last dressing (their gear, what they
+                // wear after a fight, day or night for a light, a job tool, their role). Otherwise it would change nothing.
+                if (!m_dressKeySet || DressKey() != m_dressKey) EquipBest();
             }
+            PerfMeter.End(PerfMeter.Slot.EquipRedress, tr);
             if (PackReady)
             {
-                FileGear();     // 0.113.0: worn gear in its gear cells (weapons swap in fights, too)
+                long tf = PerfMeter.Begin();
+                // 0.118.0: file only when the pack changed or what they wear did (weapons swap in fights).
+                int worn = WornKey();
+                if (m_fileDirty || worn != m_wornKey)
+                {
+                    m_fileDirty = false;
+                    FileGear();     // 0.113.0: worn gear in its gear cells
+                }
+                PerfMeter.End(PerfMeter.Slot.EquipFile, tf);
+                long tx = PerfMeter.Begin();
                 UpkeepExtras(); // 0.113.0: what the trinket, ring and belt slots do
+                PerfMeter.End(PerfMeter.Slot.EquipExtras, tx);
             }
             PerfMeter.End(PerfMeter.Slot.Equip, te);
 

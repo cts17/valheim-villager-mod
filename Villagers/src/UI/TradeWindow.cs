@@ -11,6 +11,10 @@ namespace Villagers
     /// (what TraderShop.Lines has today, from the ages you've reached), selling on the right (what you carry that
     /// TraderMarket buys, at its falling price), your coins at the top. Using an item on the trader opens it with
     /// that item at the top of the Sell side. If it can't be built, the game's shop window opens instead.
+    /// 0.118.0: E on any working trader opens this, their owner too; the owner gets a "Their panel" button for the
+    /// trader's own panel. Less text: what a row's line said (how many are left, what the next ones fetch) shows when
+    /// you point at the row. Sell 1, Sell 5 and Sell all (up to TraderSellAllLimit). A biome change shows as starting
+    /// tomorrow, and does then.
     /// </summary>
     internal class TradeWindow : UiWindow<TradeWindow>
     {
@@ -68,7 +72,7 @@ namespace Villagers
             m_tick = Time.time + 0.5f;
             SetCoins(p);
             // 0.18.0: the biome was changed (here or by its owner elsewhere), or the trader file was edited.
-            if (TraderBiomes.Choice(v) != m_biomeSeen || TraderConfig.Version != m_fileSeen) { Rebuild(); return; }
+            if (BiomeSig(v) != m_biomeSeen || TraderConfig.Version != m_fileSeen) { Rebuild(); return; }
             // Something picked up or dropped while the window is open: show the new lists, but never mid-click.
             if (InventorySig(p) != m_invSig && !ZInput.GetMouseButton(0)) Rebuild();
         }
@@ -86,7 +90,11 @@ namespace Villagers
             Player me = Player.m_localPlayer;
             if (m_villager.IsMine(me))
             {
-                UiKit.Btn(t, "Change biome", Pad + 390f, 52f, 190f, 34f, NextBiome, UiKit.SizeSmall);
+                Button biome = UiKit.Btn(t, "Change biome", Pad + 390f, 52f, 190f, 34f, NextBiome, UiKit.SizeSmall);
+                UiKit.Hint(biome, "Steps through the biomes. The new one starts tomorrow; today they sell what they were set to this morning.");
+                // 0.118.0: the shop comes first on E; their own panel is a button away
+                Button panel = UiKit.Btn(t, "Their panel", Pad + 590f, 52f, 160f, 34f, OpenPanel, UiKit.SizeSmall);
+                UiKit.Hint(panel, $"{m_villager.VName}'s own panel: pack, gear and settings");
             }
 
             UiKit.Icon(t, UiKit.GameSprite("coins") ?? UiKit.ItemIcon("Coins"), W - Pad - 330f, 30f, 32f);
@@ -95,13 +103,15 @@ namespace Villagers
             UiKit.Btn(t, "Close", W - Pad - 120f, 24f, 120f, 40f, Close);
 
             UiKit.Divider(t, Pad, 94f, W - 2f * Pad);
-            UiKit.Heading(t, "Buy", Pad, 106f, 120f);
+            Text buyHead = UiKit.Heading(t, "Buy", Pad, 106f, 120f);
             m_buyNote = UiKit.Label(t, "", Pad + 80f, 110f, ColW - 80f, 26f, UiKit.SizeSmall, TextAnchor.MiddleRight);
             m_buyNote.color = UiKit.Yellow;
-            UiKit.Heading(t, "Sell", Pad + ColW + Gap, 106f, 120f);
-            Text sellNote = UiKit.Label(t, "Prices drop as you sell, and recover over a few days", Pad + ColW + Gap + 80f, 110f, ColW - 80f, 26f,
-                UiKit.SizeSmall, TextAnchor.MiddleRight);
-            sellNote.color = UiKit.Dim;
+            Text sellHead = UiKit.Heading(t, "Sell", Pad + ColW + Gap, 106f, 120f);
+            if (sellHead != null)
+            {
+                sellHead.raycastTarget = true;
+                UiKit.Hint(sellHead, "Prices drop as you sell, and recover over a few days");
+            }
 
             m_buyList = UiKit.ScrollArea(t, Pad, ListTop, ColW, ListH, out m_buyScroll);
             m_sellList = UiKit.ScrollArea(t, Pad + ColW + Gap, ListTop, ColW, ListH, out m_sellScroll);
@@ -111,6 +121,18 @@ namespace Villagers
             ShowHint();
         }
 
+        /// <summary>0.118.0: the owner's "Their panel" button: the trader's own panel, in place of the shop.</summary>
+        private void OpenPanel()
+        {
+            Villager v = m_villager;
+            Player p = Player.m_localPlayer;
+            if (v == null || p == null || !v.IsMine(p)) return;
+            Close();
+            v.OpenOwnPanel(p);
+        }
+
+        private static int BiomeSig(Villager v) => TraderBiomes.Choice(v) * 100 + TraderBiomes.Wanted(v);
+
         /// <summary>0.18.0: the owner's Biome button: the next biome (after the last, back to where the settlement is).</summary>
         private void NextBiome()
         {
@@ -119,14 +141,14 @@ namespace Villagers
             int next = TraderBiomes.Next(m_villager);
             Orders.Set(p, m_villager, TraderBiomes.K_Biome, next);
             string name = next == 0 ? TraderBiomes.NameOf(TraderBiomes.AutoId(m_villager.Center)) + " (where the settlement is)" : TraderBiomes.Names[next - 1];
-            Say($"{m_villager.VName} now sells {name} goods", true);
+            Say($"{m_villager.VName} will sell {name} goods from tomorrow", true);
         }
 
         private void ShowHint()
         {
             if (m_status == null) return;
             m_status.color = UiKit.Dim;
-            m_status.text = $"Using an item on {m_villager.VName} opens this with that item first under Sell. Esc or walking away closes it.";
+            m_status.text = "";
         }
 
         private void Say(string s, bool ok)
@@ -175,13 +197,18 @@ namespace Villagers
             float rowW = ColW - 22f;
 
             // Buy
-            m_biomeSeen = TraderBiomes.Choice(m_villager);
+            m_biomeSeen = BiomeSig(m_villager);
             List<ShopLine> lines = TraderShop.Lines(m_villager, p, out string weekly);
             m_fileSeen = TraderConfig.Version;
-            if (m_biome != null) m_biome.text = $"Sells {TraderBiomes.Label(m_villager)} goods. Buy on the left, sell on the right";
-            string found = TraderBiomes.FullNote(TraderBiomes.IdOf(m_villager)); // 0.39.0
-            if (found.Length > 0) found = "Sells what you've found. " + found;
-            m_buyNote.text = weekly.Length > 0 ? $"Item of the week: {weekly}" + (found.Length > 0 ? "  " + found : "") : found;
+            if (m_biome != null)
+            {
+                m_biome.text = $"{TraderBiomes.Label(m_villager)} goods"
+                    + (TraderBiomes.Pending(m_villager, out string later) ? UiKit.Col(UiKit.HexYellow, $", {later} from tomorrow") : "");
+                string found = TraderBiomes.FullNote(TraderBiomes.IdOf(m_villager)); // 0.39.0
+                m_biome.raycastTarget = found.Length > 0;
+                UiKit.Hint(m_biome, found.Length > 0 ? "Sells what you've found. " + found : "");
+            }
+            m_buyNote.text = weekly.Length > 0 ? $"Item of the week: {weekly}" : "";
             lines = lines.OrderBy(l => l.From == TraderShop.Source.Weekly ? 0 : l.From == TraderShop.Source.Stock ? 1 : 2).ToList();
             if (lines.Count == 0)
             {
@@ -216,21 +243,24 @@ namespace Villagers
 
         private void BuyRow(Transform r, ShopLine line, float w, int coins, Player p)
         {
-            UiKit.Inset(r, 0f, 0f, w, RowH, line.From == TraderShop.Source.Weekly ? 0.55f : 0.38f);
+            Image back = UiKit.Inset(r, 0f, 0f, w, RowH, line.From == TraderShop.Source.Weekly ? 0.55f : 0.38f);
             UiKit.Icon(r, UiKit.ItemIcon(line.Prefab), 10f, 11f, 48f);
 
-            Text name = UiKit.Label(r, line.Stack > 1 ? $"{line.Stack} {line.Name}" : line.Name, 68f, 8f, w - 68f - 210f, 28f, UiKit.SizeBody);
+            Text name = UiKit.Label(r, line.Stack > 1 ? $"{line.Stack} {line.Name}" : line.Name, 68f, 19f, w - 68f - 210f, 32f, UiKit.SizeBody);
             name.horizontalOverflow = HorizontalWrapMode.Wrap;
             name.resizeTextForBestFit = true;
             name.resizeTextMinSize = 12;
             name.resizeTextMaxSize = UiKit.SizeBody;
 
+            // 0.118.0: how many are left shows on hover only
             string tag;
-            if (line.From == TraderShop.Source.Weekly) tag = UiKit.Col(UiKit.HexYellow, $"Item of the week, {line.Left} left this week");
+            if (line.From == TraderShop.Source.Weekly) tag = $"Item of the week, {line.Left} left this week";
             else if (line.From == TraderShop.Source.Storehouse) tag = $"From the Storehouse, {line.Left} spare";
             else tag = line.Left >= 0 ? $"{line.Left} left today" : "Always in stock";
-            Text sub = UiKit.Label(r, tag, 68f, 38f, w - 68f - 210f, 24f, UiKit.SizeSmall);
-            sub.color = UiKit.Dim;
+            back.raycastTarget = true;
+            UiKit.Hint(back, tag);
+            name.raycastTarget = false;
+            if (line.From == TraderShop.Source.Weekly) name.color = UiKit.Yellow;
 
             bool afford = coins >= line.Price;
             UiKit.Icon(r, UiKit.GameSprite("coin") ?? UiKit.ItemIcon("Coins"), w - 200f, 23f, 24f);
@@ -245,27 +275,39 @@ namespace Villagers
         private void SellRow(Transform r, TraderMarket.SellLine s, float w)
         {
             bool focused = s.Prefab == m_focus;
-            UiKit.Inset(r, 0f, 0f, w, RowH, focused ? 0.55f : 0.38f);
+            Image back = UiKit.Inset(r, 0f, 0f, w, RowH, focused ? 0.55f : 0.38f);
             UiKit.Icon(r, UiKit.ItemIcon(s.Prefab), 10f, 11f, 48f);
 
-            Text name = UiKit.Label(r, $"{s.Name} {UiKit.Col(UiKit.HexDim, $"(you have {s.Carried})")}", 68f, 8f, w - 68f - 182f, 28f, UiKit.SizeBody);
+            const float Buttons = 264f;
+            Text name = UiKit.Label(r, $"{s.Name} {UiKit.Col(UiKit.HexDim, $"x{s.Carried}")}", 68f, 19f, w - 68f - Buttons, 32f, UiKit.SizeBody);
+            name.horizontalOverflow = HorizontalWrapMode.Wrap;
+            name.resizeTextForBestFit = true;
+            name.resizeTextMinSize = 12;
+            name.resizeTextMaxSize = UiKit.SizeBody;
             if (focused) name.color = UiKit.Orange;
+            if (s.AllUnits <= 0) name.color = UiKit.Dim;
 
-            string offer;
-            if (s.AllUnits <= 0) offer = UiKit.Col(UiKit.HexRed, $"{m_villager.VName} wants no more for now");
-            else offer = $"Next one {Coins(s.OneCoins)}, five for {Coins(s.FiveCoins)}" + (s.AllUnits < s.Carried ? $". They'll take {s.AllUnits} more" : "");
-            Text sub = UiKit.Label(r, offer, 68f, 38f, w - 68f - 182f, 24f, UiKit.SizeSmall);
-            sub.color = UiKit.Dim;
-            sub.resizeTextForBestFit = true;
-            sub.resizeTextMinSize = 11;
-            sub.resizeTextMaxSize = UiKit.SizeSmall;
+            // 0.118.0: what they pay shows on hover only
+            string offer = s.AllUnits <= 0 ? $"{m_villager.VName} wants no more for now"
+                : $"Next one {Coins(s.OneCoins)}, five for {Coins(s.FiveCoins)}" + (s.AllUnits < s.Carried ? $". They'll take {s.AllUnits} more" : "");
+            back.raycastTarget = true;
+            UiKit.Hint(back, offer);
+            name.raycastTarget = false;
 
-            // 0.61.1: sell 1 or 5 (0.61.2: no Sell all), as often as you like; a button only greys out when they won't take any more.
+            // 0.61.1: sell 1 or 5, as often as you like; a button only greys out when they won't take any more.
+            // 0.118.0: and Sell all, up to TraderSellAllLimit at a time.
             string prefab = s.Prefab;
-            Button one = UiKit.Btn(r, "Sell 1", w - 176f, 15f, 80f, 40f, () => DoSell(prefab, 1));
+            int limit = Mathf.Max(1, VillagerConfig.TraderSellAllLimit.Value);
+            Button one = UiKit.Btn(r, "Sell 1", w - Buttons + 4f, 15f, 80f, 40f, () => DoSell(prefab, 1));
             one.interactable = s.OneUnits > 0;
-            Button five = UiKit.Btn(r, "Sell 5", w - 90f, 15f, 80f, 40f, () => DoSell(prefab, 5));
+            UiKit.Hint(one, s.OneUnits > 0 ? $"For {Coins(s.OneCoins)}" : offer);
+            Button five = UiKit.Btn(r, "Sell 5", w - Buttons + 90f, 15f, 80f, 40f, () => DoSell(prefab, 5));
             five.interactable = s.FiveUnits > 0;
+            UiKit.Hint(five, s.FiveUnits > 0 ? $"{s.FiveUnits} for {Coins(s.FiveCoins)}" : offer);
+            Button all = UiKit.Btn(r, "Sell all", w - Buttons + 176f, 15f, 84f, 40f, () => DoSell(prefab, limit));
+            all.interactable = s.AllUnits > 0;
+            int allUnits = Mathf.Min(limit, s.AllUnits);
+            UiKit.Hint(all, s.AllUnits > 0 ? $"Up to {limit} at a time: {allUnits} now" + (allUnits == s.AllUnits ? $" for {Coins(s.AllCoins)}" : "") : offer);
         }
 
         private static string Coins(int n) => n <= 0 ? "part of a coin" : $"{n} coin{(n == 1 ? "" : "s")}";

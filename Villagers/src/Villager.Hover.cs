@@ -46,9 +46,10 @@ namespace Villagers
                 return true;
             }
             // Traders and repairers serve anyone else who walks up. 0.114.0: their owner gets their panel instead, which has
-            // the shop and repair buttons.
+            // the shop and repair buttons. 0.118.0: a trader opens the shop for their owner too (the shop has a button
+            // for their panel).
             bool mine = IsMine(p);
-            if (!alt && !mine && CurrentMode == Mode.Work && Job == JobType.Trader)
+            if (!alt && CurrentMode == Mode.Work && Job == JobType.Trader)
             {
                 TraderShop.Open(this, p);
                 return true;
@@ -70,6 +71,13 @@ namespace Villagers
             }
             // 0.114.0: E opens their panel: the pack, with their gear on one side and their settings on the other
             // (VillagerSide). With no pack to open yet, the big villager panel instead.
+            return OpenOwnPanel(p);
+        }
+
+        /// <summary>Their own panel, for their owner: the pack with the sides, or the big villager panel with no pack yet.</summary>
+        internal bool OpenOwnPanel(Player p)
+        {
+            if (p == null || !IsMine(p)) return false;
             if (!PackLoaded && VillagerPanel.Open(this)) return true;
             return OpenPack(p);
         }
@@ -408,32 +416,82 @@ namespace Villagers
                 if (v.OwnerId != playerId || v.CurrentMode != Mode.Follow) continue;
                 if (VillagerConfig.BreakOffSeconds.Value > 0f && v.m_combat != null && v.m_combat.Target != null) v.BreakOffFight(); // 0.38.0
                 if (Vector3.Distance(v.transform.position, pos) < 12f) continue;
-                v.TeleportTo(SpotAhead(pos, forward)); // 0.117.0: ahead and to the side (was behind you)
+                v.TeleportTo(SlotSpot(pos, forward, FollowerSlot(v.Zdo.m_uid, playerId))); // 0.118.0: each to its own slot
                 CatchUpSprint.Start(v); // 0.111.0
                 n++;
             }
             if (Net.IsServer) n += MoveUnloadedFollowers(playerId, pos, forward);
-            if (n > 0) Net.Tell(playerId, $"{n} villager{(n == 1 ? "" : "s")} came to you");
+            // 0.118.0: no message; you see them arrive
         }
 
-        private static int s_aheadSide;
-
         /// <summary>
-        /// 0.117.0: where a follower lands when it comes to you: 10 m out, 45 degrees off your forward, to one side
-        /// (turn about: left, right, left). On the ground there when it's loaded; otherwise at your height.
+        /// 0.118.0: each follower has its own landing slot, so they don't all arrive on one spot. Slot 0 is ahead of you
+        /// and to the left, slot 1 ahead and to the right, slot 2 a little behind you on the left, slot 3 a little behind
+        /// on the right. A fifth and later follower stands beside you, left then right, a step further out each time.
         /// </summary>
-        internal static Vector3 SpotAhead(Vector3 pos, Vector3 forward)
+        internal static void SlotDir(int slot, out float angle, out float dist)
+        {
+            switch (slot)
+            {
+                case 0: angle = -45f; dist = AheadDistance; return;
+                case 1: angle = 45f; dist = AheadDistance; return;
+                case 2: angle = -135f; dist = BehindDistance; return;
+                case 3: angle = 135f; dist = BehindDistance; return;
+            }
+            int extra = Mathf.Max(0, slot - 4);
+            angle = extra % 2 == 0 ? -90f : 90f;
+            dist = 3f + (extra / 2) * 1.5f;
+        }
+
+        /// <summary>Slot 0 and 1 also try 8 m and 6 m out; the slots behind you try 3 m and 2.5 m.</summary>
+        internal static float[] SlotDistances(int slot)
+        {
+            SlotDir(slot, out _, out float dist);
+            if (slot <= 1) return new[] { dist, 8f, 6f };
+            return new[] { dist, Mathf.Max(2.5f, dist - 1f), 2.5f };
+        }
+
+        /// <summary>The ground at a follower's slot (at your height when that ground isn't loaded here).</summary>
+        internal static Vector3 SlotSpot(Vector3 pos, Vector3 forward, int slot)
         {
             forward.y = 0f;
             forward = forward.sqrMagnitude > 0.01f ? forward.normalized : Vector3.forward;
-            float angle = (s_aheadSide++ % 2 == 0) ? 45f : -45f;
-            Vector3 at = pos + Quaternion.Euler(0f, angle, 0f) * forward * AheadDistance;
+            SlotDir(slot, out float angle, out float dist);
+            Vector3 at = pos + Quaternion.Euler(0f, angle, 0f) * forward * dist;
             if (Physics.Raycast(new Vector3(at.x, pos.y + 6f, at.z), Vector3.down, out RaycastHit hit, 14f, Mover.SolidMask, QueryTriggerInteraction.Ignore))
                 at.y = hit.point.y + 0.3f;
             else at.y = pos.y + 0.5f;
             return at;
         }
 
+        /// <summary>Kept for callers that land one follower with no slot: the first slot.</summary>
+        internal static Vector3 SpotAhead(Vector3 pos, Vector3 forward) => SlotSpot(pos, forward, 0);
+
+        private static readonly List<ZDOID> s_slotIds = new List<ZDOID>();
+
+        /// <summary>
+        /// 0.118.0: which slot this follower takes: its place among your followers, in a fixed order (by id), so the
+        /// same companion lands on the same side each time.
+        /// </summary>
+        internal static int FollowerSlot(ZDOID id, long playerId)
+        {
+            s_slotIds.Clear();
+            foreach (Villager v in Instances)
+                if (v && v.IsValid && v.OwnerId == playerId && v.CurrentMode == Mode.Follow) s_slotIds.Add(v.Zdo.m_uid);
+            List<ZDO> all = Ownership.AllVillagers;
+            if (all != null)
+                for (int i = 0; i < all.Count; i++)
+                {
+                    ZDO z = all[i];
+                    if (z == null || s_slotIds.Contains(z.m_uid)) continue;
+                    if (z.GetLong(K_Owner, 0L) == playerId && z.GetInt(K_Mode, 0) == (int)Mode.Follow) s_slotIds.Add(z.m_uid);
+                }
+            if (!s_slotIds.Contains(id)) s_slotIds.Add(id);
+            s_slotIds.Sort((a, b) => a.UserID != b.UserID ? a.UserID.CompareTo(b.UserID) : a.ID.CompareTo(b.ID));
+            return s_slotIds.IndexOf(id);
+        }
+
+        internal const float BehindDistance = 3.5f;
         internal const float AheadDistance = 10f;
 
         internal static Vector3 SpotBehind(Vector3 pos, Vector3 forward)
@@ -461,7 +519,7 @@ namespace Villagers
             {
                 if (z == null || ZNetScene.instance.FindInstance(z.m_uid) != null) continue;
                 if (z.GetLong(K_Owner, 0L) != playerId || z.GetInt(K_Mode, 0) != (int)Mode.Follow) continue;
-                MoveZdo(z, SpotAhead(pos, forward));
+                MoveZdo(z, SlotSpot(pos, forward, FollowerSlot(z.m_uid, playerId))); // 0.118.0
                 CatchUpSprint.Mark(z); // 0.111.0
                 n++;
             }

@@ -152,6 +152,15 @@ namespace Villagers
             VillagerConfig.PanelPositions.Value = text;
         }
 
+        /// <summary>0.118.0: moves a key's saved offset by d (for a panel the game owns, like the pack window).</summary>
+        internal static void Add(string key, Vector2 d)
+        {
+            Load();
+            s_offsets[key] = Offset(key) + d;
+        }
+
+        internal static void SaveNow() => Save();
+
         /// <summary>Every panel back where the mod puts it.</summary>
         public static void ResetAll()
         {

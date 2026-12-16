@@ -104,6 +104,7 @@ namespace Villagers
         public static ConfigEntry<bool> UiBuildOnce, UiPrebuild;   // 0.51.0
         public static ConfigEntry<string> PanelPositions;          // 0.117.0
         public static ConfigEntry<bool> ResetPanelPositions;       // 0.117.0
+        public static ConfigEntry<int> TraderSellAllLimit;         // 0.118.0
         public static ConfigEntry<float> MapMsPerFrame; // 0.65.0: was MapWorkPerFrame
         public static ConfigEntry<bool> Ladders;
         public static ConfigEntry<bool> LedgeCheck;
@@ -157,6 +158,8 @@ namespace Villagers
         public static ConfigEntry<float> CatchUpSprintSeconds, CatchUpSprintSpeed, FollowerDisengageDistance; // 0.111.0
         public static ConfigEntry<float> FollowerSpeed; // 0.117.0
         public static ConfigEntry<bool> FollowerFreeRunning; // 0.117.0
+        public static ConfigEntry<bool> FollowersPickUp; // 0.118.0
+        public static ConfigEntry<float> FollowerPickupRange; // 0.118.0
         public static ConfigEntry<bool> GearView; // 0.31.0
         public static ConfigEntry<int> VillagerQuickSlots; // 0.31.0
         public static ConfigEntry<string> GearViewSide; // 0.31.0
@@ -194,9 +197,11 @@ namespace Villagers
         public static ConfigEntry<int> GroupSize;
         public static ConfigEntry<bool> FightOnlyWhatTheySee; // 0.36.0
         public static ConfigEntry<bool> BowDraw, BowLead; // 0.37.0
+        public static ConfigEntry<bool> ArrowsLikeBetterArchery; // 0.118.0
         public static ConfigEntry<float> BreakOffSeconds, DefendRange; // 0.38.0
         public static ConfigEntry<float> RetreatSeconds, RetreatCooldown; // 0.60.5
         public static ConfigEntry<string> SettlementStoneColour; // 0.60.5
+        public static ConfigEntry<float> SettlementStoneSink; // 0.118.0
         public static ConfigEntry<bool> IndoorFights; // 0.38.0
         public static ConfigEntry<float> BowMinDraw, BowFullDrawRange; // 0.37.0
         public static ConfigEntry<float> DodgeStamina;   // 0.17.0
@@ -363,6 +368,8 @@ namespace Villagers
                 "0.114.0: the largest range the settlement panel's slider allows, in meters (the smallest is 15). A bigger area means more for villagers to look through and a bigger walking map.");
             SettlementStoneColour = Admin(cfg, "4 - Settlement", "SettlementStoneColour", "Red",
                 "0.60.5: only for the old rune-table stone (used when a game lacks the marble post, block or torch the stone is built from since 0.80.0): its purple changed to this, Red or Grey. Needs a restart.");
+            SettlementStoneSink = cfg.Bind("4 - Settlement", "SettlementStoneSink", 0.25f,
+                "0.118.0 (this game only, looks only): how far the settlement stone's post goes into the ground, in metres. It's stood on the ground where it's placed, then sunk this much (up to 5).");
             AvoidBuildingsDistance = Admin(cfg, "4 - Settlement", "AvoidBuildingsDistance", 8f, "Woodcutters skip standing trees this close to a building piece.");
             WoodItems = Admin(cfg, "4 - Settlement", "WoodItems", "Wood, FineWood, RoundLog, ElderBark, YggdrasilWood, Blackwood, Resin, BeechSeeds, PineCone, FirCone, BirchSeeds, Acorn", "What woodcutters pick up and store.");
             MineItems = Admin(cfg, "4 - Settlement", "MineItems", "Stone, Flint, CopperOre, TinOre, IronScrap, SilverOre, Obsidian, BlackMarble, CopperScrap, Grausten", "What miners pick up and store.");
@@ -614,6 +621,8 @@ namespace Villagers
             BowMinDraw = Admin(cfg, c13, "BowMinDraw", 0.5f, "0.37.0: the least draw (0.2 to 1) an archer lets go at, when an enemy is rushing in or it's low on stamina.");
             BowFullDrawRange = Admin(cfg, c13, "BowFullDrawRange", 15f, "0.37.0: at this distance or further, archers always draw fully.");
             BowLead = Admin(cfg, c13, "BowLead", true, "0.37.0: archers aim ahead of a moving enemy and a little high for a long shot.");
+            ArrowsLikeBetterArchery = Admin(cfg, c13, "ArrowsLikeBetterArchery", true,
+                "0.118.0: with the BetterArchery mod loaded, villagers' arrows fly with its arrow speed, gravity and accuracy (BetterArchery only changes players' arrows). Archers always aim from the arrow's real speed and drop either way.");
             RetreatSeconds = Admin(cfg, c13, "RetreatSeconds", 8f,
                 "0.60.5: how long a badly hurt villager backs off from a fight (to drink a healing mead if they have one) before going back in. 0 = never back off.");
             RetreatCooldown = Admin(cfg, c13, "RetreatCooldown", 60f,
@@ -776,6 +785,8 @@ namespace Villagers
             if (ResetPanelPositions.Value) { ResetPanelPositions.Value = false; PanelPositions.Value = ""; }
             UiPrebuild = cfg.Bind(c16, "PrebuildWindows", true,
                 "0.51.0 (this game only): with BuildWindowsOnce on, the wheel and the settlement panel's frame are built hidden a few seconds after you spawn, one at a time, so their first use doesn't stutter.");
+            TraderSellAllLimit = cfg.Bind(c16, "TraderSellAllLimit", 200,
+                "0.118.0 (this game only): the most a trader's Sell all button sells in one go (the trader may want fewer).");
             AlarmMinutes = Admin(cfg, c16, "AlarmMinutes", 2f, "How long the raid alarm sounded from the panel lasts, in real minutes.");
             const string c18 = "18 - Route memory";
             RouteMemory = Admin(cfg, c18, "RouteMemory", true,
@@ -817,6 +828,10 @@ namespace Villagers
                 "0.117.0: how fast your followers move against other villagers: 1.3 = 30% faster (1 to 2). The catch-up sprint goes on top only when it's faster.");
             FollowerFreeRunning = Admin(cfg, c19, "FollowerFreeRunning", true,
                 "0.117.0: your followers' running costs them no stamina (swings, blocks and dodges still do).");
+            FollowersPickUp = Admin(cfg, c19, "FollowersPickUp", true,
+                "0.118.0: your followers pick up items lying near them when they aren't fighting and have room in their pack (not things you dropped yourself).");
+            FollowerPickupRange = Admin(cfg, c19, "FollowerPickupRange", 10f,
+                "0.118.0: how far from themselves (and from you, plus 5 m) followers go for an item on the ground (3 to 25 m).");
             FollowOnShips = Admin(cfg, c19, "FollowOnShips", true,
                 "Your followers get on your ship and ride in a seat or on the deck, and get off when you're back on land.");
             BoardRange = Admin(cfg, c19, "BoardRange", 12f,

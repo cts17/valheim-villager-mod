@@ -212,6 +212,22 @@ namespace Villagers
 
         // ---------- what to make ----------
 
+        /// <summary>
+        /// 0.118.0: what a plan reads, in one number: the chests' contents, this pack, and the gear requests. While it
+        /// stays the same, a plan that found nothing (say, a Bronze Helmet short of Deer Hide) isn't worked out again.
+        /// </summary>
+        protected override long PlanStamp()
+        {
+            if (!V.PackReady) return 0L;
+            Settlement s = Settlement.For(V.Center, V.Radius);
+            if (s == null) return 0L;
+            unchecked
+            {
+                return (CraftUtil.ChestStampOf(s) * 31 + V.Pack.NrOfItems()) * 31
+                    + Requests.Ranked(V.Center, V.Radius, RequestKind.Gear).Count * 7 + 1;
+            }
+        }
+
         private CraftPlan PlanSmith()
         {
             if (!V.PackReady) return null;

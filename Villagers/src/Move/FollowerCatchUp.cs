@@ -22,10 +22,13 @@ namespace Villagers
     ///    other way round (the dungeon door brings them). The call key still brings everyone.
     ///  - Waiting villagers, knocked-out ones and ones whose pack someone has open never move.
     ///  - Once there, it leaves any fight it was in and sprints for a while (CatchUpSprint).
+    ///  - 0.118.0: each follower has its own slot: the first ahead of you on the left, the second ahead on the right,
+    ///    the third a little behind on the left, the fourth a little behind on the right. No message when they come.
     /// </summary>
     internal static class FollowerCatchUp
     {
-        public const string Rpc = "VLG_CatchUp2"; // 0.111.0: carries the landing spot (was VLG_CatchUp, without it)
+        public const string Rpc = "VLG_CatchUp3"; // 0.118.0: one landing spot for each slot (was VLG_CatchUp2, one spot)
+        private const int Slots = 4;
 
         /// <summary>The game puts dungeon and house interiors this high up (what Character.InInterior tests).</summary>
         internal const float InteriorHeight = 4000f;
@@ -51,7 +54,7 @@ namespace Villagers
 
         public static void Register()
         {
-            ZRoutedRpc.instance.Register<long, Vector3, Vector3, Vector3>(Rpc, RPC_CatchUp);
+            ZRoutedRpc.instance.Register<ZPackage>(Rpc, RPC_CatchUp);
         }
 
         private static float CheckEvery => Mathf.Clamp(VillagerConfig.CatchUpCheckSeconds.Value, 0.3f, 5f);
@@ -68,7 +71,34 @@ namespace Villagers
             fwd.y = 0f;
             fwd = fwd.sqrMagnitude > 0.01f ? fwd.normalized : Vector3.forward;
             Vector3 spot = PickSpot(p, pos, fwd, out Vector3 found) ? found : new Vector3(pos.x, NoSpotY, pos.z);
-            ZRoutedRpc.instance.InvokeRoutedRPC(ZRoutedRpc.Everybody, Rpc, p.GetPlayerID(), pos, fwd, spot);
+            // 0.118.0: and a spot for each of the four slots (ahead left, ahead right, behind left, behind right)
+            ZPackage pkg = new ZPackage();
+            pkg.Write(p.GetPlayerID());
+            pkg.Write(pos);
+            pkg.Write(fwd);
+            pkg.Write(spot);
+            pkg.Write(Slots);
+            for (int slot = 0; slot < Slots; slot++)
+                pkg.Write(PickSlot(pos, fwd, slot, out Vector3 at) ? at : new Vector3(pos.x, NoSpotY, pos.z));
+            ZRoutedRpc.instance.InvokeRoutedRPC(ZRoutedRpc.Everybody, Rpc, pkg);
+        }
+
+        /// <summary>The slot's own spot: its first distance with room, then closer in. False when none has room.</summary>
+        private static bool PickSlot(Vector3 pos, Vector3 fwd, int slot, out Vector3 spot)
+        {
+            spot = Vector3.zero;
+            bool outdoors = pos.y < InteriorHeight;
+            float water = ZoneSystem.instance != null ? ZoneSystem.instance.m_waterLevel : 30f;
+            Villager.SlotDir(slot, out float angle, out _);
+            float[] dists = Villager.SlotDistances(slot);
+            for (int i = 0; i < dists.Length; i++)
+            {
+                Vector3 at = pos + Quaternion.Euler(0f, angle, 0f) * fwd * dists[i];
+                if (!Free(pos, at, slot <= 1 ? 3f : 1.2f, outdoors, water, out Vector3 g)) continue;
+                spot = g + Vector3.up * 0.2f;
+                return true;
+            }
+            return false;
         }
 
         /// <summary>Only where a follower can stand behind you.</summary>
@@ -194,9 +224,37 @@ namespace Villagers
             return at;
         }
 
-        private static void RPC_CatchUp(long sender, long playerId, Vector3 pos, Vector3 forward, Vector3 spot)
+        private static readonly Vector3[] s_slotSpots = new Vector3[Slots];
+
+        /// <summary>Where this follower lands: its slot's spot, else beside the free spot your game found, else its slot here.</summary>
+        private static Vector3 LandAt(ZDOID id, long playerId, Vector3 pos, Vector3 forward, Vector3 spot, bool hasSpot, int landed)
         {
-            if (!VillagerConfig.FollowerCatchUp.Value) return;
+            int slot = Villager.FollowerSlot(id, playerId);
+            if (slot >= 0 && slot < Slots && s_slotSpots[slot].y > NoSpotY * 0.5f) return s_slotSpots[slot];
+            if (slot >= Slots) return Villager.SlotSpot(pos, forward, slot);
+            return hasSpot ? Spread(spot, landed) : Villager.SlotSpot(pos, forward, Mathf.Max(0, slot));
+        }
+
+        private static void RPC_CatchUp(long sender, ZPackage pkg)
+        {
+            if (!VillagerConfig.FollowerCatchUp.Value || pkg == null) return;
+            long playerId;
+            Vector3 pos, forward, spot;
+            try
+            {
+                playerId = pkg.ReadLong();
+                pos = pkg.ReadVector3();
+                forward = pkg.ReadVector3();
+                spot = pkg.ReadVector3();
+                int n = pkg.ReadInt();
+                for (int i = 0; i < Slots; i++) s_slotSpots[i] = new Vector3(0f, NoSpotY, 0f);
+                for (int i = 0; i < n; i++)
+                {
+                    Vector3 at = pkg.ReadVector3();
+                    if (i < Slots) s_slotSpots[i] = at;
+                }
+            }
+            catch { return; } // an older version's message
             float near = Mathf.Max(15f, VillagerConfig.CatchUpDistance.Value);
             float far = Mathf.Max(near, VillagerConfig.CatchUpMaxDistance.Value);
             float now = Time.time;
@@ -224,7 +282,7 @@ namespace Villagers
                 if (!Due(id, d, near, now, fighting, out string why)) continue;
                 if (cd != null && cd.KeepsFight) continue; // finishing it off, or you pointed at it: try again next round
 
-                Vector3 to = hasSpot ? Spread(spot, landed) : Villager.SpotAhead(pos, forward);
+                Vector3 to = LandAt(id, playerId, pos, forward, spot, hasSpot, landed);
                 landed++;
                 v.m_pose.Release(false);
                 v.StopMoving();
@@ -253,7 +311,7 @@ namespace Villagers
                             || z.GetInt(Orders.K_NoCatchUp, 0) != 0 // 0.114.0
                             || (zp.y > InteriorHeight) != leaderInside) { s_track.Remove(z.m_uid); continue; }
                         if (!Due(z.m_uid, d, near, now, false, out _)) continue;
-                        Vector3 to = hasSpot ? Spread(spot, landed) : Villager.SpotAhead(pos, forward);
+                        Vector3 to = LandAt(z.m_uid, playerId, pos, forward, spot, hasSpot, landed);
                         if (!Villager.MoveUnloadedFollower(z.m_uid, playerId, to)) continue;
                         landed++;
                         CatchUpSprint.Mark(z);
@@ -262,8 +320,7 @@ namespace Villagers
                     }
             }
 
-            if (s_names.Count == 1) Net.Tell(playerId, $"{s_names[0]} was left behind and came to you");
-            else if (s_names.Count > 1) Net.Tell(playerId, $"{s_names.Count} villagers were left behind and came to you");
+            // 0.118.0: no message; you see them arrive (the log still says who came, with VillagerLog on)
         }
 
         /// <summary>

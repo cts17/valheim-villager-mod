@@ -278,20 +278,40 @@ namespace Villagers
         {
             if (m_mend != null) { m_mend.Abort(); s_building.Remove(m_mend); m_mend = null; } // the new map covers it
             m_half = Mathf.CeilToInt(S.Radius / Cell);
-            float top = S.Center.y + 10f, bottom = S.Center.y - 10f;
-            foreach (Piece p in S.Pieces)
-            {
-                if (p == null) continue;
-                float y = p.transform.position.y;
-                top = Mathf.Max(top, y + 6f);
-                bottom = Mathf.Min(bottom, y - 6f);
-            }
-            m_top = Mathf.Min(top, S.Center.y + 80f);
-            m_bottom = Mathf.Max(bottom, S.Center.y - 60f);
             var d = new Data { PaintVersion = PathGround.PaintVersion };
-            FindLadders(d);
             m_full = Builder.ForBuild(this, d);
+            // 0.118.0: how high and low the pieces reach, and where the ladders are, is read a few hundred pieces a frame
+            // (Prep) instead of all at once: in a settlement of thousands of pieces that one frame took about 100 ms.
+            m_full.PrepPieces = new List<Piece>(S.Pieces);
+            m_full.PrepTop = S.Center.y + 10f;
+            m_full.PrepBottom = S.Center.y - 10f;
+            m_full.Prepping = true;
             s_building.Add(m_full);
+        }
+
+        /// <summary>0.118.0: some more of a whole build's piece pass, within this frame's map time. True when it's done.</summary>
+        private bool PrepStep(Builder b)
+        {
+            List<Piece> list = b.PrepPieces;
+            int done = 0;
+            while (b.PrepI < list.Count)
+            {
+                Piece p = list[b.PrepI++];
+                done++;
+                if (p != null)
+                {
+                    float y = p.transform.position.y;
+                    b.PrepTop = Mathf.Max(b.PrepTop, y + 6f);
+                    b.PrepBottom = Mathf.Min(b.PrepBottom, y - 6f);
+                    LadderOf(b.Into, p);
+                }
+                if (done >= 64 && !TimeLeft()) return false;
+            }
+            m_top = Mathf.Min(b.PrepTop, S.Center.y + 80f);
+            m_bottom = Mathf.Max(b.PrepBottom, S.Center.y - 60f);
+            b.PrepPieces = null;
+            b.Prepping = false;
+            return true;
         }
 
         private static long s_tickStart;
@@ -312,7 +332,8 @@ namespace Villagers
                 bool more;
                 try
                 {
-                    if (s_noBatch || b.Sync) more = b.StepSync();
+                    if (b.Prepping) { b.Map.PrepStep(b); more = true; } // 0.118.0
+                    else if (s_noBatch || b.Sync) more = b.StepSync();
                     else { more = b.StepBatched(); queued = true; }
                 }
                 catch (Exception e)
@@ -344,7 +365,7 @@ namespace Villagers
                     s_building.RemoveAt(i);
                     b.Map.Done(b);
                 }
-                if ((s_noBatch || b.Sync) && !TimeLeft()) break;
+                if ((s_noBatch || b.Sync || b.Prepping) && !TimeLeft()) break;
             }
             if (queued) JobHandle.ScheduleBatchedJobs(); // start the batches queued this frame now
         }
@@ -428,6 +449,11 @@ namespace Villagers
             public int NextLink;
             public bool Linking, Sync;
             public float Started;
+            // 0.118.0: a whole build's first pass over the pieces (heights and ladders), spread over frames.
+            public bool Prepping;
+            public List<Piece> PrepPieces;
+            public int PrepI;
+            public float PrepTop, PrepBottom;
             // Ways found (one-way each; a two-way link is two of them).
             private readonly List<int> m_ef = new List<int>(), m_et = new List<int>();
             private readonly List<float> m_el = new List<float>(), m_ex = new List<float>();
@@ -1142,25 +1168,30 @@ namespace Villagers
         private static Type s_ladderType;
         private static bool s_ladderLooked;
 
-        /// <summary>The game's ladders (Ladder: use it and you're moved to its top), found by name so a game without them is fine.</summary>
-        private void FindLadders(Data d)
+        // 0.118.0: which kinds of piece hold a ladder, by the piece's name, so the rest aren't searched every build.
+        private static readonly Dictionary<string, bool> s_hasLadder = new Dictionary<string, bool>();
+
+        /// <summary>
+        /// The game's ladders (Ladder: use it and you're moved to its top), found by name so a game without them is fine.
+        /// 0.118.0: one piece at a time, from the whole build's piece pass.
+        /// </summary>
+        private static void LadderOf(Data d, Piece p)
         {
             if (!s_ladderLooked)
             {
                 s_ladderLooked = true;
                 s_ladderType = AccessTools.TypeByName("Ladder");
             }
-            if (s_ladderType == null) return;
-            foreach (Piece p in S.Pieces)
-            {
-                if (p == null) continue;
-                Component l = p.GetComponentInChildren(s_ladderType);
-                if (l == null) continue;
-                Transform top = l is Ladder lad ? lad.m_targetPos : null; // 0.102.4: directly (was Traverse)
-                if (top == null) continue;
-                d.Ladders.Add(new KeyValuePair<Vector3, Vector3>(l.transform.position, top.position));
-                d.LadderParts.Add(l);
-            }
+            if (s_ladderType == null || p == null) return;
+            string kind = p.m_name ?? "";
+            if (s_hasLadder.TryGetValue(kind, out bool has) && !has) return;
+            Component l = p.GetComponentInChildren(s_ladderType);
+            if (!has) s_hasLadder[kind] = l != null;
+            if (l == null) return;
+            Transform top = l is Ladder lad ? lad.m_targetPos : null; // 0.102.4: directly (was Traverse)
+            if (top == null) return;
+            d.Ladders.Add(new KeyValuePair<Vector3, Vector3>(l.transform.position, top.position));
+            d.LadderParts.Add(l);
         }
 
         private static long PairKey(int a, int b) => ((long)a << 32) ^ (uint)b;

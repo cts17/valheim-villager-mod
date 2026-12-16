@@ -16,10 +16,11 @@ namespace Villagers
         {
             if (inv == null || m_hookedInv == inv) return;
             m_hookedInv = inv;
-            inv.m_onChanged += () => { if (m_hookedInv == inv) m_packDirty = true; };
+            inv.m_onChanged += () => { if (m_hookedInv == inv) { m_packDirty = true; m_fileDirty = true; } };
             // m_inventory is readonly in the game's code, so set it through reflection (fix found in the first real build of 0.2.1).
             s_invField.SetValue(m_humanoid, inv);
             m_packDirty = true;
+            m_fileDirty = true;
             m_gearForce = true;
         }
 
@@ -145,6 +146,34 @@ namespace Villagers
 
         private bool m_gearForce;
         private int m_gearSig;
+        // 0.118.0: the gear check only works when something changed. m_fileDirty: the pack changed since gear was last
+        // filed; m_wornKey: what they wore when it was; m_dressKey: everything the 10 s check dresses by, after the last dressing.
+        private bool m_fileDirty = true;
+        private int m_wornKey;
+        private int m_dressKey;
+        private bool m_dressKeySet;
+
+        /// <summary>0.118.0: which items they wear right now (the game's slots and ours), by identity.</summary>
+        private int WornKey()
+        {
+            int k = 17;
+            unchecked
+            {
+                for (int i = 0; i < 8; i++) { ItemDrop.ItemData it = Worn(i); k = k * 31 + (it == null ? 0 : System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(it)); }
+                for (int i = 0; i < m_extra.Length; i++) k = k * 31 + (m_extra[i] == null ? 0 : System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(m_extra[i]));
+            }
+            return k;
+        }
+
+        /// <summary>0.118.0: what the 10 s check would dress by. The same key as after the last dressing means it would change nothing.</summary>
+        private int DressKey()
+        {
+            unchecked
+            {
+                return ((GearSig() * 31 + WornKey()) * 31 + (WantsLight() ? 1 : 0)) * 31
+                    + (HoldingJobTool ? 1 : 0) * 7 + (int)CurrentMode * 3 + (int)Job;
+            }
+        }
 
         private ItemDrop.ItemData Worn(int i)
         {
@@ -213,6 +242,8 @@ namespace Villagers
             EquipExtras(items);    // 0.113.0: utility, trinket, ring and belt
             GearLocks.Apply(this); // 0.33.0: what you picked in the villager panel
             FileGear();            // 0.113.0: worn gear to its gear cells
+            m_dressKey = DressKey(); // 0.118.0
+            m_dressKeySet = true;
         }
     }
 }

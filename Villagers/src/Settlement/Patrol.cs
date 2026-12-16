@@ -476,6 +476,9 @@ namespace Villagers
         private float m_lastTick = -100f;
         private float m_lookAt;
 
+        /// <summary>How close to a light counts as being at that stop.</summary>
+        private const float StopReach = 2.8f;
+
         public PatrolWalker(Villager v) { V = v; }
 
         /// <summary>Walks the route. False when there's no usable route (the game's own guard AI runs instead).</summary>
@@ -491,9 +494,10 @@ namespace Villagers
 
             int stop = m_stops.IndexOf(m_i);
             Vector3 goal = m_curve[m_i];
-            if (Geo.FlatLen(V.transform.position - goal) > 1.4f)
+            // A stop is a light: being within 3 m of it is enough, so the guard waits beside it, not on top of it.
+            if (Geo.FlatLen(V.transform.position - goal) > (stop >= 0 ? StopReach : 1.4f))
             {
-                V.MoveTo(goal, stop >= 0 ? 1f : 1.3f, dt);
+                V.MoveTo(goal, stop >= 0 ? StopReach - 0.5f : 1.3f, dt);
                 int next = NextStop();
                 V.SetStatus($"on patrol, heading for point {next + 1} of {m_stops.Count}");
                 return true;

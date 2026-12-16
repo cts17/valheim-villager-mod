@@ -134,6 +134,7 @@ namespace Villagers
         {
             if (!m_nview.IsOwner()) return;
             if (!Orders.Settable(key)) return;
+            if (key == TraderBiomes.K_Biome) TraderBiomes.OnChange(Zdo); // 0.118.0: takes effect the next day
             Zdo.Set(key, value);
             m_combat.Nudge();
         }

@@ -180,6 +180,9 @@ namespace Villagers
         }
 
         /// <summary>The settlement's chests' counts, by $name, read again when the stamp moves (or after 15 s anyway).</summary>
+        /// <summary>0.118.0: the stamp of the settlement's chests (moves when any chest's contents change).</summary>
+        public static long ChestStampOf(Settlement s) => s == null ? 0L : Counts(s).Stamp;
+
         private static ChestCounts Counts(Settlement s)
         {
             if (!s_counts.TryGetValue(s, out ChestCounts cc)) s_counts[s] = cc = new ChestCounts();
@@ -330,6 +333,13 @@ namespace Villagers
 
         protected bool Crafting => m_craft != null;
 
+        // 0.118.0: a plan that found nothing to make isn't worked out again while nothing it reads has changed (the
+        // job's PlanStamp), for up to NothingToMakeFor seconds. A job that returns 0 plans every time, as before.
+        private long m_nullStamp;
+        private float m_nullAt = -1000f;
+        private const float NothingToMakeFor = 30f;
+        protected virtual long PlanStamp() => 0L;
+
         protected void DropCraft(float retryIn)
         {
             if (m_craft != null && m_craft.Station) Claims.Release(V);
@@ -349,10 +359,13 @@ namespace Villagers
             {
                 if (Time.time < m_craftPlanAt) return false;
                 m_craftPlanAt = Time.time + Perf.Wait(5f); // 0.63.0
+                long stamp = PlanStamp();
+                if (stamp != 0L && stamp == m_nullStamp && Time.time - m_nullAt < NothingToMakeFor) return false;
                 long tp = PerfMeter.Begin();
                 m_craft = plan();
                 PerfMeter.End(PerfMeter.Slot.Crafting, tp);
-                if (m_craft == null) return false;
+                if (m_craft == null) { m_nullStamp = stamp; m_nullAt = Time.time; return false; }
+                m_nullStamp = 0L;
                 m_craftStarted = -1f;
                 Claims.Claim(V, m_craft.Station);
                 Progress();

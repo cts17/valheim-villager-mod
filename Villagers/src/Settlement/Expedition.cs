@@ -176,6 +176,7 @@ namespace Villagers
                 }
                 catch (Exception e) { Plugin.Log.LogWarning("Villagers: the work camp's log and chopping block didn't build: " + e.Message); }
                 camp.AddComponent<WorkCamp>();
+                GroundSettler.Add(camp, "work camp", true); // 0.118.0: the fire, the log and the block each on the ground
                 PieceKit.RenderIcon(camp); // 0.94.0
                 PieceManager.Instance.AddPiece(new CustomPiece(camp, false, new PieceConfig
                 {

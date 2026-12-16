@@ -100,12 +100,13 @@ namespace Villagers
     /// </summary>
     internal static class PerfMeter
     {
-        public enum Slot { Villagers, SlowTick, Houses, Requests, Equip, Brain, Decisions, Combat, Threats, Paths, MapRoutes, Scans, Jobs, Crafting, Steer, Map, MapBuild, NavLinks, KeepLoaded, Expeditions, Outline, PathPaint, Reactions, Hits, SettlementRefresh, LinkSearch, Count }
+        public enum Slot { Villagers, SlowTick, Houses, Requests, Equip, EquipRedress, EquipFile, EquipExtras, Brain, Decisions, Combat, Threats, Paths, MapRoutes, Scans, Jobs, Crafting, Steer, Map, MapBuild, NavLinks, KeepLoaded, Expeditions, Outline, PathPaint, Reactions, Hits, SettlementRefresh, LinkSearch, Count }
 
         private static readonly string[] s_names =
         {
             "Villager updates (pack, needs, slow tick)", "  Slow tick (food, requests, houses; once a second)",
-            "    Houses (every 10 s)", "    Own requests (every 20 s)", "    Gear check (equip best)",
+            "    Houses (every 10 s)", "    Own requests (every 20 s)", "    Gear check (all of it, includes the rows below)",
+            "      Dressing again (pack gear changed, or the 10 s check)", "      Filing worn gear in its cells", "      Ring, belt and trinket effects", // 0.118.0
             "Brain (decisions + every-frame work, includes the rows below)",
             "  Decisions", "  Combat decisions", "  Enemy list", "  Path searches (game)", "  Settlement-map routes", "  Work searches",
             "  Job runs (work, needs, routine, idle)", "    Crafting plans (what to make)", "  Steering between job runs",
