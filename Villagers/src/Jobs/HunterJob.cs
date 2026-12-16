@@ -172,16 +172,23 @@ namespace Villagers
 
         private Character FindPrey()
         {
+            // 0.104.2: one pass over this frame's characters (Nearby) instead of LINQ over all of them; the same tests in
+            // the same order, and the nearest kept (the first of equals, as before).
             Vector3 me = V.transform.position;
-            return Character.GetAllCharacters()
-                .Where(c => c != null && !c.IsPlayer() && c.GetHealth() > 0f && !c.IsTamed() && !c.InWater()
-                    && VillagerConfig.HuntTargetSet.Contains(Utils.GetPrefabName(c.gameObject))
-                    && InGrounds(c.transform.position)
-                    && !IsIgnored(c) && !Claims.TakenByOther(V, c)
-                    && c.GetComponent<Villager>() == null
-                    && !PreyAtLimit(c)) // 0.43.0
-                .OrderBy(c => Vector3.Distance(c.transform.position, me))
-                .FirstOrDefault();
+            Character best = null;
+            float bestD = float.MaxValue;
+            List<Nearby.Entry> all = Nearby.All;
+            for (int i = 0; i < all.Count; i++)
+            {
+                Nearby.Entry e = all[i];
+                Character c = e.C;
+                if (c == null || e.Player || c.GetHealth() <= 0f || c.IsTamed() || c.InWater()) continue;
+                if (!VillagerConfig.HuntTargetSet.Contains(Utils.GetPrefabName(c.gameObject))) continue;
+                if (!InGrounds(e.Pos) || IsIgnored(c) || Claims.TakenByOther(V, c) || e.Villager || PreyAtLimit(c)) continue; // 0.43.0
+                float d = Vector3.Distance(e.Pos, me);
+                if (d < bestD) { best = c; bestD = d; }
+            }
+            return best;
         }
 
         /// <summary>0.43.0: the chests already hold the stock limit of everything this animal drops.</summary>

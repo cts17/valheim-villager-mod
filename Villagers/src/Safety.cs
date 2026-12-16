@@ -105,12 +105,14 @@ namespace Villagers
             s_at = Time.time + 3f;
             if (s_done.Count > 50000) s_done.Clear();
             s_others.Clear();
-            foreach (Character c in Character.GetAllCharacters())
+            List<Nearby.Entry> all = Nearby.All; // 0.104.2
+            for (int i = 0; i < all.Count; i++)
             {
+                Character c = all[i].C;
                 if (c == null) continue;
-                bool villager = c.TryGetComponent(out Villager _);
-                if (people && (villager || c.IsPlayer())) s_others.Add(c);
-                else if (tames && !villager && !c.IsPlayer() && c.IsTamed()) s_others.Add(c);
+                bool villager = all[i].Villager;
+                if (people && (villager || all[i].Player)) s_others.Add(c);
+                else if (tames && !villager && !all[i].Player && c.IsTamed()) s_others.Add(c);
             }
             if (s_others.Count == 0) return;
             foreach (Villager v in Villager.Instances)

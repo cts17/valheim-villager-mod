@@ -150,11 +150,13 @@ namespace Villagers
         {
             var counts = new Dictionary<string, int>();
             int total = 0;
-            foreach (Character ch in Character.GetAllCharacters())
+            List<Nearby.Entry> chars = Nearby.All; // 0.104.2
+            for (int i = 0; i < chars.Count; i++)
             {
-                if (ch == null || ch.IsPlayer() || ch.IsTamed() || ch.IsDead() || ch.GetComponent<Villager>() != null) continue;
+                Character ch = chars[i].C;
+                if (ch == null || chars[i].Player || chars[i].Villager || ch.IsTamed() || ch.IsDead()) continue;
                 if (!(ch.GetBaseAI() is MonsterAI) || ch.GetFaction() == Character.Faction.Players) continue;
-                if (Vector3.Distance(ch.transform.position, c) > r) continue;
+                if (Vector3.Distance(chars[i].Pos, c) > r) continue;
                 string n = Localization.instance.Localize(ch.m_name);
                 counts[n] = (counts.TryGetValue(n, out int k) ? k : 0) + 1;
                 total++;

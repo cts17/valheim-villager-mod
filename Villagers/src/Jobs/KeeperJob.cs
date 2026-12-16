@@ -109,10 +109,13 @@ namespace Villagers
             List<AreaMarker> pens = AreaMarker.In(AreaMarker.Kind.Pen, V.Center, V.Radius); // 0.62.0
             float r = V.Radius;
             var list = new List<Character>();
-            foreach (Character c in Character.GetAllCharacters())
+            List<Nearby.Entry> chars = Nearby.All; // 0.104.2
+            for (int i = 0; i < chars.Count; i++)
             {
+                if (chars[i].Villager) continue;
+                Character c = chars[i].C;
                 if (!IsTame(c)) continue;
-                Vector3 at = c.transform.position;
+                Vector3 at = chars[i].Pos;
                 if (pens.Count > 0 ? pens.Any(m => m.Covers(at)) : Vector3.Distance(at, V.Center) <= r) list.Add(c);
             }
             return list;
@@ -273,10 +276,12 @@ namespace Villagers
         internal static float HungryShare(Vector3 center, float radius)
         {
             int all = 0, hungry = 0;
-            foreach (Character c in Character.GetAllCharacters())
+            List<Nearby.Entry> chars = Nearby.All; // 0.104.2
+            for (int i = 0; i < chars.Count; i++)
             {
-                if (c == null || c.IsPlayer() || c.IsDead() || !c.IsTamed() || c.GetComponent<Villager>() != null) continue;
-                if (Vector3.Distance(c.transform.position, center) > radius) continue;
+                Character c = chars[i].C;
+                if (c == null || chars[i].Player || chars[i].Villager || c.IsDead() || !c.IsTamed()) continue;
+                if (Vector3.Distance(chars[i].Pos, center) > radius) continue;
                 all++;
                 if (Hungry(c)) hungry++;
             }

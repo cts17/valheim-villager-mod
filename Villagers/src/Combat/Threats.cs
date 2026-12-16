@@ -62,11 +62,12 @@ namespace Villagers
             if (probe == null) return;
 
             const float range = 40f;
-            foreach (Character c in Character.GetAllCharacters())
+            List<Nearby.Entry> all = Nearby.All; // 0.104.2: this frame's characters, villagers already known
+            for (int i = 0; i < all.Count; i++)
             {
-                if (c == null || c.IsDead() || c is Player) continue;
-                if (c.GetComponent<Villager>() != null) continue;
-                Vector3 p = c.transform.position;
+                Character c = all[i].C;
+                if (c == null || all[i].Villager || c.IsDead() || c is Player) continue;
+                Vector3 p = all[i].Pos;
                 bool near = false;
                 foreach (Vector3 ctr in centres)
                     if ((p - ctr).sqrMagnitude < range * range) { near = true; break; }

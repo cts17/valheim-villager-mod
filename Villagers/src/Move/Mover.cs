@@ -1042,9 +1042,15 @@ namespace Villagers
 
         private static bool SomeoneIn(Vector3 doorway)
         {
-            foreach (Character c in Character.GetAllCharacters())
+            Nearby.Near(doorway, 2.5f, s_near); // 0.104.2: only the characters around the doorway (a margin: this frame may have moved them)
+            for (int i = 0; i < s_near.Count; i++)
+            {
+                Character c = s_near[i].C;
                 if (c && Vector3.Distance(c.transform.position, doorway) < 1.6f) return true;
+            }
             return false;
         }
+
+        private static readonly List<Nearby.Entry> s_near = new List<Nearby.Entry>();
     }
 }

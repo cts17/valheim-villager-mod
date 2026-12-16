@@ -45,6 +45,8 @@ namespace Villagers
         public Component On => m_on;
         public bool LyingDown => Active && m_anim == AnimBed;
 
+        private static readonly List<Nearby.Entry> s_near = new List<Nearby.Entry>(); // 0.104.2
+
         /// <summary>True when another villager on this game is already lying or sitting on this piece.</summary>
         public static bool Taken(Component piece, Villager by)
         {
@@ -53,8 +55,10 @@ namespace Villagers
             // 0.53.0: s_inUse only knows villagers run on this game. A player sitting there, or a villager run on another PC,
             // shows as someone already at the seat's attach point.
             Vector3 seat = SeatPoint(piece);
-            foreach (Character c in Character.GetAllCharacters())
+            Nearby.Near(seat, 1f, s_near); // 0.104.2: only the characters around the seat
+            for (int i = 0; i < s_near.Count; i++)
             {
+                Character c = s_near[i].C;
                 if (!c || c.IsDead() || (by != null && c == by.m_humanoid)) continue;
                 Vector3 d = c.transform.position - seat;
                 if (Mathf.Abs(d.y) < 1.2f && new Vector2(d.x, d.z).magnitude < 0.45f) return true;
