@@ -30,6 +30,7 @@ namespace Villagers
 
             PrefabManager.OnVanillaPrefabsAvailable += OnVanillaPrefabsAvailable;
             CommandManager.Instance.AddConsoleCommand(new SpawnVillagerCommand());
+            CommandManager.Instance.AddConsoleCommand(new ResetPanelsCommand()); // 0.117.0
             CommandManager.Instance.AddConsoleCommand(new ListVillagersCommand());
             CommandManager.Instance.AddConsoleCommand(new DebugVillagersCommand());
             CommandManager.Instance.AddConsoleCommand(new PerfCommand()); // 0.63.0
@@ -172,7 +173,7 @@ namespace Villagers
 
             // 0.114.0: the jobs, role, shift, route and bed keys moved into the villager's panel (E on them). Esc stops
             // setting a patrol route (that was the route key again).
-            if (Patrol.Editing && ZInput.GetKeyDown(KeyCode.Escape)) Patrol.StartOrCancel(p, null);
+            // 0.117.0: Esc is now handled before the game's menu sees it (EscCloses).
             if (VillagerConfig.RecallKey.Value.IsDown())
                 Villager.RecallAll(p);
         }

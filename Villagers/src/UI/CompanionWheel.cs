@@ -570,6 +570,7 @@ namespace Villagers
             float h = top + rows * rowH + 30f;
             GameObject panel = UiKit.WoodPanel(transform, "companions", StatusX, 0f, w, h, false);
             m_statusPanel = panel.GetComponent<RectTransform>();
+            PanelMover.Attach(panel, "VLG_CompanionStatus", false); // 0.117.0
             m_statusShown = rows;
             Transform t = panel.transform;
 
@@ -602,7 +603,7 @@ namespace Villagers
             if (m_statusPanel == null) return;
             float h = StatusTop + rows * StatusRowH + 30f;
             m_statusPanel.sizeDelta = new Vector2(StatusW, h);
-            m_statusPanel.anchoredPosition = new Vector2(StatusX, 0f);
+            m_statusPanel.anchoredPosition = new Vector2(StatusX, 0f) + PanelMover.Offset("VLG_CompanionStatus");
             if (m_statusMoreRt != null) m_statusMoreRt.anchoredPosition = new Vector2(22f, -(StatusTop + rows * StatusRowH));
         }
 

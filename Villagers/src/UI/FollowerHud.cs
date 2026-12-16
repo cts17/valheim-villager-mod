@@ -74,12 +74,13 @@ namespace Villagers
                 s_root = new GameObject("VLG_FollowerHud", typeof(RectTransform));
                 s_root.transform.SetParent(parent, false);
                 s_root.transform.SetAsFirstSibling(); // under any window
+                PanelMover.Attach(s_root, "VLG_FollowerHud", false); // 0.117.0: drag the cards (with the inventory open, so the mouse shows)
             }
             if (!s_root.activeSelf) s_root.SetActive(true);
             RectTransform rt = (RectTransform)s_root.transform;
             rt.anchorMin = rt.anchorMax = new Vector2(0f, 1f);
             rt.pivot = new Vector2(0f, 1f);
-            rt.anchoredPosition = new Vector2(VillagerConfig.FollowerHudX.Value, -VillagerConfig.FollowerHudY.Value);
+            rt.anchoredPosition = new Vector2(VillagerConfig.FollowerHudX.Value, -VillagerConfig.FollowerHudY.Value) + PanelMover.Offset("VLG_FollowerHud");
             rt.sizeDelta = new Vector2(CardW, MaxCards * (CardH + CardGap));
 
             while (s_cards.Count < s_shown.Count) s_cards.Add(MakeCard(s_root.transform, s_cards.Count));
@@ -100,7 +101,7 @@ namespace Villagers
             Transform t = c.Root.transform;
 
             Image back = UiKit.Inset(t, 0f, 0f, CardW, CardH, 0.5f);
-            back.raycastTarget = false;
+            back.raycastTarget = true; // 0.117.0: something to grab, to drag the cards
             // 0.115.0: the role as a large icon filling the card's height, and right next to it the name and the bars
             // for health, stamina and eitr (the eitr bar only for one who has eaten something that gives eitr).
             Image slot = UiKit.Inset(t, 3f, 3f, CardH - 6f, CardH - 6f, 0.45f);

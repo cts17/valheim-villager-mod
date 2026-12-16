@@ -429,6 +429,17 @@ Villagers earn a **byname** shown after their name: **the Unbroken** after stand
 Slayer** after 100 kills, or their job's own after 3 hours at work in it (the Woodsman, the Delver, the Forager, the
 Sower, the Smith, the Herdsman and so on).
 
+### Moving panels and closing them
+
+Every Villagers panel can be dragged by its background (the windows, the villager's settings column and gear view
+beside their pack, the followers' cards and the companion wheel's list), and it stays where you put it. Use this when
+another mod (Extended Player Inventory, Quick Slots) pushes one aside. A panel that would end up off the screen is
+pulled back onto it. To put them all back, type `villager_panels_reset` in the console, or turn on
+`ResetPanelPositions` in the config. The followers' cards can be dragged while your inventory is open, when the mouse
+shows.
+
+**Esc** closes every Villagers window that's open, without opening the game's menu on the same press.
+
 ### The settlement panel (Shift+Y, or E on the settlement stone)
 
 | Tab | What's on it |

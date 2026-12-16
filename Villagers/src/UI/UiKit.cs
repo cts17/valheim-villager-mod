@@ -195,8 +195,9 @@ namespace Villagers
         {
             Transform root = Root;
             if (root == null) return null;
-            GameObject go = WoodPanel(root, name, 0f, 0f, w, h, true);
+            GameObject go = WoodPanel(root, name, 0f, 0f, w, h, false); // 0.117.0: dragged by our own mover, which keeps the place
             Front(go);
+            PanelMover.Attach(go, name, true);
             return go;
         }
 

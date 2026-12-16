@@ -33,6 +33,7 @@ namespace Villagers
 
         private const float W = 300f, Pad = 14f, Inner = W - Pad * 2f;
         private const float GroupY = 118f;
+        private const string MoverKey = "VLG_VillagerSide";
 
         private static GameObject s_panel;
         private static RectTransform s_rt;
@@ -149,6 +150,7 @@ namespace Villagers
             s_rt.anchorMin = s_rt.anchorMax = new Vector2(left ? 0f : 1f, 1f);
             s_rt.pivot = new Vector2(left ? 1f : 0f, 1f);
             s_rt.sizeDelta = new Vector2(W, h);
+            PanelMover.Attach(s_panel, MoverKey, false); // 0.117.0
             Transform t = s_panel.transform;
 
             BuildTop(t);
@@ -169,7 +171,8 @@ namespace Villagers
         {
             if (s_rt == null) return;
             bool left = s_side == "Left";
-            s_rt.anchoredPosition = new Vector2((left ? -8f : 8f) + VillagerConfig.SettingsColumnOffsetX.Value, VillagerConfig.SettingsColumnOffsetY.Value);
+            s_rt.anchoredPosition = new Vector2((left ? -8f : 8f) + VillagerConfig.SettingsColumnOffsetX.Value, VillagerConfig.SettingsColumnOffsetY.Value)
+                                    + PanelMover.Offset(MoverKey); // 0.117.0: where you dragged it
         }
 
         private static void BuildTop(Transform t)

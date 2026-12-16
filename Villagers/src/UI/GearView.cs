@@ -136,6 +136,7 @@ namespace Villagers
 
             s_panel = UiKit.WoodPanel(parent, "VLG_GearView", 0f, 0f, W, h, false);
             s_rt = s_panel.GetComponent<RectTransform>();
+            PanelMover.Attach(s_panel, "VLG_GearView", false); // 0.117.0
             bool left = side == "Left";
             s_rt.anchorMin = s_rt.anchorMax = new Vector2(left ? 0f : 1f, 1f);
             s_rt.pivot = new Vector2(left ? 1f : 0f, 1f);
@@ -188,7 +189,8 @@ namespace Villagers
         {
             if (s_rt == null) return;
             bool left = s_side == "Left";
-            s_rt.anchoredPosition = new Vector2((left ? -8f : 8f) + VillagerConfig.GearViewOffsetX.Value, VillagerConfig.GearViewOffsetY.Value);
+            s_rt.anchoredPosition = new Vector2((left ? -8f : 8f) + VillagerConfig.GearViewOffsetX.Value, VillagerConfig.GearViewOffsetY.Value)
+                                    + PanelMover.Offset("VLG_GearView"); // 0.117.0: where you dragged it
         }
 
         private static Cell MakeCell(Transform parent, float x, float y, string label, Action enter, Action exit,

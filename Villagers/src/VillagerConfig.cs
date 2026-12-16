@@ -102,6 +102,8 @@ namespace Villagers
         public static ConfigEntry<bool> UiLayer;
         public static ConfigEntry<int> UiSortingOrder;
         public static ConfigEntry<bool> UiBuildOnce, UiPrebuild;   // 0.51.0
+        public static ConfigEntry<string> PanelPositions;          // 0.117.0
+        public static ConfigEntry<bool> ResetPanelPositions;       // 0.117.0
         public static ConfigEntry<float> MapMsPerFrame; // 0.65.0: was MapWorkPerFrame
         public static ConfigEntry<bool> Ladders;
         public static ConfigEntry<bool> LedgeCheck;
@@ -766,6 +768,12 @@ namespace Villagers
                 "0.50.0 (this game only): the drawing order of that layer. 0 = just above the highest of the game's canvases (the menu and console stay above). Raise it if another mod's window covers ours.");
             UiBuildOnce = cfg.Bind(c16, "BuildWindowsOnce", true,
                 "0.51.0 (this game only): the companion wheel and the settlement panel are built once, then hidden and shown again. The wheel reuses its slices, and each panel tab keeps its page until what it lists changes (a villager comes or goes, a job or work changes, a stock item gets short or full, a request comes in or moves). Off = built fresh each time, as before.");
+            PanelPositions = cfg.Bind(c16, "PanelPositions", "",
+                "0.117.0 (this game only): where you've dragged the Villagers panels, as Name=x,y offsets from their usual place. Written for you when you drag one; empty = every panel in its usual place.");
+            ResetPanelPositions = cfg.Bind(c16, "ResetPanelPositions", false,
+                "0.117.0 (this game only): turn on to put every dragged panel back in its usual place (it turns itself off again). The console command villager_panels_reset does the same.");
+            ResetPanelPositions.SettingChanged += (_, __) => { if (ResetPanelPositions.Value) { ResetPanelPositions.Value = false; PanelMover.ResetAll(); } };
+            if (ResetPanelPositions.Value) { ResetPanelPositions.Value = false; PanelPositions.Value = ""; }
             UiPrebuild = cfg.Bind(c16, "PrebuildWindows", true,
                 "0.51.0 (this game only): with BuildWindowsOnce on, the wheel and the settlement panel's frame are built hidden a few seconds after you spawn, one at a time, so their first use doesn't stutter.");
             AlarmMinutes = Admin(cfg, c16, "AlarmMinutes", 2f, "How long the raid alarm sounded from the panel lasts, in real minutes.");
