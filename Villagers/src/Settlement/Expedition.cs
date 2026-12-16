@@ -161,14 +161,20 @@ namespace Villagers
 
         public static void RegisterPieces()
         {
-            // The work camp: a banner by a campfire.
+            // 0.116.0: the work camp is a campfire with a sitting log (corewood) beside it and a chopping block (the axe in a
+            // stump) nearby, all drawn from the game's own pieces. The piece underneath is still a banner copy, with its own
+            // look and colliders hidden, so only the camp shows.
             GameObject camp = PrefabManager.Instance.CreateClonedPrefab(CampPrefab, "piece_banner01");
             if (camp != null)
             {
-                try { Blueprint.Build(camp, Blueprint.Parse("piece_banner01;Misc;0;0;0;0;0;0;1;null;1;1;1\nfire_pit;Misc;1.8;0;0.4;0;0;0;1;null;1;1;1"), 0); }
-                catch (Exception e) { Plugin.Log.LogWarning("Villagers: the work camp's fire didn't build: " + e.Message); }
+                try
+                {
+                    Blueprint.Build(camp, Blueprint.Parse(CampLayout), 0);
+                    HideBase(camp);
+                }
+                catch (Exception e) { Plugin.Log.LogWarning("Villagers: the work camp's fire, log and chopping block didn't build: " + e.Message); }
                 camp.AddComponent<WorkCamp>();
-                PieceKit.RenderIcon(camp); // 0.94.0 (again once the tent is on)
+                PieceKit.RenderIcon(camp); // 0.94.0
                 PieceManager.Instance.AddPiece(new CustomPiece(camp, false, new PieceConfig
                 {
                     Name = "Work camp",
@@ -186,87 +192,31 @@ namespace Villagers
             Plugin.Log.LogInfo("Work camp registered");
         }
 
-        // ---------- 0.93.0: the camp's tent, from Hildir's or Haldor's camp ----------
-        // The traders' tents aren't pieces of their own: each is part of its whole location, which the game only loads
-        // with a world. So once the locations are known, the tent is copied out of the location (only what's drawn) onto
-        // the work camp, the banner's own look is hidden, and the fire moves in front of the tent. Without one, the camp
-        // stays a banner by a fire.
+        /// <summary>0.116.0: the camp's pieces around the spot it's placed on: the fire there, the log south of it, the block east.</summary>
+        private const string CampLayout =
+            "piece_banner01;Misc;0;0;0;0;0;0;1;null;1;1;1\n" +
+            "fire_pit;Misc;0;0;0;0;0;0;1;null;1;1;1\n" +
+            "piece_logbench01;Furniture;0;0;-1.9;0;0;0;1;null;1;1;1\n" +
+            "piece_workbench_ext1;Crafting;2.6;0;1.2;0;0.258819;0;0.9659258;null;1;1;1";
 
-        private static bool s_tentTried;
-        private static readonly string[] TentFrom = { "Hildir_camp", "Vendor_BlackForest" };
-
-        internal static void AddTent()
+        /// <summary>
+        /// 0.116.0: hides the banner the camp is copied from (what's drawn and what's solid), leaving the parts. Its pole
+        /// would otherwise stand invisible in the fire.
+        /// </summary>
+        private static void HideBase(GameObject camp)
         {
-            if (s_tentTried) return;
-            s_tentTried = true;
-            try
+            int renderers = 0, colliders = 0;
+            bool InPart(Transform t)
             {
-                GameObject camp = PrefabManager.Instance.GetPrefab(CampPrefab);
-                if (camp == null || ZoneSystem.instance == null) return;
-                foreach (string name in TentFrom)
-                {
-                    ZoneSystem.ZoneLocation loc = ZoneSystem.instance.m_locations.FirstOrDefault(l => l != null && l.m_prefabName == name);
-                    if (loc == null || !loc.m_prefab.IsValid) continue;
-                    loc.m_prefab.Load(); // kept loaded: the copy draws with the location's own meshes
-                    GameObject src = loc.m_prefab.Asset;
-                    if (src == null) continue;
-                    Transform tent = null;
-                    float best = 0f;
-                    foreach (Transform t in src.GetComponentsInChildren<Transform>(true))
-                    {
-                        if (t == src.transform || t.name.IndexOf("tent", StringComparison.OrdinalIgnoreCase) < 0) continue;
-                        if (t.parent != null && t.parent != src.transform && t.parent.name.IndexOf("tent", StringComparison.OrdinalIgnoreCase) >= 0) continue; // the outermost
-                        if (!PieceKit.MeshBounds(t, t.gameObject, out Bounds tb)) continue;
-                        float size = tb.size.x * tb.size.z;
-                        if (size > best) { best = size; tent = t; }
-                    }
-                    if (tent == null)
-                    {
-                        Plugin.Log.LogInfo($"Villagers: no tent found in {name}; its parts: " +
-                            string.Join(", ", src.transform.Cast<Transform>().Select(t => t.name).Take(60)));
-                        continue;
-                    }
-                    PutTent(camp, tent, name);
-                    return;
-                }
+                for (; t != null && t != camp.transform; t = t.parent)
+                    if (t.name.EndsWith(" (part)", StringComparison.Ordinal)) return true;
+                return false;
             }
-            catch (Exception e) { Plugin.Log.LogWarning("Villagers: couldn't put a tent on the work camp, it stays a banner: " + e.Message); }
-        }
-
-        private static void PutTent(GameObject camp, Transform tent, string from)
-        {
-            GameObject look = UnityEngine.Object.Instantiate(tent.gameObject, camp.transform, false);
-            look.name = "tent (look)";
-            PieceKit.Strip(look);
-            look.transform.localPosition = Vector3.zero;
-            look.transform.localRotation = Quaternion.identity;
-            look.transform.localScale = tent.lossyScale;
-            look.SetActive(true);
-            if (!PieceKit.MeshBounds(camp.transform, look, out Bounds b)) { UnityEngine.Object.DestroyImmediate(look); return; }
-            // Standing on the ground, centred on the camp's spot.
-            look.transform.localPosition = new Vector3(-b.center.x, -b.min.y, -b.center.z);
-            // Something to bump into: a box round the tent, on its own (the copy may be scaled).
-            if (PieceKit.MeshBounds(camp.transform, look, out Bounds placed))
-            {
-                var solid = new GameObject("tent collider (look)");
-                solid.transform.SetParent(camp.transform, false);
-                BoxCollider box = solid.AddComponent<BoxCollider>();
-                box.center = placed.center;
-                box.size = placed.size;
-            }
-            // The banner's own look goes; the fire sits in front of the tent's opening side (its +z).
             foreach (Renderer r in camp.GetComponentsInChildren<Renderer>(true))
-            {
-                Transform t = r.transform;
-                bool ours = false;
-                for (Transform p = t; p != null && p != camp.transform; p = p.parent)
-                    if (p.name.EndsWith("(look)", StringComparison.Ordinal)) { ours = true; break; }
-                if (!ours) r.enabled = false;
-            }
-            Transform fire = camp.transform.Find("fire_pit (look)");
-            if (fire != null) fire.localPosition = new Vector3(0f, fire.localPosition.y, b.size.z / 2f + 1.8f);
-            PieceKit.RenderIcon(camp); // 0.94.0: the hammer menu shows the tent
-            Plugin.Log.LogInfo($"Villagers: the work camp has {from}'s tent ({tent.name}, {b.size.x:0.0} x {b.size.z:0.0} m)");
+                if (!InPart(r.transform) && !(r is ParticleSystemRenderer)) { r.enabled = false; renderers++; }
+            foreach (Collider c in camp.GetComponentsInChildren<Collider>(true))
+                if (!InPart(c.transform)) { c.enabled = false; colliders++; }
+            Plugin.Log.LogInfo($"Villagers: the work camp's banner is hidden ({renderers} renderers, {colliders} colliders); the fire, log and chopping block show");
         }
 
         // ---------- the miner's side (whoever runs the villager) ----------

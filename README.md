@@ -356,7 +356,7 @@ Butchering needs a **butcher knife** in the herder's pack or a settlement chest.
 Metal is rarely near home, so miners go out for it.
 
 1. **Build a Work camp** (Hammer → Misc, 10 wood and 4 stone) next to ore deposits anywhere: copper in the Black
-   Forest, silver in the Mountains, and so on. It notes the deposits within 40 m and about how much ore each holds;
+   Forest, silver in the Mountains, and so on. It's a campfire with a log to sit on and a chopping block beside it. It notes the deposits within 40 m and about how much ore each holds;
    its hover text shows them. **E** opens or closes it.
 2. **Give them a way there.** A **karve or longship** moored at your settlement's **Dock**, or else a **cart** inside
    the settlement. Without either, miners stay home and mine around the settlement. Nobody may be aboard the ship or
