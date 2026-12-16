@@ -35,7 +35,16 @@ namespace Villagers
         public long Owner => IsValid ? m_nview.GetZDO().GetOwner() : 0L;
         public ZDOID ZdoId => m_nview.GetZDO().m_uid;
         public ZDOID VillagerId => ZdoLinks.Get(m_nview.GetZDO(), K_Villager);
-        public Inventory Inventory => m_container.GetInventory();
+        public Inventory Inventory
+        {
+            get
+            {
+                Inventory inv = m_container.GetInventory();
+                if (!m_gearRows && inv != null) { GearSlots.Register(inv); m_gearRows = true; } // 0.113.0
+                return inv;
+            }
+        }
+        private bool m_gearRows;
         public Container Container => m_container;
 
         // ---------- prefab ----------
@@ -58,7 +67,7 @@ namespace Villagers
             Container pack = go.AddComponent<Container>();
             pack.m_name = "Pack";
             pack.m_width = 8;
-            pack.m_height = 4;
+            pack.m_height = GearSlots.Height; // 0.113.0: four rows of pack, two of gear cells (GearSlots)
             pack.m_privacy = Container.PrivacySetting.Public;
             pack.m_checkGuardStone = false;
             pack.m_autoDestroyEmpty = false;
@@ -88,6 +97,7 @@ namespace Villagers
         {
             m_nview = GetComponent<ZNetView>();
             m_container = GetComponent<Container>();
+            if (m_container != null && m_container.GetInventory() != null) { GearSlots.Register(m_container.GetInventory()); m_gearRows = true; }
         }
 
         internal void Link(Villager v)
@@ -186,6 +196,7 @@ namespace Villagers
             if (!OwnedHere) return;
             ZDO z = m_nview.GetZDO();
             Inventory inv = Inventory;
+            GearSlots.Unfile(inv, transform.position); // 0.113.0: worn gear into the pack rows (a tombstone has no gear cells)
             foreach (ItemDrop.ItemData it in inv.GetAllItems()) it.m_equipped = false;
 
             long ownerId = z.GetLong(K_OwnerId, 0L);

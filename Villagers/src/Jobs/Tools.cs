@@ -73,7 +73,7 @@ namespace Villagers
                 m_toolChest = ChestUtil.FindChestWith(V.Center, V.Radius, Fits, V.transform.position);
                 if (m_toolChest == null) return ToolState.None;
             }
-            if (V.Pack.GetEmptySlots() <= 0)
+            if (GearSlots.EmptySlots(V.Pack) <= 0)
             {
                 JobReport.Problem(V, $"a chest has {toolName}, but the pack has no free slot to carry it");
                 m_toolChest = null;

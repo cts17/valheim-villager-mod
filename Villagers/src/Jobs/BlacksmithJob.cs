@@ -586,10 +586,9 @@ namespace Villagers
                 Progress();
                 return;
             }
-            if (o.PackReady && o.Pack.CanAddItem(item))
+            if (o.PackReady && o.Pack.CanAddItem(item) && o.Pack.AddItem(item)) // 0.113.0: only once it's really in
             {
                 V.Pack.RemoveItem(item);
-                o.Pack.AddItem(item);
                 if (VLog.On) VLog.Job(V, "gift", $"gave {item.m_shared.m_name} to {o.VName}");
                 o.SetStatus($"got new gear from {V.VName}");
                 m_deliverTo = null;

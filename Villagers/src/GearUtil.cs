@@ -68,7 +68,7 @@ namespace Villagers
             EquipBestOfType(h, items, ItemDrop.ItemData.ItemType.Chest);
             EquipBestOfType(h, items, ItemDrop.ItemData.ItemType.Legs);
             EquipBestOfType(h, items, ItemDrop.ItemData.ItemType.Shoulder);
-            EquipBestOfType(h, items, ItemDrop.ItemData.ItemType.Utility);
+            // 0.113.0: the utility slot is chosen with trinket, ring and belt (Villager.EquipExtras).
         }
 
         private static void EquipBestOfType(Humanoid h, List<ItemDrop.ItemData> items, ItemDrop.ItemData.ItemType type)

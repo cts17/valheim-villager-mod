@@ -15,7 +15,7 @@ namespace Villagers
     {
         public const string PluginGUID = "villagers.valheim";
         public const string PluginName = "Villagers";
-        public const string PluginVersion = "0.112.0";
+        public const string PluginVersion = "0.113.0";
 
         internal static Plugin Instance;
         internal static BepInEx.Logging.ManualLogSource Log;
@@ -50,6 +50,7 @@ namespace Villagers
             VillagerArmor.Patch(_harmony); // 0.17.2: armor works on villagers
             Leveling.Patch(_harmony);      // 0.20.0: levels drive villagers' skills
             KnockOut.Patch(_harmony);    // phase 6
+            GearSlots.Patch(_harmony);   // 0.113.0: worn gear in gear cells, not the pack grid
             AddClockTasks();             // 0.104.0
             try { CatchUpSprint.RegisterEffect(); } // 0.111.0: the "Catching up" status effect
             catch (Exception e) { Log.LogWarning($"Could not add the Catching up status effect (followers still sprint): {e.Message}"); }

@@ -15,9 +15,13 @@ namespace Villagers
     /// (see QuickSlots), then a few lines on health, role, stance and weapon.
     ///
     /// AzuEPI's API only covers the player's own inventory, so this panel is ours, written fresh; with AzuEPI installed
-    /// the number of quick slots follows yours (see AzuEpi). Gear slots only show: the villager still dresses itself
-    /// from its pack. Quick slots take a food or mead: click one in the pack (it sticks to the cursor, as when you
-    /// move it), then click a quick slot. The item stays in the pack. Right-click a quick slot to clear it.
+    /// the number of quick slots follows yours (see AzuEpi). Quick slots take a food or mead: click one in the pack (it
+    /// sticks to the cursor, as when you move it), then click a quick slot. The item stays in the pack. Right-click a
+    /// quick slot to clear it.
+    ///
+    /// 0.113.0: worn gear lives in the pack's gear cells (see GearSlots), shown here and not in the pack grid, with
+    /// three more slots: Trinket, Ring and Belt. Click an item, then a gear slot, and they wear it (it's also chosen
+    /// for that slot in the villager panel). Click a worn item to pick it up; right-click it to put it back in the pack.
     ///
     /// Everything that reaches into the game's inventory window (the open container, the item on the cursor) goes
     /// through reflection, so a game update that renames them turns the panel off with one line in the log instead of
@@ -28,10 +32,17 @@ namespace Villagers
         private static readonly FieldInfo f_container = AccessTools.Field(typeof(InventoryGui), "m_currentContainer");
         private static readonly FieldInfo f_dragItem = AccessTools.Field(typeof(InventoryGui), "m_dragItem");
         private static readonly MethodInfo m_setupDrag = AccessTools.Method(typeof(InventoryGui), "SetupDragItem");
+        private static readonly FieldInfo f_dragInv = AccessTools.Field(typeof(InventoryGui), "m_dragInventory");
 
-        private const int Gear = 8;
-        private const int Helmet = 0, Chest = 1, Legs = 2, Back = 3, Utility = 4, Ammo = 5, Right = 6, Left = 7;
-        private static readonly string[] GearNames = { "Helmet", "Chest", "Legs", "Back", "Utility", "Ammo", "Right hand", "Left hand" };
+        private const int Gear = 11;
+        private const int Helmet = 0, Chest = 1, Legs = 2, Back = 3, Utility = 4, Ammo = 5, Right = 6, Left = 7, Trinket = 8, Ring = 9, Belt = 10;
+        private static readonly string[] GearNames = { "Helmet", "Chest", "Legs", "Back", "Utility", "Ammo", "Right hand", "Left hand", "Trinket", "Ring", "Belt" };
+        // Each spot here, as a gear cell of the pack.
+        private static readonly int[] CellOf =
+        {
+            GearSlots.Helmet, GearSlots.Chest, GearSlots.Legs, GearSlots.Back, GearSlots.Utility, GearSlots.Ammo,
+            GearSlots.Right, GearSlots.Left, GearSlots.Trinket, GearSlots.Ring, GearSlots.Belt
+        };
 
         private const float CellSize = 54f, Gap = 8f, Pad = 14f, RowH = CellSize + 18f, Cols = 3;
         private const float W = Cols * CellSize + (Cols - 1) * Gap + Pad * 2f;
@@ -117,7 +128,7 @@ namespace Villagers
 
             int quickRows = Mathf.CeilToInt(quick / Cols);
             float yGear = 44f;
-            float yQuickHead = yGear + 3f * RowH + 2f;
+            float yQuickHead = yGear + 4f * RowH + 2f;
             float yQuick = yQuickHead + 28f;
             float yStats = yQuick + quickRows * RowH + 2f;
             float yHint = yStats + 60f;
@@ -136,9 +147,12 @@ namespace Villagers
             for (int i = 0; i < Gear; i++)
             {
                 int idx = i;
-                float x = Pad + (i % 3) * (CellSize + Gap);
-                float y = yGear + (i / 3) * RowH;
-                s_gear[i] = MakeCell(t, x, y, GearNames[i], () => { s_hoverGear = idx; ShowHint(); }, () => { if (s_hoverGear == idx) s_hoverGear = -1; ShowHint(); }, null);
+                // Three rows as before (the armor total in the ninth spot), then Trinket, Ring and Belt.
+                int col = i < 8 ? i % 3 : i - 8, row = i < 8 ? i / 3 : 3;
+                float x = Pad + col * (CellSize + Gap);
+                float y = yGear + row * RowH;
+                s_gear[i] = MakeCell(t, x, y, GearNames[i], () => { s_hoverGear = idx; ShowHint(); }, () => { if (s_hoverGear == idx) s_hoverGear = -1; ShowHint(); },
+                    b => OnGearClick(idx, b));
             }
 
             // The ninth spot: the armor total, as AzuEPI shows your own.
@@ -218,14 +232,23 @@ namespace Villagers
             string name = v != null ? v.VName : (pack.Container != null ? pack.Container.m_name : "Villager");
             s_title.text = $"{name}'s gear";
 
-            // What they wear and hold: the items marked equipped in the pack.
+            // What they wear and hold: 0.113.0 the pack's gear cells (tidied first when the pack is open here).
             for (int i = 0; i < Gear; i++) s_worn[i] = null;
-            foreach (ItemDrop.ItemData it in inv.GetAllItems())
+            if (GearSlots.Is(inv))
             {
-                if (!it.m_equipped) continue;
-                int slot = SlotOf(it);
-                if (slot == Left && s_worn[Left] != null && it.m_shared.m_itemType == ItemDrop.ItemData.ItemType.Torch) slot = Right;
-                if (slot >= 0 && s_worn[slot] == null) s_worn[slot] = it;
+                if (pack.OwnedHere && pack.IsOpen)
+                    GearSlots.Tidy(inv, f_dragItem != null ? f_dragItem.GetValue(InventoryGui.instance) as ItemDrop.ItemData : null);
+                for (int i = 0; i < Gear; i++) s_worn[i] = GearSlots.At(inv, CellOf[i]);
+            }
+            else
+            {
+                foreach (ItemDrop.ItemData it in inv.GetAllItems())
+                {
+                    if (!it.m_equipped) continue;
+                    int slot = SlotOf(it);
+                    if (slot == Left && s_worn[Left] != null && it.m_shared.m_itemType == ItemDrop.ItemData.ItemType.Torch) slot = Right;
+                    if (slot >= 0 && s_worn[slot] == null) s_worn[slot] = it;
+                }
             }
             float armor = 0f;
             for (int i = 0; i < Gear; i++)
@@ -311,10 +334,10 @@ namespace Villagers
             if (s_hoverGear >= 0)
             {
                 ItemDrop.ItemData it = s_worn[s_hoverGear];
-                if (it == null) { s_hint.text = $"Nothing in the {GearNames[s_hoverGear].ToLowerInvariant()} slot. They dress from their pack."; return; }
+                if (it == null) { s_hint.text = $"Nothing in the {GearNames[s_hoverGear].ToLowerInvariant()} slot. Click an item, then here, and they wear it."; return; }
                 string q = it.m_shared.m_maxQuality > 1 ? $", quality {it.m_quality}" : "";
                 string d = it.m_shared.m_useDurability && it.GetMaxDurability() > 0f ? $", {100f * it.m_durability / it.GetMaxDurability():0}% durable" : "";
-                s_hint.text = Localization.instance.Localize(it.m_shared.m_name) + q + d;
+                s_hint.text = Localization.instance.Localize(it.m_shared.m_name) + q + d + ". Click to pick it up, right-click to put it in the pack.";
                 return;
             }
             if (s_hoverQuick >= 0 && s_hoverQuick < s_quickItems.Length)
@@ -329,6 +352,112 @@ namespace Villagers
         }
 
         // ---------- clicks ----------
+
+        /// <summary>
+        /// 0.113.0: a gear slot. With an item on the cursor (from their pack or yours), they wear it there and it becomes
+        /// your pick for that slot. With nothing on the cursor, the worn item comes up on the cursor; right-click puts it
+        /// back in the pack. Either way that slot goes back to Auto, so they may pick it again once you close the pack.
+        /// </summary>
+        private static void OnGearClick(int idx, PointerEventData.InputButton button)
+        {
+            Player p = Player.m_localPlayer;
+            if (p == null) return;
+            Villager v = s_villager;
+            VillagerPack pack = s_pack;
+            if (pack == null || !pack.IsValid) return;
+            Inventory inv = pack.Inventory;
+            if (!GearSlots.Is(inv)) { p.Message(MessageHud.MessageType.Center, "These slots only show what they wear"); return; }
+            if (v == null || !v.IsValid) { p.Message(MessageHud.MessageType.Center, "Stand closer: the villager isn't loaded here"); return; }
+            if (!v.IsMine(p)) { p.Message(MessageHud.MessageType.Center, $"Only {v.OwnerName} changes {v.VName}'s gear"); return; }
+            if (!pack.OwnedHere) { p.Message(MessageHud.MessageType.Center, "Close and open the pack again, then try that"); return; }
+
+            int cell = CellOf[idx];
+            ItemDrop.ItemData worn = GearSlots.At(inv, cell);
+            ItemDrop.ItemData drag = f_dragItem != null ? f_dragItem.GetValue(InventoryGui.instance) as ItemDrop.ItemData : null;
+            Inventory dragInv = f_dragInv != null ? f_dragInv.GetValue(InventoryGui.instance) as Inventory : null;
+
+            if (button == PointerEventData.InputButton.Right)
+            {
+                if (worn == null || drag != null) return;
+                Vector2i free = GearSlots.FreeInPack(inv);
+                if (free.x < 0) { p.Message(MessageHud.MessageType.Center, $"{v.VName}'s pack is full"); return; }
+                worn.m_gridPos = free;
+                worn.m_equipped = false;
+                inv.Changed();
+                ClearLock(p, v, cell, worn);
+                s_next = 0f;
+                return;
+            }
+            if (button != PointerEventData.InputButton.Left) return;
+
+            if (drag == null)
+            {
+                if (worn == null) return;
+                worn.m_equipped = false; // on the cursor it reads as a pack item; left where it was, it's put on again
+                ClearLock(p, v, cell, worn);
+                try { m_setupDrag?.Invoke(InventoryGui.instance, new object[] { worn, inv, worn.m_stack }); }
+                catch (Exception e) { VLog.Once("gear-view-pickup", "Couldn't pick up the worn item: " + e.Message); }
+                s_next = 0f;
+                return;
+            }
+
+            int lockSlot = GearLocks.ForCell(cell, drag);
+            if (!GearSlots.FitsCell(cell, drag) || (lockSlot >= 0 && !GearLocks.Fits((GearLocks.Slot)lockSlot, drag)))
+            {
+                p.Message(MessageHud.MessageType.Center, $"That doesn't go in the {GearNames[idx].ToLowerInvariant()} slot");
+                return;
+            }
+            Vector2i to = GearSlots.Pos(cell);
+            if (dragInv == inv)
+            {
+                if (drag == worn) { CancelDrag(); return; }
+                Vector2i from = drag.m_gridPos;
+                if (worn != null)
+                {
+                    Vector2i back = from.y < GearSlots.PackRows ? from : GearSlots.FreeInPack(inv);
+                    if (back.x < 0) { p.Message(MessageHud.MessageType.Center, $"{v.VName}'s pack is full"); return; }
+                    worn.m_gridPos = back;
+                    worn.m_equipped = false;
+                }
+                drag.m_gridPos = to;
+                drag.m_equipped = true;
+                inv.Changed();
+            }
+            else if (dragInv != null && dragInv == p.GetInventory())
+            {
+                if (p.IsItemEquiped(drag)) { p.Message(MessageHud.MessageType.Center, "Take it off first"); return; }
+                if (worn != null)
+                {
+                    Vector2i back = GearSlots.FreeInPack(inv);
+                    if (back.x < 0) { p.Message(MessageHud.MessageType.Center, $"{v.VName}'s pack is full"); return; }
+                    worn.m_gridPos = back;
+                    worn.m_equipped = false;
+                }
+                if (!inv.MoveItemToThis(dragInv, drag, drag.m_stack, to.x, to.y))
+                {
+                    p.Message(MessageHud.MessageType.Center, "That didn't fit");
+                    CancelDrag();
+                    return;
+                }
+                ItemDrop.ItemData placed = inv.GetItemAt(to.x, to.y);
+                if (placed != null) placed.m_equipped = true;
+                inv.Changed();
+            }
+            else { p.Message(MessageHud.MessageType.Center, $"Put it in {v.VName}'s pack first"); return; }
+
+            if (lockSlot >= 0) GearLocks.Set(p, v, (GearLocks.Slot)lockSlot, ItemUtil.PrefabName(drag));
+            p.Message(MessageHud.MessageType.TopLeft, $"{v.VName} wears {Localization.instance.Localize(drag.m_shared.m_name)}");
+            CancelDrag();
+            s_next = 0f;
+        }
+
+        /// <summary>Taking an item off a slot by hand sends that slot back to Auto, if you had chosen that item.</summary>
+        private static void ClearLock(Player p, Villager v, int cell, ItemDrop.ItemData it)
+        {
+            int slot = GearLocks.ForCell(cell, it);
+            if (slot < 0) return;
+            if (GearLocks.Of(v, (GearLocks.Slot)slot) == ItemUtil.PrefabName(it)) GearLocks.Set(p, v, (GearLocks.Slot)slot, "");
+        }
 
         private static void OnQuickClick(int idx, PointerEventData.InputButton button)
         {

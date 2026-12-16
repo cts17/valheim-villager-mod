@@ -54,9 +54,11 @@ namespace Villagers
             bool ready = PackReady;
             if (ready && !m_packWasReady)
             {
-                // Back in our hands (first load, or you closed it). Fix stale equip marks, then dress again.
+                // Back in our hands (first load, or you closed it). 0.113.0: put on what sits in the gear cells, then
+                // fix stale equip marks, then dress again.
+                RestoreWorn();
                 foreach (ItemDrop.ItemData it in Pack.GetAllItems())
-                    if (it.m_equipped && !m_humanoid.IsItemEquiped(it)) it.m_equipped = false;
+                    if (it.m_equipped && !Wears(it)) it.m_equipped = false;
                 m_packDirty = true;
                 m_gearForce = true;
                 int due = Zdo.GetInt(K_CoinsDue, 0);
@@ -85,6 +87,7 @@ namespace Villagers
 
             Inventory old = m_legacyPack.GetInventory();
             m_humanoid.UnequipAllItems();
+            ClearExtras();
             vp.Inventory.MoveAll(old);
             m_packObj = vp;
             Hook(vp.Inventory);
@@ -150,6 +153,7 @@ namespace Villagers
                 ItemDrop.ItemData it = Worn(i);
                 if (it != null && !inv.ContainsItem(it)) m_humanoid.UnequipItem(it, false);
             }
+            ValidateExtras(inv); // 0.113.0
         }
 
         /// <summary>0.99.0: something worn is no longer in the pack.</summary>
@@ -161,7 +165,7 @@ namespace Villagers
                 ItemDrop.ItemData it = Worn(i);
                 if (it != null && !inv.ContainsItem(it)) return true;
             }
-            return false;
+            return ExtraMissing(inv); // 0.113.0
         }
 
         /// <summary>0.99.0: a fingerprint of the gear in the pack (what, how good, broken or not), in any order.</summary>
@@ -195,7 +199,9 @@ namespace Villagers
                 else GearUtil.EquipBestWeapon(m_humanoid, items);
             }
             GearUtil.EquipBestArmor(m_humanoid, items);
+            EquipExtras(items);    // 0.113.0: utility, trinket, ring and belt
             GearLocks.Apply(this); // 0.33.0: what you picked in the villager panel
+            FileGear();            // 0.113.0: worn gear to its gear cells
         }
     }
 }

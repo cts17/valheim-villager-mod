@@ -12,9 +12,10 @@ namespace Villagers
     /// </summary>
     internal static class GearLocks
     {
-        public enum Slot { Weapon = 0, Shield = 1, Helmet = 2, Chest = 3, Legs = 4, Cape = 5, Utility = 6 }
-        public const int Count = 7;
-        public static readonly string[] Names = { "Weapon", "Shield", "Helmet", "Chest", "Legs", "Cape", "Utility" };
+        // 0.113.0: Trinket, Ring and Belt, our own slots (see GearSlots).
+        public enum Slot { Weapon = 0, Shield = 1, Helmet = 2, Chest = 3, Legs = 4, Cape = 5, Utility = 6, Trinket = 7, Ring = 8, Belt = 9 }
+        public const int Count = 10;
+        public static readonly string[] Names = { "Weapon", "Shield", "Helmet", "Chest", "Legs", "Cape", "Utility", "Trinket", "Ring", "Belt" };
         internal const string Rpc = "VLG_SetLock";
 
         public static string Key(Slot s) => "vlg_lock" + (int)s;
@@ -36,6 +37,9 @@ namespace Villagers
                 case Slot.Legs: return t == ItemDrop.ItemData.ItemType.Legs;
                 case Slot.Cape: return t == ItemDrop.ItemData.ItemType.Shoulder;
                 case Slot.Utility: return t == ItemDrop.ItemData.ItemType.Utility;
+                case Slot.Trinket: return GearSlots.KindOf(it) == GearSlots.Kind.Trinket;
+                case Slot.Ring: return GearSlots.KindOf(it) == GearSlots.Kind.Ring;
+                case Slot.Belt: return GearSlots.KindOf(it) == GearSlots.Kind.Belt;
             }
             return false;
         }
@@ -85,12 +89,36 @@ namespace Villagers
             {
                 var s = (Slot)i;
                 ItemDrop.ItemData it = Pick(v, s);
-                if (it == null || h.IsItemEquiped(it)) continue;
+                if (it == null) continue;
+                if (s >= Slot.Trinket) { v.WearExtra(ExtraOf(s), it); continue; } // 0.113.0: our own slots
+                if (h.IsItemEquiped(it)) continue;
                 if (s == Slot.Shield && h.m_rightItem != null
                     && (h.m_rightItem.m_shared.m_itemType == ItemDrop.ItemData.ItemType.TwoHandedWeapon
                         || h.m_rightItem.m_shared.m_itemType == ItemDrop.ItemData.ItemType.TwoHandedWeaponLeft)) continue;
                 h.EquipItem(it, false);
             }
+        }
+
+        public static GearSlots.Extra ExtraOf(Slot s) =>
+            s == Slot.Ring ? GearSlots.Extra.Ring : s == Slot.Belt ? GearSlots.Extra.Belt : GearSlots.Extra.Trinket;
+
+        /// <summary>0.113.0: the lock that a gear cell sets, or -1 (ammo has none).</summary>
+        public static int ForCell(int cell, ItemDrop.ItemData it)
+        {
+            switch (cell)
+            {
+                case GearSlots.Right: return (int)Slot.Weapon;
+                case GearSlots.Left: return it != null && it.m_shared.m_itemType == ItemDrop.ItemData.ItemType.Shield ? (int)Slot.Shield : (int)Slot.Weapon;
+                case GearSlots.Helmet: return (int)Slot.Helmet;
+                case GearSlots.Chest: return (int)Slot.Chest;
+                case GearSlots.Legs: return (int)Slot.Legs;
+                case GearSlots.Back: return (int)Slot.Cape;
+                case GearSlots.Utility: return (int)Slot.Utility;
+                case GearSlots.Trinket: return (int)Slot.Trinket;
+                case GearSlots.Ring: return (int)Slot.Ring;
+                case GearSlots.Belt: return (int)Slot.Belt;
+            }
+            return -1;
         }
 
         /// <summary>Only the villager's owner, through the PC that runs them.</summary>

@@ -3,7 +3,7 @@
 Hire wandering Vikings, take them adventuring with you, or settle them down to chop, mine, farm, cook, smith and
 trade in a village of your own.
 
-Version **0.112.0**, a test build. It works in single player and multiplayer, but much of it hasn't been played much
+Version **0.113.0**, a test build. It works in single player and multiplayer, but much of it hasn't been played much
 yet, so expect rough edges and please report them (see [Reporting problems](#reporting-problems)).
 
 ---
@@ -109,6 +109,16 @@ villager panel (**Shift+N**) you can fix any slot to one particular item. They e
 when they need them: healing when hurt, resistance meads against the element hurting them. Their **quick slots**
 (beside the pack) mark foods and meads to use first. Weapons, tools, shields and armor wear down as yours do, and
 broken gear is swapped for the next best.
+
+**Gear slots.** What a villager wears sits in its gear slot beside the pack, not in the pack grid: right and left
+hand, helmet, chest, legs, back, utility and ammo, plus a **trinket**, a **ring** and a **belt** slot, all worn at once,
+each with its effect as on you (Megingjord's carry weight, a trinket's effect when their adrenaline fills in a fight).
+Which slot a utility item takes comes from the item: belts and rings by their name or what they do, trinkets by their
+type. The utility slot takes a Wisplight in the Mistlands, at night or indoors, and anything else first otherwise. To
+change what they wear, click an item (in their pack or yours), then a gear slot; click a worn item to pick it up, or
+right-click it to put it back in the pack. Taking something off puts it back in the pack (with a full pack, at their
+feet). Take all leaves worn gear on them. With Azumatt's Extended Player Inventory installed, its ring, belt and trinket
+slots decide which items go where; without it, our own sorting does.
 
 With **Epic Loot**, villagers count only the enchantments that do something for them. Almost all of Epic Loot's
 enchantments (added damage, block power, resistances, life steal and the rest) only work for a player, so a villager
@@ -671,4 +681,5 @@ An original mod. Some ideas came from other mods, but all the code here is our o
 - **VillagePlebs** (MIT): requests and upgrades.
 - **Innangard:** stances.
 - **Vikings for Hire:** traits, needs, the quest board, doors, Do as I do.
-- **Azumatt's Extended Player Inventory:** an optional link for extra quick slots.
+- **Azumatt's Extended Player Inventory:** an optional link for extra quick slots, and its ring, belt and trinket
+  categories for villagers' slots.

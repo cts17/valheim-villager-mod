@@ -568,7 +568,7 @@ namespace Villagers
         internal bool PackNearlyFull()
         {
             Inventory inv = Pack;
-            return inv.GetEmptySlots() <= 1 || inv.GetTotalWeight() >= VillagerConfig.MaxCarryWeight.Value;
+            return GearSlots.EmptySlots(inv) <= 1 || inv.GetTotalWeight() >= VillagerConfig.MaxCarryWeight.Value;
         }
 
         internal bool HasItems(System.Func<ItemDrop.ItemData, bool> pred)
@@ -723,6 +723,7 @@ namespace Villagers
         {
             if (!IsValid || CurrentMode == Mode.Wild) return;
             m_humanoid.UnequipAllItems();
+            ClearExtras(); // 0.113.0
             long uid = TombReclaim.EnsureUid(Zdo); // 0.32.0: their tombstone is marked, so they can get it back
             bool hadGear;
 

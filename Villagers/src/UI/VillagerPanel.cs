@@ -260,7 +260,7 @@ namespace Villagers
             Text note = UiKit.Label(t, "Auto: they wear the best they carry. Pick an item and they use it whenever it's in their pack.",
                 ColB, Top + 30f, ColBW, 40f, UiKit.SizeSmall - 2);
             note.color = UiKit.Dim;
-            const float rowH = 54f;
+            const float rowH = 44f; // 0.113.0: ten slots now (trinket, ring, belt), so a little tighter
             for (int i = 0; i < GearLocks.Count; i++)
                 GearRow(t, (GearLocks.Slot)i, Top + 76f + i * rowH);
 
@@ -278,13 +278,13 @@ namespace Villagers
 
         private void GearRow(Transform t, GearLocks.Slot slot, float y)
         {
-            UiKit.Inset(t, ColB, y, ColBW, 50f, 0.35f);
-            Image icon = UiKit.Icon(t, null, ColB + 5f, y + 5f, 40f);
-            Text cap = UiKit.Label(t, GearLocks.Names[(int)slot], ColB + 52f, y + 3f, 200f, 20f, UiKit.SizeSmall - 2);
+            UiKit.Inset(t, ColB, y, ColBW, 40f, 0.35f);
+            Image icon = UiKit.Icon(t, null, ColB + 5f, y + 4f, 32f);
+            Text cap = UiKit.Label(t, GearLocks.Names[(int)slot], ColB + 44f, y + 1f, 208f, 18f, UiKit.SizeSmall - 3);
             cap.color = UiKit.Dim;
-            Text name = UiKit.Label(t, "", ColB + 52f, y + 22f, 200f, 26f, UiKit.SizeSmall);
-            UiKit.Btn(t, "<", ColB + 262f, y + 10f, 38f, 30f, () => StepGear(slot, -1), UiKit.SizeSmall);
-            UiKit.Btn(t, ">", ColB + 304f, y + 10f, 38f, 30f, () => StepGear(slot, 1), UiKit.SizeSmall);
+            Text name = UiKit.Label(t, "", ColB + 44f, y + 17f, 208f, 22f, UiKit.SizeSmall - 1);
+            UiKit.Btn(t, "<", ColB + 262f, y + 5f, 38f, 30f, () => StepGear(slot, -1), UiKit.SizeSmall);
+            UiKit.Btn(t, ">", ColB + 304f, y + 5f, 38f, 30f, () => StepGear(slot, 1), UiKit.SizeSmall);
             m_refreshers.Add(() =>
             {
                 string chosen = GearLocks.Of(m_v, slot);
@@ -313,6 +313,9 @@ namespace Villagers
                 case GearLocks.Slot.Legs: return h.m_legItem;
                 case GearLocks.Slot.Cape: return h.m_shoulderItem;
                 case GearLocks.Slot.Utility: return h.m_utilityItem;
+                case GearLocks.Slot.Trinket: return m_v.ShownIn(GearSlots.Trinket); // 0.113.0
+                case GearLocks.Slot.Ring: return m_v.ShownIn(GearSlots.Ring);
+                case GearLocks.Slot.Belt: return m_v.ShownIn(GearSlots.Belt);
             }
             return null;
         }

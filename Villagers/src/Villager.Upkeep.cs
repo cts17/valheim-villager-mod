@@ -83,6 +83,11 @@ namespace Villagers
                 m_equipTimer = 0f;
                 EquipBest();
             }
+            if (PackReady)
+            {
+                FileGear();     // 0.113.0: worn gear in its gear cells (weapons swap in fights, too)
+                UpkeepExtras(); // 0.113.0: what the trinket, ring and belt slots do
+            }
             PerfMeter.End(PerfMeter.Slot.Equip, te);
 
             // 0.32.0: what they have equipped shows on their body, for everyone. Only with the pack ready
