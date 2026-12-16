@@ -26,9 +26,114 @@ namespace Villagers
     /// </summary>
     internal static class KeepLists
     {
-        public const int FoodDefault = 20, SmithDefault = 3;
+        public const int FoodDefault = 20, SmithDefault = 3, MeadDefault = 10, MarketDefault = 0;
 
-        public static int DefaultAmount(RoleSign.Role r) => r == RoleSign.Role.Tavern ? FoodDefault : SmithDefault;
+        public static int DefaultAmount(RoleSign.Role r) =>
+            r == RoleSign.Role.Tavern ? FoodDefault : r == RoleSign.Role.Brewery ? MeadDefault : r == RoleSign.Role.Market ? MarketDefault : SmithDefault;
+
+        /// <summary>0.117.0: how much one press of + or - changes an amount.</summary>
+        public static int Step(RoleSign.Role r) => r == RoleSign.Role.Blacksmith ? 1 : 5;
+
+        /// <summary>0.117.0: the smallest amount (the market's "keep back" may be none).</summary>
+        public static int MinAmount(RoleSign.Role r) => r == RoleSign.Role.Market ? 0 : 1;
+
+        /// <summary>
+        /// 0.117.0: every list on the settlement's signs of this role, merged (the larger amount wins). Empty when no such
+        /// sign has a list. Built new on each call.
+        /// </summary>
+        public static Dictionary<string, int> SignList(Settlement s, RoleSign.Role role)
+        {
+            var d = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            if (s == null) return d;
+            foreach (RoleSign sign in s.Signs)
+            {
+                if (!sign || sign.CurrentRole != role || sign.TargetsText.Length == 0) continue;
+                foreach (var kv in sign.ListOrDefault())
+                    if (!d.TryGetValue(kv.Key, out int n) || kv.Value > n) d[kv.Key] = kv.Value;
+            }
+            return d;
+        }
+
+        // ---------- the Brewery's meads (0.117.0) ----------
+
+        private static readonly List<Fermenter> s_fermenters = new List<Fermenter>();
+        private static ZNetScene s_fermentersOf;
+
+        private static List<Fermenter> Fermenters()
+        {
+            ZNetScene zs = ZNetScene.instance;
+            if (zs == null || ReferenceEquals(zs, s_fermentersOf)) return s_fermenters;
+            s_fermentersOf = zs;
+            s_fermenters.Clear();
+            foreach (GameObject go in zs.m_prefabs)
+            {
+                if (go == null) continue;
+                Fermenter f = go.GetComponent<Fermenter>();
+                if (f != null && f.m_conversion != null && f.m_conversion.Count > 0) s_fermenters.Add(f);
+            }
+            return s_fermenters;
+        }
+
+        /// <summary>Every mead a fermenter makes whose base or mead this player has discovered.</summary>
+        public static List<KeepEntry> Meads(Player p)
+        {
+            var list = new List<KeepEntry>();
+            if (p == null || ObjectDB.instance == null) return list;
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (Fermenter f in Fermenters())
+                foreach (Fermenter.ItemConversion c in f.m_conversion)
+                {
+                    if (!c.m_from || !c.m_to) continue;
+                    string prefab = c.m_to.gameObject.name;
+                    ItemDrop.ItemData.SharedData sh = c.m_to.m_itemData.m_shared, bsh = c.m_from.m_itemData.m_shared;
+                    if (seen.Contains(prefab)) continue;
+                    if (!p.IsMaterialKnown(sh.m_name) && !p.IsMaterialKnown(bsh.m_name) && !p.IsRecipeKnown(bsh.m_name)) continue;
+                    seen.Add(prefab);
+                    bool food = IsFood(sh);
+                    list.Add(new KeepEntry
+                    {
+                        Prefab = prefab, Name = Loc.Of(sh.m_name), Group = food ? "Meads to eat" : "Meads and potions",
+                        GroupSort = food ? 1f : 0f, Detail = $"{c.m_producedItems} from a fermenter",
+                        Sort = sh.m_value, RawPrefab = c.m_from.gameObject.name, RawName = Loc.Of(bsh.m_name), StationName = Loc.Of(f.m_name)
+                    });
+                }
+            list.Sort((a, b) => a.GroupSort != b.GroupSort ? a.GroupSort.CompareTo(b.GroupSort) : string.CompareOrdinal(a.Name, b.Name));
+            return list;
+        }
+
+        // ---------- the Market's goods (0.117.0) ----------
+
+        /// <summary>What the market can sell: everything in the settlement's chests with a price, and anything already listed.</summary>
+        public static List<KeepEntry> MarketGoods(Settlement s, ICollection<string> listed)
+        {
+            var list = new List<KeepEntry>();
+            if (s == null || ObjectDB.instance == null) return list;
+            var keys = new HashSet<string>(s.Stock().Keys, StringComparer.OrdinalIgnoreCase);
+            if (listed != null) foreach (string k in listed) keys.Add(k);
+            foreach (string key in keys)
+            {
+                GameObject go = ObjectDB.instance.GetItemPrefab(key);
+                ItemDrop d = go ? go.GetComponent<ItemDrop>() : null;
+                if (d == null) continue;
+                float price = TraderShop.SellPrice(key);
+                bool on = listed != null && listed.Contains(key);
+                if (price <= 0f && !on) continue;
+                ItemDrop.ItemData.SharedData sh = d.m_itemData.m_shared;
+                ItemDrop.ItemData.ItemType t = sh.m_itemType;
+                string group; float gs;
+                if (IsArmor(t) || IsWeapon(t) || t == ItemDrop.ItemData.ItemType.Shield || t == ItemDrop.ItemData.ItemType.Tool) { group = "Gear"; gs = 2f; }
+                else if (t == ItemDrop.ItemData.ItemType.Consumable) { group = "Food and meads"; gs = 1f; }
+                else if (t == ItemDrop.ItemData.ItemType.Material) { group = "Materials"; gs = 0f; }
+                else { group = "Other"; gs = 3f; }
+                list.Add(new KeepEntry
+                {
+                    Prefab = key, Name = Loc.Of(sh.m_name), Group = group, GroupSort = gs, Sort = price,
+                    Detail = price > 0f ? $"sells for {price:0} each" : "no price"
+                });
+            }
+            list.Sort((a, b) => a.GroupSort != b.GroupSort ? a.GroupSort.CompareTo(b.GroupSort) : string.CompareOrdinal(a.Name, b.Name));
+            return list;
+        }
 
         // ---------- the Tavern menu ----------
 
@@ -200,6 +305,25 @@ namespace Villagers
         public static string Status(KeepEntry e, Settlement s, RoleSign.Role role, Vector3 near, Dictionary<string, int> have,
                                     Dictionary<string, int> stock, out Color colour)
         {
+            if (role == RoleSign.Role.Market) // 0.117.0
+            {
+                stock.TryGetValue(e.Prefab, out int n);
+                colour = n > 0 ? UiKit.Green : UiKit.Yellow;
+                return n > 0 ? $"{n} in the chests" : "none in the chests";
+            }
+            if (role == RoleSign.Role.Brewery) // 0.117.0
+            {
+                bool any = false;
+                foreach (Fermenter f in s.PiecesWith<Fermenter>()) if (f) { any = true; break; }
+                if (!any) { colour = UiKit.Red; return $"needs a {e.StationName}"; }
+                stock.TryGetValue(e.RawPrefab ?? "", out int bases);
+                if (bases > 0) { colour = UiKit.Green; return $"can brew ({bases} {e.RawName} in the chests)"; }
+                Recipe r = CraftUtil.RecipeFor(e.RawPrefab ?? "");
+                if (r == null) { colour = UiKit.Yellow; return $"no {e.RawName} in the chests"; }
+                if (!CraftUtil.Affordable(r, have)) { colour = UiKit.Yellow; return $"{e.RawName} is short of " + CraftUtil.ShortText(r, have); }
+                colour = UiKit.Green;
+                return $"the brewer makes the {e.RawName} first";
+            }
             if (e.Recipe != null)
             {
                 if (CraftUtil.StationFor(s, e.Recipe, near, role) == null)

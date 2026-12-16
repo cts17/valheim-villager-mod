@@ -162,17 +162,19 @@ namespace Villagers
         public static void RegisterPieces()
         {
             // 0.116.0: the work camp is a campfire with a sitting log (corewood) beside it and a chopping block (the axe in a
-            // stump) nearby, all drawn from the game's own pieces. The piece underneath is still a banner copy, with its own
-            // look and colliders hidden, so only the camp shows.
-            GameObject camp = PrefabManager.Instance.CreateClonedPrefab(CampPrefab, "piece_banner01");
+            // stump) nearby, all drawn from the game's own pieces.
+            // 0.117.0: the piece itself is a copy of the campfire (it was a banner copy, which only went on walls), so it
+            // goes on the ground like a campfire, and the fire is the game's own, ring of stones and all. It burns for
+            // show: no wood to add, no going out.
+            GameObject camp = PrefabManager.Instance.CreateClonedPrefab(CampPrefab, "fire_pit");
             if (camp != null)
             {
                 try
                 {
-                    Blueprint.Build(camp, Blueprint.Parse(CampLayout), 0);
-                    HideBase(camp);
+                    LightFire(camp);
+                    Blueprint.Build(camp, Blueprint.Parse(CampLayout), 0, false);
                 }
-                catch (Exception e) { Plugin.Log.LogWarning("Villagers: the work camp's fire, log and chopping block didn't build: " + e.Message); }
+                catch (Exception e) { Plugin.Log.LogWarning("Villagers: the work camp's log and chopping block didn't build: " + e.Message); }
                 camp.AddComponent<WorkCamp>();
                 PieceKit.RenderIcon(camp); // 0.94.0
                 PieceManager.Instance.AddPiece(new CustomPiece(camp, false, new PieceConfig
@@ -192,31 +194,25 @@ namespace Villagers
             Plugin.Log.LogInfo("Work camp registered");
         }
 
-        /// <summary>0.116.0: the camp's pieces around the spot it's placed on: the fire there, the log south of it, the block east.</summary>
+        /// <summary>0.116.0: the camp's pieces around the campfire: the log south of it, the block east.</summary>
         private const string CampLayout =
-            "piece_banner01;Misc;0;0;0;0;0;0;1;null;1;1;1\n" +
             "fire_pit;Misc;0;0;0;0;0;0;1;null;1;1;1\n" +
             "piece_logbench01;Furniture;0;0;-1.9;0;0;0;1;null;1;1;1\n" +
             "piece_workbench_ext1;Crafting;2.6;0;1.2;0;0.258819;0;0.9659258;null;1;1;1";
 
         /// <summary>
-        /// 0.116.0: hides the banner the camp is copied from (what's drawn and what's solid), leaving the parts. Its pole
-        /// would otherwise stand invisible in the fire.
+        /// 0.117.0: the copied campfire's flame shown for good, and its fuel workings taken out (the camp's own hover and
+        /// interact take their place).
         /// </summary>
-        private static void HideBase(GameObject camp)
+        private static void LightFire(GameObject camp)
         {
-            int renderers = 0, colliders = 0;
-            bool InPart(Transform t)
-            {
-                for (; t != null && t != camp.transform; t = t.parent)
-                    if (t.name.EndsWith(" (part)", StringComparison.Ordinal)) return true;
-                return false;
-            }
-            foreach (Renderer r in camp.GetComponentsInChildren<Renderer>(true))
-                if (!InPart(r.transform) && !(r is ParticleSystemRenderer)) { r.enabled = false; renderers++; }
-            foreach (Collider c in camp.GetComponentsInChildren<Collider>(true))
-                if (!InPart(c.transform)) { c.enabled = false; colliders++; }
-            Plugin.Log.LogInfo($"Villagers: the work camp's banner is hidden ({renderers} renderers, {colliders} colliders); the fire, log and chopping block show");
+            Fireplace fp = camp.GetComponent<Fireplace>();
+            if (fp == null) return;
+            void Set(GameObject o, bool on) { if (o != null) o.SetActive(on); }
+            Set(fp.m_enabledObject, true); Set(fp.m_enabledObjectHigh, true); Set(fp.m_enabledObjectLow, false);
+            Set(fp.m_fullObject, true); Set(fp.m_halfObject, false); Set(fp.m_emptyObject, false);
+            Set(fp.m_playerBaseObject, true); // like any lit campfire: nothing spawns right on top of the camp
+            UnityEngine.Object.DestroyImmediate(fp);
         }
 
         // ---------- the miner's side (whoever runs the villager) ----------

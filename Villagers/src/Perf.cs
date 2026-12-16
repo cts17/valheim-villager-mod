@@ -26,9 +26,10 @@ namespace Villagers
             bool follow = v.CurrentMode == Villager.Mode.Follow;
             switch (Now)
             {
-                case Mode.High: return follow ? 0.25f : 0.5f;
-                case Mode.Low: return follow ? 0.5f : 1f;
-                default: return follow ? 0.5f : 0.7f; // 0.65.0: workers 0.7 s (was 0.5)
+                // 0.117.0: followers quicker again (Balanced 0.3 s, was 0.5), so they notice an enemy sooner
+                case Mode.High: return follow ? 0.2f : 0.5f;
+                case Mode.Low: return follow ? 0.4f : 1f;
+                default: return follow ? 0.3f : 0.7f; // 0.65.0: workers 0.7 s (was 0.5)
             }
         }
 
@@ -69,7 +70,7 @@ namespace Villagers
         }
 
         /// <summary>Seconds between rebuilds of the shared list of enemies near villagers.</summary>
-        public static float ThreatRefresh => High ? 0.25f : Low ? 1f : 0.5f;
+        public static float ThreatRefresh => High ? 0.2f : Low ? 1f : 0.3f; // 0.117.0: Balanced 0.3 s (was 0.5), so enemies are seen sooner
 
         /// <summary>Seconds before a path is planned again anyway.</summary>
         public static float Repath => Low ? 3f : 2f;

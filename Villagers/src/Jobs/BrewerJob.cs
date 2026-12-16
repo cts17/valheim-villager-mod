@@ -125,10 +125,10 @@ namespace Villagers
             Fermenter.ItemConversion best = null;
             int fewest = int.MaxValue;
             List<VillagerRequest> asked = Requests.Ranked(V.Center, V.Radius, RequestKind.Mead); // 0.29.0: asked-for meads first
+            Dictionary<string, int> list = KeepLists.SignList(s, RoleSign.Role.Brewery); // 0.117.0: the Brewery's meads
             foreach (Fermenter.ItemConversion c in f.m_conversion)
             {
-                if (!c.m_from || !c.m_to) continue;
-                if (VillagerConfig.BrewSet.Count > 0 && !VillagerConfig.BrewSet.Contains(c.m_from.gameObject.name)) continue;
+                if (!Brews(c, list, stock, asked)) continue;
                 stock.TryGetValue(c.m_from.gameObject.name, out int bases);
                 bases += V.Pack.CountItems(c.m_from.m_itemData.m_shared.m_name);
                 if (inStock && bases <= 0) continue;
@@ -137,6 +137,23 @@ namespace Villagers
                 if (meads < fewest) { fewest = meads; best = c; }
             }
             return best;
+        }
+
+        /// <summary>
+        /// 0.117.0: whether this fermenter conversion may be brewed. A mead a villager asks for always may. With a Brewery
+        /// list, only listed meads below their amount; without one, the config's BrewSet as before.
+        /// </summary>
+        private static bool Brews(Fermenter.ItemConversion c, Dictionary<string, int> list, Dictionary<string, int> stock, List<VillagerRequest> asked)
+        {
+            if (!c.m_from || !c.m_to) return false;
+            if (asked.Any(q => Wants(q, c.m_to))) return true;
+            if (list.Count > 0)
+            {
+                if (!list.TryGetValue(c.m_to.gameObject.name, out int want)) return false;
+                stock.TryGetValue(c.m_to.gameObject.name, out int have);
+                return have < want;
+            }
+            return VillagerConfig.BrewSet.Count == 0 || VillagerConfig.BrewSet.Contains(c.m_from.gameObject.name);
         }
 
         /// <summary>0.29.0: true when the mead this makes fills the request (Matches skips equipped items, so a fresh copy).</summary>
@@ -201,8 +218,9 @@ namespace Villagers
             Dictionary<string, int> stock = s.Stock();
             bool breweryOnly = s.HasRole(RoleSign.Role.Brewery);
             List<VillagerRequest> asked = Requests.Ranked(V.Center, V.Radius, RequestKind.Mead); // 0.29.0
+            Dictionary<string, int> list = KeepLists.SignList(s, RoleSign.Role.Brewery); // 0.117.0
             foreach (Fermenter.ItemConversion c in empty.m_conversion
-                .Where(x => x.m_from && x.m_to && (VillagerConfig.BrewSet.Count == 0 || VillagerConfig.BrewSet.Contains(x.m_from.gameObject.name)))
+                .Where(x => Brews(x, list, stock, asked))
                 .OrderBy(x => asked.Any(q => Wants(q, x.m_to)) ? 0 : 1)
                 .ThenBy(x => { stock.TryGetValue(x.m_to.gameObject.name, out int n); return n; }))
             {

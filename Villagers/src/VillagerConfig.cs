@@ -153,6 +153,8 @@ namespace Villagers
         public static ConfigEntry<float> CatchUpDistance, CatchUpMaxDistance; // 0.30.0
         public static ConfigEntry<float> CatchUpCheckSeconds, CatchUpFarSeconds, CatchUpStuckDistance, CatchUpStuckSeconds; // 0.111.0
         public static ConfigEntry<float> CatchUpSprintSeconds, CatchUpSprintSpeed, FollowerDisengageDistance; // 0.111.0
+        public static ConfigEntry<float> FollowerSpeed; // 0.117.0
+        public static ConfigEntry<bool> FollowerFreeRunning; // 0.117.0
         public static ConfigEntry<bool> GearView; // 0.31.0
         public static ConfigEntry<int> VillagerQuickSlots; // 0.31.0
         public static ConfigEntry<string> GearViewSide; // 0.31.0
@@ -803,6 +805,10 @@ namespace Villagers
                 "0.111.0: a follower that came to you on its own (or with the call key) runs faster for this long, so it keeps up. 0 = off.");
             CatchUpSprintSpeed = Admin(cfg, c19, "CatchUpSprintSpeed", 2f,
                 "0.111.0: how much faster that is: 2 = twice as fast (1 to 3). Running costs them no stamina while it lasts.");
+            FollowerSpeed = Admin(cfg, c19, "FollowerSpeed", 1.3f,
+                "0.117.0: how fast your followers move against other villagers: 1.3 = 30% faster (1 to 2). The catch-up sprint goes on top only when it's faster.");
+            FollowerFreeRunning = Admin(cfg, c19, "FollowerFreeRunning", true,
+                "0.117.0: your followers' running costs them no stamina (swings, blocks and dodges still do).");
             FollowOnShips = Admin(cfg, c19, "FollowOnShips", true,
                 "Your followers get on your ship and ride in a seat or on the deck, and get off when you're back on land.");
             BoardRange = Admin(cfg, c19, "BoardRange", 12f,

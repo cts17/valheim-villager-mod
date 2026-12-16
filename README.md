@@ -72,7 +72,7 @@ side of it, and their settings on the other:
   healing mead, Stop attacking and, when they're knocked out, Help up.
 - **While they work:** their job (a picture for each), their second and third jobs, their fighting role, **Bed** (then
   **E** on a bed in a House or where they work, or a seat for a trader), and for a guard their **Shift** and patrol
-  **Route** (then **E** on up to 12 lights in order and **E** on the guard; **Esc** cancels). A trader has **Open
+  **Route** (then **E** on up to 12 lights in order and **E** on the guard or the Guardhouse sign; **Esc** cancels; the Guardhouse sign's window has **Map route** too). A trader has **Open
   shop**, a steward **Repair my gear**, and a blacksmith, cook or brewer **Requests**.
 
 Move this column with `SettingsColumnOffsetX` and `SettingsColumnOffsetY`, or turn it off with `SettingsColumn`.
@@ -234,6 +234,11 @@ for 5 seconds (stuck, or you're outrunning them), comes to a free spot near you:
 fire and walls, and away from enemies. They then run twice as fast for 10 seconds ("Catching up") without using
 stamina. The numbers are under `19 - Travel` in the config.
 
+**Pace.** Followers run at 130% of other villagers' speed (`FollowerSpeed`) and use no stamina running
+(`FollowerFreeRunning`). When they catch up, or come when you call them, they arrive about 10 m ahead of you, off to
+one side (45° from straight ahead), not behind you. They also react faster in a fight and take it to the enemy sooner
+than workers do, and a spear they throw stays in their pack.
+
 ---
 
 ## Settlements
@@ -294,32 +299,44 @@ A **building sign** (Hammer → Misc) turns the roofed building around it into o
 Hang the sign on a wall, post or floor. It traces every piece connected to that one (walls, floors, roof and the
 furniture on them), up to 12, 24 or 40 m from the sign (**Small**, **Medium**, **Large**), and traces again when
 something is built, taken down or moved next to the building. If the tracing gets it wrong (a shed joined on by a
-fence, an open-sided smithy), press **Draw** on its card on the settlement panel's **Buildings** tab and click
-opposite corners on the map to add rectangles to its area. A sign not on anything covers a plain circle of 6, 10 or
+fence, an open-sided smithy), press **Draw** in the sign's window and click opposite corners on the settlement
+map to add rectangles to its area. A sign not on anything covers a plain circle of 6, 10 or
 15 m instead. Without any signs, villagers simply use every chest in the settlement.
 
-**E** on a sign changes its role. **Shift+E** on a Storehouse sign sets its stock targets, such as
-`Wood:200, Stone:100`.
+**E** on a sign opens its window: what the building is (pick its role from the row of icons), its name, size and
+outline (**Trace again**, **Draw**), its pieces, chests and beds and who lives there, and its list where it has one.
+On a Guardhouse it also lists the guards, each with **Map route** to set their patrol. **Shift+E** on a sign does
+nothing. You can also change a building's role with the arrows on the settlement panel's **Buildings** tab.
 
 **Beds where they work.** A bed in a work building is kept for the people who work there: a blacksmith sleeps in the
 Blacksmith, a cook in the Tavern, a brewer in the Brewery, farmers and herders in the Farm, traders and stewards in the
 Market. Everyone else sleeps in a House.
 
-**The Tavern menu** (**Shift+E** on a Tavern sign, or the Buildings tab). It lists every food you've discovered that a
+**The Tavern menu** (from the Tavern sign's window, or its icon on the Stock or Buildings tab). It lists every food you've discovered that a
 cook can make, grouped by where it's made. Tick a food to keep 20 made, and use **−** and **+** to change the amount.
 Each line shows how many are kept and what stands in the way: a missing station, or what it's short of. With nothing
 ticked, the cook makes its usual meals and a few of everything else.
 
-**The Armory** (**Shift+E** on a Blacksmith sign, or the Buildings tab). It lists every piece of gear you know how to
+**The Armory** (from the Blacksmith sign's window, or its icon on the Stock or Buildings tab). It lists every piece of gear you know how to
 make at the Blacksmith's stations: armor by set (**Tick set** takes the whole set), then capes, shields, weapons and
 tools. Tick a piece to keep 3 of it in the Blacksmith's chests. The smith makes them once villagers' own requests are
 done, and only while the chests keep at least 10 of every material it takes (`ArmoryReserve`), so the armory never eats
 your last iron. Villagers whose armor is weaker than a piece the armory keeps fetch it themselves (never for a slot you
 locked) and leave their old piece for the smith to recycle or store.
 
+**Brewery meads.** Every mead you've discovered. Tick one to keep 10 brewed: the brewer then fills fermenters only for
+ticked meads that are short (meads villagers ask for still come first). With nothing ticked, the brewer keeps every
+mead topped up.
+
+**Market goods.** Everything in the settlement's chests that has a price. Tick what the trader sells to other players,
+and set how many of each to keep back. With nothing ticked, the market sells what the Storehouse holds above the stock
+targets.
+
+**The Storehouse's stock targets** (its window, or its icon on the Stock tab), such as `Wood:200, Stone:100`.
+
 **The pickup chest.** Gear the blacksmith makes for one villager goes into the Blacksmith building's pickup chest,
 marked with that villager's name, and they come and collect it. Hover over the chest to see what's waiting and for
-whom. It's the chest nearest the sign unless you press **Choose** on the Blacksmith's card and then **E** on a chest.
+whom. It's the chest nearest the sign unless you press **Choose** in the Blacksmith sign's window and then **E** on a chest.
 
 ### Work markers and fields
 
@@ -418,8 +435,8 @@ Sower, the Smith, the Herdsman and so on).
 |---|---|
 | **Overview** | Who's in bed, hurt, hungry or idle; problems that need a look; the raid alarm; the **Range** slider; **Keep running while nobody is near**; coins; call everyone to the stone, or your followers to you |
 | **Villagers** | Every resident with their jobs, health, food and status, and buttons to change their jobs, role, guard shift and route, and bed. Click a villager's picture to open their panel |
-| **Stock** | Stock targets against what the chests hold |
-| **Buildings** | Every sign, its residents, beds and contents, its size, and **Trace again** / **Draw** for its area |
+| **Stock** | Stock targets against what the chests hold, and an icon for each building's list (Storehouse, Tavern, Brewery, Market, Blacksmith) |
+| **Buildings** | One row per building: its icon and name, distance, pieces, chests, beds and who lives there, arrows to change its role, and its list's icon |
 | **Requests** | What workers want from the Blacksmith, Cook and Brewer. For a tool or armor, **Make:** picks the version the Blacksmith makes |
 | **Zones** | A map of the settlement's markers and buildings' areas, where you draw a building's area |
 | **Saga** | What has happened there, newest first, and the bynames its villagers have earned |

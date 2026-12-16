@@ -1075,27 +1075,33 @@ namespace Villagers
             made.color = UiKit.Dim;
             m_refreshers.Add(() => made.text = VillagerConfig.CatchUp.Value ? VillagerConfig.CatchUpOutput.Value : "Catch-up is off");
 
-            // Edit the signs' lists.
-            float y0 = BodyH - 3f * 42f;
-            foreach (RoleSign.Role role in new[] { RoleSign.Role.Storehouse, RoleSign.Role.Tavern, RoleSign.Role.Blacksmith })
+            // 0.117.0: the buildings' lists, one icon each; greyed when no such building has a sign yet.
+            RoleSign.Role[] roles = { RoleSign.Role.Storehouse, RoleSign.Role.Tavern, RoleSign.Role.Brewery, RoleSign.Role.Market, RoleSign.Role.Blacksmith };
+            const float bw = 64f, bh = 54f;
+            float gap = (rightW - roles.Length * bw) / (roles.Length - 1);
+            float y0 = BodyH - bh - 24f;
+            UiKit.Heading(b, "Building lists", rightX, y0 - 34f, rightW, UiKit.SizeBody + 1);
+            for (int i = 0; i < roles.Length; i++)
             {
-                RoleSign sign = place.Signs.FirstOrDefault(s => s && s.CurrentRole == role);
-                string label = role == RoleSign.Role.Tavern ? "Tavern menu" : role == RoleSign.Role.Blacksmith ? "Armory" : "Edit the stock targets"; // 0.100.0
-                if (sign == null)
+                RoleSign.Role role = roles[i];
+                RoleSign sign = place.Signs.FirstOrDefault(x => x && x.CurrentRole == role);
+                float x0 = rightX + i * (bw + gap);
+                string what = RoleSign.ListAction(role);
+                string hint = sign != null ? "Open the " + what.ToLowerInvariant() : $"{what}: put up a {RoleSign.RoleName(role)} sign first";
+                var ib = new UiKit.IconButton(b, VillagerIcons.Find(BuildingWindow.MenuIcon(role)), RoleSign.RoleName(role), x0, y0, bw, bh, () =>
                 {
-                    Text t = UiKit.Label(b, $"{label}: put up a {role} sign first", rightX, y0 + 9f, rightW, 26f, UiKit.SizeSmall - 1);
-                    t.color = UiKit.Dim;
-                }
-                else
-                {
-                    RoleSign s = sign;
-                    UiKit.Btn(b, label, rightX, y0, rightW, 38f, () =>
+                    RoleSign sg = Place.Signs.FirstOrDefault(x => x && x.CurrentRole == role);
+                    if (sg == null)
                     {
-                        Close();
-                        if (!s.EditList()) Player.m_localPlayer?.Message(MessageHud.MessageType.Center, "You can't change that sign here (a ward keeps you out)");
-                    });
-                }
-                y0 += 42f;
+                        Player.m_localPlayer?.Message(MessageHud.MessageType.Center, $"Put up a {RoleSign.RoleName(role)} sign first");
+                        return;
+                    }
+                    Close();
+                    if (!sg.EditList()) Player.m_localPlayer?.Message(MessageHud.MessageType.Center, "You can't change that sign here (a ward keeps you out)");
+                }, hint, UiKit.SizeSmall - 2);
+                ib.Dim(sign == null);
+                Text cap = UiKit.Label(b, RoleSign.RoleName(role), x0 - 8f, y0 + bh + 2f, bw + 16f, 20f, UiKit.SizeSmall - 3, TextAnchor.UpperCenter);
+                cap.color = sign != null ? UiKit.Beige : UiKit.Dim;
             }
         }
 
@@ -1104,7 +1110,7 @@ namespace Villagers
         private void BuildBuildings()
         {
             Settlement place = Place;
-            List<RoleSign> signs = place.Signs.Where(s => s).OrderBy(s => (int)s.CurrentRole).ToList();
+            List<RoleSign> signs = place.Signs.Where(s => s).OrderBy(s => (int)s.CurrentRole).ThenBy(s => Vector3.Distance(s.transform.position, Center)).ToList();
             if (signs.Count == 0)
             {
                 UiKit.Inset(m_body, 0f, 0f, BodyW, 90f);
@@ -1112,82 +1118,72 @@ namespace Villagers
                     20f, 18f, BodyW - 40f, 60f);
                 return;
             }
-            RectTransform content = UiKit.ScrollArea(m_body, 0f, 0f, BodyW, BodyH, out m_scroll);
-            float cardW = (BodyW - 18f - 10f) / 2f;
-            const float cardH = 150f, cg = 10f;
-            int shown = Mathf.Min(signs.Count, 40);
+
+            // 0.117.0: one short row per building: icon, name, distance, connected pieces, chests, beds, who lives here.
+            // The role steps with the arrows; everything else (size, outline, pickup, patrol) is on the sign's own window.
+            float rowW = BodyW - 18f;
+            const float rowH = 46f, rg = 6f, headH = 26f;
+            const float xName = 50f, xDist = 290f, xPieces = 360f, xChests = 440f, xBeds = 510f, xLives = 570f;
+            float xRole = rowW - 142f, xMenu = rowW - 58f;
+            string[] heads = { "Building", "Distance", "Pieces", "Chests", "Beds", "Lives here", "Role" };
+            float[] hx = { xName, xDist, xPieces, xChests, xBeds, xLives, xRole };
+            for (int k = 0; k < heads.Length; k++)
+                UiKit.Label(m_body, heads[k], hx[k], 2f, 120f, 22f, UiKit.SizeSmall - 1).color = UiKit.Dim;
+
+            RectTransform content = UiKit.ScrollArea(m_body, 0f, headH, BodyW, BodyH - headH, out m_scroll);
+            int shown = Mathf.Min(signs.Count, 60);
             for (int i = 0; i < shown; i++)
             {
                 RoleSign s = signs[i];
-                Transform c = UiKit.Group(content, (i % 2) * (cardW + cg), (i / 2) * (cardH + cg), cardW, cardH);
-                UiKit.Inset(c, 0f, 0f, cardW, cardH, 0.38f);
-                Sprite icon = VillagerIcons.Building(s.CurrentRole);
-                UiKit.Icon(c, icon, 12f, 12f, 48f);
-                float tx = icon != null ? 72f : 16f;
-                Text head = UiKit.Label(c, "", tx, 8f, cardW - tx - 12f - 196f, 26f, UiKit.SizeBody + 1);
-                // 0.81.0: the building's reach, as the job key on the sign sets it.
-                var reach = new List<Button>();
-                string[] rn = { "Small", "Medium", "Large" };
-                for (int k = 0; k < 3; k++)
+                Transform c = UiKit.Group(content, 0f, i * (rowH + rg), rowW, rowH);
+                UiKit.Inset(c, 0f, 0f, rowW, rowH, 0.38f);
+                Image icon = UiKit.Icon(c, VillagerIcons.Building(s.CurrentRole), 6f, 5f, 36f);
+                Text name = UiKit.Label(c, "", xName, 12f, xDist - xName - 8f, 26f, UiKit.SizeBody);
+                name.color = UiKit.Orange;
+                Text dist = UiKit.Label(c, "", xDist, 12f, 66f, 26f, UiKit.SizeSmall);
+                Text pieces = UiKit.Label(c, "", xPieces, 12f, 76f, 26f, UiKit.SizeSmall);
+                Text chests = UiKit.Label(c, "", xChests, 12f, 66f, 26f, UiKit.SizeSmall);
+                Text beds = UiKit.Label(c, "", xBeds, 12f, 56f, 26f, UiKit.SizeSmall);
+                Text lives = UiKit.Label(c, "", xLives, 12f, xRole - xLives - 8f, 26f, UiKit.SizeSmall);
+                Button prev = UiKit.Btn(c, "<", xRole, 7f, 34f, 32f, () => Step(s, -1), UiKit.SizeSmall);
+                Button next = UiKit.Btn(c, ">", xRole + 40f, 7f, 34f, 32f, () => Step(s, 1), UiKit.SizeSmall);
+                UiKit.Hint(prev, "Change what this building is (back)");
+                UiKit.Hint(next, "Change what this building is (on)");
+                Button menu = null;
+                if (RoleSign.HasList(s.CurrentRole))
                 {
-                    int level = k;
-                    Button rb = UiKit.Tab(c, rn[k], cardW - 8f - (3 - k) * 64f, 8f, 62f, 26f, () =>
+                    RoleSign.Role r0 = s.CurrentRole;
+                    menu = UiKit.IconBtn(c, BuildingWindow.MenuIcon(r0), RoleSign.ListAction(r0), xMenu, 3f, 52f, 40f, () =>
                     {
                         if (!s) return;
-                        s.SetReach(Player.m_localPlayer, level);
-                        Soon();
-                    });
-                    UiKit.ButtonText(rb).fontSize = UiKit.SizeSmall - 2;
-                    reach.Add(rb);
-                }
-                m_refreshers.Add(() => { if (s) for (int k = 0; k < reach.Count; k++) UiKit.SetTabSelected(reach[k], s.ReachLevel == k); });
-                head.color = UiKit.Orange;
-                Text dist = UiKit.Label(c, "", tx, 34f, cardW - tx - 12f, 22f, UiKit.SizeSmall - 1);
-                dist.color = UiKit.Dim;
-                bool pick = Pickup.HasPickup(s);
-                Text body = UiKit.Label(c, "", tx, 58f, cardW - tx - 12f - 140f, cardH - 62f, UiKit.SizeSmall - 1);
-                // 0.97.0: the building's kept outline: trace it again from its pieces, or draw it on the Zones map.
-                Button retrace = UiKit.Tab(c, "Trace again", cardW - 136f, cardH - 34f, 70f, 26f, () =>
-                {
-                    if (!s) return;
-                    s.TraceAgain(Player.m_localPlayer);
-                    Soon();
-                });
-                Button draw = UiKit.Tab(c, "Draw", cardW - 62f, cardH - 34f, 54f, 26f, () => { if (s) StartDrawing(s); });
-                UiKit.ButtonText(retrace).fontSize = UiKit.SizeSmall - 3;
-                UiKit.ButtonText(draw).fontSize = UiKit.SizeSmall - 2;
-                m_refreshers.Add(() => { if (s) UiKit.SetTabSelected(draw, s.Drawn); });
-                if (pick)
-                {
-                    // 0.96.0: the Blacksmith's pickup chest: choose one (then E on it), or the one nearest the sign.
-                    Text pl = UiKit.Label(c, "Pickup chest", cardW - 136f, 58f, 128f, 20f, UiKit.SizeSmall - 2);
-                    pl.color = UiKit.Dim;
-                    Button choose = UiKit.Tab(c, "Choose", cardW - 136f, 80f, 62f, 26f, () =>
-                    {
-                        if (!s) return;
-                        Pickup.StartChoosing(s, Player.m_localPlayer);
                         Close();
-                    });
-                    Button nearest = UiKit.Tab(c, "Nearest", cardW - 72f, 80f, 62f, 26f, () =>
-                    {
-                        if (!s) return;
-                        Pickup.Reset(s, Player.m_localPlayer);
-                        Soon();
-                    });
-                    UiKit.ButtonText(choose).fontSize = UiKit.SizeSmall - 2;
-                    UiKit.ButtonText(nearest).fontSize = UiKit.SizeSmall - 2;
-                    m_refreshers.Add(() => { if (s) UiKit.SetTabSelected(nearest, !Pickup.IsChosen(s)); });
+                        if (!s.EditList()) Player.m_localPlayer?.Message(MessageHud.MessageType.Center, "You can't change that sign here (a ward keeps you out)");
+                    }, "Open the " + RoleSign.ListAction(r0).ToLowerInvariant());
                 }
+                RoleSign.Role built = s.CurrentRole;
                 m_refreshers.Add(() =>
                 {
-                    if (!s) { head.text = "(gone)"; dist.text = body.text = ""; return; }
+                    if (!s) { name.text = "(gone)"; dist.text = pieces.text = chests.text = beds.text = lives.text = ""; return; }
+                    if (s.CurrentRole != built) { Soon(); built = s.CurrentRole; }
+                    Sprite sp = VillagerIcons.Building(s.CurrentRole);
+                    if (icon.sprite != sp) { icon.sprite = sp; icon.gameObject.SetActive(sp != null); }
                     string named = s.BuildingName.Length > 0 ? $" \"{s.BuildingName}\"" : "";
-                    head.text = $"<b>{RoleSign.RoleName(s.CurrentRole)}{named}</b>";
-                    dist.text = $"{Vector3.Distance(s.transform.position, Center):0} m from the stone";
-                    body.text = BuildingBody(s);
+                    name.text = $"<b>{RoleSign.RoleName(s.CurrentRole)}</b>{named}";
+                    dist.text = $"{Vector3.Distance(s.transform.position, Center):0} m";
+                    try
+                    {
+                        pieces.text = s.PieceCount.ToString();
+                        chests.text = s.ChestCount.ToString();
+                        beds.text = s.BedCount.ToString();
+                        List<string> who = Houses.ResidentNames(s);
+                        lives.text = who.Count == 0 ? (s.BedCount > 0 ? UiKit.Col(UiKit.HexDim, "nobody yet") : "")
+                            : who.Count <= 3 ? string.Join(", ", who) : string.Join(", ", who.Take(3)) + $" and {who.Count - 3} more";
+                    }
+                    catch (Exception e) { lives.text = "(couldn't read: " + e.Message + ")"; }
+                    if (menu != null) menu.gameObject.SetActive(RoleSign.HasList(s.CurrentRole));
                 });
             }
-            float h = ((shown + 1) / 2) * (cardH + cg);
+            float h = shown * (rowH + rg);
             if (signs.Count > shown)
             {
                 Text more = UiKit.Label(content, $"and {signs.Count - shown} more", 0f, h, 300f, 26f, UiKit.SizeSmall);
@@ -1197,17 +1193,11 @@ namespace Villagers
             UiKit.SetContentHeight(content, h);
         }
 
-        private static string BuildingBody(RoleSign s)
+        private void Step(RoleSign s, int by)
         {
-            string body;
-            try
-            {
-                body = Houses.IsHomeRole(s.CurrentRole) ? Houses.Describe(s) + "\n" + Houses.Residents(s)
-                    : Pickup.HasPickup(s) ? s.PickupText() + "\n" + s.HoverText() // 0.96.0
-                    : s.HoverText();
-            }
-            catch (Exception e) { body = "(couldn't read: " + e.Message + ")"; }
-            return string.Join("\n", (body ?? "").Split('\n').Where(l => l.Trim().Length > 0 && !l.Contains("$KEY")).Take(3));
+            if (!s) return;
+            s.StepRole(Player.m_localPlayer, by); // says so itself when a ward keeps you out
+            Soon();
         }
 
     }

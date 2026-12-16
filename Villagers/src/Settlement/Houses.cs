@@ -254,6 +254,22 @@ namespace Villagers
             return $"Home: bed in {where}{(ChestId(v).IsNone() ? ", no chest of their own" : ", with a chest")}";
         }
 
+        /// <summary>0.117.0: the names of the villagers whose beds are in this building (players' beds left out).</summary>
+        public static List<string> ResidentNames(RoleSign sign)
+        {
+            var names = new List<string>();
+            if (sign == null) return names;
+            foreach (Piece p in sign.PiecesInside())
+            {
+                if (!p) continue;
+                Bed b = p.GetComponent<Bed>();
+                if (b == null || RoleSign.Owning(b.transform.position) != sign || PlayerOwned(b)) continue;
+                Villager o = OwnerOfBed(IdOf(b));
+                if (o != null) names.Add(o.VName);
+            }
+            return names;
+        }
+
         /// <summary>For a House or Guardhouse sign: who lives there and how many beds are free.</summary>
         public static string Residents(RoleSign sign)
         {

@@ -28,6 +28,25 @@ namespace Villagers
         private Vector3 m_drawFirst;
         private Vector3 m_zoneCenter;
 
+        /// <summary>
+        /// 0.117.0: from a building sign's window: the settlement panel opens on the Zones map, ready to draw that
+        /// building's area. False (with a message) when the sign isn't inside a settlement stone's area.
+        /// </summary>
+        public static bool OpenDrawing(RoleSign s)
+        {
+            Player p = Player.m_localPlayer;
+            if (s == null || !s.IsValid) return false;
+            SettlementBanner banner = SettlementBanner.FindCovering(s.transform.position);
+            if (banner == null)
+            {
+                p?.Message(MessageHud.MessageType.Center, "This building isn't inside a settlement stone's area, so there's no map to draw it on");
+                return false;
+            }
+            if (!Open(banner) || Shown == null) return false;
+            Shown.StartDrawing(s);
+            return true;
+        }
+
         /// <summary>0.97.0: from the Buildings tab: draw this building's area on the Zones map.</summary>
         private void StartDrawing(RoleSign s)
         {

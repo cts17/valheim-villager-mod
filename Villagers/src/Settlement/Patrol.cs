@@ -12,7 +12,7 @@ namespace Villagers
     ///
     /// A route is up to 12 light sources (standing torches, braziers, sconces, fires: anything with the game's Fireplace).
     /// Press Route in your guard's panel (0.114.0; it was a key), press E on each light in order (numbers float above them
-    /// as you go), then press E on the guard to finish. Pressing E on a light that's already in the route does nothing;
+    /// as you go), then press E on the guard (0.117.0: or the Guardhouse sign) to finish. Pressing E on a light that's already in the route does nothing;
     /// Esc cancels. Finishing with no lights clears the route.
     ///
     /// The guard walks a smooth curve through the points, pauses a few seconds at each, and loops when the last point is
@@ -156,7 +156,7 @@ namespace Villagers
             s_editing = v;
             s_new.Clear();
             p.Message(MessageHud.MessageType.Center,
-                $"Setting {v.VName}'s patrol: press E on up to {MaxPoints} lights in order, then E on {v.VName}. Esc cancels");
+                $"Setting {v.VName}'s patrol: press E on up to {MaxPoints} lights in order, then E on {v.VName} or the Guardhouse sign. Esc cancels");
         }
 
         private static int MaxPoints => Mathf.Clamp(VillagerConfig.MaxPatrolPoints.Value, 1, 30);
@@ -172,7 +172,7 @@ namespace Villagers
             ZDOID id = nv.GetZDO().m_uid;
             int at = s_new.IndexOf(id);
             if (at >= 0) { p.Message(MessageHud.MessageType.Center, $"That light is already point {at + 1}"); return true; }
-            if (s_new.Count >= MaxPoints) { p.Message(MessageHud.MessageType.Center, $"That's {MaxPoints} points. Press E on {s_editing.VName} to finish"); return true; }
+            if (s_new.Count >= MaxPoints) { p.Message(MessageHud.MessageType.Center, $"That's {MaxPoints} points. Press E on {s_editing.VName} or the Guardhouse sign to finish"); return true; }
             if (s_new.Count > 0 && Vector3.Distance(f.transform.position, s_editing.Center) > s_editing.Radius + 40f)
             {
                 p.Message(MessageHud.MessageType.Center, "That light is too far from the settlement");

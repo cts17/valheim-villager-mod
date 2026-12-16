@@ -408,13 +408,33 @@ namespace Villagers
                 if (v.OwnerId != playerId || v.CurrentMode != Mode.Follow) continue;
                 if (VillagerConfig.BreakOffSeconds.Value > 0f && v.m_combat != null && v.m_combat.Target != null) v.BreakOffFight(); // 0.38.0
                 if (Vector3.Distance(v.transform.position, pos) < 12f) continue;
-                v.TeleportTo(SpotBehind(pos, forward));
+                v.TeleportTo(SpotAhead(pos, forward)); // 0.117.0: ahead and to the side (was behind you)
                 CatchUpSprint.Start(v); // 0.111.0
                 n++;
             }
             if (Net.IsServer) n += MoveUnloadedFollowers(playerId, pos, forward);
             if (n > 0) Net.Tell(playerId, $"{n} villager{(n == 1 ? "" : "s")} came to you");
         }
+
+        private static int s_aheadSide;
+
+        /// <summary>
+        /// 0.117.0: where a follower lands when it comes to you: 10 m out, 45 degrees off your forward, to one side
+        /// (turn about: left, right, left). On the ground there when it's loaded; otherwise at your height.
+        /// </summary>
+        internal static Vector3 SpotAhead(Vector3 pos, Vector3 forward)
+        {
+            forward.y = 0f;
+            forward = forward.sqrMagnitude > 0.01f ? forward.normalized : Vector3.forward;
+            float angle = (s_aheadSide++ % 2 == 0) ? 45f : -45f;
+            Vector3 at = pos + Quaternion.Euler(0f, angle, 0f) * forward * AheadDistance;
+            if (Physics.Raycast(new Vector3(at.x, pos.y + 6f, at.z), Vector3.down, out RaycastHit hit, 14f, Mover.SolidMask, QueryTriggerInteraction.Ignore))
+                at.y = hit.point.y + 0.3f;
+            else at.y = pos.y + 0.5f;
+            return at;
+        }
+
+        internal const float AheadDistance = 10f;
 
         internal static Vector3 SpotBehind(Vector3 pos, Vector3 forward)
         {
@@ -441,7 +461,7 @@ namespace Villagers
             {
                 if (z == null || ZNetScene.instance.FindInstance(z.m_uid) != null) continue;
                 if (z.GetLong(K_Owner, 0L) != playerId || z.GetInt(K_Mode, 0) != (int)Mode.Follow) continue;
-                MoveZdo(z, SpotBehind(pos, forward));
+                MoveZdo(z, SpotAhead(pos, forward));
                 CatchUpSprint.Mark(z); // 0.111.0
                 n++;
             }
@@ -462,7 +482,7 @@ namespace Villagers
 
         /// <summary>0.15.0, server only: moves one follower that nobody has loaded here (it came through a portal with its leader).</summary>
         internal static bool MoveUnloadedFollower(ZDOID id, long playerId, Vector3 pos, Vector3 forward) =>
-            MoveUnloadedFollower(id, playerId, SpotBehind(pos, forward));
+            MoveUnloadedFollower(id, playerId, SpotBehind(pos, forward)); // through a portal: behind, out of the way
 
         /// <summary>0.111.0: the same, to a spot already picked (the catch-up's landing spot).</summary>
         internal static bool MoveUnloadedFollower(ZDOID id, long playerId, Vector3 to)

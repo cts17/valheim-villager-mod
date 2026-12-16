@@ -172,6 +172,27 @@ namespace Villagers
         private static void AddStorehouse(Villager v, Settlement s, Dictionary<string, int> held, Adder add)
         {
             Dictionary<string, int> targets = s.Targets(out _);
+            // 0.117.0: with a Market list, only the listed goods, from every chest (what the settlement holds), above
+            // the larger of the stock target and the amount kept back.
+            Dictionary<string, int> market = KeepLists.SignList(s, RoleSign.Role.Market);
+            if (market.Count > 0)
+            {
+                foreach (var kv in market)
+                {
+                    if (!ItemAge.Reached(kv.Key, "")) continue;
+                    targets.TryGetValue(kv.Key, out int target);
+                    held.TryGetValue(kv.Key, out int all);
+                    string key = "store:" + kv.Key;
+                    int left = all - Mathf.Max(target, kv.Value) - TraderBook.Sold(v, key);
+                    if (left <= 0) continue;
+                    float price = SellPrice(kv.Key);
+                    if (price <= 0f) continue;
+                    ItemDrop drop = Drop(kv.Key);
+                    if (drop == null) continue;
+                    add(drop, 1, price * VillagerConfig.StorehouseMarkup.Value * TraderBook.Markup(v, kv.Key), Source.Storehouse, key, left);
+                }
+                return;
+            }
             var inStore = new Dictionary<string, int>();
             foreach (Container c in s.ChestsIn(RoleSign.Role.Storehouse))
                 foreach (ItemDrop.ItemData it in c.GetInventory().GetAllItems())

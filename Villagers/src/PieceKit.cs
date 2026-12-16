@@ -104,6 +104,33 @@ namespace Villagers
             return any;
         }
 
+        /// <summary>
+        /// 0.117.0: on a piece just made in the world (placed, loaded or the build ghost): moves everything under root up
+        /// or down so the lowest thing actually drawn sits at root's origin, which is where the hammer put it on the
+        /// ground. Measured from what's shown in the world, not from the prefab, which left the quest board in the air.
+        /// Nothing moves for less than 3 cm or more than 4 m (something odd: left as it is). The shift, or 0.
+        /// </summary>
+        public static float SettleOnOrigin(GameObject root, string logName)
+        {
+            if (root == null) return 0f;
+            float low = float.MaxValue;
+            foreach (MeshRenderer r in root.GetComponentsInChildren<MeshRenderer>(false))
+            {
+                if (!r.enabled || !r.gameObject.activeInHierarchy) continue;
+                if (r.shadowCastingMode == UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly) continue;
+                MeshFilter mf = r.GetComponent<MeshFilter>();
+                if (mf == null || mf.sharedMesh == null) continue;
+                low = Mathf.Min(low, r.bounds.min.y);
+            }
+            if (low == float.MaxValue) return 0f;
+            float shift = root.transform.position.y - low;
+            if (Mathf.Abs(shift) < 0.03f || Mathf.Abs(shift) > 4f) return 0f;
+            Vector3 up = root.transform.InverseTransformVector(new Vector3(0f, shift, 0f));
+            foreach (Transform t in root.transform) t.localPosition += up;
+            VLog.Once("settle-" + logName, $"Villagers: the {logName} was moved {shift:0.00} m so it stands on the ground");
+            return shift;
+        }
+
     }
 }
 

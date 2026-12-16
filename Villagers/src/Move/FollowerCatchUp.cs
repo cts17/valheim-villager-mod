@@ -9,8 +9,9 @@ namespace Villagers
     ///
     /// 0.111.0: keener, and it lands them somewhere sensible.
     ///  - Every CatchUpCheckSeconds (1 s), while you're on firm ground (not on a ship, swimming, in the air, teleporting
-    ///    or dead), your game picks a free spot near you (behind you first; on your floor, out of water, fire and lava,
-    ///    no wall between, the fewest enemies close by) and tells everyone where you are and where that spot is.
+    ///    or dead), your game picks a free spot near you (0.117.0: 10 m ahead of you and 45 degrees to one side first,
+    ///    behind you only when there's no room there; on your floor, out of water, fire and lava, no wall between, the
+    ///    fewest enemies close by) and tells everyone where you are and where that spot is.
     ///  - Whoever runs each of your followers looks at how far it is. It comes to that spot when it has been more than
     ///    CatchUpDistance behind for CatchUpFarSeconds (even mid-fight: you've gone), or more than CatchUpStuckDistance
     ///    away without getting 2 m closer for CatchUpStuckSeconds (stuck, or you're outrunning it; not while it's
@@ -97,6 +98,20 @@ namespace Villagers
             Vector3 back = -fwd;
             bool found = false;
             float best = float.MaxValue;
+            // 0.117.0: ahead of you and to one side first, 45 degrees off your forward: 10 m, then 8, then 6 (turn about,
+            // so a second catch-up lands on the other side). Behind you only when none of those has room.
+            s_side = !s_side;
+            for (int ri = 0; ri < s_ahead.Length; ri++)
+                for (int k = 0; k < 2; k++)
+                {
+                    float angle = ((k == 0) == s_side ? 45f : -45f);
+                    Vector3 at = pos + Quaternion.Euler(0f, angle, 0f) * fwd * s_ahead[ri];
+                    if (!Free(pos, at, 3f, outdoors, water, out Vector3 g)) continue;
+                    int enemies = EnemiesNear(g);
+                    float score = enemies * 20f + ri * 0.5f + k * 0.1f;
+                    if (score < best) { best = score; spot = g + Vector3.up * 0.2f; found = true; }
+                    if (enemies == 0) return true;
+                }
             for (int ri = 0; ri < s_rings.Length; ri++)
             {
                 float r = s_rings[ri];
@@ -105,16 +120,7 @@ namespace Villagers
                     float angle = (i % 2 == 0 ? 1 : -1) * ((i + 1) / 2) * 45f; // 0, -45, 45, -90, 90, -135, 135, 180
                     Vector3 dir = Quaternion.Euler(0f, angle, 0f) * back;
                     Vector3 at = pos + dir * r;
-                    if (!Physics.Raycast(new Vector3(at.x, pos.y + 1.6f, at.z), Vector3.down, out RaycastHit hit, 3.2f, Mover.SolidMask, QueryTriggerInteraction.Ignore)) continue;
-                    Vector3 g = hit.point;
-                    if (Mathf.Abs(g.y - pos.y) > 1.2f || hit.normal.y < 0.7f) continue;
-                    if (outdoors && g.y < water - 0.3f) continue; // they'd land in the water
-                    if (Physics.CheckCapsule(g + Vector3.up * 0.5f, g + Vector3.up * 1.7f, 0.35f, Mover.SolidMask, QueryTriggerInteraction.Ignore)) continue;
-                    if (FireZones.Inside(g, out _) || Lava.At(g)) continue;
-                    Vector3 eye = g + Vector3.up;
-                    Vector3 toYou = pos + Vector3.up - eye;
-                    float len = toYou.magnitude - 0.5f;
-                    if (len > 0.05f && Physics.Raycast(eye, toYou.normalized, len, Mover.SolidMask, QueryTriggerInteraction.Ignore)) continue; // a wall between
+                    if (!Free(pos, at, 1.2f, outdoors, water, out Vector3 g)) continue;
                     int enemies = EnemiesNear(g);
                     float score = enemies * 20f + r + i * 0.1f;
                     if (score < best) { best = score; spot = g + Vector3.up * 0.2f; found = true; }
@@ -122,6 +128,29 @@ namespace Villagers
                 }
             }
             return found;
+        }
+
+        private static readonly float[] s_ahead = { Villager.AheadDistance, 8f, 6f };
+        private static bool s_side;
+
+        /// <summary>
+        /// Room to stand at this spot: ground within maxDy of your height, not steep, not under water, not in fire or
+        /// lava, nothing in the way of a body, and no wall between it and you.
+        /// </summary>
+        private static bool Free(Vector3 pos, Vector3 at, float maxDy, bool outdoors, float water, out Vector3 g)
+        {
+            g = Vector3.zero;
+            if (!Physics.Raycast(new Vector3(at.x, pos.y + maxDy + 0.4f, at.z), Vector3.down, out RaycastHit hit, maxDy * 2f + 0.8f, Mover.SolidMask, QueryTriggerInteraction.Ignore)) return false;
+            g = hit.point;
+            if (Mathf.Abs(g.y - pos.y) > maxDy || hit.normal.y < 0.7f) return false;
+            if (outdoors && g.y < water - 0.3f) return false; // they'd land in the water
+            if (Physics.CheckCapsule(g + Vector3.up * 0.5f, g + Vector3.up * 1.7f, 0.35f, Mover.SolidMask, QueryTriggerInteraction.Ignore)) return false;
+            if (FireZones.Inside(g, out _) || Lava.At(g)) return false;
+            Vector3 eye = g + Vector3.up;
+            Vector3 toYou = pos + Vector3.up - eye;
+            float len = toYou.magnitude - 0.5f;
+            if (len > 0.05f && Physics.Raycast(eye, toYou.normalized, len, Mover.SolidMask, QueryTriggerInteraction.Ignore)) return false; // a wall between
+            return true;
         }
 
         /// <summary>Hostile creatures within 20 m of you, from this frame's character list (one list, kept).</summary>
@@ -195,7 +224,7 @@ namespace Villagers
                 if (!Due(id, d, near, now, fighting, out string why)) continue;
                 if (cd != null && cd.KeepsFight) continue; // finishing it off, or you pointed at it: try again next round
 
-                Vector3 to = hasSpot ? Spread(spot, landed) : Villager.SpotBehind(pos, forward);
+                Vector3 to = hasSpot ? Spread(spot, landed) : Villager.SpotAhead(pos, forward);
                 landed++;
                 v.m_pose.Release(false);
                 v.StopMoving();
@@ -224,7 +253,7 @@ namespace Villagers
                             || z.GetInt(Orders.K_NoCatchUp, 0) != 0 // 0.114.0
                             || (zp.y > InteriorHeight) != leaderInside) { s_track.Remove(z.m_uid); continue; }
                         if (!Due(z.m_uid, d, near, now, false, out _)) continue;
-                        Vector3 to = hasSpot ? Spread(spot, landed) : Villager.SpotBehind(pos, forward);
+                        Vector3 to = hasSpot ? Spread(spot, landed) : Villager.SpotAhead(pos, forward);
                         if (!Villager.MoveUnloadedFollower(z.m_uid, playerId, to)) continue;
                         landed++;
                         CatchUpSprint.Mark(z);

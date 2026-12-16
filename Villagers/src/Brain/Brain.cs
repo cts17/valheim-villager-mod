@@ -65,7 +65,7 @@ namespace Villagers
                 // 0.63.0: on High, a far villager in a fight decides at the near rate (it fights with its own combat there)
                 // 0.98.1: up to 10% either way, so villagers made to think at once (an alarm, an order) drift apart again.
                 float thinkEvery = far && !(Perf.High && V.m_combat.Engaged) ? Perf.ThinkFar : Perf.ThinkNear(V);
-                if (!far && V.m_combat.Target != null) thinkEvery = Mathf.Min(thinkEvery, Perf.CombatEngagedMin); // 0.115.0: quicker in a fight
+                if (!far && V.m_combat.Target != null) thinkEvery = Mathf.Min(thinkEvery, Perf.CombatEngagedMin * V.m_combat.Keen); // 0.115.0: quicker in a fight; 0.117.0: companions twice as often
                 m_nextThink = Time.time + thinkEvery * Random.Range(0.9f, 1.1f);
                 long t0 = PerfMeter.Begin();
                 Think();

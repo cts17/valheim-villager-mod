@@ -714,10 +714,10 @@ namespace Villagers
             string who = WhoWorks(CurrentRole);
             if (who.Length > 0) sb.Append($"\n<color=#bbbbbb>{who}</color>"); // 0.25.0
 
-            sb.Append("\n[<color=yellow><b>$KEY_Use</b></color>] Change role");
-            sb.Append(HasList(CurrentRole)
-                ? $"\n[<color=yellow><b>$KEY_AltPlace + $KEY_Use</b></color>] {ListAction(CurrentRole)}"
-                : "\n[<color=yellow><b>$KEY_AltPlace + $KEY_Use</b></color>] Name it");
+            // 0.117.0: E opens the building's window (role, name, size, outline, menu, patrol); Shift+E does nothing.
+            sb.Append(Patrol.Editing && CurrentRole == Role.Guardhouse
+                ? "\n[<color=yellow><b>$KEY_Use</b></color>] Finish the patrol route"
+                : "\n[<color=yellow><b>$KEY_Use</b></color>] Open");
             return Localization.instance.Localize(sb.ToString());
         }
 
@@ -725,10 +725,16 @@ namespace Villagers
         /// Signs that hold a list (Shift+E): the Storehouse's stock targets (phase 3), the Tavern's meals to keep
         /// and the Blacksmith's orders (phase 5). All are Item:amount lists, counted against the settlement's stock.
         /// </summary>
-        public static bool HasList(Role r) => r == Role.Storehouse || r == Role.Tavern || r == Role.Blacksmith;
+        /// 0.117.0: and the Brewery's meads and the Market's goods.
+        public static bool HasList(Role r) => r == Role.Storehouse || r == Role.Tavern || r == Role.Blacksmith || r == Role.Brewery || r == Role.Market;
 
-        private static string ListAction(Role r) =>
-            r == Role.Tavern ? "Tavern menu" : r == Role.Blacksmith ? "Armory" : "Set stock targets"; // 0.100.0: windows
+        /// <summary>0.117.0: lists kept in the menu window (KeepListWindow); the Storehouse's targets are typed.</summary>
+        public static bool HasMenuWindow(Role r) => r == Role.Tavern || r == Role.Blacksmith || r == Role.Brewery || r == Role.Market;
+
+        /// <summary>0.117.0: what the role's list is called, for buttons' hover labels and the window's title.</summary>
+        public static string ListAction(Role r) =>
+            r == Role.Tavern ? "Tavern menu" : r == Role.Blacksmith ? "Armory" : r == Role.Brewery ? "Brewery meads"
+            : r == Role.Market ? "Market goods" : "Stock targets"; // 0.100.0: windows
 
         private static string ListPrompt(Role r) =>
             r == Role.Tavern ? "Meals to keep made, as Item:amount (for example CarrotSoup:10, QueensJam:10)"
@@ -762,8 +768,12 @@ namespace Villagers
         {
             SettlementBanner banner = SettlementBanner.FindCovering(transform.position);
             Dictionary<string, int> targets = ListOrDefault();
-            string what = CurrentRole == Role.Tavern ? "Menu" : CurrentRole == Role.Blacksmith ? "Armory" : "Stock targets";
-            string head = TargetsText.Length > 0 ? $"{what}:" : CurrentRole == Role.Blacksmith ? "Armory: nothing kept" : $"{what} (config default):";
+            string what = ListAction(CurrentRole);
+            string head = TargetsText.Length > 0 ? $"{what}:"
+                : CurrentRole == Role.Blacksmith ? "Armory: nothing kept"
+                : CurrentRole == Role.Brewery ? "Brewery meads: none picked (the brewer makes whatever's lowest)"
+                : CurrentRole == Role.Market ? "Market goods: none picked (Storehouse surplus is sold)"
+                : $"{what} (config default):";
             if (targets.Count == 0) return head;
             if (banner == null) return head + " " + VillagerConfig.TargetsToText(targets) + "\n<color=#ffaa55>Not inside a settlement stone's area</color>";
             Dictionary<string, int> stock = Settlement.For(banner.transform.position, banner.Range).Stock();
@@ -778,29 +788,74 @@ namespace Villagers
 
         // ---------- using it ----------
 
+        /// <summary>
+        /// 0.117.0: E opens the building's window (BuildingWindow), where its role, name, size, outline, menu and patrol
+        /// routes are set. Shift+E does nothing. While a patrol route is being set, E on a Guardhouse sign finishes it.
+        /// </summary>
         public bool Interact(Humanoid user, bool hold, bool alt)
         {
-            if (hold || !IsValid) return false;
-            if (!PrivateArea.CheckAccess(transform.position)) return true;
-            if (alt)
+            if (hold || alt || !IsValid) return false;
+            if (Patrol.Editing && CurrentRole == Role.Guardhouse && user is Player pp && pp == Player.m_localPlayer)
             {
-                if (CurrentRole == Role.Tavern || CurrentRole == Role.Blacksmith) { KeepListWindow.Open(this); return true; } // 0.100.0
-                m_editingTargets = HasList(CurrentRole);
-                TextInput.instance.RequestText(this, m_editingTargets ? ListPrompt(CurrentRole) : "Building name", m_editingTargets ? 400 : 40);
+                Patrol.Finish(pp);
                 return true;
             }
-            Role next = (Role)(((int)CurrentRole + 1) % RoleCount);
-            Write(K_Role, (int)next);
-            WriteLabel();
-            user.Message(MessageHud.MessageType.Center, $"This building is now a {RoleName(next)}");
+            if (!PrivateArea.CheckAccess(transform.position)) return true;
+            BuildingWindow.Open(this);
             return true;
         }
 
-        /// <summary>Phase 8: opens the list editor (stock targets, meals or orders) from the settlement panel.</summary>
+        /// <summary>0.117.0: the number of roles there are, for the role pickers.</summary>
+        public static int RoleTotal => RoleCount;
+
+        /// <summary>
+        /// 0.117.0: a new role, from the building window or the Buildings tab. The old role's list (a menu, the meads, the
+        /// goods) is cleared with it: each role's list means something different. False when a ward keeps this player out.
+        /// </summary>
+        public bool SetRole(Player p, Role r)
+        {
+            if (!IsValid || !CanEdit) { p?.Message(MessageHud.MessageType.Center, "You can't change that sign here (a ward keeps you out)"); return false; }
+            if (r == CurrentRole) return true;
+            Write(K_Role, (int)r);
+            if (TargetsText.Length > 0) Write(K_Targets, "");
+            WriteLabel();
+            MarkStale(false);
+            Settlement.PieceChanged(transform.position);
+            p?.Message(MessageHud.MessageType.Center, $"This building is now a {RoleName(r)}");
+            return true;
+        }
+
+        /// <summary>0.117.0: the next or previous role (by is 1 or -1).</summary>
+        public bool StepRole(Player p, int by) => SetRole(p, (Role)((((int)CurrentRole + by) % RoleCount + RoleCount) % RoleCount));
+
+        /// <summary>0.117.0: asks for the building's name (the game's text box).</summary>
+        public void Rename()
+        {
+            if (!IsValid || !CanEdit) return;
+            m_editingTargets = false;
+            TextInput.instance.RequestText(this, "Building name", 40);
+        }
+
+        /// <summary>0.117.0: what the building holds, as the sign counts it.</summary>
+        public int PieceCount { get { ScanContents(); return m_pieces; } }
+        public int ChestCount { get { ScanContents(); return m_chests; } }
+        public int BedCount { get { ScanContents(); return m_beds; } }
+
+        /// <summary>0.117.0: a short line on what the building's area is: traced, drawn, or a circle.</summary>
+        public string AreaLine()
+        {
+            EnsureBuilding();
+            if (m_cells.Count == 0) return $"Not on a building: everything within {s_reach[ReachIndex]:0} m";
+            return m_kind == 'd' ? $"Area drawn on the Zones map ({m_cells.Count} m²)" : $"Traced from {m_traced} connected pieces";
+        }
+
+        public static string ReachName(int level) => s_reachName[Mathf.Clamp(level, 0, s_reachName.Length - 1)];
+
+        /// <summary>Phase 8: opens the list editor (stock targets, meals, orders, meads or goods).</summary>
         public bool EditList()
         {
             if (!IsValid || !HasList(CurrentRole) || !PrivateArea.CheckAccess(transform.position)) return false;
-            if (CurrentRole == Role.Tavern || CurrentRole == Role.Blacksmith) return KeepListWindow.Open(this); // 0.100.0
+            if (HasMenuWindow(CurrentRole)) return KeepListWindow.Open(this); // 0.100.0; 0.117.0: brewery and market too
             m_editingTargets = true;
             TextInput.instance.RequestText(this, ListPrompt(CurrentRole), 400);
             return true;

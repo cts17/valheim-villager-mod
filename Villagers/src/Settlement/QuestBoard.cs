@@ -111,6 +111,8 @@ namespace Villagers
         {
             m_nview = GetComponent<ZNetView>();
             m_sign = GetComponent<Sign>();
+            if (transform.Find("woodwall (part)") != null || transform.Find("wood_pole (part)") != null)
+                PieceKit.SettleOnOrigin(gameObject, "quest board"); // 0.117.0: it still floated; the build ghost too
             if (m_nview != null && m_nview.GetZDO() != null) All.Add(this);
         }
 

@@ -9,9 +9,9 @@ namespace Villagers
     ///  - Secondary attacks: a mace or sword opens with its heavy, staggering blow now and then (more often against an
     ///    enemy behind its shield); an atgeir spins when two or more enemies are on it; an axe, greatsword, battleaxe or
     ///    sledge spends its power hit on a staggered enemy; a knife lunges in from just outside its reach.
-    ///  - Spear throw: only with another melee weapon in the pack, at an enemy 6 to 20 m off with a clear line that it
-    ///    can't get to, or that has kept out of reach for 2 s. One spear in the air at a time. It fights on with the
-    ///    other weapon and picks the spear up once the fight's over (gives up after 40 s, or when you're 30 m from it).
+    ///  - Spear throw: at an enemy 6 to 20 m off with a clear line that it can't get to, or that has kept out of reach
+    ///    for 2 s. 0.117.0: the spear never leaves the pack (KeepThrownSpear), so it throws again after 3 s if it still
+    ///    can't get there, and there's nothing to pick up afterwards.
     /// </summary>
     internal partial class CombatDriver
     {
@@ -119,12 +119,12 @@ namespace Villagers
         /// <summary>It can throw its spear at this enemy now (the rules in the class summary).</summary>
         private bool CanThrowAt(Character c, bool cantReach)
         {
-            if (!Aware || !VillagerConfig.SpearThrow.Value || c == null || m_thrownName != null || !V.PackReady) return false;
+            if (!Aware || !VillagerConfig.SpearThrow.Value || c == null || !V.PackReady) return false;
+            if (Time.time - m_thrownAt < 3f) return false; // 0.117.0: the spear stays in the pack, so a short wait between throws
             if (Orders.IsOff(V, Orders.K_NoThrow)) return false; // 0.114.0: switched off in their panel
             ItemDrop.ItemData w = V.m_humanoid.GetCurrentWeapon();
             if (WeaponKind.SecondaryUse(w) != WeaponKind.Second.Throw) return false;
             if (GearLocks.Of(V, GearLocks.Slot.Weapon).Length > 0) return false; // you chose this weapon: it stays in hand
-            if (!CombatRole.HasOtherMelee(V.Pack.GetAllItems(), w)) return false;
             float d = Dist(c);
             if (d < 6f || d > 20f || !ClearShot(c)) return false;
             if (cantReach) return true;
@@ -158,17 +158,13 @@ namespace Villagers
             SetBlock(false);
             if (!V.m_humanoid.StartAttack(Target, true)) { m_throwAt = null; return false; }
             if (VillagerConfig.Stamina.Value) V.m_food.UseStamina(cost);
-            m_thrownName = w.m_shared.m_name;
-            m_thrownItem = w;
+            // 0.117.0: the spear stays in the pack and in hand (KeepThrownSpear), so there's nothing to pick up afterwards
             m_thrownAt = Time.time;
-            m_thrownTo = Target.transform.position;
-            m_retrieveDrop = null;
             m_secondAt = Time.time;
             m_lastOwnSwingAt = Time.time;
             m_nextSwing = Time.time + 1f;
-            m_reequipAt = Time.time + 1.2f; // the other weapon, once the spear has left the hand
             m_throwAt = null;
-            if (VLog.On) VLog.Job(V, "combat", $"threw {Localization.instance.Localize(m_thrownName)} at {Name(Target)}");
+            if (VLog.On) VLog.Job(V, "combat", $"threw {Localization.instance.Localize(w.m_shared.m_name)} at {Name(Target)}");
             return true;
         }
 

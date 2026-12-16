@@ -9,6 +9,7 @@ namespace Villagers
     /// know how to make), grouped, each with a box to tick, the amount to keep and how many are kept now, and one line on
     /// what stands in the way. Ticking writes the building sign's list at once; the cook prepares only what's on the menu,
     /// and the smith keeps the armory stocked. Anyone the ward lets in can change it.
+    /// 0.117.0: the Brewery's meads and the Market's goods use the same window.
     /// </summary>
     internal class KeepListWindow : UiWindow<KeepListWindow>
     {
@@ -35,21 +36,20 @@ namespace Villagers
             Player p = Player.m_localPlayer;
             if (sign == null || p == null || !sign.IsValid) return false;
             RoleSign.Role role = sign.CurrentRole;
-            if (role != RoleSign.Role.Tavern && role != RoleSign.Role.Blacksmith) return false;
+            if (!RoleSign.HasMenuWindow(role)) return false; // 0.117.0: the Brewery and the Market too
             if (!sign.CanEdit)
             {
                 p.Message(MessageHud.MessageType.Center, "You can't change that here (a ward keeps you out)");
                 return true;
             }
-            return Show("VLG_KeepListWindow", W, H, role == RoleSign.Role.Tavern ? "Tavern menu" : "armory",
+            return Show("VLG_KeepListWindow", W, H, RoleSign.ListAction(role),
                        w => { w.m_sign = sign; w.m_role = role; }) != null;
         }
 
         protected override void Build()
         {
             Transform t = transform;
-            bool menu = m_role == RoleSign.Role.Tavern;
-            Text title = UiKit.Label(t, menu ? "Tavern menu" : "Armory", Pad, 22f, 600f, 36f, UiKit.SizeTitle);
+            Text title = UiKit.Label(t, RoleSign.ListAction(m_role), Pad, 22f, 600f, 36f, UiKit.SizeTitle);
             title.color = UiKit.Orange;
             m_sub = UiKit.Label(t, "", Pad, 58f, W - 2f * Pad - 140f, 24f, UiKit.SizeSmall);
             m_sub.color = UiKit.Dim;
@@ -59,7 +59,8 @@ namespace Villagers
             for (int i = 0; i < s_filters.Length; i++)
             {
                 int k = i;
-                Button b = UiKit.Tab(t, s_filters[i], Pad + i * 156f, 104f, 150f, 36f, () => { m_filter = k; Rebuild(true); });
+                string label = i == 2 && m_role == RoleSign.Role.Market ? "In stock" : s_filters[i]; // 0.117.0
+                Button b = UiKit.Tab(t, label, Pad + i * 156f, 104f, 150f, 36f, () => { m_filter = k; Rebuild(true); });
                 m_filters.Add(b);
             }
             m_count = UiKit.Label(t, "", W - Pad - 420f, 108f, 420f, 30f, UiKit.SizeSmall, TextAnchor.MiddleRight);
@@ -72,8 +73,8 @@ namespace Villagers
             Hint();
 
             Player p = Player.m_localPlayer;
-            m_entries = menu ? KeepLists.Menu(p) : KeepLists.Armory(p);
             m_keep = VillagerConfig.ParseTargets(m_sign.TargetsText);
+            LoadEntries(p);
             Rebuild(true);
         }
 
@@ -86,12 +87,37 @@ namespace Villagers
             Rebuild(false); // stock and what's short change as the settlement works
         }
 
+        private void LoadEntries(Player p)
+        {
+            switch (m_role)
+            {
+                case RoleSign.Role.Tavern: m_entries = KeepLists.Menu(p); break;
+                case RoleSign.Role.Brewery: m_entries = KeepLists.Meads(p); break;
+                case RoleSign.Role.Market: m_entries = KeepLists.MarketGoods(Place(), m_keep.Keys); break;
+                default: m_entries = KeepLists.Armory(p); break;
+            }
+        }
+
+        private Settlement Place() => Settlement.For(m_sign.transform.position, SettlementBanner.RangeAt(m_sign.transform.position));
+
         private void Hint()
         {
             m_status.color = UiKit.Dim;
-            m_status.text = m_role == RoleSign.Role.Tavern
-                ? "Tick a food to keep that many made. The cook prepares only what's on the menu.\nNothing ticked: the cook makes the config's meals and a few of everything else, as before."
-                : "Tick gear to keep that many in the Blacksmith's chests. The smith makes them once villagers' requests are done.\nVillagers take a stronger piece from here when one is kept, and hand their old one back.";
+            switch (m_role)
+            {
+                case RoleSign.Role.Tavern:
+                    m_status.text = "Tick a food to keep that many made. The cook prepares only what's on the menu.\nNothing ticked: the cook makes the config's meals and a few of everything else, as before.";
+                    break;
+                case RoleSign.Role.Brewery:
+                    m_status.text = "Tick a mead to keep that many brewed. The brewer fills fermenters only for ticked meads that are short.\nNothing ticked: the brewer keeps every mead topped up, as before. Meads villagers ask for still come first.";
+                    break;
+                case RoleSign.Role.Market:
+                    m_status.text = "Tick what the market sells to other players, and how many of each to keep back.\nNothing ticked: it sells what the Storehouse holds above the stock targets, as before.";
+                    break;
+                default:
+                    m_status.text = "Tick gear to keep that many in the Blacksmith's chests. The smith makes them once villagers' requests are done.\nVillagers take a stronger piece from here when one is kept, and hand their old one back.";
+                    break;
+            }
         }
 
         private void Say(string s, Color c)
@@ -112,14 +138,14 @@ namespace Villagers
             float y0 = m_list.anchoredPosition.y;
             for (int i = m_list.childCount - 1; i >= 0; i--) Destroy(m_list.GetChild(i).gameObject);
 
-            Settlement s = Settlement.For(m_sign.transform.position, SettlementBanner.RangeAt(m_sign.transform.position));
-            bool menu = m_role == RoleSign.Role.Tavern;
-            Dictionary<string, int> stock = menu ? s.Stock() : KeepLists.ArmoryStock(s);
+            Settlement s = Place();
+            bool armory = m_role == RoleSign.Role.Blacksmith;
+            if (m_role == RoleSign.Role.Market) LoadEntries(p); // what's in the chests changes
+            Dictionary<string, int> all = s.Stock();
+            Dictionary<string, int> stock = armory ? KeepLists.ArmoryStock(s) : all;
             Dictionary<string, int> have = CraftUtil.Available(s, p.GetInventory());
-            Dictionary<string, int> all = menu ? stock : s.Stock();
             Vector3 near = m_sign.transform.position;
-            m_sub.text = (m_sign.BuildingName.Length > 0 ? m_sign.BuildingName + ": " : "")
-                         + (menu ? "every food you've discovered that a cook can make" : "every piece of gear you know how to make");
+            m_sub.text = (m_sign.BuildingName.Length > 0 ? m_sign.BuildingName + ": " : "") + SubLine();
 
             float w = W - 2f * Pad - 22f, y = 0f;
             string group = null;
@@ -143,14 +169,34 @@ namespace Villagers
             }
             if (shown == 0)
             {
-                Text t = UiKit.Label(m_list, m_entries.Count == 0
-                    ? (menu ? "You haven't discovered any food a cook can make yet." : "You don't know how to make any gear yet.")
-                    : "Nothing here with this filter.", 8f, 10f, w - 16f, RowH, UiKit.SizeBody);
+                Text t = UiKit.Label(m_list, m_entries.Count == 0 ? EmptyLine() : "Nothing here with this filter.", 8f, 10f, w - 16f, RowH, UiKit.SizeBody);
                 t.color = UiKit.Dim;
             }
             UiKit.SetContentHeight(m_list, Mathf.Max(RowH, y));
             if (!resetScroll) m_list.anchoredPosition = new Vector2(m_list.anchoredPosition.x, y0);
             m_count.text = $"{m_keep.Count} on the list";
+        }
+
+        private string SubLine()
+        {
+            switch (m_role)
+            {
+                case RoleSign.Role.Tavern: return "every food you've discovered that a cook can make";
+                case RoleSign.Role.Brewery: return "every mead you've discovered that a fermenter makes";
+                case RoleSign.Role.Market: return "everything in the settlement's chests that has a price";
+                default: return "every piece of gear you know how to make";
+            }
+        }
+
+        private string EmptyLine()
+        {
+            switch (m_role)
+            {
+                case RoleSign.Role.Tavern: return "You haven't discovered any food a cook can make yet.";
+                case RoleSign.Role.Brewery: return "You haven't discovered any mead yet.";
+                case RoleSign.Role.Market: return "The settlement's chests hold nothing with a price.";
+                default: return "You don't know how to make any gear yet.";
+            }
         }
 
         private void Head(Transform r, string name, float w)
@@ -198,10 +244,12 @@ namespace Villagers
 
             // Kept now / amount, and the amount buttons.
             int amount = on ? m_keep[e.Prefab] : 0;
-            Text kept = UiKit.Label(r, on ? $"{now} / {amount}" : $"{now} kept", w - right + 10f, 16f, 110f, 28f, UiKit.SizeBody, TextAnchor.MiddleRight);
-            kept.color = on ? (now >= amount ? UiKit.Green : UiKit.Yellow) : UiKit.Dim;
+            bool market = m_role == RoleSign.Role.Market; // 0.117.0: the market's amount is how many to keep back
+            Text kept = UiKit.Label(r, market ? (on ? $"keep {amount}" : $"{now} in stock") : on ? $"{now} / {amount}" : $"{now} kept",
+                                    w - right + 10f, 16f, 110f, 28f, UiKit.SizeBody, TextAnchor.MiddleRight);
+            kept.color = market ? (on ? UiKit.Beige : UiKit.Dim) : on ? (now >= amount ? UiKit.Green : UiKit.Yellow) : UiKit.Dim;
             if (!on) return;
-            int step = m_role == RoleSign.Role.Tavern ? 5 : 1;
+            int step = KeepLists.Step(m_role);
             UiKit.Btn(r, "-", w - 200f, 12f, 40f, 36f, () => Change(prefab, -step));
             Text amt = UiKit.Label(r, amount.ToString(), w - 156f, 16f, 60f, 28f, UiKit.SizeBody, TextAnchor.MiddleCenter);
             amt.color = UiKit.Beige;
@@ -222,7 +270,7 @@ namespace Villagers
         private void Change(string prefab, int by)
         {
             if (!m_keep.TryGetValue(prefab, out int n)) return;
-            n = Mathf.Clamp(n + by, 1, 999);
+            n = Mathf.Clamp(n + by, KeepLists.MinAmount(m_role), 999);
             m_keep[prefab] = n;
             Save();
         }

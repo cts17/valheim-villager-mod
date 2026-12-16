@@ -204,7 +204,8 @@ namespace Villagers
                 if (__instance.TryGetComponent(out Villager v))
                 {
                     if (v.PathSpeed > 0.01f) f /= v.PathSpeed;
-                    f /= CatchUpSprint.Factor(v); // 0.111.0: sprinting after catching up (1 when not)
+                    // 0.111.0: sprinting after catching up (1 when not); 0.117.0: a follower is 30% faster anyway
+                    f /= Mathf.Max(CatchUpSprint.Factor(v), FollowerPace(v));
                 }
                 if (f <= 0.01f || Mathf.Abs(f - 1f) < 0.001f) return;
                 __state = new Speeds { Walk = __instance.m_walkSpeed, Run = __instance.m_runSpeed, Normal = __instance.m_speed, Crouch = __instance.m_crouchSpeed };
@@ -226,6 +227,10 @@ namespace Villagers
                 return __exception;
             }
         }
+
+        /// <summary>0.117.0: a follower's speed against other villagers' (FollowerSpeed, 1.3 normally).</summary>
+        internal static float FollowerPace(Villager v) =>
+            v.CurrentMode == Villager.Mode.Follow && !v.IsDown ? Mathf.Clamp(VillagerConfig.FollowerSpeed.Value, 1f, 2f) : 1f;
 
         internal static void ResetWorld() { s_prefab = null; s_quiet = 0; s_villagers.Clear(); }
     }

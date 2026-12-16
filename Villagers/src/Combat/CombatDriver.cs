@@ -127,9 +127,10 @@ namespace Villagers
         public bool Think()
         {
             if (!m_hitFlag && Time.time < m_nextDecide && !WantsThinkNow) return Engaged || Retrieving;
-            if (!CombatBudget.Take()) return Engaged || Retrieving; // keep the last decision until there is room this frame
+            // 0.117.0: your companions don't wait their turn behind the other villagers' decisions
+            if (!Companion && !CombatBudget.Take()) return Engaged || Retrieving; // keep the last decision until there is room this frame
             m_hitFlag = false;
-            m_nextDecide = Time.time + (Target != null
+            m_nextDecide = Time.time + Keen * (Target != null
                 ? Random.Range(Perf.CombatEngagedMin, Perf.CombatEngagedMax)   // 0.115.0: in a fight, more often
                 : Random.Range(Perf.CombatDecideMin, Perf.CombatDecideMax)); // 0.63.0: was 0.5 to 1.5 s
             long t0 = PerfMeter.Begin();
@@ -137,6 +138,12 @@ namespace Villagers
             PerfMeter.End(PerfMeter.Slot.Combat, t0);
             return Engaged || Retrieving; // 0.112.0: or a thrown spear to pick up
         }
+
+        /// <summary>0.117.0: following you. Companions decide about twice as often and fight harder than other villagers.</summary>
+        internal bool Companion => V.CurrentMode == Villager.Mode.Follow;
+
+        /// <summary>0.117.0: the share of the usual waits a companion waits (decisions, gaps between combos).</summary>
+        internal float Keen => Companion ? 0.5f : 1f;
 
         private void Decide()
         {
@@ -153,6 +160,7 @@ namespace Villagers
             if (stance == Stances.Stance.Aggressive) range = Mathf.Max(range, VillagerConfig.AggressiveEngageRange.Value);
             bool holdBack = stance == Stances.Stance.Defensive;   // phase 9: block and don't chase
             bool passive = stance == Stances.Stance.Passive;
+            if (mode == Villager.Mode.Follow && !holdBack) range *= 1.5f; // 0.117.0: companions go further for a fight (30 m normally)
             range *= Traits.SightFactor(V); // 0.60.4: sharp-eyed, short-sighted
             if (holdBack) range = Mathf.Min(range, VillagerConfig.CorneredRange.Value);
             List<Threats.Entry> near = m_near; // 0.27.0: one list kept per villager, not a new one each decision
@@ -228,7 +236,7 @@ namespace Villagers
             // 0.30.0: a follower doesn't chase far from you, except what you pointed at or what's right on top of it.
             if (pick != null && pick != ordered && mode == Villager.Mode.Follow && owner != null && VillagerConfig.FollowerLeash.Value > 0f)
             {
-                float leash = VillagerConfig.FollowerLeash.Value * (stance == Stances.Stance.Aggressive ? 1.25f : 1f);
+                float leash = VillagerConfig.FollowerLeash.Value * (stance == Stances.Stance.Aggressive ? 1.25f : 1f) * 1.25f; // 0.117.0: a bit further
                 bool rightOnMe = Dist(pick) <= VillagerConfig.CorneredRange.Value;
                 if (!rightOnMe && Vector3.Distance(pick.transform.position, owner.transform.position) > leash)
                 {
@@ -675,7 +683,7 @@ namespace Villagers
             else if (m_burstLeft <= 0)
             {
                 second = melee && UseSecondary(weapon, stam);
-                m_burstLeft = second ? 1 : Random.Range(1, 4);
+                m_burstLeft = second ? 1 : Random.Range(Companion ? 2 : 1, 4); // 0.117.0: companions go for the longer combos
             }
             if (second) stam *= WeaponKind.SecondaryCostFactor(weapon);
 
@@ -697,12 +705,12 @@ namespace Villagers
                 if (m_burstLeft > 0) m_nextSwing = Time.time;
                 else
                 {
-                    m_nextSwing = Time.time + (free ? Random.Range(0.15f, 0.4f) : Random.Range(0.5f, 1.1f));
-                    m_afterComboAt = Time.time + (free ? 0.2f : 0.5f);
+                    m_nextSwing = Time.time + Keen * (free ? Random.Range(0.15f, 0.4f) : Random.Range(0.5f, 1.1f));
+                    m_afterComboAt = Time.time + Keen * (free ? 0.2f : 0.5f);
                 }
             }
-            else m_nextSwing = m_burstLeft > 0 ? Time.time + Random.Range(0.3f, 0.6f)
-                                               : Time.time + (free ? Random.Range(0.3f, 0.7f) : Random.Range(0.8f, 1.6f));
+            else m_nextSwing = m_burstLeft > 0 ? Time.time + Keen * Random.Range(0.3f, 0.6f)
+                                               : Time.time + Keen * (free ? Random.Range(0.3f, 0.7f) : Random.Range(0.8f, 1.6f));
         }
 
         private float m_afterComboAt = -1f;
@@ -724,8 +732,8 @@ namespace Villagers
         {
             if (m_burstLeft <= 0) return;
             m_burstLeft = 0;
-            m_nextSwing = Time.time + Random.Range(0.5f, 1.1f);
-            m_afterComboAt = Time.time + 0.3f;
+            m_nextSwing = Time.time + Keen * Random.Range(0.5f, 1.1f);
+            m_afterComboAt = Time.time + Keen * 0.3f;
         }
 
         // ---------- reactions: block and parry ----------
