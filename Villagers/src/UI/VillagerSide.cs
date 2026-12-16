@@ -39,6 +39,8 @@ namespace Villagers
         private static RectTransform s_rt;
         private static Transform s_parent;
         private static string s_side = "";
+        private static bool s_builtOne; // 0.120.1
+        internal static RectTransform Rect => s_panel != null && s_panel.activeInHierarchy ? s_rt : null;
         private static Transform s_party, s_work;
         private static Text s_title, s_sub;
         private static readonly List<Action> s_refreshers = new List<Action>();
@@ -83,8 +85,9 @@ namespace Villagers
             if (s_v == null || !s_v.IsValid || !s_v.IsMine(p) || s_v.CurrentMode == Villager.Mode.Wild) { Hide(); return; }
 
             // Opposite the gear view (or on the left when the gear view is off).
-            string side = VillagerConfig.GearView.Value && VillagerConfig.GearViewSide.Value == "Left" ? "Right" : "Left";
-            if (s_panel == null || s_parent != gui.m_container || s_side != side) Build(gui.m_container, side);
+            bool one = VillagerFrame.On; // 0.120.1: on the left, flush with the pack window
+            string side = !one && VillagerConfig.GearView.Value && VillagerConfig.GearViewSide.Value == "Left" ? "Right" : "Left";
+            if (s_panel == null || s_parent != gui.m_container || s_side != side || s_builtOne != one) Build(gui.m_container, side);
             if (s_panel == null) return;
             if (!s_panel.activeSelf) s_panel.SetActive(true);
             Place();
@@ -140,6 +143,7 @@ namespace Villagers
             s_refreshers.Clear();
             s_parent = parent;
             s_side = side;
+            s_builtOne = VillagerFrame.On;
 
             float hParty = BuildHeightParty(), hWork = BuildHeightWork();
             float h = GroupY + Mathf.Max(hParty, hWork) + Pad;
@@ -150,7 +154,8 @@ namespace Villagers
             s_rt.anchorMin = s_rt.anchorMax = new Vector2(left ? 0f : 1f, 1f);
             s_rt.pivot = new Vector2(left ? 1f : 0f, 1f);
             s_rt.sizeDelta = new Vector2(W, h);
-            PanelMover.Attach(s_panel, MoverKey, false); // 0.117.0
+            if (s_builtOne) VillagerFrame.Clear(s_panel); // 0.120.1: the frame draws the wood; dragging moves all of it
+            else PanelMover.Attach(s_panel, MoverKey, false); // 0.117.0
             Transform t = s_panel.transform;
 
             BuildTop(t);
@@ -171,6 +176,7 @@ namespace Villagers
         {
             if (s_rt == null) return;
             bool left = s_side == "Left";
+            if (s_builtOne) { s_rt.anchoredPosition = new Vector2(-VillagerFrame.Gap, 0f); return; } // 0.120.1
             s_rt.anchoredPosition = new Vector2((left ? -8f : 8f) + VillagerConfig.SettingsColumnOffsetX.Value, VillagerConfig.SettingsColumnOffsetY.Value)
                                     + PanelMover.Offset(MoverKey); // 0.117.0: where you dragged it
         }

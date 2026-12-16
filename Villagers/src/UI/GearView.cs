@@ -45,7 +45,11 @@ namespace Villagers
         };
 
         private const float CellSize = 54f, Gap = 8f, Pad = 14f, RowH = CellSize + 18f, Cols = 3;
-        private const float W = Cols * CellSize + (Cols - 1) * Gap + Pad * 2f;
+        private const float NarrowW = Cols * CellSize + (Cols - 1) * Gap + Pad * 2f;
+        private static float W = NarrowW;              // 0.120.1: wide under the pack in the one-panel layout
+        private static bool s_builtOne;                // 0.120.1: built for the one-panel layout
+        private static float s_builtPackW;
+        internal static RectTransform Rect => s_panel != null && s_panel.activeInHierarchy ? s_rt : null;
 
         private class Cell
         {
@@ -96,8 +100,11 @@ namespace Villagers
 
             int quick = QuickSlots.Count;
             string side = VillagerConfig.GearViewSide.Value == "Left" ? "Left" : "Right";
-            if (s_panel == null || s_parent != gui.m_container || s_builtQuick != quick || s_side != side)
-                Build(gui.m_container, quick, side);
+            bool one = VillagerFrame.On;
+            float packW = gui.m_container.rect.width;
+            if (s_panel == null || s_parent != gui.m_container || s_builtQuick != quick || s_side != side || s_builtOne != one
+                || (one && Mathf.Abs(packW - s_builtPackW) > 1f))
+                Build(gui.m_container, quick, side, one, packW);
             if (s_panel == null) return;
             if (!s_panel.activeSelf) s_panel.SetActive(true);
             PlacePanel();
@@ -118,13 +125,17 @@ namespace Villagers
 
         // ---------- building ----------
 
-        private static void Build(Transform parent, int quick, string side)
+        private static void Build(Transform parent, int quick, string side, bool one, float packW)
         {
             if (s_panel != null) UnityEngine.Object.Destroy(s_panel);
             s_quick.Clear();
             s_parent = parent;
             s_builtQuick = quick;
             s_side = side;
+            s_builtOne = one;
+            s_builtPackW = packW;
+            if (one) { BuildWide(parent, quick, packW); return; }
+            W = NarrowW;
 
             int quickRows = Mathf.CeilToInt(quick / Cols);
             float yGear = 44f;
@@ -185,9 +196,70 @@ namespace Villagers
             ShowHint();
         }
 
+        /// <summary>
+        /// 0.120.1: the one-panel layout: a strip as wide as the pack window, under it. The gear in two rows of six (the
+        /// armor total last), the quick slots beside them, then the stats and the hint side by side.
+        /// </summary>
+        private static void BuildWide(Transform parent, int quick, float packW)
+        {
+            const float gearW = 6f * CellSize + 5f * Gap;
+            float qx = Pad + gearW + 24f;
+            W = Mathf.Max(packW, qx + Cols * CellSize + (Cols - 1) * Gap + Pad);
+            int quickRows = Mathf.CeilToInt(quick / Cols);
+            float yGear = 38f;
+            float yStats = yGear + Mathf.Max(2f, quickRows) * RowH + 2f;
+            float h = yStats + 58f + Pad;
+
+            s_panel = UiKit.WoodPanel(parent, "VLG_GearView", 0f, 0f, W, h, false);
+            s_rt = s_panel.GetComponent<RectTransform>();
+            VillagerFrame.Clear(s_panel); // the frame round all three draws the wood
+            s_rt.anchorMin = s_rt.anchorMax = new Vector2(0f, 0f); // the pack window's bottom left
+            s_rt.pivot = new Vector2(0f, 1f);
+            s_rt.sizeDelta = new Vector2(W, h);
+            Transform t = s_panel.transform;
+
+            s_title = UiKit.Heading(t, "Gear", Pad, 8f, gearW);
+            for (int i = 0; i < Gear; i++)
+            {
+                int idx = i;
+                int col = i < 6 ? i : i - 6, row = i < 6 ? 0 : 1;
+                s_gear[i] = MakeCell(t, Pad + col * (CellSize + Gap), yGear + row * RowH, GearNames[i],
+                    () => { s_hoverGear = idx; ShowHint(); }, () => { if (s_hoverGear == idx) s_hoverGear = -1; ShowHint(); },
+                    b => OnGearClick(idx, b));
+            }
+            float ax = Pad + 5f * (CellSize + Gap), ay = yGear + RowH;
+            Image armorBox = UiKit.Inset(t, ax, ay, CellSize, CellSize, 0.3f);
+            Image shield = UiKit.Icon(armorBox.transform, UiKit.ItemIcon("ShieldWood"), 9f, 9f, CellSize - 18f);
+            shield.color = new Color(1f, 1f, 1f, 0.25f);
+            s_armor = UiKit.Label(armorBox.transform, "0", 0f, 0f, CellSize, CellSize, UiKit.SizeHeading, TextAnchor.MiddleCenter);
+            Text armorLabel = UiKit.Label(t, "Armor", ax - 4f, ay + CellSize + 1f, CellSize + 8f, 16f, 12, TextAnchor.UpperCenter);
+            armorLabel.color = UiKit.Dim;
+
+            if (quick > 0)
+            {
+                Text qh = UiKit.Heading(t, "Quick slots", qx, 8f, W - qx - Pad, UiKit.SizeSmall + 1);
+                qh.color = UiKit.Orange;
+            }
+            for (int i = 0; i < quick; i++)
+            {
+                int idx = i;
+                s_quick.Add(MakeCell(t, qx + (i % 3) * (CellSize + Gap), yGear + (i / 3) * RowH, $"Quick {i + 1}",
+                    () => { s_hoverQuick = idx; ShowHint(); },
+                    () => { if (s_hoverQuick == idx) s_hoverQuick = -1; ShowHint(); },
+                    b => OnQuickClick(idx, b)));
+            }
+
+            s_stats = UiKit.Label(t, "", Pad, yStats, gearW, 58f, 13);
+            s_hint = UiKit.Label(t, "", qx, yStats, W - qx - Pad, 58f, 12);
+            s_hint.color = UiKit.Dim;
+            PlacePanel();
+            ShowHint();
+        }
+
         private static void PlacePanel()
         {
             if (s_rt == null) return;
+            if (s_builtOne) { s_rt.anchoredPosition = new Vector2(0f, -VillagerFrame.Gap); return; } // 0.120.1: right under the pack
             bool left = s_side == "Left";
             s_rt.anchoredPosition = new Vector2((left ? -8f : 8f) + VillagerConfig.GearViewOffsetX.Value, VillagerConfig.GearViewOffsetY.Value)
                                     + PanelMover.Offset("VLG_GearView"); // 0.117.0: where you dragged it

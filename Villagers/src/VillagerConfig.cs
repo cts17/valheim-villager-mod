@@ -170,6 +170,7 @@ namespace Villagers
         public static ConfigEntry<string> GearViewSide; // 0.31.0
         public static ConfigEntry<float> GearViewOffsetX, GearViewOffsetY; // 0.31.0
         public static ConfigEntry<bool> SettingsColumn; // 0.114.0
+        public static ConfigEntry<bool> OnePanel; // 0.120.1
         public static ConfigEntry<float> SettingsColumnOffsetX, SettingsColumnOffsetY; // 0.114.0
         public static readonly TraderValue<bool> TraderSkipsOwnGoods = new TraderValue<bool>(c => c.SkipsOwnGoods); // 0.18.0: villagers.traders.yaml
         public static readonly TraderValue<int> TraderDailyStock = new TraderValue<int>(c => c.DailyStock); // 0.18.0: villagers.traders.yaml
@@ -789,6 +790,8 @@ namespace Villagers
             const string c37 = "37 - Villager settings";
             SettingsColumn = cfg.Bind(c37, "SettingsColumn", true,
                 "0.114.0: beside a villager's pack (E on them), on the side away from the gear view, a column with their orders, party settings, jobs, role, bed and guard route.");
+            OnePanel = cfg.Bind(c37, "OnePanel", true,
+                "0.120.1: a villager's pack, gear and settings as one panel: the settings on the left, the pack top right and the gear under it, in one frame, dragged together by its frame or the pack window's title. Off: three panels, each dragged on its own (and the offsets below apply).");
             SettingsColumnOffsetX = cfg.Bind(c37, "SettingsColumnOffsetX", 0f, "0.114.0: moves that column sideways, in pixels (to make room for another mod's panel).");
             SettingsColumnOffsetY = cfg.Bind(c37, "SettingsColumnOffsetY", 0f, "0.114.0: moves that column up (positive) or down, in pixels.");
             const string c16 = "16 - Settlement panel";
