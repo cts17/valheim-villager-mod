@@ -99,6 +99,7 @@ namespace Villagers
         /// <summary>True when something was built, taken down or moved (each change is passed to the map as a place).</summary>
         private bool TrackPieces()
         {
+            m_measured = 0;
             var now = new HashSet<ZDOID>();
             var changes = m_lastChanges;
             changes.Clear();
@@ -114,11 +115,13 @@ namespace Villagers
                 {
                     if ((was.At - at).sqrMagnitude < 0.01f) continue;
                     Bounds b = BoundsOf(p);
+                    m_measured++;
                     changes.Add(was.B); changes.Add(b);
                     was.At = at; was.B = b;
                     continue;
                 }
                 Bounds nb = BoundsOf(p);
+                m_measured++;
                 m_known[z.m_uid] = new Seen { At = at, B = nb };
                 if (m_knownOnce) changes.Add(nb); // first seen: built now, or its area loaded in for the first time
             }
@@ -150,7 +153,19 @@ namespace Villagers
             m_minNext = Time.time + 2f;
             m_dirty = false;
             Refreshes++;
+            long t0 = PerfMeter.Begin(); // 0.102.0: villager_perf times each refresh
+            try { Refresh(); }
+            finally
+            {
+                PerfMeter.End(PerfMeter.Slot.SettlementRefresh, t0);
+                PerfMeter.RefreshRun(t0, Center, Pieces.Count, m_measured);
+            }
+        }
 
+        private int m_measured; // 0.102.0: pieces measured for size in the last refresh (for villager_perf)
+
+        private void Refresh()
+        {
             Pieces.Clear();
             Piece.GetAllPiecesInRadius(Center, Radius, Pieces);
             Pieces.RemoveAll(p => p == null || p.m_nview == null || !p.m_nview.IsValid());

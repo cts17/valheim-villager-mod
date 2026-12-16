@@ -3,7 +3,7 @@
 Hire wandering Vikings, take them adventuring with you, or settle them down to chop, mine, farm, cook, smith and
 trade in a village of your own.
 
-Version **0.101.1**, a test build. It works in single player and multiplayer, but much of it hasn't been played much
+Version **0.102.0**, a test build. It works in single player and multiplayer, but much of it hasn't been played much
 yet, so expect rough edges and please report them (see [Reporting problems](#reporting-problems)).
 
 ---
@@ -574,7 +574,8 @@ settings (`PathSpeed`); Useful Paths on its own only speeds up players. Trips be
 
 **Low** does about half as much as Balanced, for weak PCs and busy servers. To see what it costs, type
 `villager_perf` in the console (F5): it measures for 30 seconds and writes a table to the log. The table also says how often the game
-paused to clean up memory, and which villager cost the most (and what it was doing).
+paused to clean up memory, which villager cost the most (and what it was doing), the longest single job run, and the
+longest time spent reading a settlement's building pieces again (and whether a villager's job run paid for it).
 
 ---
 

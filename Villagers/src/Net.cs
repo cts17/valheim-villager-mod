@@ -229,7 +229,9 @@ namespace Villagers
             if (!s_triedAt.TryGetValue(z.m_uid, out var tried)) s_triedAt[z.m_uid] = tried = new Dictionary<string, float>();
             if (tried.TryGetValue(key, out float at) && Time.time - at < 3f) return raw;
             tried[key] = Time.time;
+            long t0 = PerfMeter.Begin(); // 0.102.0
             ZDOID again = Search(z, key, k);
+            PerfMeter.End(PerfMeter.Slot.LinkSearch, t0);
             if (again.IsNone()) { Missed++; return raw; }
             Relinked++;
             if (z.IsOwner()) Write(z, k, again);

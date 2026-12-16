@@ -91,7 +91,9 @@ namespace Villagers
             V.IdleRun = false;
             long tj = PerfMeter.Begin();
             int gc0 = PerfMeter.GcNow();
-            m_lastVanilla = m_active.Tick(step);
+            PerfMeter.InJobRun = true; // 0.102.0: so a settlement refresh inside a job run is named as such
+            try { m_lastVanilla = m_active.Tick(step); }
+            finally { PerfMeter.InJobRun = false; }
             PerfMeter.JobRun(V, tj, gc0, m_active.Name); // 0.100.4: before End, so it's this run alone
             PerfMeter.End(PerfMeter.Slot.Jobs, tj);
             // When next: working at something keeps the quick rate anywhere; a worker with nothing to do waits a few

@@ -96,7 +96,7 @@ namespace Villagers
     /// </summary>
     internal static class PerfMeter
     {
-        public enum Slot { Villagers, SlowTick, Houses, Requests, Equip, Brain, Decisions, Combat, Threats, Paths, MapRoutes, Scans, Jobs, Crafting, Steer, Map, MapBuild, NavLinks, KeepLoaded, Expeditions, Outline, PathPaint, Reactions, Hits, Count }
+        public enum Slot { Villagers, SlowTick, Houses, Requests, Equip, Brain, Decisions, Combat, Threats, Paths, MapRoutes, Scans, Jobs, Crafting, Steer, Map, MapBuild, NavLinks, KeepLoaded, Expeditions, Outline, PathPaint, Reactions, Hits, SettlementRefresh, LinkSearch, Count }
 
         private static readonly string[] s_names =
         {
@@ -108,7 +108,8 @@ namespace Villagers
             "Every frame, settlement-wide (includes the rows below)", "  Settlement-map building", "  Stairs and ladders",
             "  Keep-loaded areas", "  Expeditions",
             "Building outlines (counted in the rows above too)", "Paved ground re-read",
-            "Watching swings (block, parry, dodge; in Brain too)", "Hits on villagers (rolls, armor, meads)"
+            "Watching swings (block, parry, dodge; in Brain too)", "Hits on villagers (rolls, armor, meads)",
+            "Settlement piece lists read again (in the rows above too)", "Links looked for again (seat, bed, pack; in the rows above too)" // 0.102.0
         };
 
         private const int N = (int)Slot.Count;
@@ -141,6 +142,24 @@ namespace Villagers
             bool gc = System.GC.CollectionCount(0) != gcBefore;
             s_worstRunWho = $"{v.FullName} ({Villager.JobName(v.Job)}, {layer}, \"{v.Status}\")"
                             + (gc ? "; a memory clean-up (the whole game's) ran during it, so most of that is the clean-up's pause" : "");
+        }
+
+        // 0.102.0: the longest single settlement refresh, and what it read (the trader's 84 ms run in 0.100.4 is thought to be one).
+        private static long s_worstRefresh;
+        private static string s_worstRefreshWhat = "";
+
+        /// <summary>0.102.0: true while a villager's job run is running (set by the brain).</summary>
+        public static bool InJobRun;
+
+        /// <summary>0.102.0: a whole settlement refresh just measured: kept when it's the longest yet.</summary>
+        public static void RefreshRun(long t0, Vector3 center, int pieces, int measured)
+        {
+            if (!s_on || t0 == 0L) return;
+            long d = Stopwatch.GetTimestamp() - t0;
+            if (d <= s_worstRefresh) return;
+            s_worstRefresh = d;
+            s_worstRefreshWhat = $"settlement at {center.x:0} {center.z:0}, {pieces} pieces, {measured} measured for size" +
+                                 (InJobRun ? ", paid by a villager's job run" : "");
         }
 
         /// <summary>The memory clean-up count, for JobRun (0 when not measuring).</summary>
@@ -178,6 +197,7 @@ namespace Villagers
             s_worstFrame = 0;
             s_worstRun = 0;
             s_worstRunWho = "";
+            s_worstRefresh = 0; s_worstRefreshWhat = ""; // 0.102.0
             s_allFrames = 0;
             s_frameNo = Time.frameCount;
             s_frameStart = Stopwatch.GetTimestamp();
@@ -254,6 +274,7 @@ namespace Villagers
                 sb.AppendLine($"Costliest villager: {worst.FullName} ({Villager.JobName(worst.Job)}, {worst.CurrentMode}, \"{worst.Status}\"): " +
                               $"{Ms(worstT) / frames:0.000} ms/frame, {100.0 * worstT / System.Math.Max(1L, sum):0}% of all villagers' time; the average is {Ms(sum) / frames / s_byVillager.Count:0.000}");
             if (s_worstRun > 0L) sb.AppendLine($"Longest single job run: {Ms(s_worstRun):0.0} ms, {s_worstRunWho}"); // 0.100.4
+            if (s_worstRefresh > 0L) sb.AppendLine($"Longest settlement refresh: {Ms(s_worstRefresh):0.0} ms, {s_worstRefreshWhat}"); // 0.102.0
             s_byVillager.Clear();
             string text = sb.ToString().TrimEnd();
             Plugin.Log.LogInfo(text);
