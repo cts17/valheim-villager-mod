@@ -23,6 +23,7 @@ namespace Villagers
         {
             s_all.Clear();
             s_sweep = 0f;
+            PieceInfo.ResetWorld(); // 0.103.0
         }
 
 
@@ -124,13 +125,14 @@ namespace Villagers
         private bool TrackPieces()
         {
             m_measured = 0;
-            var now = new HashSet<ZDOID>();
+            HashSet<ZDOID> now = m_nowIds; // 0.103.0: kept between refreshes instead of made each time
+            now.Clear();
             var changes = m_lastChanges;
             changes.Clear();
             foreach (Piece p in Pieces)
             {
                 // 0.96.0: ships rock and carts roll: they don't change the buildings or the walking map.
-                if (p.GetComponent<Ship>() != null || p.GetComponent<Vagon>() != null) continue;
+                if ((PieceInfo.Of(p).Kind & PieceKind.Moves) != 0) continue;
                 ZDO z = p.m_nview.GetZDO();
                 if (z == null) continue;
                 now.Add(z.m_uid);
@@ -150,7 +152,8 @@ namespace Villagers
                 if (m_knownOnce) changes.Add(nb); // first seen: built now, or its area loaded in for the first time
             }
             // Gone while its area is loaded: taken down. Gone with its area: only unloaded, still standing.
-            var gone = new List<ZDOID>();
+            List<ZDOID> gone = m_goneIds;
+            gone.Clear();
             foreach (KeyValuePair<ZDOID, Seen> kv in m_known)
             {
                 if (now.Contains(kv.Key)) continue;
@@ -161,6 +164,8 @@ namespace Villagers
                 changes.Add(kv.Value.B);
             }
             foreach (ZDOID id in gone) m_known.Remove(id);
+            gone.Clear();
+            now.Clear();
             bool first = !m_knownOnce;
             m_knownOnce = true;
             if (first) { m_map?.MarkStale(); return true; }
@@ -187,6 +192,8 @@ namespace Villagers
         }
 
         private int m_measured; // 0.102.0: pieces measured for size in the last refresh (for villager_perf)
+        private readonly HashSet<ZDOID> m_nowIds = new HashSet<ZDOID>();
+        private readonly List<ZDOID> m_goneIds = new List<ZDOID>();
 
         private void Refresh()
         {
@@ -198,14 +205,15 @@ namespace Villagers
             // or out with their area (walking about a big settlement) change nothing, so the map isn't built again for them.
             bool moved = TrackPieces();
 
+            // 0.103.0: what kind of piece each is was worked out once (PieceInfo), not asked of Unity again every refresh.
             AllChests.Clear();
             Signs.Clear();
+            m_with.Clear();
             foreach (Piece p in Pieces)
             {
-                Container c = p.GetComponent<Container>();
-                if (c != null) AllChests.Add(c);
-                RoleSign rs = p.GetComponent<RoleSign>();
-                if (rs != null) Signs.Add(rs);
+                PieceInfo info = PieceInfo.Of(p);
+                if (info.Chest != null) AllChests.Add(info.Chest);
+                if (info.Sign != null) Signs.Add(info.Sign);
             }
             foreach (RoleSign rs in Signs)
             {
@@ -218,9 +226,7 @@ namespace Villagers
             Warded.Clear();
             if (Owner != 0L)
                 foreach (Piece p in Pieces)
-                    if ((p.GetComponent<Container>() != null || p.GetComponent<CraftingStation>() != null || p.GetComponent<CookingStation>() != null
-                         || p.GetComponent<Smelter>() != null || p.GetComponent<Fermenter>() != null || p.GetComponent<Door>() != null)
-                        && Wards.Blocks(p.transform.position, Owner))
+                    if ((PieceInfo.Of(p).Kind & PieceKind.Guarded) != 0 && Wards.Blocks(p.transform.position, Owner))
                         Warded.Add(p);
             if (Warded.Count > 0 && VLog.On) Plugin.Log.LogInfo($"[Villagers] settlement at {Center:F0}: {Warded.Count} chests, stations or doors are behind another player's ward and left alone");
         }
@@ -336,17 +342,34 @@ namespace Villagers
             return list;
         }
 
+        /// <summary>
+        /// The pieces' T components (ones behind another player's ward left out). 0.103.0: worked out once per piece list,
+        /// not on every call; looked for again when one of them is gone. Shared: read it, never change it. Each new piece
+        /// list gets a new list, so one being read when the pieces are listed again isn't changed under the reader.
+        /// </summary>
         public List<T> PiecesWith<T>() where T : Component
         {
+            if (m_with.TryGetValue(typeof(T), out object had))
+            {
+                List<T> cached = (List<T>)had;
+                bool gone = false;
+                for (int i = 0; i < cached.Count; i++) if (!cached[i]) { gone = true; break; }
+                if (!gone) return cached;
+            }
             var list = new List<T>();
+            var seen = new HashSet<int>();
             foreach (Piece p in Pieces)
             {
                 if (p == null || Warded.Contains(p)) continue; // 0.42.0
                 T c = p.GetComponentInChildren<T>();
-                if (c != null && !list.Contains(c)) list.Add(c);
+                if (c != null && seen.Add(c.GetInstanceID())) list.Add(c);
             }
+            m_with[typeof(T)] = list;
             return list;
         }
+
+        // 0.103.0: PiecesWith lists by type, emptied whenever the pieces are listed again.
+        private readonly Dictionary<Type, object> m_with = new Dictionary<Type, object>();
 
         // ---------- stock (for the scheduler) ----------
 
@@ -430,6 +453,77 @@ namespace Villagers
         }
     }
 
+    /// <summary>0.103.0: what sort of piece something is, as far as settlements care.</summary>
+    [Flags]
+    internal enum PieceKind
+    {
+        None = 0,
+        /// <summary>A ship or a cart: it moves, so it changes neither the buildings nor the walking map.</summary>
+        Moves = 1,
+        /// <summary>Has a Container.</summary>
+        Chest = 2,
+        /// <summary>Has a RoleSign.</summary>
+        Sign = 4,
+        /// <summary>A chest, crafting or cooking station, smelter, fermenter or door: left alone behind another player's ward.</summary>
+        Guarded = 8
+    }
+
+    /// <summary>
+    /// 0.103.0: each piece's kind and the components settlements read from it, worked out once and kept by the piece's
+    /// id, so a settlement listing its pieces again doesn't ask Unity for six components of every piece each time.
+    /// Forgotten when the piece goes (PieceWatch) or the world is left; looked at afresh every five minutes anyway, in
+    /// case another mod gives a piece a part later.
+    /// </summary>
+    internal sealed class PieceInfo
+    {
+        public PieceKind Kind;
+        public Container Chest;
+        public RoleSign Sign;
+        private float m_until;
+
+        private const float Keep = 300f;
+        private static readonly Dictionary<int, PieceInfo> s_byId = new Dictionary<int, PieceInfo>();
+        public static int Made, Reused;
+
+        public static PieceInfo Of(Piece p)
+        {
+            int id = p.GetInstanceID();
+            if (s_byId.TryGetValue(id, out PieceInfo info) && Time.time < info.m_until)
+            {
+                Reused++;
+                return info;
+            }
+            if (info == null)
+            {
+                info = new PieceInfo();
+                s_byId[id] = info;
+            }
+            Made++;
+            info.m_until = Time.time + Keep;
+            info.Chest = p.GetComponent<Container>();
+            info.Sign = p.GetComponent<RoleSign>();
+            PieceKind k = PieceKind.None;
+            if (p.GetComponent<Ship>() != null || p.GetComponent<Vagon>() != null) k |= PieceKind.Moves;
+            if (info.Chest != null) k |= PieceKind.Chest | PieceKind.Guarded;
+            if (info.Sign != null) k |= PieceKind.Sign;
+            if (p.GetComponent<CraftingStation>() != null || p.GetComponent<CookingStation>() != null || p.GetComponent<Smelter>() != null
+                || p.GetComponent<Fermenter>() != null || p.GetComponent<Door>() != null)
+                k |= PieceKind.Guarded;
+            info.Kind = k;
+            return info;
+        }
+
+        public static void Forget(Piece p) => s_byId.Remove(p.GetInstanceID());
+
+        public static int Count => s_byId.Count;
+
+        internal static void ResetWorld()
+        {
+            s_byId.Clear();
+            Made = Reused = 0;
+        }
+    }
+
     /// <summary>Phase 3: caps how many area searches all villagers together start in one frame.</summary>
     internal static class SearchBudget
     {
@@ -476,13 +570,21 @@ namespace Villagers
             {
                 var m = AccessTools.Method(typeof(Piece), method);
                 if (m == null) { Plugin.Log.LogWarning($"Piece.{method} not found; settlements won't notice new building"); return; }
-                h.Patch(m, postfix: new HarmonyMethod(typeof(PieceWatch), nameof(Changed)));
+                h.Patch(m, postfix: new HarmonyMethod(typeof(PieceWatch), method == "OnDestroy" ? nameof(Destroyed) : nameof(Changed)));
             }
             catch (Exception e) { Plugin.Log.LogWarning($"Couldn't watch Piece.{method}: {e.Message}"); }
         }
 
         private static void Changed(Piece __instance)
         {
+            if (__instance != null) Settlement.PieceChanged(__instance.transform.position);
+        }
+
+        // 0.103.0: a piece going also drops what was known about it.
+        private static void Destroyed(Piece __instance)
+        {
+            if (__instance is null) return;
+            PieceInfo.Forget(__instance);
             if (__instance != null) Settlement.PieceChanged(__instance.transform.position);
         }
     }

@@ -42,7 +42,7 @@ namespace Villagers
             Settlement s = Settlement.For(v.Center, v.Radius);
             var roles = s.Signs.Where(x => x).GroupBy(x => x.CurrentRole).Select(g => $"{g.Count()} {g.Key}");
             return $"{s.Pieces.Count} pieces, {s.Chests().Count} usable chests of {s.AllChests.Count}, " +
-                   $"signs: {(s.HasSigns ? string.Join(", ", roles) + (s.HasWorkSigns ? "" : " (homes only, so every other chest counts)") : "none (every chest counts)")}, listed {s.Refreshes} times; map: {s.Map.Text}";
+                   $"signs: {(s.HasSigns ? string.Join(", ", roles) + (s.HasWorkSigns ? "" : " (homes only, so every other chest counts)") : "none (every chest counts)")}, listed {s.Refreshes} times (piece kinds worked out {PieceInfo.Made}, reused {PieceInfo.Reused}); map: {s.Map.Text}";
         }
 
         public override void Run(string[] args)
