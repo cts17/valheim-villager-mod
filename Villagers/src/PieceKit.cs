@@ -269,6 +269,7 @@ namespace Villagers
                 if (low < float.MaxValue) Take(low, holder.name.Substring(0, holder.name.Length - 7));
             }
             text = sb.ToString();
+            minY = lowest;
             return any;
         }
 
@@ -292,7 +293,6 @@ namespace Villagers
             all = acc;
             if (!any) any = PieceKit.MeshBounds(root.transform, root, out all);
             text = sb.ToString();
-            minY = lowest;
             return any;
         }
 
