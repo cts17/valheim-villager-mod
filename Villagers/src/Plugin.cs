@@ -15,7 +15,7 @@ namespace Villagers
     {
         public const string PluginGUID = "villagers.valheim";
         public const string PluginName = "Villagers";
-        public const string PluginVersion = "0.102.1";
+        public const string PluginVersion = "0.102.2";
 
         internal static Plugin Instance;
         internal static BepInEx.Logging.ManualLogSource Log;
@@ -87,6 +87,7 @@ namespace Villagers
             Ownership.ClientTick();
             PerfMeter.Tick(); // 0.63.0: villager_perf
             long mapT = PerfMeter.Begin();
+            Settlement.TickAll();    // 0.102.2: changed settlements list their pieces again here, not in a villager's turn
             long subT = PerfMeter.Begin();
             SettlementMap.TickAll(); // 0.46.0: settlement maps are built a little each frame
             PerfMeter.End(PerfMeter.Slot.MapBuild, subT);

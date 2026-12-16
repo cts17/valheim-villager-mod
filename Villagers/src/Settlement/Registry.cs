@@ -9,7 +9,8 @@ namespace Villagers
     /// <summary>
     /// Phase 3: what each settlement holds, kept in one place so every villager doesn't scan for it again.
     /// The building pieces inside a banner's radius are listed once and refreshed when a piece is built or
-    /// removed nearby (or every 30 s anyway). Chests, cooking stations, smelters and role signs come from
+    /// removed nearby (or every 30 s anyway). 0.102.2: the refresh after a change is done from the plugin's frame tick,
+    /// one settlement per frame, not by whichever villager asks first. Chests, cooking stations, smelters and role signs come from
     /// that list. Each game keeps its own copy; nothing here is saved or sent.
     /// </summary>
     internal class Settlement
@@ -65,9 +66,27 @@ namespace Villagers
                 s_all[key] = s;
             }
             s.m_lastUsed = Time.time;
-            s.RefreshIfNeeded();
-            Sweep();
+            // 0.102.2: a new settlement lists its pieces at once (callers need its chests now); after that a refresh is
+            // queued and done by TickAll, so no villager's job run pays for re-reading a whole base.
+            if (s.Refreshes == 0) s.RefreshIfNeeded();
             return s;
+        }
+
+        /// <summary>
+        /// 0.102.2: called every frame from the plugin. Re-reads at most one changed settlement per frame (one that a
+        /// villager asked for in the last minute), and forgets settlements nobody asked for in two minutes.
+        /// </summary>
+        internal static void TickAll()
+        {
+            if (s_all.Count == 0) return;
+            float now = Time.time;
+            foreach (Settlement s in s_all.Values)
+            {
+                if (!s.m_dirty || now < s.m_minNext || now - s.m_lastUsed > 60f) continue;
+                s.RefreshIfNeeded();
+                break;
+            }
+            Sweep();
         }
 
         public static IEnumerable<Settlement> Loaded => s_all.Values;
@@ -83,9 +102,14 @@ namespace Villagers
         {
             if (Time.time < s_sweep) return;
             s_sweep = Time.time + 60f;
-            foreach (Vector3Int k in s_all.Where(kv => Time.time - kv.Value.m_lastUsed > 120f).Select(kv => kv.Key).ToList())
-                s_all.Remove(k);
+            s_unused.Clear(); // 0.102.2: a reused list instead of LINQ
+            foreach (KeyValuePair<Vector3Int, Settlement> kv in s_all)
+                if (Time.time - kv.Value.m_lastUsed > 120f) s_unused.Add(kv.Key);
+            foreach (Vector3Int k in s_unused) s_all.Remove(k);
+            s_unused.Clear();
         }
+
+        private static readonly List<Vector3Int> s_unused = new List<Vector3Int>();
 
         private static Bounds BoundsOf(Piece p)
         {
