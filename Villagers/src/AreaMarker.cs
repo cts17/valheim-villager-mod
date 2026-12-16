@@ -334,7 +334,7 @@ namespace Villagers
         private bool NearAnyBanner()
         {
             foreach (SettlementBanner b in SettlementBanner.All)
-                if (b && Vector3.Distance(b.transform.position, transform.position) <= RangeFor(m_kind, SettlementBanner.Radius)) return true;
+                if (b && Vector3.Distance(b.transform.position, transform.position) <= RangeFor(m_kind, b.Range)) return true;
             return false;
         }
 

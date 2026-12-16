@@ -15,7 +15,7 @@ namespace Villagers
     {
         public const string PluginGUID = "villagers.valheim";
         public const string PluginName = "Villagers";
-        public const string PluginVersion = "0.113.0";
+        public const string PluginVersion = "0.114.0";
 
         internal static Plugin Instance;
         internal static BepInEx.Logging.ManualLogSource Log;
@@ -154,6 +154,7 @@ namespace Villagers
             MoveTests.Tick(p); // 0.49.0: villager_path and villager_map
             Roster.Tick(p); // 0.21.0: the villager list and its map pins
             GearView.Tick(p); // 0.31.0: what a villager wears and their quick slots, beside their pack
+            VillagerSide.Tick(p); // 0.114.0: their settings, on the other side of the pack
             FollowerHud.Tick(p); // 0.60.9: the followers' cards
             if (!ChatOrConsole() && !SettlementPanel.IsOpen && !VillagerPanel.IsOpen && !CompanionWheel.IsOpen && !TradeWindow.IsOpen && !QuestWindow.IsOpen && !Menu.IsVisible()
                 && VillagerConfig.RosterKey.Value.IsDown()) RosterWindow.Toggle(p);
@@ -164,64 +165,17 @@ namespace Villagers
                 Villager talk = SettlementPanel.IsOpen ? null : Villager.FromHover(p);
                 if (talk == null || !SettlementPanel.OpenRequests(p, talk)) SettlementPanel.Toggle(p);
             }
-            // 0.33.0: one villager's panel (the key while you look at one of yours; the key again closes it).
-            if (VillagerConfig.VillagerPanel.Value && !ChatOrConsole() && !CompanionWheel.IsOpen && !TradeWindow.IsOpen && !QuestWindow.IsOpen
-                && !SettlementPanel.IsOpen && !RosterWindow.IsOpen && VillagerConfig.VillagerPanelKey.Value.IsDown())
-                VillagerPanel.Toggle(p);
             // Phase 9: the companion wheel (hold the key, let go over a slice).
             CompanionWheel.KeyTick(p, OtherWindowOpen());
             if (IsTyping()) return;
             Pointing.KeyTick(p, OtherWindowOpen() || CompanionWheel.IsOpen); // 0.52.0
             Mimic.Tick(p); // 0.55.0
 
-            // Phase 6: fighting role, patrol route, guard shift. Shift+L first: it also counts as L on some setups.
-            if (VillagerConfig.RoleKey.Value.IsDown())
-            {
-                Villager v = Villager.FromHover(p);
-                if (v != null && v.CurrentMode != Villager.Mode.Wild) v.RequestNextRole(p);
-            }
-            if (VillagerConfig.ShiftKey.Value.IsDown())
-            {
-                Villager v = Villager.FromHover(p);
-                if (v != null && v.Job == Villager.JobType.Guard && v.CurrentMode != Villager.Mode.Wild) v.RequestNextShift(p);
-            }
-            else if (VillagerConfig.PatrolKey.Value.IsDown())
-            {
-                // Cancels a route being set, or starts one for the guard you're looking at.
-                Patrol.StartOrCancel(p, Villager.FromHover(p));
-            }
-
+            // 0.114.0: the jobs, role, shift, route and bed keys moved into the villager's panel (E on them). Esc stops
+            // setting a patrol route (that was the route key again).
+            if (Patrol.Editing && ZInput.GetKeyDown(KeyCode.Escape)) Patrol.StartOrCancel(p, null);
             if (VillagerConfig.RecallKey.Value.IsDown())
                 Villager.RecallAll(p);
-
-            if (VillagerConfig.JobKey.Value.IsDown())
-            {
-                GameObject hover = p.GetHoverObject();
-                RoleSign sign = hover ? hover.GetComponentInParent<RoleSign>() : null;
-                if (sign != null) sign.CycleReach(p);
-                else
-                {
-                    Villager v = Villager.FromHover(p);
-                    if (v != null) v.RequestNextJob(p);
-                }
-            }
-
-            if (VillagerConfig.MoveKey.Value.IsDown())
-            {
-                Villager v = Villager.FromHover(p);
-                if (v != null) Houses.StartMove(p, v);
-            }
-
-            if (VillagerConfig.Job3Key.Value.IsDown())
-            {
-                Villager v = Villager.FromHover(p);
-                if (v != null) v.RequestExtraJob(p, 3);
-            }
-            else if (VillagerConfig.Job2Key.Value.IsDown())
-            {
-                Villager v = Villager.FromHover(p);
-                if (v != null) v.RequestExtraJob(p, 2);
-            }
         }
 
         private static bool ChatOrConsole()

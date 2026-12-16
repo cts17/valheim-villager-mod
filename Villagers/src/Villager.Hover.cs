@@ -45,31 +45,42 @@ namespace Villagers
                 else Errands.TakeOn(this, p); // 0.24.0
                 return true;
             }
-            // Traders and repairers serve anyone who walks up, not only their owner.
-            if (!alt && CurrentMode == Mode.Work && Job == JobType.Trader)
+            // Traders and repairers serve anyone else who walks up. 0.114.0: their owner gets their panel instead, which has
+            // the shop and repair buttons.
+            bool mine = IsMine(p);
+            if (!alt && !mine && CurrentMode == Mode.Work && Job == JobType.Trader)
             {
                 TraderShop.Open(this, p);
                 return true;
             }
-            if (!alt && CurrentMode == Mode.Work && Job == JobType.Steward) // 0.83.0: the steward repairs now
+            if (!alt && !mine && CurrentMode == Mode.Work && Job == JobType.Steward) // 0.83.0: the steward repairs now
             {
-                int fixedCount = RepairUtil.RepairInventory(p.GetInventory(), Center, Radius);
-                p.Message(MessageHud.MessageType.Center, fixedCount > 0
-                    ? $"{VName} repaired {fixedCount} item{(fixedCount == 1 ? "" : "s")}"
-                    : $"{VName} found nothing they can repair here");
+                RepairFor(p);
                 return true;
             }
-            if (!IsMine(p))
+            if (!mine)
             {
                 p.Message(MessageHud.MessageType.Center, $"{VName} works for {OwnerName}");
                 return true;
             }
             if (alt)
             {
-                RequestNextMode(p);
+                RequestParty(p); // 0.114.0: Shift+E brings them into your party or lets them go
                 return true;
             }
+            // 0.114.0: E opens their panel: the pack, with their gear on one side and their settings on the other
+            // (VillagerSide). With no pack to open yet, the big villager panel instead.
+            if (!PackLoaded && VillagerPanel.Open(this)) return true;
             return OpenPack(p);
+        }
+
+        /// <summary>The steward mends what you carry (E from anyone else, the panel's button for their owner).</summary>
+        internal void RepairFor(Player p)
+        {
+            int fixedCount = RepairUtil.RepairInventory(p.GetInventory(), Center, Radius);
+            p.Message(MessageHud.MessageType.Center, fixedCount > 0
+                ? $"{VName} repaired {fixedCount} item{(fixedCount == 1 ? "" : "s")}"
+                : $"{VName} found nothing they can repair here");
         }
 
         public bool UseItem(Humanoid user, ItemDrop.ItemData item)
@@ -154,60 +165,29 @@ namespace Villagers
             ApplyModeToAI();
         }
 
-        private void RequestNextMode(Player p)
-        {
-            Mode next = CurrentMode == Mode.Follow ? Mode.Wait : CurrentMode == Mode.Wait ? Mode.Work : Mode.Follow;
-            Vector3 home = Vector3.zero;
-
-            if (next == Mode.Work)
-            {
-                SettlementBanner banner = SettlementBanner.FindCovering(transform.position);
-                if (banner == null)
-                {
-                    p.Message(MessageHud.MessageType.Center, $"{VName} needs to stand inside a settlement stone's area to work");
-                    next = Mode.Follow;
-                }
-                else home = banner.transform.position;
-            }
-            if (next == Mode.Follow && !CanLeadMore(p))
-            {
-                p.Message(MessageHud.MessageType.Center, $"You already lead {VillagerConfig.MaxFollowers.Value} villagers");
-                next = Mode.Wait;
-            }
-
-            m_nview.InvokeRPC("VLG_SetMode", (int)next, home);
-            string msg = next == Mode.Follow ? "follows you"
-                : next == Mode.Wait ? "waits here"
-                : $"works at the settlement as {JobName(Job)}";
-            p.Message(MessageHud.MessageType.Center, $"{VName} {msg}");
-        }
-
-        internal void RequestNextJob(Player p)
+        /// <summary>
+        /// 0.114.0: Shift+E on your villager. Not in your party: they join it and follow you (up to MaxFollowers). In it:
+        /// they leave it, and work if they stand inside a settlement stone's area, or wait where they are.
+        /// </summary>
+        internal void RequestParty(Player p)
         {
             if (!IsMine(p) || CurrentMode == Mode.Wild) return;
-            int next = ((int)Job + 1) % JobCount;
-            while (!Offered(next)) next = (next + 1) % JobCount;
-            m_nview.InvokeRPC("VLG_SetJob", next);
-            string extra = CurrentMode == Mode.Work ? "" : " (starts when set to Work at a settlement stone)";
-            p.Message(MessageHud.MessageType.Center, $"{VName} is now a {JobName((JobType)next)}{extra}");
+            if (CurrentMode == Mode.Follow)
+            {
+                bool work = SettlementBanner.FindCovering(transform.position) != null
+                    || (HasHome && SettlementBanner.FindAtHome(HomePos) != null && Vector3.Distance(HomePos, transform.position) <= Radius + 5f);
+                RequestMode(p, work ? Mode.Work : Mode.Wait, true);
+                p.Message(MessageHud.MessageType.Center, work ? $"{VName} leaves your party and works at the settlement" : $"{VName} leaves your party and waits here");
+                return;
+            }
+            if (!CanLeadMore(p))
+            {
+                p.Message(MessageHud.MessageType.Center, $"You already lead {VillagerConfig.MaxFollowers.Value} villagers. Shift+E on one of them lets them go.");
+                return;
+            }
+            RequestMode(p, Mode.Follow, true);
+            p.Message(MessageHud.MessageType.Center, $"{VName} joins your party");
         }
-
-        /// <summary>Cycles the second (slot 2) or third (slot 3) job through none and the jobs that make things.</summary>
-        internal void RequestExtraJob(Player p, int slot)
-        {
-            if (!IsMine(p) || CurrentMode == Mode.Wild) return;
-            string key = slot == 3 ? K_Job3 : K_Job2;
-            int cur = Zdo.GetInt(key, -1);
-            JobType[] extras = JobScheduler.Extras;
-            int idx = System.Array.IndexOf(extras, (JobType)cur);
-            int next = cur < 0 || idx < 0 ? (int)extras[0] : (idx + 1 < extras.Length ? (int)extras[idx + 1] : -1);
-            m_nview.InvokeRPC("VLG_SetExtraJob", slot, next);
-            string which = slot == 3 ? "third" : "second";
-            string extra = Extras(Job) ? "" : $" (only used while their main job is one that makes things, not {JobName(Job)})";
-            p.Message(MessageHud.MessageType.Center, next < 0 ? $"{VName} has no {which} job" : $"{VName}'s {which} job: {JobName((JobType)next)}{extra}");
-        }
-
-        private static bool Extras(JobType j) => System.Array.IndexOf(JobScheduler.Extras, j) >= 0;
 
         private void RPC_SetExtraJob(long sender, int slot, int job)
         {
@@ -503,7 +483,7 @@ namespace Villagers
             var sb = new StringBuilder();
             foreach (VillagerRequest r in Requests.Of(this))
                 sb.Append($"\n<color=#e8c070>Wants {r.Label} from the {VillagerRequest.WorkerName(r.Kind).ToLowerInvariant()}</color>");
-            if (FillsRequests(out _))
+            if (FillsRequests(out _) && !IsMine(Player.m_localPlayer)) // 0.114.0: their owner has a Requests button in the panel
                 sb.Append($"\n[<color=yellow><b>{VillagerConfig.PanelKey.Value}</b></color>] Talk about requests");
             return sb.ToString();
         }
@@ -566,30 +546,23 @@ namespace Villagers
             if (IsMine(Player.m_localPlayer)) sb.Append(TombReclaim.HoverLine(this)); // 0.32.0
             if (CurrentMode == Mode.Work && Job == JobType.Guard) sb.Append(Patrol.GuardLines(this));
             sb.Append(RequestLines()); // 0.29.0
-            if (VillagerConfig.VillagerPanel.Value && IsMine(Player.m_localPlayer))
-                sb.Append($"\n[<color=yellow><b>{VillagerConfig.VillagerPanelKey.Value}</b></color>] Villager panel"); // 0.33.0
-
+            // 0.114.0: two keys on your own villager; everything else is in their panel.
             Player local = Player.m_localPlayer;
-            bool serving = CurrentMode == Mode.Work && (Job == JobType.Trader || Job == JobType.Steward);
-            if (serving)
-                sb.Append(Job == JobType.Trader
-                    ? "\n[<color=yellow><b>$KEY_Use</b></color>] Buy\nUse an item on them to sell it"
-                    : "\n[<color=yellow><b>$KEY_Use</b></color>] Repair your gear");
             if (IsMine(local))
             {
-                if (serving) sb.Append("\n<color=#bbbbbb>Their pack opens from the villager panel</color>");
-                else sb.Append("\n[<color=yellow><b>$KEY_Use</b></color>] Open pack");
-                sb.Append("\n[<color=yellow><b>$KEY_AltPlace + $KEY_Use</b></color>] Follow, wait or work");
-                sb.Append($"\n[<color=yellow><b>{VillagerConfig.JobKey.Value}</b></color>] Change job");
-                sb.Append($"\n[<color=yellow><b>{VillagerConfig.Job2Key.Value}</b></color>] / [<color=yellow><b>{VillagerConfig.Job3Key.Value}</b></color>] Second / third job");
-                if (CurrentMode == Mode.Work && VillagerConfig.Houses.Value)
-                    sb.Append($"\n[<color=yellow><b>{VillagerConfig.MoveKey.Value}</b></color>] Move to another bed");
-                if (VillagerConfig.SmartCombat.Value)
-                    sb.Append($"\n[<color=yellow><b>{VillagerConfig.RoleKey.Value}</b></color>] Change fighting role");
-                if (Job == JobType.Guard)
-                    sb.Append($"\n[<color=yellow><b>{VillagerConfig.PatrolKey.Value}</b></color>] Set patrol route, [<color=yellow><b>{VillagerConfig.ShiftKey.Value}</b></color>] Change shift");
+                sb.Append("\n[<color=yellow><b>$KEY_Use</b></color>] Open their panel");
+                sb.Append(CurrentMode == Mode.Follow
+                    ? "\n[<color=yellow><b>$KEY_AltPlace + $KEY_Use</b></color>] Leave your party"
+                    : "\n[<color=yellow><b>$KEY_AltPlace + $KEY_Use</b></color>] Join your party");
             }
-            else sb.Append($"\nWorks for {OwnerName}");
+            else
+            {
+                if (CurrentMode == Mode.Work && Job == JobType.Trader)
+                    sb.Append("\n[<color=yellow><b>$KEY_Use</b></color>] Buy\nUse an item on them to sell it");
+                else if (CurrentMode == Mode.Work && Job == JobType.Steward)
+                    sb.Append("\n[<color=yellow><b>$KEY_Use</b></color>] Repair your gear");
+                sb.Append($"\nWorks for {OwnerName}");
+            }
             return Localization.instance.Localize(sb.ToString());
         }
 

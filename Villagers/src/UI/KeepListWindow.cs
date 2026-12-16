@@ -112,7 +112,7 @@ namespace Villagers
             float y0 = m_list.anchoredPosition.y;
             for (int i = m_list.childCount - 1; i >= 0; i--) Destroy(m_list.GetChild(i).gameObject);
 
-            Settlement s = Settlement.For(m_sign.transform.position, SettlementBanner.Radius);
+            Settlement s = Settlement.For(m_sign.transform.position, SettlementBanner.RangeAt(m_sign.transform.position));
             bool menu = m_role == RoleSign.Role.Tavern;
             Dictionary<string, int> stock = menu ? s.Stock() : KeepLists.ArmoryStock(s);
             Dictionary<string, int> have = CraftUtil.Available(s, p.GetInventory());

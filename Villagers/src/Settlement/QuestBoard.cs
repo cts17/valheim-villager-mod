@@ -444,7 +444,7 @@ namespace Villagers
             if (coins > 0)
             {
                 inv.RemoveItem("$item_coins", coins);
-                Settlement s = Settlement.For(home, SettlementBanner.Radius);
+                Settlement s = Settlement.For(home, SettlementBanner.RangeAt(home));
                 int left = coins;
                 foreach (Container c in s.ChestsIn(RoleSign.Role.Market).Concat(s.Chests()).Distinct())
                 {
@@ -453,7 +453,7 @@ namespace Villagers
                 }
             }
             if (AbandonMood > 0f)
-                foreach (Villager v in Requests.Around(home, SettlementBanner.Radius).Where(v => v.CurrentMode == Villager.Mode.Work))
+                foreach (Villager v in Requests.Around(home, SettlementBanner.RangeAt(home)).Where(v => v.CurrentMode == Villager.Mode.Work))
                     v.m_nview.InvokeRPC(Needs.CheerRpc, -AbandonMood);
             all.RemoveAt(i);
             Save(p, all);
@@ -477,7 +477,7 @@ namespace Villagers
             SettlementBanner banner = Banner;
             Vector3 home = banner != null ? banner.transform.position : transform.position;
             Saga.Note(home, $"{p.GetPlayerName()} finished a quest from the board: {Describe(q)}"); // 0.70.0
-            foreach (Villager v in Requests.Around(home, SettlementBanner.Radius).Where(v => v.CurrentMode == Villager.Mode.Work))
+            foreach (Villager v in Requests.Around(home, SettlementBanner.RangeAt(home)).Where(v => v.CurrentMode == Villager.Mode.Work))
             {
                 if (VillagerConfig.QuestHappiness.Value > 0f) v.m_nview.InvokeRPC(Needs.CheerRpc, VillagerConfig.QuestHappiness.Value);
                 if (VillagerConfig.QuestXp.Value > 0f) v.m_nview.InvokeRPC(Leveling.XpRpc, Mathf.Min(10f, VillagerConfig.QuestXp.Value));
@@ -486,7 +486,7 @@ namespace Villagers
             int coins = VillagerConfig.QuestCoins.Value;
             if (coins > 0 && banner != null)
             {
-                Settlement s = Settlement.For(home, SettlementBanner.Radius);
+                Settlement s = Settlement.For(home, SettlementBanner.RangeAt(home));
                 foreach (Container c in s.ChestsIn(RoleSign.Role.Market).Concat(s.Chests()).Distinct())
                 {
                     if (paid >= coins) break;

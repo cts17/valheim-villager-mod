@@ -78,7 +78,7 @@ namespace Villagers
         /// <summary>Whether a settlement would take a stranger now, and why not.</summary>
         internal static bool Ready(Vector3 home, out string why, out List<Villager> people)
         {
-            float r = SettlementBanner.Radius;
+            float r = SettlementBanner.RangeAt(home);
             people = Villager.Instances.Where(v => v && v.IsValid && v.CurrentMode == Villager.Mode.Work && v.HasHome
                 && Vector3.Distance(v.HomePos, home) < 1f).ToList();
             if (people.Count == 0) { why = "nobody lives here yet"; return false; }
@@ -114,7 +114,7 @@ namespace Villagers
             string ownerName = owner.First().OwnerName;
 
             // In from the edge, on dry ground.
-            float r = Mathf.Max(5f, SettlementBanner.Radius - 4f);
+            float r = Mathf.Max(5f, SettlementBanner.RangeAt(home) - 4f);
             Vector3 at = Vector3.zero;
             bool found = false;
             float start = Random.Range(0f, 360f);

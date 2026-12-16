@@ -186,6 +186,7 @@ namespace Villagers
                 Vector3 vp = v.transform.position;
                 float d = Vector3.Distance(vp, pos);
                 if (v.CurrentMode != Villager.Mode.Follow || v.IsDown || d > far || !v.PackReady
+                    || Orders.IsOff(v, Orders.K_NoCatchUp) // 0.114.0: switched off in their panel
                     || (vp.y > InteriorHeight) != leaderInside
                     || (v.m_brain != null && v.m_brain.ActiveName == "tombstone")) // 0.32.0: not while going to their tombstone
                 { s_track.Remove(id); continue; }
@@ -220,6 +221,7 @@ namespace Villagers
                         float d = Vector3.Distance(zp, pos);
                         bool down = z.GetLong(KnockOut.K_DownAt, 0L) != 0L;
                         if (z.GetInt(Villager.K_Mode, 0) != (int)Villager.Mode.Follow || down || d > far
+                            || z.GetInt(Orders.K_NoCatchUp, 0) != 0 // 0.114.0
                             || (zp.y > InteriorHeight) != leaderInside) { s_track.Remove(z.m_uid); continue; }
                         if (!Due(z.m_uid, d, near, now, false, out _)) continue;
                         Vector3 to = hasSpot ? Spread(spot, landed) : Villager.SpotBehind(pos, forward);

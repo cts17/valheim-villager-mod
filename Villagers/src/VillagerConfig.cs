@@ -25,7 +25,6 @@ namespace Villagers
         public static ConfigEntry<float> ReclaimFollowRange, ReclaimHomeRange; // 0.32.0
         public static ConfigEntry<int> DailyWage, WageStrikeDays; // 0.33.0
         public static ConfigEntry<bool> VillagerPanel; // 0.33.0
-        public static ConfigEntry<KeyboardShortcut> VillagerPanelKey; // 0.33.0
         public static ConfigEntry<bool> WorkersNeedFood;
 
         // Spawning
@@ -34,7 +33,8 @@ namespace Villagers
         public static ConfigEntry<float> SpawnInterval;
 
         // Settlement and jobs
-        public static ConfigEntry<float> SettlementRadius;
+        public static ConfigEntry<float> SettlementRadius;     // 0.114.0: the default for a new stone (each has its own now)
+        public static ConfigEntry<float> SettlementRadiusMax;  // 0.114.0: the top of the panel's slider
         public static ConfigEntry<float> AvoidBuildingsDistance;
         public static ConfigEntry<string> WoodItems;
         public static ConfigEntry<string> MineItems;
@@ -118,8 +118,6 @@ namespace Villagers
         public static ConfigEntry<string> JobProducts;
         public static ConfigEntry<float> ShortageMargin;
         public static ConfigEntry<float> JobHoldSeconds;
-        public static ConfigEntry<KeyboardShortcut> Job2Key;
-        public static ConfigEntry<KeyboardShortcut> Job3Key;
 
         // Phase 4: homes, routine, stamina
         public static ConfigEntry<bool> Houses;
@@ -137,7 +135,6 @@ namespace Villagers
         public static ConfigEntry<float> RunStaminaPerSecond;
         public static ConfigEntry<float> SwingStamina;
         public static ConfigEntry<bool> FightMeads;
-        public static ConfigEntry<KeyboardShortcut> MoveKey;
 
         // Phase 5: crafting and the trader
         public static ConfigEntry<float> CraftSeconds;
@@ -160,6 +157,8 @@ namespace Villagers
         public static ConfigEntry<int> VillagerQuickSlots; // 0.31.0
         public static ConfigEntry<string> GearViewSide; // 0.31.0
         public static ConfigEntry<float> GearViewOffsetX, GearViewOffsetY; // 0.31.0
+        public static ConfigEntry<bool> SettingsColumn; // 0.114.0
+        public static ConfigEntry<float> SettingsColumnOffsetX, SettingsColumnOffsetY; // 0.114.0
         public static readonly TraderValue<bool> TraderSkipsOwnGoods = new TraderValue<bool>(c => c.SkipsOwnGoods); // 0.18.0: villagers.traders.yaml
         public static readonly TraderValue<int> TraderDailyStock = new TraderValue<int>(c => c.DailyStock); // 0.18.0: villagers.traders.yaml
         public static readonly TraderValue<bool> TraderItemOfTheWeek = new TraderValue<bool>(c => c.ItemOfTheWeek); // 0.18.0: villagers.traders.yaml
@@ -210,7 +209,6 @@ namespace Villagers
         public static ConfigEntry<bool> RaidAlarm;
         public static ConfigEntry<int> RaidEnemyCount;
         public static ConfigEntry<bool> CrowdAlarm, CallGuards; public static ConfigEntry<float> DangerRange, GuardCallSeconds; // 0.77.0
-        public static ConfigEntry<KeyboardShortcut> RoleKey;
 
         // 14 - Guards and patrols (phase 6)
         public static ConfigEntry<float> GuardEngageRange;
@@ -219,8 +217,6 @@ namespace Villagers
         public static ConfigEntry<bool> GuardAutoPatrol; // 0.95.0
         public static ConfigEntry<float> PatrolLoopDistance;
         public static ConfigEntry<bool> GuardFuelTopUp;
-        public static ConfigEntry<KeyboardShortcut> PatrolKey;
-        public static ConfigEntry<KeyboardShortcut> ShiftKey;
 
         // 15 - While away (phase 7)
         public static ConfigEntry<bool> CatchUp;
@@ -326,7 +322,6 @@ namespace Villagers
         public static ConfigEntry<bool> IdleSpeech;
         public static ConfigEntry<float> IdleSpeechSeconds;
         public static ConfigEntry<float> IdleSpeechRange;
-        public static ConfigEntry<KeyboardShortcut> JobKey;
         public static ConfigEntry<KeyboardShortcut> RecallKey;
 
         public static void Bind(ConfigFile cfg)
@@ -357,7 +352,11 @@ namespace Villagers
             SpawnChance = Admin(cfg, "3 - Spawning", "SpawnChance", 8f, "Percent chance per spawn check. Needs a restart.");
             SpawnInterval = Admin(cfg, "3 - Spawning", "SpawnInterval", 900f, "Seconds between spawn checks. Needs a restart.");
 
-            SettlementRadius = Admin(cfg, "4 - Settlement", "SettlementRadius", 30f, "Radius of a settlement stone's area, in meters.");
+            // 0.114.0: a new name, so configs that still say 30 take the new default of 60.
+            SettlementRadius = Admin(cfg, "4 - Settlement", "DefaultSettlementRadius", 60f,
+                "0.114.0: radius of a settlement stone's area, in meters, until someone moves the Range slider in its panel (each stone keeps its own). Was SettlementRadius, 30.");
+            SettlementRadiusMax = Admin(cfg, "4 - Settlement", "SettlementRadiusMax", 100f,
+                "0.114.0: the largest range the settlement panel's slider allows, in meters (the smallest is 15). A bigger area means more for villagers to look through and a bigger walking map.");
             SettlementStoneColour = Admin(cfg, "4 - Settlement", "SettlementStoneColour", "Red",
                 "0.60.5: only for the old rune-table stone (used when a game lacks the marble post, block or torch the stone is built from since 0.80.0): its purple changed to this, Red or Grey. Needs a restart.");
             AvoidBuildingsDistance = Admin(cfg, "4 - Settlement", "AvoidBuildingsDistance", 8f, "Woodcutters skip standing trees this close to a building piece.");
@@ -750,6 +749,11 @@ namespace Villagers
                 new ConfigDescription("0.31.0: which side of the pack window the gear view sits on.", new AcceptableValueList<string>("Right", "Left")));
             GearViewOffsetX = cfg.Bind(c26, "GearViewOffsetX", 0f, "0.31.0: moves the gear view sideways, in pixels (to make room for another mod's panel).");
             GearViewOffsetY = cfg.Bind(c26, "GearViewOffsetY", 0f, "0.31.0: moves the gear view up (positive) or down, in pixels.");
+            const string c37 = "37 - Villager settings";
+            SettingsColumn = cfg.Bind(c37, "SettingsColumn", true,
+                "0.114.0: beside a villager's pack (E on them), on the side away from the gear view, a column with their orders, party settings, jobs, role, bed and guard route.");
+            SettingsColumnOffsetX = cfg.Bind(c37, "SettingsColumnOffsetX", 0f, "0.114.0: moves that column sideways, in pixels (to make room for another mod's panel).");
+            SettingsColumnOffsetY = cfg.Bind(c37, "SettingsColumnOffsetY", 0f, "0.114.0: moves that column up (positive) or down, in pixels.");
             const string c16 = "16 - Settlement panel";
             ShowSettlementPanel = cfg.Bind(c16, "SettlementPanel", true,
                 "E on the settlement stone (or the panel key inside a settlement) opens the settlement panel. Off: E lists the workers as before.");
@@ -943,18 +947,8 @@ namespace Villagers
             StuckWatchSeconds = cfg.Bind("7 - Debug", "StuckWatchSeconds", 12f,
                 "0.41.0: a working villager trying to walk somewhere that hasn't moved 1 m or done any work for this long is noted as stuck (panel Job view, villager_jobs, and the log with JobLog on). 0 turns the watcher off.");
 
-            JobKey = cfg.Bind("5 - Keys", "JobKey", new KeyboardShortcut(KeyCode.J, KeyCode.LeftShift), "Look at your villager and press this to change their job.");
-            VillagerPanelKey = cfg.Bind("5 - Keys", "VillagerPanelKey", new KeyboardShortcut(KeyCode.N, KeyCode.LeftShift),
-                "0.33.0: look at your villager and press this to open their panel: jobs, gear, orders, food, pay and the work they've done. Press it again (or Esc) to close.");
-            VillagerPanel = cfg.Bind("27 - Villager panel", "VillagerPanel", true, "0.33.0: the villager panel (VillagerPanelKey on one of your villagers).");
+            VillagerPanel = cfg.Bind("27 - Villager panel", "VillagerPanel", true, "0.114.0: the big villager panel (the More button beside a villager's pack).");
             RecallKey = cfg.Bind("5 - Keys", "RecallKey", new KeyboardShortcut(KeyCode.G, KeyCode.LeftShift), "Calls your following villagers to you.");
-            Job2Key = cfg.Bind("5 - Keys", "SecondJobKey", new KeyboardShortcut(KeyCode.H, KeyCode.LeftShift), "Look at your villager and press this to change their second job (or clear it).");
-            MoveKey = cfg.Bind("5 - Keys", "MoveToBedKey", new KeyboardShortcut(KeyCode.K, KeyCode.LeftShift), "Look at your villager and press this, then press E on a bed in a House to make it theirs.");
-            RoleKey = cfg.Bind("5 - Keys", "RoleKey", new KeyboardShortcut(KeyCode.U, KeyCode.LeftShift), "Look at your villager and press this to change their fighting role.");
-            PatrolKey = cfg.Bind("5 - Keys", "PatrolKey", new KeyboardShortcut(KeyCode.L, KeyCode.LeftShift),
-                "Look at your guard and press this, then E on lights in order and E on the guard to set their patrol route. Again to cancel.");
-            ShiftKey = cfg.Bind("5 - Keys", "ShiftKey", new KeyboardShortcut(KeyCode.P, KeyCode.LeftShift), "Look at your guard and press this to change their shift (all day, day, night).");
-            Job3Key = cfg.Bind("5 - Keys", "ThirdJobKey", new KeyboardShortcut(KeyCode.I, KeyCode.LeftShift), "Look at your villager and press this to change their third job (or clear it).");
 
 
             SettingChanged();

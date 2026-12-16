@@ -8,7 +8,8 @@ using UnityEngine.UI;
 namespace Villagers
 {
     /// <summary>
-    /// 0.33.0: one villager's panel. Look at one of your villagers and press the villager panel key (N).
+    /// 0.33.0: one villager's panel. 0.114.0: opened with More in the settings column beside their pack (E on them), or
+    /// from their picture in the settlement panel and the roster (the key it had is gone).
     ///
     /// Left: their job (pick one outright), second and third jobs, follow, wait or work, stance and fighting role.
     /// Middle: their gear, slot by slot: Auto (they pick the best, as before) or an item you choose (GearLocks), and their pack.
@@ -33,17 +34,6 @@ namespace Villagers
         private readonly List<Action> m_refreshers = new List<Action>();
 
         // ---------- opening and closing ----------
-
-        public static void Toggle(Player p)
-        {
-            if (IsOpen) { Close(); return; }
-            if (p == null) return;
-            Villager v = Villager.FromHover(p);
-            if (v == null) { p.Message(MessageHud.MessageType.Center, "Look at one of your villagers to open their panel"); return; }
-            if (v.CurrentMode == Villager.Mode.Wild) { p.Message(MessageHud.MessageType.Center, $"Hire {v.VName} first"); return; }
-            if (!v.IsMine(p)) { p.Message(MessageHud.MessageType.Center, $"{v.VName} works for {v.OwnerName}"); return; }
-            if (!Open(v)) p.Message(MessageHud.MessageType.Center, "The villager panel couldn't open (see the log)");
-        }
 
         public static bool Open(Villager v)
         {

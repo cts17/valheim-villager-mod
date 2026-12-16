@@ -128,7 +128,7 @@ namespace Villagers
         {
             SettlementBanner banner = SettlementBanner.FindCovering(p.transform.position);
             if (banner == null) return;
-            SettlementMap map = SettlementMap.For(banner.transform.position, SettlementBanner.Radius);
+            SettlementMap map = SettlementMap.For(banner.transform.position, banner.Range);
             map?.Lines(p.transform.position, 12f, a, b, c, Map, Stairs, LadderC, Drop);
         }
 
@@ -240,7 +240,7 @@ namespace Villagers
             MoveTests.ShowMap = !MoveTests.ShowMap;
             Player p = Player.m_localPlayer;
             SettlementBanner b = p != null ? SettlementBanner.FindCovering(p.transform.position) : null;
-            string text = b == null ? "Stand inside a settlement stone's area." : "Map: " + Settlement.For(b.transform.position, SettlementBanner.Radius).Map.Text;
+            string text = b == null ? "Stand inside a settlement stone's area." : "Map: " + Settlement.For(b.transform.position, b.Range).Map.Text;
             global::Console.instance.Print(MoveTests.ShowMap
                 ? "Drawing the settlement map: green = level, yellow = stairs and ramps, magenta = ladders, red = safe drops. " + text
                 : "Stopped drawing the settlement map.");

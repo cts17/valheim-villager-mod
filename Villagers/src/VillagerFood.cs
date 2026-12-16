@@ -287,6 +287,8 @@ namespace Villagers
         {
             Humanoid h = m_v.m_humanoid;
             if (!m_v.PackReady || h.GetMaxHealth() <= 0f || m_v.IsDown) return;
+            // 0.114.0: "Drink meads on their own" off in their panel: only when you tell them to (the wheel or the panel).
+            if (Time.time >= m_forceHealUntil && Orders.IsOff(m_v, Orders.K_NoMeads)) return;
 
             bool hurt = h.GetHealth() / h.GetMaxHealth() <= VillagerConfig.MeadHealthThreshold.Value
                 || (Time.time < m_forceHealUntil && h.GetHealth() < h.GetMaxHealth());

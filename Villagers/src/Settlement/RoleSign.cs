@@ -718,7 +718,6 @@ namespace Villagers
             sb.Append(HasList(CurrentRole)
                 ? $"\n[<color=yellow><b>$KEY_AltPlace + $KEY_Use</b></color>] {ListAction(CurrentRole)}"
                 : "\n[<color=yellow><b>$KEY_AltPlace + $KEY_Use</b></color>] Name it");
-            sb.Append($"\n[<color=yellow><b>{VillagerConfig.JobKey.Value}</b></color>] Change reach");
             return Localization.instance.Localize(sb.ToString());
         }
 
@@ -767,7 +766,7 @@ namespace Villagers
             string head = TargetsText.Length > 0 ? $"{what}:" : CurrentRole == Role.Blacksmith ? "Armory: nothing kept" : $"{what} (config default):";
             if (targets.Count == 0) return head;
             if (banner == null) return head + " " + VillagerConfig.TargetsToText(targets) + "\n<color=#ffaa55>Not inside a settlement stone's area</color>";
-            Dictionary<string, int> stock = Settlement.For(banner.transform.position, SettlementBanner.Radius).Stock();
+            Dictionary<string, int> stock = Settlement.For(banner.transform.position, banner.Range).Stock();
             var lines = targets.Take(8).Select(kv =>
             {
                 stock.TryGetValue(kv.Key, out int have);
@@ -818,7 +817,6 @@ namespace Villagers
             return true;
         }
 
-        public void CycleReach(Player p) => SetReach(p, (ReachIndex + 1) % s_reach.Length);
 
         /// <summary>0.81.0: the reach by number (0 small, 1 medium, 2 large), for the settlement panel's Buildings tab.</summary>
         public int ReachLevel => ReachIndex;

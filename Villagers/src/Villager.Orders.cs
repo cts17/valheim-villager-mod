@@ -162,7 +162,7 @@ namespace Villagers
             if (next == Mode.Work)
             {
                 SettlementBanner banner = HasHome ? SettlementBanner.FindAtHome(HomePos) : null;
-                if (banner == null || Vector3.Distance(banner.transform.position, transform.position) > SettlementBanner.Radius + 5f)
+                if (banner == null || Vector3.Distance(banner.transform.position, transform.position) > banner.Range + 5f)
                     banner = SettlementBanner.FindCovering(transform.position);
                 if (banner == null)
                 {

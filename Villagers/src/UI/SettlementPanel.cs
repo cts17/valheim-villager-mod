@@ -116,6 +116,8 @@ namespace Villagers
         protected override void OnHide()
         {
             m_rebuildAt = -1f;
+            if (m_rangeAt > 0f && m_banner != null) m_banner.RequestRange(m_rangeWanted); // 0.114.0: a slider moved just before closing
+            m_rangeAt = -1f;
             CloseJobPicker();
         }
 
@@ -164,11 +166,20 @@ namespace Villagers
 
         protected override bool ClosesWithInventory => false;
 
+        /// <summary>0.114.0: the stone's ring shows while its panel is open, so it follows the Range slider.</summary>
+        internal static bool ShowsRing(SettlementBanner b) => b != null && Shown != null && Shown.m_banner == b;
+
         protected override bool StillWanted(Player p) =>
-            m_banner != null && Vector3.Distance(p.transform.position, m_banner.transform.position) <= SettlementBanner.Radius + 30f;
+            m_banner != null && Vector3.Distance(p.transform.position, m_banner.transform.position) <= m_banner.Range + 30f;
 
         protected override void Tick(Player p)
         {
+            if (m_rangeAt > 0f && Time.time >= m_rangeAt && m_banner != null)
+            {
+                m_rangeAt = -1f;
+                m_banner.RequestRange(m_rangeWanted);
+                Soon();
+            }
             if (m_rebuildAt > 0f && Time.time >= m_rebuildAt) { m_rebuildAt = -1f; Rebuild(); return; }
             // 0.51.0: the shown page is built again only when what it lays out has changed.
             if (Time.time >= m_shapeAt)
@@ -369,7 +380,7 @@ namespace Villagers
         // ---------- data ----------
 
         private Vector3 Center => m_banner.transform.position;
-        private float Radius => SettlementBanner.Radius;
+        private float Radius => m_banner.Range; // 0.114.0: this stone's own range
         private Settlement Place => Settlement.For(Center, Radius);
 
         private List<Villager> People()
@@ -619,21 +630,50 @@ namespace Villagers
                 Soon();
             });
 
+            // 0.114.0: this stone's range (the radius of its area), and whether it keeps running while nobody is near
+            // (that was only villager_keeploaded, which still works).
+            Text rCap = UiKit.Label(b, "Range", rightX, 140f, 70f, 26f, UiKit.SizeSmall);
+            rCap.color = UiKit.Dim;
+            Text rVal = UiKit.Label(b, "", rightX + rightW - 64f, 140f, 64f, 26f, UiKit.SizeSmall, TextAnchor.UpperRight);
+            int steps = Mathf.RoundToInt((SettlementBanner.MaxRange - SettlementBanner.MinRange) / SettlementBanner.RangeStep);
+            Slider range = UiKit.MakeSlider(b, rightX + 72f, 138f, rightW - 72f - 72f, 28f, 0f, steps, RangeStepOf(m_banner.Range), true, v =>
+            {
+                float r = SettlementBanner.MinRange + v * SettlementBanner.RangeStep;
+                rVal.text = $"{r:0} m";
+                m_rangeWanted = r;
+                m_rangeAt = Time.time + 0.4f; // sent once the handle rests, not at every step of a drag
+            });
+            UiKit.Hint(range, "How far the settlement reaches from the stone: the ring you see now. Villagers work, fetch and look for chests inside it. Bigger means more to look through.");
+            m_refreshers.Add(() =>
+            {
+                if (m_rangeAt > 0f) return; // you're moving it
+                float r = m_banner.Range;
+                range.SetValueWithoutNotify(RangeStepOf(r));
+                rVal.text = $"{r:0} m";
+            });
+            Button keep = UiKit.Switch(b, "Keep running while nobody is near", rightX, 176f, rightW, () =>
+            {
+                bool off = KeepLoaded.IsOff(m_banner);
+                m_banner.NView.InvokeRPC(ZNetView.Everybody, KeepLoaded.Rpc, !off);
+                Soon();
+            }, "Needs KeepLoadedServer on a dedicated server, or KeepLoadedHost on a hosted world. Off: the settlement stops when nobody is near, and catches up its work when someone comes back.");
+            m_refreshers.Add(() => UiKit.SetSwitch(keep, !KeepLoaded.IsOff(m_banner)));
+
             // Coins.
             Sprite coin = UiKit.GameSprite("coins") ?? UiKit.ItemIcon("Coins");
-            UiKit.Icon(b, coin, rightX, 140f, 34f);
-            Text coins = UiKit.Label(b, "", rightX + (coin != null ? 44f : 0f), 144f, rightW - 44f, 28f);
+            UiKit.Icon(b, coin, rightX, 214f, 30f);
+            Text coins = UiKit.Label(b, "", rightX + (coin != null ? 40f : 0f), 216f, rightW - 40f, 28f, UiKit.SizeSmall + 1);
             m_refreshers.Add(() =>
             {
                 Place.Stock().TryGetValue("Coins", out int c);
                 coins.text = $"{UiKit.Col(UiKit.HexOrange, c.ToString())} coins in the settlement chests";
             });
 
-            UiKit.Divider(b, rightX, 188f, rightW);
+            UiKit.Divider(b, rightX, 252f, rightW);
 
             // While you were away, and routes.
-            UiKit.Inset(b, rightX, 200f, rightW, BodyH - 200f - 52f, 0.3f);
-            Text away = UiKit.ScrollText(b, rightX + 8f, 206f, rightW - 12f, BodyH - 200f - 64f, UiKit.SizeSmall);
+            UiKit.Inset(b, rightX, 262f, rightW, BodyH - 262f - 52f, 0.3f);
+            Text away = UiKit.ScrollText(b, rightX + 8f, 268f, rightW - 12f, BodyH - 262f - 64f, UiKit.SizeSmall);
             m_refreshers.Add(() => UiKit.SetScrollText(away, CatchUpText()));
             UiKit.Btn(b, "All my villagers", rightX, BodyH - 44f, half, 42f, () =>   // 0.21.0: the villager list
             {
@@ -647,6 +687,11 @@ namespace Villagers
                 Soon();
             });
         }
+
+        private static float RangeStepOf(float r) => Mathf.Round((r - SettlementBanner.MinRange) / SettlementBanner.RangeStep);
+
+        // 0.114.0: the Range slider's value, sent when the handle has rested for a moment.
+        private float m_rangeWanted, m_rangeAt = -1f;
 
         private Vector3 AroundBanner(int i)
         {
@@ -722,7 +767,7 @@ namespace Villagers
             if (people.Count == 0)
             {
                 UiKit.Inset(m_body, 0f, 0f, BodyW, 90f);
-                UiKit.Label(m_body, "Nobody lives here yet. Bring a villager inside the stone's area and press Shift+E on them until they work.",
+                UiKit.Label(m_body, "Nobody lives here yet. Bring a villager from your party inside the stone's area and press Shift+E on them: they leave your party and start work.",
                     20f, 18f, BodyW - 40f, 60f, UiKit.SizeBody);
                 return;
             }

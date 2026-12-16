@@ -179,7 +179,20 @@ namespace Villagers
         }
         public bool PackOpen => m_packObj != null && m_packObj.IsOpen;
         public Vector3 Center => HasHome ? HomePos : transform.position;
-        public float Radius => VillagerConfig.SettlementRadius.Value;
+        // 0.114.0: their settlement's own range (each stone has one now), looked up at most once a second.
+        public float Radius
+        {
+            get
+            {
+                if (Time.time >= m_radiusAt)
+                {
+                    m_radiusAt = Time.time + 1f;
+                    m_radius = SettlementBanner.RangeAt(Center);
+                }
+                return m_radius;
+            }
+        }
+        private float m_radius = 60f, m_radiusAt;
         public bool InCombat => m_ai.GetTargetCreature() != null || m_ai.IsAlerted() || (m_combat != null && m_combat.Target != null);
         public bool IsDown => KnockOut.IsDown(this);   // phase 6: knocked out
 

@@ -116,7 +116,7 @@ namespace Villagers
         private static void WatchRaid(SettlementBanner b)
         {
             Vector3 c = b.transform.position;
-            float r = SettlementBanner.Radius;
+            float r = b.Range;
             bool on = !b.ManualAlarm && RaidAlarm.On(c, r);
             if (!s_raids.TryGetValue(b, out Raid raid)) s_raids[b] = raid = new Raid();
             if (on)

@@ -95,6 +95,17 @@ namespace Villagers
             if (VLog.On) VLog.Job(this, "pack", $"got its own pack object ({vp.Inventory.NrOfItems()} stacks moved in, {old.NrOfItems()} left behind)");
         }
 
+        /// <summary>0.114.0: true when the pack is there to open now (E opens it, with the villager's settings beside it).</summary>
+        internal bool PackLoaded
+        {
+            get
+            {
+                if (!HasPackLink) return false;
+                if (m_packObj == null || !m_packObj.IsValid) m_packObj = Net.Find<VillagerPack>(ZdoLinks.Get(Zdo, K_Pack));
+                return m_packObj != null;
+            }
+        }
+
         /// <summary>Opens the pack for you. The server hands the pack (not the villager) to your PC while it's open.</summary>
         private bool OpenPack(Player p)
         {

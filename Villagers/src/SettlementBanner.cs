@@ -22,7 +22,47 @@ namespace Villagers
         private ZNetView m_nview;
         private bool m_ghost;
 
-        public static float Radius => VillagerConfig.SettlementRadius.Value;
+        // 0.114.0: each stone has its own range (the slider in its panel); until one is set, the config's default.
+        internal static readonly int K_Range = "vlg_range".GetStableHashCode();
+        public const string RangeRpc = "VLG_SetRange";
+        public const float MinRange = 15f, RangeStep = 5f;
+        public static float MaxRange => Mathf.Max(MinRange, VillagerConfig.SettlementRadiusMax.Value);
+        public static float DefaultRange => Mathf.Clamp(VillagerConfig.SettlementRadius.Value, MinRange, MaxRange);
+
+        /// <summary>0.114.0: this stone's range: the radius of its area, in meters.</summary>
+        public float Range
+        {
+            get
+            {
+                ZDO z = m_nview != null && m_nview.IsValid() ? m_nview.GetZDO() : null;
+                float r = z != null ? z.GetFloat(K_Range, 0f) : 0f;
+                return r > 0f ? Mathf.Clamp(r, MinRange, MaxRange) : DefaultRange;
+            }
+        }
+
+        /// <summary>
+        /// 0.114.0: the range of the settlement at this spot: the stone standing there (a villager's home is its stone's
+        /// spot), else the stone whose area covers it, else the default.
+        /// </summary>
+        public static float RangeAt(Vector3 pos)
+        {
+            SettlementBanner b = FindAtHome(pos) ?? FindCovering(pos);
+            return b != null ? b.Range : DefaultRange;
+        }
+
+        /// <summary>0.114.0: the panel's slider. Anyone may move it; the stone's owner writes it.</summary>
+        public void RequestRange(float r)
+        {
+            if (m_nview == null || !m_nview.IsValid()) return;
+            r = Mathf.Clamp(Mathf.Round(r / RangeStep) * RangeStep, MinRange, MaxRange);
+            m_nview.InvokeRPC(ZNetView.Everybody, RangeRpc, r);
+        }
+
+        private void RPC_SetRange(long sender, float r)
+        {
+            if (m_nview == null || !m_nview.IsValid() || !m_nview.IsOwner()) return;
+            m_nview.GetZDO().Set(K_Range, Mathf.Clamp(r, MinRange, MaxRange));
+        }
 
         public const string Template = "piece_magetable_ext"; // 0.60.5: the rune table
         public const string DisplayName = "Settlement stone";
@@ -90,12 +130,13 @@ namespace Villagers
             m_ghost = m_nview == null || m_nview.GetZDO() == null;
             if (m_marker != null)
             {
-                m_marker.m_radius = Radius;
+                m_marker.m_radius = m_ghost ? DefaultRange : Range;
                 m_marker.gameObject.SetActive(m_ghost);
             }
             if (!m_ghost) All.Add(this);
             if (!m_ghost) m_nview.Register<string>(Saga.Rpc, (s, text) => Saga.RPC_Note(this, text)); // 0.70.0
             if (!m_ghost) m_nview.Register<bool>(KeepLoaded.Rpc, (s, off) => KeepLoaded.RPC_SetOff(this, off)); // 0.74.0
+            if (!m_ghost) m_nview.Register<float>(RangeRpc, RPC_SetRange); // 0.114.0
         }
 
         private void OnDestroy()
@@ -113,12 +154,14 @@ namespace Villagers
             if (m_marker == null) return;
             Player p = Player.m_localPlayer;
             GameObject hover = p ? p.GetHoverObject() : null;
-            bool show = hover != null && hover.GetComponentInParent<SettlementBanner>() == this;
-            if (m_marker.gameObject.activeSelf != show)
+            // 0.114.0: also while its panel is open, so the ring follows the Range slider.
+            bool show = (hover != null && hover.GetComponentInParent<SettlementBanner>() == this) || SettlementPanel.ShowsRing(this);
+            if (show)
             {
-                m_marker.m_radius = Radius;
-                m_marker.gameObject.SetActive(show);
+                float r = Range;
+                if (m_marker.m_radius != r) m_marker.m_radius = r;
             }
+            if (m_marker.gameObject.activeSelf != show) m_marker.gameObject.SetActive(show);
         }
 
         // ---------- phase 8: the raid alarm sounded by hand from the settlement panel ----------
@@ -148,7 +191,7 @@ namespace Villagers
                 SettlementBanner b = All[i];
                 if (!b) continue;
                 float d = Vector3.Distance(b.transform.position, pos);
-                if (d <= Radius && d < bestD) { best = b; bestD = d; }
+                if (d <= b.Range && d < bestD) { best = b; bestD = d; }
             }
             return best;
         }
@@ -173,7 +216,7 @@ namespace Villagers
         {
             int n = Workers().Count;
             return Localization.instance.Localize(
-                $"{DisplayName}\nRadius {Radius:0} m, {n} villager{(n == 1 ? "" : "s")} working here" +
+                $"{DisplayName}\nRange {Range:0} m, {n} villager{(n == 1 ? "" : "s")} working here" +
                 (CatchUp.Summary(m_nview).Length > 0 ? $"\n<color=#bbbbbb>{CatchUp.Summary(m_nview)}</color>" : "") +
                 "\n[<color=yellow><b>$KEY_Use</b></color>] Open the settlement panel");
         }
@@ -191,7 +234,7 @@ namespace Villagers
             var workers = Workers();
             if (workers.Count == 0)
             {
-                user.Message(MessageHud.MessageType.Center, "Nobody works here yet. Bring a villager inside the area and press Shift+E until they work.");
+                user.Message(MessageHud.MessageType.Center, "Nobody works here yet. Bring a villager inside the area, press Shift+E to let them leave your party, and they start work.");
                 return true;
             }
             var sb = new StringBuilder();

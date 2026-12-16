@@ -74,7 +74,7 @@ namespace Villagers
             days = Mathf.Min(days, VillagerConfig.CatchUpMaxDays.Value);
 
             Vector3 at = b.transform.position;
-            float radius = SettlementBanner.Radius;
+            float radius = b.Range;
             List<Villager> workers = Villager.Instances.Where(v => v != null && v.IsValid && v.CurrentMode == Villager.Mode.Work
                 && v.HasHome && Vector3.Distance(v.HomePos, at) < 3f).ToList();
             if (workers.Count == 0) return;

@@ -532,6 +532,94 @@ namespace Villagers
             if (t != null) t.color = on ? Orange : ButtonTextColor;
         }
 
+        /// <summary>
+        /// 0.114.0: an on/off switch: a small tab that reads On (drawn selected) or Off, with its label beside it. Click
+        /// calls onClick; the caller sets the look with SetSwitch once the change is made.
+        /// </summary>
+        public static Button Switch(Transform parent, string label, float x, float y, float w, Action onClick, string hint = null)
+        {
+            Button b = Tab(parent, "On", x, y, 54f, 28f, onClick);
+            Label(parent, label, x + 62f, y + 4f, w - 62f, 24f, SizeSmall);
+            if (hint != null) Hint(b, hint);
+            return b;
+        }
+
+        public static void SetSwitch(Button b, bool on)
+        {
+            if (b == null) return;
+            SetTabSelected(b, on);
+            Text t = ButtonText(b);
+            if (t != null && t.text != (on ? "On" : "Off")) t.text = on ? "On" : "Off";
+        }
+
+        /// <summary>
+        /// 0.114.0: a slider in the game's colours: a dark trough, an orange fill and a handle. Placed like the rest (x, y
+        /// from the parent's top left). onChange gets each new value while it's dragged; set the value from code with
+        /// SetValueWithoutNotify so that doesn't call it.
+        /// </summary>
+        public static Slider MakeSlider(Transform parent, float x, float y, float w, float h, float min, float max, float value,
+            bool whole, Action<float> onChange)
+        {
+            var go = new GameObject("slider", typeof(RectTransform));
+            go.transform.SetParent(parent, false);
+            Place(go, x, y, w, h);
+
+            Image track = Inset(go.transform, 0f, h / 2f - 4f, w, 8f, 0.6f);
+            track.raycastTarget = true; // a click on the trough moves the handle there
+
+            var area = new GameObject("fill area", typeof(RectTransform));
+            area.transform.SetParent(go.transform, false);
+            RectTransform ar = area.GetComponent<RectTransform>();
+            ar.anchorMin = new Vector2(0f, 0.5f);
+            ar.anchorMax = new Vector2(1f, 0.5f);
+            ar.offsetMin = new Vector2(0f, -3f);
+            ar.offsetMax = new Vector2(0f, 3f);
+            GameObject fill = Box(area.transform, new Color(Orange.r, Orange.g, Orange.b, 0.75f));
+            fill.name = "fill";
+            RectTransform fr = fill.GetComponent<RectTransform>();
+            fr.anchorMin = Vector2.zero;
+            fr.anchorMax = new Vector2(0f, 1f);
+            fr.offsetMin = fr.offsetMax = Vector2.zero;
+
+            var handleArea = new GameObject("handle area", typeof(RectTransform));
+            handleArea.transform.SetParent(go.transform, false);
+            RectTransform hr = handleArea.GetComponent<RectTransform>();
+            hr.anchorMin = Vector2.zero;
+            hr.anchorMax = Vector2.one;
+            hr.offsetMin = new Vector2(h * 0.3f, 0f);
+            hr.offsetMax = new Vector2(-h * 0.3f, 0f);
+            GameObject handle = Box(handleArea.transform, Beige);
+            handle.name = "handle";
+            Image hi = handle.GetComponent<Image>();
+            Sprite knob = GameSprite("button");
+            if (knob != null) { hi.sprite = knob; hi.type = Image.Type.Sliced; hi.color = Color.white; }
+            hi.raycastTarget = true;
+            RectTransform hrt = handle.GetComponent<RectTransform>();
+            hrt.anchorMin = new Vector2(0f, 0f);
+            hrt.anchorMax = new Vector2(0f, 1f);
+            hrt.sizeDelta = new Vector2(h * 0.6f, 0f);
+
+            Slider sl = go.AddComponent<Slider>();
+            sl.fillRect = fr;
+            sl.handleRect = hrt;
+            sl.targetGraphic = hi;
+            sl.direction = UnityEngine.UI.Slider.Direction.LeftToRight;
+            sl.minValue = min;
+            sl.maxValue = max;
+            sl.wholeNumbers = whole;
+            sl.value = Mathf.Clamp(value, min, max);
+            Navigation nav = sl.navigation;
+            nav.mode = Navigation.Mode.None;
+            sl.navigation = nav;
+            if (onChange != null)
+                sl.onValueChanged.AddListener(v =>
+                {
+                    try { onChange(v); }
+                    catch (Exception e) { Plugin.Log.LogWarning("Villagers: a slider failed: " + e); }
+                });
+            return sl;
+        }
+
         // ---------- icons and bars ----------
 
         public static Image Icon(Transform parent, Sprite s, float x, float y, float size)

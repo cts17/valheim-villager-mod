@@ -120,6 +120,7 @@ namespace Villagers
         private bool CanThrowAt(Character c, bool cantReach)
         {
             if (!Aware || !VillagerConfig.SpearThrow.Value || c == null || m_thrownName != null || !V.PackReady) return false;
+            if (Orders.IsOff(V, Orders.K_NoThrow)) return false; // 0.114.0: switched off in their panel
             ItemDrop.ItemData w = V.m_humanoid.GetCurrentWeapon();
             if (WeaponKind.SecondaryUse(w) != WeaponKind.Second.Throw) return false;
             if (GearLocks.Of(V, GearLocks.Slot.Weapon).Length > 0) return false; // you chose this weapon: it stays in hand

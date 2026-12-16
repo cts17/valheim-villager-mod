@@ -11,9 +11,9 @@ namespace Villagers
     /// Phase 6: guard patrol routes and shifts.
     ///
     /// A route is up to 12 light sources (standing torches, braziers, sconces, fires: anything with the game's Fireplace).
-    /// Look at your guard and press PatrolKey (default L), press E on each light in order (numbers float above them as you
-    /// go), then press E on the guard to finish. Pressing E on a light that's already in the route does nothing; L again
-    /// cancels. Finishing with no lights clears the route.
+    /// Press Route in your guard's panel (0.114.0; it was a key), press E on each light in order (numbers float above them
+    /// as you go), then press E on the guard to finish. Pressing E on a light that's already in the route does nothing;
+    /// Esc cancels. Finishing with no lights clears the route.
     ///
     /// The guard walks a smooth curve through the points, pauses a few seconds at each, and loops when the last point is
     /// near the first, or walks back and forth when the ends are far apart. Two guards on one route start apart.
@@ -133,7 +133,10 @@ namespace Villagers
 
         public static bool IsEditing(Villager v) => v != null && s_editing == v;
 
-        /// <summary>PatrolKey on your villager: start setting their route; pressed again: cancel.</summary>
+        /// <summary>0.114.0: a route is being set (Esc cancels it).</summary>
+        public static bool Editing => s_editing != null;
+
+        /// <summary>Route in your guard's panel: start setting their route; pressed again: cancel.</summary>
         public static void StartOrCancel(Player p, Villager v)
         {
             if (s_editing != null)
@@ -147,13 +150,13 @@ namespace Villagers
             if (!v.IsMine(p)) { p.Message(MessageHud.MessageType.Center, $"{v.VName} works for {v.OwnerName}"); return; }
             if (v.Job != Villager.JobType.Guard)
             {
-                p.Message(MessageHud.MessageType.Center, $"{v.VName} isn't a guard. Make them a Guard first ({VillagerConfig.JobKey.Value})");
+                p.Message(MessageHud.MessageType.Center, $"{v.VName} isn't a guard. Make them a Guard first (in their panel)");
                 return;
             }
             s_editing = v;
             s_new.Clear();
             p.Message(MessageHud.MessageType.Center,
-                $"Setting {v.VName}'s patrol: press E on up to {MaxPoints} lights in order, then E on {v.VName}. {VillagerConfig.PatrolKey.Value} cancels");
+                $"Setting {v.VName}'s patrol: press E on up to {MaxPoints} lights in order, then E on {v.VName}. Esc cancels");
         }
 
         private static int MaxPoints => Mathf.Clamp(VillagerConfig.MaxPatrolPoints.Value, 1, 30);
@@ -249,7 +252,7 @@ namespace Villagers
             var sb = new System.Text.StringBuilder();
             List<ZDOID> ids = Points(v);
             Shift shift = ShiftOf(v);
-            if (ids.Count == 0) sb.Append($"\nPatrol: none ({VillagerConfig.PatrolKey.Value} to set one)");
+            if (ids.Count == 0) sb.Append("\nPatrol: none (Route in their panel sets one)");
             else
             {
                 List<Vector3> pts = Resolve(ids, out int missing);

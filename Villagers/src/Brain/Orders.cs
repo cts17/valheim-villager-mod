@@ -39,6 +39,14 @@ namespace Villagers
 
         /// <summary>0.30.0: the Defensive stance (the old "hold back" order reads as it).</summary>
         public static bool HoldBack(Villager v) => Stances.Of(v) == Stances.Stance.Defensive;
+        // 0.114.0: switches in a villager's panel (0 or unset = on, as before; 1 = off).
+        public const string K_NoMeads = "vlg_nomeads";      // they don't drink meads on their own
+        public const string K_NoThrow = "vlg_nothrow";      // they don't throw their spear
+        public const string K_NoCatchUp = "vlg_nocatchup";  // they aren't brought to you when left far behind
+
+        /// <summary>0.114.0: true when one of the panel's switches above is turned off for this villager.</summary>
+        public static bool IsOff(Villager v, string key) => v != null && v.IsValid && v.Zdo.GetInt(key, 0) != 0;
+
         public static int Form(Villager v) => v != null && v.IsValid ? Mathf.Clamp(v.Zdo.GetInt(K_Form, 0), 0, 4) : 0;
 
         /// <summary>Sets a standing order (hold back, formation) on one of your villagers.</summary>
@@ -52,7 +60,8 @@ namespace Villagers
 
         /// <summary>The standing orders the wheel and the panel may set (0.18.0: a trader's biome; 0.30.0: the stance).</summary>
         internal static bool Settable(string key) =>
-            key == K_Form || key == TraderBiomes.K_Biome || key == Stances.K_Stance;
+            key == K_Form || key == TraderBiomes.K_Biome || key == Stances.K_Stance
+            || key == K_NoMeads || key == K_NoThrow || key == K_NoCatchUp; // 0.114.0
 
         public const float GatherSeconds = 20f;
 

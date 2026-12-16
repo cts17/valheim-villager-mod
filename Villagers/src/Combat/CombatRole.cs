@@ -5,7 +5,7 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// Phase 6: a villager's fighting role. You pick it (RoleKey, default U), but the gear in their pack decides whether
+    /// Phase 6: a villager's fighting role. You pick it (in their panel or on the companion wheel), but the gear in their pack decides whether
     /// they can play it: a Tank needs a shield, an Archer a bow or crossbow and ammo, a Mage a staff and eitr from food,
     /// a Healer healing meads or a support staff. Without the gear they fight as Melee, and the hover says why.
     ///

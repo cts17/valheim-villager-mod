@@ -25,14 +25,16 @@ Works in single player and multiplayer.
    wanderer also has an **errand**, shown when you hover over them: kill some creatures ("kill 10 Greydwarfs",
    **Shift+E** to take it on), or bring a trophy (use it on them from your hotbar; it's used up). Do it first and
    they come for half the price.
-3. **Kit them out.** Press **E** on your villager to open their pack. Give them a weapon, armor and **three good
-   foods**. Like you, they get their health from food, and without it they go down fast. They equip the best gear
+3. **Kit them out.** Press **E** on your villager to open their panel: their pack, with their gear on one side and
+   their settings on the other. Give them a weapon, armor and **three good foods**. Like you, they get their health from food, and without it they go down fast. They equip the best gear
    they carry on their own.
-4. **Take them with you.** A new hire follows you. **Shift+E** on them cycles Follow, Wait and Work.
+4. **Take them with you.** A new hire joins your party and follows you. **Shift+E** on them lets them leave your party
+   or brings them back into it.
 5. **Build a settlement.** Put up a **Settlement stone** (Hammer → Misc, 10 stone, near a workbench). Its area is a
-   30 m circle. Add a few chests inside it.
-6. **Put them to work.** Stand inside the circle, press **Shift+E** on a villager until they show *Work*, then press
-   **Shift+J** to pick a job. Give them the right tool: an axe for a woodcutter, a pickaxe for a miner.
+   circle 60 m out from the stone; move the **Range** slider in its panel to change it. Add a few chests inside it.
+6. **Put them to work.** Bring them inside the circle and press **Shift+E**: they leave your party and start work.
+   Press **E** on them and pick a job in their panel. Give them the right tool: an axe for a woodcutter, a pickaxe for
+   a miner.
 
 From there the settlement panel (**Shift+Y**) shows how everyone is doing.
 
@@ -40,26 +42,40 @@ From there the settlement panel (**Shift+Y**) shows how everyone is doing.
 
 ## Controls
 
-Every villager key is **Shift** plus a letter, so it doesn't clash with other mods. All of them can be changed in the
-config, under `[5 - Keys]`.
+Your own villager needs just two keys: **E** opens their panel and **Shift+E** brings them into your party or lets
+them go. Everything else you tell one villager is in that panel. The other keys are **Shift** plus a letter, so they
+don't clash with other mods, and can be changed in the config under `[5 - Keys]`.
 
 | Key | Where | What it does |
 |---|---|---|
 | **E** | a wanderer | Hire them for coins |
 | **Shift+E** | a wanderer | Take on their "kill" errand |
-| **E** | your villager | Open their pack (a trader opens their shop; a steward repairs your gear) |
-| **Shift+E** | your villager | Follow → Wait → Work |
-| **Shift+N** | your villager | **Villager panel**: jobs, gear, orders, stance, food, pay and needs, work done |
-| **Shift+J** / **Shift+H** / **Shift+I** | your villager | Change their main, second and third job |
-| **Shift+U** | your villager | Change their fighting role |
-| **Shift+K** | your villager | Give them a bed (then **E** on a bed in a House or where they work), or a trader a seat |
-| **Shift+L** / **Shift+P** | your guard | Set a patrol route (then **E** on up to 12 lights) / change their shift |
+| **E** | your villager | **Their panel** (see below) |
+| **Shift+E** | your villager | Join your party (they follow you), or leave it (they work if they stand in a settlement's area, else wait) |
+| **E** | someone else's trader / steward | Buy from them / have your gear repaired |
 | **Shift+G** | anywhere | Call your followers to you, and out of a fight |
 | **Shift+T** (hold, or tap and click) | anywhere | **Companion wheel**: orders for everyone with you |
 | **Shift+V** | look at something | **Point order** (see [Pointing](#pointing-shiftv)) |
 | **Shift+Y** | in a settlement | **Settlement panel** (or **E** on the settlement stone) |
 | **Shift+O** | anywhere | List of all your villagers, wherever they are (**Open** shows the panel of one near you) |
 | **E** | a quest board | Read the board: take, hand in and abandon quests |
+
+### A villager's panel (E)
+
+**E** on one of your villagers opens their pack in the game's inventory window. Their gear and quick slots sit on one
+side of it, and their settings on the other:
+
+- **At the top:** Follow me, Wait here and Work here, and **More**, their full panel with gear choices, food, pay and
+  needs, and the work they've done.
+- **While they're in your party:** their stance, their fighting role, the formation of everyone following you, and
+  three switches: **Drink meads on their own**, **Throw their spear** and **Catch up when left behind**. Then Drink a
+  healing mead, Stop attacking and, when they're knocked out, Help up.
+- **While they work:** their job (a picture for each), their second and third jobs, their fighting role, **Bed** (then
+  **E** on a bed in a House or where they work, or a seat for a trader), and for a guard their **Shift** and patrol
+  **Route** (then **E** on up to 12 lights in order and **E** on the guard; **Esc** cancels). A trader has **Open
+  shop**, a steward **Repair my gear**, and a blacksmith, cook or brewer **Requests**.
+
+Move this column with `SettingsColumnOffsetX` and `SettingsColumnOffsetY`, or turn it off with `SettingsColumn`.
 
 Your villagers are also pinned on your map, each with an icon for their job (or, for followers, their combat role).
 
@@ -104,8 +120,8 @@ And four without an opposite:
 resistance meads against the element hurting them. Their **quick slots** (beside the pack) mark foods and meads to use
 first.
 
-**Gear.** Villagers wear the best armor in their pack and hold the weapon that suits their role. In the villager panel
-(**Shift+N**) you can fix any slot to one particular item. Weapons, tools, shields and armor wear down as yours do, and
+**Gear.** Villagers wear the best armor in their pack and hold the weapon that suits their role. In their full panel
+(**More** beside their pack) you can fix any slot to one particular item. Weapons, tools, shields and armor wear down as yours do, and
 broken gear is swapped for the next best.
 
 **Gear slots.** What a villager wears sits in its own slot beside the pack: right and left hand, helmet, chest, legs,
@@ -140,7 +156,7 @@ busy with you, and back off for a few seconds when badly hurt (to drink a healin
 in. They back off at most once a minute; in between they fight on, however hurt. When you hit something, your
 followers go for it too.
 
-**Roles (Shift+U):**
+**Roles** (in their panel, or on the wheel):
 
 - **Auto:** the default. They play the role their gear suits: a staff and eitr food make a Mage, a support staff a
   Healer, a bow or crossbow with ammo an Archer, a tower shield a Tank, anything else Melee. Panels show "Auto (Archer)".
@@ -150,7 +166,7 @@ followers go for it too.
 - **Mage:** needs a staff and food that gives eitr.
 - **Healer:** needs healing meads or a support staff; heals you and the others, and helps the knocked-out up.
 
-**Stances:** Normal, Aggressive, Defensive or Passive, set from the wheel or the villager panel.
+**Stances:** Normal, Aggressive, Defensive or Passive, set from the wheel or their panel.
 
 **Weapons.** They fight to the weapon in hand:
 - Spears and atgeirs keep their full reach (up to 3.5 m) and step back to it when an enemy gets in close.
@@ -222,14 +238,16 @@ stamina. The numbers are under `19 - Travel` in the config.
 
 ## Settlements
 
-A **Settlement stone** marks out a village with a 30 m radius. It's built with the hammer (Misc) near a workbench, for
+A **Settlement stone** marks out a village 60 m out from the stone. The **Range** slider on its panel's Overview
+changes that stone's reach, from 15 m to 100 m (`SettlementRadiusMax`); the ring shows while you move it. A bigger
+area gives villagers more to look through, so keep it to what the village needs. It's built with the hammer (Misc) near a workbench, for
 10 stone: a marble post with a stone block on top and a torch that never goes out. Workers live, work and store things
 inside it.
 
 ### Jobs
 
-Each worker has a main job and can have a second and third (**Shift+J**, **Shift+H**, **Shift+I**, the villager
-panel, or the settlement panel). With more than one, they work on whatever the settlement is shortest of, measured
+Each worker has a main job and can have a second and third (in their
+panel, or on the settlement panel). With more than one, they work on whatever the settlement is shortest of, measured
 against its **stock targets**.
 
 | Job | What they do |
@@ -246,7 +264,7 @@ against its **stock targets**.
 | **Blacksmith** | Keeps smelters, kilns, furnaces, hearths and lights fed; repairs and upgrades workers' gear, makes tools and armor, keeps the armory stocked and recycles old pieces |
 | **Trader** | Runs a shop for you and other players |
 | **Guard** | Patrols, lights the way and fights off attackers. With no route of lights set, walks the settlement's outskirts, crossing through the middle twice a lap |
-| **Steward** | Tends hurt residents and helps knocked-out ones up; pays wages from the treasury; repairs damaged buildings and worn gear (and yours, with **E**); gathers stray coins; trains residents of a lower level; warns at dusk if a raid may come |
+| **Steward** | Tends hurt residents and helps knocked-out ones up; pays wages from the treasury; repairs damaged buildings and worn gear (and yours: **Repair my gear** in their panel); gathers stray coins; trains residents of a lower level; warns at dusk if a raid may come |
 
 Workers take tools, fuel, ingredients and materials from the settlement's chests, and put what they make back. When a
 worker has nothing to do, their hover text says exactly why, for example "needs a pickaxe of tier 2 or better" or "no
@@ -397,7 +415,7 @@ Sower, the Smith, the Herdsman and so on).
 
 | Tab | What's on it |
 |---|---|
-| **Overview** | Who's in bed, hurt, hungry or idle; problems that need a look; the raid alarm; coins; call everyone to the stone, or your followers to you |
+| **Overview** | Who's in bed, hurt, hungry or idle; problems that need a look; the raid alarm; the **Range** slider; **Keep running while nobody is near**; coins; call everyone to the stone, or your followers to you |
 | **Villagers** | Every resident with their jobs, health, food and status, and buttons to change their jobs, role, guard shift and route, and bed. Click a villager's picture to open their panel |
 | **Stock** | Stock targets against what the chests hold |
 | **Buildings** | Every sign, its residents, beds and contents, its size, and **Trace again** / **Draw** for its area |
@@ -416,8 +434,8 @@ guards and runs to the nearest one, and the guards run to them; everyone else ca
 
 On a dedicated server, settlements keep running while nobody is near: villagers work, eat and sleep around the clock.
 The server keeps up to 4 settlements running (`KeepLoadedMax`), those with the most villagers first. Raids only start
-near players, so nothing attacks an empty settlement. To leave one settlement out, stand in it and type
-`villager_keeploaded off` in the console (`on` to put it back).
+near players, so nothing attacks an empty settlement. To leave one settlement out, turn off **Keep running
+while nobody is near** on its panel's Overview.
 
 In single player, or on a world you host, a settlement runs only while you're nearby, unless you turn on
 `KeepLoadedHost` (it costs frame rate). When you come back, it catches up on up to 3 days of work, and you get a
@@ -518,7 +536,7 @@ Settings players often look for:
 |---|---|---|
 | `MaxFollowers` | 3 | Followers at once |
 | `RespawnMinutes` | 10 | Time before a dead villager comes back |
-| `SettlementRadius` | 30 | Size of a settlement, in metres |
+| `DefaultSettlementRadius` | 60 | Size of a new settlement, in metres (each stone's **Range** slider changes its own) |
 | `SettlementStoneColour` | Red | The settlement stone's glow: Red or Grey |
 | `DailyWage` | 0 | Wages per game day (0 = no wages) |
 | `TraitsOn` / `NeedsOn` | on | Traits, and needs with happiness |

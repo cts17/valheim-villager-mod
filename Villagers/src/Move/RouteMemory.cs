@@ -107,7 +107,7 @@ namespace Villagers
             if (!On) return null;
             SettlementBanner b = SettlementBanner.FindCovering(from);
             if (b == null) return null;
-            if (Geo.FlatLen(goal - b.transform.position) > SettlementBanner.Radius) return TryRoad(b, from, goal, into);
+            if (Geo.FlatLen(goal - b.transform.position) > b.Range) return TryRoad(b, from, goal, into);
             Book book = BookOf(b);
             if (book == null || book.Routes.Count == 0) return null;
 
@@ -187,7 +187,7 @@ namespace Villagers
                     {
                         List<Vector3> pts = dir == 0 ? r.Pts : Reversed(r.Pts);
                         Vector3 end = pts[pts.Count - 1];
-                        if (Geo.FlatLen(end - there) > SettlementBanner.Radius) continue; // must end in the goal's settlement
+                        if (Geo.FlatLen(end - there) > gb.Range) continue; // must end in the goal's settlement
                         int join = -1;
                         float jd = RoadJoin;
                         int last = Mathf.Max(1, (pts.Count * 3) / 4);
@@ -245,7 +245,7 @@ namespace Villagers
             SettlementBanner b = SettlementBanner.FindCovering(from);
             if (b == null) return;
             // 0.16.0: a trip that ends in another settlement is kept as a road.
-            bool road = Geo.FlatLen(goal - b.transform.position) > SettlementBanner.Radius;
+            bool road = Geo.FlatLen(goal - b.transform.position) > b.Range;
             if (road)
             {
                 if (!VillagerConfig.Roads.Value) return;
@@ -416,7 +416,7 @@ namespace Villagers
                 r.From = r.Pts[0];
                 r.To = r.Pts[r.Pts.Count - 1];
                 Vector3 home = b.transform.position;
-                r.Road = Geo.FlatLen(r.From - home) > SettlementBanner.Radius || Geo.FlatLen(r.To - home) > SettlementBanner.Radius;
+                r.Road = Geo.FlatLen(r.From - home) > b.Range || Geo.FlatLen(r.To - home) > b.Range;
                 book.Routes.Add(r);
             }
         }

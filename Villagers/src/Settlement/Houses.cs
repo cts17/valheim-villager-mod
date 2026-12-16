@@ -13,7 +13,7 @@ namespace Villagers
     /// Whoever runs the villager hands out the bed. If two villagers ever hold the same bed (two games gave it out at
     /// once), the one moved there most recently keeps it, and the other looks for a new one.
     ///
-    /// "Move to": look at your villager and press the move key, then press E on a bed in a House.
+    /// "Move to": press Bed in your villager's panel (0.114.0; it was a key), then press E on a bed in a House.
     /// </summary>
     internal static class Houses
     {
