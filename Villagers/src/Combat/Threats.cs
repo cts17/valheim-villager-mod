@@ -42,13 +42,16 @@ namespace Villagers
             finally { PerfMeter.End(PerfMeter.Slot.Threats, t0); }
         }
 
+        private static readonly List<Vector3> s_centres = new List<Vector3>();
+
         private static void Rebuild()
         {
             s_all.Clear();
             if (Villager.Instances.Count == 0) return;
 
             // Only creatures near a villager this game runs matter.
-            List<Vector3> centres = new List<Vector3>();
+            List<Vector3> centres = s_centres; // 0.102.5: one list kept, not a new one per rebuild
+            centres.Clear();
             Villager probe = null;
             foreach (Villager v in Villager.Instances)
             {

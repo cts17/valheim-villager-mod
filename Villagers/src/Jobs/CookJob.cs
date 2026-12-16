@@ -139,7 +139,9 @@ namespace Villagers
         /// <summary>0.100.0: menu is true when a Tavern menu is set: then the cook prepares only what's on it.</summary>
         private static Dictionary<string, int> MealsToKeep(Settlement s, out bool menu)
         {
-            RoleSign tavern = s.Signs.FirstOrDefault(x => x && x.CurrentRole == RoleSign.Role.Tavern && x.TargetsText.Length > 0);
+            RoleSign tavern = null; // 0.102.5: a loop, not LINQ
+            for (int i = 0; i < s.Signs.Count && tavern == null; i++)
+                if (s.Signs[i] && s.Signs[i].CurrentRole == RoleSign.Role.Tavern && s.Signs[i].TargetsText.Length > 0) tavern = s.Signs[i];
             menu = tavern != null;
             return tavern != null ? tavern.ListOrDefault() : VillagerConfig.DefaultMeals;
         }
@@ -330,7 +332,7 @@ namespace Villagers
             ZDO zdo = s.m_nview.GetZDO();
             int free = 0;
             for (int i = 0; i < s.m_slots.Length; i++)
-                if (string.IsNullOrEmpty(zdo.GetString("slot" + i, ""))) free++;
+                if (string.IsNullOrEmpty(zdo.GetString(ZKeys.Numbered("slot", i), ""))) free++;
             return free;
         }
     }

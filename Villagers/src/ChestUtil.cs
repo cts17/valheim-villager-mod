@@ -412,7 +412,35 @@ namespace Villagers
             public string Note = "";
         }
 
-        private static readonly Dictionary<string, Board> s_boards = new Dictionary<string, Board>();
+        // 0.102.5: boards found by a key made of plain fields, not a string built on every call.
+        private struct BoardKey
+        {
+            public Type Of;
+            public string Rule;
+            public bool Cached;
+            public int X, Z, R;
+        }
+
+        private sealed class BoardKeyComparer : IEqualityComparer<BoardKey>
+        {
+            public bool Equals(BoardKey a, BoardKey b) =>
+                a.Of == b.Of && a.Cached == b.Cached && a.X == b.X && a.Z == b.Z && a.R == b.R && string.Equals(a.Rule, b.Rule);
+
+            public int GetHashCode(BoardKey k)
+            {
+                unchecked
+                {
+                    int h = k.Of != null ? k.Of.GetHashCode() : 0;
+                    h = h * 31 + (k.Rule != null ? k.Rule.GetHashCode() : 0);
+                    h = h * 31 + (k.Cached ? 1 : 0);
+                    h = h * 31 + k.X;
+                    h = h * 31 + k.Z;
+                    return h * 31 + k.R;
+                }
+            }
+        }
+
+        private static readonly Dictionary<BoardKey, Board> s_boards = new Dictionary<BoardKey, Board>(new BoardKeyComparer());
         private static readonly Dictionary<int, int> s_boardIndex = new Dictionary<int, int>();
         public static int BoardsBuilt, BoardsUsed;
         /// <summary>0.91.0: goes up whenever a rebuilt board holds more work than before: idle workers look again.</summary>
@@ -429,7 +457,11 @@ namespace Villagers
             long t0 = PerfMeter.Begin();
             hit = null;
             WorkList wl = ListOf<T>(center, radius, cached);
-            string key = typeof(T).Name + "|" + rule + "|" + (cached ? 1 : 0) + "|" + Mathf.RoundToInt(center.x) + "," + Mathf.RoundToInt(center.z) + "," + Mathf.RoundToInt(radius);
+            BoardKey key = new BoardKey
+            {
+                Of = typeof(T), Rule = rule, Cached = cached,
+                X = Mathf.RoundToInt(center.x), Z = Mathf.RoundToInt(center.z), R = Mathf.RoundToInt(radius)
+            };
             if (!s_boards.TryGetValue(key, out Board b))
             {
                 if (s_boards.Count > 256) s_boards.Clear();
@@ -506,21 +538,32 @@ namespace Villagers
             T best = null;
             hitCollider = null;
             float bestDist = float.MaxValue;
-            var verdict = new Dictionary<int, bool>();
-            WorkList wl = ListOf<T>(center, radius, cached); // 0.68.0: only the T's, sorted once for everyone
-            for (int i = 0; i < wl.Cols.Count; i++)
+            // 0.102.5: a verdict table borrowed from a small pool (the test may itself ask for a nearest thing).
+            Dictionary<int, bool> verdict = s_verdicts.Count > 0 ? s_verdicts.Pop() : new Dictionary<int, bool>();
+            try
             {
-                Collider col = wl.Cols[i];
-                T comp = (T)wl.PerCollider[i];
-                if (col == null || comp == null) continue; // destroyed since the scan
-                int id = comp.GetInstanceID();
-                if (!verdict.TryGetValue(id, out bool good)) verdict[id] = good = ok(comp);
-                if (!good) continue;
-                float d = Vector3.Distance(from, col.ClosestPointOnBounds(from));
-                if (d < bestDist) { bestDist = d; best = comp; hitCollider = col; }
+                WorkList wl = ListOf<T>(center, radius, cached); // 0.68.0: only the T's, sorted once for everyone
+                for (int i = 0; i < wl.Cols.Count; i++)
+                {
+                    Collider col = wl.Cols[i];
+                    T comp = (T)wl.PerCollider[i];
+                    if (col == null || comp == null) continue; // destroyed since the scan
+                    int id = comp.GetInstanceID();
+                    if (!verdict.TryGetValue(id, out bool good)) verdict[id] = good = ok(comp);
+                    if (!good) continue;
+                    float d = Vector3.Distance(from, col.ClosestPointOnBounds(from));
+                    if (d < bestDist) { bestDist = d; best = comp; hitCollider = col; }
+                }
+                return best;
             }
-            return best;
+            finally
+            {
+                verdict.Clear();
+                s_verdicts.Push(verdict);
+            }
         }
+
+        private static readonly Stack<Dictionary<int, bool>> s_verdicts = new Stack<Dictionary<int, bool>>();
     }
 }
 

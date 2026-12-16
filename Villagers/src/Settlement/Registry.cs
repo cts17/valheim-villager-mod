@@ -246,9 +246,23 @@ namespace Villagers
         /// True once the settlement has a sign for a work or storage building (anything but a House or Guardhouse).
         /// Only then do chests have to be inside a signed building; a House sign alone leaves every other chest usable.
         /// </summary>
-        public bool HasWorkSigns => Signs.Any(s => s && !Houses.IsHomeRole(s.CurrentRole));
+        public bool HasWorkSigns
+        {
+            get
+            {
+                for (int i = 0; i < Signs.Count; i++) if (Signs[i] && !Houses.IsHomeRole(Signs[i].CurrentRole)) return true;
+                return false;
+            }
+        }
 
-        public bool HasRole(RoleSign.Role role) => Signs.Any(s => s && s.CurrentRole == role);
+        public bool HasRole(RoleSign.Role role) => SignOf(role) != null;
+
+        /// <summary>0.102.5: the first sign with this role, or null (a loop, where LINQ made garbage on every call).</summary>
+        public RoleSign SignOf(RoleSign.Role role)
+        {
+            for (int i = 0; i < Signs.Count; i++) if (Signs[i] && Signs[i].CurrentRole == role) return Signs[i];
+            return null;
+        }
 
         /// <summary>The sign whose building holds this point, or null.</summary>
         public RoleSign BuildingAt(Vector3 pos) => RoleSign.Owning(pos);
@@ -362,8 +376,10 @@ namespace Villagers
                     int queued = z.GetInt("queued", 0);
                     for (int i = 0; i < queued; i++)
                     {
-                        string from = z.GetString("item" + i, "");
-                        Smelter.ItemConversion conv = s.m_conversion.FirstOrDefault(x => x.m_from && x.m_from.gameObject.name == from);
+                        string from = z.GetString(ZKeys.Numbered("item", i), "");
+                        Smelter.ItemConversion conv = null;
+                        foreach (Smelter.ItemConversion x in s.m_conversion)
+                            if (x.m_from && x.m_from.gameObject.name == from) { conv = x; break; }
                         if (conv != null && conv.m_to) Add(conv.m_to.gameObject.name, 1);
                     }
                 }
@@ -378,9 +394,11 @@ namespace Villagers
                     ZDO z = st.m_nview.GetZDO();
                     for (int i = 0; i < st.m_slots.Length; i++)
                     {
-                        string item = z.GetString("slot" + i, "");
+                        string item = z.GetString(ZKeys.Numbered("slot", i), "");
                         if (item.Length == 0) continue;
-                        CookingStation.ItemConversion conv = st.m_conversion.FirstOrDefault(x => x.m_from && x.m_from.gameObject.name == item);
+                        CookingStation.ItemConversion conv = null;
+                        foreach (CookingStation.ItemConversion x in st.m_conversion)
+                            if (x.m_from && x.m_from.gameObject.name == item) { conv = x; break; }
                         Add(conv != null && conv.m_to ? conv.m_to.gameObject.name : item, 1);
                     }
                 }
@@ -398,7 +416,9 @@ namespace Villagers
         /// <summary>Stock targets: the Storehouse sign's list if there is one, else the config default.</summary>
         public Dictionary<string, int> Targets(out string from)
         {
-            RoleSign store = Signs.FirstOrDefault(s => s && s.CurrentRole == RoleSign.Role.Storehouse && s.TargetsText.Length > 0);
+            RoleSign store = null;
+            for (int i = 0; i < Signs.Count && store == null; i++)
+                if (Signs[i] && Signs[i].CurrentRole == RoleSign.Role.Storehouse && Signs[i].TargetsText.Length > 0) store = Signs[i];
             if (store != null)
             {
                 string named = store.BuildingName;

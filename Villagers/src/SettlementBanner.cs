@@ -138,16 +138,29 @@ namespace Villagers
 
         internal ZNetView NView => m_nview;
 
+        // 0.102.5: plain loops; both are asked for every villager, often every turn, and the lambdas made garbage each time.
         public static SettlementBanner FindCovering(Vector3 pos)
         {
-            return All.Where(b => b && Vector3.Distance(b.transform.position, pos) <= Radius)
-                .OrderBy(b => Vector3.Distance(b.transform.position, pos))
-                .FirstOrDefault();
+            SettlementBanner best = null;
+            float bestD = float.MaxValue;
+            for (int i = 0; i < All.Count; i++)
+            {
+                SettlementBanner b = All[i];
+                if (!b) continue;
+                float d = Vector3.Distance(b.transform.position, pos);
+                if (d <= Radius && d < bestD) { best = b; bestD = d; }
+            }
+            return best;
         }
 
         public static SettlementBanner FindAtHome(Vector3 home)
         {
-            return All.FirstOrDefault(b => b && Vector3.Distance(b.transform.position, home) < 3f);
+            for (int i = 0; i < All.Count; i++)
+            {
+                SettlementBanner b = All[i];
+                if (b && Vector3.Distance(b.transform.position, home) < 3f) return b;
+            }
+            return null;
         }
 
         private System.Collections.Generic.List<Villager> Workers()

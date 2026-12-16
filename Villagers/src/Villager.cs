@@ -87,6 +87,8 @@ namespace Villagers
         private long m_ownerC;
         private Mode m_modeC;
         private JobType m_jobC;
+        private readonly List<JobType> m_jobsC = new List<JobType>(3);
+        private static readonly string[] s_jobKeys = { K_Job2, K_Job3 };
 
         private void Fresh()
         {
@@ -95,6 +97,14 @@ namespace Villagers
             m_ownerC = z.GetLong(K_Owner, 0L);
             m_modeC = (Mode)z.GetInt(K_Mode, 0);
             m_jobC = Choosable(z.GetInt(K_Job, 0));
+            // 0.102.5: the job list too, into one list kept for this villager, so asking for it makes nothing new.
+            m_jobsC.Clear();
+            m_jobsC.Add(m_jobC);
+            for (int i = 0; i < s_jobKeys.Length; i++)
+            {
+                int j = z.GetInt(s_jobKeys[i], -1);
+                if (j >= 0 && j < JobCount && !m_jobsC.Contains(Choosable(j))) m_jobsC.Add(Choosable(j)); // 0.83.0: folded jobs
+            }
             m_cacheZdo = z;
             m_cacheRev = z.DataRevision;
         }
@@ -109,19 +119,15 @@ namespace Villagers
         /// <summary>The jobs offered in lists and pickers (none of the parts).</summary>
         internal static bool Offered(int j) => j >= 0 && j < JobCount && (int)Choosable(j) == j;
 
-        /// <summary>Main job first, then the second and third jobs if set (phase 3).</summary>
+        /// <summary>Main job first, then the second and third jobs if set (phase 3).
+        /// 0.102.5: the same list each time, read again only when the saved data changes; read it, never change it.</summary>
         public List<JobType> JobList
         {
             get
             {
-                var list = new List<JobType> { Job };
-                if (!IsValid) return list;
-                foreach (string k in new[] { K_Job2, K_Job3 })
-                {
-                    int j = Zdo.GetInt(k, -1);
-                    if (j >= 0 && j < JobCount && !list.Contains(Choosable(j))) list.Add(Choosable(j)); // 0.83.0: folded jobs
-                }
-                return list;
+                if (!IsValid) return new List<JobType> { Job };
+                Fresh();
+                return m_jobsC;
             }
         }
 

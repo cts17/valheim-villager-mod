@@ -30,7 +30,7 @@ namespace Villagers
             // At night the daily routine sends it home to bed.
             Chair seat = Seats.SeatOf(V);
             Component spot = seat;
-            if (spot == null) spot = Settlement.For(V.Center, V.Radius).Signs.FirstOrDefault(s => s && s.CurrentRole == RoleSign.Role.Market);
+            if (spot == null) spot = Settlement.For(V.Center, V.Radius).SignOf(RoleSign.Role.Market); // 0.102.5: no LINQ
             if (spot == null) spot = SettlementBanner.FindAtHome(V.HomePos);
             Vector3 stand = seat != null ? seat.transform.position : spot ? spot.transform.position + spot.transform.forward * 2f : V.Center;
             bool seated = seat != null && V.m_pose.On == seat;

@@ -72,10 +72,18 @@ namespace Villagers
             Bed bed = Houses.BedOf(v);
             if (bed != null) return bed.transform.position;
             Settlement s = Settlement.For(v.Center, v.Radius);
-            RoleSign best = s.Signs.Where(x => x && x.IsValid && x.NeedsRoof)
-                .OrderBy(x => x.CurrentRole == RoleSign.Role.Tavern ? 0 : 1)
-                .ThenBy(x => Vector3.Distance(x.transform.position, v.transform.position))
-                .FirstOrDefault();
+            // 0.102.5: one pass instead of LINQ: a Tavern first, then the nearest (first of equals kept, as before).
+            RoleSign best = null;
+            int bestRank = int.MaxValue;
+            float bestD = float.MaxValue;
+            for (int i = 0; i < s.Signs.Count; i++)
+            {
+                RoleSign x = s.Signs[i];
+                if (!x || !x.IsValid || !x.NeedsRoof) continue;
+                int rank = x.CurrentRole == RoleSign.Role.Tavern ? 0 : 1;
+                float d = Vector3.Distance(x.transform.position, v.transform.position);
+                if (rank < bestRank || (rank == bestRank && d < bestD)) { best = x; bestRank = rank; bestD = d; }
+            }
             return best != null ? best.transform.position : (Vector3?)null;
         }
 
@@ -87,8 +95,15 @@ namespace Villagers
             what = "";
             seat = null;
             Settlement s = Settlement.For(v.Center, v.Radius);
-            RoleSign tavern = s.Signs.Where(x => x && x.IsValid && x.CurrentRole == RoleSign.Role.Tavern)
-                .OrderBy(x => Vector3.Distance(x.transform.position, v.transform.position)).FirstOrDefault();
+            RoleSign tavern = null; // 0.102.5: the nearest Tavern sign, in one pass
+            float tavernD = float.MaxValue;
+            for (int i = 0; i < s.Signs.Count; i++)
+            {
+                RoleSign x = s.Signs[i];
+                if (!x || !x.IsValid || x.CurrentRole != RoleSign.Role.Tavern) continue;
+                float d = Vector3.Distance(x.transform.position, v.transform.position);
+                if (d < tavernD) { tavern = x; tavernD = d; }
+            }
             if (tavern == null) return null;
 
             List<Chair> chairs = s.PiecesWith<Chair>().Where(c => c && RoleSign.Owning(c.transform.position) == tavern).ToList();
