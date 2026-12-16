@@ -56,6 +56,7 @@ namespace Villagers
             public Image Frame, Icon;
             public Text Amount, Quality, Label;
             public UiKit.Bar Durability;
+            public HoverHint Hint; // 0.120.1: the one-panel layout's hover text
         }
 
         private static GameObject s_panel;
@@ -101,7 +102,7 @@ namespace Villagers
             int quick = QuickSlots.Count;
             string side = VillagerConfig.GearViewSide.Value == "Left" ? "Left" : "Right";
             bool one = VillagerFrame.On;
-            float packW = gui.m_container.rect.width;
+            float packW = one && VillagerFrame.Content(out Vector2 glo, out Vector2 ghi) ? ghi.x - glo.x : gui.m_container.rect.width;
             if (s_panel == null || s_parent != gui.m_container || s_builtQuick != quick || s_side != side || s_builtOne != one
                 || (one && Mathf.Abs(packW - s_builtPackW) > 1f))
                 Build(gui.m_container, quick, side, one, packW);
@@ -197,69 +198,69 @@ namespace Villagers
         }
 
         /// <summary>
-        /// 0.120.1: the one-panel layout: a strip as wide as the pack window, under it. The gear in two rows of six (the
-        /// armor total last), the quick slots beside them, then the stats and the hint side by side.
+        /// 0.120.1: the one-panel layout: under the pack, about as wide as it. The gear in two rows of six (the armor total
+        /// last), the quick slots in a row under them, then a line of stats. No captions or help text: each cell says
+        /// what it is and what clicking does when the mouse is on it.
         /// </summary>
         private static void BuildWide(Transform parent, int quick, float packW)
         {
-            const float gearW = 6f * CellSize + 5f * Gap;
-            float qx = Pad + gearW + 24f;
-            W = Mathf.Max(packW, qx + Cols * CellSize + (Cols - 1) * Gap + Pad);
-            int quickRows = Mathf.CeilToInt(quick / Cols);
-            float yGear = 38f;
-            float yStats = yGear + Mathf.Max(2f, quickRows) * RowH + 2f;
-            float h = yStats + 58f + Pad;
+            const float rowW = 6f * CellSize + 5f * Gap;
+            const float cellStep = CellSize + Gap;
+            W = Mathf.Max(packW, rowW);
+            float x0 = (W - rowW) / 2f;
+            int quickRows = Mathf.CeilToInt(quick / 6f);
+            float yGear = 4f;
+            float yQuick = yGear + 2f * cellStep + 6f;
+            float yStats = yQuick + quickRows * cellStep + (quickRows > 0 ? 2f : 0f);
+            float h = yStats + 20f;
 
             s_panel = UiKit.WoodPanel(parent, "VLG_GearView", 0f, 0f, W, h, false);
             s_rt = s_panel.GetComponent<RectTransform>();
-            VillagerFrame.Clear(s_panel); // the frame round all three draws the wood
-            s_rt.anchorMin = s_rt.anchorMax = new Vector2(0f, 0f); // the pack window's bottom left
+            VillagerFrame.Clear(s_panel); // the frame round it all draws the wood
+            s_rt.anchorMin = s_rt.anchorMax = new Vector2(0f, 0f);
             s_rt.pivot = new Vector2(0f, 1f);
             s_rt.sizeDelta = new Vector2(W, h);
             Transform t = s_panel.transform;
+            s_title = null;
+            s_hint = null;
 
-            s_title = UiKit.Heading(t, "Gear", Pad, 8f, gearW);
             for (int i = 0; i < Gear; i++)
             {
                 int idx = i;
                 int col = i < 6 ? i : i - 6, row = i < 6 ? 0 : 1;
-                s_gear[i] = MakeCell(t, Pad + col * (CellSize + Gap), yGear + row * RowH, GearNames[i],
-                    () => { s_hoverGear = idx; ShowHint(); }, () => { if (s_hoverGear == idx) s_hoverGear = -1; ShowHint(); },
+                s_gear[i] = MakeCell(t, x0 + col * cellStep, yGear + row * cellStep, "", () => { s_hoverGear = idx; }, () => { if (s_hoverGear == idx) s_hoverGear = -1; },
                     b => OnGearClick(idx, b));
+                s_gear[i].Hint = UiKit.Hint(s_gear[i].Frame, GearNames[i]);
             }
-            float ax = Pad + 5f * (CellSize + Gap), ay = yGear + RowH;
+            float ax = x0 + 5f * cellStep, ay = yGear + cellStep;
             Image armorBox = UiKit.Inset(t, ax, ay, CellSize, CellSize, 0.3f);
+            armorBox.raycastTarget = true;
             Image shield = UiKit.Icon(armorBox.transform, UiKit.ItemIcon("ShieldWood"), 9f, 9f, CellSize - 18f);
             shield.color = new Color(1f, 1f, 1f, 0.25f);
             s_armor = UiKit.Label(armorBox.transform, "0", 0f, 0f, CellSize, CellSize, UiKit.SizeHeading, TextAnchor.MiddleCenter);
-            Text armorLabel = UiKit.Label(t, "Armor", ax - 4f, ay + CellSize + 1f, CellSize + 8f, 16f, 12, TextAnchor.UpperCenter);
-            armorLabel.color = UiKit.Dim;
+            UiKit.Hint(armorBox, "Armor");
 
-            if (quick > 0)
-            {
-                Text qh = UiKit.Heading(t, "Quick slots", qx, 8f, W - qx - Pad, UiKit.SizeSmall + 1);
-                qh.color = UiKit.Orange;
-            }
             for (int i = 0; i < quick; i++)
             {
                 int idx = i;
-                s_quick.Add(MakeCell(t, qx + (i % 3) * (CellSize + Gap), yGear + (i / 3) * RowH, $"Quick {i + 1}",
-                    () => { s_hoverQuick = idx; ShowHint(); },
-                    () => { if (s_hoverQuick == idx) s_hoverQuick = -1; ShowHint(); },
+                s_quick.Add(MakeCell(t, x0 + (i % 6) * cellStep, yQuick + (i / 6) * cellStep, "",
+                    () => { s_hoverQuick = idx; }, () => { if (s_hoverQuick == idx) s_hoverQuick = -1; },
                     b => OnQuickClick(idx, b)));
+                s_quick[i].Hint = UiKit.Hint(s_quick[i].Frame, $"Quick slot {i + 1}");
             }
 
-            s_stats = UiKit.Label(t, "", Pad, yStats, gearW, 58f, 13);
-            s_hint = UiKit.Label(t, "", qx, yStats, W - qx - Pad, 58f, 12);
-            s_hint.color = UiKit.Dim;
+            s_stats = UiKit.Label(t, "", x0, yStats, rowW, 18f, 13, TextAnchor.MiddleCenter);
             PlacePanel();
-            ShowHint();
         }
 
         private static void PlacePanel()
         {
             if (s_rt == null) return;
-            if (s_builtOne) { s_rt.anchoredPosition = new Vector2(0f, -VillagerFrame.Gap); return; } // 0.120.1: right under the pack
+            if (s_builtOne) // 0.120.1: right under the pack's grid
+            {
+                s_rt.anchoredPosition = VillagerFrame.Content(out Vector2 lo, out _) ? new Vector2(lo.x, lo.y - VillagerFrame.Gap) : new Vector2(0f, -VillagerFrame.Gap);
+                return;
+            }
             bool left = s_side == "Left";
             s_rt.anchoredPosition = new Vector2((left ? -8f : 8f) + VillagerConfig.GearViewOffsetX.Value, VillagerConfig.GearViewOffsetY.Value)
                                     + PanelMover.Offset("VLG_GearView"); // 0.117.0: where you dragged it
@@ -277,8 +278,11 @@ namespace Villagers
             c.Amount = UiKit.Label(c.Frame.transform, "", 3f, CellSize - 20f, CellSize - 6f, 16f, 13, TextAnchor.LowerRight);
             c.Durability = new UiKit.Bar(c.Frame.transform, 4f, CellSize - 6f, CellSize - 8f, 3f, UiKit.Green);
             c.Durability.Show(false);
-            c.Label = UiKit.Label(parent, label, x - 4f, y + CellSize + 1f, CellSize + 8f, 16f, 12, TextAnchor.UpperCenter);
-            c.Label.color = UiKit.Dim;
+            if (label.Length > 0)
+            {
+                c.Label = UiKit.Label(parent, label, x - 4f, y + CellSize + 1f, CellSize + 8f, 16f, 12, TextAnchor.UpperCenter);
+                c.Label.color = UiKit.Dim;
+            }
             UiKit.OnHover(c.Frame.gameObject, enter, exit);
 
             EventTrigger trig = c.Frame.gameObject.GetComponent<EventTrigger>() ?? c.Frame.gameObject.AddComponent<EventTrigger>();
@@ -304,7 +308,7 @@ namespace Villagers
             Inventory inv = pack.Inventory;
 
             string name = v != null ? v.VName : (pack.Container != null ? pack.Container.m_name : "Villager");
-            s_title.text = $"{name}'s gear";
+            if (s_title != null) s_title.text = $"{name}'s gear";
 
             // What they wear and hold: 0.113.0 the pack's gear cells (tidied first when the pack is open here).
             for (int i = 0; i < Gear; i++) s_worn[i] = null;
@@ -359,8 +363,31 @@ namespace Villagers
             ItemDrop.ItemData weapon = s_worn[Right] ?? s_worn[Left];
             if (weapon != null && weapon.IsWeapon())
                 lines.Add($"{Localization.instance.Localize(weapon.m_shared.m_name)}: {weapon.GetDamage().GetTotalDamage():0} damage");
-            s_stats.text = string.Join("\n", lines);
+            s_stats.text = string.Join(s_builtOne ? "   " : "\n", lines);
             ShowHint();
+            if (s_builtOne) UpdateHints();
+        }
+
+        /// <summary>0.120.1: each cell's hover text in the one-panel layout: the slot, what's in it and what a click does.</summary>
+        private static void UpdateHints()
+        {
+            for (int i = 0; i < Gear; i++)
+            {
+                if (s_gear[i] == null || s_gear[i].Hint == null) continue;
+                ItemDrop.ItemData it = s_worn[i];
+                if (it == null) { s_gear[i].Hint.Text = $"{GearNames[i]}: empty\nClick an item, then here, to have them wear it"; continue; }
+                string q = it.m_shared.m_maxQuality > 1 ? $", quality {it.m_quality}" : "";
+                string d = it.m_shared.m_useDurability && it.GetMaxDurability() > 0f ? $", {100f * it.m_durability / it.GetMaxDurability():0}%" : "";
+                s_gear[i].Hint.Text = $"{GearNames[i]}: {Localization.instance.Localize(it.m_shared.m_name)}{q}{d}\nClick to pick it up, right-click to put it in the pack";
+            }
+            for (int i = 0; i < s_quick.Count; i++)
+            {
+                if (s_quick[i].Hint == null) continue;
+                string prefab = i < s_quickItems.Length ? s_quickItems[i] : "";
+                s_quick[i].Hint.Text = prefab.Length == 0
+                    ? $"Quick slot {i + 1}: empty\nClick a food or mead in the pack, then here"
+                    : $"{UiKit.ItemName(prefab)}: {QuickSlots.CountIn(s_pack != null ? s_pack.Inventory : null, prefab)} in the pack\nUsed first. Right-click to clear";
+            }
         }
 
         /// <summary>Which gear slot an equipped item sits in, as on a player: bows, shields and left-hand weapons on the left.</summary>

@@ -477,6 +477,14 @@ namespace Villagers
             return h;
         }
 
+        /// <summary>0.120.1: a hover label on a piece of text (a heading or a short note), which then takes the mouse.</summary>
+        public static HoverHint Tip(Text t, string text)
+        {
+            if (t == null) return null;
+            t.raycastTarget = true;
+            return Hint(t, text);
+        }
+
         /// <summary>0.110.0: a tab that shows only a game icon, its name on hover; the name shows on the tab itself when
         /// the icon is missing. Selected and plain looks as Tab.</summary>
         public static Button IconTab(Transform parent, Sprite icon, string name, float x, float y, float w, float h, Action onClick, string hint = null)

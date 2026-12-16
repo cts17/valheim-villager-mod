@@ -136,7 +136,7 @@ namespace Villagers
             string lastTrack = last.Split('#')[0];
             List<string> tracks = Tracks();
             List<string> other = tracks.Where(t => t != lastTrack).ToList();
-            string track = !string.IsNullOrEmpty(forced) && tracks.Contains(forced) ? forced
+            string track = !string.IsNullOrEmpty(forced) && (tracks.Contains(forced) || BardMusic.Known(forced)) ? forced
                 : (other.Count > 0 ? other : tracks)[Random.Range(0, (other.Count > 0 ? other : tracks).Count)];
             int clips = BardMusic.ClipCount(track);
             int clip = clips > 0 ? Random.Range(0, clips) : 0;
@@ -179,7 +179,7 @@ namespace Villagers
         {
             if (v == null || !v.IsRunHere) return;
             track = (track ?? "").Trim();
-            if (track.Length > 0 && !Tracks().Contains(track)) return;
+            if (track.Length > 0 && !Tracks().Contains(track) && !BardMusic.Known(track)) return; // 0.120.1: any track of the soundtrack
             if (now) { v.Zdo.Set(K_SongNow, track); return; }
             if (track.Length == 0) { v.Zdo.Set(K_SongQueue, ""); return; }
             List<string> queue = Queue(v);

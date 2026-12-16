@@ -704,37 +704,13 @@ namespace Villagers
         public string HoverText()
         {
             if (!IsValid) return "";
+            // 0.120.1: the role, its name and a warning if it found nothing; the details are in its window (E).
             ScanContents();
             var sb = new StringBuilder();
-            sb.Append($"Building sign: {RoleName(CurrentRole)}");
+            sb.Append(RoleName(CurrentRole));
             if (CurrentRole == Role.ReligiousSite) sb.Append($" ({Faith.Titles(Style).Site})"); // 0.119.0
             if (BuildingName.Length > 0) sb.Append($" \"{BuildingName}\"");
-            EnsureBuilding();
-            sb.Append(m_cells.Count > 0
-                ? (m_kind == 'd' ? $"\nIts area: drawn on the Zones map ({m_cells.Count} m²){(NeedsRoof ? ", under a roof" : "")}"
-                             : $"\nThe whole building it's on: traced from {m_traced} connected pieces (spreads up to {SpreadLimit:0} m, {s_reachName[ReachIndex]}){(NeedsRoof ? ", under a roof" : "")}")
-                : $"\nNot on a building: everything within {s_reach[ReachIndex]:0} m ({s_reachName[ReachIndex]}){(NeedsRoof ? ", under a roof" : "")}");
-            if (m_pieces == 0) sb.Append("\n<color=#ffaa55>Found no pieces. Hang it on a wall or post inside a building with a roof.</color>");
-            else
-            {
-                var parts = new List<string>();
-                void Add(int n, string one, string many) { if (n > 0) parts.Add($"{n} {(n == 1 ? one : many)}"); }
-                Add(m_chests, "chest", "chests"); Add(m_beds, "bed", "beds"); Add(m_cooking, "cooking station", "cooking stations");
-                Add(m_crafting, "workbench or forge", "workbenches or forges"); Add(m_smelters, "smelter or kiln", "smelters or kilns");
-                Add(m_fires, "fire", "fires");
-                sb.Append($"\nFound {m_pieces} pieces{(parts.Count > 0 ? ": " + string.Join(", ", parts) : "")}");
-            }
-            if (Houses.IsHomeRole(CurrentRole) || (Houses.IsWorkBedRole(CurrentRole) && m_beds > 0)) // 0.79.0: work buildings with beds
-            {
-                if (VillagerConfig.Houses.Value) sb.Append("\n" + Villagers.Houses.Residents(this));
-                if (m_chests > 0 && Houses.IsHomeRole(CurrentRole)) sb.Append("\n<color=#bbbbbb>Chests here belong to the villagers who sleep here</color>");
-            }
-            if (HasList(CurrentRole)) sb.Append("\n" + TargetsSummary());
-            if (Pickup.HasPickup(this)) sb.Append("\n" + PickupText()); // 0.96.0
-            string who = WhoWorks(CurrentRole);
-            if (who.Length > 0) sb.Append($"\n<color=#bbbbbb>{who}</color>"); // 0.25.0
-
-            // 0.117.0: E opens the building's window (role, name, size, outline, menu, patrol); Shift+E does nothing.
+            if (m_pieces == 0) sb.Append("\n<color=#ffaa55>Not on a building</color>");
             sb.Append(Patrol.Editing && CurrentRole == Role.Guardhouse
                 ? "\n[<color=yellow><b>$KEY_Use</b></color>] Finish the patrol route"
                 : "\n[<color=yellow><b>$KEY_Use</b></color>] Open");

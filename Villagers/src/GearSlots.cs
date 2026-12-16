@@ -10,7 +10,7 @@ namespace Villagers
     /// <summary>
     /// 0.113.0: worn gear sits in its gear slot, not in the pack grid.
     ///
-    /// A hired villager's pack is now 8 by 6. The top four rows are the pack you see; the bottom two rows are gear
+    /// A hired villager's pack is 6 by 5 (0.120.1; it was 8 by 6). The top three rows are the pack you see; the bottom two rows are gear
     /// cells, one per slot (right hand, left hand, helmet, chest, legs, back, utility, ammo, then trinket, ring and
     /// belt). What they wear sits in its cell. Because it stays in the same container, saving, loading, multiplayer
     /// and death drops work as they did: only the window hides the gear rows, and the pack's free space counts only
@@ -26,7 +26,8 @@ namespace Villagers
     /// </summary>
     internal static class GearSlots
     {
-        public const int Width = 8, PackRows = 4, GearRows = 2, Height = PackRows + GearRows;
+        // 0.120.1: 6 by 5: three rows of pack (was 8 wide with four), two rows of gear cells (12 cells for the 11 slots).
+        public const int Width = 6, PackRows = 3, GearRows = 2, Height = PackRows + GearRows;
 
         // Cells 0-7 follow the game's own slots; 8-10 are ours.
         public const int Right = 0, Left = 1, Helmet = 2, Chest = 3, Legs = 4, Back = 5, Utility = 6, Ammo = 7, Trinket = 8, Ring = 9, Belt = 10;
@@ -296,6 +297,15 @@ namespace Villagers
                 return;
             }
 
+            // 0.120.1: a pack saved when it was 8 by 6 loads at that size, so nothing it held is left out; FileGear then
+            // puts what's outside the 6 by 5 grid back in the pack (or at their feet when it's full).
+            MethodBase load = AccessTools.Method(typeof(Inventory), "Load");
+            if (load != null)
+            {
+                try { h.Patch(load, prefix: new HarmonyMethod(typeof(GearSlots), nameof(LoadPrefix)), finalizer: new HarmonyMethod(typeof(GearSlots), nameof(LoadFinalizer))); }
+                catch (Exception e) { Plugin.Log.LogWarning("Gear slots: a pack saved 8 wide may lose what was in its last two columns (" + e.Message + ")"); }
+            }
+
             // "Take all" leaves what they wear: it's out of sight now, so taking it would surprise you.
             MethodBase moveAll = AccessTools.Method(typeof(Inventory), "MoveAll", new[] { typeof(Inventory) });
             if (moveAll == null) return;
@@ -307,6 +317,26 @@ namespace Villagers
             catch (Exception e) { Plugin.Log.LogWarning("Gear slots: Take all may also take villagers' worn gear (" + e.Message + ")"); }
         }
 
+        private const int OldWidth = 8, OldHeight = 6;
+
+        private static void LoadPrefix(Inventory __instance, out bool __state)
+        {
+            __state = Is(__instance);
+            if (!__state) return;
+            __instance.m_width = OldWidth;
+            __instance.m_height = OldHeight;
+        }
+
+        private static Exception LoadFinalizer(Inventory __instance, bool __state, Exception __exception)
+        {
+            if (__state)
+            {
+                __instance.m_width = Width;
+                __instance.m_height = Height;
+            }
+            return __exception;
+        }
+
         private static readonly List<ItemDrop.ItemData> s_moveFull = new List<ItemDrop.ItemData>();
         private static Inventory s_moving;
 
@@ -314,7 +344,7 @@ namespace Villagers
         {
             if (s_moving != null || !Is(__0)) return;
             s_moveFull.Clear();
-            foreach (ItemDrop.ItemData it in __0.m_inventory) if (it.m_gridPos.y >= PackRows) s_moveFull.Add(it);
+            foreach (ItemDrop.ItemData it in __0.m_inventory) if (s_inGearRows(it)) s_moveFull.Add(it); // the same ones RemoveAll takes out
             if (s_moveFull.Count == 0) return;
             __0.m_inventory.RemoveAll(s_inGearRows);
             s_moving = __0;
@@ -364,9 +394,10 @@ namespace Villagers
             if (Is(__instance)) __result = __instance.GetWidth() * PackRows - InPackRows(__instance);
         }
 
-        // The window draws a pack as its top four rows: the gear rows step out of the item list while it draws.
+        // The window draws a pack as its pack rows: the gear rows step out of the item list while it draws.
         private static readonly List<ItemDrop.ItemData> s_full = new List<ItemDrop.ItemData>();
-        private static readonly Predicate<ItemDrop.ItemData> s_inGearRows = it => it.m_gridPos.y >= PackRows;
+        // 0.120.1: and anything outside the grid (a pack saved 8 wide), until FileGear puts it back in the pack.
+        private static readonly Predicate<ItemDrop.ItemData> s_inGearRows = it => it.m_gridPos.y >= PackRows || it.m_gridPos.x >= Width || it.m_gridPos.x < 0 || it.m_gridPos.y < 0;
         private static Inventory s_drawing;
 
         private static void GridPrefix(InventoryGrid __instance)

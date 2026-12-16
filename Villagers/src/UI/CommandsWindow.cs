@@ -52,8 +52,7 @@ namespace Villagers
             Transform t = transform;
             Text title = UiKit.Label(t, "Console commands", Pad, 20f, 600f, 36f, UiKit.SizeTitle);
             title.color = UiKit.Orange;
-            Text note = UiKit.Label(t, "The same as typing them in the F5 console. Hover over a button for what it does.", Pad, 56f, 700f, 24f, UiKit.SizeSmall);
-            note.color = UiKit.Dim;
+            UiKit.Tip(title, "The same as typing them in the F5 console"); // 0.120.1: no notes on the panel
             UiKit.Btn(t, "Close", W - Pad - 110f, 22f, 110f, 40f, Close);
             UiKit.Divider(t, Pad, 88f, W - 2f * Pad);
 

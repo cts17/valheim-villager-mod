@@ -62,6 +62,36 @@ namespace Villagers
             return s_musicList?.GetValue(mm) as IEnumerable;
         }
 
+        /// <summary>0.120.1: every track of the game's soundtrack this PC has sound for, in the game's order (for the song picker).</summary>
+        public static List<string> AllTracks()
+        {
+            var names = new List<string>();
+            try
+            {
+                IEnumerable list = Tracks();
+                if (list == null) return names;
+                foreach (object t in list)
+                {
+                    if (t == null) continue;
+                    if (s_name == null) Track(""); // finds the fields
+                    string n = s_name?.GetValue(t) as string;
+                    if (string.IsNullOrEmpty(n) || names.Contains(n)) continue;
+                    AudioClip[] c = s_clips?.GetValue(t) as AudioClip[];
+                    if (c != null && c.Any(x => x != null)) names.Add(n);
+                }
+            }
+            catch (Exception e) { VLog.Once("bard-all-tracks", "Bard: could not list the soundtrack: " + e.Message); }
+            return names;
+        }
+
+        /// <summary>0.120.1: a track the game has by that name; true where there's no music at all (a dedicated server).</summary>
+        public static bool Known(string name)
+        {
+            IEnumerable list = Tracks();
+            if (list == null) return true;
+            return Track(name) != null;
+        }
+
         private static object Track(string name)
         {
             IEnumerable list = Tracks();

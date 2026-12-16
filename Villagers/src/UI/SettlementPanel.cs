@@ -494,9 +494,6 @@ namespace Villagers
                 y += 10f;
             }
             UiKit.SetContentHeight(content, y);
-            Text hint = UiKit.Label(b, $"Served from the top. Up, Down and Top set the order and keep it; Unpin lets them sort it out again. {VillagerConfig.PanelKey.Value} on a blacksmith, cook or brewer opens their list.",
-                0f, top + listH + 6f, BodyW, 26f, UiKit.SizeSmall - 1);
-            hint.color = UiKit.Dim;
             // 0.51.0: requests change on their own; Shape sees that and builds this page again.
         }
 
@@ -603,9 +600,7 @@ namespace Villagers
             BuildTierCard(b, 0f, 176f, leftW, 150f);
 
             // Problems.
-            UiKit.Heading(b, "Needs a look", 0f, 334f, 300f);
-            Text note = UiKit.Label(b, "Only villagers loaded near you show here", 300f, 340f, leftW - 300f, 22f, UiKit.SizeSmall - 1, TextAnchor.UpperRight);
-            note.color = UiKit.Dim;
+            UiKit.Tip(UiKit.Heading(b, "Needs a look", 0f, 334f, 300f), "Only villagers loaded near you show here");
             UiKit.Inset(b, 0f, 366f, leftW, BodyH - 366f, 0.3f);
             Text problems = UiKit.ScrollText(b, 8f, 372f, leftW - 12f, BodyH - 378f);
             m_scroll = problems.GetComponentInParent<ScrollRect>();
@@ -732,7 +727,7 @@ namespace Villagers
                 if (!Tiers.On)
                 {
                     title.text = "Settlement tiers are off";
-                    sub.text = "Every job and building is open, with no limit on workers (SettlementTiers).";
+                    sub.text = "Every job open, no worker limit";
                     left.text = right.text = "";
                     raise.gameObject.SetActive(false);
                     return;
@@ -845,8 +840,8 @@ namespace Villagers
             if (people.Count == 0 && fallen.Count == 0)
             {
                 UiKit.Inset(m_body, 0f, 0f, BodyW, 90f);
-                UiKit.Label(m_body, "Nobody lives here yet. Bring a villager from your party inside the stone's area and press Shift+E on them: they leave your party and start work.",
-                    20f, 18f, BodyW - 40f, 60f, UiKit.SizeBody);
+                UiKit.Tip(UiKit.Label(m_body, "Nobody lives here yet", 20f, 18f, BodyW - 40f, 60f, UiKit.SizeBody),
+                    "Bring a villager from your party inside the stone's area and press Shift+E on them: they leave your party and start work");
                 return;
             }
             const float rowH = 104f, gap = 6f;
@@ -870,9 +865,6 @@ namespace Villagers
                 y += fallenH + gap;
             }
             UiKit.SetContentHeight(content, y);
-            Text hint = UiKit.Label(m_body, "Point at any picture to see what it does. Click a villager's own picture to open their panel.",
-                0f, listH + 10f, BodyW, 26f, UiKit.SizeSmall);
-            hint.color = UiKit.Dim;
         }
 
         /// <summary>0.119.0: one of the fallen: who, what they did, and Raise (paid by you, from your coins) or when they're back.</summary>
@@ -1108,7 +1100,7 @@ namespace Villagers
             if (targets.Count == 0)
             {
                 UiKit.Inset(b, 0f, 36f, leftW, 70f);
-                UiKit.Label(b, "None set. Put up a Storehouse sign and edit its stock targets, or set them in the config.", 16f, 50f, leftW - 32f, 50f);
+                UiKit.Tip(UiKit.Label(b, "None set", 16f, 50f, leftW - 32f, 50f), "Put up a Storehouse sign and edit its stock targets, or set them in the config");
             }
             else
             {
@@ -1225,8 +1217,8 @@ namespace Villagers
             if (signs.Count == 0)
             {
                 UiKit.Inset(m_body, 0f, 0f, BodyW, 90f);
-                UiKit.Label(m_body, "No building signs yet. Put a building sign inside each building and press E on it to pick what it is.",
-                    20f, 18f, BodyW - 40f, 60f);
+                UiKit.Tip(UiKit.Label(m_body, "No building signs yet", 20f, 18f, BodyW - 40f, 60f),
+                    "Put a building sign inside each building and press E on it to pick what it is");
                 return;
             }
 

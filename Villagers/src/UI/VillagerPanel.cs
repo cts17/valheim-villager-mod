@@ -135,10 +135,8 @@ namespace Villagers
             float yx = Top + 34f + ((jobsShown.Count + cols - 1) / cols) * (bh + gy) + 8f;
             ExtraRow(t, 2, "Second job", yx);
             ExtraRow(t, 3, "Third job", yx + 36f);
-            Text note = UiKit.Label(t, "", ColA, yx + 72f, ColAW, 22f, UiKit.SizeSmall - 2);
-            note.color = UiKit.Dim;
-            m_refreshers.Add(() =>
-                note.text = Array.IndexOf(JobScheduler.Extras, m_v.Job) >= 0 ? "" : "Second and third jobs only count with a main job that makes things.");
+            // 0.120.1: the note on second jobs is on the main job's heading's hover.
+            UiKit.Tip(heading, "Second and third jobs only count with a main job that makes things");
         }
 
         private void ExtraRow(Transform t, int slot, string label, float y)
@@ -253,10 +251,8 @@ namespace Villagers
 
         private void BuildGear(Transform t)
         {
-            UiKit.Heading(t, "Equipment", ColB, Top, ColBW);
-            Text note = UiKit.Label(t, "Auto: they wear the best they carry. Pick an item and they use it whenever it's in their pack.",
-                ColB, Top + 30f, ColBW, 40f, UiKit.SizeSmall - 2);
-            note.color = UiKit.Dim;
+            UiKit.Tip(UiKit.Heading(t, "Equipment", ColB, Top, ColBW),
+                "Auto: they wear the best they carry. Pick an item and they use it whenever it's in their pack.");
             const float rowH = 44f; // 0.113.0: ten slots now (trinket, ring, belt), so a little tighter
             for (int i = 0; i < GearLocks.Count; i++)
                 GearRow(t, (GearLocks.Slot)i, Top + 76f + i * rowH);
@@ -370,7 +366,7 @@ namespace Villagers
                 }
                 var quick = QuickSlots.Of(m_v).Where(q => q.Length > 0).Select(q => UiKit.ItemName(q)).ToList();
                 string stam = m_v.m_food.DescribeStamina();
-                extra.text = (quick.Count > 0 ? "Quick slots: " + string.Join(", ", quick) : "No quick slots set (in the gear view beside their pack)")
+                extra.text = (quick.Count > 0 ? "Quick slots: " + string.Join(", ", quick) : "No quick slots")
                     + (stam.Length > 0 ? "\n" + stam : "");
             });
         }

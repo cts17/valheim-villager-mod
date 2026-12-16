@@ -24,7 +24,7 @@ namespace Villagers
         private const float RowGap = 6f;
 
         private QuestBoard m_board;
-        private Text m_sub, m_status;
+        private Text m_sub, m_status, m_titleText;
         private RectTransform m_mine, m_posted;
         private Text m_mineNote, m_postedNote;
         private float m_tick, m_statusUntil;
@@ -71,6 +71,7 @@ namespace Villagers
         {
             Transform t = transform;
             Text title = UiKit.Label(t, "Quest board", Pad, 22f, 560f, 36f, UiKit.SizeTitle);
+            m_titleText = title;
             title.color = UiKit.Orange;
             m_sub = UiKit.Label(t, "", Pad, 58f, W - 2f * Pad - 140f, 24f, UiKit.SizeSmall);
             m_sub.color = UiKit.Dim;
@@ -95,9 +96,11 @@ namespace Villagers
         private void ShowHint()
         {
             if (m_status == null) return;
-            m_status.color = UiKit.Dim;
-            m_status.text = $"Finishing a quest: {QuestBoard.RewardText()}.\n" +
-                            $"Kills count once a hunt is taken. Handed-over trophies are destroyed. Abandoning a quest {QuestBoard.AbandonCostText()}.";
+            // 0.120.1: the rules on the title's hover; the line at the bottom only says what just happened.
+            m_status.text = "";
+            UiKit.Tip(m_titleText, $"Finishing a quest: {QuestBoard.RewardText()}.\n" +
+                $"Kills count once a hunt is taken. Handed-over trophies are destroyed. Abandoning a quest {QuestBoard.AbandonCostText()}.\n" +
+                $"{QuestBoard.NewPerDay} new quests are posted each day.");
         }
 
         private void Say(string s, bool ok)
@@ -127,7 +130,7 @@ namespace Villagers
             var posted = new List<QuestBoard.Note>();
             foreach (QuestBoard.Note n in notes) if (!n.Taken) posted.Add(n);
 
-            m_sub.text = $"Hunts and trophies from the {QuestBoard.Biomes(p)}. {QuestBoard.NewPerDay} new quests are posted each day.";
+            m_sub.text = QuestBoard.Biomes(p);
             int ready = mine.Count(n => n.Ready);
             m_mineNote.text = ready > 0 ? UiKit.Col(UiKit.HexGreen, $"{ready} ready to hand in") : mine.Count > 0 ? $"{mine.Count} taken" : "";
             m_postedNote.text = posted.Count > 0 ? $"{posted.Count} to choose from" : "";
@@ -173,7 +176,7 @@ namespace Villagers
             string id = n.Id;
             if (!n.Taken)
             {
-                Text sub = UiKit.Label(r, n.Hunt ? $"{kind}. Kills count once you take it" : kind, tx, 38f, textW, 24f, UiKit.SizeSmall);
+                Text sub = UiKit.Label(r, kind, tx, 38f, textW, 24f, UiKit.SizeSmall);
                 sub.color = UiKit.Dim;
                 UiKit.Btn(r, "Take", w - btnW - 10f, (RowH - 40f) / 2f, btnW, 40f, () => Act(m_board.Take, id));
                 return;

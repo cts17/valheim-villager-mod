@@ -161,8 +161,10 @@ namespace Villagers
             s_strays.Clear();
             foreach (ItemDrop.ItemData it in inv.GetAllItems())
             {
-                if (it.m_gridPos.y < GearSlots.PackRows) continue;
-                int c = GearSlots.CellAt(it.m_gridPos);
+                // 0.120.1: anything outside the grid (a pack saved when it was 8 wide) goes back in the pack too.
+                bool outside = it.m_gridPos.x < 0 || it.m_gridPos.x >= inv.GetWidth() || it.m_gridPos.y < 0 || it.m_gridPos.y >= inv.GetHeight();
+                if (!outside && it.m_gridPos.y < GearSlots.PackRows) continue;
+                int c = outside ? -1 : GearSlots.CellAt(it.m_gridPos);
                 if (c < 0 || WornIn(c) != it) s_strays.Add(it);
             }
             foreach (ItemDrop.ItemData it in s_strays)

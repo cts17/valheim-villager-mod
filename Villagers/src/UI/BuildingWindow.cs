@@ -177,8 +177,6 @@ namespace Villagers
                     SongWindow.OpenAtTavern(s);
                 }, UiKit.SizeSmall);
                 UiKit.Hint(songs, "Pick the song the Bard plays now, or queue the next ones");
-                Text what = UiKit.Label(t, "The Bard plays here in the evening. Play a song now or queue one up.", Pad + 236f, y + 8f, W - 2f * Pad - 236f, 30f, UiKit.SizeSmall);
-                what.color = UiKit.Dim;
                 y += 44f + RowGap;
             }
 
@@ -200,9 +198,9 @@ namespace Villagers
             List<Villager> guards = Guards(p);
             if (guards.Count == 0)
             {
-                Text none = UiKit.Label(t, "No guards of yours at this settlement yet. Make a villager a Guard in their panel, then map their route here.",
-                    Pad, y, W - 2f * Pad, 46f, UiKit.SizeSmall);
+                Text none = UiKit.Label(t, "No guards yet", Pad, y, W - 2f * Pad, 46f, UiKit.SizeSmall);
                 none.color = UiKit.Dim;
+                UiKit.Tip(none, "Make a villager a Guard in their panel, then map their route here");
                 y += 50f;
                 return;
             }
@@ -348,8 +346,9 @@ namespace Villagers
 
         private void Hint()
         {
-            m_status.color = UiKit.Dim;
-            m_status.text = RoleSign.WhoWorks(m_sign.CurrentRole);
+            // 0.120.1: who works here is on the title's hover; the line under it is only for what just happened.
+            m_status.text = "";
+            if (m_title != null) UiKit.Tip(m_title, RoleSign.WhoWorks(m_sign.CurrentRole));
         }
 
         private void Say(string s, Color c)

@@ -50,6 +50,7 @@ namespace Villagers
         {
             Transform t = transform;
             Text title = UiKit.Label(t, RoleSign.ListAction(m_role), Pad, 22f, 600f, 36f, UiKit.SizeTitle);
+            m_titleText = title;
             title.color = UiKit.Orange;
             m_sub = UiKit.Label(t, "", Pad, 58f, W - 2f * Pad - 140f, 24f, UiKit.SizeSmall);
             m_sub.color = UiKit.Dim;
@@ -100,24 +101,29 @@ namespace Villagers
 
         private Settlement Place() => Settlement.For(m_sign.transform.position, SettlementBanner.RangeAt(m_sign.transform.position));
 
+        private Text m_titleText;
+
+        /// <summary>0.120.1: how the list works, on the title's hover; the line at the bottom only says what just happened.</summary>
         private void Hint()
         {
-            m_status.color = UiKit.Dim;
+            m_status.text = "";
+            string how;
             switch (m_role)
             {
                 case RoleSign.Role.Tavern:
-                    m_status.text = "Tick a food to keep that many made. The cook prepares only what's on the menu.\nNothing ticked: the cook makes the config's meals and a few of everything else, as before.";
+                    how = "Tick a food to keep that many made. The cook prepares only what's on the menu.\nNothing ticked: the cook makes the config's meals and a few of everything else, as before.";
                     break;
                 case RoleSign.Role.Brewery:
-                    m_status.text = "Tick a mead to keep that many brewed. The brewer fills fermenters only for ticked meads that are short.\nNothing ticked: the brewer keeps every mead topped up, as before. Meads villagers ask for still come first.";
+                    how = "Tick a mead to keep that many brewed. The brewer fills fermenters only for ticked meads that are short.\nNothing ticked: the brewer keeps every mead topped up, as before. Meads villagers ask for still come first.";
                     break;
                 case RoleSign.Role.Market:
-                    m_status.text = "Tick what the market sells to other players, and how many of each to keep back.\nNothing ticked: it sells what the Storehouse holds above the stock targets, as before.";
+                    how = "Tick what the market sells to other players, and how many of each to keep back.\nNothing ticked: it sells what the Storehouse holds above the stock targets, as before.";
                     break;
                 default:
-                    m_status.text = "Tick gear to keep that many in the Blacksmith's chests. The Blacksmith (forge pieces) and the Tanner (workbench pieces) make them once villagers' requests are done.\nVillagers take a stronger piece from here when one is kept, and hand their old one back.";
+                    how = "Tick gear to keep that many in the Blacksmith's chests. The Blacksmith (forge pieces) and the Tanner (workbench pieces) make them once villagers' requests are done.\nVillagers take a stronger piece from here when one is kept, and hand their old one back.";
                     break;
             }
+            UiKit.Tip(m_titleText, how);
         }
 
         private void Say(string s, Color c)

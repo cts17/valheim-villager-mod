@@ -354,10 +354,9 @@ namespace Villagers
             float y = 300f, bw = (rw - 32f - 8f) / 2f;
             if (selm.m_fenced) // 0.61.0: a gate's field is its fence: it can only be paused
             {
-                UiKit.Btn(b, selm.Paused ? "Resume" : "Pause", rx + 16f, y, bw, 40f, () => ZoneChange(m => m.SetPaused(!m.Paused)));
+                UiKit.Hint(UiKit.Btn(b, selm.Paused ? "Resume" : "Pause", rx + 16f, y, bw, 40f, () => ZoneChange(m => m.SetPaused(!m.Paused))),
+                    "To change the field, move its fence: the gate finds the new field within a few seconds");
                 UiKit.Btn(b, "Drop pick", rx + 24f + bw, y, bw, 40f, () => { m_zoneSel = ZDOID.None; m_zoneMoving = false; Rebuild(); });
-                Text note = UiKit.Label(b, "To change the field, move its fence: the gate finds the new field within a few seconds.", rx + 16f, y + 52f, rw - 32f, 80f, UiKit.SizeSmall);
-                note.color = UiKit.Dim;
                 return;
             }
             UiKit.Btn(b, m_zoneMoving ? "Cancel move" : "Move", rx + 16f, y, bw, 40f, () => { m_zoneMoving = !m_zoneMoving; Rebuild(); });

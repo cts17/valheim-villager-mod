@@ -57,6 +57,7 @@ namespace Villagers
             string what = slot == 1 ? "job" : slot == 2 ? "second job" : "third job";
             Text title = UiKit.Label(box, $"Choose {v.VName}'s {what}", pad, 18f, boxW - 2f * pad, 36f, UiKit.SizeHeading);
             title.color = UiKit.Orange;
+            if (slot != 1) UiKit.Tip(title, "Second and third jobs are done when the main job (one that makes things) has nothing to do");
 
             for (int i = 0; i < jobs.Count; i++)
             {
@@ -76,12 +77,6 @@ namespace Villagers
                 if (icon != null) UiKit.ButtonIcon(b, icon, bh - 12f);
             }
             UiKit.Btn(box, "Cancel", boxW - pad - 140f, boxH - 52f, 140f, 40f, CloseJobPicker, UiKit.SizeSmall);
-            if (slot != 1)
-            {
-                Text note = UiKit.Label(box, "Second and third jobs are done when the main job (one that makes things) has nothing to do.",
-                    pad, boxH - 48f, boxW - 2f * pad - 160f, 36f, UiKit.SizeSmall - 2);
-                note.color = UiKit.Dim;
-            }
         }
 
         private void PickJob(Villager v, int slot, int job)

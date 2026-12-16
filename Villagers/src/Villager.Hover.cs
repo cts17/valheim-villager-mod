@@ -560,6 +560,21 @@ namespace Villagers
         // ---------- hover text ----------
 
         /// <summary>0.29.0: what they ask for, and on a Blacksmith, Cook or Brewer, the key that shows what others ask of them.</summary>
+        /// <summary>0.120.1: the first thing they want, for the hover ("and 2 more" when there are more).</summary>
+        private string FirstWant()
+        {
+            if (!VillagerConfig.VillagerRequests.Value || CurrentMode != Mode.Work) return "";
+            string first = null;
+            int more = 0;
+            foreach (VillagerRequest r in Requests.Of(this))
+            {
+                if (first == null) first = $"Wants {r.Label}";
+                else more++;
+            }
+            if (first == null) return "";
+            return more > 0 ? $"{first} (and {more} more)" : first;
+        }
+
         private string RequestLines()
         {
             if (!VillagerConfig.VillagerRequests.Value || CurrentMode != Mode.Work) return "";
@@ -604,32 +619,20 @@ namespace Villagers
                 return Localization.instance.Localize(sb.ToString());
             }
 
-            sb.Append($" <color=#bbbbbb>({ModeLabel()})</color>");
             if (IsDown)
             {
                 sb.Append($"\n<color=#ff8080>Knocked out: {KnockOut.SecondsLeft(this):0} s left</color>");
                 sb.Append("\n[<color=yellow><b>$KEY_Use</b></color>] Help up");
                 return Localization.instance.Localize(sb.ToString());
             }
-            if (CurrentMode == Mode.Work)
-            {
-                string status = Status;
-                sb.Append($"\n{JobName(ActiveJob)}{(status.Length > 0 ? ": " + status : "")}");
-                List<JobType> jobs = JobList;
-                if (jobs.Count > 1) sb.Append($"\n<color=#bbbbbb>Jobs: {string.Join(", ", jobs.Select(JobName))}</color>");
-            }
-            if (Leveling.On) sb.Append($"\n{Leveling.Label(this, IsMine(Player.m_localPlayer))}"); // 0.20.0
-            if (Traits.Of(this).Length > 0) sb.Append($"\n<color=#bbbbbb>{Traits.Names(this)}</color>"); // 0.59.0
-            sb.Append($"\n{m_humanoid.GetHealth():0}/{m_humanoid.GetMaxHealth():0} health");
-            sb.Append($"\nFood: {m_food.Describe()}");
-            string stam = m_food.DescribeStamina();
-            if (stam.Length > 0) sb.Append($"\n{stam}");
-            if (CurrentMode == Mode.Work && VillagerConfig.Houses.Value) sb.Append($"\n{Houses.HomeLine(this)}");
-            if (VillagerConfig.SmartCombat.Value) sb.Append($"\n{RoleLine()}");
-            if (Stances.Applies(this)) sb.Append($"\nStance: {Stances.Name(Stances.Of(this))}"); // 0.30.0
-            if (IsMine(Player.m_localPlayer)) sb.Append(TombReclaim.HoverLine(this)); // 0.32.0
-            if (CurrentMode == Mode.Work && Job == JobType.Guard) sb.Append(Patrol.GuardLines(this));
-            sb.Append(RequestLines()); // 0.29.0
+            // 0.120.1: only their role, what they're doing now and what they want; the rest is in their panel.
+            string role = CurrentMode == Mode.Work ? JobName(ActiveJob)
+                : VillagerConfig.SmartCombat.Value ? CombatRole.Label(this) : ModeLabel();
+            string now = Status;
+            if (now.Length == 0) now = ModeLabel();
+            sb.Append($"\n<color=#bbbbbb>{role}:</color> {now}");
+            string want = FirstWant();
+            if (want.Length > 0) sb.Append($"\n<color=#e8c070>{want}</color>");
             // 0.114.0: two keys on your own villager; everything else is in their panel.
             Player local = Player.m_localPlayer;
             if (IsMine(local))

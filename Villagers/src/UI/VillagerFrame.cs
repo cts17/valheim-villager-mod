@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Reflection;
 using HarmonyLib;
 using UnityEngine;
@@ -52,6 +53,7 @@ namespace Villagers
             bool open = On && gui != null && gui.m_container != null && f_container != null && InventoryGui.IsVisible()
                         && f_container.GetValue(gui) is Container c && c != null && c.GetComponent<VillagerPack>() != null;
             RectTransform gear = open ? GearView.Rect : null, side = open ? VillagerSide.Rect : null;
+            Chrome(open ? gui : null);
             if (!open || (gear == null && side == null)) { Hide(); return; }
 
             RectTransform pack = gui.m_container;
@@ -78,7 +80,9 @@ namespace Villagers
                     minY = Mathf.Min(minY, p.y); maxY = Mathf.Max(maxY, p.y);
                 }
             }
-            Take(pack); Take(gear); Take(side);
+            // 0.120.1: the pack's grid and name, not its whole window (sized for 8 columns, its own wood cleared).
+            if (s_gridRoot != null) Take(s_gridRoot); else Take(pack); // the name sits inside: the column beside it reaches the top
+            Take(gear); Take(side);
             s_rt.anchorMin = s_rt.anchorMax = new Vector2(0.5f, 0.5f);
             s_rt.pivot = Vector2.zero;
             s_rt.localPosition = new Vector3(minX - Pad, minY - Pad, 0f);
@@ -121,6 +125,79 @@ namespace Villagers
         private static void Hide()
         {
             if (s_frame != null && s_frame.activeSelf) s_frame.SetActive(false);
+        }
+
+        // ---------- 0.120.1: the pack window's own wood and buttons, hidden while it shows a villager's pack ----------
+
+        private static readonly FieldInfo f_gridRoot = AccessTools.Field(typeof(InventoryGrid), "m_gridRoot");
+        private static readonly FieldInfo f_name = AccessTools.Field(typeof(InventoryGui), "m_containerName");
+        private static RectTransform s_gridRoot, s_name;
+        private static readonly Dictionary<Image, float> s_cleared = new Dictionary<Image, float>();
+        private static readonly List<GameObject> s_hidden = new List<GameObject>();
+        private static float s_nextScan;
+
+        /// <summary>The pack grid's corners in the pack window's space, as offsets from its bottom-left; false before it's found.</summary>
+        public static bool Content(out Vector2 lo, out Vector2 hi)
+        {
+            lo = hi = Vector2.zero;
+            InventoryGui gui = InventoryGui.instance;
+            if (!On || s_gridRoot == null || gui == null || gui.m_container == null) return false;
+            RectTransform c = gui.m_container;
+            s_gridRoot.GetWorldCorners(s_c);
+            Vector3 a = c.InverseTransformPoint(s_c[0]), b = c.InverseTransformPoint(s_c[2]);
+            Rect r = c.rect;
+            lo = new Vector2(a.x - r.xMin, a.y - r.yMin);
+            hi = new Vector2(b.x - r.xMin, b.y - r.yMin);
+            return hi.x - lo.x > 1f;
+        }
+
+        /// <summary>With a villager's pack open (gui set): the window's own wood see-through and every button on it hidden
+        /// (Take all, Place stacks and other mods' ones such as Reclaim all), checked twice a second since mods may show
+        /// theirs again. Put back as they were once it shows anything else.</summary>
+        private static void Chrome(InventoryGui gui)
+        {
+            if (gui == null) { Restore(); return; }
+            RectTransform pack = gui.m_container;
+            if (s_gridRoot == null && gui.m_containerGrid != null && f_gridRoot != null) s_gridRoot = f_gridRoot.GetValue(gui.m_containerGrid) as RectTransform;
+            if (s_name == null && f_name != null && f_name.GetValue(gui) is Component nc) s_name = nc.transform as RectTransform;
+            if (Time.unscaledTime < s_nextScan) return;
+            s_nextScan = Time.unscaledTime + 0.5f;
+            Transform grid = gui.m_containerGrid != null ? gui.m_containerGrid.transform : null;
+            foreach (Button b in pack.GetComponentsInChildren<Button>(false))
+            {
+                Transform t = b.transform;
+                if ((grid != null && t.IsChildOf(grid)) || Ours(t, pack)) continue;
+                if (!b.gameObject.activeSelf) continue;
+                b.gameObject.SetActive(false);
+                s_hidden.Add(b.gameObject);
+            }
+            foreach (Image img in pack.GetComponentsInChildren<Image>(false))
+            {
+                Transform t = img.transform;
+                if (s_cleared.ContainsKey(img) || (grid != null && t.IsChildOf(grid)) || Ours(t, pack)) continue;
+                if (t != pack && t.parent != pack) continue; // only the window's own wood and border, not the name's or weight's icons
+                if (img.color.a <= 0.001f) continue;
+                s_cleared[img] = img.color.a;
+                Color col = img.color;
+                img.color = new Color(col.r, col.g, col.b, 0f);
+            }
+        }
+
+        private static bool Ours(Transform t, Transform pack)
+        {
+            for (; t != null && t != pack; t = t.parent) if (t.name.StartsWith("VLG_")) return true;
+            return false;
+        }
+
+        private static void Restore()
+        {
+            if (s_hidden.Count == 0 && s_cleared.Count == 0) return;
+            foreach (GameObject go in s_hidden) if (go != null) go.SetActive(true);
+            s_hidden.Clear();
+            foreach (KeyValuePair<Image, float> kv in s_cleared)
+                if (kv.Key != null) { Color c = kv.Key.color; kv.Key.color = new Color(c.r, c.g, c.b, kv.Value); }
+            s_cleared.Clear();
+            s_nextScan = 0f;
         }
 
         /// <summary>A drag on the frame moves the pack window (and with it the whole panel).</summary>

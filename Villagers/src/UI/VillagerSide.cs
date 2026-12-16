@@ -99,6 +99,7 @@ namespace Villagers
 
         private static void Hide()
         {
+            ClosePicker();
             if (s_panel != null && s_panel.activeSelf) s_panel.SetActive(false);
             s_pack = null;
             s_v = null;
@@ -139,6 +140,7 @@ namespace Villagers
 
         private static void Build(Transform parent, string side)
         {
+            ClosePicker();
             if (s_panel != null) UnityEngine.Object.Destroy(s_panel);
             s_refreshers.Clear();
             s_parent = parent;
@@ -176,7 +178,12 @@ namespace Villagers
         {
             if (s_rt == null) return;
             bool left = s_side == "Left";
-            if (s_builtOne) { s_rt.anchoredPosition = new Vector2(-VillagerFrame.Gap, 0f); return; } // 0.120.1
+            if (s_builtOne) // 0.120.1: left of the pack's grid, level with the top of the window
+            {
+                float x = VillagerFrame.Content(out Vector2 lo, out _) ? lo.x : 0f;
+                s_rt.anchoredPosition = new Vector2(x - VillagerFrame.Gap, 0f);
+                return;
+            }
             s_rt.anchoredPosition = new Vector2((left ? -8f : 8f) + VillagerConfig.SettingsColumnOffsetX.Value, VillagerConfig.SettingsColumnOffsetY.Value)
                                     + PanelMover.Offset(MoverKey); // 0.117.0: where you dragged it
         }
@@ -273,7 +280,7 @@ namespace Villagers
             UiKit.Btn(g, ">", W - Pad - 36f, PartyForm + 22f, 36f, 28f, () => StepFormation(1), UiKit.SizeSmall);
             s_refreshers.Add(() =>
             {
-                SetText(fCap, "Formation (everyone following you)");
+                SetText(fCap, "Formation");
                 SetText(fVal, Formation.Choices[Orders.Form(s_v)]);
             });
 
@@ -329,53 +336,31 @@ namespace Villagers
 
         // ---------- working ----------
 
-        private const int JobCols = 6;
-        private const float JobW = 42f, JobH = 36f, JobGap = 4f;
+        // 0.120.1: Job, 2nd job and 3rd job are one icon button each, like Follow, Wait and Work; a click opens a small
+        // 4 by 4 picker of the jobs (Esc, a click elsewhere or a pick closes it). No captions: the hover says which job.
+        private const float JobBtnW = 54f, JobBtnH = 40f;
+        private static GameObject s_picker;
 
-        private static int OfferedJobs()
-        {
-            int n = 0;
-            for (int j = 0; j < Villager.JobCount; j++) if (Villager.Offered(j)) n++;
-            return n;
-        }
-
-        private static float JobRowsH() => ((OfferedJobs() + JobCols - 1) / JobCols) * (JobH + JobGap);
-
-        private static float BuildHeightWork() => 22f + JobRowsH() + 4f + 2f * 34f + 6f + 44f + 40f;
+        private static float BuildHeightWork() => (JobBtnH + 6f) + 44f;
 
         private static void BuildWork(Transform g)
         {
-            Text jCap = Caption(g, 0f);
-            float bw = (Inner - (JobCols - 1) * JobGap) / JobCols;
-            var buttons = new List<Button>();
-            var shown = new List<Villager.JobType>();
-            for (int j = 0; j < Villager.JobCount; j++)
+            for (int slot = 1; slot <= 3; slot++)
             {
-                if (!Villager.Offered(j)) continue;
-                int i = shown.Count;
-                var job = (Villager.JobType)j;
-                buttons.Add(UiKit.IconTab(g, VillagerIcons.Job(job), Villager.JobName(job), Pad + (i % JobCols) * (bw + JobGap), 22f + (i / JobCols) * (JobH + JobGap),
-                    bw, JobH, () => { s_v.RequestJob(Me, job); Soon(); }));
-                shown.Add(job);
-            }
-            s_refreshers.Add(() =>
-            {
-                int tier = Tiers.Of(s_v); // 0.120.0: jobs the settlement hasn't opened are greyed
-                for (int i = 0; i < buttons.Count; i++)
+                int sl = slot;
+                string which = slot == 1 ? "Job" : slot == 2 ? "2nd job" : "3rd job";
+                float x = Pad + (slot - 1) * (JobBtnW + 4f);
+                var b = new UiKit.IconButton(g, null, which, x, 0f, JobBtnW, JobBtnH, null, which, UiKit.SizeSmall);
+                b.B.onClick.AddListener(() => OpenPicker(sl, b.B.transform as RectTransform));
+                s_refreshers.Add(() =>
                 {
-                    UiKit.SetTabSelected(buttons[i], s_v.Job == shown[i]);
-                    bool open = Tiers.JobOpen(shown[i], tier);
-                    UiKit.Greyed(buttons[i], !open);
-                    UiKit.Hint(buttons[i], open ? Villager.JobName(shown[i]) : $"{Villager.JobName(shown[i])}: {Tiers.OpensAt(Tiers.JobTier(shown[i]))}");
-                }
-                SetText(jCap, "Job: " + UiKit.Col(UiKit.HexOrange, Villager.JobName(s_v.Job)));
-            });
+                    int j = sl == 1 ? (int)s_v.Job : s_v.ExtraJob(sl);
+                    b.Set(j < 0 ? null : VillagerIcons.Job((Villager.JobType)j), j < 0 ? "-" : which);
+                    b.Hint.Text = which + ": " + (j < 0 ? "none" : Villager.JobName((Villager.JobType)j));
+                });
+            }
 
-            float y = 22f + JobRowsH() + 4f;
-            ExtraRow(g, 2, "2nd job", y);
-            ExtraRow(g, 3, "3rd job", y + 34f);
-            y += 2f * 34f + 6f;
-
+            float y = JobBtnH + 6f;
             // Role, bed, and a guard's shift and route.
             const float aw = 46f, ah = 40f;
             var role = new UiKit.IconButton(g, null, "Role", Pad, y, aw, ah, () => { s_v.RequestNextRole(Me); Soon(); }, "", UiKit.SizeSmall);
@@ -405,17 +390,27 @@ namespace Villagers
             });
             y += ah + 4f;
 
-            // What their job does for you: the shop, a repair, the requests others make of them.
-            Button serve = UiKit.Btn(g, "", Pad, y, Inner, 34f, Serve, UiKit.SizeSmall);
-            Text serveText = UiKit.ButtonText(serve);
+            // What their job does for you: the shop, a repair, a blessing, the songs, the requests others make of them.
+            // 0.120.1: an icon of its own, beside Role and Bed (or Shift and Route for a guard), its name on hover.
+            var serve = new UiKit.IconButton(g, null, "", Pad + 4f * (aw + 6f), y - ah - 4f, aw, ah, Serve, "", UiKit.SizeSmall);
             s_refreshers.Add(() =>
             {
                 string label = ServeLabel(s_v);
                 bool on = label.Length > 0;
-                if (serve.gameObject.activeSelf != on) serve.gameObject.SetActive(on);
-                if (on && serveText != null && serveText.text != label) serveText.text = label;
+                if (serve.B.gameObject.activeSelf != on) serve.B.gameObject.SetActive(on);
+                if (!on) return;
+                serve.Set(VillagerIcons.Find(ServeIcon(label)), label);
+                serve.Hint.Text = label;
             });
         }
+
+        /// <summary>0.120.1: the serve button's icon.</summary>
+        private static string ServeIcon(string label) =>
+            label == "Open shop" ? "name:Coin stack|piece:piece_coinpile|Coins"
+            : label == "Repair my gear" ? "Hammer"
+            : label == "Ask for a blessing" ? "TrophyEikthyr|Thunderstone"
+            : label == "Songs" ? "BellFragment|Feathers|Tankard"
+            : "Tankard|Coins";
 
         private static string ServeLabel(Villager v)
         {
@@ -443,27 +438,69 @@ namespace Villagers
             });
         }
 
-        private static void ExtraRow(Transform g, int slot, string label, float y)
+        private static void ClosePicker()
         {
-            Text cap = UiKit.Label(g, label, Pad, y + 5f, 70f, 24f, UiKit.SizeSmall);
-            cap.color = UiKit.Dim;
-            Text val = UiKit.Label(g, "", Pad + 112f, y + 5f, Inner - 152f, 24f, UiKit.SizeSmall, TextAnchor.UpperCenter);
-            UiKit.Btn(g, "<", Pad + 74f, y, 34f, 28f, () => StepExtra(slot, -1), UiKit.SizeSmall);
-            UiKit.Btn(g, ">", W - Pad - 34f, y, 34f, 28f, () => StepExtra(slot, 1), UiKit.SizeSmall);
-            s_refreshers.Add(() =>
-            {
-                int j = s_v.ExtraJob(slot);
-                SetText(val, j < 0 ? "None" : Villager.JobName((Villager.JobType)j));
-            });
+            if (s_picker != null) UnityEngine.Object.Destroy(s_picker);
+            s_picker = null;
         }
 
-        private static void StepExtra(int slot, int dir)
+        /// <summary>The job picker under the button clicked: slot 1 every job offered, 2 and 3 None and the jobs that make things.</summary>
+        private static void OpenPicker(int slot, RectTransform from)
         {
-            var opts = new List<int> { -1 };
-            opts.AddRange(JobScheduler.Extras.Select(j => (int)j));
-            int i = opts.IndexOf(s_v.ExtraJob(slot));
-            if (i < 0) i = 0;
-            s_v.RequestExtraJobTo(Me, slot, opts[(i + dir + opts.Count) % opts.Count]);
+            bool again = s_picker != null && s_picker.name == "VLG_JobPicker" + slot;
+            ClosePicker();
+            if (again || s_v == null || s_panel == null || from == null) return;
+            var jobs = new List<int>();
+            if (slot == 1) { for (int i = 0; i < Villager.JobCount; i++) if (Villager.Offered(i)) jobs.Add(i); }
+            else { jobs.Add(-1); foreach (Villager.JobType j in JobScheduler.Extras) jobs.Add((int)j); }
+            int current = slot == 1 ? (int)s_v.Job : s_v.ExtraJob(slot);
+            int tier = Tiers.Of(s_v);
+
+            s_picker = new GameObject("VLG_JobPicker" + slot, typeof(RectTransform));
+            s_picker.transform.SetParent(s_panel.transform, false);
+            UiKit.Place(s_picker, 0f, 0f, W, 10f);
+            s_picker.transform.SetAsLastSibling();
+
+            // A click anywhere else closes it.
+            GameObject catcher = UiKit.Box(s_picker.transform, new Color(0f, 0f, 0f, 0f));
+            catcher.GetComponent<Image>().raycastTarget = true;
+            UiKit.Place(catcher, -3000f, -3000f, 7000f, 7000f);
+            catcher.AddComponent<Button>().onClick.AddListener(ClosePicker);
+
+            const int cols = 4;
+            const float cw = 54f, ch = 44f, gap = 4f, pad = 8f;
+            int rows = (jobs.Count + cols - 1) / cols;
+            float bw = cols * cw + (cols - 1) * gap + 2f * pad, bh = rows * ch + (rows - 1) * gap + 2f * pad;
+            // Under the button, inside the column.
+            Vector3 corner = s_panel.transform.InverseTransformPoint(from.TransformPoint(new Vector3(from.rect.xMin, from.rect.yMin, 0f)));
+            RectTransform prt = s_panel.GetComponent<RectTransform>();
+            float bx = Mathf.Clamp(corner.x - prt.rect.xMin, 4f, W - bw - 4f);
+            float by = prt.rect.yMax - corner.y + 4f;
+            GameObject box = UiKit.WoodPanel(s_picker.transform, "VLG_JobPickerBox", 0f, 0f, bw, bh, false);
+            UiKit.Place(box, bx, by, bw, bh);
+            Image bimg = box.GetComponent<Image>();
+            if (bimg != null) bimg.raycastTarget = true;
+            for (int k = 0; k < jobs.Count; k++)
+            {
+                int job = jobs[k];
+                float x = pad + (k % cols) * (cw + gap), yy = pad + (k / cols) * (ch + gap);
+                string name = job < 0 ? "None" : Villager.JobName((Villager.JobType)job);
+                Sprite icon = job < 0 ? null : VillagerIcons.Job((Villager.JobType)job);
+                bool open = job < 0 || Tiers.JobOpen((Villager.JobType)job, tier);
+                Button b = UiKit.IconTab(box.transform, icon, name, x, yy, cw, ch, () => PickJob(slot, job),
+                    open ? name : $"{name}: {Tiers.OpensAt(Tiers.JobTier((Villager.JobType)job))}");
+                UiKit.SetTabSelected(b, job == current);
+                if (!open) UiKit.Greyed(b, true);
+            }
+        }
+
+        private static void PickJob(int slot, int job)
+        {
+            ClosePicker();
+            Villager v = s_v;
+            if (v == null || Me == null) return;
+            if (slot == 1) v.RequestJob(Me, (Villager.JobType)job);
+            else v.RequestExtraJobTo(Me, slot, job);
             Soon();
         }
 
