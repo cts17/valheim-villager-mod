@@ -30,6 +30,8 @@ namespace Villagers
     /// - The wheel sits in the middle of the screen, where the mouse appears, and the whole middle circle picks
     ///   nothing. It's smaller, the "with you" panel is beside it instead of below, and the lit slice is a darker
     ///   orange so its white name is easier to read.
+    /// 0.108.0: each slice shows a game icon instead of its name (the name shows in the middle when you point at it),
+    /// found at runtime from the game's own items, pieces and status effects, with text when none is found.
     /// </summary>
     internal class CompanionWheel : UiWindow<CompanionWheel>
     {
@@ -47,7 +49,23 @@ namespace Villagers
         // Sizes of the wheel, in the canvas's units.
         private const float OuterR = 250f, InnerR = 100f, CenterR = 90f, LabelR = 176f;
         private const float GapDeg = 1.6f;
-        private const float LabelW = 124f, LabelH = 92f, IconSize = 40f;
+        private const float LabelW = 124f, LabelH = 92f, IconSize = 58f;
+        // 0.108.0: the game icon each order shows, with fallbacks after '|' (see VillagerIcons.Find). Orders that are
+        // easy to mix up get pictures that look nothing alike: Wait is a stool, Break off a dandelion, Do as I do an axe.
+        private const string IcoFollow = "piece:piece_banner01|piece:piece_banner02|piece:piece_banner03";
+        private const string IcoWait = "piece:piece_chair|piece:piece_chair01|piece:bed";
+        private const string IcoWork = "Hammer";
+        private const string IcoAttack = "SpearBronze|SpearFlint";
+        private const string IcoBreakOff = "Dandelion|Thistle";
+        private const string IcoFormation = "piece:stake_wall|piece:piece_sharpstakes";
+        private const string IcoMore = null;   // shows its name: no game picture says "more"
+        private const string IcoGather = "piece:fire_pit|Torch";
+        private const string IcoCallBack = "piece:portal_wood|piece:portal";
+        private const string IcoMimic = "AxeStone|AxeFlint";
+        private const string IcoPack = "piece:piece_chest_wood|piece:piece_chest";
+        private const string IcoHelpUp = "se:Rested|piece:bed";
+        private const string IcoMead = "MeadHealthMinor|MeadHealthMedium";
+
         /// <summary>0.107.0: a press shorter than this opens the wheel and leaves it open.</summary>
         private const float TapSeconds = 0.3f;
 
@@ -352,7 +370,7 @@ namespace Villagers
             lab.transform.SetParent(m_labelsRoot, false);
             UiKit.PlaceCentered(lab, Mathf.Sin(a) * LabelR, Mathf.Cos(a) * LabelR, LabelW, LabelH);
             sv.Label = lab;
-            sv.Icon = UiKit.Icon(lab.transform, null, (LabelW - IconSize) / 2f, 2f, IconSize);
+            sv.Icon = UiKit.Icon(lab.transform, null, (LabelW - IconSize) / 2f, 6f, IconSize);
             var tgo = new GameObject("text", typeof(RectTransform));
             tgo.transform.SetParent(lab.transform, false);
             UiKit.Place(tgo, 0f, 14f, LabelW, 64f);
@@ -390,13 +408,24 @@ namespace Villagers
                 if (sv.Label.activeSelf != on) sv.Label.SetActive(on);
                 if (sv.Badge.activeSelf != on) sv.Badge.SetActive(on);
                 if (!on) continue;
-                Sprite icon = UiKit.ItemIcon(s.Icon);
+                // 0.108.0: a slice with a game icon shows only the icon (its name shows in the middle when you point at
+                // it); one whose icon isn't found shows its name, as before.
+                Sprite icon = VillagerIcons.Find(s.Icon);
                 sv.Icon.sprite = icon;
                 sv.Icon.gameObject.SetActive(icon != null);
-                if (icon != null) UiKit.Place(sv.Text.gameObject, 0f, IconSize + 4f, LabelW, LabelH - IconSize - 4f);
-                else UiKit.Place(sv.Text.gameObject, 0f, 14f, LabelW, 64f);
-                sv.Text.text = s.Label + (s.Current ? "\n" + UiKit.Col(UiKit.HexOrange, $"<size={UiKit.SizeSmall - 2}>now</size>") : "");
-                sv.Text.alignment = icon != null ? TextAnchor.UpperCenter : TextAnchor.MiddleCenter;
+                string now = s.Current ? UiKit.Col(UiKit.HexOrange, $"<size={UiKit.SizeSmall - 2}>now</size>") : "";
+                if (icon != null)
+                {
+                    UiKit.Place(sv.Text.gameObject, 0f, IconSize + 8f, LabelW, LabelH - IconSize - 8f);
+                    sv.Text.text = s.Sub ? (now.Length > 0 ? now + "  " : "") + UiKit.Col(UiKit.HexDim, "more >") : now;
+                    sv.Text.alignment = TextAnchor.UpperCenter;
+                }
+                else
+                {
+                    UiKit.Place(sv.Text.gameObject, 0f, 14f, LabelW, 64f);
+                    sv.Text.text = s.Label + (now.Length > 0 ? "\n" + now : "");
+                    sv.Text.alignment = TextAnchor.MiddleCenter;
+                }
             }
             Hot(-1, false);
             Player p = Player.m_localPlayer;
@@ -629,13 +658,13 @@ namespace Villagers
             List<Villager> group = Companions(p);
             var page = new Slice[Slots];
 
-            page[N] = Do("Follow me", "Everyone with you follows you, the waiting ones too", null, () =>
+            page[N] = Do("Follow me", "Everyone with you follows you, the waiting ones too", IcoFollow, () =>
                 Report(p, group, v => { v.RequestMode(p, Villager.Mode.Follow, true); return true; }, "follow you"));
-            page[S] = Do("Wait here", "Everyone following you waits where they stand", null, () =>
+            page[S] = Do("Wait here", "Everyone following you waits where they stand", IcoWait, () =>
                 Report(p, group.Where(v => v.CurrentMode == Villager.Mode.Follow), v => { v.RequestMode(p, Villager.Mode.Wait, true); return true; }, "wait here"));
             bool inSettlement = SettlementBanner.FindCovering(p.transform.position) != null;
             Slice work = Do("Work here", inSettlement ? "Everyone with you starts work at the settlement you're in"
-                                                       : "Stand inside a settlement stone's area first", "Hammer", () =>
+                                                       : "Stand inside a settlement stone's area first", IcoWork, () =>
             {
                 if (SettlementBanner.FindCovering(p.transform.position) == null) { Say(p, "Stand inside a settlement stone's area first"); return; }
                 Report(p, group, v => { v.RequestMode(p, Villager.Mode.Work, true); return true; }, "start work here");
@@ -644,7 +673,7 @@ namespace Villagers
             page[SW] = work;
 
             string targetName = m_target != null ? Localization.instance.Localize(m_target.m_name) : "";
-            Slice attack = Do("Attack my target", m_target != null ? $"Everyone with you goes after the {targetName} you're looking at" : "Look at a creature before you open the wheel (nothing in your sights now)", "SwordIron", () =>
+            Slice attack = Do("Attack my target", m_target != null ? $"Everyone with you goes after the {targetName} you're looking at" : "Look at a creature before you open the wheel (nothing in your sights now)", IcoAttack, () =>
             {
                 ZNetView nv = m_target != null ? m_target.GetComponent<ZNetView>() : null;
                 if (nv == null || !nv.IsValid()) { Say(p, "Nothing in your sights"); return; }
@@ -654,12 +683,12 @@ namespace Villagers
             attack.Dim = m_target == null;
             page[E] = attack;
             // 0.38.0: drop the fight and come back to you for a while (unless something hits them up close).
-            page[W] = Do("Break off", $"Everyone with you stops fighting and comes back to you for {VillagerConfig.BreakOffSeconds.Value:0} s, unless something hits them up close", "ShieldWood", () =>
+            page[W] = Do("Break off", $"Everyone with you stops fighting and comes back to you for {VillagerConfig.BreakOffSeconds.Value:0} s, unless something hits them up close", IcoBreakOff, () =>
                 Report(p, group, v => Orders.Send(p, v, Orders.Cmd.BreakOff, Vector3.zero, ZDOID.None), "break off"));
             // 0.30.0: stances (Normal, Aggressive, Defensive, Passive). Defensive is the old "hold back".
             page[NE] = Sub("Stance", "Now: " + StanceSummary(group), StanceIcon(group), () => ShowStance(group, null));
-            page[SE] = Sub("Formation", $"Now: {Formation.Choices[group.Count > 0 ? Orders.Form(group[0]) : 0]}", "SpearFlint", () => ShowFormation());
-            page[NW] = Sub("More", "Gather around me, call back" + (VillagerConfig.MimicOrders.Value ? ", do as I do" : ""), null, () => ShowMore());
+            page[SE] = Sub("Formation", $"Now: {Formation.Choices[group.Count > 0 ? Orders.Form(group[0]) : 0]}", IcoFormation, () => ShowFormation());
+            page[NW] = Sub("More", "Gather around me, call back" + (VillagerConfig.MimicOrders.Value ? ", do as I do" : ""), IcoMore, () => ShowMore());
 
             Action hub = null;
             string hubTip = "";
@@ -679,7 +708,7 @@ namespace Villagers
             Player p = Player.m_localPlayer;
             List<Villager> group = Companions(p);
             var page = new Slice[Slots];
-            page[N] = Do("Gather around me", "Everyone with you comes close for 20 s", "Torch", () =>
+            page[N] = Do("Gather around me", "Everyone with you comes close for 20 s", IcoGather, () =>
             {
                 int n = 0;
                 foreach (Villager v in group)
@@ -689,12 +718,16 @@ namespace Villagers
                 }
                 Say(p, n > 0 ? $"{n} gather around you" : "Nobody to gather");
             });
-            page[S] = Do("Call back", $"Everyone following you comes to you, as {VillagerConfig.RecallKey.Value} does", null, () => Villager.RecallAll(p));
+            page[S] = Do("Call back", $"Everyone following you comes to you, as {VillagerConfig.RecallKey.Value} does", IcoCallBack, () => Villager.RecallAll(p));
             // 0.55.0: "Do as I do"
             if (VillagerConfig.MimicOrders.Value)
-                page[E] = Do(Mimic.On ? "Stop copying me" : "Do as I do",
+            {
+                Slice mimic = Do(Mimic.On ? "Stop copying me" : "Do as I do",
                     Mimic.On ? "Your followers stop copying what you do" : "Chop, mine or pick something, and your followers do the same nearby",
-                    "AxeStone", () => Mimic.Toggle(p));
+                    IcoMimic, () => Mimic.Toggle(p));
+                mimic.Current = Mimic.On;   // 0.108.0: with the name off the slice, "now" shows it's on
+                page[E] = mimic;
+            }
             Show("More orders", page, () => ShowMain(), null, null);
         }
 
@@ -764,14 +797,14 @@ namespace Villagers
         {
             Player p = Player.m_localPlayer;
             var page = new Slice[Slots];
-            page[N] = Do("Follow", $"{v.VName} follows you", null, () => { v.RequestMode(p, Villager.Mode.Follow); Say(p, $"{v.VName} follows you"); });
-            page[S] = Do("Wait", $"{v.VName} waits here", null, () => { v.RequestMode(p, Villager.Mode.Wait); Say(p, $"{v.VName} waits here"); });
-            page[SW] = Do("Work here", $"{v.VName} works at the settlement they stand in", "Hammer", () => v.RequestMode(p, Villager.Mode.Work));
+            page[N] = Do("Follow", $"{v.VName} follows you", IcoFollow, () => { v.RequestMode(p, Villager.Mode.Follow); Say(p, $"{v.VName} follows you"); });
+            page[S] = Do("Wait", $"{v.VName} waits here", IcoWait, () => { v.RequestMode(p, Villager.Mode.Wait); Say(p, $"{v.VName} waits here"); });
+            page[SW] = Do("Work here", $"{v.VName} works at the settlement they stand in", IcoWork, () => v.RequestMode(p, Villager.Mode.Work));
             page[NE] = Sub("Stance", $"Now: {Stances.Name(Stances.Of(v))}", Stances.Icons[(int)Stances.Of(v)], () => ShowStance(null, v)); // 0.30.0
             page[SE] = Sub("Role", $"Now: {CombatRole.Name(CombatRole.Chosen(v))}", RoleIcon(CombatRole.Chosen(v)), () => ShowRoles(v));
-            page[NW] = Do("Open pack", $"Look in {v.VName}'s pack", null, () => { Close(); v.OpenPackFor(p); });
+            page[NW] = Do("Open pack", $"Look in {v.VName}'s pack", IcoPack, () => { Close(); v.OpenPackFor(p); });
             bool hunting = Orders.AttackTarget(v) != null;
-            Slice stop = Do("Stop attacking", hunting ? "Forget the creature you pointed at" : $"{v.VName} isn't after anything now", "ShieldWood", () =>
+            Slice stop = Do("Stop attacking", hunting ? "Forget the creature you pointed at" : $"{v.VName} isn't after anything now", IcoBreakOff, () =>
             {
                 if (Orders.AttackTarget(v) == null) { Say(p, $"{v.VName} isn't after anything"); return; }
                 Orders.Send(p, v, Orders.Cmd.ClearAttack, Vector3.zero, ZDOID.None);
@@ -779,8 +812,8 @@ namespace Villagers
             stop.Dim = !hunting;
             page[E] = stop;
             // Knocked out: help them up. Otherwise the same place gives them a healing mead.
-            if (v.IsDown) page[W] = Do("Help up", $"Helps {v.VName} back on their feet", null, () => v.RequestRevive(p.GetPlayerName()));
-            else page[W] = Do("Drink a healing mead", "Drinks one now if they carry one and aren't at full health", "MeadHealthMinor", () =>
+            if (v.IsDown) page[W] = Do("Help up", $"Helps {v.VName} back on their feet", IcoHelpUp, () => v.RequestRevive(p.GetPlayerName()));
+            else page[W] = Do("Drink a healing mead", "Drinks one now if they carry one and aren't at full health", IcoMead, () =>
             {
                 if (Orders.Send(p, v, Orders.Cmd.DrinkHeal, Vector3.zero, ZDOID.None)) Say(p, $"{v.VName} reaches for a healing mead");
             });

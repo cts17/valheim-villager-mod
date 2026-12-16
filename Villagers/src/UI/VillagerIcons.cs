@@ -68,6 +68,44 @@ namespace Villagers
         /// <summary>A fighting role's icon.</summary>
         public static Sprite Role(CombatRole.Role r) => For((int)Villager.Mode.Follow, 0, (int)r);
 
+        private static readonly Dictionary<string, Sprite> s_found = new Dictionary<string, Sprite>();
+        private static readonly char[] s_bar = { '|' };
+
+        /// <summary>
+        /// 0.108.0: the first game icon found from a list of choices split by '|', so a missing one falls back to the
+        /// next. "piece:fire_pit" is a building piece's icon, "ui:bed" one of the game's UI sprites, "se:Rested" a status
+        /// effect's icon, and a bare name an item's (SwordIron). Null when none is found; the caller then shows text.
+        /// Found icons are kept, so a page that opens again does no lookups.
+        /// </summary>
+        public static Sprite Find(string spec)
+        {
+            if (string.IsNullOrEmpty(spec)) return null;
+            if (s_found.TryGetValue(spec, out Sprite s) && s != null) return s;
+            s = null;
+            string[] opts = spec.Split(s_bar);
+            for (int i = 0; i < opts.Length && s == null; i++) s = FindOne(opts[i].Trim());
+            if (s != null) s_found[spec] = s;
+            else VLog.Once("icon-miss-" + spec, $"No game icon found for \"{spec}\"; its name shows instead");
+            return s;
+        }
+
+        private static Sprite FindOne(string o)
+        {
+            if (o.Length == 0) return null;
+            try
+            {
+                if (o.StartsWith("piece:", System.StringComparison.Ordinal)) return Piece(o.Substring(6));
+                if (o.StartsWith("ui:", System.StringComparison.Ordinal)) return UiKit.GameSprite(o.Substring(3));
+                if (o.StartsWith("se:", System.StringComparison.Ordinal))
+                {
+                    StatusEffect se = ObjectDB.instance != null ? ObjectDB.instance.GetStatusEffect(o.Substring(3).GetStableHashCode()) : null;
+                    return se != null ? se.m_icon : null;
+                }
+                return UiKit.ItemIcon(o);
+            }
+            catch { return null; }
+        }
+
         private static readonly Dictionary<string, Sprite> s_pieces = new Dictionary<string, Sprite>();
 
         /// <summary>A buildable piece's own hammer-menu icon; null when the game has no such piece.</summary>

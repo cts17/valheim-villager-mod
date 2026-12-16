@@ -3,7 +3,7 @@
 Hire wandering Vikings, take them adventuring with you, or settle them down to chop, mine, farm, cook, smith and
 trade in a village of your own.
 
-Version **0.107.1**, a test build. It works in single player and multiplayer, but much of it hasn't been played much
+Version **0.108.0**, a test build. It works in single player and multiplayer, but much of it hasn't been played much
 yet, so expect rough edges and please report them (see [Reporting problems](#reporting-problems)).
 
 ---
@@ -145,8 +145,9 @@ one), then go back in. They back off at most once a minute; in between they figh
 
 When you hit something, your followers go for it too.
 
-**The companion wheel (Shift+T).** Hold it, point at a slice and let go, or tap it and click. Every slice has a
-fixed place, so you can learn it by feel:
+**The companion wheel (Shift+T).** Hold it, point at a slice and let go, or tap it and click. Each slice shows a
+picture from the game, and the name of the slice you point at shows in the middle. Every slice has a fixed place,
+so you can learn it by feel:
 
 ```
               Follow me
@@ -167,6 +168,10 @@ fixed place, so you can learn it by feel:
 - **Stance:** Normal, Aggressive, Defensive or Passive. **Formation:** Auto, Wedge, Column, Ring or Spread out.
 - A slice you can't use now (Attack my target with nothing in your sights, Work here outside a settlement) stays in
   its place, greyed.
+- The pictures: Follow a banner, Wait a stool, Attack a bronze spear, Break off (and Stop attacking) a dandelion,
+  Work here a hammer, Formation a stake wall, Stance the current stance's weapon, Gather a campfire, Call back a
+  portal, Do as I do a stone axe, Open pack a chest, a healing mead, Help up the Rested sign. More and the formation
+  shapes show their names. If the game doesn't have a picture, the slice shows its name instead.
 
 **Pointing (Shift+V).** Look at something within 40 m and press Shift+V:
 
