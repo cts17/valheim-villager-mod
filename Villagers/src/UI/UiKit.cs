@@ -464,6 +464,28 @@ namespace Villagers
             return h;
         }
 
+        /// <summary>0.110.0: a tab that shows only a game icon, its name on hover; the name shows on the tab itself when
+        /// the icon is missing. Selected and plain looks as Tab.</summary>
+        public static Button IconTab(Transform parent, Sprite icon, string name, float x, float y, float w, float h, Action onClick, string hint = null)
+        {
+            Button b = Tab(parent, icon != null ? "" : name, x, y, w, h, onClick);
+            if (icon != null)
+            {
+                float s = Mathf.Min(w, h) - 10f;
+                Icon(b.transform, icon, (w - s) / 2f, (h - s) / 2f, s).raycastTarget = false;
+            }
+            Hint(b, hint ?? name);
+            return b;
+        }
+
+        /// <summary>0.110.0: a plain button that shows only a game icon, with its name on hover (or as text when the
+        /// icon is missing).</summary>
+        public static Button IconBtn(Transform parent, string iconSpec, string name, float x, float y, float w, float h, Action onClick, string hint = null, int size = SizeSmall)
+        {
+            var ib = new IconButton(parent, VillagerIcons.Find(iconSpec), name, x, y, w, h, onClick, hint ?? name, size);
+            return ib.B;
+        }
+
         /// <summary>0.109.0: a button that shows a game icon, or its short name when the icon is missing, with a
         /// hover label saying what it does. Set changes the icon and name later without making anything.</summary>
         public class IconButton

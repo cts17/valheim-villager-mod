@@ -335,11 +335,12 @@ namespace Villagers
                 status.color = UiKit.Dim;
                 where.color = UiKit.Beige;
                 Vector3 pos = e.Pos;
-                UiKit.Btn(r, "Map", rowW - 100f, 12f, 88f, 38f, () => { Close(); Roster.ShowOnMap(pos); }, UiKit.SizeSmall);
+                // 0.110.0: a map-table picture, named on hover.
+                UiKit.IconBtn(r, "piece:piece_cartographytable|Wishbone", "Map", rowW - 58f, 12f, 46f, 38f, () => { Close(); Roster.ShowOnMap(pos); }, "Show where they are on the map");
                 if (!e.Fallen) // 0.81.0: their villager panel, when they're loaded near you
                 {
                     string who = e.Name;
-                    UiKit.Btn(r, "Open", rowW - 196f, 12f, 88f, 38f, () =>
+                    UiKit.Btn(r, "Open", rowW - 154f, 12f, 88f, 38f, () =>
                     {
                         Player me = Player.m_localPlayer;
                         Villager v = Villager.Instances.Where(x => x && x.IsValid && x.IsMine(me) && (x.VName == who || x.FullName == who))

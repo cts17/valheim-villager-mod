@@ -32,6 +32,7 @@ namespace Villagers
     ///   orange so its white name is easier to read.
     /// 0.108.0: each slice shows a game icon instead of its name (the name shows in the middle when you point at it),
     /// found at runtime from the game's own items, pieces and status effects, with text when none is found.
+    /// 0.110.0: the middle shows only the pointed slice's name; what it does is on a strip under the wheel.
     /// </summary>
     internal class CompanionWheel : UiWindow<CompanionWheel>
     {
@@ -103,7 +104,9 @@ namespace Villagers
         private RectTransform m_wheel;
         private Image m_hubDisc, m_hubRim;
         private Text m_centerTitle;
-        private Text m_centerTip;
+        private Text m_centerTip;      // 0.110.0: on the strip under the wheel, not in the middle
+        private GameObject m_tipBox;
+        private const float TipW = 560f, TipH = 54f;
         private string m_title = "";
         private Action m_back;           // the middle, right-click and Backspace on this page; null on the main page
         private Action m_hub;            // the middle on the main page: the looked-at villager's orders, if any
@@ -323,15 +326,21 @@ namespace Villagers
             // The middle: a dark disc with its own thin rim, and the slice's name and tip.
             m_hubRim = Disc(wt, UiKit.Ring(0.93f), CenterR + 5f, new Color(UiKit.Orange.r, UiKit.Orange.g, UiKit.Orange.b, 0.5f));
             m_hubDisc = Disc(wt, UiKit.Ring(0f), CenterR, HubColor);
+            // 0.110.0: one label in the middle circle, the name only (the name and the tip used to share the middle and
+            // ran into each other). What it does shows on a strip under the wheel.
             var titleGo = new GameObject("title", typeof(RectTransform));
             titleGo.transform.SetParent(wt, false);
-            UiKit.PlaceCentered(titleGo, 0f, 28f, CenterR * 1.8f, 46f);
-            m_centerTitle = UiKit.Setup(titleGo, "", UiKit.SizeBody, TextAnchor.LowerCenter);
+            UiKit.PlaceCentered(titleGo, 0f, 0f, CenterR * 1.7f, CenterR * 1.5f);
+            m_centerTitle = UiKit.Setup(titleGo, "", UiKit.SizeBody + 1, TextAnchor.MiddleCenter);
             m_centerTitle.color = UiKit.Orange;
+            m_centerTitle.verticalOverflow = VerticalWrapMode.Overflow;
+            m_tipBox = UiKit.Box(wt, new Color(0.07f, 0.05f, 0.035f, 0.88f));
+            m_tipBox.name = "tip strip";
+            UiKit.PlaceCentered(m_tipBox, 0f, -(OuterR + 50f), TipW, TipH);
             var tipGo = new GameObject("tip", typeof(RectTransform));
-            tipGo.transform.SetParent(wt, false);
-            UiKit.PlaceCentered(tipGo, 0f, -24f, CenterR * 1.8f, 96f);
-            m_centerTip = UiKit.Setup(tipGo, "", UiKit.SizeSmall - 1, TextAnchor.UpperCenter);
+            tipGo.transform.SetParent(m_tipBox.transform, false);
+            UiKit.Place(tipGo, 12f, 4f, TipW - 24f, TipH - 8f);
+            m_centerTip = UiKit.Setup(tipGo, "", UiKit.SizeSmall, TextAnchor.MiddleCenter);
 
             BuildStatus(StatusRows);
         }
@@ -459,6 +468,8 @@ namespace Villagers
                 m_centerTitle.text = m_title;
                 m_centerTip.text = hub ? HubTip() : UiKit.Col(UiKit.HexDim, m_sticky ? "Click a slice or press its number" : "Point at a slice and let go");
             }
+            bool tip = !string.IsNullOrEmpty(m_centerTip.text);
+            if (m_tipBox.activeSelf != tip) m_tipBox.SetActive(tip);
         }
 
         /// <summary>What clicking the middle does now.</summary>

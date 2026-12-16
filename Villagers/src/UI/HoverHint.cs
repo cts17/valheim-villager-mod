@@ -7,8 +7,10 @@ namespace Villagers
     /// <summary>
     /// 0.109.0: a hover label. Put it on a button (UiKit.Hint) and pointing at the button shows a small dark box
     /// with its text beside the mouse; moving off, or the button going away, hides it. One box is shared by every
-    /// hint and made once per canvas; it never catches the mouse, so it can't make the button lose the hover.
+    /// hint; it never catches the mouse, so it can't make the button lose the hover.
     /// Nothing runs per frame: the box is placed when the mouse comes onto the button.
+    /// 0.110.0: the box lives on its own screen-wide canvas drawn above everything else (it was on the panel's
+    /// canvas, and showed underneath the panels), scaled like the canvas of the button pointed at, and kept on screen.
     /// </summary>
     internal class HoverHint : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
     {
@@ -23,18 +25,21 @@ namespace Villagers
         private static RectTransform s_boxRt, s_textRt;
         private static Text s_text;
         private static Canvas s_canvas;
+        private static CanvasScaler s_scaler;
         private static HoverHint s_owner;
 
         public void OnPointerEnter(PointerEventData e)
         {
             if (string.IsNullOrEmpty(Text)) return;
-            Canvas c = GetComponentInParent<Canvas>();
-            if (c == null) return;
-            c = c.rootCanvas;
-            if (!Ensure(c)) return;
+            Canvas from = GetComponentInParent<Canvas>();
+            if (from == null) return;
+            from = from.rootCanvas;
+            if (!Ensure()) return;
+            // Scale like the canvas the button is on, so the label matches the game's GUI scale.
+            float scale = from.scaleFactor > 0.01f ? from.scaleFactor : 1f;
+            if (Mathf.Abs(s_scaler.scaleFactor - scale) > 0.001f) { s_scaler.scaleFactor = scale; s_canvas.scaleFactor = scale; }
             s_owner = this;
             s_text.text = Text;
-            s_box.transform.SetAsLastSibling();
 
             // Size: one line up to MaxW wide, wrapped beyond that.
             s_textRt.sizeDelta = new Vector2(MaxW, 10f);
@@ -45,14 +50,15 @@ namespace Villagers
             float bw = w + 2f * PadX, bh = h + 2f * PadY;
             s_boxRt.sizeDelta = new Vector2(bw, bh);
 
-            // Place: below and right of the mouse, kept inside the screen.
-            var canvasRt = (RectTransform)c.transform;
-            Camera cam = c.renderMode == RenderMode.ScreenSpaceOverlay ? null : c.worldCamera;
-            if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(canvasRt, e.position, cam, out Vector2 at)) return;
-            Rect r = canvasRt.rect;
+            // Place: below and right of the mouse, flipped to the other side near an edge, kept on screen.
+            // The canvas is screen-sized with its middle at (0, 0), in units of the scale above.
+            float sw = Screen.width / scale, sh = Screen.height / scale;
+            Vector2 at = new Vector2(e.position.x / scale - sw / 2f, e.position.y / scale - sh / 2f);
             float x = at.x + 18f, y = at.y - 22f;                 // top-left corner of the box
-            if (x + bw > r.xMax - 4f) x = at.x - bw - 10f;
-            if (y - bh < r.yMin + 4f) y = at.y + bh + 10f;
+            if (x + bw > sw / 2f - 4f) x = at.x - bw - 10f;
+            if (y - bh < -sh / 2f + 4f) y = at.y + bh + 10f;
+            x = Mathf.Clamp(x, -sw / 2f + 4f, Mathf.Max(-sw / 2f + 4f, sw / 2f - bw - 4f));
+            y = Mathf.Clamp(y, Mathf.Min(sh / 2f - 4f, -sh / 2f + bh + 4f), sh / 2f - 4f);
             s_boxRt.anchoredPosition = new Vector2(x, y);
             if (!s_box.activeSelf) s_box.SetActive(true);
         }
@@ -74,12 +80,22 @@ namespace Villagers
             if (s_box != null && s_box.activeSelf) s_box.SetActive(false);
         }
 
-        private static bool Ensure(Canvas c)
+        /// <summary>0.110.0: the label's own canvas, made once and kept between scenes, drawn above every other.</summary>
+        private static bool Ensure()
         {
-            if (s_box != null && s_canvas == c) return true;
-            if (s_box != null) Object.Destroy(s_box);
-            s_canvas = c;
-            s_box = UiKit.Box(c.transform, BoxColor);
+            if (s_box != null) return true;
+            var root = new GameObject("VLG_HintCanvas", typeof(RectTransform));
+            Object.DontDestroyOnLoad(root);
+            s_canvas = root.AddComponent<Canvas>();
+            s_canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            s_canvas.overrideSorting = true;
+            s_canvas.sortingOrder = 32000;                  // above the game's menus and every mod window
+            s_scaler = root.AddComponent<CanvasScaler>();
+            s_scaler.uiScaleMode = CanvasScaler.ScaleMode.ConstantPixelSize;
+            s_scaler.scaleFactor = 1f;
+            // No GraphicRaycaster: nothing on this canvas ever takes the mouse.
+
+            s_box = UiKit.Box(root.transform, BoxColor);
             s_box.name = "VLG_hint";
             s_boxRt = s_box.GetComponent<RectTransform>();
             s_boxRt.anchorMin = s_boxRt.anchorMax = new Vector2(0.5f, 0.5f);
@@ -97,11 +113,7 @@ namespace Villagers
             s_textRt.pivot = new Vector2(0f, 1f);
             s_textRt.anchoredPosition = new Vector2(PadX, -PadY);
 
-            // The box must never take the mouse, or the button under it would lose its hover and the box would flicker.
             foreach (Graphic g in s_box.GetComponentsInChildren<Graphic>(true)) g.raycastTarget = false;
-            CanvasGroup cg = s_box.AddComponent<CanvasGroup>();
-            cg.blocksRaycasts = false;
-            cg.interactable = false;
             s_box.SetActive(false);
             return true;
         }

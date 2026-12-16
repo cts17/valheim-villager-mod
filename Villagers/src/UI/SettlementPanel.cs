@@ -38,6 +38,8 @@ namespace Villagers
         private float m_shapeAt;
         private List<Action> m_refreshers = new List<Action>();   // the shown page's
         private readonly List<Button> m_tabButtons = new List<Button>();
+        private Text m_tabName;                 // 0.110.0: the open tab's name, beside the icon tabs
+        private const float TabW = 62f;
         private ScrollRect m_scroll;          // the tab's main list, so a rebuild keeps your place in it
         private bool m_scrollTop;             // the next page built starts at the top of its list
         private readonly Transform[] m_pages = new Transform[Tabs.Length];
@@ -199,7 +201,8 @@ namespace Villagers
             for (int i = 0; i < Tabs.Length; i++)
             {
                 int tab = i;
-                m_tabButtons.Add(UiKit.Tab(t, Tabs[i], Pad + i * 147f, 88f, 141f, 42f, () => // 0.70.0: seven tabs
+                // 0.110.0: icons only, the name on hover and beside the row for the tab that's open.
+                m_tabButtons.Add(UiKit.IconTab(t, TabIcon(i), Tabs[i], Pad + i * (TabW + 8f), 88f, TabW, 42f, () => // 0.70.0: seven tabs
                 {
                     if (m_tab == tab) return;
                     CloseJobPicker();
@@ -207,8 +210,9 @@ namespace Villagers
                     m_talker = null;
                     ShowTab();
                 }));
-                UiKit.ButtonIcon(m_tabButtons[i], TabIcon(i), 26f); // 0.94.0
             }
+            m_tabName = UiKit.Label(t, "", Pad + Tabs.Length * (TabW + 8f) + 10f, 94f, 300f, 32f, UiKit.SizeHeading);
+            m_tabName.color = UiKit.Orange;
             UiKit.Divider(t, Pad, 134f, BodyW);
             m_bodyRoot = UiKit.Group(t, Pad, BodyTop, BodyW, BodyH);
             m_body = m_bodyRoot;
@@ -227,7 +231,7 @@ namespace Villagers
                 case 2: return VillagerIcons.Piece("piece_chest_wood");
                 case 3: return VillagerIcons.Piece("wood_roof");
                 case 4: return VillagerIcons.Piece("sign");
-                case 5: return VillagerIcons.Piece("piece_banner01");
+                case 5: return VillagerIcons.Piece("piece_cartographytable") ?? VillagerIcons.Piece("piece_banner01"); // 0.110.0: a map table
                 case 6: return VillagerIcons.Item("Feathers");
                 default: return null;
             }
@@ -255,6 +259,7 @@ namespace Villagers
         private void ShowTab(bool force = false)
         {
             for (int i = 0; i < m_tabButtons.Count; i++) UiKit.SetTabSelected(m_tabButtons[i], i == m_tab);
+            if (m_tabName != null) m_tabName.text = Tabs[m_tab];
             string shape = Shape(m_tab);
             bool keep = VillagerConfig.UiBuildOnce.Value && !force && m_pages[m_tab] != null && m_pageShape[m_tab] == shape;
             if (!keep) BuildPage(m_tab, shape);
@@ -733,7 +738,7 @@ namespace Villagers
                 row++;
             }
             UiKit.SetContentHeight(content, row * (rowH + gap));
-            Text hint = UiKit.Label(m_body, "Point at a button to see what it does. The first three are their jobs: click one for a list to pick from.",
+            Text hint = UiKit.Label(m_body, "Point at any picture to see what it does. Click a villager's own picture to open their panel.",
                 0f, listH + 10f, BodyW, 26f, UiKit.SizeSmall);
             hint.color = UiKit.Dim;
         }
@@ -755,9 +760,10 @@ namespace Villagers
             UiKit.Inset(r, 0f, 0f, rowW, rowH, 0.38f);
 
             // Who and what.
-            Image face = UiKit.Icon(r, null, 10f, 10f, 44f); // 0.94.0: their job's (or fighting role's) icon
-            Text name = UiKit.Label(r, "", 62f, 8f, 310f, 28f, 19);
-            UiKit.Btn(r, "Open", 376f, 6f, 80f, 30f, () => OpenVillager(v), UiKit.SizeSmall); // 0.81.0: their villager panel
+            // 0.94.0: their job's (or fighting role's) icon. 0.110.0: clicking it opens their villager panel, in place
+            // of the Open button.
+            var faceBtn = new UiKit.IconButton(r, null, "Open", 6f, 6f, 52f, 52f, () => OpenVillager(v), $"Open {v.VName}'s villager panel", UiKit.SizeSmall);
+            Text name = UiKit.Label(r, "", 66f, 8f, 390f, 28f, 19);
             name.color = UiKit.Orange;
             Text job = UiKit.Label(r, "", 62f, 38f, 394f, 24f, UiKit.SizeSmall + 1);
             Text status = UiKit.Label(r, "", 62f, 62f, 394f, 40f, UiKit.SizeSmall - 1);
@@ -783,8 +789,7 @@ namespace Villagers
                     return;
                 }
                 name.text = $"<b>{v.FullName}</b>";
-                Sprite fs = VillagerIcons.For(v);
-                if (face.sprite != fs) { face.sprite = fs; face.gameObject.SetActive(fs != null); }
+                faceBtn.Set(VillagerIcons.For(v), "Open");
                 job.text = JobText(v);
                 status.text = v.Status;
                 float max = v.m_humanoid.GetMaxHealth();
@@ -817,40 +822,37 @@ namespace Villagers
                 jobs[k] = new UiKit.IconButton(parent, null, "", x + k * (bw + gap), y, bw, bh, () => OpenJobPicker(v, slot), "", fs); // 0.79.0: a picker
             }
             var role = new UiKit.IconButton(parent, null, "Role", x + 3 * (bw + gap), y, bw, bh, () => { v.RequestNextRole(p); Soon(); }, "", fs);
-            Button call = UiKit.Btn(parent, "Call", x + 4 * (bw + gap), y, bw, bh, () =>
+            // 0.110.0: Call, Work here, Shift and Route are pictures too; every name is on hover.
+            UiKit.IconBtn(parent, "piece:" + SettlementBanner.PrefabName + "|piece:piece_banner01", "Call", x + 4 * (bw + gap), y, bw, bh, () =>
             {
                 if (Orders.Send(p, v, Orders.Cmd.Gather, AroundBanner(0), ZDOID.None)) p.Message(MessageHud.MessageType.Center, $"{v.VName} is coming to the stone");
                 else p.Message(MessageHud.MessageType.Center, $"{v.VName} works for {v.OwnerName}");
                 Soon();
-            }, fs);
-            UiKit.Hint(call, $"Call {v.VName} to the settlement stone for 20 s");
+            }, $"Call {v.VName} to the settlement stone for 20 s", fs);
             float y2 = y + bh + 6f;
-            float wide = 2 * bw + gap;
             bool working = v.CurrentMode == Villager.Mode.Work;
-            Button work = UiKit.Btn(parent, working ? "Stop work" : "Work here", x, y2, wide, bh, () =>
+            // Work here shows a hammer; on a worker it's Stop work, with the stool of Wait (what they'll do instead).
+            UiKit.IconBtn(parent, working ? VillagerIcons.Wait : VillagerIcons.WorkHere, working ? "Stop work" : "Work here", x, y2, bw, bh, () =>
             {
                 v.RequestMode(p, v.CurrentMode == Villager.Mode.Work ? Villager.Mode.Wait : Villager.Mode.Work);
                 Soon();
-            }, fs);
-            UiKit.ButtonIcon(work, VillagerIcons.Find(VillagerIcons.WorkHere), 24f);
-            UiKit.Hint(work, working ? $"{v.VName} stops work and waits where they stand" : $"{v.VName} starts their jobs at this settlement");
+            }, working ? $"Stop work: {v.VName} waits where they stand" : $"Work here: {v.VName} starts their jobs at this settlement", fs);
             if (v.Job == Villager.JobType.Guard)
             {
-                Button shift = UiKit.Btn(parent, "Shift", x + 2 * (bw + gap), y2, bw, bh, () => { v.RequestNextShift(p); Soon(); }, fs);
-                UiKit.Hint(shift, $"Next guard shift (now {Patrol.ShiftName(Patrol.ShiftOf(v)).ToLowerInvariant()})");
-                Button route = UiKit.Btn(parent, "Route", x + 3 * (bw + gap), y2, bw, bh, () =>
+                UiKit.IconBtn(parent, "Torch", "Shift", x + 2 * (bw + gap), y2, bw, bh, () => { v.RequestNextShift(p); Soon(); },
+                    $"Guard shift: {Patrol.ShiftName(Patrol.ShiftOf(v)).ToLowerInvariant()}. Click for the next one", fs);
+                UiKit.IconBtn(parent, "piece:guard_stone|SpearFlint", "Route", x + 3 * (bw + gap), y2, bw, bh, () =>
                 {
                     if (!v.IsMine(p)) { p.Message(MessageHud.MessageType.Center, $"{v.VName} works for {v.OwnerName}"); return; }
                     Close();
                     Patrol.StartOrCancel(p, v);
-                }, fs);
-                UiKit.Hint(route, Patrol.HasRoute(v) ? "Walk a new patrol route for them, or cancel the one being made" : "Walk a patrol route for them to follow");
+                }, Patrol.HasRoute(v) ? "Patrol route: walk a new one, or cancel the one being made" : "Patrol route: walk one for them to follow", fs);
             }
             var bed = new UiKit.IconButton(parent, VillagerIcons.Find(VillagerIcons.Bed), "Bed", x + 4 * (bw + gap), y2, bw, bh, () =>
             {
                 Close();
                 Houses.StartMove(p, v);
-            }, $"Pick a bed for {v.VName}: the panel closes and you point at one", fs);
+            }, $"Bed: pick one for {v.VName} (the panel closes and you point at a bed)", fs);
 
             // Pictures and labels that follow the villager. last holds what's shown, so nothing is rebuilt unchanged.
             var last = new int[] { -2, -2, -2, -2 };

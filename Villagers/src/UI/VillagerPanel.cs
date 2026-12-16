@@ -111,8 +111,10 @@ namespace Villagers
 
         private void BuildJobs(Transform t)
         {
-            UiKit.Heading(t, "Job", ColA, Top, ColAW);
-            const float bw = 166f, bh = 26f, gx = 8f, gy = 3f; // 0.58.0: eight rows with the steward
+            Text heading = UiKit.Heading(t, "Job", ColA, Top, ColAW);
+            // 0.110.0: a grid of job pictures, six to a row, each named on hover; the heading names the current job.
+            const int cols = 6;
+            const float bw = 51f, bh = 42f, gx = 7f, gy = 5f;
             var buttons = new List<Button>();
             var jobsShown = new List<Villager.JobType>();
             for (int j = 0; j < Villager.JobCount; j++)
@@ -120,16 +122,20 @@ namespace Villagers
                 if (!Villager.Offered(j)) continue; // 0.82.0: no Healer (the Steward heals)
                 int i = jobsShown.Count;
                 var job = (Villager.JobType)j;
-                float x = ColA + (i % 2) * (bw + gx);
-                float y = Top + 34f + (i / 2) * (bh + gy);
-                Button b = UiKit.Tab(t, Villager.JobName(job), x, y, bw, bh, () => { m_v.RequestJob(Me, job); Soon(); });
-                UiKit.ButtonIcon(b, VillagerIcons.Job(job), 20f); // 0.94.0
+                float x = ColA + (i % cols) * (bw + gx);
+                float y = Top + 34f + (i / cols) * (bh + gy);
+                Button b = UiKit.IconTab(t, VillagerIcons.Job(job), Villager.JobName(job), x, y, bw, bh, () => { m_v.RequestJob(Me, job); Soon(); });
                 buttons.Add(b);
                 jobsShown.Add(job);
             }
-            m_refreshers.Add(() => { for (int i = 0; i < buttons.Count; i++) UiKit.SetTabSelected(buttons[i], m_v.Job == jobsShown[i]); });
+            int shownJob = -1;
+            m_refreshers.Add(() =>
+            {
+                for (int i = 0; i < buttons.Count; i++) UiKit.SetTabSelected(buttons[i], m_v.Job == jobsShown[i]);
+                if (shownJob != (int)m_v.Job) { shownJob = (int)m_v.Job; heading.text = "Job: " + Villager.JobName(m_v.Job); }
+            });
 
-            float yx = Top + 34f + ((jobsShown.Count + 1) / 2) * (bh + gy) + 8f;
+            float yx = Top + 34f + ((jobsShown.Count + cols - 1) / cols) * (bh + gy) + 8f;
             ExtraRow(t, 2, "Second job", yx);
             ExtraRow(t, 3, "Third job", yx + 36f);
             Text note = UiKit.Label(t, "", ColA, yx + 72f, ColAW, 22f, UiKit.SizeSmall - 2);
@@ -173,18 +179,25 @@ namespace Villagers
             var modeNames = new[] { "Follow me", "Wait here", "Work here" };
             var modeIcons = new[] { VillagerIcons.Follow, VillagerIcons.Wait, VillagerIcons.WorkHere };
             var modeBtns = new List<Button>();
-            const float mw = 108f;
+            // 0.109.0: the wheel's pictures for these orders. 0.110.0: pictures only, named on hover, with what
+            // they're doing now beside them.
+            const float mw = 60f;
             for (int i = 0; i < modes.Length; i++)
             {
                 Villager.Mode m = modes[i];
-                Button mb = UiKit.Tab(t, modeNames[i], ColA + i * (mw + 8f), y0 + 34f, mw, 32f, () => { m_v.RequestMode(Me, m); Soon(); });
-                // 0.109.0: the wheel's pictures for these orders, beside their names.
-                UiKit.ButtonIcon(mb, VillagerIcons.Find(modeIcons[i]), 20f);
-                Text mt = UiKit.ButtonText(mb);
-                if (mt != null) mt.fontSize = UiKit.SizeSmall;
-                modeBtns.Add(mb);
+                modeBtns.Add(UiKit.IconTab(t, VillagerIcons.Find(modeIcons[i]), modeNames[i], ColA + i * (mw + 8f), y0 + 32f, mw, 38f, () => { m_v.RequestMode(Me, m); Soon(); }));
             }
-            m_refreshers.Add(() => { for (int i = 0; i < modes.Length; i++) UiKit.SetTabSelected(modeBtns[i], m_v.CurrentMode == modes[i]); });
+            Text modeNow = UiKit.Label(t, "", ColA + 3f * (mw + 8f) + 6f, y0 + 40f, ColAW - 3f * (mw + 8f) - 6f, 24f, UiKit.SizeSmall);
+            int shownMode = -1;
+            m_refreshers.Add(() =>
+            {
+                for (int i = 0; i < modes.Length; i++) UiKit.SetTabSelected(modeBtns[i], m_v.CurrentMode == modes[i]);
+                int cm = (int)m_v.CurrentMode;
+                if (shownMode == cm) return;
+                shownMode = cm;
+                modeNow.text = m_v.CurrentMode == Villager.Mode.Follow ? "Following you" : m_v.CurrentMode == Villager.Mode.Wait ? "Waiting"
+                    : m_v.CurrentMode == Villager.Mode.Work ? "Working" : "";
+            });
 
             // Stance (0.30.0).
             Text sCap = UiKit.Label(t, "Stance", ColA, y0 + 76f, ColAW, 22f, UiKit.SizeSmall);
@@ -215,21 +228,24 @@ namespace Villagers
                 Stances.Stance cur = Stances.Of(m_v);
                 for (int i = 0; i < stanceBtns.Count; i++) UiKit.SetTabSelected(stanceBtns[i], (int)cur == i);
                 if (shownStance != (int)cur) { shownStance = (int)cur; sCap.text = "Stance: " + UiKit.Col(UiKit.HexOrange, Stances.Name(cur)); }
-                sTip.text = Stances.Applies(m_v) ? Stances.Tips[(int)cur] : "Stances apply while they follow you or wait.";
+                sTip.text = Stances.Applies(m_v) ? "" : "Stances apply while they follow you or wait."; // 0.110.0: the tip itself is on hover
             });
 
             // Fighting role.
             if (VillagerConfig.SmartCombat.Value)
             {
-                Image roleIcon = UiKit.Icon(t, null, ColA, y0 + 180f, 24f); // 0.94.0
-                Text role = UiKit.Label(t, "", ColA + 30f, y0 + 180f, 190f, 26f, UiKit.SizeSmall);
-                UiKit.Btn(t, "Change role", ColA + 222f, y0 + 176f, 116f, 32f, () => { m_v.RequestNextRole(Me); Soon(); }, UiKit.SizeSmall);
+                // 0.94.0: the role's icon. 0.110.0: the icon is the button (it was a Change role button beside the name).
+                var roleBtn = new UiKit.IconButton(t, null, "Role", ColA, y0 + 172f, 42f, 42f, () => { m_v.RequestNextRole(Me); Soon(); },
+                    "Fighting role: click for the next one", UiKit.SizeSmall);
+                Text role = UiKit.Label(t, "", ColA + 50f, y0 + 180f, ColAW - 50f, 26f, UiKit.SizeSmall);
+                int shownRole = -1, shownEff = -1;
                 m_refreshers.Add(() =>
                 {
                     CombatRole.Role chosen = CombatRole.Chosen(m_v);
                     CombatRole.Role eff = CombatRole.Effective(m_v);
-                    Sprite rs = VillagerIcons.Role(chosen);
-                    if (roleIcon.sprite != rs) { roleIcon.sprite = rs; roleIcon.gameObject.SetActive(rs != null); }
+                    if (shownRole == (int)chosen && shownEff == (int)eff) return;
+                    shownRole = (int)chosen; shownEff = (int)eff;
+                    roleBtn.Set(VillagerIcons.Role(chosen), "Role");
                     role.text = "Role: " + CombatRole.Name(chosen) + (eff != chosen ? $" (as {CombatRole.Name(eff)} for now)" : "");
                 });
             }
@@ -248,13 +264,14 @@ namespace Villagers
                 GearRow(t, (GearLocks.Slot)i, Top + 76f + i * rowH);
 
             float yb = Top + 76f + GearLocks.Count * rowH + 6f;
-            UiKit.Btn(t, "Open their pack", ColB, yb, 170f, 36f, () =>
+            // 0.110.0: a chest picture, named on hover, in place of the "Open their pack" button.
+            UiKit.IconBtn(t, "piece:piece_chest_wood|piece:piece_chest", "Pack", ColB, yb - 2f, 46f, 40f, () =>
             {
                 Villager v = m_v;
                 Close();
                 if (v != null && !v.OpenPackFor(Me)) Me?.Message(MessageHud.MessageType.Center, $"{v.VName}'s pack isn't ready yet");
-            }, UiKit.SizeSmall);
-            Text armor = UiKit.Label(t, "", ColB + 182f, yb + 7f, ColBW - 182f, 26f, UiKit.SizeSmall);
+            }, "Open their pack");
+            Text armor = UiKit.Label(t, "", ColB + 58f, yb + 7f, ColBW - 58f, 26f, UiKit.SizeSmall);
             m_refreshers.Add(() => armor.text = $"Armor {VillagerArmor.BodyArmor(m_v.m_humanoid):0}");
         }
 
