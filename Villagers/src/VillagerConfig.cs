@@ -69,6 +69,10 @@ namespace Villagers
         public static ConfigEntry<bool> Newcomers; public static ConfigEntry<float> NewcomerChance, NewcomerHappiness; // 0.69.0
         public static ConfigEntry<int> NewcomerFood, NewcomerMax; // 0.69.0
         public static ConfigEntry<float> HealerRate, HealerAbove; public static ConfigEntry<bool> HealerOmens; // 0.73.0
+        public static ConfigEntry<bool> PaidRaising, Gatherings; public static ConfigEntry<float> RaiseCostShare, BlessMinutes, GatherCheer, SiteHealing; // 0.119.0
+        public static ConfigEntry<int> GatherEvery, BardComfort; public static ConfigEntry<string> BardTracks; // 0.119.0
+        public static ConfigEntry<float> BardVolume, BardMusicDuck, BardRange; // 0.119.0 (this PC)
+        public static ConfigEntry<string> LyrePosition, LyreRotation; public static ConfigEntry<float> LyreScale; // 0.119.0 (this PC)
         public static ConfigEntry<bool> Expeditions; public static ConfigEntry<float> ExpeditionMinutes, ExpeditionOre, ExpeditionCampRadius; // 0.85.0
         public static ConfigEntry<float> ExpeditionCryptIron; public static ConfigEntry<int> ExpeditionCryptGuards; // 0.86.0
         public static ConfigEntry<bool> KeepLoadedServer, KeepLoadedHost, KeepLoadedWorkers; public static ConfigEntry<int> KeepLoadedMax, KeepLoadedZones; // 0.74.0
@@ -910,6 +914,25 @@ namespace Villagers
             HealerRate = Admin(cfg, c34, "HealerRate", 0.02f, "0.73.0: the share of a patient's health a steward (healer) gives back each second (0.02 = 2%), +5% of that for each healer level.");
             HealerAbove = Admin(cfg, c34, "HealerAbove", 0.9f, "0.73.0: residents with less health than this share (0.9 = 90%) are tended.");
             HealerOmens = Admin(cfg, c34, "HealerOmens", true, "0.73.0: at dusk a steward (0.82.0: the healer is the steward now) warns if the game's next raid roll comes before the next dusk.");
+            const string c38 = "38 - Priest and Bard"; // 0.119.0
+            PaidRaising = Admin(cfg, c38, "PaidRaising", true,
+                "0.119.0: fallen villagers wait at the settlement stone until someone raises them: for coins from the Villagers tab of the stone's panel, or free at a Priest's dusk rite. Off: they come back after RespawnMinutes, as before.");
+            RaiseCostShare = Admin(cfg, c38, "RaiseCostShare", 0.5f, "0.119.0: raising costs this share of what hiring someone from their biome costs (0.5 = half). The player who raises pays, from the coins they carry.");
+            BlessMinutes = Admin(cfg, c38, "BlessMinutes", 20f, "0.119.0: how long a Priest's blessing lasts. While blessed you lose no skills if you die. Once a game day for each player.");
+            Gatherings = Admin(cfg, c38, "Gatherings", true, "0.119.0: every GatherEvery days, for the first hour after waking, the settlement gathers at its Religious site when a Priest works there.");
+            GatherEvery = Admin(cfg, c38, "GatherEvery", 3, "0.119.0: days between gatherings (3 = days 3, 6, 9 and so on).");
+            GatherCheer = Admin(cfg, c38, "GatherCheer", 10f, "0.119.0: happiness each villager gets from a gathering. Players there are blessed for free.");
+            SiteHealing = Admin(cfg, c38, "SiteHealing", 2f, "0.119.0: a steward heals residents this many times faster while they are inside a Religious site.");
+            BardTracks = Admin(cfg, c38, "BardTracks", "home,evening,morning,meadows",
+                "0.119.0: the game's own music the Bard plays, by name, comma separated. The log lists every name the game has the first time a Bard plays.");
+            BardComfort = Admin(cfg, c38, "BardComfort", 2, "0.119.0: comfort added for anyone within 15 m of a Bard who is playing.");
+            BardVolume = cfg.Bind(c38, "BardVolume", 0.8f, "0.119.0 (this PC): how loud the Bard's music is, 0 to 1. It also follows the game's music volume.");
+            BardMusicDuck = cfg.Bind(c38, "BardMusicDuck", 0.25f, "0.119.0 (this PC): the game's own music drops to this share while you can hear a Bard (1 = leave it alone).");
+            BardRange = cfg.Bind(c38, "BardRange", 30f, "0.119.0 (this PC): how far away you can hear a Bard, in metres. The music fades out towards this distance.");
+            LyrePosition = cfg.Bind(c38, "LyrePosition", "0,0,0",
+                "0.119.0 (this PC): moves the Bard's lyre in their left hand, as x,y,z in metres. Changes show on a playing Bard within a second.");
+            LyreRotation = cfg.Bind(c38, "LyreRotation", "0,0,0", "0.119.0 (this PC): turns the lyre, as x,y,z angles in degrees. Changes show on a playing Bard within a second.");
+            LyreScale = cfg.Bind(c38, "LyreScale", 1f, "0.119.0 (this PC): the lyre's size. Changes show on a playing Bard within a second.");
             const string c35 = "35 - Keep running"; // 0.74.0
             KeepLoadedServer = Admin(cfg, c35, "KeepLoadedServer", true,
                 "0.74.0: a dedicated server keeps settlements running while no player is near: it loads the area round each settlement stone and runs it itself, until a player comes. Needs this mod on the server.");

@@ -331,6 +331,8 @@ namespace Villagers
                 case 1:
                     foreach (Villager v in People())
                         sb.Append(v.Zdo.m_uid.ID).Append(':').Append(v.VName).Append(':').Append((int)v.CurrentMode).Append(':').Append((int)v.Job).Append(';');
+                    foreach (Roster.Entry e in Fallen()) // 0.119.0
+                        sb.Append('F').Append(e.SpiritId).Append(':').Append(e.Name).Append(':').Append(e.Waiting ? 'w' : 't').Append(';');
                     break;
                 case 2:
                 {
@@ -391,6 +393,12 @@ namespace Villagers
             return Villager.Instances
                 .Where(v => v && v.IsValid && v.CurrentMode != Villager.Mode.Wild && v.HasHome && Vector3.Distance(v.HomePos, Center) < 3f)
                 .OrderBy(v => v.VName).ToList();
+        }
+
+        /// <summary>0.119.0: your fallen who lived here, and your fallen followers with no settlement (raised at any stone).</summary>
+        private List<Roster.Entry> Fallen()
+        {
+            return Roster.List.Where(e => e.Fallen && (!e.HasHome || Vector3.Distance(e.Home, Center) < 3f)).ToList();
         }
 
         private string SubtitleText()
@@ -768,7 +776,8 @@ namespace Villagers
         private void BuildVillagers()
         {
             List<Villager> people = People();
-            if (people.Count == 0)
+            List<Roster.Entry> fallen = Fallen(); // 0.119.0
+            if (people.Count == 0 && fallen.Count == 0)
             {
                 UiKit.Inset(m_body, 0f, 0f, BodyW, 90f);
                 UiKit.Label(m_body, "Nobody lives here yet. Bring a villager from your party inside the stone's area and press Shift+E on them: they leave your party and start work.",
@@ -786,10 +795,43 @@ namespace Villagers
                 BuildRow(r, v, rowW, rowH);
                 row++;
             }
-            UiKit.SetContentHeight(content, row * (rowH + gap));
+            // 0.119.0: the fallen, with the Raise button while they wait.
+            float y = row * (rowH + gap);
+            const float fallenH = 64f;
+            foreach (Roster.Entry e in fallen)
+            {
+                Transform r = UiKit.Group(content, 0f, y, rowW, fallenH);
+                BuildFallenRow(r, e, rowW, fallenH);
+                y += fallenH + gap;
+            }
+            UiKit.SetContentHeight(content, y);
             Text hint = UiKit.Label(m_body, "Point at any picture to see what it does. Click a villager's own picture to open their panel.",
                 0f, listH + 10f, BodyW, 26f, UiKit.SizeSmall);
             hint.color = UiKit.Dim;
+        }
+
+        /// <summary>0.119.0: one of the fallen: who, what they did, and Raise (paid by you, from your coins) or when they're back.</summary>
+        private void BuildFallenRow(Transform r, Roster.Entry e, float rowW, float rowH)
+        {
+            UiKit.Inset(r, 0f, 0f, rowW, rowH, 0.3f);
+            Text name = UiKit.Label(r, $"<b>{e.Name}</b> (fallen)", 14f, 6f, 420f, 28f, 19);
+            name.color = UiKit.Red;
+            string job = Villager.JobName((Villager.JobType)Mathf.Clamp(e.Job, 0, Villager.JobCount - 1));
+            string what = e.HasHome ? job : "follower, stands up beside you";
+            Text line = UiKit.Label(r, $"{what}, {Roster.BackIn(e)}", 14f, 34f, 520f, 24f, UiKit.SizeSmall);
+            line.color = UiKit.Dim;
+            if (!e.Waiting) return;
+            if (e.HasHome && PriestJob.Present(Center, Radius))
+                UiKit.Label(r, $"or free at the {Faith.Titles(Faith.StyleIn(Center, Radius)).Job}'s dusk rite", rowW - 470f, 34f, 260f, 24f, UiKit.SizeSmall - 1).color = UiKit.Dim;
+            long su = e.SpiritUser, si = e.SpiritId;
+            int cost = e.RaiseCost;
+            string who = e.Name;
+            UiKit.Btn(r, $"Raise ({cost} coins)", rowW - 200f, 12f, 188f, 40f, () =>
+            {
+                Respawner.AskRaise(Player.m_localPlayer, su, si, cost, who);
+                Roster.Ask(Player.m_localPlayer);
+                Soon();
+            }, UiKit.SizeSmall);
         }
 
         /// <summary>0.81.0: the villager panel of one of your villagers, from a button instead of the panel key.</summary>

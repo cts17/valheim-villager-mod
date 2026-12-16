@@ -34,6 +34,8 @@ namespace Villagers
             new JobInfo("Steward", "the Steward", RoleSign.Role.Market, v => new StewardJob(v)),
             new JobInfo("Healer", "the Watchful", null, v => new StewardJob(v)), // the steward heals
             new JobInfo("Tanner", "the Tanner", RoleSign.Role.Blacksmith, v => new TannerJob(v)), // 0.118.0: works the workbench in the Blacksmith
+            new JobInfo("Priest", "the Rune-wise", RoleSign.Role.ReligiousSite, v => new PriestJob(v)), // 0.119.0: tends the Religious site
+            new JobInfo("Bard", "the Skald", RoleSign.Role.Tavern, v => new BardJob(v)), // 0.119.0: runs errands by day, plays at night
         };
 
         public static JobInfo Of(Villager.JobType j)

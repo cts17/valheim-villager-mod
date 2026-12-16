@@ -23,7 +23,7 @@ namespace Villagers
     /// </summary>
     internal class Pastimes
     {
-        public enum Kind { Quiet, Toast, Spar, Stories }
+        public enum Kind { Quiet, Toast, Spar, Stories, Listen } // 0.119.0: listen to the Bard
 
         private readonly Villager V;
         private int m_day = -1;
@@ -40,11 +40,12 @@ namespace Villagers
         {
             if (!VillagerConfig.Pastimes.Value || !v.IsValid) return Kind.Quiet;
             float toast = 3f, spar = 2f, stories = 2f, quiet = 2f;
+            float listen = BardJob.Present(v.Center, v.Radius) ? 2f : 0f; // 0.119.0: only where a Bard works
             foreach (Traits.T t in Traits.Of(v))
                 switch (t)
                 {
-                    case Traits.T.Sociable: toast += 4f; stories += 1f; break;
-                    case Traits.T.Cheerful: toast += 3f; break;
+                    case Traits.T.Sociable: toast += 4f; stories += 1f; if (listen > 0f) listen += 2f; break;
+                    case Traits.T.Cheerful: toast += 3f; if (listen > 0f) listen += 2f; break;
                     case Traits.T.HeavyDrinker: toast += 4f; break;
                     case Traits.T.Teetotal: toast = 0f; break;
                     case Traits.T.Strong: spar += 4f; break;
@@ -54,21 +55,23 @@ namespace Villagers
                     case Traits.T.Weak: case Traits.T.Frail: case Traits.T.Lazy: spar = Mathf.Max(0.5f, spar - 1.5f); break;
                     case Traits.T.Mentor: stories += 4f; break;
                     case Traits.T.Intelligent: stories += 3f; break;
-                    case Traits.T.Curious: stories += 3f; break;
+                    case Traits.T.Curious: stories += 3f; if (listen > 0f) listen += 2f; break;
                     case Traits.T.Loner: quiet += 5f; toast = Mathf.Max(0f, toast - 2f); break;
                     case Traits.T.Grumpy: quiet += 3f; break;
                     case Traits.T.Patient: quiet += 1f; break;
                 }
             var rng = new System.Random((int)(v.Zdo.m_uid.ID * 7919u) ^ (day * 104729));
-            float roll = (float)rng.NextDouble() * (toast + spar + stories + quiet);
+            float roll = (float)rng.NextDouble() * (toast + spar + stories + quiet + listen);
             if ((roll -= toast) < 0f) return Kind.Toast;
             if ((roll -= spar) < 0f) return Kind.Spar;
             if ((roll -= stories) < 0f) return Kind.Stories;
+            if ((roll -= listen) < 0f) return Kind.Listen;
             return Kind.Quiet;
         }
 
         public static string Label(Kind k) =>
-            k == Kind.Toast ? "toasting at the fire" : k == Kind.Spar ? "sparring" : k == Kind.Stories ? "telling stories at the fire" : "a quiet evening";
+            k == Kind.Toast ? "toasting at the fire" : k == Kind.Spar ? "sparring" : k == Kind.Stories ? "telling stories at the fire"
+            : k == Kind.Listen ? "listening to the Bard" : "a quiet evening";
 
         public void Reset() { m_day = -1; m_spent = 0f; m_cheered = false; m_status = ""; }
 
@@ -79,12 +82,13 @@ namespace Villagers
         {
             int day = Today;
             if (day != m_day) { m_day = day; m_kind = Pick(V, day); m_spent = 0f; m_cheered = false; m_nextAct = Time.time + Random.Range(3f, 8f); }
-            if (m_kind == Kind.Quiet || !V.HasHome) return false;
+            if (m_kind == Kind.Quiet || !V.HasHome || V.Job == Villager.JobType.Bard) return false;
             bool busy;
             switch (m_kind)
             {
                 case Kind.Toast: busy = Toast(dt); break;
                 case Kind.Spar: busy = Spar(dt); break;
+                case Kind.Listen: busy = Listen(dt); break;
                 default: busy = Stories(dt); break;
             }
             if (!busy) return false;
@@ -249,6 +253,13 @@ namespace Villagers
             if (!GoTo(RingSpot(fire), dt, "evening: going to the fire for stories")) return true;
             List<Villager> circle = Fellows(Kind.Stories).Where(o => Vector3.Distance(o.transform.position, fire.transform.position) < 5f).ToList();
             Villager teller = circle.OrderByDescending(Leveling.Level).ThenBy(o => o.Zdo.m_uid.ID).FirstOrDefault() ?? V;
+            // 0.119.0: no tales over the music: the circle waits while a Bard plays near the fire.
+            if (BardMusic.PlayingNear(fire.transform.position, 20f) != null)
+            {
+                V.Face(fire.transform.position - V.transform.position);
+                m_status = "evening: at the fire, listening to the music";
+                return true;
+            }
             if (teller == V)
             {
                 V.Face(fire.transform.position - V.transform.position);
@@ -263,6 +274,23 @@ namespace Villagers
             if (Time.time < m_nextAct || !V.IsRunHere) return true;
             m_nextAct = Time.time + Random.Range(16f, 40f);
             if (Random.value < 0.5f) Emotes.Play(V, Random.value < 0.7f ? "laugh" : "cheer");
+            return true;
+        }
+
+        // ---------- 0.119.0: listen to the Bard ----------
+
+        private bool Listen(float dt)
+        {
+            Villager bard = BardMusic.PlayingFor(V.HomePos);
+            if (bard == null) return false; // no music tonight (yet): a quiet evening
+            float a = (V.Zdo.m_uid.ID % 10) * 36f;
+            Vector3 spot = bard.transform.position + Quaternion.Euler(0f, a, 0f) * Vector3.forward * (3f + (V.Zdo.m_uid.ID % 3));
+            if (!GoTo(spot, dt, $"evening: going to hear {bard.VName} play")) return true;
+            V.Face(bard.transform.position - V.transform.position);
+            m_status = $"evening: listening to {bard.VName} play";
+            if (Time.time < m_nextAct || !V.IsRunHere) return true;
+            m_nextAct = Time.time + Random.Range(20f, 45f);
+            if (Random.value < 0.4f) Emotes.Play(V, Random.value < 0.7f ? "cheer" : "toast");
             return true;
         }
 

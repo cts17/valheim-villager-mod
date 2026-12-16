@@ -19,6 +19,8 @@ namespace Villagers
         public bool HasTomb;      // 0.32.0: they left a tombstone with their things
         public Vector3 TombPos;
         public string Extra = ""; // 0.33.0: work log, pay, gear picks, quick slots, stance (see Carry)
+        public int Tier = -1;     // 0.119.0: the biome tier they were hired from (-1 on older records: counts as Meadows)
+        public string Jobs = "";  // 0.119.0: "main,second,third", for jobs 16 and up that the packed number can't hold
 
         private static readonly CultureInfo CI = CultureInfo.InvariantCulture;
 
@@ -26,7 +28,8 @@ namespace Villagers
         {
             return string.Join("|", Clean(Name), Model.ToString(CI), Clean(Hair), Clean(Beard), V(Skin), V(HairColor),
                 Job.ToString(CI), HasHome ? "1" : "0", V(Home), OwnerId.ToString(CI), Clean(OwnerName), RespawnAt.ToString("R", CI),
-                Uid.ToString(CI), HasTomb ? "1" : "0", V(TombPos), (Extra ?? "").Replace("|", ""));
+                Uid.ToString(CI), HasTomb ? "1" : "0", V(TombPos), (Extra ?? "").Replace("|", ""),
+                Tier.ToString(CI), Clean(Jobs));
         }
 
         public static DeathRecord Parse(string s)
@@ -54,10 +57,39 @@ namespace Villagers
                     Uid = f.Length >= 15 ? long.Parse(f[12], CI) : 0L,
                     HasTomb = f.Length >= 15 && f[13] == "1",
                     TombPos = f.Length >= 15 ? PV(f[14]) : Vector3.zero,
-                    Extra = f.Length >= 16 ? f[15] : ""
+                    Extra = f.Length >= 16 ? f[15] : "",
+                    // 0.119.0
+                    Tier = f.Length >= 18 && int.TryParse(f[16], NumberStyles.Integer, CI, out int t) ? t : -1,
+                    Jobs = f.Length >= 18 ? f[17] : ""
                 };
             }
             catch { return null; }
+        }
+
+        /// <summary>0.119.0: the main job, for lists (older records pack it in the number).</summary>
+        public int MainJob
+        {
+            get
+            {
+                int[] j = ParseJobs(Jobs);
+                return j != null ? j[0] : Job % 16;
+            }
+        }
+
+        /// <summary>0.119.0: the three jobs from "main,second,third" (-1 for none), or null when the record has none.</summary>
+        public static int[] ParseJobs(string s)
+        {
+            if (string.IsNullOrEmpty(s)) return null;
+            string[] p = s.Split(',');
+            if (p.Length < 3) return null;
+            var r = new int[3];
+            for (int i = 0; i < 3; i++)
+            {
+                if (!int.TryParse(p[i], NumberStyles.Integer, CI, out r[i])) return null;
+                if (r[i] >= Villager.JobCount) r[i] = i == 0 ? 0 : -1; // a job from a newer version
+            }
+            if (r[0] < 0) return null;
+            return r;
         }
 
         private static string Clean(string s) => (s ?? "").Replace("|", "").Replace("\n", " ");
@@ -82,10 +114,15 @@ namespace Villagers
     internal static class Respawner
     {
         public const string FallenRpc = "VLG_Fallen";
+        public const string RaiseRpc = "VLG_Raise";          // 0.119.0: a player pays to raise one of the fallen
+        public const string RefundRpc = "VLG_RaiseRefund";   // 0.119.0: coins back when it couldn't be done
+        public const string RiteRpc = "VLG_Rite";            // 0.119.0: the Priest's dusk rite raises the settlement's fallen
         public const string SpiritPrefab = "VLG_VillagerSpirit";
 
         internal static readonly int K_Record = "vlg_rec".GetStableHashCode();
         internal static readonly int K_Due = "vlg_due".GetStableHashCode();
+        internal static readonly int K_Wait = "vlg_wait".GetStableHashCode();     // 0.119.0: waits to be raised (no timer)
+        internal static readonly int K_Raised = "vlg_raised".GetStableHashCode(); // 0.119.0: raised, back when someone is near
 
         private static ZdoScan s_spirits;
         private static ZdoScan s_banners;
@@ -120,6 +157,9 @@ namespace Villagers
         public static void RegisterRpc()
         {
             ZRoutedRpc.instance.Register<string, Vector3>(FallenRpc, RPC_Fallen);
+            ZRoutedRpc.instance.Register<long, long, int>(RaiseRpc, RPC_Raise);
+            ZRoutedRpc.instance.Register<int, string>(RefundRpc, RPC_Refund);
+            ZRoutedRpc.instance.Register<Vector3, float>(RiteRpc, RPC_Rite);
         }
 
         /// <summary>Called on whoever ran the villager when it dies.</summary>
@@ -141,6 +181,16 @@ namespace Villagers
             double due = ZNet.instance.GetTimeSeconds() + VillagerConfig.RespawnMinutes.Value * 60.0;
             z.Set(K_Record, rec.Serialize());
             z.Set(K_Due, (long)due);
+            if (VillagerConfig.PaidRaising.Value)
+            {
+                // 0.119.0: no timer. They wait at the settlement stone to be raised, for coins or at the Priest's dusk rite.
+                z.Set(K_Wait, true);
+                Plugin.Log.LogInfo($"{rec.Name} fell; waiting to be raised");
+                Net.Tell(rec.OwnerId,
+                    $"{rec.Name} has fallen. Their gear is in a tombstone where they fell. Raise them at a settlement stone for {Cost(rec)} coins"
+                    + (rec.HasHome ? ", or a Priest raises them free at the next dusk rite." : "."));
+                return;
+            }
             Plugin.Log.LogInfo($"{rec.Name} fell; back in about {VillagerConfig.RespawnMinutes.Value:0} minutes");
             Net.Tell(rec.OwnerId,
                 $"{rec.Name} has fallen. Their gear is in a tombstone where they fell. They'll be back in about {VillagerConfig.RespawnMinutes.Value:0} minutes"
@@ -164,7 +214,7 @@ namespace Villagers
             foreach (ZDO z in s_spirits.Last)
             {
                 if (z == null || s_done.Contains(z.m_uid) || ZDOMan.instance.GetZDO(z.m_uid) == null) continue;
-                if (now < z.GetLong(K_Due, 0L)) continue;
+                if (z.GetBool(K_Wait, false) ? !z.GetBool(K_Raised, false) : now < z.GetLong(K_Due, 0L)) continue; // 0.119.0
                 DeathRecord rec = DeathRecord.Parse(z.GetString(K_Record, ""));
                 if (rec == null) { Remove(z); continue; }
                 if (TryBringBack(rec)) Remove(z);
@@ -193,6 +243,96 @@ namespace Villagers
             Plugin.Log.LogInfo($"{rec.Name} is back");
             Net.Tell(rec.OwnerId, $"{rec.Name} is back{(rec.HasHome ? " at the settlement" : "")}");
             return true;
+        }
+
+        // ---------- 0.119.0: raising the fallen ----------
+
+        /// <summary>Coins to raise them: a share of what hiring someone from their biome costs.</summary>
+        internal static int Cost(DeathRecord rec)
+        {
+            int tier = rec != null && rec.Tier >= 0 ? rec.Tier : 0;
+            return Mathf.Max(0, Mathf.CeilToInt(HiringConfig.Current.Tier(tier).Cost * Mathf.Clamp01(VillagerConfig.RaiseCostShare.Value)));
+        }
+
+        /// <summary>Your game: pays and asks the server to raise one of the fallen (the settlement panel's Raise button).</summary>
+        internal static void AskRaise(Player p, long spiritUser, long spiritId, int cost, string name)
+        {
+            if (p == null || ZRoutedRpc.instance == null) return;
+            Inventory inv = p.GetInventory();
+            if (inv.CountItems("$item_coins") < cost)
+            {
+                p.Message(MessageHud.MessageType.Center, $"Raising {name} costs {cost} coins, carried");
+                return;
+            }
+            if (cost > 0) inv.RemoveItem("$item_coins", cost);
+            p.Message(MessageHud.MessageType.Center, $"You paid {cost} coins to raise {name}");
+            ZRoutedRpc.instance.InvokeRoutedRPC(Net.ServerUid, RaiseRpc, spiritUser, spiritId, cost);
+        }
+
+        private static void RPC_Raise(long sender, long spiritUser, long spiritId, int paid)
+        {
+            if (!Net.IsServer || ZDOMan.instance == null) return;
+            ZDO z = ZDOMan.instance.GetZDO(new ZDOID(spiritUser, (uint)spiritId));
+            DeathRecord rec = z != null && !s_done.Contains(z.m_uid) ? DeathRecord.Parse(z.GetString(K_Record, "")) : null;
+            if (rec == null || !z.GetBool(K_Wait, false) || z.GetBool(K_Raised, false))
+            {
+                Refund(sender, paid, "They had already been raised, so your coins are back");
+                return;
+            }
+            int cost = Cost(rec);
+            if (paid < cost) { Refund(sender, paid, $"Raising {rec.Name} costs {cost} coins, so your coins are back"); return; }
+            Raise(z, rec, "raised by coin");
+            if (paid > cost) Refund(sender, paid - cost, $"{paid - cost} coins back");
+        }
+
+        private static void Refund(long to, int amount, string msg)
+        {
+            if (amount <= 0 && string.IsNullOrEmpty(msg)) return;
+            ZRoutedRpc.instance.InvokeRoutedRPC(to, RefundRpc, amount, msg ?? "");
+        }
+
+        private static void RPC_Refund(long sender, int amount, string msg)
+        {
+            if (sender != Net.ServerUid && !Net.IsServer) return;
+            Player p = Player.m_localPlayer;
+            if (p == null) return;
+            int left = amount > 0 ? amount - ItemUtil.AddCount(p.GetInventory(), "Coins", amount) : 0;
+            if (left > 0)
+            {
+                // A full pack: what didn't fit goes on the ground at your feet.
+                GameObject coin = ObjectDB.instance != null ? ObjectDB.instance.GetItemPrefab("Coins") : null;
+                if (coin != null) ItemDrop.DropItem(coin.GetComponent<ItemDrop>().m_itemData, left, p.transform.position + p.transform.forward, Quaternion.identity);
+            }
+            if (!string.IsNullOrEmpty(msg)) p.Message(MessageHud.MessageType.Center, msg);
+        }
+
+        /// <summary>From the Priest's game at the dusk rite: raises this settlement's fallen, free.</summary>
+        internal static void AskRite(Vector3 center, float radius)
+        {
+            if (ZRoutedRpc.instance != null) ZRoutedRpc.instance.InvokeRoutedRPC(Net.ServerUid, RiteRpc, center, radius);
+        }
+
+        private static void RPC_Rite(long sender, Vector3 center, float radius)
+        {
+            if (!Net.IsServer || s_spirits == null || !s_spirits.Ready) return;
+            float r2 = (radius + 3f) * (radius + 3f);
+            foreach (ZDO z in s_spirits.Last)
+            {
+                if (z == null || s_done.Contains(z.m_uid) || ZDOMan.instance.GetZDO(z.m_uid) == null) continue;
+                if (!z.GetBool(K_Wait, false) || z.GetBool(K_Raised, false)) continue;
+                DeathRecord rec = DeathRecord.Parse(z.GetString(K_Record, ""));
+                if (rec == null || !rec.HasHome || (rec.Home - center).sqrMagnitude > r2) continue;
+                Raise(z, rec, "raised at the dusk rite");
+            }
+        }
+
+        private static void Raise(ZDO z, DeathRecord rec, string how)
+        {
+            z.SetOwner(Net.MyUid);
+            z.Set(K_Raised, true);
+            Plugin.Log.LogInfo($"{rec.Name} {how}");
+            Net.Tell(rec.OwnerId, $"{rec.Name} has been {how}" + (rec.HasHome ? " and will stand up at the settlement stone." : " and will stand up beside you."));
+            if (TryBringBack(rec)) Remove(z);
         }
 
         private static bool BannerAt(Vector3 home)

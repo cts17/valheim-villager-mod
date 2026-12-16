@@ -103,7 +103,8 @@ namespace Villagers
 
         /// <summary>Health a second: HealerRate of the patient's, +5% of that for each of the healer's levels.</summary>
         private float Amount(Villager patient) =>
-            Mathf.Max(1f, patient.m_humanoid.GetMaxHealth() * Mathf.Max(0f, VillagerConfig.HealerRate.Value) * (1f + 0.05f * (Leveling.Level(V) - 1)));
+            Mathf.Max(1f, patient.m_humanoid.GetMaxHealth() * Mathf.Max(0f, VillagerConfig.HealerRate.Value) * (1f + 0.05f * (Leveling.Level(V) - 1))
+                          * Faith.HealingAt(patient.transform.position)); // 0.119.0: faster inside a Religious site
 
         internal static void RPC_Heal(Villager v, float hp)
         {
@@ -161,9 +162,13 @@ namespace Villagers
             if (rollIn < 0f || rollIn > EnvMan.instance.m_dayLengthSec) return;
             SettlementBanner b = SettlementBanner.FindAtHome(healer.HomePos);
             if (b != null && Saga.Recent(b, 0).Any(e => e.Text.Contains("warned of a raid"))) return; // another healer did tonight
-            Speech.Say(healer, "The bones speak of trouble before tomorrow's dusk. Keep your weapons close tonight.");
+            // 0.119.0: the Priest (Godi) reads the omens where there is one; the steward otherwise.
+            bool priest = healer.Job == Villager.JobType.Priest;
+            string who = priest ? Faith.Titles(Faith.StyleIn(healer.Center, healer.Radius)).Job.ToLowerInvariant() : "steward";
+            Speech.Say(healer, priest ? "The signs are dark. Trouble comes before tomorrow's dusk. Keep your weapons close tonight."
+                                      : "The bones speak of trouble before tomorrow's dusk. Keep your weapons close tonight.");
             Saga.Note(healer.HomePos, $"{healer.FullName} warned of a raid coming before the next dusk (a {s_chance:0}% chance)");
-            Net.Tell(healer.OwnerId, $"{healer.VName} the healer warns: a raid may come before tomorrow's dusk ({s_chance:0}% chance)", true);
+            Net.Tell(healer.OwnerId, $"{healer.VName} the {who} warns: a raid may come before tomorrow's dusk ({s_chance:0}% chance)", true);
         }
     }
 }

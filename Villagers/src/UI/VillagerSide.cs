@@ -409,6 +409,7 @@ namespace Villagers
             if (v.CurrentMode != Villager.Mode.Work) return "";
             if (v.Job == Villager.JobType.Trader) return "Open shop";
             if (v.Job == Villager.JobType.Steward) return "Repair my gear";
+            if (v.Job == Villager.JobType.Priest) return "Ask for a blessing"; // 0.119.0
             if (VillagerConfig.VillagerRequests.Value && v.FillsRequests(out _)) return "Requests";
             return "";
         }
@@ -419,6 +420,7 @@ namespace Villagers
             Player p = Me;
             if (v == null || p == null) return;
             if (v.Job == Villager.JobType.Steward) { v.RepairFor(p); return; }
+            if (v.Job == Villager.JobType.Priest) { Faith.Bless(p, v); return; } // 0.119.0
             if (v.Job == Villager.JobType.Trader) { AfterClosing(() => TraderShop.Open(v, p)); return; }
             AfterClosing(() =>
             {

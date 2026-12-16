@@ -29,6 +29,8 @@ namespace Villagers
         private readonly List<UiKit.IconButton> m_roles = new List<UiKit.IconButton>();
         private readonly List<Button> m_reach = new List<Button>();
         private Button m_draw, m_nearest;
+        private Button m_nordic, m_church; // 0.119.0
+        private Text m_faith;
         private RoleSign.Role m_builtFor;
         private float m_refreshAt, m_statusUntil;
 
@@ -41,7 +43,8 @@ namespace Villagers
 
         /// <summary>The window's height: the Guardhouse has its guards' rows, the Blacksmith its pickup chest.</summary>
         private static float HeightFor(RoleSign.Role r) =>
-            450f + (r == RoleSign.Role.Guardhouse ? 190f : 0f) + (r == RoleSign.Role.Blacksmith ? 60f : 0f);
+            450f + (r == RoleSign.Role.Guardhouse ? 190f : 0f) + (r == RoleSign.Role.Blacksmith ? 60f : 0f)
+            + (r == RoleSign.Role.ReligiousSite ? 60f : 0f); // 0.119.0: the site's style and gathering day
 
         protected override bool StillWanted(Player p) =>
             m_sign != null && m_sign.IsValid && Vector3.Distance(p.transform.position, m_sign.transform.position) < 12f;
@@ -67,7 +70,7 @@ namespace Villagers
             float y = 110f;
             UiKit.Label(t, "Role", Pad, y + 14f, 90f, 28f, UiKit.SizeBody).color = UiKit.Dim;
             int n = RoleSign.RoleTotal;
-            float bw = 58f, gap = 6f, x0 = Pad + 90f;
+            float bw = n > 10 ? 54f : 58f, gap = n > 10 ? 5f : 6f, x0 = Pad + 90f; // 0.119.0: eleven roles fit the row
             for (int i = 0; i < n; i++)
             {
                 var r = (RoleSign.Role)i;
@@ -146,6 +149,19 @@ namespace Villagers
                     Pickup.Reset(m_sign, Player.m_localPlayer);
                     Refresh();
                 });
+                y += 44f + RowGap;
+            }
+
+            // 0.119.0: a Religious site's style and when the next gathering is.
+            if (m_builtFor == RoleSign.Role.ReligiousSite)
+            {
+                UiKit.Label(t, "Style", Pad, y + 8f, 90f, 28f, UiKit.SizeBody).color = UiKit.Dim;
+                m_nordic = UiKit.Tab(t, "Nordic shrine", Pad + 90f, y + 4f, 150f, 34f, () => { m_sign.SetStyle(Player.m_localPlayer, Faith.Style.Nordic); Refresh(); });
+                m_church = UiKit.Tab(t, "Church", Pad + 246f, y + 4f, 110f, 34f, () => { m_sign.SetStyle(Player.m_localPlayer, Faith.Style.Church); Refresh(); });
+                UiKit.Hint(m_nordic, "A Godi, the Offering every third morning, \"Odin sees you, friend.\"");
+                UiKit.Hint(m_church, "A Priest, the Service every third morning, \"Peace be with you.\"");
+                m_faith = UiKit.Label(t, "", Pad + 372f, y + 2f, W - 2f * Pad - 372f, 44f, UiKit.SizeSmall);
+                m_faith.color = UiKit.Dim;
                 y += 44f + RowGap;
             }
 
@@ -241,6 +257,13 @@ namespace Villagers
             for (int k = 0; k < m_reach.Count; k++) UiKit.SetTabSelected(m_reach[k], s.ReachLevel == k);
             UiKit.SetTabSelected(m_draw, s.Drawn);
             if (m_nearest != null) UiKit.SetTabSelected(m_nearest, !Pickup.IsChosen(s));
+            if (m_nordic != null)
+            {
+                Faith.Style style = s.Style;
+                UiKit.SetTabSelected(m_nordic, style == Faith.Style.Nordic);
+                UiKit.SetTabSelected(m_church, style == Faith.Style.Church);
+                m_faith.text = Faith.SiteLine(s);
+            }
             m_facts.text = $"{s.PieceCount} connected pieces    {Count(s.ChestCount, "chest")}    {Count(s.BedCount, "bed")}";
             if (s.BedCount > 0 || Houses.IsHomeRole(role))
             {

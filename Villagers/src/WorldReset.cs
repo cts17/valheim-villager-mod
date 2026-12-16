@@ -14,6 +14,9 @@ namespace Villagers
             Step("chests", ChestUtil.ResetWorld);
             Step("work log", WorkLog.ResetWorld); // 0.33.0
             Step("steward training", StewardJob.ResetWorld); // 0.83.0
+            Step("bard music", BardMusic.ResetWorld); // 0.119.0
+            Step("bard audiences", BardJob.ResetWorld); // 0.119.0
+            Step("blessings", Faith.ResetWorld); // 0.119.0
             Step("followers' cards", FollowerHud.Reset); // 0.60.9
             Step("job reports", JobReport.ResetWorld); // 0.41.0
             Step("settlement maps", SettlementMap.ResetWorld); // 0.46.0

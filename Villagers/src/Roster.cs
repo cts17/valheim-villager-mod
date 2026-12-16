@@ -29,8 +29,11 @@ namespace Villagers
             public int Job, Mode, Level, Role; // 0.60.7: Role, the combat role, for the pin's icon
             public Vector3 Pos, Home;
             public bool HasHome, Fallen;
-            public int BackInSeconds;
+            public int BackInSeconds;            // 0.119.0: -1 while they wait to be raised
             public string Status = "";
+            public long SpiritUser, SpiritId;    // 0.119.0: the fallen's marker, for the Raise button
+            public int RaiseCost;                // 0.119.0
+            public bool Waiting => Fallen && BackInSeconds < 0;
         }
 
         private static readonly CultureInfo CI = CultureInfo.InvariantCulture;
@@ -63,7 +66,7 @@ namespace Villagers
         /// <summary>From Plugin.Update: asks for the list while pins are on or the list is open, and keeps the pins current.</summary>
         public static void Tick(Player p)
         {
-            bool want = VillagerConfig.MapPins.Value || RosterWindow.IsOpen;
+            bool want = VillagerConfig.MapPins.Value || RosterWindow.IsOpen || SettlementPanel.IsOpen; // 0.119.0: the panel lists the fallen
             if (!want) { ClearPins(); return; }
             if (Time.time >= s_askAt) Ask(p);
         }
@@ -105,7 +108,7 @@ namespace Villagers
                 Row(sb, z.GetString(Villager.K_Name, "Villager"), z.GetInt(Villager.K_Job, 0), mode,
                     Mathf.Max(1, z.GetInt(Leveling.K_Level, VillagerConfig.StartLevel.Value)), z.GetPosition(),
                     z.GetBool(Villager.K_HasHome, false), z.GetVec3(Villager.K_Home, Vector3.zero), false, 0, z.GetString(Villager.K_Status, ""),
-                    z.GetInt(CombatRole.K_Role, 0));
+                    z.GetInt(CombatRole.K_Role, 0), ZDOID.None, 0);
             }
             List<ZDO> spirits = Respawner.Spirits;
             if (spirits != null && ZNet.instance != null)
@@ -117,20 +120,22 @@ namespace Villagers
                     DeathRecord rec = DeathRecord.Parse(z.GetString(Respawner.K_Record, ""));
                     if (rec == null || rec.OwnerId != playerId) continue;
                     int left = (int)Math.Max(0.0, z.GetLong(Respawner.K_Due, 0L) - now);
+                    if (z.GetBool(Respawner.K_Wait, false)) left = z.GetBool(Respawner.K_Raised, false) ? 0 : -1; // 0.119.0
                     int level = Leveling.Unpack(rec.Job);
-                    Row(sb, rec.Name, rec.Job % 16, (int)(rec.HasHome ? Villager.Mode.Work : Villager.Mode.Follow), Mathf.Max(1, level),
-                        z.GetPosition(), rec.HasHome, rec.Home, true, left, "", 0);
+                    Row(sb, rec.Name, rec.MainJob, (int)(rec.HasHome ? Villager.Mode.Work : Villager.Mode.Follow), Mathf.Max(1, level),
+                        z.GetPosition(), rec.HasHome, rec.Home, true, left, "", 0, z.m_uid, Respawner.Cost(rec));
                 }
             }
             return sb.ToString();
         }
 
         private static void Row(StringBuilder sb, string name, int job, int mode, int level, Vector3 pos, bool hasHome, Vector3 home,
-            bool fallen, int backIn, string status, int role)
+            bool fallen, int backIn, string status, int role, ZDOID spirit, int cost)
         {
             sb.Append(Clean(name)).Append('|').Append(job.ToString(CI)).Append('|').Append(mode.ToString(CI)).Append('|')
               .Append(level.ToString(CI)).Append('|').Append(V(pos)).Append('|').Append(hasHome ? "1" : "0").Append('|').Append(V(home))
-              .Append('|').Append(fallen ? "1" : "0").Append('|').Append(backIn.ToString(CI)).Append('|').Append(Clean(status)).Append('|').Append(role.ToString(CI)).Append('\n');
+              .Append('|').Append(fallen ? "1" : "0").Append('|').Append(backIn.ToString(CI)).Append('|').Append(Clean(status)).Append('|').Append(role.ToString(CI))
+              .Append('|').Append(spirit.UserID.ToString(CI)).Append('|').Append(((long)spirit.ID).ToString(CI)).Append('|').Append(cost.ToString(CI)).Append('\n');
         }
 
         private static List<Entry> Parse(string data)
@@ -155,6 +160,9 @@ namespace Villagers
                         BackInSeconds = int.Parse(f[8], CI),
                         Status = f[9],
                         Role = f.Length > 10 && int.TryParse(f[10], NumberStyles.Integer, CI, out int r) ? r : 0, // older servers send no role
+                        SpiritUser = f.Length > 13 && long.TryParse(f[11], NumberStyles.Integer, CI, out long su) ? su : 0L, // 0.119.0
+                        SpiritId = f.Length > 13 && long.TryParse(f[12], NumberStyles.Integer, CI, out long si) ? si : 0L,
+                        RaiseCost = f.Length > 13 && int.TryParse(f[13], NumberStyles.Integer, CI, out int rc) ? rc : 0,
                     });
                 }
                 catch { }
@@ -188,6 +196,7 @@ namespace Villagers
         public static string BackIn(Entry e)
         {
             if (!e.Fallen) return "";
+            if (e.Waiting) return "waiting to be raised"; // 0.119.0
             int m = Mathf.CeilToInt(e.BackInSeconds / 60f);
             return m <= 0 ? "back when someone is near" : $"back in about {m} min";
         }

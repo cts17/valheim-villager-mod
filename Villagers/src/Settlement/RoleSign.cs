@@ -20,8 +20,8 @@ namespace Villagers
     public class RoleSign : MonoBehaviour, TextReceiver
     {
         public const string PrefabName = "VLG_RoleSign";
-        public enum Role { House = 0, Tavern = 1, Blacksmith = 2, Market = 3, Farm = 4, Storehouse = 5, Guardhouse = 6, Smelter = 7, Brewery = 8, Dock = 9 } // 0.25.0: smelter, brewery
-        private const int RoleCount = 10; // 0.88.0: dock
+        public enum Role { House = 0, Tavern = 1, Blacksmith = 2, Market = 3, Farm = 4, Storehouse = 5, Guardhouse = 6, Smelter = 7, Brewery = 8, Dock = 9, ReligiousSite = 10 } // 0.25.0: smelter, brewery; 0.119.0: religious site
+        private const int RoleCount = 11; // 0.88.0: dock; 0.119.0: religious site
 
         /// <summary>0.25.0: one line on who works in a building of this role, for the sign's hover.</summary>
         public static string WhoWorks(Role r)
@@ -36,6 +36,7 @@ namespace Villagers
                 case Role.Smelter: return "Stokers feed only the smelters, kilns and furnaces in a Smelter once there is one";
                 case Role.Brewery: return "Brewers use only the fermenters and cauldrons in a Brewery once there is one";
                 case Role.Dock: return "Fishers fish off its edges; miners leave from it for the work camp and come back here by boat";
+                case Role.ReligiousSite: return "The Priest (Godi at a Nordic shrine) tends its fires, blesses players, leads the gathering every third morning and raises the fallen at dusk";
                 default: return "";
             }
         }
@@ -66,7 +67,21 @@ namespace Villagers
         /// sign isn't on a building, the old circle.
         /// </summary>
         public float Reach { get { EnsureBuilding(); return m_cells.Count > 0 ? m_extent : s_reach[ReachIndex]; } }
-        public bool NeedsRoof => CurrentRole != Role.Farm && CurrentRole != Role.Market && CurrentRole != Role.Dock;
+        public bool NeedsRoof => CurrentRole != Role.Farm && CurrentRole != Role.Market && CurrentRole != Role.Dock && CurrentRole != Role.ReligiousSite; // 0.119.0: a shrine may stand in the open
+
+        // 0.119.0: a Religious site's style (0 Nordic shrine, the default; 1 Church), which names the Priest and the gathering.
+        private static readonly int K_Faith = "vlg_faith".GetStableHashCode();
+        internal Faith.Style Style => IsValid && Zdo.GetInt(K_Faith, 0) == 1 ? Faith.Style.Church : Faith.Style.Nordic;
+
+        internal bool SetStyle(Player p, Faith.Style style)
+        {
+            if (!IsValid || !CanEdit) { p?.Message(MessageHud.MessageType.Center, "You can't change that sign here (a ward keeps you out)"); return false; }
+            if (style == Style) return true;
+            Write(K_Faith, (int)style);
+            WriteLabel();
+            p?.Message(MessageHud.MessageType.Center, $"This Religious site is now a {Faith.Titles(style).Site}");
+            return true;
+        }
 
         public static void RegisterPiece()
         {
@@ -668,9 +683,12 @@ namespace Villagers
             return list;
         }
 
-        public static string RoleName(Role r) => r.ToString();
+        public static string RoleName(Role r) => r == Role.ReligiousSite ? "Religious site" : r.ToString(); // 0.119.0
 
-        private string Label() => BuildingName.Length > 0 ? $"{RoleName(CurrentRole)}\n{BuildingName}" : RoleName(CurrentRole);
+        /// <summary>0.119.0: on the sign's face a Religious site reads as its style (Nordic shrine or Church).</summary>
+        private string FaceName => CurrentRole == Role.ReligiousSite ? Faith.Titles(Style).Site : RoleName(CurrentRole);
+
+        private string Label() => BuildingName.Length > 0 ? $"{FaceName}\n{BuildingName}" : FaceName;
 
         /// <summary>0.96.0: where gear made for villagers waits for them.</summary>
         public string PickupText()
@@ -688,6 +706,7 @@ namespace Villagers
             ScanContents();
             var sb = new StringBuilder();
             sb.Append($"Building sign: {RoleName(CurrentRole)}");
+            if (CurrentRole == Role.ReligiousSite) sb.Append($" ({Faith.Titles(Style).Site})"); // 0.119.0
             if (BuildingName.Length > 0) sb.Append($" \"{BuildingName}\"");
             EnsureBuilding();
             sb.Append(m_cells.Count > 0

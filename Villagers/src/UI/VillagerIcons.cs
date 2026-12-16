@@ -31,6 +31,8 @@ namespace Villagers
             "Lantern|Amber",                                   // Steward: Dvergr lantern
             "MeadHealthMinor",                                 // Healer (0.73.0)
             "ArmorLeatherChest|DeerHide|LeatherScraps",        // Tanner (0.118.0): leather tunic
+            "TrophyEikthyr|Thunderstone|SurtlingCore",          // Priest (0.119.0): the Forsaken's trophy, of offerings
+            "Feathers|Tankard",                                // Bard (0.119.0)
         };
 
         private static readonly string[] RoleItems =
@@ -238,6 +240,7 @@ namespace Villagers
                 case RoleSign.Role.Smelter: return Item("Coal");
                 case RoleSign.Role.Brewery: return Find("piece:fermenter|MeadHealthMinor");
                 case RoleSign.Role.Dock: return Find("piece:VikingShip|piece:Karve|FishingRod");
+                case RoleSign.Role.ReligiousSite: return Find("piece:piece_brazierfloor01|piece:fire_pit|SurtlingCore"); // 0.119.0
                 default: return null;
             }
         }

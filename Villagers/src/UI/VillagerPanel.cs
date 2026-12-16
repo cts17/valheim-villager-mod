@@ -434,6 +434,8 @@ namespace Villagers
             Line(sb, "Coins taken in trading", WorkLog.Count(d, "#coins"));
             Line(sb, "Wages paid out as steward", WorkLog.Count(d, "#paid")); // 0.58.0
             Line(sb, "Seconds spent training others", WorkLog.Count(d, "#trained")); // 0.83.0
+            Line(sb, "Fires lit at the Religious site", WorkLog.Count(d, "#lit")); // 0.119.0
+            Line(sb, "Errands run", WorkLog.Count(d, "#errand")); // 0.119.0: the Bard's deliveries
             Items(sb, "Stored in chests", WorkLog.Items(d, "s:", 10));
             Items(sb, "Made", WorkLog.Items(d, "c:", 8));
             Items(sb, "Ate", WorkLog.Items(d, "e:", 6));

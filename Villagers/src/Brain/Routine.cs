@@ -134,7 +134,7 @@ namespace Villagers
         public override bool Throttled => true; // 0.90.0
 
         private static readonly int K_Routine = "vlg_routine".GetStableHashCode();
-        private enum Doing { None, Evening, Sleep, Shelter }
+        private enum Doing { None, Evening, Sleep, Shelter, Gathering } // 0.119.0: gathering
         private Doing m_doing;
         private Pastimes m_pastime; // 0.71.0
         private float m_asleepFor;
@@ -168,6 +168,7 @@ namespace Villagers
                 case Routine.Phase.Sleep: m_doing = Doing.Sleep; return true;
                 case Routine.Phase.Evening: m_doing = Doing.Evening; return true;
             }
+            if (Faith.GatheringNow(V)) { m_doing = Doing.Gathering; return true; } // 0.119.0: the first hour of every third day
             if (Routine.WorksOutdoors(V.ActiveJob) && Routine.HeavyRain() && Routine.Shelter(V) != null)
             {
                 m_doing = Doing.Shelter;
@@ -183,6 +184,7 @@ namespace Villagers
                 case Doing.Sleep: Sleep(dt); break;
                 case Doing.Evening: Evening(dt); break;
                 case Doing.Shelter: Shelter(dt); break;
+                case Doing.Gathering: Say(Faith.Gather(V, dt), "gathering"); break;
             }
             return false;
         }
@@ -198,6 +200,7 @@ namespace Villagers
 
         private void Sleep(float dt)
         {
+            if (V.Job == Villager.JobType.Bard) BardJob.StopPlaying(V); // 0.119.0: the music stops at bedtime
             Bed bed = Houses.BedOf(V);
             Vector3 where = bed != null ? bed.transform.position : V.Center;
             float reach = bed != null ? 1.6f : 5f;
@@ -220,7 +223,11 @@ namespace Villagers
         private void Evening(float dt)
         {
             // 0.71.0: a pastime for the evening (toasts, sparring, stories); a quiet evening at the Tavern otherwise.
-            if (V.Job == Villager.JobType.Steward) Omens.Evening(V); // 0.73.0: a warning of tomorrow's raid (0.82.0: the steward's)
+            // 0.73.0: a warning of tomorrow's raid (0.82.0: the steward's; 0.119.0: the Priest's, where there is one at work).
+            if (V.Job == Villager.JobType.Priest || (V.Job == Villager.JobType.Steward && !PriestJob.Present(V.Center, V.Radius))) Omens.Evening(V);
+            // 0.119.0: the Priest's dusk rite at the Religious site, and the Bard's evening at the Tavern.
+            if (V.Job == Villager.JobType.Priest && PriestJob.Rite(V, dt, out string rite)) { Say(rite, "rite"); return; }
+            if (V.Job == Villager.JobType.Bard && BardJob.Perform(V, dt, out string playing)) { Say(playing, "playing"); return; }
             if (m_pastime == null) m_pastime = new Pastimes(V);
             if (m_pastime.Tick(dt)) { Say(m_pastime.Status, "pastime"); return; }
             Vector3? spot = Routine.TavernSpot(V, out string what, out Chair seat);
@@ -270,6 +277,7 @@ namespace Villagers
             m_asleepFor = 0f;
             m_tidied = false;
             m_pastime?.Reset();
+            if (V.Job == Villager.JobType.Bard) BardJob.StopPlaying(V); // 0.119.0
             m_said = "";
             if (V.IsRunHere) V.Zdo.Set(K_Routine, "");
         }

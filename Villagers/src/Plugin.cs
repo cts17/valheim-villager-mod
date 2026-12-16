@@ -25,7 +25,7 @@ namespace Villagers
 
         public const string PluginGUID = "villagers.valheim";
         public const string PluginName = "Villagers";
-        public const string PluginVersion = "0.118.0";
+        public const string PluginVersion = "0.119.0";
 
         internal static Plugin Instance;
         internal static BepInEx.Logging.ManualLogSource Log;
@@ -64,6 +64,9 @@ namespace Villagers
             AddClockTasks();             // 0.104.0
             try { CatchUpSprint.RegisterEffect(); } // 0.111.0: the "Catching up" status effect
             catch (Exception e) { Log.LogWarning($"Could not add the Catching up status effect (followers still sprint): {e.Message}"); }
+            try { Faith.RegisterEffect(); } // 0.119.0: the Priest's blessing
+            catch (Exception e) { Log.LogWarning($"Could not add the Blessed status effect (blessings still work, without the icon): {e.Message}"); }
+            BardMusic.Patch(_harmony); // 0.119.0: the game's music turned down near a Bard, and comfort
             Log.LogInfo($"{PluginName} {PluginVersion} loaded");
         }
 
@@ -133,6 +136,8 @@ namespace Villagers
             catch (Exception e) { Log.LogError($"Could not create the work camp: {e}"); }
             try { Respawner.RegisterSpiritPrefab(); }
             catch (Exception e) { Log.LogError($"Could not create the respawn marker: {e}"); }
+            try { Lyre.Register(); } // 0.119.0
+            catch (Exception e) { Log.LogWarning($"Could not build the Bard's lyre (they play without it): {e}"); }
         }
 
         private void Update()
@@ -166,6 +171,8 @@ namespace Villagers
             GearView.Tick(p); // 0.31.0: what a villager wears and their quick slots, beside their pack
             VillagerSide.Tick(p); // 0.114.0: their settings, on the other side of the pack
             FollowerHud.Tick(p); // 0.60.9: the followers' cards
+            BardMusic.Tick(p); // 0.119.0: the Bards' music and lyres near you
+            Faith.PlayerTick(p); // 0.119.0: blessed at a gathering
             if (!ChatOrConsole() && !SettlementPanel.IsOpen && !VillagerPanel.IsOpen && !CompanionWheel.IsOpen && !TradeWindow.IsOpen && !QuestWindow.IsOpen && !Menu.IsVisible()
                 && VillagerConfig.RosterKey.Value.IsDown()) RosterWindow.Toggle(p);
             // Phase 8: the settlement panel key works while the panel is open (to close it).

@@ -374,6 +374,9 @@ namespace Villagers
         /// </summary>
         protected virtual bool HandOver(VillagerRequest r) => false;
 
+        /// <summary>0.119.0: after handing a request over in person (the Bard counts its errands).</summary>
+        protected virtual void Delivered(int n) { }
+
         /// <summary>
         /// Serves the settlement's requests of this kind from the top: something that fills one, from the worker's pack or the
         /// nearest chest, carried to the villager (up to take of it). True while busy.
@@ -428,6 +431,7 @@ namespace Villagers
             if (at != Go.Arrived) return true;
 
             int given = Requests.Give(V, o, m_req.Matches, take);
+            Delivered(given); // 0.119.0
             if (VLog.On) VLog.Job(V, "request", $"gave {given} ({m_req.Label}) to {o.VName}");
             if (o.IsRunHere) o.SetStatus($"got {m_req.Label} from {V.VName}");
             Ignore(o, 90f); // their next look at what they need comes within 20 s

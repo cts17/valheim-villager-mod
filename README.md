@@ -8,7 +8,7 @@ trade in a village of your own.
   role: melee, tank, archer, mage or healer.
 - **Order them about** with a companion wheel, by pointing at things, and with party cards that show how each one is
   doing.
-- **Build a settlement** where they work 14 jobs, from woodcutter and miner to cook, blacksmith, tanner, trader and guard,
+- **Build a settlement** where they work 16 jobs, from woodcutter and miner to cook, blacksmith, tanner, trader, guard, priest and bard,
   living by day and night in houses, taverns and smithies you mark out.
 - **Watch it grow:** newcomers ask to join, villagers earn bynames, and the settlement keeps a saga of what happened
   there.
@@ -135,9 +135,13 @@ right-click it to put it back in the pack. Taking something off puts it back in 
 feet). **Take all** leaves worn gear on them.
 
 **Knocked out and death.** A villager whose health hits zero is **knocked out** first. They lie down for up to 90
-seconds, and you or another villager can help them up with **E**. If nobody does, they die. They drop a tombstone,
-come back about 10 minutes later at their settlement stone (or next to you if they have none), then walk to their
-tombstone and take their things back. They keep their level, jobs, traits, wages and work log.
+seconds, and you or another villager can help them up with **E**. If nobody does, they die and drop a tombstone.
+A villager who has died **waits to be raised**: open the settlement panel at the stone (the **Villagers** tab lists the
+fallen in red) and press **Raise**, which costs half of what hiring someone from their biome costs, paid from the coins
+you carry. A Priest at work raises everyone waiting for free at the next dusk rite. A follower with no settlement can be
+raised at any settlement stone and stands up beside you. Once raised, they come back at their stone (or next to you),
+then walk to their tombstone and take their things back. They keep their level, jobs, traits, wages and work log.
+With **PaidRaising** off (section 38 of the config) they come back on their own after about 10 minutes, as before.
 
 ---
 
@@ -282,14 +286,17 @@ against its **stock targets**.
 | **Tanner** | The same work at the workbench: leather, troll and fur armor, capes, bows, clubs and wooden shields. Shares the Blacksmith building and its armory. With no Blacksmith in the settlement the Tanner also works the forges and feeds the smelters; with no Tanner the Blacksmith also works the workbench |
 | **Trader** | Runs a shop for you and other players |
 | **Guard** | Patrols, lights the way and fights off attackers. With no route of lights set, walks the settlement's outskirts, crossing through the middle twice a lap |
+| **Priest** | Keeps the Religious site and its fires lit; blesses you once a day (**E**, Ask for a blessing): while blessed you lose no skills if you die. Leads a gathering every third morning, holds a rite at dusk that raises the settlement's fallen for free, and warns of raids at dusk in the Steward's place. Called a Godi at a Nordic shrine and a Priest at a church |
+| **Bard** | By day runs errands: takes meals, meads and gear that residents asked for from the chests to them, so crafters can stay at their work. In the evening plays the game's own music at the Tavern, holding a lyre; residents gather to listen and anyone within 15 m gets extra comfort |
 | **Steward** | Tends hurt residents and helps knocked-out ones up; pays wages from the treasury; repairs damaged buildings and worn gear (and yours: **Repair my gear** in their panel); gathers stray coins; trains residents of a lower level; warns at dusk if a raid may come |
 
 Workers take tools, fuel, ingredients and materials from the settlement's chests, and put what they make back. When a
 worker has nothing to do, their hover text says exactly why, for example "needs a pickaxe of tier 2 or better" or "no
 Coal in the chests for the Smelter". Idle workers tidy up, sit down or wander nearby rather than stand still.
 
-**Requests are collected, not delivered.** A villager who needs something (a tool or armor, a meal or a food for a
+**Requests are collected, unless a Bard brings them.** A villager who needs something (a tool or armor, a meal or a food for a
 quick slot, a mead) walks to a chest that has one, the Blacksmith's, Tavern's or Brewery's chests first, and takes it.
+A Bard at work fetches it and brings it to them instead.
 The Blacksmith or Tanner makes gear asked for only when no chest has one, each at its own station.
 
 ### Building signs
@@ -308,6 +315,7 @@ A **building sign** (Hammer → Misc) turns the roofed building around it into o
 | **Market** | Where the trader works; its chests are the treasury |
 | **Farm** | Where farmers store their harvest |
 | **Storehouse** | Main storage |
+| **Religious site** | Where the Priest works. No roof needed, so a shrine in the open works. In its window, choose **Nordic shrine** (the default) or **Church**: that sets what the Priest is called and what they say. An item stand, brazier, fire or table inside is where the Priest stands and the settlement gathers. Residents heal twice as fast inside it |
 
 Hang the sign on a wall, post or floor. It traces every piece connected to that one (walls, floors, roof and the
 furniture on them), up to 12, 24 or 40 m from the sign (**Small**, **Medium**, **Large**), and traces again when
@@ -581,7 +589,11 @@ Settings players often look for:
 | Setting | Default | Effect |
 |---|---|---|
 | `MaxFollowers` | 3 | Followers at once |
-| `RespawnMinutes` | 10 | Time before a dead villager comes back |
+| `RespawnMinutes` | 10 | Time before a dead villager comes back (only with `PaidRaising` off) |
+| `PaidRaising` / `RaiseCostShare` | on / 0.5 | The dead wait to be raised at the stone for this share of their hire price, or free at a Priest's dusk rite |
+| `BardTracks` | home,evening,morning,meadows | Which of the game's music tracks a Bard plays. The log lists every track name when a Bard first plays |
+| `BardVolume` / `BardMusicDuck` / `BardRange` | 0.8 / 0.25 / 30 | On your PC: how loud a Bard is, how far the game's own music drops while you hear one, and how far away you hear them |
+| `LyrePosition` / `LyreRotation` / `LyreScale` | 0,0,0 / 0,0,0 / 1 | On your PC: moves, turns and sizes the Bard's lyre in their hand. Changes show within a second |
 | `DefaultSettlementRadius` | 60 | Size of a new settlement, in metres (each stone's **Range** slider changes its own) |
 | `SettlementStoneColour` | Red | The settlement stone's glow: Red or Grey |
 | `SettlementStoneSink` | 0.25 | How far (m) the settlement stone's base sits into the ground |

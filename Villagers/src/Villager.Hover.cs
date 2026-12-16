@@ -59,6 +59,11 @@ namespace Villagers
                 RepairFor(p);
                 return true;
             }
+            if (!alt && !mine && CurrentMode == Mode.Work && Job == JobType.Priest) // 0.119.0: a blessing, once a day
+            {
+                Faith.Bless(p, this);
+                return true;
+            }
             if (!mine)
             {
                 p.Message(MessageHud.MessageType.Center, $"{VName} works for {OwnerName}");
@@ -640,6 +645,8 @@ namespace Villagers
                     sb.Append("\n[<color=yellow><b>$KEY_Use</b></color>] Buy\nUse an item on them to sell it");
                 else if (CurrentMode == Mode.Work && Job == JobType.Steward)
                     sb.Append("\n[<color=yellow><b>$KEY_Use</b></color>] Repair your gear");
+                else if (CurrentMode == Mode.Work && Job == JobType.Priest) // 0.119.0
+                    sb.Append("\n[<color=yellow><b>$KEY_Use</b></color>] Ask for a blessing");
                 sb.Append($"\nWorks for {OwnerName}");
             }
             return Localization.instance.Localize(sb.ToString());
