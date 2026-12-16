@@ -208,6 +208,7 @@ namespace Villagers
         public bool CanRun(float dt)
         {
             if (!StaminaOn) return true;
+            if (CatchUpSprint.On(m_v)) return true; // 0.111.0: catching up costs no stamina
             if (m_winded && Stamina < MaxStamina * 0.75f) return false; // 0.7.1: was 30 %, which had them run dry over and over
             m_winded = false;
             float cost = VillagerConfig.RunStaminaPerSecond.Value * dt;

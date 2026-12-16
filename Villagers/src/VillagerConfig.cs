@@ -154,6 +154,8 @@ namespace Villagers
         public static ConfigEntry<float> AggressiveEngageRange, FollowerLeash; // 0.30.0
         public static ConfigEntry<bool> FollowerCatchUp; // 0.30.0
         public static ConfigEntry<float> CatchUpDistance, CatchUpMaxDistance; // 0.30.0
+        public static ConfigEntry<float> CatchUpCheckSeconds, CatchUpFarSeconds, CatchUpStuckDistance, CatchUpStuckSeconds; // 0.111.0
+        public static ConfigEntry<float> CatchUpSprintSeconds, CatchUpSprintSpeed, FollowerDisengageDistance; // 0.111.0
         public static ConfigEntry<bool> GearView; // 0.31.0
         public static ConfigEntry<int> VillagerQuickSlots; // 0.31.0
         public static ConfigEntry<string> GearViewSide; // 0.31.0
@@ -605,6 +607,8 @@ namespace Villagers
                 "0.60.5: how long a badly hurt villager backs off from a fight (to drink a healing mead if they have one) before going back in. 0 = never back off.");
             RetreatCooldown = Admin(cfg, c13, "RetreatCooldown", 60f,
                 "0.60.5: a villager backs off at most once in this many seconds; between retreats they fight on, however hurt.");
+            FollowerDisengageDistance = Admin(cfg, c13, "FollowerDisengageDistance", 15f,
+                "0.111.0: when you run away from a fight and get this far from a follower (or twice this, however you're moving), it leaves the fight and follows you, unless it's about to finish off what it's fighting or you pointed at it. 0 = off.");
             BreakOffSeconds = Admin(cfg, c13, "BreakOffSeconds", 10f,
                 "0.38.0: after the wheel's Break off, or calling followers back (RecallKey), they leave the fight and come back for this long, unless something hits them up close. 0 turns it off for the recall key.");
             IndoorFights = Admin(cfg, c13, "IndoorFights", true,
@@ -774,6 +778,18 @@ namespace Villagers
                 "How far behind you a follower has to be, for a few seconds, before it comes to you on its own.");
             CatchUpMaxDistance = Admin(cfg, c19, "CatchUpMaxDistance", 300f,
                 "Followers further than this don't come on their own (one left on the far side of a portal stays there); the call key still brings them.");
+            CatchUpCheckSeconds = Admin(cfg, c19, "CatchUpCheckSeconds", 1f,
+                "0.111.0: how often your game tells your followers where you are, so a follower left behind is noticed (0.3 to 5; it was every 3 s).");
+            CatchUpFarSeconds = Admin(cfg, c19, "CatchUpFarSeconds", 2f,
+                "0.111.0: how long a follower has to be more than CatchUpDistance behind before it comes to you (it was 4 s).");
+            CatchUpStuckDistance = Admin(cfg, c19, "CatchUpStuckDistance", 20f,
+                "0.111.0: a follower more than this far from you that isn't getting any closer (stuck, or you're running away from it) comes to you after CatchUpStuckSeconds. Not while it's fighting near you. 0 = off.");
+            CatchUpStuckSeconds = Admin(cfg, c19, "CatchUpStuckSeconds", 5f,
+                "0.111.0: how long a follower more than CatchUpStuckDistance away goes without getting 2 m closer before it comes to you.");
+            CatchUpSprintSeconds = Admin(cfg, c19, "CatchUpSprintSeconds", 10f,
+                "0.111.0: a follower that came to you on its own (or with the call key) runs faster for this long, so it keeps up. 0 = off.");
+            CatchUpSprintSpeed = Admin(cfg, c19, "CatchUpSprintSpeed", 2f,
+                "0.111.0: how much faster that is: 2 = twice as fast (1 to 3). Running costs them no stamina while it lasts.");
             FollowOnShips = Admin(cfg, c19, "FollowOnShips", true,
                 "Your followers get on your ship and ride in a seat or on the deck, and get off when you're back on land.");
             BoardRange = Admin(cfg, c19, "BoardRange", 12f,

@@ -201,7 +201,11 @@ namespace Villagers
                     if (worldLevel) f *= 1f + Game.m_worldLevel * Game.instance.m_worldLevelEnemyMoveSpeedMultiplier;
                 }
                 // 0.92.0: UsefulPaths' speed for the ground underfoot (the fields are divided by f, so a boost divides it)
-                if (__instance.TryGetComponent(out Villager v) && v.PathSpeed > 0.01f) f /= v.PathSpeed;
+                if (__instance.TryGetComponent(out Villager v))
+                {
+                    if (v.PathSpeed > 0.01f) f /= v.PathSpeed;
+                    f /= CatchUpSprint.Factor(v); // 0.111.0: sprinting after catching up (1 when not)
+                }
                 if (f <= 0.01f || Mathf.Abs(f - 1f) < 0.001f) return;
                 __state = new Speeds { Walk = __instance.m_walkSpeed, Run = __instance.m_runSpeed, Normal = __instance.m_speed, Crouch = __instance.m_crouchSpeed };
                 __instance.m_walkSpeed /= f;

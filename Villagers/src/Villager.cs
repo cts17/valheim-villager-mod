@@ -584,6 +584,9 @@ namespace Villagers
         private float m_houseAt;
         /// <summary>0.92.0: UsefulPaths' speed for the ground underfoot (1 when off or not installed).</summary>
         internal float PathSpeed = 1f;
+
+        /// <summary>0.111.0: Time.time until which this villager sprints after catching up (see CatchUpSprint).</summary>
+        internal float SprintUntil;
         /// <summary>0.91.0: set by a job run that found nothing to do (the brain then waits a few seconds).</summary>
         internal bool IdleRun;
 

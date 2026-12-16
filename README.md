@@ -3,7 +3,7 @@
 Hire wandering Vikings, take them adventuring with you, or settle them down to chop, mine, farm, cook, smith and
 trade in a village of your own.
 
-Version **0.110.0**, a test build. It works in single player and multiplayer, but much of it hasn't been played much
+Version **0.111.0**, a test build. It works in single player and multiplayer, but much of it hasn't been played much
 yet, so expect rough edges and please report them (see [Reporting problems](#reporting-problems)).
 
 ---
@@ -188,7 +188,12 @@ so you can learn it by feel:
 **Shift+G** brings anyone you sent off back to following you.
 
 **Travel.** Followers come with you through portals (as long as they don't carry anything a portal refuses) and
-dungeon doors, and take a seat on your ship. A follower who falls more than 50 m behind catches up on their own.
+dungeon doors, and take a seat on your ship. A follower who falls more than 50 m behind for 2 seconds, or is 20 m
+behind and hasn't got any closer for 5 seconds (stuck, or you're outrunning it), comes to a free spot near you: behind
+you if it can, out of water, fire and walls, away from enemies. It then runs twice as fast for 10 seconds (the
+"Catching up" effect), without using stamina. When you run off from a fight, followers drop it and come after you,
+unless they're about to finish off a nearly dead enemy or you pointed them at it. All of this is under "19 - Travel"
+and "13 - Combat" in the config.
 
 ---
 

@@ -152,6 +152,7 @@ namespace Villagers
         {
             if (v.IsDown) return UiKit.Col(UiKit.HexRed, "knocked out");
             CombatDriver cd = v.m_combat;
+            if ((cd == null || cd.Target == null) && CatchUpSprint.Left(v) > 0f) return UiKit.Col(UiKit.HexGreen, "catching up"); // 0.111.0
             if (cd == null || cd.Target == null) return "";
             switch (cd.Now)
             {

@@ -429,6 +429,7 @@ namespace Villagers
                 if (VillagerConfig.BreakOffSeconds.Value > 0f && v.m_combat != null && v.m_combat.Target != null) v.BreakOffFight(); // 0.38.0
                 if (Vector3.Distance(v.transform.position, pos) < 12f) continue;
                 v.TeleportTo(SpotBehind(pos, forward));
+                CatchUpSprint.Start(v); // 0.111.0
                 n++;
             }
             if (Net.IsServer) n += MoveUnloadedFollowers(playerId, pos, forward);
@@ -461,6 +462,7 @@ namespace Villagers
                 if (z == null || ZNetScene.instance.FindInstance(z.m_uid) != null) continue;
                 if (z.GetLong(K_Owner, 0L) != playerId || z.GetInt(K_Mode, 0) != (int)Mode.Follow) continue;
                 MoveZdo(z, SpotBehind(pos, forward));
+                CatchUpSprint.Mark(z); // 0.111.0
                 n++;
             }
             return n;
@@ -479,12 +481,16 @@ namespace Villagers
         }
 
         /// <summary>0.15.0, server only: moves one follower that nobody has loaded here (it came through a portal with its leader).</summary>
-        internal static bool MoveUnloadedFollower(ZDOID id, long playerId, Vector3 pos, Vector3 forward)
+        internal static bool MoveUnloadedFollower(ZDOID id, long playerId, Vector3 pos, Vector3 forward) =>
+            MoveUnloadedFollower(id, playerId, SpotBehind(pos, forward));
+
+        /// <summary>0.111.0: the same, to a spot already picked (the catch-up's landing spot).</summary>
+        internal static bool MoveUnloadedFollower(ZDOID id, long playerId, Vector3 to)
         {
             if (ZNetScene.instance == null || ZDOMan.instance == null || ZNetScene.instance.FindInstance(id) != null) return false;
             ZDO z = ZDOMan.instance.GetZDO(id);
             if (z == null || z.GetLong(K_Owner, 0L) != playerId || z.GetInt(K_Mode, 0) != (int)Mode.Follow) return false;
-            MoveZdo(z, SpotBehind(pos, forward));
+            MoveZdo(z, to);
             return true;
         }
 

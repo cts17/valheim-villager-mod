@@ -15,7 +15,7 @@ namespace Villagers
     {
         public const string PluginGUID = "villagers.valheim";
         public const string PluginName = "Villagers";
-        public const string PluginVersion = "0.110.0";
+        public const string PluginVersion = "0.111.0";
 
         internal static Plugin Instance;
         internal static BepInEx.Logging.ManualLogSource Log;
@@ -51,6 +51,8 @@ namespace Villagers
             Leveling.Patch(_harmony);      // 0.20.0: levels drive villagers' skills
             KnockOut.Patch(_harmony);    // phase 6
             AddClockTasks();             // 0.104.0
+            try { CatchUpSprint.RegisterEffect(); } // 0.111.0: the "Catching up" status effect
+            catch (Exception e) { Log.LogWarning($"Could not add the Catching up status effect (followers still sprint): {e.Message}"); }
             Log.LogInfo($"{PluginName} {PluginVersion} loaded");
         }
 

@@ -113,6 +113,7 @@ namespace Villagers
                 Player owner = FindOwnerPlayer();
                 GameObject want = owner ? owner.gameObject : null;
                 if (m_ai.GetFollowTarget() != want) m_ai.SetFollowTarget(want);
+                CatchUpSprint.Upkeep(this); // 0.111.0: a sprint that started while another game ran them, or nobody had them loaded
             }
         }
     }

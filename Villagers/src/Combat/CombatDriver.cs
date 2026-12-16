@@ -83,6 +83,19 @@ namespace Villagers
 
         public bool Engaged => Target != null || Now == Stance.Flee || Now == Stance.Alarm;
 
+        /// <summary>
+        /// 0.111.0: a fight this follower shouldn't be pulled out of by the catch-up: one you pointed at, or one it's
+        /// about to finish (see Leaving).
+        /// </summary>
+        public bool KeepsFight => Target != null && (m_finishingOff || m_orderedFight);
+        private bool m_finishingOff, m_orderedFight;
+
+        // 0.111.0: how the leader is moving, from where they were at the last decision (works for any player's character)
+        private Vector3 m_ownerLast;
+        private float m_ownerLastAt = -100f;
+        private Vector3 m_ownerVel;
+        private float m_leavingSince = -1f;
+
         /// <summary>Something that can't wait for the next decision.</summary>
         public bool WantsThinkNow =>
             m_hitFlag
@@ -210,6 +223,23 @@ namespace Villagers
                 }
             }
 
+            // 0.111.0: you're running off: a follower leaves the fight and comes after you, unless it's about to finish it.
+            m_finishingOff = false;
+            bool leaving = mode == Villager.Mode.Follow && owner != null && Leaving(owner, me);
+            if (!leaving) m_leavingSince = -1f;
+            else if (m_leavingSince < 0f) m_leavingSince = Time.time;
+            if (leaving && pick != null && pick != ordered)
+            {
+                if (FinishingOff(pick)) m_finishingOff = true;
+                else
+                {
+                    if (VLog.On) VLog.Job(V, "combat", $"{V.OwnerName} is running off; leaving the fight to follow", 3f);
+                    pick = null;
+                    reason = "";
+                }
+            }
+            m_orderedFight = pick != null && pick == ordered;
+
             // 0.38.0: breaking off: only what is hitting them right now, up close.
             if (breakOff && pick != null && pick != BreakOffKeeps())
             {
@@ -334,6 +364,39 @@ namespace Villagers
         }
 
         private float Dist(Character c) => c != null ? Vector3.Distance(c.transform.position, V.transform.position) : float.MaxValue;
+
+        /// <summary>
+        /// 0.111.0: the leader is leaving this follower behind: more than FollowerDisengageDistance away and moving away
+        /// from it, or more than twice that and on the move at all. Standing still, they're fighting too: it stays.
+        /// </summary>
+        private bool Leaving(Character owner, Vector3 me)
+        {
+            float dis = VillagerConfig.FollowerDisengageDistance.Value;
+            Vector3 op = owner.transform.position;
+            float now = Time.time;
+            float dt = now - m_ownerLastAt;
+            if (dt > 3f) m_ownerVel = Vector3.zero; // too long ago to say
+            else if (dt > 0.2f) { m_ownerVel = (op - m_ownerLast) / dt; m_ownerVel.y = 0f; }
+            if (dt > 0.2f) { m_ownerLast = op; m_ownerLastAt = now; }
+            if (dis <= 0f) return false;
+
+            Vector3 away = op - me;
+            away.y = 0f;
+            float d = away.magnitude;
+            if (d <= dis) return false;
+            float speed = m_ownerVel.magnitude;
+            if (d > dis * 2f) return speed > 1f;
+            return speed > 2.5f && Vector3.Dot(m_ownerVel, away / d) > 2f;
+        }
+
+        /// <summary>0.111.0: one more blow or two: the enemy is nearly dead and close, the villager isn't, and it hasn't been long.</summary>
+        private bool FinishingOff(Character pick)
+        {
+            if (m_leavingSince >= 0f && Time.time - m_leavingSince > 5f) return false; // you've been gone 5 s: no more
+            if (pick == null || Dist(pick) > 5f) return false;
+            float mine = V.m_humanoid.GetHealthPercentage();
+            return pick.GetHealthPercentage() <= 0.25f && mine >= 0.4f;
+        }
 
         private Character OwnerCharacter()
         {
