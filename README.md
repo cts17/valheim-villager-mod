@@ -45,7 +45,7 @@ From there the settlement panel (**Shift+Y**) shows how everyone is doing.
 
 Your own villager needs just two keys: **E** opens their panel and **Shift+E** brings them into your party or lets
 them go. Everything else you tell one villager is in that panel. The other keys are **Shift** plus a letter, so they
-don't clash with other mods, and can be changed in the config under `[5 - Keys]`.
+don't clash with other mods, and can be changed in the config under `[02 - Keys]`.
 
 | Key | Where | What it does |
 |---|---|---|
@@ -248,7 +248,7 @@ finish off a nearly dead enemy or you pointed them at it.
 **Catching up.** A follower who falls more than 50 m behind for 2 seconds, or is 20 m behind and hasn't got any closer
 for 5 seconds (stuck, or you're outrunning them), comes to a free spot near you: behind you if it can, out of water,
 fire and walls, and away from enemies. They then run twice as fast for 10 seconds ("Catching up") without using
-stamina. The numbers are under `19 - Travel` in the config.
+stamina. The numbers are under `08 - Followers, orders and travel` in the config.
 
 **Pace.** Followers run at 130% of other villagers' speed (`FollowerSpeed`) and use no stamina running
 (`FollowerFreeRunning`). When they catch up, or come when you call them, each has a place of their own: the first
@@ -292,7 +292,7 @@ anyone with villagers there). Workers cheer, and the saga notes it.
 **What's locked** is greyed out with "Opens at …" on its hover: jobs in the job picker and a villager's panel, roles on a
 building sign. Hiring is never limited, but sending a villager to **Work** past the tier's limit is refused, and anyone
 over the limit (after a config change, say) waits near home instead. Settlements made before 0.120.0 start as a Camp.
-Settings are under `39 - Tiers`.
+Settings are under `04 - Settlement`.
 
 ### Jobs
 
@@ -642,7 +642,7 @@ Settings players often look for:
 | `PerformanceMode` | Balanced | How much of your PC's time villagers use: Low, Balanced or High |
 | `SimpleLooksBeyond` | 50 | Villagers further than this (m) from you are drawn more simply. 0 turns it off |
 
-**Keys.** Every Villagers key is under `5 - Keys` in the config: `CompanionMenuKey` (Y), `CompanionMenuBackKey`
+**Keys.** Every Villagers key is under `02 - Keys` in the config: `CompanionMenuKey` (Y), `CompanionMenuBackKey`
 (Backspace), `PanelKey` (Shift+Y), `PointKey` (Shift+V), `RecallKey` (Shift+G), `RosterKey` (Shift+O),
 `CloseWindowsKey` (Esc) and `ConsoleCommandsKey` (none). **E** and **Shift+E** are the game's own Use key, set in the
 game's controls.
@@ -677,7 +677,7 @@ button for each command below and shows what it printed (`ConsoleCommandsKey` op
 ## Reporting problems
 
 The most useful things to send are what you did, what you expected and what the villager did instead, along with
-`BepInEx/LogOutput.log` from that session. For a job problem, first turn on `JobLog` under `[7 - Debug]`: it writes a
+`BepInEx/LogOutput.log` from that session. For a job problem, first turn on `JobLog` under `[12 - Debug]`: it writes a
 line each time a worker waits, gives up or gets stuck.
 
 ---

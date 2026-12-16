@@ -303,7 +303,7 @@ namespace Villagers
         public static ConfigEntry<bool> DebugLog;
         public static ConfigEntry<bool> JobLog;            // 0.41.0
         public static ConfigEntry<float> StuckWatchSeconds; // 0.41.0
-        // 0.42.0: "28 - Job quality"
+        // 0.42.0: "05 - Work, all jobs"
         public static ConfigEntry<bool> RespectWards;
         public static ConfigEntry<bool> ToolsFromChests;
         public static ConfigEntry<float> ToolReturnSeconds;
@@ -316,7 +316,7 @@ namespace Villagers
         public static ConfigEntry<int> CookOtherFoods;
         public static ConfigEntry<string> CookStations;
         public static HashSet<string> CookStationSet = new HashSet<string>();
-        // 0.43.0: "28 - Job quality", when to stop
+        // 0.43.0: "05 - Work, all jobs", when to stop
         public static ConfigEntry<int> StockLimit;
         public static ConfigEntry<string> StockLimits;
         public static Dictionary<string, int> StockLimitMap = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
@@ -358,247 +358,247 @@ namespace Villagers
 
         public static void Bind(ConfigFile cfg)
         {
-            MaxFollowers = Admin(cfg, "1 - Hiring", "MaxFollowers", 3, "How many villagers can follow you at once. Settled workers don't count.");
-            HireFoodAmount = Admin(cfg, "1 - Hiring", "HireFoodAmount", 5, "How many of one food you hand over to hire a villager instead of coins. From 0.24.0 only when hire_with_food is true in villagers.hiring.yaml.");
+            MaxFollowers = Admin(cfg, "01 - General", "MaxFollowers", 3, "How many villagers can follow you at once. Settled workers don't count.");
+            HireFoodAmount = Admin(cfg, "01 - General", "HireFoodAmount", 5, "How many of one food you hand over to hire a villager instead of coins. From 0.24.0 only when hire_with_food is true in villagers.hiring.yaml.");
 
-            BaseHealth = Admin(cfg, "2 - Survival", "BaseHealth", 25f, "Max health with no food eaten.");
-            FoodHealthMultiplier = Admin(cfg, "2 - Survival", "FoodHealthMultiplier", 1f, "Multiplies the health each food gives.");
-            FoodDurationMultiplier = Admin(cfg, "2 - Survival", "FoodDurationMultiplier", 1f, "Multiplies how long food lasts. 2 = twice as long.");
-            RegenMultiplier = Admin(cfg, "2 - Survival", "RegenMultiplier", 1f, "Multiplies healing from food (applied every 10 seconds).");
-            MeadHealthThreshold = Admin(cfg, "2 - Survival", "MeadHealthThreshold", 0.4f, "Drink a healing mead below this share of max health (0 to 1).");
-            MaxCarryWeight = Admin(cfg, "2 - Survival", "MaxCarryWeight", 300f, "Workers go store their haul once the pack is this heavy.");
-            RespawnMinutes = Admin(cfg, "2 - Survival", "RespawnMinutes", 10f, "Minutes before a dead villager comes back.");
-            ReclaimTombstone = Admin(cfg, "2 - Survival", "ReclaimTombstone", true,
-                "0.32.0: a villager who comes back after dying walks to their tombstone and takes their things back. Off: you loot it as before.");
-            ReclaimFollowRange = Admin(cfg, "2 - Survival", "ReclaimFollowRange", 60f,
-                "0.32.0: a follower goes for their tombstone when it's within this many metres of you.");
-            ReclaimHomeRange = Admin(cfg, "2 - Survival", "ReclaimHomeRange", 200f,
-                "0.32.0: a worker goes for their tombstone when it's within this many metres of their settlement.");
-            DailyWage = Admin(cfg, "2 - Survival", "DailyWage", 0,
-                "0.33.0: coins each worker at a settlement takes from its chests every game day (a Market chest first). 0 = no wages. The villager panel shows what they've been paid and what's owed.");
-            WageStrikeDays = Admin(cfg, "2 - Survival", "WageStrikeDays", 2,
-                "0.33.0: with wages on, a worker owed this many days of wages stops working until the chests have the coins. 0 = they never stop.");
-            WorkersNeedFood = Admin(cfg, "2 - Survival", "WorkersNeedFood", true, "Workers with no food fetch it from settlement chests, and rest if there is none.");
+            BaseHealth = Admin(cfg, "10 - Needs, routine and levels", "BaseHealth", 25f, "Max health with no food eaten.");
+            FoodHealthMultiplier = Admin(cfg, "10 - Needs, routine and levels", "FoodHealthMultiplier", 1f, "Multiplies the health each food gives.");
+            FoodDurationMultiplier = Admin(cfg, "10 - Needs, routine and levels", "FoodDurationMultiplier", 1f, "Multiplies how long food lasts. 2 = twice as long.");
+            RegenMultiplier = Admin(cfg, "10 - Needs, routine and levels", "RegenMultiplier", 1f, "Multiplies healing from food (applied every 10 seconds).");
+            MeadHealthThreshold = Admin(cfg, "10 - Needs, routine and levels", "MeadHealthThreshold", 0.4f, "Drink a healing mead below this share of max health (0 to 1).");
+            MaxCarryWeight = Admin(cfg, "10 - Needs, routine and levels", "MaxCarryWeight", 300f, "Workers go store their haul once the pack is this heavy.");
+            RespawnMinutes = Admin(cfg, "10 - Needs, routine and levels", "RespawnMinutes", 10f, "Minutes before a dead villager comes back.");
+            ReclaimTombstone = Admin(cfg, "10 - Needs, routine and levels", "ReclaimTombstone", true,
+                "A villager who comes back after dying walks to their tombstone and takes their things back. Off: you loot it as before.");
+            ReclaimFollowRange = Admin(cfg, "10 - Needs, routine and levels", "ReclaimFollowRange", 60f,
+                "A follower goes for their tombstone when it's within this many metres of you.");
+            ReclaimHomeRange = Admin(cfg, "10 - Needs, routine and levels", "ReclaimHomeRange", 200f,
+                "A worker goes for their tombstone when it's within this many metres of their settlement.");
+            DailyWage = Admin(cfg, "04 - Settlement", "DailyWage", 0,
+                "Coins each worker at a settlement takes from its chests every game day (a Market chest first). 0 = no wages. The villager panel shows what they've been paid and what's owed.");
+            WageStrikeDays = Admin(cfg, "04 - Settlement", "WageStrikeDays", 2,
+                "With wages on, a worker owed this many days of wages stops working until the chests have the coins. 0 = they never stop.");
+            WorkersNeedFood = Admin(cfg, "10 - Needs, routine and levels", "WorkersNeedFood", true, "Workers with no food fetch it from settlement chests, and rest if there is none.");
 
-            SpawnEnabled = Admin(cfg, "3 - Spawning", "SpawnEnabled", true, "Wandering villagers spawn in the world. Needs a restart.");
-            SpawnChance = Admin(cfg, "3 - Spawning", "SpawnChance", 8f, "Percent chance per spawn check. Needs a restart.");
-            SpawnInterval = Admin(cfg, "3 - Spawning", "SpawnInterval", 900f, "Seconds between spawn checks. Needs a restart.");
+            SpawnEnabled = Admin(cfg, "01 - General", "SpawnEnabled", true, "Wandering villagers spawn in the world. Needs a restart.");
+            SpawnChance = Admin(cfg, "01 - General", "SpawnChance", 8f, "Percent chance per spawn check. Needs a restart.");
+            SpawnInterval = Admin(cfg, "01 - General", "SpawnInterval", 900f, "Seconds between spawn checks. Needs a restart.");
 
             // 0.114.0: a new name, so configs that still say 30 take the new default of 60.
-            SettlementRadius = Admin(cfg, "4 - Settlement", "DefaultSettlementRadius", 60f,
-                "0.114.0: radius of a settlement stone's area, in meters, until someone moves the Range slider in its panel (each stone keeps its own). Was SettlementRadius, 30.");
-            SettlementRadiusMax = Admin(cfg, "4 - Settlement", "SettlementRadiusMax", 100f,
-                "0.114.0: the largest range the settlement panel's slider allows, in meters (the smallest is 15). A bigger area means more for villagers to look through and a bigger walking map.");
-            SettlementStoneColour = Admin(cfg, "4 - Settlement", "SettlementStoneColour", "Red",
-                "0.60.5: only for the old rune-table stone (used when a game lacks the marble post, block or torch the stone is built from since 0.80.0): its purple changed to this, Red or Grey. Needs a restart.");
-            SettlementStoneLower = cfg.Bind("4 - Settlement", "SettlementStoneLower", 3f,
-                "0.120.1 (this game only, looks only): how far below where it's placed the settlement stone is set, in metres (0 to 5). Its range ring stays on the ground.");
-            AvoidBuildingsDistance = Admin(cfg, "4 - Settlement", "AvoidBuildingsDistance", 8f, "Woodcutters skip standing trees this close to a building piece.");
-            WoodItems = Admin(cfg, "4 - Settlement", "WoodItems", "Wood, FineWood, RoundLog, ElderBark, YggdrasilWood, Blackwood, Resin, BeechSeeds, PineCone, FirCone, BirchSeeds, Acorn", "What woodcutters pick up and store.");
-            MineItems = Admin(cfg, "4 - Settlement", "MineItems", "Stone, Flint, CopperOre, TinOre, IronScrap, SilverOre, Obsidian, BlackMarble, CopperScrap, Grausten", "What miners pick up and store.");
-            MineTargets = Admin(cfg, "4 - Settlement", "MineTargets", "rock, copper, tin, silver, obsidian, marble, grausten", "Name parts of rocks and ore deposits miners will break.");
-            GatherItems = Admin(cfg, "4 - Settlement", "GatherItems", "Raspberry, Blueberries, Cloudberry, Mushroom, MushroomYellow, MushroomBlue, Thistle, Dandelion, Flint, Stone, Wood, Feathers", "What gatherers pick up and store.");
-            GatherExclude = Admin(cfg, "4 - Settlement", "GatherExclude", "Barley, Flax, Carrot, Turnip, Onion, Seed, Magecap, Jotun, Vineberry, Fiddlehead", "Gatherers leave pickables whose name contains any of these (your crops).");
-            StokerFillFires = Admin(cfg, "4 - Settlement", "StokerFillFires", true, "Stokers also refuel campfires, hearths and torches.");
-            StokerKilnWood = Admin(cfg, "4 - Settlement", "StokerKilnWood", "Wood",
-                "0.53.0: item prefab names, comma separated, that stokers put in charcoal kilns. Fine wood, core wood and the rest stay in the chests. Smelters and furnaces are fed as before.");
-            LandingHold = Admin(cfg, "4 - Settlement", "LandingHold", true,
-                "0.53.0: after a teleport (dungeon door, portal, recall) a villager waits in the air until there is ground under it, so it can't fall through a floor that hasn't loaded.");
-            LandingHoldSeconds = Admin(cfg, "4 - Settlement", "LandingHoldSeconds", 8f, "0.53.0: the longest a villager waits for the ground after a teleport.");
-            QuestBoardOn = Admin(cfg, "4 - Settlement", "QuestBoardOn", true,
+            SettlementRadius = Admin(cfg, "04 - Settlement", "DefaultSettlementRadius", 60f,
+                "Radius of a settlement stone's area, in meters, until someone moves the Range slider in its panel (each stone keeps its own). Was SettlementRadius, 30.");
+            SettlementRadiusMax = Admin(cfg, "04 - Settlement", "SettlementRadiusMax", 100f,
+                "The largest range the settlement panel's slider allows, in meters (the smallest is 15). A bigger area means more for villagers to look through and a bigger walking map.");
+            SettlementStoneColour = Admin(cfg, "04 - Settlement", "SettlementStoneColour", "Red",
+                "Only for the old rune-table stone (used when a game lacks the marble post, block or torch the stone is built from since 0.80.0): its purple changed to this, Red or Grey. Needs a restart.");
+            SettlementStoneLower = cfg.Bind("04 - Settlement", "SettlementStoneLower", 3f,
+                "(This game only, looks only) how far below where it's placed the settlement stone is set, in metres (0 to 5). Its range ring stays on the ground.");
+            AvoidBuildingsDistance = Admin(cfg, "05 - Work, all jobs", "AvoidBuildingsDistance", 8f, "Woodcutters skip standing trees this close to a building piece.");
+            WoodItems = Admin(cfg, "05 - Work, all jobs", "WoodItems", "Wood, FineWood, RoundLog, ElderBark, YggdrasilWood, Blackwood, Resin, BeechSeeds, PineCone, FirCone, BirchSeeds, Acorn", "What woodcutters pick up and store.");
+            MineItems = Admin(cfg, "05 - Work, all jobs", "MineItems", "Stone, Flint, CopperOre, TinOre, IronScrap, SilverOre, Obsidian, BlackMarble, CopperScrap, Grausten", "What miners pick up and store.");
+            MineTargets = Admin(cfg, "05 - Work, all jobs", "MineTargets", "rock, copper, tin, silver, obsidian, marble, grausten", "Name parts of rocks and ore deposits miners will break.");
+            GatherItems = Admin(cfg, "05 - Work, all jobs", "GatherItems", "Raspberry, Blueberries, Cloudberry, Mushroom, MushroomYellow, MushroomBlue, Thistle, Dandelion, Flint, Stone, Wood, Feathers", "What gatherers pick up and store.");
+            GatherExclude = Admin(cfg, "05 - Work, all jobs", "GatherExclude", "Barley, Flax, Carrot, Turnip, Onion, Seed, Magecap, Jotun, Vineberry, Fiddlehead", "Gatherers leave pickables whose name contains any of these (your crops).");
+            StokerFillFires = Admin(cfg, "05 - Work, all jobs", "StokerFillFires", true, "Stokers also refuel campfires, hearths and torches.");
+            StokerKilnWood = Admin(cfg, "05 - Work, all jobs", "StokerKilnWood", "Wood",
+                "Item prefab names, comma separated, that stokers put in charcoal kilns. Fine wood, core wood and the rest stay in the chests. Smelters and furnaces are fed as before.");
+            LandingHold = Admin(cfg, "09 - Movement", "LandingHold", true,
+                "After a teleport (dungeon door, portal, recall) a villager waits in the air until there is ground under it, so it can't fall through a floor that hasn't loaded.");
+            LandingHoldSeconds = Admin(cfg, "09 - Movement", "LandingHoldSeconds", 8f, "The longest a villager waits for the ground after a teleport.");
+            QuestBoardOn = Admin(cfg, "04 - Settlement", "QuestBoardOn", true,
                 "Quest boards (Hammer, Misc) give each player their own quests: kill creatures, or hand in their trophies (which are destroyed), from the biome of the last boss that player beat and the next one. Each player's quests are kept on their own character.");
-            QuestBoardMax = Admin(cfg, "4 - Settlement", "QuestBoardMax", 12, "How many quests a board offers each player at most (1 to 20).");
-            QuestsPerDay = Admin(cfg, "4 - Settlement", "QuestsPerDay", 3, "New quests a board offers each player every game day (the oldest untouched ones make room when it's full).");
-            QuestHappiness = Admin(cfg, "4 - Settlement", "QuestHappiness", 10f, "Happiness every worker in the settlement gains when a quest is finished (needs NeedsOn). Abandoning a quest takes half of it away.");
-            QuestXp = Admin(cfg, "4 - Settlement", "QuestXp", 5f, "0.60.0: experience every worker in the settlement gains when a quest is finished (10 at most).");
-            QuestCoins = Admin(cfg, "4 - Settlement", "QuestCoins", 0,
+            QuestBoardMax = Admin(cfg, "04 - Settlement", "QuestBoardMax", 12, "How many quests a board offers each player at most (1 to 20).");
+            QuestsPerDay = Admin(cfg, "04 - Settlement", "QuestsPerDay", 3, "New quests a board offers each player every game day (the oldest untouched ones make room when it's full).");
+            QuestHappiness = Admin(cfg, "04 - Settlement", "QuestHappiness", 10f, "Happiness every worker in the settlement gains when a quest is finished (needs NeedsOn). Abandoning a quest takes half of it away.");
+            QuestXp = Admin(cfg, "04 - Settlement", "QuestXp", 5f, "Experience every worker in the settlement gains when a quest is finished (10 at most).");
+            QuestCoins = Admin(cfg, "04 - Settlement", "QuestCoins", 0,
                 "Coins the player who finishes a quest gets from the settlement's chests (a Market chest first). Abandoning a quest costs half this, paid into a settlement chest. 0 = none, since in a game of your own they'd be your own coins; useful on a server.");
-            TraitsOn = Admin(cfg, "2 - Survival", "TraitsOn", true,
-                "0.59.0: every villager has personality traits (curious, intelligent, patient, impatient, strong, weak, nimble, clumsy, confident, nervous, sociable, loner, cheerful, grumpy) that change how they work, fight, learn and get along. They show on hover and in the villager panel.");
-            TraitsPerVillager = Admin(cfg, "2 - Survival", "TraitsPerVillager", 3,
+            TraitsOn = Admin(cfg, "10 - Needs, routine and levels", "TraitsOn", true,
+                "Every villager has personality traits (curious, intelligent, patient, impatient, strong, weak, nimble, clumsy, confident, nervous, sociable, loner, cheerful, grumpy) that change how they work, fight, learn and get along. They show on hover and in the villager panel.");
+            TraitsPerVillager = Admin(cfg, "10 - Needs, routine and levels", "TraitsPerVillager", 3,
                 "How many personality traits each villager has (0 to 5). Each villager's traits stay the same; raising this adds traits, lowering it drops the last ones.");
-            NeedsOn = Admin(cfg, "2 - Survival", "NeedsOn", true,
-                "0.58.0: workers have four needs (food, a mead a day, a bed of their own, and their wages paid) and a happiness from 0 to 100 that follows them. Each worker drinks one mead a day, a Tasty mead first, from their pack or else from a settlement chest (the Tavern's first).");
-            NeedsSkillGain = Admin(cfg, "2 - Survival", "NeedsSkillGain", true,
-                "0.58.0: workers learn from work at 25% of the usual rate with no needs met, up to 125% with all four.");
-            UnhappyBreaks = Admin(cfg, "2 - Survival", "UnhappyBreaks", true,
-                "0.58.0: a worker under 35 happiness stops for 30 seconds now and then, more often the unhappier they are. Workers at 75 or more use a fifth less stamina per swing.");
-            StewardTrainXp = Admin(cfg, "2 - Survival", "StewardTrainXp", 2f,
-                "0.83.0: a steward with nothing else to do trains a resident of a lower level; they gain this much experience each second of it (10 at most, 0 turns training off).");
-            StewardTrainSeconds = Admin(cfg, "2 - Survival", "StewardTrainSeconds", 10f, "0.83.0: how long one training session lasts.");
-            StewardTrainMinutes = Admin(cfg, "2 - Survival", "StewardTrainMinutes", 10f, "0.83.0: each resident is trained at most once in this many minutes.");
-            StewardGathersCoins = Admin(cfg, "2 - Survival", "StewardGathersCoins", true,
-                "0.58.0: with nobody to pay, a steward brings coins from other chests into a Market chest (the treasury). The steward only pays wages when DailyWage is above 0.");
-            AvoidLava = Admin(cfg, "4 - Settlement", "AvoidLava", true, "0.53.0: villagers keep their routes and goals off Ashlands lava, and walk off it if they end up on it.");
+            NeedsOn = Admin(cfg, "10 - Needs, routine and levels", "NeedsOn", true,
+                "Workers have four needs (food, a mead a day, a bed of their own, and their wages paid) and a happiness from 0 to 100 that follows them. Each worker drinks one mead a day, a Tasty mead first, from their pack or else from a settlement chest (the Tavern's first).");
+            NeedsSkillGain = Admin(cfg, "10 - Needs, routine and levels", "NeedsSkillGain", true,
+                "Workers learn from work at 25% of the usual rate with no needs met, up to 125% with all four.");
+            UnhappyBreaks = Admin(cfg, "10 - Needs, routine and levels", "UnhappyBreaks", true,
+                "A worker under 35 happiness stops for 30 seconds now and then, more often the unhappier they are. Workers at 75 or more use a fifth less stamina per swing.");
+            StewardTrainXp = Admin(cfg, "06 - Work, single jobs", "StewardTrainXp", 2f,
+                "A steward with nothing else to do trains a resident of a lower level; they gain this much experience each second of it (10 at most, 0 turns training off).");
+            StewardTrainSeconds = Admin(cfg, "06 - Work, single jobs", "StewardTrainSeconds", 10f, "How long one training session lasts.");
+            StewardTrainMinutes = Admin(cfg, "06 - Work, single jobs", "StewardTrainMinutes", 10f, "Each resident is trained at most once in this many minutes.");
+            StewardGathersCoins = Admin(cfg, "06 - Work, single jobs", "StewardGathersCoins", true,
+                "With nobody to pay, a steward brings coins from other chests into a Market chest (the treasury). The steward only pays wages when DailyWage is above 0.");
+            AvoidLava = Admin(cfg, "09 - Movement", "AvoidLava", true, "Villagers keep their routes and goals off Ashlands lava, and walk off it if they end up on it.");
 
-            PenRadius = Admin(cfg, "6 - Jobs v2", "PenRadius", 8f, "0.62.0: size of the area a pen marker gives your herder.");
-            FieldGateMaxSize = Admin(cfg, "6 - Jobs v2", "FieldGateMaxSize", 40f,
-                "0.61.0: how far (metres) a field gate's fenced field may reach from the gate. Ground that runs on further isn't fenced in, so it's no field (6 to 100).");
-            ForestRadius = Admin(cfg, "6 - Jobs v2", "ForestRadius", 25f, "Size of the area a forest marker gives your woodcutter to cut and replant The Zones tab can set one marker up to 80 m.");
-            FishMarkerRadius = Admin(cfg, "6 - Jobs v2", "FishMarkerRadius", 15f,
-                "0.25.0: how far from a fishing marker a fisher looks for a place on the shore to fish from. Markers count within FishRange of the stone.");
-            HuntMarkerRadius = Admin(cfg, "6 - Jobs v2", "HuntMarkerRadius", 40f,
-                "0.25.0: the hunting ground a hunting marker gives. Markers count within HuntRange of the stone.");
-            MineMarkerRadius = Admin(cfg, "6 - Jobs v2", "MineMarkerRadius", 20f, "0.25.0: the area a mining marker gives a miner.");
-            MineMarkerReach = Admin(cfg, "6 - Jobs v2", "MineMarkerReach", 60f,
-                "0.25.0: how far past the settlement's edge a mining marker may stand and still count.");
+            PenRadius = Admin(cfg, "05 - Work, all jobs", "PenRadius", 8f, "Size of the area a pen marker gives your herder.");
+            FieldGateMaxSize = Admin(cfg, "05 - Work, all jobs", "FieldGateMaxSize", 40f,
+                "How far (metres) a field gate's fenced field may reach from the gate. Ground that runs on further isn't fenced in, so it's no field (6 to 100).");
+            ForestRadius = Admin(cfg, "05 - Work, all jobs", "ForestRadius", 25f, "Size of the area a forest marker gives your woodcutter to cut and replant The Zones tab can set one marker up to 80 m.");
+            FishMarkerRadius = Admin(cfg, "05 - Work, all jobs", "FishMarkerRadius", 15f,
+                "How far from a fishing marker a fisher looks for a place on the shore to fish from. Markers count within FishRange of the stone.");
+            HuntMarkerRadius = Admin(cfg, "05 - Work, all jobs", "HuntMarkerRadius", 40f,
+                "The hunting ground a hunting marker gives. Markers count within HuntRange of the stone.");
+            MineMarkerRadius = Admin(cfg, "05 - Work, all jobs", "MineMarkerRadius", 20f, "The area a mining marker gives a miner.");
+            MineMarkerReach = Admin(cfg, "05 - Work, all jobs", "MineMarkerReach", 60f,
+                "How far past the settlement's edge a mining marker may stand and still count.");
             // 0.63.0: this PC's own choice (not sent by the server): each PC runs some of the villagers itself.
-            PerformanceMode = cfg.Bind("0 - Performance", "PerformanceMode", Perf.Mode.Balanced,
+            PerformanceMode = cfg.Bind("01 - General", "PerformanceMode", Perf.Mode.Balanced,
                 "How much of this PC's time villagers may use. Balanced: as before. High (strong PCs): followers decide four times a second, " +
                 "fights are decided two to three times as often, villagers far from you still fight with their own combat when an enemy is near, " +
                 "paths to a moving goal are planned every second, and workers go straight on to their next task. Low (weak PCs, busy servers): " +
                 "about half as often as Balanced. The console command villager_perf measures what it costs.");
-            SimpleLooksBeyond = cfg.Bind("0 - Performance", "SimpleLooksBeyond", 50f,
-                "0.98.2: villagers further than this (m) from you look simpler on this PC: capes stop moving in the wind, and while " +
+            SimpleLooksBeyond = cfg.Bind("01 - General", "SimpleLooksBeyond", 50f,
+                "Villagers further than this (m) from you look simpler on this PC: capes stop moving in the wind, and while " +
                 "out of sight their bodies aren't posed. What they do is the same. 0 turns it off.");
-            FarmerSeedFetch = Admin(cfg, "6 - Jobs v2", "FarmerSeedTake", 200, "0.62.2: how many seeds a farmer (or woodcutter) takes from a chest at a time.");
-            FarmerGrid = Admin(cfg, "6 - Jobs v2", "FarmerGridMax", 7,
-                "0.62.2: farmers plant a square at each stop that grows with their level: levels 1 to 3 one at a time, 4 to 7 two by two, 8 to 11 three by three, and so on, up to this size (1 to 7).");
-            RepairerFixesChests = Admin(cfg, "6 - Jobs v2", "RepairerFixesChests", true, "Repairers also repair worn gear stored in settlement chests.");
+            FarmerSeedFetch = Admin(cfg, "05 - Work, all jobs", "FarmerSeedTake", 200, "How many seeds a farmer (or woodcutter) takes from a chest at a time.");
+            FarmerGrid = Admin(cfg, "05 - Work, all jobs", "FarmerGridMax", 7,
+                "Farmers plant a square at each stop that grows with their level: levels 1 to 3 one at a time, 4 to 7 two by two, 8 to 11 three by three, and so on, up to this size (1 to 7).");
+            RepairerFixesChests = Admin(cfg, "05 - Work, all jobs", "RepairerFixesChests", true, "Repairers also repair worn gear stored in settlement chests.");
 
-            ServerCanRun = Admin(cfg, "8 - Server", "ServerRunsVillagers", ServerRunMode.Auto,
+            ServerCanRun = Admin(cfg, "11 - Server", "ServerRunsVillagers", ServerRunMode.Auto,
                 "Whether a dedicated server runs villagers itself when no willing PC is near. Auto: yes when Serverbound is installed on it. " +
                 "On: yes. Off: no, the game picks a nearby PC (use this if the server has no mod that runs creatures). A local world always can.");
-            ClaimRange = Admin(cfg, "8 - Server", "ClaimRange", 40f,
+            ClaimRange = Admin(cfg, "11 - Server", "ClaimRange", 40f,
                 "A willing PC takes over a villager when its player comes this close (metres), if nobody nearer already runs it.");
-            KeepRange = Admin(cfg, "8 - Server", "KeepRange", 64f,
+            KeepRange = Admin(cfg, "11 - Server", "KeepRange", 64f,
                 "A willing PC keeps running a villager until its player is this far away. Keep it larger than ClaimRange so villagers don't flip back and forth.");
-            MinHoldSeconds = Admin(cfg, "8 - Server", "MinHoldSeconds", 10f,
+            MinHoldSeconds = Admin(cfg, "11 - Server", "MinHoldSeconds", 10f,
                 "After a villager changes hands, it stays put for at least this long.");
-            RunOnThisPC = cfg.Bind("8 - Server", "RunVillagersOnThisPC", true,
+            RunOnThisPC = cfg.Bind("11 - Server", "RunVillagersOnThisPC", true,
                 "Whether this PC is willing to run villagers near you (moving them, their fights and jobs). Turn off on a weaker PC: " +
                 "the server, or a willing friend, runs them instead. Only this PC's setting counts for this PC.");
 
-            VillagerNavMesh = Admin(cfg, "9 - Movement", "VillagerNavMesh", true,
-                "0.64.0: villagers find their way on their own walking map, built by the game like its own, which goes through doors (they open them) " +
+            VillagerNavMesh = Admin(cfg, "09 - Movement", "VillagerNavMesh", true,
+                "Villagers find their way on their own walking map, built by the game like its own, which goes through doors (they open them) " +
                 "and up steps up to NavMeshStep high. Off = the game's map, where closed doors are walls. Restart the game after changing it.");
-            NavMeshStep = Admin(cfg, "9 - Movement", "NavMeshStep", 0.6f,
-                "0.64.0: the highest step (metres) the villager walking map climbs (the game's own map: 0.3). Restart the game after changing it.");
-            NavMeshHeight = Admin(cfg, "9 - Movement", "NavMeshHeight", 1.8f,
-                "0.66.0: the headroom (metres) the villager walking map needs (the game's own map: 1.8). If villagers can't get into low upstairs rooms, " +
+            NavMeshStep = Admin(cfg, "09 - Movement", "NavMeshStep", 0.6f,
+                "The highest step (metres) the villager walking map climbs (the game's own map: 0.3). Restart the game after changing it.");
+            NavMeshHeight = Admin(cfg, "09 - Movement", "NavMeshHeight", 1.8f,
+                "The headroom (metres) the villager walking map needs (the game's own map: 1.8). If villagers can't get into low upstairs rooms, " +
                 "try 1.6. Restart the game after changing it.");
-            StairLinks = Admin(cfg, "9 - Movement", "StairLinks", true,
-                "0.67.0: join stairs and ladders near villagers into the villager walking map, so paths go up and down them.");
-            PassThroughTames = Admin(cfg, "9 - Movement", "PassThroughTames", true,
-                "0.67.0: villagers and tamed animals walk through each other instead of pushing and blocking.");
-            PassThroughPeople = Admin(cfg, "9 - Movement", "PassThroughPeople", true,
-                "0.99.0: villagers walk through each other and through players (and players through them), so nobody pushes anyone about in doorways.");
-            NoDigging = Admin(cfg, "9 - Movement", "NoDigging", true,
-                "0.67.0: villagers' swings (pickaxes, sledges, any weapon) never dig or raise the ground.");
-            PathMsPerFrame = Admin(cfg, "9 - Movement", "PathMsPerFrame", 1f,
-                "0.65.0: how much of each frame (milliseconds) all villagers' path searches together may take; at least one search a frame always runs. " +
+            StairLinks = Admin(cfg, "09 - Movement", "StairLinks", true,
+                "Join stairs and ladders near villagers into the villager walking map, so paths go up and down them.");
+            PassThroughTames = Admin(cfg, "09 - Movement", "PassThroughTames", true,
+                "Villagers and tamed animals walk through each other instead of pushing and blocking.");
+            PassThroughPeople = Admin(cfg, "09 - Movement", "PassThroughPeople", true,
+                "Villagers walk through each other and through players (and players through them), so nobody pushes anyone about in doorways.");
+            NoDigging = Admin(cfg, "09 - Movement", "NoDigging", true,
+                "Villagers' swings (pickaxes, sledges, any weapon) never dig or raise the ground.");
+            PathMsPerFrame = Admin(cfg, "09 - Movement", "PathMsPerFrame", 1f,
+                "How much of each frame (milliseconds) all villagers' path searches together may take; at least one search a frame always runs. " +
                 "PerformanceMode High doubles it, Low halves it.");
-            FireMargin = Admin(cfg, "9 - Movement", "FireMargin", 0.8f,
+            FireMargin = Admin(cfg, "09 - Movement", "FireMargin", 0.8f,
                 "How far (metres) villagers keep from the edge of campfires, hearths and other fires that hurt. Torches don't count.");
-            TeleportMinPlayerDistance = Admin(cfg, "9 - Movement", "TeleportMinPlayerDistance", 40f,
-                "0.100.6: a player this close (metres) to a stuck villager or its goal counts as watching (StuckTeleportSecondsWatched).");
-            StuckTeleportSeconds = Admin(cfg, "9 - Movement", "StuckTeleportSeconds", 5f,
-                "0.100.6: seconds a villager gets no closer to where it's going (and reaches no corner of its way) before it's moved there. Up to 0.100.5 it was 20, and never with a player near.");
-            StuckTeleportSecondsWatched = Admin(cfg, "9 - Movement", "StuckTeleportSecondsWatched", 10f,
-                "0.100.6: the same while a player is within TeleportMinPlayerDistance. 999 or more: never while watched.");
-            SameFloorHeight = Admin(cfg, "9 - Movement", "SameFloorHeight", 1.2f,
-                "0.45.0: a villager counts as at its goal only when the height difference is under this (metres), or under 2.5 m with no floor in between. Stops them stopping under a chest one floor up.");
-            SettlementMap = Admin(cfg, "9 - Movement", "SettlementMap", true,
-                "0.46.0: each settlement maps its own floors, stairs, ramps, doors and ladders on a grid (MapCellSize), and villagers use it when the game finds no way, or a way that ends on another floor.");
-            MapCellSize = Admin(cfg, "9 - Movement", "MapCellSize", 0.33f,
-                "0.100.7: the settlement map's grid (metres, 0.2 to 1). Finer finds narrower gaps and stairs but takes longer to build (about 9 times longer at 0.33 than at 1) and to search. Read when a world is loaded.");
-            MapFirst = Admin(cfg, "9 - Movement", "MapFirst", false,
-                "0.100.7: for trips inside the settlement, villagers follow the settlement map's way first once it's built, and the game's own walking map only when the settlement map has no way. Off: the settlement map is only asked when the game's finds no way (or, with paths, to keep to them).");
-            MapMsPerFrame = Admin(cfg, "9 - Movement", "MapMsPerFrame", 1.5f,
-                "0.65.0: how much of each frame (milliseconds) building settlement maps may take, when they check one thing at a time (0.101.0: normally their checks run in batches on Unity's worker threads and this isn't used). Lower it if building one stutters. " +
+            TeleportMinPlayerDistance = Admin(cfg, "09 - Movement", "TeleportMinPlayerDistance", 40f,
+                "A player this close (metres) to a stuck villager or its goal counts as watching (StuckTeleportSecondsWatched).");
+            StuckTeleportSeconds = Admin(cfg, "09 - Movement", "StuckTeleportSeconds", 5f,
+                "Seconds a villager gets no closer to where it's going (and reaches no corner of its way) before it's moved there. Up to 0.100.5 it was 20, and never with a player near.");
+            StuckTeleportSecondsWatched = Admin(cfg, "09 - Movement", "StuckTeleportSecondsWatched", 10f,
+                "The same while a player is within TeleportMinPlayerDistance. 999 or more: never while watched.");
+            SameFloorHeight = Admin(cfg, "09 - Movement", "SameFloorHeight", 1.2f,
+                "A villager counts as at its goal only when the height difference is under this (metres), or under 2.5 m with no floor in between. Stops them stopping under a chest one floor up.");
+            SettlementMap = Admin(cfg, "09 - Movement", "SettlementMap", true,
+                "Each settlement maps its own floors, stairs, ramps, doors and ladders on a grid (MapCellSize), and villagers use it when the game finds no way, or a way that ends on another floor.");
+            MapCellSize = Admin(cfg, "09 - Movement", "MapCellSize", 0.33f,
+                "The settlement map's grid (metres, 0.2 to 1). Finer finds narrower gaps and stairs but takes longer to build (about 9 times longer at 0.33 than at 1) and to search. Read when a world is loaded.");
+            MapFirst = Admin(cfg, "09 - Movement", "MapFirst", false,
+                "For trips inside the settlement, villagers follow the settlement map's way first once it's built, and the game's own walking map only when the settlement map has no way. Off: the settlement map is only asked when the game's finds no way (or, with paths, to keep to them).");
+            MapMsPerFrame = Admin(cfg, "09 - Movement", "MapMsPerFrame", 1.5f,
+                "How much of each frame (milliseconds) building settlement maps may take, when they check one thing at a time (0.101.0: normally their checks run in batches on Unity's worker threads and this isn't used). Lower it if building one stutters. " +
                 "PerformanceMode High doubles it, Low halves it.");
-            Ladders = Admin(cfg, "9 - Movement", "Ladders", true,
-                "0.47.0: the settlement map joins the foot and top of each of the game's ladders, and villagers climb them up and down the way a player does.");
-            LedgeCheck = Admin(cfg, "9 - Movement", "LedgeCheck", true,
-                "0.48.0: villagers look before they step: they stop at a ledge they don't mean to go down, and never sidestep or back off one when stuck.");
-            SafeDrop = Admin(cfg, "9 - Movement", "SafeDrop", 3f,
-                "0.48.0: the highest drop (metres) a villager will jump down on purpose, on the game's way or the settlement map's. The game hurts from about 4 m.");
-            PreferPaths = Admin(cfg, "9 - Movement", "PreferPaths", true,
-                "0.92.0: in a settlement with paved ground (or outdoor wood and stone floors), villagers walk its own map's way for trips inside it, keeping to the paths instead of cutting across.");
-            PathCost = Admin(cfg, "9 - Movement", "PathCost", 0.5f,
-                "0.92.0: what a metre on a path counts as against a metre off it, when choosing the way. 0.5 means a villager takes a path up to about twice as long as cutting across; 1 means paths don't matter.");
-            PathSpeed = Admin(cfg, "9 - Movement", "PathSpeed", true,
-                "0.92.0: with RustyMods' UsefulPaths installed, villagers get the same speed it gives players on paved ground, floors and the rest (its own settings, read every 30 s). UsefulPaths only boosts players itself.");
-            DoorLineup = Admin(cfg, "9 - Movement", "DoorLineup", true,
-                "0.48.0: a villager walking through a doorway first lines up in front of it, then walks straight through, instead of catching the frame.");
-            ShortRouteSeconds = Admin(cfg, "9 - Movement", "ShortRouteSeconds", 8f,
-                "0.45.0: when the only way found ends on another floor than the goal, a villager waits this many seconds at its end before the last resort (a teleport when no player is near) instead of 20.");
+            Ladders = Admin(cfg, "09 - Movement", "Ladders", true,
+                "The settlement map joins the foot and top of each of the game's ladders, and villagers climb them up and down the way a player does.");
+            LedgeCheck = Admin(cfg, "09 - Movement", "LedgeCheck", true,
+                "Villagers look before they step: they stop at a ledge they don't mean to go down, and never sidestep or back off one when stuck.");
+            SafeDrop = Admin(cfg, "09 - Movement", "SafeDrop", 3f,
+                "The highest drop (metres) a villager will jump down on purpose, on the game's way or the settlement map's. The game hurts from about 4 m.");
+            PreferPaths = Admin(cfg, "09 - Movement", "PreferPaths", true,
+                "In a settlement with paved ground (or outdoor wood and stone floors), villagers walk its own map's way for trips inside it, keeping to the paths instead of cutting across.");
+            PathCost = Admin(cfg, "09 - Movement", "PathCost", 0.5f,
+                "What a metre on a path counts as against a metre off it, when choosing the way. 0.5 means a villager takes a path up to about twice as long as cutting across; 1 means paths don't matter.");
+            PathSpeed = Admin(cfg, "09 - Movement", "PathSpeed", true,
+                "With RustyMods' UsefulPaths installed, villagers get the same speed it gives players on paved ground, floors and the rest (its own settings, read every 30 s). UsefulPaths only boosts players itself.");
+            DoorLineup = Admin(cfg, "09 - Movement", "DoorLineup", true,
+                "A villager walking through a doorway first lines up in front of it, then walks straight through, instead of catching the frame.");
+            ShortRouteSeconds = Admin(cfg, "09 - Movement", "ShortRouteSeconds", 8f,
+                "When the only way found ends on another floor than the goal, a villager waits this many seconds at its end before the last resort (a teleport when no player is near) instead of 20.");
 
-            SearchesPerFrame = Admin(cfg, "10 - Jobs v3", "SearchesPerFrame", 2,
+            SearchesPerFrame = Admin(cfg, "05 - Work, all jobs", "SearchesPerFrame", 2,
                 "How many area searches (for a tree, a rock, a bush, a dropped item) all villagers together may start in one frame. Others wait a frame.");
-            GiveUpSeconds = Admin(cfg, "10 - Jobs v3", "GiveUpSeconds", 40f,
+            GiveUpSeconds = Admin(cfg, "05 - Work, all jobs", "GiveUpSeconds", 40f,
                 "A villager that makes no progress on a target for this long (no swing landed, nothing picked up or stored) drops it and leaves it alone for 2 minutes.");
-            ClaimSeconds = Admin(cfg, "10 - Jobs v3", "ClaimSeconds", 60f,
+            ClaimSeconds = Admin(cfg, "05 - Work, all jobs", "ClaimSeconds", 60f,
                 "How long a villager's claim on a tree, rock, bush or station lasts without being renewed. Other villagers leave claimed targets alone.");
-            StockTargets = Admin(cfg, "10 - Jobs v3", "StockTargets",
+            StockTargets = Admin(cfg, "05 - Work, all jobs", "StockTargets",
                 "Wood:100, Stone:50, Coal:50, CopperOre:20, TinOre:20, Copper:20, Tin:20, Bronze:20, Iron:25, Raspberry:20, Blueberries:20, Mushroom:20, CookedMeat:20, Carrot:20, Turnip:20, AnyMeat:20, AnyFish:15",
                 "How much of each item a settlement wants, as Item:amount. Villagers with more than one job do the job whose products are furthest below target. " +
                 "AnyMeat and AnyFish count everything a hunter or fisher brings in (added with these amounts if your list has neither). " +
                 "A Storehouse sign can set its own list, which then replaces this one for its settlement.");
-            JobProducts = Admin(cfg, "10 - Jobs v3", "JobProducts",
+            JobProducts = Admin(cfg, "05 - Work, all jobs", "JobProducts",
                 "Woodcutter: Wood FineWood RoundLog ElderBark; Miner: Stone CopperOre TinOre IronScrap SilverOre; " +
                 "Gatherer: Raspberry Blueberries Cloudberry Mushroom MushroomYellow Thistle Dandelion; " +
                 "Stoker: Coal Copper Tin Bronze Iron Silver BlackMetal; Farmer: Carrot Turnip Onion Barley Flax; " +
                 "Cook: CookedMeat CookedDeerMeat CookedLoxMeat SerpentMeatCooked CookedWolfMeat CookedChickenMeat CookedHareMeat QueensJam CarrotSoup Sausages TurnipStew; " +
                 HunterProducts + "; " + FisherProducts,
                 "Which items each job makes, for choosing between a villager's jobs. Job: items separated by spaces; jobs separated by semicolons.");
-            ShortageMargin = Admin(cfg, "10 - Jobs v3", "ShortageMargin", 0.15f,
+            ShortageMargin = Admin(cfg, "05 - Work, all jobs", "ShortageMargin", 0.15f,
                 "A villager only switches to a later job on their list when its shortage is this much bigger (0 to 1) than the earlier job's. Stops flip-flopping.");
-            JobHoldSeconds = Admin(cfg, "10 - Jobs v3", "JobHoldSeconds", 30f,
+            JobHoldSeconds = Admin(cfg, "05 - Work, all jobs", "JobHoldSeconds", 30f,
                 "A villager keeps a job at least this long before switching to another of their jobs, unless the job has nothing to do.");
 
-            Houses = Admin(cfg, "11 - Homes and routine", "Houses", true,
+            Houses = Admin(cfg, "10 - Needs, routine and levels", "Houses", true,
                 "Working villagers get a bed of their own in a House (guards prefer a Guardhouse) and the nearest free chest in that building.");
-            DailyRoutine = Admin(cfg, "11 - Homes and routine", "DailyRoutine", true,
+            DailyRoutine = Admin(cfg, "10 - Needs, routine and levels", "DailyRoutine", true,
                 "Workers stop at dusk, spend the evening at the Tavern, sleep in their bed and start again at dawn. Off = they work around the clock as before.");
-            WakeAt = Admin(cfg, "11 - Homes and routine", "WakeAt", 0.25f,
+            WakeAt = Admin(cfg, "10 - Needs, routine and levels", "WakeAt", 0.25f,
                 "When villagers get up, as a part of the day (0 = midnight, 0.25 = dawn, 0.5 = noon).");
-            StopWorkAt = Admin(cfg, "11 - Homes and routine", "StopWorkAt", 0.70f,
+            StopWorkAt = Admin(cfg, "10 - Needs, routine and levels", "StopWorkAt", 0.70f,
                 "When villagers stop work for the evening, as a part of the day.");
-            BedAt = Admin(cfg, "11 - Homes and routine", "BedAt", 0.76f,
+            BedAt = Admin(cfg, "10 - Needs, routine and levels", "BedAt", 0.76f,
                 "When villagers go to bed, as a part of the day. Each villager goes a little later than this (up to 0.02).");
-            ShelterFromRain = Admin(cfg, "11 - Homes and routine", "ShelterFromRain", true,
+            ShelterFromRain = Admin(cfg, "10 - Needs, routine and levels", "ShelterFromRain", true,
                 "Woodcutters, miners, gatherers and farmers go indoors in rain and thunderstorms (not light rain or mist).");
-            RestedAfterSleep = Admin(cfg, "11 - Homes and routine", "RestedAfterSleep", 30f,
+            RestedAfterSleep = Admin(cfg, "10 - Needs, routine and levels", "RestedAfterSleep", 30f,
                 "Seconds a villager must spend in bed to wake up rested.");
-            RestedMinutes = Admin(cfg, "11 - Homes and routine", "RestedMinutes", 10f,
+            RestedMinutes = Admin(cfg, "10 - Needs, routine and levels", "RestedMinutes", 10f,
                 "How long being rested lasts (minutes). Rested villagers get back stamina 50% faster and health 25% faster.");
-            FoodCarried = Admin(cfg, "11 - Homes and routine", "FoodCarried", 10,
+            FoodCarried = Admin(cfg, "10 - Needs, routine and levels", "FoodCarried", 10,
                 "How much food a villager carries. At bedtime it puts the rest in its own chest, or takes more from it.");
-            Stamina = Admin(cfg, "11 - Homes and routine", "Stamina", true,
+            Stamina = Admin(cfg, "10 - Needs, routine and levels", "Stamina", true,
                 "Villagers have stamina like a player: running and tool swings use it, and food adds to it.");
-            BaseStamina = Admin(cfg, "11 - Homes and routine", "BaseStamina", 50f, "Stamina with no food.");
-            StaminaRegen = Admin(cfg, "11 - Homes and routine", "StaminaRegen", 6f, "Stamina back per second after a second of rest.");
-            RunStaminaPerSecond = Admin(cfg, "11 - Homes and routine", "RunStaminaPerSecond", 8f, "Stamina used per second of running.");
-            SwingStamina = Admin(cfg, "11 - Homes and routine", "SwingStamina", 6f, "Stamina used per swing of an axe, pickaxe or weapon at work.");
-            FightMeads = Admin(cfg, "11 - Homes and routine", "FightMeads", true,
+            BaseStamina = Admin(cfg, "10 - Needs, routine and levels", "BaseStamina", 50f, "Stamina with no food.");
+            StaminaRegen = Admin(cfg, "10 - Needs, routine and levels", "StaminaRegen", 6f, "Stamina back per second after a second of rest.");
+            RunStaminaPerSecond = Admin(cfg, "10 - Needs, routine and levels", "RunStaminaPerSecond", 8f, "Stamina used per second of running.");
+            SwingStamina = Admin(cfg, "10 - Needs, routine and levels", "SwingStamina", 6f, "Stamina used per swing of an axe, pickaxe or weapon at work.");
+            FightMeads = Admin(cfg, "10 - Needs, routine and levels", "FightMeads", true,
                 "Villagers drink a mead that raises their attack when they're in a fight.");
 
-            CraftSeconds = Admin(cfg, "12 - Crafting and trade", "CraftSeconds", 3f, "Seconds a villager works at a station to make one thing.");
-            CookUsesCauldron = Admin(cfg, "12 - Crafting and trade", "CookUsesCauldron", true,
+            CraftSeconds = Admin(cfg, "05 - Work, all jobs", "CraftSeconds", 3f, "Seconds a villager works at a station to make one thing.");
+            CookUsesCauldron = Admin(cfg, "05 - Work, all jobs", "CookUsesCauldron", true,
                 "Cooks make meals at the cauldron (in the Tavern if there is one) when the ingredients are in the chests.");
-            CauldronMeals = Admin(cfg, "12 - Crafting and trade", "CauldronMeals",
+            CauldronMeals = Admin(cfg, "05 - Work, all jobs", "CauldronMeals",
                 "QueensJam:10, CarrotSoup:10, Sausages:10, TurnipStew:10, BlackSoup:10, OnionSoup:10, ShocklateSmoothie:10, MinceMeatSauce:10",
                 "Meals the cook keeps made, as Item:amount. A Tavern sign's list (Shift+E on it) replaces this for its settlement.");
-            BlacksmithRepairs = Admin(cfg, "12 - Crafting and trade", "BlacksmithRepairs", true, "The Blacksmith repairs the worn gear of the settlement's workers.");
-            ArmoryReserve = Admin(cfg, "12 - Crafting and trade", "ArmoryReserve", 10,
-                "0.100.0: the Blacksmith makes armory gear (ticked in the Armory window) only while the chests keep at least this many of every material it takes. Requests from villagers don't wait for this.");
-            ArmorySwaps = Admin(cfg, "12 - Crafting and trade", "ArmorySwaps", true,
-                "0.100.0: villagers ask for a stronger piece of armor when the Blacksmith's chests keep one on the armory list, and hand their old piece back to the smith. Never for a slot you locked in the villager panel.");
-            ArmoryRecycle = Admin(cfg, "12 - Crafting and trade", "ArmoryRecycle", true,
-                "0.100.0: with Azumatt's Recycle_N_Reclaim installed, the Blacksmith recycles handed-back pieces by its rules and settings (rate, at least one back, unknown recipes, items it leaves out). Without it, or with this off, they're stored in the Blacksmith's chests.");
-            BlacksmithMakesGear = Admin(cfg, "12 - Crafting and trade", "BlacksmithMakesGear", true,
+            BlacksmithRepairs = Admin(cfg, "05 - Work, all jobs", "BlacksmithRepairs", true, "The Blacksmith repairs the worn gear of the settlement's workers.");
+            ArmoryReserve = Admin(cfg, "05 - Work, all jobs", "ArmoryReserve", 10,
+                "The Blacksmith makes armory gear (ticked in the Armory window) only while the chests keep at least this many of every material it takes. Requests from villagers don't wait for this.");
+            ArmorySwaps = Admin(cfg, "05 - Work, all jobs", "ArmorySwaps", true,
+                "Villagers ask for a stronger piece of armor when the Blacksmith's chests keep one on the armory list, and hand their old piece back to the smith. Never for a slot you locked in the villager panel.");
+            ArmoryRecycle = Admin(cfg, "05 - Work, all jobs", "ArmoryRecycle", true,
+                "With Azumatt's Recycle_N_Reclaim installed, the Blacksmith recycles handed-back pieces by its rules and settings (rate, at least one back, unknown recipes, items it leaves out). Without it, or with this off, they're stored in the Blacksmith's chests.");
+            BlacksmithMakesGear = Admin(cfg, "05 - Work, all jobs", "BlacksmithMakesGear", true,
                 "The Blacksmith makes better armor, or a missing axe or pickaxe, for workers who need it when the materials are in the chests.");
-            GearCooldownSeconds = Admin(cfg, "12 - Crafting and trade", "GearCooldownSeconds", 300f,
+            GearCooldownSeconds = Admin(cfg, "05 - Work, all jobs", "GearCooldownSeconds", 300f,
                 "After making something for a villager, the Blacksmith waits this long before making them something else.");
-            BlacksmithUpgrades = Admin(cfg, "12 - Crafting and trade", "BlacksmithUpgrades", true,
+            BlacksmithUpgrades = Admin(cfg, "05 - Work, all jobs", "BlacksmithUpgrades", true,
                 "The Blacksmith upgrades the gear workers wear, and their work tools, to the next quality with the game's own upgrade recipe, when a station of the needed level and the materials are here.");
-            OnlyKnownRecipes = Admin(cfg, "12 - Crafting and trade", "OnlyKnownRecipes", true,
+            OnlyKnownRecipes = Admin(cfg, "05 - Work, all jobs", "OnlyKnownRecipes", true,
                 "The Blacksmith only makes or upgrades gear for a villager when the villager's owner has learned that recipe. Sign orders aren't limited.");
-            VillagerRequests = Admin(cfg, "12 - Crafting and trade", "VillagerRequests", true,
+            VillagerRequests = Admin(cfg, "05 - Work, all jobs", "VillagerRequests", true,
                 "Working villagers ask the Blacksmith for tools, armor and upgrades, the Cook for food and the Brewer for meads; those workers serve the requests in the order set in the settlement panel's Requests tab.");
 
-            const string c13 = "13 - Combat";
+            const string c13 = "07 - Combat";
             SmartCombat = Admin(cfg, c13, "SmartCombat", true,
                 "Villagers fight like players (roles, blocking, bursts of swings) instead of with the monster AI. Off = the old way.");
             CombatDecisionsPerFrame = Admin(cfg, c13, "CombatDecisionsPerFrame", 2, "The most combat decisions made in one frame, across all villagers.");
@@ -616,53 +616,53 @@ namespace Villagers
             DodgeStamina = Admin(cfg, c13, "DodgeStamina", 15f, "Stamina a roll costs (when villagers use stamina).");
             // 0.34.0: melee like a player (ideas from Offline Companions Reborn by Maddhattr, MIT; our own code).
             MeleeTactics = Admin(cfg, c13, "MeleeTactics", true,
-                "0.34.0: villagers fight in combos on an opening, step out of swings, keep their distance and keep stamina for blocking. Off = the 0.33.0 way.");
-            ComboHits = Admin(cfg, c13, "ComboHits", 3, "0.34.0: the most swings in one combo (the weapon's own combo is the limit too). 1 = no combos.");
-            ParryChance = Admin(cfg, c13, "ParryChance", 0.25f, "0.34.0: how often a block is timed as a parry, at the lowest level (0 to 1).");
-            ParryChanceMax = Admin(cfg, c13, "ParryChanceMax", 0.65f, "0.34.0: how often a block is timed as a parry at the highest level (0 to 1).");
+                "Villagers fight in combos on an opening, step out of swings, keep their distance and keep stamina for blocking. Off = the 0.33.0 way.");
+            ComboHits = Admin(cfg, c13, "ComboHits", 3, "The most swings in one combo (the weapon's own combo is the limit too). 1 = no combos.");
+            ParryChance = Admin(cfg, c13, "ParryChance", 0.25f, "How often a block is timed as a parry, at the lowest level (0 to 1).");
+            ParryChanceMax = Admin(cfg, c13, "ParryChanceMax", 0.65f, "How often a block is timed as a parry at the highest level (0 to 1).");
             StepOutChance = Admin(cfg, c13, "StepOutChance", 0.35f,
-                "0.34.0: how often a villager steps back or aside out of a swing instead of blocking, when there's room (0 to 1).");
+                "How often a villager steps back or aside out of a swing instead of blocking, when there's room (0 to 1).");
             StaminaReserve = Admin(cfg, c13, "StaminaReserve", 0.25f,
-                "0.34.0: the share of stamina kept for blocking. Below it a villager steps back to get its breath, unless it can finish the enemy off.");
-            BlockReaction = Admin(cfg, c13, "BlockReaction", 0.2f, "0.34.0: about how long a villager takes to react to a swing, in seconds (varies a little each time).");
+                "The share of stamina kept for blocking. Below it a villager steps back to get its breath, unless it can finish the enemy off.");
+            BlockReaction = Admin(cfg, c13, "BlockReaction", 0.2f, "About how long a villager takes to react to a swing, in seconds (varies a little each time).");
             CombatSpacing = Admin(cfg, c13, "CombatSpacing", true,
-                "0.34.0: one on one, a villager waits just outside the enemy's reach and goes in when it can't swing back in time.");
+                "One on one, a villager waits just outside the enemy's reach and goes in when it can't swing back in time.");
             // 0.112.0: weapon-aware fighting.
             WeaponAwareCombat = Admin(cfg, c13, "WeaponAwareCombat", true,
-                "0.112.0: villagers fight to their weapon: real reach for spears and atgeirs (up to 3.5 m) with spacing to match, wider swings for sweeping weapons, secondary attacks where they help (mace and sword openers, atgeir spins in a crowd, knife lunges, a power hit on a staggered enemy), and a weapon that suits their role. Off = every weapon fights the same, as before.");
+                "Villagers fight to their weapon: real reach for spears and atgeirs (up to 3.5 m) with spacing to match, wider swings for sweeping weapons, secondary attacks where they help (mace and sword openers, atgeir spins in a crowd, knife lunges, a power hit on a staggered enemy), and a weapon that suits their role. Off = every weapon fights the same, as before.");
             SpearThrow = Admin(cfg, c13, "SpearThrow", true,
-                "0.112.0: a villager with a spear throws it at an enemy it can't reach or that's 6 to 20 m off, only when it carries another melee weapon to fight with, and picks the spear up afterwards.");
+                "A villager with a spear throws it at an enemy it can't reach or that's 6 to 20 m off, only when it carries another melee weapon to fight with, and picks the spear up afterwards.");
             AutoRole = Admin(cfg, c13, "AutoRole", true,
-                "0.112.0: a villager whose role you never set picks one from what it carries: a staff and eitr food = Mage, a support staff = Healer, a bow or crossbow with ammo = Archer, a tower shield = Tank, otherwise Melee. Off = Melee, as before.");
+                "A villager whose role you never set picks one from what it carries: a staff and eitr food = Mage, a support staff = Healer, a bow or crossbow with ammo = Archer, a tower shield = Tank, otherwise Melee. Off = Melee, as before.");
             GroupClear = Admin(cfg, c13, "GroupClear", true,
-                "0.35.0: with enemies on a villager from different sides, it moves until they're all on one side (a couple of seconds at most).");
-            GroupSize = Admin(cfg, c13, "GroupSize", 2, "0.35.0: how many enemies on a villager count as a group to get clear of.");
+                "With enemies on a villager from different sides, it moves until they're all on one side (a couple of seconds at most).");
+            GroupSize = Admin(cfg, c13, "GroupSize", 2, "How many enemies on a villager count as a group to get clear of.");
             FightOnlyWhatTheySee = Admin(cfg, c13, "FightOnlyWhatTheySee", true,
-                "0.36.0: villagers only go after enemies they can see or that are right on them, let go of (or shoot) what they can't get to, open no doors in a fight, and keep off drops, deep water and fire while fighting.");
+                "Villagers only go after enemies they can see or that are right on them, let go of (or shoot) what they can't get to, open no doors in a fight, and keep off drops, deep water and fire while fighting.");
             BowDraw = Admin(cfg, c13, "BowDraw", true,
-                "0.37.0: archers draw a bow like a player (draw time, stamina, a partial draw up close or when an enemy rushes in). False: the arrow goes off at once with no draw, as before.");
-            BowMinDraw = Admin(cfg, c13, "BowMinDraw", 0.5f, "0.37.0: the least draw (0.2 to 1) an archer lets go at, when an enemy is rushing in or it's low on stamina.");
-            BowFullDrawRange = Admin(cfg, c13, "BowFullDrawRange", 15f, "0.37.0: at this distance or further, archers always draw fully.");
-            BowLead = Admin(cfg, c13, "BowLead", true, "0.37.0: archers aim ahead of a moving enemy and a little high for a long shot.");
+                "Archers draw a bow like a player (draw time, stamina, a partial draw up close or when an enemy rushes in). False: the arrow goes off at once with no draw, as before.");
+            BowMinDraw = Admin(cfg, c13, "BowMinDraw", 0.5f, "The least draw (0.2 to 1) an archer lets go at, when an enemy is rushing in or it's low on stamina.");
+            BowFullDrawRange = Admin(cfg, c13, "BowFullDrawRange", 15f, "At this distance or further, archers always draw fully.");
+            BowLead = Admin(cfg, c13, "BowLead", true, "Archers aim ahead of a moving enemy and a little high for a long shot.");
             ArrowsLikeBetterArchery = Admin(cfg, c13, "ArrowsLikeBetterArchery", true,
-                "0.118.0: with the BetterArchery mod loaded, villagers' arrows fly with its arrow speed, gravity and accuracy (BetterArchery only changes players' arrows). Archers always aim from the arrow's real speed and drop either way.");
+                "With the BetterArchery mod loaded, villagers' arrows fly with its arrow speed, gravity and accuracy (BetterArchery only changes players' arrows). Archers always aim from the arrow's real speed and drop either way.");
             RetreatSeconds = Admin(cfg, c13, "RetreatSeconds", 8f,
-                "0.60.5: how long a badly hurt villager backs off from a fight (to drink a healing mead if they have one) before going back in. 0 = never back off.");
+                "How long a badly hurt villager backs off from a fight (to drink a healing mead if they have one) before going back in. 0 = never back off.");
             RetreatCooldown = Admin(cfg, c13, "RetreatCooldown", 60f,
-                "0.60.5: a villager backs off at most once in this many seconds; between retreats they fight on, however hurt.");
+                "A villager backs off at most once in this many seconds; between retreats they fight on, however hurt.");
             FollowerDisengageDistance = Admin(cfg, c13, "FollowerDisengageDistance", 15f,
-                "0.111.0: when you run away from a fight and get this far from a follower (or twice this, however you're moving), it leaves the fight and follows you, unless it's about to finish off what it's fighting or you pointed at it. 0 = off.");
+                "When you run away from a fight and get this far from a follower (or twice this, however you're moving), it leaves the fight and follows you, unless it's about to finish off what it's fighting or you pointed at it. 0 = off.");
             BreakOffSeconds = Admin(cfg, c13, "BreakOffSeconds", 10f,
-                "0.38.0: after the wheel's Break off, or calling followers back (RecallKey), they leave the fight and come back for this long, unless something hits them up close. 0 turns it off for the recall key.");
+                "After the wheel's Break off, or calling followers back (RecallKey), they leave the fight and come back for this long, unless something hits them up close. 0 turns it off for the recall key.");
             IndoorFights = Admin(cfg, c13, "IndoorFights", true,
-                "0.38.0: inside a dungeon or under a roof, villagers only go after enemies that are already after someone, and in a dungeon they stay within DefendRange of you.");
-            DefendRange = Admin(cfg, c13, "DefendRange", 10f, "0.38.0: in a dungeon, how far from you a following villager goes after an enemy.");
+                "Inside a dungeon or under a roof, villagers only go after enemies that are already after someone, and in a dungeon they stay within DefendRange of you.");
+            DefendRange = Admin(cfg, c13, "DefendRange", 10f, "In a dungeon, how far from you a following villager goes after an enemy.");
             Flanking = Admin(cfg, c13, "Flanking", true,
-                "0.35.0: when an enemy is busy with you or someone else, melee villagers work round to its back before attacking (4 seconds at most).");
+                "When an enemy is busy with you or someone else, melee villagers work round to its back before attacking (4 seconds at most).");
             ArmorWorks = Admin(cfg, c13, "ArmorWorks", true,
                 "Villagers' armor takes damage off hits the way a player's does, and worn armor loses durability when hit.");
             ArmorScale = Admin(cfg, c13, "ArmorScale", 1f,
-                "0.53.0: how much of their armor counts for villagers. 1 is the player's rule; lower it if geared villagers feel too hard to kill.");
+                "How much of their armor counts for villagers. 1 is the player's rule; lower it if geared villagers feel too hard to kill.");
             PlayerDamageRules = Admin(cfg, c13, "PlayerDamageRules", true,
                 "Villagers take hits like a player: no sneak-attack bonus against them, and no double damage while they're staggered.");
             EitrRegen = Admin(cfg, c13, "EitrRegen", 2f, "Eitr a villager gets back per second, when its food gives eitr.");
@@ -676,21 +676,21 @@ namespace Villagers
             RaidAlarm = Admin(cfg, c13, "RaidAlarm", true, "A raid, or a crowd of enemies in the settlement, sends workers indoors and guards to the trouble.");
             RaidEnemyCount = Admin(cfg, c13, "RaidEnemyCount", 4, "With CrowdAlarm on: how many enemies inside the settlement sound the raid alarm.");
             CrowdAlarm = Admin(cfg, c13, "CrowdAlarm", false,
-                "0.77.0: a crowd of enemies (RaidEnemyCount) inside a settlement also sounds the raid alarm. Off: only the game's raids, and the alarm you sound from the settlement panel, send workers indoors.");
+                "A crowd of enemies (RaidEnemyCount) inside a settlement also sounds the raid alarm. Off: only the game's raids, and the alarm you sound from the settlement panel, send workers indoors.");
             CallGuards = Admin(cfg, c13, "CallGuards", true,
-                "0.77.0: a worker in danger calls the guards and runs to the nearest one, and the settlement's guards run to them. Off, or with no guard: the worker takes cover.");
-            DangerRange = Admin(cfg, c13, "DangerRange", 8f, "0.77.0: an enemy this close (metres) puts a worker in danger, even before it goes for them (one after them counts within 15 m).");
-            GuardCallSeconds = Admin(cfg, c13, "GuardCallSeconds", 15f, "0.77.0: how long guards answer a call after the worker last called.");
+                "A worker in danger calls the guards and runs to the nearest one, and the settlement's guards run to them. Off, or with no guard: the worker takes cover.");
+            DangerRange = Admin(cfg, c13, "DangerRange", 8f, "An enemy this close (metres) puts a worker in danger, even before it goes for them (one after them counts within 15 m).");
+            GuardCallSeconds = Admin(cfg, c13, "GuardCallSeconds", 15f, "How long guards answer a call after the worker last called.");
 
-            const string c14 = "14 - Guards and patrols";
+            const string c14 = "07 - Combat";
             GuardEngageRange = Admin(cfg, c14, "GuardEngageRange", 25f, "How far a guard leaves its route or post to go after an enemy.");
             MaxPatrolPoints = Admin(cfg, c14, "MaxPatrolPoints", 12, "The most lights in one patrol route.");
             PatrolPause = Admin(cfg, c14, "PatrolPause", 3f, "Seconds a guard stops at each patrol point.");
             GuardAutoPatrol = Admin(cfg, c14, "GuardAutoPatrol", true,
-                "0.95.0: a guard with no route of lights set walks the settlement's outskirts once its map is built, crossing through the centre twice a lap (the crossings move round each lap), and stops to keep watch at every third point and in the centre.");
+                "A guard with no route of lights set walks the settlement's outskirts once its map is built, crossing through the centre twice a lap (the crossings move round each lap), and stops to keep watch at every third point and in the centre.");
             PatrolLoopDistance = Admin(cfg, c14, "PatrolLoopDistance", 15f,
                 "A route whose last point is this close to its first is walked as a loop; otherwise there and back.");
-            const string c15 = "15 - While away";
+            const string c15 = "04 - Settlement";
             CatchUp = Admin(cfg, c15, "CatchUp", true,
                 "When a settlement loads again after a long time with nobody near, its workers' work for that time is added to the chests.");
             CatchUpMinDays = Admin(cfg, c15, "CatchUpMinDays", 0.25f, "The least time away (in game days) that counts.");
@@ -701,7 +701,7 @@ namespace Villagers
                 "Farmer=auto picks the crop your chests hold most of; Fisher=auto the fish whose bait your chests hold most of (one bait each). " +
                 "Stokers and Blacksmiths refill fires and lights instead. Hunter and Fisher are added with these defaults if your line leaves them out.");
             CatchUpMealsPerDay = Admin(cfg, c15, "CatchUpMealsPerDay", 2f, "Food each worker eats from the chests per game day while away.");
-            const string c20 = "20 - Hunting and fishing";
+            const string c20 = "06 - Work, single jobs";
             HuntTargets = Admin(cfg, c20, "HuntTargets", "Deer, Boar, Neck, Hare",
                 "Which animals hunters go after (the game's creature names). Tamed animals are always left alone. Add Lox only for well-armed hunters.");
             HuntItems = Admin(cfg, c20, "HuntItems",
@@ -717,7 +717,7 @@ namespace Villagers
                 "Plains=Fish7<FishingBaitPlains; Ocean=Fish3<FishingBaitOcean; Mistlands=Fish9<FishingBaitMistlands; AshLands=Fish11<FishingBaitAshlands; DeepNorth=Fish10<FishingBaitDeepNorth",
                 "Which fish the water of each biome gives and the bait it takes: Biome=Fish<Bait. A biome left out falls back to Meadows.");
             FishBaitFetch = Admin(cfg, c20, "FishBaitFetch", 10, "How much bait a fisher takes from the settlement's chests at a time.");
-            const string c21 = "21 - Levels";
+            const string c21 = "10 - Needs, routine and levels";
             Levels = Admin(cfg, c21, "Levels", true,
                 "Villagers have levels 1 to 20, and each level counts as SkillPerLevel levels in every skill (weapons, blocking, tools), " +
                 "rolling hits the way a player's skills do. Off: villagers hit with the game's creature rolls (close to full damage every hit), as before 0.20.0.");
@@ -732,89 +732,89 @@ namespace Villagers
                 "Experience for each unit of work: a swing that damages a tree or rock, an item stored, a crop or sapling planted, something crafted (a fish counts 3).");
             LevelsSpeedWork = Admin(cfg, c21, "LevelsSpeedWork", true,
                 "Higher levels fish faster (a cast takes half as long at level 20) and add more while you're away (x0.55 at level 1, x1 at level 10, x1.5 at level 20).");
-            const string c22 = "22 - Villager list";
+            const string c22 = "03 - Panels";
             MapPins = cfg.Bind(c22, "MapPins", true,
                 "Pins on your map for every villager you've hired, wherever they are (and fallen ones, with when they'll be back). " +
                 "The pins aren't saved into your map; they're redrawn from the server's list.");
             PinIcon = cfg.Bind(c22, "PinIcon", 3, "Which of the map's five pin icons the villager pins use (0 to 4, as in the map's pin menu, left to right).");
             FollowerHud = cfg.Bind(c22, "FollowerHud", true,
-                "0.60.9: while villagers follow you, a card for each at the left of the screen: combat role, stance, what they're doing in a fight, health and stamina.");
-            FollowerHudX = cfg.Bind(c22, "FollowerHudX", 20f, "0.60.9: the followers' cards, distance from the left edge of the screen.");
-            FollowerHudY = cfg.Bind(c22, "FollowerHudY", 265f, "0.60.9: the followers' cards, distance from the top of the screen. 0.115.0: 265, was 220 (a little lower).");
+                "While villagers follow you, a card for each at the left of the screen: combat role, stance, what they're doing in a fight, health and stamina.");
+            FollowerHudX = cfg.Bind(c22, "FollowerHudX", 20f, "The followers' cards, distance from the left edge of the screen.");
+            FollowerHudY = cfg.Bind(c22, "FollowerHudY", 265f, "The followers' cards, distance from the top of the screen. 0.115.0: 265, was 220 (a little lower).");
             if (Mathf.Abs(FollowerHudY.Value - 220f) < 0.01f) FollowerHudY.Value = 265f; // 0.115.0: the old default moves down too
             PinJobIcons = cfg.Bind(c22, "PinJobIcons", true,
-                "0.60.7: villager pins on the map show what they do: a worker's job (an axe for a woodcutter...) or a follower's combat role (a sword, a shield...). Off: the PinIcon pin.");
+                "Villager pins on the map show what they do: a worker's job (an axe for a woodcutter...) or a follower's combat role (a sword, a shield...). Off: the PinIcon pin.");
             ZoneMapShaded = cfg.Bind(c22, "ZoneMapShaded", true,
-                "0.60.7: the settlement panel's Zones map is drawn like the big map (hills and forests). Off: plain biome colours, if the shaded one looks wrong.");
+                "The settlement panel's Zones map is drawn like the big map (hills and forests). Off: plain biome colours, if the shaded one looks wrong.");
             RosterSeconds = cfg.Bind(c22, "RosterSeconds", 10f, "How often your game asks the server for your villager list while pins are on or the list is open.");
-            RosterKey = cfg.Bind("5 - Keys", "RosterKey", new KeyboardShortcut(KeyCode.O, KeyCode.LeftShift), "Opens or closes the list of every villager you've hired."); // 0.118.0: was under 22
+            RosterKey = cfg.Bind("02 - Keys", "RosterKey", new KeyboardShortcut(KeyCode.O, KeyCode.LeftShift), "Opens or closes the list of every villager you've hired."); // 0.118.0: was under 22
             Carry(cfg, c22, RosterKey); // keeps a key you set there
-            const string c23 = "23 - Herder"; // 0.62.0: was "23 - Animal keeper" (ConfigTidy moves the settings)
+            const string c23 = "06 - Work, single jobs"; // 0.62.0: was "23 - Animal keeper"
             KeeperFoodFetch = Admin(cfg, c23, "KeeperFoodFetch", 10,
                 "How many of an animal's food a herder takes from the chests at a time. They put one down for each hungry animal of that kind nearby.");
             KeeperCollect = Admin(cfg, c23, "KeeperCollect", "ChickenEgg",
                 "What herders pick up from around the settlement and store (items separated by commas or spaces).");
-            HerderMin = Admin(cfg, c23, "HerderMin", 2, "0.62.0: herders never butcher an animal kind below this many (counting young ones).");
+            HerderMin = Admin(cfg, c23, "HerderMin", 2, "Herders never butcher an animal kind below this many (counting young ones).");
             HerderMax = Admin(cfg, c23, "HerderMax", 10,
-                "0.62.0: herders let animals breed up to this many of each kind, and butcher grown ones past it. Animals inside a settlement breed up to this many (the game's own limit is lower).");
+                "Herders let animals breed up to this many of each kind, and butcher grown ones past it. Animals inside a settlement breed up to this many (the game's own limit is lower).");
             HerderMeatTarget = Admin(cfg, c23, "HerderMeatTarget", 20,
-                "0.62.0: between HerderMin and HerderMax, a herder butchers one animal every few minutes while the settlement's chests hold less meat than this. 0 = only past HerderMax.");
+                "Between HerderMin and HerderMax, a herder butchers one animal every few minutes while the settlement's chests hold less meat than this. 0 = only past HerderMax.");
             HerderButcher = Admin(cfg, c23, "HerderButcher", "Boar, Lox, Hen, Chicken, Asksvin",
-                "0.62.0: animals herders may butcher (name parts, commas or spaces). Others, such as wolves, are only fed. Butchering needs a butcher knife in the herder's pack or the chests.");
+                "Animals herders may butcher (name parts, commas or spaces). Others, such as wolves, are only fed. Butchering needs a butcher knife in the herder's pack or the chests.");
             HerderDrops = Admin(cfg, c23, "HerderDrops", "RawMeat, LoxMeat, ChickenMeat, AsksvinMeat, LeatherScraps, LoxPelt, Feathers, AskHide, AsksvinCarrionNeck, TrophyBoar, TrophyLox, TrophyAsksvin",
-                "0.62.0: what herders pick up and store after butchering. The meat in this list is what HerderMeatTarget counts.");
+                "What herders pick up and store after butchering. The meat in this list is what HerderMeatTarget counts.");
             KeeperHatch = Admin(cfg, c23, "KeeperHatch", "ChickenEgg=Hen Chicken:8",
                 "Eggs left to hatch while there are fewer of that animal in the settlement than the number. Item=animal name parts:number, separated by semicolons.");
-            const string c24 = "24 - Brewer";
+            const string c24 = "06 - Work, single jobs";
             BrewBases = Admin(cfg, c24, "BrewBases", "",
-                "0.25.0: the mead bases a brewer may put in fermenters and make at a cauldron (game names, separated by commas). Empty: any the fermenter takes.");
-            const string c25 = "25 - Game rules";
+                "The mead bases a brewer may put in fermenters and make at a cauldron (game names, separated by commas). Empty: any the fermenter takes.");
+            const string c25 = "01 - General";
             GearWears = Admin(cfg, c25, "GearWears", true,
-                "0.26.0: villagers' weapons, tools and shields wear with use, and their armour when they're hit, as yours do. Broken gear is put away " +
+                "Villagers' weapons, tools and shields wear with use, and their armour when they're hit, as yours do. Broken gear is put away " +
                 "and they use the next best; a smith villager or you can repair it. Off: their gear never wears.");
             FallDamage = Admin(cfg, c25, "FallDamage", true,
-                "0.26.0: villagers take fall damage the way you do (from 4 m, 100 damage at 20 m). Teleports, portals and water don't count.");
+                "Villagers take fall damage the way you do (from 4 m, 100 damage at 20 m). Teleports, portals and water don't count.");
             IgnoreWorldModifiers = Admin(cfg, c25, "IgnoreWorldModifiers", true,
-                "0.26.0: world modifiers that make enemies bigger or faster leave villagers at a player's size and speed (their heads no longer poke through helmets).");
+                "World modifiers that make enemies bigger or faster leave villagers at a player's size and speed (their heads no longer poke through helmets).");
             NoCameraShake = cfg.Bind(c25, "NoCameraShake", true,
-                "0.26.0: your camera doesn't shake from villagers' blocks, hits and being hit. Your own still do.");
-            const string c26 = "26 - Gear view";
+                "Your camera doesn't shake from villagers' blocks, hits and being hit. Your own still do.");
+            const string c26 = "03 - Panels";
             GearView = cfg.Bind(c26, "GearView", true,
-                "0.31.0: beside a villager's pack, a panel shows what they wear and hold (helmet, chest, legs, back, utility, both hands, ammo) and their quick slots.");
+                "Beside a villager's pack, a panel shows what they wear and hold (helmet, chest, legs, back, utility, both hands, ammo) and their quick slots.");
             VillagerQuickSlots = cfg.Bind(c26, "VillagerQuickSlots", 0,
-                "0.31.0: how many quick slots villagers have in the gear view (1 to 8). 0 = as many as Azumatt's Extended Player Inventory gives you, or 4 without it.");
+                "How many quick slots villagers have in the gear view (1 to 8). 0 = as many as Azumatt's Extended Player Inventory gives you, or 4 without it.");
             GearViewSide = cfg.Bind(c26, "GearViewSide", "Right",
-                new ConfigDescription("0.31.0: which side of the pack window the gear view sits on.", new AcceptableValueList<string>("Right", "Left")));
-            GearViewOffsetX = cfg.Bind(c26, "GearViewOffsetX", 0f, "0.31.0: moves the gear view sideways, in pixels (to make room for another mod's panel).");
-            GearViewOffsetY = cfg.Bind(c26, "GearViewOffsetY", 0f, "0.31.0: moves the gear view up (positive) or down, in pixels.");
-            const string c37 = "37 - Villager settings";
+                new ConfigDescription("Which side of the pack window the gear view sits on.", new AcceptableValueList<string>("Right", "Left")));
+            GearViewOffsetX = cfg.Bind(c26, "GearViewOffsetX", 0f, "Moves the gear view sideways, in pixels (to make room for another mod's panel).");
+            GearViewOffsetY = cfg.Bind(c26, "GearViewOffsetY", 0f, "Moves the gear view up (positive) or down, in pixels.");
+            const string c37 = "03 - Panels";
             SettingsColumn = cfg.Bind(c37, "SettingsColumn", true,
-                "0.114.0: beside a villager's pack (E on them), on the side away from the gear view, a column with their orders, party settings, jobs, role, bed and guard route.");
+                "Beside a villager's pack (E on them), on the side away from the gear view, a column with their orders, party settings, jobs, role, bed and guard route.");
             OnePanel = cfg.Bind(c37, "OnePanel", true,
-                "0.120.1: a villager's pack, gear and settings as one panel: the settings on the left, the pack top right and the gear under it, in one frame, dragged together by its frame or the pack window's title. Off: three panels, each dragged on its own (and the offsets below apply).");
-            SettingsColumnOffsetX = cfg.Bind(c37, "SettingsColumnOffsetX", 0f, "0.114.0: moves that column sideways, in pixels (to make room for another mod's panel).");
-            SettingsColumnOffsetY = cfg.Bind(c37, "SettingsColumnOffsetY", 0f, "0.114.0: moves that column up (positive) or down, in pixels.");
-            const string c16 = "16 - Settlement panel";
+                "A villager's pack, gear and settings as one panel: the settings on the left, the pack top right and the gear under it, in one frame, dragged together by its frame or the pack window's title. Off: three panels, each dragged on its own (and the offsets below apply).");
+            SettingsColumnOffsetX = cfg.Bind(c37, "SettingsColumnOffsetX", 0f, "Moves that column sideways, in pixels (to make room for another mod's panel).");
+            SettingsColumnOffsetY = cfg.Bind(c37, "SettingsColumnOffsetY", 0f, "Moves that column up (positive) or down, in pixels.");
+            const string c16 = "03 - Panels";
             ShowSettlementPanel = cfg.Bind(c16, "SettlementPanel", true,
                 "E on the settlement stone (or the panel key inside a settlement) opens the settlement panel. Off: E lists the workers as before.");
             UiLayer = cfg.Bind(c16, "WindowLayer", true,
-                "0.50.0 (this game only): the villagers' windows and wheel draw on their own layer just above the game's HUD, so hover text and HUD pieces never cover them or catch their clicks. Off = Jötunn's canvas, as before.");
+                "(This game only) the villagers' windows and wheel draw on their own layer just above the game's HUD, so hover text and HUD pieces never cover them or catch their clicks. Off = Jötunn's canvas, as before.");
             UiSortingOrder = cfg.Bind(c16, "WindowDrawingOrder", 0,
-                "0.50.0 (this game only): the drawing order of that layer. 0 = just above the highest of the game's canvases (the menu and console stay above). Raise it if another mod's window covers ours.");
+                "(This game only) the drawing order of that layer. 0 = just above the highest of the game's canvases (the menu and console stay above). Raise it if another mod's window covers ours.");
             UiBuildOnce = cfg.Bind(c16, "BuildWindowsOnce", true,
-                "0.51.0 (this game only): the companion wheel and the settlement panel are built once, then hidden and shown again. The wheel reuses its slices, and each panel tab keeps its page until what it lists changes (a villager comes or goes, a job or work changes, a stock item gets short or full, a request comes in or moves). Off = built fresh each time, as before.");
+                "(This game only) the companion wheel and the settlement panel are built once, then hidden and shown again. The wheel reuses its slices, and each panel tab keeps its page until what it lists changes (a villager comes or goes, a job or work changes, a stock item gets short or full, a request comes in or moves). Off = built fresh each time, as before.");
             PanelPositions = cfg.Bind(c16, "PanelPositions", "",
-                "0.117.0 (this game only): where you've dragged the Villagers panels, as Name=x,y offsets from their usual place. Written for you when you drag one; empty = every panel in its usual place.");
+                "(This game only) where you've dragged the Villagers panels, as Name=x,y offsets from their usual place. Written for you when you drag one; empty = every panel in its usual place.");
             ResetPanelPositions = cfg.Bind(c16, "ResetPanelPositions", false,
-                "0.117.0 (this game only): turn on to put every dragged panel back in its usual place (it turns itself off again). The console command villager_panels_reset does the same.");
+                "(This game only) turn on to put every dragged panel back in its usual place (it turns itself off again). The console command villager_panels_reset does the same.");
             ResetPanelPositions.SettingChanged += (_, __) => { if (ResetPanelPositions.Value) { ResetPanelPositions.Value = false; PanelMover.ResetAll(); } };
             if (ResetPanelPositions.Value) { ResetPanelPositions.Value = false; PanelPositions.Value = ""; }
             UiPrebuild = cfg.Bind(c16, "PrebuildWindows", true,
-                "0.51.0 (this game only): with BuildWindowsOnce on, the wheel and the settlement panel's frame are built hidden a few seconds after you spawn, one at a time, so their first use doesn't stutter.");
-            TraderSellAllLimit = cfg.Bind(c16, "TraderSellAllLimit", 200,
-                "0.118.0 (this game only): the most a trader's Sell all button sells in one go (the trader may want fewer).");
-            AlarmMinutes = Admin(cfg, c16, "AlarmMinutes", 2f, "How long the raid alarm sounded from the panel lasts, in real minutes.");
-            const string c18 = "18 - Route memory";
+                "(This game only) with BuildWindowsOnce on, the wheel and the settlement panel's frame are built hidden a few seconds after you spawn, one at a time, so their first use doesn't stutter.");
+            TraderSellAllLimit = cfg.Bind("06 - Work, single jobs", "TraderSellAllLimit", 200,
+                "(This game only) the most a trader's Sell all button sells in one go (the trader may want fewer).");
+            AlarmMinutes = Admin(cfg, "07 - Combat", "AlarmMinutes", 2f, "How long the raid alarm sounded from the panel lasts, in real minutes.");
+            const string c18 = "09 - Movement";
             RouteMemory = Admin(cfg, c18, "RouteMemory", true,
                 "Each settlement remembers routes its villagers walked well and reuses them, with no path search, until something blocks them.");
             MaxRoutes = Admin(cfg, c18, "MaxRoutes", 40, "The most routes one settlement remembers (the least used go first).");
@@ -825,7 +825,7 @@ namespace Villagers
             MaxRoads = Admin(cfg, c18, "MaxRoads", 20, "The most roads to other settlements one settlement remembers (the least used go first).");
             SteerAroundTrouble = Admin(cfg, c18, "SteerAroundTrouble", true,
                 "A new path that runs through a trouble spot gets a corner beside it, when there's a clear way round.");
-            const string c19 = "19 - Travel";
+            const string c19 = "08 - Followers, orders and travel";
             FollowThroughPortals = Admin(cfg, c19, "FollowThroughPortals", true,
                 "Your followers come with you through portals and dungeon doors.");
             FollowThroughRange = Admin(cfg, c19, "FollowThroughRange", 25f,
@@ -839,206 +839,206 @@ namespace Villagers
             CatchUpMaxDistance = Admin(cfg, c19, "CatchUpMaxDistance", 300f,
                 "Followers further than this don't come on their own (one left on the far side of a portal stays there); the call key still brings them.");
             CatchUpCheckSeconds = Admin(cfg, c19, "CatchUpCheckSeconds", 1f,
-                "0.111.0: how often your game tells your followers where you are, so a follower left behind is noticed (0.3 to 5; it was every 3 s).");
+                "How often your game tells your followers where you are, so a follower left behind is noticed (0.3 to 5; it was every 3 s).");
             CatchUpFarSeconds = Admin(cfg, c19, "CatchUpFarSeconds", 2f,
-                "0.111.0: how long a follower has to be more than CatchUpDistance behind before it comes to you (it was 4 s).");
+                "How long a follower has to be more than CatchUpDistance behind before it comes to you (it was 4 s).");
             CatchUpStuckDistance = Admin(cfg, c19, "CatchUpStuckDistance", 20f,
-                "0.111.0: a follower more than this far from you that isn't getting any closer (stuck, or you're running away from it) comes to you after CatchUpStuckSeconds. Not while it's fighting near you. 0 = off.");
+                "A follower more than this far from you that isn't getting any closer (stuck, or you're running away from it) comes to you after CatchUpStuckSeconds. Not while it's fighting near you. 0 = off.");
             CatchUpStuckSeconds = Admin(cfg, c19, "CatchUpStuckSeconds", 5f,
-                "0.111.0: how long a follower more than CatchUpStuckDistance away goes without getting 2 m closer before it comes to you.");
+                "How long a follower more than CatchUpStuckDistance away goes without getting 2 m closer before it comes to you.");
             CatchUpSprintSeconds = Admin(cfg, c19, "CatchUpSprintSeconds", 10f,
-                "0.111.0: a follower that came to you on its own (or with the call key) runs faster for this long, so it keeps up. 0 = off.");
+                "A follower that came to you on its own (or with the call key) runs faster for this long, so it keeps up. 0 = off.");
             CatchUpSprintSpeed = Admin(cfg, c19, "CatchUpSprintSpeed", 2f,
-                "0.111.0: how much faster that is: 2 = twice as fast (1 to 3). Running costs them no stamina while it lasts.");
+                "How much faster that is: 2 = twice as fast (1 to 3). Running costs them no stamina while it lasts.");
             FollowerSpeed = Admin(cfg, c19, "FollowerSpeed", 1.3f,
-                "0.117.0: how fast your followers move against other villagers: 1.3 = 30% faster (1 to 2). The catch-up sprint goes on top only when it's faster.");
+                "How fast your followers move against other villagers: 1.3 = 30% faster (1 to 2). The catch-up sprint goes on top only when it's faster.");
             FollowerFreeRunning = Admin(cfg, c19, "FollowerFreeRunning", true,
-                "0.117.0: your followers' running costs them no stamina (swings, blocks and dodges still do).");
+                "Your followers' running costs them no stamina (swings, blocks and dodges still do).");
             FollowersPickUp = Admin(cfg, c19, "FollowersPickUp", true,
-                "0.118.0: your followers pick up items lying near them when they aren't fighting and have room in their pack (not things you dropped yourself).");
+                "Your followers pick up items lying near them when they aren't fighting and have room in their pack (not things you dropped yourself).");
             FollowerPickupRange = Admin(cfg, c19, "FollowerPickupRange", 10f,
-                "0.118.0: how far from themselves (and from you, plus 5 m) followers go for an item on the ground (3 to 25 m).");
+                "How far from themselves (and from you, plus 5 m) followers go for an item on the ground (3 to 25 m).");
             FollowOnShips = Admin(cfg, c19, "FollowOnShips", true,
                 "Your followers get on your ship and ride in a seat or on the deck, and get off when you're back on land.");
             BoardRange = Admin(cfg, c19, "BoardRange", 12f,
                 "A follower within this many metres of you gets on when you board a ship.");
-            const string c17 = "17 - Companion wheel";
+            const string c17 = "03 - Panels";
             CompanionWheel = cfg.Bind(c17, "CompanionWheel", true, "Hold or tap the wheel key for a wheel of orders for the villagers with you.");
-            WheelReach = cfg.Bind(c17, "WheelReach", 40f, "Your villagers waiting within this many metres count as with you on the wheel (followers always do).");
-            WheelAttackRange = Admin(cfg, c17, "WheelAttackRange", 40f, "How far a villager goes after a creature you pointed at with \"Attack my target\".");
-            PointOrders = cfg.Bind(c17, "PointOrders", true,
-                "0.52.0: look at something and press the point key: a creature (everyone with you attacks it), a seat (the nearest villager with you sits there), a chest (everyone with you puts in what they gathered) or the ground (everyone with you goes there and waits). Look at one of your villagers and press it first to order just them.");
-            PointRange = cfg.Bind(c17, "PointRange", 40f, "0.52.0: how far you can point, in metres from you.");
-            PointWorkers = Admin(cfg, c17, "PointWorkers", 2, "0.54.0: how many of the villagers with you go when you point at a tree or rock (the nearest ones). A picked villager always goes alone.");
-            PointWorkArea = Admin(cfg, c17, "PointWorkArea", 8f, "0.54.0: after the tree or rock you pointed at is gone, villagers also clear its logs, stump and pieces within this many metres, and pick up what dropped there.");
-            PointPickup = Admin(cfg, c17, "PointPickup", true, "0.54.0: villagers pick up the wood, stone and ore that dropped where you pointed them to work.");
-            DoorKeepOut = Admin(cfg, c17, "DoorsClosedToVillagers", true, "0.56.0: point at a door (V) to close it to villagers or open it to them again. Workers and villagers you send somewhere don't use a closed door; followers with you still come through.");
-            MimicOrders = Admin(cfg, c17, "DoAsIDo", true, "0.55.0: the wheel's \"Do as I do\": followers copy your chopping, mining and picking nearby.");
-            MimicRange = Admin(cfg, c17, "DoAsIDoRange", 20f, "0.55.0: how far from you followers look for something like what you're working on.");
-            PointGiveUpSeconds = Admin(cfg, c17, "PointGiveUpSeconds", 60f, "0.52.0: a villager who hasn't reached the spot, seat or chest you pointed at by then gives up and waits where they are.");
-            PointKey = cfg.Bind("5 - Keys", "PointKey", new KeyboardShortcut(KeyCode.V, KeyCode.LeftShift),
-                "0.52.0: look at a creature, seat, chest or spot and press this to send the villagers with you there. Look at one of your villagers first to pick just them.");
+            WheelReach = cfg.Bind("08 - Followers, orders and travel", "WheelReach", 40f, "Your villagers waiting within this many metres count as with you on the wheel (followers always do).");
+            WheelAttackRange = Admin(cfg, "08 - Followers, orders and travel", "WheelAttackRange", 40f, "How far a villager goes after a creature you pointed at with \"Attack my target\".");
+            PointOrders = cfg.Bind("08 - Followers, orders and travel", "PointOrders", true,
+                "Look at something and press the point key: a creature (everyone with you attacks it), a seat (the nearest villager with you sits there), a chest (everyone with you puts in what they gathered) or the ground (everyone with you goes there and waits). Look at one of your villagers and press it first to order just them.");
+            PointRange = cfg.Bind("08 - Followers, orders and travel", "PointRange", 40f, "How far you can point, in metres from you.");
+            PointWorkers = Admin(cfg, "08 - Followers, orders and travel", "PointWorkers", 2, "How many of the villagers with you go when you point at a tree or rock (the nearest ones). A picked villager always goes alone.");
+            PointWorkArea = Admin(cfg, "08 - Followers, orders and travel", "PointWorkArea", 8f, "After the tree or rock you pointed at is gone, villagers also clear its logs, stump and pieces within this many metres, and pick up what dropped there.");
+            PointPickup = Admin(cfg, "08 - Followers, orders and travel", "PointPickup", true, "Villagers pick up the wood, stone and ore that dropped where you pointed them to work.");
+            DoorKeepOut = Admin(cfg, "09 - Movement", "DoorsClosedToVillagers", true, "Point at a door (V) to close it to villagers or open it to them again. Workers and villagers you send somewhere don't use a closed door; followers with you still come through.");
+            MimicOrders = Admin(cfg, "08 - Followers, orders and travel", "DoAsIDo", true, "the wheel's \"Do as I do\": followers copy your chopping, mining and picking nearby.");
+            MimicRange = Admin(cfg, "08 - Followers, orders and travel", "DoAsIDoRange", 20f, "How far from you followers look for something like what you're working on.");
+            PointGiveUpSeconds = Admin(cfg, "08 - Followers, orders and travel", "PointGiveUpSeconds", 60f, "A villager who hasn't reached the spot, seat or chest you pointed at by then gives up and waits where they are.");
+            PointKey = cfg.Bind("02 - Keys", "PointKey", new KeyboardShortcut(KeyCode.V, KeyCode.LeftShift),
+                "Look at a creature, seat, chest or spot and press this to send the villagers with you there. Look at one of your villagers first to pick just them.");
             // 0.118.0: Y (was Shift+T in WheelKey, which ConfigTidy now removes).
-            WheelKey = cfg.Bind("5 - Keys", "CompanionMenuKey", new KeyboardShortcut(KeyCode.Y),
+            WheelKey = cfg.Bind("02 - Keys", "CompanionMenuKey", new KeyboardShortcut(KeyCode.Y),
                 "Hold for the companion wheel, point at a slice and let go; or tap it and click. 1 to 8 pick a slice, right-click or Backspace goes back. A slice with > opens more. Look at a villager first, then click the middle for their own slices.");
-            PanelKey = cfg.Bind("5 - Keys", "PanelKey", new KeyboardShortcut(KeyCode.Y, KeyCode.LeftShift), "Opens or closes the panel of the settlement you're standing in.");
+            PanelKey = cfg.Bind("02 - Keys", "PanelKey", new KeyboardShortcut(KeyCode.Y, KeyCode.LeftShift), "Opens or closes the panel of the settlement you're standing in.");
             GuardFuelTopUp = Admin(cfg, c14, "GuardFuelTopUp", true, "Guards top up a light on their route when it is below 30% fuel.");
 
-            const string c30 = "30 - Newcomers"; // 0.69.0
+            const string c30 = "04 - Settlement"; // 0.69.0
             Newcomers = Admin(cfg, c30, "Newcomers", true,
-                "0.69.0: a stranger may move into a settlement (once a day at most) when it has a free villager bed, spare food in its chests and happy villagers. " +
+                "A stranger may move into a settlement (once a day at most) when it has a free villager bed, spare food in its chests and happy villagers. " +
                 "They join for free, belong to whoever owns most of the settlement's villagers, and take the job the settlement has fewest of.");
             NewcomerChance = Admin(cfg, c30, "NewcomerChance", 0.5f,
-                "0.69.0: the chance each day (0 to 1) that a stranger moves in while everything is right.");
+                "The chance each day (0 to 1) that a stranger moves in while everything is right.");
             NewcomerFood = Admin(cfg, c30, "NewcomerFood", 30,
-                "0.69.0: food (any edible item, counted one by one) the settlement's chests must hold for a stranger to move in.");
+                "Food (any edible item, counted one by one) the settlement's chests must hold for a stranger to move in.");
             NewcomerHappiness = Admin(cfg, c30, "NewcomerHappiness", 70f,
-                "0.69.0: the average happiness (0 to 100) of the settlement's villagers needed for a stranger to move in.");
+                "The average happiness (0 to 100) of the settlement's villagers needed for a stranger to move in.");
             NewcomerMax = Admin(cfg, c30, "NewcomerMax", 12,
-                "0.69.0: no strangers move into a settlement that already has this many villagers.");
-            const string c31 = "31 - Saga"; // 0.70.0
+                "No strangers move into a settlement that already has this many villagers.");
+            const string c31 = "04 - Settlement"; // 0.70.0
             Saga = Admin(cfg, c31, "Saga", true,
-                "0.70.0: each settlement keeps a saga (the Saga tab of its panel): raids held off, villagers who fell, quests done, levels reached, newcomers, bynames and slain bosses.");
-            SagaMax = Admin(cfg, c31, "SagaMax", 100, "0.70.0: the most entries a saga keeps; the oldest go first.");
+                "Each settlement keeps a saga (the Saga tab of its panel): raids held off, villagers who fell, quests done, levels reached, newcomers, bynames and slain bosses.");
+            SagaMax = Admin(cfg, c31, "SagaMax", 100, "The most entries a saga keeps; the oldest go first.");
             Bynames = Admin(cfg, c31, "Bynames", true,
-                "0.70.0: villagers earn a byname: \"the Unbroken\" after BynameRaids raids, \"the Slayer\" after 100 kills, or their job's (\"the Woodsman\") after BynameHours at it.");
-            BynameRaids = Admin(cfg, c31, "BynameRaids", 3, "0.70.0: raids a villager must stand through at home to be called \"the Unbroken\".");
-            BynameHours = Admin(cfg, c31, "BynameHours", 3f, "0.70.0: hours (real time) at work in one job for its byname.");
-            const string c32 = "32 - Evenings"; // 0.71.0
+                "villagers earn a byname: \"the Unbroken\" after BynameRaids raids, \"the Slayer\" after 100 kills, or their job's (\"the Woodsman\") after BynameHours at it.");
+            BynameRaids = Admin(cfg, c31, "BynameRaids", 3, "Raids a villager must stand through at home to be called \"the Unbroken\".");
+            BynameHours = Admin(cfg, c31, "BynameHours", 3f, "Hours (real time) at work in one job for its byname.");
+            const string c32 = "04 - Settlement"; // 0.71.0
             Pastimes = Admin(cfg, c32, "Pastimes", true,
-                "0.71.0: after work, villagers toast at the settlement's fire, spar (at a training dummy or with each other) or tell stories, by their traits. Off: the Tavern only.");
-            PastimeCheer = Admin(cfg, c32, "PastimeCheer", 5f, "0.71.0: happiness an evening's pastime gives (once an evening, after a minute of it).");
-            const string c33 = "33 - Chatter"; // 0.72.0
-            Chatter = Admin(cfg, c33, "Chatter", true, "0.72.0: residents near each other talk in pairs about the last two days of their settlement's saga (deaths, raids, bosses, newcomers, bynames).");
-            ChatterSeconds = Admin(cfg, c33, "ChatterSeconds", 180f, "0.72.0: the least time (seconds) between two talks for one villager.");
-            Greetings = Admin(cfg, c33, "Greetings", true, "0.72.0: villagers greet players who come near by name, with a wave.");
-            GreetMinutes = Admin(cfg, c33, "GreetMinutes", 10f, "0.72.0: the least time (minutes) before a villager greets the same player again.");
-            NeedTags = cfg.Bind(c33, "NeedTags", true, "0.72.0: \"Hungry\" and \"No bed\" float over residents who lack them, within 12 m of you (this PC only).");
-            const string c34 = "34 - Healer"; // 0.73.0
-            HealerRate = Admin(cfg, c34, "HealerRate", 0.02f, "0.73.0: the share of a patient's health a steward (healer) gives back each second (0.02 = 2%), +5% of that for each healer level.");
-            HealerAbove = Admin(cfg, c34, "HealerAbove", 0.9f, "0.73.0: residents with less health than this share (0.9 = 90%) are tended.");
-            HealerOmens = Admin(cfg, c34, "HealerOmens", true, "0.73.0: at dusk a steward (0.82.0: the healer is the steward now) warns if the game's next raid roll comes before the next dusk.");
-            const string c38 = "38 - Priest and Bard"; // 0.119.0
+                "After work, villagers toast at the settlement's fire, spar (at a training dummy or with each other) or tell stories, by their traits. Off: the Tavern only.");
+            PastimeCheer = Admin(cfg, c32, "PastimeCheer", 5f, "Happiness an evening's pastime gives (once an evening, after a minute of it).");
+            const string c33 = "04 - Settlement"; // 0.72.0
+            Chatter = Admin(cfg, c33, "Chatter", true, "Residents near each other talk in pairs about the last two days of their settlement's saga (deaths, raids, bosses, newcomers, bynames).");
+            ChatterSeconds = Admin(cfg, c33, "ChatterSeconds", 180f, "The least time (seconds) between two talks for one villager.");
+            Greetings = Admin(cfg, c33, "Greetings", true, "Villagers greet players who come near by name, with a wave.");
+            GreetMinutes = Admin(cfg, c33, "GreetMinutes", 10f, "The least time (minutes) before a villager greets the same player again.");
+            NeedTags = cfg.Bind(c33, "NeedTags", true, "\"Hungry\" and \"No bed\" float over residents who lack them, within 12 m of you (this PC only).");
+            const string c34 = "06 - Work, single jobs"; // 0.73.0
+            HealerRate = Admin(cfg, c34, "HealerRate", 0.02f, "The share of a patient's health a steward (healer) gives back each second (0.02 = 2%), +5% of that for each healer level.");
+            HealerAbove = Admin(cfg, c34, "HealerAbove", 0.9f, "Residents with less health than this share (0.9 = 90%) are tended.");
+            HealerOmens = Admin(cfg, c34, "HealerOmens", true, "At dusk a steward (0.82.0: the healer is the steward now) warns if the game's next raid roll comes before the next dusk.");
+            const string c38 = "06 - Work, single jobs"; // 0.119.0
             PaidRaising = Admin(cfg, c38, "PaidRaising", true,
-                "0.119.0: fallen villagers wait at the settlement stone until someone raises them: for coins from the Villagers tab of the stone's panel, or free at a Priest's dusk rite. Off: they come back after RespawnMinutes, as before.");
-            RaiseCostShare = Admin(cfg, c38, "RaiseCostShare", 0.5f, "0.119.0: raising costs this share of what hiring someone from their biome costs (0.5 = half). The player who raises pays, from the coins they carry.");
-            BlessMinutes = Admin(cfg, c38, "BlessMinutes", 20f, "0.119.0: how long a Priest's blessing lasts. While blessed you lose no skills if you die. Once a game day for each player.");
-            Gatherings = Admin(cfg, c38, "Gatherings", true, "0.119.0: every GatherEvery days, for the first hour after waking, the settlement gathers at its Religious site when a Priest works there.");
-            GatherEvery = Admin(cfg, c38, "GatherEvery", 3, "0.119.0: days between gatherings (3 = days 3, 6, 9 and so on).");
-            GatherCheer = Admin(cfg, c38, "GatherCheer", 10f, "0.119.0: happiness each villager gets from a gathering. Players there are blessed for free.");
-            SiteHealing = Admin(cfg, c38, "SiteHealing", 2f, "0.119.0: a steward heals residents this many times faster while they are inside a Religious site.");
+                "Fallen villagers wait at the settlement stone until someone raises them: for coins from the Villagers tab of the stone's panel, or free at a Priest's dusk rite. Off: they come back after RespawnMinutes, as before.");
+            RaiseCostShare = Admin(cfg, c38, "RaiseCostShare", 0.5f, "Raising costs this share of what hiring someone from their biome costs (0.5 = half). The player who raises pays, from the coins they carry.");
+            BlessMinutes = Admin(cfg, c38, "BlessMinutes", 20f, "How long a Priest's blessing lasts. While blessed you lose no skills if you die. Once a game day for each player.");
+            Gatherings = Admin(cfg, c38, "Gatherings", true, "Every GatherEvery days, for the first hour after waking, the settlement gathers at its Religious site when a Priest works there.");
+            GatherEvery = Admin(cfg, c38, "GatherEvery", 3, "Days between gatherings (3 = days 3, 6, 9 and so on).");
+            GatherCheer = Admin(cfg, c38, "GatherCheer", 10f, "Happiness each villager gets from a gathering. Players there are blessed for free.");
+            SiteHealing = Admin(cfg, c38, "SiteHealing", 2f, "A steward heals residents this many times faster while they are inside a Religious site.");
             BardTracks = Admin(cfg, c38, "BardTracks", "home,evening,morning,meadows",
-                "0.119.0: the game's own music the Bard plays, by name, comma separated. The log lists every name the game has the first time a Bard plays.");
-            BardComfort = Admin(cfg, c38, "BardComfort", 2, "0.119.0: comfort added for anyone within 15 m of a Bard who is playing.");
-            BardVolume = cfg.Bind(c38, "BardVolume", 0.8f, "0.119.0 (this PC): how loud the Bard's music is, 0 to 1. It also follows the game's music volume.");
-            BardMusicDuck = cfg.Bind(c38, "BardMusicDuck", 0.25f, "0.119.0 (this PC): the game's own music drops to this share while you can hear a Bard (1 = leave it alone).");
-            BardRange = cfg.Bind(c38, "BardRange", 30f, "0.119.0 (this PC): how far away you can hear a Bard, in metres. The music fades out towards this distance.");
-            const string c39 = "39 - Tiers"; // 0.120.0
+                "The game's own music the Bard plays, by name, comma separated. The log lists every name the game has the first time a Bard plays.");
+            BardComfort = Admin(cfg, c38, "BardComfort", 2, "Comfort added for anyone within 15 m of a Bard who is playing.");
+            BardVolume = cfg.Bind(c38, "BardVolume", 0.8f, "(This PC) how loud the Bard's music is, 0 to 1. It also follows the game's music volume.");
+            BardMusicDuck = cfg.Bind(c38, "BardMusicDuck", 0.25f, "(This PC) the game's own music drops to this share while you can hear a Bard (1 = leave it alone).");
+            BardRange = cfg.Bind(c38, "BardRange", 30f, "(This PC) how far away you can hear a Bard, in metres. The music fades out towards this distance.");
+            const string c39 = "04 - Settlement"; // 0.120.0
             SettlementTiers = Admin(cfg, c39, "SettlementTiers", true,
-                "0.120.0: settlements grow from Camp to Hamlet, Village and Town. Each tier opens jobs, buildings and more workers. Off: every job and building is open, with no worker limit.");
-            TierWorkerCaps = Admin(cfg, c39, "TierWorkerCaps", "4,8,12,16", "0.120.0: villagers at work in a Camp, Hamlet, Village and Town. Hiring is never limited, only working at the stone.");
-            TierRanges = Admin(cfg, c39, "TierRanges", "40,60,80,100", "0.120.0: the largest Range a stone's slider goes to at each tier (never past SettlementRadiusMax).");
+                "Settlements grow from Camp to Hamlet, Village and Town. Each tier opens jobs, buildings and more workers. Off: every job and building is open, with no worker limit.");
+            TierWorkerCaps = Admin(cfg, c39, "TierWorkerCaps", "4,8,12,16", "Villagers at work in a Camp, Hamlet, Village and Town. Hiring is never limited, only working at the stone.");
+            TierRanges = Admin(cfg, c39, "TierRanges", "40,60,80,100", "The largest Range a stone's slider goes to at each tier (never past SettlementRadiusMax).");
             TierBosses = Admin(cfg, c39, "TierBosses", "eikthyr, elder, bonemass",
-                "0.120.0: the boss that must be beaten to raise a settlement to Hamlet, Village and Town. Names: eikthyr, elder, bonemass, moder, yagluth, queen, fader, none, or a game key such as defeated_gdking.");
+                "The boss that must be beaten to raise a settlement to Hamlet, Village and Town. Names: eikthyr, elder, bonemass, moder, yagluth, queen, fader, none, or a game key such as defeated_gdking.");
             TierChecklist = Admin(cfg, c39, "TierChecklist", true,
-                "0.120.0: raising a tier also needs its checklist (beds, buildings, villagers at work, happiness). Off: the boss alone is enough.");
-            LateBossWorkers = Admin(cfg, c39, "LateBossWorkers", 2, "0.120.0: extra workers a Town gets for each later boss beaten (Moder, Yagluth, the Queen, Fader).");
-            const string c35 = "35 - Keep running"; // 0.74.0
+                "Raising a tier also needs its checklist (beds, buildings, villagers at work, happiness). Off: the boss alone is enough.");
+            LateBossWorkers = Admin(cfg, c39, "LateBossWorkers", 2, "Extra workers a Town gets for each later boss beaten (Moder, Yagluth, the Queen, Fader).");
+            const string c35 = "04 - Settlement"; // 0.74.0
             KeepLoadedServer = Admin(cfg, c35, "KeepLoadedServer", true,
-                "0.74.0: a dedicated server keeps settlements running while no player is near: it loads the area round each settlement stone and runs it itself, until a player comes. Needs this mod on the server.");
+                "A dedicated server keeps settlements running while no player is near: it loads the area round each settlement stone and runs it itself, until a player comes. Needs this mod on the server.");
             KeepLoadedHost = cfg.Bind(c35, "KeepLoadedHost", false,
-                "0.74.0: the same on a world you host or play alone: your game also runs your settlements while you are elsewhere in the world (costs frame rate). Off: catch-up adds up their work when you come back.");
-            KeepLoadedMax = Admin(cfg, c35, "KeepLoadedMax", 4, "0.74.0: at most this many settlements are kept running, those with the most villagers first.");
+                "The same on a world you host or play alone: your game also runs your settlements while you are elsewhere in the world (costs frame rate). Off: catch-up adds up their work when you come back.");
+            KeepLoadedMax = Admin(cfg, c35, "KeepLoadedMax", 4, "At most this many settlements are kept running, those with the most villagers first.");
             KeepLoadedZones = Admin(cfg, c35, "KeepLoadedZones", 1,
-                "0.74.0: how many zones (64 m each) round a settlement stone are kept loaded: 0 = only the stone's own zone, 1 = a 3 by 3 block (about 190 m across), at most 3.");
+                "How many zones (64 m each) round a settlement stone are kept loaded: 0 = only the stone's own zone, 1 = a 3 by 3 block (about 190 m across), at most 3.");
             KeepLoadedWorkers = Admin(cfg, c35, "KeepLoadedWorkers", true,
-                "0.74.0: a worker out beyond those zones (at a far forest or mine marker) keeps the zones round it loaded too, so it isn't left frozen at the edge.");
+                "A worker out beyond those zones (at a far forest or mine marker) keeps the zones round it loaded too, so it isn't left frozen at the edge.");
             KeepLoadedViaFgn = Admin(cfg, c35, "KeepLoadedViaFgn", true,
-                "0.75.0: with Fire's Ghetto Networking's server-side simulation on, kept settlements are handed to its keep-alive instead of loaded by Villagers (FGN then decides how much round each is loaded; KeepLoadedZones is not used).");
-            const string c36 = "36 - Expeditions"; // 0.85.0
-            Expeditions = Admin(cfg, c36, "Expeditions", true, "0.85.0: miners go on expeditions to your open work camps and come back with ore.");
-            ExpeditionMinutes = Admin(cfg, c36, "ExpeditionMinutes", 30f, "0.85.0: how long a miner is away on one expedition (real minutes; time skipped by sleeping counts).");
-            CartOre = Admin(cfg, c36, "CartOre", 41f, "0.120.0: ore one level 1 miner brings back from a trip by cart, +5% for each level above 1 (about 80 at level 20), as long as the camp's deposits hold out.");
-            ShipOre = Admin(cfg, c36, "ShipOre", 77f, "0.120.0: ore one level 1 miner brings back from a trip by ship, +5% for each level above 1 (about 150 at level 20). A karve takes 2 miners, a longship 4, and it waits for a full crew.");
-            ExpeditionCampRadius = Admin(cfg, c36, "ExpeditionCampRadius", 40f, "0.85.0: how far around a work camp its deposits count.");
-            ExpeditionCryptIron = Admin(cfg, c36, "ExpeditionCryptIron", 200f, "0.86.0: scrap iron one miner brings back from a work camp by a sunken crypt (no deposits are removed).");
-            ExpeditionCryptGuards = Admin(cfg, c36, "ExpeditionCryptGuards", 2, "0.86.0: guards in bronze armor or better (chest and legs) who must go along on a crypt run.");
+                "With Fire's Ghetto Networking's server-side simulation on, kept settlements are handed to its keep-alive instead of loaded by Villagers (FGN then decides how much round each is loaded; KeepLoadedZones is not used).");
+            const string c36 = "06 - Work, single jobs"; // 0.85.0
+            Expeditions = Admin(cfg, c36, "Expeditions", true, "Miners go on expeditions to your open work camps and come back with ore.");
+            ExpeditionMinutes = Admin(cfg, c36, "ExpeditionMinutes", 30f, "How long a miner is away on one expedition (real minutes; time skipped by sleeping counts).");
+            CartOre = Admin(cfg, c36, "CartOre", 41f, "Ore one level 1 miner brings back from a trip by cart, +5% for each level above 1 (about 80 at level 20), as long as the camp's deposits hold out.");
+            ShipOre = Admin(cfg, c36, "ShipOre", 77f, "Ore one level 1 miner brings back from a trip by ship, +5% for each level above 1 (about 150 at level 20). A karve takes 2 miners, a longship 4, and it waits for a full crew.");
+            ExpeditionCampRadius = Admin(cfg, c36, "ExpeditionCampRadius", 40f, "How far around a work camp its deposits count.");
+            ExpeditionCryptIron = Admin(cfg, c36, "ExpeditionCryptIron", 200f, "Scrap iron one miner brings back from a work camp by a sunken crypt (no deposits are removed).");
+            ExpeditionCryptGuards = Admin(cfg, c36, "ExpeditionCryptGuards", 2, "Guards in bronze armor or better (chest and legs) who must go along on a crypt run.");
 
-            const string c28 = "28 - Job quality";
+            const string c28 = "05 - Work, all jobs";
             RespectWards = Admin(cfg, c28, "RespectWards", true,
-                "0.42.0: villagers leave chests, stations and doors inside another player's active ward alone, unless that ward lists their owner (the settlement stone's builder for the settlement's chests), as a player must.");
+                "Villagers leave chests, stations and doors inside another player's active ward alone, unless that ward lists their owner (the settlement stone's builder for the settlement's chests), as a player must.");
             ToolsFromChests = Admin(cfg, c28, "ToolsFromChests", true,
-                "0.42.0: a woodcutter, miner or fisher with no working tool in their pack takes one from a settlement chest, and puts it back after ToolReturnSeconds with nothing to do.");
-            ToolReturnSeconds = Admin(cfg, c28, "ToolReturnSeconds", 60f, "0.42.0: how long a villager has nothing to do before a borrowed tool goes back to the chests.");
+                "A woodcutter, miner or fisher with no working tool in their pack takes one from a settlement chest, and puts it back after ToolReturnSeconds with nothing to do.");
+            ToolReturnSeconds = Admin(cfg, c28, "ToolReturnSeconds", 60f, "How long a villager has nothing to do before a borrowed tool goes back to the chests.");
             StandSpotAfter = Admin(cfg, c28, "StandSpotAfter", 8f,
-                "0.42.0: seconds a villager walks toward a tree, rock, chest or station without getting closer before it looks for another place to stand around it.");
+                "Seconds a villager walks toward a tree, rock, chest or station without getting closer before it looks for another place to stand around it.");
             StandSpotTries = Admin(cfg, c28, "StandSpotTries", 3,
-                "0.42.0: other places to stand a villager tries when something blocks its swing, before leaving that tree or rock for 2 minutes. 0 turns stand spots off.");
-            DrySwings = Admin(cfg, c28, "DrySwings", 3, "0.42.0: swings in a row that take no health off a tree, log, stump or rock before the villager moves to another spot.");
+                "Other places to stand a villager tries when something blocks its swing, before leaving that tree or rock for 2 minutes. 0 turns stand spots off.");
+            DrySwings = Admin(cfg, c28, "DrySwings", 3, "Swings in a row that take no health off a tree, log, stump or rock before the villager moves to another spot.");
             LowChop = Admin(cfg, c28, "LowChop", true,
-                "0.42.0: woodcutters use the axe's downward chop (its second attack) on stumps and on logs lying below their feet, like a player.");
-            LowChopBelow = Admin(cfg, c28, "LowChopBelow", 0.3f, "0.42.0: a log whose top is less than this many metres above the woodcutter's feet gets the downward chop.");
+                "Woodcutters use the axe's downward chop (its second attack) on stumps and on logs lying below their feet, like a player.");
+            LowChopBelow = Admin(cfg, c28, "LowChopBelow", 0.3f, "A log whose top is less than this many metres above the woodcutter's feet gets the downward chop.");
             CookPrepTarget = Admin(cfg, c28, "CookPrepTarget", 10,
-                "0.42.0: the cook makes what the oven and other cooking stations here bake (bread dough, uncooked pies) at the food preparation table or cauldron until this many of the finished food are kept (or the amount on the meals list). 0 turns it off.");
+                "The cook makes what the oven and other cooking stations here bake (bread dough, uncooked pies) at the food preparation table or cauldron until this many of the finished food are kept (or the amount on the meals list). 0 turns it off.");
             CookOtherFoods = Admin(cfg, c28, "CookOtherFoods", 5,
-                "0.42.0: the cook also makes every other food their owner knows at the CookStations, until this many of each are kept. 0 = only the meals list.");
+                "The cook also makes every other food their owner knows at the CookStations, until this many of each are kept. 0 = only the meals list.");
             CookStations = Admin(cfg, c28, "CookStations", "$piece_cauldron, $piece_preptable",
-                "0.42.0: the crafting stations the cook makes food at, by the game's station name.");
+                "The crafting stations the cook makes food at, by the game's station name.");
 
             StockLimit = Admin(cfg, c28, "StockLimit", 500,
-                "0.43.0: gatherers, woodcutters, miners, hunters and fishers leave a bush, tree, rock, animal or fishing spot alone once the settlement's chests hold this many of everything it gives. 0 = no limit.");
+                "Gatherers, woodcutters, miners, hunters and fishers leave a bush, tree, rock, animal or fishing spot alone once the settlement's chests hold this many of everything it gives. 0 = no limit.");
             StockLimits = Admin(cfg, c28, "StockLimits", "",
-                "0.43.0: limits for single items that replace StockLimit, as Item:amount, for example Wood:1000, Stone:200, Resin:100. 0 = no limit for that item.");
+                "Limits for single items that replace StockLimit, as Item:amount, for example Wood:1000, Stone:200, Resin:100. 0 = no limit for that item.");
             DropJunk = Admin(cfg, c28, "DropJunk", true,
-                "0.43.0: when no chest has room, a worker drops the JunkItems and anything already at its stock limit from their pack and carries on, and leaves those on the ground for 10 minutes.");
+                "When no chest has room, a worker drops the JunkItems and anything already at its stock limit from their pack and carries on, and leaves those on the ground for 10 minutes.");
             JunkItems = Admin(cfg, c28, "JunkItems", "Stone, Resin",
-                "0.43.0: items a worker may drop when every chest is full.");
+                "Items a worker may drop when every chest is full.");
             CookRawReserve = Admin(cfg, c28, "CookRawReserve", 10,
-                "0.43.0: the cook leaves this many of each raw food in the chests uncooked, for recipes and for players.");
+                "The cook leaves this many of each raw food in the chests uncooked, for recipes and for players.");
             CookCookedLimit = Admin(cfg, c28, "CookCookedLimit", 100,
-                "0.43.0: the cook stops cooking a raw food once the chests hold this many of what it cooks into. 0 = no limit.");
+                "The cook stops cooking a raw food once the chests hold this many of what it cooks into. 0 = no limit.");
             FarmersRestInWinter = Admin(cfg, c28, "FarmersRestInWinter", true,
-                "0.99.1: with the Seasons mod, in its winter farmers who have a second or third job do that instead, and no farmer plants a crop that winter kills (Seasons' own list of crops that survive is used).");
+                "With the Seasons mod, in its winter farmers who have a second or third job do that instead, and no farmer plants a crop that winter kills (Seasons' own list of crops that survive is used).");
             FarmerSeedReserve = Admin(cfg, c28, "FarmerSeedReserve", 5,
-                "0.43.0: farmers keep this many of each seed for replanting what they harvest, and only plant new field spots with the rest.");
+                "Farmers keep this many of each seed for replanting what they harvest, and only plant new field spots with the rest.");
 
             IdleLife = Admin(cfg, c28, "IdleLife", true,
-                "0.44.0: a worker with nothing to do tidies, sits or wanders near where it stopped instead of standing still. Off = the old wait near home.");
+                "A worker with nothing to do tidies, sits or wanders near where it stopped instead of standing still. Off = the old wait near home.");
             IdleStartSeconds = Admin(cfg, c28, "IdleStartSeconds", 10f,
-                "0.44.0: seconds a worker waits with nothing to do before its idle life starts.");
+                "Seconds a worker waits with nothing to do before its idle life starts.");
             IdleRadius = Admin(cfg, c28, "IdleRadius", 10f,
-                "0.44.0: how far (m) an idle worker sits or wanders from where its job left it.");
+                "How far (m) an idle worker sits or wanders from where its job left it.");
             IdleChores = Admin(cfg, c28, "IdleChores", true,
-                "0.44.0: an idle worker first picks up loose items of its own trade nearby and puts them in the chests.");
+                "An idle worker first picks up loose items of its own trade nearby and puts them in the chests.");
             IdleChoreRadius = Admin(cfg, c28, "IdleChoreRadius", 15f,
-                "0.44.0: how far (m) an idle worker looks for loose items to tidy.");
+                "How far (m) an idle worker looks for loose items to tidy.");
             IdleSit = Admin(cfg, c28, "IdleSit", true,
-                "0.44.0: an idle worker sometimes sits on a free chair or bench nearby.");
+                "An idle worker sometimes sits on a free chair or bench nearby.");
             IdleWander = Admin(cfg, c28, "IdleWander", true,
-                "0.44.0: an idle worker sometimes walks over to a chest, a station or a spot nearby.");
+                "An idle worker sometimes walks over to a chest, a station or a spot nearby.");
             IdleSpeech = Admin(cfg, c28, "IdleSpeech", true,
-                "0.44.0: an idle worker says why it has nothing to do, in a speech bubble.");
+                "An idle worker says why it has nothing to do, in a speech bubble.");
             IdleSpeechSeconds = Admin(cfg, c28, "IdleSpeechSeconds", 300f,
-                "0.44.0: seconds between an idle worker repeating the same reason. A new reason is said after 60 seconds.");
+                "Seconds between an idle worker repeating the same reason. A new reason is said after 60 seconds.");
             IdleSpeechRange = cfg.Bind(c28, "IdleSpeechRange", 20f,
-                "0.44.0 (this game only): you see an idle worker's speech bubble within this many metres.");
+                "(This game only) you see an idle worker's speech bubble within this many metres.");
 
-            DebugLog = cfg.Bind("7 - Debug", "DetailedLog", false, "Writes what each working villager scans for, targets and gives up on to the BepInEx log (LogOutput.log). Turn on when something doesn't work and send the log.");
+            DebugLog = cfg.Bind("12 - Debug", "DetailedLog", false, "Writes what each working villager scans for, targets and gives up on to the BepInEx log (LogOutput.log). Turn on when something doesn't work and send the log.");
 
-            JobLog = cfg.Bind("7 - Debug", "JobLog", false,
-                "0.41.0: one line in the BepInEx log each time a working villager starts waiting (with the reason), works again, gives up on something or gets stuck. Much shorter than DetailedLog: turn this on first when a job misbehaves.");
-            StuckWatchSeconds = cfg.Bind("7 - Debug", "StuckWatchSeconds", 12f,
-                "0.41.0: a working villager trying to walk somewhere that hasn't moved 1 m or done any work for this long is noted as stuck (panel Job view, villager_jobs, and the log with JobLog on). 0 turns the watcher off.");
+            JobLog = cfg.Bind("12 - Debug", "JobLog", false,
+                "One line in the BepInEx log each time a working villager starts waiting (with the reason), works again, gives up on something or gets stuck. Much shorter than DetailedLog: turn this on first when a job misbehaves.");
+            StuckWatchSeconds = cfg.Bind("12 - Debug", "StuckWatchSeconds", 12f,
+                "A working villager trying to walk somewhere that hasn't moved 1 m or done any work for this long is noted as stuck (panel Job view, villager_jobs, and the log with JobLog on). 0 turns the watcher off.");
 
-            VillagerPanel = cfg.Bind("27 - Villager panel", "VillagerPanel", true, "0.114.0: the big villager panel (the More button beside a villager's pack).");
-            RecallKey = cfg.Bind("5 - Keys", "RecallKey", new KeyboardShortcut(KeyCode.G, KeyCode.LeftShift), "Calls your following villagers to you.");
+            VillagerPanel = cfg.Bind("03 - Panels", "VillagerPanel", true, "The big villager panel (the More button beside a villager's pack).");
+            RecallKey = cfg.Bind("02 - Keys", "RecallKey", new KeyboardShortcut(KeyCode.G, KeyCode.LeftShift), "Calls your following villagers to you.");
             // 0.118.0: the rest of our keys, so every one can be set here. E and Shift+E on a villager, sign or board are the
             // game's own Use key (and Shift), set in the game's controls.
-            WheelBackKey = cfg.Bind("5 - Keys", "CompanionMenuBackKey", new KeyboardShortcut(KeyCode.Backspace),
+            WheelBackKey = cfg.Bind("02 - Keys", "CompanionMenuBackKey", new KeyboardShortcut(KeyCode.Backspace),
                 "Goes back a page in the companion wheel (right-click does too).");
-            CloseWindowsKey = cfg.Bind("5 - Keys", "CloseWindowsKey", new KeyboardShortcut(KeyCode.Escape),
+            CloseWindowsKey = cfg.Bind("02 - Keys", "CloseWindowsKey", new KeyboardShortcut(KeyCode.Escape),
                 "Closes every Villagers window that's open, and stops setting a patrol route. With Esc, the game's menu doesn't open on the same press.");
-            ConsolePanelKey = cfg.Bind("5 - Keys", "ConsoleCommandsKey", new KeyboardShortcut(KeyCode.None),
+            ConsolePanelKey = cfg.Bind("02 - Keys", "ConsoleCommandsKey", new KeyboardShortcut(KeyCode.None),
                 "Opens or closes the console commands window (also the tools button on the settlement panel). None: no key.");
 
 
