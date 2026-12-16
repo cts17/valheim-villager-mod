@@ -70,10 +70,10 @@ namespace Villagers
             {
                 if (RandEventSystem.instance != null)
                 {
-                    object ev = Traverse.Create(RandEventSystem.instance).Field("m_randomEvent").GetValue();
+                    RandomEvent ev = RandEventSystem.instance.m_randomEvent; // 0.102.4: directly (was Traverse)
                     if (ev != null)
                     {
-                        Vector3 pos = Traverse.Create(ev).Field("m_pos").GetValue<Vector3>();
+                        Vector3 pos = ev.m_pos;
                         if (Vector3.Distance(pos, center) < radius + 50f) { where = pos; return true; }
                     }
                 }

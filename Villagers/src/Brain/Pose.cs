@@ -71,7 +71,7 @@ namespace Villagers
             {
                 t = null;
                 if (piece is Chair ch) t = ch.m_attachPoint;
-                else if (piece is Bed bed) t = Traverse.Create(bed).Field("m_spawnPoint").GetValue<Transform>();
+                else if (piece is Bed bed) t = bed.m_spawnPoint; // 0.102.4: directly (was Traverse)
                 if (s_seatPoints.Count > 512) s_seatPoints.Clear();
                 s_seatPoints[id] = t;
             }
@@ -84,7 +84,7 @@ namespace Villagers
             if (bed == null) return false;
             if (m_on != bed)
             {
-                Transform point = Traverse.Create(bed).Field("m_spawnPoint").GetValue<Transform>();
+                Transform point = bed.m_spawnPoint; // 0.102.4
                 if (!Begin(bed, point, point == null ? new Vector3(0f, 0.5f, 0f) : Vector3.zero, AnimBed, new Vector3(0f, 0.5f, 0f)))
                     return false;
             }
@@ -98,10 +98,9 @@ namespace Villagers
             if (chair == null) return false;
             if (m_on != chair)
             {
-                var t = Traverse.Create(chair);
-                Transform point = t.Field("m_attachPoint").GetValue<Transform>();
-                string anim = t.Field("m_attachAnimation").GetValue<string>();
-                Vector3 detach = t.Field("m_detachOffset").GetValue<Vector3>();
+                Transform point = chair.m_attachPoint; // 0.102.4: directly (was Traverse)
+                string anim = chair.m_attachAnimation;
+                Vector3 detach = chair.m_detachOffset;
                 if (detach == Vector3.zero) detach = new Vector3(0f, 0.5f, 0.8f);
                 if (!Begin(chair, point, point == null ? new Vector3(0f, 0.5f, 0f) : Vector3.zero,
                         string.IsNullOrEmpty(anim) ? AnimChair : anim, detach))

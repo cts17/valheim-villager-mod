@@ -225,7 +225,7 @@ namespace Villagers
 
         private void SetBlockTimer(float t)
         {
-            try { Traverse.Create(V.m_humanoid).Field("m_blockTimer").SetValue(t); } catch { }
+            V.m_humanoid.m_blockTimer = t; // 0.102.4: the game's field directly (the game assembly is publicized; was Traverse)
         }
 
         private bool BlocksWithTorch()

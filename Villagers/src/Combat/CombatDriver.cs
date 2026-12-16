@@ -627,9 +627,8 @@ namespace Villagers
             if (m_blocking == on) return;
             m_blocking = on;
             Humanoid h = V.m_humanoid;
-            Traverse t = Traverse.Create(h);
-            t.Field("m_blocking").SetValue(on);
-            if (on) t.Field("m_blockTimer").SetValue(0f);
+            h.m_blocking = on; // 0.102.4: fields set directly (was Traverse, a lookup by name on every block)
+            if (on) h.m_blockTimer = 0f;
             if (h.m_zanim != null) h.m_zanim.SetBool("blocking", on);
         }
 
@@ -696,7 +695,7 @@ namespace Villagers
                 return;
             }
             if (ai.GetTargetCreature() == V.m_humanoid) return;
-            Traverse.Create(ai).Field("m_targetCreature").SetValue(V.m_humanoid);
+            ai.m_targetCreature = V.m_humanoid; // 0.102.4: directly (was Traverse)
             if (VLog.On) VLog.Job(V, "combat", $"pulled {Name(Target)}'s attention");
         }
 
@@ -716,7 +715,7 @@ namespace Villagers
             if (Vector3.Distance(enemy.transform.position, tank.transform.position) > 10f) return;
             BaseAI ai = enemy.GetBaseAI();
             if (ai == null || ai.GetTargetCreature() == tank) return;
-            Traverse.Create(ai).Field("m_targetCreature").SetValue(tank);
+            ai.m_targetCreature = tank; // 0.102.4
         }
 
         /// <summary>A hurt friend nearby: you, or another of your villagers (0.17.0: also when another game runs you or them).</summary>

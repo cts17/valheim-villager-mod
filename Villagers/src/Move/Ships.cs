@@ -69,7 +69,7 @@ namespace Villagers
             ShipControlls controls = ship.GetComponentInChildren<ShipControlls>();
             if (controls != null)
             {
-                Transform at = Traverse.Create(controls).Field("m_attachPoint").GetValue<Transform>();
+                Transform at = controls.m_attachPoint; // 0.102.4: directly (was Traverse)
                 helm = at != null ? at.position : controls.transform.position;
             }
 
@@ -77,11 +77,10 @@ namespace Villagers
             foreach (Chair chair in ship.GetComponentsInChildren<Chair>())
             {
                 if (chair == null) continue;
-                var t = Traverse.Create(chair);
-                Transform point = t.Field("m_attachPoint").GetValue<Transform>();
+                Transform point = chair.m_attachPoint; // 0.102.4: directly (was Traverse)
                 if (point == null) continue;
-                string anim = t.Field("m_attachAnimation").GetValue<string>();
-                Vector3 detach = t.Field("m_detachOffset").GetValue<Vector3>();
+                string anim = chair.m_attachAnimation;
+                Vector3 detach = chair.m_detachOffset;
                 list.Add(new Seat { On = chair, Point = point, Anim = string.IsNullOrEmpty(anim) ? "attach_chair" : anim, Detach = detach });
             }
 

@@ -1091,7 +1091,7 @@ namespace Villagers
                 if (p == null) continue;
                 Component l = p.GetComponentInChildren(s_ladderType);
                 if (l == null) continue;
-                Transform top = Traverse.Create(l).Field("m_targetPos").GetValue<Transform>();
+                Transform top = l is Ladder lad ? lad.m_targetPos : null; // 0.102.4: directly (was Traverse)
                 if (top == null) continue;
                 d.Ladders.Add(new KeyValuePair<Vector3, Vector3>(l.transform.position, top.position));
                 d.LadderParts.Add(l);
