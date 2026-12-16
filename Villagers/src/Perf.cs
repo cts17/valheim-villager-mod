@@ -198,6 +198,7 @@ namespace Villagers
             s_worstRun = 0;
             s_worstRunWho = "";
             s_worstRefresh = 0; s_worstRefreshWhat = ""; // 0.102.0
+            VillageClock.ResetCounts(); // 0.104.0
             s_allFrames = 0;
             s_frameNo = Time.frameCount;
             s_frameStart = Stopwatch.GetTimestamp();
@@ -275,6 +276,8 @@ namespace Villagers
                               $"{Ms(worstT) / frames:0.000} ms/frame, {100.0 * worstT / System.Math.Max(1L, sum):0}% of all villagers' time; the average is {Ms(sum) / frames / s_byVillager.Count:0.000}");
             if (s_worstRun > 0L) sb.AppendLine($"Longest single job run: {Ms(s_worstRun):0.0} ms, {s_worstRunWho}"); // 0.100.4
             if (s_worstRefresh > 0L) sb.AppendLine($"Longest settlement refresh: {Ms(s_worstRefresh):0.0} ms, {s_worstRefreshWhat}"); // 0.102.0
+            string clock = VillageClock.Report(System.Math.Max(1, s_frames)); // 0.104.0
+            if (clock.Length > 0) sb.AppendLine(clock);
             s_byVillager.Clear();
             string text = sb.ToString().TrimEnd();
             Plugin.Log.LogInfo(text);

@@ -15,7 +15,7 @@ namespace Villagers
     {
         public const string PluginGUID = "villagers.valheim";
         public const string PluginName = "Villagers";
-        public const string PluginVersion = "0.103.1";
+        public const string PluginVersion = "0.104.0";
 
         internal static Plugin Instance;
         internal static BepInEx.Logging.ManualLogSource Log;
@@ -50,7 +50,55 @@ namespace Villagers
             VillagerArmor.Patch(_harmony); // 0.17.2: armor works on villagers
             Leveling.Patch(_harmony);      // 0.20.0: levels drive villagers' skills
             KnockOut.Patch(_harmony);    // phase 6
+            AddClockTasks();             // 0.104.0
             Log.LogInfo($"{PluginName} {PluginVersion} loaded");
+        }
+
+        /// <summary>
+        /// 0.104.0: the settlement-wide work done every frame, in the village clock. The fixed ones run every frame in
+        /// this order; the deferrable ones may wait a frame or a few when the frame's share is used up (see VillageClock).
+        /// </summary>
+        private static void AddClockTasks()
+        {
+            VillageClock.Add("settlement pieces", Settlement.TickAll); // 0.102.2: changed settlements list their pieces again here
+            VillageClock.Add("settlement maps", MapTick);              // 0.46.0: settlement maps are built a little each frame
+            VillageClock.Add("stairs and ladders", LinksTick);         // 0.67.0: stairs and ladders in the walking map
+            VillageClock.Add("keep-loaded areas", KeepLoadedTick);     // 0.74.0: settlements keep running while nobody is near
+            VillageClock.Add("expeditions", ExpeditionTick);           // 0.85.0: miners' expeditions to work camps
+            VillageClock.Add("tames", TamePass.Tick, true);            // 0.67.0: villagers walk through tames
+            VillageClock.Add("newcomers", Newcomers.Tick, true);       // 0.69.0: strangers moving in
+            VillageClock.Add("saga", Saga.Tick, true);                 // 0.70.0: raids and bosses for the saga
+            VillageClock.Add("emotes", Emotes.Tick, true);             // 0.71.0
+            VillageClock.Add("chatter", Chatter.Tick, true);           // 0.72.0
+            VillageClock.Add("omens", Omens.Tick, true);               // 0.73.0: the server shares the raid timer
+        }
+
+        private static void MapTick()
+        {
+            long t0 = PerfMeter.Begin();
+            SettlementMap.TickAll();
+            PerfMeter.End(PerfMeter.Slot.MapBuild, t0);
+        }
+
+        private static void LinksTick()
+        {
+            long t0 = PerfMeter.Begin();
+            NavLinks.Tick();
+            PerfMeter.End(PerfMeter.Slot.NavLinks, t0);
+        }
+
+        private static void KeepLoadedTick()
+        {
+            long t0 = PerfMeter.Begin();
+            KeepLoaded.Tick();
+            PerfMeter.End(PerfMeter.Slot.KeepLoaded, t0);
+        }
+
+        private static void ExpeditionTick()
+        {
+            long t0 = PerfMeter.Begin();
+            Expedition.Tick();
+            PerfMeter.End(PerfMeter.Slot.Expeditions, t0);
         }
 
         private void OnVanillaPrefabsAvailable()
@@ -87,25 +135,7 @@ namespace Villagers
             Ownership.ClientTick();
             PerfMeter.Tick(); // 0.63.0: villager_perf
             long mapT = PerfMeter.Begin();
-            Settlement.TickAll();    // 0.102.2: changed settlements list their pieces again here, not in a villager's turn
-            long subT = PerfMeter.Begin();
-            SettlementMap.TickAll(); // 0.46.0: settlement maps are built a little each frame
-            PerfMeter.End(PerfMeter.Slot.MapBuild, subT);
-            subT = PerfMeter.Begin();
-            NavLinks.Tick();         // 0.67.0: stairs and ladders in the walking map
-            PerfMeter.End(PerfMeter.Slot.NavLinks, subT);
-            TamePass.Tick();         // 0.67.0: villagers walk through tames
-            Newcomers.Tick();        // 0.69.0: strangers moving in
-            Saga.Tick();             // 0.70.0: raids and bosses for the saga
-            Emotes.Tick();           // 0.71.0
-            Chatter.Tick();          // 0.72.0
-            Omens.Tick();            // 0.73.0: the server shares the raid timer
-            subT = PerfMeter.Begin();
-            KeepLoaded.Tick();       // 0.74.0: settlements keep running while nobody is near
-            PerfMeter.End(PerfMeter.Slot.KeepLoaded, subT);
-            subT = PerfMeter.Begin();
-            Expedition.Tick();       // 0.85.0: miners' expeditions to work camps
-            PerfMeter.End(PerfMeter.Slot.Expeditions, subT);
+            VillageClock.Tick();     // 0.104.0: the settlement-wide frame tasks (AddClockTasks)
             PerfMeter.End(PerfMeter.Slot.Map, mapT);
             UiKit.LayerTick(); // 0.50.0
             WindowCache.Tick(); // 0.51.0
