@@ -61,9 +61,7 @@ namespace Villagers
 
         private static bool Usable(ItemDrop.ItemData it) => !it.m_shared.m_useDurability || it.m_durability > 0f;
 
-        public static ItemDrop.ItemData BestShield(List<ItemDrop.ItemData> items) => items
-            .Where(it => it.m_shared.m_itemType == ItemDrop.ItemData.ItemType.Shield && Usable(it))
-            .OrderByDescending(it => it.m_shared.m_blockPower).FirstOrDefault();
+        public static ItemDrop.ItemData BestShield(List<ItemDrop.ItemData> items) => GearUtil.BestShield(items); // 0.101.1: one score for every pick
 
         public static ItemDrop.ItemData AmmoFor(List<ItemDrop.ItemData> items, ItemDrop.ItemData weapon) => items
             .FirstOrDefault(it => it.m_shared.m_itemType == ItemDrop.ItemData.ItemType.Ammo && it.m_shared.m_ammoType == weapon.m_shared.m_ammoType);
@@ -74,18 +72,45 @@ namespace Villagers
         public static bool IsStaff(ItemDrop.ItemData it) => it != null &&
             (it.m_shared.m_skillType == Skills.SkillType.ElementalMagic || it.m_shared.m_skillType == Skills.SkillType.BloodMagic);
 
-        public static ItemDrop.ItemData BestRanged(List<ItemDrop.ItemData> items) => items
-            .Where(it => IsRanged(it) && Usable(it) && AmmoFor(items, it) != null)
-            .OrderByDescending(it => it.GetDamage().GetTotalDamage()).FirstOrDefault();
+        public static ItemDrop.ItemData BestRanged(List<ItemDrop.ItemData> items)
+        {
+            ItemDrop.ItemData best = null;
+            float bestScore = float.MinValue;
+            foreach (ItemDrop.ItemData it in items)
+            {
+                if (!IsRanged(it) || !Usable(it) || AmmoFor(items, it) == null) continue;
+                float score = GearUtil.WeaponScore(it);
+                if (best == null || score > bestScore) { bestScore = score; best = it; }
+            }
+            return best;
+        }
 
-        public static ItemDrop.ItemData BestStaff(List<ItemDrop.ItemData> items, Skills.SkillType skill) => items
-            .Where(it => it.IsWeapon() && it.m_shared.m_skillType == skill && Usable(it))
-            .OrderByDescending(it => it.GetDamage().GetTotalDamage()).FirstOrDefault();
+        public static ItemDrop.ItemData BestStaff(List<ItemDrop.ItemData> items, Skills.SkillType skill)
+        {
+            ItemDrop.ItemData best = null;
+            float bestScore = float.MinValue;
+            foreach (ItemDrop.ItemData it in items)
+            {
+                if (!it.IsWeapon() || it.m_shared.m_skillType != skill || !Usable(it)) continue;
+                float score = GearUtil.WeaponScore(it);
+                if (best == null || score > bestScore) { bestScore = score; best = it; }
+            }
+            return best;
+        }
 
-        public static ItemDrop.ItemData BestMelee(List<ItemDrop.ItemData> items) => items
-            .Where(it => it.IsWeapon() && Usable(it) && !IsRanged(it) && !IsStaff(it)
-                && it.m_shared.m_skillType != Skills.SkillType.Pickaxes && string.IsNullOrEmpty(it.m_shared.m_ammoType))
-            .OrderByDescending(it => it.GetDamage().GetTotalDamage()).FirstOrDefault();
+        public static ItemDrop.ItemData BestMelee(List<ItemDrop.ItemData> items)
+        {
+            ItemDrop.ItemData best = null;
+            float bestScore = float.MinValue;
+            foreach (ItemDrop.ItemData it in items)
+            {
+                if (!it.IsWeapon() || !Usable(it) || IsRanged(it) || IsStaff(it)
+                    || it.m_shared.m_skillType == Skills.SkillType.Pickaxes || !string.IsNullOrEmpty(it.m_shared.m_ammoType)) continue;
+                float score = GearUtil.WeaponScore(it);
+                if (best == null || score > bestScore) { bestScore = score; best = it; }
+            }
+            return best;
+        }
 
         public static IEnumerable<ItemDrop.ItemData> HealingMeads(List<ItemDrop.ItemData> items) => items
             .Where(it => it.m_shared.m_consumeStatusEffect is SE_Stats se && VillagerFood.Heals(se));

@@ -1594,6 +1594,8 @@ namespace Villagers
                 unchecked
                 {
                     int one = it.m_shared.m_name.GetHashCode() * 31 + it.m_quality * 7 + (it.m_shared.m_useDurability && it.m_durability <= 0f ? 1 : 0);
+                    int magic = EpicLoot.MagicSig(it); // 0.101.1: a re-enchanted item counts as a change; plain items hash as before
+                    if (magic != 0) one = one * 31 + magic;
                     sig += one * 16777619 ^ it.m_stack;
                 }
             }
@@ -1704,6 +1706,7 @@ namespace Villagers
             if (m_humanoid.InAttack()) return false;
             ItemDrop.ItemData w = m_humanoid.GetCurrentWeapon();
             if (power && (w == null || !w.HaveSecondaryAttack())) power = false;
+            if (power && EpicLoot.IsThrowable(w)) power = false; // 0.101.1: Epic Loot's Throwable would throw the tool away
             // Phase 4: each swing uses stamina; when out, the villager waits for it to come back.
             float cost = VillagerConfig.SwingStamina.Value;
             if (power && w.m_shared.m_attack != null && w.m_shared.m_secondaryAttack != null && w.m_shared.m_attack.m_attackStamina > 0f)

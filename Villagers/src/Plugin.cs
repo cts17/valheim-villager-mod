@@ -9,12 +9,13 @@ namespace Villagers
 {
     [BepInPlugin(PluginGUID, PluginName, PluginVersion)]
     [BepInDependency(Jotunn.Main.ModGuid)]
+    [BepInDependency("randyknapp.mods.epicloot", BepInDependency.DependencyFlags.SoftDependency)] // 0.101.1: load after Epic Loot when it's there
     [NetworkCompatibility(CompatibilityLevel.EveryoneMustHaveMod, VersionStrictness.Minor)]
     public class Plugin : BaseUnityPlugin
     {
         public const string PluginGUID = "villagers.valheim";
         public const string PluginName = "Villagers";
-        public const string PluginVersion = "0.101.0";
+        public const string PluginVersion = "0.101.1";
 
         internal static Plugin Instance;
         internal static BepInEx.Logging.ManualLogSource Log;

@@ -70,10 +70,10 @@ namespace Villagers
                 if (GearLocks.Of(v, LockSlot(slot)).Length > 0) continue; // you picked what they wear there
                 float worn = 0f;
                 foreach (ItemDrop.ItemData it in items)
-                    if (it.m_equipped && it.m_shared.m_itemType == slot) worn = Mathf.Max(worn, it.GetArmor());
+                    if (it.m_equipped && it.m_shared.m_itemType == slot) worn = Mathf.Max(worn, GearUtil.ArmorScore(it));
                 foreach (Container c in chests)
                     foreach (ItemDrop.ItemData it in c.GetInventory().GetAllItems())
-                        if (it.m_shared.m_itemType == slot && !ToRecycle(it) && list.ContainsKey(ItemUtil.PrefabName(it)) && it.GetArmor() > worn + 0.5f)
+                        if (it.m_shared.m_itemType == slot && !ToRecycle(it) && list.ContainsKey(ItemUtil.PrefabName(it)) && GearUtil.ArmorScore(it) > worn + 0.5f)
                             return BetterPrefix + slot + ":" + worn.ToString("0.#", CultureInfo.InvariantCulture);
             }
             return null;
@@ -92,7 +92,7 @@ namespace Villagers
 
         public static bool MatchesBetter(string what, ItemDrop.ItemData it) =>
             ParseBetter(what, out ItemDrop.ItemData.ItemType slot, out float worn)
-            && it.m_shared.m_itemType == slot && !ToRecycle(it) && it.GetArmor() > worn + 0.5f;
+            && it.m_shared.m_itemType == slot && !ToRecycle(it) && GearUtil.ArmorScore(it) > worn + 0.5f;
 
         // ---------- handing the old piece back ----------
 
@@ -112,7 +112,7 @@ namespace Villagers
                 foreach (ItemDrop.ItemData it in items) if (it.m_equipped && it.m_shared.m_itemType == slot) { worn = it; break; }
                 if (worn == null) continue;
                 foreach (ItemDrop.ItemData it in items)
-                    if (!it.m_equipped && it.m_shared.m_itemType == slot && it.GetArmor() < worn.GetArmor() - 0.01f) spare.Add(it);
+                    if (!it.m_equipped && it.m_shared.m_itemType == slot && GearUtil.ArmorScore(it) < GearUtil.ArmorScore(worn) - 0.01f) spare.Add(it);
             }
             if (spare.Count == 0) return;
             foreach (ItemDrop.ItemData it in spare) MarkRecycle(it);

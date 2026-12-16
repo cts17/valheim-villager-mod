@@ -3,7 +3,7 @@
 Hire wandering Vikings, take them adventuring with you, or settle them down to chop, mine, farm, cook, smith and
 trade in a village of your own.
 
-Version **0.101.0**, a test build. It works in single player and multiplayer, but much of it hasn't been played much
+Version **0.101.1**, a test build. It works in single player and multiplayer, but much of it hasn't been played much
 yet, so expect rough edges and please report them (see [Reporting problems](#reporting-problems)).
 
 ---
@@ -109,6 +109,13 @@ villager panel (**Shift+N**) you can fix any slot to one particular item. They e
 when they need them: healing when hurt, resistance meads against the element hurting them. Their **quick slots**
 (beside the pack) mark foods and meads to use first. Weapons, tools, shields and armor wear down as yours do, and
 broken gear is swapped for the next best.
+
+With **Epic Loot**, villagers count only the enchantments that do something for them. Almost all of Epic Loot's
+enchantments (added damage, block power, resistances, life steal and the rest) only work for a player, so a villager
+doesn't pick a sword for its "+8% fire": it would do no extra fire damage in their hands. Armor % does work: it counts
+when they pick armor and when their armor stops a hit. Durability % and Indestructible tip the choice between two
+otherwise equal pieces, and a villager never uses the second attack of a Throwable weapon on a job, so it isn't thrown
+away.
 
 **Death.** A villager whose health hits zero is **knocked out** at first. They lie down for up to 90 seconds, and you
 or another villager can help them up with **E**. If nobody does, they die. They drop a tombstone, come back about

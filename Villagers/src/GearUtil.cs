@@ -1,10 +1,36 @@
 using System.Collections.Generic;
-using System.Linq;
 
 namespace Villagers
 {
     internal static class GearUtil
     {
+        // ---------- 0.101.1: one score per kind of item, shared by every gear pick ----------
+
+        /// <summary>A weapon's damage, with a small tie-breaker for Epic Loot durability or indestructible.</summary>
+        public static float WeaponScore(ItemDrop.ItemData it) => it.GetDamage().GetTotalDamage() * EpicLoot.WearFactor(it);
+
+        /// <summary>An armor piece's armor (GetArmor already counts Epic Loot's armor %), with the same tie-breaker.</summary>
+        public static float ArmorScore(ItemDrop.ItemData it) => it.GetArmor() * EpicLoot.WearFactor(it);
+
+        /// <summary>A shield's block power at its quality, with the same tie-breaker.</summary>
+        public static float ShieldScore(ItemDrop.ItemData it) => it.GetBaseBlockPower() * EpicLoot.WearFactor(it);
+
+        private static bool Usable(ItemDrop.ItemData it) => !it.m_shared.m_useDurability || it.m_durability > 0f;
+
+        /// <summary>The usable shield with the highest score, or null.</summary>
+        public static ItemDrop.ItemData BestShield(List<ItemDrop.ItemData> items)
+        {
+            ItemDrop.ItemData best = null;
+            float bestScore = float.MinValue;
+            foreach (ItemDrop.ItemData it in items)
+            {
+                if (it.m_shared.m_itemType != ItemDrop.ItemData.ItemType.Shield || !Usable(it)) continue;
+                float score = ShieldScore(it);
+                if (best == null || score > bestScore) { bestScore = score; best = it; }
+            }
+            return best;
+        }
+
         public static void EquipBestWeapon(Humanoid h, List<ItemDrop.ItemData> items)
         {
             ItemDrop.ItemData best = null;
@@ -15,7 +41,7 @@ namespace Villagers
                 if (it.m_shared.m_skillType == Skills.SkillType.Pickaxes) continue;
                 if (it.m_shared.m_useDurability && it.m_durability <= 0f) continue;
                 if (!string.IsNullOrEmpty(it.m_shared.m_ammoType) && FindAmmo(items, it) == null) continue;
-                float score = it.GetDamage().GetTotalDamage();
+                float score = WeaponScore(it);
                 if (score > bestScore) { bestScore = score; best = it; }
             }
 
@@ -32,10 +58,7 @@ namespace Villagers
                 || best.m_shared.m_itemType == ItemDrop.ItemData.ItemType.Bow);
             if (twoHanded) return;
 
-            ItemDrop.ItemData shield = items
-                .Where(it => it.m_shared.m_itemType == ItemDrop.ItemData.ItemType.Shield && (!it.m_shared.m_useDurability || it.m_durability > 0f))
-                .OrderByDescending(it => it.m_shared.m_blockPower)
-                .FirstOrDefault();
+            ItemDrop.ItemData shield = BestShield(items);
             if (shield != null && !h.IsItemEquiped(shield)) h.EquipItem(shield, false);
         }
 
@@ -50,17 +73,23 @@ namespace Villagers
 
         private static void EquipBestOfType(Humanoid h, List<ItemDrop.ItemData> items, ItemDrop.ItemData.ItemType type)
         {
-            ItemDrop.ItemData best = items
-                .Where(it => it.m_shared.m_itemType == type && (!it.m_shared.m_useDurability || it.m_durability > 0f))
-                .OrderByDescending(it => it.GetArmor())
-                .FirstOrDefault();
+            ItemDrop.ItemData best = null;
+            float bestScore = float.MinValue;
+            foreach (ItemDrop.ItemData it in items)
+            {
+                if (it.m_shared.m_itemType != type || !Usable(it)) continue;
+                float score = ArmorScore(it);
+                if (best == null || score > bestScore) { bestScore = score; best = it; }
+            }
             if (best != null && !h.IsItemEquiped(best)) h.EquipItem(best, false);
         }
 
         private static ItemDrop.ItemData FindAmmo(List<ItemDrop.ItemData> items, ItemDrop.ItemData weapon)
         {
-            return items.FirstOrDefault(it => it.m_shared.m_itemType == ItemDrop.ItemData.ItemType.Ammo
-                && it.m_shared.m_ammoType == weapon.m_shared.m_ammoType);
+            foreach (ItemDrop.ItemData it in items)
+                if (it.m_shared.m_itemType == ItemDrop.ItemData.ItemType.Ammo && it.m_shared.m_ammoType == weapon.m_shared.m_ammoType)
+                    return it;
+            return null;
         }
     }
 }

@@ -59,7 +59,8 @@ namespace Villagers
         private static float Piece(ItemDrop.ItemData it)
         {
             if (it == null) return 0f;
-            return it.m_shared.m_armor + Mathf.Max(0, it.m_quality - 1) * it.m_shared.m_armorPerLevel;
+            // 0.101.1: times the item's own Epic Loot armor %, which works for anyone (the game's world-level bonus stays out, as before)
+            return (it.m_shared.m_armor + Mathf.Max(0, it.m_quality - 1) * it.m_shared.m_armorPerLevel) * EpicLoot.ArmorFactor(it);
         }
 
         /// <summary>From DamagePath (0.27.0), after the dodge check.</summary>
