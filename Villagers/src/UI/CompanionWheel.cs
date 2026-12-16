@@ -52,9 +52,9 @@ namespace Villagers
         private const float LabelW = 124f, LabelH = 92f, IconSize = 58f;
         // 0.108.0: the game icon each order shows, with fallbacks after '|' (see VillagerIcons.Find). Orders that are
         // easy to mix up get pictures that look nothing alike: Wait is a stool, Break off a dandelion, Do as I do an axe.
-        private const string IcoFollow = "piece:piece_banner01|piece:piece_banner02|piece:piece_banner03";
-        private const string IcoWait = "piece:piece_chair|piece:piece_chair01|piece:bed";
-        private const string IcoWork = "Hammer";
+        private const string IcoFollow = VillagerIcons.Follow;
+        private const string IcoWait = VillagerIcons.Wait;
+        private const string IcoWork = VillagerIcons.WorkHere;
         private const string IcoAttack = "SpearBronze|SpearFlint";
         private const string IcoBreakOff = "Dandelion|Thistle";
         private const string IcoFormation = "piece:stake_wall|piece:piece_sharpstakes";

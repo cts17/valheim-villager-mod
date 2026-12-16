@@ -733,7 +733,7 @@ namespace Villagers
                 row++;
             }
             UiKit.SetContentHeight(content, row * (rowH + gap));
-            Text hint = UiKit.Label(m_body, "Job, 2nd job and 3rd job open a list of jobs to pick from. Call brings them to the stone for 20 s.",
+            Text hint = UiKit.Label(m_body, "Point at a button to see what it does. The first three are their jobs: click one for a list to pick from.",
                 0f, listH + 10f, BodyW, 26f, UiKit.SizeSmall);
             hint.color = UiKit.Dim;
         }
@@ -799,43 +799,94 @@ namespace Villagers
             ButtonsFor(r, v, rowW - 344f, 10f);
         }
 
+        /// <summary>
+        /// 0.109.0: the row's buttons show pictures, each with a hover label: the three job buttons show that job's
+        /// icon (a greyed "+" text when the slot is empty), Role the fighting role's, Work here a hammer (with its
+        /// name, since it turns into Stop work), and Bed a bed. Call, Shift and Route keep their names.
+        /// The pictures follow changes once a second, with no new objects.
+        /// </summary>
         private void ButtonsFor(Transform parent, Villager v, float x, float y)
         {
             Player p = Player.m_localPlayer;
             const float bw = 64f, bh = 38f, gap = 4f;
             const int fs = UiKit.SizeSmall;
-            UiKit.Btn(parent, "Job", x, y, bw, bh, () => OpenJobPicker(v, 1), fs); // 0.79.0: a picker, not the next job
-            UiKit.Btn(parent, "2nd job", x + (bw + gap), y, bw, bh, () => OpenJobPicker(v, 2), fs);
-            UiKit.Btn(parent, "3rd job", x + 2 * (bw + gap), y, bw, bh, () => OpenJobPicker(v, 3), fs);
-            UiKit.Btn(parent, "Role", x + 3 * (bw + gap), y, bw, bh, () => { v.RequestNextRole(p); Soon(); }, fs);
-            UiKit.Btn(parent, "Call", x + 4 * (bw + gap), y, bw, bh, () =>
+            var jobs = new UiKit.IconButton[3];
+            for (int k = 0; k < 3; k++)
+            {
+                int slot = k + 1;
+                jobs[k] = new UiKit.IconButton(parent, null, "", x + k * (bw + gap), y, bw, bh, () => OpenJobPicker(v, slot), "", fs); // 0.79.0: a picker
+            }
+            var role = new UiKit.IconButton(parent, null, "Role", x + 3 * (bw + gap), y, bw, bh, () => { v.RequestNextRole(p); Soon(); }, "", fs);
+            Button call = UiKit.Btn(parent, "Call", x + 4 * (bw + gap), y, bw, bh, () =>
             {
                 if (Orders.Send(p, v, Orders.Cmd.Gather, AroundBanner(0), ZDOID.None)) p.Message(MessageHud.MessageType.Center, $"{v.VName} is coming to the stone");
                 else p.Message(MessageHud.MessageType.Center, $"{v.VName} works for {v.OwnerName}");
                 Soon();
             }, fs);
+            UiKit.Hint(call, $"Call {v.VName} to the settlement stone for 20 s");
             float y2 = y + bh + 6f;
             float wide = 2 * bw + gap;
-            UiKit.Btn(parent, v.CurrentMode == Villager.Mode.Work ? "Stop work" : "Work here", x, y2, wide, bh, () =>
+            bool working = v.CurrentMode == Villager.Mode.Work;
+            Button work = UiKit.Btn(parent, working ? "Stop work" : "Work here", x, y2, wide, bh, () =>
             {
                 v.RequestMode(p, v.CurrentMode == Villager.Mode.Work ? Villager.Mode.Wait : Villager.Mode.Work);
                 Soon();
             }, fs);
+            UiKit.ButtonIcon(work, VillagerIcons.Find(VillagerIcons.WorkHere), 24f);
+            UiKit.Hint(work, working ? $"{v.VName} stops work and waits where they stand" : $"{v.VName} starts their jobs at this settlement");
             if (v.Job == Villager.JobType.Guard)
             {
-                UiKit.Btn(parent, "Shift", x + 2 * (bw + gap), y2, bw, bh, () => { v.RequestNextShift(p); Soon(); }, fs);
-                UiKit.Btn(parent, "Route", x + 3 * (bw + gap), y2, bw, bh, () =>
+                Button shift = UiKit.Btn(parent, "Shift", x + 2 * (bw + gap), y2, bw, bh, () => { v.RequestNextShift(p); Soon(); }, fs);
+                UiKit.Hint(shift, $"Next guard shift (now {Patrol.ShiftName(Patrol.ShiftOf(v)).ToLowerInvariant()})");
+                Button route = UiKit.Btn(parent, "Route", x + 3 * (bw + gap), y2, bw, bh, () =>
                 {
                     if (!v.IsMine(p)) { p.Message(MessageHud.MessageType.Center, $"{v.VName} works for {v.OwnerName}"); return; }
                     Close();
                     Patrol.StartOrCancel(p, v);
                 }, fs);
+                UiKit.Hint(route, Patrol.HasRoute(v) ? "Walk a new patrol route for them, or cancel the one being made" : "Walk a patrol route for them to follow");
             }
-            UiKit.Btn(parent, "Bed", x + 4 * (bw + gap), y2, bw, bh, () =>
+            var bed = new UiKit.IconButton(parent, VillagerIcons.Find(VillagerIcons.Bed), "Bed", x + 4 * (bw + gap), y2, bw, bh, () =>
             {
                 Close();
                 Houses.StartMove(p, v);
-            }, fs);
+            }, $"Pick a bed for {v.VName}: the panel closes and you point at one", fs);
+
+            // Pictures and labels that follow the villager. last holds what's shown, so nothing is rebuilt unchanged.
+            var last = new int[] { -2, -2, -2, -2 };
+            string[] slotNames = { "Job", "2nd job", "3rd job" };
+            Action follow = () =>
+            {
+                if (!v || !v.IsValid) return;
+                List<Villager.JobType> list = v.JobList;
+                for (int k = 0; k < 3; k++)
+                {
+                    int j = k < list.Count ? (int)list[k] : -1;
+                    if (last[k] == j) continue;
+                    last[k] = j;
+                    if (j < 0)
+                    {
+                        jobs[k].Set(null, UiKit.Col(UiKit.HexDim, "+ " + (k + 1) + (k == 1 ? "nd" : "rd")));
+                        jobs[k].Hint.Text = $"No {slotNames[k].ToLowerInvariant()} yet. Click to add one (it runs when the main job has nothing to do)";
+                    }
+                    else
+                    {
+                        string name = Villager.JobName((Villager.JobType)j);
+                        jobs[k].Set(VillagerIcons.Job((Villager.JobType)j), name);
+                        jobs[k].Hint.Text = k == 0 ? $"Job: {name}. Click to pick another" : $"{slotNames[k]}: {name}. Click to change or clear it";
+                    }
+                }
+                int r = (int)CombatRole.Chosen(v);
+                if (last[3] != r)
+                {
+                    last[3] = r;
+                    string rn = CombatRole.Name((CombatRole.Role)r);
+                    role.Set(VillagerIcons.Role((CombatRole.Role)r), rn);
+                    role.Hint.Text = $"Fighting role: {rn}. Click for the next one";
+                }
+            };
+            follow();
+            m_refreshers.Add(follow);
         }
 
         private static string JobText(Villager v)

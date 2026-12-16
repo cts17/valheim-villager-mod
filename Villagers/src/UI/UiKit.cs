@@ -453,6 +453,51 @@ namespace Villagers
             return img;
         }
 
+        /// <summary>0.109.0: a hover label on a button or any other part that takes the mouse; returns it so its text
+        /// can be changed later. A second call on the same part changes the text.</summary>
+        public static HoverHint Hint(Component c, string text)
+        {
+            if (c == null) return null;
+            HoverHint h = c.GetComponent<HoverHint>();
+            if (h == null) h = c.gameObject.AddComponent<HoverHint>();
+            h.Text = text ?? "";
+            return h;
+        }
+
+        /// <summary>0.109.0: a button that shows a game icon, or its short name when the icon is missing, with a
+        /// hover label saying what it does. Set changes the icon and name later without making anything.</summary>
+        public class IconButton
+        {
+            public Button B;
+            public Image Icon;
+            public Text Text;
+            public HoverHint Hint;
+            private string m_fallback;
+
+            public IconButton(Transform parent, Sprite icon, string fallback, float x, float y, float w, float h, Action onClick, string hint, int size)
+            {
+                B = Btn(parent, "", x, y, w, h, onClick, size);
+                Text = ButtonText(B);
+                float s = Mathf.Min(w, h) - 10f;
+                Icon = UiKit.Icon(B.transform, null, (w - s) / 2f, (h - s) / 2f, s);
+                Icon.raycastTarget = false;
+                Hint = UiKit.Hint(B, hint);
+                Set(icon, fallback);
+            }
+
+            public void Set(Sprite icon, string fallback)
+            {
+                if (Icon.sprite != icon) Icon.sprite = icon;
+                bool on = icon != null;
+                if (Icon.gameObject.activeSelf != on) Icon.gameObject.SetActive(on);
+                string t = on ? "" : fallback ?? "";
+                if (m_fallback != t) { m_fallback = t; if (Text != null) Text.text = t; }
+            }
+
+            /// <summary>Greys the icon (for an empty job slot and the like); the button still works.</summary>
+            public void Dim(bool dim) => Icon.color = dim ? new Color(1f, 1f, 1f, 0.45f) : Color.white;
+        }
+
         public static void SetTabSelected(Button b, bool on)
         {
             if (b == null) return;

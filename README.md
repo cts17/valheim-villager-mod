@@ -3,7 +3,7 @@
 Hire wandering Vikings, take them adventuring with you, or settle them down to chop, mine, farm, cook, smith and
 trade in a village of your own.
 
-Version **0.108.0**, a test build. It works in single player and multiplayer, but much of it hasn't been played much
+Version **0.109.0**, a test build. It works in single player and multiplayer, but much of it hasn't been played much
 yet, so expect rough edges and please report them (see [Reporting problems](#reporting-problems)).
 
 ---
@@ -419,11 +419,11 @@ so on. The numbers are in the `31 - Saga` settings.
 | Tab | What's on it |
 |---|---|
 | **Overview** | Who's in bed, hurt, hungry or idle; problems that need a look; the raid alarm; coins; call everyone to the stone, or your followers to you |
-| **Villagers** | Every resident with their jobs, health, food and status, and buttons to change them. **Open** shows their villager panel |
+| **Villagers** | Every resident with their jobs, health, food and status, and buttons to change them: the first three show their jobs' pictures, then the fighting role's, a hammer for Work here and a bed. Point at any button to see what it does. **Open** shows their villager panel |
 | **Stock** | Stock targets against what the chests hold |
 | **Buildings** | Every sign, its residents, beds and contents. **Small**, **Medium** and **Large** set how far the building may spread from its sign; **Trace again** and **Draw** set its area |
 | **Requests** | What workers want from the Blacksmith, Cook and Brewer. They fetch it from the chests themselves once one is there. For a tool or armor, **Make:** picks the version the Blacksmith makes (best in stock by default) |
-| **Zones** | A map of the settlement's markers and buildings' areas; where you draw a building's area |
+| **Zones** | A map of the settlement's markers (each a small picture of its kind; point at one to see what it is) and buildings' areas; where you draw a building's area |
 | **Saga** | What has happened there, newest first, and the bynames its villagers have earned |
 
 **Raids.** When one of the game's raids comes, or you sound the alarm from the settlement panel, the **raid alarm**

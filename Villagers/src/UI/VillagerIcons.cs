@@ -68,6 +68,27 @@ namespace Villagers
         /// <summary>A fighting role's icon.</summary>
         public static Sprite Role(CombatRole.Role r) => For((int)Villager.Mode.Follow, 0, (int)r);
 
+        // 0.108.0 / 0.109.0: the pictures for orders, shared by the wheel and the panels (see Find for the format).
+        internal const string Follow = "piece:piece_banner01|piece:piece_banner02|piece:piece_banner03";
+        internal const string Wait = "piece:piece_chair|piece:piece_chair01|piece:bed";
+        internal const string WorkHere = "Hammer";
+        internal const string Bed = "piece:bed|piece:piece_bed02";
+
+        /// <summary>0.109.0: a work area's picture on the zones map: the item of the job that works it, so a marker
+        /// matches the icons of the villagers working there.</summary>
+        internal static string AreaSpec(AreaMarker.Kind k)
+        {
+            switch (k)
+            {
+                case AreaMarker.Kind.Field: return "Cultivator";
+                case AreaMarker.Kind.Forest: return "AxeStone";
+                case AreaMarker.Kind.Fishing: return "FishingRod";
+                case AreaMarker.Kind.Hunting: return "Bow";
+                case AreaMarker.Kind.Mining: return "PickaxeAntler";
+                default: return "TrophyBoar";   // Pen
+            }
+        }
+
         private static readonly Dictionary<string, Sprite> s_found = new Dictionary<string, Sprite>();
         private static readonly char[] s_bar = { '|' };
 

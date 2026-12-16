@@ -58,6 +58,13 @@ namespace Villagers
             k == AreaMarker.Kind.Field ? "Field" : k == AreaMarker.Kind.Forest ? "Forest" : k == AreaMarker.Kind.Fishing ? "Fishing"
             : k == AreaMarker.Kind.Hunting ? "Hunting" : k == AreaMarker.Kind.Pen ? "Pen" : "Mining";
 
+        /// <summary>0.109.0: a work area marker's hover label on the zones map.</summary>
+        private static string AreaHint(AreaMarker m)
+        {
+            string kind = m.m_fenced ? (m.m_kind == AreaMarker.Kind.Pen ? "Fenced pen" : "Fenced garden") : KindName(m.m_kind) + " area";
+            return kind + (m.Paused ? ", paused" : "") + ". Click to pick it";
+        }
+
         /// <summary>A round sprite made once: a filled disc, or a ring.</summary>
         private static Sprite Round(bool ring)
         {
@@ -198,13 +205,17 @@ namespace Villagers
                     if (sel) Dot(map, Round(true), Color.white, at, Mathf.Max(12f, m.Radius * 2f * m_zoneScale) + 4f).raycastTarget = false;
                 }
                 AreaMarker mk = m;
-                Button pick = UiKit.Btn(map, (m.m_fenced ? (m.m_kind == AreaMarker.Kind.Pen ? "PG" : "Ga") : KindName(m.m_kind).Substring(0, 2)) + (m.Paused ? " -" : ""), 0f, 0f, 34f, 24f, () =>
+                // 0.109.0: a small picture of the area's kind (the item of the job that works it) instead of a
+                // two-letter code, greyed when paused, with a hover label naming it.
+                string code = (m.m_fenced ? (m.m_kind == AreaMarker.Kind.Pen ? "PG" : "Ga") : KindName(m.m_kind).Substring(0, 2)) + (m.Paused ? " -" : "");
+                var pick = new UiKit.IconButton(map, VillagerIcons.Find(VillagerIcons.AreaSpec(m.m_kind)), code, 0f, 0f, 30f, 30f, () =>
                 {
                     m_zoneSel = m_zoneSel == mk.Id ? ZDOID.None : mk.Id;
                     m_zoneMoving = false;
                     Rebuild();
-                }, UiKit.SizeSmall - 3);
-                UiKit.PlaceCentered(pick.gameObject, at.x, at.y, 34f, 24f);
+                }, AreaHint(m), UiKit.SizeSmall - 3);
+                pick.Dim(m.Paused);
+                UiKit.PlaceCentered(pick.B.gameObject, at.x, at.y, 30f, 30f);
             }
             // Villagers and you, moved every second.
             List<Villager> people = People();

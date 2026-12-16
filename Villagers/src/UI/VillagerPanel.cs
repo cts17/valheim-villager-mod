@@ -171,35 +171,50 @@ namespace Villagers
             // Follow, wait or work.
             var modes = new[] { Villager.Mode.Follow, Villager.Mode.Wait, Villager.Mode.Work };
             var modeNames = new[] { "Follow me", "Wait here", "Work here" };
+            var modeIcons = new[] { VillagerIcons.Follow, VillagerIcons.Wait, VillagerIcons.WorkHere };
             var modeBtns = new List<Button>();
             const float mw = 108f;
             for (int i = 0; i < modes.Length; i++)
             {
                 Villager.Mode m = modes[i];
-                modeBtns.Add(UiKit.Tab(t, modeNames[i], ColA + i * (mw + 8f), y0 + 34f, mw, 32f, () => { m_v.RequestMode(Me, m); Soon(); }));
+                Button mb = UiKit.Tab(t, modeNames[i], ColA + i * (mw + 8f), y0 + 34f, mw, 32f, () => { m_v.RequestMode(Me, m); Soon(); });
+                // 0.109.0: the wheel's pictures for these orders, beside their names.
+                UiKit.ButtonIcon(mb, VillagerIcons.Find(modeIcons[i]), 20f);
+                Text mt = UiKit.ButtonText(mb);
+                if (mt != null) mt.fontSize = UiKit.SizeSmall;
+                modeBtns.Add(mb);
             }
             m_refreshers.Add(() => { for (int i = 0; i < modes.Length; i++) UiKit.SetTabSelected(modeBtns[i], m_v.CurrentMode == modes[i]); });
 
             // Stance (0.30.0).
-            Text sCap = UiKit.Label(t, "Stance", ColA, y0 + 76f, 120f, 22f, UiKit.SizeSmall);
+            Text sCap = UiKit.Label(t, "Stance", ColA, y0 + 76f, ColAW, 22f, UiKit.SizeSmall);
             sCap.color = UiKit.Dim;
             var stanceBtns = new List<Button>();
             const float sw = 79f;
             for (int i = 0; i < Stances.Names.Length; i++)
             {
                 var st = (Stances.Stance)i;
-                stanceBtns.Add(UiKit.Tab(t, Stances.Names[i], ColA + i * (sw + 8f), y0 + 98f, sw, 30f, () =>
+                // 0.109.0: the stance's picture (as on the wheel) instead of its name, which didn't fit beside one; the
+                // name shows in the "Stance:" line above and on hover.
+                Button sb = UiKit.Tab(t, "", ColA + i * (sw + 8f), y0 + 98f, sw, 30f, () =>
                 {
                     Orders.Set(Me, m_v, Stances.K_Stance, (int)st);
                     Soon();
-                }));
+                });
+                Sprite si = VillagerIcons.Find(Stances.Icons[i]);
+                if (si != null) UiKit.Icon(sb.transform, si, (sw - 24f) / 2f, 3f, 24f).raycastTarget = false;
+                else { Text st0 = UiKit.ButtonText(sb); if (st0 != null) st0.text = Stances.Names[i]; }
+                UiKit.Hint(sb, Stances.Names[i] + ": " + Stances.Tips[i]);
+                stanceBtns.Add(sb);
             }
+            int shownStance = -1;
             Text sTip = UiKit.Label(t, "", ColA, y0 + 132f, ColAW, 40f, UiKit.SizeSmall - 2);
             sTip.color = UiKit.Dim;
             m_refreshers.Add(() =>
             {
                 Stances.Stance cur = Stances.Of(m_v);
                 for (int i = 0; i < stanceBtns.Count; i++) UiKit.SetTabSelected(stanceBtns[i], (int)cur == i);
+                if (shownStance != (int)cur) { shownStance = (int)cur; sCap.text = "Stance: " + UiKit.Col(UiKit.HexOrange, Stances.Name(cur)); }
                 sTip.text = Stances.Applies(m_v) ? Stances.Tips[(int)cur] : "Stances apply while they follow you or wait.";
             });
 
