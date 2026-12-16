@@ -105,6 +105,7 @@ namespace Villagers
         /// <summary>0.101.0: batched physics failed once: ask one at a time from then on.</summary>
         private static bool s_noBatch;
         public static int BatchesRun;
+        public static int Overflows; // 0.106.1: rays that hit more than a batch slot held, checked again one at a time
 
         public SettlementMap(Settlement s) { S = s; }
 
@@ -322,7 +323,15 @@ namespace Villagers
                         // The batched way failed: this one and every later map ask one at a time.
                         VLog.Once("map-batch", "Settlement maps: batched physics checks failed, checking one at a time: " + e.Message);
                         s_noBatch = true;
-                        b.Restart();
+                        // 0.106.1: every other map being built has batches out too. Let go of them and start that map
+                        // again one check at a time, or their buffers leak and the columns they held are never read.
+                        for (int j = 0; j < s_building.Count; j++)
+                        {
+                            Builder o = s_building[j];
+                            if (o.Sync) continue;
+                            if (o != b) o.Abort();
+                            o.Restart();
+                        }
                         continue;
                     }
                     VLog.Once("map-build", "Couldn't build or mend a settlement map: " + e.Message);
@@ -555,7 +564,17 @@ namespace Villagers
                         for (int h = 0; h < MaxHits; h++)
                         {
                             RaycastHit hit = m_rayHits[k * MaxHits + h];
-                            if (hit.colliderInstanceID != 0) s_sorted[n++] = hit;
+                            if (hit.colliderInstanceID == 0) break; // 0.106.1: the first empty result ends the ray's hits
+                            s_sorted[n++] = hit;
+                        }
+                        if (n == MaxHits)
+                        {
+                            // 0.106.1: the ray hit more than it could hold, and the ones dropped may be the floor or the
+                            // ground. Ask again for this column alone, with room for 64 as the one-at-a-time way has.
+                            Vector3 c = Map.CellCenter(KeyX(m_batchKeys[k]), KeyZ(m_batchKeys[k]));
+                            n = Physics.RaycastNonAlloc(new Vector3(c.x, Map.m_top, c.z), Vector3.down, s_sorted, Map.m_top - Map.m_bottom,
+                                Mover.SolidMask, QueryTriggerInteraction.Ignore);
+                            Overflows++;
                         }
                         SortByDistance(s_sorted, n);
                         int first = m_cands.Count;
@@ -786,8 +805,14 @@ namespace Villagers
                             for (int h = 0; h < OpenHits; h++)
                             {
                                 RaycastHit hit = m_openHits[(p.Multi + r) * OpenHits + h];
-                                if (hit.colliderInstanceID == 0) continue;
-                                if ((KindOf(hit) & 2) != 0) { door = true; continue; } // villagers open doors
+                                if (hit.colliderInstanceID == 0) break; // 0.106.1: the first empty result ends the ray's hits
+                                if ((KindOf(hit) & 2) != 0)
+                                {
+                                    door = true;
+                                    // 0.106.1: every slot a door, so a wall may have been left out: check this pair again.
+                                    if (h == OpenHits - 1) { Overflows++; open = Open(Map.Pos(SpotAt(p.A)), Map.Pos(SpotAt(p.B)), out door); r = 2; break; }
+                                    continue;
+                                }
                                 open = false;
                                 break;
                             }
@@ -1429,6 +1454,7 @@ namespace Villagers
                 return $"{spots} spots on {d.Floors} built floor{(d.Floors == 1 ? "" : "s")}, {d.StairLinks} stair or ramp steps, " +
                        $"{d.DoorLinks} through doors, {d.Ladders.Count} ladder{(d.Ladders.Count == 1 ? "" : "s")} ({d.LadderLinks} usable), {d.DropLinks} safe drops, {d.PathSpots} on paths; {Routes} ways found, {Misses} not" +
                        (s_noBatch ? "; checked one at a time" : "") +
+                       (Overflows > 0 ? $"; {Overflows} crowded rays checked again" : "") +
                        (m_full != null ? "; a newer one is being built" : m_mend != null ? "; being mended" : "");
             }
         }
