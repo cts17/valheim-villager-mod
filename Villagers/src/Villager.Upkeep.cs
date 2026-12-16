@@ -69,8 +69,10 @@ namespace Villagers
                 // 0.99.0: the pack changes on every fetch and store; dress again only when its gear changed (or something
                 // worn left it, or a new role or lock asked for it).
                 int sig = GearSig();
-                if (m_gearForce || sig != m_gearSig || WornMissing())
+                bool missing = !m_gearForce && sig == m_gearSig && WornMissing();
+                if (m_gearForce || sig != m_gearSig || missing)
                 {
+                    PerfMeter.Redressed(m_gearForce ? 0 : sig != m_gearSig ? 1 : 2); // 0.120.1: why, for villager_perf
                     m_gearForce = false;
                     m_gearSig = sig;
                     ValidateEquipment();
@@ -84,7 +86,7 @@ namespace Villagers
                 m_equipTimer = 0f;
                 // 0.118.0: only when something they dress by changed since the last dressing (their gear, what they
                 // wear after a fight, day or night for a light, a job tool, their role). Otherwise it would change nothing.
-                if (!m_dressKeySet || DressKey() != m_dressKey) EquipBest();
+                if (!m_dressKeySet || DressKey() != m_dressKey) { PerfMeter.Redressed(3); EquipBest(); }
             }
             PerfMeter.End(PerfMeter.Slot.EquipRedress, tr);
             if (PackReady)

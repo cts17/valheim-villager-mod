@@ -129,6 +129,10 @@ namespace Villagers
 
         public static bool On => s_on;
 
+        // 0.120.1: why villagers were dressed again: asked to, pack gear changed, something worn left the pack, the 10 s check.
+        private static readonly int[] s_redress = new int[4];
+        public static void Redressed(int why) { if (s_on && why >= 0 && why < 4) s_redress[why]++; }
+
         // 0.98.2: each villager's own time (updates and brain), to find one that costs far more than the rest.
         private static readonly Dictionary<Villager, long> s_byVillager = new Dictionary<Villager, long>();
         // 0.100.4: the longest single job run, and whose it was (what a stutter comes from).
@@ -212,6 +216,7 @@ namespace Villagers
             s_on = true;
             s_byVillager.Clear();
             s_gcAtStart = System.GC.CollectionCount(0);
+            System.Array.Clear(s_redress, 0, s_redress.Length); // 0.120.1
             s_mapsAtStart = SettlementMap.AllBuilds;
             s_searchesAtStart = SettlementMap.SearchesAnswered; s_workerMsAtStart = SettlementMap.WorkerMs; // 0.100.8
             s_patchesAtStart = SettlementMap.AllPatches;
@@ -270,6 +275,9 @@ namespace Villagers
             // 0.98.2: memory clean-ups (each one a short pause for the whole game, from every mod's throwaway objects)
             int gc = System.GC.CollectionCount(0) - s_gcAtStart;
             sb.AppendLine($"Memory clean-ups (the whole game, every mod): {gc}, one every {(gc > 0 ? secs / gc : secs):0.0} s");
+            int redress = s_redress[0] + s_redress[1] + s_redress[2] + s_redress[3]; // 0.120.1
+            sb.AppendLine($"Dressed again: {redress} times ({redress / secs:0.0}/s): asked to {s_redress[0]}, pack gear changed {s_redress[1]}, " +
+                          $"something worn left the pack {s_redress[2]}, the 10 s check {s_redress[3]}");
             Villager worst = null; long worstT = 0, sum = 0;
             foreach (KeyValuePair<Villager, long> kv in s_byVillager)
             {

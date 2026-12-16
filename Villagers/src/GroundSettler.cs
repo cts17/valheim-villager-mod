@@ -26,6 +26,11 @@ namespace Villagers
         public float Sink = 0.05f;
         /// <summary>Read each time, for a piece whose depth is a setting (the settlement stone).</summary>
         public System.Func<float> ExtraSink;
+        /// <summary>
+        /// 0.120.1: lowered this far from where it was placed, not stood on its lowest drawn part. The settlement stone's
+        /// marble post reaches 1.6 m underground, so standing it on that raised the whole stone (0.119.0 moved it up 1.55 m).
+        /// </summary>
+        public bool FromPlaced;
 
         private const float MaxShift = 8f;
         private static readonly RaycastHit[] s_hits = new RaycastHit[24];
@@ -38,6 +43,7 @@ namespace Villagers
             g.EachPart = eachPart;
             g.Sink = sink;
             g.ExtraSink = extra;
+            g.FromPlaced = false;
             return g;
         }
 
@@ -64,7 +70,7 @@ namespace Villagers
             float from = Mathf.Max(root.position.y, low) + 2f;
             if (!GroundBelow(root.position, from, out float ground)) return false;
             float sink = Sink + (ExtraSink != null ? Mathf.Clamp(ExtraSink(), -2f, 5f) : 0f);
-            float shift = ground - sink - low;
+            float shift = FromPlaced ? -(ExtraSink != null ? Mathf.Clamp(ExtraSink(), 0f, 5f) : 0f) : ground - sink - low;
             float originAbove = root.position.y - ground, lowAbove = low - ground;
             bool moved = Mathf.Abs(shift) >= 0.03f && Mathf.Abs(shift) <= MaxShift;
             if (moved) Move(root, null, shift);

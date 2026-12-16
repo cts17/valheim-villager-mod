@@ -88,10 +88,22 @@ namespace Villagers
         }
 
         /// <summary>Our slots holding something that left the pack, or that the game's own slots took.</summary>
+        /// <summary>
+        /// 0.120.1: in one of the game's own slots. Not IsItemEquiped: our trinket, ring and belt items carry the equipped
+        /// mark too (they sit in gear cells), and if the game's check reads that mark they looked taken every second,
+        /// which dressed the villager again on every pack change.
+        /// </summary>
+        private bool InGameSlot(ItemDrop.ItemData it)
+        {
+            Humanoid h = m_humanoid;
+            return it != null && (it == h.m_rightItem || it == h.m_leftItem || it == h.m_chestItem || it == h.m_legItem
+                || it == h.m_helmetItem || it == h.m_shoulderItem || it == h.m_utilityItem || it == h.m_ammoItem);
+        }
+
         private bool ExtraMissing(Inventory inv)
         {
             for (int i = 0; i < m_extra.Length; i++)
-                if (m_extra[i] != null && (!inv.ContainsItem(m_extra[i]) || m_humanoid.IsItemEquiped(m_extra[i]))) return true;
+                if (m_extra[i] != null && (!inv.ContainsItem(m_extra[i]) || InGameSlot(m_extra[i]))) return true;
             return false;
         }
 
@@ -102,7 +114,7 @@ namespace Villagers
                 ItemDrop.ItemData it = m_extra[i];
                 if (it == null) continue;
                 if (!inv.ContainsItem(it)) m_extra[i] = null;
-                else if (m_humanoid.IsItemEquiped(it)) m_extra[i] = null; // the game's utility slot has it now
+                else if (InGameSlot(it)) m_extra[i] = null; // the game's utility slot has it now
             }
         }
 

@@ -206,7 +206,7 @@ namespace Villagers
         public static ConfigEntry<float> BreakOffSeconds, DefendRange; // 0.38.0
         public static ConfigEntry<float> RetreatSeconds, RetreatCooldown; // 0.60.5
         public static ConfigEntry<string> SettlementStoneColour; // 0.60.5
-        public static ConfigEntry<float> SettlementStoneSink; // 0.118.0
+        public static ConfigEntry<float> SettlementStoneLower; // 0.120.1 (was SettlementStoneSink)
         public static ConfigEntry<bool> IndoorFights; // 0.38.0
         public static ConfigEntry<float> BowMinDraw, BowFullDrawRange; // 0.37.0
         public static ConfigEntry<float> DodgeStamina;   // 0.17.0
@@ -390,8 +390,8 @@ namespace Villagers
                 "0.114.0: the largest range the settlement panel's slider allows, in meters (the smallest is 15). A bigger area means more for villagers to look through and a bigger walking map.");
             SettlementStoneColour = Admin(cfg, "4 - Settlement", "SettlementStoneColour", "Red",
                 "0.60.5: only for the old rune-table stone (used when a game lacks the marble post, block or torch the stone is built from since 0.80.0): its purple changed to this, Red or Grey. Needs a restart.");
-            SettlementStoneSink = cfg.Bind("4 - Settlement", "SettlementStoneSink", 0.25f,
-                "0.118.0 (this game only, looks only): how far the settlement stone's post goes into the ground, in metres. It's stood on the ground where it's placed, then sunk this much (up to 5).");
+            SettlementStoneLower = cfg.Bind("4 - Settlement", "SettlementStoneLower", 3f,
+                "0.120.1 (this game only, looks only): how far below where it's placed the settlement stone is set, in metres (0 to 5). Its range ring stays on the ground.");
             AvoidBuildingsDistance = Admin(cfg, "4 - Settlement", "AvoidBuildingsDistance", 8f, "Woodcutters skip standing trees this close to a building piece.");
             WoodItems = Admin(cfg, "4 - Settlement", "WoodItems", "Wood, FineWood, RoundLog, ElderBark, YggdrasilWood, Blackwood, Resin, BeechSeeds, PineCone, FirCone, BirchSeeds, Acorn", "What woodcutters pick up and store.");
             MineItems = Admin(cfg, "4 - Settlement", "MineItems", "Stone, Flint, CopperOre, TinOre, IronScrap, SilverOre, Obsidian, BlackMarble, CopperScrap, Grausten", "What miners pick up and store.");

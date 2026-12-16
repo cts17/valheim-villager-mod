@@ -538,7 +538,28 @@ namespace Villagers
             private static readonly RaycastHit[] s_sorted = new RaycastHit[64];
 
             /// <summary>One frame of the batched way: read what's back, queue what's next. False when finished.</summary>
+            // 0.120.1: how many columns and spots go in one batch, sized from how long the last ones took on the main thread
+            // (reading each hit's kind, the paved-ground check per spot, the pairs). A fixed 2,048 columns took over 100 ms in
+            // one frame the first time a settlement of 10,000 pieces was built.
+            private int m_chunkCols = 256, m_chunkSpots = 256, m_lastN;
+            private bool m_lastLink;
+
             public bool StepBatched()
+            {
+                long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
+                bool more = StepBatchedOnce();
+                double ms = (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+                if (more && m_lastN > 0 && ms > 0.05)
+                {
+                    double per = ms / m_lastN;
+                    int want = (int)(Math.Max(0.5, s_tickMs) / per);
+                    if (m_lastLink) m_chunkSpots = Math.Max(32, Math.Min(ChunkSpots, want));
+                    else m_chunkCols = Math.Max(64, Math.Min(ChunkCols, want));
+                }
+                return more;
+            }
+
+            private bool StepBatchedOnce()
             {
                 if (m_capPending) { m_capJob.Complete(); BatchesRun++; CommitCapsules(); }
                 if (m_rayPending) { m_rayJob.Complete(); BatchesRun++; ReadRays(); ScheduleCapsules(); }
@@ -557,7 +578,8 @@ namespace Villagers
             private void ScheduleRays()
             {
                 SettlementMap M = Map;
-                int n = Math.Min(ChunkCols, Todo.Count - NextCol);
+                int n = Math.Min(m_chunkCols, Todo.Count - NextCol);
+                m_lastN = n; m_lastLink = false;
                 m_batchKeys.Clear();
                 m_rayCmds = new NativeArray<RaycastCommand>(n, Allocator.TempJob);
                 m_rayHits = new NativeArray<RaycastHit>(n * MaxHits, Allocator.TempJob);
@@ -749,7 +771,8 @@ namespace Villagers
             {
                 SettlementMap M = Map;
                 m_found.Clear();
-                int end = Math.Min(LinkFrom.Count, NextLink + ChunkSpots);
+                int end = Math.Min(LinkFrom.Count, NextLink + m_chunkSpots);
+                m_lastN = end - NextLink; m_lastLink = true;
                 for (int n = NextLink; n < end; n++) CollectPairs(LinkFrom[n]);
                 NextLink = end;
                 m_pairs.Clear();
