@@ -462,6 +462,7 @@ namespace Villagers
             public void Restart()
             {
                 NextCol = 0; NextLink = 0; Linking = false; Sync = true;
+                m_freeze = 0; m_freezeGen++; m_frozen = null; // 0.109.3: a freeze under way is ignored
                 NewSpots.Clear(); NewCols.Clear(); LinkFrom.Clear();
                 m_ef.Clear(); m_et.Clear(); m_el.Clear(); m_ex.Clear(); m_ek.Clear();
                 m_stairs = m_doors = m_drops = 0;
@@ -524,8 +525,7 @@ namespace Villagers
                 if (m_linkPending) { m_openJob.Complete(); m_oneJob.Complete(); BatchesRun++; ReadLinks(); }
                 if (NextLink < LinkFrom.Count) { ScheduleLinks(); return true; }
                 if (m_linkPending) return true;
-                Finish();
-                return false;
+                return FinishStep(); // 0.109.3
             }
 
             private void ScheduleRays()
@@ -856,8 +856,7 @@ namespace Villagers
                         if (Open(pa, pb, out bool door)) AddLink(f.A, f.B, door);
                     }
                 }
-                Finish();
-                return false;
+                return FinishStep(); // 0.109.3
             }
 
             private void SampleSync(SettlementMap M, long key, float water)
@@ -999,9 +998,45 @@ namespace Villagers
 
             // ---------- freezing ----------
 
-            private void Finish()
+            // 0.109.3: the new snapshot is put together on a pool thread (it only reads the old snapshot, which never
+            // changes, and this builder's own lists, which are finished): copying some 35,000 spots and their ways and
+            // finding the joined-up parts took tens of milliseconds in one frame. The main thread then swaps it in.
+            private volatile int m_freeze; // 0 not started, 1 under way, 2 done, 3 failed
+            private int m_freezeGen;
+            private Graph m_frozen;
+            private string m_freezeError;
+
+            /// <summary>False once the new snapshot is in use; true while it's still being put together.</summary>
+            private bool FinishStep()
             {
-                if (Cols == null && VillagerConfig.Ladders.Value) LinkLadders(); // 0.47.0
+                if (m_freeze == 0)
+                {
+                    if (Cols == null && VillagerConfig.Ladders.Value) LinkLadders(); // 0.47.0 (reads the map's columns: main thread)
+                    m_freeze = 1;
+                    int gen = ++m_freezeGen;
+                    ThreadPool.QueueUserWorkItem(_ =>
+                    {
+                        Graph g = null;
+                        string error = null;
+                        try { g = Freeze(); }
+                        catch (Exception e) { error = e.Message; }
+                        if (gen != m_freezeGen) return; // started over meanwhile
+                        m_frozen = g;
+                        m_freezeError = error;
+                        m_freeze = error == null ? 2 : 3;
+                    });
+                    return true;
+                }
+                if (m_freeze == 1) return true;
+                if (m_freeze == 3) throw new Exception("couldn't put the map together: " + m_freezeError);
+                Swap(m_frozen);
+                m_frozen = null;
+                return false;
+            }
+
+            /// <summary>Pool thread: the new snapshot from the old one's kept ways and this builder's new ones.</summary>
+            private Graph Freeze()
+            {
                 int n = BaseCount + NewSpots.Count;
                 var g = new Graph { Count = n, Spots = new Spot[n], Off = new int[n + 1] };
                 if (Base != null) Array.Copy(Base.Spots, g.Spots, BaseCount);
@@ -1038,7 +1073,12 @@ namespace Villagers
                     g.To[w] = m_et[e]; g.Len[w] = m_el[e]; g.Extra[w] = m_ex[e]; g.Kind[w] = m_ek[e];
                 }
                 g.Part = Components(g);
+                return g;
+            }
 
+            /// <summary>Main thread: the columns and counts brought up to date, and the new snapshot put in use.</summary>
+            private void Swap(Graph g)
+            {
                 Data d = Into;
                 if (Cols == null) d.ByColumn = new Dictionary<long, ColRange>(NewCols);
                 else
