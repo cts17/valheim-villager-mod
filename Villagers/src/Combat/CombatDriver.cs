@@ -695,7 +695,7 @@ namespace Villagers
                 return;
             }
             if (ai.GetTargetCreature() == V.m_humanoid) return;
-            ai.m_targetCreature = V.m_humanoid; // 0.102.4: directly (was Traverse)
+            if (ai is MonsterAI mai) mai.m_targetCreature = V.m_humanoid; // 0.102.4: directly (was Traverse); the field is MonsterAI's
             if (VLog.On) VLog.Job(V, "combat", $"pulled {Name(Target)}'s attention");
         }
 
@@ -715,7 +715,7 @@ namespace Villagers
             if (Vector3.Distance(enemy.transform.position, tank.transform.position) > 10f) return;
             BaseAI ai = enemy.GetBaseAI();
             if (ai == null || ai.GetTargetCreature() == tank) return;
-            ai.m_targetCreature = tank; // 0.102.4
+            if (ai is MonsterAI mai) mai.m_targetCreature = tank; // 0.102.4: the field is MonsterAI's
         }
 
         /// <summary>A hurt friend nearby: you, or another of your villagers (0.17.0: also when another game runs you or them).</summary>
