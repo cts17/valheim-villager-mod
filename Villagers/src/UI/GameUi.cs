@@ -127,6 +127,32 @@ namespace Villagers
         /// </summary>
         public static Color? LiveSlot { get; private set; }
 
+        /// <summary>
+        /// 0.124.4: the game's "equipped" layer of an inventory slot (the square behind an equipped item), copied into
+        /// a part, filling it, behind its other contents and hidden. Shown for a chosen job, stance, mode or switch.
+        /// Null when the game's slot isn't there to copy from.
+        /// </summary>
+        public static GameObject EquippedLayer(Transform parent)
+        {
+            Image src = SlotPrefab != null ? SlotPrefab.transform.Find("equiped")?.GetComponent<Image>() : null;
+            if (parent == null || src == null || src.sprite == null) return null;
+            var go = new GameObject("equipped", typeof(RectTransform));
+            go.transform.SetParent(parent, false);
+            go.transform.SetAsFirstSibling();
+            RectTransform rt = (RectTransform)go.transform;
+            rt.anchorMin = Vector2.zero;
+            rt.anchorMax = Vector2.one;
+            rt.offsetMin = rt.offsetMax = Vector2.zero;
+            Image img = go.AddComponent<Image>();
+            img.sprite = src.sprite;
+            img.type = src.type;
+            img.color = src.color;
+            img.material = src.material;
+            img.raycastTarget = false;
+            go.SetActive(false);
+            return go;
+        }
+
         /// <summary>0.124.4: our text tabs drawn as slots (UiKit.SlotLook), painted again when LiveSlot is found.</summary>
         internal static readonly List<Image> SlotTabs = new List<Image>();
         private static float s_liveNext;

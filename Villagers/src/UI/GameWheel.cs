@@ -189,11 +189,7 @@ namespace Villagers
             string title = group.Count == 1 ? "1 villager with you" : $"{group.Count} villagers with you";
             return Page(title, Emote(global::Emotes.ComeHere), (r, me, list) =>
             {
-                list.Add(Act("Follow me", "Everyone with you follows you, the waiting ones too", Emote(global::Emotes.ComeHere) ?? Ico(IcoFollow), () =>
-                    Report(p, group, v => { v.RequestMode(p, Villager.Mode.Follow, true); return true; }, "follow you")));
-
-                list.Add(Group(r, StancePage(group, null), me));
-
+                // 0.124.4: first, at the top of the wheel
                 Character target = s_wheelTarget;
                 string targetName = target != null ? Localization.instance.Localize(target.m_name) : "";
                 list.Add(Act("Attack my target", target != null ? $"Everyone with you goes after the {targetName} you're looking at"
@@ -206,6 +202,11 @@ namespace Villagers
                         Report(p, group, v => Orders.Send(p, v, Orders.Cmd.Attack, Vector3.zero, id), $"attack the {targetName}");
                     }, dim: target == null));
 
+                list.Add(Act("Follow me", "Everyone with you follows you, the waiting ones too", Emote(global::Emotes.ComeHere) ?? Ico(IcoFollow), () =>
+                    Report(p, group, v => { v.RequestMode(p, Villager.Mode.Follow, true); return true; }, "follow you")));
+
+                list.Add(Group(r, StancePage(group, null), me));
+
                 list.Add(Group(r, FormationPage(group), me));
 
                 list.Add(Act("Wait here", "Everyone following you waits where they stand", Emote(global::Emotes.Sit) ?? Ico(IcoWait), () =>
@@ -213,7 +214,7 @@ namespace Villagers
 
                 bool inSettlement = SettlementBanner.FindCovering(p.transform.position) != null;
                 list.Add(Act("Work here", inSettlement ? "Everyone with you starts work at the settlement you're in" : "Stand inside a settlement stone's area first",
-                    Ico(IcoWork), () =>
+                    Emote(global::Emotes.Vibe) ?? Ico(IcoWork), () =>
                     {
                         if (SettlementBanner.FindCovering(p.transform.position) == null) { Say(p, "Stand inside a settlement stone's area first"); return; }
                         Report(p, group, v => { v.RequestMode(p, Villager.Mode.Work, true); return true; }, "start work here");
@@ -252,7 +253,7 @@ namespace Villagers
                 if (VillagerConfig.MimicOrders.Value)
                     list.Add(Act(Mimic.On ? "Stop copying me" : "Do as I do",
                         Mimic.On ? "Your followers stop copying what you do" : "Chop, mine or pick something, and your followers do the same nearby",
-                        Emote(global::Emotes.Flex) ?? Ico(IcoMimic), () => Mimic.Toggle(p), now: Mimic.On));
+                        Ico(IcoMimic), () => Mimic.Toggle(p), now: Mimic.On));
             });
         }
 
@@ -267,7 +268,7 @@ namespace Villagers
                 "A wide line just behind you, 3.5 m apart"
             };
             string[] icons = { IcoFormation, "SpearBronze|SpearFlint", "piece:wood_stair|piece:wood_pole", "piece:fire_pit|Torch", "piece:wood_fence|piece:stake_wall" };
-            return Page("Formation", Ico(IcoFormation), (r, me, list) =>
+            return Page("Formation", Emote(global::Emotes.Flex) ?? Ico(IcoFormation), (r, me, list) =>
             {
                 for (int i = 0; i < Formation.Choices.Length; i++)
                 {
@@ -325,7 +326,7 @@ namespace Villagers
                 }, dim: !hunting));
                 list.Add(Group(r, RolePage(v), me));
                 list.Add(Act("Wait", $"{v.VName} waits here", Emote(global::Emotes.Sit) ?? Ico(IcoWait), () => { v.RequestMode(p, Villager.Mode.Wait); Say(p, $"{v.VName} waits here"); }));
-                list.Add(Act("Work here", $"{v.VName} works at the settlement they stand in", Ico(IcoWork), () => v.RequestMode(p, Villager.Mode.Work)));
+                list.Add(Act("Work here", $"{v.VName} works at the settlement they stand in", Emote(global::Emotes.Vibe) ?? Ico(IcoWork), () => v.RequestMode(p, Villager.Mode.Work)));
                 if (v.IsDown) list.Add(Act("Help up", $"Helps {v.VName} back on their feet", Emote(global::Emotes.Kneel) ?? Ico(IcoHelpUp), () => v.RequestRevive(p.GetPlayerName())));
                 else list.Add(Act("Drink a healing mead", "Drinks one now if they carry one and aren't at full health", Ico(IcoMead), () =>
                 {

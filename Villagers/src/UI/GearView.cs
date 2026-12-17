@@ -220,10 +220,14 @@ namespace Villagers
             int cols = Mathf.Max(6, GearSlots.Width);
             float rowW = cols * step - (step - size);
             W = Mathf.Max(packW, rowW);
+            // 0.124.4: after the gear, in one run with no gap: the quick slots, the armor total, and their full panel's
+            // button in the corner (Trinket, Ring, Belt, Quick 1 to 3, Armor, Full panel on an 8-wide row).
+            bool full = VillagerConfig.VillagerPanel.Value && s_builtOne;
+            int gearRowsOnly = Mathf.CeilToInt(Gear / (float)cols);
+            int gearOnLast = Gear - (gearRowsOnly - 1) * cols;
+            bool quickBeside = quick > 0 && gearOnLast + quick + 1 + (full ? 1 : 0) <= cols;
             int gearCells = Gear + 1; // and the armor total
-            int gearRows = Mathf.CeilToInt(gearCells / (float)cols);
-            int lastRowUsed = gearCells - (gearRows - 1) * cols;
-            bool quickBeside = quick > 0 && quick <= cols - lastRowUsed - 1; // one empty cell between
+            int gearRows = quickBeside ? gearRowsOnly : Mathf.CeilToInt(gearCells / (float)cols);
             int quickRows = quickBeside ? 0 : Mathf.CeilToInt(quick / (float)cols);
             float yQuick = gearRows * step + 6f;
             float h = quickBeside || quickRows == 0 ? gearRows * step - (step - size) : yQuick + quickRows * step - (step - size);
@@ -248,7 +252,8 @@ namespace Villagers
                 s_gear[i].Tip(GearNames[i], "");
             }
             // The armor total in the cell after the gear, as the character panel shows yours.
-            GameSlot armor = GameSlot.Make(t, (Gear % cols) * step, (Gear / cols) * step, size);
+            int armorCell = quickBeside ? Gear + quick : Gear;
+            GameSlot armor = GameSlot.Make(t, (armorCell % cols) * step, (armorCell / cols) * step, size);
             armor.SetItem(UiKit.ItemIcon("ShieldWood"), "", "", -1f, Color.white);
             if (armor.Icon != null) armor.Icon.color = new Color(1f, 1f, 1f, 0.22f);
             armor.Label("Armor");
@@ -259,13 +264,22 @@ namespace Villagers
             for (int i = 0; i < quick; i++)
             {
                 int idx = i;
-                float qx = quickBeside ? (cols - quick + i) * step : (i % cols) * step;
-                float qy = quickBeside ? (gearRows - 1) * step : yQuick + (i / cols) * step;
+                float qx = quickBeside ? ((Gear + i) % cols) * step : (i % cols) * step;
+                float qy = quickBeside ? ((Gear + i) / cols) * step : yQuick + (i / cols) * step;
                 s_quick.Add(MakeCell(t, qx, qy, "",
                     () => { s_hoverQuick = idx; }, () => { if (s_hoverQuick == idx) s_hoverQuick = -1; },
                     b => OnQuickClick(idx, b), size));
                 s_quick[i].Label("Quick");
                 s_quick[i].Tip($"Quick slot {i + 1}", "");
+            }
+
+            // 0.124.4: their full villager panel, in the bottom corner.
+            if (full)
+            {
+                int fc = quickBeside ? Gear + quick + 1 : cols * gearRows - 1;
+                if (!quickBeside && fc == Gear) fc = Gear + 1;
+                var fb = new UiKit.IconButton(t, VillagerIcons.Find(VillagerIcons.TabVillagers), "More", (fc % cols) * step, (fc / cols) * step, size, size,
+                    VillagerSide.OpenFullPanel, "Their full panel\nGear choices, food, pay and the work they've done", UiKit.SizeSmall);
             }
 
             s_stats = null;

@@ -100,7 +100,9 @@ namespace Villagers
             Transform dur = t.Find("durability");
             m_barGo = dur != null ? dur.gameObject : null;
             if (dur != null) foreach (Component c in dur.GetComponents<Component>()) if (c != null && c.GetType().Name == "GuiBar") { m_bar = c; break; }
-            Transform sel = t.Find("selected");
+            // 0.124.4: chosen = the game's equipped look (the blue square behind an equipped item), not its gold
+            // selection frame, which read as a hard white box round every chosen job, stance and switch.
+            Transform sel = t.Find("equiped") ?? t.Find("selected");
             m_selected = sel != null ? sel.gameObject : null;
             // Off: what only the player's own inventory uses.
             foreach (string n in new[] { "equiped", "queued", "noteleport", "foodicon", "selected", "binding" })
@@ -121,6 +123,7 @@ namespace Villagers
             m_frameColor = Frame.color; // 0.124.4: the inventory slot's dark, as on the game's own (Paint)
             Paint();
             Go = Frame.gameObject;
+            m_selected = GameUi.EquippedLayer(Frame.transform); // 0.124.4: the game's equipped look when chosen
             Rt = Go.GetComponent<RectTransform>();
             float pad = Mathf.Round(m_size * 0.13f);
             Icon = UiKit.Icon(Frame.transform, null, pad, pad, m_size - 2f * pad);
@@ -205,6 +208,7 @@ namespace Villagers
         /// </summary>
         public void Select(bool on)
         {
+            if (m_selected == null && on && m_ours && Frame != null) m_selected = GameUi.EquippedLayer(Frame.transform); // made before the game's slot existed
             if (m_selected != null && m_selected.activeSelf != on) m_selected.SetActive(on);
             if (Frame == null) return;
             // 0.124.3: the game's gold selection frame does the showing; the cell only warms a little (it was painted gold
@@ -221,8 +225,7 @@ namespace Villagers
             if (Frame == null) return;
             Color c = GameUi.LiveSlot ?? m_frameColor;
             if (m_hot) c = new Color(Mathf.Min(1f, c.r * 1.6f + 0.08f), Mathf.Min(1f, c.g * 1.55f + 0.07f), Mathf.Min(1f, c.b * 1.4f + 0.05f), Mathf.Min(1f, c.a + 0.1f));
-            if (m_sel) c = m_selected != null ? new Color(c.r, c.g * 0.9f, c.b * 0.7f, c.a)
-                                              : new Color(Mathf.Min(1f, c.r + 0.16f), Mathf.Min(1f, c.g + 0.09f), c.b, Mathf.Min(1f, c.a + 0.15f));
+            if (m_sel && m_selected == null) c = new Color(Mathf.Min(1f, c.r + 0.16f), Mathf.Min(1f, c.g + 0.09f), c.b, Mathf.Min(1f, c.a + 0.15f));
             Frame.color = c;
         }
 

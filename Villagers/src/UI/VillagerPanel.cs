@@ -102,9 +102,10 @@ namespace Villagers
         private void BuildJobs(Transform t)
         {
             Text heading = UiKit.Heading(t, "Job", ColA, Top, ColAW);
-            // 0.110.0: a grid of job pictures, six to a row, each named on hover; the heading names the current job.
-            const int cols = 6;
-            const float bw = 51f, bh = 42f, gx = 7f, gy = 5f;
+            // 0.110.0: a grid of job pictures, each named on hover; the heading names the current job.
+            // 0.124.4: four to a row, square; the second and third jobs are one square each beside the grid.
+            const int cols = 4;
+            const float bw = 58f, bh = 58f, gx = 6f, gy = 6f;
             var buttons = new List<Button>();
             var jobsShown = new List<Villager.JobType>();
             for (int j = 0; j < Villager.JobCount; j++)
@@ -132,24 +133,27 @@ namespace Villagers
                 if (shownJob != (int)m_v.Job) { shownJob = (int)m_v.Job; heading.text = "Job: " + Villager.JobName(m_v.Job); }
             });
 
-            float yx = Top + 34f + ((jobsShown.Count + cols - 1) / cols) * (bh + gy) + 8f;
-            ExtraRow(t, 2, "Second job", yx);
-            ExtraRow(t, 3, "Third job", yx + 36f);
+            float ex = ColA + cols * (bw + gx) + 12f;
+            ExtraBox(t, 2, "2nd job", ex, Top + 34f, bw);
+            ExtraBox(t, 3, "3rd job", ex, Top + 34f + bh + gy, bw);
             // 0.120.1: the note on second jobs is on the main job's heading's hover.
             UiKit.Tip(heading, "Second and third jobs only count with a main job that makes things");
         }
 
-        private void ExtraRow(Transform t, int slot, string label, float y)
+        /// <summary>0.124.4: a second or third job as one square: click for the next job that makes things, Shift-click
+        /// for none.</summary>
+        private void ExtraBox(Transform t, int slot, string label, float x, float y, float size)
         {
-            Text cap = UiKit.Label(t, label, ColA, y + 5f, 110f, 26f, UiKit.SizeSmall);
-            cap.color = UiKit.Dim;
-            Text val = UiKit.Label(t, "", ColA + 152f, y + 5f, 146f, 26f, UiKit.SizeSmall, TextAnchor.UpperCenter);
-            UiKit.Btn(t, "<", ColA + 112f, y, 36f, 30f, () => StepExtra(slot, -1), UiKit.SizeSmall);
-            UiKit.Btn(t, ">", ColA + 302f, y, 36f, 30f, () => StepExtra(slot, 1), UiKit.SizeSmall);
+            var b = new UiKit.IconButton(t, null, label, x, y, size, size,
+                () => { if (UiKit.Shift) { m_v.RequestExtraJobTo(Me, slot, -1); Soon(); } else StepExtra(slot, 1); }, label, UiKit.SizeSmall);
+            int shown = -2;
             m_refreshers.Add(() =>
             {
                 int j = m_v.ExtraJob(slot);
-                val.text = j < 0 ? "None" : Villager.JobName((Villager.JobType)j);
+                if (j == shown) return;
+                shown = j;
+                b.Set(j < 0 ? null : VillagerIcons.Job((Villager.JobType)j), j < 0 ? label : "");
+                b.Hint.Text = $"{(slot == 2 ? "Second" : "Third")} job: {(j < 0 ? "none" : Villager.JobName((Villager.JobType)j))}\nClick for the next one, Shift-click for none\nOnly counts with a main job that makes things";
             });
         }
 

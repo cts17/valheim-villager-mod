@@ -583,17 +583,9 @@ namespace Villagers
             OnHover(b.gameObject, () => img.color = Lift(GameUi.LiveSlot ?? n), () => img.color = GameUi.LiveSlot ?? n);
             GameUi.SlotTabs.Add(img);
             var tag = b.gameObject.AddComponent<SlotTabTag>();
-            Sprite sel = GameSprite("selection_frame");
-            if (sel != null)
-            {
-                GameObject f = Box(b.transform, Color.white);
-                f.name = "selected";
-                RectTransform fr = Fill(f, -3f);
-                tag.Frame = f.GetComponent<Image>();
-                tag.Frame.sprite = sel;
-                tag.Frame.type = sel.border.sqrMagnitude > 0f ? Image.Type.Sliced : Image.Type.Simple;
-                f.SetActive(false);
-            }
+            // 0.124.4: the open one shows the game's equipped look, not the gold selection frame (a hard white box)
+            GameObject eq = GameUi.EquippedLayer(b.transform);
+            if (eq != null) tag.Frame = eq.GetComponent<Image>();
             Text t = ButtonText(b);
             if (t != null) t.color = ButtonTextColor;
             return true;
@@ -778,6 +770,7 @@ namespace Villagers
             SlotTabTag stt = b.GetComponent<SlotTabTag>();
             if (stt != null)
             {
+                if (stt.Frame == null && on) { GameObject eq = GameUi.EquippedLayer(b.transform); if (eq != null) stt.Frame = eq.GetComponent<Image>(); }
                 if (stt.Frame != null && stt.Frame.gameObject.activeSelf != on) stt.Frame.gameObject.SetActive(on);
                 Text tt = ButtonText(b);
                 if (tt != null) tt.color = on ? Orange : ButtonTextColor;
