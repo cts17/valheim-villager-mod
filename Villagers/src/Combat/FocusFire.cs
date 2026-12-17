@@ -26,6 +26,9 @@ namespace Villagers
                 if (__1 == null || __instance == null) return;
                 Character attacker = __1.GetAttacker();
                 if (attacker == null) return;
+                // 0.124.4: who's been hurting you or a villager, for the party's picks
+                if ((hurt != null || __instance is Player) && !(attacker is Player) && !attacker.IsTamed() && attacker.GetComponent<Villager>() == null)
+                    DamageMemory.Record(attacker, __1.GetTotalDamage());
 
                 if (hurt != null)
                 {

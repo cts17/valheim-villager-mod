@@ -303,6 +303,17 @@ namespace Villagers
             }
             if (breakOff && pick == null && Target != null && VLog.On) VLog.Job(V, "combat", "breaking off as you said", 3f);
 
+            // 0.124.4: a melee villager hits an enemy that's reeling right next to it while it's open (anyone's stagger)
+            if (Tactics && !worker && !passive && !breakOff && pick != ordered && Why != "latched onto me")
+            {
+                Character reel = StaggeredNear(near);
+                if (reel != null && reel != pick)
+                {
+                    if (reel != Target) FightLog.GuardStep(V, "jumped on a staggered enemy");
+                    pick = reel; reason = "hitting it while it reels";
+                }
+            }
+
             // 0.124.4: a creature latched onto this villager, you or a friend (a tick) is pulled off first, whatever else is on;
             // latched onto this villager, the shield comes down (blocking doesn't shake it off).
             Character latched = LatchedOn(near, owner, out bool latchedOnMe);
@@ -424,6 +435,8 @@ namespace Villagers
                 if ((kind == 0 || kind == 3) && e.Target != who) continue;
                 if (kind == 1 && !IsAlly(e.Target)) continue;
                 float d = Dist(e.C);
+                // 0.124.4: the party planner: crowding, who's been hurting whom, an archer's own picks
+                if (Tactics) { d = d * PickWeight(e.C, d, out float add) + add; }
                 // 0.124.4: helping a friend: the more hurt the friend, the sooner (a friend at 20 % counts as 0.6 x as far)
                 if (kind == 1 && e.Target != null && e.Target.GetMaxHealth() > 0f)
                     d *= 0.4f + Mathf.Clamp01(e.Target.GetHealth() / e.Target.GetMaxHealth());
@@ -578,6 +591,17 @@ namespace Villagers
                 }
             }
             return dir.normalized;
+        }
+
+        /// <summary>0.124.4: where an archer goes to shoot from: the best scored spot, or straight out at its distance.</summary>
+        private Vector3 RangedStand(Vector3 t, float far, bool bow)
+        {
+            if (bow && Tactics && SightOn && Role == CombatRole.Role.Archer)
+            {
+                Vector3 s = ScoredBowSpot(t, far);
+                if (s != Vector3.zero) return s;
+            }
+            return t + RangedSpread(Flat(V.transform.position - t)) * far;
         }
 
         private static readonly float[] s_angles = { 0f, 55f, -55f, 110f, -110f };
@@ -849,7 +873,7 @@ namespace Villagers
                 else if (d < backOff) Steer(t + RangedSpread(Flat(me - t)) * far, 1f, dt);
                 else if (spot != Vector3.zero) Steer(spot, 0.6f, dt);
                 else if (bow && clear && d <= shootRange) V.StopMoving(); // 0.124.4: in reach with a clear line: stand and shoot
-                else if (d > far + slack || !clear) Steer(t + RangedSpread(Flat(me - t)) * far, 2f, dt);
+                else if (d > far + slack || !clear) Steer(RangedStand(t, far, bow), 2f, dt);
                 else V.StopMoving();
                 if (!bow || !m_drawing) Face(Target);
                 V.SetStatus($"{(CombatRole.IsStaff(weapon) ? "casting at" : m_drawing ? "drawing on" : "shooting at")} {Name(Target)} ({Why})");
@@ -879,10 +903,17 @@ namespace Villagers
             }
             Vector3 side = Role == CombatRole.Role.Tank ? Flat(from - t) : SpreadDir(Flat(from - t)); // 0.124.4: spread out, off a big swinger's front
             Vector3 stand = t + side * Mathf.Max(0.8f, reach * 0.8f);
+            if (Tactics && SightOn && Role != CombatRole.Role.Tank && d < reach + 6f) // 0.124.4: the best of 12 spots round it
+            {
+                Vector3 scored = ScoredMeleeSpot(t, side, Mathf.Max(0.8f, reach * 0.8f));
+                if (scored != Vector3.zero) stand = scored;
+            }
             if (d > reach * 0.95f) ChaseProgress(d); // 0.36.0: no closer in 6 s = it can't get there
             else m_chaseTarget = null;
             if (Target == null) return false;
-            if (d > reach * 0.95f || (Role == CombatRole.Role.Tank && Vector3.Distance(me, stand) > 1.5f)) Steer(stand, 0.4f, dt);
+            if (d > reach * 0.95f && Tactics && SightOn && UnblockTick(dt)) { Face(Target); return false; } // 0.124.4: something in the way
+            if (d > reach * 0.95f) Steer(HeadOff(stand, d, reach), 0.4f, dt); // 0.124.4: where it's going, not where it was
+            else if (Role == CombatRole.Role.Tank && Vector3.Distance(me, stand) > 1.5f) Steer(stand, 0.4f, dt);
             else V.StopMoving();
             Face(Target);
             V.SetStatus($"fighting {Name(Target)} ({Why})");
