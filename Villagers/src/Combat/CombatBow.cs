@@ -217,7 +217,33 @@ namespace Villagers
             Vector3 dir = Flat(to - standAt);
             Vector3 hand = standAt + Vector3.up * 1.3f + dir * 0.3f;
             return !Physics.Linecast(eye, to, Mover.SolidMask, QueryTriggerInteraction.Ignore)
-                && !Physics.Linecast(hand, to, Mover.SolidMask, QueryTriggerInteraction.Ignore);
+                && !Physics.Linecast(hand, to, Mover.SolidMask, QueryTriggerInteraction.Ignore)
+                && !FriendInLine(hand, to, c); // 0.124.4: nor you, a villager or a tame in the way
+        }
+
+        private static int s_charMask;
+        private static readonly RaycastHit[] s_lineHits = new RaycastHit[16];
+
+        /// <summary>
+        /// 0.124.4: a player, a villager or a tamed creature in the way of a shot from here to there (a 0.3 m wide line,
+        /// stopping short of the target). Then it holds the shot, or steps aside for a clear line, instead of hitting them.
+        /// </summary>
+        private bool FriendInLine(Vector3 from, Vector3 to, Character target)
+        {
+            if (s_charMask == 0) s_charMask = LayerMask.GetMask("character", "character_net", "character_ghost", "character_noenv");
+            Vector3 d = to - from;
+            float len = d.magnitude;
+            if (len < 1f) return false;
+            int n = Physics.SphereCastNonAlloc(from, 0.3f, d / len, s_lineHits, len - 0.5f, s_charMask, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < n; i++)
+            {
+                Collider col = s_lineHits[i].collider;
+                if (col == null) continue;
+                Character c = col.GetComponentInParent<Character>();
+                if (c == null || c == target || c == V.m_humanoid || c.IsDead()) continue;
+                if (c is Player || c.IsTamed() || c.GetComponent<Villager>() != null) return true;
+            }
+            return false;
         }
 
         /// <summary>
@@ -263,7 +289,8 @@ namespace Villagers
             if (DrawPct(w) < ReleaseAt(w, dist)) return true;
             if (!canShoot || !Facing(Target, 15f) || !ClearBowLine(V.transform.position, Target)) // drawn: hold it
             {
-                BowWhy(!canShoot ? "holding: too far" : !Facing(Target, 15f) ? "holding: not facing it" : "holding: no clear line");
+                BowWhy(!canShoot ? "holding: too far" : !Facing(Target, 15f) ? "holding: not facing it"
+                    : FriendInLine(V.transform.position + Vector3.up * 1.3f, Target.GetCenterPoint(), Target) ? "holding: a friend in the way" : "holding: no clear line");
                 return true;
             }
             float pct = DrawPct(w);

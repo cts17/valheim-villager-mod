@@ -702,7 +702,7 @@ namespace Villagers
         {
             Vector3 eye = V.m_humanoid.GetEyePoint();
             Vector3 aim = c.GetCenterPoint();
-            return !Physics.Linecast(eye, aim, Mover.SolidMask);
+            return !Physics.Linecast(eye, aim, Mover.SolidMask) && !FriendInLine(eye, aim, c); // 0.124.4: not through friends
         }
 
         private void TrySwing(ItemDrop.ItemData weapon, float angle)
@@ -716,6 +716,7 @@ namespace Villagers
             if (V.m_humanoid.InAttack() && !chain) return;
             if (!chain && Time.time < m_nextSwing) return;
             if (!Facing(Target, angle)) return;
+            if (melee && !chain && WallInTheWay(weapon)) return; // 0.124.4: stepping to where the swing won't hit your walls
 
             float eitr = CombatRole.EitrCost(weapon) * LevelPerks.EitrUse(V) * Specialisations.EitrFactor(V, Target); // 0.122.0: levels; 0.124.0: paths
             float stam = (melee ? VillagerConfig.SwingStamina.Value : VillagerConfig.SwingStamina.Value * 0.5f) * LevelPerks.StaminaUse(V)

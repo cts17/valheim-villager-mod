@@ -82,9 +82,12 @@ namespace Villagers
 
         private bool m_vanilla;
 
+        // 0.124.4: followers always fight with it, however far from a player (a follower sent off or left behind fought
+        // with the game's simple AI before); guards do too while an enemy is near, in any PerformanceMode.
         private bool UseDriver => VillagerConfig.SmartCombat.Value && V.CurrentMode != Villager.Mode.Wild
-                                  && (Players.AnyWithin(V.transform.position, 60f)
-                                      || (Perf.High && Threats.Near(V.transform.position, Perf.FarFightRange).Count > 0)); // 0.63.0
+                                  && (V.CurrentMode == Villager.Mode.Follow
+                                      || Players.AnyWithin(V.transform.position, 60f)
+                                      || ((Perf.High || V.Job == Villager.JobType.Guard) && Threats.Near(V.transform.position, Perf.FarFightRange).Count > 0)); // 0.63.0
 
         public override bool Wants()
         {

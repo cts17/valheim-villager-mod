@@ -210,6 +210,69 @@ namespace Villagers
 
         private float m_heldForSwing = -1f;
 
+        // ---------- 0.124.4: walls in the swing ----------
+        // An idea seen in Offline Companions Reborn (MIT), written fresh: before a swing, look for building pieces inside
+        // the weapon's arc and reach; if there are any, step round the enemy to a spot whose arc is clear, so the swing
+        // lands on the enemy and not on your walls. Nowhere clear (a narrow corridor): it swings anyway.
+
+        private static int s_pieceMask;
+        private Vector3 m_wallSpot;
+        private float m_wallUntil, m_wallCheckAt;
+        private bool m_wallBlocked;
+
+        /// <summary>True while it's stepping to a clear spot instead of swinging.</summary>
+        private bool WallInTheWay(ItemDrop.ItemData weapon)
+        {
+            if (!SightOn || Target == null || weapon?.m_shared?.m_attack == null) return false;
+            Vector3 me = V.transform.position;
+            if (Time.time < m_wallUntil)
+            {
+                if (Vector3.Distance(me, m_wallSpot) > 0.6f) { Steer(m_wallSpot, 0.4f, Time.deltaTime); return true; }
+                m_wallUntil = 0f; // there: swing
+                return false;
+            }
+            if (Time.time < m_wallCheckAt) return false; // checked a moment ago and it was clear, or nowhere better
+            m_wallCheckAt = Time.time + 0.5f;
+            Vector3 t = Target.transform.position;
+            if (!ArcBlocked(me, Flat(t - me), weapon)) return false;
+            // Round the enemy, nearest first, at the distance it stands now.
+            float d = Mathf.Max(0.8f, Geo.FlatLen(me - t));
+            Vector3 from = Flat(me - t);
+            float[] turns = { 40f, -40f, 80f, -80f, 120f, -120f };
+            foreach (float a in turns)
+            {
+                Vector3 dir = Quaternion.Euler(0f, a, 0f) * from;
+                Vector3 spot = t + dir * d;
+                if (!SafeGround(spot) || !Mover.Clear(me, spot)) continue;
+                if (ArcBlocked(spot, -dir, weapon)) continue;
+                m_wallSpot = spot;
+                m_wallUntil = Time.time + 1.5f;
+                FightLog.GuardStep(V, "stepped to keep a swing off a wall");
+                if (VLog.On) VLog.Job(V, "combat", $"a wall in the swing at {Name(Target)}: stepping round");
+                Steer(spot, 0.4f, Time.deltaTime);
+                return true;
+            }
+            m_wallCheckAt = Time.time + 2f; // nowhere clear: swing anyway for a while
+            return false;
+        }
+
+        /// <summary>A building piece inside the weapon's arc and reach, swinging from there toward facing.</summary>
+        private bool ArcBlocked(Vector3 standAt, Vector3 facing, ItemDrop.ItemData weapon)
+        {
+            if (s_pieceMask == 0) s_pieceMask = LayerMask.GetMask("piece", "piece_nonsolid");
+            Attack a = weapon.m_shared.m_attack;
+            float range = Mathf.Clamp(a.m_attackRange, 1f, 4f);
+            float arc = Mathf.Clamp(a.m_attackAngle, 10f, 180f);
+            Vector3 o = standAt + Vector3.up * Mathf.Clamp(a.m_attackHeight, 0.6f, 1.6f);
+            for (int i = -2; i <= 2; i++)
+            {
+                Vector3 dir = Quaternion.Euler(0f, arc * 0.5f * i / 2f, 0f) * facing;
+                if (Physics.Raycast(o, dir, out RaycastHit hit, range, s_pieceMask, QueryTriggerInteraction.Ignore)
+                    && hit.collider.GetComponentInParent<Piece>() != null) return true;
+            }
+            return false;
+        }
+
         /// <summary>
         /// 0.124.4: a tank that chose to block the swing coming at it doesn't start (or chain) a swing of its own until that
         /// swing has landed, so the guard is up when it hits. It hits back once the swing lands, as before.

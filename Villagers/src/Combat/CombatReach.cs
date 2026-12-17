@@ -38,7 +38,14 @@ namespace Villagers
             {
                 m_checkedAt[c] = now;
                 Vector3 eye = V.m_humanoid.GetEyePoint();
-                if (!Physics.Linecast(eye, c.GetCenterPoint(), Mover.SolidMask, QueryTriggerInteraction.Ignore)) m_seenAt[c] = now;
+                // 0.124.4: its middle, then its head, then its feet: one of them in sight is enough (half behind a wall or
+                // a rise in the ground no longer hides it); the extra lines are only tried when the first is blocked
+                Vector3 mid = c.GetCenterPoint();
+                Vector3 feet = c.transform.position + Vector3.up * 0.3f;
+                Vector3 head = c.GetTopPoint() - Vector3.up * 0.2f;
+                if (!Physics.Linecast(eye, mid, Mover.SolidMask, QueryTriggerInteraction.Ignore)
+                    || !Physics.Linecast(eye, head, Mover.SolidMask, QueryTriggerInteraction.Ignore)
+                    || !Physics.Linecast(eye, feet, Mover.SolidMask, QueryTriggerInteraction.Ignore)) m_seenAt[c] = now;
             }
             return m_seenAt.TryGetValue(c, out float seen) && now - seen < 4f;
         }
