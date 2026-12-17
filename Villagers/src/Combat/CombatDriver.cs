@@ -227,7 +227,8 @@ namespace Villagers
                 // 0.115.0: stay on the one it's fighting unless the new pick is clearly closer: swapping between two
                 // enemies at about the same distance threw away every combo half-way.
                 if (pick != null && Target != null && pick != Target && Target && !Target.IsDead() && Why != null && Why.Length > 0
-                    && near.Exists(e => e.C == Target) && Dist(Target) <= range && Dist(Target) <= Dist(pick) + 3f)
+                    && near.Exists(e => e.C == Target) && Dist(Target) <= range && Dist(Target) <= Dist(pick) + 3f
+                    && !AttackerOverIdle(near, pick)) // 0.124.4: never a deer over a troll that's after someone
                 {
                     pick = Target;
                     reason = Why;
@@ -236,7 +237,8 @@ namespace Villagers
 
             // 0.124.0: a Duelist stays on the one it's fighting until it falls; a Stormcaller goes for the thick of them.
             if (pick != null && pick != ordered && Target != null && Target && !Target.IsDead() && Why != null && Why.Length > 0
-                && Dist(Target) <= range && Specialisations.Has(V, Specialisations.Path.Duelist) && near.Exists(e => e.C == Target))
+                && Dist(Target) <= range && Specialisations.Has(V, Specialisations.Path.Duelist) && near.Exists(e => e.C == Target)
+                && !AttackerOverIdle(near, pick))
             {
                 pick = Target;
                 reason = Why;
@@ -406,6 +408,8 @@ namespace Villagers
                 if (kind == 1 && !IsAlly(e.Target)) continue;
                 float d = Dist(e.C);
                 if (kind == 3 ? d >= range : d > range) continue;
+                // 0.124.4: the nearest enemy: an animal that never fights back (a deer) counts as 20 m further away
+                if (kind == 2 && e.C.GetBaseAI() is AnimalAI) d += 20f;
                 if (d < bestD) { bestD = d; best = e.C; }
             }
             return best;
@@ -451,6 +455,21 @@ namespace Villagers
             foreach (Player p in Player.GetAllPlayers())
                 if (p && p.GetPlayerID() == V.OwnerId) return p;
             return null;
+        }
+
+        /// <summary>
+        /// 0.124.4: the new pick is after someone (you, a villager, a friend) and what it's fighting now isn't (a deer, a
+        /// boar minding its own business): the attacker wins, whatever the distance.
+        /// </summary>
+        private bool AttackerOverIdle(List<Threats.Entry> near, Character pick)
+        {
+            bool pickAfter = false, nowAfter = false;
+            foreach (Threats.Entry e in near)
+            {
+                if (e.C == pick) pickAfter = e.Target != null;
+                else if (e.C == Target) nowAfter = e.Target != null || (e.C == m_lastAttacker && Time.time - m_lastHitAt < 8f);
+            }
+            return pickAfter && !nowAfter;
         }
 
         /// <summary>0.124.4: the nearest enemy latched onto this villager (first), you or a friend, or null.</summary>
