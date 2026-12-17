@@ -79,6 +79,9 @@ namespace Villagers
         internal const string Wait = "piece:piece_chair|piece:piece_chair01|piece:bed";
         internal const string WorkHere = "Hammer";
         internal const string Bed = "piece:bed|piece:piece_bed02";
+        /// <summary>0.121.0: the raid alarm, a beacon fire; and Stop, a raised shield.</summary>
+        internal const string Alarm = "piece:piece_bonfire|piece:bonfire|piece:fire_pit|Torch";
+        internal const string Stop = "ShieldBanded|ShieldWood|Dandelion";
 
         /// <summary>0.109.0: a work area's picture on the zones map: the item of the job that works it, so a marker
         /// matches the icons of the villagers working there.</summary>

@@ -17,8 +17,10 @@ namespace Villagers
 
         private Villager m_bard;
         private Vector3 m_from;
-        private Text m_now, m_queue, m_status;
-        private float m_refreshAt, m_statusUntil;
+        private Text m_title, m_queue;
+        private float m_refreshAt;
+        private readonly Dictionary<string, Button> m_buttons = new Dictionary<string, Button>();
+        private string m_lit = null;
         private List<string> m_tracks;
 
         private static List<string> Songs()
@@ -40,7 +42,7 @@ namespace Villagers
             }
             List<string> songs = Songs();
             int rows = Mathf.CeilToInt(songs.Count / Cols);
-            float h = Top + rows * (BtnH + Gap) + 90f;
+            float h = Top + rows * (BtnH + Gap) + 60f;
             return Show("VLG_SongWindow", W, h, "song picker", w => { w.m_bard = bard; w.m_from = from; w.m_tracks = songs; }) != null;
         }
 
@@ -58,10 +60,9 @@ namespace Villagers
         protected override void Build()
         {
             Transform t = transform;
-            Text title = UiKit.Title(t, $"{m_bard.VName}'s songs", Pad, 18f, W - 2f * Pad - 130f);
-            title.color = UiKit.Orange;
-            m_now = UiKit.Label(t, "", Pad, 58f, W - 2f * Pad, 26f, UiKit.SizeSmall);
-            m_now.color = UiKit.Dim;
+            // 0.121.0: the song playing is the lit button; what plays next is on the title's hover. Esc closes it.
+            m_title = UiKit.Title(t, $"{m_bard.VName}'s songs", Pad, 18f, W - 2f * Pad);
+            m_title.color = UiKit.Orange;
 
             float bw = (W - 2f * Pad - (Cols - 1) * Gap) / Cols;
             for (int i = 0; i < m_tracks.Count; i++)
@@ -69,7 +70,8 @@ namespace Villagers
                 string track = m_tracks[i];
                 float x = Pad + (i % (int)Cols) * (bw + Gap), y = Top + (i / (int)Cols) * (BtnH + Gap);
                 Button b = UiKit.Btn(t, BardJob.TrackTitle(track), x, y, bw, BtnH, () => Pick(track, true), UiKit.SizeSmall);
-                UiKit.Hint(b, "Click: play now. Right-click: queue");
+                UiKit.Hint(b, BardJob.TrackTitle(track) + "\nClick: play now\nRight-click: queue");
+                m_buttons[track] = b;
                 UnityEngine.EventSystems.EventTrigger trig = b.gameObject.AddComponent<UnityEngine.EventSystems.EventTrigger>();
                 var e = new UnityEngine.EventSystems.EventTrigger.Entry { eventID = UnityEngine.EventSystems.EventTriggerType.PointerClick };
                 e.callback.AddListener(d =>
@@ -80,11 +82,9 @@ namespace Villagers
             }
 
             float yb = Top + Mathf.CeilToInt(m_tracks.Count / Cols) * (BtnH + Gap) + 8f;
-            m_queue = UiKit.Label(t, "", Pad, yb + 6f, W - 2f * Pad - 150f, 26f, UiKit.SizeSmall);
+            m_queue = UiKit.Label(t, "", Pad, yb + 6f, W - 2f * Pad - 60f, 26f, UiKit.SizeSmall);
             m_queue.color = UiKit.Dim;
-            Button clear = UiKit.Btn(t, "Clear queue", W - Pad - 140f, yb, 140f, 36f, () => { m_bard.RequestSong("", false); Say("Queue cleared"); }, UiKit.SizeSmall);
-            UiKit.Hint(clear, "Empty the queue");
-            m_status = UiKit.Label(t, "", Pad, yb + 42f, W - 2f * Pad, 28f, UiKit.SizeSmall, TextAnchor.MiddleCenter);
+            UiKit.IconBtn(t, "Feathers|Tankard", "Clear", W - Pad - 52f, yb, 52f, 40f, () => { m_bard.RequestSong("", false); Say("Queue cleared"); }, "Clear the queue");
             Refresh();
         }
         private void Pick(string track, bool now)
@@ -98,12 +98,10 @@ namespace Villagers
             m_refreshAt = Time.time + 0.4f; // the Bard's PC writes it; show it once it's back
         }
 
-        private void Say(string text, Color? color = null)
+        private static void Say(string text, Color? color = null)
         {
-            if (m_status == null) return;
-            m_status.text = text;
-            m_status.color = color ?? UiKit.Beige;
-            m_statusUntil = Time.time + 4f;
+            Player p = Player.m_localPlayer;
+            if (p != null) p.Message(color == UiKit.Red ? MessageHud.MessageType.Center : MessageHud.MessageType.TopLeft, text);
         }
 
         protected override void Tick(Player p)
@@ -122,11 +120,17 @@ namespace Villagers
                 ? $"Playing: {BardJob.TrackTitle(song.Split('#')[0])}"
                 : "Not playing";
             if (asked.Length > 0) line += $" · next: {BardJob.TrackTitle(asked)}";
-            if (m_now.text != line) m_now.text = line;
+            UiKit.Tip(m_title, $"{m_bard.VName}'s songs\n{line}");
+            string lit = song.Length > 0 ? song.Split('#')[0] : null;
+            if (lit != m_lit)
+            {
+                if (m_lit != null && m_buttons.TryGetValue(m_lit, out Button was)) UiKit.SetTabSelected(was, false);
+                if (lit != null && m_buttons.TryGetValue(lit, out Button now)) UiKit.SetTabSelected(now, true);
+                m_lit = lit;
+            }
             List<string> queue = BardJob.Queue(m_bard);
             string q = queue.Count == 0 ? "" : "Queued: " + string.Join(", ", queue.ConvertAll(BardJob.TrackTitle));
             if (m_queue.text != q) m_queue.text = q;
-            if (m_status != null && m_status.text.Length > 0 && Time.time > m_statusUntil) m_status.text = "";
         }
     }
 }

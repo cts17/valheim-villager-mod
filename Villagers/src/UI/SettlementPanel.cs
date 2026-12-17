@@ -29,7 +29,6 @@ namespace Villagers
 
         private SettlementBanner m_banner;
         private Text m_title;
-        private Text m_subtitle;
         private Transform m_bodyRoot;        // 0.51.0: the body area; each tab keeps its own page in it
         private Transform m_body;            // the page being built
         private int m_tab;
@@ -206,10 +205,8 @@ namespace Villagers
             Transform t = transform;
             m_title = UiKit.Title(t, "Settlement", Pad, 22f, 700f);
             m_title.color = UiKit.Orange;
-            m_subtitle = UiKit.Label(t, "", Pad, 58f, 700f, 24f, UiKit.SizeSmall);
-            m_subtitle.color = UiKit.Dim;
             // 0.118.0: the console commands as buttons, for those who'd rather not type them.
-            UiKit.IconBtn(t, "Hammer|Wishbone", "Tools", W - Pad - 120f - 52f, 26f, 44f, 36f, () => { Close(); CommandsWindow.Toggle(); },
+            UiKit.IconBtn(t, "Hammer|Wishbone", "Tools", W - Pad - 48f, 24f, 48f, 44f, () => { Close(); CommandsWindow.Toggle(); },
                 "Console commands as buttons: villager_perf, villager_debug, villager_panels_reset and the rest");
             for (int i = 0; i < Tabs.Length; i++)
             {
@@ -299,7 +296,7 @@ namespace Villagers
             m_body = page;
             m_refreshers = m_pageRefresh[tab] = new List<Action>();
             m_scroll = null;
-            m_refreshers.Add(() => m_subtitle.text = SubtitleText());
+            m_refreshers.Add(() => UiKit.Tip(m_title, m_title.text + "\n" + SubtitleText())); // 0.121.0: the line under the title is its hover
             switch (tab)
             {
                 case 1: BuildVillagers(); break;
@@ -576,9 +573,8 @@ namespace Villagers
             // Raid alarm.
             UiKit.Inset(b, 0f, 0f, leftW, 72f);
             Image warn = UiKit.Icon(b, UiKit.GameSprite("exclamation_mark"), 16f, 14f, 44f);
-            Text alarm = UiKit.Label(b, "", 72f, 10f, leftW - 86f, 30f, UiKit.SizeHeading);
-            Text alarmSub = UiKit.Label(b, "", 72f, 42f, leftW - 86f, 24f, UiKit.SizeSmall);
-            alarmSub.color = UiKit.Dim;
+            Text alarm = UiKit.Label(b, "", 72f, 21f, leftW - 86f, 30f, UiKit.SizeHeading);
+            Text alarm2 = alarm; // 0.121.0: the line that was under it is on its hover
 
             // Count tiles.
             string[] captions = { "Villagers", "In bed", "Knocked out", "Hungry", "Idle", "No bed" };
@@ -587,12 +583,14 @@ namespace Villagers
             for (int i = 0; i < captions.Length; i++)
             {
                 float x = i * (tileW + tileGap);
-                UiKit.Inset(b, x, tileY, tileW, 80f);
-                Image ti = UiKit.Icon(b, TileIcon(i), x + 6f, tileY + 6f, 26f); // 0.94.0
+                // 0.121.0: the icon and the number; what it counts is on the tile's hover.
+                Image tile = UiKit.Inset(b, x, tileY, tileW, 80f);
+                UiKit.Hint(tile, captions[i]);
+                Image ti = UiKit.Icon(b, TileIcon(i), x + (tileW - 34f) / 2f, tileY + 6f, 34f); // 0.94.0
+                ti.raycastTarget = false;
                 if (i == 5) ti.color = new Color(1f, 0.55f, 0.5f, 0.9f); // no bed: the bed, reddened
-                numbers[i] = UiKit.Label(b, "0", x, tileY + 6f, tileW, 40f, 32, TextAnchor.MiddleCenter);
-                Text cap = UiKit.Label(b, captions[i], x, tileY + 48f, tileW, 26f, UiKit.SizeSmall - 1, TextAnchor.MiddleCenter);
-                cap.color = UiKit.Dim;
+                numbers[i] = UiKit.Label(b, "0", x, tileY + 40f, tileW, 38f, 30, TextAnchor.MiddleCenter);
+                numbers[i].raycastTarget = false;
             }
 
             // 0.120.0: the settlement's tier, what raising it needs, and the Raise button.
@@ -610,7 +608,7 @@ namespace Villagers
                 warn.gameObject.SetActive(o.Alarm && warn.sprite != null);
                 alarm.text = o.AlarmLine;
                 alarm.color = o.Alarm ? UiKit.Red : UiKit.Green;
-                alarmSub.text = o.AlarmSub;
+                UiKit.Tip(alarm2, o.AlarmLine + (o.AlarmSub.Length > 0 ? "\n" + o.AlarmSub : ""));
                 int[] vals = { o.People, o.Asleep, o.Down, o.Hungry, o.Idle, o.Homeless };
                 for (int i = 0; i < vals.Length; i++)
                 {
@@ -624,20 +622,41 @@ namespace Villagers
                 UiKit.SetScrollText(problems, sb.ToString().TrimEnd());
             });
 
-            // Actions.
-            UiKit.Heading(b, "Actions", rightX, 0f, rightW);
-            float half = (rightW - 8f) / 2f;
-            UiKit.Btn(b, "Sound the alarm", rightX, 34f, half, 42f, () => { m_banner.SetAlarm(true); Soon(); });
-            UiKit.Btn(b, "Clear the alarm", rightX + half + 8f, 34f, half, 42f, () => { m_banner.SetAlarm(false); Soon(); });
-            UiKit.Btn(b, "Call my followers to me", rightX + half + 8f, 84f, half, 42f, () => { Villager.RecallAll(Player.m_localPlayer); Soon(); }); // 0.81.0
-            UiKit.Btn(b, "Call all to the stone", rightX, 84f, half, 42f, () =>
+            // Actions: 0.121.0, one row of icons, each named on its hover.
+            const float ag = 6f;
+            float aw = (rightW - 5f * ag) / 6f;
+            UiKit.IconButton alarmBtn = null;
+            alarmBtn = new UiKit.IconButton(b, VillagerIcons.Find(VillagerIcons.Alarm), "Alarm", rightX, 8f, aw, 52f, () =>
+            {
+                m_banner.SetAlarm(!m_banner.ManualAlarm);
+                Soon();
+            }, "Sound the alarm", UiKit.SizeSmall);
+            m_refreshers.Add(() =>
+            {
+                bool on = m_banner.ManualAlarm;
+                UiKit.SetTabSelected(alarmBtn.B, on);
+                alarmBtn.Hint.Text = on ? "Clear the alarm" : "Sound the alarm\nEveryone takes cover or takes up arms";
+            });
+            UiKit.IconBtn(b, VillagerIcons.Follow, "Followers", rightX + (aw + ag), 8f, aw, 52f, () => { Villager.RecallAll(Player.m_localPlayer); Soon(); }, "Call my followers to me"); // 0.81.0
+            UiKit.IconBtn(b, "piece:" + SettlementBanner.PrefabName + "|piece:fire_pit", "Gather", rightX + 2f * (aw + ag), 8f, aw, 52f, () =>
             {
                 Player p = Player.m_localPlayer;
                 int n = 0;
                 foreach (Villager v in People()) if (Orders.Send(p, v, Orders.Cmd.Gather, AroundBanner(n), ZDOID.None)) n++;
                 p.Message(MessageHud.MessageType.Center, n > 0 ? $"Called {n} villager{(n == 1 ? "" : "s")} to the stone" : "None of the villagers here are yours");
                 Soon();
-            });
+            }, "Call all to the stone");
+            UiKit.IconBtn(b, VillagerIcons.TabVillagers, "All", rightX + 3f * (aw + ag), 8f, aw, 52f, () =>   // 0.21.0: the villager list
+            {
+                Close();
+                RosterWindow.Toggle(Player.m_localPlayer);
+            }, "All my villagers");
+            UiKit.IconBtn(b, "piece:piece_cartographytable|Wishbone", "Routes", rightX + 4f * (aw + ag), 8f, aw, 52f, () =>
+            {
+                RouteMemory.Clear(m_banner);
+                Player.m_localPlayer?.Message(MessageHud.MessageType.Center, "The villagers here will find their ways again");
+                Soon();
+            }, "Forget routes\nThe villagers here work out their ways again");
 
             // 0.114.0: this stone's range (the radius of its area), and whether it keeps running while nobody is near
             // (that was only villager_keeploaded, which still works).
@@ -684,20 +703,10 @@ namespace Villagers
             UiKit.Divider(b, rightX, 252f, rightW);
 
             // While you were away, and routes.
-            UiKit.Inset(b, rightX, 262f, rightW, BodyH - 262f - 52f, 0.3f);
-            Text away = UiKit.ScrollText(b, rightX + 8f, 268f, rightW - 12f, BodyH - 262f - 64f, UiKit.SizeSmall);
+            UiKit.Inset(b, rightX, 262f, rightW, BodyH - 262f, 0.3f);
+            Text away = UiKit.ScrollText(b, rightX + 8f, 268f, rightW - 12f, BodyH - 262f - 12f, UiKit.SizeSmall);
             m_refreshers.Add(() => UiKit.SetScrollText(away, CatchUpText()));
-            UiKit.Btn(b, "All my villagers", rightX, BodyH - 44f, half, 42f, () =>   // 0.21.0: the villager list
-            {
-                Close();
-                RosterWindow.Toggle(Player.m_localPlayer);
-            });
-            UiKit.Btn(b, "Forget routes", rightX + half + 8f, BodyH - 44f, half, 42f, () =>
-            {
-                RouteMemory.Clear(m_banner);
-                Player.m_localPlayer?.Message(MessageHud.MessageType.Center, "The villagers here will find their ways again");
-                Soon();
-            });
+
         }
 
         /// <summary>

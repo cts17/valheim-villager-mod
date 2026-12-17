@@ -282,7 +282,7 @@ namespace Villagers
 
         private RectTransform m_content;
         private ScrollRect m_scroll;
-        private Text m_title, m_note;
+        private Text m_title;
         private float m_refreshAt;
         private int m_shownCount = -1;
         private float m_shownAge = -2f;
@@ -300,11 +300,9 @@ namespace Villagers
             Transform t = transform;
             m_title = UiKit.Title(t, "Your villagers", Pad, 20f, 600f);
             m_title.color = UiKit.Orange;
-            m_note = UiKit.Label(t, "", Pad, 56f, 600f, 24f, UiKit.SizeSmall);
-            m_note.color = UiKit.Dim;
-            UiKit.Btn(t, "Refresh", W - Pad - 230f, 22f, 110f, 40f, () => Roster.Ask(Player.m_localPlayer));
-            UiKit.Divider(t, Pad, 88f, W - 2f * Pad);
-            m_content = UiKit.ScrollArea(t, Pad, 98f, W - 2f * Pad, H - 98f - 24f, out m_scroll);
+            // 0.121.0: how many and how fresh the list is are on the title's hover; Esc closes it.
+            UiKit.IconBtn(t, "Wishbone|YagluthDrop", "Refresh", W - Pad - 52f, 20f, 52f, 44f, () => Roster.Ask(Player.m_localPlayer), "Ask again where everyone is");
+            m_content = UiKit.ScrollArea(t, Pad, 76f, W - 2f * Pad, H - 76f - 24f, out m_scroll);
         }
 
         protected override void Tick(Player p)
@@ -314,7 +312,7 @@ namespace Villagers
             float age = Roster.Age;
             if (Roster.List.Count != m_shownCount || (age >= 0f && age < m_shownAge) || m_shownAge == -2f) Fill(p);
             m_shownAge = age;
-            m_note.text = age < 0f ? "Asking the server..." : $"{Roster.List.Count} villager{(Roster.List.Count == 1 ? "" : "s")}, updated {age:0} s ago";
+            UiKit.Tip(m_title, "Your villagers\n" + (age < 0f ? "Asking the server..." : $"{Roster.List.Count} villager{(Roster.List.Count == 1 ? "" : "s")}, updated {age:0} s ago"));
         }
 
         private void Fill(Player p)
@@ -333,14 +331,18 @@ namespace Villagers
             {
                 Transform r = UiKit.Group(m_content, 0f, row * (rowH + gap), rowW, rowH);
                 UiKit.Inset(r, 0f, 0f, rowW, rowH, 0.38f);
-                Text name = UiKit.Label(r, $"<b>{e.Name}</b>", 14f, 6f, 300f, 28f, 19);
-                name.color = e.Fallen ? UiKit.Red : UiKit.Orange;
+                // 0.121.0: their job's icon in an item slot (level in its corner), the name and where they are; what
+                // they're doing is on the slot's hover.
+                GameSlot slot = GameSlot.Make(r, 6f, 4f, 56f);
+                slot.SetItem(VillagerIcons.For(e.Mode, e.Job, e.Role), "", Leveling.On ? e.Level.ToString() : "", -1f, Color.white);
+                slot.Dim(e.Fallen);
                 string lvl = Leveling.On ? $"Level {e.Level}, " : "";
-                UiKit.Label(r, lvl + Roster.JobOrMode(e) + (e.Fallen ? ", " + Roster.BackIn(e) : ""), 14f, 34f, 330f, 24f, UiKit.SizeSmall);
-                Text where = UiKit.Label(r, Roster.Where(e, p.transform.position), 350f, 8f, 230f, 24f, UiKit.SizeSmall);
-                Text status = UiKit.Label(r, e.Fallen ? "" : (e.Status.Length > 0 ? e.Status : (e.HasHome ? "lives at a settlement" : "no settlement")),
-                    350f, 34f, 300f, 24f, UiKit.SizeSmall - 1);
-                status.color = UiKit.Dim;
+                string doing = lvl + Roster.JobOrMode(e) + (e.Fallen ? ", " + Roster.BackIn(e) : "");
+                string status = e.Fallen ? "" : (e.Status.Length > 0 ? e.Status : (e.HasHome ? "Lives at a settlement" : "No settlement"));
+                slot.Tip(e.Name, char.ToUpperInvariant(doing[0]) + doing.Substring(1) + (status.Length > 0 ? "\n" + status : ""));
+                Text name = UiKit.Label(r, $"<b>{e.Name}</b>", 74f, 18f, 300f, 28f, 19);
+                name.color = e.Fallen ? UiKit.Red : UiKit.Orange;
+                Text where = UiKit.Label(r, Roster.Where(e, p.transform.position), 380f, 20f, 260f, 24f, UiKit.SizeSmall);
                 where.color = UiKit.Beige;
                 Vector3 pos = e.Pos;
                 // 0.110.0: a map-table picture, named on hover.
@@ -348,14 +350,14 @@ namespace Villagers
                 if (!e.Fallen) // 0.81.0: their villager panel, when they're loaded near you
                 {
                     string who = e.Name;
-                    UiKit.Btn(r, "Open", rowW - 154f, 12f, 88f, 38f, () =>
+                    UiKit.IconBtn(r, VillagerIcons.TabVillagers, "Open", rowW - 110f, 12f, 46f, 38f, () =>
                     {
                         Player me = Player.m_localPlayer;
                         Villager v = Villager.Instances.Where(x => x && x.IsValid && x.IsMine(me) && (x.VName == who || x.FullName == who))
                             .OrderBy(x => Vector3.Distance(x.transform.position, pos)).FirstOrDefault();
                         if (v == null) { me?.Message(MessageHud.MessageType.Center, $"{who} is too far away to open their panel; Map shows where they are"); return; }
                         SettlementPanel.OpenVillager(v);
-                    }, UiKit.SizeSmall);
+                    }, "Open their panel");
                 }
                 row++;
             }
