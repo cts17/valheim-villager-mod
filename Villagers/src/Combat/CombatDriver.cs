@@ -284,6 +284,16 @@ namespace Villagers
             }
             if (breakOff && pick == null && Target != null && VLog.On) VLog.Job(V, "combat", "breaking off as you said", 3f);
 
+            // 0.124.4: a creature latched onto this villager, you or a friend (a tick) is pulled off first, whatever else is on;
+            // latched onto this villager, the shield comes down (blocking doesn't shake it off).
+            Character latched = LatchedOn(near, owner, out bool latchedOnMe);
+            if (latched != null)
+            {
+                pick = latched;
+                reason = latchedOnMe ? "latched onto me" : "latched onto a friend";
+                if (latchedOnMe) SetBlock(false);
+            }
+
             if (pick != Target) { m_burstLeft = 0; m_hasGoal = false; if (pick != m_shootFrom) m_shootFrom = null; }
             Target = pick;
             Why = reason;
@@ -441,6 +451,28 @@ namespace Villagers
             foreach (Player p in Player.GetAllPlayers())
                 if (p && p.GetPlayerID() == V.OwnerId) return p;
             return null;
+        }
+
+        /// <summary>0.124.4: the nearest enemy latched onto this villager (first), you or a friend, or null.</summary>
+        private Character LatchedOn(List<Threats.Entry> near, Character owner, out bool onMe)
+        {
+            onMe = false;
+            Character best = null;
+            float bestD = float.MaxValue;
+            foreach (Threats.Entry e in near)
+            {
+                if (!(e.C is Humanoid h) || h.IsDead()) continue;
+                Transform on;
+                try { on = h.IsAttached() ? h.m_currentAttack?.m_attachTarget : null; } catch { on = null; }
+                if (on == null) continue;
+                Character victim = on.GetComponent<Character>();
+                if (victim == null) continue;
+                if (victim == V.m_humanoid) { onMe = true; return h; }
+                if (victim != owner && !(victim is Player) && !IsAlly(victim)) continue;
+                float d = Dist(h);
+                if (d < bestD) { bestD = d; best = h; }
+            }
+            return best;
         }
 
         private bool IsAlly(Character c)

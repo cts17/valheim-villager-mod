@@ -210,6 +210,56 @@ namespace Villagers
 
         private float m_heldForSwing = -1f;
 
+        // ---------- 0.124.4: reading the swing ----------
+
+        /// <summary>How often a villager reads a swing for what it is (the rest go by the dice): 60 % unskilled, 95 % at top skill.</summary>
+        private float ReadChance => Mathf.Lerp(0.6f, 0.95f, SkillFactor);
+
+        /// <summary>
+        /// 0.124.4: the enemy's actual attack picks the answer, instead of one dice roll for every swing.
+        /// - It can't be blocked, or it's an area slam: roll out of it (or step out of reach when it can't roll).
+        /// - It hits harder than its guard can take and it has no shield: roll, if it can.
+        /// - Otherwise: block (the parry chance stays as rolled: a good villager times it).
+        /// Arrows, spit and spells are left to the dice. A villager misses the read 5-40 % of the time, by skill.
+        /// </summary>
+        private void ReadSwing(Character attacker)
+        {
+            if (!Tactics || !(attacker is Humanoid hum)) return;
+            Attack a;
+            try { a = hum.m_currentAttack; } catch { a = null; }
+            ItemDrop.ItemData w = a?.m_weapon;
+            if (a == null || w?.m_shared == null) return;
+            if (a.m_attackType == Attack.AttackType.Projectile || a.m_attackType == Attack.AttackType.TriggerProjectile) return;
+            if (Random.value > ReadChance) { FightLog.GuardStep(V, "read the swing: missed it"); return; }
+
+            bool blockable = w.m_shared.m_blockable, dodgeable = w.m_shared.m_dodgeable;
+            bool area = a.m_attackType == Attack.AttackType.Area;
+            float dmg = w.m_shared.m_damages.GetTotalDamage() * Mathf.Max(0.1f, a.m_damageMultiplier) * (1f + 0.5f * Mathf.Max(0, attacker.GetLevel() - 1));
+            ItemDrop.ItemData blocker = V.m_humanoid.GetCurrentBlocker();
+            float guard = 0f;
+            try { guard = blocker != null ? blocker.GetBlockPower(V.m_humanoid.GetSkillFactor(Skills.SkillType.Blocking)) : 0f; } catch { }
+            bool shield = blocker != null && blocker.m_shared.m_itemType == ItemDrop.ItemData.ItemType.Shield;
+            bool canRoll = dodgeable && CanDodge();
+            string what;
+            if (!blockable || area)
+            {
+                m_willBlock = false;
+                if (canRoll) { m_willDodge = true; m_willStep = false; what = area ? "an area slam: roll" : "can't be blocked: roll"; }
+                else { m_willDodge = false; m_willStep = true; what = area ? "an area slam: step out" : "can't be blocked: step out"; }
+            }
+            else if (!shield && canRoll && dmg > guard * 1.5f)
+            {
+                m_willDodge = true; m_willStep = false; m_willBlock = false;
+                what = "too heavy for its guard: roll";
+            }
+            else
+            {
+                m_willDodge = false; m_willStep = false; m_willBlock = true;
+                what = dmg > guard ? "a heavy hit: block" : "block";
+            }
+            FightLog.GuardStep(V, "read the swing: " + what);
+        }
+
         // ---------- 0.124.4: walls in the swing ----------
         // An idea seen in Offline Companions Reborn (MIT), written fresh: before a swing, look for building pieces inside
         // the weapon's arc and reach; if there are any, step round the enemy to a spot whose arc is clear, so the swing
@@ -293,6 +343,13 @@ namespace Villagers
         {
             m_guardRanAt = Time.time;
             if (!VillagerConfig.SmartCombat.Value) return;
+            // 0.124.4: something latched on (a tick): no guard and no rolls, just pull it off
+            if (Why == "latched onto me" && Target != null && !Target.IsDead())
+            {
+                if (m_blocking) SetBlock(false);
+                m_guardWhy = "a tick was latched on";
+                return;
+            }
             Character attacker = SwingAtMe();
             if (attacker == null && Specialisations.Has(V, Specialisations.Path.Protector)) attacker = SwingAtFriend(6f); // 0.124.0
             bool committed = V.m_humanoid.InAttack() || (Tactics && m_burstLeft > 0);
@@ -312,6 +369,7 @@ namespace Villagers
                     m_willBlock = !m_willDodge && !m_willStep && Random.value < Specialisations.BlockChance(V, VillagerConfig.BlockChance.Value); // 0.124.0: Bulwark, Holdfast
                     m_parryRoll = Random.value < ParryChanceNow();
                     m_blockCharged = false;
+                    ReadSwing(attacker); // 0.124.4: the swing itself decides, when they read it
                     // 0.124.4 test: what it chose for this swing, for the fight log
                     FightLog.GuardStep(V, "swings seen");
                     FightLog.GuardStep(V, m_willDodge ? "chose: roll" : m_willStep ? "chose: step aside" : m_willBlock ? "chose: block" : "chose: nothing (the dice)");
