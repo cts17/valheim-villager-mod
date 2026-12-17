@@ -213,9 +213,10 @@ namespace Villagers
                 int tab = i;
                 // 0.110.0: icons only, the name on hover. 0.124.2: bare icons, centred under the name, the open one lit with a
                 // gold mark under it, as the character panel's top bar is drawn.
-                const float gs = 50f, gg = 30f;
+                // 0.124.4: inventory slots, as the villager window's buttons are, the open one in the gold frame.
+                const float gs = 54f, gg = 14f;
                 float gx0 = (W - (Tabs.Length * gs + (Tabs.Length - 1) * gg)) / 2f;
-                m_tabButtons.Add(UiKit.GlyphTab(t, TabIcon(i), Tabs[i], gx0 + i * (gs + gg), 72f, gs, () => // 0.70.0: seven tabs
+                m_tabButtons.Add(UiKit.IconTab(t, TabIcon(i), Tabs[i], gx0 + i * (gs + gg), 72f, gs, gs, () => // 0.70.0: seven tabs
                 {
                     if (m_tab == tab) return;
                     CloseJobPicker();
@@ -922,10 +923,8 @@ namespace Villagers
         /// </summary>
         private void BuildRow(Transform r, Villager v, float rowW, float rowH)
         {
-            // A thin dark line under the row, as the game's lists separate theirs.
-            GameObject line = UiKit.Box(r, new Color(0f, 0f, 0f, 0.35f));
-            line.name = "separator";
-            UiKit.Place(line, 0f, rowH + 1f, rowW, 1f);
+            // 0.124.4: the row on a dark slot, as Haldor's store draws each of its rows.
+            UiKit.Inset(r, 0f, 0f, rowW, rowH, 0.3f);
 
             const float face = 60f;
             var faceBtn = new UiKit.IconButton(r, null, "Open", 4f, (rowH - face) / 2f, face, face, () => OpenVillager(v), $"Open {v.VName}'s villager panel", UiKit.SizeSmall);

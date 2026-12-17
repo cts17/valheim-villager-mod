@@ -34,7 +34,7 @@ namespace Villagers
     /// found at runtime from the game's own items, pieces and status effects, with text when none is found.
     /// 0.110.0: the middle shows only the pointed slice's name; what it does is on a strip under the wheel.
     /// </summary>
-    internal class CompanionWheel : UiWindow<CompanionWheel>
+    internal partial class CompanionWheel : UiWindow<CompanionWheel>
     {
         private class Slice
         {
@@ -130,7 +130,9 @@ namespace Villagers
             CompanionWheel open = Shown;
             if (open == null)
             {
-                if (!blocked && VillagerConfig.CompanionWheel.Value && key.IsDown()) Open(p);
+                // 0.124.4: the game's own radial menu with our orders, when it can be used (see GameWheel)
+                if (GameWheelShown) { if (key.IsDown()) CloseGameWheel(); return; }
+                if (!blocked && VillagerConfig.CompanionWheel.Value && key.IsDown() && !TryOpenGameWheel(p)) Open(p);
                 return;
             }
             open.PageKeys();

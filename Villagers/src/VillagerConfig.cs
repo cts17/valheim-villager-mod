@@ -242,6 +242,7 @@ namespace Villagers
         public static ConfigEntry<KeyboardShortcut> PanelKey;
         // Phase 9: companion wheel
         public static ConfigEntry<bool> CompanionWheel;
+        public static ConfigEntry<bool> GameWheel; // 0.124.4
         public static ConfigEntry<KeyboardShortcut> WheelKey;
         public static ConfigEntry<float> WheelReach;
         public static ConfigEntry<float> WheelAttackRange;
@@ -884,6 +885,7 @@ namespace Villagers
                 "A follower within this many metres of you gets on when you board a ship.");
             const string c17 = "03 - Panels";
             CompanionWheel = cfg.Bind(c17, "CompanionWheel", true, "Hold or tap the wheel key for a wheel of orders for the villagers with you.");
+            GameWheel = cfg.Bind(c17, "GameWheel", true, "The wheel of orders is the game's own radial menu (the emote wheel's look, mouse and gamepad), with the game's emote pictures where they fit. Off: the wheel Villagers draws itself.");
             WheelReach = cfg.Bind("08 - Followers, orders and travel", "WheelReach", 40f, "Your villagers waiting within this many metres count as with you on the wheel (followers always do).");
             WheelAttackRange = Admin(cfg, "08 - Followers, orders and travel", "WheelAttackRange", 40f, "How far a villager goes after a creature you pointed at with \"Attack my target\".");
             PointOrders = cfg.Bind("08 - Followers, orders and travel", "PointOrders", true,

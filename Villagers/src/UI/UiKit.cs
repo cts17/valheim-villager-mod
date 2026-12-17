@@ -313,7 +313,21 @@ namespace Villagers
         /// <summary>A darker inset, like the boxes inside the game's crafting and chest windows.</summary>
         public static Image Inset(Transform parent, float x, float y, float w, float h, float alpha = 0.45f)
         {
-            Image img = SpriteBox(parent, "text_field", new Color(0f, 0f, 0f, alpha + 0.15f), new Color(0f, 0f, 0f, alpha));
+            // 0.124.4: the inventory slot's own picture and dark tint, as the store's list and coin boxes are drawn.
+            Image img = Box(parent, new Color(0f, 0f, 0f, alpha)).GetComponent<Image>();
+            Sprite s = GameUi.SlotSprite;
+            if (s != null)
+            {
+                Color c = GameUi.SlotTint;
+                img.sprite = s;
+                img.type = s.border.sqrMagnitude > 0f ? Image.Type.Sliced : Image.Type.Simple;
+                img.color = new Color(c.r, c.g, c.b, Mathf.Clamp01(Mathf.Max(c.a, alpha + 0.1f)));
+            }
+            else
+            {
+                Sprite tf = GameSprite("text_field");
+                if (tf != null) { img.sprite = tf; img.type = Image.Type.Sliced; img.color = new Color(0f, 0f, 0f, alpha + 0.15f); }
+            }
             img.gameObject.name = "inset";
             Place(img.gameObject, x, y, w, h);
             return img;
@@ -530,6 +544,7 @@ namespace Villagers
         public static Button Tab(Transform parent, string s, float x, float y, float w, float h, Action onClick)
         {
             Button b = Btn(parent, s, x, y, w, h, onClick, SizeButton + 1);
+            if (SlotLook(b)) return b; // 0.124.4: drawn like the inventory's slots
             Sprite tab = GameSprite("button_tab");
             if (tab != null)
             {
@@ -545,6 +560,47 @@ namespace Villagers
                 b.transition = Selectable.Transition.SpriteSwap;
             }
             return b;
+        }
+
+        /// <summary>0.124.4: marks a text tab drawn as a dark inventory slot; the open one gets the slot's gold frame.</summary>
+        internal class SlotTabTag : MonoBehaviour { public Image Frame; }
+
+        /// <summary>0.124.4: a tab drawn as the inventory draws its slots: the slot picture with its dark tint, lighter
+        /// under the mouse, and the gold selection frame round the open one.</summary>
+        private static bool SlotLook(Button b)
+        {
+            Sprite s = GameUi.SlotSprite;
+            if (s == null) return false;
+            Image img = b.GetComponent<Image>();
+            img.sprite = s;
+            img.type = s.border.sqrMagnitude > 0f ? Image.Type.Sliced : Image.Type.Simple;
+            img.color = Color.white;
+            img.pixelsPerUnitMultiplier = 1f;
+            Color n = GameUi.SlotTint;
+            b.transition = Selectable.Transition.ColorTint;
+            ColorBlock cb = b.colors;
+            cb.normalColor = n;
+            cb.highlightedColor = new Color(Mathf.Min(1f, n.r * 1.5f + 0.08f), Mathf.Min(1f, n.g * 1.5f + 0.08f), Mathf.Min(1f, n.b * 1.5f + 0.08f), Mathf.Min(1f, n.a + 0.15f));
+            cb.pressedColor = new Color(n.r * 0.8f, n.g * 0.8f, n.b * 0.8f, n.a);
+            cb.selectedColor = n;
+            cb.disabledColor = new Color(n.r, n.g, n.b, n.a * 0.5f);
+            cb.colorMultiplier = 1f;
+            b.colors = cb;
+            var tag = b.gameObject.AddComponent<SlotTabTag>();
+            Sprite sel = GameSprite("selection_frame");
+            if (sel != null)
+            {
+                GameObject f = Box(b.transform, Color.white);
+                f.name = "selected";
+                RectTransform fr = Fill(f, -3f);
+                tag.Frame = f.GetComponent<Image>();
+                tag.Frame.sprite = sel;
+                tag.Frame.type = sel.border.sqrMagnitude > 0f ? Image.Type.Sliced : Image.Type.Simple;
+                f.SetActive(false);
+            }
+            Text t = ButtonText(b);
+            if (t != null) t.color = ButtonTextColor;
+            return true;
         }
 
         /// <summary>0.94.0: a small icon at the left of a button or tab, its label moved over to make room.</summary>
@@ -721,6 +777,14 @@ namespace Villagers
             if (b == null) return;
             SlotTag st = b.GetComponent<SlotTag>();
             if (st != null && st.Slot != null) { st.Slot.Select(on); return; }
+            SlotTabTag stt = b.GetComponent<SlotTabTag>();
+            if (stt != null)
+            {
+                if (stt.Frame != null && stt.Frame.gameObject.activeSelf != on) stt.Frame.gameObject.SetActive(on);
+                Text tt = ButtonText(b);
+                if (tt != null) tt.color = on ? Orange : ButtonTextColor;
+                return;
+            }
             GlyphTag gt = b.GetComponent<GlyphTag>();
             if (gt != null)
             {

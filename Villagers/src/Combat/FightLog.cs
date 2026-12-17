@@ -30,6 +30,8 @@ namespace Villagers
             public int Attacks, Hits, Kills, HitsTaken, Blocks, Parries, ThroughGuard, Rolls, RollMisses, BackedOff, KnockedOut, Fights;
             public int DodgesAtStart;
             public bool WasBack, WasDown;
+            public float SampleAt;
+            public readonly Dictionary<string, float> Doing = new Dictionary<string, float>(); // what they were busy with, seconds
 
             public void Add(Stat o)
             {
@@ -80,6 +82,7 @@ namespace Villagers
             foreach (MethodInfo m in AccessTools.GetDeclaredMethods(typeof(Attack)))
                 if (m.Name == "Start" && m.ReturnType == typeof(bool)) { start = m; break; }
             if (start != null) h.Patch(start, postfix: new HarmonyMethod(typeof(FightLog), nameof(AttackPostfix)));
+            Plugin.Log.LogInfo($"Fight log: counting damage {(apply != null ? "yes" : "NO")}, blocks {(block != null ? "yes" : "NO")}, attacks {(start != null ? "yes" : "NO")}");
         }
 
         private static void ApplyPrefix(Character __instance, out float __state)
@@ -269,6 +272,13 @@ namespace Villagers
                 if (!known && !fighting) continue; // only who took part
                 Stat s = Get(v);
                 if (fighting) s.Engaged += dt;
+                // what they were busy with, twice a second ("fighting the Boar", "getting its breath before drawing at Eikthyr")
+                if (Time.time >= s.SampleAt)
+                {
+                    s.SampleAt = Time.time + 0.5f;
+                    string what = Plain(v.Status);
+                    if (what.Length > 0) s.Doing[what] = (s.Doing.TryGetValue(what, out float had) ? had : 0f) + 0.5f;
+                }
                 bool back = v.m_combat.Now == CombatDriver.Stance.Retreat;
                 if (back && !s.WasBack) s.BackedOff++;
                 s.WasBack = back;
@@ -304,6 +314,7 @@ namespace Villagers
                           + $"took {s.Taken:0} from {s.HitsTaken} hits; blocked {s.Blocks} ({s.Parries} parries), {s.ThroughGuard} through the guard; "
                           + $"rolled {s.Rolls} ({s.RollMisses} swings missed); backed off {s.BackedOff}; knocked out {s.KnockedOut}; "
                           + $"health {s.HpStart:0} to {s.HpEnd:0} of {s.HpMax:0}; in the fight {s.Engaged:0} s");
+                if (s.Doing.Count > 0) sb.Append($"\n    busy with: {DoingLine(s)}");
                 if (!s_totals.TryGetValue(s.Name, out Stat t)) { t = new Stat { Name = s.Name }; s_totals[s.Name] = t; }
                 t.Level = s.Level; t.Role = s.Role; t.Weapon = s.Weapon;
                 t.Add(s);
@@ -313,6 +324,34 @@ namespace Villagers
             s_youTotal.Add(f.You);
             Plugin.Log.LogInfo(sb.ToString());
             WriteCsv(f, secs);
+        }
+
+        /// <summary>The status without its numbers, so "back in 3 s" and "back in 2 s" count as one.</summary>
+        private static string Plain(string s)
+        {
+            if (string.IsNullOrEmpty(s)) return "";
+            var sb = new StringBuilder(s.Length);
+            foreach (char c in s) if (!char.IsDigit(c)) sb.Append(c);
+            string t = sb.ToString().Replace(" .", "").Replace("  ", " ").Trim();
+            return t.Length > 90 ? t.Substring(0, 90) : t;
+        }
+
+        private static string DoingLine(Stat s)
+        {
+            float all = 0f;
+            foreach (float x in s.Doing.Values) all += x;
+            var top = new List<KeyValuePair<string, float>>(s.Doing);
+            top.Sort((a, b) => b.Value.CompareTo(a.Value));
+            var parts = new List<string>();
+            for (int i = 0; i < top.Count && i < 4; i++) parts.Add($"{top[i].Key} {100f * top[i].Value / Mathf.Max(0.5f, all):0}%");
+            return string.Join("; ", parts.ToArray());
+        }
+
+        /// <summary>Leaving the world: a fight still going is written as it stands.</summary>
+        public static void ResetWorld()
+        {
+            try { if (s_now != null) End(); } catch { }
+            s_now = null;
         }
 
         private static string EnemyLine(Fight f)
@@ -337,10 +376,21 @@ namespace Villagers
         {
             try
             {
+                if (File.Exists(CsvPath))
+                {
+                    // a file from before a column was added: kept aside, so each file's columns match its header
+                    string first = "";
+                    using (var r = new StreamReader(CsvPath)) first = r.ReadLine() ?? "";
+                    if (!first.EndsWith(",busy_with"))
+                    {
+                        string old = Path.Combine(BepInEx.Paths.BepInExRootPath, "VillagersFightLog-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".csv");
+                        File.Move(CsvPath, old);
+                    }
+                }
                 bool fresh = !File.Exists(CsvPath);
                 var sb = new StringBuilder();
                 if (fresh)
-                    sb.Append("date,fight,seconds,biome,version,performance_mode,smart_combat,villager,level,role,kit,dealt,taken,attacks,hits,kills,hits_taken,blocks,parries,through_guard,rolls,roll_misses,backed_off,knocked_out,hp_start,hp_end,hp_max,seconds_fighting,you_dealt,you_taken,enemies\n");
+                    sb.Append("date,fight,seconds,biome,version,performance_mode,smart_combat,villager,level,role,kit,dealt,taken,attacks,hits,kills,hits_taken,blocks,parries,through_guard,rolls,roll_misses,backed_off,knocked_out,hp_start,hp_end,hp_max,seconds_fighting,you_dealt,you_taken,enemies,busy_with\n");
                 CultureInfo inv = CultureInfo.InvariantCulture;
                 string enemies = Csv(EnemyLine(f));
                 foreach (Stat s in f.Villagers.Values)
@@ -352,7 +402,7 @@ namespace Villagers
                         s.Dealt.ToString("0", inv), s.Taken.ToString("0", inv), s.Attacks.ToString(inv), s.Hits.ToString(inv), s.Kills.ToString(inv),
                         s.HitsTaken.ToString(inv), s.Blocks.ToString(inv), s.Parries.ToString(inv), s.ThroughGuard.ToString(inv), s.Rolls.ToString(inv),
                         s.RollMisses.ToString(inv), s.BackedOff.ToString(inv), s.KnockedOut.ToString(inv), s.HpStart.ToString("0", inv), s.HpEnd.ToString("0", inv),
-                        s.HpMax.ToString("0", inv), s.Engaged.ToString("0.0", inv), f.You.Dealt.ToString("0", inv), f.You.Taken.ToString("0", inv), enemies,
+                        s.HpMax.ToString("0", inv), s.Engaged.ToString("0.0", inv), f.You.Dealt.ToString("0", inv), f.You.Taken.ToString("0", inv), enemies, Csv(DoingLine(s)),
                     }));
                     sb.Append('\n');
                 }

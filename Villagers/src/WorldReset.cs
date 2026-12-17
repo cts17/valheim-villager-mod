@@ -49,6 +49,7 @@ namespace Villagers
             Step("omens", Omens.ResetWorld);          // 0.73.0
             Step("nearby", Nearby.ResetWorld);        // 0.104.2
             Step("fires", FireZones.ResetWorld);
+            Step("fight log", FightLog.ResetWorld); // 0.124.4: a fight still going is written
             Step("ships", ShipSeats.ResetWorld);
             Step("travel", Travel.ResetWorld);
             Step("follower catch-up", FollowerCatchUp.ResetWorld); // 0.30.0

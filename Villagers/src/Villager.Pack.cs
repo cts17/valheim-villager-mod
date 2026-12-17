@@ -196,6 +196,36 @@ namespace Villagers
             ValidateExtras(inv); // 0.113.0
         }
 
+        /// <summary>
+        /// 0.124.3: what they wear that isn't in the pack any more, but whose copy is (the same item, quality and place):
+        /// worn again from the copy. True when anything was re-pointed. Says once a minute which item it was.
+        /// </summary>
+        private bool RepointWorn()
+        {
+            Inventory inv = Pack;
+            bool any = false;
+            for (int i = 0; i < 8; i++)
+            {
+                ItemDrop.ItemData it = Worn(i);
+                if (it == null || inv.ContainsItem(it)) continue;
+                ItemDrop.ItemData copy = null;
+                foreach (ItemDrop.ItemData c in inv.GetAllItems())
+                    if (c != null && c.m_shared.m_name == it.m_shared.m_name && c.m_quality == it.m_quality
+                        && (c.m_gridPos.x == it.m_gridPos.x && c.m_gridPos.y == it.m_gridPos.y || copy == null)) copy = c;
+                string name = Localization.instance.Localize(it.m_shared.m_name);
+                if (copy == null)
+                {
+                    VLog.Once("worn-gone-" + GetInstanceID() + "-" + (int)(Time.time / 60f), $"{VName}: worn {name} is no longer in their pack (dressing again)");
+                    continue;
+                }
+                m_humanoid.UnequipItem(it, false);
+                m_humanoid.EquipItem(copy, false);
+                any = true;
+                VLog.Once("worn-copy-" + GetInstanceID() + "-" + (int)(Time.time / 60f), $"{VName}: worn {name} was an old copy after their pack was read again; wearing the pack's copy");
+            }
+            return any;
+        }
+
         /// <summary>0.99.0: something worn is no longer in the pack.</summary>
         private bool WornMissing()
         {

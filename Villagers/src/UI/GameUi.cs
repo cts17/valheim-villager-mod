@@ -98,6 +98,28 @@ namespace Villagers
         }
 
         /// <summary>The background of the player's own inventory panel: the art our windows are drawn with. Null when not found.</summary>
+        /// <summary>0.124.4: the picture behind every inventory slot (item_background, sliced), for our boxes and tabs.</summary>
+        public static Sprite SlotSprite
+        {
+            get
+            {
+                Image si = SlotPrefab != null ? SlotPrefab.GetComponent<Image>() : null;
+                if (si != null && si.sprite != null) return si.sprite;
+                return UiKit.GameSprite("item_background");
+            }
+        }
+
+        /// <summary>0.124.4: the slot's dark tint (its button's normal colour), as the inventory draws its slots.</summary>
+        public static Color SlotTint
+        {
+            get
+            {
+                Button b = SlotPrefab != null ? SlotPrefab.GetComponent<Button>() : null;
+                if (b != null && b.transition == Selectable.Transition.ColorTint) return b.colors.normalColor;
+                return new Color(0.132f, 0.132f, 0.132f, 0.502f);
+            }
+        }
+
         public static Image PanelArt
         {
             get
