@@ -591,15 +591,17 @@ namespace Villagers
                 Specialisations.Spacing(V, VillagerConfig.RangedDistance.Value, out float far, out float backOff, out float slack);
                 bool bow = BowOn && NeedsDraw(weapon);
                 bool clear = bow ? ClearBowLine(me, Target) : ClearShot(Target);
+                float shootRange = bow ? Mathf.Max(far + 8f, VillagerConfig.BowShootRange.Value) : far + 8f; // 0.124.4: a bow reaches further than 20 m
                 Vector3 spot = bow && !clear && d <= far + 8f ? ClearShotSpot() : Vector3.zero; // 0.37.0: step aside for a clear line
                 if (Specialisations.Stepping(V, out Vector3 aside)) Steer(aside, 0.5f, dt); // 0.124.0: a Ranger's step after a shot
                 else if (d < backOff) Steer(t + Flat(me - t) * far, 1f, dt);
                 else if (spot != Vector3.zero) Steer(spot, 0.6f, dt);
+                else if (bow && clear && d <= shootRange) V.StopMoving(); // 0.124.4: in reach with a clear line: stand and shoot
                 else if (d > far + slack || !clear) Steer(t + Flat(me - t) * far, 2f, dt);
                 else V.StopMoving();
                 if (!bow || !m_drawing) Face(Target);
                 V.SetStatus($"{(CombatRole.IsStaff(weapon) ? "casting at" : m_drawing ? "drawing on" : "shooting at")} {Name(Target)} ({Why})");
-                if (bow) { BowTick(weapon, d, d <= far + 8f); return false; } // 0.37.0: draws like a player
+                if (bow) { BowTick(weapon, d, d <= shootRange); return false; } // 0.37.0: draws like a player; 0.124.4: BowShootRange
                 if (d <= far + 8f && clear)
                 {
                     TrySwing(weapon, 10f);

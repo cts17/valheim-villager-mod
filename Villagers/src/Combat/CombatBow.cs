@@ -34,6 +34,7 @@ namespace Villagers
         private float m_drawJitter = 1f;
         private bool m_looseNow;
         private bool m_bowResting;
+        private string m_tiredWhy = "";
         private Vector3 m_shotSpot;
         private float m_shotSpotUntil;
         private float m_shotSpotNextTry;
@@ -125,6 +126,7 @@ namespace Villagers
             if (!VillagerConfig.Stamina.Value) return false;
             if (m_bowResting)
             {
+                m_tiredWhy = "waiting for half its stamina back";
                 if (StamShare < 0.5f) return true;
                 m_bowResting = false;
             }
@@ -132,6 +134,7 @@ namespace Villagers
             float need = DrawDrain(w) * FullDrawSeconds(w) * (far ? 1f : MinDraw) + 1f;
             if (V.m_food.Stamina < need || (far && StamShare < Mathf.Clamp01(VillagerConfig.StaminaReserve.Value)))
             {
+                m_tiredWhy = V.m_food.Stamina < need ? $"a draw needs {need:0} stamina, its most is {V.m_food.MaxStamina:0}" : "keeping its stamina reserve";
                 m_bowResting = true;
                 if (VLog.On) VLog.Job(V, "combat", $"too tired to draw ({V.m_food.Stamina:0} stamina): getting its breath");
                 return true;
@@ -227,11 +230,11 @@ namespace Villagers
             if (!m_drawing)
             {
                 // 0.124.4: each reason it doesn't draw goes to the fight log (once a second), to find where an archer stops
-                if (!canShoot) { BowWhy("not drawing: too far"); return false; }
+                if (!canShoot) { BowWhy("not drawing: too far (" + (dist < 30f ? "under 30 m" : dist < 40f ? "30-40 m" : dist < 60f ? "40-60 m" : "60 m+") + ")"); return false; }
                 if (h.InAttack()) { BowWhy("not drawing: still in an attack"); return false; }
                 if (h.IsBlocking()) { BowWhy("not drawing: blocking"); return false; }
                 if (Time.time < m_nextSwing) return false;
-                if (TooTiredToDraw(w, dist)) { BowWhy("not drawing: out of breath"); V.SetStatus($"getting its breath before drawing at {Name(Target)}"); return true; }
+                if (TooTiredToDraw(w, dist)) { BowWhy("not drawing: out of breath (" + m_tiredWhy + ")"); V.SetStatus($"getting its breath before drawing at {Name(Target)}"); return true; }
                 bool started;
                 try { started = w.m_shared.m_attack.StartDraw(h, w); }
                 catch (System.Exception e)

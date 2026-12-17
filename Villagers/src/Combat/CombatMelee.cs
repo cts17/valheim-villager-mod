@@ -175,8 +175,44 @@ namespace Villagers
 
         // ---------- reacting to a swing ----------
 
+        private string m_guardWhy = "the guard code hadn't run yet";
+        private float m_guardRanAt = -100f;
+
+        /// <summary>
+        /// 0.124.4 test: why a hit from this attacker got past the guard, for the fight log. Called as the damage lands
+        /// (Character.ApplyDamage), after the game's block check.
+        /// </summary>
+        internal string GuardDownWhy(Character attacker, HitData hit)
+        {
+            Humanoid h = V.m_humanoid;
+            if (hit != null && !hit.m_blockable) return "can't be blocked";
+            if (hit != null && hit.m_ranged) return "a ranged hit (arrow, spit, spell)" + (h.IsBlocking() ? ", guard up" : "");
+            if (h.IsBlocking()) return "guard up, part of the hit got through";
+            if (m_blocking || h.m_blocking)
+                return "guard up but the game cancelled it: " + (h.InAttack() ? "in its own attack" : h.InDodge() ? "rolling"
+                    : h.IsStaggering() ? "staggered" : h.InMinorAction() ? "in a minor action" : "other");
+            if (!VillagerConfig.SmartCombat.Value) return "SmartCombat is off";
+            if (Time.time - m_guardRanAt > 0.5f) return "the combat code wasn't running (not in a fight?)";
+            if (m_guardWhy != "no swing seen") return m_guardWhy + (attacker != m_watching && m_watching != null ? " (watching another enemy)" : "");
+            // Not seen: which of the watch's tests the attacker failed.
+            if (attacker == null) return "no swing seen: no attacker";
+            float d = Vector3.Distance(V.transform.position, attacker.transform.position);
+            bool listed = false;
+            Threats.Entry entry = default(Threats.Entry);
+            foreach (Threats.Entry e in Threats.Near(V.transform.position, 8f))
+                if (e.C == attacker) { listed = true; entry = e; break; }
+            if (!listed) return d > 8f ? $"no swing seen: further than 8 m ({Band(d)})" : "no swing seen: not in the enemy list";
+            if (!attacker.InAttack()) return "no swing seen: it wasn't in an attack by then";
+            if (d > Danger(attacker) + 1f) return $"no swing seen: further than its reach ({Band(d)}, reach {Danger(attacker):0.0} m)";
+            if (entry.Target != h) return "no swing seen: it wasn't facing this villager";
+            return "no swing seen: other";
+        }
+
+        private static string Band(float d) => d < 4f ? "under 4 m" : d < 6f ? "4-6 m" : d < 8f ? "6-8 m" : d < 12f ? "8-12 m" : "12 m+";
+
         private void UpdateBlock()
         {
+            m_guardRanAt = Time.time;
             if (!VillagerConfig.SmartCombat.Value) return;
             Character attacker = SwingAtMe();
             if (attacker == null && Specialisations.Has(V, Specialisations.Path.Protector)) attacker = SwingAtFriend(6f); // 0.124.0
@@ -197,6 +233,9 @@ namespace Villagers
                     m_willBlock = !m_willDodge && !m_willStep && Random.value < Specialisations.BlockChance(V, VillagerConfig.BlockChance.Value); // 0.124.0: Bulwark, Holdfast
                     m_parryRoll = Random.value < ParryChanceNow();
                     m_blockCharged = false;
+                    // 0.124.4 test: what it chose for this swing, for the fight log
+                    FightLog.GuardStep(V, "swings seen");
+                    FightLog.GuardStep(V, m_willDodge ? "chose: roll" : m_willStep ? "chose: step aside" : m_willBlock ? "chose: block" : "chose: nothing (the dice)");
                 }
                 m_watchWasSwinging = true;
 
@@ -205,8 +244,12 @@ namespace Villagers
                 if (Tactics && landed && attacker == m_watching && !attacker.IsStaggering())
                 {
                     if (m_blocking) SetBlock(false);
+                    m_guardWhy = "lowered: the swing it watched had already landed";
                     return;
                 }
+                m_guardWhy = committed ? "busy with its own attack" : Time.time < m_reactAt ? "still reacting to the swing"
+                    : m_stepping ? "stepping aside" : Time.time < m_dodgeUntil ? "rolling"
+                    : m_willBlock ? "meant to block" : "chose not to block";
 
                 if (!committed && Time.time >= m_reactAt && !m_stepping)
                 {
@@ -240,7 +283,11 @@ namespace Villagers
                 }
                 if (m_blocking) m_blockUntil = Time.time + 0.25f;
             }
-            else m_watchWasSwinging = false;
+            else
+            {
+                m_watchWasSwinging = false;
+                m_guardWhy = m_blocking ? "lowering: the swing was out of sight for a moment" : "no swing seen";
+            }
 
             if (m_blocking && Time.time > m_blockUntil) SetBlock(false);
         }

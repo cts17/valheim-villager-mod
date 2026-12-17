@@ -294,6 +294,7 @@ namespace Villagers
             s_byVillager.Clear();
             string text = sb.ToString().TrimEnd();
             Plugin.Log.LogInfo(text);
+            ReportFile.Append(text); // 0.124.4 test: kept across game starts
             if (Console.instance != null) foreach (string line in text.Split('\n')) Console.instance.Print(line.TrimEnd());
             if (Player.m_localPlayer != null) Player.m_localPlayer.Message(MessageHud.MessageType.TopLeft, "Villagers: load measured, the table is in the log (F5 console too)");
         }

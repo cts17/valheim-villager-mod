@@ -32,6 +32,7 @@ namespace Villagers
             public bool WasBack, WasDown;
             public float SampleAt;
             public readonly Dictionary<string, int> Bow = new Dictionary<string, int>(); // 0.124.4: each step of the bow
+            public readonly Dictionary<string, int> Guard = new Dictionary<string, int>(); // 0.124.4 test: swings seen, choices, why a hit got past the guard
             public readonly Dictionary<string, float> Doing = new Dictionary<string, float>(); // what they were busy with, seconds
 
             public void Add(Stat o)
@@ -131,6 +132,13 @@ namespace Villagers
                     Stat s = Get(hurt);
                     s.Taken += d;
                     if (attacker != null) { s.HitsTaken++; if (by == null && !(attacker is Player)) NoteEnemy(attacker); }
+                    if (attacker != null && d > 0f && by == null && !(attacker is Player)) // 0.124.4 test: why the guard didn't take it
+                    {
+                        string why;
+                        try { why = hurt.m_combat != null ? hurt.m_combat.GuardDownWhy(attacker, __0) : "no combat driver"; }
+                        catch (Exception e) { why = "couldn't tell (" + e.GetType().Name + ")"; }
+                        GuardStep(hurt, "hit: " + why);
+                    }
                 }
                 if (hurtMe)
                 {
@@ -189,6 +197,14 @@ namespace Villagers
             if (!On || s_now == null || v == null || !Tracked(v)) return;
             Stat s = Get(v);
             s.Bow[what] = (s.Bow.TryGetValue(what, out int n) ? n : 0) + 1;
+        }
+
+        /// <summary>0.124.4 test: one step of a villager's guard (a swing seen, what it chose, why a hit got past), to see why it rarely blocks.</summary>
+        public static void GuardStep(Villager v, string what)
+        {
+            if (!On || s_now == null || v == null || !Tracked(v)) return;
+            Stat s = Get(v);
+            s.Guard[what] = (s.Guard.TryGetValue(what, out int n) ? n : 0) + 1;
         }
 
         public static void RollMissed(Villager v)
@@ -330,6 +346,12 @@ namespace Villagers
                     foreach (KeyValuePair<string, int> kv in s.Bow) parts.Add($"{kv.Key} {kv.Value}");
                     sb.Append("\n    bow: ").Append(string.Join("; ", parts.ToArray()));
                 }
+                if (s.Guard.Count > 0)
+                {
+                    var parts = new List<string>();
+                    foreach (KeyValuePair<string, int> kv in s.Guard) parts.Add($"{kv.Key} {kv.Value}");
+                    sb.Append("\n    guard: ").Append(string.Join("; ", parts.ToArray()));
+                }
                 if (!s_totals.TryGetValue(s.Name, out Stat t)) { t = new Stat { Name = s.Name }; s_totals[s.Name] = t; }
                 t.Level = s.Level; t.Role = s.Role; t.Weapon = s.Weapon;
                 t.Add(s);
@@ -338,6 +360,7 @@ namespace Villagers
             sb.Append($"\n  villagers together: dealt {dealt:0} ({dealt / secs:0.0} a second), took {taken:0} ({taken / secs:0.0} a second)");
             s_youTotal.Add(f.You);
             Plugin.Log.LogInfo(sb.ToString());
+            ReportFile.Append(sb.ToString()); // 0.124.4 test: kept across game starts
             WriteCsv(f, secs);
         }
 
