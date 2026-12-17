@@ -142,6 +142,7 @@ namespace Villagers
             public int OneUnits;        // 0.61.1: 1, or 0 when they want no more
             public int AllUnits;        // how many of what you carry they'd take
             public int AllCoins;        // what those would fetch together
+            public bool Dropped;        // 0.121.0: the price is down from earlier sales (it recovers over a few days)
         }
 
         /// <summary>What you carry that the trader buys, for the trade window's Sell side, in inventory order.</summary>
@@ -177,7 +178,8 @@ namespace Villagers
                     FiveUnits = fiveUnits,
                     FiveCoins = five,
                     AllUnits = units,
-                    AllCoins = all
+                    AllCoins = all,
+                    Dropped = used > 0.01f
                 });
             }
             return result;
@@ -209,6 +211,22 @@ namespace Villagers
             message = coins > 0 ? $"Sold {units} {itemName} to {v.VName} for {coins} coin{(coins == 1 ? "" : "s")}"
                 : $"Sold {units} {itemName} to {v.VName} (part of a coin; it adds up)";
             return true;
+        }
+
+        /// <summary>0.121.0: what selling 'count' of an item you carry would fetch now (whole coins, with your change),
+        /// and how many of them the trader would take. 0 units when they take none.</summary>
+        public static int QuoteFor(Player p, string prefab, int count, out int coins)
+        {
+            coins = 0;
+            if (p == null || count <= 0) return 0;
+            Inventory inv = p.GetInventory();
+            ItemDrop.ItemData item = inv.GetAllItems().FirstOrDefault(it => !it.m_equipped && ItemUtil.PrefabName(it) == prefab);
+            if (item == null) return 0;
+            VillagerConfig.StockLine? line = BuyLine(item);
+            if (line == null || !Progression.Has(line.Value.GlobalKey)) return 0;
+            int carried = inv.GetAllItems().Where(it => !it.m_equipped && it.m_shared.m_name == item.m_shared.m_name).Sum(it => it.m_stack);
+            float used = UsedNow(Load(p), prefab, line.Value.Stack);
+            return Quote(line.Value.Price, line.Value.Stack, used, Mathf.Min(count, carried), Change(p), out coins);
         }
 
         private static int Quote(int price, int demand, float used, int count, float change, out int coins) =>

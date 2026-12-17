@@ -188,6 +188,58 @@ namespace Villagers
             return s;
         }
 
+        /// <summary>0.121.0: an item's own data from the game (for its tooltip and description), by prefab name, or null.</summary>
+        public static ItemDrop.ItemData ItemData(string prefab)
+        {
+            try
+            {
+                GameObject go = ObjectDB.instance != null && !string.IsNullOrEmpty(prefab) ? ObjectDB.instance.GetItemPrefab(prefab) : null;
+                ItemDrop drop = go != null ? go.GetComponent<ItemDrop>() : null;
+                return drop != null ? drop.m_itemData : null;
+            }
+            catch { return null; }
+        }
+
+        /// <summary>0.121.0: the first sentence of an item's description, as the game words it.</summary>
+        public static string ItemBlurb(ItemDrop.ItemData it)
+        {
+            if (it == null) return "";
+            string d = "";
+            try { d = Localization.instance.Localize(it.m_shared.m_description) ?? ""; } catch { }
+            int dot = d.IndexOf(". ", StringComparison.Ordinal);
+            return dot > 0 ? d.Substring(0, dot + 1) : d;
+        }
+
+        /// <summary>0.121.0: Shift is held (for "all" on a plus button). Read through the game's ZInput.GetKey, found by
+        /// reflection so a change to its signature costs the shortcut, not the build.</summary>
+        public static bool Shift => Key(KeyCode.LeftShift) || Key(KeyCode.RightShift);
+
+        private static System.Reflection.MethodInfo s_getKey;
+        private static bool s_getKeyLooked;
+
+        private static bool Key(KeyCode k)
+        {
+            try
+            {
+                if (!s_getKeyLooked)
+                {
+                    s_getKeyLooked = true;
+                    foreach (System.Reflection.MethodInfo m in typeof(ZInput).GetMethods(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static))
+                    {
+                        System.Reflection.ParameterInfo[] ps = m.GetParameters();
+                        if (m.Name == "GetKey" && ps.Length >= 1 && ps[0].ParameterType == typeof(KeyCode) && m.ReturnType == typeof(bool)) { s_getKey = m; break; }
+                    }
+                }
+                if (s_getKey == null) return false;
+                System.Reflection.ParameterInfo[] p = s_getKey.GetParameters();
+                object[] args = new object[p.Length];
+                args[0] = k;
+                for (int i = 1; i < p.Length; i++) args[i] = p[i].HasDefaultValue ? p[i].DefaultValue : (p[i].ParameterType.IsValueType ? Activator.CreateInstance(p[i].ParameterType) : null);
+                return (bool)s_getKey.Invoke(null, args);
+            }
+            catch { return false; }
+        }
+
         /// <summary>An item's name as the game shows it, by prefab name.</summary>
         public static string ItemName(string prefab)
         {

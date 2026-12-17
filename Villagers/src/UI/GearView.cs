@@ -51,21 +51,21 @@ namespace Villagers
         private static float s_builtPackW;
         internal static RectTransform Rect => s_panel != null && s_panel.activeInHierarchy ? s_rt : null;
 
-        private class Cell
+        // 0.121.0: each cell is the game's own inventory slot (GameSlot), its item tooltip the game's own.
+        // An empty gear cell shows a faint picture of what goes there.
+        private static readonly string[] EmptyIcons =
         {
-            public Image Frame, Icon;
-            public Text Amount, Quality, Label;
-            public UiKit.Bar Durability;
-            public HoverHint Hint; // 0.120.1: the one-panel layout's hover text
-        }
+            "HelmetLeather", "ArmorLeatherChest", "ArmorLeatherLegs", "CapeDeerHide", "Wishbone|BeltStrength", "ArrowWood",
+            "SwordBronze|AxeStone", "ShieldWood", "TrinketBronzeStamina|Amber", "Ruby|Amber", "BeltStrength|LeatherScraps"
+        };
 
         private static GameObject s_panel;
         private static RectTransform s_rt;
         private static Transform s_parent;
         private static int s_builtQuick = -1;
         private static string s_side = "";
-        private static readonly Cell[] s_gear = new Cell[Gear];
-        private static readonly List<Cell> s_quick = new List<Cell>();
+        private static readonly GameSlot[] s_gear = new GameSlot[Gear];
+        private static readonly List<GameSlot> s_quick = new List<GameSlot>();
         private static Text s_title, s_armor, s_stats, s_hint;
 
         private static VillagerPack s_pack;
@@ -234,7 +234,7 @@ namespace Villagers
                 int col = i < 6 ? i : i - 6, row = i < 6 ? 0 : 1;
                 s_gear[i] = MakeCell(t, x0 + col * cellStep, yGear + row * cellStep, "", () => { s_hoverGear = idx; }, () => { if (s_hoverGear == idx) s_hoverGear = -1; },
                     b => OnGearClick(idx, b));
-                s_gear[i].Hint = UiKit.Hint(s_gear[i].Frame, GearNames[i]);
+                s_gear[i].Tip("", GearNames[i]);
             }
             float ax = x0 + 5f * cellStep, ay = yGear + cellStep;
             Image armorBox = UiKit.Inset(t, ax, ay, CellSize, CellSize, 0.3f);
@@ -250,7 +250,7 @@ namespace Villagers
                 s_quick.Add(MakeCell(t, x0 + (i % 6) * cellStep, yQuick + (i / 6) * cellStep, "",
                     () => { s_hoverQuick = idx; }, () => { if (s_hoverQuick == idx) s_hoverQuick = -1; },
                     b => OnQuickClick(idx, b)));
-                s_quick[i].Hint = UiKit.Hint(s_quick[i].Frame, $"Quick slot {i + 1}");
+                s_quick[i].Tip("", $"Quick slot {i + 1}");
             }
 
             s_stats = UiKit.Label(t, "", x0, yStats, rowW, 18f, 13, TextAnchor.MiddleCenter);
@@ -266,33 +266,18 @@ namespace Villagers
                                     + PanelMover.Offset("VLG_GearView"); // 0.117.0: where you dragged it
         }
 
-        private static Cell MakeCell(Transform parent, float x, float y, string label, Action enter, Action exit,
+        private static GameSlot MakeCell(Transform parent, float x, float y, string label, Action enter, Action exit,
             Action<PointerEventData.InputButton> click)
         {
-            var c = new Cell();
-            c.Frame = UiKit.Inset(parent, x, y, CellSize, CellSize, 0.5f);
-            c.Frame.raycastTarget = true; // for hover and clicks; it also keeps a click here from dropping what's on the cursor
-            c.Icon = UiKit.Icon(c.Frame.transform, null, 7f, 7f, CellSize - 14f);
-            c.Quality = UiKit.Label(c.Frame.transform, "", 3f, 1f, CellSize - 6f, 16f, 12, TextAnchor.UpperRight);
-            c.Quality.color = UiKit.Orange;
-            c.Amount = UiKit.Label(c.Frame.transform, "", 3f, CellSize - 20f, CellSize - 6f, 16f, 13, TextAnchor.LowerRight);
-            c.Durability = new UiKit.Bar(c.Frame.transform, 4f, CellSize - 6f, CellSize - 8f, 3f, UiKit.Green);
-            c.Durability.Show(false);
+            // The slot takes the mouse, which also keeps a click here from dropping what's on the cursor.
+            GameSlot c = GameSlot.Make(parent, x, y, CellSize);
             if (label.Length > 0)
             {
-                c.Label = UiKit.Label(parent, label, x - 4f, y + CellSize + 1f, CellSize + 8f, 16f, 12, TextAnchor.UpperCenter);
-                c.Label.color = UiKit.Dim;
+                Text l = UiKit.Label(parent, label, x - 4f, y + CellSize + 1f, CellSize + 8f, 16f, 12, TextAnchor.UpperCenter);
+                l.color = UiKit.Dim;
             }
-            UiKit.OnHover(c.Frame.gameObject, enter, exit);
-
-            EventTrigger trig = c.Frame.gameObject.GetComponent<EventTrigger>() ?? c.Frame.gameObject.AddComponent<EventTrigger>();
-            var e = new EventTrigger.Entry { eventID = EventTriggerType.PointerClick };
-            e.callback.AddListener(data =>
-            {
-                try { if (click != null && data is PointerEventData pd) click(pd.button); }
-                catch (Exception ex) { VLog.Once("gear-view-click", "Gear view click failed: " + ex.Message); }
-            });
-            trig.triggers.Add(e);
+            c.OnHover(enter, exit);
+            c.OnClick(click);
             return c;
         }
 
@@ -332,7 +317,7 @@ namespace Villagers
             for (int i = 0; i < Gear; i++)
             {
                 ItemDrop.ItemData it = s_worn[i];
-                ShowItem(s_gear[i], it, it != null ? it.GetIcon() : null, it != null && i == Ammo ? it.m_stack : 0, false);
+                ShowGear(i, it);
                 if (it != null && i <= Back) armor += it.m_shared.m_armor + Mathf.Max(0, it.m_quality - 1) * it.m_shared.m_armorPerLevel;
             }
             s_armor.text = $"{armor:0}";
@@ -343,12 +328,11 @@ namespace Villagers
             for (int i = 0; i < s_quick.Count; i++)
             {
                 string prefab = s_quickItems[i];
-                if (prefab.Length == 0) { ShowItem(s_quick[i], null, null, 0, false); continue; }
+                if (prefab.Length == 0) { s_quick[i].SetItem(null, "", "", -1f, Color.white); continue; }
                 int n = QuickSlots.CountIn(inv, prefab);
-                ShowItem(s_quick[i], null, UiKit.ItemIcon(prefab), n, true);
-                s_quick[i].Icon.color = n > 0 ? Color.white : new Color(1f, 1f, 1f, 0.35f);
-                s_quick[i].Amount.text = n.ToString();
-                s_quick[i].Amount.color = n > 0 ? UiKit.Beige : UiKit.Red;
+                s_quick[i].SetItem(UiKit.ItemIcon(prefab), n.ToString(), "", -1f, Color.white);
+                s_quick[i].Dim(n <= 0);
+                s_quick[i].SetAmountColor(n > 0 ? Color.white : UiKit.Red);
             }
 
             // A few lines on how they stand.
@@ -373,20 +357,17 @@ namespace Villagers
         {
             for (int i = 0; i < Gear; i++)
             {
-                if (s_gear[i] == null || s_gear[i].Hint == null) continue;
+                if (s_gear[i] == null) continue;
                 ItemDrop.ItemData it = s_worn[i];
-                if (it == null) { s_gear[i].Hint.Text = $"{GearNames[i]}: empty\nClick an item, then here, to have them wear it"; continue; }
-                string q = it.m_shared.m_maxQuality > 1 ? $", quality {it.m_quality}" : "";
-                string d = it.m_shared.m_useDurability && it.GetMaxDurability() > 0f ? $", {100f * it.m_durability / it.GetMaxDurability():0}%" : "";
-                s_gear[i].Hint.Text = $"{GearNames[i]}: {Localization.instance.Localize(it.m_shared.m_name)}{q}{d}\nClick to pick it up, right-click to put it in the pack";
+                if (it == null) s_gear[i].Tip(GearNames[i], "Put an item here to have them wear it");
+                else s_gear[i].TipItem(it, "Right-click: back into the pack");
             }
             for (int i = 0; i < s_quick.Count; i++)
             {
-                if (s_quick[i].Hint == null) continue;
                 string prefab = i < s_quickItems.Length ? s_quickItems[i] : "";
-                s_quick[i].Hint.Text = prefab.Length == 0
-                    ? $"Quick slot {i + 1}: empty\nClick a food or mead in the pack, then here"
-                    : $"{UiKit.ItemName(prefab)}: {QuickSlots.CountIn(s_pack != null ? s_pack.Inventory : null, prefab)} in the pack\nUsed first. Right-click to clear";
+                if (prefab.Length == 0) { s_quick[i].Tip($"Quick slot {i + 1}", "Put a food or mead here; they use it first"); continue; }
+                int n = QuickSlots.CountIn(s_pack != null ? s_pack.Inventory : null, prefab);
+                s_quick[i].TipItem(ItemData(prefab), $"{n} in the pack. Used first.\nRight-click to clear");
             }
         }
 
@@ -412,22 +393,16 @@ namespace Villagers
             }
         }
 
-        private static void ShowItem(Cell c, ItemDrop.ItemData it, Sprite icon, int amount, bool quick)
+        /// <summary>A gear cell: the worn item as the inventory shows it, or a faint picture of what goes there.</summary>
+        private static void ShowGear(int i, ItemDrop.ItemData it)
         {
-            c.Icon.sprite = icon;
-            c.Icon.color = Color.white;
-            if (c.Icon.gameObject.activeSelf != (icon != null)) c.Icon.gameObject.SetActive(icon != null);
-            c.Amount.text = amount > 1 || quick ? amount.ToString() : "";
-            c.Amount.color = UiKit.Beige;
-            c.Quality.text = it != null && it.m_shared.m_maxQuality > 1 ? it.m_quality.ToString() : "";
-            bool wears = it != null && it.m_shared.m_useDurability && it.GetMaxDurability() > 0f;
-            c.Durability.Show(wears);
-            if (wears)
-            {
-                float f = it.m_durability / it.GetMaxDurability();
-                c.Durability.Set(f, f > 0.5f ? UiKit.Green : f > 0.2f ? UiKit.Yellow : UiKit.Red);
-            }
+            GameSlot c = s_gear[i];
+            if (it != null) { c.SetItem(it); c.Dim(false); return; }
+            c.SetItem(VillagerIcons.Find(EmptyIcons[i]), "", "", -1f, Color.white);
+            if (c.Icon != null) c.Icon.color = new Color(0f, 0f, 0f, 0.45f); // a dark silhouette, as the game draws empty slots
         }
+
+        private static ItemDrop.ItemData ItemData(string prefab) => UiKit.ItemData(prefab);
 
         private static void ShowHint()
         {
