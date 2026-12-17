@@ -35,7 +35,7 @@ namespace Villagers
         private float Extra()
         {
             if (ExtraSink != null) return ExtraSink();
-            if (SinkKey == "SettlementStoneDepth") return VillagerConfig.SettlementStoneLower.Value;
+            if (SinkKey == "SettlementStoneExtraDepth") return VillagerConfig.SettlementStoneLower.Value;
             return 0f;
         }
         /// <summary>

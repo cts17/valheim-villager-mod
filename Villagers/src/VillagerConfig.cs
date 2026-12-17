@@ -398,9 +398,10 @@ namespace Villagers
                 "The largest range the settlement panel's slider allows, in meters (the smallest is 15). A bigger area means more for villagers to look through and a bigger walking map.");
             SettlementStoneColour = Admin(cfg, "04 - Settlement", "SettlementStoneColour", "Red",
                 "Only for the old rune-table stone (used when a game lacks the marble post, block or torch the stone is built from since 0.80.0): its purple changed to this, Red or Grey. Needs a restart.");
-            // 0.124.4: a new name, so the new depth reaches games that kept the old 3 m (which never took effect: see GroundSettler.SinkKey).
-            SettlementStoneLower = cfg.Bind("04 - Settlement", "SettlementStoneDepth", 1.1f,
-                "(This game only, looks only) how far below where it's placed the settlement stone is set, in metres (0 to 5). Its range ring stays on the ground.");
+            // 0.124.4: a new name, so 0 reaches games that kept an older value. The build preview now stands where the stone
+            // is built (PieceKit.ClipBelowBase), so it needs no lowering; 1.1 m put it too low.
+            SettlementStoneLower = cfg.Bind("04 - Settlement", "SettlementStoneExtraDepth", 0f,
+                "(This game only, looks only) how much further below where it's placed (where the build preview showed it) the settlement stone is set, in metres (0 to 5). Its range ring stays on the ground.");
             AvoidBuildingsDistance = Admin(cfg, "05 - Work, all jobs", "AvoidBuildingsDistance", 8f, "Woodcutters skip standing trees this close to a building piece.");
             WoodItems = Admin(cfg, "05 - Work, all jobs", "WoodItems", "Wood, FineWood, RoundLog, ElderBark, YggdrasilWood, Blackwood, Resin, BeechSeeds, PineCone, FirCone, BirchSeeds, Acorn", "What woodcutters pick up and store.");
             MineItems = Admin(cfg, "05 - Work, all jobs", "MineItems", "Stone, Flint, CopperOre, TinOre, IronScrap, SilverOre, Obsidian, BlackMarble, CopperScrap, Grausten", "What miners pick up and store.");

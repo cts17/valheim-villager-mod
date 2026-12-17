@@ -88,7 +88,7 @@ namespace Villagers
                 catch (System.Exception e) { Plugin.Log.LogWarning("Villagers: the settlement stone didn't build fully, it may be only a post: " + e); }
                 HidePlacementBlock(go);
                 GroundSettler g = GroundSettler.Add(go, "settlement stone", false, 0f, () => VillagerConfig.SettlementStoneLower.Value); // 0.118.0
-                if (g != null) { g.FromPlaced = true; g.SinkKey = "SettlementStoneDepth"; } // 0.120.1: lowered from where it's placed
+                if (g != null) { g.FromPlaced = true; g.SinkKey = "SettlementStoneExtraDepth"; } // 0.120.1: lowered from where it's placed
                 PolishedStone(go); // 0.124.4
             }
             else if (stone)
@@ -132,16 +132,24 @@ namespace Villagers
         }
 
         /// <summary>
-        /// 0.124.4: the marble post is drawn in the polished stone of the 2x2 stone floor instead of black marble.
+        /// 0.124.4: the marble post is drawn in the stone of the Plains rocks instead of black marble (the first of these
+        /// rocks this game has; else the 2x2 stone floor's polished stone).
         /// </summary>
         private static void PolishedStone(GameObject go)
         {
-            GameObject floor = PrefabManager.Cache.GetPrefab<GameObject>("stone_floor_2x2");
-            WearNTear wn = floor != null ? floor.GetComponent<WearNTear>() : null;
-            GameObject look = wn != null && wn.m_new != null ? wn.m_new : floor;
+            GameObject look = null;
+            foreach (string name in new[] { "rock4_heath", "rock_heath", "rock2_heath", "HeathRockPillar", "stone_floor_2x2" })
+            {
+                GameObject pf = PrefabManager.Cache.GetPrefab<GameObject>(name);
+                if (pf == null) continue;
+                WearNTear wn = pf.GetComponent<WearNTear>();
+                look = wn != null && wn.m_new != null ? wn.m_new : pf;
+                if (look.GetComponentInChildren<MeshRenderer>(true) != null) break;
+                look = null;
+            }
             MeshRenderer src = look != null ? look.GetComponentInChildren<MeshRenderer>(true) : null;
             Material m = src != null ? src.sharedMaterial : null;
-            if (m == null) { Plugin.Log.LogWarning("Villagers: no stone_floor_2x2 to take the polished stone from; the settlement stone stays black marble"); return; }
+            if (m == null) { Plugin.Log.LogWarning("Villagers: no Plains rock or stone floor to take the stone from; the settlement stone stays black marble"); return; }
             int n = 0;
             foreach (Transform part in go.transform)
             {
@@ -154,7 +162,7 @@ namespace Villagers
                     n++;
                 }
             }
-            Plugin.Log.LogInfo($"Villagers: the settlement stone's post is drawn in polished stone ({m.name}, {n} renderers)");
+            Plugin.Log.LogInfo($"Villagers: the settlement stone's post is drawn in stone ({m.name}, {n} renderers)");
         }
 
         /// <summary>
