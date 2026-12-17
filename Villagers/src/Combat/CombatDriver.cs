@@ -565,9 +565,10 @@ namespace Villagers
                 if (o == null || o == V || o.m_combat == null || o.m_combat.Target != Target || o.m_combat.Role == CombatRole.Role.Tank) continue;
                 if (o.GetInstanceID() < myId) slot++;
             }
-            float[] angles = { 0f, 55f, -55f, 110f, -110f };
+            bool boss = Target.IsBoss();
+            float[] angles = boss ? s_bossAngles : s_angles; // 0.124.4: wider round a boss, so one sweep or slam catches fewer
             Vector3 dir = Quaternion.Euler(0f, angles[slot % angles.Length], 0f) * baseDir.normalized;
-            if (Heavy(Target) && !TargetOnMe())
+            if (Heavy(Target) && (boss || !TargetOnMe())) // a boss: off its front even when it's after this one
             {
                 Vector3 fwd = Flat(Target.transform.forward);
                 if (fwd.sqrMagnitude > 0.01f && Vector3.Angle(fwd, dir) < 70f)
@@ -577,6 +578,28 @@ namespace Villagers
                 }
             }
             return dir.normalized;
+        }
+
+        private static readonly float[] s_angles = { 0f, 55f, -55f, 110f, -110f };
+        private static readonly float[] s_bossAngles = { 0f, 70f, -70f, 140f, -140f };
+
+        /// <summary>
+        /// 0.124.4: an archer or mage against a boss: each takes its own angle (0, +35, -35, +70, -70 degrees round it), so
+        /// they don't stand in one line for a breath, a beam or a thrown rock.
+        /// </summary>
+        private Vector3 RangedSpread(Vector3 baseDir)
+        {
+            if (Target == null || !Target.IsBoss() || baseDir.sqrMagnitude < 0.01f) return baseDir;
+            int slot = 0, myId = V.GetInstanceID();
+            foreach (Villager o in Villager.Instances)
+            {
+                if (o == null || o == V || o.m_combat == null || o.m_combat.Target != Target) continue;
+                CombatRole.Role r = o.m_combat.Role;
+                if (r != CombatRole.Role.Archer && r != CombatRole.Role.Mage) continue;
+                if (o.GetInstanceID() < myId) slot++;
+            }
+            float[] a = { 0f, 35f, -35f, 70f, -70f };
+            return (Quaternion.Euler(0f, a[slot % a.Length], 0f) * baseDir.normalized).normalized;
         }
 
         /// <summary>Standing in poison, fire or lava: out to the nearest clear spot. True while it's getting out.</summary>
@@ -661,9 +684,24 @@ namespace Villagers
             if (!CombatRole.EquipMelee(v)) GearUtil.EquipBestWeapon(v.m_humanoid, v.Pack.GetAllItems());
         }
 
+        /// <summary>0.124.4: the fight's weapon and arrows, picked for the enemy in front of it (Matchups).</summary>
         private void EquipForFight(float dist)
         {
-            if (!V.PackReady) return;
+            if (!V.PackReady || V.m_humanoid.InAttack()) return; // not mid-swing
+            ItemDrop.ItemData before = V.m_humanoid.GetCurrentWeapon();
+            Matchups.Against = Target;
+            try { EquipForFightInner(dist); }
+            finally { Matchups.Against = null; }
+            ItemDrop.ItemData after = V.m_humanoid.GetCurrentWeapon();
+            if (after != null && after != before && Target != null)
+            {
+                float f = Matchups.Factor(after, Target);
+                if (f > 1.05f) FightLog.GuardStep(V, $"took up {Matchups.MainKind(after)} against {Target.GetHoverName()}'s weakness");
+            }
+        }
+
+        private void EquipForFightInner(float dist)
+        {
             m_wasEquippedForFight = true;
             // 0.124.4: an archer with no arrows left fights melee, even with a bow picked in the villager panel
             if (CombatRole.Chosen(V) == CombatRole.Role.Archer && V.AmmoWeapon() != null && CombatRole.BestRanged(V.Pack.GetAllItems()) == null)
@@ -792,6 +830,11 @@ namespace Villagers
                 // 0.124.0: Sharpshooter shoots from further, Frostbinder holds its ground, Battlemage fights from 6 m.
                 Specialisations.Spacing(V, VillagerConfig.RangedDistance.Value, out float far, out float backOff, out float slack);
                 // 0.124.4: a heavy hitter (a troll, a boss) coming for an archer: it keeps well clear
+                if ((Role == CombatRole.Role.Archer || Role == CombatRole.Role.Mage) && Target.IsBoss() && far > 7f)
+                {
+                    backOff = Mathf.Max(backOff, 12f); // 0.124.4: a boss: well back whoever it's after
+                    far = Mathf.Max(far, 18f);
+                }
                 if (Role == CombatRole.Role.Archer && Heavy(Target) && TargetOnMe())
                 {
                     if (d < 10f && Time.time >= m_kiteNoteAt) { m_kiteNoteAt = Time.time + 3f; FightLog.GuardStep(V, "kept clear of a heavy hitter"); }
@@ -803,10 +846,10 @@ namespace Villagers
                 float shootRange = bow ? Mathf.Max(far + 8f, VillagerConfig.BowShootRange.Value) : far + 8f; // 0.124.4: a bow reaches further than 20 m
                 Vector3 spot = bow && !clear && d <= shootRange ? ClearShotSpot(backOff) : Vector3.zero; // 0.37.0: step aside for a clear line; 0.124.4: at any bow range
                 if (Specialisations.Stepping(V, out Vector3 aside)) Steer(aside, 0.5f, dt); // 0.124.0: a Ranger's step after a shot
-                else if (d < backOff) Steer(t + Flat(me - t) * far, 1f, dt);
+                else if (d < backOff) Steer(t + RangedSpread(Flat(me - t)) * far, 1f, dt);
                 else if (spot != Vector3.zero) Steer(spot, 0.6f, dt);
                 else if (bow && clear && d <= shootRange) V.StopMoving(); // 0.124.4: in reach with a clear line: stand and shoot
-                else if (d > far + slack || !clear) Steer(t + Flat(me - t) * far, 2f, dt);
+                else if (d > far + slack || !clear) Steer(t + RangedSpread(Flat(me - t)) * far, 2f, dt);
                 else V.StopMoving();
                 if (!bow || !m_drawing) Face(Target);
                 V.SetStatus($"{(CombatRole.IsStaff(weapon) ? "casting at" : m_drawing ? "drawing on" : "shooting at")} {Name(Target)} ({Why})");
@@ -945,7 +988,7 @@ namespace Villagers
                 {
                     int size = ComboToStart(weapon);
                     if (size <= 0) return;
-                    second = melee && UseSecondary(weapon, stam); // 0.112.0: a combo of one heavy blow
+                    second = melee && (AfterParry ? HeavyAfterParry(weapon, stam) : UseSecondary(weapon, stam)); // 0.112.0: a combo of one heavy blow; 0.124.4: the counter
                     m_burstLeft = second ? 1 : size;
                 }
                 else if (!m_finishing && !Cornered() && VillagerConfig.Stamina.Value && V.m_food.Stamina - stam < Reserve * 0.5f)
@@ -956,7 +999,7 @@ namespace Villagers
             }
             else if (m_burstLeft <= 0)
             {
-                second = melee && UseSecondary(weapon, stam);
+                second = melee && (AfterParry ? HeavyAfterParry(weapon, stam) : UseSecondary(weapon, stam));
                 m_burstLeft = second ? 1 : Random.Range(Companion ? 2 : 1, 4); // 0.117.0: companions go for the longer combos
             }
             if (second) stam *= WeaponKind.SecondaryCostFactor(weapon);

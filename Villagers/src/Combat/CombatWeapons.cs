@@ -62,6 +62,37 @@ namespace Villagers
         // ---------- the secondary attack ----------
 
         /// <summary>Starting a new combo: whether its first (and only) swing is the weapon's secondary attack.</summary>
+        // ---------- 0.124.4: the counter after a parry ----------
+        private float m_parriedAt = -10f;
+
+        /// <summary>Within 1.5 s of a parry of its own, with the enemy still reeling.</summary>
+        private bool AfterParry => Time.time - m_parriedAt < 1.5f && Target != null && Target.IsStaggering();
+
+        /// <summary>From ParryWatch: this villager just parried; go straight in.</summary>
+        internal void NoteParried()
+        {
+            m_parriedAt = Time.time;
+            m_nextSwing = Time.time;
+            m_burstLeft = 0;
+            FightLog.GuardStep(V, "parried: countering");
+        }
+
+        /// <summary>
+        /// The counter: the heavy blow when the weapon's heavy attack hits at least half again as hard as its quick one
+        /// and it has the stamina (a staggered enemy takes double damage from it); otherwise the quick combo.
+        /// </summary>
+        private bool HeavyAfterParry(ItemDrop.ItemData w, float stam)
+        {
+            Attack second = w?.m_shared?.m_secondaryAttack, first = w?.m_shared?.m_attack;
+            if (second == null || first == null || string.IsNullOrEmpty(second.m_attackAnimation)) return false;
+            WeaponKind.Second use = WeaponKind.SecondaryUse(w);
+            if (use == WeaponKind.Second.None || use == WeaponKind.Second.Throw) return false;
+            if (second.m_damageMultiplier < first.m_damageMultiplier * 1.5f) return false;
+            if (VillagerConfig.Stamina.Value && StamNow - stam * WeaponKind.SecondaryCostFactor(w) < 0f) return false;
+            FightLog.GuardStep(V, "countered with a heavy blow");
+            return true;
+        }
+
         private bool UseSecondary(ItemDrop.ItemData w, float stam)
         {
             if (!Aware || Target == null || Time.time - m_secondAt < 2f) return false;

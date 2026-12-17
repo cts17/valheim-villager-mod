@@ -102,8 +102,20 @@ namespace Villagers
 
         public static ItemDrop.ItemData BestShield(List<ItemDrop.ItemData> items) => GearUtil.BestShield(items); // 0.101.1: one score for every pick
 
-        public static ItemDrop.ItemData AmmoFor(List<ItemDrop.ItemData> items, ItemDrop.ItemData weapon) => items
-            .FirstOrDefault(it => it.m_shared.m_itemType == ItemDrop.ItemData.ItemType.Ammo && it.m_shared.m_ammoType == weapon.m_shared.m_ammoType);
+        public static ItemDrop.ItemData AmmoFor(List<ItemDrop.ItemData> items, ItemDrop.ItemData weapon)
+        {
+            // 0.124.4: with an enemy in mind (Matchups.Against), the arrows that hurt it most; otherwise the first, as before
+            ItemDrop.ItemData best = null;
+            float bestScore = float.MinValue;
+            foreach (ItemDrop.ItemData it in items)
+            {
+                if (it.m_shared.m_itemType != ItemDrop.ItemData.ItemType.Ammo || it.m_shared.m_ammoType != weapon.m_shared.m_ammoType) continue;
+                if (Matchups.Against == null) return it;
+                float score = it.GetDamage().GetTotalDamage() * Matchups.Factor(it, Matchups.Against);
+                if (best == null || score > bestScore) { best = it; bestScore = score; }
+            }
+            return best;
+        }
 
         public static bool IsRanged(ItemDrop.ItemData it) => it != null &&
             (it.m_shared.m_skillType == Skills.SkillType.Bows || it.m_shared.m_skillType == Skills.SkillType.Crossbows
@@ -164,6 +176,7 @@ namespace Villagers
             {
                 if (it == skip || !IsMeleeWeapon(it)) continue;
                 float score = GearUtil.WeaponScore(it);
+                if (Matchups.Against != null) score *= Matchups.Factor(it, Matchups.Against); // 0.124.4: suits the enemy
                 if (aware)
                 {
                     WeaponKind.Kind k = WeaponKind.Of(it);
