@@ -100,7 +100,7 @@ namespace Villagers
             if (aimed != null && (!aimed.IsMine(p) || aimed.CurrentMode == Villager.Mode.Wild)) aimed = null;
             if (Companions(p).Count == 0 && aimed == null)
             {
-                p.Message(MessageHud.MessageType.Center, "None of your villagers are with you");
+                p.Message(MessageHud.MessageType.Center, "None of your companions are with you");
                 return true;
             }
             s_radial = r;
@@ -186,7 +186,7 @@ namespace Villagers
         {
             Player p = Player.m_localPlayer;
             List<Villager> group = Companions(p);
-            string title = group.Count == 1 ? "1 villager with you" : $"{group.Count} villagers with you";
+            string title = group.Count == 1 ? "1 companion with you" : $"{group.Count} companions with you";
             return Page(title, Emote(global::Emotes.ComeHere), (r, me, list) =>
             {
                 // 0.124.4: first, at the top of the wheel

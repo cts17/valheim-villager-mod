@@ -39,6 +39,7 @@ namespace Villagers
         {
             if (HandleStore(dt, IsOutput, false)) return;
             if (HandlePickup(dt, n => m_outputs.Contains(n))) return;
+            if (!Crafting && m_task == null && SetTables(dt)) return; // 0.124.4
             if (Crafting && CraftTick(dt, PlanMeal)) return;
 
             if (m_task == null || !m_task.Station)
@@ -113,6 +114,77 @@ namespace Villagers
             Progress();
             Claims.Release(V);
             m_planAt = Time.time + 1f; // let the station's owner apply the change before planning again
+        }
+
+        // ---------- 0.124.4: setting the dining tables ----------
+        private Container m_table;
+        private string m_tableFood;
+        private float m_tableCheckAt;
+
+        private static bool TableFood(ItemDrop.ItemData it) => !it.m_equipped && ItemUtil.IsFood(it);
+
+        /// <summary>
+        /// A dining table in the settlement with a free place gets food: what the cook carries, else the food there's most
+        /// of in the settlement's chests (a kind the table doesn't have yet first), up to 20 at a time. True while busy.
+        /// </summary>
+        private bool SetTables(float dt)
+        {
+            if (m_table == null)
+            {
+                if (Time.time < m_tableCheckAt) return false;
+                m_tableCheckAt = Time.time + Perf.Wait(10f);
+                Container best = null;
+                float bestD = float.MaxValue;
+                foreach (Container t in DiningTable.In(Here, V.Center, V.Radius))
+                {
+                    if (t.GetInventory().GetEmptySlots() <= 0 || IsIgnored(t)) continue;
+                    float d = (t.transform.position - V.transform.position).sqrMagnitude;
+                    if (d < bestD) { bestD = d; best = t; }
+                }
+                if (best == null) return false;
+                m_table = best;
+                m_tableFood = null;
+            }
+            if (!ChestUtil.IsUsableChest(m_table) || m_table.GetInventory().GetEmptySlots() <= 0) { m_table = null; return false; }
+
+            if (!V.HasItems(TableFood))
+            {
+                if (m_tableFood == null) m_tableFood = FoodToSet(m_table);
+                if (m_tableFood == null || !FetchFromChests(dt, m_tableFood, 20)) { m_table = null; m_tableFood = null; return false; }
+                return true;
+            }
+
+            V.SetStatus("setting the dining table");
+            Go g = GoTo(m_table, m_table.transform.position, 2f, dt);
+            if (g == Go.GaveUp) { Ignore(m_table, 120f); m_table = null; return false; }
+            if (g != Go.Arrived) return true;
+            V.StopMoving();
+            ChestUtil.Deposit(m_table, V.Pack, TableFood);
+            Progress();
+            m_table = null;
+            m_tableFood = null;
+            m_tableCheckAt = Time.time + 2f; // more places free: the next kind soon
+            return true;
+        }
+
+        /// <summary>The food there's most of in the settlement's chests, a kind not on this table yet first.</summary>
+        private string FoodToSet(Container table)
+        {
+            var count = new Dictionary<string, int>();
+            foreach (Container c in Here.Chests())
+                foreach (ItemDrop.ItemData it in c.GetInventory().GetAllItems())
+                    if (ItemUtil.IsFood(it) && !Pickup.Reserved(it))
+                        count[it.m_shared.m_name] = (count.TryGetValue(it.m_shared.m_name, out int n) ? n : 0) + it.m_stack;
+            var onTable = new HashSet<string>();
+            foreach (ItemDrop.ItemData it in table.GetInventory().GetAllItems()) onTable.Add(it.m_shared.m_name);
+            string best = null;
+            int bestScore = 0;
+            foreach (KeyValuePair<string, int> kv in count)
+            {
+                int score = kv.Value + (onTable.Contains(kv.Key) ? 0 : 100000);
+                if (score > bestScore) { bestScore = score; best = kv.Key; }
+            }
+            return best;
         }
 
         private bool m_hadStation;

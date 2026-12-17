@@ -368,6 +368,7 @@ namespace Villagers
             foreach (Container c in AllChests)
             {
                 if (!ChestUtil.IsUsableChest(c)) continue;
+                if (DiningTable.Is(c)) continue; // 0.124.4: a dining table is set by the cook, never a store
                 if (IsWarded(c)) continue; // 0.42.0
                 RoleSign b = HasSigns ? BuildingAt(c.transform.position) : null;
                 if (HasSigns)

@@ -197,7 +197,7 @@ namespace Villagers
             }
             if (next == Mode.Follow && !CanLeadMore(p))
             {
-                if (!quiet) p.Message(MessageHud.MessageType.Center, $"You already lead {VillagerConfig.MaxFollowers.Value} villagers");
+                if (!quiet) p.Message(MessageHud.MessageType.Center, $"You already lead {VillagerConfig.MaxFollowers.Value} companions");
                 return;
             }
             m_nview.InvokeRPC("VLG_SetMode", (int)next, home);

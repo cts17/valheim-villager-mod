@@ -64,13 +64,29 @@ namespace Villagers
                 p?.Message(MessageHud.MessageType.Center, $"{v.VName} has closed the shop for the day. Come back in the morning");
                 return false;
             }
-            string st = v.Status ?? "";
-            if (!st.StartsWith("open for trade"))
+            // 0.124.4: anywhere at the Market will do, not only the exact spot by the stall
+            if (!AtMarket(v))
             {
-                p?.Message(MessageHud.MessageType.Center, $"{v.VName} trades only at the market stall");
+                p?.Message(MessageHud.MessageType.Center, $"{v.VName} trades only at the market");
                 return false;
             }
             return true;
+        }
+
+        /// <summary>
+        /// 0.124.4: the trader is at the market: at the stall, inside the Market building or within 12 m of its sign (or of
+        /// its seat); with no Market sign, within 12 m of where it stands to trade (the settlement stone).
+        /// </summary>
+        public static bool AtMarket(Villager v)
+        {
+            if ((v.Status ?? "").StartsWith("open for trade")) return true;
+            Vector3 me = v.transform.position;
+            Chair seat = Seats.SeatOf(v);
+            if (seat != null && Vector3.Distance(seat.transform.position, me) <= 12f) return true;
+            RoleSign market = Settlement.For(v.Center, v.Radius).SignOf(RoleSign.Role.Market);
+            if (market != null) return market.Covers(me) || Vector3.Distance(market.transform.position, me) <= 12f;
+            SettlementBanner b = SettlementBanner.FindAtHome(v.HomePos);
+            return b != null && Vector3.Distance(b.transform.position, me) <= 12f;
         }
 
         /// <summary>The game's own shop window (buying only; selling is by using an item on the trader).</summary>

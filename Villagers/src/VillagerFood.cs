@@ -442,9 +442,17 @@ namespace Villagers
             return !m_v.Pack.GetAllItems().Any(Wanted);
         }
 
-        /// <summary>Its own chest first (phase 4), then the Tavern's, then any settlement chest.</summary>
+        /// <summary>
+        /// Its own chest first (phase 4), then the Tavern's, then any settlement chest. 0.124.4: once the settlement has a
+        /// dining table, only the tables (the cook sets them), so nobody looks through every chest.
+        /// </summary>
         private Container PickChest()
         {
+            if (DiningTable.Any(m_v.Center, m_v.Radius))
+            {
+                Settlement here = Settlement.For(m_v.Center, m_v.Radius);
+                return DiningTable.NearestWith(DiningTable.In(here, m_v.Center, m_v.Radius), Wanted, m_v.transform.position);
+            }
             Container own = Houses.ChestOf(m_v);
             if (own != null && own.GetInventory().GetAllItems().Any(Wanted)) return own;
             Settlement s = Settlement.For(m_v.Center, m_v.Radius);

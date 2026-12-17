@@ -287,6 +287,10 @@ namespace Villagers
                 m_faith.text = Faith.SiteLine(s);
             }
             m_facts.text = $"{s.PieceCount} connected pieces    {Count(s.ChestCount, "chest")}    {Count(s.BedCount, "bed")}";
+            // 0.124.4: the Tavern wants a dining table
+            if (role == RoleSign.Role.Tavern)
+                m_facts.text += s.TableCount > 0 ? $"    {Count(s.TableCount, "dining table")}"
+                    : "    <color=#ffaa55>wants a dining table</color>";
             if (s.BedCount > 0 || Houses.IsHomeRole(role))
             {
                 List<string> names = Houses.ResidentNames(s);

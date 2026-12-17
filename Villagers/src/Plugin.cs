@@ -142,6 +142,8 @@ namespace Villagers
             catch (Exception e) { Log.LogError($"Could not create the building sign: {e}"); }
             try { QuestBoard.RegisterPiece(); } // 0.60.0
             catch (Exception e) { Log.LogError($"Could not create the quest board: {e}"); }
+            try { DiningTable.RegisterPiece(); } // 0.124.4
+            catch (Exception e) { Log.LogError($"Could not create the dining table: {e}"); }
             try { Expedition.RegisterPieces(); } // 0.85.0
             catch (Exception e) { Log.LogError($"Could not create the work camp: {e}"); }
             try { Respawner.RegisterSpiritPrefab(); }

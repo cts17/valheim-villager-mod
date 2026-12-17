@@ -610,7 +610,7 @@ namespace Villagers
 
         private bool m_stale = true;
         private int m_scannedAs = -1; // role and reach at the last look
-        private int m_pieces, m_chests, m_beds, m_cooking, m_crafting, m_smelters, m_fires;
+        private int m_pieces, m_chests, m_beds, m_cooking, m_crafting, m_smelters, m_fires, m_tables;
 
         /// <summary>Goes up each time something was built or removed around the building (or its reach changed).</summary>
         public int Changes { get; private set; }
@@ -626,11 +626,12 @@ namespace Villagers
             if (!m_stale && scannedAs == m_scannedAs) return;
             m_stale = false;
             m_scannedAs = scannedAs;
-            m_pieces = m_chests = m_beds = m_cooking = m_crafting = m_smelters = m_fires = 0;
+            m_pieces = m_chests = m_beds = m_cooking = m_crafting = m_smelters = m_fires = m_tables = 0;
             foreach (Piece p in PiecesInside())
             {
                 m_pieces++;
-                if (p.GetComponent<Container>()) m_chests++;
+                if (p.GetComponent<DiningTable>()) m_tables++; // 0.124.4
+                else if (p.GetComponent<Container>()) m_chests++;
                 if (p.GetComponent<Bed>()) m_beds++;
                 if (p.GetComponentInChildren<CookingStation>()) m_cooking++;
                 if (p.GetComponent<CraftingStation>()) m_crafting++;
@@ -852,6 +853,7 @@ namespace Villagers
         public int PieceCount { get { ScanContents(); return m_pieces; } }
         public int ChestCount { get { ScanContents(); return m_chests; } }
         public int BedCount { get { ScanContents(); return m_beds; } }
+        public int TableCount { get { ScanContents(); return m_tables; } } // 0.124.4: dining tables
 
         /// <summary>0.117.0: a short line on what the building's area is: traced, drawn, or a circle.</summary>
         public string AreaLine()

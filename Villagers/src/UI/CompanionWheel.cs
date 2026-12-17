@@ -163,7 +163,7 @@ namespace Villagers
             List<Villager> group = Companions(p);
             if (group.Count == 0 && aimed == null)
             {
-                p.Message(MessageHud.MessageType.Center, "None of your villagers are with you");
+                p.Message(MessageHud.MessageType.Center, "None of your companions are with you");
                 return;
             }
             CompanionWheel w = Ready();
@@ -656,7 +656,7 @@ namespace Villagers
                 }
                 r.Flags.text = sb.Length > 0 ? sb.ToString() : "";
             }
-            if (group.Count == 0) m_statusMore.text = "None of your villagers are with you.";
+            if (group.Count == 0) m_statusMore.text = "None of your companions are with you.";
             else if (group.Count > m_rows.Length) m_statusMore.text = $"and {group.Count - m_rows.Length} more";
             else m_statusMore.text = "";
         }
@@ -713,7 +713,7 @@ namespace Villagers
                 hub = () => ShowOne(v);
                 hubTip = $"Click here for {v.VName}'s own orders";
             }
-            string title = m_aimed != null ? m_aimed.VName : group.Count == 1 ? "1 villager with you" : $"{group.Count} villagers with you";
+            string title = m_aimed != null ? m_aimed.VName : group.Count == 1 ? "1 companion with you" : $"{group.Count} companions with you";
             Show(title, page, null, hub, hubTip);
         }
 
@@ -888,7 +888,7 @@ namespace Villagers
             int n = 0;
             foreach (Villager v in who.ToList())
                 if (act(v)) n++;
-            Say(p, n == 0 ? "Nobody with you to tell" : n == 1 ? $"1 villager will {what}" : $"{n} villagers will {what}");
+            Say(p, n == 0 ? "Nobody with you to tell" : n == 1 ? $"1 companion will {what}" : $"{n} companions will {what}");
         }
     }
 

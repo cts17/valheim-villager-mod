@@ -822,6 +822,12 @@ namespace Villagers
             Settlement place = Place;
             if (!place.HasRole(RoleSign.Role.Storehouse)) problems.Add("No Storehouse sign: workers store in any chest and use the config's stock targets");
             if (!place.HasRole(RoleSign.Role.Tavern)) problems.Add("No Tavern sign: cooks keep the config's meals");
+            else // 0.124.4: the Tavern wants a dining table
+            {
+                bool table = false;
+                foreach (RoleSign sign in place.Signs) if (sign && sign.CurrentRole == RoleSign.Role.Tavern && sign.TableCount > 0) { table = true; break; }
+                if (!table) problems.Add("The Tavern wants a dining table: until there's one, hungry workers look through every chest for food");
+            }
             if (o.Homeless > 0) problems.Add($"{o.Homeless} worker{(o.Homeless == 1 ? " has" : "s have")} no bed (put beds in a House)");
             int full = place.Chests().Count(c => c && c.GetInventory() != null && c.GetInventory().GetEmptySlots() == 0);
             if (full > 0) problems.Add($"{full} chest{(full == 1 ? " is" : "s are")} full");
