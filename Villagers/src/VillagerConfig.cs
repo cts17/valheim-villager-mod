@@ -207,7 +207,7 @@ namespace Villagers
         public static ConfigEntry<float> BreakOffSeconds, DefendRange; // 0.38.0
         public static ConfigEntry<float> RetreatSeconds, RetreatCooldown; // 0.60.5
         public static ConfigEntry<string> SettlementStoneColour; // 0.60.5
-        public static ConfigEntry<float> SettlementStoneLower; // 0.120.1 (was SettlementStoneSink)
+        public static ConfigEntry<float> SettlementStoneLower; // 0.120.1 (was SettlementStoneSink); 0.124.4 key SettlementStoneDepth
         public static ConfigEntry<bool> IndoorFights; // 0.38.0
         public static ConfigEntry<float> BowMinDraw, BowFullDrawRange; // 0.37.0
         public static ConfigEntry<float> DodgeStamina;   // 0.17.0
@@ -398,7 +398,8 @@ namespace Villagers
                 "The largest range the settlement panel's slider allows, in meters (the smallest is 15). A bigger area means more for villagers to look through and a bigger walking map.");
             SettlementStoneColour = Admin(cfg, "04 - Settlement", "SettlementStoneColour", "Red",
                 "Only for the old rune-table stone (used when a game lacks the marble post, block or torch the stone is built from since 0.80.0): its purple changed to this, Red or Grey. Needs a restart.");
-            SettlementStoneLower = cfg.Bind("04 - Settlement", "SettlementStoneLower", 3f,
+            // 0.124.4: a new name, so the new depth reaches games that kept the old 3 m (which never took effect: see GroundSettler.SinkKey).
+            SettlementStoneLower = cfg.Bind("04 - Settlement", "SettlementStoneDepth", 1.1f,
                 "(This game only, looks only) how far below where it's placed the settlement stone is set, in metres (0 to 5). Its range ring stays on the ground.");
             AvoidBuildingsDistance = Admin(cfg, "05 - Work, all jobs", "AvoidBuildingsDistance", 8f, "Woodcutters skip standing trees this close to a building piece.");
             WoodItems = Admin(cfg, "05 - Work, all jobs", "WoodItems", "Wood, FineWood, RoundLog, ElderBark, YggdrasilWood, Blackwood, Resin, BeechSeeds, PineCone, FirCone, BirchSeeds, Acorn", "What woodcutters pick up and store.");

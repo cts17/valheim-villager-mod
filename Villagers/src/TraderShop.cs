@@ -47,8 +47,30 @@ namespace Villagers
         /// <summary>Talking to a working trader: the trade window, else the game's shop window.</summary>
         public static void Open(Villager v, Player p)
         {
+            if (!OpenNow(v, p)) return;
             if (VillagerConfig.TraderWindow.Value && TradeWindow.Open(v, p, null)) return;
             OpenStoreGui(v, p);
+        }
+
+        /// <summary>
+        /// 0.124.4: a trader trades only at their stall in the Market, during the working day. At evening and night the
+        /// shop is shut until morning; away from the stall (walking there, storing coins) they send you to it.
+        /// </summary>
+        public static bool OpenNow(Villager v, Player p)
+        {
+            if (v == null) return false;
+            if (Routine.PhaseOf(v) != Routine.Phase.Work)
+            {
+                p?.Message(MessageHud.MessageType.Center, $"{v.VName} has closed the shop for the day. Come back in the morning");
+                return false;
+            }
+            string st = v.Status ?? "";
+            if (!st.StartsWith("open for trade"))
+            {
+                p?.Message(MessageHud.MessageType.Center, $"{v.VName} trades only at the market stall");
+                return false;
+            }
+            return true;
         }
 
         /// <summary>The game's own shop window (buying only; selling is by using an item on the trader).</summary>

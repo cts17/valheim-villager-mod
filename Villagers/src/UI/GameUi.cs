@@ -134,24 +134,179 @@ namespace Villagers
         /// </summary>
         public static GameObject EquippedLayer(Transform parent)
         {
+            if (parent == null) return null;
             Image src = SlotPrefab != null ? SlotPrefab.transform.Find("equiped")?.GetComponent<Image>() : null;
-            if (parent == null || src == null || src.sprite == null) return null;
+            if (s_eqSprite == null && (src == null || src.sprite == null)) return null;
             var go = new GameObject("equipped", typeof(RectTransform));
             go.transform.SetParent(parent, false);
-            go.transform.SetAsFirstSibling();
-            RectTransform rt = (RectTransform)go.transform;
-            rt.anchorMin = Vector2.zero;
-            rt.anchorMax = Vector2.one;
-            rt.offsetMin = rt.offsetMax = Vector2.zero;
             Image img = go.AddComponent<Image>();
-            img.sprite = src.sprite;
-            img.type = src.type;
-            img.color = src.color;
-            img.material = src.material;
             img.raycastTarget = false;
+            if (s_eqSprite == null)
+            {
+                img.sprite = src.sprite;
+                img.type = src.type;
+                img.color = src.color;
+                go.transform.SetAsFirstSibling();
+                RectTransform rt = (RectTransform)go.transform;
+                rt.anchorMin = Vector2.zero;
+                rt.anchorMax = Vector2.one;
+                rt.offsetMin = rt.offsetMax = Vector2.zero;
+            }
+            else StyleEq(img);
+            s_eqLayers.Add(img);
             go.SetActive(false);
             return go;
         }
+
+        /// <summary>0.124.4: a copy of one of the tabs that stick out of the side of the player's inventory (armor, weight).</summary>
+        internal class Jut
+        {
+            public GameObject Go;
+            public TMPro.TMP_Text Text;
+            public Image Icon;
+            public void Set(string s) { if (Text != null && Text.text != s) Text.text = s; }
+        }
+
+        /// <summary>
+        /// 0.124.4: copies the player inventory's armor (or weight) tab into a window, sticking out of its right edge just
+        /// as the game's sticks out of the player's inventory, the same distance from the top. Null when it isn't there.
+        /// </summary>
+        public static Jut MakeJut(RectTransform window, bool weight, float extraDown = 0f)
+        {
+            InventoryGui gui = InventoryGui.instance;
+            if (window == null || gui == null || gui.m_player == null) return null;
+            TMPro.TMP_Text src = weight ? gui.m_weight : gui.m_armor;
+            if (src == null) return null;
+            Transform root = src.transform;
+            while (root.parent != null && root.parent != gui.m_player) root = root.parent;
+            if (root.parent != gui.m_player) return null;
+            string path = PathFrom(root, src.transform);
+
+            RectTransform pr = gui.m_player, rr = (RectTransform)root;
+            Vector3[] c = new Vector3[4];
+            rr.GetWorldCorners(c);
+            Vector3 bl = pr.InverseTransformPoint(c[0]), tr = pr.InverseTransformPoint(c[2]);
+            var size = new Vector2(tr.x - bl.x, tr.y - bl.y);
+            var at = new Vector2(bl.x - pr.rect.xMax, tr.y - pr.rect.yMax - extraDown);
+
+            GameObject go = UnityEngine.Object.Instantiate(root.gameObject, window, false);
+            go.name = weight ? "VLG_Weight" : "VLG_Armor";
+            go.SetActive(true);
+            RectTransform rt = (RectTransform)go.transform;
+            rt.anchorMin = rt.anchorMax = new Vector2(1f, 1f);
+            rt.pivot = new Vector2(0f, 1f);
+            rt.sizeDelta = size;
+            rt.anchoredPosition = at;
+            rt.localScale = Vector3.one;
+            var j = new Jut { Go = go };
+            Transform tt = path.Length > 0 ? go.transform.Find(path) : go.transform;
+            j.Text = tt != null ? tt.GetComponent<TMPro.TMP_Text>() : null;
+            foreach (Image i in go.GetComponentsInChildren<Image>(true))
+                if (i.gameObject != go && (j.Text == null || i.gameObject != j.Text.gameObject)) { j.Icon = i; }
+            return j;
+        }
+
+        /// <summary>
+        /// 0.124.4: a button sticking out of a window's side in the style of the inventory's armor tab: its background,
+        /// our icon in place of the shield and no number. Index 0 is level with the armor tab, 1 with the weight tab, and
+        /// so on down. Null when the tab can't be copied.
+        /// </summary>
+        public static Jut MakeJutButton(RectTransform window, int index, Sprite icon, Action click)
+        {
+            float step = JutStep();
+            Jut j = MakeJut(window, false, index * (step > 1f ? step : 64f));
+            if (j == null) return null;
+            j.Go.name = "VLG_JutButton" + index;
+            if (j.Text != null) j.Text.gameObject.SetActive(false);
+            foreach (Component c in j.Go.GetComponentsInChildren<Component>(true))
+                if (c != null && (c.GetType().Name == "UITooltip")) UnityEngine.Object.Destroy(c);
+            if (j.Icon != null && icon != null) { j.Icon.sprite = icon; j.Icon.preserveAspect = true; }
+            Image back = j.Go.GetComponent<Image>();
+            if (back == null) { back = j.Go.AddComponent<Image>(); back.color = new Color(0f, 0f, 0f, 0f); }
+            back.raycastTarget = true;
+            Button b = j.Go.GetComponent<Button>() ?? j.Go.AddComponent<Button>();
+            b.targetGraphic = back;
+            b.onClick.AddListener(() => click?.Invoke());
+            return j;
+        }
+
+        /// <summary>0.124.4: the vertical spacing between the player inventory's armor and weight tabs (0 if not found).</summary>
+        public static float JutStep()
+        {
+            InventoryGui gui = InventoryGui.instance;
+            if (gui == null || gui.m_armor == null || gui.m_weight == null) return 0f;
+            return Mathf.Abs(gui.m_armor.transform.position.y - gui.m_weight.transform.position.y) / Mathf.Max(0.0001f, gui.m_player.lossyScale.y);
+        }
+
+        private static string PathFrom(Transform root, Transform t)
+        {
+            string p = "";
+            while (t != null && t != root) { p = p.Length == 0 ? t.name : t.name + "/" + p; t = t.parent; }
+            return p;
+        }
+
+        // 0.124.4: the equipped mark as the player's inventory really draws it (another mod may draw its own, such as a
+        // pale frame with four small points), read from a slot holding something you wear.
+        private static Sprite s_eqSprite;
+        private static Color s_eqColor;
+        private static Image.Type s_eqType;
+        private static Vector2 s_eqOffMin, s_eqOffMax;
+        private static bool s_eqFront;
+        private static readonly List<Image> s_eqLayers = new List<Image>();
+
+        private static void StyleEq(Image img)
+        {
+            img.sprite = s_eqSprite;
+            img.type = s_eqType;
+            img.color = s_eqColor;
+            RectTransform rt = (RectTransform)img.transform;
+            rt.anchorMin = Vector2.zero;
+            rt.anchorMax = Vector2.one;
+            rt.offsetMin = s_eqOffMin;
+            rt.offsetMax = s_eqOffMax;
+            if (s_eqFront) img.transform.SetAsLastSibling(); else img.transform.SetAsFirstSibling();
+        }
+
+        private static void ReadEquippedMark(InventoryGui gui)
+        {
+            Player p = Player.m_localPlayer;
+            if (p == null || gui.m_playerGrid == null || gui.m_playerGrid.m_elements == null) return;
+            Inventory inv = p.GetInventory();
+            foreach (InventoryElement el in gui.m_playerGrid.m_elements)
+            {
+                if (el == null || !el.m_used) continue;
+                ItemDrop.ItemData it = inv.GetItemAt(el.Position.x, el.Position.y);
+                if (it == null || !it.m_equipped) continue;
+                Image mark = null;
+                var seen = new List<string>();
+                foreach (Image i in el.GetComponentsInChildren<Image>(false))
+                {
+                    if (i == null || i.gameObject == el.gameObject) continue;
+                    seen.Add($"{i.name} ({(i.sprite != null ? i.sprite.name : "no picture")}, {i.color})");
+                    if (i.name == "Equipped" || i.name == "AugaEquipped") mark = i;
+                }
+                if (mark == null && el.m_equiped != null && el.m_equiped.isActiveAndEnabled) mark = el.m_equiped;
+                Plugin.Log.LogInfo($"Villagers: a slot with something you wear ({it.m_shared.m_name}) shows: {string.Join("; ", seen.ToArray())}");
+                if (mark == null || mark.sprite == null) { s_eqTried = true; return; }
+                RectTransform pr = (RectTransform)el.transform, mr = mark.rectTransform;
+                Vector3[] c = new Vector3[4];
+                mr.GetWorldCorners(c);
+                Vector3 bl = pr.InverseTransformPoint(c[0]), tr = pr.InverseTransformPoint(c[2]);
+                s_eqOffMin = new Vector2(bl.x - pr.rect.xMin, bl.y - pr.rect.yMin);
+                s_eqOffMax = new Vector2(tr.x - pr.rect.xMax, tr.y - pr.rect.yMax);
+                s_eqSprite = mark.sprite;
+                s_eqType = mark.type;
+                s_eqColor = mark.color * mark.canvasRenderer.GetColor();
+                s_eqFront = mark.transform.GetSiblingIndex() > (el.m_icon != null ? el.m_icon.transform.GetSiblingIndex() : 0);
+                Plugin.Log.LogInfo($"Villagers: chosen things now use the equipped mark \"{mark.name}\" ({s_eqSprite.name}, {s_eqColor}, edges {s_eqOffMin} {s_eqOffMax})");
+                s_eqLayers.RemoveAll(i => i == null);
+                foreach (Image i in s_eqLayers) StyleEq(i);
+                s_eqTried = true;
+                return;
+            }
+        }
+
+        private static bool s_eqTried;
 
         /// <summary>0.124.4: our text tabs drawn as slots (UiKit.SlotLook), painted again when LiveSlot is found.</summary>
         internal static readonly List<Image> SlotTabs = new List<Image>();
@@ -159,8 +314,14 @@ namespace Villagers
 
         public static void Tick()
         {
-            if (LiveSlot.HasValue || Time.unscaledTime < s_liveNext) return;
+            if ((LiveSlot.HasValue && s_eqTried) || Time.unscaledTime < s_liveNext) return;
             s_liveNext = Time.unscaledTime + 0.5f;
+            if (!s_eqTried && InventoryGui.instance != null && InventoryGui.IsVisible())
+            {
+                try { ReadEquippedMark(InventoryGui.instance); }
+                catch (Exception e) { s_eqTried = true; VLog.Once("eq-mark", "Couldn't read the equipped mark: " + e.Message); }
+            }
+            if (LiveSlot.HasValue) return;
             try
             {
                 InventoryGui gui = InventoryGui.instance;

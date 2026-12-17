@@ -65,6 +65,7 @@
     <Reference Include="$(ManagedPath)/Splatform.dll"><Private>false</Private></Reference>
     <!-- Phase 8 and 9: the settlement panel and the companion wheel are plain Unity UI. -->
     <Reference Include="$(ManagedPath)/UnityEngine.UI.dll"><Private>false</Private></Reference>
+    <Reference Include="$(ManagedPath)/Unity.TextMeshPro.dll"><Private>false</Private></Reference> <!-- 0.124.4: the game's armor and weight tabs -->
     <Reference Include="$(ManagedPath)/UnityEngine.UIModule.dll"><Private>false</Private></Reference>
     <Reference Include="$(ManagedPath)/UnityEngine.TextRenderingModule.dll"><Private>false</Private></Reference>
     <Reference Include="BepInEx">

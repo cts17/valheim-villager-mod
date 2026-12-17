@@ -59,6 +59,7 @@ namespace Villagers
         /// </summary>
         public static void UseItemOn(Villager v, Player p, ItemDrop.ItemData item)
         {
+            if (!TraderShop.OpenNow(v, p)) return; // 0.124.4: only at the stall, during the day
             if (VillagerConfig.TraderWindow.Value && TradeWindow.Open(v, p, ItemUtil.PrefabName(item))) return;
 
             string prefab = ItemUtil.PrefabName(item);

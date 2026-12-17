@@ -88,7 +88,8 @@ namespace Villagers
                 catch (System.Exception e) { Plugin.Log.LogWarning("Villagers: the settlement stone didn't build fully, it may be only a post: " + e); }
                 HidePlacementBlock(go);
                 GroundSettler g = GroundSettler.Add(go, "settlement stone", false, 0f, () => VillagerConfig.SettlementStoneLower.Value); // 0.118.0
-                if (g != null) g.FromPlaced = true; // 0.120.1: lowered from where it's placed
+                if (g != null) { g.FromPlaced = true; g.SinkKey = "SettlementStoneDepth"; } // 0.120.1: lowered from where it's placed
+                PolishedStone(go); // 0.124.4
             }
             else if (stone)
             {
@@ -128,6 +129,32 @@ namespace Villagers
             if (drawn) PieceKit.RenderIcon(go); // 0.94.0: its own picture in the hammer menu
             PieceManager.Instance.AddPiece(new CustomPiece(go, false, config));
             Plugin.Log.LogInfo("Settlement stone registered");
+        }
+
+        /// <summary>
+        /// 0.124.4: the marble post is drawn in the polished stone of the 2x2 stone floor instead of black marble.
+        /// </summary>
+        private static void PolishedStone(GameObject go)
+        {
+            GameObject floor = PrefabManager.Cache.GetPrefab<GameObject>("stone_floor_2x2");
+            WearNTear wn = floor != null ? floor.GetComponent<WearNTear>() : null;
+            GameObject look = wn != null && wn.m_new != null ? wn.m_new : floor;
+            MeshRenderer src = look != null ? look.GetComponentInChildren<MeshRenderer>(true) : null;
+            Material m = src != null ? src.sharedMaterial : null;
+            if (m == null) { Plugin.Log.LogWarning("Villagers: no stone_floor_2x2 to take the polished stone from; the settlement stone stays black marble"); return; }
+            int n = 0;
+            foreach (Transform part in go.transform)
+            {
+                if (!part.name.StartsWith("blackmarble", System.StringComparison.Ordinal)) continue;
+                foreach (MeshRenderer r in part.GetComponentsInChildren<MeshRenderer>(true))
+                {
+                    var mats = new Material[r.sharedMaterials.Length];
+                    for (int i = 0; i < mats.Length; i++) mats[i] = m;
+                    r.sharedMaterials = mats;
+                    n++;
+                }
+            }
+            Plugin.Log.LogInfo($"Villagers: the settlement stone's post is drawn in polished stone ({m.name}, {n} renderers)");
         }
 
         /// <summary>

@@ -17,14 +17,17 @@ namespace Villagers
     /// Haldor: it turns the list into what you carry that they buy, with minus and plus (Shift for all they'll take)
     /// over a Sell button. An item's description and what's left are on its row's hover. The owner's Biome and Panel
     /// buttons are slots beside the panel too. Esc closes it.
+    /// 0.124.4: twice as wide, Buy on the left and Sell on the right, side by side; the owner's Biome and Panel buttons
+    /// stick out of the side as the armor and weight tabs do from your inventory.
     /// </summary>
     internal class TradeWindow : UiWindow<TradeWindow>
     {
-        private const float W = 380f, H = 700f;
         private const float Pad = 26f;
-        private const float ListTop = 70f;
-        private const float ListW = W - 2f * Pad;
-        private const float ListH = 440f;
+        private const float ListW = 328f;
+        private const float W = 3f * Pad + 2f * ListW, H = 700f;
+        private const float ListTop = 96f;
+        private const float ListH = 420f;
+        private const float AW = ListW + 2f * Pad;          // each side's width, for its buttons
         private const float ActY = ListTop + ListH + 10f;   // the amount row (selling) and the button under it
         private const float BtnW = 230f, BtnH = 48f;
         private const float Side = 58f;                    // the slots beside the panel
@@ -37,9 +40,10 @@ namespace Villagers
         private float m_rowH = 50f;
         private Text m_coins;
         private UiKit.IconButton m_sellBtn, m_biomeBtn;
-        private RectTransform m_list;
+        private HoverHint m_biomeHint;
+        private RectTransform m_list, m_buyList, m_sellList;
         private ScrollRect m_scroll;
-        private Transform m_act;
+        private Transform m_act, m_actSell;
         private float m_tick;
         private int m_invSig;
         private int m_biomeSeen = -1;
@@ -103,19 +107,36 @@ namespace Villagers
             GameUi.Dump(); // once a game, the game's parts we borrow, for the log
             UiKit.Title(t, m_villager.VName, Pad, 16f, ListW);
 
-            // Beside the panel, bottom up: Sell (as Haldor's coin slot), then for their owner Biome and their own panel.
-            float sx = W + 8f, sy = H - Side - 24f;
-            m_sellBtn = new UiKit.IconButton(t, VillagerIcons.Find("Coins"), "Sell", sx, sy, Side, Side, () => SwitchTab(!m_selling),
-                "Sell\nWhat you carry that they buy. Prices drop as you sell, and recover over a few days", UiKit.SizeSmall);
+            // 0.124.4: for their owner, Biome and their own panel stick out of the side, as the armor and weight tabs
+            // stick out of your inventory; slots beside the panel when those tabs can't be copied.
             Player me = Player.m_localPlayer;
             if (m_villager.IsMine(me))
             {
-                m_biomeBtn = new UiKit.IconButton(t, VillagerIcons.Find("BeechSeeds|PineCone|Wood"), "Biome", sx, sy - (Side + 8f), Side, Side, NextBiome, "", UiKit.SizeSmall);
-                new UiKit.IconButton(t, VillagerIcons.Find("HelmetLeather|TrophyBoar"), "Panel", sx, sy - 2f * (Side + 8f), Side, Side, OpenPanel,
-                    $"{m_villager.VName}'s panel\nPack, gear and settings", UiKit.SizeSmall);
+                RectTransform rt = (RectTransform)t;
+                string biomeIcon = "BeechSeeds|PineCone|Wood", panelIcon = "HelmetLeather|TrophyBoar";
+                GameUi.Jut jb = GameUi.MakeJutButton(rt, 0, VillagerIcons.Find(biomeIcon), NextBiome);
+                GameUi.Jut jp = jb != null ? GameUi.MakeJutButton(rt, 1, VillagerIcons.Find(panelIcon), OpenPanel) : null;
+                if (jb != null && jp != null)
+                {
+                    m_biomeHint = jb.Go.GetComponent<HoverHint>() ?? jb.Go.AddComponent<HoverHint>();
+                    HoverHint ph = jp.Go.GetComponent<HoverHint>() ?? jp.Go.AddComponent<HoverHint>();
+                    ph.Set($"{m_villager.VName}'s panel", "Pack, gear and settings");
+                }
+                else
+                {
+                    if (jb != null) Destroy(jb.Go);
+                    float sx = W + 8f, sy = 24f;
+                    m_biomeBtn = new UiKit.IconButton(t, VillagerIcons.Find(biomeIcon), "Biome", sx, sy, Side, Side, NextBiome, "", UiKit.SizeSmall);
+                    new UiKit.IconButton(t, VillagerIcons.Find(panelIcon), "Panel", sx, sy + Side + 8f, Side, Side, OpenPanel,
+                        $"{m_villager.VName}'s panel\nPack, gear and settings", UiKit.SizeSmall);
+                }
             }
 
-            m_list = UiKit.ScrollArea(t, Pad, ListTop, ListW, ListH, out m_scroll);
+            UiKit.Heading(t, "Buy", Pad, ListTop - 34f, ListW);
+            UiKit.Heading(t, "Sell", 2f * Pad + ListW, ListTop - 34f, ListW);
+            m_buyList = UiKit.ScrollArea(t, Pad, ListTop, ListW, ListH, out m_scroll);
+            m_sellList = UiKit.ScrollArea(t, 2f * Pad + ListW, ListTop, ListW, ListH, out _);
+            m_list = m_buyList;
             RectTransform proto = GameUi.StoreRow != null ? GameUi.StoreRow.GetComponent<RectTransform>() : null;
             if (proto != null && proto.rect.height > 24f) m_rowH = Mathf.Clamp(proto.rect.height, 36f, 72f);
 
@@ -125,15 +146,6 @@ namespace Villagers
             UiKit.Hint(coin, "Your coins");
             m_coins = UiKit.Label(t, "", Pad + 60f, H - 70f, 160f, 46f, UiKit.SizeTitle + 4, TextAnchor.MiddleLeft);
             m_coins.color = UiKit.Yellow;
-        }
-
-        private void SwitchTab(bool selling)
-        {
-            if (m_selling == selling) return;
-            m_selling = selling;
-            m_amount = 1;
-            m_list.anchoredPosition = new Vector2(m_list.anchoredPosition.x, 0f);
-            Rebuild();
         }
 
         /// <summary>0.118.0: the owner's panel button: the trader's own panel, in place of the shop.</summary>
@@ -197,11 +209,11 @@ namespace Villagers
         {
             Player p = Player.m_localPlayer;
             if (p == null) return;
-            float listY = m_list.anchoredPosition.y;
-            for (int i = m_list.childCount - 1; i >= 0; i--) Destroy(m_list.GetChild(i).gameObject);
+            float buyY = m_buyList.anchoredPosition.y, sellY = m_sellList.anchoredPosition.y;
+            foreach (RectTransform l in new[] { m_buyList, m_sellList })
+                for (int i = l.childCount - 1; i >= 0; i--) Destroy(l.GetChild(i).gameObject);
             SetCoins(p);
             m_invSig = InventorySig(p);
-            if (m_sellBtn != null) UiKit.SetTabSelected(m_sellBtn.B, m_selling);
 
             m_biomeSeen = BiomeSig(m_villager);
             m_lines = TraderShop.Lines(m_villager, p, out _)
@@ -211,21 +223,28 @@ namespace Villagers
             if (!string.IsNullOrEmpty(m_focus)) m_sells = m_sells.OrderBy(s => s.Prefab == m_focus ? 0 : 1).ToList();
             BiomeHint();
 
-            if (m_selling) SellList();
-            else BuyList();
-            m_list.anchoredPosition = new Vector2(m_list.anchoredPosition.x, string.IsNullOrEmpty(m_focus) ? listY : 0f);
+            m_list = m_buyList;
+            BuyList();
+            m_list = m_sellList;
+            SellList();
+            m_buyList.anchoredPosition = new Vector2(m_buyList.anchoredPosition.x, buyY);
+            m_sellList.anchoredPosition = new Vector2(m_sellList.anchoredPosition.x, string.IsNullOrEmpty(m_focus) ? sellY : 0f);
+            m_selling = false;
+            Actions(p);
+            m_selling = true;
             Actions(p);
         }
 
         /// <summary>The owner's biome button says on hover which biome's goods they sell, and any change waiting for tomorrow.</summary>
         private void BiomeHint()
         {
-            if (m_biomeBtn == null) return;
+            if (m_biomeBtn == null && m_biomeHint == null) return;
             string text = "Click to change biome. The new goods start tomorrow.";
             if (TraderBiomes.Pending(m_villager, out string later)) text = $"{later} from tomorrow. Click to change again.";
             string found = TraderBiomes.FullNote(TraderBiomes.IdOf(m_villager)); // 0.39.0
             if (found.Length > 0) text += "\n" + found;
-            m_biomeBtn.Hint.Text = $"{TraderBiomes.Label(m_villager)} goods\n{text}";
+            if (m_biomeBtn != null) m_biomeBtn.Hint.Text = $"{TraderBiomes.Label(m_villager)} goods\n{text}";
+            else m_biomeHint.Set($"{TraderBiomes.Label(m_villager)} goods", text);
         }
 
         private float RowStep => m_rowH + 4f;
@@ -361,10 +380,19 @@ namespace Villagers
 
         private void Actions(Player p)
         {
-            if (m_act != null) Destroy(m_act.gameObject);
-            m_act = UiKit.Group(transform, 0f, ActY, W, 110f);
-            Transform t = m_act;
-            float bx = (W - BtnW) / 2f, by = 46f;
+            // 0.124.4: Buy under the left list, the amount and Sell under the right one.
+            Transform t;
+            if (!m_selling)
+            {
+                if (m_act != null) Destroy(m_act.gameObject);
+                m_act = t = UiKit.Group(transform, 0f, ActY, AW, 110f);
+            }
+            else
+            {
+                if (m_actSell != null) Destroy(m_actSell.gameObject);
+                m_actSell = t = UiKit.Group(transform, Pad + ListW, ActY, AW, 110f);
+            }
+            float bx = (AW - BtnW) / 2f, by = 46f;
 
             if (!m_selling)
             {
@@ -387,7 +415,7 @@ namespace Villagers
             const float sw = 40f, aw = 64f;
             int units = TraderMarket.QuoteFor(p, s.Prefab, m_amount, out int coins);
             // The amount, then what it fetches: - 3 + = 24 coins.
-            float x0 = (W - (2f * sw + aw + 16f + 110f)) / 2f;
+            float x0 = (AW - (2f * sw + aw + 16f + 110f)) / 2f;
             Button minus = UiKit.Btn(t, "-", x0, 0f, sw, 36f, () => Step(-1, max), UiKit.SizeHeading);
             minus.interactable = m_amount > 1;
             UiKit.Hint(minus, "One fewer\nShift: just one");

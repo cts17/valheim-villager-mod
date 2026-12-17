@@ -102,8 +102,7 @@ namespace Villagers
             if (dur != null) foreach (Component c in dur.GetComponents<Component>()) if (c != null && c.GetType().Name == "GuiBar") { m_bar = c; break; }
             // 0.124.4: chosen = the game's equipped look (the blue square behind an equipped item), not its gold
             // selection frame, which read as a hard white box round every chosen job, stance and switch.
-            Transform sel = t.Find("equiped") ?? t.Find("selected");
-            m_selected = sel != null ? sel.gameObject : null;
+            m_selected = GameUi.EquippedLayer(t);
             // Off: what only the player's own inventory uses.
             foreach (string n in new[] { "equiped", "queued", "noteleport", "foodicon", "selected", "binding" })
             {

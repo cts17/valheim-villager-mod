@@ -252,14 +252,19 @@ namespace Villagers
                 s_gear[i].Tip(GearNames[i], "");
             }
             // The armor total in the cell after the gear, as the character panel shows yours.
+            // 0.124.4: in the villager window the armor is on the tab sticking out of its side (VillagerFrame), as in yours.
             int armorCell = quickBeside ? Gear + quick : Gear;
-            GameSlot armor = GameSlot.Make(t, (armorCell % cols) * step, (armorCell / cols) * step, size);
-            armor.SetItem(UiKit.ItemIcon("ShieldWood"), "", "", -1f, Color.white);
-            if (armor.Icon != null) armor.Icon.color = new Color(1f, 1f, 1f, 0.22f);
-            armor.Label("Armor");
-            float sc = armor.Rt.localScale.x > 0.01f ? armor.Rt.localScale.x : 1f;
-            s_armor = UiKit.Label(armor.Go.transform, "0", 0f, 0f, armor.Rt.sizeDelta.x, armor.Rt.sizeDelta.y, Mathf.RoundToInt(UiKit.SizeHeading / sc), TextAnchor.MiddleCenter);
-            armor.Tip("Armor", "What their helmet, chest, legs and back add up to");
+            if (!VillagerFrame.HasJuts)
+            {
+                GameSlot armor = GameSlot.Make(t, (armorCell % cols) * step, (armorCell / cols) * step, size);
+                armor.SetItem(UiKit.ItemIcon("ShieldWood"), "", "", -1f, Color.white);
+                if (armor.Icon != null) armor.Icon.color = new Color(1f, 1f, 1f, 0.22f);
+                armor.Label("Armor");
+                float sc = armor.Rt.localScale.x > 0.01f ? armor.Rt.localScale.x : 1f;
+                s_armor = UiKit.Label(armor.Go.transform, "0", 0f, 0f, armor.Rt.sizeDelta.x, armor.Rt.sizeDelta.y, Mathf.RoundToInt(UiKit.SizeHeading / sc), TextAnchor.MiddleCenter);
+                armor.Tip("Armor", "What their helmet, chest, legs and back add up to");
+            }
+            else s_armor = null;
 
             for (int i = 0; i < quick; i++)
             {
@@ -349,7 +354,8 @@ namespace Villagers
                 ShowGear(i, it);
                 if (it != null && i <= Back) armor += it.m_shared.m_armor + Mathf.Max(0, it.m_quality - 1) * it.m_shared.m_armorPerLevel;
             }
-            s_armor.text = $"{armor:0}";
+            if (s_armor != null) s_armor.text = $"{armor:0}";
+            VillagerFrame.SetJuts($"{armor:0}", $"{Mathf.CeilToInt(inv.GetTotalWeight())}/{Mathf.RoundToInt(VillagerConfig.MaxCarryWeight.Value)}"); // 0.124.4
 
             // Quick slots: the item set in each, with how many the pack holds.
             ZDO vz = ZDOMan.instance != null ? ZDOMan.instance.GetZDO(pack.VillagerId) : null;

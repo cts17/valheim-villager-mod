@@ -67,6 +67,95 @@ namespace Villagers
             "Charred:8, Morgen:1, Asksvin:4, Volture:4, FallenValkyrie:1",
         };
 
+        /// <summary>
+        /// 0.124.4: a few sheets of paper on both faces of the board's wood wall, as if notices were up for the taking.
+        /// Drawn only: no hit boxes, so they change nothing about placing or using the board.
+        /// </summary>
+        private static void Notices(GameObject go)
+        {
+            WearNTear wn = go.GetComponent<WearNTear>();
+            GameObject wall = wn != null && wn.m_new != null ? wn.m_new : null;
+            MeshRenderer wr = wall != null ? wall.GetComponentInChildren<MeshRenderer>(true) : null;
+            if (wall == null || wr == null || wr.sharedMaterial == null || !PieceKit.MeshBounds(go.transform, wall, out Bounds b))
+            {
+                Plugin.Log.LogWarning("Villagers: couldn't find the quest board's wall to put notices on");
+                return;
+            }
+            var mat = new Material(wr.sharedMaterial) { name = "VLG_notice" };
+            mat.mainTexture = PaperTexture();
+            if (mat.HasProperty("_Color")) mat.SetColor("_Color", Color.white);
+            if (mat.HasProperty("_BumpMap")) mat.SetTexture("_BumpMap", null);
+            bool thinZ = b.size.z <= b.size.x;
+            var holder = new GameObject("notices");
+            holder.layer = go.layer;
+            holder.transform.SetParent(go.transform, false);
+            // Where on the wall (across, up, size, tilt): a loose spread, as notices go up one by one.
+            float[,] spots = { { -0.55f, 0.62f, 1.0f, -4f }, { 0.05f, 0.70f, 0.9f, 3f }, { 0.55f, 0.58f, 1.05f, -2f }, { -0.25f, 0.32f, 0.85f, 5f }, { 0.35f, 0.28f, 0.95f, -6f } };
+            float width = thinZ ? b.size.x : b.size.z;
+            for (int side = 0; side < 2; side++)
+                for (int i = 0; i < spots.GetLength(0); i++)
+                {
+                    if (side == 1 && i == 4) continue;
+                    float across = spots[i, 0] * width * 0.5f * (side == 0 ? 1f : -1f);
+                    float up = b.min.y + spots[i, 1] * b.size.y;
+                    float sc = spots[i, 2];
+                    var n = GameObject.CreatePrimitive(PrimitiveType.Quad);
+                    UnityEngine.Object.DestroyImmediate(n.GetComponent<Collider>());
+                    n.name = "notice";
+                    n.layer = go.layer;
+                    n.transform.SetParent(holder.transform, false);
+                    n.transform.localScale = new Vector3(0.30f * sc, 0.40f * sc, 1f);
+                    Vector3 pos; Quaternion face;
+                    if (thinZ)
+                    {
+                        pos = new Vector3(b.center.x + across, up, side == 0 ? b.max.z + 0.012f : b.min.z - 0.012f);
+                        face = Quaternion.LookRotation(side == 0 ? Vector3.back : Vector3.forward);
+                    }
+                    else
+                    {
+                        pos = new Vector3(side == 0 ? b.max.x + 0.012f : b.min.x - 0.012f, up, b.center.z + across);
+                        face = Quaternion.LookRotation(side == 0 ? Vector3.left : Vector3.right);
+                    }
+                    n.transform.localPosition = pos;
+                    n.transform.localRotation = face * Quaternion.Euler(0f, 0f, spots[i, 3]);
+                    n.GetComponent<MeshRenderer>().sharedMaterial = mat;
+                }
+            Plugin.Log.LogInfo("Villagers: the quest board has notices on it");
+        }
+
+        /// <summary>0.124.4: a sheet of old paper with lines of writing, for the notices.</summary>
+        private static Texture2D PaperTexture()
+        {
+            const int w = 48, h = 64;
+            var t = new Texture2D(w, h, TextureFormat.RGBA32, true) { name = "VLG_notice", wrapMode = TextureWrapMode.Clamp };
+            var rnd = new System.Random(1234);
+            var px = new Color[w * h];
+            var ink = new Color(0.28f, 0.22f, 0.16f);
+            for (int y = 0; y < h; y++)
+                for (int x = 0; x < w; x++)
+                {
+                    float edge = Mathf.Min(Mathf.Min(x, w - 1 - x), Mathf.Min(y, h - 1 - y));
+                    float n = (float)rnd.NextDouble() * 0.05f - (edge < 2 ? 0.08f : 0f);
+                    px[y * w + x] = new Color(0.84f + n, 0.78f + n, 0.62f + n);
+                }
+            // A heading and lines of writing.
+            for (int row = 0; row < 9; row++)
+            {
+                int y = h - 9 - row * 6;
+                if (y < 6) break;
+                int start = 6, end = row == 0 ? w - 14 : w - 6 - rnd.Next(0, 14);
+                int thick = row == 0 ? 2 : 1;
+                for (int x = start; x < end; x++)
+                {
+                    if (rnd.NextDouble() < 0.18) continue; // gaps between words
+                    for (int k = 0; k < thick; k++) px[(y - k) * w + x] = Color.Lerp(px[(y - k) * w + x], ink, 0.75f);
+                }
+            }
+            t.SetPixels(px);
+            t.Apply(true);
+            return t;
+        }
+
         public static void RegisterPiece()
         {
             // 0.96.0: the board is read from blueprints/Tested_Quest_board.blueprint as drawn in game, nothing added or
@@ -80,6 +169,7 @@ namespace Villagers
                     System.Collections.Generic.List<Blueprint.Part> parts = Blueprint.Parse(Blueprint.FromFile("Tested_Quest_board.blueprint"));
                     int wall = parts.FindIndex(x => x.Prefab == "woodwall");
                     if (wall >= 0) Blueprint.Build(go, parts, wall, true, true); // 0.115.0: stood on its poles' snap points
+                    Notices(go); // 0.124.4: the user asked for notices pinned to the board
                 }
                 catch (Exception e) { Plugin.Log.LogWarning("Villagers: the quest board's posts and roof didn't build: " + e); }
             }

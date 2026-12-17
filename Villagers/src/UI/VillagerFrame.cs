@@ -168,6 +168,19 @@ namespace Villagers
             Image img = s_win.GetComponent<Image>();
             if (img != null) img.raycastTarget = true;
             PanelMover.Attach(s_win, Key, false);
+            // 0.124.4: the armor and weight tabs stick out of the window's side, as they do from your own inventory.
+            s_armorJut = GameUi.MakeJut(s_rt, false);
+            s_weightJut = GameUi.MakeJut(s_rt, true);
+        }
+
+        private static GameUi.Jut s_armorJut, s_weightJut;
+        public static bool HasJuts => s_win != null && s_armorJut != null;
+
+        /// <summary>0.124.4: the villager's armor and their pack's weight on the tabs at the window's side.</summary>
+        public static void SetJuts(string armor, string weight)
+        {
+            s_armorJut?.Set(armor);
+            s_weightJut?.Set(weight);
         }
 
         // ---------- the chest window: hidden, its grid lent to us ----------

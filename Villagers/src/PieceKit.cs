@@ -251,7 +251,46 @@ namespace Villagers
                 }
                 Plugin.Log.LogInfo($"Villagers: {root.name} built from its blueprint, lifted {-bottom:0.00} m so it stands on the ground, by its {by}; meshes: {parts2}");
             }
+            ClipBelowBase(root);
             return all;
+        }
+
+        /// <summary>
+        /// 0.124.4: no hit box reaches below the piece's base. The game places the build preview so its lowest hit box
+        /// touches the ground where you aim (Player.UpdatePlacementGhost), and the piece is built where the preview stood.
+        /// The parts that reach into the ground (the quest board's poles, about 1 m; the parts round the settlement stone,
+        /// 2 m) lifted the preview, and the stone, that far into the air. What's drawn still reaches into the ground; only
+        /// the boxes stop at the base. A box reaching below it is replaced by a level one from the base to its top.
+        /// </summary>
+        public static void ClipBelowBase(GameObject root)
+        {
+            int n = 0;
+            Matrix4x4 toRoot = root.transform.worldToLocalMatrix;
+            foreach (BoxCollider box in root.GetComponentsInChildren<BoxCollider>(true))
+            {
+                if (box == null || box.isTrigger) continue;
+                Matrix4x4 m = toRoot * box.transform.localToWorldMatrix;
+                Bounds b = default;
+                for (int i = 0; i < 8; i++)
+                {
+                    Vector3 c = box.center + Vector3.Scale(box.size * 0.5f, new Vector3((i & 1) == 0 ? -1 : 1, (i & 2) == 0 ? -1 : 1, (i & 4) == 0 ? -1 : 1));
+                    Vector3 p = m.MultiplyPoint3x4(c);
+                    if (i == 0) b = new Bounds(p, Vector3.zero); else b.Encapsulate(p);
+                }
+                if (b.min.y >= -0.02f) continue;
+                n++;
+                bool enabled = box.enabled;
+                UnityEngine.Object.DestroyImmediate(box);
+                if (b.max.y <= 0.05f) continue; // all of it underground
+                var hit = new GameObject("hitbox (above ground)");
+                hit.layer = root.layer;
+                hit.transform.SetParent(root.transform, false);
+                BoxCollider nb = hit.AddComponent<BoxCollider>();
+                nb.center = new Vector3(b.center.x, b.max.y * 0.5f, b.center.z);
+                nb.size = new Vector3(b.size.x, b.max.y, b.size.z);
+                nb.enabled = enabled;
+            }
+            if (n > 0) VLog.Once("clip-" + root.name, $"Villagers: {root.name}: {n} hit boxes reached below its base and now stop there (the build preview sat on them)");
         }
 
         /// <summary>
