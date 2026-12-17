@@ -277,7 +277,7 @@ namespace Villagers
         // ---------- 0.124.4: parries timed from learned swings ----------
         private string m_watchKey;
         private Attack m_watchAttack;
-        private bool m_parryTimed;
+        private bool m_parryTimed, m_timedRaised;
 
         /// <summary>The melee attack a creature is making now (not a projectile), or null.</summary>
         private static Attack MeleeAttackOf(Character c)
@@ -303,6 +303,7 @@ namespace Villagers
             float j = Mathf.Lerp(0.18f, 0.04f, SkillFactor);
             m_parryRoll = true;
             m_parryTimed = true;
+            m_timedRaised = false;
             m_reactAt = Mathf.Max(Time.time, m_swingSeenAt + secs - 0.12f + Random.Range(-j, j * 0.4f));
             FightLog.GuardStep(V, "timing a parry from what it learned");
         }
@@ -520,6 +521,13 @@ namespace Villagers
                         }
                     }
                     else if (m_blocking && Tactics && m_parryRoll && !m_parryTimed) SetBlockTimer(0f); // a parry: the block goes up just in time
+                    else if (m_blocking && Tactics && m_parryTimed && !m_timedRaised)
+                    {
+                        // 0.124.4: a timed parry with the guard already up: the shield is brought up afresh at the moment
+                        // it chose (the game's parry window runs from when the guard went up), once
+                        SetBlockTimer(0f);
+                        m_timedRaised = true;
+                    }
                 }
                 if (m_blocking) m_blockUntil = Time.time + 0.25f;
             }

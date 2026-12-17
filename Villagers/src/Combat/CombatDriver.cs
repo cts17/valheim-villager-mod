@@ -418,8 +418,13 @@ namespace Villagers
                 if (kind == 1 && e.Target != null && e.Target.GetMaxHealth() > 0f)
                     d *= 0.4f + Mathf.Clamp01(e.Target.GetHealth() / e.Target.GetMaxHealth());
                 if (kind == 3 ? d >= range : d > range) continue;
-                // 0.124.4: the nearest enemy: an animal that never fights back (a deer) counts as 20 m further away
-                if (kind == 2 && e.C.GetBaseAI() is AnimalAI) d += 20f;
+                // 0.124.4: the nearest enemy: an animal that never fights back (a deer) counts as 20 m further away, and
+                // isn't picked at all while anything that does fight back is about
+                if (kind == 2 && Harmless(e.C))
+                {
+                    if (FighterNear(near)) continue;
+                    d += 20f;
+                }
                 if (d < bestD) { bestD = d; best = e.C; }
             }
             return best;
@@ -471,6 +476,15 @@ namespace Villagers
         private float m_kiteNoteAt, m_edgeNoteAt, m_peelNoteAt;
         private bool m_escaping;
         private float m_dangerCheckAt;
+
+        /// <summary>0.124.4: a deer, a hare: no attack of its own (not a humanoid), or an animal's brain.</summary>
+        private static bool Harmless(Character c) => c != null && (!(c is Humanoid) || c.GetBaseAI() is AnimalAI);
+
+        private static bool FighterNear(List<Threats.Entry> near)
+        {
+            foreach (Threats.Entry e in near) if (e.C != null && !e.C.IsDead() && !Harmless(e.C)) return true;
+            return false;
+        }
 
         /// <summary>A troll, a boss or anything that big: hits too hard to trade blows with.</summary>
         internal static bool Heavy(Character c) =>
