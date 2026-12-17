@@ -31,6 +31,7 @@ namespace Villagers
             public int DodgesAtStart;
             public bool WasBack, WasDown;
             public float SampleAt;
+            public readonly Dictionary<string, int> Bow = new Dictionary<string, int>(); // 0.124.4: each step of the bow
             public readonly Dictionary<string, float> Doing = new Dictionary<string, float>(); // what they were busy with, seconds
 
             public void Add(Stat o)
@@ -182,6 +183,14 @@ namespace Villagers
         }
 
         /// <summary>From DodgeGuard: a swing that missed because this villager was rolling.</summary>
+        /// <summary>0.124.4: one step of a villager's bow (draw started, couldn't draw and why, shot, held), to see where it stops.</summary>
+        public static void BowStep(Villager v, string what)
+        {
+            if (!On || s_now == null || v == null || !Tracked(v)) return;
+            Stat s = Get(v);
+            s.Bow[what] = (s.Bow.TryGetValue(what, out int n) ? n : 0) + 1;
+        }
+
         public static void RollMissed(Villager v)
         {
             if (!On || s_now == null || v == null || !Tracked(v)) return;
@@ -315,6 +324,12 @@ namespace Villagers
                           + $"rolled {s.Rolls} ({s.RollMisses} swings missed); backed off {s.BackedOff}; knocked out {s.KnockedOut}; "
                           + $"health {s.HpStart:0} to {s.HpEnd:0} of {s.HpMax:0}; in the fight {s.Engaged:0} s");
                 if (s.Doing.Count > 0) sb.Append($"\n    busy with: {DoingLine(s)}");
+                if (s.Bow.Count > 0)
+                {
+                    var parts = new List<string>();
+                    foreach (KeyValuePair<string, int> kv in s.Bow) parts.Add($"{kv.Key} {kv.Value}");
+                    sb.Append("\n    bow: ").Append(string.Join("; ", parts.ToArray()));
+                }
                 if (!s_totals.TryGetValue(s.Name, out Stat t)) { t = new Stat { Name = s.Name }; s_totals[s.Name] = t; }
                 t.Level = s.Level; t.Role = s.Role; t.Weapon = s.Weapon;
                 t.Add(s);

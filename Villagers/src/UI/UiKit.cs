@@ -574,18 +574,13 @@ namespace Villagers
             Image img = b.GetComponent<Image>();
             img.sprite = s;
             img.type = s.border.sqrMagnitude > 0f ? Image.Type.Sliced : Image.Type.Simple;
-            img.color = Color.white;
             img.pixelsPerUnitMultiplier = 1f;
             Color n = GameUi.SlotTint;
-            b.transition = Selectable.Transition.ColorTint;
-            ColorBlock cb = b.colors;
-            cb.normalColor = n;
-            cb.highlightedColor = new Color(Mathf.Min(1f, n.r * 1.5f + 0.08f), Mathf.Min(1f, n.g * 1.5f + 0.08f), Mathf.Min(1f, n.b * 1.5f + 0.08f), Mathf.Min(1f, n.a + 0.15f));
-            cb.pressedColor = new Color(n.r * 0.8f, n.g * 0.8f, n.b * 0.8f, n.a);
-            cb.selectedColor = n;
-            cb.disabledColor = new Color(n.r, n.g, n.b, n.a * 0.5f);
-            cb.colorMultiplier = 1f;
-            b.colors = cb;
+            Color hot = new Color(Mathf.Min(1f, n.r * 1.6f + 0.08f), Mathf.Min(1f, n.g * 1.55f + 0.07f), Mathf.Min(1f, n.b * 1.4f + 0.05f), Mathf.Min(1f, n.a + 0.1f));
+            // the dark painted on, as on our slots (GameSlot), and lifted under the mouse
+            img.color = n;
+            b.transition = Selectable.Transition.None;
+            OnHover(b.gameObject, () => img.color = hot, () => img.color = n);
             var tag = b.gameObject.AddComponent<SlotTabTag>();
             Sprite sel = GameSprite("selection_frame");
             if (sel != null)

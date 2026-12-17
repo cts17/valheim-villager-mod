@@ -62,14 +62,52 @@ namespace Villagers
             try { if (s_radial != null) s_radial.QueuedClose(); } catch { }
         }
 
+        /// <summary>0.124.4: the game's radial menu: the HUD's, or any the game has made.</summary>
+        private static RadialBase FindRadial()
+        {
+            if (s_radial != null) return s_radial;
+            RadialBase r = Hud.instance != null ? Hud.instance.m_radialMenu : null;
+            if (r == null)
+                foreach (RadialBase b in Resources.FindObjectsOfTypeAll<RadialBase>())
+                    if (b != null && b.gameObject.scene.IsValid()) { r = b; break; }
+            return r;
+        }
+
+        /// <summary>0.124.4: the radial menu's data (its slice prefabs and emote pictures). The game hands it over when
+        /// its initializer wakes; if that hasn't happened yet, found and handed over here.</summary>
+        private static RadialDataSO FindRadialData()
+        {
+            RadialDataSO so = null;
+            try { so = RadialData.SO; } catch { }
+            if (so != null) return so;
+            try
+            {
+                foreach (RadialDataInitializer i in Resources.FindObjectsOfTypeAll<RadialDataInitializer>())
+                    if (i != null && i._dataObject != null) { so = i._dataObject; break; }
+                if (so == null)
+                    foreach (RadialDataSO d in Resources.FindObjectsOfTypeAll<RadialDataSO>())
+                        if (d != null) { so = d; break; }
+                if (so != null && RadialData.SO == null) RadialData.Init(so);
+            }
+            catch (Exception e) { VLog.Once("wheel-data", "Game wheel data: " + e.Message); }
+            try { return RadialData.SO ?? so; } catch { return so; }
+        }
+
         /// <summary>Opens the game's wheel with our orders. False = use ours.</summary>
         private static bool TryOpenGameWheel(Player p)
         {
             if (!GameWheelOn) return false;
-            RadialBase r = Hud.instance != null ? Hud.instance.m_radialMenu : null;
-            if (r == null || RadialData.SO == null || RadialData.SO.EmoteElement == null || RadialData.SO.GroupElement == null)
+            RadialBase r = FindRadial();
+            RadialDataSO so = FindRadialData();
+            if (r == null || so == null || so.EmoteElement == null || so.GroupElement == null)
             {
-                if (!s_gameWheelLogged) { s_gameWheelLogged = true; Plugin.Log.LogInfo("Villagers: the game's radial menu wasn't found; the companion wheel is drawn by us"); }
+                if (!s_gameWheelLogged)
+                {
+                    s_gameWheelLogged = true;
+                    Plugin.Log.LogInfo("Villagers: the game's radial menu wasn't found (menu " + (r != null ? "found" : "MISSING") + ", its data "
+                        + (so != null ? "found" : "MISSING") + ", its slice prefabs " + (so != null && so.EmoteElement != null && so.GroupElement != null ? "found" : "MISSING")
+                        + "); the companion wheel is drawn by us this time");
+                }
                 return false;
             }
             Villager aimed = Villager.FromHover(p);
@@ -322,7 +360,7 @@ namespace Villagers
 
         private static Sprite Emote(global::Emotes e)
         {
-            try { return RadialData.SO?.EmoteMappings?.GetMapping(e).Sprite; }
+            try { return FindRadialData()?.EmoteMappings?.GetMapping(e).Sprite; }
             catch { return null; }
         }
 
@@ -332,7 +370,7 @@ namespace Villagers
         /// (the picture greyed; choosing it says why). Now = the one in use (shown under its name).</summary>
         private static RadialMenuElement Act(RadialBase r, string name, string desc, Sprite icon, Action run, bool dim = false, bool now = false)
         {
-            EmoteElement e = UnityEngine.Object.Instantiate(RadialData.SO.EmoteElement, r.m_elementContainer, false);
+            EmoteElement e = UnityEngine.Object.Instantiate(FindRadialData().EmoteElement, r.m_elementContainer, false);
             e.gameObject.name = "VLG_" + name;
             e.Name = name;
             e.SubTitle = now ? "Now" : dim ? "Not now" : "";
@@ -351,7 +389,7 @@ namespace Villagers
         /// <summary>A page inside this one; the game adds the way back.</summary>
         private static RadialMenuElement Group(RadialBase r, VlgRadial sub, VlgRadial back)
         {
-            GroupElement g = UnityEngine.Object.Instantiate(RadialData.SO.GroupElement, r.m_elementContainer, false);
+            GroupElement g = UnityEngine.Object.Instantiate(FindRadialData().GroupElement, r.m_elementContainer, false);
             g.gameObject.name = "VLG_" + sub.Title;
             g.Init(sub, back, r);
             if (string.IsNullOrEmpty(g.Name)) g.Name = sub.Title;

@@ -218,8 +218,16 @@ namespace Villagers
                     VLog.Once("worn-gone-" + GetInstanceID() + "-" + (int)(Time.time / 60f), $"{VName}: worn {name} is no longer in their pack (dressing again)");
                     continue;
                 }
-                m_humanoid.UnequipItem(it, false);
-                m_humanoid.EquipItem(copy, false);
+                // The copy goes on first (it takes the old one's place); only if that worked does anything come off,
+                // so a refusal never leaves them with nothing in hand (0.124.4's first try left a tank unarmed).
+                bool on = false;
+                try { on = m_humanoid.EquipItem(copy, false); } catch { on = false; }
+                if (!on || !m_humanoid.IsItemEquiped(copy))
+                {
+                    VLog.Once("worn-copy-fail-" + GetInstanceID() + "-" + (int)(Time.time / 60f), $"{VName}: couldn't wear the pack's copy of {name} (dressing again)");
+                    continue;
+                }
+                if (m_humanoid.IsItemEquiped(it)) m_humanoid.UnequipItem(it, false);
                 any = true;
                 VLog.Once("worn-copy-" + GetInstanceID() + "-" + (int)(Time.time / 60f), $"{VName}: worn {name} was an old copy after their pack was read again; wearing the pack's copy");
             }

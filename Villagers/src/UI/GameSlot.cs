@@ -64,6 +64,18 @@ namespace Villagers
             Frame = Go.GetComponent<Image>();
             if (Frame == null) Frame = Go.AddComponent<Image>();
             Frame.raycastTarget = true;
+            // 0.124.4: the dark of the game's slot comes from its button's tint, which isn't always put on our copies,
+            // leaving them as light as the game's slot under the mouse. Paint the dark on the picture itself and let our
+            // own hover lighten it, so the cell always looks like an untouched inventory slot.
+            Button gb = Go.GetComponent<Button>();
+            if (gb != null && gb.transition == Selectable.Transition.ColorTint)
+            {
+                Color n = gb.colors.normalColor * gb.colors.colorMultiplier;
+                Color f = Frame.color;
+                Frame.color = new Color(f.r * n.r, f.g * n.g, f.b * n.b, Mathf.Clamp01(f.a * n.a));
+                gb.transition = Selectable.Transition.None;
+                Frame.canvasRenderer.SetColor(Color.white);
+            }
             m_frameColor = Frame.color;
             Transform t = Go.transform;
             Icon = t.Find("icon")?.GetComponent<Image>();
@@ -180,7 +192,19 @@ namespace Villagers
             if (m_ours) Frame.color = on ? new Color(UiKit.Orange.r, UiKit.Orange.g * 0.7f, 0.1f, 0.55f) : new Color(0f, 0f, 0f, 0.65f);
             // 0.124.3: the game's gold selection frame does the showing; the cell only warms a little (it was painted gold
             // all over, which read as a bright yellow box).
-            else Frame.color = on ? new Color(m_frameColor.r, m_frameColor.g * 0.9f, m_frameColor.b * 0.7f, m_frameColor.a) : m_frameColor;
+            else { m_sel = on; Paint(); }
+        }
+
+        private bool m_hot, m_sel;
+
+        /// <summary>0.124.4: a game slot's colour: dark as in the inventory, lifted under the mouse, warmed when chosen.</summary>
+        private void Paint()
+        {
+            if (Frame == null || m_ours) return;
+            Color c = m_frameColor;
+            if (m_hot) c = new Color(Mathf.Min(1f, c.r * 1.6f + 0.08f), Mathf.Min(1f, c.g * 1.55f + 0.07f), Mathf.Min(1f, c.b * 1.4f + 0.05f), Mathf.Min(1f, c.a + 0.1f));
+            if (m_sel) c = new Color(c.r, c.g * 0.9f, c.b * 0.7f, c.a);
+            Frame.color = c;
         }
 
         /// <summary>
@@ -210,7 +234,14 @@ namespace Villagers
             Button had = Go.GetComponent<Button>();
             Button b = had ?? Go.AddComponent<Button>();
             ColorBlock cb = b.colors;
-            if (had != null && had.transition != Selectable.Transition.ColorTint) { } // the game's own look, as it is
+            if (!m_ours)
+            {
+                // 0.124.4: the dark is on the picture (FromGame); under the mouse it lifts as the game's slot does.
+                b.transition = Selectable.Transition.None;
+                if (b.targetGraphic == null) b.targetGraphic = Frame;
+                UiKit.OnHover(Go, () => { m_hot = true; Paint(); }, () => { m_hot = false; Paint(); });
+            }
+            else if (had != null && had.transition != Selectable.Transition.ColorTint) { } // the game's own look, as it is
             else if (had != null)
             {
                 // 0.124.3: the game's slot is a white picture its button tints dark: keep that tint (0.124.2 set it to
