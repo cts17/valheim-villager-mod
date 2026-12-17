@@ -234,7 +234,19 @@ namespace Villagers
                 if (since < every && !(newReason && since > Mathf.Min(60f, every))) return;
             }
             s_said[id] = new KeyValuePair<float, string>(Time.time, reason);
-            Speech.Say(V, "Nothing to do: " + reason);
+            Speech.Say(V, Short(reason)); // 0.124.2: a few words over their head; the full reason is on their hover
+        }
+
+        /// <summary>0.124.2: the reason cut to its first words ("needs Fishing Bait in their pack or a chest" becomes "Needs Fishing Bait").</summary>
+        private static string Short(string reason)
+        {
+            string s = reason.Trim();
+            foreach (string cut in new[] { " in their ", " in a ", " (", ";", ": ", ". ", " or a ", " near " })
+            {
+                int i = s.IndexOf(cut, System.StringComparison.Ordinal);
+                if (i > 6) s = s.Substring(0, i);
+            }
+            return s.Length > 0 ? char.ToUpper(s[0]) + s.Substring(1) : s;
         }
     }
 }

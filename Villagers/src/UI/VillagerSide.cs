@@ -31,8 +31,12 @@ namespace Villagers
     {
         private static readonly FieldInfo f_container = AccessTools.Field(typeof(InventoryGui), "m_currentContainer");
 
-        private const float W = 300f, Pad = 14f, Inner = W - Pad * 2f;
-        private const float GroupY = 96f;
+        // 0.124.2: everything on one square grid: S-sized slot buttons, Step apart, six across. In the villager window
+        // the window's own edge is the padding and its name is over the whole window; alone, the column has both.
+        private const float S = 48f, G = 6f, Step = S + G;
+        private const int Cols = 6;
+        private static float W = Cols * Step - G + 28f, Pad = 14f, Inner = Cols * Step - G;
+        private static float TopY = 40f, GroupY = 40f + Step + 8f;
         private const string MoverKey = "VLG_VillagerSide";
 
         private static GameObject s_panel;
@@ -41,6 +45,10 @@ namespace Villagers
         private static string s_side = "";
         private static bool s_builtOne; // 0.120.1
         internal static RectTransform Rect => s_panel != null && s_panel.activeInHierarchy ? s_rt : null;
+        /// <summary>0.124.2: the villager the column is for (the villager window's name), else null.</summary>
+        internal static Villager Current => s_panel != null && s_panel.activeInHierarchy ? s_v : null;
+        /// <summary>0.124.2: what they're doing, for the hover on the villager window's name.</summary>
+        internal static string Doing { get; private set; } = "";
         private static Transform s_party, s_work;
         private static Text s_title;
         private static Image s_titleIcon;
@@ -149,6 +157,10 @@ namespace Villagers
             s_parent = parent;
             s_side = side;
             s_builtOne = VillagerFrame.On;
+            Pad = s_builtOne ? 0f : 14f;
+            W = Inner + 2f * Pad;
+            TopY = s_builtOne ? 0f : 40f;
+            GroupY = TopY + Step + 8f;
 
             float hParty = BuildHeightParty(), hWork = BuildHeightWork();
             float h = GroupY + Mathf.Max(hParty, hWork) + Pad;
@@ -190,36 +202,42 @@ namespace Villagers
         private static void BuildTop(Transform t)
         {
             // 0.121.0: their job's icon by the name; what they're doing is on the name's hover.
-            s_titleIcon = UiKit.Icon(t, null, Pad, 8f, 28f);
-            s_title = UiKit.Heading(t, "", Pad + 34f, 10f, Inner - 34f);
+            // 0.124.2: in the villager window the name is the window's own, over the whole of it.
+            if (!s_builtOne)
+            {
+                s_titleIcon = UiKit.Icon(t, null, Pad, 8f, 28f);
+                s_title = UiKit.Heading(t, "", Pad + 34f, 10f, Inner - 34f);
+            }
+            else { s_titleIcon = null; s_title = null; }
             s_refreshers.Add(() =>
             {
                 Villager v = s_v;
-                if (s_title.text != v.VName) s_title.text = v.VName;
                 string what = v.CurrentMode == Villager.Mode.Work ? $"Working as {Villager.JobName(v.Job)}"
                     : v.CurrentMode == Villager.Mode.Follow ? "In your party, following you" : "In your party, waiting";
                 if (v.IsDown) what = "Knocked out";
                 string status = v.CurrentMode == Villager.Mode.Work ? v.Status : "";
+                Doing = what + (status.Length > 0 ? "\n" + status : "");
+                if (s_title == null) return;
+                if (s_title.text != v.VName) s_title.text = v.VName;
                 Sprite ji = VillagerIcons.For(v);
-                if (s_titleIcon.sprite != ji) { s_titleIcon.sprite = ji; s_titleIcon.enabled = ji != null; }
-                UiKit.Tip(s_title, v.VName + "\n" + what + (status.Length > 0 ? "\n" + status : ""));
+                if (s_titleIcon.sprite != ji) { s_titleIcon.sprite = ji; s_titleIcon.gameObject.SetActive(ji != null); }
+                UiKit.Tip(s_title, v.VName + "\n" + Doing);
             });
 
             var modes = new[] { Villager.Mode.Follow, Villager.Mode.Wait, Villager.Mode.Work };
             var names = new[] { "Follow me", "Wait here", "Work here" };
             var tips = new[]
             {
-                "Follow me: they join your party and come with you",
-                "Wait here: they stay in your party and wait where they stand",
-                "Work here: they leave your party and do their jobs at the settlement stone whose area they stand in"
+                "Follow me\nThey join your party and come with you",
+                "Wait here\nThey stay in your party and wait where they stand",
+                "Work here\nThey leave your party and do their jobs at the settlement stone whose area they stand in"
             };
             var icons = new[] { VillagerIcons.Follow, VillagerIcons.Wait, VillagerIcons.WorkHere };
             var btns = new List<Button>();
-            const float mw = 54f, mh = 40f;
             for (int i = 0; i < modes.Length; i++)
             {
                 Villager.Mode m = modes[i];
-                btns.Add(UiKit.IconTab(t, VillagerIcons.Find(icons[i]), names[i], Pad + i * (mw + 4f), 44f, mw, mh, () =>
+                btns.Add(UiKit.IconTab(t, VillagerIcons.Find(icons[i]), names[i], X(i), TopY, S, S, () =>
                 {
                     s_v.RequestMode(Me, m);
                     Soon();
@@ -232,36 +250,43 @@ namespace Villagers
 
             if (VillagerConfig.VillagerPanel.Value)
             {
-                UiKit.IconBtn(t, VillagerIcons.TabVillagers, "More", W - Pad - mw, 44f, mw, mh, () =>
+                UiKit.IconBtn(t, VillagerIcons.TabVillagers, "More", X(Cols - 1), TopY, S, S, () =>
                 {
                     Villager v = s_v;
                     AfterClosing(() => VillagerPanel.Open(v));
                 }, "Their full panel\nGear choices, food, pay and the work they've done");
             }
-            UiKit.Divider(t, Pad, 88f, Inner);
         }
+
+        /// <summary>0.124.2: the left edge of grid column c.</summary>
+        private static float X(int c) => Pad + c * Step;
+
+        /// <summary>0.124.2: the top of grid row r of a group.</summary>
+        private static float Y(int r) => r * Step;
 
         // ---------- in your party ----------
 
         // 0.121.0: no captions; each row is icons named on hover. Formation is one button that steps through them,
         // and the three switches are icons drawn lit while on.
-        private const float PartyStance = 0f, PartyRole = 40f, PartySwitches = 86f, PartyActions = 132f;
+        private static float PartyStance => Y(0);
+        private static float PartyRole => Y(1);
+        private static float PartySwitches => Y(2);
+        private static float PartyActions => Y(3);
 
-        private static float BuildHeightParty() => PartyActions + 44f;
+        private static float BuildHeightParty() => 4f * Step - G;
 
         private static void BuildParty(Transform g)
         {
             // Stance.
             var stanceBtns = new List<Button>();
-            float sw = (Inner - 3f * 4f) / 4f;
             for (int i = 0; i < Stances.Names.Length && i < 4; i++)
             {
                 var st = (Stances.Stance)i;
-                Button b = UiKit.IconTab(g, VillagerIcons.Find(Stances.Icons[i]), Stances.Names[i], Pad + i * (sw + 4f), PartyStance, sw, 36f, () =>
+                Button b = UiKit.IconTab(g, VillagerIcons.Find(Stances.Icons[i]), Stances.Names[i], X(i), PartyStance, S, S, () =>
                 {
                     Orders.Set(Me, s_v, Stances.K_Stance, (int)st);
                     Soon();
-                }, Stances.Names[i] + ": " + Stances.Tips[i]);
+                }, Stances.Names[i] + "\n" + Stances.Tips[i]);
                 stanceBtns.Add(b);
             }
             s_refreshers.Add(() =>
@@ -274,34 +299,34 @@ namespace Villagers
             RoleRow(g, PartyRole);
 
             // Formation (for everyone following you, as on the wheel) and the three switches, one row of icons.
-            const float aw = 46f, ah = 40f;
-            var form = new UiKit.IconButton(g, VillagerIcons.Find("piece:stake_wall|piece:piece_sharpstakes"), "Form", Pad, PartySwitches, aw, ah,
+            const float aw = S, ah = S;
+            var form = new UiKit.IconButton(g, VillagerIcons.Find("piece:stake_wall|piece:piece_sharpstakes"), "Form", X(0), PartySwitches, aw, ah,
                 () => StepFormation(UiKit.Shift ? -1 : 1), "", UiKit.SizeSmall);
             s_refreshers.Add(() => form.Hint.Text = $"Formation: {Formation.Choices[Orders.Form(s_v)]}\nClick for the next one (Shift: the one before)");
-            SwitchIcon(g, Pad + (aw + 6f), PartySwitches, aw, ah, "Tankard|MeadHealthMinor", Orders.K_NoMeads, "Drink meads on their own",
+            SwitchIcon(g, X(1), PartySwitches, aw, ah, "Tankard|MeadHealthMinor", Orders.K_NoMeads, "Drink meads on their own",
                 "Off: they drink a mead only when you tell them to (here or on the wheel)");
-            SwitchIcon(g, Pad + 2f * (aw + 6f), PartySwitches, aw, ah, "SpearFlint|SpearBronze", Orders.K_NoThrow, "Throw their spear",
+            SwitchIcon(g, X(2), PartySwitches, aw, ah, "SpearFlint|SpearBronze", Orders.K_NoThrow, "Throw their spear",
                 "Off: they keep their spear in hand instead of throwing it at enemies out of reach");
-            SwitchIcon(g, Pad + 3f * (aw + 6f), PartySwitches, aw, ah, "TrophyDeer|HardAntler", Orders.K_NoCatchUp, "Catch up when left behind",
+            SwitchIcon(g, X(3), PartySwitches, aw, ah, "TrophyDeer|HardAntler", Orders.K_NoCatchUp, "Catch up when left behind",
                 "Off: they aren't brought to you when you get far ahead of them");
 
             // Actions.
-            UiKit.IconBtn(g, "MeadHealthMinor|MeadHealthMedium", "Mead", Pad, PartyActions, aw, ah, () =>
+            UiKit.IconBtn(g, "MeadHealthMinor|MeadHealthMedium", "Mead", X(0), PartyActions, aw, ah, () =>
             {
                 if (Orders.Send(Me, s_v, Orders.Cmd.DrinkHeal, Vector3.zero, ZDOID.None)) Me.Message(MessageHud.MessageType.Center, $"{s_v.VName} reaches for a healing mead");
             }, "Drink a healing mead now, if they carry one and aren't at full health");
-            UiKit.IconBtn(g, VillagerIcons.Stop, "Stop", Pad + aw + 6f, PartyActions, aw, ah, () =>
+            UiKit.IconBtn(g, VillagerIcons.Stop, "Stop", X(1), PartyActions, aw, ah, () =>
             {
                 if (Orders.AttackTarget(s_v) == null) { Me.Message(MessageHud.MessageType.Center, $"{s_v.VName} isn't after anything"); return; }
                 Orders.Send(Me, s_v, Orders.Cmd.ClearAttack, Vector3.zero, ZDOID.None);
             }, "Stop attacking: forget the creature you pointed at");
-            Button up = UiKit.IconBtn(g, "se:Rested|piece:bed", "Help up", Pad + 2f * (aw + 6f), PartyActions, aw, ah, () =>
+            Button up = UiKit.IconBtn(g, "se:Rested|piece:bed", "Help up", X(2), PartyActions, aw, ah, () =>
             {
                 s_v.RequestRevive(Me.GetPlayerName());
                 Soon();
             }, "Help them back on their feet");
             s_refreshers.Add(() => { if (up.gameObject.activeSelf != s_v.IsDown) up.gameObject.SetActive(s_v.IsDown); });
-            SpecButton(g, Pad + 3f * (aw + 6f), PartyActions, aw, ah); // 0.124.0
+            SpecButton(g, X(3), PartyActions, aw, ah); // 0.124.0
         }
 
         /// <summary>0.124.0: Paths: opens the paths of their role; lit while a pick is open.</summary>
@@ -374,10 +399,10 @@ namespace Villagers
 
         // 0.120.1: Job, 2nd job and 3rd job are one icon button each, like Follow, Wait and Work; a click opens a small
         // 4 by 4 picker of the jobs (Esc, a click elsewhere or a pick closes it). No captions: the hover says which job.
-        private const float JobBtnW = 54f, JobBtnH = 40f;
+        private const float JobBtnW = S, JobBtnH = S;
         private static GameObject s_picker;
 
-        private static float BuildHeightWork() => (JobBtnH + 6f) + 44f;
+        private static float BuildHeightWork() => 2f * Step - G;
 
         private static void BuildWork(Transform g)
         {
@@ -385,7 +410,7 @@ namespace Villagers
             {
                 int sl = slot;
                 string which = slot == 1 ? "Job" : slot == 2 ? "2nd job" : "3rd job";
-                float x = Pad + (slot - 1) * (JobBtnW + 4f);
+                float x = X(slot - 1);
                 var b = new UiKit.IconButton(g, null, which, x, 0f, JobBtnW, JobBtnH, null, which, UiKit.SizeSmall);
                 b.B.onClick.AddListener(() => OpenPicker(sl, b.B.transform as RectTransform));
                 s_refreshers.Add(() =>
@@ -395,25 +420,25 @@ namespace Villagers
                     b.Hint.Text = which + ": " + (j < 0 ? "none" : Villager.JobName((Villager.JobType)j));
                 });
             }
-            if (VillagerConfig.SmartCombat.Value) SpecButton(g, W - Pad - 46f, 0f, 46f, JobBtnH); // 0.124.0
+            if (VillagerConfig.SmartCombat.Value) SpecButton(g, X(Cols - 1), 0f, S, S); // 0.124.0
 
-            float y = JobBtnH + 6f;
+            float y = Y(1);
             // Role, bed, and a guard's shift and route.
-            const float aw = 46f, ah = 40f;
-            var role = new UiKit.IconButton(g, null, "Role", Pad, y, aw, ah, () => { s_v.RequestNextRole(Me); Soon(); }, "", UiKit.SizeSmall);
+            const float aw = S, ah = S;
+            var role = new UiKit.IconButton(g, null, "Role", X(0), y, aw, ah, () => { s_v.RequestNextRole(Me); Soon(); }, "", UiKit.SizeSmall);
             role.B.gameObject.SetActive(VillagerConfig.SmartCombat.Value);
             s_refreshers.Add(() =>
             {
                 role.Set(VillagerIcons.Role(CombatRole.Chosen(s_v)), "Role");
                 role.Hint.Text = $"Fighting role: {CombatRole.Label(s_v)}. Click for the next one";
             });
-            UiKit.IconBtn(g, VillagerIcons.Bed, "Bed", Pad + aw + 6f, y, aw, ah, () =>
+            UiKit.IconBtn(g, VillagerIcons.Bed, "Bed", X(1), y, aw, ah, () =>
             {
                 Villager v = s_v;
                 AfterClosing(() => Houses.StartMove(Me, v));
             }, "Bed: pick one for them (this closes and you press E on a bed in a House)");
-            var shift = new UiKit.IconButton(g, VillagerIcons.Find("Torch"), "Shift", Pad + 2f * (aw + 6f), y, aw, ah, () => { s_v.RequestNextShift(Me); Soon(); }, "", UiKit.SizeSmall);
-            Button route = UiKit.IconBtn(g, "piece:guard_stone|SpearFlint", "Route", Pad + 3f * (aw + 6f), y, aw, ah, () =>
+            var shift = new UiKit.IconButton(g, VillagerIcons.Find("Torch"), "Shift", X(2), y, aw, ah, () => { s_v.RequestNextShift(Me); Soon(); }, "", UiKit.SizeSmall);
+            Button route = UiKit.IconBtn(g, "piece:guard_stone|SpearFlint", "Route", X(3), y, aw, ah, () =>
             {
                 Villager v = s_v;
                 AfterClosing(() => Patrol.StartOrCancel(Me, v));
@@ -425,11 +450,10 @@ namespace Villagers
                 if (route.gameObject.activeSelf != guard) route.gameObject.SetActive(guard);
                 if (guard) shift.Hint.Text = $"Guard shift: {Patrol.ShiftName(Patrol.ShiftOf(s_v))}. Click for the next one";
             });
-            y += ah + 4f;
 
             // What their job does for you: the shop, a repair, a blessing, the songs, the requests others make of them.
             // 0.120.1: an icon of its own, beside Role and Bed (or Shift and Route for a guard), its name on hover.
-            var serve = new UiKit.IconButton(g, null, "", Pad + 4f * (aw + 6f), y - ah - 4f, aw, ah, Serve, "", UiKit.SizeSmall);
+            var serve = new UiKit.IconButton(g, null, "", X(4), y, aw, ah, Serve, "", UiKit.SizeSmall);
             s_refreshers.Add(() =>
             {
                 string label = ServeLabel(s_v);
@@ -550,7 +574,7 @@ namespace Villagers
             if (!VillagerConfig.SmartCombat.Value) return;
             bool auto = VillagerConfig.AutoRole.Value;
             int n = CombatRole.Count + (auto ? 1 : 0);
-            float rw = (Inner - (n - 1) * 4f) / n;
+            float rw = S;
             var btns = new List<Button>();
             var roles = new List<int>(); // -1 = Auto
             if (auto) roles.Add(-1);
@@ -558,9 +582,9 @@ namespace Villagers
             for (int k = 0; k < roles.Count; k++)
             {
                 int r = roles[k];
-                Sprite icon = r < 0 ? null : VillagerIcons.Role((CombatRole.Role)r);
+                Sprite icon = r < 0 ? VillagerIcons.Find("ArmorLeatherChest|ArmorRagsChest|ArmorBronzeChest") : VillagerIcons.Role((CombatRole.Role)r); // 0.124.2: Auto is the gear they wear
                 string name = r < 0 ? "Auto" : CombatRole.Name((CombatRole.Role)r);
-                btns.Add(UiKit.IconTab(g, icon, name, Pad + k * (rw + 4f), y, rw, 38f, () =>
+                btns.Add(UiKit.IconTab(g, icon, name, X(k), y, rw, S, () =>
                 {
                     if (r < 0) s_v.RequestAutoRole(Me);
                     else s_v.RequestRole(Me, (CombatRole.Role)r);

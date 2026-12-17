@@ -17,7 +17,9 @@ namespace Villagers
     /// </summary>
     internal static class VillagerFrame
     {
-        public const float Gap = 8f, Pad = 12f;
+        public const float Gap = 10f, Pad = 18f;
+        private const float TitleH = 50f;          // 0.124.2: the name over the whole window
+        private static Text s_title;
         private const string Key = "VLG_VillagerWindow";
 
         private static readonly FieldInfo f_container = AccessTools.Field(typeof(InventoryGui), "m_currentContainer");
@@ -78,6 +80,7 @@ namespace Villagers
             if (s_win.transform.GetSiblingIndex() != parent.childCount - 1) s_win.transform.SetAsLastSibling();
             Take(gui);
             s_open = true;
+            GameUi.Dump(); // 0.124.2: once a game, the game's parts we borrow, for the log
         }
 
         /// <summary>From Plugin.Update, after GearView.Tick and VillagerSide.Tick: places the three parts and sizes the window.</summary>
@@ -91,18 +94,24 @@ namespace Villagers
                 bool hasGear = gear != null && gear.gameObject.activeSelf && gear.parent == s_win.transform;
                 float sideW = hasSide ? side.sizeDelta.x : 0f, sideH = hasSide ? side.sizeDelta.y : 0f;
                 float gearW = hasGear ? gear.sizeDelta.x : 0f, gearH = hasGear ? gear.sizeDelta.y : 0f;
-                float gx = Pad + (hasSide ? sideW + Gap : 0f), gy = Pad;
+                float gx = Pad + (hasSide ? sideW + Gap : 0f), gy = TitleH;
 
-                if (hasSide) Put(side, Pad, Pad);
+                if (hasSide) Put(side, Pad, TitleH);
+                Title(gx, gy);
                 Put(s_grid, gx, gy);
                 s_grid.sizeDelta = new Vector2(GridW, s_gridH);
                 if (hasGear) Put(gear, gx, gy + s_gridH + Gap);
 
                 float w = gx + Mathf.Max(GridW, gearW) + Pad;
-                float h = Mathf.Max(sideH + 2f * Pad, gy + s_gridH + (hasGear ? Gap + gearH : 0f) + Pad);
+                float h = Mathf.Max(TitleH + sideH + Pad, gy + s_gridH + (hasGear ? Gap + gearH : 0f) + Pad);
                 s_rt.sizeDelta = new Vector2(w, h);
 
-                // The grid about where the chest window's grid would be; then wherever you dragged the window.
+                if (s_title != null)
+                {
+                    RectTransform tr = s_title.rectTransform;
+                    tr.sizeDelta = new Vector2(w, TitleH);
+                }
+                // 0.124.2: where the chest window would be (its top-left corner); then wherever you dragged the window.
                 InventoryGui gui = InventoryGui.instance;
                 RectTransform parent = s_rt.parent as RectTransform;
                 if (gui != null && gui.m_container != null && parent != null)
@@ -111,11 +120,34 @@ namespace Villagers
                     Vector3 topLeft = parent.InverseTransformPoint(s_c[1]);
                     s_rt.anchorMin = s_rt.anchorMax = new Vector2(0.5f, 0.5f);
                     s_rt.pivot = new Vector2(0f, 1f);
-                    s_rt.anchoredPosition = new Vector2(topLeft.x - gx, topLeft.y) - parent.rect.center + PanelMover.Offset(Key);
+                    s_rt.anchoredPosition = new Vector2(topLeft.x, topLeft.y) - parent.rect.center + PanelMover.Offset(Key);
                 }
                 if (!s_logged) Log();
             }
             catch (Exception e) { VLog.Once("villager-frame-layout", "The villager window couldn't lay itself out: " + e.Message); }
+        }
+
+        /// <summary>0.124.2: the villager's name, centred over the window in the game's Norse capitals; what they're doing on its hover.</summary>
+        private static void Title(float gx, float gy)
+        {
+            Villager v = VillagerSide.Current;
+            if (s_title == null)
+            {
+                s_title = UiKit.Title(s_win.transform, "", 0f, 6f, 300f, false);
+                s_title.alignment = TextAnchor.MiddleCenter;
+                RectTransform tr = s_title.rectTransform;
+                tr.anchorMin = tr.anchorMax = new Vector2(0f, 1f);
+                tr.pivot = new Vector2(0f, 1f);
+                tr.anchoredPosition = new Vector2(0f, -2f);
+            }
+            string name = v != null ? v.VName : "";
+            if (s_title.text != name) s_title.text = name;
+            if (v == null) return;
+            string level = Leveling.On ? Leveling.Label(v, false) : "";
+            HoverHint h = s_title.GetComponent<HoverHint>() ?? s_title.gameObject.AddComponent<HoverHint>();
+            s_title.raycastTarget = true;
+            string body = (level.Length > 0 ? level + "\n" : "") + VillagerSide.Doing + (GearView.StatsLine.Length > 0 ? "\n" + GearView.StatsLine : "");
+            h.Set(v.FullName, body);
         }
 
         private static void Put(RectTransform r, float x, float y)
@@ -130,6 +162,7 @@ namespace Villagers
         {
             if (s_win != null) UnityEngine.Object.Destroy(s_win);
             s_win = UiKit.WoodPanel(parent, Key, 0f, 0f, 400f, 300f, false);
+            s_title = null;
             GameUi.DressPanel(s_win); // 0.121.0: the chest window's own art
             s_rt = s_win.GetComponent<RectTransform>();
             Image img = s_win.GetComponent<Image>();

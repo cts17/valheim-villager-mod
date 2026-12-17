@@ -1,22 +1,27 @@
 using System;
+using System.Collections.Generic;
 using System.Reflection;
+using System.Text;
 using UnityEngine;
 using UnityEngine.UI;
 
 namespace Villagers
 {
     /// <summary>
-    /// 0.121.0: pieces borrowed from the game's own inventory screen, so our windows look like it: the item tooltip
-    /// box, the item slot and the panel's background art. Each is found on the open inventory screen the first time
-    /// it's wanted and kept. When one can't be found (a game update renamed it, or a UI mod replaced it) the caller
-    /// gets null and draws its own, as before; the log says so once.
-    /// The slot's text pieces are TextMeshPro, which this mod doesn't reference, so they're set by reflection.
+    /// 0.121.0: pieces borrowed from the game's own screens, so our windows look like them: the item tooltip box, the
+    /// item slot and the panels' background art. Each is found the first time it's wanted and kept. When one can't be
+    /// found (a game update renamed it, or a UI mod replaced it) the caller gets null and draws its own, as before; the
+    /// log says so once.
+    /// 0.124.2: the art now comes from the player's own inventory panel (dark and see-through, as the game draws it)
+    /// and, for the trader, from Haldor's store panel; the store's list row and Buy button are borrowed too. Once a
+    /// game, the parts found are written to the log (Dump), so a look that's off on someone's screen can be read there.
+    /// The game's text pieces are TextMeshPro, which this mod doesn't reference, so they're set by reflection.
     /// </summary>
     internal static class GameUi
     {
         private static GameObject s_tooltip, s_slot;
-        private static Image s_panel;
-        private static bool s_triedTooltip, s_triedSlot, s_triedPanel;
+        private static Image s_panel, s_store;
+        private static bool s_triedTooltip, s_triedSlot, s_triedPanel, s_triedStore, s_dumped;
 
         private static InventoryGrid Grid()
         {
@@ -68,7 +73,31 @@ namespace Villagers
             }
         }
 
-        /// <summary>The background of the game's chest window: the art our windows are drawn with. Null when not found.</summary>
+        /// <summary>0.124.2: the step from one inventory slot to the next (the pack grid's), 70 when unknown.</summary>
+        public static float SlotStep
+        {
+            get
+            {
+                InventoryGui gui = InventoryGui.instance;
+                InventoryGrid g = gui != null ? (gui.m_containerGrid ?? gui.m_playerGrid) : null;
+                return g != null && g.m_elementSpace > 1f ? g.m_elementSpace : 70f;
+            }
+        }
+
+        /// <summary>0.124.2: an inventory slot's own size (a little under the step), 64 when unknown.</summary>
+        public static float SlotSize
+        {
+            get
+            {
+                GameObject p = SlotPrefab;
+                RectTransform rt = p != null ? p.GetComponent<RectTransform>() : null;
+                float s = rt != null ? (rt.rect.width > 1f ? rt.rect.width : rt.sizeDelta.x) : 0f;
+                float step = SlotStep;
+                return s > 1f ? Mathf.Min(s, step - 2f) : step - 6f;
+            }
+        }
+
+        /// <summary>The background of the player's own inventory panel: the art our windows are drawn with. Null when not found.</summary>
         public static Image PanelArt
         {
             get
@@ -76,58 +105,97 @@ namespace Villagers
                 if (s_panel != null) return s_panel;
                 if (s_triedPanel) return null;
                 InventoryGui gui = InventoryGui.instance;
-                if (gui == null || gui.m_container == null) return null;
+                if (gui == null || gui.m_player == null) return null;
                 s_triedPanel = true;
-                try
-                {
-                    Image own = gui.m_container.GetComponent<Image>();
-                    if (Usable(own)) s_panel = own;
-                    else
-                        foreach (Transform ch in gui.m_container)
-                        {
-                            Image img = ch.GetComponent<Image>();
-                            string n = ch.name.ToLowerInvariant();
-                            if (Usable(img) && (n.Contains("bkg") || n.Contains("background") || n.Contains("panel"))) { s_panel = img; break; }
-                        }
-                }
-                catch (Exception e) { VLog.Once("game-panel", "Couldn't read the chest window's art: " + e.Message); }
-                if (s_panel == null) VLog.Once("game-panel-none", "The chest window's background wasn't found; windows keep Jötunn's wood panel");
+                try { s_panel = LargestArt(gui.m_player); }
+                catch (Exception e) { VLog.Once("game-panel", "Couldn't read the inventory panel's art: " + e.Message); }
+                if (s_panel == null) VLog.Once("game-panel-none", "The inventory panel's background wasn't found; windows keep Jötunn's wood panel");
+                else Plugin.Log.LogInfo($"Villagers: windows use the inventory panel's art ({s_panel.name}: {SpriteName(s_panel)})");
                 return s_panel;
             }
         }
 
-        private static bool Usable(Image img) => img != null && img.sprite != null && img.color.a > 0.2f;
+        /// <summary>0.124.2: the background of the game's store (Haldor's) panel, for the trader. Null when not found.</summary>
+        public static Image StoreArt
+        {
+            get
+            {
+                if (s_store != null) return s_store;
+                if (s_triedStore) return null;
+                StoreGui sg = StoreGui.instance;
+                if (sg == null || sg.m_rootPanel == null) return null;
+                s_triedStore = true;
+                try { s_store = LargestArt(sg.m_rootPanel.transform); }
+                catch (Exception e) { VLog.Once("game-store", "Couldn't read the store panel's art: " + e.Message); }
+                if (s_store != null) Plugin.Log.LogInfo($"Villagers: the trader uses the store panel's art ({s_store.name}: {SpriteName(s_store)})");
+                return s_store;
+            }
+        }
 
-        /// <summary>Draws a window's background with the chest window's art, when that was found.</summary>
-        public static void DressPanel(GameObject go)
+        /// <summary>0.124.2: the store's list row (icon, name, price), or null.</summary>
+        public static GameObject StoreRow => StoreGui.instance != null ? StoreGui.instance.m_listElement : null;
+
+        /// <summary>0.124.2: the store's Buy button, or null.</summary>
+        public static Button StoreButton => StoreGui.instance != null ? StoreGui.instance.m_buyButton : null;
+
+        /// <summary>The image drawn biggest in a panel (itself or a child up to two down) that has a sprite and shows.</summary>
+        private static Image LargestArt(Transform root)
+        {
+            Image best = null;
+            float area = 0f;
+            var stack = new List<KeyValuePair<Transform, int>> { new KeyValuePair<Transform, int>(root, 0) };
+            while (stack.Count > 0)
+            {
+                KeyValuePair<Transform, int> at = stack[stack.Count - 1];
+                stack.RemoveAt(stack.Count - 1);
+                Image img = at.Key.GetComponent<Image>();
+                if (Usable(img))
+                {
+                    Rect r = ((RectTransform)at.Key).rect;
+                    float a = r.width * r.height;
+                    if (a > area) { area = a; best = img; }
+                }
+                if (at.Value < 2)
+                    foreach (Transform ch in at.Key) stack.Add(new KeyValuePair<Transform, int>(ch, at.Value + 1));
+            }
+            return best;
+        }
+
+        private static bool Usable(Image img) => img != null && img.sprite != null && img.color.a > 0.05f;
+
+        private static string SpriteName(Image img) => img != null && img.sprite != null ? img.sprite.name : "none";
+
+        /// <summary>Draws a window's background with the game's panel art (the store's for the trader), when that was found.</summary>
+        public static void DressPanel(GameObject go, bool store = false)
         {
             Image img = go != null ? go.GetComponent<Image>() : null;
-            Image art = PanelArt;
+            Image art = store ? (StoreArt ?? PanelArt) : PanelArt;
             if (img == null || art == null) return;
             img.sprite = art.sprite;
             img.type = art.type;
-            img.color = new Color(art.color.r, art.color.g, art.color.b, Mathf.Max(art.color.a, 0.9f));
+            img.color = art.color;
             img.pixelsPerUnitMultiplier = art.pixelsPerUnitMultiplier;
-            img.fillCenter = true;
+            img.fillCenter = art.fillCenter;
+            img.material = art.material;
         }
 
-        /// <summary>Puts a tooltip in the game's own box on a part that takes the mouse. Single-line text shows as the body.</summary>
+        /// <summary>
+        /// 0.124.2: hover text on a part that takes the mouse, in our copy of the game's tooltip box (HoverHint). The
+        /// game's own tooltip component isn't used on our windows: it waits for the game's own screens and never showed
+        /// over ours. A topic over the text; text alone shows as the body.
+        /// </summary>
         public static bool SetTooltip(GameObject go, string topic, string text)
         {
-            GameObject prefab = TooltipPrefab;
-            if (go == null || prefab == null) return false;
-            UITooltip t = go.GetComponent<UITooltip>();
-            if (t == null) t = go.AddComponent<UITooltip>();
-            if (t.m_tooltipPrefab == null) t.m_tooltipPrefab = prefab;
-            t.m_topic = topic ?? "";
-            t.m_text = text ?? "";
-            bool any = t.m_topic.Length > 0 || t.m_text.Length > 0;
-            if (t.enabled != any) t.enabled = any;
+            if (go == null) return false;
+            foreach (UITooltip u in go.GetComponents<UITooltip>()) if (u != null) u.enabled = false;
+            Graphic g = go.GetComponent<Graphic>();
+            if (g != null) g.raycastTarget = true;
+            HoverHint h = go.GetComponent<HoverHint>() ?? go.AddComponent<HoverHint>();
+            topic = topic ?? "";
+            text = text ?? "";
+            h.Text = topic.Length == 0 ? text : text.Length == 0 ? topic : topic + "\n" + text;
             return true;
         }
-
-        private static MethodInfo s_hide;
-        private static bool s_hideLooked;
 
         /// <summary>Hides the game's tooltip, whoever showed it (when one of our windows closes).</summary>
         public static void HideTooltip()
@@ -140,15 +208,84 @@ namespace Villagers
             catch { }
         }
 
+        private static MethodInfo s_hide;
+        private static bool s_hideLooked;
+
+        // ---------- once a game: what was found, for the log ----------
+
+        /// <summary>Writes the parts of the game's screens our windows borrow to the log, once a game.</summary>
+        public static void Dump()
+        {
+            if (s_dumped || InventoryGui.instance == null) return;
+            s_dumped = true;
+            try
+            {
+                var sb = new StringBuilder("Villagers: the game's screens as found (for the look of our windows):");
+                InventoryGui gui = InventoryGui.instance;
+                Tree(sb, "inventory panel", gui.m_player, 2);
+                Tree(sb, "chest panel", gui.m_container, 1);
+                Tree(sb, "item slot", SlotPrefab != null ? SlotPrefab.transform : null, 2);
+                Tree(sb, "tooltip", TooltipPrefab != null ? TooltipPrefab.transform : null, 3);
+                StoreGui sg = StoreGui.instance;
+                Tree(sb, "store panel", sg != null && sg.m_rootPanel != null ? sg.m_rootPanel.transform : null, 2);
+                Tree(sb, "store row", StoreRow != null ? StoreRow.transform : null, 3);
+                Tree(sb, "store Buy button", StoreButton != null ? StoreButton.transform : null, 2);
+                sb.Append($"\n  slot step {SlotStep:0.#}, slot size {SlotSize:0.#}");
+                Plugin.Log.LogInfo(sb.ToString());
+            }
+            catch (Exception e) { VLog.Once("game-ui-dump", "Couldn't list the game's screens: " + e.Message); }
+        }
+
+        private static void Tree(StringBuilder sb, string what, Transform t, int depth)
+        {
+            sb.Append($"\n  {what}:");
+            if (t == null) { sb.Append(" not found"); return; }
+            Walk(sb, t, 0, depth);
+        }
+
+        private static void Walk(StringBuilder sb, Transform t, int level, int depth)
+        {
+            sb.Append("\n    ").Append(new string(' ', level * 2)).Append(t.name);
+            RectTransform rt = t as RectTransform;
+            if (rt != null) sb.Append($" [{rt.rect.width:0}x{rt.rect.height:0}]");
+            if (!t.gameObject.activeSelf) sb.Append(" (off)");
+            var parts = new List<string>();
+            foreach (Component c in t.GetComponents<Component>())
+            {
+                if (c == null || c is Transform) continue;
+                string n = c.GetType().Name;
+                if (c is Image img) n += $"({SpriteName(img)}, {img.type}, a{img.color.a:0.##})";
+                parts.Add(n);
+            }
+            if (parts.Count > 0) sb.Append(" ").Append(string.Join(" ", parts));
+            if (level >= depth) return;
+            foreach (Transform ch in t) Walk(sb, ch, level + 1, depth);
+        }
+
         // ---------- TextMeshPro by reflection ----------
 
-        /// <summary>The TextMeshPro text on a child (or the part itself), or null.</summary>
+        /// <summary>The TextMeshPro text on a part, or null.</summary>
         public static Component Tmp(Transform t)
         {
             if (t == null) return null;
             foreach (Component c in t.GetComponents<Component>())
                 if (c != null && c.GetType().Name.StartsWith("TextMeshPro", StringComparison.Ordinal)) return c;
             return null;
+        }
+
+        /// <summary>0.124.2: the TextMeshPro text on the first part below root whose name is (or, failing that, holds) name.</summary>
+        public static Component TmpNamed(Transform root, string name)
+        {
+            if (root == null) return null;
+            Component loose = null;
+            foreach (Component c in root.GetComponentsInChildren<Component>(true))
+            {
+                if (c == null || !c.GetType().Name.StartsWith("TextMeshPro", StringComparison.Ordinal)) continue;
+                string n = c.gameObject.name;
+                if (string.Equals(n, name, StringComparison.OrdinalIgnoreCase)) return c;
+                if (loose == null && n.IndexOf(name, StringComparison.OrdinalIgnoreCase) >= 0) loose = c;
+            }
+            return loose;
         }
 
         public static void SetTmp(Component tmp, string s)
@@ -168,11 +305,49 @@ namespace Villagers
             try { tmp.GetType().GetProperty("color")?.SetValue(tmp, c, null); } catch { }
         }
 
+        public static Color TmpColor(Component tmp, Color fallback)
+        {
+            if (tmp == null) return fallback;
+            try { object o = tmp.GetType().GetProperty("color")?.GetValue(tmp, null); return o is Color c ? c : fallback; }
+            catch { return fallback; }
+        }
+
         /// <summary>Calls a method with one argument by name (the game's GuiBar has SetValue and SetColor).</summary>
         public static void Call(Component c, string method, object arg)
         {
             if (c == null) return;
             try { c.GetType().GetMethod(method, new[] { arg.GetType() })?.Invoke(c, new[] { arg }); } catch { }
+        }
+
+        /// <summary>
+        /// 0.124.2: a copy of one of the game's parts that does nothing on its own: no click it was wired to, no
+        /// tooltip, no gamepad hint. Our code gives it what it does.
+        /// </summary>
+        public static GameObject Borrow(GameObject prefab, Transform parent)
+        {
+            if (prefab == null) return null;
+            GameObject go = UnityEngine.Object.Instantiate(prefab, parent, false);
+            go.SetActive(true);
+            foreach (Button b in go.GetComponentsInChildren<Button>(true))
+            {
+                b.onClick = new Button.ButtonClickedEvent(); // drops the clicks the original was wired to
+                Navigation nav = b.navigation;
+                nav.mode = Navigation.Mode.None;
+                b.navigation = nav;
+            }
+            foreach (UITooltip u in go.GetComponentsInChildren<UITooltip>(true)) UnityEngine.Object.Destroy(u);
+            foreach (Component c in go.GetComponentsInChildren<Component>(true))
+            {
+                if (c == null) continue;
+                string n = c.GetType().Name;
+                if (n == "UIInputHint" || n == "UIGamePad") UnityEngine.Object.Destroy(c);
+            }
+            foreach (Transform t in go.GetComponentsInChildren<Transform>(true))
+            {
+                string n = t.name.ToLowerInvariant();
+                if (t != go.transform && (n.Contains("gamepad") || n.Contains("hint") || n.Contains("keyboard"))) t.gameObject.SetActive(false);
+            }
+            return go;
         }
     }
 }

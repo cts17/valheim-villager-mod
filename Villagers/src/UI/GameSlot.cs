@@ -25,7 +25,10 @@ namespace Villagers
         private Text m_amountText, m_qualityText;
         private UiKit.Bar m_ourBar;
         private GameObject m_barGo, m_selected;
-        private string m_amount = "", m_quality = "";
+        private string m_amount, m_quality; // null at first, so the first SetItem clears the game slot's sample text (0.124.2)
+        private Text m_label;
+        private bool m_ours;
+        private Color m_frameColor = Color.white;
         private readonly float m_size;
 
         public float Size => m_size;
@@ -48,9 +51,8 @@ namespace Villagers
 
         private bool FromGame(Transform parent, GameObject prefab, float x, float y)
         {
-            Go = UnityEngine.Object.Instantiate(prefab, parent, false);
+            Go = GameUi.Borrow(prefab, parent); // 0.124.2: no game tooltip or clicks of its own
             Go.name = "VLG_slot";
-            Go.SetActive(true);
             Rt = Go.GetComponent<RectTransform>();
             Vector2 native = Rt.rect.size.x > 1f ? Rt.rect.size : (Rt.sizeDelta.x > 1f ? Rt.sizeDelta : new Vector2(64f, 64f));
             Rt.anchorMin = Rt.anchorMax = new Vector2(0f, 1f);
@@ -62,6 +64,7 @@ namespace Villagers
             Frame = Go.GetComponent<Image>();
             if (Frame == null) Frame = Go.AddComponent<Image>();
             Frame.raycastTarget = true;
+            m_frameColor = Frame.color;
             Transform t = Go.transform;
             Icon = t.Find("icon")?.GetComponent<Image>();
             if (Icon == null) { UnityEngine.Object.Destroy(Go); Go = null; return false; }
@@ -84,6 +87,7 @@ namespace Villagers
 
         private void Ours(Transform parent, float x, float y)
         {
+            m_ours = true;
             Frame = UiKit.Inset(parent, x, y, m_size, m_size, 0.5f);
             Frame.raycastTarget = true;
             Go = Frame.gameObject;
@@ -166,19 +170,70 @@ namespace Villagers
             if (Icon != null) Icon.color = dim ? new Color(1f, 1f, 1f, 0.35f) : Color.white;
         }
 
-        /// <summary>The game's selected-slot highlight (ours: an orange tint on the frame).</summary>
+        /// <summary>
+        /// Picked (a chosen tab or setting): the frame drawn gold, and the game's selected-slot mark where the slot has one.
+        /// </summary>
         public void Select(bool on)
         {
-            if (m_selected != null) { if (m_selected.activeSelf != on) m_selected.SetActive(on); return; }
-            if (m_ourBar != null && Frame != null) Frame.color = on ? new Color(UiKit.Orange.r, UiKit.Orange.g * 0.7f, 0.1f, 0.55f) : new Color(0f, 0f, 0f, 0.65f);
+            if (m_selected != null && m_selected.activeSelf != on) m_selected.SetActive(on);
+            if (Frame == null) return;
+            if (m_ours) Frame.color = on ? new Color(UiKit.Orange.r, UiKit.Orange.g * 0.7f, 0.1f, 0.55f) : new Color(0f, 0f, 0f, 0.65f);
+            else Frame.color = on ? new Color(1f, 0.78f, 0.38f, Mathf.Max(0.9f, m_frameColor.a)) : m_frameColor;
+        }
+
+        /// <summary>
+        /// 0.124.2: a small name in the slot's top-left corner, as the game's equipment slots are named ("Helmet",
+        /// "Back"). Empty hides it.
+        /// </summary>
+        public void Label(string s)
+        {
+            s = s ?? "";
+            if (m_label == null)
+            {
+                if (s.Length == 0) return;
+                float scale = Rt.localScale.x > 0.01f ? Rt.localScale.x : 1f;
+                float w = Rt.sizeDelta.x;
+                m_label = UiKit.Label(Go.transform, "", 3f / scale, 1f / scale, w - 6f / scale, 18f / scale, Mathf.RoundToInt(12f / scale), TextAnchor.UpperLeft);
+                m_label.color = new Color(0.86f, 0.90f, 0.98f, 0.9f);
+                m_label.horizontalOverflow = HorizontalWrapMode.Overflow;
+                m_label.raycastTarget = false;
+            }
+            if (m_label.text != s) m_label.text = s;
+            if (m_label.gameObject.activeSelf != s.Length > 0) m_label.gameObject.SetActive(s.Length > 0);
+        }
+
+        /// <summary>0.124.2: the slot as a button: a click runs onClick, and the frame lights up under the mouse.</summary>
+        public Button AsButton(Action onClick)
+        {
+            Button b = Go.GetComponent<Button>() ?? Go.AddComponent<Button>();
+            b.targetGraphic = Frame;
+            b.transition = Selectable.Transition.ColorTint;
+            ColorBlock cb = b.colors;
+            cb.normalColor = Color.white;
+            cb.highlightedColor = new Color(1.3f, 1.2f, 1.05f, 1f);
+            cb.selectedColor = Color.white;
+            cb.pressedColor = new Color(0.8f, 0.8f, 0.8f, 1f);
+            cb.disabledColor = new Color(0.6f, 0.6f, 0.6f, 0.7f);
+            cb.colorMultiplier = 1.2f;
+            b.colors = cb;
+            Navigation nav = b.navigation;
+            nav.mode = Navigation.Mode.None;
+            b.navigation = nav;
+            if (onClick != null)
+                b.onClick.AddListener(() =>
+                {
+                    try { onClick(); }
+                    catch (Exception e) { Plugin.Log.LogWarning("Villagers: a button failed: " + e); }
+                });
+            return b;
         }
 
         /// <summary>The hover text: the game's own tooltip box when it's there (topic over text), else ours.</summary>
         public void Tip(string topic, string text)
         {
-            if (GameUi.SetTooltip(Go, topic, text)) return;
-            string all = string.IsNullOrEmpty(topic) ? text : string.IsNullOrEmpty(text) ? topic : topic + "\n" + text;
-            Hint = UiKit.Hint(Frame, all);
+            Hint = Frame.GetComponent<HoverHint>() ?? Frame.gameObject.AddComponent<HoverHint>();
+            Frame.raycastTarget = true;
+            Hint.Set(topic, text);
         }
 
         /// <summary>The item's own game tooltip: its name over the stats the inventory shows, then a line of ours.</summary>
@@ -192,17 +247,7 @@ namespace Villagers
         }
 
         /// <summary>Runs click(button) when the slot is clicked, any mouse button.</summary>
-        public void OnClick(Action<PointerEventData.InputButton> click)
-        {
-            EventTrigger trig = Go.GetComponent<EventTrigger>() ?? Go.AddComponent<EventTrigger>();
-            var e = new EventTrigger.Entry { eventID = EventTriggerType.PointerClick };
-            e.callback.AddListener(data =>
-            {
-                try { if (click != null && data is PointerEventData pd) click(pd.button); }
-                catch (Exception ex) { VLog.Once("game-slot-click", "A slot click failed: " + ex.Message); }
-            });
-            trig.triggers.Add(e);
-        }
+        public void OnClick(Action<PointerEventData.InputButton> click) => UiKit.Click(Go, click);
 
         public void OnHover(Action enter, Action exit) => UiKit.OnHover(Go, enter, exit);
 

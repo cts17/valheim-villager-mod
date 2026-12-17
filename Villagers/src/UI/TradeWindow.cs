@@ -8,39 +8,38 @@ using UnityEngine.UI;
 namespace Villagers
 {
     /// <summary>
-    /// 0.14.0: a trader villager's stall. Using an item on the trader opens it on the Sell tab with that item picked.
+    /// 0.14.0: a trader villager's stall. Using an item on the trader opens it on the Sell side with that item picked.
     /// If it can't be built, the game's shop window opens instead.
     /// 0.118.0: E on any working trader opens this, their owner too; the owner gets a button for the trader's own panel.
-    /// 0.121.0: laid out like the game's crafting window. Two icon tabs, Buy and Sell. Buy is a list of item slots with
-    /// their price; Sell is a grid of the item slots you carry that the trader buys. Click one and the pane on the right
-    /// shows it large with one Buy button, or minus and plus (Shift with plus for all they'll take) and a Sell button.
-    /// What used to be text (how many are left, the item of the week, prices dropping) is a corner mark on the slot and
-    /// its tooltip. What happened shows in the game's message corner. Esc closes it.
+    /// 0.124.2: laid out as Haldor's store: a narrow panel in the store's own art with the trader's name over it, one
+    /// list of the store's own rows (icon, name, price under it; the picked row lit, what you can't afford greyed), the
+    /// game's Buy button under the list and your coins at the bottom. Selling is the coin slot beside the panel, as at
+    /// Haldor: it turns the list into what you carry that they buy, with minus and plus (Shift for all they'll take)
+    /// over a Sell button. An item's description and what's left are on its row's hover. The owner's Biome and Panel
+    /// buttons are slots beside the panel too. Esc closes it.
     /// </summary>
     internal class TradeWindow : UiWindow<TradeWindow>
     {
-        private const float W = 880f, H = 600f;
-        private const float Pad = 28f;
-        private const float BodyTop = 118f;
-        private const float BodyH = H - BodyTop - 62f;
-        private const float ListW = 500f;
-        private const float PaneX = Pad + ListW + 20f;
-        private const float PaneW = W - Pad - PaneX;
-        private const float RowH = 58f, RowGap = 4f;
-        private const float Cell = 64f, CellGap = 8f;
-        private const int Cols = 6;
+        private const float W = 380f, H = 700f;
+        private const float Pad = 26f;
+        private const float ListTop = 70f;
+        private const float ListW = W - 2f * Pad;
+        private const float ListH = 440f;
+        private const float ActY = ListTop + ListH + 10f;   // the amount row (selling) and the button under it
+        private const float BtnW = 230f, BtnH = 48f;
+        private const float Side = 58f;                    // the slots beside the panel
 
         private Villager m_villager;
-        private string m_focus;              // the item used on the trader, picked on the Sell tab
+        private string m_focus;              // the item used on the trader, picked on the Sell side
         private bool m_selling;
         private string m_pickBuy, m_pickSell; // the picked line's key / prefab
         private int m_amount = 1;
+        private float m_rowH = 50f;
         private Text m_coins;
-        private Button m_buyTab, m_sellTab;
-        private UiKit.IconButton m_biomeBtn;
+        private UiKit.IconButton m_sellBtn, m_biomeBtn;
         private RectTransform m_list;
         private ScrollRect m_scroll;
-        private Transform m_pane;
+        private Transform m_act;
         private float m_tick;
         private int m_invSig;
         private int m_biomeSeen = -1;
@@ -100,28 +99,31 @@ namespace Villagers
         private void BuildFrame()
         {
             Transform t = transform;
-            UiKit.Title(t, m_villager.VName, Pad, 18f, W - 2f * Pad - 110f);
+            GameUi.DressPanel(gameObject, true); // Haldor's store art
+            GameUi.Dump(); // once a game, the game's parts we borrow, for the log
+            UiKit.Title(t, m_villager.VName, Pad, 16f, ListW);
 
-            // 0.18.0: for their owner, a button that steps through the biomes, and (0.118.0) one for their own panel.
+            // Beside the panel, bottom up: Sell (as Haldor's coin slot), then for their owner Biome and their own panel.
+            float sx = W + 8f, sy = H - Side - 24f;
+            m_sellBtn = new UiKit.IconButton(t, VillagerIcons.Find("Coins"), "Sell", sx, sy, Side, Side, () => SwitchTab(!m_selling),
+                "Sell\nWhat you carry that they buy. Prices drop as you sell, and recover over a few days", UiKit.SizeSmall);
             Player me = Player.m_localPlayer;
             if (m_villager.IsMine(me))
             {
-                m_biomeBtn = new UiKit.IconButton(t, VillagerIcons.Find("BeechSeeds|PineCone|Wood"), "Biome", W - Pad - 96f, 18f, 44f, 40f, NextBiome, "", UiKit.SizeSmall);
-                UiKit.IconBtn(t, "HelmetLeather|TrophyBoar", "Panel", W - Pad - 46f, 18f, 44f, 40f, OpenPanel,
-                    $"{m_villager.VName}'s panel\nPack, gear and settings");
+                m_biomeBtn = new UiKit.IconButton(t, VillagerIcons.Find("BeechSeeds|PineCone|Wood"), "Biome", sx, sy - (Side + 8f), Side, Side, NextBiome, "", UiKit.SizeSmall);
+                new UiKit.IconButton(t, VillagerIcons.Find("HelmetLeather|TrophyBoar"), "Panel", sx, sy - 2f * (Side + 8f), Side, Side, OpenPanel,
+                    $"{m_villager.VName}'s panel\nPack, gear and settings", UiKit.SizeSmall);
             }
 
-            m_buyTab = UiKit.IconTab(t, VillagerIcons.Find("Coins"), "Buy", Pad, 66f, 64f, 44f, () => SwitchTab(false));
-            m_sellTab = UiKit.IconTab(t, VillagerIcons.Find("Amber|Ruby|SilverNecklace"), "Sell", Pad + 70f, 66f, 64f, 44f, () => SwitchTab(true),
-                "Sell\nPrices drop as you sell, and recover over a few days");
+            m_list = UiKit.ScrollArea(t, Pad, ListTop, ListW, ListH, out m_scroll);
+            RectTransform proto = GameUi.StoreRow != null ? GameUi.StoreRow.GetComponent<RectTransform>() : null;
+            if (proto != null && proto.rect.height > 24f) m_rowH = Mathf.Clamp(proto.rect.height, 36f, 72f);
 
-            m_list = UiKit.ScrollArea(t, Pad, BodyTop, ListW, BodyH, out m_scroll);
-
-            // Your coins, bottom right, as the game's shop shows them.
-            Image coin = UiKit.Icon(t, UiKit.ItemIcon("Coins") ?? UiKit.GameSprite("coins"), W - Pad - 130f, H - 50f, 32f);
+            // Your coins, at the bottom, large, as the store shows them.
+            Image coin = UiKit.Icon(t, UiKit.ItemIcon("Coins") ?? UiKit.GameSprite("coins"), Pad + 4f, H - 70f, 46f);
             coin.raycastTarget = true;
             UiKit.Hint(coin, "Your coins");
-            m_coins = UiKit.Label(t, "", W - Pad - 92f, H - 50f, 92f, 32f, UiKit.SizeHeading, TextAnchor.MiddleLeft);
+            m_coins = UiKit.Label(t, "", Pad + 60f, H - 70f, 160f, 46f, UiKit.SizeTitle + 4, TextAnchor.MiddleLeft);
             m_coins.color = UiKit.Yellow;
         }
 
@@ -189,7 +191,7 @@ namespace Villagers
 
         private static string CoinsText(int n) => n <= 0 ? "part of a coin" : $"{n} coin{(n == 1 ? "" : "s")}";
 
-        // ---------- the list and the pane ----------
+        // ---------- the list ----------
 
         private void Rebuild()
         {
@@ -199,8 +201,7 @@ namespace Villagers
             for (int i = m_list.childCount - 1; i >= 0; i--) Destroy(m_list.GetChild(i).gameObject);
             SetCoins(p);
             m_invSig = InventorySig(p);
-            UiKit.SetTabSelected(m_buyTab, !m_selling);
-            UiKit.SetTabSelected(m_sellTab, m_selling);
+            if (m_sellBtn != null) UiKit.SetTabSelected(m_sellBtn.B, m_selling);
 
             m_biomeSeen = BiomeSig(m_villager);
             m_lines = TraderShop.Lines(m_villager, p, out _)
@@ -210,10 +211,10 @@ namespace Villagers
             if (!string.IsNullOrEmpty(m_focus)) m_sells = m_sells.OrderBy(s => s.Prefab == m_focus ? 0 : 1).ToList();
             BiomeHint();
 
-            if (m_selling) SellGrid();
+            if (m_selling) SellList();
             else BuyList();
             m_list.anchoredPosition = new Vector2(m_list.anchoredPosition.x, string.IsNullOrEmpty(m_focus) ? listY : 0f);
-            Pane(p);
+            Actions(p);
         }
 
         /// <summary>The owner's biome button says on hover which biome's goods they sell, and any change waiting for tomorrow.</summary>
@@ -227,9 +228,10 @@ namespace Villagers
             m_biomeBtn.Hint.Text = $"{TraderBiomes.Label(m_villager)} goods\n{text}";
         }
 
+        private float RowStep => m_rowH + 4f;
+
         private void BuyList()
         {
-            float rowW = ListW - 22f;
             if (m_lines.Count == 0)
             {
                 string locked = TraderBiomes.LockedNote(m_villager);
@@ -237,139 +239,173 @@ namespace Villagers
             }
             if (m_lines.Count > 0 && (m_pickBuy == null || m_lines.All(l => l.Key != m_pickBuy))) m_pickBuy = m_lines[0].Key;
             for (int i = 0; i < m_lines.Count; i++)
-                BuyRow(UiKit.Group(m_list, 0f, i * (RowH + RowGap), rowW, RowH), m_lines[i], rowW);
-            UiKit.SetContentHeight(m_list, Mathf.Max(1, m_lines.Count) * (RowH + RowGap));
+            {
+                ShopLine line = m_lines[i];
+                bool weekly = line.From == TraderShop.Source.Weekly;
+                bool can = m_coinCount >= line.Price && line.Left != 0;
+                string name = line.Name + (line.Stack > 1 ? " x" + line.Stack : "");
+                string tag;
+                if (weekly) tag = $"Item of the week, {line.Left} left this week";
+                else if (line.From == TraderShop.Source.Storehouse) tag = $"From the storehouse, {line.Left} spare";
+                else tag = line.Left >= 0 ? $"{line.Left} left today" : "Always in stock";
+                if (m_coinCount < line.Price) tag += $"\nYou need {line.Price} coins";
+                ItemDrop.ItemData data = line.Drop != null ? line.Drop.m_itemData : UiKit.ItemData(line.Prefab);
+                string key = line.Key;
+                Row(i, line.Prefab, name, line.Price.ToString(), line.Key == m_pickBuy, can, weekly, line.Name, Stats(data, tag),
+                    () => { m_pickBuy = key; Rebuild(); });
+            }
+            UiKit.SetContentHeight(m_list, Mathf.Max(1, m_lines.Count) * RowStep);
         }
 
-        private void Empty(string s)
+        private void SellList()
         {
-            Text t = UiKit.Label(m_list, s, 8f, 10f, ListW - 40f, RowH * 2f, UiKit.SizeBody);
-            t.color = UiKit.Dim;
-        }
-
-        private void BuyRow(Transform r, ShopLine line, float w)
-        {
-            bool picked = line.Key == m_pickBuy;
-            bool weekly = line.From == TraderShop.Source.Weekly;
-            Image back = UiKit.Inset(r, 0f, 0f, w, RowH, picked ? 0.7f : 0.35f);
-            if (picked) back.color = new Color(UiKit.Orange.r * 0.45f, UiKit.Orange.g * 0.35f, 0.05f, 0.85f);
-            back.raycastTarget = true;
-            string key = line.Key;
-            Clicks(back.gameObject, () => { m_pickBuy = key; Rebuild(); });
-            Transform rb = back.transform; // everything on the row is on its back, so a click anywhere picks it
-
-            GameSlot slot = GameSlot.Make(rb, 5f, 5f, 48f);
-            slot.SetItem(UiKit.ItemIcon(line.Prefab), line.Stack > 1 ? line.Stack.ToString() : "", "", -1f, Color.white);
-            slot.Frame.raycastTarget = false;
-            if (weekly) slot.Corner(UiKit.Ring(0f), 0, UiKit.Yellow);
-            else if (line.From == TraderShop.Source.Storehouse) slot.Corner(VillagerIcons.Find("piece:piece_chest_wood|piece:piece_chest"), 0, Color.white);
-
-            Text name = UiKit.Label(rb, line.Name, 62f, 0f, w - 62f - 96f, RowH, UiKit.SizeBody, TextAnchor.MiddleLeft);
-            name.color = weekly ? UiKit.Yellow : picked ? UiKit.Orange : UiKit.Beige;
-
-            UiKit.Icon(rb, UiKit.ItemIcon("Coins") ?? UiKit.GameSprite("coin"), w - 88f, (RowH - 24f) / 2f, 24f).raycastTarget = false;
-            Text price = UiKit.Label(rb, line.Price.ToString(), w - 60f, 0f, 56f, RowH, UiKit.SizeBody, TextAnchor.MiddleLeft);
-            price.color = m_coinCount >= line.Price ? UiKit.Yellow : UiKit.Red;
-
-            // How many are left, and where it comes from: on hover, under the item's own stats.
-            string tag;
-            if (weekly) tag = $"Item of the week, {line.Left} left this week";
-            else if (line.From == TraderShop.Source.Storehouse) tag = $"From the storehouse, {line.Left} spare";
-            else tag = line.Left >= 0 ? $"{line.Left} left today" : "Always in stock";
-            ItemDrop.ItemData data = line.Drop != null ? line.Drop.m_itemData : UiKit.ItemData(line.Prefab);
-            string stats = "";
-            try { stats = data != null ? data.GetTooltip() : ""; } catch { }
-            UiKit.Hint(back, $"{line.Name}\n{(stats.Length > 0 ? stats + "\n\n" : "")}{tag}");
-        }
-
-        private void SellGrid()
-        {
-            if (m_sells.Count == 0) { Empty($"You carry nothing {m_villager.VName} buys"); UiKit.SetContentHeight(m_list, RowH * 2f); return; }
+            if (m_sells.Count == 0) { Empty($"You carry nothing {m_villager.VName} buys"); UiKit.SetContentHeight(m_list, m_rowH * 2f); return; }
             if (m_pickSell == null || m_sells.All(s => s.Prefab != m_pickSell)) { m_pickSell = m_sells[0].Prefab; m_amount = 1; }
             for (int i = 0; i < m_sells.Count; i++)
             {
                 TraderMarket.SellLine s = m_sells[i];
-                float x = (i % Cols) * (Cell + CellGap), y = (i / Cols) * (Cell + CellGap);
-                GameSlot slot = GameSlot.Make(m_list, x + 2f, y + 2f, Cell);
-                slot.SetItem(UiKit.ItemIcon(s.Prefab), s.Carried.ToString(), "", -1f, Color.white);
                 bool none = s.AllUnits <= 0;
-                slot.Dim(none);
-                slot.Select(s.Prefab == m_pickSell);
-                if (s.Dropped) slot.Corner(UiKit.Ring(0f), 1, none ? UiKit.Dim : UiKit.Red);
                 string offer = none ? $"{m_villager.VName} wants no more for now"
                     : $"Next one: {CoinsText(s.OneCoins)}\nFive for {CoinsText(s.FiveCoins)}"
                       + (s.AllUnits < s.Carried ? $"\nThey'll take {s.AllUnits} more" : "")
                       + (s.Dropped ? "\nThe price is down from earlier sales" : "");
-                slot.Tip(s.Name, offer);
                 string prefab = s.Prefab;
-                slot.OnClick(b => { if (b != PointerEventData.InputButton.Left) return; if (m_pickSell != prefab) { m_pickSell = prefab; m_amount = 1; } m_focus = null; Rebuild(); });
+                Row(i, s.Prefab, $"{s.Name} ({s.Carried})", none ? "-" : s.OneCoins.ToString(), s.Prefab == m_pickSell, !none, false, s.Name,
+                    Stats(UiKit.ItemData(s.Prefab), offer),
+                    () => { if (m_pickSell != prefab) { m_pickSell = prefab; m_amount = 1; } m_focus = null; Rebuild(); });
             }
-            int rows = (m_sells.Count + Cols - 1) / Cols;
-            UiKit.SetContentHeight(m_list, rows * (Cell + CellGap) + 4f);
+            UiKit.SetContentHeight(m_list, m_sells.Count * RowStep);
         }
 
-        /// <summary>The pane on the right: the picked item large, and Buy, or the amount to sell and Sell.</summary>
-        private void Pane(Player p)
+        private static string Stats(ItemDrop.ItemData data, string tag)
         {
-            if (m_pane != null) Destroy(m_pane.gameObject);
-            Image box = UiKit.Inset(transform, PaneX, BodyTop, PaneW, BodyH, 0.35f);
-            box.name = "pane";
-            m_pane = box.transform;
-            Transform t = m_pane;
-            const float big = 84f;
-
-            ShopLine line = m_selling ? null : m_lines.FirstOrDefault(l => l.Key == m_pickBuy);
-            TraderMarket.SellLine sell = m_selling ? m_sells.FirstOrDefault(s => s.Prefab == m_pickSell) : null;
-            if (line == null && sell == null) return;
-
-            string prefab = line != null ? line.Prefab : sell.Prefab;
-            ItemDrop.ItemData data = line != null && line.Drop != null ? line.Drop.m_itemData : UiKit.ItemData(prefab);
-            GameSlot slot = GameSlot.Make(t, (PaneW - big) / 2f, 18f, big);
-            slot.SetItem(UiKit.ItemIcon(prefab), line != null && line.Stack > 1 ? line.Stack.ToString() : sell != null ? sell.Carried.ToString() : "", "", -1f, Color.white);
-            slot.TipItem(data, "");
-
-            Text name = UiKit.Label(t, line != null ? line.Name : sell.Name, 12f, 112f, PaneW - 24f, 30f, UiKit.SizeHeading, TextAnchor.MiddleCenter);
-            name.color = UiKit.Orange;
-            Text blurb = UiKit.Label(t, UiKit.ItemBlurb(data), 16f, 146f, PaneW - 32f, 66f, UiKit.SizeSmall, TextAnchor.UpperCenter);
-            blurb.color = UiKit.Dim;
-
-            if (line != null) BuyPane(t, line);
-            else SellPane(t, p, sell);
+            string stats = "";
+            try { stats = data != null ? data.GetTooltip() : ""; } catch { }
+            return (stats.Length > 0 ? stats + "\n\n" : "") + tag;
         }
 
-        private void BuyPane(Transform t, ShopLine line)
+        private void Empty(string s)
         {
-            bool afford = m_coinCount >= line.Price;
-            CoinRow(t, 236f, line.Price, afford ? UiKit.Yellow : UiKit.Red);
-            ShopLine captured = line;
-            Button b = UiKit.Btn(t, "Buy", (PaneW - 160f) / 2f, BodyH - 66f, 160f, 46f, () => DoBuy(captured), UiKit.SizeHeading);
-            b.interactable = afford && line.Left != 0;
-            if (!afford) UiKit.Hint(b, $"You need {line.Price} coins");
+            Text t = UiKit.Label(m_list, s, 8f, 10f, ListW - 30f, m_rowH * 2f, UiKit.SizeBody);
+            t.color = UiKit.Dim;
         }
 
-        private void SellPane(Transform t, Player p, TraderMarket.SellLine s)
+        /// <summary>One line of the list: the store's own row when it's there, else ours drawn the same way.</summary>
+        private void Row(int i, string prefab, string name, string price, bool picked, bool can, bool weekly, string topic, string tip, Action pick)
         {
+            float w = ListW - 20f, y = i * RowStep;
+            GameObject row = null;
+            GameObject proto = GameUi.StoreRow;
+            if (proto != null)
+            {
+                try { row = GameRow(proto, prefab, name, price, picked, can, weekly, w, y); }
+                catch (Exception e) { VLog.Once("trade-row", "Couldn't use the store's row, using our own: " + e.Message); row = null; }
+            }
+            if (row == null) row = OurRow(prefab, name, price, picked, can, weekly, w, y);
+            HoverHint h = row.GetComponent<HoverHint>() ?? row.AddComponent<HoverHint>();
+            h.Set(topic, tip);
+            UiKit.Click(row, b => { if (b == PointerEventData.InputButton.Left) pick(); });
+        }
+
+        private GameObject GameRow(GameObject proto, string prefab, string name, string price, bool picked, bool can, bool weekly, float w, float y)
+        {
+            GameObject row = GameUi.Borrow(proto, m_list);
+            row.name = "VLG_storeRow";
+            RectTransform rt = row.GetComponent<RectTransform>();
+            rt.anchorMin = rt.anchorMax = new Vector2(0f, 1f);
+            rt.pivot = new Vector2(0f, 1f);
+            rt.localScale = Vector3.one;
+            rt.sizeDelta = new Vector2(w, m_rowH);
+            rt.anchoredPosition = new Vector2(0f, -y);
+            Image back = row.GetComponent<Image>();
+            if (back == null) { back = row.AddComponent<Image>(); back.color = new Color(0f, 0f, 0f, 0f); }
+            back.raycastTarget = true;
+
+            Transform iconT = row.transform.Find("icon");
+            Image icon = iconT != null ? iconT.GetComponent<Image>() : null;
+            if (icon != null) { icon.sprite = UiKit.ItemIcon(prefab); icon.color = can ? Color.white : new Color(1f, 1f, 1f, 0.4f); }
+            Component nameT = GameUi.TmpNamed(row.transform, "name");
+            Component priceT = GameUi.TmpNamed(row.transform, "price");
+            GameUi.SetTmp(nameT, name);
+            GameUi.SetTmp(priceT, price);
+            Color grey = new Color(0.55f, 0.55f, 0.55f, 1f);
+            if (!can) { GameUi.SetTmpColor(nameT, grey); GameUi.SetTmpColor(priceT, grey); }
+            else if (weekly) GameUi.SetTmpColor(nameT, UiKit.Yellow);
+            Button b = row.GetComponent<Button>();
+            if (b != null) b.interactable = can || picked;
+            Transform sel = row.transform.Find("selected");
+            if (sel != null) sel.gameObject.SetActive(picked);
+            else if (picked) back.color = new Color(1f, 0.64f, 0.1f, 0.95f);
+            return row;
+        }
+
+        /// <summary>Our row, as the store draws its own: icon, the name and the price with a coin under it, lit when picked.</summary>
+        private GameObject OurRow(string prefab, string name, string price, bool picked, bool can, bool weekly, float w, float y)
+        {
+            Image back = UiKit.Inset(m_list, 0f, y, w, m_rowH, 0.45f);
+            if (picked) { back.sprite = null; back.color = new Color(1f, 0.64f, 0.1f, 0.95f); }
+            back.raycastTarget = true;
+            Transform r = back.transform;
+            float ic = m_rowH - 10f;
+            Image icon = UiKit.Icon(r, UiKit.ItemIcon(prefab), 6f, 5f, ic);
+            icon.color = can ? Color.white : new Color(1f, 1f, 1f, 0.4f);
+            Text n = UiKit.Label(r, $"<b>{name}</b>", ic + 14f, 2f, w - ic - 20f, m_rowH / 2f, UiKit.SizeBody, TextAnchor.MiddleLeft);
+            n.color = !can ? UiKit.Dim : picked ? Color.white : weekly ? UiKit.Yellow : UiKit.Beige;
+            UiKit.Icon(r, UiKit.ItemIcon("Coins") ?? UiKit.GameSprite("coin"), ic + 14f, m_rowH / 2f + 1f, 18f).raycastTarget = false;
+            Text pr = UiKit.Label(r, price, ic + 36f, m_rowH / 2f - 2f, 120f, m_rowH / 2f, UiKit.SizeSmall + 1, TextAnchor.MiddleLeft);
+            pr.color = !can ? UiKit.Dim : picked ? Color.white : UiKit.Yellow;
+            return back.gameObject;
+        }
+
+        // ---------- under the list: Buy, or the amount and Sell ----------
+
+        private void Actions(Player p)
+        {
+            if (m_act != null) Destroy(m_act.gameObject);
+            m_act = UiKit.Group(transform, 0f, ActY, W, 110f);
+            Transform t = m_act;
+            float bx = (W - BtnW) / 2f, by = 46f;
+
+            if (!m_selling)
+            {
+                ShopLine line = m_lines.FirstOrDefault(l => l.Key == m_pickBuy);
+                if (line == null) return;
+                bool afford = m_coinCount >= line.Price;
+                ShopLine captured = line;
+                Button b = UiKit.Btn(t, "Buy", bx, by - 18f, BtnW, BtnH, () => DoBuy(captured), UiKit.SizeHeading);
+                b.interactable = afford && line.Left != 0;
+                if (!afford) UiKit.Hint(b, $"You need {line.Price} coins");
+                else if (line.Left == 0) UiKit.Hint(b, "None left");
+                else UiKit.Hint(b, $"{line.Name} for {line.Price} coins");
+                return;
+            }
+
+            TraderMarket.SellLine s = m_sells.FirstOrDefault(x => x.Prefab == m_pickSell);
+            if (s == null) return;
             int max = Mathf.Max(0, s.AllUnits);
             m_amount = Mathf.Clamp(m_amount, max > 0 ? 1 : 0, max);
-            float y = 222f, bw = 42f, aw = 70f;
-            float x0 = (PaneW - (2f * bw + aw + 16f)) / 2f;
-            Button minus = UiKit.Btn(t, "-", x0, y, bw, 40f, () => Step(-1, max), UiKit.SizeHeading);
+            const float sw = 40f, aw = 64f;
+            int units = TraderMarket.QuoteFor(p, s.Prefab, m_amount, out int coins);
+            // The amount, then what it fetches: - 3 + = 24 coins.
+            float x0 = (W - (2f * sw + aw + 16f + 110f)) / 2f;
+            Button minus = UiKit.Btn(t, "-", x0, 0f, sw, 36f, () => Step(-1, max), UiKit.SizeHeading);
             minus.interactable = m_amount > 1;
             UiKit.Hint(minus, "One fewer\nShift: just one");
-            Text amount = UiKit.Label(t, m_amount.ToString(), x0 + bw + 8f, y, aw, 40f, UiKit.SizeHeading, TextAnchor.MiddleCenter);
+            Text amount = UiKit.Label(t, m_amount.ToString(), x0 + sw + 4f, 0f, aw, 36f, UiKit.SizeHeading, TextAnchor.MiddleCenter);
             amount.color = UiKit.Beige;
-            Button plus = UiKit.Btn(t, "+", x0 + bw + aw + 16f, y, bw, 40f, () => Step(1, max), UiKit.SizeHeading);
+            Button plus = UiKit.Btn(t, "+", x0 + sw + aw + 8f, 0f, sw, 36f, () => Step(1, max), UiKit.SizeHeading);
             plus.interactable = m_amount < max;
             UiKit.Hint(plus, $"One more\nShift: all they'll take ({max})");
-
-            int units = TraderMarket.QuoteFor(p, s.Prefab, m_amount, out int coins);
-            CoinRow(t, 276f, coins, units > 0 ? UiKit.Yellow : UiKit.Dim);
+            float cx = x0 + 2f * sw + aw + 24f;
+            UiKit.Icon(t, UiKit.ItemIcon("Coins") ?? UiKit.GameSprite("coins"), cx, 5f, 26f).raycastTarget = false;
+            Text fetch = UiKit.Label(t, coins.ToString(), cx + 32f, 0f, 80f, 36f, UiKit.SizeHeading, TextAnchor.MiddleLeft);
+            fetch.color = units > 0 ? UiKit.Yellow : UiKit.Dim;
 
             string prefab = s.Prefab;
             int count = m_amount;
-            Button sell = UiKit.Btn(t, "Sell", (PaneW - 160f) / 2f, BodyH - 66f, 160f, 46f, () => DoSell(prefab, count), UiKit.SizeHeading);
+            Button sell = UiKit.Btn(t, "Sell", bx, by, BtnW, BtnH, () => DoSell(prefab, count), UiKit.SizeHeading);
             sell.interactable = units > 0;
-            if (units <= 0) UiKit.Hint(sell, $"{m_villager.VName} wants no more for now");
+            UiKit.Hint(sell, units > 0 ? $"{m_amount} {s.Name} for {CoinsText(coins)}" : $"{m_villager.VName} wants no more for now");
         }
 
         /// <summary>Minus and plus: one at a time; with Shift, plus goes to all they'll take and minus back to one.</summary>
@@ -380,23 +416,6 @@ namespace Villagers
             if (UiKit.Shift) m_amount = dir > 0 ? top : 1;
             else m_amount = Mathf.Clamp(m_amount + dir, 1, Mathf.Max(1, top));
             Rebuild();
-        }
-
-        private void CoinRow(Transform t, float y, int n, Color c)
-        {
-            const float icon = 28f, tw = 90f;
-            float x0 = (PaneW - (icon + 8f + tw)) / 2f;
-            UiKit.Icon(t, UiKit.ItemIcon("Coins") ?? UiKit.GameSprite("coins"), x0, y, icon).raycastTarget = false;
-            Text price = UiKit.Label(t, n.ToString(), x0 + icon + 8f, y - 2f, tw, icon + 4f, UiKit.SizeHeading, TextAnchor.MiddleLeft);
-            price.color = c;
-        }
-
-        private static void Clicks(GameObject go, Action onClick)
-        {
-            EventTrigger trig = go.GetComponent<EventTrigger>() ?? go.AddComponent<EventTrigger>();
-            var e = new EventTrigger.Entry { eventID = EventTriggerType.PointerClick };
-            e.callback.AddListener(_ => { try { onClick(); } catch (Exception ex) { VLog.Once("trade-click", "A trade window click failed: " + ex.Message); } });
-            trig.triggers.Add(e);
         }
 
         // ---------- buying and selling ----------

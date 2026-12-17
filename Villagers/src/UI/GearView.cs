@@ -50,6 +50,10 @@ namespace Villagers
         private static bool s_builtOne;                // 0.120.1: built for the one-panel layout
         private static float s_builtPackW;
         internal static RectTransform Rect => s_panel != null && s_panel.activeInHierarchy ? s_rt : null;
+        /// <summary>0.124.2: their health, role and weapon on one line, for the hover on the villager window's name.</summary>
+        internal static string StatsLine { get; private set; } = "";
+        // The short names written in the gear slots, as the game names its equipment slots.
+        private static readonly string[] SlotNames = { "Helmet", "Chest", "Legs", "Back", "Utility", "Ammo", "Right", "Left", "Trinket", "Ring", "Belt" };
 
         // 0.121.0: each cell is the game's own inventory slot (GameSlot), its item tooltip the game's own.
         // An empty gear cell shows a faint picture of what goes there.
@@ -203,24 +207,23 @@ namespace Villagers
 
         /// <summary>
         /// 0.120.1: the one-panel layout: under the pack, about as wide as it. The gear in two rows of six (the armor total
-        /// last), the quick slots in a row under them, then a line of stats. No captions or help text: each cell says
-        /// what it is and what clicking does when the mouse is on it.
+        /// last), the quick slots in a row under them. No captions or help text: each cell says what it is and what
+        /// clicking does when the mouse is on it.
+        /// 0.124.2: the cells are the pack's own size and spacing, in the pack's columns, each named in its corner as the
+        /// game names its equipment slots; the line of stats is on the hover of the window's name.
         /// </summary>
         private static void BuildWide(Transform parent, int quick, float packW)
         {
-            const float rowW = 6f * CellSize + 5f * Gap;
-            const float cellStep = CellSize + Gap;
+            float size = GameUi.SlotSize, step = GameUi.SlotStep;
+            float rowW = 6f * step - (step - size);
             W = Mathf.Max(packW, rowW);
-            float x0 = (W - rowW) / 2f;
             int quickRows = Mathf.CeilToInt(quick / 6f);
-            float yGear = 4f;
-            float yQuick = yGear + 2f * cellStep + 6f;
-            float yStats = yQuick + quickRows * cellStep + (quickRows > 0 ? 2f : 0f);
-            float h = yStats + 20f;
+            float yQuick = 2f * step + 6f;
+            float h = yQuick + quickRows * step - (quickRows > 0 ? step - size : 6f);
 
             s_panel = UiKit.WoodPanel(parent, "VLG_GearView", 0f, 0f, W, h, false);
             s_rt = s_panel.GetComponent<RectTransform>();
-            VillagerFrame.Clear(s_panel); // the frame round it all draws the wood
+            VillagerFrame.Clear(s_panel); // the frame round it all draws the panel
             s_rt.anchorMin = s_rt.anchorMax = new Vector2(0f, 0f);
             s_rt.pivot = new Vector2(0f, 1f);
             s_rt.sizeDelta = new Vector2(W, h);
@@ -232,28 +235,31 @@ namespace Villagers
             {
                 int idx = i;
                 int col = i < 6 ? i : i - 6, row = i < 6 ? 0 : 1;
-                s_gear[i] = MakeCell(t, x0 + col * cellStep, yGear + row * cellStep, "", () => { s_hoverGear = idx; }, () => { if (s_hoverGear == idx) s_hoverGear = -1; },
-                    b => OnGearClick(idx, b));
-                s_gear[i].Tip("", GearNames[i]);
+                s_gear[i] = MakeCell(t, col * step, row * step, "", () => { s_hoverGear = idx; }, () => { if (s_hoverGear == idx) s_hoverGear = -1; },
+                    b => OnGearClick(idx, b), size);
+                s_gear[i].Label(SlotNames[i]);
+                s_gear[i].Tip(GearNames[i], "");
             }
-            float ax = x0 + 5f * cellStep, ay = yGear + cellStep;
-            Image armorBox = UiKit.Inset(t, ax, ay, CellSize, CellSize, 0.3f);
-            armorBox.raycastTarget = true;
-            Image shield = UiKit.Icon(armorBox.transform, UiKit.ItemIcon("ShieldWood"), 9f, 9f, CellSize - 18f);
-            shield.color = new Color(1f, 1f, 1f, 0.25f);
-            s_armor = UiKit.Label(armorBox.transform, "0", 0f, 0f, CellSize, CellSize, UiKit.SizeHeading, TextAnchor.MiddleCenter);
-            UiKit.Hint(armorBox, "Armor");
+            // The armor total in the twelfth cell, as the character panel shows yours.
+            GameSlot armor = GameSlot.Make(t, 5f * step, step, size);
+            armor.SetItem(UiKit.ItemIcon("ShieldWood"), "", "", -1f, Color.white);
+            if (armor.Icon != null) armor.Icon.color = new Color(1f, 1f, 1f, 0.22f);
+            armor.Label("Armor");
+            float sc = armor.Rt.localScale.x > 0.01f ? armor.Rt.localScale.x : 1f;
+            s_armor = UiKit.Label(armor.Go.transform, "0", 0f, 0f, armor.Rt.sizeDelta.x, armor.Rt.sizeDelta.y, Mathf.RoundToInt(UiKit.SizeHeading / sc), TextAnchor.MiddleCenter);
+            armor.Tip("Armor", "What their helmet, chest, legs and back add up to");
 
             for (int i = 0; i < quick; i++)
             {
                 int idx = i;
-                s_quick.Add(MakeCell(t, x0 + (i % 6) * cellStep, yQuick + (i / 6) * cellStep, "",
+                s_quick.Add(MakeCell(t, (i % 6) * step, yQuick + (i / 6) * step, "",
                     () => { s_hoverQuick = idx; }, () => { if (s_hoverQuick == idx) s_hoverQuick = -1; },
-                    b => OnQuickClick(idx, b)));
-                s_quick[i].Tip("", $"Quick slot {i + 1}");
+                    b => OnQuickClick(idx, b), size));
+                s_quick[i].Label("Quick");
+                s_quick[i].Tip($"Quick slot {i + 1}", "");
             }
 
-            s_stats = UiKit.Label(t, "", x0, yStats, rowW, 18f, 13, TextAnchor.MiddleCenter);
+            s_stats = null;
             PlacePanel();
         }
 
@@ -267,10 +273,10 @@ namespace Villagers
         }
 
         private static GameSlot MakeCell(Transform parent, float x, float y, string label, Action enter, Action exit,
-            Action<PointerEventData.InputButton> click)
+            Action<PointerEventData.InputButton> click, float size = CellSize)
         {
             // The slot takes the mouse, which also keeps a click here from dropping what's on the cursor.
-            GameSlot c = GameSlot.Make(parent, x, y, CellSize);
+            GameSlot c = GameSlot.Make(parent, x, y, size);
             if (label.Length > 0)
             {
                 Text l = UiKit.Label(parent, label, x - 4f, y + CellSize + 1f, CellSize + 8f, 16f, 12, TextAnchor.UpperCenter);
@@ -347,7 +353,8 @@ namespace Villagers
             ItemDrop.ItemData weapon = s_worn[Right] ?? s_worn[Left];
             if (weapon != null && weapon.IsWeapon())
                 lines.Add($"{Localization.instance.Localize(weapon.m_shared.m_name)}: {weapon.GetDamage().GetTotalDamage():0} damage");
-            s_stats.text = string.Join(s_builtOne ? "   " : "\n", lines);
+            StatsLine = string.Join("\n", lines);
+            if (s_stats != null) s_stats.text = string.Join("\n", lines);
             ShowHint();
             if (s_builtOne) UpdateHints();
         }
@@ -398,6 +405,7 @@ namespace Villagers
         {
             GameSlot c = s_gear[i];
             if (it != null) { c.SetItem(it); c.Dim(false); return; }
+            if (s_builtOne) { c.SetItem(null, "", "", -1f, Color.white); return; } // 0.124.2: named in its corner, empty
             c.SetItem(VillagerIcons.Find(EmptyIcons[i]), "", "", -1f, Color.white);
             if (c.Icon != null) c.Icon.color = new Color(0f, 0f, 0f, 0.45f); // a dark silhouette, as the game draws empty slots
         }

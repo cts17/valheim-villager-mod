@@ -241,11 +241,11 @@ namespace Villagers
 
         public string GetHoverText()
         {
+            // 0.124.2: short, as the game's own hovers are: the range, the tier and what happened while you were away
+            // are on the settlement panel.
             int n = Workers().Count;
-            string tier = Tiers.HoverLine(this); // 0.120.0
             return Localization.instance.Localize(
-                $"{DisplayName}" + (tier.Length > 0 ? "\n" + tier : "") + $"\nRange {Range:0} m, {n} villager{(n == 1 ? "" : "s")} working here" +
-                (CatchUp.Summary(m_nview).Length > 0 ? $"\n<color=#bbbbbb>{CatchUp.Summary(m_nview)}</color>" : "") +
+                $"{DisplayName}\n{n} villager{(n == 1 ? "" : "s")} working here" +
                 "\n[<color=yellow><b>$KEY_Use</b></color>] Open the settlement panel");
         }
 

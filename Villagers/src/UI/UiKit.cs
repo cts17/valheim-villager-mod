@@ -393,10 +393,18 @@ namespace Villagers
             return Setup(go, s, size, anchor);
         }
 
-        /// <summary>0.121.0: a window's name, as the game writes its window names: orange, in its Norse capitals.</summary>
-        public static Text Title(Transform parent, string s, float x, float y, float w)
+        /// <summary>
+        /// 0.121.0: a window's name, as the game writes its window names: orange, in its Norse capitals.
+        /// 0.124.2: centred across the window, larger, as the game's STORE and character panels have it (center false
+        /// keeps it at x, w, for a window with something beside its name).
+        /// </summary>
+        public static Text Title(Transform parent, string s, float x, float y, float w, bool center = true)
         {
-            Text t = Label(parent, s, x, y, w, 38f, SizeTitle + 2, TextAnchor.MiddleLeft);
+            float pw = 0f;
+            RectTransform prt = parent as RectTransform;
+            if (center && prt != null) pw = prt.sizeDelta.x > 1f ? prt.sizeDelta.x : prt.rect.width;
+            Text t = pw > 1f ? Label(parent, s, 0f, y, pw, 42f, SizeTitle + 6, TextAnchor.MiddleCenter)
+                             : Label(parent, s, x, y, w, 42f, SizeTitle + 6, TextAnchor.MiddleLeft);
             t.font = TitleFont;
             t.color = Orange;
             t.horizontalOverflow = HorizontalWrapMode.Overflow;
@@ -449,7 +457,8 @@ namespace Villagers
             Button b = go.AddComponent<Button>();
             b.targetGraphic = img;
             Sprite normal = GameSprite("button");
-            if (normal != null)
+            if (GameButtonLook(b, img)) { }  // 0.124.2: the game's own Buy button, as Haldor's store draws it
+            else if (normal != null)
             {
                 img.sprite = normal;
                 img.type = Image.Type.Sliced;
@@ -483,7 +492,7 @@ namespace Villagers
             tgo.transform.SetParent(go.transform, false);
             Fill(tgo, 4f);
             Text t = Setup(tgo, s, size, TextAnchor.MiddleCenter);
-            t.color = ButtonTextColor;
+            t.color = s_buttonText ?? ButtonTextColor;
             t.resizeTextForBestFit = true;
             t.resizeTextMinSize = Mathf.Max(10, size - 4);
             t.resizeTextMaxSize = size;
@@ -491,6 +500,28 @@ namespace Villagers
         }
 
         public static readonly Color ButtonTextColor = new Color(1f, 0.93f, 0.80f, 1f);
+        private static Color? s_buttonText;
+
+        /// <summary>0.124.2: draws a button as the game's store draws its Buy button (sprite, states and text colour).</summary>
+        private static bool GameButtonLook(Button b, Image img)
+        {
+            Button game = GameUi.StoreButton;
+            Image gi = game != null ? game.targetGraphic as Image ?? game.GetComponent<Image>() : null;
+            if (gi == null || gi.sprite == null) return false;
+            img.sprite = gi.sprite;
+            img.type = gi.type;
+            img.color = gi.color;
+            img.pixelsPerUnitMultiplier = gi.pixelsPerUnitMultiplier;
+            b.transition = game.transition;
+            b.spriteState = game.spriteState;
+            b.colors = game.colors;
+            if (s_buttonText == null)
+            {
+                Component tmp = GameUi.TmpNamed(game.transform, "Text") ?? GameUi.TmpNamed(game.transform, "");
+                s_buttonText = GameUi.TmpColor(tmp, ButtonTextColor);
+            }
+            return true;
+        }
 
         /// <summary>The text on a button made here.</summary>
         public static Text ButtonText(Button b) => b != null ? b.GetComponentInChildren<Text>() : null;
@@ -561,18 +592,14 @@ namespace Villagers
             return Hint(t, text);
         }
 
-        /// <summary>0.110.0: a tab that shows only a game icon, its name on hover; the name shows on the tab itself when
-        /// the icon is missing. Selected and plain looks as Tab.</summary>
+        /// <summary>
+        /// 0.110.0: a tab that shows only a game icon, its name on hover; the name shows on the tab itself when the icon
+        /// is missing. 0.124.2: drawn as one of the game's item slots (as its equipment slots are), the chosen one gold.
+        /// </summary>
         public static Button IconTab(Transform parent, Sprite icon, string name, float x, float y, float w, float h, Action onClick, string hint = null)
         {
-            Button b = Tab(parent, icon != null ? "" : name, x, y, w, h, onClick);
-            if (icon != null)
-            {
-                float s = Mathf.Min(w, h) - 10f;
-                Icon(b.transform, icon, (w - s) / 2f, (h - s) / 2f, s).raycastTarget = false;
-            }
-            Hint(b, hint ?? name);
-            return b;
+            var ib = new IconButton(parent, icon, name, x, y, w, h, onClick, hint ?? name, SizeSmall);
+            return ib.B;
         }
 
         /// <summary>0.110.0: a plain button that shows only a game icon, with its name on hover (or as text when the
@@ -583,43 +610,124 @@ namespace Villagers
             return ib.B;
         }
 
-        /// <summary>0.109.0: a button that shows a game icon, or its short name when the icon is missing, with a
-        /// hover label saying what it does. Set changes the icon and name later without making anything.</summary>
+        /// <summary>
+        /// 0.109.0: a button that shows a game icon, or its short name when the icon is missing, with a hover label
+        /// saying what it does. Set changes the icon and name later without making anything.
+        /// 0.124.2: a game item slot, square, centred in the w by h it's given (no raised tab any more).
+        /// </summary>
         public class IconButton
         {
             public Button B;
             public Image Icon;
             public Text Text;
             public HoverHint Hint;
+            public GameSlot Slot;
             private string m_fallback;
 
             public IconButton(Transform parent, Sprite icon, string fallback, float x, float y, float w, float h, Action onClick, string hint, int size)
             {
-                B = Btn(parent, "", x, y, w, h, onClick, size);
-                Text = ButtonText(B);
-                float s = Mathf.Min(w, h) - 10f;
-                Icon = UiKit.Icon(B.transform, null, (w - s) / 2f, (h - s) / 2f, s);
-                Icon.raycastTarget = false;
-                Hint = UiKit.Hint(B, hint);
+                float s = Mathf.Min(w, h);
+                Slot = GameSlot.Make(parent, x + (w - s) / 2f, y + (h - s) / 2f, s);
+                B = Slot.AsButton(onClick);
+                Slot.Go.AddComponent<SlotTag>().Slot = Slot;
+                Icon = Slot.Icon;
+                if (Icon != null) Icon.raycastTarget = false;
+                // The name, when there's no icon: across the slot, in its own units (the slot may be scaled).
+                float scale = Slot.Rt.localScale.x > 0.01f ? Slot.Rt.localScale.x : 1f;
+                var tgo = new GameObject("text", typeof(RectTransform));
+                tgo.transform.SetParent(Slot.Go.transform, false);
+                Fill(tgo, 3f / scale);
+                Text = Setup(tgo, "", Mathf.RoundToInt(size / scale), TextAnchor.MiddleCenter);
+                Text.color = s_buttonText ?? ButtonTextColor;
+                Text.resizeTextForBestFit = true;
+                Text.resizeTextMinSize = Mathf.RoundToInt(9f / scale);
+                Text.resizeTextMaxSize = Mathf.RoundToInt(size / scale);
+                Hint = UiKit.Hint(Slot.Frame, hint);
                 Set(icon, fallback);
             }
 
             public void Set(Sprite icon, string fallback)
             {
-                if (Icon.sprite != icon) Icon.sprite = icon;
-                bool on = icon != null;
-                if (Icon.gameObject.activeSelf != on) Icon.gameObject.SetActive(on);
-                string t = on ? "" : fallback ?? "";
+                if (Icon != null)
+                {
+                    if (Icon.sprite != icon) Icon.sprite = icon;
+                    bool on = icon != null;
+                    if (Icon.gameObject.activeSelf != on) Icon.gameObject.SetActive(on);
+                }
+                string t = icon != null ? "" : fallback ?? "";
                 if (m_fallback != t) { m_fallback = t; if (Text != null) Text.text = t; }
             }
 
             /// <summary>Greys the icon (for an empty job slot and the like); the button still works.</summary>
-            public void Dim(bool dim) => Icon.color = dim ? new Color(1f, 1f, 1f, 0.45f) : Color.white;
+            public void Dim(bool dim) { if (Icon != null) Icon.color = dim ? new Color(1f, 1f, 1f, 0.45f) : Color.white; }
         }
+
+        /// <summary>0.124.2: marks a button that is a game slot, so SetTabSelected lights it the slot's way.</summary>
+        internal class SlotTag : MonoBehaviour { public GameSlot Slot; }
+
+        /// <summary>0.124.2: marks a tab that is a bare icon (GlyphTab).</summary>
+        internal class GlyphTag : MonoBehaviour { public Image Icon; public Image Mark; }
+
+        /// <summary>
+        /// 0.124.2: a tab that is a bare game icon, no box, as the character panel's top bar is drawn: the open tab in
+        /// full colour with a gold mark under it, the others dimmed. Its name on hover.
+        /// </summary>
+        public static Button GlyphTab(Transform parent, Sprite icon, string name, float x, float y, float size, Action onClick, string hint = null)
+        {
+            GameObject go = Box(parent, new Color(0f, 0f, 0f, 0f));
+            go.name = "glyph tab";
+            Place(go, x, y, size, size);
+            Image catcher = go.GetComponent<Image>();
+            catcher.raycastTarget = true;
+            Button b = go.AddComponent<Button>();
+            b.transition = Selectable.Transition.None;
+            Navigation nav = b.navigation;
+            nav.mode = Navigation.Mode.None;
+            b.navigation = nav;
+            if (onClick != null)
+                b.onClick.AddListener(() =>
+                {
+                    try { onClick(); }
+                    catch (Exception e) { Plugin.Log.LogWarning("Villagers: a tab failed: " + e); }
+                });
+            var tag = go.AddComponent<GlyphTag>();
+            tag.Icon = Icon(go.transform, icon, 4f, 2f, size - 8f);
+            tag.Icon.raycastTarget = false;
+            if (icon == null)
+            {
+                Text t = Label(go.transform, name, 0f, 0f, size, size, SizeSmall, TextAnchor.MiddleCenter);
+                t.resizeTextForBestFit = true;
+                t.resizeTextMinSize = 9;
+                t.resizeTextMaxSize = SizeSmall;
+            }
+            GameObject mark = Box(go.transform, Orange);
+            mark.name = "mark";
+            Place(mark, size * 0.2f, size + 2f, size * 0.6f, 3f);
+            tag.Mark = mark.GetComponent<Image>();
+            Sprite line = GameSprite("BraidLineHorisontalMedium");
+            if (line != null) { tag.Mark.sprite = line; tag.Mark.color = Color.white; Place(mark, 0f, size - 2f, size, 10f); }
+            mark.SetActive(false);
+            OnHover(go, () => { if (!mark.activeSelf && tag.Icon != null) tag.Icon.color = new Color(1f, 1f, 1f, 0.85f); },
+                        () => { if (!mark.activeSelf && tag.Icon != null) tag.Icon.color = GlyphOff; });
+            if (tag.Icon != null) tag.Icon.color = GlyphOff;
+            Hint(catcher, hint ?? name);
+            return b;
+        }
+
+        private static readonly Color GlyphOff = new Color(0.62f, 0.58f, 0.52f, 0.6f);
 
         public static void SetTabSelected(Button b, bool on)
         {
             if (b == null) return;
+            SlotTag st = b.GetComponent<SlotTag>();
+            if (st != null && st.Slot != null) { st.Slot.Select(on); return; }
+            GlyphTag gt = b.GetComponent<GlyphTag>();
+            if (gt != null)
+            {
+                if (gt.Icon != null) gt.Icon.color = on ? Color.white : GlyphOff;
+                if (gt.Mark != null && gt.Mark.gameObject.activeSelf != on) gt.Mark.gameObject.SetActive(on);
+                return;
+            }
             Image img = b.GetComponent<Image>();
             Sprite sel = GameSprite("button_tab_selected");
             Sprite tab = GameSprite("button_tab");
@@ -881,16 +989,39 @@ namespace Villagers
 
         // ---------- input ----------
 
-        /// <summary>Runs enter and exit when the mouse goes over and off a piece.</summary>
+        /// <summary>
+        /// Runs enter and exit when the mouse goes over and off a piece. 0.124.2: through a small relay of our own, not
+        /// an EventTrigger, which also took the mouse wheel and stopped lists scrolling under the mouse.
+        /// </summary>
         public static void OnHover(GameObject go, Action enter, Action exit)
         {
-            EventTrigger t = go.GetComponent<EventTrigger>() ?? go.AddComponent<EventTrigger>();
-            var e1 = new EventTrigger.Entry { eventID = EventTriggerType.PointerEnter };
-            e1.callback.AddListener(_ => { try { enter?.Invoke(); } catch { } });
-            t.triggers.Add(e1);
-            var e2 = new EventTrigger.Entry { eventID = EventTriggerType.PointerExit };
-            e2.callback.AddListener(_ => { try { exit?.Invoke(); } catch { } });
-            t.triggers.Add(e2);
+            PointerRelay r = go.GetComponent<PointerRelay>() ?? go.AddComponent<PointerRelay>();
+            r.Enter += enter;
+            r.Exit += exit;
+        }
+
+        /// <summary>0.124.2: runs click(button) when the piece is clicked, any mouse button (the wheel still scrolls the list under it).</summary>
+        public static void Click(GameObject go, Action<PointerEventData.InputButton> click)
+        {
+            PointerRelay r = go.GetComponent<PointerRelay>() ?? go.AddComponent<PointerRelay>();
+            r.Clicked += click;
+            Graphic g = go.GetComponent<Graphic>();
+            if (g != null) g.raycastTarget = true;
+        }
+
+        internal class PointerRelay : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler, IPointerClickHandler
+        {
+            public event Action Enter, Exit;
+            public event Action<PointerEventData.InputButton> Clicked;
+
+            public void OnPointerEnter(PointerEventData e) { try { Enter?.Invoke(); } catch { } }
+            public void OnPointerExit(PointerEventData e) { try { Exit?.Invoke(); } catch { } }
+
+            public void OnPointerClick(PointerEventData e)
+            {
+                try { Clicked?.Invoke(e.button); }
+                catch (Exception ex) { VLog.Once("ui-click", "A click failed: " + ex.Message); }
+            }
         }
 
         private static int s_blocks;
