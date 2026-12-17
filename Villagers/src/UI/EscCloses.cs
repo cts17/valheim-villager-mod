@@ -19,14 +19,29 @@ namespace Villagers
         [HarmonyPrefix]
         private static bool Prefix()
         {
-            if (Menu.IsVisible() || !Pressed()) return true;
+            // 0.121.1: not Menu.IsVisible or TextInput.IsVisible: Jötunn makes both say yes while our window blocks the
+            // game's input, so Esc never closed anything of ours.
+            if (GameMenuUp() || !Pressed()) return true;
             if (s_frame == Time.frameCount) return false; // already handled this press
-            if (global::Console.IsVisible() || TextInput.IsVisible() || (Chat.instance != null && Chat.instance.HasFocus())) return true;
+            if (global::Console.IsVisible() || TextBoxUp() || (Chat.instance != null && Chat.instance.HasFocus())) return true;
             bool any = CloseAll();
             if (Patrol.Editing && Player.m_localPlayer != null) { Patrol.StartOrCancel(Player.m_localPlayer, null); any = true; }
             if (!any) return true;
             s_frame = Time.frameCount;
             return false;
+        }
+
+        private static bool GameMenuUp()
+        {
+            Menu m = Menu.instance;
+            if (m == null) return false;
+            return (m.m_root != null && m.m_root.gameObject.activeInHierarchy) || m.m_settingsInstance != null;
+        }
+
+        private static bool TextBoxUp()
+        {
+            TextInput t = TextInput.instance;
+            return t != null && t.m_panel != null && t.m_panel.gameObject.activeInHierarchy;
         }
 
         /// <summary>0.118.0: the close key (CloseWindowsKey, Esc by default).</summary>

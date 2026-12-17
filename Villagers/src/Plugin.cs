@@ -25,7 +25,7 @@ namespace Villagers
 
         public const string PluginGUID = "villagers.valheim";
         public const string PluginName = "Villagers";
-        public const string PluginVersion = "0.124.0";
+        public const string PluginVersion = "0.124.1";
 
         internal static Plugin Instance;
         internal static BepInEx.Logging.ManualLogSource Log;
@@ -55,19 +55,20 @@ namespace Villagers
 
             _harmony = new Harmony(PluginGUID);
             _harmony.PatchAll(typeof(Plugin).Assembly);
-            PieceWatch.Patch(_harmony);
-            DamagePath.Patch(_harmony);  // 0.27.0: one patch on a hit for dodging, focus fire, meads, experience, armor
-            ChainPatch.Patch(_harmony);  // 0.34.0: villagers carry combos on, like a player holding attack
-            VillagerArmor.Patch(_harmony); // 0.17.2: armor works on villagers
-            Leveling.Patch(_harmony);      // 0.20.0: levels drive villagers' skills
-            KnockOut.Patch(_harmony);    // phase 6
-            GearSlots.Patch(_harmony);   // 0.113.0: worn gear in gear cells, not the pack grid
+            // 0.121.1: each patch on its own, so one that fails can't stop the rest of the start-up (the clock tasks below).
+            Safe("piece watch", () => PieceWatch.Patch(_harmony));
+            Safe("damage", () => DamagePath.Patch(_harmony));  // 0.27.0: one patch on a hit for dodging, focus fire, meads, experience, armor
+            Safe("combos", () => ChainPatch.Patch(_harmony));  // 0.34.0: villagers carry combos on, like a player holding attack
+            Safe("armor", () => VillagerArmor.Patch(_harmony)); // 0.17.2: armor works on villagers
+            Safe("leveling", () => Leveling.Patch(_harmony));   // 0.20.0: levels drive villagers' skills
+            Safe("knock-out", () => KnockOut.Patch(_harmony));  // phase 6
+            Safe("gear slots", () => GearSlots.Patch(_harmony)); // 0.113.0: worn gear in gear cells, not the pack grid
             AddClockTasks();             // 0.104.0
             try { CatchUpSprint.RegisterEffect(); } // 0.111.0: the "Catching up" status effect
             catch (Exception e) { Log.LogWarning($"Could not add the Catching up status effect (followers still sprint): {e.Message}"); }
             try { Faith.RegisterEffect(); } // 0.119.0: the Priest's blessing
             catch (Exception e) { Log.LogWarning($"Could not add the Blessed status effect (blessings still work, without the icon): {e.Message}"); }
-            BardMusic.Patch(_harmony); // 0.119.0: the game's music turned down near a Bard, and comfort
+            Safe("bard music", () => BardMusic.Patch(_harmony)); // 0.119.0: the game's music turned down near a Bard, and comfort
             Log.LogInfo($"{PluginName} {PluginVersion} loaded");
         }
 
@@ -75,6 +76,12 @@ namespace Villagers
         /// 0.104.0: the settlement-wide work done every frame, in the village clock. The fixed ones run every frame in
         /// this order; the deferrable ones may wait a frame or a few when the frame's share is used up (see VillageClock).
         /// </summary>
+        private static void Safe(string what, Action patch)
+        {
+            try { patch(); }
+            catch (Exception e) { Log.LogError($"Villagers: the {what} patch failed and is left out: {e}"); }
+        }
+
         private static void AddClockTasks()
         {
             VillageClock.Add("settlement pieces", Settlement.TickAll); // 0.102.2: changed settlements list their pieces again here

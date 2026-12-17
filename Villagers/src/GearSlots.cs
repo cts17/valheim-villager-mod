@@ -299,7 +299,10 @@ namespace Villagers
 
             // 0.120.1: a pack saved when it was 8 by 6 loads at that size, so nothing it held is left out; FileGear then
             // puts what's outside the 6 by 5 grid back in the pack (or at their feet when it's full).
-            MethodBase load = AccessTools.Method(typeof(Inventory), "Load");
+            // 0.121.1: Load has more than one overload now; asking by name alone threw and stopped the mod's start-up.
+            MethodBase load = null;
+            try { load = AccessTools.Method(typeof(Inventory), "Load", new[] { typeof(ZPackage) }); }
+            catch (Exception e) { Plugin.Log.LogWarning("Gear slots: couldn't find Inventory.Load (" + e.Message + ")"); }
             if (load != null)
             {
                 try { h.Patch(load, prefix: new HarmonyMethod(typeof(GearSlots), nameof(LoadPrefix)), finalizer: new HarmonyMethod(typeof(GearSlots), nameof(LoadFinalizer))); }

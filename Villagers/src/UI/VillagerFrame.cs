@@ -60,7 +60,16 @@ namespace Villagers
             InventoryGui gui = InventoryGui.instance;
             bool open = On && gui != null && gui.m_container != null && gui.m_containerGrid != null && f_container != null
                         && InventoryGui.IsVisible() && f_container.GetValue(gui) is Container c && c != null && c.GetComponent<VillagerPack>() != null;
-            if (!open) { Close(); return; }
+            if (!open)
+            {
+                // 0.121.1: once per kind of container, why it didn't get the villager window (for the log).
+                if (gui != null && f_container != null && InventoryGui.IsVisible() && f_container.GetValue(gui) is Container oc && oc != null
+                    && (oc.GetComponent<VillagerPack>() != null || oc.GetComponentInParent<Villager>() != null))
+                    VLog.Once("villager-frame-skip-" + oc.name, $"Villager window: not used for {oc.name} (pack {oc.GetComponent<VillagerPack>() != null}, "
+                        + $"OnePanel {On}, chest window {gui.m_container != null}, grid {gui.m_containerGrid != null})");
+                Close();
+                return;
+            }
 
             RectTransform parent = gui.m_container.parent as RectTransform;
             if (parent == null) { Close(); return; }
