@@ -244,7 +244,8 @@ namespace Villagers
                 // enemies at about the same distance threw away every combo half-way.
                 if (pick != null && Target != null && pick != Target && Target && !Target.IsDead() && Why != null && Why.Length > 0
                     && near.Exists(e => e.C == Target) && Dist(Target) <= range && Dist(Target) <= Dist(pick) + 3f
-                    && !AttackerOverIdle(near, pick)) // 0.124.4: never a deer over a troll that's after someone
+                    && !AttackerOverIdle(near, pick) // 0.124.4: never a deer over a troll that's after someone
+                    && !(Harmless(Target) && !Harmless(pick))) // 0.124.4: nor over any fighter
                 {
                     pick = Target;
                     reason = Why;

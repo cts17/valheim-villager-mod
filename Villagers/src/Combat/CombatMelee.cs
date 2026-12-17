@@ -122,7 +122,7 @@ namespace Villagers
         {
             m_onMe.Clear();
             Vector3 me = V.transform.position;
-            foreach (Threats.Entry e in Threats.Near(me, 8f))
+            foreach (Threats.Entry e in Threats.Near(me, 14f))
             {
                 if (e.C == null || e.C.IsDead()) continue;
                 if (e.C != Target && e.Target != V.m_humanoid) continue;
@@ -138,7 +138,7 @@ namespace Villagers
             Character best = null;
             float bestD = float.MaxValue;
             Vector3 me = V.transform.position;
-            foreach (Threats.Entry e in Threats.Near(me, 8f))
+            foreach (Threats.Entry e in Threats.Near(me, 14f))
             {
                 Character c = e.C;
                 if (c == null || c.IsDead() || !c.InAttack()) continue;
@@ -199,9 +199,9 @@ namespace Villagers
             float d = Vector3.Distance(V.transform.position, attacker.transform.position);
             bool listed = false;
             Threats.Entry entry = default(Threats.Entry);
-            foreach (Threats.Entry e in Threats.Near(V.transform.position, 8f))
+            foreach (Threats.Entry e in Threats.Near(V.transform.position, 14f))
                 if (e.C == attacker) { listed = true; entry = e; break; }
-            if (!listed) return d > 8f ? $"no swing seen: further than 8 m ({Band(d)})" : "no swing seen: not in the enemy list";
+            if (!listed) return d > 14f ? $"no swing seen: further than 14 m ({Band(d)})" : "no swing seen: not in the enemy list";
             if (!attacker.InAttack()) return "no swing seen: it wasn't in an attack by then";
             if (d > Danger(attacker) + 1f) return $"no swing seen: further than its reach ({Band(d)}, reach {Danger(attacker):0.0} m)";
             if (entry.Target != h) return "no swing seen: it wasn't facing this villager";

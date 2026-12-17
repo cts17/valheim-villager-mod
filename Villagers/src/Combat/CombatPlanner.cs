@@ -130,8 +130,11 @@ namespace Villagers
             m_ubPos = me;
             bool fresh = Time.time - m_ubAt > 1.5f; // not checked lately: this is the first sample
             m_ubAt = Time.time;
-            if (fresh || moved > 0.35f || V.m_humanoid.InAttack()) { m_ubStuck = 0; return false; }
-            if (++m_ubStuck < 2) return false;
+            // stuck only when it means to go somewhere: its goal well away, not swinging, blocking, rolling or held
+            bool wants = m_hasGoal && Geo.FlatLen(m_goal - me) > 2f;
+            if (fresh || !wants || moved > 0.35f || V.m_humanoid.InAttack() || m_blocking || Time.time < m_dodgeUntil
+                || V.m_humanoid.IsStaggering()) { m_ubStuck = 0; return false; }
+            if (++m_ubStuck < 3) return false; // 1.5 s without getting anywhere
             m_ubStuck = 0;
             Vector3 to = Flat(Target.transform.position - me);
             foreach (float a in new[] { 60f, -60f, 100f, -100f })

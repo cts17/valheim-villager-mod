@@ -246,6 +246,17 @@ namespace Villagers
             return any;
         }
 
+        /// <summary>0.124.4 test: for the equip trace: null when the item is in its own pack object, else where it is.</summary>
+        internal string WhereItem(ItemDrop.ItemData it)
+        {
+            if (!HasPackLink) return null; // a wanderer: the built-in pack is its pack
+            if (m_packObj != null && m_packObj.Inventory != null && m_packObj.Inventory.ContainsItem(it)) return null;
+            if (m_legacyPack != null && m_legacyPack.GetInventory() != null && m_legacyPack.GetInventory().ContainsItem(it)) return "the built-in pack";
+            if (m_placeholder != null && m_placeholder.ContainsItem(it)) return "the stand-in pack (pack not ready)";
+            if (m_humanoid.GetInventory() != null && m_humanoid.GetInventory().ContainsItem(it)) return "its own inventory";
+            return m_packObj == null ? "nowhere (its pack isn't loaded)" : "nowhere";
+        }
+
         /// <summary>0.124.4 test: where a stray worn copy lives, for the old-copy warning.</summary>
         private string WhereOldCopy(ItemDrop.ItemData it)
         {

@@ -18,11 +18,12 @@ namespace Villagers
             {
                 if (s_told >= 4 || __0 == null) return;
                 Villager v = __instance.GetComponent<Villager>();
-                if (v == null || (v.PackReady && v.Pack.ContainsItem(__0))) return; // before its pack is ready: noted too
-                if (__instance.GetInventory() != null && __instance.GetInventory().ContainsItem(__0)) return;
+                if (v == null) return;
+                string where = v.WhereItem(__0);
+                if (where == null) return;
                 s_told++;
                 string trace = Environment.StackTrace;
-                Plugin.Log.LogWarning($"[equip trace] {v.VName} is putting on {__0.m_shared.m_name} from outside its pack:\n{trace}");
+                Plugin.Log.LogWarning($"[equip trace] {v.VName} is putting on {__0.m_shared.m_name} from {where}:\n{trace}");
             }
             catch { }
         }
