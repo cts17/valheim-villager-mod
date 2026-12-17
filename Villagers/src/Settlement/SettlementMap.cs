@@ -1079,9 +1079,12 @@ namespace Villagers
                     {
                         Graph g = null;
                         string error = null;
-                        try { g = Freeze(); }
+                        Dictionary<long, ColRange> cols = null;
+                        int paths = 0, floors = 0;
+                        try { g = Freeze(out cols, out paths, out floors); }
                         catch (Exception e) { error = e.Message; }
                         if (gen != m_freezeGen) return; // started over meanwhile
+                        m_swapCols = cols; m_swapPaths = paths; m_swapFloors = floors; // 0.124.4
                         m_frozen = g;
                         m_freezeError = error;
                         m_freeze = error == null ? 2 : 3;
@@ -1096,7 +1099,7 @@ namespace Villagers
             }
 
             /// <summary>Pool thread: the new snapshot from the old one's kept ways and this builder's new ones.</summary>
-            private Graph Freeze()
+            private Graph Freeze(out Dictionary<long, ColRange> cols, out int paths, out int floors)
             {
                 int n = BaseCount + NewSpots.Count;
                 var g = new Graph { Count = n, Spots = new Spot[n], Off = new int[n + 1] };
@@ -1134,30 +1137,39 @@ namespace Villagers
                     g.To[w] = m_et[e]; g.Len[w] = m_el[e]; g.Extra[w] = m_ex[e]; g.Kind[w] = m_ek[e];
                 }
                 g.Part = Components(g);
-                return g;
-            }
-
-            /// <summary>Main thread: the columns and counts brought up to date, and the new snapshot put in use.</summary>
-            private void Swap(Graph g)
-            {
-                Data d = Into;
-                if (Cols == null) d.ByColumn = new Dictionary<long, ColRange>(NewCols);
+                // 0.124.4: the column table and the counts for the swap, here instead of on the main thread (a whole
+                // build's swap took 179 ms in one frame). Only this map's builder changes its table, and only in Swap.
+                if (Cols == null) cols = new Dictionary<long, ColRange>(NewCols);
                 else
                 {
-                    foreach (long k in Cols) d.ByColumn.Remove(k);
-                    foreach (KeyValuePair<long, ColRange> kv in NewCols) d.ByColumn[kv.Key] = kv.Value;
+                    cols = new Dictionary<long, ColRange>(Into.ByColumn);
+                    foreach (long k in Cols) cols.Remove(k);
+                    foreach (KeyValuePair<long, ColRange> kv in NewCols) cols[kv.Key] = kv.Value;
                 }
-                d.StairLinks += m_stairs; d.DoorLinks += m_doors; d.DropLinks += m_drops;
-                int paths = 0;
+                paths = 0;
                 var levels = new HashSet<int>();
-                foreach (ColRange r in d.ByColumn.Values)
+                foreach (ColRange r in cols.Values)
                     for (int i = r.Start; i < r.Start + r.Count; i++)
                     {
                         if (g.Spots[i].Path) paths++;
                         if (g.Spots[i].Piece) levels.Add(Mathf.RoundToInt(g.Spots[i].Y / 2f));
                     }
-                d.PathSpots = paths;
-                d.Floors = levels.Count;
+                floors = levels.Count;
+                return g;
+            }
+
+            private Dictionary<long, ColRange> m_swapCols;
+            private int m_swapPaths, m_swapFloors;
+
+            /// <summary>Main thread: the columns and counts brought up to date, and the new snapshot put in use.</summary>
+            private void Swap(Graph g)
+            {
+                Data d = Into;
+                d.ByColumn = m_swapCols; // 0.124.4: made on the pool thread with the snapshot
+                m_swapCols = null;
+                d.StairLinks += m_stairs; d.DoorLinks += m_doors; d.DropLinks += m_drops;
+                d.PathSpots = m_swapPaths;
+                d.Floors = m_swapFloors;
                 d.G = g; // the swap: searches asked from now on use it
             }
 

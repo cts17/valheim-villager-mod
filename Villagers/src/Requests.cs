@@ -378,6 +378,8 @@ namespace Villagers
 
         protected bool OnRequest => m_req != null;
         protected void DropRequest() { m_req = null; m_reqChest = null; }
+        private int m_reqPlanFrom; // 0.124.4: where a time-boxed look through the requests stopped
+        private RequestKind m_reqPlanKind;
 
         /// <summary>0.100.2: this item fills the request being served now (so it isn't put away on the way).</summary>
         protected bool ServingRequest(ItemDrop.ItemData it) => m_req != null && m_req.Matches(it);
@@ -402,8 +404,22 @@ namespace Villagers
             {
                 if (Time.time < m_reqPlanAt) return false;
                 m_reqPlanAt = Time.time + 6f;
+                // 0.124.4: at most ~3 ms a look (a Bard's look through every request against every chest took 88 ms in
+                // one frame); the rest of the list is looked at a moment later, from where this look stopped.
+                long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
+                long budget = System.Diagnostics.Stopwatch.Frequency * 3 / 1000;
+                int idx = 0, from = m_reqPlanKind == kind ? m_reqPlanFrom : 0;
+                m_reqPlanKind = kind;
+                m_reqPlanFrom = 0;
                 foreach (VillagerRequest r in Requests.Ranked(V.Center, V.Radius, kind))
                 {
+                    if (idx++ < from) continue;
+                    if (System.Diagnostics.Stopwatch.GetTimestamp() - t0 > budget)
+                    {
+                        m_reqPlanFrom = idx - 1;
+                        m_reqPlanAt = Time.time + 0.3f;
+                        break;
+                    }
                     if (!r.From || r.From == V || IsIgnored(r.From)) continue;
                     if (kind == RequestKind.Gear && Pickup.Waiting(r.From)) continue; // 0.100.2: it's in the pickup chest already
                     if (V.Pack.GetAllItems().Any(r.Matches)) { m_req = r; m_reqChest = null; break; }

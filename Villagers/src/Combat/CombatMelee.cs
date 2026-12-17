@@ -286,6 +286,7 @@ namespace Villagers
             Attack a;
             try { a = h.m_currentAttack; } catch { return null; }
             if (a == null || a.m_attackType == Attack.AttackType.Projectile || a.m_attackType == Attack.AttackType.TriggerProjectile) return null;
+            if (a.m_attackProjectile != null) return null; // 0.124.4: a spray or spit fired from a swing isn't a swing to time
             return a;
         }
 

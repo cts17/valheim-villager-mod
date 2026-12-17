@@ -164,9 +164,12 @@ namespace Villagers
             range *= Traits.SightFactor(V); // 0.60.4: sharp-eyed, short-sighted
             range = range * Specialisations.SightFactor(V) + Specialisations.EngageBonus(V); // 0.124.0: Sharpshooter, Vanguard
             if (holdBack) range = Mathf.Min(range, VillagerConfig.CorneredRange.Value);
+            // 0.124.4: what you're fighting (you hit it, you're swinging at it, or it's after you) is gone after further:
+            // as far as "Attack my target" (WheelAttackRange, 40 m), not just their own engage range
+            float yourRange = !worker && !holdBack && !passive ? Mathf.Max(range, VillagerConfig.WheelAttackRange.Value) : range;
             List<Threats.Entry> near = m_near; // 0.27.0: one list kept per villager, not a new one each decision
             near.Clear();
-            near.AddRange(Threats.Near(me, Mathf.Max(range, 15f)));
+            near.AddRange(Threats.Near(me, Mathf.Max(Mathf.Max(range, 15f), yourRange)));
             FilterReachable(near); // 0.36.0: only what they can see or get at
             Character owner = OwnerCharacter();
             FilterIndoors(near, owner, mode); // 0.38.0: indoors, only what's already after someone
@@ -191,7 +194,13 @@ namespace Villagers
             // 1. Your focus: the thing you hit last, within 10 s.
             if (pick == null && VillagerConfig.FocusFire.Value && !worker && !passive)
                 foreach (Threats.Entry e in near)
-                    if (FocusFire.IsFocusOf(e.C, V.OwnerId) && Dist(e.C) <= range) { pick = e.C; reason = "your target"; break; }
+                    if (FocusFire.IsFocusOf(e.C, V.OwnerId) && Dist(e.C) <= yourRange) { pick = e.C; reason = "your target"; break; }
+            // 0.124.4: and what it sees you swinging at, before you've landed a hit
+            if (pick == null && !worker && !passive && !breakOff && owner is Player op)
+            {
+                Character swungAt = OwnerSwingTarget(near, op);
+                if (swungAt != null && Dist(swungAt) <= yourRange) { pick = swungAt; reason = "your target"; }
+            }
 
             // 0.124.4: a tank pulls an enemy off a hurt friend (you or a villager) before minding its own
             if (pick == null && Role == CombatRole.Role.Tank && !worker && !passive && !breakOff)
@@ -219,7 +228,7 @@ namespace Villagers
             if (!worker && !passive && pick == null)
             {
                 // 3. Whoever is after you, then after one of your villagers, then the nearest.
-                pick = owner != null ? Closest(near, range, 0, owner) : null;
+                pick = owner != null ? Closest(near, yourRange, 0, owner) : null; // 0.124.4: after you: from further
                 if (pick != null) reason = "protecting " + V.OwnerName;
                 if (pick == null)
                 {
@@ -257,7 +266,8 @@ namespace Villagers
             }
 
             // 0.30.0: a follower doesn't chase far from you, except what you pointed at or what's right on top of it.
-            if (pick != null && pick != ordered && mode == Villager.Mode.Follow && owner != null && VillagerConfig.FollowerLeash.Value > 0f)
+            m_forYou = pick != null && (pick == ordered || reason == "your target" || reason == "protecting " + V.OwnerName); // 0.124.4
+            if (pick != null && pick != ordered && !m_forYou && mode == Villager.Mode.Follow && owner != null && VillagerConfig.FollowerLeash.Value > 0f)
             {
                 float leash = VillagerConfig.FollowerLeash.Value * (stance == Stances.Stance.Aggressive ? 1.25f : 1f) * 1.25f; // 0.117.0: a bit further
                 bool rightOnMe = Dist(pick) <= VillagerConfig.CorneredRange.Value;
@@ -476,6 +486,37 @@ namespace Villagers
         private float m_kiteNoteAt, m_edgeNoteAt, m_peelNoteAt;
         private bool m_escaping;
         private float m_dangerCheckAt;
+
+        private bool m_forYou;
+        private Character m_ownerSwing;
+        private float m_ownerSwingAt;
+
+        /// <summary>
+        /// 0.124.4: the enemy you're swinging at: while you attack, the nearest one within 7 m of you and in front of you
+        /// (70 degrees either side). Remembered 8 s, as long as it's alive.
+        /// </summary>
+        private Character OwnerSwingTarget(List<Threats.Entry> near, Player owner)
+        {
+            if (owner.InAttack())
+            {
+                Vector3 op = owner.transform.position;
+                Vector3 fwd = Flat(owner.transform.forward);
+                Character best = null;
+                float bestD = 7f;
+                foreach (Threats.Entry e in near)
+                {
+                    if (e.C == null || e.C.IsDead() || Harmless(e.C)) continue;
+                    Vector3 to = e.C.transform.position - op;
+                    float d = Geo.FlatLen(to);
+                    if (d > bestD || Vector3.Angle(fwd, Flat(to)) > 70f) continue;
+                    bestD = d;
+                    best = e.C;
+                }
+                if (best != null) { m_ownerSwing = best; m_ownerSwingAt = Time.time; }
+            }
+            if (m_ownerSwing == null || !m_ownerSwing || m_ownerSwing.IsDead() || Time.time - m_ownerSwingAt > 8f) { m_ownerSwing = null; return null; }
+            return near.Exists(e => e.C == m_ownerSwing) ? m_ownerSwing : null;
+        }
 
         /// <summary>0.124.4: a deer, a hare: no attack of its own (not a humanoid), or an animal's brain.</summary>
         private static bool Harmless(Character c) => c != null && (!(c is Humanoid) || c.GetBaseAI() is AnimalAI);

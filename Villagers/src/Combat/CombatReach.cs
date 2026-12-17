@@ -113,7 +113,7 @@ namespace Villagers
             if (!SightOn) return;
             if (Target != m_chaseTarget) { m_chaseTarget = Target; m_chaseBest = d; m_chaseBestAt = Time.time; return; }
             if (d < m_chaseBest - 0.75f) { m_chaseBest = d; m_chaseBestAt = Time.time; return; }
-            if (Time.time - m_chaseBestAt > 6f)
+            if (Time.time - m_chaseBestAt > (m_forYou ? 12f : 6f)) // 0.124.4: longer after what you're fighting
             {
                 m_chaseBestAt = Time.time;
                 m_chaseBest = d;

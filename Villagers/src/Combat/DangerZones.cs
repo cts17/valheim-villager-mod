@@ -39,7 +39,7 @@ namespace Villagers
                         if (flat.sqrMagnitude > (r + margin) * (r + margin) || Mathf.Abs(p.y - c.y) > r + 2f) continue;
                         center = c;
                         radius = r;
-                        return a.m_damage.m_poison > 0f ? "poison" : a.m_damage.m_fire > 0f ? "fire" : "a damage area";
+                        return Label(a);
                     }
                 if (EffectArea.IsPointInsideArea(p, EffectArea.Type.Burning, margin) is EffectArea b && b != null)
                 {
@@ -51,6 +51,24 @@ namespace Villagers
             }
             catch { }
             return null;
+        }
+
+        /// <summary>
+        /// 0.124.4: what kind of area: from its damage, or (an area that takes its damage from the attack that made it, like a
+        /// shaman's cloud) from its name.
+        /// </summary>
+        private static string Label(Aoe a)
+        {
+            if (a.m_damage.m_poison > 0f) return "poison";
+            if (a.m_damage.m_fire > 0f) return "fire";
+            if (a.m_damage.m_frost > 0f) return "frost";
+            if (a.m_damage.m_lightning > 0f) return "lightning";
+            string n = a.name.ToLowerInvariant();
+            if (n.Contains("poison") || n.Contains("bile") || n.Contains("blob") || n.Contains("spray")) return "poison";
+            if (n.Contains("fire") || n.Contains("flame") || n.Contains("lava") || n.Contains("burn")) return "fire";
+            if (n.Contains("frost") || n.Contains("ice")) return "frost";
+            if (n.Contains("lightning") || n.Contains("spark")) return "lightning";
+            return "a damage area";
         }
 
         /// <summary>A nearby spot clear of every danger, 2.5-5 m away, safe to stand on; zero when none.</summary>
