@@ -207,15 +207,42 @@ namespace Villagers
         /// <summary>Draws a window's background with the game's panel art (the store's for the trader), when that was found.</summary>
         public static void DressPanel(GameObject go, bool store = false)
         {
+            if (!TryDress(go, store) && go != null)
+            {
+                // 0.124.4: built before the game's inventory screen existed (windows are made ahead of time), so the
+                // game's art wasn't there yet and the panel kept Jötunn's light wood, the colour of a slot under the
+                // mouse. Dressed as soon as the art is there, at the latest when the panel is next shown.
+                LateDress late = go.GetComponent<LateDress>() ?? go.AddComponent<LateDress>();
+                late.Store = store;
+            }
+        }
+
+        /// <summary>0.124.4: puts the game's panel art on a panel that was made before the art could be found.</summary>
+        internal class LateDress : MonoBehaviour
+        {
+            public bool Store;
+            private float m_next;
+            private void OnEnable() { if (TryDress(gameObject, Store)) Destroy(this); }
+            private void Update()
+            {
+                if (Time.unscaledTime < m_next) return;
+                m_next = Time.unscaledTime + 0.5f;
+                if (TryDress(gameObject, Store)) Destroy(this);
+            }
+        }
+
+        private static bool TryDress(GameObject go, bool store)
+        {
             Image img = go != null ? go.GetComponent<Image>() : null;
             Image art = store ? (StoreArt ?? PanelArt) : PanelArt;
-            if (img == null || art == null) return;
+            if (img == null || art == null) return false;
             img.sprite = art.sprite;
             img.type = art.type;
             img.color = art.color;
             img.pixelsPerUnitMultiplier = art.pixelsPerUnitMultiplier;
             img.fillCenter = art.fillCenter;
             img.material = art.material;
+            return true;
         }
 
         /// <summary>

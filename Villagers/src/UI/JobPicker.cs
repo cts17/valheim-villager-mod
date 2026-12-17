@@ -53,6 +53,7 @@ namespace Villagers
             Transform box = UiKit.Group(pt, bx, by, boxW, boxH);
             Image back = UiKit.SpriteBox(box, "woodpanel_settings", Color.white, new Color(0.18f, 0.13f, 0.09f, 0.98f));
             UiKit.Place(back.gameObject, 0f, 0f, boxW, boxH);
+            GameUi.DressPanel(back.gameObject); // 0.124.4: the game's dark panel art, not the light settings wood
             UiKit.Inset(box, 6f, 6f, boxW - 12f, boxH - 12f, 0.55f);
             string what = slot == 1 ? "job" : slot == 2 ? "second job" : "third job";
             Text title = UiKit.Label(box, $"Choose {v.VName}'s {what}", pad, 18f, boxW - 2f * pad, 36f, UiKit.SizeHeading);

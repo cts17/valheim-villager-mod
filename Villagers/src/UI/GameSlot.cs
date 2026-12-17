@@ -102,6 +102,7 @@ namespace Villagers
             m_ours = true;
             Frame = UiKit.Inset(parent, x, y, m_size, m_size, 0.5f);
             Frame.raycastTarget = true;
+            m_frameColor = Frame.color; // 0.124.4: the inventory slot's dark, as on the game's own (Paint)
             Go = Frame.gameObject;
             Rt = Go.GetComponent<RectTransform>();
             float pad = Mathf.Round(m_size * 0.13f);
@@ -189,10 +190,10 @@ namespace Villagers
         {
             if (m_selected != null && m_selected.activeSelf != on) m_selected.SetActive(on);
             if (Frame == null) return;
-            if (m_ours) Frame.color = on ? new Color(UiKit.Orange.r, UiKit.Orange.g * 0.7f, 0.1f, 0.55f) : new Color(0f, 0f, 0f, 0.65f);
             // 0.124.3: the game's gold selection frame does the showing; the cell only warms a little (it was painted gold
-            // all over, which read as a bright yellow box).
-            else { m_sel = on; Paint(); }
+            // all over, which read as a bright yellow box). Our own slot, with no frame, warms a little more.
+            m_sel = on;
+            Paint();
         }
 
         private bool m_hot, m_sel;
@@ -200,10 +201,11 @@ namespace Villagers
         /// <summary>0.124.4: a game slot's colour: dark as in the inventory, lifted under the mouse, warmed when chosen.</summary>
         private void Paint()
         {
-            if (Frame == null || m_ours) return;
+            if (Frame == null) return;
             Color c = m_frameColor;
             if (m_hot) c = new Color(Mathf.Min(1f, c.r * 1.6f + 0.08f), Mathf.Min(1f, c.g * 1.55f + 0.07f), Mathf.Min(1f, c.b * 1.4f + 0.05f), Mathf.Min(1f, c.a + 0.1f));
-            if (m_sel) c = new Color(c.r, c.g * 0.9f, c.b * 0.7f, c.a);
+            if (m_sel) c = m_selected != null ? new Color(c.r, c.g * 0.9f, c.b * 0.7f, c.a)
+                                              : new Color(Mathf.Min(1f, c.r + 0.16f), Mathf.Min(1f, c.g + 0.09f), c.b, Mathf.Min(1f, c.a + 0.15f));
             Frame.color = c;
         }
 
@@ -234,34 +236,12 @@ namespace Villagers
             Button had = Go.GetComponent<Button>();
             Button b = had ?? Go.AddComponent<Button>();
             ColorBlock cb = b.colors;
-            if (!m_ours)
-            {
-                // 0.124.4: the dark is on the picture (FromGame); under the mouse it lifts as the game's slot does.
-                b.transition = Selectable.Transition.None;
-                if (b.targetGraphic == null) b.targetGraphic = Frame;
-                UiKit.OnHover(Go, () => { m_hot = true; Paint(); }, () => { m_hot = false; Paint(); });
-            }
-            else if (had != null && had.transition != Selectable.Transition.ColorTint) { } // the game's own look, as it is
-            else if (had != null)
-            {
-                // 0.124.3: the game's slot is a white picture its button tints dark: keep that tint (0.124.2 set it to
-                // white, which drew these buttons as bright white boxes) and only lift it a little under the mouse.
-                Color n = cb.normalColor;
-                cb.highlightedColor = new Color(Mathf.Min(1f, n.r * 1.5f + 0.08f), Mathf.Min(1f, n.g * 1.45f + 0.07f), Mathf.Min(1f, n.b * 1.3f + 0.05f), n.a);
-                cb.selectedColor = n;
-                cb.pressedColor = new Color(n.r * 0.8f, n.g * 0.8f, n.b * 0.8f, n.a);
-            }
-            else
-            {
-                b.targetGraphic = Frame;
-                b.transition = Selectable.Transition.ColorTint;
-                cb.normalColor = Color.white;
-                cb.highlightedColor = new Color(1.3f, 1.2f, 1.05f, 1f);
-                cb.selectedColor = Color.white;
-                cb.pressedColor = new Color(0.8f, 0.8f, 0.8f, 1f);
-                cb.disabledColor = new Color(0.6f, 0.6f, 0.6f, 0.7f);
-                cb.colorMultiplier = 1.2f;
-            }
+            // 0.124.4: the inventory slot's dark is painted on the picture (FromGame, Ours), for both kinds, so a slot
+            // made before the game's inventory existed looks the same; under the mouse it lifts as the game's slot does.
+            // (Before, the tint transitions left our slots as light as a slot under the mouse.)
+            b.targetGraphic = Frame;
+            b.transition = Selectable.Transition.None;
+            UiKit.OnHover(Go, () => { m_hot = true; Paint(); }, () => { m_hot = false; Paint(); });
             b.colors = cb;
             Navigation nav = b.navigation;
             nav.mode = Navigation.Mode.None;
