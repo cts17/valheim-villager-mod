@@ -115,7 +115,11 @@ namespace Villagers
         private static void Announce(Villager v, int before, int level)
         {
             List<string> perks = new List<string>();
-            for (int l = before + 1; l <= level; l++) { string u = LevelPerks.Unlocked(v, l); if (u.Length > 0) perks.Add(u); }
+            for (int l = before + 1; l <= level; l++)
+            {
+                string u = LevelPerks.Unlocked(v, l); if (u.Length > 0) perks.Add(u);
+                string s = Specialisations.Unlocked(v, l); if (s.Length > 0) perks.Add(s); // 0.124.0
+            }
             string news = perks.Count > 0 ? $"{v.VName} reached level {level}: {string.Join(", ", perks)}" : $"{v.VName} reached level {level}";
             if (perks.Count > 0) Plugin.Log.LogInfo($"Villagers: {news}");
             Player local = Player.m_localPlayer;
@@ -207,6 +211,7 @@ namespace Villagers
                 float hi = Mathf.Clamp01(mid + 0.15f);
                 __result = Mathf.Lerp(lo, hi, UnityEngine.Random.value) * Traits.DamageFactor(v) * Traits.ProtectFactor(v); // 0.59.0: strong and weak; 0.60.4: protective
                 __result *= LevelPerks.TakeRiposte(v); // 0.122.0: level 15, the hit after a parry
+                __result *= Specialisations.DealtFactor(v); // 0.124.0: Berserker, Duelist, Skirmisher
             }
             if (UnityEngine.Random.value < LevelPerks.CritChance(v)) __result *= 3f; // 0.122.0: woodcutter 10, miner 5
         }

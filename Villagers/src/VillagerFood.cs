@@ -211,6 +211,13 @@ namespace Villagers
             m_stamina = Mathf.Min(MaxStamina, Stamina + amount);
         }
 
+        /// <summary>0.124.0: eitr poured in by an Apothecary, up to the most they can have.</summary>
+        public void AddEitr(float amount)
+        {
+            if (amount <= 0f) return;
+            m_eitr = Mathf.Min(MaxEitr, Eitr + amount);
+        }
+
         /// <summary>Called by the mover each frame it wants to run. Running uses stamina; a winded villager walks.</summary>
         public bool CanRun(float dt)
         {
@@ -264,6 +271,10 @@ namespace Villagers
         internal static bool Heals(SE_Stats se) => Field(se, "m_healthOverTime", 0f) > 0f || Field(se, "m_healthUpFront", 0f) > 0f;
         /// <summary>0.123.0: all the health a mead gives, up front and over time.</summary>
         internal static float HealthGiven(SE_Stats se) => Field(se, "m_healthUpFront", 0f) + Field(se, "m_healthOverTime", 0f);
+        /// <summary>0.124.0: all the stamina (or eitr) a mead gives, up front and over time.</summary>
+        internal static float Restores(SE_Stats se, bool eitr) => eitr
+            ? Field(se, "m_eitrUpFront", 0f) + Field(se, "m_eitrOverTime", 0f)
+            : Field(se, "m_staminaUpFront", 0f) + Field(se, "m_staminaOverTime", 0f);
         private static bool RestoresStamina(SE_Stats se) => Field(se, "m_staminaOverTime", 0f) > 0f || Field(se, "m_staminaUpFront", 0f) > 0f;
         private static bool BoostsAttack(SE_Stats se) => Field(se, "m_damageModifier", 1f) > 1.01f;
 

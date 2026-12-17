@@ -57,6 +57,14 @@ namespace Villagers
         }
 
         internal void RequestRevive(string by) => m_nview.InvokeRPC("VLG_Revive", by ?? "someone");
+        /// <summary>0.124.0: a Reviver's help: back up with this share of their health.</summary>
+        internal void RequestRevive(string by, float share) => m_nview.InvokeRPC("VLG_ReviveAt", by ?? "someone", share);
+
+        private void RPC_ReviveAt(long sender, string by, float share)
+        {
+            if (!m_nview.IsOwner()) return;
+            KnockOut.Revive(this, by, Mathf.Clamp(share, 0f, 0.75f));
+        }
 
         private void RPC_Revive(long sender, string by)
         {

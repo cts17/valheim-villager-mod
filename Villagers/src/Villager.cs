@@ -252,6 +252,8 @@ namespace Villagers
             m_nview.Register<string>("VLG_SetPatrol", RPC_SetPatrol);
             m_nview.Register<int>("VLG_SetShift", RPC_SetShift);
             m_nview.Register<string>("VLG_Revive", RPC_Revive);
+            m_nview.Register<string, float>("VLG_ReviveAt", RPC_ReviveAt);                                             // 0.124.0: a Reviver
+            m_nview.Register<int>(Specialisations.PickRpc, (sender, path) => Specialisations.RPC_Pick(this, sender, path)); // 0.124.0
             m_nview.Register<int, long, long, Vector3>("VLG_Command", RPC_Command);
             m_nview.Register<string, int>("VLG_SetOrder", RPC_SetOrder);
             m_nview.Register<int>(Petition.Rpc, (s, yes) => Petition.RPC_Answer(this, yes)); // 0.100.3

@@ -142,14 +142,15 @@ namespace Villagers
         }
 
         /// <summary>Gets a downed villager back up (on the game that runs it).</summary>
-        public static void Revive(Villager v, string by)
+        public static void Revive(Villager v, string by, float share = -1f) // 0.124.0: share for a Reviver or Holdfast
         {
             if (!v.IsRunHere || !v.IsDown) return;
             v.Zdo.Set(K_DownAt, 0L);
             Track(v);
             v.m_pose.Release(true);
             float max = v.m_humanoid.GetMaxHealth();
-            v.m_humanoid.SetHealth(Mathf.Max(1f, max * VillagerConfig.ReviveHealth.Value));
+            float back = share > 0f ? Mathf.Max(share, VillagerConfig.ReviveHealth.Value) : VillagerConfig.ReviveHealth.Value;
+            v.m_humanoid.SetHealth(Mathf.Max(1f, max * Mathf.Clamp01(back)));
             v.m_brain.Reset();
             if (VLog.On) VLog.Job(v, "down", $"helped up by {by}");
             v.SetStatus($"back on their feet (thanks to {by})");
@@ -195,6 +196,7 @@ namespace Villagers
         public override bool Tick(float dt)
         {
             V.StopMoving();
+            if (Specialisations.TryGetUp(V)) return false; // 0.124.0: Holdfast, once a fight
             V.m_pose.HoldGround();
             float left = KnockOut.SecondsLeft(V);
             V.SetStatus($"knocked out ({left:0} s left)");
@@ -208,9 +210,10 @@ namespace Villagers
     /// <summary>Phase 6: a friend is down nearby: go and help them up.</summary>
     internal class HelpLayer : BrainLayer
     {
-        public HelpLayer(Villager v) : base(v) { }
-        public override string Name => "help a friend";
+        public HelpLayer(Villager v, bool first = false) : base(v) { m_first = first; }
+        public override string Name => m_first ? "help a friend first (Reviver)" : "help a friend";
 
+        private readonly bool m_first; // 0.124.0: the Reviver's copy, before the fight
         private Villager m_friend;
         private float m_with;
 
@@ -218,6 +221,7 @@ namespace Villagers
         {
             m_friend = null;
             if (!KnockOut.Enabled || V.CurrentMode == Villager.Mode.Wild || V.IsDown) return false;
+            if (m_first && !Specialisations.Has(V, Specialisations.Path.Reviver)) return false;
             float best = 20f;
             foreach (Villager o in Villager.Instances)
             {
@@ -245,7 +249,8 @@ namespace Villagers
             if (m_with >= 3f)
             {
                 m_with = 0f;
-                m_friend.RequestRevive(V.VName);
+                if (Specialisations.Has(V, Specialisations.Path.Reviver)) m_friend.RequestRevive(V.VName, 0.75f); // 0.124.0
+                else m_friend.RequestRevive(V.VName);
             }
             return false;
         }

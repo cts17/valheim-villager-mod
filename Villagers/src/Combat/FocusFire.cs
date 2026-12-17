@@ -41,6 +41,16 @@ namespace Villagers
             catch { }
         }
 
+        /// <summary>0.124.0: a Spotter marks its target as if its owner had hit it (on the game that runs the creature).</summary>
+        internal static void Mark(Character c, long playerId)
+        {
+            if (c == null || playerId == 0L || c is Player) return;
+            ZNetView nv = c.GetComponent<ZNetView>();
+            if (nv == null || !nv.IsValid() || !nv.IsOwner()) return;
+            nv.GetZDO().Set(K_By, playerId);
+            nv.GetZDO().Set(K_At, Now);
+        }
+
         /// <summary>True when this player hit this creature in the last 10 seconds.</summary>
         public static bool IsFocusOf(Character c, long playerId)
         {

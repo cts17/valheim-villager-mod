@@ -70,6 +70,7 @@ namespace Villagers
             float cost = stam * WeaponKind.SecondaryCostFactor(w);
             float floor = Cornered() ? 0f : Reserve * 0.5f;
             if (VillagerConfig.Stamina.Value && StamNow - cost < floor) return false;
+            if (Specialisations.Crowded(V)) return true; // 0.124.0: a Brawler swings wide with 2 or more enemies within 3 m
             switch (use)
             {
                 case WeaponKind.Second.Opener:

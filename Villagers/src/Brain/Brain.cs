@@ -39,6 +39,7 @@ namespace Villagers
                 new DownLayer(v),     // phase 6: knocked out
                 new AboardLayer(v),   // 0.15.0: sitting on the leader's ship
                 new SafetyLayer(v),
+                new HelpLayer(v, true), // 0.124.0: a Reviver helps a knocked-out friend up before fighting
                 new CombatLayer(v),
                 new HelpLayer(v),     // phase 6: helping a knocked-out friend up
                 new TombLayer(v),     // 0.32.0: getting their things back from their tombstone

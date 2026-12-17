@@ -301,6 +301,43 @@ namespace Villagers
                 Soon();
             }, "Help them back on their feet");
             s_refreshers.Add(() => { if (up.gameObject.activeSelf != s_v.IsDown) up.gameObject.SetActive(s_v.IsDown); });
+            SpecButton(g, Pad + 3f * (aw + 6f), PartyActions, aw, ah); // 0.124.0
+        }
+
+        /// <summary>0.124.0: Paths: opens the paths of their role; lit while a pick is open.</summary>
+        private static void SpecButton(Transform g, float x, float y, float w, float h)
+        {
+            var spec = new UiKit.IconButton(g, VillagerIcons.Find("HelmetBronze|HelmetLeather"), "Paths", x, y, w, h, () =>
+            {
+                Villager v = s_v;
+                if (!Specialisations.ActiveRole(v, out CombatRole.Role _))
+                {
+                    Me.Message(MessageHud.MessageType.Center, $"Choose a fighting role for {v.VName} first: Auto has no paths");
+                    return;
+                }
+                AfterClosing(() => SpecWindow.Open(v));
+            }, "", UiKit.SizeSmall);
+            s_refreshers.Add(() =>
+            {
+                bool on = Specialisations.On;
+                if (spec.B.gameObject.activeSelf != on) spec.B.gameObject.SetActive(on);
+                if (!on) return;
+                bool open = Specialisations.OpenSlot(s_v) >= 0;
+                UiKit.SetTabSelected(spec.B, open);
+                spec.Hint.Text = "Paths: " + SpecHint(s_v) + (open ? "\nA pick is open: click to choose" : "");
+            });
+        }
+
+        private static string SpecHint(Villager v)
+        {
+            if (!Specialisations.ActiveRole(v, out CombatRole.Role r)) return "choose a fighting role first (Auto has no paths)";
+            string picks = "";
+            for (int s = 0; s < Specialisations.Slots; s++)
+            {
+                int p = Specialisations.Picked(v, r, s);
+                if (p >= 0) picks += (picks.Length > 0 ? ", " : "") + Specialisations.Name((Specialisations.Path)p);
+            }
+            return $"{CombatRole.Name(r)} paths" + (picks.Length > 0 ? $" ({picks})" : $" (picks at levels {Specialisations.SlotLevel(0)} and {Specialisations.SlotLevel(1)})");
         }
 
         private static void StepFormation(int dir)
@@ -358,6 +395,7 @@ namespace Villagers
                     b.Hint.Text = which + ": " + (j < 0 ? "none" : Villager.JobName((Villager.JobType)j));
                 });
             }
+            if (VillagerConfig.SmartCombat.Value) SpecButton(g, W - Pad - 46f, 0f, 46f, JobBtnH); // 0.124.0
 
             float y = JobBtnH + 6f;
             // Role, bed, and a guard's shift and route.

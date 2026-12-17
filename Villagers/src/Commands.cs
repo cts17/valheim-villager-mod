@@ -147,6 +147,37 @@ namespace Villagers
         }
     }
 
+    /// <summary>0.124.0: shows or clears the nearest villager's paths (admin; clearing is for testing).</summary>
+    internal class SpecVillagerCommand : ConsoleCommand
+    {
+        public override string Name => "villager_spec";
+        public override string Help => "Shows the paths of the villager nearest you, within 15 m. villager_spec clear forgets the picks of their role (admin, testing).";
+
+        public override void Run(string[] args)
+        {
+            Player p = Player.m_localPlayer;
+            if (p == null) return;
+            Villager v = Villager.Instances.Where(x => x && x.IsValid && Vector3.Distance(x.transform.position, p.transform.position) < 15f)
+                .OrderBy(x => Vector3.Distance(x.transform.position, p.transform.position)).FirstOrDefault();
+            if (v == null) { global::Console.instance.Print("No villager within 15 m."); return; }
+            if (!Specialisations.ActiveRole(v, out CombatRole.Role r)) { global::Console.instance.Print($"{v.VName} has no paths (Auto role, or specialisations are off)."); return; }
+            if (args.Length > 0 && args[0] == "clear")
+            {
+                if (!(ZNet.instance.IsServer() || SynchronizationManager.Instance.PlayerIsAdmin)) { global::Console.instance.Print("Only admins can clear paths."); return; }
+                if (!v.IsRunHere) { global::Console.instance.Print($"Your game doesn't run {v.VName} right now, so it can't clear their paths."); return; }
+                Specialisations.Clear(v, r);
+                global::Console.instance.Print($"Forgot {v.VName}'s {CombatRole.Name(r)} paths.");
+                return;
+            }
+            for (int s = 0; s < Specialisations.Slots; s++)
+            {
+                int path = Specialisations.Picked(v, r, s);
+                global::Console.instance.Print($"{v.VName}, {CombatRole.Name(r)}, level {Specialisations.SlotLevel(s)} pick: " +
+                    (path < 0 ? "none" : Specialisations.Name((Specialisations.Path)path)));
+            }
+        }
+    }
+
     internal class ListVillagersCommand : ConsoleCommand
     {
         public override string Name => "villager_list";

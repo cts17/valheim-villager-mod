@@ -117,6 +117,30 @@ Each job has its own:
 `LevelSteadyGains`, `LevelMilestones` and `LevelRunSpeed` (in "10 - Needs, routine and levels") turn these off or
 change the run speed.
 
+**Combat paths (specialisations).** A villager with a fighting role chosen by hand (not Auto) picks a path for that
+role at level 7 and a second at level 14, in **Paths** (the helmet button in their settings beside the inventory,
+lit while a pick is open). Picks are for good, and each role keeps its own. Each path changes how they fight and
+gives a bonus tied to that play:
+
+- **Melee:** Berserker (fights on to 10% health, hits harder as health falls), Duelist (stays on one enemy, parries
+  more, the hit after a parry lands hard), Skirmisher (rolls twice as often, hits harder after a roll), Brawler
+  (wide secondary attack among 2 or more enemies, harder hits and stagger there).
+- **Tank:** Bulwark (blocks 95% of swings for half the stamina), Vanguard (meets enemies further out, takes 30% less
+  above half health), Protector (blocks for friends within 6 m, who take 30% less), Holdfast (blocks more and takes
+  half damage below 30% health, gets up by itself once a fight).
+- **Archer:** Sharpshooter (50% further, harder hits beyond 15 m), Ranger (steps aside after shots, harder hits on
+  enemies after someone else), Bowfighter (keeps the bow up close, harder hits within 8 m), Spotter (its target
+  becomes the group's, which everyone hits 20% harder).
+- **Mage:** Stormcaller (aims at packs, harder and cheaper casts there), Frostbinder (holds its ground, harder hits
+  and knock-back near friends), Battlemage (fights from 6 m, harder and cheaper casts there), Spellguard (casts a
+  protection staff on a hurt friend every 20 s).
+- **Healer:** Medic (meads below 70% health from 30 m, every 30 s, 20 more healing), Warder (support staff twice as
+  often), Reviver (goes to knocked-out friends first, up at 75% health), Apothecary (stamina and eitr meads too, half
+  of them not used up).
+
+`Specialisations`, `SpecFirstLevel` and `SpecSecondLevel` (in "10 - Needs, routine and levels") turn them off or move
+the levels. Paths need Smart combat and levels on.
+
 **Traits.** Each villager has three personality traits, shown on their hover text and in their panel. A villager
 never has two that cancel out, and keeps their traits after dying.
 
@@ -701,6 +725,7 @@ button for each command below and shows what it printed (`ConsoleCommandsKey` op
 | `villager_keeploaded on/off` | Keeps the settlement you stand in running while you're away, or not |
 | `villager_spawn 3` | Spawns three wanderers next to you (host or admin) |
 | `villager_level 10` | Sets the nearest villager's level (host or admin) |
+| `villager_spec` | Shows the nearest villager's paths; `villager_spec clear` forgets them (host or admin, for testing) |
 
 ---
 

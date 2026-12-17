@@ -73,7 +73,7 @@ namespace Villagers
         {
             float lo = Mathf.Clamp01(VillagerConfig.ParryChance.Value);
             float hi = Mathf.Max(lo, Mathf.Clamp01(VillagerConfig.ParryChanceMax.Value));
-            return Mathf.Lerp(lo, hi, SkillFactor);
+            return Mathf.Clamp01(Mathf.Lerp(lo, hi, SkillFactor) + Specialisations.ParryBonus(V)); // 0.124.0: Duelist
         }
 
         // ---------- reach ----------
@@ -154,12 +154,32 @@ namespace Villagers
             return best;
         }
 
+        /// <summary>
+        /// 0.124.0, Protector: an enemy mid-swing within r of this villager that is after a friend (you, or one of your
+        /// villagers), so it raises its shield beside them.
+        /// </summary>
+        private Character SwingAtFriend(float r)
+        {
+            Character owner = OwnerCharacter();
+            Vector3 me = V.transform.position;
+            foreach (Threats.Entry e in Threats.Near(me, r))
+            {
+                Character c = e.C;
+                if (c == null || c.IsDead() || !c.InAttack() || e.Target == null || e.Target == V.m_humanoid) continue;
+                if (e.Target != owner && !IsAlly(e.Target)) continue;
+                if (Vector3.Distance(me, e.Target.transform.position) > r) continue;
+                return c;
+            }
+            return null;
+        }
+
         // ---------- reacting to a swing ----------
 
         private void UpdateBlock()
         {
             if (!VillagerConfig.SmartCombat.Value) return;
             Character attacker = SwingAtMe();
+            if (attacker == null && Specialisations.Has(V, Specialisations.Path.Protector)) attacker = SwingAtFriend(6f); // 0.124.0
             bool committed = V.m_humanoid.InAttack() || (Tactics && m_burstLeft > 0);
 
             if (attacker != null)
@@ -171,9 +191,10 @@ namespace Villagers
                     m_swingSeenAt = Time.time;
                     float react = Tactics ? Mathf.Max(0.05f, VillagerConfig.BlockReaction.Value) * Random.Range(0.75f, 1.5f) : Random.Range(0.1f, 0.35f);
                     m_reactAt = Time.time + react * (Companion ? 0.7f : 1f); // 0.117.0: companions get their shield up sooner
-                    m_willDodge = CanDodge() && Random.value < VillagerConfig.DodgeChance.Value * Traits.DodgeFactor(V); // 0.17.0; 0.59.0: nimble and clumsy
+                    m_willDodge = CanDodge() && Random.value < VillagerConfig.DodgeChance.Value * Traits.DodgeFactor(V)
+                                  * Specialisations.DodgeFactor(V, attacker); // 0.17.0; 0.59.0: nimble and clumsy; 0.124.0: Skirmisher, Bowfighter
                     m_willStep = !m_willDodge && Tactics && Random.value < StepChance(attacker);
-                    m_willBlock = !m_willDodge && !m_willStep && Random.value < VillagerConfig.BlockChance.Value;
+                    m_willBlock = !m_willDodge && !m_willStep && Random.value < Specialisations.BlockChance(V, VillagerConfig.BlockChance.Value); // 0.124.0: Bulwark, Holdfast
                     m_parryRoll = Random.value < ParryChanceNow();
                     m_blockCharged = false;
                 }
@@ -197,7 +218,7 @@ namespace Villagers
                     else if (m_willStep)
                     {
                         m_willStep = false;
-                        if (!StartStep(attacker, false)) m_willBlock = Random.value < VillagerConfig.BlockChance.Value;
+                        if (!StartStep(attacker, false)) m_willBlock = Random.value < Specialisations.BlockChance(V, VillagerConfig.BlockChance.Value);
                     }
                     if (m_willBlock && !m_blocking && Time.time >= m_dodgeUntil && !m_stepping)
                     {
@@ -211,7 +232,7 @@ namespace Villagers
                         {
                             SetBlock(true);
                             if (Tactics && !m_parryRoll) SetBlockTimer(0.3f); // the shield was "up" already: a plain block
-                            if (!m_blockCharged && VillagerConfig.Stamina.Value) V.m_food.UseStamina(VillagerConfig.SwingStamina.Value * 0.5f);
+                            if (!m_blockCharged && VillagerConfig.Stamina.Value) V.m_food.UseStamina(VillagerConfig.SwingStamina.Value * 0.5f * Specialisations.BlockStamina(V)); // 0.124.0: Bulwark
                             m_blockCharged = true;
                         }
                     }

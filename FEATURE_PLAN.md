@@ -570,3 +570,26 @@ effect: it gives you the mead's whole healing at once, so your own mead cooldown
    should rise and B should see the message. If B's health doesn't move, tell me (the heal relies on the game passing
    it to B's game).
 
+## Test steps for 0.124.0 (combat paths)
+
+Not played yet; checked for syntax only, not compiled against the game's DLLs. In a test world with `devcommands`,
+with a follower whose role is set by hand (not Auto):
+
+1. **The picker.** `villager_level 6`: Paths (the helmet in their settings, party and work tabs) is not lit, and the
+   window shows the four paths of their role with "Opens at level 7". `villager_level 7`: the level-up message names
+   a path to choose, Paths is lit, Choose then Confirm picks one; it shows "Chosen (level 7)" and the others "Opens at
+   level 14". At 14, pick a second; the rest then read "Not chosen". Picks stay after a relog. On Auto, Paths says to
+   choose a role first. `villager_spec` lists the picks; `villager_spec clear` forgets them.
+2. **Melee.** Berserker: stays in the fight below 25% health and hits visibly harder when low. Duelist: parries more,
+   and the hit after a parry staggers. Skirmisher: rolls more. Brawler: uses the secondary attack among 2 or more
+   Greydwarfs.
+3. **Tank.** Bulwark blocks nearly everything. Vanguard runs out further. Protector raises its shield when a Greydwarf
+   swings at you nearby. Holdfast knocked out gets up by itself after about 3 s, once a fight.
+4. **Archer.** Sharpshooter shoots from further off. Ranger side-steps after shots. Bowfighter keeps its bow when
+   enemies close in. Spotter: the creature it shoots gets marked as when you hit it, and others turn on it.
+5. **Mage.** Stormcaller picks the creature in the thick of a pack. Frostbinder doesn't back off. Battlemage closes to
+   about 6 m. Spellguard with a protection (shield) staff casts it on a hurt friend every 20 s.
+6. **Healer.** Medic heals you below 70% from 30 m, every 30 s. Warder casts support twice as often. Reviver runs to a
+   knocked-out villager before fighting and gets them up at 75%. Apothecary gives you a stamina or eitr mead when
+   you're below 30% of either; some meads aren't used up.
+7. **Off.** With `Specialisations` off, Paths is gone and no path does anything.

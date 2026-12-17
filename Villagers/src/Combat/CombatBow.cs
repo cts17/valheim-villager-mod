@@ -244,6 +244,7 @@ namespace Villagers
             {
                 m_lastOwnSwingAt = Time.time;
                 m_nextSwing = Time.time + 0.2f;
+                Specialisations.NoteShot(V, Target); // 0.124.0: Ranger
             }
             return true;
         }

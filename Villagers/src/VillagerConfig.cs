@@ -284,6 +284,8 @@ namespace Villagers
         public static ConfigEntry<bool> LevelsSpeedWork;
         public static ConfigEntry<bool> LevelSteadyGains, LevelMilestones; // 0.122.0
         public static ConfigEntry<float> LevelRunSpeed;
+        public static ConfigEntry<bool> Specialisations;            // 0.124.0
+        public static ConfigEntry<int> SpecFirstLevel, SpecSecondLevel;
         public static ConfigEntry<bool> MapPins;                    // 0.21.0: the villager list
         public static ConfigEntry<int> PinIcon;
         public static ConfigEntry<bool> ZoneMapShaded, PinJobIcons; // 0.60.7
@@ -744,6 +746,11 @@ namespace Villagers
             LevelMilestones = Admin(cfg, c21, "LevelMilestones", true,
                 "0.122.0: perks at levels 5, 10, 15 and 20, for fighting and for each job (see the README, Levels and skills). Off: no perks.");
             LevelRunSpeed = Admin(cfg, c21, "LevelRunSpeed", 0.10f, "How much faster a level 20 villager runs, rising a little each level (0.10: 10 % at level 20). Needs LevelSteadyGains.");
+            Specialisations = Admin(cfg, c21, "Specialisations", true,
+                "0.124.0: each combat role has four paths. A villager picks one at SpecFirstLevel and a second at SpecSecondLevel, " +
+                "for good, in the Specialise window beside their role. Not on Auto. Needs Levels and SmartCombat. Off: picks are kept but do nothing.");
+            SpecFirstLevel = Admin(cfg, c21, "SpecFirstLevel", 7, "The level a villager picks their first path for a combat role at.");
+            SpecSecondLevel = Admin(cfg, c21, "SpecSecondLevel", 14, "The level a villager picks their second path for a combat role at.");
             const string c22 = "03 - Panels";
             MapPins = cfg.Bind(c22, "MapPins", true,
                 "Pins on your map for every villager you've hired, wherever they are (and fallen ones, with when they'll be back). " +

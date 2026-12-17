@@ -162,6 +162,7 @@ namespace Villagers
             bool passive = stance == Stances.Stance.Passive;
             if (mode == Villager.Mode.Follow && !holdBack) range *= 1.5f; // 0.117.0: companions go further for a fight (30 m normally)
             range *= Traits.SightFactor(V); // 0.60.4: sharp-eyed, short-sighted
+            range = range * Specialisations.SightFactor(V) + Specialisations.EngageBonus(V); // 0.124.0: Sharpshooter, Vanguard
             if (holdBack) range = Mathf.Min(range, VillagerConfig.CorneredRange.Value);
             List<Threats.Entry> near = m_near; // 0.27.0: one list kept per villager, not a new one each decision
             near.Clear();
@@ -233,6 +234,19 @@ namespace Villagers
                 }
             }
 
+            // 0.124.0: a Duelist stays on the one it's fighting until it falls; a Stormcaller goes for the thick of them.
+            if (pick != null && pick != ordered && Target != null && Target && !Target.IsDead() && Why != null && Why.Length > 0
+                && Dist(Target) <= range && Specialisations.Has(V, Specialisations.Path.Duelist) && near.Exists(e => e.C == Target))
+            {
+                pick = Target;
+                reason = Why;
+            }
+            else if (pick != null && pick != ordered && !worker)
+            {
+                Character dense = Specialisations.Densest(V, near, range);
+                if (dense != null) { pick = dense; reason = "the thick of them"; }
+            }
+
             // 0.30.0: a follower doesn't chase far from you, except what you pointed at or what's right on top of it.
             if (pick != null && pick != ordered && mode == Villager.Mode.Follow && owner != null && VillagerConfig.FollowerLeash.Value > 0f)
             {
@@ -275,7 +289,7 @@ namespace Villagers
             Why = reason;
 
             float hp = V.m_humanoid.GetMaxHealth() > 0f ? V.m_humanoid.GetHealth() / V.m_humanoid.GetMaxHealth() : 1f;
-            float low = Traits.RetreatAt(V); // 0.59.0: confident and nervous (normally 25%)
+            float low = Specialisations.RetreatAt(V, Traits.RetreatAt(V)); // 0.59.0: confident and nervous (normally 25%); 0.124.0: Berserker 10%
             // 0.60.5: a retreat lasts RetreatSeconds (less if they heal up), and comes at most once every RetreatCooldown;
             // in between they fight on, however hurt.
             if (m_lowHealth && (Time.time >= m_retreatUntil || hp > low + 0.15f)) m_lowHealth = false;
@@ -300,10 +314,12 @@ namespace Villagers
                 V.m_ai.SetAlerted(true);
                 EquipForFight(Dist(Target));
                 if (Role == CombatRole.Role.Healer) FindHealTarget();
+                Specialisations.Spot(V, Target); // 0.124.0: a Spotter's target is the group's
                 return;
             }
 
             // No one to fight.
+            Specialisations.FightOver(V); // 0.124.0: Holdfast can get up by itself again next fight
             V.m_ai.m_targetCreature = null;
             V.m_ai.SetAlerted(false);
             SetBlock(false);
@@ -462,12 +478,14 @@ namespace Villagers
             switch (Role)
             {
                 case CombatRole.Role.Archer:
-                    if (dist < 4f && CombatRole.EquipMelee(V, ThrownSkip)) return;
+                    if (dist < 4f && !Specialisations.KeepsBow(V) && CombatRole.EquipMelee(V, ThrownSkip)) return; // 0.124.0: not a Bowfighter
                     if (CombatRole.EquipRanged(V)) return;
                     break;
                 case CombatRole.Role.Mage:
                     ItemDrop.ItemData staff = CombatRole.BestStaff(V.Pack.GetAllItems(), Skills.SkillType.ElementalMagic);
-                    if (staff != null && dist >= 3f && V.m_food.Eitr >= CombatRole.EitrCost(staff) * LevelPerks.EitrUse(V) && CombatRole.EquipStaff(V, Skills.SkillType.ElementalMagic)) return;
+                    if (staff != null && (dist >= 3f || Specialisations.StaffUpClose(V)) // 0.124.0: Frostbinder, Battlemage
+                        && V.m_food.Eitr >= CombatRole.EitrCost(staff) * LevelPerks.EitrUse(V) * Specialisations.EitrFactor(V, Target)
+                        && CombatRole.EquipStaff(V, Skills.SkillType.ElementalMagic)) return;
                     break; // out of eitr: fight with a melee weapon until it comes back
             }
             if (!CombatRole.EquipMelee(V, ThrownSkip)) GearUtil.EquipBestWeapon(V.m_humanoid, V.Pack.GetAllItems());
@@ -530,6 +548,7 @@ namespace Villagers
             bool ranged = CombatRole.IsRanged(weapon) || (CombatRole.IsStaff(weapon) && Role == CombatRole.Role.Mage);
 
             if (Role == CombatRole.Role.Healer && m_healTarget != null && d > 4f) { HealTick(dt); return false; }
+            if (Role == CombatRole.Role.Mage && Now == Stance.Fight && ShieldTick(dt)) return false; // 0.124.0: Spellguard
 
             if (Now == Stance.Retreat)
             {
@@ -568,18 +587,24 @@ namespace Villagers
             }
             if (ranged)
             {
-                float far = VillagerConfig.RangedDistance.Value;
+                // 0.124.0: Sharpshooter shoots from further, Frostbinder holds its ground, Battlemage fights from 6 m.
+                Specialisations.Spacing(V, VillagerConfig.RangedDistance.Value, out float far, out float backOff, out float slack);
                 bool bow = BowOn && NeedsDraw(weapon);
                 bool clear = bow ? ClearBowLine(me, Target) : ClearShot(Target);
                 Vector3 spot = bow && !clear && d <= far + 8f ? ClearShotSpot() : Vector3.zero; // 0.37.0: step aside for a clear line
-                if (d < 6f) Steer(t + Flat(me - t) * far, 1f, dt);
+                if (Specialisations.Stepping(V, out Vector3 aside)) Steer(aside, 0.5f, dt); // 0.124.0: a Ranger's step after a shot
+                else if (d < backOff) Steer(t + Flat(me - t) * far, 1f, dt);
                 else if (spot != Vector3.zero) Steer(spot, 0.6f, dt);
-                else if (d > far + 6f || !clear) Steer(t + Flat(me - t) * far, 2f, dt);
+                else if (d > far + slack || !clear) Steer(t + Flat(me - t) * far, 2f, dt);
                 else V.StopMoving();
                 if (!bow || !m_drawing) Face(Target);
                 V.SetStatus($"{(CombatRole.IsStaff(weapon) ? "casting at" : m_drawing ? "drawing on" : "shooting at")} {Name(Target)} ({Why})");
                 if (bow) { BowTick(weapon, d, d <= far + 8f); return false; } // 0.37.0: draws like a player
-                if (d <= far + 8f && clear) TrySwing(weapon, 10f);
+                if (d <= far + 8f && clear)
+                {
+                    TrySwing(weapon, 10f);
+                    if (m_lastOwnSwingAt == Time.time) Specialisations.NoteShot(V, Target); // 0.124.0: Ranger
+                }
                 return false;
             }
 
@@ -659,8 +684,9 @@ namespace Villagers
             if (!chain && Time.time < m_nextSwing) return;
             if (!Facing(Target, angle)) return;
 
-            float eitr = CombatRole.EitrCost(weapon) * LevelPerks.EitrUse(V); // 0.122.0: levels
-            float stam = (melee ? VillagerConfig.SwingStamina.Value : VillagerConfig.SwingStamina.Value * 0.5f) * LevelPerks.StaminaUse(V);
+            float eitr = CombatRole.EitrCost(weapon) * LevelPerks.EitrUse(V) * Specialisations.EitrFactor(V, Target); // 0.122.0: levels; 0.124.0: paths
+            float stam = (melee ? VillagerConfig.SwingStamina.Value : VillagerConfig.SwingStamina.Value * 0.5f) * LevelPerks.StaminaUse(V)
+                         * Specialisations.SwingStamina(V); // 0.124.0: Skirmisher after a roll
             if (VillagerConfig.Stamina.Value && V.m_food.Stamina < stam) { if (m_burstLeft > 0) EndCombo(); return; }
             if (eitr > 0f && V.m_food.Eitr < eitr) { EquipForFight(Dist(Target)); return; }
 
@@ -778,7 +804,7 @@ namespace Villagers
                 dir = d;
                 break;
             }
-            if (dir == Vector3.zero) { m_willBlock = Random.value < VillagerConfig.BlockChance.Value; return; } // nowhere to roll: block instead
+            if (dir == Vector3.zero) { m_willBlock = Random.value < Specialisations.BlockChance(V, VillagerConfig.BlockChance.Value); return; } // nowhere to roll: block instead
 
             if (VillagerConfig.Stamina.Value && !V.m_food.UseStamina(VillagerConfig.DodgeStamina.Value)) return;
             SetBlock(false);
@@ -790,6 +816,7 @@ namespace Villagers
             V.Face(dir); // 0.66.0: and the look direction, or the game turns them back mid-roll
             if (V.m_humanoid.m_zanim != null) V.m_humanoid.m_zanim.SetTrigger("dodge");
             Dodges++;
+            Specialisations.NoteDodge(V); // 0.124.0: Skirmisher
             if (VLog.On) VLog.Job(V, "combat", $"rolled away from {Name(attacker)}'s swing");
         }
 
@@ -842,12 +869,14 @@ namespace Villagers
         private bool FindHealTarget()
         {
             m_healTarget = null;
-            if (CombatRole.HealingMeads(V.Pack.GetAllItems()).FirstOrDefault() == null) return false;
-            float threshold = VillagerConfig.HealerHelpsBelow.Value;
+            m_healKind = 0;
+            if (CombatRole.HealingMeads(V.Pack.GetAllItems()).FirstOrDefault() == null) return FindRestoreTarget(); // 0.124.0: Apothecary
+            float threshold = Specialisations.HealBelow(V, VillagerConfig.HealerHelpsBelow.Value); // 0.124.0: Medic 70%
+            float reach = Specialisations.HealRange(V);                                              // 0.124.0: Medic 30 m
             Character best = null;
             float bestHp = threshold;
             Character owner = OwnerCharacter();
-            if (owner != null && Dist(owner) < 20f && !owner.IsDead() && !GivenLately(owner))
+            if (owner != null && Dist(owner) < reach && !owner.IsDead() && !GivenLately(owner))
             {
                 float hp = owner.GetHealth() / Mathf.Max(1f, owner.GetMaxHealth());
                 if (hp < bestHp) { bestHp = hp; best = owner; }
@@ -855,12 +884,77 @@ namespace Villagers
             foreach (Villager o in Villager.Instances)
             {
                 if (o == null || o == V || !o.IsValid || o.OwnerId != V.OwnerId || o.IsDown || o.m_humanoid.IsDead()) continue;
-                if (Dist(o.m_humanoid) > 20f || GivenLately(o.m_humanoid)) continue;
+                if (Dist(o.m_humanoid) > reach || GivenLately(o.m_humanoid)) continue;
                 float hp = o.m_humanoid.GetHealth() / Mathf.Max(1f, o.m_humanoid.GetMaxHealth());
                 if (hp < bestHp) { bestHp = hp; best = o.m_humanoid; }
             }
             m_healTarget = best;
+            return best != null || FindRestoreTarget();
+        }
+
+        private int m_healKind; // 0.124.0: 0 health, 1 stamina, 2 eitr (an Apothecary's)
+        private static readonly Dictionary<ZDOID, float> s_restoreUntil = new Dictionary<ZDOID, float>();
+
+        /// <summary>
+        /// 0.124.0, Apothecary: a friend below 30 % stamina or eitr, with a mead for it. Only friends whose stamina this
+        /// game knows: you, when this is your game, and villagers it runs.
+        /// </summary>
+        private bool FindRestoreTarget()
+        {
+            if (!Specialisations.Has(V, Specialisations.Path.Apothecary)) return false;
+            List<ItemDrop.ItemData> items = V.Pack.GetAllItems();
+            bool stamMead = CombatRole.RestoreMeads(items, false).Any(), eitrMead = CombatRole.RestoreMeads(items, true).Any();
+            if (!stamMead && !eitrMead) return false;
+            float reach = Specialisations.HealRange(V);
+            Character best = null;
+            int kind = 0;
+            float bestShare = 0.3f;
+            void Weigh(Character c, float stam, float stamMax, float eitr, float eitrMax)
+            {
+                if (c == null || c.IsDead() || Dist(c) > reach || RestoredLately(c)) return;
+                if (stamMead && stamMax > 0f && stam / stamMax < bestShare) { bestShare = stam / stamMax; best = c; kind = 1; }
+                if (eitrMead && eitrMax > 0f && eitr / eitrMax < bestShare) { bestShare = eitr / eitrMax; best = c; kind = 2; }
+            }
+            Player me = Player.m_localPlayer;
+            if (me != null && me.GetPlayerID() == V.OwnerId) Weigh(me, me.GetStamina(), me.GetMaxStamina(), me.GetEitr(), me.GetMaxEitr());
+            foreach (Villager o in Villager.Instances)
+            {
+                if (o == null || o == V || !o.IsValid || !o.IsRunHere || o.OwnerId != V.OwnerId || o.IsDown || o.m_food == null) continue;
+                Weigh(o.m_humanoid, VillagerConfig.Stamina.Value ? o.m_food.Stamina : 1f, VillagerConfig.Stamina.Value ? o.m_food.MaxStamina : 1f,
+                      o.m_food.Eitr, o.m_food.MaxEitr);
+            }
+            m_healTarget = best;
+            m_healKind = best != null ? kind : 0;
             return best != null;
+        }
+
+        private static bool RestoredLately(Character c)
+        {
+            ZDOID id = IdOf(c);
+            return !id.IsNone() && s_restoreUntil.TryGetValue(id, out float until) && Time.time < until;
+        }
+
+        /// <summary>0.124.0, Apothecary: pours a stamina or eitr mead's worth into a friend.</summary>
+        private void Restore(Character who)
+        {
+            bool eitr = m_healKind == 2;
+            ItemDrop.ItemData mead = CombatRole.RestoreMeads(V.Pack.GetAllItems(), eitr).FirstOrDefault();
+            if (mead == null) { m_healTarget = null; return; }
+            float amount = CombatRole.MeadRestore(mead, eitr);
+            if (who is Player p) { if (eitr) p.AddEitr(amount); else p.AddStamina(amount); }
+            else if (who.GetComponent<Villager>() is Villager o && o.IsRunHere && o.m_food != null) { if (eitr) o.m_food.AddEitr(amount); else o.m_food.AddStamina(amount); }
+            ZDOID id = IdOf(who);
+            if (!id.IsNone())
+            {
+                if (s_restoreUntil.Count > 200) s_restoreUntil.Clear();
+                s_restoreUntil[id] = Time.time + Mathf.Max(5f, VillagerConfig.HealerMeadSeconds.Value * Specialisations.MeadWait(V));
+            }
+            if (!Specialisations.KeepsMead(V)) V.Pack.RemoveOneItem(mead);
+            string what = Localization.instance.Localize(mead.m_shared.m_name);
+            if (VLog.On) VLog.Job(V, "healer", $"gave {Name(who)} {what} (+{amount:0} {(eitr ? "eitr" : "stamina")})");
+            V.SetStatus($"gave {Name(who)} {what}");
+            if (who == Player.m_localPlayer) Player.m_localPlayer.Message(MessageHud.MessageType.TopLeft, $"{V.VName} gave you {what} (+{amount:0} {(eitr ? "eitr" : "stamina")})");
+            m_healTarget = null;
         }
 
         private void HealTick(float dt)
@@ -881,14 +975,15 @@ namespace Villagers
             // 0.123.0: the healer pours the mead's healing straight into them, without the mead's effect, so the
             // game's mead cooldown isn't touched and they can still drink their own. The healer has its own wait
             // for each friend instead (HealerMeadSeconds, 60 s).
+            if (m_healKind != 0) { Restore(who); return; } // 0.124.0: Apothecary
             ItemDrop.ItemData mead = PickMead(who);
             if (mead == null) { m_healTarget = null; return; }
-            float hp = CombatRole.MeadHealing(mead);
+            float hp = CombatRole.MeadHealing(mead) + Specialisations.MeadBonus(V); // 0.124.0: Medic
             if (who is Player) who.Heal(hp, true);   // the game passes it on to the game that runs them
             else if (who.GetComponent<Villager>() is Villager o && o.IsValid) o.m_nview.InvokeRPC(HealerJob.HealRpc, hp); // as the Steward heals
             else who.Heal(hp, true);
-            Remember(who, VillagerConfig.HealerMeadSeconds.Value);
-            V.Pack.RemoveOneItem(mead);
+            Remember(who, VillagerConfig.HealerMeadSeconds.Value * Specialisations.MeadWait(V)); // 0.124.0: Medic 30 s
+            if (!Specialisations.KeepsMead(V)) V.Pack.RemoveOneItem(mead);                         // 0.124.0: Apothecary
             string what = Localization.instance.Localize(mead.m_shared.m_name);
             if (VLog.On) VLog.Job(V, "healer", $"gave {Name(who)} {what} (+{hp:0} health)");
             V.SetStatus($"gave {Name(who)} {what}");
@@ -945,7 +1040,7 @@ namespace Villagers
         public void SupportTick()
         {
             if (Role != CombatRole.Role.Healer || Time.time < m_supportAt || V.m_humanoid.InAttack()) return;
-            m_supportAt = Time.time + VillagerConfig.SupportStaffSeconds.Value * LevelPerks.SupportWait(V); // 0.122.0: level 10
+            m_supportAt = Time.time + VillagerConfig.SupportStaffSeconds.Value * LevelPerks.SupportWait(V) * Specialisations.SupportWait(V); // 0.122.0: level 10; 0.124.0: Warder
             ItemDrop.ItemData staff = CombatRole.BestStaff(V.Pack.GetAllItems(), Skills.SkillType.BloodMagic);
             if (staff == null) return;
             if (Threats.CountNear(V.transform.position, 20f) == 0) return;
@@ -958,6 +1053,64 @@ namespace Villagers
                 if (VLog.On) VLog.Job(V, "healer", $"cast {Localization.instance.Localize(staff.m_shared.m_name)}");
             }
             m_reequipAt = Time.time + 1.5f;
+        }
+
+        // ---------- 0.124.0: Spellguard ----------
+
+        private float m_shieldAt;
+        private Character m_shieldFor;
+        private float m_shieldGiveUp;
+
+        /// <summary>
+        /// Spellguard: every 20 s, a friend below half health within 25 m gets a protection staff cast beside them (the
+        /// staff shields the caster and friends close by). True while it is going to them or casting.
+        /// </summary>
+        private bool ShieldTick(float dt)
+        {
+            if (m_shieldFor == null)
+            {
+                if (Time.time < m_shieldAt || !Specialisations.Has(V, Specialisations.Path.Spellguard) || V.m_humanoid.InAttack()) return false;
+                m_shieldAt = Time.time + 2f; // look again soon if there's nothing to do
+                ItemDrop.ItemData staff = Specialisations.ShieldStaff(V.Pack.GetAllItems());
+                if (staff == null || V.m_food.Eitr < CombatRole.EitrCost(staff) * LevelPerks.EitrUse(V)) return false;
+                Character pick = null;
+                float worst = 0.5f;
+                Character owner = OwnerCharacter();
+                if (owner != null && !owner.IsDead() && Dist(owner) < 25f && owner.GetHealthPercentage() < worst) { worst = owner.GetHealthPercentage(); pick = owner; }
+                foreach (Villager o in Villager.Instances)
+                {
+                    if (o == null || o == V || !o.IsValid || o.OwnerId != V.OwnerId || o.IsDown || Dist(o.m_humanoid) > 25f) continue;
+                    float hp = o.m_humanoid.GetHealthPercentage();
+                    if (hp < worst) { worst = hp; pick = o.m_humanoid; }
+                }
+                if (pick == null) return false;
+                m_shieldFor = pick;
+                m_shieldGiveUp = Time.time + 6f;
+            }
+            Character who = m_shieldFor;
+            if (who == null || !who || who.IsDead() || Time.time > m_shieldGiveUp) { m_shieldFor = null; return false; }
+            if (Dist(who) > 4f)
+            {
+                V.SetStatus($"going to shield {Name(who)}");
+                Steer(who.transform.position, 3f, dt);
+                return true;
+            }
+            V.StopMoving();
+            Face(who);
+            ItemDrop.ItemData shield = Specialisations.ShieldStaff(V.Pack.GetAllItems());
+            float eitr = shield != null ? CombatRole.EitrCost(shield) * LevelPerks.EitrUse(V) : 0f;
+            m_shieldFor = null;
+            if (shield == null || V.m_food.Eitr < eitr) return false;
+            if (!V.m_humanoid.IsItemEquiped(shield)) V.m_humanoid.EquipItem(shield, false);
+            if (V.m_humanoid.StartAttack(null, false))
+            {
+                V.m_food.UseEitr(eitr);
+                m_shieldAt = Time.time + 20f;
+                if (VLog.On) VLog.Job(V, "combat", $"cast {Localization.instance.Localize(shield.m_shared.m_name)} for {Name(who)}");
+                V.SetStatus($"shielded {Name(who)}");
+            }
+            m_reequipAt = Time.time + 1.5f;
+            return true;
         }
 
         // ---------- workers and guards when the alarm sounds ----------
@@ -1031,6 +1184,7 @@ namespace Villagers
             Now = Stance.None;
             m_hasGoal = false;
             m_healTarget = null;
+            m_shieldFor = null; // 0.124.0
         }
 
         public string Describe()

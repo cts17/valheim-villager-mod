@@ -193,6 +193,14 @@ namespace Villagers
         public static float MeadHealing(ItemDrop.ItemData mead) =>
             mead != null && mead.m_shared.m_consumeStatusEffect is SE_Stats se ? VillagerFood.HealthGiven(se) : 0f;
 
+        /// <summary>0.124.0, Apothecary: meads that give stamina (or eitr).</summary>
+        public static IEnumerable<ItemDrop.ItemData> RestoreMeads(List<ItemDrop.ItemData> items, bool eitr) => items
+            .Where(it => it.m_shared.m_consumeStatusEffect is SE_Stats se && VillagerFood.Restores(se, eitr) > 0f);
+
+        /// <summary>0.124.0: the stamina (or eitr) a mead gives, all of it.</summary>
+        public static float MeadRestore(ItemDrop.ItemData mead, bool eitr) =>
+            mead != null && mead.m_shared.m_consumeStatusEffect is SE_Stats se ? VillagerFood.Restores(se, eitr) : 0f;
+
         private static bool TwoHanded(ItemDrop.ItemData it) => it != null &&
             (it.m_shared.m_itemType == ItemDrop.ItemData.ItemType.TwoHandedWeapon
              || it.m_shared.m_itemType == ItemDrop.ItemData.ItemType.TwoHandedWeaponLeft

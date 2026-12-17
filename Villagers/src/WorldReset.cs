@@ -73,6 +73,7 @@ namespace Villagers
             Step("translated names", Loc.ResetWorld);
             Step("fishing spots", FishSpots.ResetWorld);
             Step("levels", Leveling.ResetWorld);
+            Step("paths", Specialisations.ResetWorld); // 0.124.0
             Step("villager list", Roster.ResetWorld);
             Step("animal keeper", KeeperJob.ResetWorld);
             Step("brewer", BrewerJob.ResetWorld);

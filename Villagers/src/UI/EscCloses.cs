@@ -42,7 +42,8 @@ namespace Villagers
         internal static bool CloseAll()
         {
             bool any = SettlementPanel.IsOpen || VillagerPanel.IsOpen || TradeWindow.IsOpen || QuestWindow.IsOpen || RosterWindow.IsOpen
-                       || BuildingWindow.IsOpen || KeepListWindow.IsOpen || CompanionWheel.IsOpen || CommandsWindow.IsOpen || SongWindow.IsOpen;
+                       || BuildingWindow.IsOpen || KeepListWindow.IsOpen || CompanionWheel.IsOpen || CommandsWindow.IsOpen || SongWindow.IsOpen
+                       || SpecWindow.IsOpen;
             if (!any) return false;
             SettlementPanel.Close();
             VillagerPanel.Close();
@@ -54,6 +55,7 @@ namespace Villagers
             CompanionWheel.Close();
             CommandsWindow.Close(); // 0.118.0
             SongWindow.Close(); // 0.121.0: the Close buttons are gone, so Esc closes every window
+            SpecWindow.Close(); // 0.124.0
             return true;
         }
     }

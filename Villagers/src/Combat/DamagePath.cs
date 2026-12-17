@@ -46,10 +46,16 @@ namespace Villagers
             if (hurt != null) Traits.NoteHit(hurt, __1.GetAttacker()); // 0.60.4: protective villagers
             FocusFire.OnDamage(__instance, hurt, __1);
             Leveling.OnDamage(__instance, hurt, __1);
-            if (hurt == null) { Ambush(__instance, __1); return true; }
+            if (hurt == null)
+            {
+                if (__instance is Player p) Specialisations.OnPlayerHit(p, __1); // 0.124.0: a Protector nearby
+                else { Ambush(__instance, __1); Specialisations.OnCreatureHit(__instance, __1); } // 0.124.0: the attacker's paths
+                return true;
+            }
 
             __state = 1;
             if (!DodgeGuard.Lands(hurt, __1)) return false;
+            Specialisations.OnVillagerHit(hurt, __1); // 0.124.0: Vanguard, Holdfast, a Protector nearby
             VillagerArmor.Before(__instance, hurt, __1);
             GameRules.QuietBegin();
             __state = 2;
