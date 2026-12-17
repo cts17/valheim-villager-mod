@@ -423,6 +423,7 @@ namespace Villagers
                 if (Vector3.Distance(v.transform.position, pos) < 12f) continue;
                 v.TeleportTo(SlotSpot(pos, forward, FollowerSlot(v.Zdo.m_uid, playerId))); // 0.118.0: each to its own slot
                 CatchUpSprint.Start(v); // 0.111.0
+                v.StartDash(playerId); // 0.124.4
                 n++;
             }
             if (Net.IsServer) n += MoveUnloadedFollowers(playerId, pos, forward);

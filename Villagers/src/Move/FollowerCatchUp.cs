@@ -289,6 +289,7 @@ namespace Villagers
                 if (fighting && VillagerConfig.BreakOffSeconds.Value > 0f) v.BreakOffFight(); // 0.111.0: you've gone, so have they
                 v.TeleportTo(to);
                 CatchUpSprint.Start(v);
+                v.StartDash(playerId); // 0.124.4: running on your way at once
                 s_track.Remove(id);
                 s_names.Add(v.VName);
                 if (VLog.On) VLog.Job(v, "travel", $"was {d:0} m from its leader ({why}); came to it");
