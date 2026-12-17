@@ -33,6 +33,14 @@ namespace Villagers
                 return;
             }
 
+            // 0.124.4: the pack loaded again (its area unloaded and came back) may have been found first by another lookup
+            // (PackLoaded, ShownIn, OpenPack), which didn't hook it: the villager kept wearing and reading the old pack's
+            // items, so every 10 s gear check found "old copies". Hook is a no-op for the pack already hooked.
+            if (m_packObj != null && m_packObj.IsValid && m_hookedInv != m_packObj.Inventory)
+            {
+                if (VLog.On) VLog.Job(this, "pack", "its pack was loaded again: hooking the new one");
+                Hook(m_packObj.Inventory);
+            }
             if (m_packObj == null || !m_packObj.IsValid)
             {
                 ZDOID id = ZdoLinks.Get(Zdo, K_Pack);

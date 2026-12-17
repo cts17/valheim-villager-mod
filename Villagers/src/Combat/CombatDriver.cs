@@ -583,6 +583,7 @@ namespace Villagers
             }
 
             // Fight
+            if (ranged && SightOn && m_shootFrom != Target && OutInDeepWater(Target)) m_shootFrom = Target; // 0.124.4: shoot from the shore, don't wade out
             if (ranged && m_shootFrom == Target)
             {
                 // 0.36.0: out of melee reach (deep water, no way there): shoot from where they stand

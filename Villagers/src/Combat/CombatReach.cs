@@ -72,8 +72,11 @@ namespace Villagers
             try { return c.IsSwimming(); } catch { return false; }
         }
 
-        /// <summary>Melee can't get at it: out in deep water (unless the villager is swimming too).</summary>
-        private bool MeleeCantReach(Character c) => SightOn && OutInDeepWater(c) && !OutInDeepWater(V.m_humanoid);
+        /// <summary>
+        /// Melee can't get at it: out in deep water. 0.124.4: also when the villager is swimming too (nobody can swing a
+        /// weapon while swimming, so following it out only ends in "swimming to the shore").
+        /// </summary>
+        private bool MeleeCantReach(Character c) => SightOn && OutInDeepWater(c);
 
         /// <summary>It can't get at this enemy in melee: shoot it from here with a bow, or let it go for a while.</summary>
         private void CantReach(Character c, string why)

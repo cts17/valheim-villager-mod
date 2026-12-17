@@ -39,7 +39,13 @@ namespace Villagers
         private float m_minNext;
         private float m_lastUsed;
         // 0.97.0: every piece seen here this session, by its id, with where it stood
-        private class Seen { public Vector3 At; public Bounds B; }
+        // 0.124.4: B is measured only for pieces that were built after the first read (or once they move); the first read
+        // of a settlement measured all 10,000 pieces in one frame (47 ms). Unmeasured, a small box where it stands.
+        private class Seen
+        {
+            public Vector3 At; public Bounds B; public bool Measured;
+            public Bounds Box => Measured ? B : new Bounds(At, new Vector3(6f, 6f, 6f));
+        }
         private readonly Dictionary<ZDOID, Seen> m_known = new Dictionary<ZDOID, Seen>();
         private bool m_knownOnce;
         private readonly List<Bounds> m_lastChanges = new List<Bounds>();
@@ -107,7 +113,9 @@ namespace Villagers
             s_sweep = Time.time + 60f;
             s_unused.Clear(); // 0.102.2: a reused list instead of LINQ
             foreach (KeyValuePair<Vector3Int, Settlement> kv in s_all)
-                if (Time.time - kv.Value.m_lastUsed > 120f) s_unused.Add(kv.Key);
+                // 0.124.4: 15 minutes (was 2): a trip out and back (an Eikthyr fight) no longer forgets the settlement, so
+                // coming home doesn't read all its pieces again and build its walking map from scratch (7.9 s, a 200 ms frame).
+                if (Time.time - kv.Value.m_lastUsed > 900f) s_unused.Add(kv.Key);
             foreach (Vector3Int k in s_unused) s_all.Remove(k);
             s_unused.Clear();
         }
@@ -181,14 +189,19 @@ namespace Villagers
                 if ((was.At - at).sqrMagnitude < 0.01f) return;
                 Bounds b = BoundsOf(p);
                 m_measured++;
-                m_lastChanges.Add(was.B); m_lastChanges.Add(b);
-                was.At = at; was.B = b;
+                m_lastChanges.Add(was.Box); m_lastChanges.Add(b);
+                was.At = at; was.B = b; was.Measured = true;
+                return;
+            }
+            if (!m_knownOnce)
+            {
+                m_known[z.m_uid] = new Seen { At = at }; // 0.124.4: the first read only notes where each piece stands
                 return;
             }
             Bounds nb = BoundsOf(p);
             m_measured++;
-            m_known[z.m_uid] = new Seen { At = at, B = nb };
-            if (m_knownOnce) m_lastChanges.Add(nb); // first seen: built now, or its area loaded in for the first time
+            m_known[z.m_uid] = new Seen { At = at, B = nb, Measured = true };
+            m_lastChanges.Add(nb); // first seen: built now, or its area loaded in for the first time
         }
 
         private void FinishRefresh()
@@ -204,7 +217,7 @@ namespace Villagers
                                 || (ZDOMan.instance != null && ZDOMan.instance.GetZDO(kv.Key) != null);
                 if (unloaded) continue;
                 gone.Add(kv.Key);
-                m_lastChanges.Add(kv.Value.B);
+                m_lastChanges.Add(kv.Value.Box);
             }
             foreach (ZDOID id in gone) m_known.Remove(id);
             gone.Clear();
