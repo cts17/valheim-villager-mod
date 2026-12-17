@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using System.Text;
 using UnityEngine;
@@ -118,6 +119,51 @@ namespace Villagers
                 if (b != null && b.transition == Selectable.Transition.ColorTint) return b.colors.normalColor;
                 return new Color(0.132f, 0.132f, 0.132f, 0.502f);
             }
+        }
+
+        /// <summary>
+        /// 0.124.4: an empty inventory slot's colour as the game really draws it (picture colour times what its button
+        /// tint left on it), read off your own inventory while it's open; null until then. Our slots use it.
+        /// </summary>
+        public static Color? LiveSlot { get; private set; }
+
+        /// <summary>0.124.4: our text tabs drawn as slots (UiKit.SlotLook), painted again when LiveSlot is found.</summary>
+        internal static readonly List<Image> SlotTabs = new List<Image>();
+        private static float s_liveNext;
+
+        public static void Tick()
+        {
+            if (LiveSlot.HasValue || Time.unscaledTime < s_liveNext) return;
+            s_liveNext = Time.unscaledTime + 0.5f;
+            try
+            {
+                InventoryGui gui = InventoryGui.instance;
+                if (gui == null || !InventoryGui.IsVisible() || gui.m_playerGrid == null || gui.m_playerGrid.m_elements == null) return;
+                var counts = new Dictionary<int, int>();
+                var colours = new Dictionary<int, Color>();
+                Color first = Color.white, firstRenderer = Color.white;
+                foreach (InventoryElement el in gui.m_playerGrid.m_elements)
+                {
+                    if (el == null || el.m_used || el.m_button == null) continue;
+                    Image img = el.m_button.targetGraphic as Image ?? el.m_button.GetComponent<Image>();
+                    if (img == null || !img.isActiveAndEnabled) continue;
+                    Color cr = img.canvasRenderer.GetColor();
+                    Color c = img.color * cr;
+                    int key = Mathf.RoundToInt(c.r * 50f) * 1000000 + Mathf.RoundToInt(c.g * 50f) * 10000 + Mathf.RoundToInt(c.b * 50f) * 100 + Mathf.RoundToInt(c.a * 50f);
+                    counts[key] = (counts.TryGetValue(key, out int n) ? n : 0) + 1;
+                    colours[key] = c;
+                    if (counts.Count == 1 && counts[key] == 1) { first = img.color; firstRenderer = cr; }
+                }
+                if (counts.Count == 0) return;
+                int best = -1, most = 0;
+                foreach (KeyValuePair<int, int> kv in counts) if (kv.Value > most) { most = kv.Value; best = kv.Key; }
+                LiveSlot = colours[best];
+                Plugin.Log.LogInfo($"Villagers: an empty inventory slot is drawn {LiveSlot.Value} (picture {first} x tint {firstRenderer}, {most} of {counts.Values.Sum()} empty slots); our slots now use it");
+                GameSlot.RepaintAll();
+                SlotTabs.RemoveAll(i => i == null);
+                foreach (Image i in SlotTabs) i.color = LiveSlot.Value;
+            }
+            catch (Exception e) { VLog.Once("live-slot", "Couldn't read the inventory slot colour: " + e.Message); }
         }
 
         public static Image PanelArt

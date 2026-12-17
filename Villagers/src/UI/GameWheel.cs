@@ -85,14 +85,11 @@ namespace Villagers
         {
             if (!GameWheelOn) return false;
             RadialBase r = Hud.instance != null ? Hud.instance.m_radialMenu : null;
-            RadialDataSO so = null;
-            try { so = RadialData.SO; } catch { }
+            RadialDataSO so = FindRadialData();
             if (r == null || so == null || so.EmoteElement == null || so.GroupElement == null)
             {
-                if (!s_gameWheelLogged)
                 {
-                    s_gameWheelLogged = true;
-                    Plugin.Log.LogInfo("Villagers: the game's radial menu isn't ready (menu " + (r != null ? "found" : "missing") + ", data "
+                    VLog.Once("wheel-notready-" + (int)(Time.time / 60f), "Villagers: the game's radial menu isn't ready (menu " + (r != null ? "found" : "missing") + ", data "
                         + (so != null ? "found" : "missing") + "); the companion wheel is drawn by us this time");
                 }
                 return false;
@@ -131,6 +128,33 @@ namespace Villagers
             if (s_gameWheelFailed) return false;
             if (!s_gameWheelLogged) { s_gameWheelLogged = true; Plugin.Log.LogInfo("Villagers: the companion wheel is the game's radial menu"); }
             return true;
+        }
+
+        /// <summary>
+        /// The wheel's data (its slice prefabs and emote pictures). The game hands it over when its initializer wakes,
+        /// which may not have happened yet when you first press the key: then it's found and handed over the same way
+        /// (RadialData.Init), as the earlier try did successfully.
+        /// </summary>
+        private static RadialDataSO FindRadialData()
+        {
+            RadialDataSO so = null;
+            try { so = RadialData.SO; } catch { }
+            if (so != null) return so;
+            try
+            {
+                foreach (RadialDataInitializer i in Resources.FindObjectsOfTypeAll<RadialDataInitializer>())
+                    if (i != null && i._dataObject != null) { so = i._dataObject; break; }
+                if (so == null)
+                    foreach (RadialDataSO d in Resources.FindObjectsOfTypeAll<RadialDataSO>())
+                        if (d != null) { so = d; break; }
+                if (so != null)
+                {
+                    RadialData.Init(so);
+                    Plugin.Log.LogInfo("Villagers: the game's radial menu data was found and handed over");
+                }
+            }
+            catch (Exception e) { VLog.Once("wheel-data", "Game wheel data: " + e.Message); }
+            try { return RadialData.SO ?? so; } catch { return so; }
         }
 
         /// <summary>

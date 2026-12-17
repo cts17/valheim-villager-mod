@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -33,9 +34,19 @@ namespace Villagers
 
         public float Size => m_size;
 
+        private static readonly List<GameSlot> s_all = new List<GameSlot>();
+
+        /// <summary>0.124.4: every slot painted again once the game's real slot colour is known (GameUi.LiveSlot).</summary>
+        internal static void RepaintAll()
+        {
+            s_all.RemoveAll(x => x.Frame == null);
+            foreach (GameSlot s in s_all) s.Paint();
+        }
+
         public static GameSlot Make(Transform parent, float x, float y, float size)
         {
             var s = new GameSlot(size);
+            s_all.Add(s);
             GameObject prefab = GameUi.SlotPrefab;
             bool built = false;
             if (prefab != null)
@@ -82,6 +93,10 @@ namespace Villagers
             if (Icon == null) { UnityEngine.Object.Destroy(Go); Go = null; return false; }
             m_amountTmp = GameUi.Tmp(t.Find("amount"));
             m_qualityTmp = GameUi.Tmp(t.Find("quality"));
+            // 0.124.4: as the game does when it sets up a slot (InventoryElement.Initialize): its faint white
+            // drop-focus layer is made clear. Left on, it lightened our copies.
+            Image drop = t.Find("dropFocus")?.GetComponent<Image>();
+            if (drop != null) drop.color = Color.clear;
             Transform dur = t.Find("durability");
             m_barGo = dur != null ? dur.gameObject : null;
             if (dur != null) foreach (Component c in dur.GetComponents<Component>()) if (c != null && c.GetType().Name == "GuiBar") { m_bar = c; break; }
@@ -94,6 +109,7 @@ namespace Villagers
                 if (ch != null) ch.gameObject.SetActive(false);
             }
             SetItem(null, "", "", -1f, Color.white);
+            Paint();
             return true;
         }
 
@@ -103,6 +119,7 @@ namespace Villagers
             Frame = UiKit.Inset(parent, x, y, m_size, m_size, 0.5f);
             Frame.raycastTarget = true;
             m_frameColor = Frame.color; // 0.124.4: the inventory slot's dark, as on the game's own (Paint)
+            Paint();
             Go = Frame.gameObject;
             Rt = Go.GetComponent<RectTransform>();
             float pad = Mathf.Round(m_size * 0.13f);
@@ -202,7 +219,7 @@ namespace Villagers
         private void Paint()
         {
             if (Frame == null) return;
-            Color c = m_frameColor;
+            Color c = GameUi.LiveSlot ?? m_frameColor;
             if (m_hot) c = new Color(Mathf.Min(1f, c.r * 1.6f + 0.08f), Mathf.Min(1f, c.g * 1.55f + 0.07f), Mathf.Min(1f, c.b * 1.4f + 0.05f), Mathf.Min(1f, c.a + 0.1f));
             if (m_sel) c = m_selected != null ? new Color(c.r, c.g * 0.9f, c.b * 0.7f, c.a)
                                               : new Color(Mathf.Min(1f, c.r + 0.16f), Mathf.Min(1f, c.g + 0.09f), c.b, Mathf.Min(1f, c.a + 0.15f));

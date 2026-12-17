@@ -576,11 +576,12 @@ namespace Villagers
             img.type = s.border.sqrMagnitude > 0f ? Image.Type.Sliced : Image.Type.Simple;
             img.pixelsPerUnitMultiplier = 1f;
             Color n = GameUi.SlotTint;
-            Color hot = new Color(Mathf.Min(1f, n.r * 1.6f + 0.08f), Mathf.Min(1f, n.g * 1.55f + 0.07f), Mathf.Min(1f, n.b * 1.4f + 0.05f), Mathf.Min(1f, n.a + 0.1f));
-            // the dark painted on, as on our slots (GameSlot), and lifted under the mouse
-            img.color = n;
+            // the dark painted on, as on our slots (GameSlot), and lifted under the mouse; the game's real slot colour
+            // once it's known (GameUi.LiveSlot)
+            img.color = GameUi.LiveSlot ?? n;
             b.transition = Selectable.Transition.None;
-            OnHover(b.gameObject, () => img.color = hot, () => img.color = n);
+            OnHover(b.gameObject, () => img.color = Lift(GameUi.LiveSlot ?? n), () => img.color = GameUi.LiveSlot ?? n);
+            GameUi.SlotTabs.Add(img);
             var tag = b.gameObject.AddComponent<SlotTabTag>();
             Sprite sel = GameSprite("selection_frame");
             if (sel != null)
@@ -597,6 +598,8 @@ namespace Villagers
             if (t != null) t.color = ButtonTextColor;
             return true;
         }
+
+        private static Color Lift(Color c) => new Color(Mathf.Min(1f, c.r * 1.6f + 0.08f), Mathf.Min(1f, c.g * 1.55f + 0.07f), Mathf.Min(1f, c.b * 1.4f + 0.05f), Mathf.Min(1f, c.a + 0.1f));
 
         /// <summary>0.94.0: a small icon at the left of a button or tab, its label moved over to make room.</summary>
         public static Image ButtonIcon(Button b, Sprite s, float size = 24f)
