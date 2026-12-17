@@ -18,6 +18,16 @@ Works in single player and multiplayer.
 
 ---
 
+## Installing
+
+Villagers needs **BepInEx** and **Jötunn** (2.30 or later). With a mod manager (Gale, r2modman, Thunderstore), install
+Villagers and they come with it. By hand, put `Villagers.dll` in `BepInEx/plugins/Villagers/`.
+
+In multiplayer, everyone who joins, and a dedicated server, needs Villagers too, with the same first two version
+numbers (0.124.1 and 0.124.2 play together, 0.123 and 0.124 don't). The game says so when you try to join.
+
+---
+
 ## Getting started
 
 1. **Find a wanderer.** Wanderers turn up now and then in every biome, one at a time, and they're rare. Hover over one
@@ -26,8 +36,8 @@ Works in single player and multiplayer.
    wanderer also has an **errand**, shown when you hover over them: kill some creatures ("kill 10 Greydwarfs",
    **Shift+E** to take it on), or bring a trophy (use it on them from your hotbar; it's used up). Do it first and
    they come for half the price.
-3. **Kit them out.** Press **E** on your villager to open their panel: their pack, with their gear on one side and
-   their settings on the other. Give them a weapon, armor and **three good foods**. Like you, they get their health from food, and without it they go down fast. They equip the best gear
+3. **Kit them out.** Press **E** on your villager to open their window: their pack, with what they wear under it and
+   their settings beside it. Give them a weapon, armor and **three good foods**. Like you, they get their health from food, and without it they go down fast. They equip the best gear
    they carry on their own.
 4. **Take them with you.** A new hire joins your party and follows you. **Shift+E** on them lets them leave your party
    or brings them back into it.
@@ -63,25 +73,34 @@ don't clash with other mods, and can be changed in the config under `[02 - Keys]
 
 ### A villager's panel (E)
 
-**E** on one of your villagers (a working trader: **Their panel** in their shop) opens their pack in the game's inventory window. Their gear and quick slots sit on one
-side of it, and their settings on the other:
+**E** on one of your villagers (a working trader: **Their panel** in their shop) opens their own window, beside
+your inventory where a chest's would be. Their name is at the top: point at it for their level, what they're doing,
+their health, role and weapon. Their pack is in the middle, with what they wear and their quick slots under it (each
+slot named in its corner, as your own equipment is), and their settings on the left. Move items between your
+inventory and their pack as you would with a chest. To have them wear something, put it in a gear slot; right-click
+a worn item to put it back in their pack. A food or mead in a quick slot is one they use first.
+
+Their settings:
 
 - **At the top:** Follow me, Wait here and Work here, and **More**, their full panel with gear choices, food, pay and
   needs, and the work they've done.
 - **While they're in your party:** their stance, their fighting role, the formation of everyone following you, and
   three switches: **Drink meads on their own**, **Throw their spear** and **Catch up when left behind**. Then Drink a
   healing mead, Stop attacking and, when they're knocked out, Help up.
-- **While they work:** their job (a picture for each), their second and third jobs, their fighting role, **Bed** (then
+- **While they work:** **Job**, **2nd job** and **3rd job** (each shows the job's picture; click it to choose from
+  every job), their fighting role, **Bed** (then
   **E** on a bed in a House or where they work, or a seat for a trader), and for a guard their **Shift** and patrol
   **Route** (then **E** on up to 12 lights in order, which they wait beside, within 3 m, and **E** on the guard or the Guardhouse sign; **Esc** cancels; the Guardhouse sign's window has **Map route** too). A trader has **Open
-  shop**, a steward **Repair my gear**, and a blacksmith, cook or brewer **Requests**.
+  shop**, a steward **Repair my gear**, a priest **Ask for a blessing**, a bard **Songs**, and a blacksmith, cook or
+  brewer **Requests**.
 
-Move this column with `SettingsColumnOffsetX` and `SettingsColumnOffsetY`, or turn it off with `SettingsColumn`.
+Drag the window by its background to move it. With `OnePanel` off, their pack opens in the game's chest window
+instead, with their gear and settings beside it (moved with `GearViewOffsetX/Y` and `SettingsColumnOffsetX/Y`).
 
 Your villagers are also pinned on your map, each with an icon for their job (or, for followers, their combat role).
 
-Most buttons in the villager and settlement panels are pictures: point at one and its name and what it does show
-beside the mouse.
+Most buttons in the villager and settlement panels are pictures, and the windows keep their explanations out of
+sight: point at a button, a name or a heading and what it is and does shows in the game's own tooltip box.
 
 ---
 
@@ -118,7 +137,7 @@ Each job has its own:
 change the run speed.
 
 **Combat paths (specialisations).** A villager with a fighting role chosen by hand (not Auto) picks a path for that
-role at level 7 and a second at level 14, in **Paths** (the helmet button in their settings beside the inventory,
+role at level 7 and a second at level 14, in **Paths** (the helmet button in their window's settings,
 lit while a pick is open). Picks are for good, and each role keeps its own. Each path changes how they fight and
 gives a bonus tied to that play:
 
@@ -370,7 +389,7 @@ against its **stock targets**.
 | **Trader** | Runs a shop for you and other players |
 | **Guard** | Patrols, lights the way and fights off attackers. With no route of lights set, walks the settlement's outskirts, crossing through the middle twice a lap |
 | **Priest** | Keeps the Religious site and its fires lit; blesses you once a day (**E**, Ask for a blessing): while blessed you lose no skills if you die. Leads a gathering every third morning, holds a rite at dusk that raises the settlement's fallen for free, and warns of raids at dusk in the Steward's place. Called a Godi at a Nordic shrine and a Priest at a church |
-| **Bard** | By day runs errands: takes meals, meads and gear that residents asked for from the chests to them, so crafters can stay at their work. In the evening plays the game's own music at the Tavern; residents gather to listen and anyone within 15 m gets extra comfort. **Songs** on the Bard, or on the Tavern sign's window, lets you play a song now or queue up to 6 to play next |
+| **Bard** | By day runs errands: takes meals, meads and gear that residents asked for from the chests to them, so crafters can stay at their work. In the evening plays the game's own music at the Tavern; residents gather to listen and anyone within 15 m gets extra comfort. **Songs** on the Bard, or on the Tavern sign's window, lets you pick any track of the game's soundtrack: click to play it now, right-click to queue it (up to 6) |
 | **Steward** | Tends hurt residents and helps knocked-out ones up; pays wages from the treasury; repairs damaged buildings and worn gear (and yours: **Repair my gear** in their panel); gathers stray coins; trains residents of a lower level; warns at dusk if a raid may come |
 
 Workers take tools, fuel, ingredients and materials from the settlement's chests, and put what they make back. When a
@@ -538,21 +557,22 @@ Sower, the Smith, the Herdsman and so on).
 
 ### Moving panels and closing them
 
-Every Villagers panel can be dragged by its background (the windows, the villager's settings column and gear view
-beside their pack, the followers' cards and the companion wheel's list), and it stays where you put it. Use this when
+Every Villagers panel can be dragged by its background (the windows, a villager's window, the followers' cards and
+the companion wheel's list), and it stays where you put it. Use this when
 another mod (Extended Player Inventory, Quick Slots) pushes one aside. A panel that would end up off the screen is
 pulled back onto it. To put them all back, type `villager_panels_reset` in the console, or turn on
 `ResetPanelPositions` in the config. The followers' cards can be dragged while your inventory is open, when the mouse
 shows.
 
-**Esc** closes every Villagers window that's open, without opening the game's menu on the same press.
+The windows have no Close buttons: **Esc** closes every Villagers window that's open, without opening the game's
+menu on the same press.
 
 ### The settlement panel (Shift+Y, or E on the settlement stone)
 
 | Tab | What's on it |
 |---|---|
 | **Overview** | Who's in bed, hurt, hungry or idle; problems that need a look; the raid alarm; the **Range** slider; **Keep running while nobody is near**; coins; call everyone to the stone, or your followers to you |
-| **Villagers** | Every resident with their jobs, health, food and status, and buttons to change their jobs, role, guard shift and route, and bed. Click a villager's picture to open their panel |
+| **Villagers** | One line per resident: their picture (click it for their panel), name, job and level, a health bar, and a mark when something needs you (knocked out, hungry, idle, called). Point at the name for all their jobs, role, what they're doing and what they've eaten. Buttons for their job, **Call**, **Work here** or **Stop work**, **Bed**, and a guard's **Shift** and **Route**; their second and third jobs and fighting role are on their panel |
 | **Stock** | Stock targets against what the chests hold, and an icon for each building's list (Storehouse, Tavern, Brewery, Market, Blacksmith) |
 | **Buildings** | One row per building: its icon and name, distance, pieces, chests, beds and who lives there, arrows to change its role, and its list's icon |
 | **Requests** | What workers want from the Blacksmith or Tanner, Cook and Brewer. For a tool or armor, **Make:** picks the version the Blacksmith makes |
@@ -602,13 +622,15 @@ Finishing a quest cheers up the settlement's workers and teaches them a little. 
 
 ## Traders
 
-A Trader works from the Market. **E** on a trader opens their shop; on your own trader the shop has **Their panel**
-too. Each trader sells goods from one biome. Their owner can change which with **Change biome** in the shop, and the
-change starts the next day, once the trader has slept: for the rest of the day they sell what they had. Only goods
-you've found yourself are for sale, until that biome's boss is beaten. Hover over an item for its details.
+A Trader works from the Market. **E** on a trader opens their shop, laid out like Haldor's: pick an item and press
+**Buy**. Items you can't afford are greyed out, and the item of the week is in yellow. Point at an item for its
+details and how many are left. Each trader sells goods from one biome. Beside the shop, their owner has **Biome**,
+which changes it from the next day (once the trader has slept; for the rest of the day they sell what they had), and
+**Their panel**. Only goods you've found yourself are for sale, until that biome's boss is beaten.
 
-Traders also buy many things: **Sell 1**, **Sell 5** or **Sell all** (up to 200 at once, `TraderSellAllLimit`). Their
-price drops with each one you sell, down to nothing by the 200th, and recovers over 10 days.
+Traders also buy many things: the coin button beside the shop switches it to what you carry that they buy. Pick one,
+set how many with **-** and **+** (**Shift+** for all they'll take, up to 200 at once, `TraderSellAllLimit`) and press
+**Sell**. Their price drops with each one you sell, down to nothing by the 200th, and recovers over 10 days.
 What they sell, buy and charge is in `villagers.traders.yaml`.
 
 ---
@@ -682,7 +704,7 @@ Settings players often look for:
 | `TierBosses` / `LateBossWorkers` | eikthyr, elder, bonemass / 2 | The boss each raise needs, and extra workers a Town gets for each boss after those |
 | `TierChecklist` | on | Raising also needs the checklist; off, the boss alone is enough |
 | `CartOre` / `ShipOre` | 41 / 77 | Ore a level 1 miner brings home from a work camp by cart and by ship (+5% per level) |
-| `BardTracks` | home,evening,morning,meadows | Which of the game's music tracks a Bard plays, and the songs you can pick from. The log lists every track name when a Bard first plays |
+| `BardTracks` | home,evening,morning,meadows | Which of the game's music tracks a Bard plays on their own in the evening (**Songs** offers the whole soundtrack). The log lists every track name when a Bard first plays |
 | `BardVolume` / `BardMusicDuck` / `BardRange` | 0.8 / 0.25 / 30 | On your PC: how loud a Bard is, how far the game's own music drops while you hear one, and how far away you hear them |
 | `DefaultSettlementRadius` | 60 | Size of a new settlement, in metres (each stone's **Range** slider changes its own) |
 | `SettlementStoneColour` | Red | The settlement stone's glow: Red or Grey |
