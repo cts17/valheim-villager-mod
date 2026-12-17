@@ -46,7 +46,7 @@ namespace Villagers
             if (hurt != null) Traits.NoteHit(hurt, __1.GetAttacker()); // 0.60.4: protective villagers
             FocusFire.OnDamage(__instance, hurt, __1);
             Leveling.OnDamage(__instance, hurt, __1);
-            if (hurt == null) return true;
+            if (hurt == null) { Ambush(__instance, __1); return true; }
 
             __state = 1;
             if (!DodgeGuard.Lands(hurt, __1)) return false;
@@ -54,6 +54,19 @@ namespace Villagers
             GameRules.QuietBegin();
             __state = 2;
             return true;
+        }
+
+        /// <summary>
+        /// 0.122.0, level 10: a villager's sneak attack (the game's backstab, on a creature that hasn't noticed anyone, from
+        /// behind) is 1.5 times bigger, 2 times at level 20. The game still decides whether it is one.
+        /// </summary>
+        private static void Ambush(Character target, HitData hit)
+        {
+            if (hit == null || target == null || target.IsPlayer() || hit.m_backstabBonus <= 1f) return;
+            Character a = hit.GetAttacker();
+            if (a == null || a.IsPlayer()) return;
+            Villager v = a.GetComponent<Villager>();
+            if (v != null) hit.m_backstabBonus *= LevelPerks.AmbushFactor(v);
         }
 
         private static Exception Finalizer(Exception __exception, int __state)

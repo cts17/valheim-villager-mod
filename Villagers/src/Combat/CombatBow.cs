@@ -54,7 +54,7 @@ namespace Villagers
             if (!VillagerConfig.Stamina.Value) return 0f;
             float drain = w.m_shared.m_attack.m_drawStaminaDrain;
             if (drain <= 0f) return 0f;
-            return drain * (1f - 0.33f * SkillFactor);
+            return drain * Mathf.Min(1f - 0.33f * SkillFactor, LevelPerks.Has(V, 20) ? 0.5f : 1f); // 0.122.0: Seasoned at level 20
         }
 
         private float DrawPct(ItemDrop.ItemData w)

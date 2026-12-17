@@ -204,6 +204,13 @@ namespace Villagers
             return true;
         }
 
+        /// <summary>0.122.0: stamina given back (a level 5 villager's block), up to the most they can have.</summary>
+        public void AddStamina(float amount)
+        {
+            if (!StaminaOn || amount <= 0f) return;
+            m_stamina = Mathf.Min(MaxStamina, Stamina + amount);
+        }
+
         /// <summary>Called by the mover each frame it wants to run. Running uses stamina; a winded villager walks.</summary>
         public bool CanRun(float dt)
         {

@@ -281,6 +281,8 @@ namespace Villagers
         public static ConfigEntry<float> XpPerHit;
         public static ConfigEntry<float> XpPerWork;
         public static ConfigEntry<bool> LevelsSpeedWork;
+        public static ConfigEntry<bool> LevelSteadyGains, LevelMilestones; // 0.122.0
+        public static ConfigEntry<float> LevelRunSpeed;
         public static ConfigEntry<bool> MapPins;                    // 0.21.0: the villager list
         public static ConfigEntry<int> PinIcon;
         public static ConfigEntry<bool> ZoneMapShaded, PinJobIcons; // 0.60.7
@@ -732,6 +734,12 @@ namespace Villagers
                 "Experience for each unit of work: a swing that damages a tree or rock, an item stored, a crop or sapling planted, something crafted (a fish counts 3).");
             LevelsSpeedWork = Admin(cfg, c21, "LevelsSpeedWork", true,
                 "Higher levels fish faster (a cast takes half as long at level 20) and add more while you're away (x0.55 at level 1, x1 at level 10, x1.5 at level 20).");
+            LevelSteadyGains = Admin(cfg, c21, "LevelSteadyGains", true,
+                "0.122.0: every level adds a little, the way a player's skills do. At level 20: swings cost a third less stamina and staffs a third less eitr, " +
+                "crafting takes 40 % less time, and running is LevelRunSpeed faster. Off: levels only change how hard hits land, as before.");
+            LevelMilestones = Admin(cfg, c21, "LevelMilestones", true,
+                "0.122.0: perks at levels 5, 10, 15 and 20, for fighting and for each job (see the README, Levels and skills). Off: no perks.");
+            LevelRunSpeed = Admin(cfg, c21, "LevelRunSpeed", 0.10f, "How much faster a level 20 villager runs, rising a little each level (0.10: 10 % at level 20). Needs LevelSteadyGains.");
             const string c22 = "03 - Panels";
             MapPins = cfg.Bind(c22, "MapPins", true,
                 "Pins on your map for every villager you've hired, wherever they are (and fallen ones, with when they'll be back). " +

@@ -467,7 +467,7 @@ namespace Villagers
                     break;
                 case CombatRole.Role.Mage:
                     ItemDrop.ItemData staff = CombatRole.BestStaff(V.Pack.GetAllItems(), Skills.SkillType.ElementalMagic);
-                    if (staff != null && dist >= 3f && V.m_food.Eitr >= CombatRole.EitrCost(staff) && CombatRole.EquipStaff(V, Skills.SkillType.ElementalMagic)) return;
+                    if (staff != null && dist >= 3f && V.m_food.Eitr >= CombatRole.EitrCost(staff) * LevelPerks.EitrUse(V) && CombatRole.EquipStaff(V, Skills.SkillType.ElementalMagic)) return;
                     break; // out of eitr: fight with a melee weapon until it comes back
             }
             if (!CombatRole.EquipMelee(V, ThrownSkip)) GearUtil.EquipBestWeapon(V.m_humanoid, V.Pack.GetAllItems());
@@ -659,8 +659,8 @@ namespace Villagers
             if (!chain && Time.time < m_nextSwing) return;
             if (!Facing(Target, angle)) return;
 
-            float eitr = CombatRole.EitrCost(weapon);
-            float stam = melee ? VillagerConfig.SwingStamina.Value : VillagerConfig.SwingStamina.Value * 0.5f;
+            float eitr = CombatRole.EitrCost(weapon) * LevelPerks.EitrUse(V); // 0.122.0: levels
+            float stam = (melee ? VillagerConfig.SwingStamina.Value : VillagerConfig.SwingStamina.Value * 0.5f) * LevelPerks.StaminaUse(V);
             if (VillagerConfig.Stamina.Value && V.m_food.Stamina < stam) { if (m_burstLeft > 0) EndCombo(); return; }
             if (eitr > 0f && V.m_food.Eitr < eitr) { EquipForFight(Dist(Target)); return; }
 
@@ -929,11 +929,11 @@ namespace Villagers
         public void SupportTick()
         {
             if (Role != CombatRole.Role.Healer || Time.time < m_supportAt || V.m_humanoid.InAttack()) return;
-            m_supportAt = Time.time + VillagerConfig.SupportStaffSeconds.Value;
+            m_supportAt = Time.time + VillagerConfig.SupportStaffSeconds.Value * LevelPerks.SupportWait(V); // 0.122.0: level 10
             ItemDrop.ItemData staff = CombatRole.BestStaff(V.Pack.GetAllItems(), Skills.SkillType.BloodMagic);
             if (staff == null) return;
             if (Threats.CountNear(V.transform.position, 20f) == 0) return;
-            float eitr = CombatRole.EitrCost(staff);
+            float eitr = CombatRole.EitrCost(staff) * LevelPerks.EitrUse(V);
             if (V.m_food.Eitr < eitr) return;
             CombatRole.EquipStaff(V, Skills.SkillType.BloodMagic);
             if (V.m_humanoid.StartAttack(null, false))

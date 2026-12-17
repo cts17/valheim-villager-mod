@@ -7,6 +7,9 @@ namespace Villagers
     /// <summary>Breaks rocks and ore deposits inside the settlement and stores stone and ore.</summary>
     internal class MinerJob : VillagerJob
     {
+        // 0.122.0: level 10 (not ore brought back from a work camp, which already gets more with level)
+        protected override float StoreBonusChance(string prefab) => Expedition.State(V) == Expedition.Back ? 0f : LevelPerks.StoreBonus(V);
+
         public MinerJob(Villager v) : base(v) { }
         public override Villager.JobType Type => Villager.JobType.Miner;
         public override bool HoldsTool => true;

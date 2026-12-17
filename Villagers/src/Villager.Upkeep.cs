@@ -36,7 +36,7 @@ namespace Villagers
             m_fallTop = float.NaN;
             if (fall <= 4f) return;
             var hit = new HitData();
-            hit.m_damage.m_damage = Mathf.Clamp01((fall - 4f) / 16f) * 100f;
+            hit.m_damage.m_damage = Mathf.Clamp01((fall - 4f) / 16f) * 100f * LevelPerks.FallFactor(this); // 0.122.0: half from level 10
             hit.m_hitType = HitData.HitType.Fall;
             hit.m_point = p;
             hit.m_dir = Vector3.down;

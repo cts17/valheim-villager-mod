@@ -669,6 +669,7 @@ namespace Villagers
             if (power && w.m_shared.m_attack != null && w.m_shared.m_secondaryAttack != null && w.m_shared.m_attack.m_attackStamina > 0f)
                 cost *= Mathf.Clamp(w.m_shared.m_secondaryAttack.m_attackStamina / w.m_shared.m_attack.m_attackStamina, 1f, 3f); // 0.42.0
             cost *= Needs.StaminaFactor(this) * Traits.StaminaFactor(this); // 0.58.0: a happy worker tires less; 0.59.0: weak
+            cost *= LevelPerks.StaminaUse(this); // 0.122.0: levels
             if (VillagerConfig.Stamina.Value && m_food.Stamina < cost)
             {
                 SetStatus("catching their breath");

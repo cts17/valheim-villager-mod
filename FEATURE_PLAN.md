@@ -522,3 +522,27 @@ Not played yet; compile-checked against stand-ins for the game's DLLs only. In a
    start that song when the evening music begins.
 9. **Lyre.** The Bard holds nothing while playing, and no lyre item or recipe exists.
 10. **Tiers off.** Set `SettlementTiers` to false: every job and sign is open, no worker limit, Range up to 100 m.
+
+## Test steps for 0.122.0 (levels that feel like player skills)
+
+Not played yet; checked for syntax only, not compiled against the game's DLLs. In a test world with `devcommands`
+(`villager_level 10` sets the level of the villager nearest you):
+
+1. **Level-up message.** With a level 1 villager near, run `villager_level 5`. The message at the top left reads
+   "... reached level 5: Guard up (blocks give back stamina)" plus their job's perk if it has one. Back to 1, then
+   `villager_level 20` lists every perk passed. A level-up earned by working shows the same.
+2. **Stamina and eitr.** Compare a level 1 and a level 20 melee follower in a long fight: the level 20 one should run
+   out of stamina about half as often. A level 20 Mage casts about a third more often before running dry.
+3. **Guard up and Riposte.** A level 15 Tank with a shield against a Greydwarf: stamina ticks up on blocks, and the
+   hit right after a parry does visibly more (log with `VLog` on shows the hit).
+4. **Ambush.** A level 10+ follower with a knife or spear sneaking up on a deer or an unaware Greydwarf: the sneak
+   attack text shows, and the hit is bigger than a level 9's.
+5. **Falls.** A level 10 villager jumping off a 10 m ledge takes half the damage of a level 9.
+6. **Run speed.** A level 20 villager running beside a level 1 slowly pulls ahead (10%).
+7. **Woodcutter and Miner.** A level 10 woodcutter now and then fells a tree in fewer swings; stored wood is a little
+   more than what was cut (work log). A level 10 miner with a ship crew comes back about 15% sooner.
+8. **Crafters.** A level 20 cook takes about 1.8 s per craft instead of 3 s; now and then a stack comes out doubled.
+   A level 15 blacksmith sometimes leaves some materials in their pack after a craft.
+9. **Farmer and Fisher.** A level 15 farmer's seed count drops less than one per planting over a big field; a level 10
+   fisher now and then catches two fish from one cast.
+10. **Off.** With `LevelSteadyGains` and `LevelMilestones` false, villagers behave as in 0.121.0.

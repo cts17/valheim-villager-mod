@@ -27,6 +27,9 @@ namespace Villagers
     /// </summary>
     internal class KeeperJob : VillagerJob
     {
+        // 0.122.0: level 5, meat and hides from butchering only
+        protected override float StoreBonusChance(string prefab) => VillagerConfig.HerderDropSet.Contains(prefab) ? LevelPerks.ButcherBonus(V) : 0f;
+
         public KeeperJob(Villager v) : base(v) { }
         public override Villager.JobType Type => Villager.JobType.Keeper;
 

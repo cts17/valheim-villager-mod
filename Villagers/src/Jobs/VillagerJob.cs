@@ -310,13 +310,36 @@ namespace Villagers
             if (g == Go.GaveUp) { m_storeChest = null; m_storing = false; return false; }
             if (g == Go.Arrived)
             {
-                int stored = ChestUtil.Deposit(m_storeChest, V.Pack, pred, (prefab, n) => WorkLog.Stored(V, prefab, n)); // 0.33.0: the work log
+                Dictionary<string, int> got = new Dictionary<string, int>(); // 0.122.0: what went in, for the level bonus
+                int stored = ChestUtil.Deposit(m_storeChest, V.Pack, pred, (prefab, n) =>
+                {
+                    WorkLog.Stored(V, prefab, n); // 0.33.0: the work log
+                    got[prefab] = (got.TryGetValue(prefab, out int had) ? had : 0) + n;
+                });
+                StoreBonus(m_storeChest, got);
                 if (VLog.On) VLog.Job(V, "store", $"stored {stored} items in a chest");
                 if (stored > 0) { Progress(); Leveling.Work(V, stored * 0.25f); } // 0.20.0
                 m_storeChest = null;
                 if (!V.HasItems(pred)) m_storing = false;
             }
             return true;
+        }
+
+        /// <summary>0.122.0: the chance each item stored is matched by one more, from the villager's level (0 for most jobs).</summary>
+        protected virtual float StoreBonusChance(string prefab) => 0f;
+
+        /// <summary>0.122.0: the level bonus on what was just stored, put in the same chest (what doesn't fit is lost).</summary>
+        private void StoreBonus(Container chest, Dictionary<string, int> got)
+        {
+            if (chest == null || got.Count == 0) return;
+            foreach (KeyValuePair<string, int> kv in got)
+            {
+                int extra = LevelPerks.Extra(kv.Value, StoreBonusChance(kv.Key));
+                if (extra <= 0) continue;
+                int put = ChestUtil.Put(chest, kv.Key, extra);
+                if (put > 0) WorkLog.Stored(V, kv.Key, put);
+                if (VLog.On) VLog.Job(V, "store", $"level bonus: {put} more {kv.Key}");
+            }
         }
 
         /// <summary>Building roles whose chests this job stores in first (then the Storehouse, then any usable chest).</summary>
@@ -577,7 +600,7 @@ namespace Villagers
             if (PlantTable.Ground(ref pos))
             {
                 PlantTable.Place(info, pos, Quaternion.Euler(0f, UnityEngine.Random.Range(0f, 360f), 0f), V.OwnerId);
-                V.Pack.RemoveItem(info.SeedShared, 1);
+                if (!LevelPerks.KeepSeed(V)) V.Pack.RemoveItem(info.SeedShared, 1); // 0.122.0: a level 15 farmer now and then keeps the seed
                 Progress();
                 Leveling.Work(V, 0.5f); // 0.20.0
                 if (kind == AreaMarker.Kind.Field) StartBatch(m_spot.Marker, info, pos); // 0.62.1
@@ -626,7 +649,7 @@ namespace Villagers
             if (!SpotFits(m_batchMarker, m_batchInfo, ref pos)) return true; // skipped at once, next one on the next frame
             if (m_batchInfo.Plant.m_needCultivatedGround && !PlantTable.IsCultivated(pos) && !PlantTable.Cultivate(pos)) { MarkBad(pos); return true; }
             PlantTable.Place(m_batchInfo, pos, Quaternion.Euler(0f, UnityEngine.Random.Range(0f, 360f), 0f), V.OwnerId);
-            V.Pack.RemoveItem(m_batchInfo.SeedShared, 1);
+            if (!LevelPerks.KeepSeed(V)) V.Pack.RemoveItem(m_batchInfo.SeedShared, 1); // 0.122.0: a level 15 farmer now and then keeps the seed
             Progress();
             Leveling.Work(V, 0.5f);
             Vector3 look = pos - V.transform.position; look.y = 0f;

@@ -140,6 +140,12 @@ namespace Villagers
                     Catches++;
                     OnCatch();
                     if (VLog.On) VLog.Job(V, "fish", $"caught a {c.Fish}");
+                    // 0.122.0: from level 10 a catch now and then brings a second fish
+                    if (UnityEngine.Random.value < LevelPerks.SecondFish(V) && ItemUtil.Add(V.Pack, c.Fish, 1))
+                    {
+                        Catches++;
+                        if (VLog.On) VLog.Job(V, "fish", $"and a second {c.Fish}");
+                    }
                 }
                 else if (VLog.On) VLog.Job(V, "fish", $"caught a {c.Fish} but the pack had no room");
             }

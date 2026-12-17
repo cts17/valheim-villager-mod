@@ -200,17 +200,19 @@ namespace Villagers
                     if (!__instance.InInterior()) f *= Game.m_enemySpeedSize;
                     if (worldLevel) f *= 1f + Game.m_worldLevel * Game.instance.m_worldLevelEnemyMoveSpeedMultiplier;
                 }
+                float run = 1f; // 0.122.0: levels make running (only running) a little faster
                 // 0.92.0: UsefulPaths' speed for the ground underfoot (the fields are divided by f, so a boost divides it)
                 if (__instance.TryGetComponent(out Villager v))
                 {
                     if (v.PathSpeed > 0.01f) f /= v.PathSpeed;
                     // 0.111.0: sprinting after catching up (1 when not); 0.117.0: a follower is 30% faster anyway
                     f /= Mathf.Max(CatchUpSprint.Factor(v), FollowerPace(v));
+                    run = LevelPerks.RunFactor(v);
                 }
-                if (f <= 0.01f || Mathf.Abs(f - 1f) < 0.001f) return;
+                if (f <= 0.01f || (Mathf.Abs(f - 1f) < 0.001f && Mathf.Abs(run - 1f) < 0.001f)) return;
                 __state = new Speeds { Walk = __instance.m_walkSpeed, Run = __instance.m_runSpeed, Normal = __instance.m_speed, Crouch = __instance.m_crouchSpeed };
                 __instance.m_walkSpeed /= f;
-                __instance.m_runSpeed /= f;
+                __instance.m_runSpeed = __instance.m_runSpeed / f * run;
                 __instance.m_speed /= f;
                 __instance.m_crouchSpeed /= f;
             }

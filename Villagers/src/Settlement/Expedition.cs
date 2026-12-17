@@ -415,8 +415,10 @@ namespace Villagers
         {
             if (!v.IsRunHere || !(launched ? ride != null && ride.Vehicle != null && ride.Vehicle.IsValid() : StillOk(ride))) return false;
             ZDO z = v.Zdo;
-            long backAt = Orders.Now + (long)(Mathf.Max(1f, VillagerConfig.ExpeditionMinutes.Value) * TimeSpan.TicksPerMinute);
             bool crypt = escorts != null;
+            float minutes = Mathf.Max(1f, VillagerConfig.ExpeditionMinutes.Value);
+            if (ride.Sea && !crypt) minutes *= LevelPerks.SeaTrip(v); // 0.122.0: a level 10 miner's ship crew is 15 % quicker
+            long backAt = Orders.Now + (long)(minutes * TimeSpan.TicksPerMinute);
             z.Set(K_Tier, tier);
             z.Set(K_Load, "");
             z.Set(K_Haul, "");

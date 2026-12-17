@@ -11,6 +11,8 @@ namespace Villagers
     /// </summary>
     internal class WoodcutterJob : VillagerJob
     {
+        protected override float StoreBonusChance(string prefab) => LevelPerks.StoreBonus(V); // 0.122.0: level 5
+
         public WoodcutterJob(Villager v) : base(v) { }
         public override Villager.JobType Type => Villager.JobType.Woodcutter;
         public override bool HoldsTool => true;

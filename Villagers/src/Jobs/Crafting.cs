@@ -260,12 +260,13 @@ namespace Villagers
             return null;
         }
 
-        public static void Consume(Recipe r, Inventory pack, int quality = 1)
+        public static void Consume(Recipe r, Inventory pack, int quality = 1, float keep = 0f)
         {
             foreach (Piece.Requirement req in r.m_resources)
             {
                 if (!Paid(req)) continue;
                 int need = req.GetAmount(quality);
+                if (keep > 0f && need > 1) need -= Mathf.Min(need - 1, Mathf.FloorToInt(need * keep)); // 0.122.0: a level 15 crafter keeps some back (never all)
                 if (need > 0) pack.RemoveItem(req.m_resItem.m_itemData.m_shared.m_name, need);
             }
         }
@@ -403,7 +404,7 @@ namespace Villagers
             V.m_ai.LookAt(st.transform.position);
             V.SetStatus(m_craft.Worked != null ? $"working on {m_craft.Why}" : $"making {CraftUtil.Name(m_craft.Recipe)}");
             Claims.Claim(V, st);
-            if (Time.time - m_craftStarted < VillagerConfig.CraftSeconds.Value) return true;
+            if (Time.time - m_craftStarted < LevelPerks.CraftSeconds(V)) return true; // 0.122.0: quicker with level
 
             if (m_craft.Worked != null)
             {
@@ -415,8 +416,13 @@ namespace Villagers
                 return true;
             }
 
-            CraftUtil.Consume(m_craft.Recipe, V.Pack);
+            float keep = LevelPerks.KeepMaterials(V); // 0.122.0: level 15
+            CraftUtil.Consume(m_craft.Recipe, V.Pack, 1, keep);
             ItemDrop.ItemData made = CraftUtil.Make(m_craft.Recipe, V.VName);
+            // 0.122.0: from level 10 a crafter now and then makes double of something that stacks
+            bool doubled = made.m_shared.m_maxStackSize > 1 && UnityEngine.Random.value < LevelPerks.DoubleCraft(V);
+            if (doubled) made.m_stack = Mathf.Min(made.m_shared.m_maxStackSize, made.m_stack * 2);
+            if (VLog.On && (doubled || keep > 0f)) VLog.Job(V, "craft", (doubled ? "made double" : "") + (doubled && keep > 0f ? " and " : "") + (keep > 0f ? "kept back some materials" : ""));
             if (!V.Pack.AddItem(made))
             {
                 // Pack full: drop it at the station rather than lose it.

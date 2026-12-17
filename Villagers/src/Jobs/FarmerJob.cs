@@ -11,6 +11,8 @@ namespace Villagers
     /// </summary>
     internal class FarmerJob : VillagerJob
     {
+        protected override float StoreBonusChance(string prefab) => LevelPerks.StoreBonus(V); // 0.122.0: level 10
+
         public FarmerJob(Villager v) : base(v) { }
         public override Villager.JobType Type => Villager.JobType.Farmer;
 
@@ -119,7 +121,7 @@ namespace Villagers
             {
                 PlantTable.Place(r.Info, pos, r.Rot, V.OwnerId);
                 Leveling.Work(V, 0.5f); // 0.20.0
-                V.Pack.RemoveItem(r.Info.SeedShared, 1);
+                if (!LevelPerks.KeepSeed(V)) V.Pack.RemoveItem(r.Info.SeedShared, 1); // 0.122.0: level 15
                 Progress();
             }
             m_replant.Remove(r);

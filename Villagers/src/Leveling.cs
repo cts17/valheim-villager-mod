@@ -107,10 +107,20 @@ namespace Villagers
                 LevelUps++;
                 Plugin.Log.LogInfo($"Villagers: {v.VName} reached level {level}");
                 if (v.HasHome && v.CurrentMode == Villager.Mode.Work) Saga.Note(v.HomePos, $"{v.FullName} reached level {level}"); // 0.70.0
-                Player local = Player.m_localPlayer;
-                if (local != null && v.OwnerId == local.GetPlayerID())
-                    local.Message(MessageHud.MessageType.TopLeft, $"{v.VName} reached level {level}");
+                Announce(v, before, level);
             }
+        }
+
+        /// <summary>The level-up message to the owner, with the perks each level passed unlocks (0.122.0).</summary>
+        private static void Announce(Villager v, int before, int level)
+        {
+            List<string> perks = new List<string>();
+            for (int l = before + 1; l <= level; l++) { string u = LevelPerks.Unlocked(v, l); if (u.Length > 0) perks.Add(u); }
+            string news = perks.Count > 0 ? $"{v.VName} reached level {level}: {string.Join(", ", perks)}" : $"{v.VName} reached level {level}";
+            if (perks.Count > 0) Plugin.Log.LogInfo($"Villagers: {news}");
+            Player local = Player.m_localPlayer;
+            if (local != null && v.OwnerId == local.GetPlayerID())
+                local.Message(MessageHud.MessageType.TopLeft, news);
         }
 
         /// <summary>From the villager's update: writes experience that has waited 5 s.</summary>
@@ -126,8 +136,10 @@ namespace Villagers
         {
             if (v == null || !v.IsRunHere) return;
             s_pending.Remove(v.GetInstanceID());
+            int before = Level(v);
             v.Zdo.Set(K_Level, Mathf.Clamp(level, 1, MaxLevel));
             v.Zdo.Set(K_Xp, 0f);
+            if (Level(v) > before) Announce(v, before, Level(v)); // 0.122.0: so the perks show when testing
         }
 
         // ---------- the game's skill questions ----------
@@ -187,11 +199,16 @@ namespace Villagers
         private static void RandomFactorPostfix(Character __instance, ref float __result)
         {
             Villager v = Of(__instance);
-            if (!Applies(v)) return;
-            float mid = Mathf.Lerp(0.4f, 1f, Factor(v));
-            float lo = Mathf.Clamp01(mid - 0.15f);
-            float hi = Mathf.Clamp01(mid + 0.15f);
-            __result = Mathf.Lerp(lo, hi, UnityEngine.Random.value) * Traits.DamageFactor(v) * Traits.ProtectFactor(v); // 0.59.0: strong and weak; 0.60.4: protective
+            if (v == null) return;
+            if (Applies(v))
+            {
+                float mid = Mathf.Lerp(0.4f, 1f, Factor(v));
+                float lo = Mathf.Clamp01(mid - 0.15f);
+                float hi = Mathf.Clamp01(mid + 0.15f);
+                __result = Mathf.Lerp(lo, hi, UnityEngine.Random.value) * Traits.DamageFactor(v) * Traits.ProtectFactor(v); // 0.59.0: strong and weak; 0.60.4: protective
+                __result *= LevelPerks.TakeRiposte(v); // 0.122.0: level 15, the hit after a parry
+            }
+            if (UnityEngine.Random.value < LevelPerks.CritChance(v)) __result *= 3f; // 0.122.0: woodcutter 10, miner 5
         }
 
         /// <summary>A hit from a villager on a creature: experience for that villager, sent to the game that runs them if that's another.</summary>

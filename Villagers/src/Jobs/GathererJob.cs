@@ -6,6 +6,8 @@ namespace Villagers
     /// <summary>Picks berries, mushrooms, flint, stone and the like inside the settlement. Leaves your crops alone.</summary>
     internal class GathererJob : VillagerJob
     {
+        protected override float StoreBonusChance(string prefab) => LevelPerks.StoreBonus(V); // 0.122.0: level 10
+
         public GathererJob(Villager v) : base(v) { }
         public override Villager.JobType Type => Villager.JobType.Gatherer;
         public override bool HoldsTool => m_mining; // 0.85.0: while breaking stone

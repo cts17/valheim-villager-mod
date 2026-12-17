@@ -91,6 +91,32 @@ beside the mouse.
 level 1 villager fights and works like a beginner, a level 20 like a master. They gain experience by landing hits
 and by working. Wanderers further from the Meadows start at a higher level and carry better gear.
 
+Every level also adds a little, the way a player's skills do: by level 20 swings cost a third less stamina and staffs
+a third less eitr, crafting takes 40% less time and running is 10% faster. At levels 5, 10, 15 and 20 they pick up
+perks (the message when they level up names them):
+
+- **Level 5, Guard up:** a block gives back 3 stamina, a parry 6.
+- **Level 10, Ambush:** sneak attacks on a creature that hasn't noticed anyone, from behind, are 1.5 times bigger
+  (2 times at level 20). Falls hurt half as much, and Healers cast their support staff a quarter more often.
+- **Level 15, Riposte:** the next hit within 2 seconds of a parry lands 25% harder.
+- **Level 20, Seasoned:** swings and drawing a bow cost half the stamina.
+
+Each job has its own:
+
+- **Woodcutter:** from level 5, 10% more wood stored (25% at level 20); from 10, a heavy chop now and then.
+- **Miner:** from level 5, a heavy swing now and then; from 10, 10% to 25% more ore stored, and work camp trips by sea
+  take 15% less time.
+- **Farmer:** from level 10, 10% to 25% more harvest stored; from 15, 15% of plantings keep the seed.
+- **Gatherer:** from level 10, 10% to 25% more stored.
+- **Cook, Blacksmith, Tanner and Brewer:** from level 10, 10% to 25% of things made that stack come out doubled; from
+  15, 15% of crafts keep back 30% of the materials.
+- **Fisher:** from level 10, 10% to 25% of catches bring a second fish.
+- **Hunter:** from level 15, 15% more stored.
+- **Animal keeper:** from level 5, 15% more meat and hides from butchering.
+
+`LevelSteadyGains`, `LevelMilestones` and `LevelRunSpeed` (in "10 - Needs, routine and levels") turn these off or
+change the run speed.
+
 **Traits.** Each villager has three personality traits, shown on their hover text and in their panel. A villager
 never has two that cancel out, and keeps their traits after dying.
 
