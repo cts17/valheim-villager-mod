@@ -195,7 +195,11 @@ followers go for it too.
 - **Tank:** needs a shield; holds enemies' attention.
 - **Archer:** needs a bow or crossbow and ammo. Draws the bow like you do.
 - **Mage:** needs a staff and food that gives eitr.
-- **Healer:** needs healing meads or a support staff; heals you and the others, and helps the knocked-out up.
+- **Healer:** needs healing meads or a support staff; heals you and the others, and helps the knocked-out up. When
+  you or another villager within 20 m drops below half health, it walks over and pours one of its meads straight into
+  you: you get the mead's healing at once, but not its effect, so your own mead isn't put on cooldown and you can still
+  drink one. It then waits 60 s before giving that same person another (`HealerMeadSeconds`). It picks the smallest
+  mead that heals all you've lost, or its biggest. Its meads come from its own pack, never yours.
 
 **Stances:** Normal, Aggressive, Defensive or Passive, set from the wheel or their panel.
 

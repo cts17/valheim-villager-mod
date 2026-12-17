@@ -262,6 +262,8 @@ namespace Villagers
         }
 
         internal static bool Heals(SE_Stats se) => Field(se, "m_healthOverTime", 0f) > 0f || Field(se, "m_healthUpFront", 0f) > 0f;
+        /// <summary>0.123.0: all the health a mead gives, up front and over time.</summary>
+        internal static float HealthGiven(SE_Stats se) => Field(se, "m_healthUpFront", 0f) + Field(se, "m_healthOverTime", 0f);
         private static bool RestoresStamina(SE_Stats se) => Field(se, "m_staminaOverTime", 0f) > 0f || Field(se, "m_staminaUpFront", 0f) > 0f;
         private static bool BoostsAttack(SE_Stats se) => Field(se, "m_damageModifier", 1f) > 1.01f;
 

@@ -216,6 +216,7 @@ namespace Villagers
         public static ConfigEntry<float> EitrRegen;
         public static ConfigEntry<float> HealerHelpsBelow;
         public static ConfigEntry<float> SupportStaffSeconds;
+        public static ConfigEntry<float> HealerMeadSeconds; // 0.123.0
         public static ConfigEntry<bool> FocusFire;
         public static ConfigEntry<bool> KnockOut;
         public static ConfigEntry<float> DownSeconds;
@@ -669,6 +670,9 @@ namespace Villagers
                 "Villagers take hits like a player: no sneak-attack bonus against them, and no double damage while they're staggered.");
             EitrRegen = Admin(cfg, c13, "EitrRegen", 2f, "Eitr a villager gets back per second, when its food gives eitr.");
             HealerHelpsBelow = Admin(cfg, c13, "HealerHelpsBelow", 0.5f, "Healers give a healing mead to you or a villager below this much health (0 to 1).");
+            HealerMeadSeconds = Admin(cfg, c13, "HealerMeadSeconds", 60f,
+                "0.123.0: a healer pours a mead's healing straight into you or a villager, without the mead's effect, so your own mead cooldown is left alone. " +
+                "It then waits this long before giving that same friend another.");
             SupportStaffSeconds = Admin(cfg, c13, "SupportStaffSeconds", 20f, "How often a healer casts a support staff (shield or summons) while friends fight.");
             FocusFire = Admin(cfg, c13, "FocusFire", true, "When you hit something, your companions nearby go for it first.");
             KnockOut = Admin(cfg, c13, "KnockOut", true, "Hired villagers are knocked out instead of killed, and can be helped up.");

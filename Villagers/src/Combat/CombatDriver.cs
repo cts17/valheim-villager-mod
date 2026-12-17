@@ -878,29 +878,45 @@ namespace Villagers
             if (Time.time < m_healAt) return;
             m_healAt = Time.time + 2f;
 
-            SEMan seman = who.GetSEMan();
-            foreach (ItemDrop.ItemData mead in CombatRole.HealingMeads(V.Pack.GetAllItems()).ToList())
+            // 0.123.0: the healer pours the mead's healing straight into them, without the mead's effect, so the
+            // game's mead cooldown isn't touched and they can still drink their own. The healer has its own wait
+            // for each friend instead (HealerMeadSeconds, 60 s).
+            ItemDrop.ItemData mead = PickMead(who);
+            if (mead == null) { m_healTarget = null; return; }
+            float hp = CombatRole.MeadHealing(mead);
+            if (who is Player) who.Heal(hp, true);   // the game passes it on to the game that runs them
+            else if (who.GetComponent<Villager>() is Villager o && o.IsValid) o.m_nview.InvokeRPC(HealerJob.HealRpc, hp); // as the Steward heals
+            else who.Heal(hp, true);
+            Remember(who, VillagerConfig.HealerMeadSeconds.Value);
+            V.Pack.RemoveOneItem(mead);
+            string what = Localization.instance.Localize(mead.m_shared.m_name);
+            if (VLog.On) VLog.Job(V, "healer", $"gave {Name(who)} {what} (+{hp:0} health)");
+            V.SetStatus($"gave {Name(who)} {what}");
+            if (who is Player p)
             {
-                SE_Stats se = (SE_Stats)mead.m_shared.m_consumeStatusEffect;
-                if (seman.HaveStatusEffect(se.NameHash())) continue;
-                if (!string.IsNullOrEmpty(se.m_category) && seman.HaveStatusEffectCategory(se.m_category)) continue;
-                // 0.17.0: by name, so it reaches whichever game runs them (the game passes it on when it isn't this one).
-                seman.AddStatusEffect(se.NameHash(), true);
-                Remember(who, se.m_ttl);
-                V.Pack.RemoveOneItem(mead);
-                string what = Localization.instance.Localize(mead.m_shared.m_name);
-                if (VLog.On) VLog.Job(V, "healer", $"gave {Name(who)} {what}");
-                V.SetStatus($"gave {Name(who)} {what}");
-                if (who is Player p)
-                {
-                    if (p == Player.m_localPlayer) p.Message(MessageHud.MessageType.TopLeft, $"{V.VName} gave you {what}");
-                    else Net.Tell(p.GetPlayerID(), $"{V.VName} gave you {what}");
-                }
-                m_healTarget = null;
-                return;
+                string msg = $"{V.VName} gave you {what} (+{hp:0} health)";
+                if (p == Player.m_localPlayer) p.Message(MessageHud.MessageType.TopLeft, msg);
+                else Net.Tell(p.GetPlayerID(), msg);
             }
-            V.SetStatus($"tending {Name(who)} (they already have a mead going)");
             m_healTarget = null;
+        }
+
+        /// <summary>
+        /// 0.123.0: the mead that fits what they've lost: the smallest that heals all of it, or else the biggest.
+        /// </summary>
+        private ItemDrop.ItemData PickMead(Character who)
+        {
+            float missing = who.GetMaxHealth() - who.GetHealth();
+            ItemDrop.ItemData fits = null, biggest = null;
+            float fitsHp = float.MaxValue, biggestHp = 0f;
+            foreach (ItemDrop.ItemData mead in CombatRole.HealingMeads(V.Pack.GetAllItems()))
+            {
+                float hp = CombatRole.MeadHealing(mead);
+                if (hp <= 0f) continue;
+                if (hp >= missing && hp < fitsHp) { fits = mead; fitsHp = hp; }
+                if (hp > biggestHp) { biggest = mead; biggestHp = hp; }
+            }
+            return fits ?? biggest;
         }
 
         private static ZDOID IdOf(Character c)
@@ -909,20 +925,20 @@ namespace Villagers
             return nv != null && nv.IsValid() ? nv.GetZDO().m_uid : ZDOID.None;
         }
 
-        /// <summary>A mead given in the last while, still running (the game running a friend elsewhere may not say so here).</summary>
+        /// <summary>A mead given in the last HealerMeadSeconds (0.123.0: the healer's own wait for each friend).</summary>
         private static bool GivenLately(Character c)
         {
             ZDOID id = IdOf(c);
             return !id.IsNone() && s_meadUntil.TryGetValue(id, out float until) && Time.time < until;
         }
 
-        private static void Remember(Character c, float ttl)
+        private static void Remember(Character c, float seconds)
         {
             ZDOID id = IdOf(c);
             if (id.IsNone()) return;
             if (s_meadUntil.Count > 200)
                 foreach (ZDOID old in s_meadUntil.Where(kv => kv.Value < Time.time).Select(kv => kv.Key).ToList()) s_meadUntil.Remove(old);
-            s_meadUntil[id] = Time.time + Mathf.Max(10f, ttl);
+            s_meadUntil[id] = Time.time + Mathf.Max(5f, seconds);
         }
 
         /// <summary>Healers cast a support staff (shield, summons) now and then while friends fight.</summary>

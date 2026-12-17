@@ -189,6 +189,10 @@ namespace Villagers
         public static IEnumerable<ItemDrop.ItemData> HealingMeads(List<ItemDrop.ItemData> items) => items
             .Where(it => it.m_shared.m_consumeStatusEffect is SE_Stats se && VillagerFood.Heals(se));
 
+        /// <summary>0.123.0: the health a healing mead gives, all of it (what a healer pours into a friend).</summary>
+        public static float MeadHealing(ItemDrop.ItemData mead) =>
+            mead != null && mead.m_shared.m_consumeStatusEffect is SE_Stats se ? VillagerFood.HealthGiven(se) : 0f;
+
         private static bool TwoHanded(ItemDrop.ItemData it) => it != null &&
             (it.m_shared.m_itemType == ItemDrop.ItemData.ItemType.TwoHandedWeapon
              || it.m_shared.m_itemType == ItemDrop.ItemData.ItemType.TwoHandedWeaponLeft

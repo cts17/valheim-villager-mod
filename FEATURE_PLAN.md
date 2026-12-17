@@ -548,3 +548,25 @@ Not played yet; checked for syntax only, not compiled against the game's DLLs. I
 9. **Farmer and Fisher.** A level 15 farmer's seed count drops less than one per planting over a big field; a level 10
    fisher now and then catches two fish from one cast.
 10. **Off.** With `LevelSteadyGains` and `LevelMilestones` false, villagers behave as in 0.121.0.
+
+## Test steps for 0.123.0 (the Healer pours its meads as a heal)
+
+Not played yet; checked for syntax only, not compiled against the game's DLLs. The Healer no longer gives you a mead's
+effect: it gives you the mead's whole healing at once, so your own mead cooldown is left alone. It waits
+`HealerMeadSeconds` (60 s) before giving the same person another. In a test world with `devcommands`:
+
+1. **The heal.** Give a Healer follower (a Blood magic staff, or Healer picked with meads in its pack) 3 minor healing
+   meads. Let a Greydwarf hit you below half health. The Healer walks over, the top left says "... gave you Minor
+   healing mead (+N health)", your health jumps by N at once, and one mead leaves its pack.
+2. **Your cooldown.** Right after its mead, drink your own healing mead: the game lets you.
+   Drink yours first, then let it give you one: that works too.
+3. **Its wait.** Stay below half health: it gives you no second mead for 60 s, then gives another. Set
+   `HealerMeadSeconds` to 20 and the wait is 20 s.
+4. **Villagers.** A second follower below half health gets a mead the same way (health jumps, `VLog` shows
+   "gave X ... (+N health)"). That villager can still drink its own mead below 40%.
+5. **Which mead.** With a minor and a major healing mead in its pack: slightly hurt, it gives the minor; nearly dead,
+   the major.
+6. **Multiplayer.** On a server with two players, let the Healer (run by player A's game) heal player B: B's health
+   should rise and B should see the message. If B's health doesn't move, tell me (the heal relies on the game passing
+   it to B's game).
+
