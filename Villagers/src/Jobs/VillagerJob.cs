@@ -560,6 +560,7 @@ namespace Villagers
                 if (Time.time < m_spotScan || !TakeSearch()) return false;
                 m_spotScan = Time.time + Perf.Wait(5f);
                 m_spot = FindSpot(kind);
+                if (m_fsMore) m_spotScan = 0f; // 0.124.4: out of time: the rest of the fields on the next run
                 if (m_spot == null) return false;
             }
 
@@ -669,22 +670,48 @@ namespace Villagers
             return PlantTable.HasRoom(pos, info);
         }
 
+        // 0.124.4: a search through full fields (a physics check at every spot) took 67 ms in one go; it now stops after
+        // 3 ms and goes on from the same spot on the next run.
+        private List<AreaMarker> m_fsMarkers;
+        private AreaMarker.Kind m_fsKind;
+        private int m_fsIdx;
+        private float m_fsX, m_fsZ;
+        private bool m_fsMore;
+
         private Spot FindSpot(AreaMarker.Kind kind)
         {
-            foreach (AreaMarker marker in AreaMarker.In(kind, V.Center, V.Radius)
-                         .OrderBy(m => Vector3.Distance(m.transform.position, V.transform.position)))
+            if (!m_fsMore || m_fsMarkers == null || m_fsKind != kind)
             {
+                m_fsMarkers = AreaMarker.In(kind, V.Center, V.Radius)
+                    .OrderBy(m => Vector3.Distance(m.transform.position, V.transform.position)).ToList();
+                m_fsKind = kind;
+                m_fsIdx = 0;
+                m_fsX = float.NaN;
+            }
+            m_fsMore = false;
+            long until = System.Diagnostics.Stopwatch.GetTimestamp() + System.Diagnostics.Stopwatch.Frequency * 3 / 1000;
+            for (; m_fsIdx < m_fsMarkers.Count; m_fsIdx++, m_fsX = float.NaN)
+            {
+                AreaMarker marker = m_fsMarkers[m_fsIdx];
+                if (!marker) continue;
                 PlantInfo info = ChooseCrop(marker, kind);
                 if (info == null) continue;
 
                 float r = marker.Radius - 0.3f;
                 float step = info.Spacing;
                 Vector3 c = marker.transform.position;
-                for (float x = -r; x <= r; x += step)
+                bool resume = !float.IsNaN(m_fsX);
+                for (float x = resume ? m_fsX : -r; x <= r; x += step)
                 {
-                    for (float z = -r; z <= r; z += step)
+                    for (float z = resume ? m_fsZ : -r; z <= r; z += step)
                     {
+                        resume = false;
                         if (x * x + z * z > r * r || x * x + z * z < 1.5f * 1.5f) continue; // inside the ring, clear of the post (or the gate)
+                        if (System.Diagnostics.Stopwatch.GetTimestamp() > until)
+                        {
+                            m_fsX = x; m_fsZ = z; m_fsMore = true;
+                            return null;
+                        }
                         Vector3 pos = new Vector3(c.x + x, c.y, c.z + z);
                         if (marker.m_fenced && !FencedSpot(marker, pos)) continue; // 0.61.0: inside the fence, off its edge
                         if (IsBad(pos) || !PlantTable.Ground(ref pos)) continue;

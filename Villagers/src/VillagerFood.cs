@@ -462,7 +462,9 @@ namespace Villagers
             if (m_chest == null)
             {
                 if (Time.time < m_retry) return false;
+                long tp = PerfMeter.Begin();
                 m_chest = PickChest();
+                PerfMeter.Step("looking for a chest with food", tp); // 0.124.4
                 m_since = Time.time;
                 if (m_chest == null) { m_retry = Time.time + 20f; return false; }
                 m_spot = null;

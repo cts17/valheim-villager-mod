@@ -139,6 +139,18 @@ namespace Villagers
         private static long s_worstRun;
         private static string s_worstRunWho = "";
 
+        // 0.124.4: the slowest named step inside the current job run, so the longest run says what it was spent on.
+        private static long s_stepWorst;
+        private static string s_stepName = "";
+        public static void RunStart() { s_stepWorst = 0L; s_stepName = ""; }
+        /// <summary>A named step inside a job run, from t0 (Begin()) to now.</summary>
+        public static void Step(string name, long t0)
+        {
+            if (!s_on || t0 == 0L || !InJobRun) return;
+            long d = Stopwatch.GetTimestamp() - t0;
+            if (d > s_stepWorst) { s_stepWorst = d; s_stepName = name; }
+        }
+
         /// <summary>A whole job run just measured: kept when it's the longest yet.</summary>
         public static void JobRun(Villager v, long t0, int gcBefore, string layer)
         {
@@ -150,6 +162,7 @@ namespace Villagers
             // ran inside it: that pause lands in whatever code happens to be running, ours or not.
             bool gc = System.GC.CollectionCount(0) != gcBefore;
             s_worstRunWho = $"{v.FullName} ({Villager.JobName(v.Job)}, {layer}, \"{v.Status}\")"
+                            + (s_stepWorst > 0L ? $"; its slowest step: {s_stepName}, {Ms(s_stepWorst):0.0} ms" : "; no named step in it")
                             + (gc ? "; a memory clean-up (the whole game's) ran during it, so most of that is the clean-up's pause" : "");
         }
 

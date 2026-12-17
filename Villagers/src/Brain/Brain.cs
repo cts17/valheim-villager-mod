@@ -96,6 +96,7 @@ namespace Villagers
             V.IdleRun = false;
             long tj = PerfMeter.Begin();
             int gc0 = PerfMeter.GcNow();
+            PerfMeter.RunStart(); // 0.124.4
             PerfMeter.InJobRun = true; // 0.102.0: so a settlement refresh inside a job run is named as such
             try { m_lastVanilla = m_active.Tick(step); }
             finally { PerfMeter.InJobRun = false; }
