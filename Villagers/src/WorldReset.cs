@@ -12,6 +12,7 @@ namespace Villagers
         public static void Run()
         {
             Step("chests", ChestUtil.ResetWorld);
+            Step("projectiles", ProjectileWatch.ResetWorld); // 0.124.4
             Step("work log", WorkLog.ResetWorld); // 0.33.0
             Step("steward training", StewardJob.ResetWorld); // 0.83.0
             Step("bard music", BardMusic.ResetWorld); // 0.119.0

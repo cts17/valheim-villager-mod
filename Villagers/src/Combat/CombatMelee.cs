@@ -210,6 +210,75 @@ namespace Villagers
 
         private float m_heldForSwing = -1f;
 
+        // ---------- 0.124.4: arrows, spit and spells on their way ----------
+        private Projectile m_projSeen;
+        private float m_projReactAt;
+        private bool m_projBlock, m_projRoll;
+        private float m_faceUntil;
+        private Vector3 m_faceAt;
+
+        /// <summary>
+        /// An enemy projectile heading at this villager (ProjectileWatch): once it has reacted (the same reaction time as a
+        /// swing, and the same 60-95 % chance to notice it), a shield goes up facing it, or it rolls aside (no shield, or it
+        /// can't be blocked). An archer mid-draw doesn't raise a guard. True while it's raising a guard for one.
+        /// </summary>
+        private bool WatchProjectiles()
+        {
+            if (!Tactics) return false;
+            Projectile p = ProjectileWatch.Incoming(V.m_humanoid, 0.8f, out float eta);
+            if (p == null) return false;
+            if (p != m_projSeen)
+            {
+                m_projSeen = p;
+                bool noticed = Random.value < ReadChance;
+                float react = Mathf.Max(0.05f, VillagerConfig.BlockReaction.Value) * Random.Range(0.75f, 1.5f) * (Companion ? 0.7f : 1f);
+                m_projReactAt = Time.time + react;
+                ItemDrop.ItemData blocker = V.m_humanoid.GetCurrentBlocker();
+                bool shield = blocker != null && blocker.m_shared.m_itemType == ItemDrop.ItemData.ItemType.Shield;
+                m_projBlock = noticed && p.m_blockable && shield && !m_drawing;
+                m_projRoll = noticed && !m_projBlock && p.m_dodgeable && p.m_owner != null && CanDodge() && eta > react + 0.1f;
+                FightLog.GuardStep(V, !noticed ? "projectile: didn't see it" : m_projBlock ? "projectile: shield up"
+                    : m_projRoll ? "projectile: roll aside" : "projectile: nothing to do");
+            }
+            if (Time.time < m_projReactAt || V.m_humanoid.InAttack()) return false;
+            if (m_projRoll && Time.time >= m_dodgeUntil && p.m_owner != null)
+            {
+                m_projRoll = false;
+                StartDodge(p.m_owner);
+                return false;
+            }
+            if (!m_projBlock) return false;
+            m_faceAt = p.transform.position;
+            m_faceUntil = Time.time + 0.4f;
+            V.m_ai.LookAt(m_faceAt);
+            SetBlock(true);
+            m_blockUntil = Time.time + 0.4f;
+            m_guardWhy = "shield up against a projectile";
+            return true;
+        }
+
+        // ---------- 0.124.4: parries timed from learned swings ----------
+        private string m_watchKey;
+        private bool m_parryTimed;
+
+        /// <summary>
+        /// A swing it chose to block, from a creature whose timing it has learned (SwingTimes), with a shield or weapon that
+        /// can parry: it always tries to parry, raising the guard about 0.12 s before the swing should land. Its skill sets
+        /// how far off that can be (up to 0.18 s unskilled, 0.04 s at top skill): too early is a plain block, too late a hit.
+        /// </summary>
+        private void TimedParry()
+        {
+            if (!Tactics || !m_willBlock || m_watchKey == null) return;
+            ItemDrop.ItemData blocker = V.m_humanoid.GetCurrentBlocker();
+            if (blocker == null || blocker.m_shared.m_timedBlockBonus <= 1f) return; // a tower shield doesn't parry
+            if (!SwingTimes.Known(m_watchKey, out float secs)) return;
+            float j = Mathf.Lerp(0.18f, 0.04f, SkillFactor);
+            m_parryRoll = true;
+            m_parryTimed = true;
+            m_reactAt = Mathf.Max(Time.time, m_swingSeenAt + secs - 0.12f + Random.Range(-j, j * 0.4f));
+            FightLog.GuardStep(V, "timing a parry from what it learned");
+        }
+
         // ---------- 0.124.4: reading the swing ----------
 
         /// <summary>How often a villager reads a swing for what it is (the rest go by the dice): 60 % unskilled, 95 % at top skill.</summary>
@@ -350,6 +419,7 @@ namespace Villagers
                 m_guardWhy = "a tick was latched on";
                 return;
             }
+            if (WatchProjectiles()) return; // 0.124.4: an arrow or spell on its way comes first
             Character attacker = SwingAtMe();
             if (attacker == null && Specialisations.Has(V, Specialisations.Path.Protector)) attacker = SwingAtFriend(6f); // 0.124.0
             bool committed = V.m_humanoid.InAttack() || (Tactics && m_burstLeft > 0);
@@ -361,6 +431,8 @@ namespace Villagers
                     // A new swing: one roll for how (and whether) this villager reacts to it.
                     m_watching = attacker;
                     m_swingSeenAt = Time.time;
+                    m_watchKey = SwingTimes.KeyOf(attacker); // 0.124.4: to learn how long it takes to land
+                    m_parryTimed = false;
                     float react = Tactics ? Mathf.Max(0.05f, VillagerConfig.BlockReaction.Value) * Random.Range(0.75f, 1.5f) : Random.Range(0.1f, 0.35f);
                     m_reactAt = Time.time + react * (Companion ? 0.7f : 1f); // 0.117.0: companions get their shield up sooner
                     m_willDodge = CanDodge() && Random.value < VillagerConfig.DodgeChance.Value * Traits.DodgeFactor(V)
@@ -370,6 +442,7 @@ namespace Villagers
                     m_parryRoll = Random.value < ParryChanceNow();
                     m_blockCharged = false;
                     ReadSwing(attacker); // 0.124.4: the swing itself decides, when they read it
+                    TimedParry();        // 0.124.4: a swing it knows: the shield goes up just before it lands
                     // 0.124.4 test: what it chose for this swing, for the fight log
                     FightLog.GuardStep(V, "swings seen");
                     FightLog.GuardStep(V, m_willDodge ? "chose: roll" : m_willStep ? "chose: step aside" : m_willBlock ? "chose: block" : "chose: nothing (the dice)");
@@ -416,7 +489,7 @@ namespace Villagers
                             m_blockCharged = true;
                         }
                     }
-                    else if (m_blocking && Tactics && m_parryRoll) SetBlockTimer(0f); // a parry: the block goes up just in time
+                    else if (m_blocking && Tactics && m_parryRoll && !m_parryTimed) SetBlockTimer(0f); // a parry: the block goes up just in time
                 }
                 if (m_blocking) m_blockUntil = Time.time + 0.25f;
             }
@@ -739,7 +812,9 @@ namespace Villagers
         /// <summary>From OnHit: the swing this villager was watching has landed.</summary>
         private void NoteLanded(Character attacker)
         {
-            if (attacker != null && attacker == m_watching) m_swingLandedAt = Time.time;
+            if (attacker == null || attacker != m_watching) return;
+            if (m_watchKey != null && m_swingLandedAt < m_swingSeenAt) SwingTimes.Learn(m_watchKey, Time.time - m_swingSeenAt); // 0.124.4
+            m_swingLandedAt = Time.time;
         }
     }
 

@@ -721,7 +721,11 @@ namespace Villagers
             V.m_mover.NoNewDoors = false;
         }
 
-        private void Face(Character c) => V.m_ai.LookAt(c.GetCenterPoint());
+        private void Face(Character c)
+        {
+            if (Time.time < m_faceUntil) { V.m_ai.LookAt(m_faceAt); return; } // 0.124.4: facing an arrow on its way
+            V.m_ai.LookAt(c.GetCenterPoint());
+        }
 
         private bool Facing(Character c, float maxAngle)
         {

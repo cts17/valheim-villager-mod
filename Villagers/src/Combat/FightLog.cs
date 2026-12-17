@@ -361,6 +361,7 @@ namespace Villagers
             s_youTotal.Add(f.You);
             Plugin.Log.LogInfo(sb.ToString());
             ReportFile.Append(sb.ToString()); // 0.124.4 test: kept across game starts
+            SwingTimes.Save(); // 0.124.4: what was learned in the fight
             WriteCsv(f, secs);
         }
 
