@@ -75,7 +75,7 @@ don't clash with other mods, and can be changed in the config under `[02 - Keys]
 
 **E** on one of your villagers (a working trader: **Their panel** in their shop) opens their own window, beside
 your inventory where a chest's would be. Their name is at the top: point at it for their level, what they're doing,
-their health, role and weapon. Their pack is in the middle, with what they wear and their quick slots under it (each
+their health, role and weapon. Their pack (four rows of eight) is in the middle, with what they wear and their quick slots under it (each
 slot named in its corner, as your own equipment is), and their settings on the left. Move items between your
 inventory and their pack as you would with a chest. To have them wear something, put it in a gear slot; right-click
 a worn item to put it back in their pack. A food or mead in a quick slot is one they use first.
@@ -741,6 +741,7 @@ button for each command below and shows what it printed (`ConsoleCommandsKey` op
 | `villager_debug` | Everything about the villagers within 15 m, and what a settlement still needs for newcomers |
 | `villager_jobs` | One line per working villager: their job, and what they're doing or waiting for |
 | `villager_perf 30` | Measures how much time villagers take on your PC, then writes a table to the log |
+| `villager_fightlog` | Totals from the fight log since the game started (`on`, `off`, `clear`). After each fight your villagers take part in, the log gets a block for it and `BepInEx/VillagersFightLog.csv` a row per villager: damage dealt and taken, hits, kills, blocks and parries, rolls, backing off and knock-outs (`FightLog` in the config) |
 | `villager_path` / `villager_map` | Draws where villagers are walking / the settlement's walking map |
 | `villager_routes` | Shows the routes the settlement you stand in remembers (`villager_routes clear` forgets them) |
 | `villager_goto` | Sends the villager you look at to the spot under your crosshair |

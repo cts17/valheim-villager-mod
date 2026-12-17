@@ -66,8 +66,8 @@ namespace Villagers
 
             Container pack = go.AddComponent<Container>();
             pack.m_name = "Pack";
-            pack.m_width = GearSlots.Width;   // 0.120.1: 6 wide (was 8)
-            pack.m_height = GearSlots.Height; // three rows of pack, two of gear cells (GearSlots)
+            pack.m_width = GearSlots.Width;   // 0.124.3: 8 wide (6 from 0.120.1)
+            pack.m_height = GearSlots.Height; // four rows of pack, two of gear cells (GearSlots)
             pack.m_privacy = Container.PrivacySetting.Public;
             pack.m_checkGuardStone = false;
             pack.m_autoDestroyEmpty = false;

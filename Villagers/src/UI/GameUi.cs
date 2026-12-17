@@ -107,7 +107,13 @@ namespace Villagers
                 InventoryGui gui = InventoryGui.instance;
                 if (gui == null || gui.m_player == null) return null;
                 s_triedPanel = true;
-                try { s_panel = LargestArt(gui.m_player); }
+                // 0.124.3: the panel's own "Bkg" (the chest window's first: our windows sit where it does). 0.124.2 took the
+                // biggest picture, which is the soft shadow ("Darken") drawn round the panel, so windows had no background.
+                try
+                {
+                    s_panel = Named(gui.m_container, "Bkg") ?? Named(gui.m_player, "Bkg");
+                    if (s_panel == null) s_panel = LargestArt(gui.m_player);
+                }
                 catch (Exception e) { VLog.Once("game-panel", "Couldn't read the inventory panel's art: " + e.Message); }
                 if (s_panel == null) VLog.Once("game-panel-none", "The inventory panel's background wasn't found; windows keep Jötunn's wood panel");
                 else Plugin.Log.LogInfo($"Villagers: windows use the inventory panel's art ({s_panel.name}: {SpriteName(s_panel)})");
@@ -161,7 +167,18 @@ namespace Villagers
             return best;
         }
 
-        private static bool Usable(Image img) => img != null && img.sprite != null && img.color.a > 0.05f;
+        private static bool Usable(Image img) => img != null && img.sprite != null && img.color.a > 0.05f
+                                                    && img.sprite.name.IndexOf("darken", StringComparison.OrdinalIgnoreCase) < 0
+                                                    && img.gameObject.name.IndexOf("darken", StringComparison.OrdinalIgnoreCase) < 0;
+
+        /// <summary>0.124.3: the picture on a child of this name (any depth), when it has art.</summary>
+        private static Image Named(Component root, string name)
+        {
+            if (root == null) return null;
+            foreach (Image img in root.GetComponentsInChildren<Image>(true))
+                if (img != null && img.gameObject.name == name && Usable(img)) return img;
+            return null;
+        }
 
         private static string SpriteName(Image img) => img != null && img.sprite != null ? img.sprite.name : "none";
 
@@ -231,6 +248,9 @@ namespace Villagers
                 Tree(sb, "store row", StoreRow != null ? StoreRow.transform : null, 3);
                 Tree(sb, "store Buy button", StoreButton != null ? StoreButton.transform : null, 2);
                 sb.Append($"\n  slot step {SlotStep:0.#}, slot size {SlotSize:0.#}");
+                Button sb0 = SlotPrefab != null ? SlotPrefab.GetComponent<Button>() : null; // 0.124.3: what darkens the slot
+                Image si = SlotPrefab != null ? SlotPrefab.GetComponent<Image>() : null;
+                if (sb0 != null) sb.Append($"\n  slot button: {sb0.transition}, normal {sb0.colors.normalColor}, x{sb0.colors.colorMultiplier}; slot picture colour {(si != null ? si.color.ToString() : "none")}");
                 Plugin.Log.LogInfo(sb.ToString());
             }
             catch (Exception e) { VLog.Once("game-ui-dump", "Couldn't list the game's screens: " + e.Message); }

@@ -21,6 +21,13 @@ namespace Villagers
     internal class HoverHint : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
     {
         private string m_topic = "", m_body = "";
+        private string m_rawTopic = "", m_rawBody = "";
+
+        private static string Words(string s)
+        {
+            if (s.IndexOf('$') < 0 || Localization.instance == null) return s;
+            try { return Localization.instance.Localize(s); } catch { return s; }
+        }
 
         /// <summary>What the label says: a heading line, then the text. Change it any time; a shown label follows.</summary>
         public string Text
@@ -39,9 +46,13 @@ namespace Villagers
         {
             topic = topic ?? "";
             body = body ?? "";
-            if (topic == m_topic && body == m_body) return;
-            m_topic = topic;
-            m_body = body;
+            if (topic == m_rawTopic && body == m_rawBody) return;
+            m_rawTopic = topic;
+            m_rawBody = body;
+            // 0.124.3: the game's item text comes with $words for the language file ("$item_weight"): the game's own
+            // tooltip turns them into words, so we do too.
+            m_topic = Words(topic);
+            m_body = Words(body);
             if (s_owner == this && s_box != null && s_box.activeSelf) Fill(); // shown now: follow the change
         }
 

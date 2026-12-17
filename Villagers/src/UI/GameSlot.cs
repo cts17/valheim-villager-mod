@@ -178,7 +178,9 @@ namespace Villagers
             if (m_selected != null && m_selected.activeSelf != on) m_selected.SetActive(on);
             if (Frame == null) return;
             if (m_ours) Frame.color = on ? new Color(UiKit.Orange.r, UiKit.Orange.g * 0.7f, 0.1f, 0.55f) : new Color(0f, 0f, 0f, 0.65f);
-            else Frame.color = on ? new Color(1f, 0.78f, 0.38f, Mathf.Max(0.9f, m_frameColor.a)) : m_frameColor;
+            // 0.124.3: the game's gold selection frame does the showing; the cell only warms a little (it was painted gold
+            // all over, which read as a bright yellow box).
+            else Frame.color = on ? new Color(m_frameColor.r, m_frameColor.g * 0.9f, m_frameColor.b * 0.7f, m_frameColor.a) : m_frameColor;
         }
 
         /// <summary>
@@ -205,16 +207,30 @@ namespace Villagers
         /// <summary>0.124.2: the slot as a button: a click runs onClick, and the frame lights up under the mouse.</summary>
         public Button AsButton(Action onClick)
         {
-            Button b = Go.GetComponent<Button>() ?? Go.AddComponent<Button>();
-            b.targetGraphic = Frame;
-            b.transition = Selectable.Transition.ColorTint;
+            Button had = Go.GetComponent<Button>();
+            Button b = had ?? Go.AddComponent<Button>();
             ColorBlock cb = b.colors;
-            cb.normalColor = Color.white;
-            cb.highlightedColor = new Color(1.3f, 1.2f, 1.05f, 1f);
-            cb.selectedColor = Color.white;
-            cb.pressedColor = new Color(0.8f, 0.8f, 0.8f, 1f);
-            cb.disabledColor = new Color(0.6f, 0.6f, 0.6f, 0.7f);
-            cb.colorMultiplier = 1.2f;
+            if (had != null && had.transition != Selectable.Transition.ColorTint) { } // the game's own look, as it is
+            else if (had != null)
+            {
+                // 0.124.3: the game's slot is a white picture its button tints dark: keep that tint (0.124.2 set it to
+                // white, which drew these buttons as bright white boxes) and only lift it a little under the mouse.
+                Color n = cb.normalColor;
+                cb.highlightedColor = new Color(Mathf.Min(1f, n.r * 1.5f + 0.08f), Mathf.Min(1f, n.g * 1.45f + 0.07f), Mathf.Min(1f, n.b * 1.3f + 0.05f), n.a);
+                cb.selectedColor = n;
+                cb.pressedColor = new Color(n.r * 0.8f, n.g * 0.8f, n.b * 0.8f, n.a);
+            }
+            else
+            {
+                b.targetGraphic = Frame;
+                b.transition = Selectable.Transition.ColorTint;
+                cb.normalColor = Color.white;
+                cb.highlightedColor = new Color(1.3f, 1.2f, 1.05f, 1f);
+                cb.selectedColor = Color.white;
+                cb.pressedColor = new Color(0.8f, 0.8f, 0.8f, 1f);
+                cb.disabledColor = new Color(0.6f, 0.6f, 0.6f, 0.7f);
+                cb.colorMultiplier = 1.2f;
+            }
             b.colors = cb;
             Navigation nav = b.navigation;
             nav.mode = Navigation.Mode.None;

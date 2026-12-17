@@ -714,7 +714,7 @@ namespace Villagers
             return b;
         }
 
-        private static readonly Color GlyphOff = new Color(0.62f, 0.58f, 0.52f, 0.6f);
+        private static readonly Color GlyphOff = new Color(0.72f, 0.68f, 0.62f, 0.8f); // 0.124.3: brighter (was hard to see)
 
         public static void SetTabSelected(Button b, bool on)
         {

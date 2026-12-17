@@ -214,12 +214,19 @@ namespace Villagers
         /// </summary>
         private static void BuildWide(Transform parent, int quick, float packW)
         {
+            // 0.124.3: as many columns as the pack (8): helmet to left hand on the first row; trinket, ring, belt and the
+            // armor total on the second, with the quick slots at its right end when they fit there, else in rows below.
             float size = GameUi.SlotSize, step = GameUi.SlotStep;
-            float rowW = 6f * step - (step - size);
+            int cols = Mathf.Max(6, GearSlots.Width);
+            float rowW = cols * step - (step - size);
             W = Mathf.Max(packW, rowW);
-            int quickRows = Mathf.CeilToInt(quick / 6f);
-            float yQuick = 2f * step + 6f;
-            float h = yQuick + quickRows * step - (quickRows > 0 ? step - size : 6f);
+            int gearCells = Gear + 1; // and the armor total
+            int gearRows = Mathf.CeilToInt(gearCells / (float)cols);
+            int lastRowUsed = gearCells - (gearRows - 1) * cols;
+            bool quickBeside = quick > 0 && quick <= cols - lastRowUsed - 1; // one empty cell between
+            int quickRows = quickBeside ? 0 : Mathf.CeilToInt(quick / (float)cols);
+            float yQuick = gearRows * step + 6f;
+            float h = quickBeside || quickRows == 0 ? gearRows * step - (step - size) : yQuick + quickRows * step - (step - size);
 
             s_panel = UiKit.WoodPanel(parent, "VLG_GearView", 0f, 0f, W, h, false);
             s_rt = s_panel.GetComponent<RectTransform>();
@@ -234,14 +241,14 @@ namespace Villagers
             for (int i = 0; i < Gear; i++)
             {
                 int idx = i;
-                int col = i < 6 ? i : i - 6, row = i < 6 ? 0 : 1;
+                int col = i % cols, row = i / cols;
                 s_gear[i] = MakeCell(t, col * step, row * step, "", () => { s_hoverGear = idx; }, () => { if (s_hoverGear == idx) s_hoverGear = -1; },
                     b => OnGearClick(idx, b), size);
                 s_gear[i].Label(SlotNames[i]);
                 s_gear[i].Tip(GearNames[i], "");
             }
-            // The armor total in the twelfth cell, as the character panel shows yours.
-            GameSlot armor = GameSlot.Make(t, 5f * step, step, size);
+            // The armor total in the cell after the gear, as the character panel shows yours.
+            GameSlot armor = GameSlot.Make(t, (Gear % cols) * step, (Gear / cols) * step, size);
             armor.SetItem(UiKit.ItemIcon("ShieldWood"), "", "", -1f, Color.white);
             if (armor.Icon != null) armor.Icon.color = new Color(1f, 1f, 1f, 0.22f);
             armor.Label("Armor");
@@ -252,7 +259,9 @@ namespace Villagers
             for (int i = 0; i < quick; i++)
             {
                 int idx = i;
-                s_quick.Add(MakeCell(t, (i % 6) * step, yQuick + (i / 6) * step, "",
+                float qx = quickBeside ? (cols - quick + i) * step : (i % cols) * step;
+                float qy = quickBeside ? (gearRows - 1) * step : yQuick + (i / cols) * step;
+                s_quick.Add(MakeCell(t, qx, qy, "",
                     () => { s_hoverQuick = idx; }, () => { if (s_hoverQuick == idx) s_hoverQuick = -1; },
                     b => OnQuickClick(idx, b), size));
                 s_quick[i].Label("Quick");

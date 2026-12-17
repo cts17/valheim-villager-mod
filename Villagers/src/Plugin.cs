@@ -25,7 +25,7 @@ namespace Villagers
 
         public const string PluginGUID = "villagers.valheim";
         public const string PluginName = "Villagers";
-        public const string PluginVersion = "0.124.2";
+        public const string PluginVersion = "0.124.3";
 
         internal static Plugin Instance;
         internal static BepInEx.Logging.ManualLogSource Log;
@@ -44,6 +44,7 @@ namespace Villagers
             AddCommand(new ListVillagersCommand());
             AddCommand(new DebugVillagersCommand());
             AddCommand(new PerfCommand()); // 0.63.0
+            AddCommand(new FightLogCommand()); // 0.124.3
             AddCommand(new RoutesCommand());   // phase 10
             AddCommand(new KeepLoadedCommand()); // 0.74.0
             AddCommand(new LevelVillagerCommand()); // 0.20.0
@@ -62,6 +63,7 @@ namespace Villagers
             Safe("armor", () => VillagerArmor.Patch(_harmony)); // 0.17.2: armor works on villagers
             Safe("leveling", () => Leveling.Patch(_harmony));   // 0.20.0: levels drive villagers' skills
             Safe("knock-out", () => KnockOut.Patch(_harmony));  // phase 6
+            Safe("fight log", () => FightLog.Patch(_harmony));  // 0.124.3: counts for comparing fights
             Safe("gear slots", () => GearSlots.Patch(_harmony)); // 0.113.0: worn gear in gear cells, not the pack grid
             AddClockTasks();             // 0.104.0
             try { CatchUpSprint.RegisterEffect(); } // 0.111.0: the "Catching up" status effect
@@ -168,6 +170,7 @@ namespace Villagers
             Player p = Player.m_localPlayer;
             if (p == null) return;
             Travel.Tick(p); // 0.15.0: portals and dungeon doors
+            FightLog.Tick(); // 0.124.3
             FollowerCatchUp.Tick(p); // 0.30.0: followers left behind come to you
             TraderConfig.Tick(); // 0.18.0: asks the server for its trader file
             HiringConfig.Tick(); // 0.23.0: and for its hiring file

@@ -18,6 +18,7 @@ namespace Villagers
                 if (__1 == null || !__1.m_dodgeable) return true;
                 if (v == null || !v.IsRunHere || v.m_combat == null || !v.m_combat.Dodging) return true;
                 if (VLog.On) VLog.Job(v, "combat", "a swing missed: rolled out of the way", 1f);
+                FightLog.RollMissed(v); // 0.124.3
                 return false;
             }
             catch { return true; }

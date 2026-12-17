@@ -10,7 +10,7 @@ namespace Villagers
     /// <summary>
     /// 0.113.0: worn gear sits in its gear slot, not in the pack grid.
     ///
-    /// A hired villager's pack is 6 by 5 (0.120.1; it was 8 by 6). The top three rows are the pack you see; the bottom two rows are gear
+    /// A hired villager's pack is 8 by 6 (0.124.3; 6 by 5 from 0.120.1). The top four rows are the pack you see; the bottom two rows are gear
     /// cells, one per slot (right hand, left hand, helmet, chest, legs, back, utility, ammo, then trinket, ring and
     /// belt). What they wear sits in its cell. Because it stays in the same container, saving, loading, multiplayer
     /// and death drops work as they did: only the window hides the gear rows, and the pack's free space counts only
@@ -26,8 +26,10 @@ namespace Villagers
     /// </summary>
     internal static class GearSlots
     {
-        // 0.120.1: 6 by 5: three rows of pack (was 8 wide with four), two rows of gear cells (12 cells for the 11 slots).
-        public const int Width = 6, PackRows = 3, GearRows = 2, Height = PackRows + GearRows;
+        // 0.120.1: 6 by 5: three rows of pack, two rows of gear cells. 0.124.3: 8 by 6 (asked for): four rows of eight
+        // in the pack, two rows of gear cells (16 cells for the 11 slots). Worn gear is filed into its new cell from what
+        // the villager wears (Villager.FileGear), and what sat in the old gear rows goes back in the pack.
+        public const int Width = 8, PackRows = 4, GearRows = 2, Height = PackRows + GearRows;
 
         // Cells 0-7 follow the game's own slots; 8-10 are ours.
         public const int Right = 0, Left = 1, Helmet = 2, Chest = 3, Legs = 4, Back = 5, Utility = 6, Ammo = 7, Trinket = 8, Ring = 9, Belt = 10;
@@ -298,7 +300,8 @@ namespace Villagers
             }
 
             // 0.120.1: a pack saved when it was 8 by 6 loads at that size, so nothing it held is left out; FileGear then
-            // puts what's outside the 6 by 5 grid back in the pack (or at their feet when it's full).
+            // puts what's outside the grid back in the pack (or at their feet when it's full). 0.124.3: the pack is 8 by 6
+            // again, so this now only matters if the size changes once more.
             // 0.121.1: Load has more than one overload now; asking by name alone threw and stopped the mod's start-up.
             MethodBase load = null;
             try { load = AccessTools.Method(typeof(Inventory), "Load", new[] { typeof(ZPackage) }); }

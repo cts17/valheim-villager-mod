@@ -307,6 +307,7 @@ namespace Villagers
 
         public static ConfigEntry<bool> DebugLog;
         public static ConfigEntry<bool> JobLog;            // 0.41.0
+        public static ConfigEntry<bool> FightLog;          // 0.124.3
         public static ConfigEntry<float> StuckWatchSeconds; // 0.41.0
         // 0.42.0: "05 - Work, all jobs"
         public static ConfigEntry<bool> RespectWards;
@@ -1044,6 +1045,8 @@ namespace Villagers
 
             DebugLog = cfg.Bind("12 - Debug", "DetailedLog", false, "Writes what each working villager scans for, targets and gives up on to the BepInEx log (LogOutput.log). Turn on when something doesn't work and send the log.");
 
+            FightLog = cfg.Bind("12 - Debug", "FightLog", true,
+                "After each fight your villagers take part in, a block in the BepInEx log and one row per villager in BepInEx/VillagersFightLog.csv: damage dealt and taken, attacks and hits, kills, blocks and parries, rolls, backing off and knock-outs, with the settings that matter. For comparing how well they fight. villager_fightlog shows the totals.");
             JobLog = cfg.Bind("12 - Debug", "JobLog", false,
                 "One line in the BepInEx log each time a working villager starts waiting (with the reason), works again, gives up on something or gets stuck. Much shorter than DetailedLog: turn this on first when a job misbehaves.");
             StuckWatchSeconds = cfg.Bind("12 - Debug", "StuckWatchSeconds", 12f,

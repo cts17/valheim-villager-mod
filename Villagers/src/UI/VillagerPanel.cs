@@ -78,12 +78,14 @@ namespace Villagers
             m_refreshers.Add(() =>
             {
                 string traits = Traits.Names(m_v); // 0.59.0: what each does is under Work
-                m_title.text = $"<b>{m_v.FullName}</b>  <size={UiKit.SizeSmall}>{Leveling.Label(m_v, true)}{(traits.Length > 0 ? "  ·  " + traits : "")}</size>";
+                // 0.124.3: the name alone in the title letters (the level and traits were small Norse letters no one could
+                // read); those are on the name's hover.
+                if (m_title.text != m_v.FullName) m_title.text = m_v.FullName;
                 string what = m_v.CurrentMode == Villager.Mode.Work ? $"Working as {Villager.JobName(m_v.Job)}"
                     : m_v.CurrentMode == Villager.Mode.Follow ? "Following you" : "Waiting";
                 string status = m_v.Status;
                 // 0.121.0: what they're doing and their health are on the name's hover.
-                UiKit.Tip(m_title, m_v.FullName + "\n" + what + (status.Length > 0 ? "\n" + status : "")
+                UiKit.Tip(m_title, m_v.FullName + "\n" + Leveling.Label(m_v, true) + (traits.Length > 0 ? "\n" + traits : "") + "\n" + what + (status.Length > 0 ? "\n" + status : "")
                     + $"\n{m_v.m_humanoid.GetHealth():0}/{m_v.m_humanoid.GetMaxHealth():0} health");
             });
 
