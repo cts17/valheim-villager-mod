@@ -260,15 +260,53 @@ namespace Villagers
             return null;
         }
 
-        public static void Consume(Recipe r, Inventory pack, int quality = 1, float keep = 0f)
+        /// <summary>
+        /// Takes a recipe's materials out of the pack. 0.122.0: keep is the share held back, for crafters' level perks.
+        /// 1 keeps everything (a free craft). Below 1 each material keeps that share, the part of an item left over kept
+        /// by chance (30 % of 2 keeps 1 six times in ten), and at least one item and never all are kept, so small recipes
+        /// save something too. Returns how many items were kept back.
+        /// </summary>
+        public static int Consume(Recipe r, Inventory pack, int quality = 1, float keep = 0f)
         {
+            List<string> names = new List<string>();
+            List<int> needs = new List<int>(), kept = new List<int>();
             foreach (Piece.Requirement req in r.m_resources)
             {
                 if (!Paid(req)) continue;
                 int need = req.GetAmount(quality);
-                if (keep > 0f && need > 1) need -= Mathf.Min(need - 1, Mathf.FloorToInt(need * keep)); // 0.122.0: a level 15 crafter keeps some back (never all)
-                if (need > 0) pack.RemoveItem(req.m_resItem.m_itemData.m_shared.m_name, need);
+                if (need <= 0) continue;
+                int k = 0;
+                if (keep >= 1f) k = need;
+                else if (keep > 0f)
+                {
+                    float x = need * keep;
+                    k = Mathf.FloorToInt(x);
+                    if (UnityEngine.Random.value < x - k) k++;
+                }
+                names.Add(req.m_resItem.m_itemData.m_shared.m_name);
+                needs.Add(need);
+                kept.Add(Mathf.Min(k, need));
             }
+            if (keep > 0f && keep < 1f && names.Count > 0)
+            {
+                int total = 0, all = 0;
+                for (int i = 0; i < names.Count; i++) { total += kept[i]; all += needs[i]; }
+                if (all > 1)
+                {
+                    int most = 0; // the material used most
+                    for (int i = 1; i < names.Count; i++) if (needs[i] > needs[most]) most = i;
+                    if (total == 0) kept[most] = 1;
+                    else if (total >= all) kept[most] = needs[most] - 1;
+                }
+            }
+            int saved = 0;
+            for (int i = 0; i < names.Count; i++)
+            {
+                saved += kept[i];
+                int take = needs[i] - kept[i];
+                if (take > 0) pack.RemoveItem(names[i], take);
+            }
+            return saved;
         }
 
         /// <summary>The finished item, quality 1, at full durability, with the maker's name on it.</summary>
@@ -416,13 +454,17 @@ namespace Villagers
                 return true;
             }
 
-            float keep = LevelPerks.KeepMaterials(V); // 0.122.0: level 15
-            CraftUtil.Consume(m_craft.Recipe, V.Pack, 1, keep);
+            // 0.122.0, level 10: now and then a craft comes out doubled. Gear doesn't stack, so a piece of gear is made for free
+            // instead (the materials stay in the pack): the same worth as a second one, without handing out spare gear.
+            bool lucky = UnityEngine.Random.value < LevelPerks.DoubleCraft(V);
+            bool stacks = m_craft.Recipe.m_item.m_itemData.m_shared.m_maxStackSize > 1;
+            float keep = lucky && !stacks ? 1f : LevelPerks.KeepMaterials(V); // level 15: 15 % of crafts keep back 30 %
+            int saved = CraftUtil.Consume(m_craft.Recipe, V.Pack, 1, keep);
             ItemDrop.ItemData made = CraftUtil.Make(m_craft.Recipe, V.VName);
-            // 0.122.0: from level 10 a crafter now and then makes double of something that stacks
-            bool doubled = made.m_shared.m_maxStackSize > 1 && UnityEngine.Random.value < LevelPerks.DoubleCraft(V);
+            bool doubled = lucky && stacks;
             if (doubled) made.m_stack = Mathf.Min(made.m_shared.m_maxStackSize, made.m_stack * 2);
-            if (VLog.On && (doubled || keep > 0f)) VLog.Job(V, "craft", (doubled ? "made double" : "") + (doubled && keep > 0f ? " and " : "") + (keep > 0f ? "kept back some materials" : ""));
+            if (VLog.On && (doubled || saved > 0))
+                VLog.Job(V, "craft", doubled ? "made double" : keep >= 1f ? "made it without using up the materials" : $"kept back {saved} of the materials");
             if (!V.Pack.AddItem(made))
             {
                 // Pack full: drop it at the station rather than lose it.

@@ -108,8 +108,8 @@ Each job has its own:
   take 15% less time.
 - **Farmer:** from level 10, 10% to 25% more harvest stored; from 15, 15% of plantings keep the seed.
 - **Gatherer:** from level 10, 10% to 25% more stored.
-- **Cook, Blacksmith, Tanner and Brewer:** from level 10, 10% to 25% of things made that stack come out doubled; from
-  15, 15% of crafts keep back 30% of the materials.
+- **Cook, Blacksmith, Tanner and Brewer:** from level 10, 10% to 25% of crafts come out doubled, or for gear (which
+  doesn't stack) use up no materials; from 15, 15% of crafts keep back about 30% of the materials, always at least one.
 - **Fisher:** from level 10, 10% to 25% of catches bring a second fish.
 - **Hunter:** from level 15, 15% more stored.
 - **Animal keeper:** from level 5, 15% more meat and hides from butchering.

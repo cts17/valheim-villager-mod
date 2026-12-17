@@ -542,7 +542,9 @@ Not played yet; checked for syntax only, not compiled against the game's DLLs. I
 7. **Woodcutter and Miner.** A level 10 woodcutter now and then fells a tree in fewer swings; stored wood is a little
    more than what was cut (work log). A level 10 miner with a ship crew comes back about 15% sooner.
 8. **Crafters.** A level 20 cook takes about 1.8 s per craft instead of 3 s; now and then a stack comes out doubled.
-   A level 15 blacksmith sometimes leaves some materials in their pack after a craft.
+   A level 10 blacksmith or tanner now and then makes a piece of gear without the materials leaving their pack. A level
+   15 crafter sometimes keeps back part of the materials, even on a recipe needing only 2 or 3 of something (with
+   `VLog` on, the log says "kept back N of the materials").
 9. **Farmer and Fisher.** A level 15 farmer's seed count drops less than one per planting over a big field; a level 10
    fisher now and then catches two fish from one cast.
 10. **Off.** With `LevelSteadyGains` and `LevelMilestones` false, villagers behave as in 0.121.0.

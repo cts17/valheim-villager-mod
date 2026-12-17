@@ -22,8 +22,8 @@ namespace Villagers
     ///   Miner: from 5, a swing now and then hits three times as hard; from 10, 10 % to 25 % more ore stored, and from
     ///          the ship crews' work camps, trips by sea 15 % shorter.
     ///   Farmer, Gatherer: from 10, 10 % to 25 % more stored. Farmer from 15: 15 % of plantings keep the seed.
-    ///   Cook, Blacksmith, Tanner, Brewer: from 10, 10 % to 25 % of things made that stack come out doubled;
-    ///          from 15, 15 % of crafts keep back 30 % of the materials.
+    ///   Cook, Blacksmith, Tanner, Brewer: from 10, 10 % to 25 % of crafts come out doubled, or for gear (which doesn't
+    ///          stack) use up no materials; from 15, 15 % of crafts keep back 30 % of the materials (at least one item).
     ///   Fisher: from 10, 10 % to 25 % of catches bring a second fish.
     ///   Hunter: from 15, 15 % more stored.  Keeper: from 5, 15 % more meat and hides from butchering.
     /// </summary>
@@ -110,7 +110,7 @@ namespace Villagers
             return j == Villager.JobType.Cook || j == Villager.JobType.Blacksmith || j == Villager.JobType.Tanner || j == Villager.JobType.Brewer;
         }
 
-        /// <summary>Crafting jobs from 10: the chance that something made that stacks comes out doubled.</summary>
+        /// <summary>Crafting jobs from 10: the chance a craft comes out doubled (or, for gear, uses up no materials).</summary>
         public static float DoubleCraft(Villager v) => Crafter(v) ? Ramp(v, 10, 0.10f, 0.25f) : 0f;
 
         /// <summary>Crafting jobs from 15: the share of materials kept back this craft (0.3 on 15 % of crafts, else 0).</summary>
@@ -215,7 +215,7 @@ namespace Villagers
                 case Villager.JobType.Blacksmith:
                 case Villager.JobType.Tanner:
                 case Villager.JobType.Brewer:
-                    return level == 10 ? "sometimes makes double" : level == 15 ? "sometimes saves materials" : "";
+                    return level == 10 ? "sometimes makes double (gear: free)" : level == 15 ? "sometimes saves materials" : "";
                 case Villager.JobType.Fisher:
                     return level == 10 ? "a second fish now and then" : "";
                 case Villager.JobType.Hunter:
