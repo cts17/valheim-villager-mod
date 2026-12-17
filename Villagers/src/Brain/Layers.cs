@@ -175,6 +175,7 @@ namespace Villagers
                 else if (V.CurrentMode == Villager.Mode.Work) V.SetStatus("coming, I was called");
                 return false;
             }
+            if (V.CurrentMode == Villager.Mode.Follow) V.FollowerRepairTick(); // 0.124.4: mends its gear as you pass a station
             if (V.CurrentMode == Villager.Mode.Follow && V.FollowerArrowTick(dt)) return false; // 0.124.4: arrows from the settlement
             if (V.CurrentMode == Villager.Mode.Follow && V.FollowerLootTick(dt)) return false; // 0.118.0
             if (V.CurrentMode == Villager.Mode.Follow && Formation.Tick(V, dt)) return false;
