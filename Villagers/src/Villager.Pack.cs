@@ -237,7 +237,10 @@ namespace Villagers
                 }
                 if (m_humanoid.IsItemEquiped(it)) m_humanoid.UnequipItem(it, false);
                 any = true;
-                VLog.Once("worn-copy-" + GetInstanceID() + "-" + (int)(Time.time / 60f), $"{VName}: worn {name} was an old copy after their pack was read again; wearing the pack's copy");
+                float since = PackReload.SinceReread(m_packObj != null ? m_packObj.Container : null);
+                VLog.Once("worn-copy-" + GetInstanceID() + "-" + (int)(Time.time / 60f), $"{VName}: worn {name} was an old copy; wearing the pack's copy ("
+                    + (since < 0f ? "the pack was never read again since the game started" : $"the pack was read again {since:0} s ago")
+                    + (m_hookedInv != Pack ? ", and the villager was hooked to another pack's items" : "") + ")");
             }
             return any;
         }

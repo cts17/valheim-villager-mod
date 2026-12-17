@@ -314,6 +314,10 @@ namespace Villagers
             return true;
         }
 
+        // 0.124.4 test: the longest single step of a map build or mend, and which part it was
+        internal static double WorstStepMs;
+        internal static string WorstStepWhat = "";
+
         private static long s_tickStart;
         private static double s_tickMs;
         private static bool TimeLeft() =>
@@ -330,6 +334,8 @@ namespace Villagers
             {
                 Builder b = s_building[i];
                 bool more;
+                string phase = b.Phase; // 0.124.4 test
+                long st = System.Diagnostics.Stopwatch.GetTimestamp();
                 try
                 {
                     if (b.Prepping) { b.Map.PrepStep(b); more = true; } // 0.118.0
@@ -365,6 +371,8 @@ namespace Villagers
                     s_building.RemoveAt(i);
                     b.Map.Done(b);
                 }
+                double stepMs = (System.Diagnostics.Stopwatch.GetTimestamp() - st) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+                if (stepMs > WorstStepMs) { WorstStepMs = stepMs; WorstStepWhat = phase + (b.Cols == null ? ", whole build" : ", mend") + (!more ? ", last step" : ""); }
                 if ((s_noBatch || b.Sync || b.Prepping) && !TimeLeft()) break;
             }
             if (queued) JobHandle.ScheduleBatchedJobs(); // start the batches queued this frame now
@@ -448,6 +456,10 @@ namespace Villagers
             public readonly List<int> LinkFrom = new List<int>();
             public int NextLink;
             public bool Linking, Sync;
+            // 0.124.4 test: which part of the build the next step is
+            public string Phase => Prepping ? "reading the pieces" : !Linking ? (Sync ? "column checks (one at a time)" : "column checks")
+                : NextLink < LinkFrom.Count || m_linkPending ? "linking spots" : m_freeze == 0 ? "ladders, then handing the snapshot off"
+                : m_freeze == 1 ? "waiting for the snapshot" : "swapping the new map in";
             public float Started;
             // 0.118.0: a whole build's first pass over the pieces (heights and ladders), spread over frames.
             public bool Prepping;

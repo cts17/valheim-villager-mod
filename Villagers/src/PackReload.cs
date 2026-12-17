@@ -21,6 +21,17 @@ namespace Villagers
     internal static class PackReload
     {
         private static readonly ConditionalWeakTable<Container, byte[]> s_last = new ConditionalWeakTable<Container, byte[]>();
+        // 0.124.4 test: when each pack was last really read again (its items changed outside this game's own saves)
+        private static readonly ConditionalWeakTable<Container, float[]> s_rereadAt = new ConditionalWeakTable<Container, float[]>();
+        private static readonly int K_PackName = "vlg_name".GetStableHashCode();
+        internal static int Rereads;
+
+        /// <summary>0.124.4 test: seconds since this pack was last read again, or -1 if never since the game started.</summary>
+        internal static float SinceReread(Container c)
+        {
+            if (c == null || !s_rereadAt.TryGetValue(c, out float[] at)) return -1f;
+            return UnityEngine.Time.time - at[0];
+        }
 
         private static bool IsPack(Container c) => c != null && c.GetComponent<VillagerPack>() != null;
 
@@ -60,7 +71,20 @@ namespace Villagers
         [HarmonyPostfix]
         private static void LoadPostfix(Container __instance, bool __result)
         {
-            if (__result && IsPack(__instance)) Remember(__instance, Items(__instance));
+            if (!__result || !IsPack(__instance)) return;
+            byte[] now = Items(__instance);
+            if (s_last.TryGetValue(__instance, out byte[] prev))
+            {
+                // 0.124.4 test: not the first read: something changed the items without this game's Container.Save
+                Rereads++;
+                s_rereadAt.Remove(__instance);
+                s_rereadAt.Add(__instance, new[] { UnityEngine.Time.time });
+                ZDO z = __instance.m_nview.GetZDO();
+                string who = z.GetString(K_PackName, "?");
+                VLog.Once("pack-reread-" + who + "-" + (int)(UnityEngine.Time.time / 60f),
+                    $"{who}'s pack was read again: its items changed outside this game's saves ({prev.Length} to {(now != null ? now.Length : 0)} bytes, owner here: {__instance.m_nview.IsOwner()})");
+            }
+            Remember(__instance, now);
         }
 
         [HarmonyPatch(typeof(Container), "Save")]

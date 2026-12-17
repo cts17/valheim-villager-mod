@@ -277,7 +277,8 @@ namespace Villagers
             sb.AppendLine($"Memory clean-ups (the whole game, every mod): {gc}, one every {(gc > 0 ? secs / gc : secs):0.0} s");
             int redress = s_redress[0] + s_redress[1] + s_redress[2] + s_redress[3]; // 0.120.1
             sb.AppendLine($"Dressed again: {redress} times ({redress / secs:0.0}/s): asked to {s_redress[0]}, pack gear changed {s_redress[1]}, " +
-                          $"something worn left the pack {s_redress[2]}, the 10 s check {s_redress[3]}");
+                          $"something worn left the pack {s_redress[2]}, the 10 s check {s_redress[3]}; packs read again since the game started: {PackReload.Rereads}");
+            if (SettlementMap.WorstStepMs > 0.0) sb.AppendLine($"Longest settlement-map step since the game started: {SettlementMap.WorstStepMs:0.0} ms ({SettlementMap.WorstStepWhat})"); // 0.124.4 test
             Villager worst = null; long worstT = 0, sum = 0;
             foreach (KeyValuePair<Villager, long> kv in s_byVillager)
             {
