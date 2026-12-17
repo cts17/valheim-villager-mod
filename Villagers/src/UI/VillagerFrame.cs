@@ -121,6 +121,7 @@ namespace Villagers
         {
             if (s_win != null) UnityEngine.Object.Destroy(s_win);
             s_win = UiKit.WoodPanel(parent, Key, 0f, 0f, 400f, 300f, false);
+            GameUi.DressPanel(s_win); // 0.121.0: the chest window's own art
             s_rt = s_win.GetComponent<RectTransform>();
             Image img = s_win.GetComponent<Image>();
             if (img != null) img.raycastTarget = true;

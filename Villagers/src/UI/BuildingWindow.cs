@@ -59,7 +59,7 @@ namespace Villagers
             // The heading: icon, role and name, distance from the stone, and its area.
             UiKit.Inset(t, Pad, 22f, 64f, 64f, 0.5f);
             m_icon = UiKit.Icon(t, null, Pad + 6f, 28f, 52f);
-            m_title = UiKit.Label(t, "", Pad + 80f, 20f, W - 2f * Pad - 80f - 260f, 36f, UiKit.SizeTitle);
+            m_title = UiKit.Title(t, "", Pad + 80f, 20f, W - 2f * Pad - 80f - 260f);
             m_title.color = UiKit.Orange;
             m_sub = UiKit.Label(t, "", Pad + 80f, 58f, W - 2f * Pad - 80f - 140f, 26f, UiKit.SizeSmall);
             m_sub.color = UiKit.Dim;

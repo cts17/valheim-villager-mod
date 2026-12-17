@@ -70,7 +70,7 @@ namespace Villagers
         private void BuildFrame()
         {
             Transform t = transform;
-            Text title = UiKit.Label(t, "Quest board", Pad, 22f, 560f, 36f, UiKit.SizeTitle);
+            Text title = UiKit.Title(t, "Quest board", Pad, 22f, 560f);
             m_titleText = title;
             title.color = UiKit.Orange;
             m_sub = UiKit.Label(t, "", Pad, 58f, W - 2f * Pad - 140f, 24f, UiKit.SizeSmall);

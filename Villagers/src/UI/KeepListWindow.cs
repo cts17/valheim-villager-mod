@@ -49,7 +49,7 @@ namespace Villagers
         protected override void Build()
         {
             Transform t = transform;
-            Text title = UiKit.Label(t, RoleSign.ListAction(m_role), Pad, 22f, 600f, 36f, UiKit.SizeTitle);
+            Text title = UiKit.Title(t, RoleSign.ListAction(m_role), Pad, 22f, 600f);
             m_titleText = title;
             title.color = UiKit.Orange;
             m_sub = UiKit.Label(t, "", Pad, 58f, W - 2f * Pad - 140f, 24f, UiKit.SizeSmall);

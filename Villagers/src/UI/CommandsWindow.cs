@@ -50,7 +50,7 @@ namespace Villagers
         protected override void Build()
         {
             Transform t = transform;
-            Text title = UiKit.Label(t, "Console commands", Pad, 20f, 600f, 36f, UiKit.SizeTitle);
+            Text title = UiKit.Title(t, "Console commands", Pad, 20f, 600f);
             title.color = UiKit.Orange;
             UiKit.Tip(title, "The same as typing them in the F5 console"); // 0.120.1: no notes on the panel
             UiKit.Btn(t, "Close", W - Pad - 110f, 22f, 110f, 40f, Close);

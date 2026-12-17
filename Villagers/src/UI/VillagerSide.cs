@@ -153,6 +153,7 @@ namespace Villagers
             float h = GroupY + Mathf.Max(hParty, hWork) + Pad;
 
             s_panel = UiKit.WoodPanel(parent, "VLG_VillagerSide", 0f, 0f, W, h, false);
+            GameUi.DressPanel(s_panel);
             s_rt = s_panel.GetComponent<RectTransform>();
             bool left = side == "Left";
             s_rt.anchorMin = s_rt.anchorMax = new Vector2(left ? 0f : 1f, 1f);
@@ -474,6 +475,7 @@ namespace Villagers
             float bx = Mathf.Clamp(corner.x - prt.rect.xMin, 4f, W - bw - 4f);
             float by = prt.rect.yMax - corner.y + 4f;
             GameObject box = UiKit.WoodPanel(s_picker.transform, "VLG_JobPickerBox", 0f, 0f, bw, bh, false);
+            GameUi.DressPanel(box);
             UiKit.Place(box, bx, by, bw, bh);
             Image bimg = box.GetComponent<Image>();
             if (bimg != null) bimg.raycastTarget = true;

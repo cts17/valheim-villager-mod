@@ -73,7 +73,7 @@ namespace Villagers
         protected override void Build()
         {
             Transform t = transform;
-            m_title = UiKit.Label(t, "", Pad, 20f, 760f, 36f, UiKit.SizeTitle);
+            m_title = UiKit.Title(t, "", Pad, 20f, 760f);
             m_title.color = UiKit.Orange;
             m_sub = UiKit.Label(t, "", Pad, 56f, 900f, 26f, UiKit.SizeSmall);
             m_sub.color = UiKit.Dim;

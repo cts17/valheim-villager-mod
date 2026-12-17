@@ -204,7 +204,7 @@ namespace Villagers
         private void BuildFrame()
         {
             Transform t = transform;
-            m_title = UiKit.Label(t, "Settlement", Pad, 22f, 700f, 36f, UiKit.SizeTitle);
+            m_title = UiKit.Title(t, "Settlement", Pad, 22f, 700f);
             m_title.color = UiKit.Orange;
             m_subtitle = UiKit.Label(t, "", Pad, 58f, 700f, 24f, UiKit.SizeSmall);
             m_subtitle.color = UiKit.Dim;

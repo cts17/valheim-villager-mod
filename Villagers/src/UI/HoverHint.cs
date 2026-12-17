@@ -12,10 +12,31 @@ namespace Villagers
     /// 0.110.0: the box lives on its own screen-wide canvas drawn above everything else (it was on the panel's
     /// canvas, and showed underneath the panels), scaled like the canvas of the button pointed at, and kept on screen.
     /// </summary>
+    /// <remarks>
+    /// 0.121.0: shown in the game's own tooltip box (the one items show in the inventory) whenever that box can be
+    /// found: the first line is the heading and the rest the text under it; a single line shows on its own. Our dark
+    /// box below is only the fallback.
+    /// </remarks>
     internal class HoverHint : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
     {
+        private string m_text = "";
+        private bool m_game;
+
         /// <summary>What the label says. Change it any time; a shown label picks it up the next time it's pointed at.</summary>
-        public string Text = "";
+        public string Text
+        {
+            get => m_text;
+            set
+            {
+                value = value ?? "";
+                if (value == m_text && (m_game || value.Length == 0)) return;
+                m_text = value;
+                int nl = value.IndexOf('\n');
+                string topic = nl > 0 ? value.Substring(0, nl) : "";
+                string body = nl > 0 ? value.Substring(nl + 1) : value;
+                m_game = GameUi.SetTooltip(gameObject, topic, body);
+            }
+        }
 
         private const float MaxW = 320f, PadX = 10f, PadY = 6f;
         private static readonly Color BoxColor = new Color(0.07f, 0.05f, 0.035f, 0.96f);
@@ -32,7 +53,9 @@ namespace Villagers
 
         public void OnPointerEnter(PointerEventData e)
         {
-            if (string.IsNullOrEmpty(Text)) return;
+            if (string.IsNullOrEmpty(m_text)) return;
+            if (!m_game) Text = m_text; // the game's box may have turned up since
+            if (m_game) return;
             Canvas from = GetComponentInParent<Canvas>();
             if (from == null) return;
             from = from.rootCanvas;
@@ -78,6 +101,7 @@ namespace Villagers
         /// <summary>Hides the label, whoever showed it (when a window closes).</summary>
         public static void Hide()
         {
+            GameUi.HideTooltip();
             s_owner = null;
             if (s_box != null && s_box.activeSelf) s_box.SetActive(false);
         }

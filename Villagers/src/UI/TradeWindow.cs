@@ -82,7 +82,7 @@ namespace Villagers
         private void BuildFrame()
         {
             Transform t = transform;
-            Text title = UiKit.Label(t, $"{m_villager.VName}'s stall", Pad, 22f, 560f, 36f, UiKit.SizeTitle);
+            Text title = UiKit.Title(t, $"{m_villager.VName}'s stall", Pad, 22f, 560f);
             title.color = UiKit.Orange;
             // 0.18.0: the trader's biome, and for their owner a button that steps through the biomes.
             m_biome = UiKit.Label(t, "", Pad, 58f, 380f, 24f, UiKit.SizeSmall);

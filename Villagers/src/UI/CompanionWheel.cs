@@ -569,6 +569,7 @@ namespace Villagers
             const float w = StatusW, rowH = StatusRowH, top = StatusTop;
             float h = top + rows * rowH + 30f;
             GameObject panel = UiKit.WoodPanel(transform, "companions", StatusX, 0f, w, h, false);
+            GameUi.DressPanel(panel);
             m_statusPanel = panel.GetComponent<RectTransform>();
             PanelMover.Attach(panel, "VLG_CompanionStatus", false); // 0.117.0
             m_statusShown = rows;

@@ -15,16 +15,16 @@ namespace Villagers
     /// </summary>
     internal static class UiKit
     {
-        // Valheim's own text colours.
+        // Valheim's own text colours (0.121.0: the values Jötunn reads from the game: ValheimOrange, ValheimBeige, ValheimYellow).
         public static readonly Color Orange = new Color(1f, 0.631f, 0.235f, 1f);
-        public static readonly Color Beige = new Color(0.95f, 0.90f, 0.78f, 1f);
+        public static readonly Color Beige = new Color(0.8529f, 0.725f, 0.5331f, 1f);
         public static readonly Color Dim = new Color(0.72f, 0.67f, 0.58f, 1f);
         public static readonly Color Red = new Color(1f, 0.38f, 0.32f, 1f);
         public static readonly Color Green = new Color(0.55f, 0.86f, 0.45f, 1f);
-        public static readonly Color Yellow = new Color(1f, 0.85f, 0.40f, 1f);
+        public static readonly Color Yellow = new Color(1f, 0.889f, 0f, 1f);
 
         // The same colours for rich text.
-        public const string HexOrange = "#ffa13c", HexDim = "#b8ab94", HexRed = "#ff6152", HexGreen = "#8cdb73", HexYellow = "#ffd966";
+        public const string HexOrange = "#ffa13c", HexDim = "#b8ab94", HexRed = "#ff6152", HexGreen = "#8cdb73", HexYellow = "#ffe300", HexBeige = "#d9b988";
 
         // Plain-box fallbacks, used only when a sprite can't be found.
         public static readonly Color ButtonColor = new Color(0.30f, 0.22f, 0.14f, 0.95f);
@@ -44,6 +44,19 @@ namespace Villagers
                 if (s_font == null) { try { s_font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"); } catch { } }
                 if (s_font == null) { try { s_font = Resources.GetBuiltinResource<Font>("Arial.ttf"); } catch { } }
                 return s_font;
+            }
+        }
+
+        private static Font s_titleFont;
+
+        /// <summary>0.121.0: the game's Norse capitals, as its window and item names use; the body font when missing.</summary>
+        public static Font TitleFont
+        {
+            get
+            {
+                if (s_titleFont != null) return s_titleFont;
+                try { s_titleFont = GUIManager.Instance.NorseBold; } catch { }
+                return s_titleFont != null ? s_titleFont : Font;
             }
         }
 
@@ -196,6 +209,7 @@ namespace Villagers
             Transform root = Root;
             if (root == null) return null;
             GameObject go = WoodPanel(root, name, 0f, 0f, w, h, false); // 0.117.0: dragged by our own mover, which keeps the place
+            GameUi.DressPanel(go); // 0.121.0: drawn like the game's chest and crafting windows
             Front(go);
             PanelMover.Attach(go, name, true);
             return go;
@@ -325,6 +339,16 @@ namespace Villagers
             go.transform.SetParent(parent, false);
             Place(go, x, y, w, h);
             return Setup(go, s, size, anchor);
+        }
+
+        /// <summary>0.121.0: a window's name, as the game writes its window names: orange, in its Norse capitals.</summary>
+        public static Text Title(Transform parent, string s, float x, float y, float w)
+        {
+            Text t = Label(parent, s, x, y, w, 38f, SizeTitle + 2, TextAnchor.MiddleLeft);
+            t.font = TitleFont;
+            t.color = Orange;
+            t.horizontalOverflow = HorizontalWrapMode.Overflow;
+            return t;
         }
 
         /// <summary>An orange heading, as the game's windows use.</summary>

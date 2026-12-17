@@ -298,7 +298,7 @@ namespace Villagers
         protected override void Build()
         {
             Transform t = transform;
-            m_title = UiKit.Label(t, "Your villagers", Pad, 20f, 600f, 36f, UiKit.SizeTitle);
+            m_title = UiKit.Title(t, "Your villagers", Pad, 20f, 600f);
             m_title.color = UiKit.Orange;
             m_note = UiKit.Label(t, "", Pad, 56f, 600f, 24f, UiKit.SizeSmall);
             m_note.color = UiKit.Dim;

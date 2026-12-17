@@ -150,6 +150,7 @@ namespace Villagers
             float h = yHint + 40f + Pad;
 
             s_panel = UiKit.WoodPanel(parent, "VLG_GearView", 0f, 0f, W, h, false);
+            GameUi.DressPanel(s_panel);
             s_rt = s_panel.GetComponent<RectTransform>();
             PanelMover.Attach(s_panel, "VLG_GearView", false); // 0.117.0
             bool left = side == "Left";
