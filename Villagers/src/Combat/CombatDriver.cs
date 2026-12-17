@@ -680,6 +680,7 @@ namespace Villagers
             bool melee = !CombatRole.IsRanged(weapon) && !CombatRole.IsStaff(weapon);
             bool tactics = Tactics && melee;
             if (Time.time - m_lastOwnSwingAt < 0.25f) return; // the swing just asked for hasn't shown up yet
+            if (melee && TankHoldsForBlock()) return; // 0.124.4: the tank's shield comes before its own swing
             // 0.34.0: mid-combo, the next swing goes at the chain point (ChainPatch); otherwise wait for the swing to end.
             bool chain = tactics && V.m_humanoid.InAttack() && WantsChain && CurrentAttackCanChain();
             if (V.m_humanoid.InAttack() && !chain) return;

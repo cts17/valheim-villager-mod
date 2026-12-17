@@ -19,10 +19,21 @@ namespace Villagers
         private const float LootGiveUpSeconds = 8f;
 
         /// <summary>True while it's going for, or picking up, an item.</summary>
+        private const float LootCalm = 5f;
+        private float m_lootCalmAt, m_lootFightCheck;
+
         internal bool FollowerLootTick(float dt)
         {
             if (!VillagerConfig.FollowersPickUp.Value || IsDown || !PackReady) { m_lootTarget = null; return false; }
-            if (m_combat != null && m_combat.Target != null) { m_lootTarget = null; return false; }
+            if (m_combat != null && m_combat.Target != null) { m_lootTarget = null; m_lootCalmAt = Time.time + LootCalm; return false; }
+            // 0.124.4: not while a fight is still on: an enemy within 25 m after someone, or a target in the last few seconds
+            if (Time.time - m_lootFightCheck > 0.5f)
+            {
+                m_lootFightCheck = Time.time;
+                foreach (Threats.Entry e in Threats.Near(transform.position, 25f))
+                    if (e.Target != null) { m_lootCalmAt = Time.time + LootCalm; break; }
+            }
+            if (Time.time < m_lootCalmAt) { m_lootTarget = null; return false; }
             Player owner = null;
             foreach (Player p in Player.GetAllPlayers())
                 if (p && p.GetPlayerID() == OwnerId) { owner = p; break; }

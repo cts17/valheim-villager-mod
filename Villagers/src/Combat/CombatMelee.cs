@@ -208,6 +208,22 @@ namespace Villagers
             return "no swing seen: other";
         }
 
+        private float m_heldForSwing = -1f;
+
+        /// <summary>
+        /// 0.124.4: a tank that chose to block the swing coming at it doesn't start (or chain) a swing of its own until that
+        /// swing has landed, so the guard is up when it hits. It hits back once the swing lands, as before.
+        /// </summary>
+        private bool TankHoldsForBlock()
+        {
+            if (Role != CombatRole.Role.Tank || !m_willBlock || m_watching == null || !m_watchWasSwinging) return false;
+            if (m_watching.IsDead() || !m_watching.InAttack() || m_watching.IsStaggering()) return false;
+            if (m_swingLandedAt >= m_swingSeenAt) return false;
+            if (m_heldForSwing != m_swingSeenAt) { m_heldForSwing = m_swingSeenAt; FightLog.GuardStep(V, "held its own swing to block"); }
+            if (m_burstLeft > 0) EndCombo();
+            return true;
+        }
+
         private static string Band(float d) => d < 4f ? "under 4 m" : d < 6f ? "4-6 m" : d < 8f ? "6-8 m" : d < 12f ? "8-12 m" : "12 m+";
 
         private void UpdateBlock()
