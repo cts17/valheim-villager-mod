@@ -18,16 +18,17 @@ namespace Villagers
         private const float Pad = 36f;
         private const float Gap = 28f;
         private const float ColW = (W - 2f * Pad - Gap) / 2f;
-        private const float ListTop = 146f;
-        private const float ListH = H - ListTop - 78f;
+        private const float ListTop = 112f;
+        private const float ListH = H - ListTop - 28f;
         private const float RowH = 84f;
         private const float RowGap = 6f;
 
         private QuestBoard m_board;
-        private Text m_sub, m_status, m_titleText;
+        private Text m_titleText;
+        private string m_biomes = "";
         private RectTransform m_mine, m_posted;
         private Text m_mineNote, m_postedNote;
-        private float m_tick, m_statusUntil;
+        private float m_tick;
         private int m_sig;
         private string m_confirmId;
         private float m_confirmUntil;
@@ -46,7 +47,6 @@ namespace Villagers
 
         protected override void Tick(Player p)
         {
-            if (m_status != null && m_statusUntil > 0f && Time.time > m_statusUntil) { m_statusUntil = 0f; ShowHint(); }
             if (m_confirmId != null && Time.time > m_confirmUntil) { m_confirmId = null; Rebuild(); return; }
             if (Time.time < m_tick) return;
             m_tick = Time.time + 0.5f;
@@ -73,42 +73,32 @@ namespace Villagers
             Text title = UiKit.Title(t, "Quest board", Pad, 22f, 560f);
             m_titleText = title;
             title.color = UiKit.Orange;
-            m_sub = UiKit.Label(t, "", Pad, 58f, W - 2f * Pad - 140f, 24f, UiKit.SizeSmall);
-            m_sub.color = UiKit.Dim;
-            UiKit.Btn(t, "Close", W - Pad - 120f, 24f, 120f, 40f, Close);
-
-            UiKit.Divider(t, Pad, 94f, W - 2f * Pad);
-            UiKit.Heading(t, "Your quests", Pad, 106f, 200f);
-            m_mineNote = UiKit.Label(t, "", Pad + 160f, 110f, ColW - 160f, 26f, UiKit.SizeSmall, TextAnchor.MiddleRight);
+            UiKit.Heading(t, "Your quests", Pad, 72f, 200f);
+            m_mineNote = UiKit.Label(t, "", Pad + 160f, 76f, ColW - 160f, 26f, UiKit.SizeSmall, TextAnchor.MiddleRight);
             m_mineNote.color = UiKit.Dim;
-            UiKit.Heading(t, "Posted", Pad + ColW + Gap, 106f, 200f);
-            m_postedNote = UiKit.Label(t, "", Pad + ColW + Gap + 120f, 110f, ColW - 120f, 26f, UiKit.SizeSmall, TextAnchor.MiddleRight);
+            UiKit.Heading(t, "Posted", Pad + ColW + Gap, 72f, 200f);
+            m_postedNote = UiKit.Label(t, "", Pad + ColW + Gap + 120f, 76f, ColW - 120f, 26f, UiKit.SizeSmall, TextAnchor.MiddleRight);
             m_postedNote.color = UiKit.Dim;
 
             m_mine = UiKit.ScrollArea(t, Pad, ListTop, ColW, ListH, out _);
             m_posted = UiKit.ScrollArea(t, Pad + ColW + Gap, ListTop, ColW, ListH, out _);
 
-            UiKit.Divider(t, Pad, H - 70f, W - 2f * Pad);
-            m_status = UiKit.Label(t, "", Pad, H - 62f, W - 2f * Pad, 48f, UiKit.SizeSmall, TextAnchor.MiddleCenter);
             ShowHint();
         }
 
         private void ShowHint()
         {
-            if (m_status == null) return;
-            // 0.120.1: the rules on the title's hover; the line at the bottom only says what just happened.
-            m_status.text = "";
-            UiKit.Tip(m_titleText, $"Finishing a quest: {QuestBoard.RewardText()}.\n" +
+            // 0.121.0: the biomes and the rules are on the title's hover; what just happened shows at the top left as the
+            // game's own messages do. Esc closes the board.
+            UiKit.Tip(m_titleText, "Quest board\n" + (m_biomes.Length > 0 ? m_biomes + "\n" : "") + $"Finishing a quest: {QuestBoard.RewardText()}.\n" +
                 $"Kills count once a hunt is taken. Handed-over trophies are destroyed. Abandoning a quest {QuestBoard.AbandonCostText()}.\n" +
                 $"{QuestBoard.NewPerDay} new quests are posted each day.");
         }
 
-        private void Say(string s, bool ok)
+        private static void Say(string s, bool ok)
         {
-            if (m_status == null) return;
-            m_status.color = ok ? UiKit.Green : UiKit.Red;
-            m_status.text = s;
-            m_statusUntil = Time.time + 5f;
+            Player p = Player.m_localPlayer;
+            if (p != null && !string.IsNullOrEmpty(s)) p.Message(ok ? MessageHud.MessageType.TopLeft : MessageHud.MessageType.Center, s);
         }
 
         // ---------- the two lists ----------
@@ -130,7 +120,8 @@ namespace Villagers
             var posted = new List<QuestBoard.Note>();
             foreach (QuestBoard.Note n in notes) if (!n.Taken) posted.Add(n);
 
-            m_sub.text = QuestBoard.Biomes(p);
+            string biomes = QuestBoard.Biomes(p);
+            if (biomes != m_biomes) { m_biomes = biomes; ShowHint(); }
             int ready = mine.Count(n => n.Ready);
             m_mineNote.text = ready > 0 ? UiKit.Col(UiKit.HexGreen, $"{ready} ready to hand in") : mine.Count > 0 ? $"{mine.Count} taken" : "";
             m_postedNote.text = posted.Count > 0 ? $"{posted.Count} to choose from" : "";
@@ -159,9 +150,12 @@ namespace Villagers
         private void Row(Transform r, QuestBoard.Note n, float w)
         {
             UiKit.Inset(r, 0f, 0f, w, RowH, n.Ready ? 0.55f : 0.38f);
-            UiKit.Inset(r, 8f, 10f, 64f, 64f, 0.5f); // the icon's slot, as in the game's inventory
+            // 0.121.0: the icon sits in the game's own item slot; what kind of quest it is, and how many you carry, is on its hover.
+            GameSlot slot = GameSlot.Make(r, 8f, 10f, 64f);
             Sprite icon = string.IsNullOrEmpty(n.Icon) ? null : UiKit.ItemIcon(n.Icon);
-            UiKit.Icon(r, icon, 14f, 16f, 52f);
+            slot.SetItem(icon, "", "", -1f, Color.white);
+            string kindTip = $"{n.Biome} {(n.Hunt ? "hunt" : "trophies")}";
+            slot.Tip(n.Title, n.Taken && !n.Hunt ? $"{kindTip}\nYou carry {n.Carried}" : kindTip);
 
             const float tx = 84f;
             float btnW = n.Taken ? 112f : 96f;
@@ -172,24 +166,19 @@ namespace Villagers
             name.resizeTextMinSize = 12;
             name.resizeTextMaxSize = UiKit.SizeBody;
 
-            string kind = $"{n.Biome} {(n.Hunt ? "hunt" : "trophies")}";
             string id = n.Id;
             if (!n.Taken)
             {
-                Text sub = UiKit.Label(r, kind, tx, 38f, textW, 24f, UiKit.SizeSmall);
-                sub.color = UiKit.Dim;
                 UiKit.Btn(r, "Take", w - btnW - 10f, (RowH - 40f) / 2f, btnW, 40f, () => Act(m_board.Take, id));
                 return;
             }
 
             // Progress: a bar like the game's, and the count.
             float frac = n.Amount > 0 ? (float)n.Done / n.Amount : 0f;
-            var bar = new UiKit.Bar(r, tx, 44f, textW - 96f, 12f, n.Done >= n.Amount ? UiKit.Green : UiKit.Orange);
+            var bar = new UiKit.Bar(r, tx, 50f, textW - 96f, 12f, n.Done >= n.Amount ? UiKit.Green : UiKit.Orange);
             bar.Set(frac, n.Done >= n.Amount ? UiKit.Green : UiKit.Orange);
-            Text count = UiKit.Label(r, $"{n.Done} / {n.Amount}", tx + textW - 90f, 36f, 90f, 26f, UiKit.SizeSmall, TextAnchor.MiddleRight);
+            Text count = UiKit.Label(r, $"{n.Done} / {n.Amount}", tx + textW - 90f, 42f, 90f, 26f, UiKit.SizeSmall, TextAnchor.MiddleRight);
             count.color = UiKit.Beige;
-            Text sub2 = UiKit.Label(r, n.Hunt ? kind : $"{kind}, you carry {n.Carried}", tx, 58f, textW, 22f, UiKit.SizeSmall - 2);
-            sub2.color = n.Ready ? UiKit.Green : UiKit.Dim;
 
             Button hand = UiKit.Btn(r, n.Hunt ? "Hand in" : "Hand over", w - btnW - 10f, 8f, btnW, 34f, () => Act(m_board.HandIn, id), UiKit.SizeSmall);
             hand.interactable = n.Ready;
@@ -228,7 +217,7 @@ namespace Villagers
             {
                 m_confirmId = id;
                 m_confirmUntil = Time.time + 5f;
-                Say($"Abandoning a quest {QuestBoard.AbandonCostText()}. Press Yes, abandon within 5 s to go ahead.", false);
+                Say($"Abandoning a quest {QuestBoard.AbandonCostText()}. Press Yes, abandon within 5 s to go ahead.", true);
                 Rebuild();
                 return;
             }

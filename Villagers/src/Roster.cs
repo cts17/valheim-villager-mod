@@ -302,7 +302,6 @@ namespace Villagers
             m_title.color = UiKit.Orange;
             m_note = UiKit.Label(t, "", Pad, 56f, 600f, 24f, UiKit.SizeSmall);
             m_note.color = UiKit.Dim;
-            UiKit.Btn(t, "Close", W - Pad - 110f, 22f, 110f, 40f, Close);
             UiKit.Btn(t, "Refresh", W - Pad - 230f, 22f, 110f, 40f, () => Roster.Ask(Player.m_localPlayer));
             UiKit.Divider(t, Pad, 88f, W - 2f * Pad);
             m_content = UiKit.ScrollArea(t, Pad, 98f, W - 2f * Pad, H - 98f - 24f, out m_scroll);

@@ -24,7 +24,8 @@ namespace Villagers
 
         private RoleSign m_sign;
         private float m_h;
-        private Text m_title, m_sub, m_facts, m_lives, m_status;
+        private Text m_title, m_facts, m_lives;
+        private string m_where = "";
         private Image m_icon;
         private readonly List<UiKit.IconButton> m_roles = new List<UiKit.IconButton>();
         private readonly List<Button> m_reach = new List<Button>();
@@ -32,7 +33,7 @@ namespace Villagers
         private Button m_nordic, m_church; // 0.119.0
         private Text m_faith;
         private RoleSign.Role m_builtFor;
-        private float m_refreshAt, m_statusUntil;
+        private float m_refreshAt;
 
         public static bool Open(RoleSign sign)
         {
@@ -43,7 +44,7 @@ namespace Villagers
 
         /// <summary>The window's height: the Guardhouse has its guards' rows, the Blacksmith its pickup chest.</summary>
         private static float HeightFor(RoleSign.Role r) =>
-            450f + (r == RoleSign.Role.Guardhouse ? 190f : 0f) + (RoleSign.IsArmory(r) ? 60f : 0f)
+            396f + (r == RoleSign.Role.Guardhouse ? 190f : 0f) + (RoleSign.IsArmory(r) ? 60f : 0f)
             + (r == RoleSign.Role.ReligiousSite ? 60f : 0f) // 0.119.0: the site's style and gathering day
             + (r == RoleSign.Role.Tavern ? 56f : 0f);       // 0.120.0: the Bard's songs
 
@@ -61,10 +62,8 @@ namespace Villagers
             m_icon = UiKit.Icon(t, null, Pad + 6f, 28f, 52f);
             m_title = UiKit.Title(t, "", Pad + 80f, 20f, W - 2f * Pad - 80f - 260f);
             m_title.color = UiKit.Orange;
-            m_sub = UiKit.Label(t, "", Pad + 80f, 58f, W - 2f * Pad - 80f - 140f, 26f, UiKit.SizeSmall);
-            m_sub.color = UiKit.Dim;
-            UiKit.Btn(t, "Rename", W - Pad - 250f, 24f, 120f, 40f, () => { RoleSign s = m_sign; Close(); s.Rename(); });
-            UiKit.Btn(t, "Close", W - Pad - 120f, 24f, 120f, 40f, Close);
+            // 0.121.0: the distance and area are on the title's hover; Rename is a quill; Esc closes the window.
+            UiKit.IconBtn(t, "Feathers", "Rename", W - Pad - 56f, 26f, 52f, 48f, () => { RoleSign s = m_sign; Close(); s.Rename(); }, "Rename this building");
             UiKit.Divider(t, Pad, 98f, W - 2f * Pad);
 
             // The role: one icon for each.
@@ -183,8 +182,6 @@ namespace Villagers
             // A Guardhouse's guards and their patrol routes.
             if (m_builtFor == RoleSign.Role.Guardhouse) BuildGuards(t, ref y);
 
-            UiKit.Divider(t, Pad, m_h - 62f, W - 2f * Pad);
-            m_status = UiKit.Label(t, "", Pad, m_h - 54f, W - 2f * Pad, 42f, UiKit.SizeSmall, TextAnchor.MiddleCenter);
             Hint();
             Refresh();
         }
@@ -251,7 +248,6 @@ namespace Villagers
                 Open(s);
                 return;
             }
-            if (m_statusUntil > 0f && Time.time > m_statusUntil) { m_statusUntil = 0f; Hint(); }
             if (Time.time >= m_refreshAt) Refresh();
         }
 
@@ -267,7 +263,8 @@ namespace Villagers
             m_title.text = s.BuildingName.Length > 0 ? $"{RoleSign.RoleName(role)}  <color={UiKit.HexDim}>\"{s.BuildingName}\"</color>" : RoleSign.RoleName(role);
             SettlementBanner banner = SettlementBanner.FindCovering(s.transform.position);
             string dist = banner != null ? $"{Vector3.Distance(banner.transform.position, s.transform.position):0} m" : "outside any settlement";
-            m_sub.text = dist + "   " + s.AreaLine();
+            m_where = dist + "   " + s.AreaLine();
+            Hint();
             int tier = Tiers.At(s.transform.position); // 0.120.0: roles the settlement hasn't opened are greyed
             for (int i = 0; i < m_roles.Count; i++)
             {
@@ -347,15 +344,13 @@ namespace Villagers
         private void Hint()
         {
             // 0.120.1: who works here is on the title's hover; the line under it is only for what just happened.
-            m_status.text = "";
-            if (m_title != null) UiKit.Tip(m_title, RoleSign.WhoWorks(m_sign.CurrentRole));
+            if (m_title != null) UiKit.Tip(m_title, RoleSign.RoleName(m_sign.CurrentRole) + "\n" + m_where + "\n" + RoleSign.WhoWorks(m_sign.CurrentRole));
         }
 
-        private void Say(string s, Color c)
+        private static void Say(string s, Color c)
         {
-            m_status.color = c;
-            m_status.text = s;
-            m_statusUntil = Time.time + 4f;
+            Player p = Player.m_localPlayer;
+            if (p != null) p.Message(c == UiKit.Red ? MessageHud.MessageType.Center : MessageHud.MessageType.TopLeft, s);
         }
     }
 }

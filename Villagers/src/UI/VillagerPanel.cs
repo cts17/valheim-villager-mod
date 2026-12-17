@@ -77,7 +77,6 @@ namespace Villagers
             m_title.color = UiKit.Orange;
             m_sub = UiKit.Label(t, "", Pad, 56f, 900f, 26f, UiKit.SizeSmall);
             m_sub.color = UiKit.Dim;
-            UiKit.Btn(t, "Close", W - Pad - 120f, 22f, 120f, 40f, Close);
             m_refreshers.Add(() =>
             {
                 string traits = Traits.Names(m_v); // 0.59.0: what each does is under Work

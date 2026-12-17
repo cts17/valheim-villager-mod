@@ -60,7 +60,6 @@ namespace Villagers
             Transform t = transform;
             Text title = UiKit.Title(t, $"{m_bard.VName}'s songs", Pad, 18f, W - 2f * Pad - 130f);
             title.color = UiKit.Orange;
-            UiKit.Btn(t, "Close", W - Pad - 110f, 20f, 110f, 40f, Close);
             m_now = UiKit.Label(t, "", Pad, 58f, W - 2f * Pad, 26f, UiKit.SizeSmall);
             m_now.color = UiKit.Dim;
 
