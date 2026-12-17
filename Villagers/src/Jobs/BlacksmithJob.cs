@@ -484,6 +484,13 @@ namespace Villagers
                                    (CraftUtil.Affordable(chosen, have) ? CraftUtil.StationText(chosen) : CraftUtil.ShortText(chosen, have));
                     if (pick == null) continue; // wait for that one rather than make another
                 }
+                else if (q.What.StartsWith("ammo:")) // 0.124.4: the best arrows (or bolts) their owner knows and the chests pay for
+                {
+                    string type = q.What.Substring(5);
+                    pick = known.Where(x => Villager.IsAmmoFor(x.m_item.m_itemData, type) && Mine(x))
+                        .OrderByDescending(x => x.m_item.m_itemData.m_shared.m_damages.GetTotalDamage())
+                        .FirstOrDefault(x => CraftUtil.StationFor(s, x, V.transform.position, s_where) != null);
+                }
                 else if (q.What == "tool:axe") pick = BestTool(s, known, Skills.SkillType.Axes);
                 else if (q.What == "tool:pickaxe") pick = BestTool(s, known, Skills.SkillType.Pickaxes);
                 else if (q.What.StartsWith("armor:") && System.Enum.TryParse(q.What.Substring(6), out ItemDrop.ItemData.ItemType slot))

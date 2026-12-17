@@ -38,6 +38,7 @@ namespace Villagers
             if (What.StartsWith("armor:"))
                 return Enum.TryParse(What.Substring(6), out ItemDrop.ItemData.ItemType t) && sh.m_itemType == t;
             if (What == "food") return ItemUtil.IsFood(it);
+            if (What.StartsWith("ammo:")) return Villager.IsAmmoFor(it, What.Substring(5)); // 0.124.4: arrows or bolts
             if (What.StartsWith("item:")) return ItemUtil.PrefabName(it) == What.Substring(5); // 0.31.0: a quick slot to fill
             if (What.StartsWith("mead:"))
             {
@@ -65,6 +66,7 @@ namespace Villagers
                 }
                 if (Armory.ParseBetter(What, out ItemDrop.ItemData.ItemType better, out _)) return "a stronger " + Armory.SlotLabel(better) + " from the armory";
                 if (What.StartsWith("upgrade:")) return "an upgrade for their " + Requests.ItemName(What.Substring(8));
+                if (What.StartsWith("ammo:")) return Villager.AmmoLabel(What.Substring(5)); // 0.124.4
                 if (What.StartsWith("item:")) return Requests.ItemName(What.Substring(5)) + " for a quick slot";
                 if (What.StartsWith("mead:")) return "a mead against " + What.Substring(5).ToLowerInvariant();
                 if (What.StartsWith("armor:")) return What.Substring(6).ToLowerInvariant() + " armor";
@@ -189,6 +191,14 @@ namespace Villagers
             string old = v.Zdo.GetString(K_Req, "");
             List<VillagerRequest> want = VillagerConfig.VillagerRequests.Value && v.CurrentMode == Villager.Mode.Work && v.PackReady && !v.IsDown
                 ? Needs(v) : new List<VillagerRequest>();
+            // 0.124.4: a follower or a waiting villager still asks for arrows, so the Tanner has them ready when it's home
+            if (VillagerConfig.VillagerRequests.Value && v.CurrentMode != Villager.Mode.Work && v.CurrentMode != Villager.Mode.Wild && v.PackReady && !v.IsDown)
+            {
+                string ammo = v.AmmoNeed(out int have);
+                if (ammo != null)
+                    want.Add(new VillagerRequest { From = v, Kind = RequestKind.Gear, What = ammo, Why = have == 0 ? "out of them" : $"only {have} left",
+                        Since = Orders.Now, Urgency = have == 0 ? 260 : 160 });
+            }
             // A request that stays keeps the time it was first posted.
             List<VillagerRequest> before = Parse(v, old);
             foreach (VillagerRequest r in want)
@@ -213,7 +223,11 @@ namespace Villagers
                 list.Add(new VillagerRequest { From = v, Kind = k, What = what, Why = why, Since = now, Urgency = urgency });
 
             // Gear, from the Blacksmith: a missing work tool, then a missing piece of armor, then an upgrade.
-            if (v.Job != Villager.JobType.Blacksmith && v.Job != Villager.JobType.Tanner) // 0.118.0: the crafters make their own
+            // 0.124.4: arrows for a bow (or bolts for a crossbow) come first: an archer without them can't do its part
+            string ammoNeed = v.AmmoNeed(out int ammoHave);
+            if (ammoNeed != null)
+                Add(RequestKind.Gear, ammoNeed, ammoHave == 0 ? "out of them" : $"only {ammoHave} left", ammoHave == 0 ? 260 : 160);
+            if (ammoNeed == null && v.Job != Villager.JobType.Blacksmith && v.Job != Villager.JobType.Tanner) // 0.118.0: the crafters make their own
             {
                 if (VillagerConfig.BlacksmithMakesGear.Value)
                 {

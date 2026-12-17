@@ -211,6 +211,7 @@ namespace Villagers
         public static ConfigEntry<bool> IndoorFights; // 0.38.0
         public static ConfigEntry<float> BowMinDraw, BowFullDrawRange; // 0.37.0
         public static ConfigEntry<float> BowShootRange; // 0.124.4
+        public static ConfigEntry<int> ArcherArrows; // 0.124.4
         public static ConfigEntry<float> DodgeStamina;   // 0.17.0
         public static ConfigEntry<bool> ArmorWorks;        // 0.17.2
         public static ConfigEntry<bool> PlayerDamageRules; // 0.17.2
@@ -653,6 +654,7 @@ namespace Villagers
                 "Archers draw a bow like a player (draw time, stamina, a partial draw up close or when an enemy rushes in). False: the arrow goes off at once with no draw, as before.");
             BowMinDraw = Admin(cfg, c13, "BowMinDraw", 0.5f, "The least draw (0.2 to 1) an archer lets go at, when an enemy is rushing in or it's low on stamina.");
             BowFullDrawRange = Admin(cfg, c13, "BowFullDrawRange", 15f, "At this distance or further, archers always draw fully.");
+            ArcherArrows = Admin(cfg, c13, "ArcherArrows", 60, "Arrows (or bolts) a villager with a bow tries to carry. Below half, it asks the Tanner or Blacksmith for more, and at its settlement it fetches them from the chests.");
             BowShootRange = Admin(cfg, c13, "BowShootRange", 35f, "How far away archers start shooting. Within it, with a clear line, they stand and shoot instead of walking in to RangedDistance first.");
             BowLead = Admin(cfg, c13, "BowLead", true, "Archers aim ahead of a moving enemy and a little high for a long shot.");
             ArrowsLikeBetterArchery = Admin(cfg, c13, "ArrowsLikeBetterArchery", true,

@@ -473,6 +473,13 @@ namespace Villagers
         {
             if (!V.PackReady) return;
             m_wasEquippedForFight = true;
+            // 0.124.4: an archer with no arrows left fights melee, even with a bow picked in the villager panel
+            if (CombatRole.Chosen(V) == CombatRole.Role.Archer && V.AmmoWeapon() != null && CombatRole.BestRanged(V.Pack.GetAllItems()) == null)
+            {
+                OutOfAmmo(V.m_humanoid.GetCurrentWeapon());
+                if (!CombatRole.EquipMelee(V, ThrownSkip)) UnequipAmmoWeapon();
+                return;
+            }
             if (GearLocks.ApplyWeapon(V)) return; // 0.33.0: the weapon you picked in the villager panel
             if (m_shootFrom != null && m_shootFrom == Target && CombatRole.EquipRanged(V)) return; // 0.36.0: out of melee reach
             switch (Role)
@@ -545,6 +552,7 @@ namespace Villagers
             float d = Vector3.Distance(me, t);
             float reach = V.Reach() + Target.GetRadius();
             ItemDrop.ItemData weapon = V.m_humanoid.GetCurrentWeapon();
+            if (V.PackReady && OutOfAmmo(weapon)) weapon = V.m_humanoid.GetCurrentWeapon(); // 0.124.4: melee (or fists) instead
             bool ranged = CombatRole.IsRanged(weapon) || (CombatRole.IsStaff(weapon) && Role == CombatRole.Role.Mage);
 
             if (Role == CombatRole.Role.Healer && m_healTarget != null && d > 4f) { HealTick(dt); return false; }
@@ -635,6 +643,27 @@ namespace Villagers
             V.SetStatus($"fighting {Name(Target)} ({Why})");
             if (d <= reach) TrySwing(weapon, WeaponKind.SwingAngle(KindInHand(weapon))); // 0.112.0: wide for sweeps, narrow for stabs
             return false;
+        }
+
+        /// <summary>
+        /// 0.124.4: a bow or crossbow in hand with no ammo anywhere in the pack: tells you once, then a melee weapon from the
+        /// pack goes in hand, or the bow is put away and it fights with its fists. True when it ran out.
+        /// </summary>
+        private bool OutOfAmmo(ItemDrop.ItemData weapon)
+        {
+            if (weapon == null || !CombatRole.IsRanged(weapon) || string.IsNullOrEmpty(weapon.m_shared.m_ammoType)) return false;
+            if (CombatRole.AmmoFor(V.Pack.GetAllItems(), weapon) != null) { V.NoteHasAmmo(); return false; }
+            V.NoteOutOfAmmo(weapon);
+            FightLog.BowStep(V, "out of arrows: fighting melee");
+            BowCancel();
+            if (!CombatRole.EquipMelee(V, ThrownSkip)) UnequipAmmoWeapon();
+            return true;
+        }
+
+        private void UnequipAmmoWeapon()
+        {
+            ItemDrop.ItemData w = V.m_humanoid.GetCurrentWeapon();
+            if (w != null && CombatRole.IsRanged(w) && !string.IsNullOrEmpty(w.m_shared.m_ammoType)) V.m_humanoid.UnequipItem(w, false);
         }
 
         private static Vector3 Flat(Vector3 v)

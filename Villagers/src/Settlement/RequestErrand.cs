@@ -49,7 +49,8 @@ namespace Villagers
             if (!ChestWalk.Reach(m_v, m_chest, ref m_spot, ref m_looked, dt)) return true;
             m_v.StopMoving();
             VillagerRequest req = m_req;
-            int n = ChestUtil.Take(m_chest, m_v.Pack, req.Matches, Take(req.Kind));
+            int n = ChestUtil.Take(m_chest, m_v.Pack, req.Matches, req.What.StartsWith("ammo:")
+                ? Mathf.Max(1, VillagerConfig.ArcherArrows.Value - m_v.AmmoCount(req.What.Substring(5))) : Take(req.Kind)); // 0.124.4: a quiverful
             if (n > 0)
             {
                 if (VLog.On) VLog.Job(m_v, "request", $"took {req.Label} from a chest");
