@@ -193,6 +193,13 @@ namespace Villagers
                 foreach (Threats.Entry e in near)
                     if (FocusFire.IsFocusOf(e.C, V.OwnerId) && Dist(e.C) <= range) { pick = e.C; reason = "your target"; break; }
 
+            // 0.124.4: a tank pulls an enemy off a hurt friend (you or a villager) before minding its own
+            if (pick == null && Role == CombatRole.Role.Tank && !worker && !passive && !breakOff)
+            {
+                Character peel = PeelPick(near, range, owner, out string whose);
+                if (peel != null) { pick = peel; reason = "pulling it off " + whose; if (peel != Target) m_tauntAt = 0f; }
+            }
+
             // 2. Whoever is after me.
             if (pick == null)
             {
@@ -316,7 +323,7 @@ namespace Villagers
             {
                 m_keepOut = passive && pick != ordered; // 0.30.0: Passive backs off from what comes at it
                 if (m_keepOut) Now = Stance.Retreat;
-                else if (m_lowHealth && Role != CombatRole.Role.Tank) Now = Stance.Retreat;
+                else if (m_lowHealth && (Role != CombatRole.Role.Tank || Heavy(Target))) Now = Stance.Retreat; // 0.124.4: a tank too, against a troll
                 else if (!Tactics && Role != CombatRole.Role.Archer && Role != CombatRole.Role.Mage && VillagerConfig.Stamina.Value
                          && V.m_food.Stamina < VillagerConfig.SwingStamina.Value * 2f) Now = Stance.HoldBack; // 0.34.0: MeleeTick handles it
                 else if (holdBack && pick != ordered && Role != CombatRole.Role.Archer && Role != CombatRole.Role.Mage
@@ -407,6 +414,9 @@ namespace Villagers
                 if ((kind == 0 || kind == 3) && e.Target != who) continue;
                 if (kind == 1 && !IsAlly(e.Target)) continue;
                 float d = Dist(e.C);
+                // 0.124.4: helping a friend: the more hurt the friend, the sooner (a friend at 20 % counts as 0.6 x as far)
+                if (kind == 1 && e.Target != null && e.Target.GetMaxHealth() > 0f)
+                    d *= 0.4f + Mathf.Clamp01(e.Target.GetHealth() / e.Target.GetMaxHealth());
                 if (kind == 3 ? d >= range : d > range) continue;
                 // 0.124.4: the nearest enemy: an animal that never fights back (a deer) counts as 20 m further away
                 if (kind == 2 && e.C.GetBaseAI() is AnimalAI) d += 20f;
@@ -455,6 +465,82 @@ namespace Villagers
             foreach (Player p in Player.GetAllPlayers())
                 if (p && p.GetPlayerID() == V.OwnerId) return p;
             return null;
+        }
+
+        // ---------- 0.124.4: heavy hitters, peeling, spreading out, danger zones ----------
+        private float m_kiteNoteAt, m_edgeNoteAt, m_peelNoteAt;
+        private bool m_escaping;
+        private float m_dangerCheckAt;
+
+        /// <summary>A troll, a boss or anything that big: hits too hard to trade blows with.</summary>
+        internal static bool Heavy(Character c) =>
+            c != null && (c.IsBoss() || c.GetMaxHealth() >= 400f || c.GetRadius() >= 1f);
+
+        /// <summary>The enemy after the most hurt friend (below 70 %): you, or a villager other than this tank.</summary>
+        private Character PeelPick(List<Threats.Entry> near, float range, Character owner, out string whose)
+        {
+            whose = "";
+            Character best = null;
+            float bestHp = 0.7f;
+            foreach (Threats.Entry e in near)
+            {
+                Character v = e.Target;
+                if (v == null || v == V.m_humanoid || v.IsDead() || Dist(e.C) > range) continue;
+                if (v != owner && !IsAlly(v)) continue;
+                float hp = v.GetMaxHealth() > 0f ? v.GetHealth() / v.GetMaxHealth() : 1f;
+                if (hp >= bestHp) continue;
+                bestHp = hp;
+                best = e.C;
+                whose = v == owner ? V.OwnerName : v.GetHoverName();
+            }
+            if (best != null && Time.time >= m_peelNoteAt) { m_peelNoteAt = Time.time + 4f; FightLog.GuardStep(V, "pulled an enemy off a hurt friend"); }
+            return best;
+        }
+
+        /// <summary>
+        /// Where round the enemy a non-tank melee villager stands: each villager on the same enemy takes its own angle (0,
+        /// +55, -55, +110, -110 degrees), and against a heavy hitter that's after someone else it stays off its front.
+        /// </summary>
+        private Vector3 SpreadDir(Vector3 baseDir)
+        {
+            if (!Tactics || Target == null || baseDir.sqrMagnitude < 0.01f) return baseDir;
+            int slot = 0, myId = V.GetInstanceID();
+            foreach (Villager o in Villager.Instances)
+            {
+                if (o == null || o == V || o.m_combat == null || o.m_combat.Target != Target || o.m_combat.Role == CombatRole.Role.Tank) continue;
+                if (o.GetInstanceID() < myId) slot++;
+            }
+            float[] angles = { 0f, 55f, -55f, 110f, -110f };
+            Vector3 dir = Quaternion.Euler(0f, angles[slot % angles.Length], 0f) * baseDir.normalized;
+            if (Heavy(Target) && !TargetOnMe())
+            {
+                Vector3 fwd = Flat(Target.transform.forward);
+                if (fwd.sqrMagnitude > 0.01f && Vector3.Angle(fwd, dir) < 70f)
+                {
+                    Vector3 right = Vector3.Cross(Vector3.up, fwd);
+                    dir = Vector3.Dot(dir, right) >= 0f ? Quaternion.Euler(0f, 30f, 0f) * right : Quaternion.Euler(0f, -30f, 0f) * -right;
+                }
+            }
+            return dir.normalized;
+        }
+
+        /// <summary>Standing in poison, fire or lava: out to the nearest clear spot. True while it's getting out.</summary>
+        private bool DangerTick(float dt)
+        {
+            if (!Tactics || !SightOn || V.m_humanoid.InAttack()) { m_escaping = false; return false; }
+            if (!m_escaping && Time.time < m_dangerCheckAt) return false;
+            m_dangerCheckAt = Time.time + 0.2f; // five times a second is enough to notice a cloud landing
+            Vector3 me = V.transform.position;
+            string what = DangerZones.At(me, 0.3f, out Vector3 c, out float r);
+            if (what == null) { m_escaping = false; return false; }
+            Vector3 to = DangerZones.WayOut(me, c);
+            if (to == Vector3.zero) { m_escaping = false; return false; } // nowhere clear: fight on
+            if (!m_escaping) FightLog.GuardStep(V, "stepped out of " + what);
+            m_escaping = true;
+            SetBlock(false);
+            V.SetStatus($"getting out of the {what}");
+            Steer(to, 0.4f, dt);
+            return true;
         }
 
         /// <summary>
@@ -598,6 +684,7 @@ namespace Villagers
             }
 
             m_fightSteer = true; // 0.36.0: no new doors on the way, unless you said attack
+            if (DangerTick(dt)) return false; // 0.124.4: out of poison, fire or lava first
             Vector3 me = V.transform.position;
             Vector3 t = Target.transform.position;
             float d = Vector3.Distance(me, t);
@@ -649,10 +736,17 @@ namespace Villagers
             {
                 // 0.124.0: Sharpshooter shoots from further, Frostbinder holds its ground, Battlemage fights from 6 m.
                 Specialisations.Spacing(V, VillagerConfig.RangedDistance.Value, out float far, out float backOff, out float slack);
+                // 0.124.4: a heavy hitter (a troll, a boss) coming for an archer: it keeps well clear
+                if (Role == CombatRole.Role.Archer && Heavy(Target) && TargetOnMe())
+                {
+                    if (d < 10f && Time.time >= m_kiteNoteAt) { m_kiteNoteAt = Time.time + 3f; FightLog.GuardStep(V, "kept clear of a heavy hitter"); }
+                    backOff = Mathf.Max(backOff, 10f);
+                    far = Mathf.Max(far, 16f);
+                }
                 bool bow = BowOn && NeedsDraw(weapon);
                 bool clear = bow ? ClearBowLine(me, Target) : ClearShot(Target);
                 float shootRange = bow ? Mathf.Max(far + 8f, VillagerConfig.BowShootRange.Value) : far + 8f; // 0.124.4: a bow reaches further than 20 m
-                Vector3 spot = bow && !clear && d <= far + 8f ? ClearShotSpot() : Vector3.zero; // 0.37.0: step aside for a clear line
+                Vector3 spot = bow && !clear && d <= shootRange ? ClearShotSpot(backOff) : Vector3.zero; // 0.37.0: step aside for a clear line; 0.124.4: at any bow range
                 if (Specialisations.Stepping(V, out Vector3 aside)) Steer(aside, 0.5f, dt); // 0.124.0: a Ranger's step after a shot
                 else if (d < backOff) Steer(t + Flat(me - t) * far, 1f, dt);
                 else if (spot != Vector3.zero) Steer(spot, 0.6f, dt);
@@ -685,7 +779,8 @@ namespace Villagers
                 else from = V.Center;
                 Taunt();
             }
-            Vector3 stand = t + Flat(from - t) * Mathf.Max(0.8f, reach * 0.8f);
+            Vector3 side = Role == CombatRole.Role.Tank ? Flat(from - t) : SpreadDir(Flat(from - t)); // 0.124.4: spread out, off a big swinger's front
+            Vector3 stand = t + side * Mathf.Max(0.8f, reach * 0.8f);
             if (d > reach * 0.95f) ChaseProgress(d); // 0.36.0: no closer in 6 s = it can't get there
             else m_chaseTarget = null;
             if (Target == null) return false;
@@ -731,6 +826,14 @@ namespace Villagers
         {
             if (!m_hasGoal || Time.time - m_goalAt > 0.5f || Vector3.Distance(goal, m_goal) > 4f)
             {
+                // 0.124.4: not into poison, fire or lava to reach the enemy: wait at the edge instead
+                if (!m_escaping && SightOn && DangerZones.At(goal, 0.6f, out _, out _) != null
+                    && DangerZones.At(V.transform.position, 0.3f, out _, out _) == null)
+                {
+                    if (Time.time >= m_edgeNoteAt) { m_edgeNoteAt = Time.time + 3f; FightLog.GuardStep(V, "waited at the edge of a danger zone"); }
+                    V.StopMoving();
+                    return;
+                }
                 m_goal = goal;
                 m_goalAt = Time.time;
                 m_hasGoal = true;
@@ -766,6 +869,7 @@ namespace Villagers
             bool tactics = Tactics && melee;
             if (Time.time - m_lastOwnSwingAt < 0.25f) return; // the swing just asked for hasn't shown up yet
             if (melee && TankHoldsForBlock()) return; // 0.124.4: the tank's shield comes before its own swing
+            if (melee && TankSavesStamina(weapon)) return; // 0.124.4: and the stamina to hold it
             // 0.34.0: mid-combo, the next swing goes at the chain point (ChainPatch); otherwise wait for the swing to end.
             bool chain = tactics && V.m_humanoid.InAttack() && WantsChain && CurrentAttackCanChain();
             if (V.m_humanoid.InAttack() && !chain) return;

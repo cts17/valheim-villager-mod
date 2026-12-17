@@ -323,7 +323,7 @@ namespace Villagers
         /// No clear line from here: a spot up to 6 m to either side, at about the same distance, with a clear line and safe
         /// ground. Zero when there's none (it then closes in as before). Kept for 2 s once found.
         /// </summary>
-        private Vector3 ClearShotSpot()
+        private Vector3 ClearShotSpot(float keepAway = 6f)
         {
             if (Time.time < m_shotSpotUntil && m_shotSpot != Vector3.zero) return m_shotSpot;
             if (Time.time < m_shotSpotNextTry) return Vector3.zero;
@@ -331,7 +331,7 @@ namespace Villagers
             Vector3 me = V.transform.position;
             Vector3 toT = Flat(Target.transform.position - me);
             Vector3 side = Vector3.Cross(Vector3.up, toT);
-            float[] offs = { 2.5f, -2.5f, 4.5f, -4.5f, 6f, -6f };
+            float[] offs = { 2.5f, -2.5f, 4.5f, -4.5f, 6f, -6f, 8f, -8f };
             foreach (float o in offs)
             {
                 Vector3 dir = side * Mathf.Sign(o);
@@ -343,6 +343,22 @@ namespace Villagers
                 m_shotSpot = spot;
                 m_shotSpotUntil = Time.time + 2f;
                 if (VLog.On) VLog.Job(V, "combat", $"no clear shot at {Name(Target)}: stepping {len:0} m to the side");
+                FightLog.BowStep(V, "moved for a clear line");
+                return spot;
+            }
+            // 0.124.4: nothing to the side: a few steps closer, while that stays clear of it
+            float dist = Geo.FlatLen(Target.transform.position - me);
+            foreach (float len in new[] { 4f, 8f })
+            {
+                if (dist - len < keepAway + 1f) break;
+                Vector3 dir = toT.normalized;
+                if (!SafeStep(me, dir, len)) continue;
+                Vector3 spot = me + dir * len;
+                if (Physics.Raycast(spot + Vector3.up * 1.5f, Vector3.down, out RaycastHit hit, 3.5f, Mover.SolidMask, QueryTriggerInteraction.Ignore)) spot = hit.point;
+                if (!ClearBowLine(spot, Target)) continue;
+                m_shotSpot = spot;
+                m_shotSpotUntil = Time.time + 2.5f;
+                FightLog.BowStep(V, "moved closer for a clear line");
                 return spot;
             }
             m_shotSpot = Vector3.zero;

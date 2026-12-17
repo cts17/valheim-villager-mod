@@ -210,6 +210,23 @@ namespace Villagers
 
         private float m_heldForSwing = -1f;
 
+        /// <summary>0.124.4: what one block costs this villager (the game's block stamina drain).</summary>
+        private float BlockCost => Mathf.Max(5f, V.m_humanoid.m_blockStaminaDrain);
+
+        /// <summary>
+        /// 0.124.4: a tank facing a heavy hitter doesn't swing if the swing would leave it short of two blocks' stamina; a
+        /// broken guard against a troll is how tanks got knocked out.
+        /// </summary>
+        private bool TankSavesStamina(ItemDrop.ItemData weapon)
+        {
+            if (!VillagerConfig.Stamina.Value || Role != CombatRole.Role.Tank || !Heavy(Target)) return false;
+            if (StamNow - SwingCost(weapon) >= BlockCost * 2f) return false;
+            if (Time.time >= m_saveNoteAt) { m_saveNoteAt = Time.time + 3f; FightLog.GuardStep(V, "kept its stamina to block"); }
+            EndCombo();
+            return true;
+        }
+        private float m_saveNoteAt;
+
         // ---------- 0.124.4: arrows, spit and spells on their way ----------
         private Projectile m_projSeen;
         private float m_projReactAt;
@@ -733,8 +750,14 @@ namespace Villagers
             if (!VillagerConfig.Stamina.Value || !Tactics) { m_recovering = false; return; }
             float frac = StamNow / StamMax;
             float reserve = Mathf.Clamp01(VillagerConfig.StaminaReserve.Value);
-            if (frac < reserve) m_recovering = true;
-            else if (frac >= Mathf.Min(1f, reserve + 0.25f)) m_recovering = false;
+            // 0.124.4: a tank facing a heavy hitter also steps back when it can't afford a block
+            bool tankShort = Role == CombatRole.Role.Tank && Heavy(Target) && StamNow < BlockCost * 1.2f;
+            if (frac < reserve || tankShort)
+            {
+                if (tankShort && !m_recovering) FightLog.GuardStep(V, "stepped back: not enough stamina to block");
+                m_recovering = true;
+            }
+            else if (frac >= Mathf.Min(1f, reserve + 0.25f) && StamNow >= BlockCost * 2f) m_recovering = false;
         }
 
         /// <summary>After a combo: step back out of its reach when spacing, tired, in a group, or now and then.</summary>
