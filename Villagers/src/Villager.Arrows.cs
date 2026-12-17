@@ -31,7 +31,7 @@ namespace Villagers
             return Pack.GetAllItems().FirstOrDefault(NeedsAmmo);
         }
 
-        private static bool NeedsAmmo(ItemDrop.ItemData it) =>
+        internal static bool NeedsAmmo(ItemDrop.ItemData it) =>
             it != null && CombatRole.IsRanged(it) && !string.IsNullOrEmpty(it.m_shared.m_ammoType);
 
         internal static bool IsAmmoFor(ItemDrop.ItemData it, string ammoType) =>

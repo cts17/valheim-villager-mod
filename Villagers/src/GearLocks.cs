@@ -74,6 +74,9 @@ namespace Villagers
             if (!v.PackReady || v.HoldingJobTool) return false;
             ItemDrop.ItemData it = Pick(v, Slot.Weapon);
             if (it == null) return false;
+            // 0.124.4: a picked bow or crossbow with no arrows or bolts in the pack isn't put in hand: the fight code would
+            // take it off again at once, and dressing (on every pack change) put it back, 24 times in one fight.
+            if (Villager.NeedsAmmo(it) && CombatRole.AmmoFor(v.Pack.GetAllItems(), it) == null) return false;
             Humanoid h = v.m_humanoid;
             if (!h.IsItemEquiped(it)) h.EquipItem(it, false);
             return h.IsItemEquiped(it);

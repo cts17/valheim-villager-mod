@@ -269,7 +269,7 @@ namespace Villagers
             Player me = Player.m_localPlayer;
             if (me != null)
             {
-                s_now.You.HpStart = me.GetHealth();
+                s_now.You.HpStart = s_now.You.HpEnd = me.GetHealth();
                 s_now.You.HpMax = me.GetMaxHealth();
                 try { if (WorldGenerator.instance != null) s_now.Biome = WorldGenerator.instance.GetBiome(me.transform.position).ToString(); } catch { }
             }
@@ -325,7 +325,7 @@ namespace Villagers
             s_now = null;
             if (f == null || f.Villagers.Count == 0) return;
             Player me = Player.m_localPlayer;
-            if (me != null) f.You.HpEnd = me.GetHealth();
+            if (me != null && (me.GetHealth() > 0f || me.IsDead())) f.You.HpEnd = me.GetHealth(); // 0.124.4: leaving the game read 0
             float secs = Mathf.Max(0.1f, f.Last - f.Start);
 
             var sb = new StringBuilder();

@@ -259,7 +259,18 @@ namespace Villagers
 
         // ---------- 0.124.4: parries timed from learned swings ----------
         private string m_watchKey;
+        private Attack m_watchAttack;
         private bool m_parryTimed;
+
+        /// <summary>The melee attack a creature is making now (not a projectile), or null.</summary>
+        private static Attack MeleeAttackOf(Character c)
+        {
+            if (!(c is Humanoid h)) return null;
+            Attack a;
+            try { a = h.m_currentAttack; } catch { return null; }
+            if (a == null || a.m_attackType == Attack.AttackType.Projectile || a.m_attackType == Attack.AttackType.TriggerProjectile) return null;
+            return a;
+        }
 
         /// <summary>
         /// A swing it chose to block, from a creature whose timing it has learned (SwingTimes), with a shield or weapon that
@@ -432,6 +443,8 @@ namespace Villagers
                     m_watching = attacker;
                     m_swingSeenAt = Time.time;
                     m_watchKey = SwingTimes.KeyOf(attacker); // 0.124.4: to learn how long it takes to land
+                    m_watchAttack = MeleeAttackOf(attacker);
+                    if (m_watchAttack == null) m_watchKey = null; // thrown, spat or cast: not timed
                     m_parryTimed = false;
                     float react = Tactics ? Mathf.Max(0.05f, VillagerConfig.BlockReaction.Value) * Random.Range(0.75f, 1.5f) : Random.Range(0.1f, 0.35f);
                     m_reactAt = Time.time + react * (Companion ? 0.7f : 1f); // 0.117.0: companions get their shield up sooner
@@ -813,7 +826,9 @@ namespace Villagers
         private void NoteLanded(Character attacker)
         {
             if (attacker == null || attacker != m_watching) return;
-            if (m_watchKey != null && m_swingLandedAt < m_swingSeenAt) SwingTimes.Learn(m_watchKey, Time.time - m_swingSeenAt); // 0.124.4
+            // 0.124.4: learned only from the very swing it watched start (not a later one, not a rock thrown meanwhile)
+            if (m_watchKey != null && m_swingLandedAt < m_swingSeenAt && m_watchAttack != null && MeleeAttackOf(attacker) == m_watchAttack)
+                SwingTimes.Learn(m_watchKey, Time.time - m_swingSeenAt);
             m_swingLandedAt = Time.time;
         }
     }

@@ -240,9 +240,22 @@ namespace Villagers
                 float since = PackReload.SinceReread(m_packObj != null ? m_packObj.Container : null);
                 VLog.Once("worn-copy-" + GetInstanceID() + "-" + (int)(Time.time / 60f), $"{VName}: worn {name} was an old copy; wearing the pack's copy ("
                     + (since < 0f ? "the pack was never read again since the game started" : $"the pack was read again {since:0} s ago")
-                    + (m_hookedInv != Pack ? ", and the villager was hooked to another pack's items" : "") + ")");
+                    + (m_hookedInv != Pack ? ", and the villager was hooked to another pack's items" : "")
+                    + WhereOldCopy(it) + ")"); // 0.124.4 test
             }
             return any;
+        }
+
+        /// <summary>0.124.4 test: where a stray worn copy lives, for the old-copy warning.</summary>
+        private string WhereOldCopy(ItemDrop.ItemData it)
+        {
+            try
+            {
+                string own = m_humanoid.GetInventory() != null && m_humanoid.GetInventory().ContainsItem(it) ? "in its own inventory" : "in no inventory of its own";
+                return $"; the old copy was {own}, at {it.m_gridPos.x},{it.m_gridPos.y}, durability {it.m_durability:0}"
+                    + (HoldingJobTool ? ", a job tool in hand" : "") + $", {Time.timeSinceLevelLoad:0} s into the game";
+            }
+            catch { return ""; }
         }
 
         /// <summary>0.99.0: something worn is no longer in the pack.</summary>
