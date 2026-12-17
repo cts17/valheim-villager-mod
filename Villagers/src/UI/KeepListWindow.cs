@@ -11,25 +11,37 @@ namespace Villagers
     /// and the smith keeps the armory stocked. Anyone the ward lets in can change it.
     /// 0.117.0: the Brewery's meads and the Market's goods use the same window.
     /// </summary>
+    /// <remarks>
+    /// 0.121.0: laid out like the game's crafting window. The list is a grid of item slots under their group's name:
+    /// a ticked one is drawn selected with how many are kept now and the amount wanted in its corner, and a coloured dot
+    /// says whether it can be made now (green), is short of something (yellow) or needs a station (red). The slot's
+    /// tooltip says the rest. Click one to show it in the pane on the right, with Keep or Remove and the amount; right-click
+    /// ticks or unticks it straight away. The three filters are icon tabs. Esc closes it.
+    /// </remarks>
     internal class KeepListWindow : UiWindow<KeepListWindow>
     {
-        private const float W = 1080f, H = 740f;
-        private const float Pad = 36f;
-        private const float ListTop = 150f;
-        private const float ListH = H - ListTop - 74f;
-        private const float RowH = 60f, HeadH = 40f, Gap = 4f;
+        private const float W = 1000f, H = 680f;
+        private const float Pad = 28f;
+        private const float ListTop = 118f;
+        private const float ListH = H - ListTop - 28f;
+        private const float ListW = 620f;
+        private const float PaneX = Pad + ListW + 20f;
+        private const float PaneW = W - Pad - PaneX;
+        private const float Cell = 60f, CellGap = 8f, HeadH = 34f;
 
         private RoleSign m_sign;
         private RoleSign.Role m_role;
-        private Text m_sub, m_status, m_count;
         private RectTransform m_list;
+        private Transform m_pane;
         private readonly List<Button> m_filters = new List<Button>();
         private int m_filter;
+        private string m_pick;
         private List<KeepEntry> m_entries = new List<KeepEntry>();
         private Dictionary<string, int> m_keep = new Dictionary<string, int>(System.StringComparer.OrdinalIgnoreCase);
-        private float m_refreshAt, m_statusUntil;
+        private float m_refreshAt;
 
         private static readonly string[] s_filters = { "All", "On the list", "Can make now" };
+        private static readonly string[] s_filterIcons = { "piece:piece_chest_wood|piece:piece_chest", "Feathers|Raspberry", "Hammer" };
 
         public static bool Open(RoleSign sign)
         {
@@ -49,28 +61,18 @@ namespace Villagers
         protected override void Build()
         {
             Transform t = transform;
-            Text title = UiKit.Title(t, RoleSign.ListAction(m_role), Pad, 22f, 600f);
-            m_titleText = title;
-            title.color = UiKit.Orange;
-            m_sub = UiKit.Label(t, "", Pad, 58f, W - 2f * Pad - 140f, 24f, UiKit.SizeSmall);
-            m_sub.color = UiKit.Dim;
-            UiKit.Btn(t, "Close", W - Pad - 120f, 24f, 120f, 40f, Close);
-            UiKit.Divider(t, Pad, 94f, W - 2f * Pad);
+            m_titleText = UiKit.Title(t, m_sign.BuildingName.Length > 0 ? m_sign.BuildingName : RoleSign.ListAction(m_role), Pad, 18f, W - 2f * Pad);
 
             for (int i = 0; i < s_filters.Length; i++)
             {
                 int k = i;
                 string label = i == 2 && m_role == RoleSign.Role.Market ? "In stock" : s_filters[i]; // 0.117.0
-                Button b = UiKit.Tab(t, label, Pad + i * 156f, 104f, 150f, 36f, () => { m_filter = k; Rebuild(true); });
+                string icon = i == 2 && m_role == RoleSign.Role.Market ? "Coins" : s_filterIcons[i];
+                Button b = UiKit.IconTab(t, VillagerIcons.Find(icon), label, Pad + i * 70f, 66f, 64f, 44f, () => { m_filter = k; Rebuild(true); });
                 m_filters.Add(b);
             }
-            m_count = UiKit.Label(t, "", W - Pad - 420f, 108f, 420f, 30f, UiKit.SizeSmall, TextAnchor.MiddleRight);
-            m_count.color = UiKit.Dim;
 
-            m_list = UiKit.ScrollArea(t, Pad, ListTop, W - 2f * Pad, ListH, out _);
-
-            UiKit.Divider(t, Pad, H - 66f, W - 2f * Pad);
-            m_status = UiKit.Label(t, "", Pad, H - 58f, W - 2f * Pad, 46f, UiKit.SizeSmall, TextAnchor.MiddleCenter);
+            m_list = UiKit.ScrollArea(t, Pad, ListTop, ListW, ListH, out _);
             Hint();
 
             Player p = Player.m_localPlayer;
@@ -81,9 +83,10 @@ namespace Villagers
 
         protected override bool StillWanted(Player p) => m_sign != null && m_sign.IsValid && m_sign.CurrentRole == m_role;
 
+        protected override void OnHide() => HoverHint.Hide();
+
         protected override void Tick(Player p)
         {
-            if (m_statusUntil > 0f && Time.time > m_statusUntil) { m_statusUntil = 0f; Hint(); }
             if (Time.time < m_refreshAt || ZInput.GetMouseButton(0)) return;
             Rebuild(false); // stock and what's short change as the settlement works
         }
@@ -106,7 +109,6 @@ namespace Villagers
         /// <summary>0.120.1: how the list works, on the title's hover; the line at the bottom only says what just happened.</summary>
         private void Hint()
         {
-            m_status.text = "";
             string how;
             switch (m_role)
             {
@@ -123,14 +125,13 @@ namespace Villagers
                     how = "Tick gear to keep that many in the Blacksmith's chests. The Blacksmith (forge pieces) and the Tanner (workbench pieces) make them once villagers' requests are done.\nVillagers take a stronger piece from here when one is kept, and hand their old one back.";
                     break;
             }
-            UiKit.Tip(m_titleText, how);
+            UiKit.Tip(m_titleText, RoleSign.ListAction(m_role) + "\n" + SubLine() + ".\n" + how);
         }
 
-        private void Say(string s, Color c)
+        private static void Say(string s)
         {
-            m_status.color = c;
-            m_status.text = s;
-            m_statusUntil = Time.time + 4f;
+            Player p = Player.m_localPlayer;
+            if (p != null) p.Message(MessageHud.MessageType.Center, s);
         }
 
         // ---------- the list ----------
@@ -151,11 +152,15 @@ namespace Villagers
             Dictionary<string, int> stock = armory ? KeepLists.ArmoryStock(s) : all;
             Dictionary<string, int> have = CraftUtil.Available(s, p.GetInventory());
             Vector3 near = m_sign.transform.position;
-            m_sub.text = (m_sign.BuildingName.Length > 0 ? m_sign.BuildingName + ": " : "") + SubLine();
 
-            float w = W - 2f * Pad - 22f, y = 0f;
+            float w = ListW - 22f, y = 0f;
+            int cols = Mathf.Max(1, Mathf.FloorToInt((w + CellGap) / (Cell + CellGap)));
             string group = null;
-            int shown = 0;
+            int shown = 0, col0 = 0;
+            KeepEntry picked = null;
+            Color pickedCol = UiKit.Dim;
+            string pickedStatus = "";
+            int pickedNow = 0;
             foreach (KeepEntry e in m_entries)
             {
                 bool on = m_keep.ContainsKey(e.Prefab);
@@ -164,33 +169,39 @@ namespace Villagers
                 if (m_filter == 2 && col != UiKit.Green) continue;
                 if (e.Group != group)
                 {
+                    if (group != null && col0 > 0) y += Cell + CellGap;
                     group = e.Group;
                     Head(UiKit.Group(m_list, 0f, y, w, HeadH), e.Group, w);
-                    y += HeadH + Gap;
+                    y += HeadH;
+                    col0 = 0;
                 }
                 stock.TryGetValue(e.Prefab, out int now);
-                Row(UiKit.Group(m_list, 0f, y, w, RowH), e, w, on, now, status, col);
-                y += RowH + Gap;
+                if (m_pick == null) m_pick = e.Prefab;
+                Slot(m_list, col0 * (Cell + CellGap) + 2f, y + 2f, e, on, now, status, col);
+                if (e.Prefab == m_pick) { picked = e; pickedCol = col; pickedStatus = status; pickedNow = now; }
+                if (++col0 >= cols) { col0 = 0; y += Cell + CellGap; }
                 shown++;
             }
+            if (col0 > 0) y += Cell + CellGap;
             if (shown == 0)
             {
-                Text t = UiKit.Label(m_list, m_entries.Count == 0 ? EmptyLine() : "Nothing here with this filter.", 8f, 10f, w - 16f, RowH, UiKit.SizeBody);
+                Text t = UiKit.Label(m_list, m_entries.Count == 0 ? EmptyLine() : "Nothing here with this filter", 8f, 10f, w - 16f, 60f, UiKit.SizeBody);
                 t.color = UiKit.Dim;
             }
-            UiKit.SetContentHeight(m_list, Mathf.Max(RowH, y));
+            UiKit.SetContentHeight(m_list, Mathf.Max(Cell, y));
             if (!resetScroll) m_list.anchoredPosition = new Vector2(m_list.anchoredPosition.x, y0);
-            m_count.text = $"{m_keep.Count} on the list";
+            if (m_filters.Count > 1) UiKit.Hint(m_filters[1], $"On the list\n{m_keep.Count} ticked");
+            Pane(picked, pickedNow, pickedStatus, pickedCol);
         }
 
         private string SubLine()
         {
             switch (m_role)
             {
-                case RoleSign.Role.Tavern: return "every food you've discovered that a cook can make";
-                case RoleSign.Role.Brewery: return "every mead you've discovered that a fermenter makes";
-                case RoleSign.Role.Market: return "everything in the settlement's chests that has a price";
-                default: return "every piece of gear you know how to make";
+                case RoleSign.Role.Tavern: return "Every food you've discovered that a cook can make";
+                case RoleSign.Role.Brewery: return "Every mead you've discovered that a fermenter makes";
+                case RoleSign.Role.Market: return "Everything in the settlement's chests that has a price";
+                default: return "Every piece of gear you know how to make";
             }
         }
 
@@ -207,13 +218,19 @@ namespace Villagers
 
         private void Head(Transform r, string name, float w)
         {
-            Text t = UiKit.Label(r, name, 4f, 6f, w - 200f, 30f, UiKit.SizeHeading);
+            Text t = UiKit.Label(r, name, 2f, 2f, w - 60f, 30f, UiKit.SizeHeading);
             t.color = UiKit.Orange;
             if (!RoleSign.IsArmory(m_role) || !name.EndsWith(" set")) return;
-            // A whole armor set at once.
+            // A whole armor set at once: an icon of the set's first piece.
             bool all = true;
-            foreach (KeepEntry e in m_entries) if (e.Group == name && !m_keep.ContainsKey(e.Prefab)) { all = false; break; }
-            UiKit.Btn(r, all ? "Untick set" : "Tick set", w - 150f, 4f, 140f, 32f, () =>
+            string first = null;
+            foreach (KeepEntry e in m_entries)
+            {
+                if (e.Group != name) continue;
+                if (first == null) first = e.Prefab;
+                if (!m_keep.ContainsKey(e.Prefab)) all = false;
+            }
+            Button b = UiKit.IconBtn(r, first ?? "ArmorLeatherChest", all ? "-" : "+", w - 44f, 0f, 40f, 32f, () =>
             {
                 foreach (KeepEntry e in m_entries)
                 {
@@ -222,44 +239,72 @@ namespace Villagers
                     else if (!m_keep.ContainsKey(e.Prefab)) m_keep[e.Prefab] = KeepLists.DefaultAmount(m_role);
                 }
                 Save();
-            }, UiKit.SizeSmall);
+            }, all ? "Remove the whole set" : "Keep the whole set");
+            if (all) UiKit.SetTabSelected(b, true);
         }
 
-        private void Row(Transform r, KeepEntry e, float w, bool on, int now, string status, Color col)
+        /// <summary>One item: its slot, drawn selected when it's on the list, with kept/wanted in the corner and a dot for whether it can be made.</summary>
+        private void Slot(Transform parent, float x, float y, KeepEntry e, bool on, int now, string status, Color col)
         {
-            UiKit.Inset(r, 0f, 0f, w, RowH, on ? 0.55f : 0.35f);
-            // The box to tick.
-            string prefab = e.Prefab;
-            UiKit.Btn(r, "", 10f, 12f, 36f, 36f, () => Toggle(prefab));
-            if (on)
-            {
-                GameObject mark = UiKit.Box(r, UiKit.Green);
-                UiKit.Place(mark, 19f, 21f, 18f, 18f);
-            }
-            UiKit.Inset(r, 56f, 6f, 48f, 48f, 0.5f);
-            UiKit.Icon(r, UiKit.ItemIcon(e.Prefab), 60f, 10f, 40f);
-
-            const float tx = 116f;
-            float right = 330f;
-            Text name = UiKit.Label(r, e.Name, tx, 4f, w - tx - right, 26f, UiKit.SizeBody);
-            name.color = on ? UiKit.Orange : UiKit.Beige;
-            Text sub = UiKit.Label(r, (e.Detail.Length > 0 ? e.Detail + "   " : "") + UiKit.Col(Hex(col), status),
-                                   tx, 30f, w - tx - right, 24f, UiKit.SizeSmall - 1);
-            sub.color = UiKit.Dim;
-            sub.horizontalOverflow = HorizontalWrapMode.Overflow;
-
-            // Kept now / amount, and the amount buttons.
+            GameSlot slot = GameSlot.Make(parent, x, y, Cell);
             int amount = on ? m_keep[e.Prefab] : 0;
             bool market = m_role == RoleSign.Role.Market; // 0.117.0: the market's amount is how many to keep back
-            Text kept = UiKit.Label(r, market ? (on ? $"keep {amount}" : $"{now} in stock") : on ? $"{now} / {amount}" : $"{now} kept",
-                                    w - right + 10f, 16f, 110f, 28f, UiKit.SizeBody, TextAnchor.MiddleRight);
-            kept.color = market ? (on ? UiKit.Beige : UiKit.Dim) : on ? (now >= amount ? UiKit.Green : UiKit.Yellow) : UiKit.Dim;
-            if (!on) return;
-            int step = KeepLists.Step(m_role);
-            UiKit.Btn(r, "-", w - 200f, 12f, 40f, 36f, () => Change(prefab, -step));
-            Text amt = UiKit.Label(r, amount.ToString(), w - 156f, 16f, 60f, 28f, UiKit.SizeBody, TextAnchor.MiddleCenter);
-            amt.color = UiKit.Beige;
-            UiKit.Btn(r, "+", w - 92f, 12f, 40f, 36f, () => Change(prefab, step));
+            string corner = on ? (market ? amount.ToString() : $"{now}/{amount}") : now > 0 ? now.ToString() : "";
+            slot.SetItem(UiKit.ItemIcon(e.Prefab), corner, "", -1f, Color.white);
+            slot.SetAmountColor(!on || market ? Color.white : now >= amount ? UiKit.Green : UiKit.Yellow);
+            slot.Select(on || e.Prefab == m_pick);
+            slot.Dim(!on && col == UiKit.Red);
+            slot.Corner(UiKit.Ring(0f), 0, col);
+            string kept = market ? (on ? $"Keep {amount} back" : $"{now} in stock") : on ? $"{now} kept of {amount}" : $"{now} kept";
+            slot.Tip(e.Name, (e.Detail.Length > 0 ? e.Detail + "\n" : "") + Cap(status) + "\n" + kept + (on ? "\nRight-click: take it off the list" : "\nRight-click: put it on the list"));
+            string prefab = e.Prefab;
+            slot.OnClick(b =>
+            {
+                if (b == UnityEngine.EventSystems.PointerEventData.InputButton.Right) { Toggle(prefab); return; }
+                if (b == UnityEngine.EventSystems.PointerEventData.InputButton.Left) { m_pick = prefab; Rebuild(false); }
+            });
+        }
+
+        private static string Cap(string s) => string.IsNullOrEmpty(s) ? "" : char.ToUpperInvariant(s[0]) + s.Substring(1);
+
+        /// <summary>The pane on the right: the picked item large, what stands in the way, and Keep or Remove with the amount.</summary>
+        private void Pane(KeepEntry e, int now, string status, Color col)
+        {
+            if (m_pane != null) Destroy(m_pane.gameObject);
+            Image box = UiKit.Inset(transform, PaneX, ListTop, PaneW, ListH, 0.35f);
+            box.name = "pane";
+            m_pane = box.transform;
+            if (e == null) return;
+            Transform t = m_pane;
+            const float big = 84f;
+            bool on = m_keep.ContainsKey(e.Prefab);
+            bool market = m_role == RoleSign.Role.Market;
+            ItemDrop.ItemData data = UiKit.ItemData(e.Prefab);
+            GameSlot slot = GameSlot.Make(t, (PaneW - big) / 2f, 18f, big);
+            slot.SetItem(UiKit.ItemIcon(e.Prefab), "", "", -1f, Color.white);
+            slot.TipItem(data, "");
+            Text name = UiKit.Label(t, e.Name, 12f, 112f, PaneW - 24f, 30f, UiKit.SizeHeading, TextAnchor.MiddleCenter);
+            name.color = UiKit.Orange;
+            Text st = UiKit.Label(t, Cap(status), 14f, 146f, PaneW - 28f, 48f, UiKit.SizeSmall, TextAnchor.UpperCenter);
+            st.color = col;
+            Text kept = UiKit.Label(t, market ? $"{now} in stock" : $"{now} kept", 14f, 194f, PaneW - 28f, 26f, UiKit.SizeBody, TextAnchor.MiddleCenter);
+            kept.color = UiKit.Beige;
+
+            string prefab = e.Prefab;
+            if (on)
+            {
+                int amount = m_keep[e.Prefab];
+                int step = KeepLists.Step(m_role);
+                float y = 236f, bw = 42f, aw = 70f;
+                float x0 = (PaneW - (2f * bw + aw + 16f)) / 2f;
+                Button minus = UiKit.Btn(t, "-", x0, y, bw, 40f, () => Change(prefab, UiKit.Shift ? -5 * step : -step), UiKit.SizeHeading);
+                UiKit.Hint(minus, market ? $"Keep fewer back\nShift: {5 * step} at a time" : $"Keep fewer\nShift: {5 * step} at a time");
+                Text amt = UiKit.Label(t, amount.ToString(), x0 + bw + 8f, y, aw, 40f, UiKit.SizeHeading, TextAnchor.MiddleCenter);
+                amt.color = market ? UiKit.Beige : now >= amount ? UiKit.Green : UiKit.Yellow;
+                Button plus = UiKit.Btn(t, "+", x0 + bw + aw + 16f, y, bw, 40f, () => Change(prefab, UiKit.Shift ? 5 * step : step), UiKit.SizeHeading);
+                UiKit.Hint(plus, market ? $"Keep more back\nShift: {5 * step} at a time" : $"Keep more\nShift: {5 * step} at a time");
+            }
+            UiKit.Btn(t, on ? "Remove" : "Keep", (PaneW - 160f) / 2f, ListH - 66f, 160f, 46f, () => Toggle(prefab), UiKit.SizeHeading);
         }
 
         private static string Hex(Color c) => "#" + ColorUtility.ToHtmlStringRGB(c);
@@ -285,7 +330,7 @@ namespace Villagers
         {
             if (!m_sign.SetList(m_keep))
             {
-                Say("You can't change that here (a ward keeps you out)", UiKit.Red);
+                Say("You can't change that here (a ward keeps you out)");
                 m_keep = VillagerConfig.ParseTargets(m_sign.TargetsText);
             }
             Rebuild(false);
