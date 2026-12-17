@@ -14,7 +14,7 @@ namespace Villagers
         // name the game shows (for the barrel and the coin stack, whose prefab names couldn't be checked).
         private static readonly string[] JobItems =
         {
-            "ArmorWolfChest|SpearFlint",                       // Guard: wolf armor chest
+            "ShieldBanded|SpearBronze|ArmorWolfChest|SpearFlint", // Guard (0.121.0): banded shield
             "AxeIron|AxeStone",                                // Woodcutter: iron axe
             "PickaxeIron|PickaxeAntler",                       // Miner: iron pickaxe
             "Vineberry|Raspberry",                             // Gatherer: vineberry cluster
@@ -28,10 +28,10 @@ namespace Villagers
             "FishingRod",                                      // Fisher
             "HelmetBerserkerHood|TrophyBoar",                  // Herdsman: headdress of the bear
             "name:Barrel|piece:barrell|piece:piece_barrel|Honey", // Brewer: barrel
-            "Lantern|Amber",                                   // Steward: Dvergr lantern
+            "piece:piece_chest|piece:piece_chest_wood|Lantern", // Steward (0.121.0): the reinforced chest they keep
             "MeadHealthMinor",                                 // Healer (0.73.0)
             "ArmorLeatherChest|DeerHide|LeatherScraps",        // Tanner (0.118.0): leather tunic
-            "TrophyEikthyr|Thunderstone|SurtlingCore",          // Priest (0.119.0): the Forsaken's trophy, of offerings
+            "piece:piece_brazierfloor01|piece:fire_pit|TrophyEikthyr", // Priest (0.121.0): the standing brazier, as their site
             "Feathers|Tankard",                                // Bard (0.119.0)
         };
 
@@ -226,7 +226,7 @@ namespace Villagers
         /// <summary>0.115.0: the Settlement window's own tabs.</summary>
         internal const string TabVillagers = "HelmetCelebration|ArmorRagsChest";
         internal const string TabBuildings = "piece:darkwood_gate|piece:wood_roof";
-        internal const string TabRequests = "piece:piece_throne02|piece:piece_throne01|piece:sign";
+        internal const string TabRequests = "piece:sign|piece:piece_throne02|piece:piece_throne01"; // 0.121.0: a sign, as a notice
 
         /// <summary>A building sign's type (moved here from the settlement panel, for the zones map too). 0.115.0: your picks.</summary>
         public static Sprite Building(RoleSign.Role r)

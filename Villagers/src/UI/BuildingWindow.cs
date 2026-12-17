@@ -74,7 +74,8 @@ namespace Villagers
             for (int i = 0; i < n; i++)
             {
                 var r = (RoleSign.Role)i;
-                var ib = new UiKit.IconButton(t, VillagerIcons.Building(r), RoleSign.RoleName(r).Substring(0, 2), x0 + i * (bw + gap), y, bw, 56f,
+                var ib = new UiKit.IconButton(t, VillagerIcons.Building(r), RoleSign.RoleName(r), // 0.121.0: the whole name if the icon is missing
+                     x0 + i * (bw + gap), y, bw, 56f,
                     () => Pick(r), $"{RoleSign.RoleName(r)}{(RoleSign.WhoWorks(r).Length > 0 ? ": " + RoleSign.WhoWorks(r) : "")}", UiKit.SizeSmall);
                 m_roles.Add(ib);
             }

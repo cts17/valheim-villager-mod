@@ -57,7 +57,7 @@ namespace Villagers
         private const string IcoWait = VillagerIcons.Wait;
         private const string IcoWork = VillagerIcons.WorkHere;
         private const string IcoAttack = "SpearBronze|SpearFlint";
-        private const string IcoBreakOff = "Dandelion|Thistle";
+        private const string IcoBreakOff = VillagerIcons.Stop; // 0.121.0: a raised shield
         private const string IcoFormation = "piece:stake_wall|piece:piece_sharpstakes";
         private const string IcoMore = null;   // shows its name: no game picture says "more"
         private const string IcoGather = "piece:fire_pit|Torch";

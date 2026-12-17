@@ -32,7 +32,7 @@ namespace Villagers
         private static readonly FieldInfo f_container = AccessTools.Field(typeof(InventoryGui), "m_currentContainer");
 
         private const float W = 300f, Pad = 14f, Inner = W - Pad * 2f;
-        private const float GroupY = 118f;
+        private const float GroupY = 96f;
         private const string MoverKey = "VLG_VillagerSide";
 
         private static GameObject s_panel;
@@ -42,7 +42,8 @@ namespace Villagers
         private static bool s_builtOne; // 0.120.1
         internal static RectTransform Rect => s_panel != null && s_panel.activeInHierarchy ? s_rt : null;
         private static Transform s_party, s_work;
-        private static Text s_title, s_sub;
+        private static Text s_title;
+        private static Image s_titleIcon;
         private static readonly List<Action> s_refreshers = new List<Action>();
 
         private static VillagerPack s_pack;
@@ -188,9 +189,9 @@ namespace Villagers
 
         private static void BuildTop(Transform t)
         {
-            s_title = UiKit.Heading(t, "", Pad, 10f, Inner);
-            s_sub = UiKit.Label(t, "", Pad, 38f, Inner, 22f, UiKit.SizeSmall - 1);
-            s_sub.color = UiKit.Dim;
+            // 0.121.0: their job's icon by the name; what they're doing is on the name's hover.
+            s_titleIcon = UiKit.Icon(t, null, Pad, 8f, 28f);
+            s_title = UiKit.Heading(t, "", Pad + 34f, 10f, Inner - 34f);
             s_refreshers.Add(() =>
             {
                 Villager v = s_v;
@@ -199,7 +200,9 @@ namespace Villagers
                     : v.CurrentMode == Villager.Mode.Follow ? "In your party, following you" : "In your party, waiting";
                 if (v.IsDown) what = "Knocked out";
                 string status = v.CurrentMode == Villager.Mode.Work ? v.Status : "";
-                s_sub.text = what + (status.Length > 0 ? " · " + status : "");
+                Sprite ji = VillagerIcons.For(v);
+                if (s_titleIcon.sprite != ji) { s_titleIcon.sprite = ji; s_titleIcon.enabled = ji != null; }
+                UiKit.Tip(s_title, v.VName + "\n" + what + (status.Length > 0 ? "\n" + status : ""));
             });
 
             var modes = new[] { Villager.Mode.Follow, Villager.Mode.Wait, Villager.Mode.Work };
@@ -216,7 +219,7 @@ namespace Villagers
             for (int i = 0; i < modes.Length; i++)
             {
                 Villager.Mode m = modes[i];
-                btns.Add(UiKit.IconTab(t, VillagerIcons.Find(icons[i]), names[i], Pad + i * (mw + 4f), 64f, mw, mh, () =>
+                btns.Add(UiKit.IconTab(t, VillagerIcons.Find(icons[i]), names[i], Pad + i * (mw + 4f), 44f, mw, mh, () =>
                 {
                     s_v.RequestMode(Me, m);
                     Soon();
@@ -229,32 +232,32 @@ namespace Villagers
 
             if (VillagerConfig.VillagerPanel.Value)
             {
-                Button more = UiKit.Btn(t, "More", W - Pad - 62f, 64f, 62f, mh, () =>
+                UiKit.IconBtn(t, VillagerIcons.TabVillagers, "More", W - Pad - mw, 44f, mw, mh, () =>
                 {
                     Villager v = s_v;
                     AfterClosing(() => VillagerPanel.Open(v));
-                }, UiKit.SizeSmall);
-                UiKit.Hint(more, "Their full panel: gear choices, food, pay and the work they've done");
+                }, "Their full panel\nGear choices, food, pay and the work they've done");
             }
-            UiKit.Divider(t, Pad, 110f, Inner);
+            UiKit.Divider(t, Pad, 88f, Inner);
         }
 
         // ---------- in your party ----------
 
-        private const float PartyStance = 0f, PartyRole = 64f, PartyForm = 130f, PartySwitches = 174f, PartyActions = 284f;
+        // 0.121.0: no captions; each row is icons named on hover. Formation is one button that steps through them,
+        // and the three switches are icons drawn lit while on.
+        private const float PartyStance = 0f, PartyRole = 40f, PartySwitches = 86f, PartyActions = 132f;
 
         private static float BuildHeightParty() => PartyActions + 44f;
 
         private static void BuildParty(Transform g)
         {
             // Stance.
-            Text sCap = Caption(g, PartyStance);
             var stanceBtns = new List<Button>();
             float sw = (Inner - 3f * 4f) / 4f;
             for (int i = 0; i < Stances.Names.Length && i < 4; i++)
             {
                 var st = (Stances.Stance)i;
-                Button b = UiKit.IconTab(g, VillagerIcons.Find(Stances.Icons[i]), Stances.Names[i], Pad + i * (sw + 4f), PartyStance + 22f, sw, 34f, () =>
+                Button b = UiKit.IconTab(g, VillagerIcons.Find(Stances.Icons[i]), Stances.Names[i], Pad + i * (sw + 4f), PartyStance, sw, 36f, () =>
                 {
                     Orders.Set(Me, s_v, Stances.K_Stance, (int)st);
                     Soon();
@@ -265,38 +268,29 @@ namespace Villagers
             {
                 Stances.Stance cur = Stances.Of(s_v);
                 for (int i = 0; i < stanceBtns.Count; i++) UiKit.SetTabSelected(stanceBtns[i], (int)cur == i);
-                SetText(sCap, "Stance: " + UiKit.Col(UiKit.HexOrange, Stances.Name(cur)));
             });
 
             // Fighting role: Auto (when on) and the five roles.
             RoleRow(g, PartyRole);
 
-            // Formation: for everyone following you, as on the wheel.
-            Text fCap = Caption(g, PartyForm);
-            Text fVal = UiKit.Label(g, "", Pad + 40f, PartyForm + 26f, Inner - 80f, 26f, UiKit.SizeSmall, TextAnchor.UpperCenter);
-            UiKit.Btn(g, "<", Pad, PartyForm + 22f, 36f, 28f, () => StepFormation(-1), UiKit.SizeSmall);
-            UiKit.Btn(g, ">", W - Pad - 36f, PartyForm + 22f, 36f, 28f, () => StepFormation(1), UiKit.SizeSmall);
-            s_refreshers.Add(() =>
-            {
-                SetText(fCap, "Formation");
-                SetText(fVal, Formation.Choices[Orders.Form(s_v)]);
-            });
-
-            // Switches (0 or unset = on, as before this version).
-            SwitchRow(g, PartySwitches, Orders.K_NoMeads, "Drink meads on their own",
+            // Formation (for everyone following you, as on the wheel) and the three switches, one row of icons.
+            const float aw = 46f, ah = 40f;
+            var form = new UiKit.IconButton(g, VillagerIcons.Find("piece:stake_wall|piece:piece_sharpstakes"), "Form", Pad, PartySwitches, aw, ah,
+                () => StepFormation(UiKit.Shift ? -1 : 1), "", UiKit.SizeSmall);
+            s_refreshers.Add(() => form.Hint.Text = $"Formation: {Formation.Choices[Orders.Form(s_v)]}\nClick for the next one (Shift: the one before)");
+            SwitchIcon(g, Pad + (aw + 6f), PartySwitches, aw, ah, "Tankard|MeadHealthMinor", Orders.K_NoMeads, "Drink meads on their own",
                 "Off: they drink a mead only when you tell them to (here or on the wheel)");
-            SwitchRow(g, PartySwitches + 34f, Orders.K_NoThrow, "Throw their spear",
+            SwitchIcon(g, Pad + 2f * (aw + 6f), PartySwitches, aw, ah, "SpearFlint|SpearBronze", Orders.K_NoThrow, "Throw their spear",
                 "Off: they keep their spear in hand instead of throwing it at enemies out of reach");
-            SwitchRow(g, PartySwitches + 68f, Orders.K_NoCatchUp, "Catch up when left behind",
+            SwitchIcon(g, Pad + 3f * (aw + 6f), PartySwitches, aw, ah, "TrophyDeer|HardAntler", Orders.K_NoCatchUp, "Catch up when left behind",
                 "Off: they aren't brought to you when you get far ahead of them");
 
             // Actions.
-            const float aw = 46f, ah = 40f;
             UiKit.IconBtn(g, "MeadHealthMinor|MeadHealthMedium", "Mead", Pad, PartyActions, aw, ah, () =>
             {
                 if (Orders.Send(Me, s_v, Orders.Cmd.DrinkHeal, Vector3.zero, ZDOID.None)) Me.Message(MessageHud.MessageType.Center, $"{s_v.VName} reaches for a healing mead");
             }, "Drink a healing mead now, if they carry one and aren't at full health");
-            UiKit.IconBtn(g, "Dandelion|Thistle", "Stop", Pad + aw + 6f, PartyActions, aw, ah, () =>
+            UiKit.IconBtn(g, VillagerIcons.Stop, "Stop", Pad + aw + 6f, PartyActions, aw, ah, () =>
             {
                 if (Orders.AttackTarget(s_v) == null) { Me.Message(MessageHud.MessageType.Center, $"{s_v.VName} isn't after anything"); return; }
                 Orders.Send(Me, s_v, Orders.Cmd.ClearAttack, Vector3.zero, ZDOID.None);
@@ -320,16 +314,23 @@ namespace Villagers
             Soon();
         }
 
-        private static void SwitchRow(Transform g, float y, string key, string label, string hint)
+        /// <summary>0.121.0: a switch as an icon, drawn lit while on; the hover says which and whether it's on.</summary>
+        private static void SwitchIcon(Transform g, float x, float y, float w, float h, string icon, string key, string label, string offHint)
         {
-            Button b = null;
-            b = UiKit.Switch(g, label, Pad, y, Inner, () =>
+            UiKit.IconButton b = null;
+            b = new UiKit.IconButton(g, VillagerIcons.Find(icon), label, x, y, w, h, () =>
             {
                 bool nowOn = !Orders.IsOff(s_v, key);
-                if (Orders.Set(Me, s_v, key, nowOn ? 1 : 0)) UiKit.SetSwitch(b, !nowOn);
+                if (Orders.Set(Me, s_v, key, nowOn ? 1 : 0)) UiKit.SetTabSelected(b.B, !nowOn);
                 Soon();
-            }, hint);
-            s_refreshers.Add(() => UiKit.SetSwitch(b, !Orders.IsOff(s_v, key)));
+            }, label, UiKit.SizeSmall);
+            s_refreshers.Add(() =>
+            {
+                bool on = !Orders.IsOff(s_v, key);
+                UiKit.SetTabSelected(b.B, on);
+                if (b.Icon != null) b.Icon.color = on ? Color.white : new Color(1f, 1f, 1f, 0.35f);
+                b.Hint.Text = $"{label}: {(on ? "on" : "off")}\n{offHint}\nClick to turn {(on ? "off" : "on")}";
+            });
         }
 
         // ---------- working ----------
@@ -508,8 +509,7 @@ namespace Villagers
         /// <summary>Auto (when on) and the five roles, as pictures, the one chosen drawn selected.</summary>
         private static void RoleRow(Transform g, float y)
         {
-            Text cap = Caption(g, y);
-            if (!VillagerConfig.SmartCombat.Value) { SetText(cap, ""); return; }
+            if (!VillagerConfig.SmartCombat.Value) return;
             bool auto = VillagerConfig.AutoRole.Value;
             int n = CombatRole.Count + (auto ? 1 : 0);
             float rw = (Inner - (n - 1) * 4f) / n;
@@ -522,7 +522,7 @@ namespace Villagers
                 int r = roles[k];
                 Sprite icon = r < 0 ? null : VillagerIcons.Role((CombatRole.Role)r);
                 string name = r < 0 ? "Auto" : CombatRole.Name((CombatRole.Role)r);
-                btns.Add(UiKit.IconTab(g, icon, name, Pad + k * (rw + 4f), y + 22f, rw, 38f, () =>
+                btns.Add(UiKit.IconTab(g, icon, name, Pad + k * (rw + 4f), y, rw, 38f, () =>
                 {
                     if (r < 0) s_v.RequestAutoRole(Me);
                     else s_v.RequestRole(Me, (CombatRole.Role)r);
@@ -536,20 +536,15 @@ namespace Villagers
                 for (int k = 0; k < roles.Count; k++)
                     UiKit.SetTabSelected(btns[k], roles[k] < 0 ? isAuto : !isAuto && (int)chosen == roles[k]);
                 CombatRole.Role eff = CombatRole.Effective(s_v);
-                SetText(cap, "Role: " + UiKit.Col(UiKit.HexOrange, CombatRole.Label(s_v)) + (eff != chosen ? $" (as {CombatRole.Name(eff)} for now)" : ""));
+                for (int k = 0; k < roles.Count; k++)
+                {
+                    HoverHint hh = btns[k].GetComponent<HoverHint>();
+                    if (hh == null) continue;
+                    string nm = roles[k] < 0 ? "Auto" : CombatRole.Name((CombatRole.Role)roles[k]);
+                    bool sel = roles[k] < 0 ? isAuto : !isAuto && (int)chosen == roles[k];
+                    hh.Text = (roles[k] < 0 ? "Auto\nThe role their gear suits" : nm) + (sel && eff != chosen ? $"\nAs {CombatRole.Name(eff)} for now" : "");
+                }
             });
-        }
-
-        private static Text Caption(Transform g, float y)
-        {
-            Text t = UiKit.Label(g, "", Pad, y, Inner, 22f, UiKit.SizeSmall);
-            t.color = UiKit.Dim;
-            return t;
-        }
-
-        private static void SetText(Text t, string s)
-        {
-            if (t != null && t.text != s) t.text = s;
         }
     }
 }

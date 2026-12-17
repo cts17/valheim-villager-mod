@@ -29,7 +29,7 @@ namespace Villagers
         private Villager m_v;
         private bool m_jobView;   // 0.41.0
         private float m_askAt;    // 0.41.0
-        private Text m_title, m_sub;
+        private Text m_title;
         private float m_refreshAt;
         private readonly List<Action> m_refreshers = new List<Action>();
 
@@ -75,8 +75,6 @@ namespace Villagers
             Transform t = transform;
             m_title = UiKit.Title(t, "", Pad, 20f, 760f);
             m_title.color = UiKit.Orange;
-            m_sub = UiKit.Label(t, "", Pad, 56f, 900f, 26f, UiKit.SizeSmall);
-            m_sub.color = UiKit.Dim;
             m_refreshers.Add(() =>
             {
                 string traits = Traits.Names(m_v); // 0.59.0: what each does is under Work
@@ -84,8 +82,9 @@ namespace Villagers
                 string what = m_v.CurrentMode == Villager.Mode.Work ? $"Working as {Villager.JobName(m_v.Job)}"
                     : m_v.CurrentMode == Villager.Mode.Follow ? "Following you" : "Waiting";
                 string status = m_v.Status;
-                m_sub.text = what + (status.Length > 0 ? " · " + status : "")
-                    + $" · {m_v.m_humanoid.GetHealth():0}/{m_v.m_humanoid.GetMaxHealth():0} health";
+                // 0.121.0: what they're doing and their health are on the name's hover.
+                UiKit.Tip(m_title, m_v.FullName + "\n" + what + (status.Length > 0 ? "\n" + status : "")
+                    + $"\n{m_v.m_humanoid.GetHealth():0}/{m_v.m_humanoid.GetMaxHealth():0} health");
             });
 
             BuildJobs(t);
