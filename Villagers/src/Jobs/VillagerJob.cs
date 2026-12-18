@@ -28,6 +28,14 @@ namespace Villagers
         /// <summary>Called by the villager instead of Tick: watches for a job stuck on one target.</summary>
         public void Run(float dt)
         {
+            // called to the Blacksmith or Tanner (an upgrade, broken gear): that comes first
+            if (SmithyCall.Tick(V, dt))
+            {
+                m_restUntil = -1f;
+                m_lastProgress = Time.time; // not stuck on its own work
+                StopIdleLife();
+                return;
+            }
             // idle: resting (in the Tavern) until it's time to look for work again
             if (Time.time < m_restUntil)
             {

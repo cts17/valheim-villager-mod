@@ -9,7 +9,7 @@ namespace Villagers
     public partial class Villager : MonoBehaviour, Interactable
     {
         public enum Mode { Wild = 0, Follow = 1, Wait = 2, Work = 3 }
-        public enum JobType { Guard = 0, Woodcutter = 1, Miner = 2, Gatherer = 3, Stoker = 4, Trader = 5, Farmer = 6, Cook = 7, Repairer = 8, Blacksmith = 9, Hunter = 10, Fisher = 11, Keeper = 12, Brewer = 13, Steward = 14, Healer = 15, Tanner = 16, Priest = 17, Bard = 18 } // hunter and fisher; Animal keeper; Brewer
+        public enum JobType { Guard = 0, Woodcutter = 1, Miner = 2, Gatherer = 3, Stoker = 4, Trader = 5, Farmer = 6, Cook = 7, Spare = 8, Blacksmith = 9, Hunter = 10, Fisher = 11, Keeper = 12, Brewer = 13, Steward = 14, Healer = 15, Tanner = 16, Priest = 17, Bard = 18 } // hunter and fisher; Animal keeper; Brewer
         public const int JobCount = 19; // steward; Healer; Tanner; Priest and bard
 
         public static readonly List<Villager> Instances = new List<Villager>();
@@ -109,11 +109,12 @@ namespace Villagers
         }
 
         /// <summary>
-        /// Healer, Repairer and Stoker are parts of other jobs, not jobs of their own: the Steward heals and repairs, and
-        /// the Blacksmith keeps the fires fed. As a villager's job, each reads as the job it's part of.
+        /// Healer and Stoker are parts of other jobs, not jobs of their own: the Steward heals, and the Blacksmith keeps the
+        /// fires fed. As a villager's job, each reads as the job it's part of. Spare (8) is no job: the number is kept so the
+        /// ones after it stay as saved, and it reads as Steward.
         /// </summary>
         internal static JobType Choosable(int j) =>
-            j == (int)JobType.Healer || j == (int)JobType.Repairer ? JobType.Steward : j == (int)JobType.Stoker ? JobType.Blacksmith : (JobType)j;
+            j == (int)JobType.Healer || j == (int)JobType.Spare ? JobType.Steward : j == (int)JobType.Stoker ? JobType.Blacksmith : (JobType)j;
 
         /// <summary>The jobs offered in lists and pickers (none of the parts).</summary>
         internal static bool Offered(int j) => j >= 0 && j < JobCount && (int)Choosable(j) == j;
@@ -243,7 +244,6 @@ namespace Villagers
             m_nview.Register<int, int>("VLG_SetExtraJob", RPC_SetExtraJob);
             m_nview.Register<string, bool>(BardJob.SongRpc, (s, track, now) => BardJob.RPC_Song(this, track, now));
             m_nview.Register<int>("VLG_TradeIncome", RPC_TradeIncome);
-            m_nview.Register<Vector3, float>("VLG_Repair", RPC_Repair);
             m_nview.Register<Vector3, float>("VLG_RepairBroken", RPC_RepairBroken);
             m_nview.Register<long, long>("VLG_SetBed", RPC_SetBed);
             m_nview.Register<long, long>("VLG_SetSeat", RPC_SetSeat);

@@ -667,8 +667,6 @@ namespace Villagers
             return false;
         }
 
-        private static Vector3 Flat3(Vector3 v) { v.y = 0f; return v; }
-
         /// <summary>The door piece's own position (the bottom middle of the frame) and its facing, flat.</summary>
         private static Vector3 DoorCenter(Door d)
         {

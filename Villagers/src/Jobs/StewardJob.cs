@@ -13,10 +13,10 @@ namespace Villagers
     /// </summary>
     internal class StewardJob : VillagerJob
     {
-        public StewardJob(Villager v) : base(v) { m_care = new HealerJob(v); m_fix = new RepairerJob(v); }
+        public StewardJob(Villager v) : base(v) { m_care = new HealerJob(v); m_fix = new PieceMender(v); }
 
-        // the steward is the repairer too (buildings, worn gear, and yours on E), and trains residents.
-        private readonly RepairerJob m_fix;
+        // the steward keeps the buildings in repair (not gear: that's the smiths', once broken), and trains residents.
+        private readonly PieceMender m_fix;
         private Villager m_pupil;
         private float m_trainLeft, m_trainTickAt, m_trainPlanAt;
         private bool m_trainSaid;
@@ -32,7 +32,7 @@ namespace Villagers
 
         protected override bool Busy => m_payee != null || m_care.HasPatient || m_fix.HasWork || m_pupil != null;
         protected override string BusyWith => m_care.HasPatient ? "tending " + m_care.PatientName : m_payee != null ? "paying " + m_payee.VName
-            : m_fix.HasWork ? "repairs" : m_pupil != null ? "training " + m_pupil.VName : "the treasury";
+            : m_fix.HasWork ? "fixing buildings" : m_pupil != null ? "training " + m_pupil.VName : "the treasury";
         protected override RoleSign.Role[] StoreIn => new[] { RoleSign.Role.Market };
 
         /// <summary>True when this settlement has a steward at work (workers then wait to be paid).</summary>
@@ -47,7 +47,7 @@ namespace Villagers
         {
             if (m_care.Tend(dt)) return;
             m_care.Mend();
-            if (Wages.Wage <= 0) { if (!m_fix.Fix(dt)) Upkeep(dt, null); return; } // repairs after care
+            if (Wages.Wage <= 0) { if (!m_fix.Fix(dt)) Upkeep(dt, null); return; } // buildings after care
             List<Villager> owed = Owed();
             if (m_payee != null && (!m_payee || !m_payee.IsValid || Wages.Owed(m_payee) <= 0)) m_payee = null;
             if (m_payee == null) m_payee = owed.FirstOrDefault(v => Vector3.Distance(v.transform.position, V.Center) < V.Radius * 1.2f);

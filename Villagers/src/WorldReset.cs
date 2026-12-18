@@ -13,6 +13,7 @@ namespace Villagers
         {
             Step("window input block", UiKit.ResetBlocks);
             Step("chests", ChestUtil.ResetWorld);
+            Step("smithy calls", SmithyCall.ResetWorld);
             Step("projectiles", ProjectileWatch.ResetWorld);
             Step("damage memory", DamageMemory.ResetWorld);
             Step("work log", WorkLog.ResetWorld);

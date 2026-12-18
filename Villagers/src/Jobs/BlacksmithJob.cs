@@ -7,13 +7,14 @@ namespace Villagers
     /// <summary>
     /// The Blacksmith works at the forge (in the Blacksmith building if there is one). In order:
     /// - keeps the smelters fuelled and empties them, like the Stoker (it is one, with more to do);
-    /// - repairs the gear of the villagers who work in the settlement once it is fully broken;
+    /// - mends the gear of the villagers who work in the settlement once it is fully broken: it calls them to its station
+    ///   (SmithyCall) and mends it when they're beside it;
     /// - makes the orders on the Blacksmith sign (Shift+E on it: Item:amount, made until the settlement has that many) and stores them;
     /// - makes better armor, or a missing axe or pickaxe, for workers who need it, when the materials are in the chests,
     ///   and carries it to them (they put it on themselves);
     /// - Upgrades the gear workers already have to the next quality, with the game's own upgrade recipe, at a station
-    ///   of the level the upgrade needs, with materials from the chests; it works at the station, then walks to the villager
-    ///   and fits the upgrade there (the item never leaves their pack), which also mends it.
+    ///   of the level the upgrade needs, with materials from the chests; it works at the station, then calls the worker
+    ///   over (SmithyCall) and fits the upgrade when they're beside it (the item never leaves their pack), which also mends it.
     /// New gear is made at quality 1. Only recipes the villager's owner has learned (OnlyKnownRecipes).
     /// </summary>
     internal class BlacksmithJob : StokerJob
@@ -59,8 +60,11 @@ namespace Villagers
         private Villager m_deliverTo;
         private string m_deliverItem;
         private float m_deliverSince;
-        private Villager m_visit;
+        private Villager m_visit;            // a worker with broken gear, called to the station
+        private CraftingStation m_visitAt;
+        private float m_visitSince;
         private float m_repairPlanAt;
+        private const float CallSeconds = 180f; // how long a called worker is waited for
         private static readonly Dictionary<ZDOID, float> s_lastGift = new Dictionary<ZDOID, float>();
         // an upgrade worked at the station, waiting to be fitted at the villager
         private Villager m_fitTo;
@@ -68,6 +72,7 @@ namespace Villagers
         private int m_fitQuality;
         private Recipe m_fitRecipe;
         private float m_fitSince;
+        private CraftingStation m_fitAt;
         private readonly HashSet<string> m_leftover = new HashSet<string>(); // materials of an upgrade that didn't happen: store them
         // gear made for a villager, on its way to the pickup chest
         private Container m_pickupChest;
@@ -122,14 +127,14 @@ namespace Villagers
         }
 
         protected override bool Busy => base.Busy || m_recycleAt != null || Crafting || m_pickupChest != null || m_deliverTo != null || m_visit != null || m_fitTo != null || OnRequest;
-        protected override string BusyWith => m_fitTo != null ? "upgrading " + m_fitTo.VName + "'s gear"
+        protected override string BusyWith => m_fitTo != null ? "upgrading " + m_fitTo.VName + "'s gear" : m_visit != null ? "mending " + m_visit.VName + "'s broken gear"
             : m_deliverTo != null ? "carrying gear to " + m_deliverTo.VName : base.BusyWith;
 
         protected override void Abandon()
         {
             base.Abandon();
             DropCraft(60f);
-            if (m_visit != null) Ignore(m_visit, 120f);
+            if (m_visit != null) { SmithyCall.Done(m_visit); Ignore(m_visit, 120f); }
             m_visit = null;
             m_deliverTo = null; // the item stays in the pack; it goes into a chest with the next store
             if (m_pickupChest != null) UnmarkPack();
@@ -224,23 +229,65 @@ namespace Villagers
                 m_repairPlanAt = Time.time + 15f;
                 List<CraftingStation> stations = RepairUtil.StationsIn(V.Center, V.Radius);
                 if (stations.Count == 0) return false;
-                m_visit = Villager.Instances.FirstOrDefault(o => o && o != V && o.IsValid && o.CurrentMode == Villager.Mode.Work
-                    && Vector3.Distance(o.transform.position, V.Center) <= V.Radius && !IsIgnored(o)
-                    && o.Pack.GetAllItems().Any(it => RepairUtil.IsBroken(it) && RepairUtil.CanRepair(it, stations))); // only fully broken gear
+                Settlement s = Here;
+                foreach (Villager o in Villager.Instances)
+                {
+                    if (!o || o == V || !o.IsValid || !o.IsRunHere || o.CurrentMode != Villager.Mode.Work || IsIgnored(o)) continue;
+                    if (Vector3.Distance(o.transform.position, V.Center) > V.Radius) continue;
+                    foreach (ItemDrop.ItemData it in o.Pack.GetAllItems())
+                    {
+                        if (!RepairUtil.IsBroken(it)) continue; // only fully broken gear
+                        // a station of this crafter's that mends it, in its own building first
+                        CraftingStation st = null;
+                        foreach (CraftingStation c in stations)
+                        {
+                            if (!c || !RepairUtil.CanRepair(it, new List<CraftingStation> { c })) continue;
+                            RoleSign b = s.BuildingAt(c.transform.position);
+                            if (b != null && b.CurrentRole == s_where[0]) { st = c; break; }
+                            if (st == null) st = c;
+                        }
+                        if (st != null) { m_visit = o; m_visitAt = st; break; }
+                    }
+                    if (m_visit != null) break;
+                }
                 if (m_visit == null) return false;
+                m_visitSince = Time.time;
                 Progress();
             }
-            if (!m_visit || !m_visit.IsValid) { m_visit = null; return false; }
-            V.SetStatus($"repairing {m_visit.VName}'s gear");
-            Go g = GoTo(m_visit, m_visit.transform.position, 2.2f, dt);
-            if (g == Go.GaveUp) { m_visit = null; return false; }
-            if (g != Go.Arrived) return true;
+            if (!m_visit || !m_visit.IsValid || !m_visitAt || Time.time - m_visitSince > CallSeconds)
+            {
+                if (m_visit) { SmithyCall.Done(m_visit); Ignore(m_visit, 120f); }
+                m_visit = null;
+                return false;
+            }
+            // to the station, then call them over and wait
+            Go g = GoTo(m_visitAt, m_visitAt.transform.position, 2.2f, dt);
+            if (g == Go.GaveUp) { SmithyCall.Done(m_visit); Ignore(m_visit, 120f); m_visit = null; return false; }
+            if (g != Go.Arrived) { V.SetStatus($"going to the {Loc.Of(m_visitAt.m_name)} to mend {m_visit.VName}'s gear"); return true; }
+            SmithyCall.Ask(m_visit, V, "broken gear to be mended");
+            Progress(); // waiting for them is work
+            if (!SmithyCall.Here(m_visit, V))
+            {
+                V.SetStatus($"waiting at the {Loc.Of(m_visitAt.m_name)} for {m_visit.VName} (broken gear)");
+                V.m_ai.LookAt(m_visit.transform.position + Vector3.up * 1.4f);
+                return true;
+            }
             // The other villager's pack belongs to whoever runs that villager, so ask them to do it.
             m_visit.RequestRepairBroken(V.Center, V.Radius);
+            m_visitAt.m_repairItemDoneEffects.Create(m_visitAt.transform.position, Quaternion.identity);
+            SmithyCall.Done(m_visit);
             Ignore(m_visit, 60f);
             m_visit = null;
-            Progress();
             return true;
+        }
+
+        public override void Leave()
+        {
+            if (m_visit) SmithyCall.Done(m_visit);
+            if (m_fitTo) SmithyCall.Done(m_fitTo);
+            m_visit = null;
+            KeepLeftovers();
+            base.Leave();
         }
 
         // ---------- what to make ----------
@@ -530,6 +577,7 @@ namespace Villagers
             foreach (Villager o in Villager.Instances)
             {
                 if (!o || !o.IsValid || !o.IsRunHere || !o.PackReady) continue;
+                if (o != V && o.CurrentMode != Villager.Mode.Work) continue; // a worker comes to the station for it
                 if (Vector3.Distance(o.transform.position, V.Center) > V.Radius) continue;
                 ZDOID id = o.Zdo.m_uid;
                 if (s_lastGift.TryGetValue(id, out float last) && Time.time - last < VillagerConfig.GearCooldownSeconds.Value) continue;
@@ -555,6 +603,7 @@ namespace Villagers
         /// <summary>The upgrade of one item (a request names it), when it can be done now.</summary>
         private CraftPlan UpgradeFor(Settlement s, Dictionary<string, int> have, Villager o, ItemDrop.ItemData it)
         {
+            if (o != V && o.CurrentMode != Villager.Mode.Work) return null; // done once they're at work (they come to the station)
             int next = it.m_quality + 1;
             Recipe r = CraftUtil.RecipeFor(ItemUtil.PrefabName(it));
             if (r == null || !Mine(r) || !KnownRecipes.Knows(o.OwnerId, r) || !CraftUtil.Affordable(r, have, 1, next)) return null;
@@ -574,14 +623,15 @@ namespace Villagers
                 Recipe = recipe, Station = station, Quality = from + 1, Why = "upgrading " + what,
                 Worked = () =>
                 {
-                    m_fitTo = owner; m_fitItem = prefab; m_fitQuality = from; m_fitRecipe = recipe; m_fitSince = Time.time;
+                    m_fitTo = owner; m_fitItem = prefab; m_fitQuality = from; m_fitRecipe = recipe; m_fitSince = Time.time; m_fitAt = station;
                     foreach (Piece.Requirement q in recipe.m_resources)
                         if (q != null && q.m_resItem) m_leftover.Add(q.m_resItem.m_itemData.m_shared.m_name);
                 }
             };
         }
 
-        /// <summary>At the villager: fits the upgrade worked at the station. The materials are used up here, not before.</summary>
+        /// <summary>At the station: calls the worker over and fits the upgrade worked there once they're beside it.
+        /// The materials are used up then, not before.</summary>
         private void Fit(float dt)
         {
             Villager o = m_fitTo;
@@ -589,17 +639,33 @@ namespace Villagers
             ItemDrop.ItemData item = o && o.IsValid && o.IsRunHere && o.PackReady
                 ? o.Pack.GetAllItems().FirstOrDefault(it => ItemUtil.PrefabName(it) == m_fitItem && it.m_quality == m_fitQuality)
                 : null;
-            if (item == null || m_fitRecipe == null || Time.time - m_fitSince > 90f
+            if (item == null || m_fitRecipe == null || Time.time - m_fitSince > CallSeconds
                 || CraftUtil.Missing(m_fitRecipe, V.Pack, out _, next) != null)
             {
                 KeepLeftovers();
                 return;
             }
             string name = Loc.Of(item.m_shared.m_name);
-            V.SetStatus($"fitting {o.VName}'s upgraded {name}");
-            Go g = GoTo(o, o.transform.position, 2.2f, dt);
-            if (g == Go.GaveUp) { KeepLeftovers(); return; }
-            if (g != Go.Arrived) return;
+            if (o != V)
+            {
+                // stay by the station the upgrade was worked at, and call them over
+                if (m_fitAt && Vector3.Distance(V.transform.position, m_fitAt.transform.position) > 3f)
+                {
+                    Go g = GoTo(m_fitAt, m_fitAt.transform.position, 2.2f, dt);
+                    if (g == Go.GaveUp) { KeepLeftovers(); return; }
+                    if (g != Go.Arrived) { V.SetStatus($"back to the {Loc.Of(m_fitAt.m_name)} with {o.VName}'s upgrade"); return; }
+                }
+                SmithyCall.Ask(o, V, "an upgraded " + name);
+                Progress(); // waiting for them is work
+                if (!SmithyCall.Here(o, V))
+                {
+                    V.StopMoving();
+                    V.SetStatus($"waiting for {o.VName} to come for their upgraded {name}");
+                    V.m_ai.LookAt(o.transform.position + Vector3.up * 1.4f);
+                    return;
+                }
+                SmithyCall.Done(o);
+            }
 
             CraftUtil.Consume(m_fitRecipe, V.Pack, next);
             item.m_quality = next;
@@ -615,6 +681,7 @@ namespace Villagers
         /// <summary>The upgrade won't happen: the materials go back into a chest with the next store.</summary>
         private void KeepLeftovers()
         {
+            if (m_fitTo) SmithyCall.Done(m_fitTo);
             m_fitTo = null;
             m_fitRecipe = null;
         }

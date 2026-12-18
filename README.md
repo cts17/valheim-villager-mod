@@ -87,7 +87,6 @@ clash with other mods. You can change them in the config under `02 - Keys`.
 | **Shift+E** | your villager | Join your party, or leave it (they work if they stand in a settlement, otherwise they wait) |
 | **E** | a knocked-out villager | Help them up (stay beside them for 3 seconds without being hit) |
 | **E** | a trader | Their shop (your own trader, when the shop is shut: their window) |
-| **E** | someone else's steward | Have your gear repaired |
 | **Y** (hold, or tap and click) | anywhere | The **companion wheel**: orders for everyone with you |
 | **Shift+V** | look at something | **Point**: attack it, sit there, store in it, chop it… |
 | **Shift+G** | anywhere | Call your companions to you, and out of a fight |
@@ -118,7 +117,7 @@ background and stays where you put it. Type `vlg_panels_reset` in the console to
   - In your party: their stance, fighting role, the formation, and three switches (**Drink meads on their own**,
     **Throw their spear**, **Catch up when left behind**). Then Drink a healing mead and Stop attacking.
   - At work: their **Job**, **2nd job** and **3rd job**, fighting role and **Bed**. A guard also has their **Shift**
-    and patrol **Route**. A trader has **Open shop**, a steward **Repair my gear**, a priest **Ask for a blessing**,
+    and patrol **Route**. A trader has **Open shop**, a priest **Ask for a blessing**,
     a bard **Songs**, and a blacksmith, cook or brewer **Requests**.
 
 Your villagers are pinned on your map with an icon for their job, or for a companion their combat role.
@@ -323,16 +322,16 @@ pickaxe of tier 2 or better" or "no Coal in the chests for the Smelter".
 | **Miner** | Goes on trips to your work camps by ship or cart and brings back ore; with no camp, mines around the settlement (needs a pickaxe that can break the ore) |
 | **Gatherer** | Picks berries, mushrooms, flax, stones and the like; with a pickaxe, breaks plain rocks for stone |
 | **Farmer** | Tills, plants, harvests and replants fields |
-| **Hunter** | Hunts wild animals and brings back meat and hides |
+| **Hunter** | Hunts wild animals, picks up everything they drop, and brings back meat and hides |
 | **Fisher** | Fishes with a rod and bait, off a Dock or from the shore |
 | **Herder** | Feeds your tamed animals so they breed, butchers the extra ones and collects eggs |
 | **Cook** | Cooks on stations and ovens, makes cauldron meals and bakes, and lays out feasts |
 | **Brewer** | Makes mead bases, fills fermenters and taps them |
-| **Blacksmith** | Keeps smelters, kilns, furnaces and lights fed; at the forges makes metal tools, weapons and armor, repairs and upgrades workers' gear, keeps the armory stocked and recycles old pieces |
+| **Blacksmith** | Keeps smelters, kilns, furnaces and lights fed; at the forges makes metal tools, weapons and armor, mends workers' gear once it's broken and upgrades it (the worker comes to the forge for both), keeps the armory stocked and recycles old pieces |
 | **Tanner** | The same at the workbench: leather, troll and fur armor, capes, bows, clubs and wooden shields. Covers the Blacksmith's work when there's no Blacksmith, and the other way round |
 | **Trader** | Runs a shop for you and other players (see [Traders](#traders)) |
 | **Guard** | Patrols, keeps the lights lit and fights off attackers. With no route set, walks the settlement's outskirts |
-| **Steward** | Heals hurt residents and helps the knocked-out up; pays wages; repairs buildings and gear (yours too); gathers stray coins; trains residents of a lower level; warns at dusk if a raid may come |
+| **Steward** | Heals hurt residents and helps the knocked-out up; pays wages; repairs buildings; gathers stray coins; trains residents of a lower level; warns at dusk if a raid may come |
 | **Priest** | Keeps the Religious site lit; blesses you once a day (while blessed you lose no skills when you die); leads a gathering every third morning; raises the settlement's fallen for free at the dusk rite |
 | **Bard** | By day brings residents what they asked for, and brings crafters the materials they keep running out of; in the evening plays the game's music at the Tavern, which gives everyone within 15 m extra comfort. **Songs** picks any track of the soundtrack |
 
@@ -420,7 +419,9 @@ runs out. A crypt run needs 2 guards at work, wearing bronze or better, to go al
 ### Daily life and happiness
 
 Workers start at dawn, stop at dusk, gather at the Tavern in the evening and sleep in their own bed at night. They
-take shelter from heavy rain, and greet you by name when you come near.
+take shelter from heavy rain, and greet you by name when you come near. A worker with nothing to do rests in the
+Tavern and looks for work again every 30 to 60 seconds. They carry what they've gathered to the chests when their pack
+is full, when they run out of work, or twice a day.
 
 **Needs.** Food from the chests, clothes and a bed from the start; a chest of their own from Outpost; a daily mead
 and pay from Homestead; guards and music from Hamlet; a priest from Settlement. Needs that are met keep workers

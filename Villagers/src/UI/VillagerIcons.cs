@@ -22,7 +22,7 @@ namespace Villagers
             "name:Coin stack|piece:piece_coinpile|name:Coin pile|Coins", // Trader: coin stack
             "Cultivator",                                      // Farmer
             "CookedMeat",                                      // Cook
-            "Hammer",                                          // Repairer
+            "Hammer",                                          // Spare (no job)
             "SledgeIron|Bronze",                               // Blacksmith: iron sledge
             "BowFineWood|Bow",                                 // Hunter: finewood bow
             "FishingRod",                                      // Fisher

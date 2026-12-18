@@ -45,19 +45,13 @@ namespace Villagers
                 else Errands.TakeOn(this, p);
                 return true;
             }
-            // Traders and repairers serve anyone else who walks up. Their owner gets their panel instead, which has
-            // the shop and repair buttons. A trader opens the shop for their owner too (the shop has a button
-            // for their panel).
+            // Traders serve anyone else who walks up. Their owner gets their panel instead, which has the shop
+            // button. A trader opens the shop for their owner too (the shop has a button for their panel).
             bool mine = IsMine(p);
             if (!alt && CurrentMode == Mode.Work && Job == JobType.Trader)
             {
                 if (mine && !TraderShop.OpenNow(this, null)) return OpenOwnPanel(p); // shop shut (night, away): their panel
                 TraderShop.Open(this, p);
-                return true;
-            }
-            if (!alt && !mine && CurrentMode == Mode.Work && Job == JobType.Steward) // the steward repairs now
-            {
-                RepairFor(p);
                 return true;
             }
             if (!alt && !mine && CurrentMode == Mode.Work && Job == JobType.Priest) // a blessing, once a day
@@ -86,15 +80,6 @@ namespace Villagers
             if (p == null || !IsMine(p)) return false;
             if (!PackLoaded && VillagerPanel.Open(this)) return true;
             return OpenPack(p);
-        }
-
-        /// <summary>The steward mends what you carry (E from anyone else, the panel's button for their owner).</summary>
-        internal void RepairFor(Player p)
-        {
-            int fixedCount = RepairUtil.RepairInventory(p.GetInventory(), Center, Radius);
-            p.Message(MessageHud.MessageType.Center, fixedCount > 0
-                ? $"{VName} repaired {fixedCount} item{(fixedCount == 1 ? "" : "s")}"
-                : $"{VName} found nothing they can repair here");
         }
 
         public bool UseItem(Humanoid user, ItemDrop.ItemData item)
@@ -254,11 +239,6 @@ namespace Villagers
             ItemUtil.AddOrDrop(Pack, "Coins", coins, transform.position);
         }
 
-        internal void RequestRepair(Vector3 center, float radius)
-        {
-            if (IsValid) m_nview.InvokeRPC("VLG_Repair", center, radius);
-        }
-
         /// <summary>The Blacksmith's and Tanner's repairs: only what's fully broken.</summary>
         internal void RequestRepairBroken(Vector3 center, float radius)
         {
@@ -305,12 +285,6 @@ namespace Villagers
             if (recycle) Armory.MarkRecycle(it);
             if (!PackReady || !Pack.AddItem(it))
                 ItemDrop.DropItem(it, it.m_stack, transform.position + Vector3.up, Quaternion.identity);
-        }
-
-        private void RPC_Repair(long sender, Vector3 center, float radius)
-        {
-            if (!m_nview.IsOwner() || !PackReady) return;
-            RepairUtil.RepairInventory(Pack, center, radius);
         }
 
         private void RPC_RepairBroken(long sender, Vector3 center, float radius)
@@ -672,8 +646,6 @@ namespace Villagers
             {
                 if (CurrentMode == Mode.Work && Job == JobType.Trader)
                     sb.Append("\n[<color=yellow><b>$KEY_Use</b></color>] Buy\nUse an item on them to sell it");
-                else if (CurrentMode == Mode.Work && Job == JobType.Steward)
-                    sb.Append("\n[<color=yellow><b>$KEY_Use</b></color>] Repair your gear");
                 else if (CurrentMode == Mode.Work && Job == JobType.Priest)
                     sb.Append("\n[<color=yellow><b>$KEY_Use</b></color>] Ask for a blessing");
                 sb.Append($"\nWorks for {OwnerName}");

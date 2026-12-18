@@ -88,7 +88,6 @@ namespace Villagers
         public static ConfigEntry<float> ForestRadius;
         public static ConfigEntry<float> ChestReach;
         public static ConfigEntry<float> FishMarkerRadius;
-        public static ConfigEntry<bool> RepairerFixesChests;
 
         // Server
         public enum ServerRunMode { Auto, On, Off }
@@ -472,7 +471,6 @@ namespace Villagers
             FarmerSeedFetch = Admin(cfg, "05 - Work, all jobs", "FarmerSeedTake", 200, "How many seeds a farmer (or woodcutter) takes from a chest at a time.");
             FarmerGrid = Admin(cfg, "05 - Work, all jobs", "FarmerGridMax", 7,
                 "Farmers plant a square at each stop that grows with their level: levels 1 to 3 one at a time, 4 to 7 two by two, 8 to 11 three by three, and so on, up to this size (1 to 7).");
-            RepairerFixesChests = Admin(cfg, "05 - Work, all jobs", "RepairerFixesChests", true, "Repairers also repair worn gear stored in settlement chests.");
 
             ServerCanRun = Admin(cfg, "11 - Server", "ServerRunsVillagers", ServerRunMode.Auto,
                 "Whether a dedicated server runs villagers itself when no willing PC is near. Auto: yes when Serverbound is installed on it. " +

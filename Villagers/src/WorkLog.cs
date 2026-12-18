@@ -12,7 +12,7 @@ namespace Villagers
     ///
     /// Counts are kept in memory on the PC that runs the villager and written to the villager every 10 s, as one
     /// string ("key=count;..."). Keys: "s:Prefab" stored in a chest, "c:Prefab" made, "e:Prefab" eaten, and "#kill",
-    /// "#repair" (items repaired), "#fixed" (buildings repaired), "#coins" (coins earned trading), "#worksec" (seconds
+    /// "#fixed" (buildings repaired), "#coins" (coins earned trading), "#worksec" (seconds
     /// at work). The log comes back with them after they die. At most 60 keys: the smallest go first.
     /// </summary>
     internal static class WorkLog

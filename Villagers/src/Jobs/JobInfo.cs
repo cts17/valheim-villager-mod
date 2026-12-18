@@ -25,7 +25,7 @@ namespace Villagers
             new JobInfo("Trader", "the Shrewd", RoleSign.Role.Market, v => new TraderJob(v)),
             new JobInfo("Farmer", "the Sower", RoleSign.Role.Farm, v => new FarmerJob(v)),
             new JobInfo("Cook", "the Hearth-cook", RoleSign.Role.Tavern, v => new CookJob(v)),
-            new JobInfo("Repairer", "the Watchful", null, v => new RepairerJob(v)),
+            new JobInfo("Steward", "the Steward", RoleSign.Role.Market, v => new StewardJob(v)), // 8, Spare: no job of its own
             new JobInfo("Blacksmith", "the Smith", RoleSign.Role.Blacksmith, v => new BlacksmithJob(v)),
             new JobInfo("Hunter", "the Tracker", null, v => new HunterJob(v)),
             new JobInfo("Fisher", "the Netcaster", null, v => new FisherJob(v)),

@@ -49,7 +49,6 @@ namespace Villagers
                 case Villager.JobType.Trader:
                 case Villager.JobType.Steward:
                 case Villager.JobType.Healer:
-                case Villager.JobType.Repairer:
                 case Villager.JobType.Guard:
                     return Homestead;
                 default:

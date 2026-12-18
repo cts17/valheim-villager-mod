@@ -479,7 +479,6 @@ namespace Villagers
             if (traits.Length > 0) sb.Append("Traits: " + string.Join("; ", traits.Select(x => $"{Traits.Name(x)}, {Traits.Describe(x)}")) + "\n\n");
             sb.Append($"Time at work: {sec / 3600} h {sec % 3600 / 60} min");
             Line(sb, "Kills", WorkLog.Count(d, "#kill"));
-            Line(sb, "Items repaired", WorkLog.Count(d, "#repair"));
             Line(sb, "Old pieces recycled", WorkLog.Count(d, "#recycled"));
             Line(sb, "Buildings repaired", WorkLog.Count(d, "#fixed"));
             Line(sb, "Coins taken in trading", WorkLog.Count(d, "#coins"));

@@ -21,7 +21,7 @@ namespace Villagers
     /// mead, Stop attacking and Help up.
     ///
     /// Working: their job (a grid of job pictures, named on hover), second and third jobs, fighting role, bed, and for a
-    /// guard their shift and patrol route; Open shop on a trader, Repair my gear on a steward and Requests on a blacksmith,
+    /// guard their shift and patrol route; Open shop on a trader and Requests on a blacksmith,
     /// cook or brewer.
     ///
     /// Every button sends the same request the panels and the wheel send. A button that needs the world (bed, route) or
@@ -459,7 +459,7 @@ namespace Villagers
                 if (guard) shift.Hint.Text = $"Guard shift: {Patrol.ShiftName(Patrol.ShiftOf(s_v))}. Click for the next one";
             });
 
-            // What their job does for you: the shop, a repair, a blessing, the songs, the requests others make of them.
+            // What their job does for you: the shop, a blessing, the songs, the requests others make of them.
             // an icon of its own, beside Role and Bed (or Shift and Route for a guard), its name on hover.
             var serve = new UiKit.IconButton(g, null, "", X(3), 0f, aw, ah, Serve, "", UiKit.SizeSmall);
             s_refreshers.Add(() =>
@@ -476,7 +476,6 @@ namespace Villagers
         /// <summary>The serve button's icon.</summary>
         private static string ServeIcon(string label) =>
             label == "Open shop" ? "name:Coin stack|piece:piece_coinpile|Coins"
-            : label == "Repair my gear" ? "Hammer"
             : label == "Ask for a blessing" ? "TrophyEikthyr|Thunderstone"
             : label == "Songs" ? "BellFragment|Feathers|Tankard"
             : "Tankard|Coins";
@@ -485,7 +484,6 @@ namespace Villagers
         {
             if (v.CurrentMode != Villager.Mode.Work) return "";
             if (v.Job == Villager.JobType.Trader) return "Open shop";
-            if (v.Job == Villager.JobType.Steward) return "Repair my gear";
             if (v.Job == Villager.JobType.Priest) return "Ask for a blessing";
             if (v.Job == Villager.JobType.Bard) return "Songs"; // pick or queue the music
             if (VillagerConfig.VillagerRequests.Value && v.FillsRequests(out _)) return "Requests";
@@ -497,7 +495,6 @@ namespace Villagers
             Villager v = s_v;
             Player p = Me;
             if (v == null || p == null) return;
-            if (v.Job == Villager.JobType.Steward) { v.RepairFor(p); return; }
             if (v.Job == Villager.JobType.Priest) { Faith.Bless(p, v); return; }
             if (v.Job == Villager.JobType.Bard) { Vector3 at = v.transform.position; AfterClosing(() => SongWindow.Open(BardJob.BardAt(at) ?? v, at)); return; }
             if (v.Job == Villager.JobType.Trader) { AfterClosing(() => TraderShop.Open(v, p)); return; }
