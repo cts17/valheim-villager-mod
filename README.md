@@ -379,7 +379,7 @@ with no worker limit.
 | **Camp** | (where you start) | Woodcutter, Gatherer, Hunter, Cook | House, Storehouse | 3 | 40 m | |
 | **Outpost** | Eikthyr | Farmer, Fisher, Miner, Tanner, Blacksmith, Herder | Tavern, Blacksmith, Smelter, Tannery, Farm | 6 | 60 m | Newcomers, evenings at the Tavern, cart trips to work camps |
 | **Homestead** | The Elder | Brewer, Trader, Steward, Guard | Brewery, Market, Dock, Guardhouse | 9 | 80 m | Ship trips and crypt runs, patrol routes, the first trader |
-| **Hamlet** | Bonemass | Priest, Bard | Religious site | 12 | 100 m | A second trader, Steward training twice as fast |
+| **Hamlet** | Bonemass | Priest, Bard | Religious site | 12 | 100 m | A second trader |
 | **Settlement** | Moder | | | 15 | 115 m | A third trader |
 | **Village** | Yagluth | | | 18 | 130 m | A fourth trader |
 | **Town** | The Queen | | | 21, +2 once Fader is beaten | 150 m | A fifth trader |
@@ -425,7 +425,7 @@ against its **stock targets**.
 | **Guard** | Patrols, lights the way and fights off attackers. With no route of lights set, walks the settlement's outskirts, crossing through the middle twice a lap |
 | **Priest** | Keeps the Religious site and its fires lit; blesses you once a day (**E**, Ask for a blessing): while blessed you lose no skills if you die. Leads a gathering every third morning, holds a rite at dusk that raises the settlement's fallen for free, and warns of raids at dusk in the Steward's place. Called a Godi at a Nordic shrine and a Priest at a church |
 | **Bard** | By day runs errands: takes meals, meads and gear that residents asked for from the chests to them, so crafters can stay at their work. In the evening plays the game's own music at the Tavern; residents gather to listen and anyone within 15 m gets extra comfort. **Songs** on the Bard, or on the Tavern sign's window, lets you pick any track of the game's soundtrack: click to play it now, right-click to queue it (up to 6) |
-| **Steward** | Tends hurt residents and helps knocked-out ones up; pays wages from the treasury; repairs damaged buildings and worn gear (and yours: **Repair my gear** in their panel); gathers stray coins; trains residents of a lower level; warns at dusk if a raid may come |
+| **Steward** | Tends hurt residents and helps knocked-out ones up; pays wages from the treasury; repairs damaged buildings and worn gear (and yours: **Repair my gear** in their panel); gathers stray coins; trains residents of a lower level (10 experience a second for each of the Steward's levels, 200 at level 20); warns at dusk if a raid may come |
 
 Workers take tools, fuel, ingredients and materials from the settlement's chests, and put what they make back. When a
 worker has nothing to do, their hover text says exactly why, for example "needs a pickaxe of tier 2 or better" or "no
@@ -650,8 +650,14 @@ Each player's board is kept on their character, so friends never take or spoil e
 - **Hand in / Hand over:** finish a hunt, or hand over trophies.
 - **Abandon** (click twice): give up a taken quest, for half the reward lost.
 
-Finishing a quest cheers up the settlement's workers and teaches them a little. Coin rewards are off by default
-(`QuestCoins`).
+**Workers ask for quests.** While a **Steward** works in the settlement, every worker above level 10 asks for one
+quest a day, from the biome you're working towards (the one after your last boss). Their quests show their name
+("Halvard asks: …") and stay on the board beside the daily ones until you finish or abandon them.
+
+Finishing a quest cheers up the settlement's workers and teaches each of them by the quest's biome: 100 experience
+for the Meadows, 200 Black Forest, 300 Swamp, 500 Mountain, 800 Plains, 1,200 Mistlands, 2,000 Ashlands and 4,000
+the Deep North (`QuestXpByBiome`). Quest experience isn't cut by the soft cap, so it's how workers past it keep
+growing. Coin rewards are off by default (`QuestCoins`).
 
 ---
 

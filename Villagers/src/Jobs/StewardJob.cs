@@ -137,7 +137,7 @@ namespace Villagers
 
         /// <summary>
         /// With nothing else to do, the steward trains a resident of a lower level: walks over, coaches them for
-        /// StewardTrainSeconds, and each second they gain StewardTrainXp. Each resident at most once in StewardTrainMinutes.
+        /// StewardTrainSeconds, and each second they gain StewardTrainXp for each of the Steward's levels (0.126.0). Each resident at most once in StewardTrainMinutes.
         /// </summary>
         private bool Train(float dt)
         {
@@ -177,8 +177,8 @@ namespace Villagers
             {
                 m_trainTickAt = Time.time + 1f;
                 m_trainLeft -= 1f;
-                // 0.120.0: a Town's Steward trains twice as well.
-                m_pupil.m_nview.InvokeRPC(Leveling.XpRpc, Mathf.Clamp(VillagerConfig.StewardTrainXp.Value, 0f, 180f) * Tiers.TrainBoost(Tiers.Of(V)));
+                // 0.126.0: StewardTrainXp a second for each of the Steward's levels (10: 200 at level 20), 200 at most
+                Leveling.Give(m_pupil, TrainXp(V), Leveling.Source.Other);
                 WorkLog.Add(V, "#trained", 1);
                 Leveling.Work(V, 0.2f);
             }
@@ -193,6 +193,10 @@ namespace Villagers
         }
 
         internal static void ResetWorld() => s_trainedAt.Clear();
+
+        /// <summary>0.126.0: experience a second this Steward's training gives.</summary>
+        internal static float TrainXp(Villager steward) =>
+            Mathf.Clamp(Mathf.Max(0f, VillagerConfig.StewardTrainXp.Value) * Leveling.Level(steward), 0f, 200f);
 
         private static string Pick(params string[] s) => s[Random.Range(0, s.Length)];
 

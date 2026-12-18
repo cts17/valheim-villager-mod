@@ -106,7 +106,7 @@ namespace Villagers
         }
 
         /// <summary>0.126.0: where experience came from: work, fighting, a boss, or anything else (quests, training).</summary>
-        public enum Source { Other, Work, Combat, Boss }
+        public enum Source { Other, Work, Combat, Boss, Quest } // Quest: finished quests, which skip the soft cap
 
         /// <summary>0.126.0: someone following a player: a companion, who levels faster from fighting.</summary>
         public static bool IsCompanion(Villager v) => v != null && v.IsValid && v.CurrentMode == Villager.Mode.Follow;
@@ -161,7 +161,7 @@ namespace Villagers
             {
                 xp *= Traits.LearnFactor(v) * Traits.MentorFactor(v); // 0.59.0: intelligent; 0.60.4: a mentor nearby
                 if (from == Source.Combat && IsCompanion(v)) xp *= Mathf.Max(0f, VillagerConfig.CompanionXpFactor.Value); // 0.126.0
-                if (level >= SoftCap(v)) xp *= Mathf.Clamp01(VillagerConfig.AboveCapFactor.Value); // 0.126.0: past the soft cap
+                if (from != Source.Quest && level >= SoftCap(v)) xp *= Mathf.Clamp01(VillagerConfig.AboveCapFactor.Value); // 0.126.0: past the soft cap
             }
             if (xp <= 0f) return;
             Rate(v, xp);
@@ -323,7 +323,7 @@ namespace Villagers
         public static void Register(Villager v)
         {
             v.m_nview.Register<float>(XpRpc, (sender, xp) => { if (v.IsRunHere) Add(v, Mathf.Clamp(xp, 0f, 2000f)); });
-            v.m_nview.Register<float, int>(XpFromRpc, (sender, xp, from) => { if (v.IsRunHere) Add(v, Mathf.Clamp(xp, 0f, 50000f), (Source)Mathf.Clamp(from, 0, 3)); });
+            v.m_nview.Register<float, int>(XpFromRpc, (sender, xp, from) => { if (v.IsRunHere) Add(v, Mathf.Clamp(xp, 0f, 50000f), (Source)Mathf.Clamp(from, 0, 4)); });
             v.m_nview.Register<int>(BossXp.Rpc, (sender, boss) => { if (v.IsRunHere) BossXp.Award(v, boss); });
         }
 

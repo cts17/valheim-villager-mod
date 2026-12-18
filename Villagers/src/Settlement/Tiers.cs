@@ -186,8 +186,6 @@ namespace Villagers
             return tier < from ? 0 : tier - from + 1;
         }
 
-        /// <summary>The Steward trains residents this much faster from Hamlet (the old Town).</summary>
-        public static float TrainBoost(int tier) => On && tier >= Hamlet ? 2f : 1f;
 
         // ---------- who works here ----------
 

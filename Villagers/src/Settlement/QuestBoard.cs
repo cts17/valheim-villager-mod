@@ -25,7 +25,9 @@ namespace Villagers
     /// Each player's quests and progress are kept on their own character (Player.m_customData, saved with it), one entry per
     /// board, so players never share or overwrite each other's quests. Only that player's game reads or writes them; the
     /// board itself stores nothing but its face text.
-    /// Finishing one cheers up every worker in the settlement (QuestHappiness) and teaches them a little (QuestXp), and
+    /// 0.126.0: while a Steward works in the settlement, each worker above level 10 asks for a quest from the biome the
+    /// player is working towards, once a game day (StewardQuests).
+    /// Finishing one cheers up every worker in the settlement (QuestHappiness) and teaches them by its biome (QuestXpByBiome), and
     /// can pay the player coins from the settlement's chests (QuestCoins, 0 by default).
     /// The creatures come from a built-in list per biome plus the hiring file's slay lines (and its trophy fetch lines);
     /// a creature or trophy this game doesn't have is skipped. Idea from Vikings for Hire's quest board; our own code.
@@ -51,6 +53,7 @@ namespace Villagers
             public int Count;      // a hunt: the player's kill count when it was offered; a trophy quest: trophies handed over
             public int Tier;       // the biome it's from (0 Meadows .. 7 Deep North)
             public bool Taken;     // 0.60.5: on offer until the player takes it; only a taken quest counts kills or can be abandoned
+            public string By;      // 0.126.0: the worker who asked for it (a Steward's settlement), or empty
             public bool Live => !string.IsNullOrEmpty(Target) && Amount > 0;
         }
 
@@ -255,6 +258,7 @@ namespace Villagers
                 int.TryParse(f[2], out q.Amount);
                 int.TryParse(f[3], out q.Count);
                 if (f.Length >= 5) int.TryParse(f[4], out q.Tier);
+                if (f.Length >= 7) q.By = f[6]; // 0.126.0
                 q.Taken = f.Length >= 6 ? f[5] == "1" : q.Kind == Kind.Trophy ? q.Count > 0 : Errands.KillCount(p, q.Target) > q.Count; // 0.60.3 lists: taken if started
                 if (q.Live) list.Add(q);
             }
@@ -264,7 +268,7 @@ namespace Villagers
         private void Save(Player p, List<Quest> list, long day)
         {
             p.m_customData[Key] = string.Join(";", new[] { "d|" + day }.Concat(list.Select(q =>
-                $"{(q.Kind == Kind.Hunt ? "h" : "t")}|{q.Target}|{q.Amount}|{q.Count}|{q.Tier}|{(q.Taken ? 1 : 0)}")));
+                $"{(q.Kind == Kind.Hunt ? "h" : "t")}|{q.Target}|{q.Amount}|{q.Count}|{q.Tier}|{(q.Taken ? 1 : 0)}|{q.By ?? ""}")));
         }
 
         private void Save(Player p, List<Quest> list)
@@ -278,18 +282,19 @@ namespace Villagers
         {
             List<Quest> list = Load(p, out long day);
             long today = Today;
-            if (day >= 0 && day >= today) return list;
+            bool asked = Asked(p, list, today); // 0.126.0: quests the settlement's workers ask for
+            if (day >= 0 && day >= today) { if (asked) Save(p, list, day); return list; }
             long days = day < 0 ? 1 : today - day;
             int add = (int)Math.Min((long)Max, days * PerDay);
             for (int k = 0; k < add; k++)
             {
                 if (list.Count >= Max)
                 {
-                    int old = list.FindIndex(q => !q.Taken); // the oldest quest not taken makes room
+                    int old = list.FindIndex(q => !q.Taken && string.IsNullOrEmpty(q.By)); // the oldest quest not taken makes room (not one a worker asked for)
                     if (old < 0) break;
                     list.RemoveAt(old);
                 }
-                Quest n = Pick(p, list);
+                Quest n = Pick(p, list, TiersFor(p));
                 if (!n.Live) break;
                 list.Add(n);
             }
@@ -326,12 +331,68 @@ namespace Villagers
 
         // ---------- picking quests ----------
 
-        private Quest Pick(Player p, List<Quest> have)
+        // ---------- 0.126.0: quests workers ask for ----------
+
+        private static string Clean(string s) => (s ?? "").Replace("|", "").Replace(";", "").Replace("=", "").Replace(",", "");
+
+        /// <summary>The biome this player is working towards: the one after their last boss (the Meadows with none).</summary>
+        private static int Progressing(Player p) => Mathf.Clamp(LastBoss(p) + 1, 0, DefaultHunts.Length - 1);
+
+        /// <summary>
+        /// While a Steward works in this board's settlement, each worker above level 10 asks for one quest a game day, from
+        /// the biome the player is working towards. Their quest stays until it's done or abandoned, beside the daily ones.
+        /// True when one was added. Who asked on which day is kept with the player's quests here.
+        /// </summary>
+        private bool Asked(Player p, List<Quest> list, long today)
+        {
+            if (!VillagerConfig.StewardQuests.Value) return false;
+            SettlementBanner banner = Banner;
+            if (banner == null) return false;
+            Vector3 home = banner.transform.position;
+            List<Villager> workers = Requests.Around(home, SettlementBanner.RangeAt(home)).Where(v => v.IsValid && v.CurrentMode == Villager.Mode.Work).ToList();
+            if (!workers.Any(v => v.Job == Villager.JobType.Steward)) return false;
+            string key = Key + "_asked";
+            var days = new Dictionary<string, long>();
+            if (p.m_customData.TryGetValue(key, out string s))
+                foreach (string part in s.Split(','))
+                {
+                    string[] f = part.Split('=');
+                    if (f.Length == 2 && long.TryParse(f[1], out long d)) days[f[0]] = d;
+                }
+            bool added = false;
+            foreach (Villager v in workers.Where(v => Leveling.Level(v) > 10).OrderBy(v => v.VName))
+            {
+                string name = Clean(v.VName);
+                if (list.Any(q => q.By == name)) continue;
+                if (days.TryGetValue(name, out long d) && d >= today) continue;
+                Quest n = Pick(p, list, new[] { Progressing(p) });
+                if (!n.Live) break;
+                n.By = name;
+                list.Add(n);
+                days[name] = today;
+                added = true;
+            }
+            if (added) p.m_customData[key] = string.Join(",", days.Where(kv => kv.Value >= today - 3).Select(kv => kv.Key + "=" + kv.Value));
+            return added;
+        }
+
+        /// <summary>0.126.0: what a finished quest teaches each worker, by its biome (QuestXpByBiome).</summary>
+        internal static float XpFor(int tier)
+        {
+            string[] parts = (VillagerConfig.QuestXpByBiome.Value ?? "").Split(',');
+            float[] fallback = { 100f, 200f, 300f, 500f, 800f, 1200f, 2000f, 4000f };
+            int i = Mathf.Clamp(tier, 0, fallback.Length - 1);
+            if (i < parts.Length && float.TryParse(parts[i].Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out float x)) return Mathf.Max(0f, x);
+            if (parts.Length > 0 && float.TryParse(parts[parts.Length - 1].Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out float last)) return Mathf.Max(0f, last);
+            return fallback[i];
+        }
+
+        private Quest Pick(Player p, List<Quest> have, int[] tiers)
         {
             var taken = new HashSet<string>(have.Select(q => q.Target), StringComparer.OrdinalIgnoreCase);
             var hunts = new List<Quest>();
             var trophies = new List<Quest>();
-            foreach (int tier in TiersFor(p))
+            foreach (int tier in tiers)
             {
                 IEnumerable<Errands.Errand> lines = DefaultHunts[tier].Split(',').Select(x => Errands.ParseLine("slay " + x.Trim()))
                     .Concat(Errands.Lines(tier));
@@ -364,8 +425,9 @@ namespace Villagers
             q.Kind == Kind.Hunt ? (q.Taken ? Mathf.Clamp(Errands.KillCount(p, q.Target) - q.Count, 0, q.Amount) : 0) : Mathf.Min(q.Count, q.Amount);
 
         private static string Describe(Quest q) =>
-            q.Kind == Kind.Hunt ? $"Kill {q.Amount} {Errands.CreatureName(q.Target)}"
-            : $"Bring {q.Amount} {Errands.ItemName(q.Target)}";
+            (string.IsNullOrEmpty(q.By) ? "" : q.By + " asks: ") // 0.126.0
+            + (q.Kind == Kind.Hunt ? $"Kill {q.Amount} {Errands.CreatureName(q.Target)}"
+            : $"Bring {q.Amount} {Errands.ItemName(q.Target)}");
 
         private static string Where(Quest q) => BiomeInfo.Names[Mathf.Clamp(q.Tier, 0, BiomeInfo.Names.Length - 1)];
 
@@ -502,7 +564,7 @@ namespace Villagers
         {
             var parts = new List<string>();
             if (VillagerConfig.QuestHappiness.Value > 0f) parts.Add("the settlement's workers cheer up");
-            if (VillagerConfig.QuestXp.Value > 0f) parts.Add("and learn a little");
+            parts.Add("and learn (100 experience for a Meadows quest, up to 4,000 for the Deep North)");
             int coins = VillagerConfig.QuestCoins.Value;
             if (coins > 0) parts.Add($"{coins} coins from the settlement's chests");
             return parts.Count > 0 ? string.Join(", ", parts) : "thanks";
@@ -572,7 +634,7 @@ namespace Villagers
             foreach (Villager v in Requests.Around(home, SettlementBanner.RangeAt(home)).Where(v => v.CurrentMode == Villager.Mode.Work))
             {
                 if (VillagerConfig.QuestHappiness.Value > 0f) v.m_nview.InvokeRPC(Needs.CheerRpc, VillagerConfig.QuestHappiness.Value);
-                if (VillagerConfig.QuestXp.Value > 0f) v.m_nview.InvokeRPC(Leveling.XpRpc, Mathf.Min(2000f, VillagerConfig.QuestXp.Value));
+                Leveling.Give(v, XpFor(q.Tier), Leveling.Source.Quest); // 0.126.0: by the quest's biome
             }
             int paid = 0;
             int coins = VillagerConfig.QuestCoins.Value;

@@ -53,7 +53,7 @@ namespace Villagers
         public static ConfigEntry<float> StewardTrainXp, StewardTrainSeconds, StewardTrainMinutes; // 0.83.0
         public static ConfigEntry<bool> TraitsOn; public static ConfigEntry<int> TraitsPerVillager; // 0.59.0; renamed 0.60.4
         public static ConfigEntry<bool> QuestBoardOn; public static ConfigEntry<int> QuestBoardMax, QuestsPerDay, QuestCoins; // 0.60.0, 0.60.3
-        public static ConfigEntry<float> QuestHappiness, QuestXp; // 0.60.0
+        public static ConfigEntry<float> QuestHappiness; public static ConfigEntry<string> QuestXpByBiome; public static ConfigEntry<bool> StewardQuests; // 0.126.0 // 0.60.0
 
         // Version 2 jobs
         public static readonly TraderValue<bool> TraderPaysOwner = new TraderValue<bool>(c => c.PaysOwner); // 0.18.0: villagers.traders.yaml
@@ -427,8 +427,11 @@ namespace Villagers
             QuestBoardMax = Admin(cfg, "04 - Settlement", "QuestBoardMax", 12, "How many quests a board offers each player at most (1 to 20).");
             QuestsPerDay = Admin(cfg, "04 - Settlement", "QuestsPerDay", 3, "New quests a board offers each player every game day (the oldest untouched ones make room when it's full).");
             QuestHappiness = Admin(cfg, "04 - Settlement", "QuestHappiness", 10f, "Happiness every worker in the settlement gains when a quest is finished (needs NeedsOn). Abandoning a quest takes half of it away.");
-            QuestXp = Admin(cfg, "04 - Settlement", "QuestXp", 90f, "Experience every worker in the settlement gains when a quest is finished (2000 at most).");
-            if (Mathf.Approximately(QuestXp.Value, 5f)) QuestXp.Value = 90f; // 0.126.0: the bigger experience table
+            // 0.126.0: by the quest's biome, Meadows to Deep North (QuestXp, one number for all, is gone)
+            QuestXpByBiome = Admin(cfg, "04 - Settlement", "QuestXpByBiome", "100,200,300,500,800,1200,2000,4000",
+                "Experience every worker in the settlement gains when a quest is finished, by the quest's biome: Meadows, Black Forest, Swamp, Mountain, Plains, Mistlands, Ashlands, Deep North. It isn't cut by the soft cap.");
+            StewardQuests = Admin(cfg, "04 - Settlement", "StewardQuests", true,
+                "0.126.0: while a Steward is at work, each worker above level 10 asks for a quest on the settlement's boards once a game day, from the biome you're working towards (the one after your last boss).");
             QuestCoins = Admin(cfg, "04 - Settlement", "QuestCoins", 0,
                 "Coins the player who finishes a quest gets from the settlement's chests (a Market chest first). Abandoning a quest costs half this, paid into a settlement chest. 0 = none, since in a game of your own they'd be your own coins; useful on a server.");
             TraitsOn = Admin(cfg, "10 - Needs, routine and levels", "TraitsOn", true,
@@ -459,9 +462,9 @@ namespace Villagers
                 "Between errands, the Bard carries what a crafter went looking for from other chests into that crafter's building (the Tavern, Blacksmith, Brewery, Tannery, Smelter), and brings news of finished quests and work camp trips to the Tavern.");
             HuginTips = cfg.Bind("01 - General", "HuginTips", true,
                 "The game's raven explains each part of Villagers the first time you meet it (once per character).");
-            StewardTrainXp = Admin(cfg, "06 - Work, single jobs", "StewardTrainXp", 36f,
-                "A steward with nothing else to do trains a resident of a lower level; they gain this much experience each second of it (180 at most, 0 turns training off).");
-            if (Mathf.Approximately(StewardTrainXp.Value, 2f)) StewardTrainXp.Value = 36f; // 0.126.0: the bigger experience table
+            StewardTrainXp = Admin(cfg, "06 - Work, single jobs", "StewardTrainXp", 10f,
+                "A steward with nothing else to do trains a resident of a lower level; each second of it they gain this much for each of the Steward's levels (10: 200 a second from a level 20 Steward; 200 at most). 0 turns training off.");
+            if (Mathf.Approximately(StewardTrainXp.Value, 2f) || Mathf.Approximately(StewardTrainXp.Value, 36f)) StewardTrainXp.Value = 10f; // 0.126.0: by the Steward's level
             StewardTrainSeconds = Admin(cfg, "06 - Work, single jobs", "StewardTrainSeconds", 10f, "How long one training session lasts.");
             StewardTrainMinutes = Admin(cfg, "06 - Work, single jobs", "StewardTrainMinutes", 10f, "Each resident is trained at most once in this many minutes.");
             StewardGathersCoins = Admin(cfg, "06 - Work, single jobs", "StewardGathersCoins", true,
@@ -771,8 +774,8 @@ namespace Villagers
             // 0.126.0: a table instead of XpPerLevel × level, and every source 18 times what it was to match it
             XpTable = Admin(cfg, c21, "XpTable", Leveling.DefaultTable,
                 "Experience to go from each level to the next: the first number is level 1 to 2, the 19th is 19 to 20 (167,200 in all by default).");
-            XpPerHit = Admin(cfg, c21, "XpPerHit", 18f, "Experience for each hit a villager lands on a creature.");
-            XpPerWork = Admin(cfg, c21, "XpPerWork", 18f,
+            XpPerHit = Admin(cfg, c21, "XpPerHit", 15f, "Experience for each hit a villager lands on a creature.");
+            XpPerWork = Admin(cfg, c21, "XpPerWork", 15f,
                 "Experience for each unit of work: a swing that damages a tree or rock, an item stored, a crop or sapling planted, something crafted (a fish counts 3).");
             LevelsSpeedWork = Admin(cfg, c21, "LevelsSpeedWork", true,
                 "Higher levels fish faster (a cast takes half as long at level 20) and add more while you're away (x0.55 at level 1, x1 at level 10, x1.5 at level 20).");
@@ -806,8 +809,8 @@ namespace Villagers
                 "0.126.0: the settlement tier each prestige needs (4 Hamlet, 5 Settlement, 6 Village, 7 Town); as many prestiges as numbers.");
             PrestigeLevel = Admin(cfg, c21, "PrestigeLevel", 5, "0.126.0: the level a prestige goes back to.");
             MaxKeptSpecs = Admin(cfg, c21, "MaxKeptSpecs", 2, "0.126.0: paths a villager can keep for good through prestiges.");
-            if (Mathf.Approximately(XpPerHit.Value, 1f)) XpPerHit.Value = 18f; // 0.126.0: still the old default
-            if (Mathf.Approximately(XpPerWork.Value, 1f)) XpPerWork.Value = 18f;
+            if (Mathf.Approximately(XpPerHit.Value, 1f) || Mathf.Approximately(XpPerHit.Value, 18f)) XpPerHit.Value = 15f; // 0.126.0: still an old default
+            if (Mathf.Approximately(XpPerWork.Value, 1f) || Mathf.Approximately(XpPerWork.Value, 18f)) XpPerWork.Value = 15f;
             const string c22 = "03 - Panels";
             MapPins = cfg.Bind(c22, "MapPins", true,
                 "Pins on your map for every villager you've hired, wherever they are (and fallen ones, with when they'll be back). " +
