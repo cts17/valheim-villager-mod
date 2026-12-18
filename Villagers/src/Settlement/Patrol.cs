@@ -59,7 +59,16 @@ namespace Villagers
 
         public static bool HasRoute(Villager v) => RouteText(v).Length > 0;
 
-        public static Shift ShiftOf(Villager v) => v.IsValid ? (Shift)Mathf.Clamp(v.Zdo.GetInt(K_Shift, 0), 0, 2) : Shift.AllDay;
+        public static Shift ShiftOf(Villager v)
+        {
+            if (!v.IsValid) return Shift.AllDay;
+            int s = v.Zdo.GetInt(K_Shift, -1);
+            if (s >= 0) return (Shift)Mathf.Clamp(s, 0, 2);
+            // 0.125.0: not set by you: a guard keeps the shift of a guard friend who has one set
+            foreach (Villager f in Bonds.Friends(v))
+                if (f.Job == Villager.JobType.Guard && f.IsValid && f.Zdo.GetInt(K_Shift, -1) >= 0) return (Shift)Mathf.Clamp(f.Zdo.GetInt(K_Shift, 0), 0, 2);
+            return Shift.AllDay;
+        }
 
         public static string ShiftName(Shift s) => s == Shift.Day ? "day" : s == Shift.Night ? "night" : "all day";
 

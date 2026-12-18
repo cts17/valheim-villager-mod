@@ -230,12 +230,21 @@ namespace Villagers
             if (h >= 35f) { s_breakAt.Remove(id); return false; }
             float gap = Traits.BreakGapFactor(v); // 0.59.0: patient workers stop half as often
             if (!s_breakAt.TryGetValue(id, out float at)) { s_breakAt[id] = Time.time + (60f + h * 4f) * gap; return false; }
-            if (Time.time < at) return false;
+            // 0.125.0: a friend near on a break: theirs comes now, if it was due within a minute
+            if (Time.time < at && !(at - Time.time < 60f && FriendOnBreak(v))) return false;
             float len = 30f * Traits.BreakLengthFactor(v); // 0.60.4: hardworking and lazy
             s_breakUntil[id] = Time.time + len;
             s_breakAt[id] = Time.time + len + (60f + h * 4f) * gap; // 1 to 3 minutes of work between breaks
             s_breakWhy[id] = $"taking a break, unhappy (no {Missing(v)})";
             return true;
+        }
+
+        private static bool FriendOnBreak(Villager v)
+        {
+            foreach (Villager f in Bonds.Friends(v))
+                if (Vector3.Distance(f.transform.position, v.transform.position) < 20f
+                    && s_breakUntil.TryGetValue(f.GetInstanceID(), out float u) && Time.time < u) return true;
+            return false;
         }
 
         /// <summary>Every 10 s on the runner, for a worker with a home.</summary>
@@ -250,6 +259,7 @@ namespace Villagers
             float next = Mathf.MoveTowards(h, target, step);
             if (Mathf.Abs(next - h) > 0.05f) v.Zdo.Set(K_Happy, next);
             Leaving.Tick(v, next);
+            Bonds.Tick(v); // 0.125.0: friends and rivals
         }
 
         private static bool IsDrink(ItemDrop.ItemData it)

@@ -54,7 +54,8 @@ namespace Villagers
                 Saga.Note(v.HomePos, $"{v.FullName} spoke of leaving");
                 return;
             }
-            if (now - warned < Day || !v.PackReady || v.InCombat || v.IsDown) return;
+            // 0.125.0: a friend in the settlement keeps them a day longer
+            if (now - warned < Day * (Bonds.HasFriendHere(v) ? 2f : 1f) || !v.PackReady || v.InCombat || v.IsDown) return;
             v.LeaveSettlement(Needs.Missing(v));
         }
 
@@ -111,6 +112,7 @@ namespace Villagers
                 Leaving.Tell(this, line + (left ? ". What didn't fit in the chests is in a tombstone" : ""), false);
                 if (VLog.On) VLog.Job(this, "needs", $"left the settlement: stored {stored} items{(left ? ", the rest in a tombstone" : "")}");
                 Mood.AddAll(HomePos, Mood.Leaving, $"{VName} left", -4f, 2f, this);
+                Bonds.Left(this); // 0.125.0
                 ZNetScene.instance.Destroy(gameObject);
             }
             catch (System.Exception e) { Plugin.Log.LogWarning($"Villagers: {VName} couldn't leave cleanly: {e}"); }

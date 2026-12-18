@@ -67,6 +67,7 @@ namespace Villagers
                 m_groundCheck = Time.time + 10f;
                 m_grounds = AreaMarker.For(AreaMarker.Kind.Hunting, V.Center, V.Radius);
             }
+            if (CampTrip(dt, IsHunted)) return; // 0.125.0: work camp trips
             if (HandleStore(dt, IsHunted, false)) return;
             if (HandleLoot(dt)) return;
 
@@ -159,6 +160,7 @@ namespace Villagers
         private void IdleOrStore(float dt)
         {
             if (HandleStore(dt, IsHunted, true)) return;
+            NothingAtHome();
             Idle(NothingLeft(m_grounds.Count > 0 ? "no animals to hunt inside the hunting markers" : $"no animals to hunt within {VillagerConfig.HuntRange.Value:0} m"), dt); // 0.43.0
         }
 

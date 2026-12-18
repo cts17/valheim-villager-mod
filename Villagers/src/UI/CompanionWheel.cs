@@ -654,6 +654,11 @@ namespace Villagers
                     if (sb.Length > 0) sb.Append(", ");
                     sb.Append("<color=").Append(UiKit.HexOrange).Append(">after the ").Append(Localization.instance.Localize(tgt.m_name)).Append("</color>");
                 }
+                if (v.IsValid && v.Zdo.GetBool(ShipFight.K_Stations, false)) // 0.125.0: at battle stations on the ship
+                {
+                    if (sb.Length > 0) sb.Append(", ");
+                    sb.Append("<color=").Append(UiKit.HexYellow).Append(">at the rail</color>");
+                }
                 string ready = v.ReadyState; // 0.125.0: getting ready
                 if (ready.Length > 0)
                 {

@@ -11,7 +11,8 @@ namespace Villagers
     {
         public const string Wanderer = "vlg_wanderer", Follower = "vlg_follower", Stone = "vlg_stone", Sign = "vlg_sign",
             FieldGate = "vlg_fieldgate", Camp = "vlg_camp", Tier = "vlg_tier", Table = "vlg_table", Chest = "vlg_chest",
-            ChestLabel = "vlg_chestlabel", Board = "vlg_board", Feast = "vlg_feast", Leaving = "vlg_leaving", Ready = "vlg_ready";
+            ChestLabel = "vlg_chestlabel", Board = "vlg_board", Feast = "vlg_feast", Leaving = "vlg_leaving", Ready = "vlg_ready",
+            ShipFight = "vlg_shipfight", CampKinds = "vlg_campkinds", Friends = "vlg_friends"; // 0.125.0
 
         private class T { public string Key, Topic, Text; }
 
@@ -45,6 +46,12 @@ namespace Villagers
                 "A worker kept this unhappy for long will leave. Food, a mead a day, a bed of their own and their pay keep them; a feast or good news lifts them. Their panel shows why." },
             new T { Key = Ready, Topic = "Getting ready", Text =
                 "Your companions mend their gear, fill their quivers and pack food and meads from the settlement before you set out." },
+            new T { Key = ShipFight, Topic = "Fighting at sea", Text =
+                "Archers and mages aboard stand at the rail and shoot what comes at the ship; a tank with a shield takes the bow. The rest stay seated unless something lands on the deck." },
+            new T { Key = CampKinds, Topic = "What a camp can give", Text =
+                "A work camp sends out more than miners: woodcutters for its trees, gatherers for what grows back, hunters for its game. Use an item on the camp to keep it to that kind." },
+            new T { Key = Friends, Topic = "Friends", Text =
+                "Workers who work, spar and drink together become friends: they sit together and come to each other's aid. Some never get along." },
         };
 
         private static bool s_added;

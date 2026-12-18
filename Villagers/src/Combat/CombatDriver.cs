@@ -164,6 +164,7 @@ namespace Villagers
             range *= Traits.SightFactor(V); // 0.60.4: sharp-eyed, short-sighted
             range = range * Specialisations.SightFactor(V) + Specialisations.EngageBonus(V); // 0.124.0: Sharpshooter, Vanguard
             if (holdBack) range = Mathf.Min(range, VillagerConfig.CorneredRange.Value);
+            if (Pinned) range = Mathf.Max(range, VillagerConfig.ShipShootRange.Value); // 0.125.0: shooting from a ship
             // 0.124.4: what you're fighting (you hit it, you're swinging at it, or it's after you) is gone after further:
             // as far as "Attack my target" (WheelAttackRange, 40 m), not just their own engage range
             float yourRange = !worker && !holdBack && !passive ? Mathf.Max(range, VillagerConfig.WheelAttackRange.Value) : range;
@@ -185,6 +186,11 @@ namespace Villagers
                 pick = ordered;
                 reason = "you said attack";
             }
+
+            // 0.125.0: whatever just hurt a friend
+            if (pick == null && !worker && !passive && !breakOff)
+                foreach (Threats.Entry e in near)
+                    if (Dist(e.C) <= range && Traits.HurtMyFriend(V, e.C)) { pick = e.C; reason = "helping a friend"; break; }
 
             // 0.5 (0.60.4): a Protective villager goes for whatever just hit a villager near them.
             if (pick == null && !worker && !passive && !breakOff && Traits.Has(V, Traits.T.Protective))
@@ -763,6 +769,7 @@ namespace Villagers
             long tb = PerfMeter.Begin();
             UpdateBlock();
             PerfMeter.End(PerfMeter.Slot.Reactions, tb);
+            if (Pinned) return PinnedTick(); // 0.125.0: on a ship's deck spot
             if (Time.time < m_dodgeUntil)
             {
                 // 0.17.0: mid-roll, nothing else this frame.
@@ -991,6 +998,44 @@ namespace Villagers
             Vector3 eye = V.m_humanoid.GetEyePoint();
             Vector3 aim = c.GetCenterPoint();
             return !Physics.Linecast(eye, aim, Mover.SolidMask) && !FriendInLine(eye, aim, c); // 0.124.4: not through friends
+        }
+
+        // ---------- 0.125.0: fighting from a ship's deck ----------
+
+        /// <summary>Set by the aboard layer: held on a deck spot. No walking, steps, dodges or backing off; it turns, aims, shoots, blocks and swings.</summary>
+        public bool Pinned;
+        /// <summary>The ship's body while Pinned, for the roll.</summary>
+        public Rigidbody Deck;
+        private float m_rollSince = -1f;
+
+        /// <summary>The deck turning fast about the ship's long axis (over 12 degrees a second).</summary>
+        private bool Rolling()
+        {
+            if (Deck == null) return false;
+            return Mathf.Abs(Vector3.Dot(Deck.angularVelocity, Deck.transform.forward)) * Mathf.Rad2Deg > 12f;
+        }
+
+        private bool PinnedTick()
+        {
+            if (Target == null || !Target || Target.IsDead()) return false;
+            V.m_pose.SetFace(Target.transform.position - V.transform.position);
+            Face(Target);
+            float d = Vector3.Distance(V.transform.position, Target.transform.position);
+            ItemDrop.ItemData weapon = V.m_humanoid.GetCurrentWeapon();
+            if (V.PackReady && OutOfAmmo(weapon)) weapon = V.m_humanoid.GetCurrentWeapon();
+            bool ranged = CombatRole.IsRanged(weapon) || (CombatRole.IsStaff(weapon) && Role == CombatRole.Role.Mage);
+            float range = Mathf.Max(10f, VillagerConfig.ShipShootRange.Value);
+            if (ranged)
+            {
+                V.SetStatus($"shooting at {Name(Target)} from the deck");
+                if (BowOn && NeedsDraw(weapon)) { BowTick(weapon, d, d <= range); return false; }
+                if (d <= range && ClearShot(Target)) TrySwing(weapon, 10f);
+                return false;
+            }
+            float reach = V.Reach() + Target.GetRadius();
+            V.SetStatus(Role == CombatRole.Role.Tank ? $"holding the bow against {Name(Target)}" : $"fighting {Name(Target)} from the deck");
+            if (d <= reach + 0.3f) TrySwing(weapon, 30f);
+            return false;
         }
 
         private void TrySwing(ItemDrop.ItemData weapon, float angle)

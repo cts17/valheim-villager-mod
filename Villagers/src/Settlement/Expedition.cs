@@ -79,11 +79,28 @@ namespace Villagers
             public int Miners;
             public float NextBack = -1f;
             public bool Crypt; // 0.86.0
+            // 0.125.0: the other kinds, ready now, by the tool (or ground) tier they need; and the kinds it's kept to
+            public int[] WoodByTier = new int[8], GameByTier = new int[8];
+            public int Gather;
+            public int Kinds;
 
             public int OreFor(int tier)
             {
                 int n = 0;
                 for (int i = 0; i <= Mathf.Clamp(tier, 0, 7); i++) n += OreByTier[i];
+                return n;
+            }
+
+            public bool Allows(int kind) => Kinds == 0 || (Kinds & (1 << kind)) != 0;
+
+            /// <summary>How much of this kind a worker of this tier can bring back now.</summary>
+            public int Amount(int kind, int tier)
+            {
+                if (!Allows(kind)) return 0;
+                int[] by = kind == KindWood ? WoodByTier : kind == KindGame ? GameByTier : kind == KindOre ? OreByTier : null;
+                if (by == null) return Gather;
+                int n = 0;
+                for (int i = 0; i <= Mathf.Clamp(tier, 0, 7); i++) n += by[i];
                 return n;
             }
         }
@@ -100,7 +117,7 @@ namespace Villagers
             float bd = float.MaxValue;
             foreach (Camp c in s_camps)
             {
-                if (!c.Open || c.Creator != v.OwnerId) continue;
+                if (!c.Open || c.Creator != v.OwnerId || !c.Allows(KindOre)) continue;
                 if (!(c.Crypt && guards) && c.OreFor(tier) <= 0) continue;
                 float d = Vector3.Distance(c.Pos, v.Center);
                 if (d < bd) { bd = d; best = c; }
@@ -108,7 +125,27 @@ namespace Villagers
             return best;
         }
 
-        public static bool AnyCampFor(Villager v) => On && v != null && s_camps.Any(c => c.Open && c.Creator == v.OwnerId && (c.Crypt || c.OreFor(7) > 0));
+        public static bool AnyCampFor(Villager v) => On && v != null && s_camps.Any(c => c.Open && c.Creator == v.OwnerId && c.Allows(KindOre) && (c.Crypt || c.OreFor(7) > 0));
+
+        /// <summary>0.125.0: the nearest open camp of the owner's with this kind (not ore) ready for a worker of this tier.</summary>
+        public static Camp CampFor(Villager v, int kind, int tier)
+        {
+            if (!On || v == null || !KindOn(kind)) return null;
+            Camp best = null;
+            float bd = float.MaxValue;
+            foreach (Camp c in s_camps)
+            {
+                if (!c.Open || c.Creator != v.OwnerId || c.Amount(kind, tier) <= 0) continue;
+                float d = Vector3.Distance(c.Pos, v.Center);
+                if (d < bd) { bd = d; best = c; }
+            }
+            return best;
+        }
+
+        public static bool AnyCampFor(Villager v, int kind) => On && v != null && KindOn(kind) && s_camps.Any(c => c.Open && c.Creator == v.OwnerId && c.Amount(kind, 7) > 0);
+
+        public static bool KindOn(int kind) =>
+            kind == KindOre || (kind == KindWood ? VillagerConfig.CampWood.Value : kind == KindGather ? VillagerConfig.CampGathering.Value : VillagerConfig.CampGame.Value);
 
         // ---------- 0.86.0: crypt runs and their guards ----------
 
@@ -411,11 +448,22 @@ namespace Villagers
         }
 
         /// <summary>Sends the villager, their pack and the vehicle to the camp. Runs on the game that runs the villager.</summary>
+        /// <summary>0.125.0: a hunter whose armor is under what the camp's hardest ground they'll hunt asks for (8 a biome tier).</summary>
+        private static bool Underarmed(Villager v, Camp camp, int tier)
+        {
+            int hardest = 0;
+            for (int i = 0; i <= Mathf.Clamp(tier, 0, 7); i++) if (camp.GameByTier[i] > 0) hardest = i;
+            return v.m_humanoid.GetBodyArmor() < hardest * 8f;
+        }
+
         public static bool Depart(Villager v, Camp camp, int tier, Ride ride, List<Villager> escorts, bool launched = false)
         {
             if (!v.IsRunHere || !(launched ? ride != null && ride.Vehicle != null && ride.Vehicle.IsValid() : StillOk(ride))) return false;
             ZDO z = v.Zdo;
-            bool crypt = escorts != null;
+            int kind = KindOfJob(v.Job); // 0.125.0
+            bool crypt = escorts != null && kind == KindOre;
+            z.Set(K_Kind, kind);
+            z.Set(K_Weak, kind == KindGame && Underarmed(v, camp, tier));
             float minutes = Mathf.Max(1f, VillagerConfig.ExpeditionMinutes.Value);
             if (ride.Sea && !crypt) minutes *= LevelPerks.SeaTrip(v); // 0.122.0: a level 10 miner's ship crew is 15 % quicker
             long backAt = Orders.Now + (long)(minutes * TimeSpan.TicksPerMinute);
@@ -444,9 +492,10 @@ namespace Villagers
             ZdoLinks.Set(z, K_VehicleLink, vz.m_uid);
             vz.SetOwner(0L);
 
-            Speech.Say(v, crypt ? $"Down into the crypt for iron. Guards, to the {ride.Name}!" : $"Off to the camp by {ride.Name}. Back with ore!");
+            Speech.Say(v, crypt ? $"Down into the crypt for iron. Guards, to the {ride.Name}!"
+                : $"Off to the camp by {ride.Name}. Back with {(kind == KindOre ? "ore" : kind == KindWood ? "timber" : kind == KindGather ? "a full basket" : "meat and hides")}!");
             if (VLog.On) VLog.Job(v, "expedition", $"left for the work camp at {camp.Pos:F0} by {ride.Name}{(crypt ? $" (a crypt run, {escorts.Count} guards along)" : "")}");
-            if (crypt) foreach (Villager g in escorts) g.m_nview.InvokeRPC(EscortRpc, camp.Pos, backAt, ride.Board);
+            if (escorts != null) foreach (Villager g in escorts) g.m_nview.InvokeRPC(EscortRpc, camp.Pos, backAt, ride.Board); // 0.125.0: hunters' guards too
             SendAway(v, camp.Pos, backAt);
             return true;
         }
@@ -515,9 +564,11 @@ namespace Villagers
             foreach (Villager w in Villager.Instances)
             {
                 if (!w || !w.IsValid || w.OwnerId != v.OwnerId || w.CurrentMode != Villager.Mode.Work || State(w) != Home) continue;
-                if (w.ActiveJob != Villager.JobType.Miner || !w.HasHome || Vector3.Distance(w.HomePos, v.HomePos) > 3f) continue;
-                if (w.Zdo.GetLong(K_NoPick, 0L) > noPickSince || !AnyCampFor(w)) continue;
+                if (!w.HasHome || Vector3.Distance(w.HomePos, v.HomePos) > 3f) continue;
                 ZDOID other = CrewShip(w);
+                if (other == ship.GetZDO().m_uid) { could++; continue; } // 0.125.0: already crewing it, whatever their job
+                if (w.ActiveJob != Villager.JobType.Miner) continue;
+                if (w.Zdo.GetLong(K_NoPick, 0L) > noPickSince || !AnyCampFor(w)) continue;
                 if (!other.IsNone() && other != ship.GetZDO().m_uid) continue; // crewing another ship
                 could++;
             }
@@ -550,6 +601,8 @@ namespace Villagers
             z.Set(K_Haul, "");
             z.Set(K_CryptTrip, false);
             z.Set(K_BySea, true);
+            z.Set(K_Kind, KindOfJob(v.Job)); // 0.125.0
+            z.Set(K_Weak, false);
             ZdoLinks.Set(z, K_VehicleLink, id);
             LeaveCrew(v);
             if (VLog.On) VLog.Job(v, "expedition", $"sailed with the crew to the work camp at {camp:F0}");
@@ -605,10 +658,10 @@ namespace Villagers
             v.Zdo.Set(K_Haul, "");
             ZdoLinks.Clear(v.Zdo, K_VehicleLink);
             WorkLog.Add(v, "#expedition", 1);
-            foreach (KeyValuePair<string, int> kv in ParseLoad(haul)) WorkLog.Add(v, "#expore", kv.Value);
+            if (v.Zdo.GetInt(K_Kind, KindOre) == KindOre) foreach (KeyValuePair<string, int> kv in ParseLoad(haul)) WorkLog.Add(v, "#expore", kv.Value);
             Leveling.Work(v, 3f);
-            string what = got.Count > 0 ? string.Join(", ", got) : "nothing: the camp's deposits were worked out";
-            Speech.Say(v, got.Count > 0 ? $"That's the last of it: {what}." : "The camp's dry. Nothing left out there.");
+            string what = got.Count > 0 ? string.Join(", ", got) : "nothing: the camp had nothing ready";
+            Speech.Say(v, got.Count > 0 ? $"That's the last of it: {what}." : "Nothing left out there for now.");
             Saga.Note(v.Center, $"{v.FullName} came back from the work camp with {what}");
             Supplies.Tell(v.Center, $"{v.VName} is back from the work camp with {what}"); // 0.125.0: the Bard brings it to the Tavern
         }
@@ -616,7 +669,11 @@ namespace Villagers
         /// <summary>Back with a different job than miner: the load goes into their pack (what doesn't fit, at their feet).</summary>
         public static void Unload(Villager v)
         {
-            if (!v.IsRunHere || State(v) != Back || v.Job == Villager.JobType.Miner || !v.PackReady) return;
+            if (!v.IsRunHere || State(v) != Back || !v.PackReady) return;
+            // 0.125.0: miners, woodcutters, gatherers and hunters carry their load in themselves (CarryIn)
+            Villager.JobType j = v.Job;
+            if (j == Villager.JobType.Miner || ((j == Villager.JobType.Woodcutter || j == Villager.JobType.Gatherer || j == Villager.JobType.Hunter)
+                && v.Zdo.GetInt(K_Kind, KindOre) == KindOfJob(j))) return;
             foreach (KeyValuePair<string, int> kv in LoadLeft(v)) ItemUtil.AddOrDrop(v.Pack, kv.Key, kv.Value, v.transform.position);
             FinishTrip(v);
         }
@@ -696,15 +753,26 @@ namespace Villagers
                 if (c == null || !c.IsValid()) continue;
                 Vector3 p = c.GetPosition();
                 var byTier = new int[8];
+                var wood = new int[8];
+                var game = new int[8];
+                int gather = 0;
+                double now = ZNet.instance.GetTimeSeconds();
                 var ores = new Dictionary<string, int>();
                 foreach (Vein vein in ParseVeins(c.GetString(K_Veins, "")))
+                {
+                    vein.Refill(now); // 0.125.0: what has grown back counts
                     foreach (KeyValuePair<string, float> kv in vein.Ore)
                     {
                         int n = Mathf.FloorToInt(kv.Value);
-                        byTier[Mathf.Clamp(vein.Tier, 0, 7)] += n;
+                        int t = Mathf.Clamp(vein.Tier, 0, 7);
+                        if (vein.Kind == KindWood) { wood[t] += n; continue; }
+                        if (vein.Kind == KindGather) { gather += n; continue; }
+                        if (vein.Kind == KindGame) { game[t] += n; continue; }
+                        byTier[t] += n;
                         ores.TryGetValue(kv.Key, out int had);
                         ores[kv.Key] = had + n;
                     }
+                }
                 int miners = 0;
                 float next = -1f;
                 foreach (ZDO v in villagers)
@@ -719,7 +787,9 @@ namespace Villagers
                   .Append(c.GetLong(ZDOVars.s_creator, 0L)).Append('|').Append(c.GetBool(K_Closed, false) ? 0 : 1).Append('|')
                   .Append(string.Join(",", byTier)).Append('|')
                   .Append(string.Join("+", ores.Where(kv => kv.Value > 0).Select(kv => kv.Key + "=" + kv.Value))).Append('|')
-                  .Append(miners).Append('|').Append(next.ToString("0.#", CI)).Append('|').Append(c.GetBool(K_Crypt, false) ? 1 : 0).Append(';');
+                  .Append(miners).Append('|').Append(next.ToString("0.#", CI)).Append('|').Append(c.GetBool(K_Crypt, false) ? 1 : 0)
+                  .Append('|').Append(string.Join(",", wood)).Append('|').Append(gather).Append('|').Append(string.Join(",", game)) // 0.125.0
+                  .Append('|').Append(c.GetInt(K_Kinds, 0)).Append(';');
             }
             return sb.ToString();
         }
@@ -744,6 +814,14 @@ namespace Villagers
                         NextBack = float.Parse(f[6], CI),
                     };
                     c.Crypt = f.Length > 7 && f[7] == "1";
+                    if (f.Length > 11) // 0.125.0
+                    {
+                        string[] w = f[8].Split(','), g = f[10].Split(',');
+                        for (int i = 0; i < w.Length && i < 8; i++) c.WoodByTier[i] = int.Parse(w[i], CI);
+                        for (int i = 0; i < g.Length && i < 8; i++) c.GameByTier[i] = int.Parse(g[i], CI);
+                        c.Gather = int.Parse(f[9], CI);
+                        c.Kinds = int.Parse(f[11], CI);
+                    }
                     string[] t = f[3].Split(',');
                     for (int i = 0; i < t.Length && i < 8; i++) c.OreByTier[i] = int.Parse(t[i], CI);
                     list.Add(c);
@@ -783,13 +861,20 @@ namespace Villagers
             {
                 int tier = v.GetInt(K_Tier, 0);
                 int level = Mathf.Max(1, v.GetInt(Leveling.K_Level, 1));
+                int kind = v.GetInt(K_Kind, KindOre); // 0.125.0
                 // 0.120.0: by ship or by cart, each +5% a level above 1 (the old ExpeditionOre was one number for both)
                 float baseOre = v.GetBool(K_BySea, false) ? VillagerConfig.ShipOre.Value : VillagerConfig.CartOre.Value;
                 float want = Mathf.Max(1f, baseOre) * (1f + 0.05f * (level - 1));
+                if (kind == KindWood) want *= 2f; // logs: light and plenty
+                bool weak = kind == KindGame && v.GetBool(K_Weak, false);
+                if (weak) want *= 0.5f; // 0.125.0: hunting ground too hard for their gear: half, and home hurt
+                double now = ZNet.instance.GetTimeSeconds();
                 List<Vein> veins = ParseVeins(camp.GetString(K_Veins, ""));
                 foreach (Vein vein in veins)
                 {
                     if (want <= 0f) break;
+                    if (vein.Kind != kind) continue;
+                    vein.Refill(now);
                     if (vein.Tier > tier) continue;
                     foreach (string ore in vein.Ore.Keys.ToList())
                     {
@@ -801,7 +886,18 @@ namespace Villagers
                         load.TryGetValue(ore, out int had);
                         load[ore] = had + Mathf.RoundToInt(take);
                     }
-                    if (vein.Ore.Values.All(x => x < 1f)) { vein.Done = true; RemoveDeposit(vein); }
+                    if (vein.Ore.Values.All(x => x < 1f))
+                    {
+                        if (vein.Renews) { if (vein.ReadyAt <= 0.0) vein.ReadyAt = now + vein.Renew; } // 0.125.0: grows back
+                        else { vein.Done = true; RemoveDeposit(vein); } // ore, and (0.125.0) trees
+                    }
+                }
+                if (weak)
+                {
+                    float max = v.GetFloat(ZDOVars.s_maxHealth, 0f);
+                    if (max > 0f) v.Set(ZDOVars.s_health, max * 0.4f);
+                    v.Set(K_Weak, false);
+                    Saga.Note(v.GetVec3(Villager.K_Home, v.GetPosition()), $"{v.GetString(Villager.K_Name, "A hunter")} came back from the hunting ground hurt: the game there was too much for their gear");
                 }
                 if (!camp.IsOwner()) camp.SetOwner(Net.MyUid);
                 camp.Set(K_Veins, VeinsText(veins.Where(x => !x.Done)));
@@ -876,6 +972,44 @@ namespace Villagers
             public int Tier;
             public Dictionary<string, float> Ore = new Dictionary<string, float>();
             public bool Done;
+            // 0.125.0: what kind of source (Kind*), and for those that grow back: when it's full again, what full is, how
+            // long it takes, and (game) the most animals of this kind seen at once
+            public int Kind;
+            public double ReadyAt;
+            public Dictionary<string, float> Full = new Dictionary<string, float>();
+            public float Renew;
+            public int Count;
+            public bool Renews => Renew > 0f;
+
+            /// <summary>Full again once its time has come.</summary>
+            public void Refill(double now)
+            {
+                if (!Renews || ReadyAt <= 0.0 || now < ReadyAt) return;
+                Ore = new Dictionary<string, float>(Full);
+                ReadyAt = 0.0;
+            }
+        }
+
+        // 0.125.0: the kinds of source a work camp can hold, and who works each
+        public const int KindOre = 0, KindWood = 1, KindGather = 2, KindGame = 3;
+        internal static readonly int K_Kind = "vlg_exp_kind".GetStableHashCode();   // on a villager: the kind of this trip
+        internal static readonly int K_Weak = "vlg_exp_weak".GetStableHashCode();   // a hunter gone with weaker gear than the ground needs
+        internal static readonly int K_Kinds = "vlg_camp_kinds".GetStableHashCode(); // on a camp: the kinds it's kept to (bits; none = all)
+        internal static readonly string[] KindNames = { "ore", "wood", "gathering", "game" };
+        internal static readonly string[] KindWorkers = { "Miners", "Woodcutters", "Gatherers", "Hunters" };
+
+        public static int KindOfJob(Villager.JobType j) =>
+            j == Villager.JobType.Woodcutter ? KindWood : j == Villager.JobType.Gatherer ? KindGather : j == Villager.JobType.Hunter ? KindGame : KindOre;
+
+        private static string Amounts(Dictionary<string, float> d) => string.Join("+", d.Select(kv => kv.Key + "=" + kv.Value.ToString("0.#", CI)));
+
+        private static void ParseAmounts(string text, Dictionary<string, float> into)
+        {
+            foreach (string o in (text ?? "").Split(new[] { '+' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                string[] kv = o.Split('=');
+                if (kv.Length == 2 && float.TryParse(kv[1], NumberStyles.Float, CI, out float x)) into[kv[0]] = x;
+            }
         }
 
         internal static List<Vein> ParseVeins(string s)
@@ -898,6 +1032,14 @@ namespace Villagers
                         string[] kv = o.Split('=');
                         if (kv.Length == 2) v.Ore[kv[0]] = float.Parse(kv[1], CI);
                     }
+                    if (f.Length >= 11) // 0.125.0: kind, ready at, full, renew, count (older rows are ore)
+                    {
+                        v.Kind = int.Parse(f[6], CI);
+                        v.ReadyAt = double.Parse(f[7], CI);
+                        ParseAmounts(f[8], v.Full);
+                        v.Renew = float.Parse(f[9], CI);
+                        v.Count = int.Parse(f[10], CI);
+                    }
                     list.Add(v);
                 }
                 catch (FormatException) { }
@@ -912,7 +1054,11 @@ namespace Villagers
             {
                 sb.Append(v.Prefab).Append(',').Append(v.Pos.x.ToString("0.##", CI)).Append(',').Append(v.Pos.y.ToString("0.##", CI)).Append(',')
                   .Append(v.Pos.z.ToString("0.##", CI)).Append(',').Append(v.Tier).Append(',')
-                  .Append(string.Join("+", v.Ore.Select(kv => kv.Key + "=" + kv.Value.ToString("0.#", CI)))).Append(';');
+                  .Append(string.Join("+", v.Ore.Select(kv => kv.Key + "=" + kv.Value.ToString("0.#", CI))));
+                if (v.Kind != KindOre || v.Renews)
+                    sb.Append(',').Append(v.Kind).Append(',').Append(v.ReadyAt.ToString("0", CI)).Append(',').Append(Amounts(v.Full)).Append(',')
+                      .Append(v.Renew.ToString("0", CI)).Append(',').Append(v.Count);
+                sb.Append(';');
             }
             return sb.ToString();
         }
@@ -1061,6 +1207,11 @@ namespace Villagers
                 else if (drop != null) Add(d, d.m_minToolTier, drop.m_dropWhenDestroyed, 1f);
             }
             veins = veins.OrderBy(v => Vector3.Distance(v.Pos, c)).Take(40).ToList();
+            // 0.125.0: trees, what grows back, and game
+            int before = veins.Count;
+            try { veins.AddRange(CampSources.Scan(c, r, old)); }
+            catch (Exception e) { VLog.Once("camp-sources", "Villagers: the work camp couldn't look at its trees, plants or game: " + e.Message); }
+            if (veins.Count > before && Player.m_localPlayer != null && Vector3.Distance(Player.m_localPlayer.transform.position, c) < 40f) Hugin.Tip(Hugin.CampKinds);
             // 0.86.0: a sunken crypt's entrance close by (its inside is built far overhead, so its scrap piles aren't counted above).
             bool crypt = false;
             foreach (Location l in FindObjectsByType<Location>(FindObjectsSortMode.None))
@@ -1090,22 +1241,46 @@ namespace Villagers
             bool closed = z.GetBool(Expedition.K_Closed, false);
             var ores = new Dictionary<string, float>();
             int veins = 0;
+            int kinds = z.GetInt(Expedition.K_Kinds, 0);
+            double now = ZNet.instance != null ? ZNet.instance.GetTimeSeconds() : 0.0;
+            var other = new Dictionary<int, Dictionary<string, float>>(); // 0.125.0: by kind
+            var nextReady = new Dictionary<int, double>();
             foreach (Expedition.Vein v in Expedition.ParseVeins(z.GetString(Expedition.K_Veins, "")))
             {
+                if (v.Kind != Expedition.KindOre)
+                {
+                    v.Refill(now);
+                    if (!other.TryGetValue(v.Kind, out Dictionary<string, float> d)) other[v.Kind] = d = new Dictionary<string, float>();
+                    foreach (KeyValuePair<string, float> kv in v.Ore) { d.TryGetValue(kv.Key, out float h); d[kv.Key] = h + kv.Value; }
+                    if (v.ReadyAt > now && (!nextReady.TryGetValue(v.Kind, out double nr) || v.ReadyAt < nr)) nextReady[v.Kind] = v.ReadyAt;
+                    continue;
+                }
                 veins++;
                 foreach (KeyValuePair<string, float> kv in v.Ore) { ores.TryGetValue(kv.Key, out float had); ores[kv.Key] = had + kv.Value; }
             }
-            sb.Append(closed ? "\n<color=orange>Closed: no expeditions come here</color>" : "\nOpen for your miners' expeditions");
+            string Who() => kinds == 0 ? "your workers'" : string.Join(", ", Enumerable.Range(0, 4).Where(k => (kinds & (1 << k)) != 0).Select(k => Expedition.KindWorkers[k].ToLowerInvariant())) + "'s";
+            sb.Append(closed ? "\n<color=orange>Closed: no expeditions come here</color>" : $"\nOpen for {Who()} trips");
             if (z.GetBool(Expedition.K_Crypt, false)) // 0.86.0
                 sb.Append($"\nBy a sunken crypt: each miner brings back {VillagerConfig.ExpeditionCryptIron.Value:0} scrap iron, " +
                           $"with {Expedition.GuardsNeeded} guards in bronze armor or better along");
             sb.Append(veins == 0 ? "\nNo ore deposits seen within " + VillagerConfig.ExpeditionCampRadius.Value.ToString("0") + " m"
                 : $"\n{veins} deposit{(veins == 1 ? "" : "s")}: " + string.Join(", ", ores.Select(kv => $"about {kv.Value:0} {UiKit.ItemName(kv.Key)}")));
+            // 0.125.0: the other kinds, their main things first; grey when the camp is kept to other kinds
+            foreach (int k in new[] { Expedition.KindWood, Expedition.KindGather, Expedition.KindGame })
+            {
+                if (!other.TryGetValue(k, out Dictionary<string, float> d)) continue;
+                bool allowed = kinds == 0 || (kinds & (1 << k)) != 0;
+                string items = string.Join(", ", d.Where(kv => kv.Value >= 1f).OrderByDescending(kv => kv.Value).Take(3).Select(kv => $"{kv.Value:0} {UiKit.ItemName(kv.Key)}"));
+                if (items.Length == 0)
+                    items = nextReady.TryGetValue(k, out double at) ? $"grows back in {Mathf.Max(1f, (float)(at - now) / 60f):0} min" : "used up";
+                sb.Append($"\n{(allowed ? "" : "<color=#888888>")}{Expedition.KindWorkers[k]}: {items}{(allowed ? "" : "</color>")}");
+            }
             Expedition.Camp camp = Expedition.CampAt(transform.position);
             if (camp != null && camp.Miners > 0)
-                sb.Append($"\n{camp.Miners} miner{(camp.Miners == 1 ? "" : "s")} here, the next back in {Mathf.CeilToInt(Mathf.Max(0f, camp.NextBack))} min");
+                sb.Append($"\n{camp.Miners} worker{(camp.Miners == 1 ? "" : "s")} here, the next back in {Mathf.CeilToInt(Mathf.Max(0f, camp.NextBack))} min");
             if (!Expedition.On) sb.Append("\n<color=orange>Expeditions are off (Expeditions in the config)</color>");
             sb.Append($"\n[<color=yellow><b>$KEY_Use</b></color>] {(closed ? "Open" : "Close")} the camp");
+            sb.Append("\n<color=#b8ab94>Use ore, wood, a berry or meat on it to keep it to that kind</color>");
             return Localization.instance.Localize(sb.ToString());
         }
 
@@ -1124,6 +1299,28 @@ namespace Villagers
             return true;
         }
 
-        public bool UseItem(Humanoid user, ItemDrop.ItemData item) => false;
+        /// <summary>0.125.0: ore, wood, something gathered or something hunted keeps the camp to that kind (again: not).</summary>
+        public bool UseItem(Humanoid user, ItemDrop.ItemData item)
+        {
+            if (!IsValid || !(user is Player p) || item == null) return false;
+            string prefab = ItemUtil.PrefabName(item);
+            int kind = Expedition.IsOre(prefab) || prefab == "IronScrap" ? Expedition.KindOre
+                : VillagerConfig.WoodSet.Contains(prefab) ? Expedition.KindWood
+                : VillagerConfig.GatherSet.Contains(prefab) ? Expedition.KindGather
+                : VillagerConfig.HuntSet.Contains(prefab) ? Expedition.KindGame : -1;
+            if (kind < 0) return false;
+            if (m_piece != null && m_piece.GetCreator() != 0L && m_piece.GetCreator() != p.GetPlayerID())
+            {
+                p.Message(MessageHud.MessageType.Center, "Only whoever built this camp can say what it's for");
+                return true;
+            }
+            if (!m_nview.IsOwner()) m_nview.ClaimOwnership();
+            int kinds = m_nview.GetZDO().GetInt(Expedition.K_Kinds, 0) ^ (1 << kind);
+            m_nview.GetZDO().Set(Expedition.K_Kinds, kinds);
+            Expedition.Notice(m_nview);
+            p.Message(MessageHud.MessageType.Center, kinds == 0 ? "The camp serves every kind of work again"
+                : (kinds & (1 << kind)) != 0 ? $"The camp now serves {Expedition.KindWorkers[kind].ToLowerInvariant()}" : $"{Expedition.KindWorkers[kind]} no longer go to this camp");
+            return true;
+        }
     }
 }

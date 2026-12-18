@@ -112,6 +112,7 @@ namespace Villagers
             s_lastTopic[me] = topic.Text;
             s_lastTopic[other.Zdo.m_uid] = topic.Text;
             Speech.Say(v, say);
+            Bonds.Shared(v, other, Bonds.Event.Talk); // 0.125.0
             s_replies.Add(new Reply { V = other, Text = answer, At = Time.time + 3.5f });
             Talks++;
         }

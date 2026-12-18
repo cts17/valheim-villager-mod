@@ -128,7 +128,9 @@ namespace Villagers
             if (m_groundPoint == null) m_groundPoint = new GameObject("vlg_down_point");
             m_groundPoint.transform.position = V.transform.position;
             m_groundPoint.transform.rotation = Quaternion.Euler(0f, V.transform.eulerAngles.y, 0f);
-            if (!Begin(m_groundPoint.transform, m_groundPoint.transform, new Vector3(0f, 0.1f, 0f), AnimBed, new Vector3(0f, 0.3f, 0f)))
+            Ship ship = ShipUnder(V.transform.position); // 0.125.0: knocked out aboard: lies on the deck as the ship sails
+            m_groundPoint.transform.SetParent(ship != null ? ship.transform : null, true);
+            if (!Begin(m_groundPoint.transform, m_groundPoint.transform, new Vector3(0f, 0.1f, 0f), AnimBed, new Vector3(0f, 0.3f, 0f), ship))
                 return false;
             m_heldAt = Time.time;
             return true;
@@ -188,16 +190,34 @@ namespace Villagers
             Pin();
         }
 
+        /// <summary>0.125.0: the ship under this spot (its deck within 3 m below), or null.</summary>
+        internal static Ship ShipUnder(Vector3 pos)
+        {
+            int n = Physics.RaycastNonAlloc(pos + Vector3.up * 0.5f, Vector3.down, s_down, 3.5f);
+            for (int i = 0; i < n; i++)
+            {
+                Ship s = s_down[i].collider != null ? s_down[i].collider.GetComponentInParent<Ship>() : null;
+                if (s != null) return s;
+            }
+            return null;
+        }
+        private static readonly RaycastHit[] s_down = new RaycastHit[8];
+
+        // 0.125.0: standing on a deck spot in a fight, turned to face the enemy (the spot itself keeps its heading).
+        private Vector3 m_face;
+        public void SetFace(Vector3 dir) { dir.y = 0f; m_face = dir.sqrMagnitude > 0.01f ? dir.normalized : Vector3.zero; }
+
         private void Pin()
         {
             Character c = V.m_humanoid;
             Vector3 pos = m_point.position + m_point.rotation * m_lift;
+            Quaternion rot = m_face != Vector3.zero ? Quaternion.LookRotation(m_face, Vector3.up) : m_point.rotation;
             V.transform.position = pos;
-            V.transform.rotation = m_point.rotation;
+            V.transform.rotation = rot;
             if (c.m_body != null)
             {
                 c.m_body.position = pos;
-                c.m_body.rotation = m_point.rotation;
+                c.m_body.rotation = rot;
                 c.m_body.linearVelocity = Vector3.zero;
                 c.m_body.angularVelocity = Vector3.zero;
             }
@@ -233,6 +253,7 @@ namespace Villagers
             m_point = null;
             m_ignored = null;
             m_anim = null;
+            m_face = Vector3.zero;
         }
 
         /// <summary>

@@ -156,7 +156,8 @@ namespace Villagers
     /// </summary>
     internal class AboardLayer : BrainLayer
     {
-        public AboardLayer(Villager v) : base(v) { }
+        public AboardLayer(Villager v) : base(v) { m_fight = new ShipFight(v); }
+        private readonly ShipFight m_fight; // 0.125.0
         public override string Name => "aboard";
 
         private Ship m_ship;
@@ -194,6 +195,7 @@ namespace Villagers
         {
             if (m_ship == null || !m_ship) return true;
             V.StopMoving();
+            if (V.CurrentMode == Villager.Mode.Follow && m_fight.Tick(m_ship, dt)) return false; // 0.125.0: battle stations
             if (m_seat != null && m_seat.Point != null
                 && V.m_pose.HoldSeat(m_seat.On, m_seat.Point, m_seat.Anim, m_seat.Detach, m_ship))
                 return false;
@@ -217,6 +219,7 @@ namespace Villagers
 
         public override void Leave()
         {
+            m_fight.Stop();
             m_ship = null;
             m_seat = null;
             if (!V.m_pose.Active) return;

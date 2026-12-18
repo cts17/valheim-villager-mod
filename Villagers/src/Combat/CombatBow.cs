@@ -181,6 +181,7 @@ namespace Villagers
         private Vector3 AimPoint(ItemDrop.ItemData w)
         {
             Vector3 at = Target.GetCenterPoint();
+            if (Pinned && Target.InWater()) at += Vector3.up * 0.4f; // 0.125.0: a serpent half under water
             if (!VillagerConfig.BowLead.Value) return at;
             Vector3 eye = V.m_humanoid.GetEyePoint();
             float dist = Vector3.Distance(eye, at);
@@ -287,12 +288,19 @@ namespace Villagers
             m_drawWantAt = Time.time;
             V.m_ai.LookAt(AimPoint(w));
             if (DrawPct(w) < ReleaseAt(w, dist)) return true;
-            if (!canShoot || !Facing(Target, 15f) || !ClearBowLine(V.transform.position, Target)) // drawn: hold it
+            if (!canShoot || !Facing(Target, Pinned ? 17f : 15f) || !ClearBowLine(V.transform.position, Target)) // drawn: hold it
             {
-                BowWhy(!canShoot ? "holding: too far" : !Facing(Target, 15f) ? "holding: not facing it"
+                BowWhy(!canShoot ? "holding: too far" : !Facing(Target, Pinned ? 17f : 15f) ? "holding: not facing it"
                     : FriendInLine(V.transform.position + Vector3.up * 1.3f, Target.GetCenterPoint(), Target) ? "holding: a friend in the way" : "holding: no clear line");
                 return true;
             }
+            // 0.125.0: on a rolling deck, wait (up to a second) for the roll to ease
+            if (Pinned && Rolling())
+            {
+                if (m_rollSince < 0f) m_rollSince = Time.time;
+                if (Time.time - m_rollSince < 1f) { BowWhy("holding: the deck is rolling"); return true; }
+            }
+            m_rollSince = -1f;
             float pct = DrawPct(w);
             bool shot = h.StartAttack(Target, false);
             if (VLog.On) VLog.Job(V, "combat", $"{(shot ? "shot" : "couldn't shoot")} at {Name(Target)} at {pct * 100f:0}% draw after {Time.time - m_drawStartedAt:0.0} s");

@@ -201,7 +201,7 @@ namespace Villagers
                 Swing(1.6f, 3f);
                 return true;
             }
-            List<Villager> sparrers = Fellows(Kind.Spar);
+            List<Villager> sparrers = Bonds.Pairs(Fellows(Kind.Spar)); // 0.125.0: friends together, rivals apart
             int i = sparrers.IndexOf(V);
             if (i < 0) return false;
             int partnerIdx = i % 2 == 0 ? i + 1 : i - 1;
@@ -214,7 +214,11 @@ namespace Villagers
             if (!GoTo(mine, dt, $"evening: going to spar with {partner.VName}")) return true;
             V.Face(partner.transform.position - V.transform.position);
             m_status = $"evening: sparring with {partner.VName}";
-            if (Vector3.Distance(partner.transform.position, V.transform.position) < 3.5f) Swing(2.2f, 4f);
+            if (Vector3.Distance(partner.transform.position, V.transform.position) < 3.5f)
+            {
+                Swing(2.2f, 4f);
+                Bonds.Shared(V, partner, Bonds.Event.Spar);
+            }
             return true;
         }
 

@@ -146,6 +146,7 @@ namespace Villagers
 
         public override void Tick(float dt)
         {
+            if (CampTrip(dt, IsGathered)) return; // 0.125.0: work camp trips
             if (HandleStore(dt, IsGathered, false)) return;
             if (HandlePickup(dt, n => VillagerConfig.GatherSet.Contains(n))) return;
 
@@ -177,7 +178,8 @@ namespace Villagers
                 }
                 if (BreakStone(dt)) return; // 0.85.0
                 if (HandleStore(dt, IsGathered, true)) return;
-                Idle(NothingLeft("nothing left to gather"), dt);
+                NothingAtHome();
+                Idle(NothingLeft(TripNote.Length > 0 ? "nothing left to gather; " + TripNote : "nothing left to gather"), dt);
                 return;
             }
 

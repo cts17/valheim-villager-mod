@@ -231,15 +231,22 @@ namespace Villagers
 
         // ---------- 0.60.4: protective ----------
 
-        private struct Hit { public Vector3 Where; public float At; }
+        private struct Hit { public Vector3 Where; public float At; public Villager Victim; }
         private static readonly Dictionary<Character, Hit> s_hitVillager = new Dictionary<Character, Hit>();
 
         /// <summary>From the hit patch: a creature hit a villager. Kept 8 s.</summary>
         public static void NoteHit(Villager victim, Character attacker)
         {
-            if (!On || victim == null || attacker == null || attacker is Player || attacker.GetComponent<Villager>() != null) return;
+            if (victim == null || attacker == null || attacker is Player || attacker.GetComponent<Villager>() != null) return;
             if (s_hitVillager.Count > 200) s_hitVillager.Clear();
-            s_hitVillager[attacker] = new Hit { Where = victim.transform.position, At = Time.time };
+            s_hitVillager[attacker] = new Hit { Where = victim.transform.position, At = Time.time, Victim = victim }; // 0.125.0: who
+        }
+
+        /// <summary>0.125.0: c hit one of v's friends in the last 8 s.</summary>
+        public static bool HurtMyFriend(Villager v, Character c)
+        {
+            if (c == null || !s_hitVillager.TryGetValue(c, out Hit h) || Time.time - h.At > 8f) return false;
+            return h.Victim != null && h.Victim != v && Bonds.IsFriend(v, h.Victim);
         }
 
         /// <summary>True when c hit a villager within 15 m of the protective villager v in the last 8 s.</summary>

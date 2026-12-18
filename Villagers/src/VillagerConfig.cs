@@ -48,6 +48,7 @@ namespace Villagers
         public static ConfigEntry<float> LandingHoldSeconds; // 0.53.0
         public static ConfigEntry<bool> AvoidLava;          // 0.53.0
         public static ConfigEntry<bool> NeedsOn, NeedsSkillGain, UnhappyBreaks, StewardGathersCoins; // 0.58.0
+        public static ConfigEntry<bool> Friendships, RivalArguments; // 0.125.0
         public static ConfigEntry<bool> UnhappyLeave, Feasts, HuginTips, ChestLabels, BardCarries; public static ConfigEntry<int> UnhappyLeaveDays, FeastEveryDays; // 0.125.0
         public static ConfigEntry<float> StewardTrainXp, StewardTrainSeconds, StewardTrainMinutes; // 0.83.0
         public static ConfigEntry<bool> TraitsOn; public static ConfigEntry<int> TraitsPerVillager; // 0.59.0; renamed 0.60.4
@@ -74,6 +75,7 @@ namespace Villagers
         public static ConfigEntry<int> GatherEvery, BardComfort; public static ConfigEntry<string> BardTracks; // 0.119.0
         public static ConfigEntry<float> BardVolume, BardMusicDuck, BardRange; // 0.119.0 (this PC)
         public static ConfigEntry<bool> Expeditions; public static ConfigEntry<float> ExpeditionMinutes, ExpeditionCampRadius; // 0.85.0
+        public static ConfigEntry<bool> CampWood, CampGathering, CampGame; public static ConfigEntry<int> CampGameShare; // 0.125.0
         public static ConfigEntry<float> CartOre, ShipOre; // 0.120.0: in place of ExpeditionOre
         public static ConfigEntry<bool> SettlementTiers, TierChecklist; public static ConfigEntry<string> TierWorkerCaps, TierRanges, TierBosses; public static ConfigEntry<int> LateBossWorkers; // 0.120.0
         public static ConfigEntry<float> ExpeditionCryptIron; public static ConfigEntry<int> ExpeditionCryptGuards; // 0.86.0
@@ -271,7 +273,7 @@ namespace Villagers
         public static ConfigEntry<float> FollowThroughRange;
         public static ConfigEntry<bool> FollowersObeyPortalRules;
         public static ConfigEntry<bool> FollowOnShips;
-        public static ConfigEntry<float> BoardRange;
+        public static ConfigEntry<float> BoardRange; public static ConfigEntry<bool> ShipCombat; public static ConfigEntry<float> ShipShootRange; // 0.125.0
         public static ConfigEntry<float> CatchUpMinDays;
         public static ConfigEntry<float> CatchUpMaxDays;
         public static ConfigEntry<string> CatchUpOutput;
@@ -435,6 +437,10 @@ namespace Villagers
                 "Workers learn from work at 25% of the usual rate with no needs met, up to 125% with all four.");
             UnhappyBreaks = Admin(cfg, "10 - Needs, routine and levels", "UnhappyBreaks", true,
                 "A worker under 35 happiness stops for 30 seconds now and then, more often the unhappier they are. Workers at 75 or more use a fifth less stamina per swing.");
+            Friendships = Admin(cfg, "10 - Needs, routine and levels", "Friendships", true,
+                "Workers become friends or rivals from working, sparring, eating and fighting together, by how their traits get on. Friends sit, spar and take breaks together, help each other in a fight, grieve each other and stay a day longer before leaving.");
+            RivalArguments = Admin(cfg, "10 - Needs, routine and levels", "RivalArguments", true,
+                "Rivals in the same Tavern now and then argue: both lose a little happiness for the evening. Off: they only keep apart.");
             // 0.125.0
             UnhappyLeave = Admin(cfg, "10 - Needs, routine and levels", "UnhappyLeave", true,
                 "A worker who stays under 20 happiness for UnhappyLeaveDays days warns you, and a day after the warning, if nothing is better, stores their things in the settlement's chests and leaves for good.");
@@ -904,6 +910,9 @@ namespace Villagers
                 "Your followers get on your ship and ride in a seat or on the deck, and get off when you're back on land.");
             BoardRange = Admin(cfg, c19, "BoardRange", 12f,
                 "A follower within this many metres of you gets on when you board a ship.");
+            ShipCombat = Admin(cfg, c19, "ShipCombat", true,
+                "Followers on your ship fight from it: archers and mages stand at the rail and shoot, a tank with a shield stands at the bow, the rest stay seated unless something is on the deck."); // 0.125.0
+            ShipShootRange = Admin(cfg, c19, "ShipShootRange", 40f, "How far from the ship followers shoot at sea creatures (10 to 60 m).");
             const string c17 = "03 - Panels";
             CompanionWheel = cfg.Bind(c17, "CompanionWheel", true, "Hold or tap the wheel key for a wheel of orders for the villagers with you.");
             GameWheel = cfg.Bind(c17, "GameWheel", true, "The wheel of orders is the game's own radial menu (the emote wheel's look, mouse and gamepad), with the game's emote pictures where they fit. Off: the wheel Villagers draws itself.");
@@ -1004,6 +1013,10 @@ namespace Villagers
             CartOre = Admin(cfg, c36, "CartOre", 41f, "Ore one level 1 miner brings back from a trip by cart, +5% for each level above 1 (about 80 at level 20), as long as the camp's deposits hold out.");
             ShipOre = Admin(cfg, c36, "ShipOre", 77f, "Ore one level 1 miner brings back from a trip by ship, +5% for each level above 1 (about 150 at level 20). A karve takes 2 miners, a longship 4, and it waits for a full crew.");
             ExpeditionCampRadius = Admin(cfg, c36, "ExpeditionCampRadius", 40f, "How far around a work camp its deposits count.");
+            CampWood = Admin(cfg, c36, "CampWood", true, "Work camps count their trees, and woodcutters go on trips for them (trees are used up, as ore is).");
+            CampGathering = Admin(cfg, c36, "CampGathering", true, "Work camps count what grows back around them (berries, mushrooms, thistle, tar...), and gatherers go on trips for it.");
+            CampGame = Admin(cfg, c36, "CampGame", true, "Work camps count the animals seen around them, and hunters go on trips for meat and hides. Plains and later ground needs guards along.");
+            CampGameShare = Admin(cfg, c36, "CampGameShare", 3, "How many animals of each kind a camp's hunting ground gives a day.");
             ExpeditionCryptIron = Admin(cfg, c36, "ExpeditionCryptIron", 200f, "Scrap iron one miner brings back from a work camp by a sunken crypt (no deposits are removed).");
             ExpeditionCryptGuards = Admin(cfg, c36, "ExpeditionCryptGuards", 2, "Guards in bronze armor or better (chest and legs) who must go along on a crypt run.");
 

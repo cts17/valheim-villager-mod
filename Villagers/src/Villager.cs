@@ -240,6 +240,7 @@ namespace Villagers
             m_nview.Register<float>(Needs.CheerRpc, (s, n) => Needs.RPC_Cheer(this, n)); // 0.60.0: a finished quest
             m_nview.Register<string, string, float, float>(Mood.Rpc, (s, k, l, n, d) => Mood.RPC_Add(this, k, l, n, d)); // 0.125.0
             m_nview.Register<string>("VLG_TellOwner", (s, t) => Leaving.RPC_TellOwner(this, t)); // 0.125.0
+            m_nview.Register<long, float>(Bonds.Rpc, (s, other, d) => Bonds.RPC_Bond(this, other, d)); // 0.125.0
             m_nview.Register(Bynames.RaidedRpc, s => Bynames.RPC_Raided(this));          // 0.70.0: stood through a raid
             m_nview.Register<string>(Emotes.Rpc, (s, e) => Emotes.RPC_Play(this, e));      // 0.71.0
             m_nview.Register<float>(HealerJob.HealRpc, (s, hp) => HealerJob.RPC_Heal(this, hp)); // 0.73.0
@@ -517,6 +518,7 @@ namespace Villagers
             Zdo.Set(K_Mode, (int)(r.HasHome ? Mode.Work : Mode.Follow));
             // 0.32.0: the same id as before, and the tombstone to get back.
             if (r.Uid != 0L) Zdo.Set(TombReclaim.K_Uid, r.Uid);
+            Bonds.Back(this, r.Uid); // 0.125.0: friends and rivals remember them
             if (r.HasTomb) TombReclaim.Remember(Zdo, r.TombPos);
             Carry.Unpack(Zdo, r.Extra); // 0.33.0
         }
@@ -851,6 +853,7 @@ namespace Villagers
                 Character by = m_humanoid.m_lastHit != null ? m_humanoid.m_lastHit.GetAttacker() : null;
                 Saga.Note(HomePos, $"{FullName} fell{(by != null && by != m_humanoid ? " to " + (by is Player pl ? pl.GetPlayerName() : Localization.instance.Localize(by.m_name)) : "")}");
                 Mood.AddAll(HomePos, Mood.Fell, $"{VName} fell", -10f, 2f, this); // 0.125.0
+                Bonds.Fell(this); // 0.125.0: friends grieve
             }
             DeathRecord rec = ToRecord();
             rec.HasTomb = hadGear;

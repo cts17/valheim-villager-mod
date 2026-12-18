@@ -112,13 +112,21 @@ namespace Villagers
                 // Spread villagers over the chairs, each starting from the same one; a chair someone already sits on
                 // (another villager, or a trader's own seat) is skipped (0.7.1).
                 int start = (int)(v.Zdo.m_uid.ID % (uint)chairs.Count);
+                Chair pick = null;
+                float pickScore = float.MaxValue;
                 for (int i = 0; i < chairs.Count; i++)
                 {
                     Chair chair = chairs[(start + i) % chairs.Count];
                     if (Pose.Taken(chair, v) || Seats.OwnerOf(chair) != null) continue;
+                    float sc = Bonds.SeatScore(v, chair.transform.position); // 0.125.0: beside a friend, away from a rival
+                    if (sc < pickScore) { pick = chair; pickScore = sc; }
+                    if (sc == 0f && pickScore == 0f && pick == chair && !Bonds.On) break;
+                }
+                if (pick != null)
+                {
                     what = "chair";
-                    seat = chair;
-                    return chair.transform.position;
+                    seat = pick;
+                    return pick.transform.position;
                 }
             }
             what = "sign";

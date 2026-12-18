@@ -383,8 +383,15 @@ namespace Villagers
             HoverHint why = UiKit.Tip(pay, ""); // 0.125.0: what the happiness is made of, on hover
             m_refreshers.Add(() =>
             {
-                if (why != null) why.Text = Needs.On ? "Happiness\n" + Mood.Breakdown(m_v) : "";
+                int friends = 0, rivals = 0;
+                string bonds = Bonds.On ? Bonds.Describe(m_v, out friends, out rivals) : "";
+                if (why != null) why.Text = (Needs.On ? "Happiness\n" + Mood.Breakdown(m_v) : "") + (bonds.Length > 0 ? "\n\n" + bonds : "");
                 var sb = new StringBuilder(Wages.HireText(m_v));
+                // 0.125.0: friends and rivals, by name on hover
+                if (friends + rivals > 0)
+                    sb.Append("\n" + string.Join("  ", new[] {
+                        friends > 0 ? $"<color={UiKit.HexGreen}>{friends} friend{(friends == 1 ? "" : "s")}</color>" : "",
+                        rivals > 0 ? $"<color={UiKit.HexRed}>{rivals} rival{(rivals == 1 ? "" : "s")}</color>" : "" }.Where(x => x.Length > 0)));
                 int wage = Wages.WageOf(m_v); // 0.60.4: thrifty and greedy
                 if (wage <= 0) sb.Append("\nNo daily wage (DailyWage is 0)");
                 else

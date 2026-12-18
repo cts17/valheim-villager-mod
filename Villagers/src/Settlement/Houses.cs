@@ -185,6 +185,7 @@ namespace Villagers
             Bed best = null;
             int bestRank = int.MaxValue;
             float bestD = float.MaxValue;
+            HashSet<RoleSign> rivals = Bonds.RivalHouses(v); // 0.125.0: a House a rival sleeps in counts as 40 m further
             foreach (Bed b in s.PiecesWith<Bed>())
             {
                 if (b == null || PlayerOwned(b)) continue;
@@ -196,7 +197,7 @@ namespace Villagers
                 bool guardhouse = home.CurrentRole == RoleSign.Role.Guardhouse;
                 int rank = inWork ? 0 : guard == guardhouse ? 1 : 2;
                 if (rank > bestRank) continue;
-                float d = Vector3.Distance(b.transform.position, v.transform.position);
+                float d = Vector3.Distance(b.transform.position, v.transform.position) + (rivals.Contains(home) ? 40f : 0f);
                 if (rank == bestRank && d >= bestD) continue;
                 if (OwnerOfBed(IdOf(b)) != null) continue; // the dearest check last
                 best = b; bestRank = rank; bestD = d;
