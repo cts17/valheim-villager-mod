@@ -241,6 +241,7 @@ namespace Villagers
             m_nview.Register<string, string, float, float>(Mood.Rpc, (s, k, l, n, d) => Mood.RPC_Add(this, k, l, n, d)); // 0.125.0
             m_nview.Register<string>("VLG_TellOwner", (s, t) => Leaving.RPC_TellOwner(this, t)); // 0.125.0
             m_nview.Register<long, float>(Bonds.Rpc, (s, other, d) => Bonds.RPC_Bond(this, other, d)); // 0.125.0
+            m_nview.Register<string, string>(LookTest.Rpc, (s, slot, item) => LookTest.RPC_Show(this, slot, item)); // 0.126.0
             m_nview.Register(Bynames.RaidedRpc, s => Bynames.RPC_Raided(this));          // 0.70.0: stood through a raid
             m_nview.Register<string>(Emotes.Rpc, (s, e) => Emotes.RPC_Play(this, e));      // 0.71.0
             m_nview.Register<float>(HealerJob.HealRpc, (s, hp) => HealerJob.RPC_Heal(this, hp)); // 0.73.0
