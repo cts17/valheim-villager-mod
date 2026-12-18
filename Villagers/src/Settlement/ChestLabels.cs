@@ -149,7 +149,7 @@ namespace Villagers
                 {
                     var names = new List<string>();
                     foreach (string n in l) names.Add(UiKit.ItemName(n));
-                    sb.Append("\n<color=#ffd966>For ").Append(string.Join(", ", names)).Append("</color>");
+                    sb.Append("\n<color=#9fd4ff>").Append(string.Join(", ", names)).Append("</color>"); // 0.126.0: the items alone, light blue
                 }
                 else
                 {

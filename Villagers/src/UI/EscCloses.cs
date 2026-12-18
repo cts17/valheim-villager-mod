@@ -58,7 +58,7 @@ namespace Villagers
         {
             bool any = SettlementPanel.IsOpen || VillagerPanel.IsOpen || TradeWindow.IsOpen || QuestWindow.IsOpen || RosterWindow.IsOpen
                        || BuildingWindow.IsOpen || KeepListWindow.IsOpen || CompanionWheel.IsOpen || CommandsWindow.IsOpen || SongWindow.IsOpen
-                       || SpecWindow.IsOpen;
+                       || SpecWindow.IsOpen || LooksWindow.IsOpen || CampWindow.IsOpen;
             if (!any) return false;
             SettlementPanel.Close();
             VillagerPanel.Close();
@@ -71,6 +71,8 @@ namespace Villagers
             CommandsWindow.Close(); // 0.118.0
             SongWindow.Close(); // 0.121.0: the Close buttons are gone, so Esc closes every window
             SpecWindow.Close(); // 0.124.0
+            LooksWindow.Close(); // 0.126.0
+            CampWindow.Close();
             return true;
         }
     }

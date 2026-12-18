@@ -22,6 +22,8 @@ namespace Villagers
     internal class Looks
     {
         public const string FileName = "villagers.looks.yaml";
+        /// <summary>0.126.0: "none" in a slot: nothing shows there (looks only).</summary>
+        internal const int NoneHash = -2;
         public static readonly string[] Slots = { "helmet", "chest", "legs", "cape" };
         internal static readonly int[] K_Look =
         {
@@ -111,6 +113,7 @@ namespace Villagers
                 {
                     string[] f = opt.Split(new[] { ' ' }, 2, StringSplitOptions.RemoveEmptyEntries);
                     if (f[0] == "-" || f[0].Equals("real", StringComparison.OrdinalIgnoreCase)) continue;
+                    if (f[0].Equals("none", StringComparison.OrdinalIgnoreCase)) { look.Options[slot].Add(new Piece { Item = "none" }); continue; }
                     var p = new Piece { Item = f[0] };
                     if (f.Length > 1)
                     {
@@ -127,7 +130,7 @@ namespace Villagers
 @"# Villagers: what each job wears, for looks only. Armour always comes from what a villager really has equipped.
 # Each piece: an item name and, if you like, a colour (red, darkred, orange, amber, yellow, gold, green, palegreen,
 # teal, blue, darkblue, purple, brown, black, grey, white, or #rrggbb). A colour recolours the piece's main colour only.
-# Several choices with | between them: each villager keeps one (dress or tunic). '-' shows their real gear.
+# 'none' shows nothing there. Several choices with | between them: each villager keeps one (dress or tunic). '-' shows their real gear.
 # Edits are read while you play. In multiplayer the server's file counts.
 
 settings:
@@ -142,57 +145,57 @@ jobs:
     helmet: HelmetAshlandsMediumHood
     chest: ArmorAshlandsMediumChest
     legs: ArmorAshlandsMediumlegs
-    cape: CapeLinen red
+    cape: none
   Hunter:
     helmet: HelmetFenring
     chest: ArmorTrollLeatherChest green
     legs: ArmorTrollLeatherLegs green
-    cape: CapeWolf
+    cape: none
   Tanner:
     helmet: HelmetHat3            # fur cap, brown
     chest: ArmorTrollLeatherChest
     legs: ArmorTrollLeatherLegs
-    cape: CapeDeerHide
+    cape: none
   Miner:
     helmet: HelmetDverger
     chest: ArmorLeatherChest grey
     legs: ArmorBronzeLegs
-    cape: CapeLinen grey
+    cape: none
   Blacksmith:
     helmet: HelmetBronze
     chest: ArmorTrollLeatherChest black
     legs: ArmorIronLegs
-    cape: CapeLinen darkred
+    cape: none
   Farmer:
     helmet: HelmetStrawHat
     chest: ArmorHarvester1 | ArmorHarvester2   # harvest tunic or dress
     legs: ArmorLeatherLegs brown
-    cape: CapeLinen green
+    cape: none
   Keeper:
     helmet: HelmetHat2            # twisted headscarf, green
     chest: ArmorTunic10           # simple tunic, natural
     legs: ArmorWolfLegs
-    cape: CapeLox
+    cape: none
   Gatherer:
     helmet: HelmetMidsummerCrown
     chest: ArmorDress7 | ArmorTunic7   # simple dress or tunic, yellow
     legs: ArmorLeatherLegs green
-    cape: CapeLinen yellow
+    cape: none
   Fisher:
     helmet: HelmetTrollLeather yellow
     chest: ArmorTunic1            # simple tunic, blue
     legs: ArmorLeatherLegs black
-    cape: CapeLinen teal
+    cape: none
   Cook:
     helmet: HelmetHat5 white      # simple cap
     chest: ArmorTunic10 white | ArmorDress10 white
     legs: ArmorLeatherLegs white
-    cape: CapeLinen orange
+    cape: none
   Brewer:
     helmet: HelmetHat7            # twisted headscarf, red
     chest: ArmorRootChest
     legs: ArmorLeatherLegs
-    cape: CapeLinen amber
+    cape: none
   Bard:
     helmet: HelmetHat5            # simple cap, red
     chest: ArmorTunic5            # cape tunic, red
@@ -202,7 +205,7 @@ jobs:
     helmet: HelmetHat1 white      # tied headscarf
     chest: ArmorDress2 palegreen | ArmorTunic1 palegreen
     legs: ArmorLeatherLegs white
-    cape: CapeLinen white
+    cape: none
   Priest:
     helmet: HelmetMage
     chest: ArmorMageChest
@@ -217,7 +220,7 @@ jobs:
     helmet: HelmetHat9            # extravagant cap, orange
     chest: ArmorMageChest_Ashlands
     legs: ArmorLeatherLegs
-    cape: CapeAsksvin
+    cape: none
 ";
 
         // ---------- what shows ----------
@@ -249,6 +252,7 @@ jobs:
             if (opts.Count == 0) return;
             long uid = v.Zdo.GetLong(TombReclaim.K_Uid, 0L);
             Piece p = opts[(int)((ulong)(uid ^ ((long)v.Job * 7919L)) % (ulong)opts.Count)];
+            if (p.Item == "none") { hash = NoneHash; rgb = 0; return; } // 0.126.0: nothing shows there
             if (ObjectDB.instance == null || ObjectDB.instance.GetItemPrefab(p.Item) == null)
             {
                 VLog.Once("looks-item-" + p.Item, $"Villagers: {FileName}: no item called {p.Item} ({v.Job}, {Slots[slot]})");

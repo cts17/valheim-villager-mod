@@ -39,13 +39,13 @@ namespace Villagers
         }
 
         [HarmonyPatch(typeof(VisEquipment), nameof(VisEquipment.SetHelmetItem))]
-        private static class HelmetPatch { private static void Prefix(VisEquipment __instance, ref int __0) { int s = Shown(__instance, 0); if (s != 0) __0 = s; } }
+        private static class HelmetPatch { private static void Prefix(VisEquipment __instance, ref int __0) { int s = Shown(__instance, 0); if (s != 0) __0 = s == Looks.NoneHash ? 0 : s; } }
 
         [HarmonyPatch(typeof(VisEquipment), nameof(VisEquipment.SetChestItem))]
-        private static class ChestPatch { private static void Prefix(VisEquipment __instance, ref int __0) { int s = Shown(__instance, 1); if (s != 0) __0 = s; } }
+        private static class ChestPatch { private static void Prefix(VisEquipment __instance, ref int __0) { int s = Shown(__instance, 1); if (s != 0) __0 = s == Looks.NoneHash ? 0 : s; } }
 
         [HarmonyPatch(typeof(VisEquipment), nameof(VisEquipment.SetLegItem))]
-        private static class LegPatch { private static void Prefix(VisEquipment __instance, ref int __0) { int s = Shown(__instance, 2); if (s != 0) __0 = s; } }
+        private static class LegPatch { private static void Prefix(VisEquipment __instance, ref int __0) { int s = Shown(__instance, 2); if (s != 0) __0 = s == Looks.NoneHash ? 0 : s; } }
 
         [HarmonyPatch(typeof(VisEquipment), nameof(VisEquipment.SetShoulderItem))]
         private static class CapePatch
@@ -53,7 +53,8 @@ namespace Villagers
             private static void Prefix(VisEquipment __instance, ref int __0, ref int __1)
             {
                 int s = Shown(__instance, 3);
-                if (s != 0) { __0 = s; __1 = Looks.CapeVariant(__instance); } // 0.126.0: with its style
+                if (s == Looks.NoneHash) { __0 = 0; __1 = 0; } // 0.126.0: no cape shows
+                else if (s != 0) { __0 = s; __1 = Looks.CapeVariant(__instance); } // 0.126.0: with its style
             }
         }
 

@@ -18,8 +18,9 @@ namespace Villagers
     /// </summary>
     internal class LooksWindow : UiWindow<LooksWindow>
     {
-        private const float W = 940f, H = 660f, Pad = 30f;
-        private const float RightX = 390f;
+        private const float W = 1190f, H = 660f, Pad = 30f;
+        private const float X0 = Pad + 250f;      // 0.126.0: the preview is left of everything
+        private const float RightX = 650f;
         private const int Cols = 8, Rows = 5, PerPage = Cols * Rows;
         private static readonly string[] SlotNames = { "Helmet", "Chest", "Legs", "Cape" };
         private static readonly ItemDrop.ItemData.ItemType[] SlotTypes =
@@ -37,6 +38,7 @@ namespace Villagers
         };
 
         private Villager m_v;
+        private PreviewCam m_preview;
         private int m_slot = 1, m_page;
         private readonly GameSlot[] m_worn = new GameSlot[4];
         private readonly Text[] m_from = new Text[4];
@@ -95,61 +97,69 @@ namespace Villagers
             m_title.color = UiKit.Orange;
             UiKit.Divider(t, Pad, 80f, W - 2f * Pad);
 
+            // 0.126.0: the villager as everyone sees them now
+            UiKit.Inset(t, Pad, 96f, 230f, 470f, 0.6f);
+            m_preview = PreviewCam.Make(t, m_v, Pad + 5f, 101f, 220f, 460f);
+            UiKit.Btn(t, "Turn", Pad + 75f, 572f, 80f, 32f, () => { if (m_preview != null) m_preview.Turn(); }, UiKit.SizeSmall);
+
             // left: what shows now
             for (int i = 0; i < 4; i++)
             {
                 int slot = i;
                 float y = 96f + i * 72f;
-                Dim(UiKit.Label(t, SlotNames[i], Pad, y + 16f, 80f, 28f, UiKit.SizeBody));
-                GameSlot s = GameSlot.Make(t, Pad + 84f, y, 60f);
+                Dim(UiKit.Label(t, SlotNames[i], X0, y + 16f, 70f, 28f, UiKit.SizeBody));
+                // 0.126.0: arrows either side step through the job's look, their real gear and what you've found
+                UiKit.Btn(t, "<", X0 + 66f, y + 12f, 30f, 36f, () => Cycle(slot, -1), UiKit.SizeBody);
+                GameSlot s = GameSlot.Make(t, X0 + 100f, y, 60f);
                 s.AsButton(() => { m_slot = slot; m_page = 0; Refresh(); });
+                UiKit.Btn(t, ">", X0 + 164f, y + 12f, 30f, 36f, () => Cycle(slot, 1), UiKit.SizeBody);
                 m_worn[i] = s;
-                m_from[i] = Dim(UiKit.Label(t, "", Pad + 154f, y + 4f, 190f, 52f, UiKit.SizeSmall));
+                m_from[i] = Dim(UiKit.Label(t, "", X0 + 200f, y + 4f, RightX - X0 - 210f, 52f, UiKit.SizeSmall));
             }
             float hy = 392f;
-            UiKit.Divider(t, Pad, hy - 8f, RightX - Pad - 24f);
-            Dim(UiKit.Label(t, "Hair", Pad, hy + 6f, 80f, 28f, UiKit.SizeBody));
-            Arrow(t, "<", Pad + 84f, hy, () => Step("hair", -1));
-            m_hair = UiKit.Label(t, "", Pad + 128f, hy + 6f, 150f, 28f, UiKit.SizeSmall);
+            UiKit.Divider(t, X0, hy - 8f, RightX - X0 - 24f);
+            Dim(UiKit.Label(t, "Hair", X0, hy + 6f, 80f, 28f, UiKit.SizeBody));
+            Arrow(t, "<", X0 + 84f, hy, () => Step("hair", -1));
+            m_hair = UiKit.Label(t, "", X0 + 128f, hy + 6f, 150f, 28f, UiKit.SizeSmall);
             m_hair.alignment = TextAnchor.MiddleCenter;
-            Arrow(t, ">", Pad + 282f, hy, () => Step("hair", 1));
+            Arrow(t, ">", X0 + 282f, hy, () => Step("hair", 1));
             hy += 44f;
-            Dim(UiKit.Label(t, "Beard", Pad, hy + 6f, 80f, 28f, UiKit.SizeBody));
-            Arrow(t, "<", Pad + 84f, hy, () => Step("beard", -1));
-            m_beard = UiKit.Label(t, "", Pad + 128f, hy + 6f, 150f, 28f, UiKit.SizeSmall);
+            Dim(UiKit.Label(t, "Beard", X0, hy + 6f, 80f, 28f, UiKit.SizeBody));
+            Arrow(t, "<", X0 + 84f, hy, () => Step("beard", -1));
+            m_beard = UiKit.Label(t, "", X0 + 128f, hy + 6f, 150f, 28f, UiKit.SizeSmall);
             m_beard.alignment = TextAnchor.MiddleCenter;
-            Arrow(t, ">", Pad + 282f, hy, () => Step("beard", 1));
+            Arrow(t, ">", X0 + 282f, hy, () => Step("beard", 1));
             hy += 48f;
-            Dim(UiKit.Label(t, "Hair colour", Pad, hy, 84f, 40f, UiKit.SizeSmall));
+            Dim(UiKit.Label(t, "Hair colour", X0, hy, 84f, 40f, UiKit.SizeSmall));
             for (int k = 0; k < HairTones.Length; k++)
             {
                 Vector3 c = HairTones[k];
-                Swatch(t, new Color(c.x, c.y, c.z), Pad + 84f + k * 25f, hy + 6f, 20f, () => Send("haircolor", Vec(c)), "", m_hairMarks);
+                Swatch(t, new Color(c.x, c.y, c.z), X0 + 84f + k * 25f, hy + 6f, 20f, () => Send("haircolor", Vec(c)), "", m_hairMarks);
             }
             hy += 36f;
-            Dim(UiKit.Label(t, "Skin", Pad, hy, 84f, 32f, UiKit.SizeSmall));
+            Dim(UiKit.Label(t, "Skin", X0, hy, 84f, 32f, UiKit.SizeSmall));
             for (int k = 0; k < SkinTones.Length; k++)
             {
                 Vector3 c = SkinTones[k];
                 Color shown = new Color(0.93f * c.x, 0.78f * c.y, 0.66f * c.z);
-                Swatch(t, shown, Pad + 84f + k * 25f, hy + 6f, 20f, () => Send("skin", Vec(c)), "", m_skinMarks);
+                Swatch(t, shown, X0 + 84f + k * 25f, hy + 6f, 20f, () => Send("skin", Vec(c)), "", m_skinMarks);
             }
             hy += 40f;
             m_shieldRow = new GameObject("shield", typeof(RectTransform));
             m_shieldRow.transform.SetParent(t, false);
             UiKit.Place(m_shieldRow, 0f, 0f, W, H);
-            Dim(UiKit.Label(m_shieldRow.transform, "Shield", Pad, hy + 6f, 80f, 28f, UiKit.SizeBody));
-            Arrow(m_shieldRow.transform, "<", Pad + 84f, hy, () => ShieldStep(-1));
-            m_shield = UiKit.Label(m_shieldRow.transform, "", Pad + 128f, hy + 6f, 150f, 28f, UiKit.SizeSmall);
+            Dim(UiKit.Label(m_shieldRow.transform, "Shield", X0, hy + 6f, 80f, 28f, UiKit.SizeBody));
+            Arrow(m_shieldRow.transform, "<", X0 + 84f, hy, () => ShieldStep(-1));
+            m_shield = UiKit.Label(m_shieldRow.transform, "", X0 + 128f, hy + 6f, 150f, 28f, UiKit.SizeSmall);
             m_shield.alignment = TextAnchor.MiddleCenter;
-            Arrow(m_shieldRow.transform, ">", Pad + 282f, hy, () => ShieldStep(1));
+            Arrow(m_shieldRow.transform, ">", X0 + 282f, hy, () => ShieldStep(1));
 
             // right: choices for the chosen piece
             m_pickHead = UiKit.Label(t, "", RightX, 92f, W - RightX - Pad, 28f, UiKit.SizeBody);
             for (int i = 0; i < PerPage; i++)
             {
                 int cell = i;
-                GameSlot s = GameSlot.Make(t, RightX + (i % Cols) * 64f, 126f + (i / Cols) * 64f, 56f);
+                GameSlot s = GameSlot.Make(t, RightX + (i % Cols) * 62f, 126f + (i / Cols) * 64f, 56f);
                 s.AsButton(() => PickCell(cell));
                 m_grid.Add(s);
             }
@@ -165,16 +175,16 @@ namespace Villagers
             UiKit.Place(m_tintRow, 0f, 0f, W, H);
             Dim(UiKit.Label(m_tintRow.transform, "Colour", RightX, ty, 80f, 28f, UiKit.SizeSmall));
             float sx = RightX + 70f;
-            m_tints.Add(Swatch(m_tintRow.transform, new Color(0.35f, 0.33f, 0.30f), sx, ty + 2f, 22f, () => Send("tint:" + Looks.Slots[m_slot], ""), "Its own colour (or the job's)", m_tintMarks));
-            sx += 27f;
-            m_tints.Add(Swatch(m_tintRow.transform, new Color(0.75f, 0.70f, 0.62f), sx, ty + 2f, 22f, () => Send("tint:" + Looks.Slots[m_slot], "none"), "No colour: as the game made it", m_tintMarks));
-            sx += 33f;
+            m_tints.Add(Swatch(m_tintRow.transform, new Color(0.35f, 0.33f, 0.30f), sx, ty + 2f, 20f, () => Send("tint:" + Looks.Slots[m_slot], ""), "Its own colour (or the job's)", m_tintMarks));
+            sx += 25f;
+            m_tints.Add(Swatch(m_tintRow.transform, new Color(0.75f, 0.70f, 0.62f), sx, ty + 2f, 20f, () => Send("tint:" + Looks.Slots[m_slot], "none"), "No colour: as the game made it", m_tintMarks));
+            sx += 30f;
             foreach (string n in SwatchNames)
             {
                 string name = n;
                 Looks.TryColour(n, out Color c);
-                m_tints.Add(Swatch(m_tintRow.transform, c, sx, ty + 2f, 22f, () => Send("tint:" + Looks.Slots[m_slot], name), name, m_tintMarks));
-                sx += 26f;
+                m_tints.Add(Swatch(m_tintRow.transform, c, sx, ty + 2f, 20f, () => Send("tint:" + Looks.Slots[m_slot], name), name, m_tintMarks));
+                sx += 24f;
             }
             float cy = ty + 44f;
             m_styleRow = new GameObject("style", typeof(RectTransform));
@@ -221,6 +231,27 @@ namespace Villagers
         }
 
         private static readonly int[] DrawnKeys = { ZDOVars.s_helmetItem, ZDOVars.s_chestItem, ZDOVars.s_legItem, ZDOVars.s_shoulderItem };
+
+        /// <summary>The arrows by a slot: job look, real gear, then each piece found, round and round.</summary>
+        private void Cycle(int slot, int dir)
+        {
+            m_slot = slot;
+            List<string> items = Candidates(slot);
+            var all = new List<string> { "", "real" };
+            all.AddRange(items);
+            int pick = m_v.Zdo.GetInt(LookTest.K_Show[slot], 0);
+            int i = pick == 0 ? 0 : pick == -1 ? 1 : all.FindIndex(x => x.Length > 0 && x != "real" && x.GetStableHashCode() == pick);
+            if (i < 0) i = 0;
+            i = ((i + dir) % all.Count + all.Count) % all.Count;
+            Send(Looks.Slots[slot], all[i]);
+            Refresh();
+        }
+
+        protected override void OnHide()
+        {
+            if (m_preview != null) Destroy(m_preview.gameObject);
+            m_preview = null;
+        }
 
         private void PickCell(int cell)
         {
