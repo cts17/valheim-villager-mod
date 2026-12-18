@@ -150,7 +150,7 @@ namespace Villagers
         /// <summary>0.126.0: what one is worth to the trader, a fraction of a coin included.</summary>
         private static float Each(VillagerConfig.StockLine l) => l.Each > 0f ? l.Each : l.Price;
 
-        /// <summary>0.61.2: sales of one item (sellLimit, 200) that take its price to nothing; they recover over sellLimitDays (10).</summary>
+        /// <summary>0.61.2: sales of one item (sellLimit, 500 since 0.126.0) that take its price to nothing; they recover over sellLimitDays (1).</summary>
         private static int Limit => Mathf.Max(1, VillagerConfig.MarketSellLimit.Value);
 
         /// <summary>One thing you carry that the trader will buy, with what they'd pay right now.</summary>

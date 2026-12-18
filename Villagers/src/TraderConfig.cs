@@ -62,8 +62,8 @@ namespace Villagers
         public int TrophyPrice = 10;
         public int DefaultDemand = 50;
         public float RecoveryDays = 3f;
-        public int SellLimit = 200;        // 0.61.2: sales of one item that take its price to nothing (replaces each line's demand)
-        public float SellLimitDays = 10f;  // 0.61.2: days for that to recover fully (replaces recoveryDays)
+        public int SellLimit = 500;        // 0.61.2: sales of one item that take its price to nothing (replaces each line's demand)
+        public float SellLimitDays = 1f;  // 0.61.2: days for that to recover fully (replaces recoveryDays)
         // 0.126.0: prices worked out from values (TraderValues)
         public float SellMarkup = 1f, BuyShare = 0.3f, CraftMarkup = 1.33f, MeadFloor = 8f;
         public float TrophyCommon = 5f, TrophyUncommon = 15f, TrophyRare = 40f;
@@ -294,8 +294,8 @@ settings:
   trophyUncommon: 15      #   this (uncommon)
   trophyRare: 40          #   or this (rare)
   trophyPrice: 10         # what a trader pays for a trophy that isn't listed
-  sellLimit: 200          # each item you sell to a trader lowers its price; after this many it's worth nothing
-  sellLimitDays: 10       # in-game days for a price you've sold down to come all the way back
+  sellLimit: 500          # the most of one item a trader buys from you in sellLimitDays; each one you sell lowers its price, to nothing at this many
+  sellLimitDays: 1        # in-game days for a price you've sold down to come all the way back (1: up to sellLimit a day)
 
 biomes:
   Meadows:
