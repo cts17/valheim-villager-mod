@@ -1,5 +1,5 @@
+using System;
 using System.Collections.Generic;
-using System.Linq;
 using UnityEngine;
 
 namespace Villagers
@@ -13,7 +13,13 @@ namespace Villagers
     {
         public enum Shape { Wedge, Column, Ring, Spread }
 
-        private class OwnerState { public float MovedAt; public Vector3 Forward = Vector3.forward; public Shape Shape; public float ShapeAt; }
+        private class OwnerState
+        {
+            public float MovedAt; public Vector3 Forward = Vector3.forward; public Shape Shape; public float ShapeAt;
+            public readonly List<Villager> Group = new List<Villager>(); // this owner's followers, by id; made once a frame
+            public int GroupFrame = -1;
+        }
+        private static readonly Comparison<Villager> ById = (a, b) => a.Zdo.m_uid.ID.CompareTo(b.Zdo.m_uid.ID);
         private static readonly Dictionary<long, OwnerState> s_owners = new Dictionary<long, OwnerState>();
 
         /// <summary>Leaving a world (see WorldReset).</summary>
@@ -38,14 +44,20 @@ namespace Villagers
             float toOwner = Vector3.Distance(op, v.transform.position);
             if (toOwner > 30f || owner.IsAttached() || owner.InWater()) return false;
 
-            List<Villager> group = Villager.Instances
-                .Where(o => o != null && o.IsValid && o.OwnerId == v.OwnerId && o.CurrentMode == Villager.Mode.Follow && !o.IsDown)
-                .OrderBy(o => o.Zdo.m_uid.ID).ToList();
+            if (!s_owners.TryGetValue(v.OwnerId, out OwnerState st)) s_owners[v.OwnerId] = st = new OwnerState();
+            List<Villager> group = st.Group;
+            if (st.GroupFrame != Time.frameCount)
+            {
+                st.GroupFrame = Time.frameCount;
+                group.Clear();
+                foreach (Villager o in Villager.Instances)
+                    if (o != null && o.IsValid && o.OwnerId == v.OwnerId && o.CurrentMode == Villager.Mode.Follow && !o.IsDown) group.Add(o);
+                group.Sort(ById);
+            }
             int idx = group.IndexOf(v);
             int n = group.Count;
             if (idx < 0) return false;
 
-            if (!s_owners.TryGetValue(v.OwnerId, out OwnerState st)) s_owners[v.OwnerId] = st = new OwnerState();
             Vector3 vel = owner.GetVelocity();
             vel.y = 0f;
             bool moving = vel.magnitude > 1f;

@@ -97,7 +97,6 @@ namespace Villagers
                 return null;
             }
             go.SetActive(false);
-            UiKit.PanelBuilds++;
             KeepBuilt(sp);
             return sp;
         }
@@ -205,7 +204,7 @@ namespace Villagers
             m_title.color = UiKit.Orange;
             // the console commands as buttons, for those who'd rather not type them.
             UiKit.IconBtn(t, "Hammer|Wishbone", "Tools", W - Pad - 48f, 24f, 48f, 44f, () => { Close(); CommandsWindow.Toggle(); },
-                "Console commands as buttons: vlg_perf, vlg_debug, vlg_panels_reset and the rest");
+                "Console commands as buttons: keep running, reset panel places, spawn a wanderer");
             for (int i = 0; i < Tabs.Length; i++)
             {
                 int tab = i;
@@ -312,7 +311,6 @@ namespace Villagers
             m_pageShape[tab] = shape;
             if (m_scroll != null && m_scroll.content != null)
                 m_scroll.content.anchoredPosition = new Vector2(m_scroll.content.anchoredPosition.x, scrollY);
-            UiKit.PageBuilds++;
         }
 
         /// <summary>

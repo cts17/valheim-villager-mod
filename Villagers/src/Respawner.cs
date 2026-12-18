@@ -18,8 +18,8 @@ namespace Villagers
         public bool HasTomb;      // they left a tombstone with their things
         public Vector3 TombPos;
         public string Extra = ""; // work log, pay, gear picks, quick slots, stance (see Carry)
-        public int Tier = -1;     // the biome tier they were hired from (-1 on older records: counts as Meadows)
-        public string Jobs = "";  // "main,second,third", for jobs 16 and up that the packed number can't hold
+        public int Tier = -1;     // the biome tier they were hired from
+        public string Jobs = "";  // "main,second,third"
 
         private static readonly CultureInfo CI = CultureInfo.InvariantCulture;
 
@@ -35,7 +35,7 @@ namespace Villagers
         {
             if (string.IsNullOrEmpty(s)) return null;
             string[] f = s.Split('|');
-            if (f.Length < 12) return null;
+            if (f.Length < 18) return null;
             try
             {
                 return new DeathRecord
@@ -52,25 +52,24 @@ namespace Villagers
                     OwnerId = long.Parse(f[9], CI),
                     OwnerName = f[10],
                     RespawnAt = double.Parse(f[11], CI),
-                    // older records end here
-                    Uid = f.Length >= 15 ? long.Parse(f[12], CI) : 0L,
-                    HasTomb = f.Length >= 15 && f[13] == "1",
-                    TombPos = f.Length >= 15 ? PV(f[14]) : Vector3.zero,
-                    Extra = f.Length >= 16 ? f[15] : "",
-                    Tier = f.Length >= 18 && int.TryParse(f[16], NumberStyles.Integer, CI, out int t) ? t : -1,
-                    Jobs = f.Length >= 18 ? f[17] : ""
+                    Uid = long.Parse(f[12], CI),
+                    HasTomb = f[13] == "1",
+                    TombPos = PV(f[14]),
+                    Extra = f[15],
+                    Tier = int.TryParse(f[16], NumberStyles.Integer, CI, out int t) ? t : -1,
+                    Jobs = f[17]
                 };
             }
             catch { return null; }
         }
 
-        /// <summary>The main job, for lists (older records pack it in the number).</summary>
+        /// <summary>The main job, for lists.</summary>
         public int MainJob
         {
             get
             {
                 int[] j = ParseJobs(Jobs);
-                return j != null ? j[0] : Job % 16;
+                return j != null ? j[0] : 0;
             }
         }
 
@@ -183,13 +182,11 @@ namespace Villagers
             {
                 // no timer. They wait at the settlement stone to be raised, for coins or at the Priest's dusk rite.
                 z.Set(K_Wait, true);
-                Plugin.Log.LogInfo($"{rec.Name} fell; waiting to be raised");
                 Net.Tell(rec.OwnerId,
                     $"{rec.Name} has fallen. Their gear is in a tombstone where they fell. Raise them at a settlement stone for {Cost(rec)} coins"
                     + (rec.HasHome ? ", or a Priest raises them free at the next dusk rite." : "."));
                 return;
             }
-            Plugin.Log.LogInfo($"{rec.Name} fell; back in about {VillagerConfig.RespawnMinutes.Value:0} minutes");
             Net.Tell(rec.OwnerId,
                 $"{rec.Name} has fallen. Their gear is in a tombstone where they fell. They'll be back in about {VillagerConfig.RespawnMinutes.Value:0} minutes"
                 + (VillagerConfig.ReclaimTombstone.Value && rec.HasTomb ? " and will go and get it." : "."));
@@ -238,7 +235,6 @@ namespace Villagers
             if (prefab == null) return false;
             GameObject go = Object.Instantiate(prefab, pos, Quaternion.identity);
             go.GetComponent<Villager>().ApplyRecord(rec);
-            Plugin.Log.LogInfo($"{rec.Name} is back");
             Net.Tell(rec.OwnerId, $"{rec.Name} is back{(rec.HasHome ? " at the settlement" : "")}");
             return true;
         }
@@ -328,7 +324,6 @@ namespace Villagers
         {
             z.SetOwner(Net.MyUid);
             z.Set(K_Raised, true);
-            Plugin.Log.LogInfo($"{rec.Name} {how}");
             Net.Tell(rec.OwnerId, $"{rec.Name} has been {how}" + (rec.HasHome ? " and will stand up at the settlement stone." : " and will stand up beside you."));
             if (TryBringBack(rec)) Remove(z);
         }

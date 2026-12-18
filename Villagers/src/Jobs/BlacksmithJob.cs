@@ -170,7 +170,6 @@ namespace Villagers
             if (back == null || st == null)
             {
                 if (back != null) why = "needs " + CraftUtil.StationText(r);
-                if (VLog.On) VLog.Job(V, "recycle", $"keeping {Loc.Of(it.m_shared.m_name)} in the armory: {why}");
                 Armory.Unmark(it);
                 m_orders.Add(ItemUtil.PrefabName(it)); // stored with the armory
                 return true;
@@ -209,7 +208,6 @@ namespace Villagers
                 got.Add($"{y.Amount} {y.Name}");
             }
             V.SetStatus($"recycled {name}: {string.Join(", ", got)}");
-            if (VLog.On) VLog.Job(V, "recycle", $"recycled {name} into {string.Join(", ", got)}");
             WorkLog.Add(V, "#recycled", 1);
             Leveling.Work(V, 0.5f);
             Progress();
@@ -594,7 +592,6 @@ namespace Villagers
             if (item == null || m_fitRecipe == null || Time.time - m_fitSince > 90f
                 || CraftUtil.Missing(m_fitRecipe, V.Pack, out _, next) != null)
             {
-                if (VLog.On) VLog.Job(V, "upgrade", $"could not fit the upgrade for {(o ? o.VName : "a villager")}; storing the materials");
                 KeepLeftovers();
                 return;
             }
@@ -608,9 +605,7 @@ namespace Villagers
             item.m_quality = next;
             item.m_durability = item.GetMaxDurability();
             o.Pack.Changed();
-            if (VLog.On) VLog.Job(V, "upgrade", $"upgraded {o.VName}'s {item.m_shared.m_name} to quality {next}");
             o.SetStatus($"{V.VName} upgraded my {name}");
-            Crafted++;
             m_fitTo = null;
             m_fitRecipe = null;
             m_leftover.Clear();
@@ -645,7 +640,6 @@ namespace Villagers
                 // another game runs them; it puts the item in their pack.
                 V.Pack.RemoveItem(item);
                 o.RequestGive(item);
-                if (VLog.On) VLog.Job(V, "gift", $"handed {item.m_shared.m_name} to {o.VName} (run by another game)");
                 m_deliverTo = null;
                 Progress();
                 return;
@@ -653,7 +647,6 @@ namespace Villagers
             if (o.PackReady && o.Pack.CanAddItem(item) && o.Pack.AddItem(item)) // only once it's really in
             {
                 V.Pack.RemoveItem(item);
-                if (VLog.On) VLog.Job(V, "gift", $"gave {item.m_shared.m_name} to {o.VName}");
                 o.SetStatus($"got new gear from {V.VName}");
                 m_deliverTo = null;
                 Progress();
@@ -676,7 +669,6 @@ namespace Villagers
             if (g != Go.Arrived) return;
             int put = ChestUtil.Deposit(m_pickupChest, V.Pack, it => it == item);
             if (put <= 0) { GiveByHand(item); return; }
-            if (VLog.On) VLog.Job(V, "gift", $"left {what} for {who} in the pickup chest");
             m_pickupChest = null;
             m_deliverTo = null;
             Progress();
@@ -691,7 +683,6 @@ namespace Villagers
             m_pickupChest = null;
             Pickup.Unmark(item);
             if (m_deliverTo != null) Ignore(m_deliverTo, 60f);
-            if (VLog.On) VLog.Job(V, "gift", $"the pickup chest couldn't take {Loc.Of(item.m_shared.m_name)}; storing it for now");
             StoreInstead(item);
         }
 

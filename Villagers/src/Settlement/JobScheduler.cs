@@ -95,7 +95,6 @@ namespace Villagers
 
         private Villager.JobType SwitchTo(Villager.JobType j, string why)
         {
-            if (VLog.On) VLog.Job(V, "schedule", $"switching from {Villager.JobName(m_current)} to {Villager.JobName(j)}: {why}");
             m_current = j;
             m_since = Time.time;
             m_why = why;

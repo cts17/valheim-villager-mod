@@ -67,15 +67,12 @@ namespace Villagers
                 case AreaMarker.Kind.Field: return new Color(0.95f, 0.85f, 0.35f);
                 case AreaMarker.Kind.Forest: return new Color(0.35f, 0.80f, 0.35f);
                 case AreaMarker.Kind.Fishing: return new Color(0.40f, 0.70f, 1f);
-                case AreaMarker.Kind.Hunting: return new Color(0.95f, 0.45f, 0.35f);
-                case AreaMarker.Kind.Pen: return new Color(0.80f, 0.55f, 0.30f);
-                default: return new Color(0.75f, 0.75f, 0.80f);
+                default: return new Color(0.80f, 0.55f, 0.30f); // Pen
             }
         }
 
         private static string KindName(AreaMarker.Kind k) =>
-            k == AreaMarker.Kind.Field ? "Field" : k == AreaMarker.Kind.Forest ? "Forest" : k == AreaMarker.Kind.Fishing ? "Fishing"
-            : k == AreaMarker.Kind.Hunting ? "Hunting" : k == AreaMarker.Kind.Pen ? "Pen" : "Mining";
+            k == AreaMarker.Kind.Field ? "Field" : k == AreaMarker.Kind.Forest ? "Forest" : k == AreaMarker.Kind.Fishing ? "Fishing" : "Pen";
 
         /// <summary>A work area marker's hover label on the zones map.</summary>
         private static string AreaHint(AreaMarker m)
@@ -107,7 +104,7 @@ namespace Villagers
         }
 
         private List<AreaMarker> ZoneMarkers() =>
-            AreaMarker.All.Where(m => m && m.IsValid && !m.Retired && Geo.FlatLen(m.transform.position - Center) <= AreaMarker.RangeFor(m.m_kind, Radius) + m.Radius)
+            AreaMarker.All.Where(m => m && m.IsValid && Geo.FlatLen(m.transform.position - Center) <= AreaMarker.RangeFor(m.m_kind, Radius) + m.Radius)
                           .OrderBy(m => (int)m.m_kind).ThenBy(m => m.Id.ID).ToList();
 
         private AreaMarker ZoneSelected() => m_zoneSel.IsNone() ? null : AreaMarker.All.FirstOrDefault(m => m && m.IsValid && m.Id == m_zoneSel);

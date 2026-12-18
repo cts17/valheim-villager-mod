@@ -120,7 +120,6 @@ namespace Villagers
             foreach (ItemDrop.ItemData it in spare) MarkRecycle(it);
             int put = ChestUtil.Deposit(chest, v.Pack, it => spare.Contains(it));
             foreach (ItemDrop.ItemData it in v.Pack.GetAllItems()) if (spare.Contains(it)) Unmark(it); // no room: kept
-            if (put > 0 && VLog.On) VLog.Job(v, "armory", $"left {put} old piece{(put == 1 ? "" : "s")} for the smith");
         }
     }
 

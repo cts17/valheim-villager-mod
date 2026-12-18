@@ -105,7 +105,6 @@ namespace Villagers
         {
             Transform t = transform;
             GameUi.DressPanel(gameObject, true); // Haldor's store art
-            GameUi.Dump(); // once a game, the game's parts we borrow, for the log
             UiKit.Title(t, m_villager.VName, Pad, 16f, ListW);
 
             // for their owner, Biome and their own panel stick out of the side, as the armor and weight tabs

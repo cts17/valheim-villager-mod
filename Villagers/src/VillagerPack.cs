@@ -80,7 +80,6 @@ namespace Villagers
 
             go.AddComponent<VillagerPack>();
             PrefabManager.Instance.AddPrefab(new CustomPrefab(go, false));
-            Plugin.Log.LogInfo("Villager pack registered");
         }
 
         /// <summary>Removes the cube Jotunn's empty prefab may come with: no mesh, no collider.</summary>
@@ -131,7 +130,6 @@ namespace Villagers
                 if (m_handBack >= 1f)
                 {
                     m_handBack = 0f;
-                    VLogPack($"handed to {Net.RunnerLabel(vOwner)}, who runs the villager");
                     m_nview.GetZDO().SetOwner(vOwner);
                     return;
                 }
@@ -163,7 +161,6 @@ namespace Villagers
             if (gone && RelinkByUid()) gone = false; // its villager may be loaded with a new id (world reloaded)
             m_orphanStrikes = gone ? m_orphanStrikes + 1 : 0;
             if (m_orphanStrikes < 3) return;
-            VLogPack($"villager is gone, so the pack becomes a tombstone ({Inventory.NrOfItems()} stacks)");
             TurnIntoTombstone();
         }
 
@@ -176,7 +173,6 @@ namespace Villagers
             {
                 if (v == null || !v.IsValid || v.Zdo.GetLong(TombReclaim.K_Uid, 0L) != uid) continue;
                 ZdoLinks.Set(m_nview.GetZDO(), K_Villager, v.Zdo.m_uid);
-                VLogPack("found its villager again after the world loaded");
                 return true;
             }
             return false;
@@ -224,7 +220,6 @@ namespace Villagers
             if (!OwnedHere) return;
             ZDO z = m_nview.GetZDO();
             z.Set(K_Open, inUse ? 1 : 0);
-            VLogPack(inUse ? "opened" : "closed");
             if (inUse) return;
 
             // Give it straight back to whoever runs the villager (the server, another PC, or nobody to change if it's us).
@@ -233,9 +228,5 @@ namespace Villagers
             if (vOwner != 0L && vOwner != Net.MyUid) z.SetOwner(vOwner);
         }
 
-        private void VLogPack(string what)
-        {
-            if (VLog.On) Plugin.Log.LogInfo($"[{m_nview.GetZDO().GetString(K_Name, "Villager")}'s pack] {what}");
-        }
     }
 }

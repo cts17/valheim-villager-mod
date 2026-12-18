@@ -30,7 +30,6 @@ namespace Villagers
             public int Build;         // BuildWatch.Version when it last failed
         }
         private const float FailSeconds = 60f, FailAgainAfter = 5f;
-        public static int Remembered; // impossible trips answered from memory, for vlg_debug
         private static long s_spent;  // stopwatch ticks spent on searches this frame
 
         private static readonly Dictionary<string, Entry> s_cache = new Dictionary<string, Entry>();
@@ -45,8 +44,6 @@ namespace Villagers
             s_nextSweep = 0f;
         }
 
-        /// <summary>Searches made and cache hits since start, for vlg_debug.</summary>
-        public static int Searches, Hits, Waits;
 
         private const float CacheSeconds = 3f;
 
@@ -59,33 +56,27 @@ namespace Villagers
             bool had = s_cache.TryGetValue(key, out Entry e);
             if (had && now - e.Time < CacheSeconds)
             {
-                Hits++;
                 if (!e.Ok) return Result.NoPath;
                 into.AddRange(e.Path);
                 return Result.Found;
             }
             if (had && !e.Ok && e.Long && e.Build == BuildWatch.Version && now - e.Time < FailSeconds)
             {
-                Hits++;
-                Remembered++;
                 return Result.NoPath;
             }
 
             if (Time.frameCount != s_frame) { s_frame = Time.frameCount; s_used = 0; s_spent = 0; }
             if (s_used > 0 && s_spent * 1000.0 / System.Diagnostics.Stopwatch.Frequency >= Perf.PathMs) // by time
             {
-                Waits++;
                 return Result.Wait;
             }
             s_used++;
-            Searches++;
 
             var path = new List<Vector3>();
             long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
             bool ok = Pathfinding.instance != null && Pathfinding.instance.GetPath(from, to, path, agent, false, true, false);
             long took = System.Diagnostics.Stopwatch.GetTimestamp() - t0;
             s_spent += took;
-            if (PerfMeter.On) PerfMeter.End(PerfMeter.Slot.Paths, t0);
             ok = ok && path.Count > 0;
             var fresh = new Entry { Time = now, Ok = ok, Path = path, Build = BuildWatch.Version };
             if (!ok)

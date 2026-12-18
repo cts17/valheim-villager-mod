@@ -249,7 +249,6 @@ namespace Villagers
             AudioClip c = Clip(track, clip);
             if (c == null)
             {
-                if (VLog.On) VLog.Job(v, "bard", $"no clip for '{song}' on this PC (see the track list in the log)");
                 return;
             }
             double elapsed = BardJob.NowSeconds() - at / 1000.0;

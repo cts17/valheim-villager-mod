@@ -32,6 +32,8 @@ namespace Villagers
             return a != null && a == b;
         }
 
+        private static readonly RaycastHit[] s_lineHits = new RaycastHit[32];
+
         /// <summary>True when nothing but the target is between chest height at 'foot' and the point.</summary>
         protected static bool ClearLine(Component target, Vector3 foot, Vector3 point)
         {
@@ -39,9 +41,13 @@ namespace Villagers
             Vector3 d = point - from;
             float len = d.magnitude;
             if (len < 0.3f) return true;
-            RaycastHit[] hits = Physics.RaycastAll(from, d / len, len - 0.15f, SwingMask, QueryTriggerInteraction.Ignore);
-            foreach (RaycastHit h in hits)
+            int n = Physics.RaycastNonAlloc(from, d / len, s_lineHits, len - 0.15f, SwingMask, QueryTriggerInteraction.Ignore);
+            RaycastHit[] hits = n < s_lineHits.Length ? s_lineHits
+                : Physics.RaycastAll(from, d / len, len - 0.15f, SwingMask, QueryTriggerInteraction.Ignore); // a full buffer may have missed some
+            if (hits != s_lineHits) n = hits.Length;
+            for (int i = 0; i < n; i++)
             {
+                RaycastHit h = hits[i];
                 if (PartOf(h.collider, target)) continue;
                 if (h.collider.GetComponentInParent<Character>() != null) continue;
                 if (h.collider.GetComponentInParent<ItemDrop>() != null) continue;
@@ -119,14 +125,12 @@ namespace Villagers
             if (!next.HasValue)
             {
                 JobReport.Problem(V, $"{why} at {name}, and no other place to stand worked; left alone for 2 minutes", true);
-                if (VLog.On) VLog.Job(V, "spot", $"{why} at {name}; no spot left after {m_standTries}, leaving it");
                 Ignore(m_target, 120f);
                 Claims.Release(V);
                 m_target = null;
                 return false;
             }
             JobReport.Problem(V, $"{why} at {name}; moving to another spot ({m_standTries} of {VillagerConfig.StandSpotTries.Value})");
-            if (VLog.On) VLog.Job(V, "spot", $"{why} at {name}; trying a spot at {next.Value:F1}");
             m_stand = next;
             m_drySwings = 0;
             m_swingOf = null;

@@ -14,11 +14,9 @@ namespace Villagers
     internal static class UpdateGuard
     {
         private static readonly HashSet<string> s_logged = new HashSet<string>();
-        public static int Caught;
 
         internal static void Report(string where, Exception e)
         {
-            Caught++;
             string key = where + ":" + e.GetType().Name + ":" + e.Message;
             if (s_logged.Count < 100 && s_logged.Add(key))
                 Plugin.Log.LogError($"Villagers: error in a villager's {where} update (caught, logged once): {e}");
@@ -51,7 +49,6 @@ namespace Villagers
     [HarmonyPatch(typeof(Character), "CheckDeath")]
     internal static class DeathNet
     {
-        public static int Caught;
 
         private static bool Prefix(Character __instance, HitData ___m_lastHit)
         {
@@ -59,7 +56,6 @@ namespace Villagers
             {
                 if (__instance.IsDead() || __instance.GetHealth() > 0f || !__instance.TryGetComponent(out Villager v)) return true;
                 if (!KnockOut.CatchDeath(v, ___m_lastHit)) return true;
-                Caught++;
                 VLog.Once("death-net", $"{v.VName}'s health was set to 0 without a hit (probably another mod): knocked out instead");
                 return false;
             }

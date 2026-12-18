@@ -153,7 +153,7 @@ namespace Villagers
                     return;
                 }
             }
-            if (VillagerConfig.WheelBackKey.Value.MainKey != KeyCode.None && VillagerConfig.WheelBackKey.Value.IsDown()) GoBack(); // was Backspace only
+            if (VillagerConfig.WheelBackKey.Value.MainKey != KeyCode.None && VillagerConfig.WheelBackKey.Value.IsDown()) GoBack();
         }
 
         private static void Open(Player p)
@@ -224,7 +224,6 @@ namespace Villagers
                 return null;
             }
             go.SetActive(false);
-            UiKit.WheelBuilds++;
             KeepBuilt(w);
             return w;
         }
@@ -713,7 +712,7 @@ namespace Villagers
             // drop the fight and come back to you for a while (unless something hits them up close).
             page[W] = Do("Break off", $"Everyone with you stops fighting and comes back to you for {VillagerConfig.BreakOffSeconds.Value:0} s, unless something hits them up close", IcoBreakOff, () =>
                 Report(p, group, v => Orders.Send(p, v, Orders.Cmd.BreakOff, Vector3.zero, ZDOID.None), "break off"));
-            // stances (Normal, Aggressive, Defensive, Passive). Defensive is the old "hold back".
+            // stances (Normal, Aggressive, Defensive, Passive).
             page[NE] = Sub("Stance", "Now: " + StanceSummary(group), StanceIcon(group), () => ShowStance(group, null));
             page[SE] = Sub("Formation", $"Now: {Formation.Choices[group.Count > 0 ? Orders.Form(group[0]) : 0]}", IcoFormation, () => ShowFormation());
             page[NW] = Sub("More", "Gather around me, call back" + (VillagerConfig.MimicOrders.Value ? ", do as I do" : ""), IcoMore, () => ShowMore());

@@ -97,7 +97,6 @@ namespace Villagers
                 Requirements = new[] { new RequirementConfig { Item = "Wood", Amount = 2, Recover = true } }
             };
             PieceManager.Instance.AddPiece(new CustomPiece(go, false, config));
-            Plugin.Log.LogInfo("Building sign registered");
         }
 
         private void Awake()
@@ -238,7 +237,6 @@ namespace Villagers
 
         private void Trace()
         {
-            long t0 = PerfMeter.Begin();
             bool done;
             try { done = FindBuilding(); }
             catch (System.Exception e)
@@ -246,7 +244,6 @@ namespace Villagers
                 VLog.Once("sign-building", "Villagers: couldn't follow a building's pieces: " + e.Message);
                 m_trace = null; m_members.Clear(); m_cells.Clear(); done = true;
             }
-            PerfMeter.End(PerfMeter.Slot.Outline, t0);
             if (!done) return; // more next frame
             m_traced = m_members.Count;
             m_kind = m_cells.Count > 0 ? 't' : '\0';

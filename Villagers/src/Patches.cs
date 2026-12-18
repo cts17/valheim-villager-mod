@@ -53,8 +53,6 @@ namespace Villagers
             Omens.Register();
             Expedition.Register();
             GuardCall.Register(); // workers in danger call the guards
-            Plugin.Log.LogInfo($"Villagers: server = {Net.IsServer}, Serverbound = {Net.ServerboundLoaded}, " +
-                               $"server can run villagers = {Net.ServerCanRun}, this PC is willing = {Ownership.WillingHere}");
         }
     }
 

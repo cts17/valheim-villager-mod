@@ -50,15 +50,5 @@ namespace Villagers
             catch { return 1f; }
         }
 
-        /// <summary>For the fight report: "blunt" etc., the item's main damage kind.</summary>
-        public static string MainKind(ItemDrop.ItemData it)
-        {
-            HitData.DamageTypes d = it.GetDamage();
-            float best = 0f; string k = "";
-            void Try(float v, string n) { if (v > best) { best = v; k = n; } }
-            Try(d.m_blunt, "blunt"); Try(d.m_slash, "slash"); Try(d.m_pierce, "pierce"); Try(d.m_fire, "fire");
-            Try(d.m_frost, "frost"); Try(d.m_lightning, "lightning"); Try(d.m_poison, "poison"); Try(d.m_spirit, "spirit");
-            return k;
-        }
     }
 }

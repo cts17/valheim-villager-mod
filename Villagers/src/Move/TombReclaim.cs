@@ -128,7 +128,6 @@ namespace Villagers
             Clear(v);
             v.EquipBest();
             v.SetStatus("");
-            if (VLog.On) VLog.Job(v, "tomb", $"took {moved} stacks back from the tombstone, {left} left");
             Net.Tell(v.OwnerId, left == 0
                 ? $"{v.VName} got their things back from their tombstone"
                 : $"{v.VName} took back what fit in their pack; {left} stack{(left == 1 ? " is" : "s are")} still in their tombstone");
@@ -139,14 +138,12 @@ namespace Villagers
         public static void Gone(Villager v)
         {
             Clear(v);
-            if (VLog.On) VLog.Job(v, "tomb", "no tombstone where they fell");
             Net.Tell(v.OwnerId, $"{v.VName} found their tombstone already emptied");
         }
 
         public static void GiveUp(Villager v)
         {
             v.Zdo.Set(K_Retry, (long)Now + 300L);
-            if (VLog.On) VLog.Job(v, "tomb", "couldn't reach the tombstone; trying again in 5 minutes");
             Net.Tell(v.OwnerId, $"{v.VName} couldn't reach their tombstone and will try again later");
         }
     }

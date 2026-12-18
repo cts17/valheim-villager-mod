@@ -19,7 +19,6 @@ namespace Villagers
 
         private float m_castStart = -1f;
         private float m_wetSince = -1f;
-        public static int Casts, Catches;
 
         internal static bool IsFish(ItemDrop.ItemData it) =>
             VillagerConfig.Products.TryGetValue(Villager.JobType.Fisher, out List<string> fish) && fish.Contains(ItemUtil.PrefabName(it));
@@ -107,7 +106,6 @@ namespace Villagers
                     m_wetSince = -1f;
                     V.StopMoving();
                     V.TeleportTo(spot.Stand + Vector3.up * 0.2f);
-                    if (VLog.On) VLog.Job(V, "fish", "fell in the water; climbed back out at the fishing spot");
                     return;
                 }
             }
@@ -116,7 +114,6 @@ namespace Villagers
             Go g = GoTo(spot.Key, spot.Stand, spot.Key != null && spot.Key.name == "vlg_dockspot" ? 0.6f : 1.5f, dt);
             if (g == Go.GaveUp)
             {
-                if (VLog.On) VLog.Job(V, "fish", $"couldn't reach the fishing spot at {spot.Stand:F0}; trying another for 10 minutes");
                 spot.BadUntil = Time.time + 600f;
                 m_castStart = -1f;
                 return;
@@ -132,24 +129,15 @@ namespace Villagers
             m_castStart = Time.time;
             Progress();
             V.Pack.RemoveItem(c.BaitShared, 1);
-            Casts++;
             if (UnityEngine.Random.value < Mathf.Clamp01(VillagerConfig.FishChance.Value))
             {
                 if (ItemUtil.Add(V.Pack, c.Fish, 1))
                 {
-                    Catches++;
                     OnCatch();
-                    if (VLog.On) VLog.Job(V, "fish", $"caught a {c.Fish}");
                     // from level 10 a catch now and then brings a second fish
-                    if (UnityEngine.Random.value < LevelPerks.SecondFish(V) && ItemUtil.Add(V.Pack, c.Fish, 1))
-                    {
-                        Catches++;
-                        if (VLog.On) VLog.Job(V, "fish", $"and a second {c.Fish}");
-                    }
+                    if (UnityEngine.Random.value < LevelPerks.SecondFish(V)) ItemUtil.Add(V.Pack, c.Fish, 1);
                 }
-                else if (VLog.On) VLog.Job(V, "fish", $"caught a {c.Fish} but the pack had no room");
             }
-            else if (VLog.On) VLog.Job(V, "fish", "a cast with no catch");
         }
 
         /// <summary>A place at the end of a dock in this settlement (each fisher keeps to one side), or null.</summary>
@@ -242,7 +230,6 @@ namespace Villagers
                 if (a.NextDir >= Directions)
                 {
                     a.RedoAt = Time.time + 600f;
-                    Plugin.Log.LogInfo($"Villagers: found {a.Spots.Count} fishing spots within {range:0} m of {center:F0}");
                 }
             }
             return a.Spots.Where(s => Time.time >= s.BadUntil)

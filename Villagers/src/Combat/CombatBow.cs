@@ -31,11 +31,9 @@ namespace Villagers
 
         private bool m_drawing;
         private float m_drawWantAt;
-        private float m_drawStartedAt;
         private float m_drawJitter = 1f;
         private bool m_looseNow;
         private bool m_bowResting;
-        private string m_tiredWhy = "";
         private Vector3 m_shotSpot;
         private float m_shotSpotUntil;
         private float m_shotSpotNextTry;
@@ -73,9 +71,6 @@ namespace Villagers
             ItemDrop.ItemData w = h.GetCurrentWeapon();
             if (w == null || !NeedsDraw(w) || h.IsBlocking() || Time.time - m_drawWantAt > 1f || Target == null)
             {
-                // why a draw was dropped, for the fight log
-                FightLog.BowStep(V, w == null ? "draw dropped: no weapon in hand" : !NeedsDraw(w) ? "draw dropped: weapon in hand isn't a bow (" + w.m_shared.m_name + ")"
-                    : h.IsBlocking() ? "draw dropped: blocking" : Target == null ? "draw dropped: no target" : "draw dropped: stopped aiming");
                 BowCancel();
                 return;
             }
@@ -87,7 +82,6 @@ namespace Villagers
                 if (V.m_food.Stamina < use)
                 {
                     if (pct >= MinDraw) { m_looseNow = true; return; }
-                    if (VLog.On) VLog.Job(V, "combat", "out of breath mid-draw: lets the string go");
                     m_bowResting = true;
                     BowCancel();
                     return;
@@ -129,7 +123,6 @@ namespace Villagers
             if (m_bowResting)
             {
                 float back = Mathf.Min(V.m_food.MaxStamina * 0.5f, DrawDrain(w) * FullDrawSeconds(w) * 3f + 3f);
-                m_tiredWhy = "waiting for stamina for three draws";
                 if (V.m_food.Stamina < back) return true;
                 m_bowResting = false;
             }
@@ -137,9 +130,7 @@ namespace Villagers
             float need = DrawDrain(w) * FullDrawSeconds(w) * (far ? 1f : MinDraw) + 1f;
             if (V.m_food.Stamina < need || (far && StamShare < Mathf.Clamp01(VillagerConfig.StaminaReserve.Value)))
             {
-                m_tiredWhy = V.m_food.Stamina < need ? $"a draw needs {need:0} stamina, its most is {V.m_food.MaxStamina:0}" : "keeping its stamina reserve";
                 m_bowResting = true;
-                if (VLog.On) VLog.Job(V, "combat", $"too tired to draw ({V.m_food.Stamina:0} stamina): getting its breath");
                 return true;
             }
             return false;
@@ -259,31 +250,20 @@ namespace Villagers
             Humanoid h = V.m_humanoid;
             if (!m_drawing)
             {
-                // each reason it doesn't draw goes to the fight log (once a second), to find where an archer stops
-                if (!canShoot) { BowWhy("not drawing: too far (" + (dist < 30f ? "under 30 m" : dist < 40f ? "30-40 m" : dist < 60f ? "40-60 m" : "60 m+") + ")"); return false; }
-                if (h.InAttack()) { BowWhy("not drawing: still in an attack"); return false; }
-                if (h.IsBlocking()) { BowWhy("not drawing: blocking"); return false; }
+                if (!canShoot || h.InAttack() || h.IsBlocking()) return false;
                 if (Time.time < m_nextSwing) return false;
-                if (TooTiredToDraw(w, dist)) { BowWhy("not drawing: out of breath (" + m_tiredWhy + ")"); V.SetStatus($"getting its breath before drawing at {Name(Target)}"); return true; }
+                if (TooTiredToDraw(w, dist)) { V.SetStatus($"getting its breath before drawing at {Name(Target)}"); return true; }
                 bool started;
                 try { started = w.m_shared.m_attack.StartDraw(h, w); }
                 catch (System.Exception e)
                 {
                     started = false;
-                    BowWhy("couldn't draw: " + e.GetType().Name);
                     VLog.Once("bow-draw-" + e.GetType().Name, $"{V.VName} couldn't start drawing (another mod?): {e}");
                 }
-                if (!started)
-                {
-                    ItemDrop.ItemData ammo = h.GetAmmoItem();
-                    BowWhy(ammo == null ? "couldn't draw: no arrows found" : "couldn't draw: the game said no");
-                    return false; // no arrows: the normal swing code will see that too
-                }
-                FightLog.BowStep(V, "draws started");
+                if (!started) return false; // no arrows: the normal swing code will see that too
                 SetBlock(false);
                 m_drawing = true;
                 m_looseNow = false;
-                m_drawStartedAt = Time.time;
                 m_drawJitter = Random.Range(0.9f, 1.1f);
                 s_drawTime(h) = 0.0001f;
                 try { w.m_shared.m_holdStartEffect.Create(h.transform.position, Quaternion.identity, h.transform); } catch { }
@@ -293,22 +273,18 @@ namespace Villagers
             if (DrawPct() < ReleaseAt(w, dist)) return true;
             if (!canShoot || !Facing(Target, Pinned ? 17f : 15f) || !ClearBowLine(V.transform.position, Target)) // drawn: hold it
             {
-                BowWhy(!canShoot ? "holding: too far" : !Facing(Target, Pinned ? 17f : 15f) ? "holding: not facing it"
-                    : FriendInLine(V.transform.position + Vector3.up * 1.3f, Target.GetCenterPoint(), Target) ? "holding: a friend in the way" : "holding: no clear line");
                 return true;
             }
             // on a rolling deck, wait (up to a second) for the roll to ease
             if (Pinned && Rolling())
             {
                 if (m_rollSince < 0f) m_rollSince = Time.time;
-                if (Time.time - m_rollSince < 1f) { BowWhy("holding: the deck is rolling"); return true; }
+                if (Time.time - m_rollSince < 1f) return true;
             }
             m_rollSince = -1f;
             float pct = DrawPct();
             bool shot = h.StartAttack(Target, false);
-            if (VLog.On) VLog.Job(V, "combat", $"{(shot ? "shot" : "couldn't shoot")} at {Name(Target)} at {pct * 100f:0}% draw after {Time.time - m_drawStartedAt:0.0} s");
             BowCancel();
-            FightLog.BowStep(V, shot ? "shots" : "shots the game refused");
             if (shot)
             {
                 m_lastOwnSwingAt = Time.time;
@@ -316,18 +292,6 @@ namespace Villagers
                 Specialisations.NoteShot(V, Target); // Ranger
             }
             return true;
-        }
-
-        private float m_bowWhyAt;
-        private string m_bowWhy;
-
-        /// <summary>A reason the bow is waiting, counted in the fight log at most once a second per reason.</summary>
-        private void BowWhy(string why)
-        {
-            if (why == m_bowWhy && Time.time < m_bowWhyAt) return;
-            m_bowWhy = why;
-            m_bowWhyAt = Time.time + 1f;
-            FightLog.BowStep(V, why);
         }
 
         // ---------- no clear line in a crowd ----------
@@ -364,7 +328,7 @@ namespace Villagers
             }
             if (best != null)
             {
-                if (best != Target) FightLog.BowStep(V, "switched to an enemy it could see");
+                if (best != Target) 
                 reason = "a clear shot";
                 return best;
             }
@@ -373,8 +337,6 @@ namespace Villagers
             {
                 m_crowdedUntil = Time.time + 6f;
                 m_blockedPick = null;
-                FightLog.BowStep(V, "friends in every line: melee for a while");
-                if (VLog.On) VLog.Job(V, "combat", "friends in every line in a crowded corridor: its melee weapon for a while");
             }
             return pick;
         }
@@ -404,8 +366,6 @@ namespace Villagers
                 if (!ClearBowLine(spot, Target)) continue;
                 m_shotSpot = spot;
                 m_shotSpotUntil = Time.time + 2f;
-                if (VLog.On) VLog.Job(V, "combat", $"no clear shot at {Name(Target)}: stepping {len:0} m to the side");
-                FightLog.BowStep(V, "moved for a clear line");
                 return spot;
             }
             // nothing to the side: a few steps closer, while that stays clear of it
@@ -420,7 +380,6 @@ namespace Villagers
                 if (!ClearBowLine(spot, Target)) continue;
                 m_shotSpot = spot;
                 m_shotSpotUntil = Time.time + 2.5f;
-                FightLog.BowStep(V, "moved closer for a clear line");
                 return spot;
             }
             m_shotSpot = Vector3.zero;

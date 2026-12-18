@@ -446,7 +446,7 @@ stories (some from the settlement's saga), or a quiet evening at the Tavern.
 
 **Newcomers.** A settlement with a free bed in a House, at least 30 food in its chests and villagers who are 70% happy
 on average draws strangers, at most one a day. One waits by the stone: **E** lets them stay, for free, **Shift+E**
-sends them away. Type `vlg_debug` in a settlement to see what it's still missing.
+sends them away.
 
 **Saga and bynames.** The panel's **Saga** tab keeps what happened: raids, the fallen, quests, levels, newcomers and
 bosses. Villagers earn a **byname**: **the Unbroken** after standing through 3 raids, **the Slayer** after 100 kills,
@@ -696,8 +696,7 @@ Settings players often look for:
 (Shift+G), `RosterKey` (Shift+O) and `CloseWindowsKey` (Esc). **E** and **Shift+E** are the game's own Use key.
 
 **PerformanceMode** is set on each PC. **Balanced** suits most. **High** makes companions react faster and workers
-waste less time between tasks. **Low** does about half as much, for weak PCs and busy servers. Type `vlg_perf` in the
-console to measure what villagers cost your PC.
+waste less time between tasks. **Low** does about half as much, for weak PCs and busy servers.
 
 ---
 
@@ -707,14 +706,6 @@ Open the console with F5, or use the tools button at the top of the settlement p
 
 | Command | What it does |
 |---|---|
-| `vlg_list` | All your villagers |
-| `vlg_debug` | Everything about the villagers within 15 m, and what a settlement still needs for newcomers |
-| `vlg_jobs` | One line per worker: their job, and what they're doing or waiting for |
-| `vlg_fightlog` | Totals from the fight log. Each fight also writes a report to the log and a row per villager to `BepInEx/VillagersFightLog.csv` |
-| `vlg_perf 30` | Measures how much time villagers take on your PC and writes a table to the log |
-| `vlg_xprate` | How much each villager learns per in-game day |
-| `vlg_path` / `vlg_map` | Draws where villagers are walking / the settlement's walking map |
-| `vlg_goto` | Sends the villager you look at to the spot under your crosshair |
 | `vlg_keeploaded on/off` | Keeps the settlement you stand in running while you're away |
 | `vlg_panels_reset` | Puts every Villagers window back where it started |
 | `vlg_spawn 3` | Spawns three wanderers next to you (host or admin) |
@@ -725,8 +716,8 @@ Open the console with F5, or use the tools button at the top of the settlement p
 ## Reporting problems
 
 Send what you did, what you expected and what the villager did instead, with `BepInEx/LogOutput.log` from that
-session. For a job problem, first turn on `JobLog` under `12 - Debug`: it writes a line each time a worker waits,
-gives up or gets stuck. For a fight, `BepInEx/VillagersFightLog.csv` helps too.
+session. For a job problem, the **Job now** tab in the villager's panel says what they're doing, what they're waiting
+for and what went wrong lately.
 
 ---
 

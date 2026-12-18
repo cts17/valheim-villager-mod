@@ -233,7 +233,6 @@ namespace Villagers
             }
             if (m_statusLocal == s) return;
             m_statusLocal = s;
-            if (VLog.On) VLog.Job(this, "status", "status: " + (s.Length > 0 ? s : "(none)"));
             if (Time.time >= m_statusSyncAt) SyncStatus();
             else m_statusPending = true;
         }

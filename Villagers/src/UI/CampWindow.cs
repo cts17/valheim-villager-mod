@@ -25,7 +25,6 @@ namespace Villagers
             public int Kind;
             public float Ready, Full;
             public double NextAt;
-            public int Sources;
             public readonly HashSet<string> From = new HashSet<string>();
         }
 
@@ -70,7 +69,6 @@ namespace Villagers
                     full.TryGetValue(item, out float most);
                     f.Ready += ready;
                     f.Full += Mathf.Max(most, ready);
-                    f.Sources++;
                     if (src.Length > 0) f.From.Add(v.Kind == Expedition.KindGame && v.Count > 0 ? $"{src} ({v.Count} seen)" : src);
                     if (v.ReadyAt > now && (f.NextAt <= 0.0 || v.ReadyAt < f.NextAt)) f.NextAt = v.ReadyAt;
                 }

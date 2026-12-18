@@ -43,7 +43,6 @@ namespace Villagers
                 // they ask to join and wait by the stone for an answer.
                 Petition.Start(p.V, p.Owner, p.OwnerName, p.Home, p.Job);
                 Speech.Say(p.V, "I heard there was a bed going here. Mind if I stay?");
-                Plugin.Log.LogInfo($"Villagers: {p.V.VName} asks to join the settlement at {p.Home:F0} as a {Villager.JobName(p.Job)}");
                 Player local = Player.m_localPlayer;
                 if (local != null && local.GetPlayerID() == p.Owner)
                     local.Message(MessageHud.MessageType.TopLeft, $"A stranger, {p.V.VName}, is at your settlement stone asking to join");
@@ -68,7 +67,7 @@ namespace Villagers
             if (z.GetInt(K_LastDay, -1) == day || z.GetInt(K_RollDay, -1) == day) return;
             Vector3 home = b.transform.position;
 
-            if (!Ready(home, out string why, out List<Villager> people)) { if (VLog.On) VLog.Info($"newcomers at {home:F0}: not yet ({why})"); return; }
+            if (!Ready(home, out string why, out List<Villager> people)) return;
             z.Set(K_RollDay, day); // everything is right today: one roll
             if (Random.value > VillagerConfig.NewcomerChance.Value) return;
             if (!Arrive(home, people)) return;

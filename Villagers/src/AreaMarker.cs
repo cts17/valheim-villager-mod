@@ -16,14 +16,11 @@ namespace Villagers
     /// </summary>
     public class AreaMarker : MonoBehaviour, Hoverable, Interactable
     {
-        public enum Kind { Field = 0, Forest = 1, Fishing = 2, Hunting = 3, Mining = 4, Pen = 5 } // fishing, hunting, mining; Pen
+        public enum Kind { Field = 0, Forest = 1, Fishing = 2, Pen = 5 }
 
         public const string ForestPrefab = "VLG_ForestMarker";
         public const string FishingPrefab = "VLG_FishingMarker";
-        public const string HuntingPrefab = "VLG_HuntingMarker";
-        public const string MiningPrefab = "VLG_MiningMarker";
         public const string GatePrefab = "VLG_FieldGate";
-        public const string PenPrefab = "VLG_PenMarker";
         public const string PenGatePrefab = "VLG_PenGate";
         private static readonly int K_Seed = "vlg_seed".GetStableHashCode();
         private static readonly int K_Radius = "vlg_radius".GetStableHashCode(); // this marker's own size, 0 = the config's
@@ -48,10 +45,7 @@ namespace Villagers
                 switch (m_kind)
                 {
                     case Kind.Forest: return VillagerConfig.ForestRadius.Value;
-                    case Kind.Fishing: return VillagerConfig.FishMarkerRadius.Value;
-                    case Kind.Hunting: return VillagerConfig.HuntMarkerRadius.Value;
-                    case Kind.Pen: return VillagerConfig.PenRadius.Value;
-                    default: return VillagerConfig.MineMarkerRadius.Value;
+                    default: return VillagerConfig.FishMarkerRadius.Value;
                 }
             }
         }
@@ -60,16 +54,13 @@ namespace Villagers
 
         /// <summary>
         /// How far from the banner a marker of this kind counts. Fields and forests stand inside the settlement;
-        /// fishing and hunting markers within FishRange and HuntRange of the banner; mining markers up to MineMarkerReach
-        /// past the settlement's edge.
+        /// fishing markers within FishRange of the banner.
         /// </summary>
         public static float RangeFor(Kind kind, float settlementRadius)
         {
             switch (kind)
             {
                 case Kind.Fishing: return Mathf.Max(settlementRadius, VillagerConfig.FishRange.Value);
-                case Kind.Hunting: return Mathf.Max(settlementRadius, VillagerConfig.HuntRange.Value);
-                case Kind.Mining: return settlementRadius + VillagerConfig.MineMarkerReach.Value;
                 default: return settlementRadius;
             }
         }
@@ -131,14 +122,9 @@ namespace Villagers
                 "Marks a forest inside your settlement. A woodcutter working there only cuts trees inside it, and plants saplings where there's room.");
             Register(FishingPrefab, Kind.Fishing, "Fishing marker",
                 "Put it on a shore near your settlement. Fishers fish only from the shore around fishing markers when there are any.");
-            // no more hunting, mining or pen poles: the hammer doesn't offer them. Ones already built still load
-            // (so they can be taken down with the hammer), do nothing, and say so when you look at them.
-            RegisterRetired(HuntingPrefab, Kind.Hunting);
-            RegisterRetired(MiningPrefab, Kind.Mining);
             RegisterGate(GatePrefab, Kind.Field, "Field gate", "A gate for a fenced field inside your settlement. Farmers plant and harvest the ground fenced in behind it, " +
                                                                 "whatever its shape. Use a seed on it to choose the crop.");
             // pens for the herder
-            RegisterRetired(PenPrefab, Kind.Pen); // the pen gate stays
             RegisterGate(PenGatePrefab, Kind.Pen, "Pen gate", "A gate for a fenced pen inside your settlement. Herders look after the tamed animals " +
                                                               "fenced in behind it: they feed them so they breed, and butcher the extra ones.");
         }
@@ -164,22 +150,7 @@ namespace Villagers
                 Requirements = new[] { new RequirementConfig { Item = "Wood", Amount = 4, Recover = true } }
             };
             PieceManager.Instance.AddPiece(new CustomPiece(go, false, config));
-            Plugin.Log.LogInfo($"Villagers: {name.ToLower()} registered from {from} ({2f * marker.m_gateHalf:0.0} m wide)");
         }
-
-        /// <summary>A marker the hammer no longer builds, kept as a plain prefab so built ones load and can be removed.</summary>
-        private static void RegisterRetired(string prefabName, Kind kind)
-        {
-            GameObject go = PrefabManager.Instance.CreateClonedPrefab(prefabName, "wood_pole2")
-                         ?? PrefabManager.Instance.CreateClonedPrefab(prefabName, "wood_pole");
-            if (go == null) return;
-            AreaMarker marker = go.AddComponent<AreaMarker>();
-            marker.m_kind = kind;
-            PrefabManager.Instance.AddPrefab(new CustomPrefab(go, false));
-        }
-
-        /// <summary>A hunting, mining or pen pole from before; it marks nothing now.</summary>
-        public bool Retired => !m_fenced && (m_kind == Kind.Hunting || m_kind == Kind.Mining || m_kind == Kind.Pen);
 
         private static void Register(string prefabName, Kind kind, string name, string description)
         {
@@ -251,7 +222,6 @@ namespace Villagers
         public static List<AreaMarker> In(Kind kind, Vector3 center, float radius)
         {
             return All.Where(m => m && m.IsValid && m.m_kind == kind && !m.Paused // paused areas don't count
-                && !m.Retired
                 && (!m.m_fenced || (m.m_field != null && m.m_field.Closed)) // a gate counts once its field is fenced in
                 && Vector3.Distance(m.transform.position, center) <= radius).ToList();
         }
@@ -273,9 +243,7 @@ namespace Villagers
                 case Kind.Field: return "Field gate";
                 case Kind.Forest: return "Forest marker";
                 case Kind.Fishing: return "Fishing marker";
-                case Kind.Hunting: return "Hunting marker";
-                case Kind.Pen: return m_fenced ? "Pen gate" : "Pen marker";
-                default: return "Mining marker";
+                default: return "Pen gate";
             }
         }
 
@@ -284,13 +252,11 @@ namespace Villagers
 
         public string GetHoverText()
         {
-            if (Retired) return Localization.instance.Localize($"{GetHoverName()}\n<color=orange>No longer used: villagers ignore it. Take it down with the hammer.</color>");
             if (m_kind == Kind.Pen) return PenHoverText();
             if (!Plants)
             {
-                // fishing, hunting and mining markers only mark an area.
-                string job = m_kind == Kind.Fishing ? "Fishers fish from the shore" : m_kind == Kind.Hunting ? "Hunters hunt" : "Miners mine";
-                string t = $"{GetHoverName()} ({Radius:0} m)\n{job} only inside markers like this one";
+                // a fishing marker only marks an area.
+                string t = $"{GetHoverName()} ({Radius:0} m)\nFishers fish from the shore only inside markers like this one";
                 if (SettlementBanner.FindCovering(transform.position) == null && !NearAnyBanner())
                     t += "\n<color=orange>Too far from any settlement, so nobody works here</color>";
                 return Localization.instance.Localize(t);

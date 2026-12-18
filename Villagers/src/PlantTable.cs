@@ -96,7 +96,6 @@ namespace Villagers
                             if (d.m_item) Produce.Add(d.m_item.name);
                 }
             }
-            Plugin.Log.LogInfo($"Planting: knows {s_all.Count(i => !i.IsTree)} crops and {s_all.Count(i => i.IsTree)} trees");
         }
 
         // ---------- ground and placing ----------

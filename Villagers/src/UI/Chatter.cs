@@ -26,7 +26,6 @@ namespace Villagers
         private struct Reply { public Villager V; public string Text; public float At; }
         private static readonly List<Reply> s_replies = new List<Reply>();
         private static float s_talkAt, s_tagAt;
-        public static int Talks, Greetings;
 
         internal static void ResetWorld() { s_nextTalk.Clear(); s_greeted.Clear(); s_playerGreetedAt.Clear(); s_lastTopic.Clear(); s_replies.Clear(); Speech.LastSaid.Clear(); }
 
@@ -77,7 +76,6 @@ namespace Villagers
                 string[] lines = home ? Homes : Hails;
                 Speech.Say(v, string.Format(lines[Random.Range(0, lines.Length)], p.GetPlayerName()));
                 Emotes.Play(v, "wave|thumbsup");
-                Greetings++;
                 return;
             }
         }
@@ -114,7 +112,6 @@ namespace Villagers
             Speech.Say(v, say);
             Bonds.Shared(v, other, Bonds.Event.Talk);
             s_replies.Add(new Reply { V = other, Text = answer, At = Time.time + 3.5f });
-            Talks++;
         }
 
         /// <summary>A line about a saga entry and an answer to it.</summary>

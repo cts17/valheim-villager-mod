@@ -53,7 +53,6 @@ namespace Villagers
                 foreach (CraftingStation s in used)
                     s.m_repairItemDoneEffects.Create(s.transform.position, Quaternion.identity);
                 string where = used.Count == 1 ? Loc.Of(First(used).m_name) : "the stations";
-                if (VLog.On) VLog.Job(this, "gear", $"repaired {n} item(s) at {where}");
                 Player local = Player.m_localPlayer;
                 if (local != null && IsMine(local) && Vector3.Distance(local.transform.position, me) < 30f)
                     local.Message(MessageHud.MessageType.TopLeft, $"{VName} repaired {n} item{(n == 1 ? "" : "s")} at {where}");

@@ -25,7 +25,6 @@ namespace Villagers
         private static readonly Dictionary<long, List<int>> s_cells = new Dictionary<long, List<int>>();
         private static readonly Dictionary<int, bool> s_isVillager = new Dictionary<int, bool>();
         private static int s_frame = -1, s_gridFrame = -1;
-        public static int Builds, Queries;
 
         /// <summary>All loaded characters this frame.</summary>
         public static List<Entry> All
@@ -41,7 +40,6 @@ namespace Villagers
         {
             if (Time.frameCount == s_frame) return;
             s_frame = Time.frameCount;
-            Builds++;
             s_all.Clear();
             if (s_isVillager.Count > 4096) s_isVillager.Clear();
             List<Character> chars = Character.GetAllCharacters();
@@ -82,7 +80,6 @@ namespace Villagers
         {
             into.Clear();
             BuildGrid();
-            Queries++;
             int x0 = Mathf.FloorToInt((p.x - r) / Cell), x1 = Mathf.FloorToInt((p.x + r) / Cell);
             int z0 = Mathf.FloorToInt((p.z - r) / Cell), z1 = Mathf.FloorToInt((p.z + r) / Cell);
             float rr = r * r;

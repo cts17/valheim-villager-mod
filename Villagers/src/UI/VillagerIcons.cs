@@ -92,8 +92,6 @@ namespace Villagers
                 case AreaMarker.Kind.Field: return "Cultivator";
                 case AreaMarker.Kind.Forest: return JobItems[(int)Villager.JobType.Woodcutter];
                 case AreaMarker.Kind.Fishing: return "FishingRod";
-                case AreaMarker.Kind.Hunting: return JobItems[(int)Villager.JobType.Hunter];
-                case AreaMarker.Kind.Mining: return JobItems[(int)Villager.JobType.Miner];
                 default: return JobItems[(int)Villager.JobType.Keeper];   // Pen
             }
         }

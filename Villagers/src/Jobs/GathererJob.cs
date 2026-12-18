@@ -111,31 +111,6 @@ namespace Villagers
             return !Excluded(p);
         }
 
-        /// <summary>Detailed log only: what the last scan saw and why nothing was picked.</summary>
-        private void LogWhyNothing()
-        {
-            int total = 0, picked = 0, excluded = 0, ignored = 0;
-            var names = new System.Collections.Generic.HashSet<string>();
-            var seen = new System.Collections.Generic.HashSet<int>();
-            foreach (Collider col in Scan.Shared(V.Center, V.Radius))
-            {
-                Pickable p = col.GetComponentInParent<Pickable>();
-                if (p == null || !seen.Add(p.GetInstanceID())) continue;
-                total++;
-                string n = Utils.GetPrefabName(p.gameObject);
-                if (p.m_picked) picked++;
-                else if (IsIgnored(p)) ignored++;
-                else if (VillagerConfig.GatherExcludeParts.Any(part => n.ToLowerInvariant().Contains(part))) excluded++;
-                if (names.Count < 8) names.Add($"{n} (layer {LayerMask.LayerToName(col.gameObject.layer)})");
-            }
-            int loaded = UnityEngine.Object.FindObjectsByType<Pickable>(FindObjectsSortMode.None)
-                .Count(p => Vector3.Distance(p.transform.position, V.Center) <= V.Radius);
-            if (VLog.On) VLog.Job(V, "gather-none",
-                $"nothing to pick: scan saw {Scan.LastCount} colliders and {total} pickables within {V.Radius:0} m " +
-                $"({picked} already picked, {ignored} skipped for now, {excluded} on the exclude list); " +
-                $"{loaded} pickables are loaded in that area. Seen: {string.Join(", ", names)}", 20f);
-        }
-
         public override void Tick(float dt)
         {
             if (CampTrip(dt, IsGathered)) return; // work camp trips
@@ -154,9 +129,6 @@ namespace Villagers
                     if (note.Length > 0) m_limitSkipped = note;
                     m_foundNothing = m_pick == null;
                     if (m_pick != null) { Claims.Claim(V, m_pick); Progress(); }
-                    if (m_pick != null)
-                        { if (VLog.On) VLog.Job(V, "gather", $"going to pick {m_pick.name} {Vector3.Distance(V.transform.position, m_pick.transform.position):0.0} m away"); }
-                    else if (VLog.On) LogWhyNothing();
                 }
             }
             if (m_pick == null)
@@ -184,7 +156,6 @@ namespace Villagers
             if (g == Go.Arrived)
             {
                 bool ok = m_pick.Interact(V.m_humanoid, false, false);
-                if (VLog.On) VLog.Job(V, "gather", $"picked {m_pick.name} (game answered {ok})");
                 Ignore(m_pick, 10f); // give the drop a moment to appear before looking again
                 m_pick = null;
                 m_scan = Time.time + 0.5f; // look for the next one soon, after the drop is picked up

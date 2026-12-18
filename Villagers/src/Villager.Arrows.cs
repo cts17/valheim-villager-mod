@@ -52,7 +52,6 @@ namespace Villagers
             string what = AmmoLabel(bow?.m_shared?.m_ammoType);
             ItemDrop.ItemData melee = PackReady ? CombatRole.BestMelee(Pack.GetAllItems()) : null;
             string with = melee != null ? Loc.Of(melee.m_shared.m_name) : "their fists";
-            if (VLog.On) VLog.Job(this, "combat", $"out of {what}: fighting with {with}");
             Player local = Player.m_localPlayer;
             if (local != null && IsMine(local) && Vector3.Distance(local.transform.position, transform.position) < 80f)
                 local.Message(MessageHud.MessageType.Center, $"{VName} is out of {what}! Fighting with {with}");
@@ -126,7 +125,6 @@ namespace Villagers
                 n = ChestUtil.Take(m_arrowChest, Pack, it => IsAmmoFor(it, ammo), Mathf.Max(0, ArrowsWanted - AmmoCount(ammo)));
                 if (n > 0) SetStatus($"took {n} {AmmoLabel(ammo)}");
             }
-            if (VLog.On) VLog.Job(this, "arrows", $"took {n} from a chest");
             if (n > 0) { NoteHasAmmo(); EquipBest(); }
             m_arrowChest = null;
             m_arrowNext = Time.time + (n > 0 ? 2f : 20f);

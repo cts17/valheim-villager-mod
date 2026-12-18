@@ -14,7 +14,7 @@ namespace Villagers
     /// and no new search every 2 s; it works backwards too. A remembered route is checked for a clear line between its
     /// corners before each use (doors don't count as blocking), and dropped when something now stands in the way or a
     /// villager gets stuck on it. Places where villagers get stuck again and again are counted as trouble spots, which
-    /// the settlement panel and vlg_debug list, so you can see where to clear a path.
+    /// the settlement panel lists, so you can see where to clear a path.
     /// The routes are kept on the settlement banner (written by the game that runs the banner, every minute when changed),
     /// so they last between sessions.
     /// </summary>
@@ -58,11 +58,6 @@ namespace Villagers
         {
             s_books.Clear();
         }
-
-        /// <summary>For vlg_debug: trips that used a remembered route, routes saved, routes dropped.</summary>
-        public static int Hits, Saved, Dropped;
-        /// <summary>Trips that used a road between settlements, detours round trouble spots.</summary>
-        public static int RoadHits, Detours;
 
         private static bool On => VillagerConfig.RouteMemory.Value;
 
@@ -148,7 +143,6 @@ namespace Villagers
                 if (ClearPast(bestPts[i], bestPts[i + 1])) continue;
                 book.Routes.Remove(best);
                 book.Dirty = true;
-                Dropped++;
                 VLog.Once("routes-blocked-" + Time.frameCount, "Villagers: a remembered route is blocked now; forgetting it");
                 return null;
             }
@@ -157,7 +151,6 @@ namespace Villagers
             if (Geo.FlatLen(into[into.Count - 1] - goal) > 0.5f) into.Add(goal);
             best.Uses++;
             best.LastUsed = Time.time;
-            Hits++;
             return new Handle { Book = book, Route = best };
         }
 
@@ -214,7 +207,6 @@ namespace Villagers
                 if (ClearPast(bestPts[i], bestPts[i + 1])) continue;
                 bestBook.Routes.Remove(best);
                 bestBook.Dirty = true;
-                Dropped++;
                 VLog.Once("roads-blocked-" + Time.frameCount, "Villagers: a remembered road between settlements is blocked now; forgetting it");
                 return null;
             }
@@ -223,8 +215,6 @@ namespace Villagers
             if (Geo.FlatLen(into[into.Count - 1] - goal) <= 3f) into.Add(goal);
             best.Uses++;
             best.LastUsed = Time.time;
-            Hits++;
-            RoadHits++;
             return new Handle { Book = bestBook, Route = best, Road = true };
         }
 
@@ -232,7 +222,7 @@ namespace Villagers
         public static void Failed(Handle h)
         {
             if (h == null || h.Book == null) return;
-            if (h.Book.Routes.Remove(h.Route)) { h.Book.Dirty = true; Dropped++; }
+            if (h.Book.Routes.Remove(h.Route)) { h.Book.Dirty = true; }
         }
 
         // ---------- learning ----------
@@ -282,7 +272,6 @@ namespace Villagers
                 book.Routes.Remove(worst);
             }
             book.Dirty = true;
-            Saved++;
         }
 
         /// <summary>The stuck check fired here.</summary>
@@ -298,7 +287,7 @@ namespace Villagers
             if (n + 1 >= VillagerConfig.TroubleCount.Value) book.Dirty = true;
         }
 
-        /// <summary>Clears what a settlement remembers (the panel's button and vlg_routes clear).</summary>
+        /// <summary>Clears what a settlement remembers (the panel's button).</summary>
         public static void Clear(SettlementBanner b)
         {
             Book book = BookOf(b);
@@ -453,7 +442,6 @@ namespace Villagers
                 }
                 prev = next;
             }
-            Detours += added;
             return added;
         }
 

@@ -55,7 +55,7 @@ namespace Villagers
             }
         }
 
-        private static bool s_gameWheelFailed, s_gameWheelLogged;
+        private static bool s_gameWheelFailed;
         private static RadialBase s_radial;
         private static Character s_wheelTarget;
         private static Villager s_wheelAimed;
@@ -126,7 +126,6 @@ namespace Villagers
                 return false;
             }
             if (s_gameWheelFailed) return false;
-            if (!s_gameWheelLogged) { s_gameWheelLogged = true; Plugin.Log.LogInfo("Villagers: the companion wheel is the game's radial menu"); }
             return true;
         }
 
@@ -150,7 +149,6 @@ namespace Villagers
                 if (so != null)
                 {
                     RadialData.Init(so);
-                    Plugin.Log.LogInfo("Villagers: the game's radial menu data was found and handed over");
                 }
             }
             catch (Exception e) { VLog.Once("wheel-data", "Game wheel data: " + e.Message); }

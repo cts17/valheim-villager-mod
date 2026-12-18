@@ -53,7 +53,6 @@ namespace Villagers
                 ? Mathf.Max(1, VillagerConfig.ArcherArrows.Value - m_v.AmmoCount(req.What.Substring(5))) : Take(req.Kind)); // a quiverful
             if (n > 0)
             {
-                if (VLog.On) VLog.Job(m_v, "request", $"took {req.Label} from a chest");
                 m_v.SetStatus($"got {req.Label}");
                 if (req.Kind == RequestKind.Gear)
                 {

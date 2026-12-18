@@ -23,17 +23,9 @@ namespace Villagers
         }
 
         // mining markers. With any, the miner only mines inside them (they may stand a little past the settlement's edge).
-        private List<AreaMarker> m_mines = new List<AreaMarker>();
-        private float m_mineCheck;
-        protected override List<AreaMarker> ExtraAreas() => m_mines;
 
         public override void Tick(float dt)
         {
-            if (Time.time >= m_mineCheck)
-            {
-                m_mineCheck = Time.time + 10f;
-                m_mines = AreaMarker.For(AreaMarker.Kind.Mining, V.Center, V.Radius);
-            }
             if (Expedition.State(V) == Expedition.Back && CarryIn(dt)) return;
             if (ExpeditionTick(dt)) return;
             if (HandleStore(dt, IsMined, false)) return;
@@ -42,15 +34,6 @@ namespace Villagers
             bool found = KeepOrFindTarget(StillThere, () =>
             {
                 m_limitSkipped = "";
-                if (m_mines.Count > 0)
-                {
-                    var m5 = NearestOnBoardInMarkers<MineRock5>(m_mines, "mine", r => r.m_nview && r.m_nview.IsValid() && NameMatches(r) && UnderLimit(r));
-                    if (m5 != null) return m5;
-                    var m1 = NearestOnBoardInMarkers<MineRock>(m_mines, "mine", x => x.m_nview && x.m_nview.IsValid() && NameMatches(x) && UnderLimit(x));
-                    if (m1 != null) return m1;
-                    return NearestOnBoardInMarkers<Destructible>(m_mines, "mine", d => d.m_nview && d.m_nview.IsValid()
-                        && d.m_destructibleType != DestructibleType.Tree && d.GetComponent<Piece>() == null && NameMatches(d) && UnderLimit(d));
-                }
                 var r5 = NearestOnBoard<MineRock5>("mine", r => r.m_nview && r.m_nview.IsValid() && NameMatches(r) && UnderLimit(r));
                 if (r5 != null) return r5;
                 var r = NearestOnBoard<MineRock>("mine", x => x.m_nview && x.m_nview.IsValid() && NameMatches(x) && UnderLimit(x));
@@ -62,7 +45,7 @@ namespace Villagers
             {
                 if (Waiting) return;
                 if (HandleStore(dt, IsMined, true)) return;
-                string none = m_mines.Count > 0 ? "nothing left to mine inside the mining markers" : "nothing left to mine";
+                string none = "nothing left to mine";
                 Idle(NothingLeft(m_noRide.Length > 0 ? none + "; " + m_noRide : none), dt);
                 return;
             }
@@ -197,7 +180,6 @@ namespace Villagers
             if (!Expedition.StillOk(m_ride)) { m_campCheck = 0f; return true; }
             m_launch = Expedition.StartLaunch(V, m_ride, m_camp.Pos); // seen to go first
             if (crewAboard != null) foreach (Villager c in crewAboard) if (c != V && c.IsRunHere) m_launch.Crew.Add(c);
-            if (VLog.On) VLog.Job(V, "expedition", m_ride.Sea ? $"aboard; sailing out{(crewAboard != null && crewAboard.Count > 1 ? $" with a crew of {crewAboard.Count}" : "")}" : "pulling the cart away");
             return true;
         }
 

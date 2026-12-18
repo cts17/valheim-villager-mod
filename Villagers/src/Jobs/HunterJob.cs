@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using System.Linq;
 using UnityEngine;
 
 namespace Villagers
@@ -52,21 +51,10 @@ namespace Villagers
             base.Leave();
         }
 
-        // hunting markers. With any, the hunter only hunts animals inside them.
-        private List<AreaMarker> m_grounds = new List<AreaMarker>();
-        private float m_groundCheck;
-
-        private bool InGrounds(Vector3 pos) => m_grounds.Count == 0
-            ? Vector3.Distance(pos, V.Center) <= VillagerConfig.HuntRange.Value
-            : m_grounds.Any(m => m && m.Covers(pos));
+        private bool InGrounds(Vector3 pos) => Vector3.Distance(pos, V.Center) <= VillagerConfig.HuntRange.Value;
 
         public override void Tick(float dt)
         {
-            if (Time.time >= m_groundCheck)
-            {
-                m_groundCheck = Time.time + 10f;
-                m_grounds = AreaMarker.For(AreaMarker.Kind.Hunting, V.Center, V.Radius);
-            }
             if (CampTrip(dt, IsHunted)) return; // work camp trips
             if (HandleStore(dt, IsHunted, false)) return;
             if (HandleLoot(dt)) return;
@@ -79,7 +67,6 @@ namespace Villagers
                 if (died)
                 {
                     Kills++;
-                    if (VLog.On) VLog.Job(V, "hunt", $"killed an animal at {m_preyPos:F0}; looking for what it dropped");
                     m_killPos = m_preyPos;
                     m_lootUntil = Time.time + 20f;
                     m_lootScan = 0f;
@@ -108,7 +95,6 @@ namespace Villagers
                 m_preyHealth = m_prey.GetHealth();
                 Claims.Claim(V, m_prey);
                 Progress();
-                if (VLog.On) VLog.Job(V, "hunt", $"going after {m_prey.m_name} {Vector3.Distance(V.transform.position, m_prey.transform.position):0} m away");
             }
 
             m_preyPos = m_prey.transform.position;
@@ -134,7 +120,6 @@ namespace Villagers
                 Go g = GoTo(m_prey, m_preyPos, bow ? range * 0.8f : range * 0.9f, dt);
                 if (g == Go.GaveUp)
                 {
-                    if (VLog.On) VLog.Job(V, "hunt", $"{m_prey.m_name} got away");
                     m_prey = null;
                     Claims.Release(V);
                 }
@@ -161,7 +146,7 @@ namespace Villagers
         {
             if (HandleStore(dt, IsHunted, true)) return;
             NothingAtHome();
-            Idle(NothingLeft(m_grounds.Count > 0 ? "no animals to hunt inside the hunting markers" : $"no animals to hunt within {VillagerConfig.HuntRange.Value:0} m"), dt);
+            Idle(NothingLeft($"no animals to hunt within {VillagerConfig.HuntRange.Value:0} m"), dt);
         }
 
         private bool PreyOk(Character c)
@@ -169,8 +154,7 @@ namespace Villagers
             if (c == null || !c || c.GetHealth() <= 0f || IsIgnored(c) || c.IsTamed()) return false;
             // a chased animal may run 20 m past the hunting ground before it's let go.
             Vector3 p = c.transform.position;
-            if (m_grounds.Count > 0 ? !m_grounds.Any(m => m && Vector3.Distance(m.transform.position, p) <= m.Radius + 20f)
-                                    : Vector3.Distance(p, V.Center) > VillagerConfig.HuntRange.Value + 20f) return false;
+            if (Vector3.Distance(p, V.Center) > VillagerConfig.HuntRange.Value + 20f) return false;
             return !Claims.TakenByOther(V, c);
         }
 

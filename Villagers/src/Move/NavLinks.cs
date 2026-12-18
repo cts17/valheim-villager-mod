@@ -40,7 +40,7 @@ namespace Villagers
         private const float RetryNear = 8f;
         private static readonly System.Diagnostics.Stopwatch s_watch = new System.Diagnostics.Stopwatch();
         private static int s_mask;
-        public static int Stairs, Ladders, TilesRefreshed;
+        public static int Ladders;
 
         internal static void ResetWorld()
         {
@@ -56,7 +56,6 @@ namespace Villagers
         {
             foreach (Link l in s_links.Values) NavMesh.RemoveLink(l.Inst);
             s_links.Clear();
-            Stairs = Ladders = 0;
         }
 
         [HarmonyPatch(typeof(Piece), "Awake")]
@@ -93,7 +92,7 @@ namespace Villagers
 
         private static void RefreshTile(Pathfinding pf, Vector3 pos, Pathfinding.AgentType agent)
         {
-            if (pf.m_tiles.TryGetValue(pf.GetTile(pos, agent), out Pathfinding.NavMeshTile t)) { t.m_buildTime = -1000f; TilesRefreshed++; }
+            if (pf.m_tiles.TryGetValue(pf.GetTile(pos, agent), out Pathfinding.NavMeshTile t)) { t.m_buildTime = -1000f; }
         }
 
         internal static void Tick()
@@ -127,7 +126,7 @@ namespace Villagers
             {
                 Link l = s_links[p];
                 NavMesh.RemoveLink(l.Inst);
-                if (!ReferenceEquals(l.Ladder, null)) Ladders--; else Stairs--;
+                if (!ReferenceEquals(l.Ladder, null)) Ladders--;
                 s_links.Remove(p);
             }
             s_gone.Clear();
@@ -210,7 +209,7 @@ namespace Villagers
             });
             if (!NavMesh.IsLinkValid(inst)) return false;
             s_links[p] = new Link { Inst = inst, A = a, B = b, Ladder = ladder };
-            if (ladder != null) Ladders++; else Stairs++;
+            if (ladder != null) Ladders++;
             return true;
         }
 
@@ -237,7 +236,6 @@ namespace Villagers
         }
 
         private static readonly Dictionary<string, StairShape> s_shapes = new Dictionary<string, StairShape>();
-        public static int ShapesUsed, ShapesMeasured;
 
         private static bool StairEnds(Piece p, out Vector3 low, out Vector3 high)
         {
@@ -246,10 +244,8 @@ namespace Villagers
             string kind = Utils.GetPrefabName(p.gameObject);
             if (s_shapes.TryGetValue(kind, out StairShape shape) && QuickEnds(p, shape, out low, out high))
             {
-                ShapesUsed++;
                 return true;
             }
-            ShapesMeasured++;
             return MeasureEnds(p, kind, out low, out high);
         }
 

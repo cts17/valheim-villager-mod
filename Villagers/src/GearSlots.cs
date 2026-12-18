@@ -34,7 +34,6 @@ namespace Villagers
         // Cells 0-7 follow the game's own slots; 8-10 are ours.
         public const int Right = 0, Left = 1, Helmet = 2, Chest = 3, Legs = 4, Back = 5, Utility = 6, Ammo = 7, Trinket = 8, Ring = 9, Belt = 10;
         public const int Cells = 11, Natives = 8;
-        public static readonly string[] CellNames = { "Right hand", "Left hand", "Helmet", "Chest", "Legs", "Back", "Utility", "Ammo", "Trinket", "Ring", "Belt" };
 
         /// <summary>Our own slots, in cell order after the game's: Trinket, Ring, Belt.</summary>
         public enum Extra { Trinket = 0, Ring = 1, Belt = 2 }
@@ -267,9 +266,6 @@ namespace Villagers
 
         // ---------- patches ----------
 
-        /// <summary>True when the window hides the gear rows and the pack counts only its own rows.</summary>
-        public static bool Hidden { get; private set; }
-
         public static void Patch(Harmony h)
         {
             MethodBase find = AccessTools.Method(typeof(Inventory), "FindEmptySlot", new[] { typeof(bool) });
@@ -288,14 +284,12 @@ namespace Villagers
                 h.Patch(empty, postfix: new HarmonyMethod(typeof(GearSlots), nameof(GetEmptySlotsPostfix)));
                 h.Patch(grid, prefix: new HarmonyMethod(typeof(GearSlots), nameof(GridPrefix)),
                     finalizer: new HarmonyMethod(typeof(GearSlots), nameof(GridFinalizer)));
-                Hidden = true;
             }
             catch (Exception e)
             {
                 Plugin.Log.LogWarning("Gear slots: couldn't hide the gear rows (" + e.Message + "); worn gear shows as two more rows in the pack.");
                 try { h.Unpatch(find, HarmonyPatchType.All, h.Id); h.Unpatch(have, HarmonyPatchType.All, h.Id); h.Unpatch(empty, HarmonyPatchType.All, h.Id); h.Unpatch(grid, HarmonyPatchType.All, h.Id); }
                 catch { }
-                Hidden = false;
                 return;
             }
 

@@ -21,7 +21,7 @@ namespace Villagers
     /// from their pack or the settlement's chests (Storehouse first). The route is drawn on the ground for you while
     /// you hold the hammer.
     ///
-    /// Shifts (Shift+L on the guard): all day (the old behaviour, always on duty), day (sleeps at night with the others)
+    /// Shifts (Shift+L on the guard): all day (always on duty), day (sleeps at night with the others)
     /// or night (sleeps by day, ideally in a Guardhouse bed, and walks the route through the evening and night).
     /// </summary>
     internal static class Patrol
@@ -620,7 +620,6 @@ namespace Villagers
             }
             if (added > 0)
             {
-                if (VLog.On) VLog.Job(V, "patrol", $"topped up {f.name} with {added} {prefab}");
                 V.SetStatus($"on patrol, topped up a light ({added} {Localization.instance.Localize(f.m_fuelItem.m_itemData.m_shared.m_name)})");
             }
         }

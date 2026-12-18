@@ -36,10 +36,8 @@ namespace Villagers
         public static void Refresh()
         {
             if (Time.time < s_next) return;
-            s_next = Time.time + Perf.ThreatRefresh; // was 0.5 s
-            long t0 = PerfMeter.Begin();
-            try { Rebuild(); }
-            finally { PerfMeter.End(PerfMeter.Slot.Threats, t0); }
+            s_next = Time.time + Perf.ThreatRefresh;
+            Rebuild();
         }
 
         private static readonly List<Vector3> s_centres = new List<Vector3>();

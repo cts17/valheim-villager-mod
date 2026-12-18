@@ -18,7 +18,6 @@ namespace Villagers
         public BrewerJob(Villager v) : base(v) { }
         public override Villager.JobType Type => Villager.JobType.Brewer;
 
-        public static int Tapped, Filled;
 
         private enum Kind { Tap, Fill }
         private Fermenter m_station;
@@ -50,7 +49,6 @@ namespace Villagers
             base.Leave();
         }
 
-        internal static void ResetWorld() { Tapped = Filled = 0; }
 
         public override void Tick(float dt)
         {
@@ -114,7 +112,6 @@ namespace Villagers
             m_kind = k;
             Claims.Claim(V, f);
             Progress();
-            if (VLog.On) VLog.Job(V, "brew", k == Kind.Tap ? "going to tap a fermenter" : $"going to fill a fermenter with {m_basePrefab}");
         }
 
         /// <summary>The base for this fermenter whose mead the settlement has least of; with inStock, only bases the pack or chests hold.</summary>
@@ -170,9 +167,7 @@ namespace Villagers
             if (m_station.GetStatus() == Fermenter.Status.Ready)
             {
                 m_station.m_nview.InvokeRPC("RPC_Tap");
-                Tapped++;
                 Leveling.Work(V, 2f);
-                if (VLog.On) VLog.Job(V, "brew", "tapped a fermenter");
             }
             Progress();
             m_station = null;
@@ -195,9 +190,7 @@ namespace Villagers
             {
                 m_station.m_nview.InvokeRPC("RPC_AddItem", m_basePrefab.GetStableHashCode(), false); // the game takes the prefab hash and a flag, not the name
                 V.Pack.RemoveItem(m_baseShared, 1);
-                Filled++;
                 Leveling.Work(V, 1f);
-                if (VLog.On) VLog.Job(V, "brew", $"filled a fermenter with {m_basePrefab}");
             }
             Progress();
             m_station = null;

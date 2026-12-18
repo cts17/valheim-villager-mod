@@ -429,7 +429,6 @@ namespace Villagers
                 if (m_req == null) return false;
                 m_reqSince = Time.time;
                 Progress();
-                if (VLog.On) VLog.Job(V, "request", $"taking {m_req.Label} to {m_req.From.VName}");
             }
 
             Villager o = m_req.From;
@@ -448,7 +447,6 @@ namespace Villagers
 
             if (HandOver(m_req))
             {
-                if (VLog.On) VLog.Job(V, "request", $"leaving {m_req.Label} for {o.VName} to collect");
                 Ignore(o, 90f);
                 DropRequest();
                 Progress();
@@ -462,7 +460,6 @@ namespace Villagers
 
             int given = Requests.Give(V, o, m_req.Matches, take);
             Delivered(given);
-            if (VLog.On) VLog.Job(V, "request", $"gave {given} ({m_req.Label}) to {o.VName}");
             if (o.IsRunHere) o.SetStatus($"got {m_req.Label} from {V.VName}");
             Ignore(o, 90f); // their next look at what they need comes within 20 s
             DropRequest();

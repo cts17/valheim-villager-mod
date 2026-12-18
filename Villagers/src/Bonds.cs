@@ -29,7 +29,6 @@ namespace Villagers
         public enum Event { Work, Spar, Fire, Talk, Feast, Fight, House }
         private static readonly float[] Delta = { 1f, 4f, 2f, 1f, 2f, 3f, 1f };
         private static readonly int[] PerDay = { 3, 1, 1, 3, 1, 2, 1 };
-        private static readonly string[] Why = { "worked side by side", "sparred", "spent an evening at the fire", "talked", "ate at a feast", "fought side by side", "share a House" };
 
         public class Bond { public long Uid; public float Score; public int Day; }
 
@@ -187,7 +186,6 @@ namespace Villagers
             float before = Score(a, b);
             Send(a, ib, d);
             Send(b, ia, d);
-            if (VLog.On) VLog.Job(a, "bonds", $"{(sour ? "fell out a little with" : "got on with")} {b.VName}: {Why[(int)e]} ({before:0} {(d >= 0 ? "+" : "")}{d:0.#})");
             float after = before + d;
             if (before < Friend && after >= Friend) First(a, $"{a.VName} and {b.VName} became friends", true);
             else if (before > Rival && after <= Rival) First(a, $"{a.VName} and {b.VName} fell out", false);
@@ -303,7 +301,6 @@ namespace Villagers
             Speech.Say(a, string.Format(Spats[Random.Range(0, Spats.Length)], b.VName));
             Mood.Add(a, "argued", $"argued with {b.VName}", -3f, 0.5f);
             Mood.Add(b, "argued", $"argued with {a.VName}", -3f, 0.5f);
-            if (VLog.On) VLog.Job(a, "bonds", $"argued with {b.VName} in the Tavern");
         }
 
         /// <summary>Once a game day: each bond not touched since yesterday moves a point toward 0.</summary>

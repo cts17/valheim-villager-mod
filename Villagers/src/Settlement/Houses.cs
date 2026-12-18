@@ -139,7 +139,6 @@ namespace Villagers
                     bool lost = !IsBedFor(v, bed) || (holder != null && holder != v);
                     if (lost)
                     {
-                        if (VLog.On) VLog.Job(v, "house", "lost my bed (moved, taken by a player, or no longer in a House)");
                         ClearHome(v);
                         bed = null;
                         bedId = ZDOID.None;
@@ -147,7 +146,6 @@ namespace Villagers
                 }
                 else if (ZDOMan.instance != null && Vector3.Distance(v.transform.position, v.Center) < v.Radius && ZDOMan.instance.GetZDO(bedId) == null)
                 {
-                    if (VLog.On) VLog.Job(v, "house", "my bed is gone");
                     ClearHome(v);
                     bedId = ZDOID.None;
                 }
@@ -156,7 +154,7 @@ namespace Villagers
             if (bedId.IsNone())
             {
                 Bed free = FindFreeBed(v);
-                if (free != null) SetHome(v, free, false);
+                if (free != null) SetHome(v, free);
                 return;
             }
 
@@ -166,8 +164,7 @@ namespace Villagers
                 Bed better = FindFreeBed(v, true);
                 if (better != null)
                 {
-                    if (VLog.On) VLog.Job(v, "house", "moving to a bed where I work");
-                    SetHome(v, better, false);
+                    SetHome(v, better);
                     return;
                 }
             }
@@ -205,14 +202,12 @@ namespace Villagers
             return best;
         }
 
-        public static void SetHome(Villager v, Bed bed, bool moved)
+        public static void SetHome(Villager v, Bed bed)
         {
             if (!v.IsRunHere) return;
             ZdoLinks.Set(v.Zdo, K_Bed, IdOf(bed));
             ZdoLinks.Clear(v.Zdo, K_Chest);
             v.Zdo.Set(K_BedAt, Now());
-            RoleSign home = BedBuildingAt(bed.transform.position);
-            if (VLog.On) VLog.Job(v, "house", $"{(moved ? "moved to" : "was given")} a bed in {Describe(home)}");
             PairChest(v, bed);
         }
 
@@ -244,15 +239,6 @@ namespace Villagers
             string role = home.CurrentRole == RoleSign.Role.Guardhouse ? "the Guardhouse" : home.CurrentRole == RoleSign.Role.House ? "a House"
                 : "the " + home.CurrentRole; // a work building
             return home.BuildingName.Length > 0 ? $"{role} \"{home.BuildingName}\"" : role;
-        }
-
-        /// <summary>For the villager's hover text.</summary>
-        public static string HomeLine(Villager v)
-        {
-            if (BedId(v).IsNone()) return "<color=#ffaa55>No bed (put beds in a House)</color>";
-            Bed b = BedOf(v);
-            string where = b != null ? Describe(BedBuildingAt(b.transform.position)) : "a house";
-            return $"Home: bed in {where}{(ChestId(v).IsNone() ? ", no chest of their own" : ", with a chest")}";
         }
 
         /// <summary>The names of the villagers whose beds are in this building (players' beds left out).</summary>
@@ -335,7 +321,6 @@ namespace Villagers
             {
                 ChestUtil.Take(chest, pack, ItemUtil.IsFood, keep - food);
             }
-            if ((stored > 0) && VLog.On) VLog.Job(v, "house", $"put {stored} things away in my chest");
         }
 
         // ---------- Move to ----------
@@ -349,7 +334,6 @@ namespace Villagers
             s_moving = null;
             s_movingUntil = 0f;
         }
-
 
         public static Villager Moving => s_moving != null && Time.time < s_movingUntil ? s_moving : null;
         public static void ClearMoving() => s_moving = null;

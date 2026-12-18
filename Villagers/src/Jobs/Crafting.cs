@@ -368,7 +368,6 @@ namespace Villagers
         private float m_craftPlanAt;
         private float m_craftStarted = -1f;
         private Container m_craftChest;
-        public int Crafted;
 
         protected bool Crafting => m_craft != null;
 
@@ -400,15 +399,12 @@ namespace Villagers
                 m_craftPlanAt = Time.time + Perf.Wait(5f);
                 long stamp = PlanStamp();
                 if (stamp != 0L && stamp == m_nullStamp && Time.time - m_nullAt < NothingToMakeFor) return false;
-                long tp = PerfMeter.Begin();
                 m_craft = plan();
-                PerfMeter.End(PerfMeter.Slot.Crafting, tp);
                 if (m_craft == null) { m_nullStamp = stamp; m_nullAt = Time.time; return false; }
                 m_nullStamp = 0L;
                 m_craftStarted = -1f;
                 Claims.Claim(V, m_craft.Station);
                 Progress();
-                if (VLog.On) VLog.Job(V, "craft", $"making {CraftUtil.Name(m_craft.Recipe)} at {m_craft.Station.name} ({m_craft.Why})");
             }
             if (!m_craft.Station || !CraftUtil.CanMakeAt(m_craft.Recipe, m_craft.Station, m_craft.Quality)) { DropCraft(5f); return false; }
 
@@ -428,7 +424,6 @@ namespace Villagers
                     });
                 if (t == Trip.NoChest)
                 {
-                    if (VLog.On) VLog.Job(V, "craft", $"no {shared} in the chests for {CraftUtil.Name(m_craft.Recipe)}; giving up for now");
                     JobReport.Problem(V, $"no {Loc.Of(shared)} left in the chests for {CraftUtil.Name(m_craft.Recipe)} (someone took it first?); tries again in 30 s");
                     DropCraft(30f);
                     return false;
@@ -469,18 +464,14 @@ namespace Villagers
             ItemDrop.ItemData made = CraftUtil.Make(m_craft.Recipe, V.VName);
             bool doubled = lucky && stacks;
             if (doubled) made.m_stack = Mathf.Min(made.m_shared.m_maxStackSize, made.m_stack * 2);
-            if (VLog.On && (doubled || saved > 0))
-                VLog.Job(V, "craft", doubled ? "made double" : keep >= 1f ? "made it without using up the materials" : $"kept back {saved} of the materials");
             if (!V.Pack.AddItem(made))
             {
                 // Pack full: drop it at the station rather than lose it.
                 ItemDrop.DropItem(made, made.m_stack, st.transform.position + Vector3.up, Quaternion.identity);
             }
-            Crafted++;
             WorkLog.Add(V, "c:" + ItemUtil.PrefabName(made), made.m_stack);
             Leveling.Work(V, 2f);
             Progress();
-            if (VLog.On) VLog.Job(V, "craft", $"made {made.m_stack} {CraftUtil.Name(m_craft.Recipe)}");
             Action<ItemDrop.ItemData> done = m_craft.Done;
             DropCraft(1f);
             done?.Invoke(made);

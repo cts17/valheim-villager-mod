@@ -40,7 +40,6 @@ namespace Villagers
                 foreach (GameObject p in t.m_pieces)
                     if (p && p.GetComponent<Feast>() != null) { s_piece[go.name] = p; break; }
             }
-            if (s_piece.Count > 0) Plugin.Log.LogInfo($"Villagers: {s_piece.Count} feasts found in this game");
             return s_piece;
         }
 
@@ -167,7 +166,6 @@ namespace Villagers
             Mood.Add(v, Mood.Feast, "a feast in the Tavern", Cheer, CheerDays);
             foreach (Villager o in Villager.Instances) // eating together
                 if (o != null && o != v && o.IsValid && Vector3.Distance(o.transform.position, f.transform.position) < 6f) Bonds.Shared(v, o, Bonds.Event.Feast);
-            if (VLog.On) VLog.Job(v, "needs", "ate at the feast");
             return true;
         }
     }

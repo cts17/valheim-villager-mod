@@ -287,7 +287,7 @@ namespace Villagers
                     if (there == null || !ChestUtil.Claim(c)) continue;
                     string name = there.m_shared.m_name;
                     c.GetInventory().RemoveItem(name, 1);
-                    Finish(v, name, there.m_shared.m_consumeStatusEffect);
+                    Finish(v, there.m_shared.m_consumeStatusEffect);
                     return;
                 }
                 return;
@@ -295,17 +295,16 @@ namespace Villagers
             string shared = it.m_shared.m_name;
             StatusEffect se = it.m_shared.m_consumeStatusEffect;
             v.Pack.RemoveOneItem(it);
-            Finish(v, shared, se);
+            Finish(v, se);
         }
 
-        private static void Finish(Villager v, string sharedName, StatusEffect se)
+        private static void Finish(Villager v, StatusEffect se)
         {
             SEMan seman = v.m_humanoid.GetSEMan();
             if (se != null && !seman.HaveStatusEffect(se.NameHash())) seman.AddStatusEffect(se, true);
             int today = Wages.Today;
             v.Zdo.Set(K_DrinksToday, v.Zdo.GetInt(K_DrankDay, -10) == today ? v.Zdo.GetInt(K_DrinksToday, 1) + 1 : 1);
             v.Zdo.Set(K_DrankDay, today);
-            if (VLog.On) VLog.Job(v, "needs", $"had a drink: {Localization.instance.Localize(sharedName)}");
         }
 
         public static string Describe(Villager v)

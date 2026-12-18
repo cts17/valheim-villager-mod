@@ -59,7 +59,6 @@ namespace Villagers
             bool atEdge = dist < 2.2f;
             if ((atEdge && Time.time - m_progressAt > 1.5f) || (atEdge && m_spot.y - WaterLevel > 0.7f) || Time.time - m_since > 45f)
             {
-                if (VLog.On) VLog.Job(V, "mover", $"climbed out of the water ({dist:0.0} m from the edge, {Time.time - m_since:0} s in the water)");
                 V.StopMoving();
                 V.TeleportTo(m_spot + Vector3.up * 0.15f);
                 Reset();

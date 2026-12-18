@@ -27,7 +27,6 @@ namespace Villagers
         {
             public int VillagerId;
             public string Prefab;
-            public int Units;
             public int Coins;
             public float Until;
         }
@@ -102,7 +101,7 @@ namespace Villagers
                 return;
             }
 
-            s_offer = new Offer { VillagerId = id, Prefab = prefab, Units = units, Coins = coins, Until = Time.time + 6f };
+            s_offer = new Offer { VillagerId = id, Prefab = prefab, Coins = coins, Until = Time.time + 6f };
             string part = units < carried ? $" {units} of your" : "";
             p.Message(MessageHud.MessageType.Center,
                 $"{v.VName} offers {coins} coins for{part} {units} {itemName}\nUse it on them again to sell");
@@ -161,10 +160,8 @@ namespace Villagers
             public string Name;         // as the game shows it
             public int Carried;         // how many you carry, not counting equipped items
             public int OneCoins;        // what the next one would fetch
-            public int FiveUnits, FiveCoins; // five of them (fewer if you carry fewer, or they want fewer)
-            public int OneUnits;        // 1, or 0 when they want no more
+            public int FiveCoins; // five of them (fewer if you carry fewer, or they want fewer)
             public int AllUnits;        // how many of what you carry they'd take
-            public int AllCoins;        // what those would fetch together
             public bool Dropped;        // the price is down from earlier sales (it recovers over a few days)
             public int Lot = 1;         // bought this many at a time (10 for what's worth less than a coin)
         }
@@ -199,11 +196,8 @@ namespace Villagers
                     Name = Localization.instance.Localize(it.m_shared.m_name),
                     Carried = carried,
                     OneCoins = one,
-                    OneUnits = oneUnits,
-                    FiveUnits = fiveUnits,
                     FiveCoins = five,
                     AllUnits = units,
-                    AllCoins = all,
                     Dropped = used > 0.01f,
                     Lot = lot
                 });

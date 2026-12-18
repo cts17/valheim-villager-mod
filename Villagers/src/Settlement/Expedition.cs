@@ -75,7 +75,6 @@ namespace Villagers
             public long Creator;
             public bool Open;
             public int[] OreByTier = new int[8];
-            public string Ores = "";
             public int Miners;
             public float NextBack = -1f;
             public bool Crypt;
@@ -239,7 +238,6 @@ namespace Villagers
                     }
                 }));
             }
-            Plugin.Log.LogInfo("Work camp registered");
         }
 
         /// <summary>The camp's pieces around the campfire: the log south of it, the block east.</summary>
@@ -495,7 +493,6 @@ namespace Villagers
 
             Speech.Say(v, crypt ? $"Down into the crypt for iron. Guards, to the {ride.Name}!"
                 : $"Off to the camp by {ride.Name}. Back with {(kind == KindOre ? "ore" : kind == KindWood ? "timber" : kind == KindGather ? "a full basket" : "meat and hides")}!");
-            if (VLog.On) VLog.Job(v, "expedition", $"left for the work camp at {camp.Pos:F0} by {ride.Name}{(crypt ? $" (a crypt run, {escorts.Count} guards along)" : "")}");
             if (escorts != null) foreach (Villager g in escorts) g.m_nview.InvokeRPC(EscortRpc, camp.Pos, backAt, ride.Board); // hunters' guards too
             SendAway(v, camp.Pos, backAt);
             return true;
@@ -606,7 +603,6 @@ namespace Villagers
             z.Set(K_Weak, false);
             ZdoLinks.Set(z, K_VehicleLink, id);
             LeaveCrew(v);
-            if (VLog.On) VLog.Job(v, "expedition", $"sailed with the crew to the work camp at {camp:F0}");
             SendAway(v, camp, backAt);
             return true;
         }
@@ -803,7 +799,7 @@ namespace Villagers
             foreach (string row in (text ?? "").Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries))
             {
                 string[] f = row.Split('|');
-                if (f.Length < 7) continue;
+                if (f.Length < 12) continue;
                 try
                 {
                     string[] p = f[0].Split(',');
@@ -812,19 +808,15 @@ namespace Villagers
                         Pos = new Vector3(float.Parse(p[0], CI), float.Parse(p[1], CI), float.Parse(p[2], CI)),
                         Creator = long.Parse(f[1], CI),
                         Open = f[2] == "1",
-                        Ores = f[4],
                         Miners = int.Parse(f[5], CI),
                         NextBack = float.Parse(f[6], CI),
                     };
-                    c.Crypt = f.Length > 7 && f[7] == "1";
-                    if (f.Length > 11)
-                    {
-                        string[] w = f[8].Split(','), g = f[10].Split(',');
-                        for (int i = 0; i < w.Length && i < 8; i++) c.WoodByTier[i] = int.Parse(w[i], CI);
-                        for (int i = 0; i < g.Length && i < 8; i++) c.GameByTier[i] = int.Parse(g[i], CI);
-                        c.Gather = int.Parse(f[9], CI);
-                        c.Kinds = int.Parse(f[11], CI);
-                    }
+                    c.Crypt = f[7] == "1";
+                    string[] w = f[8].Split(','), g = f[10].Split(',');
+                    for (int i = 0; i < w.Length && i < 8; i++) c.WoodByTier[i] = int.Parse(w[i], CI);
+                    for (int i = 0; i < g.Length && i < 8; i++) c.GameByTier[i] = int.Parse(g[i], CI);
+                    c.Gather = int.Parse(f[9], CI);
+                    c.Kinds = int.Parse(f[11], CI);
                     string[] t = f[3].Split(',');
                     for (int i = 0; i < t.Length && i < 8; i++) c.OreByTier[i] = int.Parse(t[i], CI);
                     list.Add(c);
@@ -948,7 +940,6 @@ namespace Villagers
                 pack.SetOwner(0L);
             }
             v.SetOwner(0L);
-            Plugin.Log.LogInfo($"Villagers: {v.GetString(Villager.K_Name, "a miner")} came back from the work camp with {(load.Count == 0 ? "nothing" : string.Join(", ", load.Select(kv => kv.Value + " " + kv.Key)))}");
         }
 
         private static void RemoveDeposit(Vein vein)
@@ -1028,7 +1019,7 @@ namespace Villagers
             foreach (string row in (s ?? "").Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries))
             {
                 string[] f = row.Split(',');
-                if (f.Length < 6) continue;
+                if (f.Length < 11) continue;
                 try
                 {
                     var v = new Vein
@@ -1042,14 +1033,11 @@ namespace Villagers
                         string[] kv = o.Split('=');
                         if (kv.Length == 2) v.Ore[kv[0]] = float.Parse(kv[1], CI);
                     }
-                    if (f.Length >= 11) // kind, ready at, full, renew, count (older rows are ore)
-                    {
-                        v.Kind = int.Parse(f[6], CI);
-                        v.ReadyAt = double.Parse(f[7], CI);
-                        ParseAmounts(f[8], v.Full);
-                        v.Renew = float.Parse(f[9], CI);
-                        v.Count = int.Parse(f[10], CI);
-                    }
+                    v.Kind = int.Parse(f[6], CI);
+                    v.ReadyAt = double.Parse(f[7], CI);
+                    ParseAmounts(f[8], v.Full);
+                    v.Renew = float.Parse(f[9], CI);
+                    v.Count = int.Parse(f[10], CI);
                     list.Add(v);
                 }
                 catch (FormatException) { }
@@ -1129,21 +1117,6 @@ namespace Villagers
             if (rb.isKinematic != away) rb.isKinematic = away;
         }
 
-        // ---------- vlg_debug ----------
-
-        internal static string Describe()
-        {
-            int away = 0, back = 0;
-            List<ZDO> all = Ownership.AllVillagers;
-            if (all != null)
-                foreach (ZDO v in all)
-                {
-                    int st = v != null && v.IsValid() ? v.GetInt(K_State, Home) : Home;
-                    if (st == Away) away++;
-                    else if (st == Back) back++;
-                }
-            return $"Expeditions: {(On ? "on" : "off")}, {s_camps.Count} camp(s) known here, {away} miner(s) away, {back} back and unloading";
-        }
     }
 
     /// <summary>

@@ -20,8 +20,6 @@ namespace Villagers
     internal static class Ownership
     {
         public const string WillingRpc = "VLG_Willing";
-        public const string WhyAskRpc = "VLG_WhyAsk";   // a PC asks the server why it runs a villager
-        public const string WhyIsRpc = "VLG_WhyIs";     // the server's answer
 
         private const string K_Pack = "vlg_pack";
         private static readonly int K_PackOpen = "vlg_open".GetStableHashCode();
@@ -30,12 +28,6 @@ namespace Villagers
         private static readonly Dictionary<ZDOID, float> s_lastHand = new Dictionary<ZDOID, float>();
         private static readonly Dictionary<ZDOID, List<float>> s_hands = new Dictionary<ZDOID, List<float>>();
         private static readonly Dictionary<ZDOID, float> s_pausedUntil = new Dictionary<ZDOID, float>();
-        // the server's reasons stay in its memory. Writing them into the villager's ZDO (which a PC usually owns)
-        // sent an update every second for every villager near a player, and two games writing the same ZDO can lose
-        // each other's changes. PCs ask for a reason when vlg_debug wants it.
-        private static readonly Dictionary<ZDOID, string> s_why = new Dictionary<ZDOID, string>();
-        private static readonly Dictionary<ZDOID, KeyValuePair<float, string>> s_answers = new Dictionary<ZDOID, KeyValuePair<float, string>>();
-        private static readonly Dictionary<ZDOID, float> s_asked = new Dictionary<ZDOID, float>();
         private static readonly ZdoScan s_scan = new ZdoScan(VillagerPrefab.PrefabName);
         private static float s_timer;
 
@@ -56,8 +48,6 @@ namespace Villagers
         public static void RegisterRpcs()
         {
             ZRoutedRpc.instance.Register<bool>(WillingRpc, RPC_Willing);
-            ZRoutedRpc.instance.Register<long, long>(WhyAskRpc, RPC_WhyAsk);
-            ZRoutedRpc.instance.Register<long, long, string>(WhyIsRpc, RPC_WhyIs);
             s_sent = null;
         }
 
@@ -85,8 +75,6 @@ namespace Villagers
         private static void RPC_Willing(long sender, bool willing)
         {
             if (!Net.IsServer) return;
-            if (!s_willing.TryGetValue(sender, out bool old) || old != willing)
-                Plugin.Log.LogInfo($"Villagers: {Net.PeerName(sender)} {(willing ? "will" : "won't")} run villagers");
             s_willing[sender] = willing;
         }
 
@@ -121,7 +109,7 @@ namespace Villagers
                     Uid = peer.m_uid,
                     Pos = peer.m_refPos,
                     Name = peer.m_playerName,
-                    // A PC that hasn't said anything yet (older version, still loading) counts as willing, like vanilla.
+                    // A PC that hasn't said anything yet (still loading) counts as willing, like vanilla.
                     Willing = !s_willing.TryGetValue(peer.m_uid, out bool w) || w,
                 });
             }
@@ -153,7 +141,6 @@ namespace Villagers
 
             if (s_pausedUntil.TryGetValue(z.m_uid, out float until) && now < until)
             {
-                SetWhy(z, $"changed hands too often; left with {Net.RunnerLabel(owner)} for a few minutes");
                 FollowPack(z);
                 return;
             }
@@ -178,7 +165,6 @@ namespace Villagers
                 float d = Vector3.Distance(current.Value.Pos, pos);
                 if (d <= keep || recentlyHanded)
                 {
-                    SetWhy(z, $"{current.Value.Name} is willing and {d:0} m away (kept until {keep:0} m)");
                     FollowPack(z);
                     return;
                 }
@@ -187,7 +173,6 @@ namespace Villagers
             // The dedicated server itself, while it's still the best choice, also keeps it for a moment after a hand-off.
             if (recentlyHanded && owner != 0L && (owner != server || serverCan))
             {
-                SetWhy(z, $"handed to {Net.RunnerLabel(owner)} a moment ago");
                 FollowPack(z);
                 return;
             }
@@ -195,8 +180,7 @@ namespace Villagers
             // 2. The nearest willing PC.
             if (best.HasValue)
             {
-                if (best.Value.Uid != owner) Hand(z, best.Value.Uid, $"{best.Value.Name} is willing and {bestDist:0} m away");
-                else SetWhy(z, $"{best.Value.Name} is willing and {bestDist:0} m away");
+                if (best.Value.Uid != owner) Hand(z, best.Value.Uid);
                 FollowPack(z);
                 return;
             }
@@ -204,21 +188,16 @@ namespace Villagers
             // 3. The server.
             if (serverCan)
             {
-                string why = $"no willing PC within {claim:0} m, so the server runs it";
-                if (owner != server) Hand(z, server, why);
-                else SetWhy(z, why);
+                if (owner != server) Hand(z, server);
                 FollowPack(z);
                 return;
             }
 
             // 4. The game's own rule.
-            SetWhy(z, owner == 0L
-                ? "nobody runs it yet; the game will pick a nearby PC"
-                : $"no willing PC near and this server can't run villagers, so {Net.RunnerLabel(owner)} keeps it");
             FollowPack(z);
         }
 
-        private static void Hand(ZDO z, long uid, string why)
+        private static void Hand(ZDO z, long uid)
         {
             float now = Time.time;
             if (!s_hands.TryGetValue(z.m_uid, out List<float> times)) s_hands[z.m_uid] = times = new List<float>();
@@ -233,12 +212,8 @@ namespace Villagers
                 return;
             }
 
-            long before = z.GetOwner();
             z.SetOwner(uid);
             s_lastHand[z.m_uid] = now;
-            SetWhy(z, why);
-            if (VLog.On)
-                Plugin.Log.LogInfo($"[runner] {z.GetString("vlg_name", "a villager")}: {Net.RunnerLabel(before)} -> {Net.RunnerLabel(uid)} ({why})");
         }
 
         /// <summary>The pack goes wherever the villager is run, unless someone has it open.</summary>
@@ -259,51 +234,6 @@ namespace Villagers
             if (vOwner != 0L && pOwner != vOwner) pack.SetOwner(vOwner);
         }
 
-        private static void SetWhy(ZDO z, string why)
-        {
-            s_why[z.m_uid] = why;
-        }
-
-        // ---------- the reason, for vlg_debug ----------
-
-        /// <summary>
-        /// The server's reason for who runs this villager. On the server it's read straight away; on a PC the first call
-        /// asks the server, and the answer is printed to the console when it comes (and returned by the next call).
-        /// </summary>
-        public static string WhyFor(ZDOID id)
-        {
-            if (id == ZDOID.None) return "not decided yet";
-            if (Net.IsServer) return s_why.TryGetValue(id, out string w) ? w : "not decided yet";
-            if (s_answers.TryGetValue(id, out var a) && Time.time - a.Key < 10f) return a.Value;
-            if (!s_asked.TryGetValue(id, out float at) || Time.time - at > 2f)
-            {
-                s_asked[id] = Time.time;
-                ZRoutedRpc.instance?.InvokeRoutedRPC(Net.ServerUid, WhyAskRpc, id.UserID, (long)id.ID);
-            }
-            return a.Value != null ? a.Value + " (a moment ago; asked the server again)" : "asked the server (answer below)";
-        }
-
-        private static void RPC_WhyAsk(long sender, long user, long id)
-        {
-            if (!Net.IsServer) return;
-            var zid = new ZDOID(user, (uint)id);
-            string why = s_why.TryGetValue(zid, out string w) ? w : "not decided yet";
-            ZRoutedRpc.instance.InvokeRoutedRPC(sender, WhyIsRpc, user, id, why);
-        }
-
-        private static void RPC_WhyIs(long sender, long user, long id, string why)
-        {
-            var zid = new ZDOID(user, (uint)id);
-            bool waited = s_asked.Remove(zid);
-            s_answers[zid] = new KeyValuePair<float, string>(Time.time, why);
-            if (!waited) return;
-            ZDO z = ZDOMan.instance != null ? ZDOMan.instance.GetZDO(zid) : null;
-            string name = z != null ? z.GetString("vlg_name", "a villager") : "a villager";
-            string line = $"{name} is run by {Net.RunnerLabel(z != null ? z.GetOwner() : 0L)} because {why}";
-            global::Console.instance?.Print(line);
-            Plugin.Log.LogInfo("[vlg_debug] " + line);
-        }
-
         /// <summary>Leaving a world.</summary>
         internal static void ResetWorld()
         {
@@ -311,9 +241,6 @@ namespace Villagers
             s_lastHand.Clear();
             s_hands.Clear();
             s_pausedUntil.Clear();
-            s_why.Clear();
-            s_answers.Clear();
-            s_asked.Clear();
             s_scan.Reset();
             s_timer = 0f;
             s_sent = null;

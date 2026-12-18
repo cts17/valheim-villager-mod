@@ -33,9 +33,7 @@ namespace Villagers
         {
             __state = 0;
             if (__instance == null || __1 == null) return true;
-            long t0 = PerfMeter.Begin();
-            try { return Steps(__instance, __1, ref __state); }
-            finally { PerfMeter.End(PerfMeter.Slot.Hits, t0); }
+            return Steps(__instance, __1, ref __state);
         }
 
         private static bool Steps(Character __instance, HitData __1, ref int __state)

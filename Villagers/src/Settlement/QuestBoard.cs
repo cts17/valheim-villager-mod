@@ -123,7 +123,6 @@ namespace Villagers
                     n.transform.localRotation = face * Quaternion.Euler(0f, 0f, spots[i, 3]);
                     n.GetComponent<MeshRenderer>().sharedMaterial = mat;
                 }
-            Plugin.Log.LogInfo("Villagers: the quest board has notices on it");
         }
 
         /// <summary>A sheet of old paper with lines of writing, for the notices.</summary>
@@ -190,7 +189,6 @@ namespace Villagers
             };
             if (board) PieceKit.RenderIcon(go); // its own picture in the hammer menu
             PieceManager.Instance.AddPiece(new CustomPiece(go, false, config));
-            Plugin.Log.LogInfo("Quest board registered");
         }
 
         internal static void ResetWorld() { QuestWindow.Close(); }
@@ -253,13 +251,13 @@ namespace Villagers
             {
                 string[] f = part.Split('|');
                 if (f.Length == 2 && f[0] == "d") { long.TryParse(f[1], out day); continue; }
-                if (f.Length < 4 || (f[0] != "h" && f[0] != "t")) continue; // anything else isn't a quest
+                if (f.Length < 7 || (f[0] != "h" && f[0] != "t")) continue;
                 var q = new Quest { Kind = f[0] == "h" ? Kind.Hunt : Kind.Trophy, Target = f[1] };
                 int.TryParse(f[2], out q.Amount);
                 int.TryParse(f[3], out q.Count);
-                if (f.Length >= 5) int.TryParse(f[4], out q.Tier);
-                if (f.Length >= 7) q.By = f[6];
-                q.Taken = f.Length >= 6 ? f[5] == "1" : q.Kind == Kind.Trophy ? q.Count > 0 : Errands.KillCount(p, q.Target) > q.Count; // lists without the field: taken if started
+                int.TryParse(f[4], out q.Tier);
+                q.Taken = f[5] == "1";
+                q.By = f[6];
                 if (q.Live) list.Add(q);
             }
             return list;
@@ -674,7 +672,6 @@ namespace Villagers
                 }
                 else reward = $". {q.By} isn't about the settlement to thank you";
             }
-            if (VLog.On) Plugin.Log.LogInfo($"Villagers: quest done at a board: {Describe(q)}{reward}");
             return $"Quest done: {Describe(q)}{reward}";
         }
     }

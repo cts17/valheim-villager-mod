@@ -15,7 +15,7 @@ namespace Villagers
     ///   - stokers top the settlement's fires and smelters' fuel back up from the chests;
     ///   - every worker eats CatchUpMealsPerDay food a day from the chests;
     ///   - workers found outside the settlement (stuck somewhere odd) are moved back to the banner.
-    /// The banner's hover and vlg_debug show what happened. Only villagers run on the banner's game can be moved.
+    /// The settlement panel shows what happened. Only villagers run on the banner's game can be moved.
     /// </summary>
     internal static class CatchUp
     {
@@ -84,9 +84,6 @@ namespace Villagers
             var made = new Dictionary<string, int>();
             var used = new Dictionary<string, int>();
             Dictionary<Villager.JobType, Output> outputs = ParseOutputs(VillagerConfig.CatchUpOutput.Value);
-            // an older CatchUpOutput line has no hunter or fisher.
-            foreach (var kv in ParseOutputs("Hunter=RawMeat:4; Fisher=auto:3"))
-                if (!outputs.ContainsKey(kv.Key)) outputs[kv.Key] = kv.Value;
 
             int stokers = 0;
             foreach (Villager v in workers)
@@ -118,7 +115,6 @@ namespace Villagers
                 }
                 int put = Store(chests, item, want);
                 if (put > 0) Add(made, item, put);
-                if ((put < want) && VLog.On) VLog.Job(v, "catch-up", $"chests full: stored {put} of {want} {item}");
             }
 
             int fuelled = stokers > 0 ? RefuelAll(s, chests) : 0;
@@ -147,7 +143,6 @@ namespace Villagers
             if (moved > 0) parts.Add($"{moved} brought home");
             string summary = $"While you were away ({days:0.0} days): " + (parts.Count > 0 ? string.Join(", ", parts) : "nothing to add");
             nv.GetZDO().Set(K_Summary, summary);
-            Plugin.Log.LogInfo($"Villagers: settlement at {at:F0}: {summary}");
             Player local = Player.m_localPlayer;
             if (local != null && Vector3.Distance(local.transform.position, at) < radius + 80f)
                 local.Message(MessageHud.MessageType.TopLeft, summary);

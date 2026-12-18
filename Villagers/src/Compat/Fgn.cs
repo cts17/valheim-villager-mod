@@ -24,7 +24,7 @@ namespace Villagers
         private const string ApiType = "FiresGhettoNetworkMod.Api.FgnApi";
         private static bool s_checked, s_broken, s_excluded;
         private static Type s_api;
-        private static MethodInfo s_simActive, s_add, s_remove, s_state, s_exclude;
+        private static MethodInfo s_simActive, s_add, s_remove, s_exclude;
         private static float s_simCheckAt;
         private static bool s_sim;
 
@@ -49,7 +49,6 @@ namespace Villagers
                     s_add = t.GetMethod("AddKeepAlive", BindingFlags.Public | BindingFlags.Static, null,
                         new[] { typeof(string), typeof(Func<Vector3?>), typeof(bool), typeof(bool) }, null);
                     s_remove = t.GetMethod("RemoveKeepAlive", BindingFlags.Public | BindingFlags.Static, null, new[] { typeof(string) }, null);
-                    s_state = t.GetMethod("GetKeepAliveState", BindingFlags.Public | BindingFlags.Static, null, new[] { typeof(string) }, null);
                     s_exclude = t.GetMethod("ExcludeFromServerSimulation", BindingFlags.Public | BindingFlags.Static, null, new[] { typeof(string), typeof(string[]) }, null);
                     if (s_simActive == null || s_add == null || s_remove == null || s_exclude == null)
                     {
@@ -113,8 +112,7 @@ namespace Villagers
             try
             {
                 Func<Vector3?> where = () => Where(id);
-                object ok = s_add.Invoke(null, new object[] { id, where, true, true });
-                if (ok is bool b && !b) Plugin.Log.LogInfo($"Villagers: FGN didn't take keep-alive area {id} ({State(id)})");
+                s_add.Invoke(null, new object[] { id, where, true, true });
             }
             catch (Exception e) { Broke(e); }
         }
@@ -142,22 +140,6 @@ namespace Villagers
             ZDO z = ZDOMan.instance.GetZDO(zid);
             if (z == null || !z.IsValid()) return null;
             return z.GetPosition();
-        }
-
-        public static string State(string id)
-        {
-            if (!Present || s_state == null) return "?";
-            try { return s_state.Invoke(null, new object[] { id }) as string ?? "?"; }
-            catch (Exception e) { Broke(e); return "?"; }
-        }
-
-        public static int Areas => s_areas.Count;
-
-        /// <summary>One area's state from FGN, for vlg_debug.</summary>
-        public static string SampleState()
-        {
-            foreach (string id in s_areas.Keys) return $"{id}: {State(id)}";
-            return "none";
         }
 
         /// <summary>Leaving a world: give every area back.</summary>

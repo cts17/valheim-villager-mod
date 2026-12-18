@@ -4,21 +4,17 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// Seven tiers now: Camp, Outpost, Homestead, Hamlet, Settlement, Village, Town. What follows names the
-    /// first four by their old names (Hamlet, Village, Town = Outpost, Homestead, Hamlet now).
-    /// Settlement tiers. A settlement starts as a Camp and is raised to a Hamlet, a Village and a Town, each after a
-    /// boss (Eikthyr, the Elder, Bonemass by default) and a short checklist. Each tier opens jobs and building roles, more
-    /// villagers at work, a bigger Range, and some of the settlement's systems (newcomers and evenings at Hamlet; patrol
-    /// routes, ships, crypt runs and the first trader at Village; the Priest, the Bard, a second trader and better Steward
-    /// training at Town). A tier never goes down.
+    /// Settlement tiers: Camp, Outpost, Homestead, Hamlet, Settlement, Village, Town. A settlement starts as a Camp and is
+    /// raised a tier at a time, each after a boss (TierBosses) and a short checklist. Each tier opens jobs and building
+    /// roles, more villagers at work, a bigger Range, and some of the settlement's systems (newcomers and evenings at
+    /// Outpost; patrol routes, ships, crypt runs and the first trader at Homestead; the Priest, the Bard, a second trader
+    /// and better Steward training at Hamlet). A tier never goes down.
     ///
     /// Kept on the settlement stone (vlg_tier) and written by the stone's game; anyone who may raise it asks by RPC. With
     /// SettlementTiers off every settlement counts as a Town with no worker limit.
     /// </summary>
     internal static class Tiers
     {
-        // seven tiers. The first four are the old four (Camp, Hamlet, Village, Town become Camp, Outpost,
-        // Homestead, Hamlet: same requirements and unlocks, same stored numbers); Settled, Village and Town are new.
         public const int Camp = 0, Outpost = 1, Homestead = 2, Hamlet = 3, Settled = 4, Village = 5, Town = 6, Top = Town;
         public const int Count = Top + 1;
         internal static readonly int K_Tier = "vlg_tier".GetStableHashCode();

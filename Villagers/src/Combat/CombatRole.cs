@@ -68,33 +68,23 @@ namespace Villagers
             }
         }
 
-        /// <summary>The role they actually play with the gear they carry, and why it differs from the chosen one.</summary>
-        public static Role Effective(Villager v, out string why)
+        /// <summary>The role they actually play with the gear they carry: Melee when the chosen role's gear is missing.</summary>
+        public static Role Effective(Villager v)
         {
-            why = "";
             Role r = Chosen(v);
             if (r == Role.Melee || !v.PackReady) return Role.Melee;
             List<ItemDrop.ItemData> items = v.Pack.GetAllItems();
             switch (r)
             {
-                case Role.Tank:
-                    if (BestShield(items) != null) return r;
-                    why = "no shield"; break;
-                case Role.Archer:
-                    if (BestRanged(items) != null) return r;
-                    why = "no bow or crossbow with ammo"; break;
+                case Role.Tank: return BestShield(items) != null ? r : Role.Melee;
+                case Role.Archer: return BestRanged(items) != null ? r : Role.Melee;
                 case Role.Mage:
-                    if (BestStaff(items, Skills.SkillType.ElementalMagic) == null) { why = "no staff"; break; }
-                    if (v.m_food.MaxEitr <= 0f) { why = "no eitr food"; break; }
-                    return r;
+                    return BestStaff(items, Skills.SkillType.ElementalMagic) != null && v.m_food.MaxEitr > 0f ? r : Role.Melee;
                 case Role.Healer:
-                    if (HealingMeads(items).Any() || BestStaff(items, Skills.SkillType.BloodMagic) != null) return r;
-                    why = "no healing meads or support staff"; break;
+                    return HealingMeads(items).Any() || BestStaff(items, Skills.SkillType.BloodMagic) != null ? r : Role.Melee;
             }
             return Role.Melee;
         }
-
-        public static Role Effective(Villager v) => Effective(v, out _);
 
         // ---------- gear ----------
 

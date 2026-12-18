@@ -25,7 +25,6 @@ namespace Villagers
 
         internal static bool Ready;
         internal static int AgentId; // Unity's number for our walking map (for stair and ladder links)
-        public static int TilesBuilt, DoorsLeftOut;
 
         /// <summary>The agent type to ask the game for paths with, for a villager whose own type is 'own'.</summary>
         internal static Pathfinding.AgentType For(Pathfinding.AgentType own) =>
@@ -52,7 +51,6 @@ namespace Villagers
                     mine.m_avoidWater = human.m_avoidWater;
                     AgentId = mine.m_build.agentTypeID;
                     Ready = true;
-                    Plugin.Log.LogInfo($"Villagers: villager walking map ready (doors left out, steps up to {mine.m_build.agentClimb:0.0} m, {mine.m_build.agentHeight:0.0} m headroom)");
                 }
                 catch (System.Exception e)
                 {
@@ -70,7 +68,6 @@ namespace Villagers
             private static void Prefix(Pathfinding.NavMeshTile tile)
             {
                 s_building = Ready && tile != null && tile.m_tile.z == (int)Agent;
-                if (s_building) TilesBuilt++;
             }
 
             private static System.Exception Finalizer(System.Exception __exception)
@@ -88,7 +85,7 @@ namespace Villagers
             {
                 if (!s_building || sources == null) return;
                 s_building = false;
-                try { DoorsLeftOut += sources.RemoveAll(IsDoor); }
+                try { sources.RemoveAll(IsDoor); }
                 catch (System.Exception e) { VLog.Once("navmesh-doors", "Couldn't leave doors out of the villager walking map: " + e.Message); }
             }
 

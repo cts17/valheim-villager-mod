@@ -36,24 +36,12 @@ namespace Villagers
             Instance = this;
             Log = Logger;
             VillagerConfig.Bind(Config);
-            ConfigTidy.Run(Config);      // drop settings this version no longer has
 
             PrefabManager.OnVanillaPrefabsAvailable += OnVanillaPrefabsAvailable;
             AddCommand(new SpawnVillagerCommand());
             AddCommand(new ResetPanelsCommand());
-            AddCommand(new ListVillagersCommand());
-            AddCommand(new DebugVillagersCommand());
-            AddCommand(new PerfCommand());
-            AddCommand(new FightLogCommand());
-            AddCommand(new RoutesCommand());
             AddCommand(new KeepLoadedCommand());
             AddCommand(new LevelVillagerCommand());
-            AddCommand(new SpecVillagerCommand());
-            AddCommand(new XpRateCommand());
-            AddCommand(new JobsCommand());
-            AddCommand(new GotoCommand());
-            AddCommand(new PathCommand());
-            AddCommand(new MapCommand());
 
             _harmony = new Harmony(PluginGUID);
             _harmony.PatchAll(typeof(Plugin).Assembly);
@@ -64,7 +52,6 @@ namespace Villagers
             Safe("armor", () => VillagerArmor.Patch(_harmony)); // armor works on villagers
             Safe("leveling", () => Leveling.Patch(_harmony));   // levels drive villagers' skills
             Safe("knock-out", () => KnockOut.Patch(_harmony));
-            Safe("fight log", () => FightLog.Patch(_harmony));  // counts for comparing fights
             Safe("gear slots", () => GearSlots.Patch(_harmony)); // worn gear in gear cells, not the pack grid
             AddClockTasks();
             try { CatchUpSprint.RegisterEffect(); } // the "Catching up" status effect
@@ -102,30 +89,22 @@ namespace Villagers
 
         private static void MapTick()
         {
-            long t0 = PerfMeter.Begin();
             SettlementMap.TickAll();
-            PerfMeter.End(PerfMeter.Slot.MapBuild, t0);
         }
 
         private static void LinksTick()
         {
-            long t0 = PerfMeter.Begin();
             NavLinks.Tick();
-            PerfMeter.End(PerfMeter.Slot.NavLinks, t0);
         }
 
         private static void KeepLoadedTick()
         {
-            long t0 = PerfMeter.Begin();
             KeepLoaded.Tick();
-            PerfMeter.End(PerfMeter.Slot.KeepLoaded, t0);
         }
 
         private static void ExpeditionTick()
         {
-            long t0 = PerfMeter.Begin();
             Expedition.Tick();
-            PerfMeter.End(PerfMeter.Slot.Expeditions, t0);
         }
 
         private void OnVanillaPrefabsAvailable()
@@ -163,10 +142,7 @@ namespace Villagers
                 HiringConfig.ServerTick(); // the same for the hiring file
             }
             Ownership.ClientTick();
-            PerfMeter.Tick(); // vlg_perf
-            long mapT = PerfMeter.Begin();
             VillageClock.Tick();     // the settlement-wide frame tasks (AddClockTasks)
-            PerfMeter.End(PerfMeter.Slot.Map, mapT);
             UiKit.LayerTick();
             WindowCache.Tick();
             KnownRecipes.Tick();
@@ -175,7 +151,6 @@ namespace Villagers
             PlayerHelpUp.Tick(p);
             if (p == null) return;
             Travel.Tick(p); // portals and dungeon doors
-            FightLog.Tick();
             Hugin.Tick(); // the raven's tips
             GameUi.Tick();   // the real slot colour, read off your inventory
             FollowerCatchUp.Tick(p); // followers left behind come to you
@@ -183,7 +158,6 @@ namespace Villagers
             Looks.Tick();
             HiringConfig.Tick(); // and for its hiring file
             Patrol.DrawTick();
-            MoveTests.Tick(p); // vlg_path and vlg_map
             Roster.Tick(p); // the villager list and its map pins
             VillagerFrame.Tick(); // the villager's own window, with the pack grid moved into it
             GearView.Tick(); // what a villager wears and their quick slots, beside their pack

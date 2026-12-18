@@ -33,7 +33,6 @@ namespace Villagers
             new System.Collections.Generic.Dictionary<long, System.Collections.Generic.List<UnityEngine.Vector3>>();
         private static int s_version = -1;
         private static float s_builtAt = -999f;
-        public static int Builds;
 
         private static long Key(int x, int z) => ((long)x << 32) ^ (uint)z;
 
@@ -44,7 +43,6 @@ namespace Villagers
             if (!changed || now - s_builtAt < 1f) return;
             s_version = BuildWatch.Version;
             s_builtAt = now;
-            Builds++;
             foreach (var list in s_cells.Values) list.Clear();
             int ghost = Piece.s_ghostLayer;
             foreach (Piece p in Piece.s_allPieces)

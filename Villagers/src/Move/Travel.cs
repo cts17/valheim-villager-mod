@@ -76,7 +76,6 @@ namespace Villagers
             }
             s_pending = ids.ToString();
             s_pendingPlayer = me;
-            if (s_pending.Length > 0) VLog.Info($"Teleport started ({(portal ? "portal" : "door")}): bringing {s_pending.Split(';').Length} follower(s)");
         }
 
         private static void Arrived(Player p)
@@ -107,7 +106,6 @@ namespace Villagers
             if (Net.IsServer)
                 foreach (ZDOID id in set)
                     if (Villager.MoveUnloadedFollower(id, playerId, pos, forward)) n++;
-            if (n > 0) VLog.Info($"Moved {n} follower(s) through with their leader");
         }
 
         /// <summary>The first thing in the villager's pack or hands that a portal won't take, or null.</summary>

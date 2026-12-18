@@ -174,7 +174,6 @@ namespace Villagers
             if (why != null) m_readyShort.Add(why);
             string state = m_readyShort.Count == 0 ? "ok" : string.Join(", ", m_readyShort.Distinct());
             SetReady(state);
-            if (VLog.On) VLog.Job(this, "ready", state == "ok" ? "ready" : "ready, short of " + state);
             Player local = Player.m_localPlayer;
             if (local != null && IsMine(local))
                 local.Message(MessageHud.MessageType.TopLeft, state == "ok" ? $"{VName} is ready" : $"{VName} is ready, short of {state}");

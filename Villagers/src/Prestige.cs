@@ -104,7 +104,6 @@ namespace Villagers
             Leveling.Set(v, Mathf.Clamp(VillagerConfig.PrestigeLevel.Value, 1, Leveling.MaxLevel - 1));
 
             string news = $"{v.VName} took prestige {Roman(n + 1)}" + (gift.Length > 0 ? $" and {gift}" : "");
-            Plugin.Log.LogInfo("Villagers: " + news);
             if (v.HasHome) Saga.Note(v.HomePos, news);
             Mood.Add(v, Mood.Level, $"took prestige {Roman(n + 1)}", 10f, 2f);
             Player local = Player.m_localPlayer;

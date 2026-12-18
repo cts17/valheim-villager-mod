@@ -144,7 +144,7 @@ namespace Villagers
             foreach (string line in (data ?? "").Split('\n'))
             {
                 string[] f = line.Split('|');
-                if (f.Length < 10) continue;
+                if (f.Length < 14) continue;
                 try
                 {
                     list.Add(new Entry
@@ -159,10 +159,10 @@ namespace Villagers
                         Fallen = f[7] == "1",
                         BackInSeconds = int.Parse(f[8], CI),
                         Status = f[9],
-                        Role = f.Length > 10 && int.TryParse(f[10], NumberStyles.Integer, CI, out int r) ? r : 0, // older servers send no role
-                        SpiritUser = f.Length > 13 && long.TryParse(f[11], NumberStyles.Integer, CI, out long su) ? su : 0L,
-                        SpiritId = f.Length > 13 && long.TryParse(f[12], NumberStyles.Integer, CI, out long si) ? si : 0L,
-                        RaiseCost = f.Length > 13 && int.TryParse(f[13], NumberStyles.Integer, CI, out int rc) ? rc : 0,
+                        Role = int.Parse(f[10], CI),
+                        SpiritUser = long.Parse(f[11], CI),
+                        SpiritId = long.Parse(f[12], CI),
+                        RaiseCost = int.Parse(f[13], CI),
                     });
                 }
                 catch { }

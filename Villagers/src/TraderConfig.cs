@@ -43,7 +43,7 @@ namespace Villagers
         public const string TextRpc = "VLG_TradersText";
 
         // ---------- settings (defaults match the old .cfg) ----------
-        public string Gate = "bosses"; // a file with no gate line keeps the old behaviour; the default file says discovered
+        public string Gate = "discovered";
         public bool Window = true;
         public bool PaysOwner = true;
         public bool CoinsVanish = true; // coins paid for goods go off to where the goods came from, as with Haldor

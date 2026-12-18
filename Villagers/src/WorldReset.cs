@@ -26,7 +26,6 @@ namespace Villagers
             Step("paths", PathGround.ResetWorld);
             Step("pickup chests", Pickup.ResetWorld);
             Step("building outlines", RoleSign.ResetCaches);
-            Step("movement overlay", MoveTests.ResetWorld);
             Step("window prebuild", WindowCache.Reset);
             Step("pointing", Pointing.ResetWorld);
             Step("doors", Doors.ResetWorld);
@@ -52,7 +51,6 @@ namespace Villagers
             Step("omens", Omens.ResetWorld);
             Step("nearby", Nearby.ResetWorld);
             Step("fires", FireZones.ResetWorld);
-            Step("fight log", FightLog.ResetWorld); // a fight still going is written
             Step("ships", ShipSeats.ResetWorld);
             Step("travel", Travel.ResetWorld);
             Step("follower catch-up", FollowerCatchUp.ResetWorld);
@@ -81,7 +79,6 @@ namespace Villagers
             Step("paths", Specialisations.ResetWorld);
             Step("villager list", Roster.ResetWorld);
             Step("animal keeper", KeeperJob.ResetWorld);
-            Step("brewer", BrewerJob.ResetWorld);
             Step("needs", Needs.ResetWorld);
             Step("bonds", Bonds.ResetWorld);
             Step("supplies", Supplies.ResetWorld);

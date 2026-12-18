@@ -311,7 +311,6 @@ namespace Villagers
             if (s_gText == s_gTopic) s_gTopic = null;
             if (s_gText == null) { UnityEngine.Object.Destroy(s_box); s_box = null; return false; }
             RememberWidths();
-            Plugin.Log.LogInfo($"Villagers: hover labels use the game's tooltip box ({s_box.transform.childCount} parts, heading {(s_gTopic != null ? "found" : "missing")})");
             return true;
         }
 

@@ -88,7 +88,6 @@ namespace Villagers
                     Character a = __0.GetAttacker();
                     // Burning, poison and a player's stray swing don't finish a villager that is down; a creature does.
                     if (a == null || a is Player) return false;
-                    if (VLog.On) VLog.Job(v, "down", $"hit again by {Localization.instance.Localize(a.m_name)} while down");
                     return true; // at 1 health this kills
                 }
 
@@ -137,7 +136,6 @@ namespace Villagers
             v.m_brain.Reset();
             v.StopMoving();
             string who = by != null ? Localization.instance.Localize(by.m_name) : "something";
-            if (VLog.On) VLog.Job(v, "down", $"knocked out by {who}");
             v.SetStatus("knocked out");
             Player local = Player.m_localPlayer;
             if (local != null && Vector3.Distance(local.transform.position, v.transform.position) < 60f)
@@ -156,7 +154,6 @@ namespace Villagers
             v.m_humanoid.SetHealth(Mathf.Max(1f, max * Mathf.Clamp01(back)));
             v.m_brain.Reset();
             v.m_combat?.NoteHelpedUp(); // keeps back with you for a while
-            if (VLog.On) VLog.Job(v, "down", $"helped up by {by}");
             v.SetStatus($"back on their feet (thanks to {by})");
         }
 
@@ -177,7 +174,6 @@ namespace Villagers
         public static void Finish(Villager v)
         {
             if (!v.IsRunHere) return;
-            if (VLog.On) VLog.Job(v, "down", "was down too long");
             v.m_pose.Release(false);
             v.Zdo.Set(K_DownAt, 0L);
             Track(v);

@@ -107,7 +107,6 @@ namespace Villagers
             };
             PieceKit.RenderIcon(go); // its own picture in the hammer menu
             PieceManager.Instance.AddPiece(new CustomPiece(go, false, config));
-            Plugin.Log.LogInfo("Settlement stone registered");
         }
 
         /// <summary>
@@ -126,7 +125,6 @@ namespace Villagers
                 r.enabled = false;
                 hidden++;
             }
-            Plugin.Log.LogInfo($"Villagers: the settlement stone's placement block is hidden ({hidden} renderers); the lamppost shows");
         }
 
         private void Awake()

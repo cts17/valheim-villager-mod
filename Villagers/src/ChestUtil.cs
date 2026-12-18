@@ -163,8 +163,6 @@ namespace Villagers
             s_handedAt.Clear();
         }
 
-        private static int s_mergeNotes;
-
         /// <summary>
         /// Part-full stacks of the same thing in a chest are put together, up to the item's stack size as the game
         /// has it now (another mod may have raised it: stacks stored before that stay at the old size until merged). The
@@ -181,25 +179,16 @@ namespace Villagers
                 ItemDrop.ItemData a = items[i];
                 int max = a.m_shared.m_maxStackSize;
                 if (max <= 1 || a.m_stack >= max || (a.m_customData != null && a.m_customData.Count > 0)) continue;
-                List<int> was = null;
                 for (int j = i + 1; j < items.Count && a.m_stack < max; j++)
                 {
                     ItemDrop.ItemData b = items[j];
                     if (b.m_shared.m_name != a.m_shared.m_name || b.m_quality != a.m_quality || b.m_worldLevel != a.m_worldLevel) continue;
                     if (b.m_customData != null && b.m_customData.Count > 0) continue;
-                    if (was == null) was = new List<int> { a.m_stack };
-                    was.Add(b.m_stack);
                     int move = Mathf.Min(max - a.m_stack, b.m_stack);
                     a.m_stack += move;
                     b.m_stack -= move;
                     changed = true;
                     if (b.m_stack <= 0) { items.RemoveAt(j); j--; }
-                }
-                if (was != null && s_mergeNotes < 5)
-                {
-                    s_mergeNotes++;
-                    Plugin.Log.LogInfo($"Villagers: put together stacks of {Localization.instance.Localize(a.m_shared.m_name)} " +
-                                       $"({string.Join(", ", was)}) in a chest; its stack size is {max}");
                 }
             }
             if (changed) inv.Changed();
@@ -306,8 +295,6 @@ namespace Villagers
             }
         }
 
-        /// <summary>How many colliders the last scan returned, for the detailed log.</summary>
-        public static int LastCount;
 
         /// <summary>Colliders around a point. Returns a fresh list, so callers may nest scans.</summary>
         public static List<Collider> Around(Vector3 center, float radius)
@@ -316,7 +303,6 @@ namespace Villagers
             int n;
             while ((n = Physics.OverlapSphereNonAlloc(center, radius, s_buf, Mask, QueryTriggerInteraction.Collide)) >= s_buf.Length)
                 s_buf = new Collider[s_buf.Length * 2];
-            LastCount = n;
             var list = new List<Collider>(n);
             for (int i = 0; i < n; i++) list.Add(s_buf[i]);
             return list;
@@ -330,13 +316,11 @@ namespace Villagers
 
         /// <summary>Leaving a world (see WorldReset).</summary>
         internal static void ResetWorld() { s_cache.Clear(); s_shared.Clear(); s_lists.Clear(); s_boards.Clear(); s_parentOf.Clear(); }
-        public static int CacheHits, CacheMisses;
 
         private static CachedScan CachedEntry(Vector3 center, float radius)
         {
             var key = new Vector3Int(Mathf.RoundToInt(center.x), Mathf.RoundToInt(center.z), Mathf.RoundToInt(radius));
-            if (s_cache.TryGetValue(key, out CachedScan c) && Time.time < c.Until) { CacheHits++; return c; }
-            CacheMisses++;
+            if (s_cache.TryGetValue(key, out CachedScan c) && Time.time < c.Until) { return c; }
             if (s_cache.Count > 64) s_cache.Clear();
             c = new CachedScan { Until = Time.time + 10f, Hits = Around(center, radius), Stamp = ++s_stamp };
             s_cache[key] = c;
@@ -345,7 +329,6 @@ namespace Villagers
 
         // one scan of a spot shared by every villager looking there for a moment (ScanShareSeconds).
         private static readonly Dictionary<Vector4, CachedScan> s_shared = new Dictionary<Vector4, CachedScan>();
-        public static int SharedHits, SharedMisses;
 
         /// <summary>
         /// Like Around, but the same spot and size scanned in the last moment (1 to 4 s by PerformanceMode) is reused.
@@ -359,8 +342,7 @@ namespace Villagers
         private static CachedScan SharedEntry(Vector3 center, float radius)
         {
             Vector4 key = SharedKey(center, radius);
-            if (s_shared.TryGetValue(key, out CachedScan c) && Time.time < c.Until) { SharedHits++; return c; }
-            SharedMisses++;
+            if (s_shared.TryGetValue(key, out CachedScan c) && Time.time < c.Until) { return c; }
             if (s_shared.Count > 128) s_shared.Clear();
             c = new CachedScan { Until = Time.time + Perf.ScanShareSeconds, Hits = Around(center, radius), Stamp = ++s_stamp };
             s_shared[key] = c;
@@ -393,7 +375,6 @@ namespace Villagers
 
         private static readonly Dictionary<ListKey, WorkList> s_lists = new Dictionary<ListKey, WorkList>();
         private static readonly Dictionary<Type, Dictionary<int, Component>> s_parentOf = new Dictionary<Type, Dictionary<int, Component>>();
-        public static int ListsSorted, ListsReused;
 
         private static WorkList ListOf<T>(Vector3 center, float radius, bool cached) where T : Component
         {
@@ -404,8 +385,7 @@ namespace Villagers
                 Cached = cached,
                 Kind = typeof(T),
             };
-            if (s_lists.TryGetValue(key, out WorkList wl) && wl.Stamp == scan.Stamp) { ListsReused++; return wl; }
-            ListsSorted++;
+            if (s_lists.TryGetValue(key, out WorkList wl) && wl.Stamp == scan.Stamp) { return wl; }
             if (wl == null)
             {
                 if (s_lists.Count > 256) s_lists.Clear();
@@ -438,11 +418,9 @@ namespace Villagers
         /// <summary>Every T in the area (each once, still alive), from the shared work list. A fresh list each call.</summary>
         public static List<T> Of<T>(Vector3 center, float radius, bool cached = false) where T : Component
         {
-            long t0 = PerfMeter.Begin();
             WorkList wl = ListOf<T>(center, radius, cached);
             var list = new List<T>(wl.Each.Count);
             foreach (Component c in wl.Each) if (c != null) list.Add((T)c);
-            PerfMeter.End(PerfMeter.Slot.Scans, t0);
             return list;
         }
 
@@ -491,7 +469,6 @@ namespace Villagers
 
         private static readonly Dictionary<BoardKey, Board> s_boards = new Dictionary<BoardKey, Board>(new BoardKeyComparer());
         private static readonly Dictionary<int, int> s_boardIndex = new Dictionary<int, int>();
-        public static int BoardsBuilt, BoardsUsed;
         /// <summary>Goes up whenever a rebuilt board holds more work than before: idle workers look again.</summary>
         public static int BoardsGrew;
 
@@ -503,7 +480,6 @@ namespace Villagers
         public static T NearestOnBoard<T>(Vector3 center, float radius, Vector3 from, string rule, Func<T, bool> shared, Func<T, bool> mine,
                                           out Collider hit, bool cached, Func<string> note, out string boardNote) where T : Component
         {
-            long t0 = PerfMeter.Begin();
             hit = null;
             WorkList wl = ListOf<T>(center, radius, cached);
             BoardKey key = new BoardKey
@@ -520,7 +496,6 @@ namespace Villagers
             }
             if (b.Stamp != wl.Stamp || Time.time >= b.Until)
             {
-                BoardsBuilt++;
                 int had = b.Comps.Count;
                 b.Stamp = wl.Stamp;
                 b.Until = Time.time + Perf.ScanShareSeconds;
@@ -544,7 +519,6 @@ namespace Villagers
                 b.Note = note != null ? note() ?? "" : "";
                 if (b.Comps.Count > had) BoardsGrew++;
             }
-            else BoardsUsed++;
             boardNote = b.Note;
 
             int best = -1;
@@ -570,15 +544,12 @@ namespace Villagers
                     if (d < cd) { cd = d; hit = col; }
                 }
             }
-            PerfMeter.End(PerfMeter.Slot.Scans, t0);
             return found;
         }
 
         public static T Nearest<T>(Vector3 center, float radius, Vector3 from, Func<T, bool> ok, out Collider hitCollider, bool cached = false) where T : Component
         {
-            long t0 = PerfMeter.Begin();
             T found = NearestInner(center, radius, from, ok, out hitCollider, cached);
-            PerfMeter.End(PerfMeter.Slot.Scans, t0);
             return found;
         }
 

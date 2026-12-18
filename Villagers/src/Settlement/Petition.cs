@@ -84,7 +84,6 @@ namespace Villagers
             v.JoinAsNewcomer(owner, ownerName, home, job);
             Newcomers.Arrived++;
             Speech.Say(v, "Thank you. I won't let you down.");
-            Plugin.Log.LogInfo($"Villagers: {v.VName} was let into the settlement at {home:F0} as a {Villager.JobName(job)}");
             Saga.Note(home, $"{v.VName} moved in, a stranger looking for a home");
         }
 

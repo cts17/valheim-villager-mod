@@ -75,7 +75,6 @@ namespace Villagers
             public readonly List<KeyValuePair<Vector3, Vector3>> Ladders = new List<KeyValuePair<Vector3, Vector3>>();
             public readonly List<Component> LadderParts = new List<Component>();
             public readonly Dictionary<long, int> LadderLink = new Dictionary<long, int>(); // spot pair -> ladder
-            public int StairLinks, DoorLinks, Floors, LadderLinks, DropLinks;
             public int PathSpots;
             public int PaintVersion;    // PathGround.PaintVersion when the ground's paths were last read
         }
@@ -90,13 +89,8 @@ namespace Villagers
         private float m_nextBuild;
 
         public int Builds { get; private set; }
-        /// <summary>Maps finished on this PC, and how long the last one took (for vlg_perf).</summary>
-        public static int AllBuilds;
-        public static float LastAnySeconds;
-        public int Routes, Misses;
         /// <summary>The last ask was turned away for this frame's share of searches, not for having no way.</summary>
         public bool LastBusy { get; private set; }
-        public float LastBuildSeconds { get; private set; }
         public bool Ready => m_ready != null && m_ready.G != null;
         public bool Building => m_full != null;
 
@@ -104,8 +98,6 @@ namespace Villagers
         private static int s_frame = -1, s_routesThisFrame;
         /// <summary>Batched physics failed once: ask one at a time from then on.</summary>
         private static bool s_noBatch;
-        public static int BatchesRun;
-        public static int Overflows; // rays that hit more than a batch slot held, checked again one at a time
 
         public SettlementMap(Settlement s) { S = s; }
 
@@ -153,7 +145,6 @@ namespace Villagers
             int since = d.PaintVersion;
             d.PaintVersion = PathGround.PaintVersion;
             if (!PathGround.ChangedNear(S.Center, S.Radius, since)) return; // ground elsewhere
-            long t0 = PerfMeter.Begin();
             int count = 0;
             Heightmap hm = null;
             for (int i = 0; i < g.Count; i++)
@@ -170,7 +161,6 @@ namespace Villagers
                 if (g.Spots[i].Path) count++;
             }
             d.PathSpots = count;
-            PerfMeter.End(PerfMeter.Slot.PathPaint, t0);
         }
 
         /// <summary>
@@ -216,8 +206,6 @@ namespace Villagers
 
         private readonly List<Bounds> m_changes = new List<Bounds>();
         private float m_patchAt;
-        public int Patches { get; private set; }
-        public static int AllPatches;
         // More changed than this at once: build the whole map again. By area, whatever the grid (about 1,500 m²).
         private static int MaxPatchColumns => Mathf.RoundToInt(1500f / (Cell * Cell));
 
@@ -314,10 +302,6 @@ namespace Villagers
             return true;
         }
 
-        // the longest single step of a map build or mend, and which part it was
-        internal static double WorstStepMs;
-        internal static string WorstStepWhat = "";
-
         private static long s_tickStart;
         private static double s_tickMs;
         private static bool TimeLeft() =>
@@ -334,8 +318,6 @@ namespace Villagers
             {
                 Builder b = s_building[i];
                 bool more;
-                string phase = b.Phase;
-                long st = System.Diagnostics.Stopwatch.GetTimestamp();
                 try
                 {
                     if (b.Prepping) { b.Map.PrepStep(b); more = true; }
@@ -371,8 +353,6 @@ namespace Villagers
                     s_building.RemoveAt(i);
                     b.Map.Done(b);
                 }
-                double stepMs = (System.Diagnostics.Stopwatch.GetTimestamp() - st) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
-                if (stepMs > WorstStepMs) { WorstStepMs = stepMs; WorstStepWhat = phase + (b.Cols == null ? ", whole build" : ", mend") + (!more ? ", last step" : ""); }
                 if ((s_noBatch || b.Sync || b.Prepping) && !TimeLeft()) break;
             }
             if (queued) JobHandle.ScheduleBatchedJobs(); // start the batches queued this frame now
@@ -391,16 +371,10 @@ namespace Villagers
                 m_full = null;
                 m_ready = b.Into;
                 Builds++;
-                AllBuilds++;
-                LastBuildSeconds = Time.time - b.Started;
-                LastAnySeconds = LastBuildSeconds;
-                if (VLog.On) Plugin.Log.LogInfo($"[Villagers] settlement map at {S.Center:F0}: {Text} (took {LastBuildSeconds:0.0} s)");
             }
             else if (b == m_mend)
             {
                 m_mend = null;
-                Patches++;
-                AllPatches++;
             }
         }
 
@@ -470,7 +444,6 @@ namespace Villagers
             private readonly List<int> m_ef = new List<int>(), m_et = new List<int>();
             private readonly List<float> m_el = new List<float>(), m_ex = new List<float>();
             private readonly List<byte> m_ek = new List<byte>();
-            private int m_stairs, m_doors, m_drops;
 
             public static Builder ForBuild(SettlementMap map, Data d)
             {
@@ -503,7 +476,6 @@ namespace Villagers
                 m_freeze = 0; m_freezeGen++; m_frozen = null; // a freeze under way is ignored
                 NewSpots.Clear(); NewCols.Clear(); LinkFrom.Clear();
                 m_ef.Clear(); m_et.Clear(); m_el.Clear(); m_ex.Clear(); m_ek.Clear();
-                m_stairs = m_doors = m_drops = 0;
             }
 
             public Spot SpotAt(int i) => i < BaseCount ? Base.Spots[i] : NewSpots[i - BaseCount];
@@ -573,15 +545,15 @@ namespace Villagers
 
             private bool StepBatchedOnce()
             {
-                if (m_capPending) { m_capJob.Complete(); BatchesRun++; CommitCapsules(); }
-                if (m_rayPending) { m_rayJob.Complete(); BatchesRun++; ReadRays(); ScheduleCapsules(); }
+                if (m_capPending) { m_capJob.Complete(); CommitCapsules(); }
+                if (m_rayPending) { m_rayJob.Complete(); ReadRays(); ScheduleCapsules(); }
                 if (!Linking)
                 {
                     if (NextCol < Todo.Count) { ScheduleRays(); return true; }
                     if (m_rayPending || m_capPending) return true;
                     StartLinking();
                 }
-                if (m_linkPending) { m_openJob.Complete(); m_oneJob.Complete(); BatchesRun++; ReadLinks(); }
+                if (m_linkPending) { m_openJob.Complete(); m_oneJob.Complete(); ReadLinks(); }
                 if (NextLink < LinkFrom.Count) { ScheduleLinks(); return true; }
                 if (m_linkPending) return true;
                 return FinishStep();
@@ -634,7 +606,6 @@ namespace Villagers
                             Vector3 c = Map.CellCenter(KeyX(m_batchKeys[k]), KeyZ(m_batchKeys[k]));
                             n = Physics.RaycastNonAlloc(new Vector3(c.x, Map.m_top, c.z), Vector3.down, s_sorted, Map.m_top - Map.m_bottom,
                                 Mover.SolidMask, QueryTriggerInteraction.Ignore);
-                            Overflows++;
                         }
                         SortByDistance(s_sorted, n);
                         int first = m_cands.Count;
@@ -861,7 +832,7 @@ namespace Villagers
                             RaycastHit h = m_oneHits[p.Single];
                             if (h.colliderInstanceID == 0 || Mathf.Abs(h.point.y - p.MidY) >= 0.35f) continue; // a ledge, not stairs
                         }
-                        bool open = true, door = false;
+                        bool open = true;
                         for (int r = 0; r < 2 && open; r++)
                             for (int h = 0; h < OpenHits; h++)
                             {
@@ -869,15 +840,14 @@ namespace Villagers
                                 if (hit.colliderInstanceID == 0) break; // the first empty result ends the ray's hits
                                 if ((KindOf(hit) & 2) != 0)
                                 {
-                                    door = true;
                                     // every slot a door, so a wall may have been left out: check this pair again.
-                                    if (h == OpenHits - 1) { Overflows++; open = Open(Map.Pos(SpotAt(p.A)), Map.Pos(SpotAt(p.B)), out door); r = 2; break; }
+                                    if (h == OpenHits - 1) { open = Open(Map.Pos(SpotAt(p.A)), Map.Pos(SpotAt(p.B))); r = 2; break; }
                                     continue;
                                 }
                                 open = false;
                                 break;
                             }
-                        if (open) AddLink(p.A, p.B, door);
+                        if (open) AddLink(p.A, p.B);
                     }
                 }
                 finally { m_openCmds.Dispose(); m_openHits.Dispose(); m_oneCmds.Dispose(); m_oneHits.Dispose(); }
@@ -914,7 +884,7 @@ namespace Villagers
                             continue;
                         }
                         if (Mathf.Abs(pb.y - pa.y) > Step && !SlopeBetween(pa, pb)) continue;
-                        if (Open(pa, pb, out bool door)) AddLink(f.A, f.B, door);
+                        if (Open(pa, pb)) AddLink(f.A, f.B);
                     }
                 }
                 return FinishStep();
@@ -946,9 +916,8 @@ namespace Villagers
             }
 
             /// <summary>No wall between two spots at knee and chest height. Doors don't count: villagers open them.</summary>
-            private static bool Open(Vector3 a, Vector3 b, out bool door)
+            private static bool Open(Vector3 a, Vector3 b)
             {
-                door = false;
                 foreach (float h in s_heights)
                 {
                     Vector3 from = a + Vector3.up * h, to = b + Vector3.up * h;
@@ -956,7 +925,7 @@ namespace Villagers
                     int n = Physics.RaycastNonAlloc(from, d.normalized, s_wall, d.magnitude, Mover.SolidMask, QueryTriggerInteraction.Ignore);
                     for (int i = 0; i < n; i++)
                     {
-                        if ((KindOf(s_wall[i].collider.GetInstanceID(), s_wall[i].collider) & 2) != 0) { door = true; continue; }
+                        if ((KindOf(s_wall[i].collider.GetInstanceID(), s_wall[i].collider) & 2) != 0) continue;
                         return false;
                     }
                 }
@@ -998,21 +967,18 @@ namespace Villagers
                 m_ek.Add(kind);
             }
 
-            private void AddLink(int i, int j, bool door)
+            private void AddLink(int i, int j)
             {
                 Spot a = SpotAt(i), b = SpotAt(j);
                 byte kind = Mathf.Abs(b.Y - a.Y) > 0.2f ? KStairs : KLevel;
                 AddWay(i, j, kind, 0f);
                 AddWay(j, i, kind, 0f);
-                if (kind == KStairs && (a.Piece || b.Piece)) m_stairs++;
-                if (door) m_doors++;
             }
 
             private void AddDrop(int i, int j)
             {
                 bool down = SpotAt(j).Y < SpotAt(i).Y;
                 AddWay(down ? i : j, down ? j : i, KDrop, 1f); // a drop costs a little
-                m_drops++;
             }
 
             /// <summary>Each ladder joins the spot at its foot to the spot at its top, both ways. Whole builds only.</summary>
@@ -1029,7 +995,6 @@ namespace Villagers
                     AddWay(b, a, KLadder, 2f + (up ? 1f : 0f));
                     d.LadderLink[PairKey(a, b)] = k;
                     d.LadderLink[PairKey(b, a)] = k;
-                    d.LadderLinks++;
                 }
             }
 
@@ -1080,11 +1045,11 @@ namespace Villagers
                         Graph g = null;
                         string error = null;
                         Dictionary<long, ColRange> cols = null;
-                        int paths = 0, floors = 0;
-                        try { g = Freeze(out cols, out paths, out floors); }
+                        int paths = 0;
+                        try { g = Freeze(out cols, out paths); }
                         catch (Exception e) { error = e.Message; }
                         if (gen != m_freezeGen) return; // started over meanwhile
-                        m_swapCols = cols; m_swapPaths = paths; m_swapFloors = floors;
+                        m_swapCols = cols; m_swapPaths = paths;
                         m_frozen = g;
                         m_freezeError = error;
                         m_freeze = error == null ? 2 : 3;
@@ -1099,7 +1064,7 @@ namespace Villagers
             }
 
             /// <summary>Pool thread: the new snapshot from the old one's kept ways and this builder's new ones.</summary>
-            private Graph Freeze(out Dictionary<long, ColRange> cols, out int paths, out int floors)
+            private Graph Freeze(out Dictionary<long, ColRange> cols, out int paths)
             {
                 int n = BaseCount + NewSpots.Count;
                 var g = new Graph { Count = n, Spots = new Spot[n], Off = new int[n + 1] };
@@ -1147,19 +1112,14 @@ namespace Villagers
                     foreach (KeyValuePair<long, ColRange> kv in NewCols) cols[kv.Key] = kv.Value;
                 }
                 paths = 0;
-                var levels = new HashSet<int>();
                 foreach (ColRange r in cols.Values)
                     for (int i = r.Start; i < r.Start + r.Count; i++)
-                    {
                         if (g.Spots[i].Path) paths++;
-                        if (g.Spots[i].Piece) levels.Add(Mathf.RoundToInt(g.Spots[i].Y / 2f));
-                    }
-                floors = levels.Count;
                 return g;
             }
 
             private Dictionary<long, ColRange> m_swapCols;
-            private int m_swapPaths, m_swapFloors;
+            private int m_swapPaths;
 
             /// <summary>Main thread: the columns and counts brought up to date, and the new snapshot put in use.</summary>
             private void Swap(Graph g)
@@ -1167,9 +1127,7 @@ namespace Villagers
                 Data d = Into;
                 d.ByColumn = m_swapCols; // made on the pool thread with the snapshot
                 m_swapCols = null;
-                d.StairLinks += m_stairs; d.DoorLinks += m_doors; d.DropLinks += m_drops;
                 d.PathSpots = m_swapPaths;
-                d.Floors = m_swapFloors;
                 d.G = g; // the swap: searches asked from now on use it
             }
 
@@ -1272,10 +1230,7 @@ namespace Villagers
         private static Thread s_worker;
         private static volatile int s_epoch;
         private const int MaxQueued = 24, MaxAskPerFrame = 4;
-        public static int SearchesAsked, SearchesAnswered, WorkerErrors;
         private static long s_workerTicks;
-        /// <summary>Milliseconds the worker thread has spent searching (off the game's frame), for vlg_perf.</summary>
-        public static double WorkerMs => Interlocked.Read(ref s_workerTicks) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
 
         /// <summary>
         /// Asks for a way from one point to another, searched in the background. Null when the map isn't built, either point
@@ -1283,37 +1238,31 @@ namespace Villagers
         /// </summary>
         internal RouteTicket RouteAsync(Vector3 from, Vector3 to, int maxSteps = 25000)
         {
-            long t0 = PerfMeter.Begin();
-            try
+            LastBusy = false;
+            Data d = m_ready;
+            Graph g = d?.G;
+            if (g == null) return null;
+            if (Time.frameCount != s_frame) { s_frame = Time.frameCount; s_routesThisFrame = 0; }
+            int queued;
+            lock (s_queue) queued = s_queue.Count;
+            if (s_routesThisFrame >= MaxAskPerFrame || queued >= MaxQueued) { LastBusy = true; return null; }
+            s_routesThisFrame++;
+            int start = Nearest(d, g, from, 0.9f, 0.6f);
+            int goal = Nearest(d, g, to, 1.2f, 1.2f);
+            if (start < 0 || goal < 0) { return null; }
+            float pathCost = d.PathSpots > 0 && VillagerConfig.PreferPaths.Value ? Mathf.Clamp(VillagerConfig.PathCost.Value, 0.2f, 1f) : 1f;
+            var t = new RouteTicket
             {
-                LastBusy = false;
-                Data d = m_ready;
-                Graph g = d?.G;
-                if (g == null) return null;
-                if (Time.frameCount != s_frame) { s_frame = Time.frameCount; s_routesThisFrame = 0; }
-                int queued;
-                lock (s_queue) queued = s_queue.Count;
-                if (s_routesThisFrame >= MaxAskPerFrame || queued >= MaxQueued) { LastBusy = true; return null; }
-                s_routesThisFrame++;
-                int start = Nearest(d, g, from, 0.9f, 0.6f);
-                int goal = Nearest(d, g, to, 1.2f, 1.2f);
-                if (start < 0 || goal < 0) { Misses++; return null; }
-                float pathCost = d.PathSpots > 0 && VillagerConfig.PreferPaths.Value ? Mathf.Clamp(VillagerConfig.PathCost.Value, 0.2f, 1f) : 1f;
-                var t = new RouteTicket
-                {
-                    Map = this, D = d, G = g, Start = start, Goal = goal, To = to, Epoch = s_epoch, AskedAt = Time.time,
-                    Limit = Mathf.Min(400000, Mathf.RoundToInt(maxSteps / (Cell * Cell))),
-                    PathCost = pathCost, Est = Mathf.Min(1f, pathCost) * (Cell < 0.9f ? 1.25f : 1f),
-                };
-                // Parts of the map that never meet: no way, at once.
-                if (g.Part[start] != g.Part[goal]) { t.State = 2; Misses++; return t; }
-                SearchesAsked++;
-                EnsureWorker();
-                lock (s_queue) s_queue.Enqueue(t);
-                s_wake.Set();
-                return t;
-            }
-            finally { PerfMeter.End(PerfMeter.Slot.MapRoutes, t0); }
+                Map = this, D = d, G = g, Start = start, Goal = goal, To = to, Epoch = s_epoch, AskedAt = Time.time,
+                Limit = Mathf.Min(400000, Mathf.RoundToInt(maxSteps / (Cell * Cell))),
+                PathCost = pathCost, Est = Mathf.Min(1f, pathCost) * (Cell < 0.9f ? 1.25f : 1f),
+            };
+            // Parts of the map that never meet: no way, at once.
+            if (g.Part[start] != g.Part[goal]) { t.State = 2; return t; }
+            EnsureWorker();
+            lock (s_queue) s_queue.Enqueue(t);
+            s_wake.Set();
+            return t;
         }
 
         /// <summary>On the main thread, once the ticket is done: the way as corners (false when there was none).</summary>
@@ -1322,36 +1271,30 @@ namespace Villagers
             into.Clear();
             ladderAt?.Clear();
             if (t == null || !t.Found || t.Cells == null) { if (t?.Error != null) VLog.Once("map-search", "A settlement-map search failed: " + t.Error); return false; }
-            long t0 = PerfMeter.Begin();
-            try
+            Data d = t.D;
+            Graph g = t.G;
+            List<int> cells = t.Cells;
+            var pts = new List<Vector3>(cells.Count);
+            var keep = new List<bool>(cells.Count);
+            var ladder = new List<Component>(cells.Count);
+            for (int k = 0; k < cells.Count; k++)
             {
-                Data d = t.D;
-                Graph g = t.G;
-                List<int> cells = t.Cells;
-                Routes++;
-                var pts = new List<Vector3>(cells.Count);
-                var keep = new List<bool>(cells.Count);
-                var ladder = new List<Component>(cells.Count);
-                for (int k = 0; k < cells.Count; k++)
-                {
-                    pts.Add(Pos(g.Spots[cells[k]]));
-                    int li = -1;
-                    if (k + 1 < cells.Count && !d.LadderLink.TryGetValue(PairKey(cells[k], cells[k + 1]), out li)) li = -1;
-                    ladder.Add(li >= 0 && li < d.LadderParts.Count ? d.LadderParts[li] : null);
-                    keep.Add(li >= 0 || (k > 0 && !ReferenceEquals(ladder[k - 1], null))); // both ends of a ladder stay corners
-                }
-                // on a map with paths, a straight stretch may not leave or join a path in its middle (it would cut across
-                // the grass), and stays short along a path so the way follows its bends.
-                List<bool> onPath = null;
-                if (d.PathSpots > 0 && VillagerConfig.PreferPaths.Value)
-                {
-                    onPath = new List<bool>(cells.Count);
-                    foreach (int c in cells) onPath.Add(g.Spots[c].Path);
-                }
-                Simplify(pts, keep, ladder, into, ladderAt, onPath);
-                return into.Count > 0;
+                pts.Add(Pos(g.Spots[cells[k]]));
+                int li = -1;
+                if (k + 1 < cells.Count && !d.LadderLink.TryGetValue(PairKey(cells[k], cells[k + 1]), out li)) li = -1;
+                ladder.Add(li >= 0 && li < d.LadderParts.Count ? d.LadderParts[li] : null);
+                keep.Add(li >= 0 || (k > 0 && !ReferenceEquals(ladder[k - 1], null))); // both ends of a ladder stay corners
             }
-            finally { PerfMeter.End(PerfMeter.Slot.MapRoutes, t0); }
+            // on a map with paths, a straight stretch may not leave or join a path in its middle (it would cut across
+            // the grass), and stays short along a path so the way follows its bends.
+            List<bool> onPath = null;
+            if (d.PathSpots > 0 && VillagerConfig.PreferPaths.Value)
+            {
+                onPath = new List<bool>(cells.Count);
+                foreach (int c in cells) onPath.Add(g.Spots[c].Path);
+            }
+            Simplify(pts, keep, ladder, into, ladderAt, onPath);
+            return into.Count > 0;
         }
 
         private static void EnsureWorker()
@@ -1384,10 +1327,8 @@ namespace Villagers
                     catch (Exception e)
                     {
                         t.Error = e.Message;
-                        WorkerErrors++;
                         t.State = 2;
                     }
-                    SearchesAnswered++;
                     Interlocked.Add(ref s_workerTicks, System.Diagnostics.Stopwatch.GetTimestamp() - w0);
                 }
             }
@@ -1557,57 +1498,5 @@ namespace Villagers
                 float k = m_keys[a]; m_keys[a] = m_keys[b]; m_keys[b] = k;
             }
         }
-
-        // ---------- for vlg_debug and the next versions ----------
-
-        public string Text
-        {
-            get
-            {
-                Data d = m_ready;
-                Graph g = d?.G;
-                if (g == null) return m_full != null ? "being built" : "not built yet";
-                int spots = 0;
-                foreach (ColRange r in d.ByColumn.Values) spots += r.Count;
-                return $"{spots} spots on {d.Floors} built floor{(d.Floors == 1 ? "" : "s")}, {d.StairLinks} stair or ramp steps, " +
-                       $"{d.DoorLinks} through doors, {d.Ladders.Count} ladder{(d.Ladders.Count == 1 ? "" : "s")} ({d.LadderLinks} usable), {d.DropLinks} safe drops, {d.PathSpots} on paths; {Routes} ways found, {Misses} not" +
-                       (s_noBatch ? "; checked one at a time" : "") +
-                       (Overflows > 0 ? $"; {Overflows} crowded rays checked again" : "") +
-                       (m_full != null ? "; a newer one is being built" : m_mend != null ? "; being mended" : "");
-            }
-        }
-
-        /// <summary>The links within range of a point, as lines, for vlg_map.</summary>
-        public void Lines(Vector3 near, float range, List<Vector3> a, List<Vector3> b, List<Color> col, Color level, Color stairs, Color ladder, Color drop)
-        {
-            Data d = m_ready;
-            Graph g = d?.G;
-            if (g == null) return;
-            int r = Mathf.CeilToInt(range / Cell);
-            int cx = Mathf.RoundToInt((near.x - S.Center.x) / Cell), cz = Mathf.RoundToInt((near.z - S.Center.z) / Cell);
-            for (int dx = -r; dx <= r; dx++)
-                for (int dz = -r; dz <= r; dz++)
-                {
-                    if (!d.ByColumn.TryGetValue(ColumnKey(cx + dx, cz + dz), out ColRange column)) continue;
-                    for (int i = column.Start; i < column.Start + column.Count; i++)
-                    {
-                        Vector3 p = Pos(g.Spots[i]);
-                        if (Mathf.Abs(p.y - near.y) > 8f) continue;
-                        for (int e = g.Off[i]; e < g.Off[i + 1]; e++)
-                        {
-                            int j = g.To[e];
-                            Vector3 q = Pos(g.Spots[j]);
-                            bool isLadder = g.Kind[e] == KLadder, isDrop = g.Kind[e] == KDrop;
-                            if (!isLadder && !isDrop && j < i) continue; // two-way links once
-                            a.Add(p);
-                            b.Add(isDrop || isLadder ? q : Vector3.Lerp(p, q, 0.9f));
-                            col.Add(isLadder ? ladder : isDrop ? drop : g.Kind[e] == KStairs ? stairs : level);
-                        }
-                    }
-                }
-        }
-
-        /// <summary>The ladders found (bottom, top).</summary>
-        public IList<KeyValuePair<Vector3, Vector3>> Ladders => m_ready != null ? m_ready.Ladders : (IList<KeyValuePair<Vector3, Vector3>>)Array.Empty<KeyValuePair<Vector3, Vector3>>();
     }
 }

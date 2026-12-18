@@ -254,7 +254,7 @@ namespace Villagers
                     if (i < Slots) s_slotSpots[i] = at;
                 }
             }
-            catch { return; } // an older version's message
+            catch { return; } // a malformed message
             float near = Mathf.Max(15f, VillagerConfig.CatchUpDistance.Value);
             float far = Mathf.Max(near, VillagerConfig.CatchUpMaxDistance.Value);
             float now = Time.time;
@@ -292,7 +292,6 @@ namespace Villagers
                 v.StartDash(playerId); // running on your way at once
                 s_track.Remove(id);
                 s_names.Add(v.VName);
-                if (VLog.On) VLog.Job(v, "travel", $"was {d:0} m from its leader ({why}); came to it");
             }
 
             // The server moves followers in areas nobody has loaded, in the save data.

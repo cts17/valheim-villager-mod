@@ -42,7 +42,6 @@ namespace Villagers
             {
                 m_station = close ? NearestSpot(ship) : PickSpot(ship, tank, range);
                 if (m_station == null) return Stop();
-                if (VLog.On) VLog.Job(V, "combat", tank ? "to the bow" : close ? "on its feet on the deck" : "to the rail to shoot");
                 if (tank || shooter) Hugin.Tip(Hugin.ShipFight);
             }
             if (!V.m_pose.HoldSeat(m_station.On, m_station.Point, "", Vector3.zero, ship)) { m_station = null; return Stop(); }

@@ -282,7 +282,6 @@ namespace Villagers
         {
             Player p = __instance.m_player;
             if (p == null || !Faith.IsBlessed(p)) return true;
-            Plugin.Log.LogInfo("Blessed: no skills lost on this death");
             p.Message(MessageHud.MessageType.TopLeft, "You were blessed: no skills were lost");
             return false;
         }

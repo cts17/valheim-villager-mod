@@ -92,7 +92,6 @@ namespace Villagers
             slots[slot] = prefab;
             int last = Array.FindLastIndex(slots, s => s.Length > 0);
             v.Zdo.Set(K_Quick, last < 0 ? "" : string.Join(";", slots.Take(last + 1)));
-            if (VLog.On) VLog.Job(v, "quick", prefab.Length > 0 ? $"quick slot {slot + 1}: {prefab}" : $"quick slot {slot + 1} cleared");
         }
 
         /// <summary>How many of this item the pack holds.</summary>

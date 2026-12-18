@@ -83,10 +83,10 @@ namespace Villagers
         public static ConfigEntry<bool> Chatter, Greetings, NeedTags; public static ConfigEntry<float> ChatterSeconds, GreetMinutes;
         public static ConfigEntry<bool> Pastimes; public static ConfigEntry<float> PastimeCheer;
         public static ConfigEntry<bool> Saga, Bynames; public static ConfigEntry<int> SagaMax, BynameRaids; public static ConfigEntry<float> BynameHours;
-        public static ConfigEntry<float> PenRadius; public static ConfigEntry<int> HerderMin, HerderMax, HerderMeatTarget; public static ConfigEntry<string> HerderButcher, HerderDrops;
+        public static ConfigEntry<int> HerderMin, HerderMax, HerderMeatTarget; public static ConfigEntry<string> HerderButcher, HerderDrops;
         public static HashSet<string> HerderDropSet = new HashSet<string>();
         public static ConfigEntry<float> ForestRadius;
-        public static ConfigEntry<float> FishMarkerRadius, HuntMarkerRadius, MineMarkerRadius, MineMarkerReach;
+        public static ConfigEntry<float> FishMarkerRadius;
         public static ConfigEntry<bool> RepairerFixesChests;
 
         // Server
@@ -98,7 +98,7 @@ namespace Villagers
         public static ConfigEntry<bool> RunOnThisPC;
 
         // Movement
-        public static ConfigEntry<float> PathMsPerFrame; // was PathSearchesPerFrame
+        public static ConfigEntry<float> PathMsPerFrame;
         public static ConfigEntry<float> FireMargin;
         public static ConfigEntry<float> TeleportMinPlayerDistance;
         public static ConfigEntry<float> StuckTeleportSeconds, StuckTeleportSecondsWatched;
@@ -112,7 +112,7 @@ namespace Villagers
         public static ConfigEntry<string> PanelPositions;
         public static ConfigEntry<bool> ResetPanelPositions;
         public static ConfigEntry<int> TraderSellAllLimit;
-        public static ConfigEntry<float> MapMsPerFrame; // was MapWorkPerFrame
+        public static ConfigEntry<float> MapMsPerFrame;
         public static ConfigEntry<bool> Ladders;
         public static ConfigEntry<bool> LedgeCheck;
         public static ConfigEntry<float> SafeDrop;
@@ -312,9 +312,6 @@ namespace Villagers
         public static ConfigEntry<int> FishBaitFetch;
         public static ConfigEntry<float> CatchUpMealsPerDay;
 
-        public static ConfigEntry<bool> DebugLog;
-        public static ConfigEntry<bool> JobLog;
-        public static ConfigEntry<bool> FightLog;
         public static ConfigEntry<float> StuckWatchSeconds;
         // "05 - Work, all jobs"
         public static ConfigEntry<bool> RespectWards;
@@ -352,22 +349,6 @@ namespace Villagers
         public static ConfigEntry<float> IdleSpeechRange;
         public static ConfigEntry<KeyboardShortcut> RecallKey;
         public static ConfigEntry<KeyboardShortcut> WheelBackKey, CloseWindowsKey, ConsolePanelKey;
-
-        /// <summary>A setting moved to another section keeps the value set under the old one.</summary>
-        private static void Carry<T>(ConfigFile cfg, string oldSection, ConfigEntry<T> moved)
-        {
-            try
-            {
-                System.Reflection.PropertyInfo prop = HarmonyLib.AccessTools.Property(typeof(ConfigFile), "OrphanedEntries");
-                if (!(prop?.GetValue(cfg, null) is Dictionary<ConfigDefinition, string> orphans)) return;
-                var old = new ConfigDefinition(oldSection, moved.Definition.Key);
-                if (!orphans.TryGetValue(old, out string text)) return;
-                moved.SetSerializedValue(text);
-                orphans.Remove(old);
-                Plugin.Log.LogInfo($"Config: {moved.Definition.Key} moved to [{moved.Definition.Section}], keeping {text}");
-            }
-            catch (System.Exception e) { Plugin.Log.LogWarning($"Config: couldn't carry {moved.Definition.Key} over: {e.Message}"); }
-        }
 
         public static void Bind(ConfigFile cfg)
         {
@@ -469,23 +450,17 @@ namespace Villagers
                 "With nobody to pay, a steward brings coins from other chests into a Market chest (the treasury). The steward only pays wages when DailyWage is above 0.");
             AvoidLava = Admin(cfg, "09 - Movement", "AvoidLava", true, "Villagers keep their routes and goals off Ashlands lava, and walk off it if they end up on it.");
 
-            PenRadius = Admin(cfg, "05 - Work, all jobs", "PenRadius", 8f, "Size of the area a pen marker gives your herder.");
             FieldGateMaxSize = Admin(cfg, "05 - Work, all jobs", "FieldGateMaxSize", 40f,
                 "How far (metres) a field gate's fenced field may reach from the gate. Ground that runs on further isn't fenced in, so it's no field (6 to 100).");
             ForestRadius = Admin(cfg, "05 - Work, all jobs", "ForestRadius", 25f, "Size of the area a forest marker gives your woodcutter to cut and replant The Zones tab can set one marker up to 80 m.");
             FishMarkerRadius = Admin(cfg, "05 - Work, all jobs", "FishMarkerRadius", 15f,
                 "How far from a fishing marker a fisher looks for a place on the shore to fish from. Markers count within FishRange of the stone.");
-            HuntMarkerRadius = Admin(cfg, "05 - Work, all jobs", "HuntMarkerRadius", 40f,
-                "The hunting ground a hunting marker gives. Markers count within HuntRange of the stone.");
-            MineMarkerRadius = Admin(cfg, "05 - Work, all jobs", "MineMarkerRadius", 20f, "The area a mining marker gives a miner.");
-            MineMarkerReach = Admin(cfg, "05 - Work, all jobs", "MineMarkerReach", 60f,
-                "How far past the settlement's edge a mining marker may stand and still count.");
             // this PC's own choice (not sent by the server): each PC runs some of the villagers itself.
             PerformanceMode = cfg.Bind("01 - General", "PerformanceMode", Perf.Mode.Balanced,
                 "How much of this PC's time villagers may use. Balanced: the default. High (strong PCs): followers decide four times a second, " +
                 "fights are decided two to three times as often, villagers far from you still fight with their own combat when an enemy is near, " +
                 "paths to a moving goal are planned every second, and workers go straight on to their next task. Low (weak PCs, busy servers): " +
-                "about half as often as Balanced. The console command vlg_perf measures what it costs.");
+                "about half as often as Balanced.");
             SimpleLooksBeyond = cfg.Bind("01 - General", "SimpleLooksBeyond", 50f,
                 "Villagers further than this (m) from you look simpler on this PC: capes stop moving in the wind, and while " +
                 "out of sight their bodies aren't posed. What they do is the same. 0 turns it off.");
@@ -571,14 +546,14 @@ namespace Villagers
             StockTargets = Admin(cfg, "05 - Work, all jobs", "StockTargets",
                 "Wood:100, Stone:50, Coal:50, CopperOre:20, TinOre:20, Copper:20, Tin:20, Bronze:20, Iron:25, Raspberry:20, Blueberries:20, Mushroom:20, CookedMeat:20, Carrot:20, Turnip:20, AnyMeat:20, AnyFish:15",
                 "How much of each item a settlement wants, as Item:amount. Villagers with more than one job do the job whose products are furthest below target. " +
-                "AnyMeat and AnyFish count everything a hunter or fisher brings in (added with these amounts if your list has neither). " +
+                "AnyMeat and AnyFish count everything a hunter or fisher brings in. " +
                 "A Storehouse sign can set its own list, which then replaces this one for its settlement.");
             JobProducts = Admin(cfg, "05 - Work, all jobs", "JobProducts",
                 "Woodcutter: Wood FineWood RoundLog ElderBark; Miner: Stone CopperOre TinOre IronScrap SilverOre; " +
                 "Gatherer: Raspberry Blueberries Cloudberry Mushroom MushroomYellow Thistle Dandelion; " +
                 "Stoker: Coal Copper Tin Bronze Iron Silver BlackMetal; Farmer: Carrot Turnip Onion Barley Flax; " +
                 "Cook: CookedMeat CookedDeerMeat CookedLoxMeat SerpentMeatCooked CookedWolfMeat CookedChickenMeat CookedHareMeat QueensJam CarrotSoup Sausages TurnipStew; " +
-                HunterProducts + "; " + FisherProducts,
+                HunterProducts + "; " + FisherProducts + "; " + KeeperProducts + "; " + BrewerProducts,
                 "Which items each job makes, for choosing between a villager's jobs. Job: items separated by spaces; jobs separated by semicolons.");
             ShortageMargin = Admin(cfg, "05 - Work, all jobs", "ShortageMargin", 0.15f,
                 "A villager only switches to a later job on their list when its shortage is this much bigger (0 to 1) than the earlier job's. Stops flip-flopping.");
@@ -807,8 +782,6 @@ namespace Villagers
                 "The settlement tier each prestige needs (4 Hamlet, 5 Settlement, 6 Village, 7 Town); as many prestiges as numbers.");
             PrestigeLevel = Admin(cfg, c21, "PrestigeLevel", 5, "The level a prestige goes back to.");
             MaxKeptSpecs = Admin(cfg, c21, "MaxKeptSpecs", 2, "Paths a villager can keep for good through prestiges.");
-            if (Mathf.Approximately(XpPerHit.Value, 1f) || Mathf.Approximately(XpPerHit.Value, 18f)) XpPerHit.Value = 15f; // still an old default
-            if (Mathf.Approximately(XpPerWork.Value, 1f) || Mathf.Approximately(XpPerWork.Value, 18f)) XpPerWork.Value = 15f;
             const string c22 = "03 - Panels";
             MapPins = cfg.Bind(c22, "MapPins", true,
                 "Pins on your map for every villager you've hired, wherever they are (and fallen ones, with when they'll be back). " +
@@ -818,15 +791,13 @@ namespace Villagers
                 "While villagers follow you, a card for each at the left of the screen: combat role, stance, what they're doing in a fight, health and stamina.");
             FollowerHudX = cfg.Bind(c22, "FollowerHudX", 20f, "The followers' cards, distance from the left edge of the screen.");
             FollowerHudY = cfg.Bind(c22, "FollowerHudY", 265f, "The followers' cards, distance from the top of the screen.");
-            if (Mathf.Abs(FollowerHudY.Value - 220f) < 0.01f) FollowerHudY.Value = 265f; // the old default moves down too
             PinJobIcons = cfg.Bind(c22, "PinJobIcons", true,
                 "Villager pins on the map show what they do: a worker's job (an axe for a woodcutter...) or a follower's combat role (a sword, a shield...). Off: the PinIcon pin.");
             ZoneMapShaded = cfg.Bind(c22, "ZoneMapShaded", true,
                 "The settlement panel's Zones map is drawn like the big map (hills and forests). Off: plain biome colours, if the shaded one looks wrong.");
             RosterSeconds = cfg.Bind(c22, "RosterSeconds", 10f, "How often your game asks the server for your villager list while pins are on or the list is open.");
-            RosterKey = cfg.Bind("02 - Keys", "RosterKey", new KeyboardShortcut(KeyCode.O, KeyCode.LeftShift), "Opens or closes the list of every villager you've hired."); // was under 22
-            Carry(cfg, c22, RosterKey); // keeps a key you set there
-            const string c23 = "06 - Work, single jobs"; // was "23 - Animal keeper"
+            RosterKey = cfg.Bind("02 - Keys", "RosterKey", new KeyboardShortcut(KeyCode.O, KeyCode.LeftShift), "Opens or closes the list of every villager you've hired.");
+            const string c23 = "06 - Work, single jobs";
             KeeperFoodFetch = Admin(cfg, c23, "KeeperFoodFetch", 10,
                 "How many of an animal's food a herder takes from the chests at a time. They put one down for each hungry animal of that kind nearby.");
             KeeperCollect = Admin(cfg, c23, "KeeperCollect", "ChickenEgg",
@@ -1024,11 +995,6 @@ namespace Villagers
             TierChecklist = Admin(cfg, c39, "TierChecklist", true,
                 "Raising a tier also needs its checklist (beds, buildings, villagers at work, happiness). Off: the boss alone is enough.");
             LateBossWorkers = Admin(cfg, c39, "LateBossWorkers", 2, "Extra workers a Town gets for each later boss beaten (Moder, Yagluth, the Queen, Fader).");
-            // seven tiers. Settings still at the old four-tier defaults take the new ones.
-            { string w = TierWorkerCaps.Value.Replace(" ", ""); if (w == "4,8,12,16" || w == "4,6,8,10,12,14,16") TierWorkerCaps.Value = "3,6,9,12,15,18,21"; }
-            { string r = TierRanges.Value.Replace(" ", ""); if (r == "40,60,80,100" || r == "40,60,80,100,110,120,130") TierRanges.Value = "40,60,80,100,115,130,150"; }
-            if (UnityEngine.Mathf.Approximately(SettlementRadiusMax.Value, 100f)) SettlementRadiusMax.Value = 150f; // a Town reaches 150 m
-            if (TierBosses.Value.Replace(" ", "") == "eikthyr,elder,bonemass") TierBosses.Value = "eikthyr, elder, bonemass, moder, yagluth, queen";
             const string c35 = "04 - Settlement";
             KeepLoadedServer = Admin(cfg, c35, "KeepLoadedServer", true,
                 "A dedicated server keeps settlements running while no player is near: it loads the area round each settlement stone and runs it itself, until a player comes. Needs this mod on the server.");
@@ -1112,15 +1078,8 @@ namespace Villagers
                 "Seconds between an idle worker repeating the same reason. A new reason is said after 60 seconds.");
             IdleSpeechRange = cfg.Bind(c28, "IdleSpeechRange", 20f,
                 "(This game only) you see an idle worker's speech bubble within this many metres.");
-
-            DebugLog = cfg.Bind("12 - Debug", "DetailedLog", false, "Writes what each working villager scans for, targets and gives up on to the BepInEx log (LogOutput.log). Turn on when something doesn't work and send the log.");
-
-            FightLog = cfg.Bind("12 - Debug", "FightLog", true,
-                "After each fight your villagers take part in, a block in the BepInEx log and one row per villager in BepInEx/VillagersFightLog.csv: damage dealt and taken, attacks and hits, kills, blocks and parries, rolls, backing off and knock-outs, with the settings that matter. For comparing how well they fight. vlg_fightlog shows the totals.");
-            JobLog = cfg.Bind("12 - Debug", "JobLog", false,
-                "One line in the BepInEx log each time a working villager starts waiting (with the reason), works again, gives up on something or gets stuck. Much shorter than DetailedLog: turn this on first when a job misbehaves.");
-            StuckWatchSeconds = cfg.Bind("12 - Debug", "StuckWatchSeconds", 12f,
-                "A working villager trying to walk somewhere that hasn't moved 1 m or done any work for this long is noted as stuck (panel Job view, vlg_jobs, and the log with JobLog on). 0 turns the watcher off.");
+            StuckWatchSeconds = cfg.Bind("05 - Work, all jobs", "StuckWatchSeconds", 12f,
+                "A working villager trying to walk somewhere that hasn't moved 1 m or done any work for this long is noted as stuck (the villager panel's Job view). 0 turns the watcher off.");
 
             VillagerPanel = cfg.Bind("03 - Panels", "VillagerPanel", true, "The big villager panel (the More button beside a villager's pack).");
             RecallKey = cfg.Bind("02 - Keys", "RecallKey", new KeyboardShortcut(KeyCode.G, KeyCode.LeftShift), "Calls your following villagers to you.");
@@ -1155,7 +1114,7 @@ namespace Villagers
         public static HashSet<string> HuntSet = new HashSet<string>();
         public static HashSet<string> HuntTargetSet = new HashSet<string>();
 
-        // what hunters and fishers make, for choosing between jobs (added if an older JobProducts line lacks them)
+        // parts of JobProducts' default
         private const string HunterProducts = "Hunter: RawMeat DeerMeat NeckTail HareMeat LoxMeat LeatherScraps DeerHide LoxPelt";
         private const string FisherProducts = "Fisher: Fish1 Fish2 Fish3 Fish4_cave Fish5 Fish6 Fish7 Fish8 Fish9 Fish10 Fish11 Fish12";
         private const string KeeperProducts = "Keeper: ChickenEgg";
@@ -1196,9 +1155,6 @@ namespace Villagers
             DefaultTargets = ParseTargets(StockTargets.Value);
             DefaultMeals = ParseTargets(CauldronMeals.Value);
             Products = ParseProducts(JobProducts.Value);
-            foreach (var kv in ParseProducts(HunterProducts + ";" + FisherProducts + ";" + KeeperProducts + ";" + BrewerProducts))
-                if (!Products.ContainsKey(kv.Key)) Products[kv.Key] = kv.Value;
-            if (!DefaultTargets.ContainsKey("AnyMeat") && !DefaultTargets.ContainsKey("AnyFish")) { DefaultTargets["AnyMeat"] = 20; DefaultTargets["AnyFish"] = 15; }
             HuntSet = ToSet(HuntItems.Value);
             HuntTargetSet = ToSet(HuntTargets.Value);
             if (KeeperCollect != null) KeeperCollectSet = ToSet(KeeperCollect.Value);

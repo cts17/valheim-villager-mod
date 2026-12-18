@@ -119,7 +119,6 @@ namespace Villagers
             }
             Version++;
             Working = false;
-            if (VLog.On) Plugin.Log.LogInfo($"[Villagers] field gate at {at:F0}: {(Closed ? $"{Area:0} m² fenced in" : Why)}");
         }
 
         private class Box<T> { public T Value; public bool TooBig; }

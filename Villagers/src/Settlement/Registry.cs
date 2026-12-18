@@ -47,7 +47,6 @@ namespace Villagers
         private readonly Dictionary<ZDOID, Seen> m_known = new Dictionary<ZDOID, Seen>();
         private bool m_knownOnce;
         private readonly List<Bounds> m_lastChanges = new List<Bounds>();
-        public int RealChanges;
         private SettlementMap m_map;
 
         /// <summary>This settlement's own map of floors, stairs, doors and ladders (built when first asked).</summary>
@@ -146,7 +145,6 @@ namespace Villagers
             m_next.Clear();
             Piece.GetAllPiecesInRadius(Center, Radius, m_next);
             m_pos = 0;
-            m_measured = 0;
             m_nowIds.Clear();
             m_lastChanges.Clear();
             m_nextChests.Clear();
@@ -186,7 +184,6 @@ namespace Villagers
             {
                 if ((was.At - at).sqrMagnitude < 0.01f) return;
                 Bounds b = BoundsOf(p);
-                m_measured++;
                 m_lastChanges.Add(was.Box); m_lastChanges.Add(b);
                 was.At = at; was.B = b; was.Measured = true;
                 return;
@@ -197,7 +194,6 @@ namespace Villagers
                 return;
             }
             Bounds nb = BoundsOf(p);
-            m_measured++;
             m_known[z.m_uid] = new Seen { At = at, B = nb, Measured = true };
             m_lastChanges.Add(nb); // first seen: built now, or its area loaded in for the first time
         }
@@ -237,7 +233,6 @@ namespace Villagers
             if (first) m_map?.MarkStale();
             else if (m_lastChanges.Count > 0)
             {
-                RealChanges += m_lastChanges.Count;
                 if (m_map != null) foreach (Bounds b in m_lastChanges) m_map.Changed(b);
             }
 
@@ -254,7 +249,6 @@ namespace Villagers
                 foreach (Piece p in Pieces)
                     if ((PieceInfo.Of(p).Kind & PieceKind.Guarded) != 0 && Wards.Blocks(p.transform.position, Owner))
                         Warded.Add(p);
-            if (Warded.Count > 0 && VLog.On) Plugin.Log.LogInfo($"[Villagers] settlement at {Center:F0}: {Warded.Count} chests, stations or doors are behind another player's ward and left alone");
         }
 
         /// <summary>
@@ -270,7 +264,6 @@ namespace Villagers
                 m_minNext = Time.time + 2f;
                 m_dirty = false;
             }
-            long t0 = PerfMeter.Begin(); // vlg_perf times each slice of a refresh
             try
             {
                 if (m_pos < 0) BeginRefresh();
@@ -278,12 +271,9 @@ namespace Villagers
             }
             finally
             {
-                PerfMeter.End(PerfMeter.Slot.SettlementRefresh, t0);
-                PerfMeter.RefreshRun(t0, Center, m_pos < 0 ? Pieces.Count : m_next.Count, m_measured);
             }
         }
 
-        private int m_measured; // pieces measured for size in the last refresh (for vlg_perf)
         private readonly HashSet<ZDOID> m_nowIds = new HashSet<ZDOID>();
         private readonly List<ZDOID> m_goneIds = new List<ZDOID>();
 
@@ -551,14 +541,12 @@ namespace Villagers
 
         private const float Keep = 300f;
         private static readonly Dictionary<int, PieceInfo> s_byId = new Dictionary<int, PieceInfo>();
-        public static int Made, Reused;
 
         public static PieceInfo Of(Piece p)
         {
             int id = p.GetInstanceID();
             if (s_byId.TryGetValue(id, out PieceInfo info) && Time.time < info.m_until)
             {
-                Reused++;
                 return info;
             }
             if (info == null)
@@ -566,7 +554,6 @@ namespace Villagers
                 info = new PieceInfo();
                 s_byId[id] = info;
             }
-            Made++;
             info.m_until = Time.time + Keep;
             info.Chest = p.GetComponent<Container>();
             info.Sign = p.GetComponent<RoleSign>();
@@ -588,7 +575,6 @@ namespace Villagers
         internal static void ResetWorld()
         {
             s_byId.Clear();
-            Made = Reused = 0;
         }
     }
 
@@ -597,14 +583,12 @@ namespace Villagers
     {
         private static int s_frame = -1;
         private static int s_used;
-        public static int Granted, Deferred;
 
         public static bool TryTake()
         {
             if (Time.frameCount != s_frame) { s_frame = Time.frameCount; s_used = 0; }
-            if (s_used >= Mathf.Max(1, VillagerConfig.SearchesPerFrame.Value)) { Deferred++; return false; }
+            if (s_used >= Mathf.Max(1, VillagerConfig.SearchesPerFrame.Value)) return false;
             s_used++;
-            Granted++;
             return true;
         }
     }

@@ -31,11 +31,26 @@ namespace Villagers
         private static bool Hurt(Villager v) =>
             v.IsDown || v.m_humanoid.GetHealth() < v.m_humanoid.GetMaxHealth() * Mathf.Clamp01(VillagerConfig.HealerAbove.Value);
 
-        private List<Villager> Patients() =>
-            Villager.Instances.Where(v => v && v != V && v.IsValid && !v.m_humanoid.IsDead() && v.HasHome
-                    && Vector3.Distance(v.HomePos, V.HomePos) < 1f && (v.CurrentMode == Villager.Mode.Work || v.CurrentMode == Villager.Mode.Wait)
-                    && Vector3.Distance(v.transform.position, V.Center) < V.Radius + 5f && Hurt(v) && (v.IsDown || !v.InCombat))
-                .OrderBy(v => v.IsDown ? 0 : 1).ThenBy(v => v.m_humanoid.GetHealthPercentage()).ToList();
+        /// <summary>Who to tend first: someone knocked out, then the most hurt. One pass, no list.</summary>
+        private Villager BestPatient()
+        {
+            Villager best = null;
+            bool bestDown = false;
+            float bestPct = float.MaxValue;
+            foreach (Villager v in Villager.Instances)
+            {
+                if (!v || v == V || !v.IsValid || v.m_humanoid.IsDead() || !v.HasHome) continue;
+                if (v.CurrentMode != Villager.Mode.Work && v.CurrentMode != Villager.Mode.Wait) continue;
+                if (Vector3.Distance(v.HomePos, V.HomePos) >= 1f || Vector3.Distance(v.transform.position, V.Center) >= V.Radius + 5f) continue;
+                if (!Hurt(v) || (!v.IsDown && v.InCombat)) continue;
+                float pct = v.m_humanoid.GetHealthPercentage();
+                if (best == null || (v.IsDown && !bestDown) || (v.IsDown == bestDown && pct < bestPct))
+                {
+                    best = v; bestDown = v.IsDown; bestPct = pct;
+                }
+            }
+            return best;
+        }
 
         public override void Tick(float dt)
         {
@@ -70,7 +85,7 @@ namespace Villagers
             }
             if (m_patient == null)
             {
-                m_patient = Patients().FirstOrDefault();
+                m_patient = BestPatient();
                 m_knelt = false;
                 if (m_patient != null) Progress();
             }

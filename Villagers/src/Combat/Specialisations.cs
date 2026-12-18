@@ -113,7 +113,6 @@ namespace Villagers
             int packed = v.Zdo.GetInt(s_keys[(int)r], 0);
             packed |= ((int)p % PerRole + 1) << (4 * slot);
             v.Zdo.Set(s_keys[(int)r], packed);
-            Plugin.Log.LogInfo($"Villagers: {v.VName} took the {Name(p)} path ({CombatRole.Name(r)}, level {SlotLevel(slot)} pick)");
         }
 
         /// <summary>Paths kept for good by a prestige, in every role.</summary>

@@ -17,17 +17,6 @@ namespace Villagers
         // Name and arguments, what the button says, and the hover text.
         private static readonly string[][] s_rows =
         {
-            new[] { "vlg_list", "List villagers", "The villagers loaded near you." },
-            new[] { "vlg_jobs", "Workers' jobs", "One line per working villager near you: their job, what they're doing or waiting for." },
-            new[] { "vlg_jobs all", "Everyone's jobs", "The same, with followers and waiting villagers too." },
-            new[] { "vlg_debug", "Debug near me", "Everything about the villagers within 15 m, and what the settlement still needs for newcomers." },
-            new[] { "vlg_perf 30", "Measure speed (30 s)", "Measures how much time villagers take on this PC for 30 s, then writes a table to the log." },
-            new[] { "vlg_routes", "Remembered routes", "The routes and trouble spots the settlement you stand in remembers." },
-            new[] { "vlg_routes clear", "Forget routes", "Forgets the routes this settlement remembers." },
-            new[] { "vlg_path", "Draw walking ways", "Draws the way each villager within 40 m is walking. Press again to turn it off." },
-            new[] { "vlg_map", "Draw walking map", "Draws the settlement's walking map within 12 m of you. Press again to turn it off." },
-            new[] { "vlg_goto", "Send to crosshair", "The villager you look at walks to the spot under your crosshair (close this window first to aim)." },
-            new[] { "vlg_goto stop", "Stop sending", "Ends Send to crosshair." },
             new[] { "vlg_keeploaded on", "Keep running: on", "The settlement you stand in keeps running while nobody is near (on a server with KeepLoadedServer on)." },
             new[] { "vlg_keeploaded off", "Keep running: off", "The settlement you stand in stops when nobody is near." },
             new[] { "vlg_panels_reset", "Reset panel places", "Puts every Villagers panel you've dragged back in its usual place." },

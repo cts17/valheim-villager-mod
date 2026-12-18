@@ -42,7 +42,6 @@ namespace Villagers
                         i?.Metadata != null &&
                         ((i.Metadata.GUID ?? "").ToLowerInvariant().Contains("serverbound") ||
                          (i.Metadata.Name ?? "").ToLowerInvariant().Contains("serverbound")));
-                    Plugin.Log.LogInfo(s_serverbound.Value ? "Serverbound found" : "Serverbound not found");
                 }
                 return s_serverbound.Value;
             }
@@ -170,7 +169,6 @@ namespace Villagers
         private static readonly Dictionary<ZDOID, Dictionary<string, ZDOID>> s_found = new Dictionary<ZDOID, Dictionary<string, ZDOID>>();
         private static readonly List<ZDO> s_temp = new List<ZDO>();
         private static readonly HashSet<ZoneSystem.SectorIndex> s_visited = new HashSet<ZoneSystem.SectorIndex>();
-        public static int Relinked, Missed; // for vlg_debug
 
         private static Keys KeysOf(string key)
         {
@@ -231,7 +229,6 @@ namespace Villagers
         private static readonly Dictionary<LinkKey, Cached> s_cache = new Dictionary<LinkKey, Cached>(s_cmp);
         private static readonly Dictionary<LinkKey, Tried> s_tried = new Dictionary<LinkKey, Tried>(s_cmp);
         private static readonly float[] s_backoff = { 3f, 15f, 60f, 300f };
-        public static int CacheHits; // for vlg_debug
 
         public static ZDOID Get(ZDO z, string key)
         {
@@ -240,11 +237,10 @@ namespace Villagers
             var lk = new LinkKey { Uid = z.m_uid, Key = key };
             if (man != null && s_cache.TryGetValue(lk, out Cached c) && c.Rev == z.DataRevision)
             {
-                if (c.Target == null) { CacheHits++; return c.Result; }
+                if (c.Target == null) { return c.Result; }
                 ZDO t = man.GetZDO(c.Result);
                 if (ReferenceEquals(t, c.Target) && t.m_uid == c.Result && (!c.ByPlace || (t.GetPosition() - c.Was).sqrMagnitude < 1f))
                 {
-                    CacheHits++;
                     return c.Result;
                 }
             }
@@ -266,11 +262,8 @@ namespace Villagers
             if (tried == null) s_tried[lk] = tried = new Tried();
             tried.Next = now + s_backoff[Mathf.Min(tried.N, s_backoff.Length - 1)];
             tried.N++;
-            long t0 = PerfMeter.Begin();
             ZDOID again = Search(z, key, k);
-            PerfMeter.End(PerfMeter.Slot.LinkSearch, t0);
-            if (again.IsNone()) { Missed++; return raw; }
-            Relinked++;
+            if (again.IsNone()) { return raw; }
             s_tried.Remove(lk);
             if (z.IsOwner()) Write(z, k, again);
             else
@@ -382,7 +375,6 @@ namespace Villagers
             s_found.Clear();
             s_cache.Clear();
             s_tried.Clear();
-            Relinked = Missed = CacheHits = 0;
         }
     }
 

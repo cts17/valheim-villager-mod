@@ -86,7 +86,7 @@ namespace Villagers
         private bool MeleeCantReach(Character c) => SightOn && OutInDeepWater(c);
 
         /// <summary>It can't get at this enemy in melee: shoot it from here with a bow, or let it go for a while.</summary>
-        private void CantReach(Character c, string why)
+        private void CantReach(Character c)
         {
             if (c == null) return;
             bool ordered = c == Orders.AttackTarget(V);
@@ -95,7 +95,6 @@ namespace Villagers
                 if (m_shootFrom != c)
                 {
                     m_shootFrom = c;
-                    if (VLog.On) VLog.Job(V, "combat", $"can't get at {Name(c)} ({why}): shooting it from here");
                     EquipForFight(Dist(c));
                 }
                 return;
@@ -103,7 +102,6 @@ namespace Villagers
             if (ThrowInstead(c)) return; // a spear, with another weapon to fight on with
             if (ordered) return; // you said attack: keep trying
             m_skipUntil[c] = Time.time + 15f;
-            if (VLog.On) VLog.Job(V, "combat", $"can't get at {Name(c)} ({why}): leaving it for now");
             if (c == Target) { Target = null; m_hitFlag = true; }
         }
 
@@ -117,7 +115,7 @@ namespace Villagers
             {
                 m_chaseBestAt = Time.time;
                 m_chaseBest = d;
-                CantReach(Target, "no way there");
+                CantReach(Target);
             }
         }
 

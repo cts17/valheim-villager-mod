@@ -100,7 +100,6 @@ namespace Villagers
             s_layer.AddComponent<GraphicRaycaster>();
             s_layer.transform.SetAsLastSibling();
             s_orderCheck = Time.unscaledTime + 5f;
-            if (VLog.On) Plugin.Log.LogInfo($"[Villagers] window layer made, drawing order {s_order}");
         }
 
         /// <summary>Just above the highest canvas the game draws its HUD on, leaving the menu and the console above us.</summary>
@@ -139,12 +138,6 @@ namespace Villagers
         }
 
         /// <summary>How often the wheel, the settlement panel's frame and its pages were built.</summary>
-        public static int WheelBuilds, PanelBuilds, PageBuilds;
-
-        public static string WindowText =>
-            $"built once: {(VillagerConfig.UiBuildOnce.Value ? "on" : "off")}, wheel built {WheelBuilds}x, panel frame {PanelBuilds}x, panel pages {PageBuilds}x";
-
-        public static string LayerText => !VillagerConfig.UiLayer.Value ? "off (Jötunn's canvas)" : s_layer == null ? "not made yet" : $"drawing order {s_order}";
 
         /// <summary>A window that opens or comes back is drawn over the other villager windows.</summary>
         public static void Front(GameObject go)

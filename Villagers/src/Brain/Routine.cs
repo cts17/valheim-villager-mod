@@ -204,7 +204,6 @@ namespace Villagers
             if (m_said == routine) return;
             m_said = routine;
             if (V.IsRunHere) V.Zdo.Set(K_Routine, routine);
-            if (VLog.On) VLog.Job(V, "routine", status);
         }
 
         private void Sleep(float dt)

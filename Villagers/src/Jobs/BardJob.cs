@@ -139,7 +139,6 @@ namespace Villagers
             {
                 WorkLog.Add(V, "#errand", 1);
                 Progress();
-                if (VLog.On) VLog.Job(V, "supply", $"carried {n} {m_carryWhat} to {m_to.m_name}");
             }
             if (V.Pack.GetAllItems().Any(Same)) { m_to = null; return true; } // the rest somewhere with room
             DropSupply();

@@ -39,18 +39,11 @@ namespace Villagers
                 return;
             }
 
-            long t = PerfMeter.Begin(); // each step timed for the longest-run line
-            if (HandleStore(dt, IsProduce, false)) { PerfMeter.Step("storing", t); return; }
-            PerfMeter.Step("storing", t); t = PerfMeter.Begin();
-            if (HandlePickup(dt, IsProduce)) { PerfMeter.Step("picking up", t); return; }
-            PerfMeter.Step("picking up", t); t = PerfMeter.Begin();
-            if (DoReplant(dt)) { PerfMeter.Step("replanting", t); return; }
-            PerfMeter.Step("replanting", t); t = PerfMeter.Begin();
-            if (DoHarvest(dt)) { PerfMeter.Step("harvest search", t); return; }
-            PerfMeter.Step("harvest search", t); t = PerfMeter.Begin();
-            bool planted = PlantInAreas(dt, AreaMarker.Kind.Field);
-            PerfMeter.Step("planting spot search", t);
-            if (planted) return;
+            if (HandleStore(dt, IsProduce, false)) return;
+            if (HandlePickup(dt, IsProduce)) return;
+            if (DoReplant(dt)) return;
+            if (DoHarvest(dt)) return;
+            if (PlantInAreas(dt, AreaMarker.Kind.Field)) return;
             if (HandleStore(dt, IsProduce, true)) return;
 
             if (Waiting) return;

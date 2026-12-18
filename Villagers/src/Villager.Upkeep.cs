@@ -38,28 +38,21 @@ namespace Villagers
             hit.m_point = p;
             hit.m_dir = Vector3.down;
             m_humanoid.Damage(hit);
-            if (VLog.On) VLog.Job(this, "combat", $"fell {fall:0.0} m, {hit.m_damage.m_damage:0} damage", 1f);
         }
 
         private void SlowTick()
         {
             m_food.Tick(1f);
             Leveling.Tick(this); // writes experience that has waited
-            long tq = PerfMeter.Begin();
             Requests.OwnerTick(this); // posts what it needs, every 20 s
-            PerfMeter.End(PerfMeter.Slot.Requests, tq);
 
             m_houseTimer -= 1f;
             if (m_houseTimer <= 0f)
             {
                 m_houseTimer = 10f;
-                long th = PerfMeter.Begin();
                 Houses.Tick(this);
-                PerfMeter.End(PerfMeter.Slot.Houses, th);
             }
 
-            long te = PerfMeter.Begin();
-            long tr = PerfMeter.Begin();
             if (m_packDirty && PackReady)
             {
                 m_packDirty = false;
@@ -68,12 +61,11 @@ namespace Villagers
                 int sig = GearSig();
                 bool missing = !m_gearForce && sig == m_gearSig && WornMissing();
                 // the pack read again from its saved data holds new copies of the same items, so what they wear
-                // looked "gone" and they dressed from scratch several times a second (vlg_perf: 274 a minute). Point
+                // looked "gone" and they dressed from scratch several times a second. Point
                 // what they wear at its copy instead, which costs next to nothing.
                 if (missing && RepointWorn()) missing = WornMissing();
                 if (m_gearForce || sig != m_gearSig || missing)
                 {
-                    PerfMeter.Redressed(m_gearForce ? 0 : sig != m_gearSig ? 1 : 2); // why, for vlg_perf
                     m_gearForce = false;
                     m_gearSig = sig;
                     ValidateEquipment();
@@ -87,12 +79,10 @@ namespace Villagers
                 m_equipTimer = 0f;
                 // only when something they dress by changed since the last dressing (their gear, what they
                 // wear after a fight, day or night for a light, a job tool, their role). Otherwise it would change nothing.
-                if (!m_dressKeySet || DressKey() != m_dressKey) { PerfMeter.Redressed(3); EquipBest(); }
+                if (!m_dressKeySet || DressKey() != m_dressKey) {  EquipBest(); }
             }
-            PerfMeter.End(PerfMeter.Slot.EquipRedress, tr);
             if (PackReady)
             {
-                long tf = PerfMeter.Begin();
                 // file only when the pack changed or what they wear did (weapons swap in fights).
                 int worn = WornKey();
                 if (m_fileDirty || worn != m_wornKey)
@@ -100,12 +90,8 @@ namespace Villagers
                     m_fileDirty = false;
                     FileGear();     // worn gear in its gear cells
                 }
-                PerfMeter.End(PerfMeter.Slot.EquipFile, tf);
-                long tx = PerfMeter.Begin();
                 UpkeepExtras(); // what the trinket, ring and belt slots do
-                PerfMeter.End(PerfMeter.Slot.EquipExtras, tx);
             }
-            PerfMeter.End(PerfMeter.Slot.Equip, te);
 
             // what they have equipped shows on their body, for everyone. Only with the pack ready
             // (before that they hold nothing and would show bare).

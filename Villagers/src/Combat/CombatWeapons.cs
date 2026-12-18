@@ -34,7 +34,6 @@ namespace Villagers
             if (!Aware || Target == null || Role == CombatRole.Role.Tank || !WeaponKind.Long(WeaponKind.Of(w))) return false;
             if (d >= reach * 0.5f || Target.IsStaggering() || Cornered()) return false;
             if (!StartStep(Target, false, reach * 0.85f)) return false;
-            if (VLog.On) VLog.Job(V, "combat", $"stepped back to {WeaponKind.Name(WeaponKind.Of(w))}'s length from {Name(Target)}", 2f);
             return true;
         }
 
@@ -61,7 +60,6 @@ namespace Villagers
             m_parriedAt = Time.time;
             m_nextSwing = Time.time;
             m_burstLeft = 0;
-            FightLog.GuardStep(V, "parried: countering");
         }
 
         /// <summary>
@@ -76,7 +74,6 @@ namespace Villagers
             if (use == WeaponKind.Second.None || use == WeaponKind.Second.Throw) return false;
             if (second.m_damageMultiplier < first.m_damageMultiplier * 1.5f) return false;
             if (VillagerConfig.Stamina.Value && StamNow - stam * WeaponKind.SecondaryCostFactor(w) < 0f) return false;
-            FightLog.GuardStep(V, "countered with a heavy blow");
             return true;
         }
 
@@ -129,7 +126,6 @@ namespace Villagers
             m_lastOwnSwingAt = Time.time;
             if (VillagerConfig.Stamina.Value) V.m_food.UseStamina(cost);
             m_nextSwing = Time.time + 0.4f;
-            if (VLog.On) VLog.Job(V, "combat", $"lunged at {Name(Target)}", 2f);
             return true;
         }
 
@@ -183,7 +179,6 @@ namespace Villagers
             m_lastOwnSwingAt = Time.time;
             m_nextSwing = Time.time + 1f;
             m_throwAt = null;
-            if (VLog.On) VLog.Job(V, "combat", $"threw {Localization.instance.Localize(w.m_shared.m_name)} at {Name(Target)}");
             return true;
         }
 

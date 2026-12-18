@@ -57,7 +57,6 @@ namespace Villagers
                     s_seats.Remove(old);
             list = Build(ship);
             s_seats[key] = list;
-            VLog.Info($"Found {list.Count} places to ride on {ship.name}");
             return list;
         }
 

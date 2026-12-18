@@ -80,7 +80,6 @@ namespace Villagers
             if (s_win.transform.GetSiblingIndex() != parent.childCount - 1) s_win.transform.SetAsLastSibling();
             Take(gui);
             s_open = true;
-            GameUi.Dump(); // once a game, the game's parts we borrow, for the log
         }
 
         /// <summary>From Plugin.Update, after GearView.Tick and VillagerSide.Tick: places the three parts and sizes the window.</summary>
@@ -122,7 +121,6 @@ namespace Villagers
                     s_rt.pivot = new Vector2(0f, 1f);
                     s_rt.anchoredPosition = new Vector2(topLeft.x, topLeft.y) - parent.rect.center + PanelMover.Offset(Key);
                 }
-                if (!s_logged) Log();
             }
             catch (Exception e) { VLog.Once("villager-frame-layout", "The villager window couldn't lay itself out: " + e.Message); }
         }
@@ -193,7 +191,6 @@ namespace Villagers
         private static bool s_hiderAdded, s_hiderRays, s_hiderInteract;
         private static float s_hiderAlpha;
         private static readonly List<Behaviour> s_scrolls = new List<Behaviour>();
-        private static bool s_logged;
 
         private static void Take(InventoryGui gui)
         {
@@ -258,14 +255,6 @@ namespace Villagers
                 s_hider = null;
             }
             if (s_win != null && s_win.activeSelf) s_win.SetActive(false);
-        }
-
-        /// <summary>Once a game: where the parts ended up, so a layout that goes wrong on someone's screen can be read from the log.</summary>
-        private static void Log()
-        {
-            s_logged = true;
-            string R(RectTransform r) => r == null ? "none" : $"{r.name} at {r.anchoredPosition} size {r.sizeDelta} active {r.gameObject.activeInHierarchy}";
-            Plugin.Log.LogInfo($"Villager window: {R(s_rt)}; grid {R(s_grid)}; settings {R(VillagerSide.Rect)}; gear {R(GearView.Rect)}");
         }
     }
 }

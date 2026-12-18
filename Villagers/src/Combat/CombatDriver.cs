@@ -23,7 +23,6 @@ namespace Villagers
         public Character Target { get; private set; }
         public Stance Now { get; private set; }
         public CombatRole.Role Role { get; private set; }
-        public string RoleWhy { get; private set; } = "";
         public string Why { get; private set; } = "";
 
         private float m_nextDecide;
@@ -73,7 +72,6 @@ namespace Villagers
         private float m_dodgeSafeFrom;
         private float m_dodgeSafeUntil;
         private Vector3 m_dodgeDir;
-        public int Dodges { get; private set; }
         /// <summary>In the part of a roll where a swing that can be dodged misses (checked by the damage hook).</summary>
         public bool Dodging => Time.time >= m_dodgeSafeFrom && Time.time < m_dodgeSafeUntil;
 
@@ -85,7 +83,6 @@ namespace Villagers
         {
             s_meadUntil.Clear();
         }
-
 
         // role extras
         private float m_tauntAt;
@@ -147,10 +144,8 @@ namespace Villagers
             m_hitFlag = false;
             m_nextDecide = Time.time + Keen * (Target != null
                 ? Random.Range(Perf.CombatEngagedMin, Perf.CombatEngagedMax)   // in a fight, more often
-                : Random.Range(Perf.CombatDecideMin, Perf.CombatDecideMax)); // was 0.5 to 1.5 s
-            long t0 = PerfMeter.Begin();
+                : Random.Range(Perf.CombatDecideMin, Perf.CombatDecideMax));
             Decide();
-            PerfMeter.End(PerfMeter.Slot.Combat, t0);
             return Engaged;
         }
 
@@ -162,15 +157,14 @@ namespace Villagers
 
         private void Decide()
         {
-            Role = CombatRole.Effective(V, out string why);
-            RoleWhy = why;
+            Role = CombatRole.Effective(V);
             Vector3 me = V.transform.position;
             Villager.Mode mode = V.CurrentMode;
             bool guard = mode == Villager.Mode.Work && V.Job == Villager.JobType.Guard;
             bool worker = mode == Villager.Mode.Work && !guard;
 
             float range = guard ? VillagerConfig.GuardEngageRange.Value : VillagerConfig.FollowerEngageRange.Value;
-            // the follower's stance (following or waiting only). Defensive is the old "hold back" order.
+            // the follower's stance (following or waiting only).
             Stances.Stance stance = Stances.Active(V);
             if (stance == Stances.Stance.Aggressive) range = Mathf.Max(range, VillagerConfig.AggressiveEngageRange.Value);
             bool holdBack = stance == Stances.Stance.Defensive;   // block and don't chase
@@ -313,7 +307,6 @@ namespace Villagers
                 if (FinishingOff(pick)) m_finishingOff = true;
                 else
                 {
-                    if (VLog.On) VLog.Job(V, "combat", $"{V.OwnerName} is running off; leaving the fight to follow", 3f);
                     pick = null;
                     reason = "";
                 }
@@ -326,7 +319,6 @@ namespace Villagers
                 pick = null;
                 reason = "";
             }
-            if (breakOff && pick == null && Target != null && VLog.On) VLog.Job(V, "combat", recovering ? "keeping back: just helped up" : "breaking off as you said", 3f);
 
             // a melee villager hits an enemy that's reeling right next to it while it's open (anyone's stagger)
             if (Tactics && !worker && !passive && !breakOff && pick != ordered && Why != "latched onto me")
@@ -334,7 +326,7 @@ namespace Villagers
                 Character reel = StaggeredNear(near);
                 if (reel != null && reel != pick)
                 {
-                    if (reel != Target) FightLog.GuardStep(V, "jumped on a staggered enemy");
+                    if (reel != Target) 
                     pick = reel; reason = "hitting it while it reels";
                 }
             }
@@ -525,7 +517,6 @@ namespace Villagers
         }
 
         // ---------- heavy hitters, peeling, spreading out, danger zones ----------
-        private float m_kiteNoteAt, m_edgeNoteAt, m_peelNoteAt;
         private bool m_escaping;
         private float m_dangerCheckAt;
 
@@ -590,7 +581,6 @@ namespace Villagers
                 best = e.C;
                 whose = v == owner ? V.OwnerName : v.GetHoverName();
             }
-            if (best != null && Time.time >= m_peelNoteAt) { m_peelNoteAt = Time.time + 4f; FightLog.GuardStep(V, "pulled an enemy off a hurt friend"); }
             return best;
         }
 
@@ -666,7 +656,7 @@ namespace Villagers
             if (what == null) { m_escaping = false; return false; }
             Vector3 to = DangerZones.WayOut(me, c);
             if (to == Vector3.zero) { m_escaping = false; return false; } // nowhere clear: fight on
-            if (!m_escaping) FightLog.GuardStep(V, "stepped out of " + what);
+            if (!m_escaping) 
             m_escaping = true;
             SetBlock(false);
             V.SetStatus($"getting out of the {what}");
@@ -745,12 +735,6 @@ namespace Villagers
             Matchups.Against = Target;
             try { EquipForFightInner(dist); }
             finally { Matchups.Against = null; }
-            ItemDrop.ItemData after = V.m_humanoid.GetCurrentWeapon();
-            if (after != null && after != before && Target != null)
-            {
-                float f = Matchups.Factor(after, Target);
-                if (f > 1.05f) FightLog.GuardStep(V, $"took up {Matchups.MainKind(after)} against {Target.GetHoverName()}'s weakness");
-            }
         }
 
         private void EquipForFightInner(float dist)
@@ -789,9 +773,7 @@ namespace Villagers
         {
             UpdateRecovering();
             BowMaintain(dt); // the bow string, every frame
-            long tb = PerfMeter.Begin();
             UpdateBlock();
-            PerfMeter.End(PerfMeter.Slot.Reactions, tb);
             if (Pinned) return PinnedTick(); // on a ship's deck spot
             if (Time.time < m_dodgeUntil)
             {
@@ -891,7 +873,6 @@ namespace Villagers
                 }
                 if (Role == CombatRole.Role.Archer && Heavy(Target) && TargetOnMe())
                 {
-                    if (d < 10f && Time.time >= m_kiteNoteAt) { m_kiteNoteAt = Time.time + 3f; FightLog.GuardStep(V, "kept clear of a heavy hitter"); }
                     backOff = Mathf.Max(backOff, 10f);
                     far = Mathf.Max(far, 16f);
                 }
@@ -918,7 +899,7 @@ namespace Villagers
 
             if (ThrowTick(weapon, d, reach)) return false; // a spear at one it can't get to
             if (TryLunge(weapon, d, reach)) return false;  // a knife's lunge
-            if (MeleeCantReach(Target)) { CantReach(Target, "out in deep water"); if (Target == null) return false; }
+            if (MeleeCantReach(Target)) { CantReach(Target); if (Target == null) return false; }
             if (m_throwAt == Target) return false;          // lining up the throw
             if (Tactics && MeleeTick(weapon, d, reach)) return false; // stepping, spacing, getting its breath
 
@@ -960,7 +941,6 @@ namespace Villagers
             if (weapon == null || !CombatRole.IsRanged(weapon) || string.IsNullOrEmpty(weapon.m_shared.m_ammoType)) return false;
             if (CombatRole.AmmoFor(V.Pack.GetAllItems(), weapon) != null) { V.NoteHasAmmo(); return false; }
             V.NoteOutOfAmmo(weapon);
-            FightLog.BowStep(V, "out of arrows: fighting melee");
             BowCancel();
             if (!CombatRole.EquipMelee(V)) UnequipAmmoWeapon();
             return true;
@@ -989,7 +969,6 @@ namespace Villagers
                 if (!m_escaping && SightOn && DangerZones.At(goal, 0.6f, out _, out _) != null
                     && DangerZones.At(V.transform.position, 0.3f, out _, out _) == null)
                 {
-                    if (Time.time >= m_edgeNoteAt) { m_edgeNoteAt = Time.time + 3f; FightLog.GuardStep(V, "waited at the edge of a danger zone"); }
                     V.StopMoving();
                     return;
                 }
@@ -1109,7 +1088,6 @@ namespace Villagers
             if (second)
             {
                 m_secondAt = Time.time;
-                if (VLog.On) VLog.Job(V, "combat", $"heavy blow with their {WeaponKind.Name(WeaponKind.Of(weapon))} at {Name(Target)}", 2f);
             }
             if (VillagerConfig.Stamina.Value) V.m_food.UseStamina(stam);
             if (eitr > 0f) V.m_food.UseEitr(eitr);
@@ -1205,9 +1183,7 @@ namespace Villagers
             m_dodgeSafeUntil = Time.time + 0.45f;
             V.Face(dir); // and the look direction, or the game turns them back mid-roll
             if (V.m_humanoid.m_zanim != null) V.m_humanoid.m_zanim.SetTrigger("dodge");
-            Dodges++;
             Specialisations.NoteDodge(V); // Skirmisher
-            if (VLog.On) VLog.Job(V, "combat", $"rolled away from {Name(attacker)}'s swing");
         }
 
         // ---------- roles ----------
@@ -1228,12 +1204,10 @@ namespace Villagers
                 ZDOID e = nv.GetZDO().m_uid;
                 ZDOID me = V.Zdo.m_uid;
                 ZRoutedRpc.instance.InvokeRoutedRPC(nv.GetZDO().GetOwner(), TauntRpc, e.UserID, (long)e.ID, me.UserID, (long)me.ID);
-                if (VLog.On) VLog.Job(V, "combat", $"asked the game running {Name(Target)} to turn it on me");
                 return;
             }
             if (ai.GetTargetCreature() == V.m_humanoid) return;
             if (ai is MonsterAI mai) mai.m_targetCreature = V.m_humanoid; // directly; the field is MonsterAI's
-            if (VLog.On) VLog.Job(V, "combat", $"pulled {Name(Target)}'s attention");
         }
 
         public const string TauntRpc = "VLG_Taunt";
@@ -1341,7 +1315,6 @@ namespace Villagers
             }
             if (!Specialisations.KeepsMead(V)) V.Pack.RemoveOneItem(mead);
             string what = Localization.instance.Localize(mead.m_shared.m_name);
-            if (VLog.On) VLog.Job(V, "healer", $"gave {Name(who)} {what} (+{amount:0} {(eitr ? "eitr" : "stamina")})");
             V.SetStatus($"gave {Name(who)} {what}");
             if (who == Player.m_localPlayer) Player.m_localPlayer.Message(MessageHud.MessageType.TopLeft, $"{V.VName} gave you {what} (+{amount:0} {(eitr ? "eitr" : "stamina")})");
             m_healTarget = null;
@@ -1375,7 +1348,6 @@ namespace Villagers
             Remember(who, VillagerConfig.HealerMeadSeconds.Value * Specialisations.MeadWait(V)); // Medic 30 s
             if (!Specialisations.KeepsMead(V)) V.Pack.RemoveOneItem(mead);                         // Apothecary
             string what = Localization.instance.Localize(mead.m_shared.m_name);
-            if (VLog.On) VLog.Job(V, "healer", $"gave {Name(who)} {what} (+{hp:0} health)");
             V.SetStatus($"gave {Name(who)} {what}");
             if (who is Player p)
             {
@@ -1440,7 +1412,6 @@ namespace Villagers
             if (V.m_humanoid.StartAttack(null, false))
             {
                 V.m_food.UseEitr(eitr);
-                if (VLog.On) VLog.Job(V, "healer", $"cast {Localization.instance.Localize(staff.m_shared.m_name)}");
             }
             m_reequipAt = Time.time + 1.5f;
         }
@@ -1496,7 +1467,6 @@ namespace Villagers
             {
                 V.m_food.UseEitr(eitr);
                 m_shieldAt = Time.time + 20f;
-                if (VLog.On) VLog.Job(V, "combat", $"cast {Localization.instance.Localize(shield.m_shared.m_name)} for {Name(who)}");
                 V.SetStatus($"shielded {Name(who)}");
             }
             m_reequipAt = Time.time + 1.5f;
@@ -1577,12 +1547,5 @@ namespace Villagers
             m_shieldFor = null;
         }
 
-        public string Describe()
-        {
-            string role = CombatRole.Label(V);
-            if (Role != CombatRole.Chosen(V) && RoleWhy.Length > 0) role += $" ({RoleWhy}: fights as {CombatRole.Name(Role)})";
-            string fight = Target != null ? $"{Now} vs {Name(Target)} ({Why})" : Now.ToString();
-            return $"role {role}, {fight}, armor {VillagerArmor.BodyArmor(V.m_humanoid):0}, eitr {V.m_food.Eitr:0}/{V.m_food.MaxEitr:0}, dodged {Dodges} swings";
-        }
     }
 }

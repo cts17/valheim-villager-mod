@@ -61,7 +61,6 @@ namespace Villagers
             int owed = z.GetInt(K_Owed, 0);
             z.Set(K_Owed, Mathf.Max(0, owed - coins));
             z.Set(K_Paid, z.GetInt(K_Paid, 0) + coins);
-            if (VLog.On) VLog.Job(v, "wage", $"the steward paid {coins} coins, {Mathf.Max(0, owed - coins)} still owed");
         }
 
         public static bool OnStrike(Villager v)
@@ -94,7 +93,6 @@ namespace Villagers
             if (got <= 0) return;
             z.Set(K_Owed, owed - got);
             z.Set(K_Paid, z.GetInt(K_Paid, 0) + got);
-            if (VLog.On) VLog.Job(v, "wage", $"took {got} coins of wages from the chests, {owed - got} still owed");
         }
 
         private static int TakeCoins(Villager v, int want)

@@ -98,7 +98,6 @@ namespace Villagers
                 Requirements = new[] { new RequirementConfig { Item = "Wood", Amount = 8, Recover = true } }
             };
             PieceManager.Instance.AddPiece(new CustomPiece(go, false, config));
-            Plugin.Log.LogInfo("Dining table registered");
         }
 
         internal static void ResetWorld() => All.RemoveAll(t => !t);

@@ -77,7 +77,6 @@ namespace Villagers
             if (m_regroupSince < 0f)
             {
                 m_regroupSince = Time.time;
-                if (VLog.On) VLog.Job(V, "combat", $"{on.Count} enemies on me from different sides: getting clear", 2f);
             }
             if (Time.time - m_regroupSince > 2.5f)
             {
@@ -121,7 +120,6 @@ namespace Villagers
             if (m_flankSince < 0f)
             {
                 m_flankSince = Time.time;
-                if (VLog.On) VLog.Job(V, "combat", $"{Name(t)} is busy with {Name(busyWith)}: working round behind it", 2f);
             }
             if (Time.time - m_flankSince > 4f)
             {

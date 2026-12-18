@@ -108,7 +108,6 @@ namespace Villagers
                 string line = $"{FullName} left the settlement, unhappy{(why.Length > 0 ? " (no " + why + ")" : "")}";
                 Saga.Note(HomePos, line);
                 Leaving.Tell(this, line + (left ? ". What didn't fit in the chests is in a tombstone" : ""), false);
-                if (VLog.On) VLog.Job(this, "needs", $"left the settlement: stored {stored} items{(left ? ", the rest in a tombstone" : "")}");
                 Mood.AddAll(HomePos, Mood.Leaving, $"{VName} left", -4f, 2f, this);
                 Bonds.Left(this);
                 ZNetScene.instance.Destroy(gameObject);

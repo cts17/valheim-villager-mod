@@ -95,7 +95,6 @@ namespace Villagers
                     SaveLoans(loans);
                     Progress();
                     JobReport.Problem(V, $"took {Loc.Of(best.m_shared.m_name)} from a chest for the job (goes back when there's nothing to do)");
-                    if (VLog.On) VLog.Job(V, "tool", $"borrowed {prefab} from the chest at {m_toolChest.transform.position:F0}");
                 }
             }
             m_toolChest = null;
@@ -127,7 +126,7 @@ namespace Villagers
             if (g == Go.GaveUp) { m_returnChest = null; return false; }
             if (g != Go.Arrived) return true;
             if (item.m_equipped) V.m_humanoid.UnequipItem(item, false);
-            if (ChestUtil.Deposit(m_returnChest, V.Pack, it => it == item) > 0 && VLog.On) VLog.Job(V, "tool", $"put {loan.Prefab} back");
+            ChestUtil.Deposit(m_returnChest, V.Pack, it => it == item);
             loans.RemoveAt(0);
             SaveLoans(loans);
             m_returnChest = null;

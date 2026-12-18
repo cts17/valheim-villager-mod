@@ -114,7 +114,6 @@ namespace Villagers
             if (stacks > 0)
             {
                 JobReport.Problem(V, $"every chest is full: dropped {string.Join(", ", names)}{(stacks > 3 ? "..." : "")} (junk or already at the stock limit)");
-                if (VLog.On) VLog.Job(V, "store", $"no chest with room; dropped {stacks} stacks of junk");
             }
             return stacks;
         }

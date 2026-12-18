@@ -9,7 +9,7 @@ namespace Villagers
     /// The game's container reads all its items again from the saved data whenever anything on its saved record changes
     /// (Container.Load compares the record's revision), and moving the object counts. A pack follows its villager, moved
     /// four times a second, so while they walked it made new copies of everything they carried several times a second.
-    /// What they wore became old copies: they dressed again (274 times a minute in vlg_perf), and an archer's bow was
+    /// What they wore became old copies: they dressed again (hundreds of times a minute), and an archer's bow was
     /// taken off and put on again, which zeroes the game's draw timer (Humanoid.UnequipItem), so the draw never finished
     /// and the archer never shot.
     ///
@@ -21,17 +21,6 @@ namespace Villagers
     internal static class PackReload
     {
         private static readonly ConditionalWeakTable<Container, byte[]> s_last = new ConditionalWeakTable<Container, byte[]>();
-        // when each pack was last really read again (its items changed outside this game's own saves)
-        private static readonly ConditionalWeakTable<Container, float[]> s_rereadAt = new ConditionalWeakTable<Container, float[]>();
-        private static readonly int K_PackName = "vlg_name".GetStableHashCode();
-        internal static int Rereads;
-
-        /// <summary>Seconds since this pack was last read again, or -1 if never since the game started.</summary>
-        internal static float SinceReread(Container c)
-        {
-            if (c == null || !s_rereadAt.TryGetValue(c, out float[] at)) return -1f;
-            return UnityEngine.Time.time - at[0];
-        }
 
         private static bool IsPack(Container c) => c != null && c.GetComponent<VillagerPack>() != null;
 
@@ -72,19 +61,7 @@ namespace Villagers
         private static void LoadPostfix(Container __instance, bool __result)
         {
             if (!__result || !IsPack(__instance)) return;
-            byte[] now = Items(__instance);
-            if (s_last.TryGetValue(__instance, out byte[] prev))
-            {
-                // not the first read: something changed the items without this game's Container.Save
-                Rereads++;
-                s_rereadAt.Remove(__instance);
-                s_rereadAt.Add(__instance, new[] { UnityEngine.Time.time });
-                ZDO z = __instance.m_nview.GetZDO();
-                string who = z.GetString(K_PackName, "?");
-                VLog.Once("pack-reread-" + who + "-" + (int)(UnityEngine.Time.time / 60f),
-                    $"{who}'s pack was read again: its items changed outside this game's saves ({prev.Length} to {(now != null ? now.Length : 0)} bytes, owner here: {__instance.m_nview.IsOwner()})");
-            }
-            Remember(__instance, now);
+            Remember(__instance, Items(__instance));
         }
 
         [HarmonyPatch(typeof(Container), "Save")]

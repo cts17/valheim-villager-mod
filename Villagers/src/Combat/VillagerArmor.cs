@@ -84,10 +84,9 @@ namespace Villagers
 
                 if (s_resistance == null) Apply(__1);
             }
-            catch (Exception e)
+            catch (Exception)
             {
                 s_target = null;
-                VLog.Info($"Villager armor check failed: {e.Message}");
             }
         }
 
@@ -95,7 +94,7 @@ namespace Villagers
         {
             if (s_target == null || s_done || !ReferenceEquals(__instance, s_hit)) return;
             try { Apply(__instance); }
-            catch (Exception e) { VLog.Info($"Villager armor failed: {e.Message}"); }
+            catch (Exception) { } // a hit still lands without our armor
         }
 
         /// <summary>From DamagePath's finalizer: the hit is over.</summary>
@@ -131,8 +130,6 @@ namespace Villagers
             {
                 Character a = hit.GetAttacker();
                 string by = a != null ? Localization.instance.Localize(a.m_name) : "something";
-                if (VLog.On) VLog.Job(v, "combat", $"hit by {by}: {before:0} damage, {after:0} after armor {armor:0}" +
-                    (s_wasStaggering ? " (staggered)" : ""), 1f);
             }
         }
 

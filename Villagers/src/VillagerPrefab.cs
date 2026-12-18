@@ -79,7 +79,6 @@ namespace Villagers
                 });
             }
             CreatureManager.Instance.AddCreature(new CustomCreature(go, false, config));
-            Plugin.Log.LogInfo("Villager prefab registered");
         }
 
         private static void SetupAI(MonsterAI ai)

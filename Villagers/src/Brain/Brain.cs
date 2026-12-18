@@ -23,11 +23,8 @@ namespace Villagers
         private bool m_lastVanilla;
         private bool m_sleeping;   // an idle worker waiting for new work
         private int m_idleBoards;  // Scan.BoardsGrew when they went idle
-        public int IdleSleeps { get; private set; }
-        public int LayerRuns { get; private set; }
 
         public string ActiveName => m_active != null ? m_active.Name : "none";
-        public int Thinks { get; private set; }
         /// <summary>No player within 60 m: thinks every 2 s and lets the game's AI fight.</summary>
         public bool Far { get; private set; }
 
@@ -43,7 +40,6 @@ namespace Villagers
                 new CombatLayer(v),
                 new HelpLayer(v),     // helping a knocked-out friend up
                 new TombLayer(v),     // getting their things back from their tombstone
-                new TestWalkLayer(v), // vlg_goto
                 new OrdersLayer(v),
                 new NeedsLayer(v),
                 new RoutineLayer(v),
@@ -70,9 +66,7 @@ namespace Villagers
                 float thinkEvery = far && !fastFar ? Perf.ThinkFar : Perf.ThinkNear(V);
                 if (!far && V.m_combat.Target != null) thinkEvery = Mathf.Min(thinkEvery, Perf.CombatEngagedMin * V.m_combat.Keen); // quicker in a fight; Companions twice as often
                 m_nextThink = Time.time + thinkEvery * Random.Range(0.9f, 1.1f);
-                long t0 = PerfMeter.Begin();
                 Think();
-                PerfMeter.End(PerfMeter.Slot.Decisions, t0);
             }
 
             V.m_mover.Idle(dt);
@@ -84,24 +78,14 @@ namespace Villagers
             if (m_sleeping && Scan.BoardsGrew != m_idleBoards) { m_layerDue = 0f; m_sleeping = false; m_idleStreak = 0; } // new work turned up
             if (Time.time < m_layerDue)
             {
-                long ts = PerfMeter.Begin();
                 V.m_mover.Continue(dt);
-                PerfMeter.End(PerfMeter.Slot.Steer, ts);
                 return m_lastVanilla;
             }
             float step = m_layerDt;
             m_layerDt = 0f;
-            LayerRuns++;
             V.m_mover.BeginTick();
             V.IdleRun = false;
-            long tj = PerfMeter.Begin();
-            int gc0 = PerfMeter.GcNow();
-            PerfMeter.RunStart();
-            PerfMeter.InJobRun = true; // so a settlement refresh inside a job run is named as such
-            try { m_lastVanilla = m_active.Tick(step); }
-            finally { PerfMeter.InJobRun = false; }
-            PerfMeter.JobRun(V, tj, gc0, m_active.Name); // before End, so it's this run alone
-            PerfMeter.End(PerfMeter.Slot.Jobs, tj);
+            m_lastVanilla = m_active.Tick(step);
             // When next: working at something keeps the quick rate anywhere; a worker with nothing to do waits a few
             // seconds, or less once there's new work on a board; otherwise near or far.
             float every;
@@ -113,7 +97,6 @@ namespace Villagers
                 every = Perf.IdleRetry * Mathf.Min(1f + 0.5f * m_idleStreak, 3f);
                 if (m_idleStreak < 4) m_idleStreak++;
                 m_idleBoards = Scan.BoardsGrew;
-                IdleSleeps++;
             }
             else every = (Far ? Perf.WorkFar : Perf.WorkNear) * Random.Range(0.9f, 1.1f);
             if (!V.IdleRun) m_idleStreak = 0;
@@ -124,7 +107,6 @@ namespace Villagers
 
         private void Think()
         {
-            Thinks++;
             BrainLayer chosen = null;
             foreach (BrainLayer layer in m_layers)
             {
@@ -137,7 +119,6 @@ namespace Villagers
                 m_idleStreak = 0;
                 m_sleeping = false;
                 m_layerDt = 0f;
-                if (VLog.On) VLog.Job(V, "brain", $"{(m_active != null ? m_active.Name : "nothing")} -> {(chosen != null ? chosen.Name : "nothing")}");
                 m_active = chosen;
             }
         }

@@ -318,7 +318,7 @@ namespace Villagers
             if (!m_nview.IsOwner()) return;
             Bed bed = Net.Find<Bed>(new ZDOID(user, (uint)id));
             if (bed == null || !Houses.IsBedFor(this, bed)) return;
-            Houses.SetHome(this, bed, true);
+            Houses.SetHome(this, bed);
         }
 
         /// <summary>The trader's seat, a chair in the Market.</summary>
@@ -333,7 +333,6 @@ namespace Villagers
         {
             if (!m_nview.IsOwner()) return;
             ZdoLinks.Set(Zdo, K_Seat, new ZDOID(user, (uint)id));
-            if (VLog.On) VLog.Job(this, "trader", "got a seat in the Market");
         }
 
         /// <summary>A purchase from this trader, for its sales book (daily stock, rising prices).</summary>

@@ -73,7 +73,6 @@ namespace Villagers
             }
             m_extra[i] = it;
             if (old != null && !Wears(old)) old.m_equipped = false;
-            if (VLog.On) VLog.Job(this, "gear", $"{GearSlots.CellNames[GearSlots.Natives + i].ToLowerInvariant()}: {(it != null ? Localization.instance.Localize(it.m_shared.m_name) : "nothing")}");
         }
 
         private void ClearExtras()
@@ -172,23 +171,14 @@ namespace Villagers
                 if (!Wears(it)) it.m_equipped = false;
                 Vector2i free = GearSlots.FreeInPack(inv);
                 if (free.x >= 0) { it.m_gridPos = free; changed = true; continue; }
-                if (VLog.On) VLog.Job(this, "gear", $"took off {Localization.instance.Localize(it.m_shared.m_name)} with a full pack: set it down");
                 ItemDrop.DropItem(it, it.m_stack, transform.position + transform.forward * 0.6f + Vector3.up * 0.5f, Quaternion.identity);
                 inv.RemoveItem(it);
                 changed = true;
             }
             s_strays.Clear();
             m_wornKey = WornKey();
-            if (changed)
-            {
-                // filing that moves something every time is a loop; say so once a minute in the log.
-                m_fileMoves++;
-                if (m_fileMoves >= 3 && VLog.On) VLog.Job(this, "gear", $"gear filed again {m_fileMoves} checks in a row", 60f);
-                inv.Changed();
-            }
-            else m_fileMoves = 0;
+            if (changed) inv.Changed();
         }
-        private int m_fileMoves;
 
         // ---------- choosing ----------
 
@@ -304,7 +294,6 @@ namespace Villagers
             if (m_adrenaline < max) return;
             m_adrenaline = 0f;
             se.AddStatusEffect(full, true);
-            if (VLog.On) VLog.Job(this, "gear", $"adrenaline full: {Localization.instance.Localize(trinket.m_shared.m_name)}");
         }
 
         private static bool Wanted(int hash)

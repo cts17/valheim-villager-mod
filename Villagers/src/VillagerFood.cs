@@ -86,7 +86,7 @@ namespace Villagers
             }
 
             m_saveTimer += dt;
-            if (changed || m_saveTimer >= 30f) // was 10 s; each save goes out to every player (eating still saves at once)
+            if (changed || m_saveTimer >= 30f) // each save goes out to every player (eating still saves at once)
             {
                 m_saveTimer = 0f;
                 Save(slots);
@@ -240,7 +240,7 @@ namespace Villagers
             if (!StaminaOn) return true;
             if (CatchUpSprint.On(m_v)) return true; // catching up costs no stamina
             if (VillagerConfig.FollowerFreeRunning.Value && m_v.CurrentMode == Villager.Mode.Follow) { m_winded = false; return true; }
-            if (m_winded && Stamina < MaxStamina * 0.75f) return false; // was 30 %, which had them run dry over and over
+            if (m_winded && Stamina < MaxStamina * 0.75f) return false;
             m_winded = false;
             float cost = VillagerConfig.RunStaminaPerSecond.Value * dt;
             if (Stamina < cost + 1f) { m_winded = true; return false; }
@@ -266,7 +266,6 @@ namespace Villagers
             if (!m_v.IsRunHere || ZNet.instance == null) return;
             long until = ZNet.instance.GetTime().AddSeconds(VillagerConfig.RestedMinutes.Value * 60f).Ticks;
             m_v.Zdo.Set(K_RestedUntil, until);
-            if (VLog.On) VLog.Job(m_v, "routine", "woke up rested");
         }
 
         // ---------- meads by need ----------
@@ -358,7 +357,6 @@ namespace Villagers
 
             seman.AddStatusEffect(pickSe, true);
             if (pickScore / 2 == 1) m_stamina = Mathf.Min(MaxStamina, Stamina + Field(pickSe, "m_staminaUpFront", 0f));
-            if (VLog.On) VLog.Job(m_v, "mead", $"drank {Loc.Of(pick.m_shared.m_name)} ({why})");
             m_v.Pack.RemoveOneItem(pick);
         }
 
@@ -377,13 +375,6 @@ namespace Villagers
                 Health = s.Health,
                 Stamina = s.Stamina
             }).ToList();
-        }
-
-        public string Describe()
-        {
-            List<Slot> slots = ReadZdo();
-            if (slots.Count == 0) return "<color=#ff8080>hungry</color>";
-            return string.Join(", ", slots.Select(s => s.Display));
         }
 
         /// <summary>Stamina and rest, for the hover text.</summary>
@@ -411,7 +402,7 @@ namespace Villagers
             foreach (string line in data.Split('\n'))
             {
                 string[] f = line.Split('\t');
-                if (f.Length < 6) continue; // 7th field (stamina) added in
+                if (f.Length < 7) continue;
                 list.Add(new Slot
                 {
                     Item = f[0],
@@ -420,7 +411,7 @@ namespace Villagers
                     Burn = ParseF(f[3]),
                     Health = ParseF(f[4]),
                     Regen = ParseF(f[5]),
-                    Stamina = f.Length > 6 ? ParseF(f[6]) : 0f
+                    Stamina = ParseF(f[6])
                 });
             }
             return list;
@@ -486,9 +477,7 @@ namespace Villagers
             if (m_chest == null)
             {
                 if (Time.time < m_retry) return false;
-                long tp = PerfMeter.Begin();
                 m_chest = PickChest();
-                PerfMeter.Step("looking for a chest with food", tp);
                 m_since = Time.time;
                 if (m_chest == null) { m_retry = Time.time + 20f; return false; }
                 m_spot = null;

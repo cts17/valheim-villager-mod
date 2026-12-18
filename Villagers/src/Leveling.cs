@@ -37,41 +37,8 @@ namespace Villagers
             else v.m_nview.InvokeRPC(XpFromRpc, xp, (int)from);
         }
 
-        // ---------- experience per in-game day (vlg_xprate) ----------
-
-        private class RateLog { public double Since; public float Gained; }
-        private static readonly Dictionary<int, RateLog> s_rate = new Dictionary<int, RateLog>();
-
-        private static double Day()
-        {
-            EnvMan e = EnvMan.instance;
-            double len = e != null && e.m_dayLengthSec > 0 ? e.m_dayLengthSec : 1800.0;
-            return ZNet.instance != null ? ZNet.instance.GetTimeSeconds() / len : Time.time / len;
-        }
-
-        private static void Rate(Villager v, float xp)
-        {
-            int id = v.GetInstanceID();
-            if (!s_rate.TryGetValue(id, out RateLog r)) s_rate[id] = r = new RateLog { Since = Day() };
-            r.Gained += xp;
-        }
-
-        /// <summary>Experience a villager run here has gained per in-game day since it was first seen gaining any (false when too soon).</summary>
-        public static bool RateOf(Villager v, out float perDay, out double days)
-        {
-            perDay = 0f; days = 0;
-            if (v == null || !s_rate.TryGetValue(v.GetInstanceID(), out RateLog r)) return false;
-            days = Day() - r.Since;
-            if (days < 0.05) return false;
-            perDay = (float)(r.Gained / days);
-            return true;
-        }
-
-        internal static void ResetRates() => s_rate.Clear();
-
         private static readonly Dictionary<int, float> s_pending = new Dictionary<int, float>();
         private static readonly Dictionary<int, float> s_flushAt = new Dictionary<int, float>();
-        public static int LevelUps;
 
         public static bool On => VillagerConfig.Levels.Value;
 
@@ -164,7 +131,6 @@ namespace Villagers
                 if (from != Source.Quest && level >= SoftCap(v)) xp *= Mathf.Clamp01(VillagerConfig.AboveCapFactor.Value); // past the soft cap
             }
             if (xp <= 0f) return;
-            Rate(v, xp);
             int id = v.GetInstanceID();
             s_pending.TryGetValue(id, out float p);
             p += xp;
@@ -190,8 +156,6 @@ namespace Villagers
             if (level != before || v.Zdo.GetInt(K_Level, 0) <= 0) v.Zdo.Set(K_Level, level);
             if (level > before)
             {
-                LevelUps++;
-                Plugin.Log.LogInfo($"Villagers: {v.VName} reached level {level}");
                 if (v.HasHome && v.CurrentMode == Villager.Mode.Work) Saga.Note(v.HomePos, $"{v.FullName} reached level {level}");
                 Mood.Add(v, Mood.Level, $"reached level {level}", 6f, 1f);
                 Announce(v, before, level);
@@ -208,7 +172,6 @@ namespace Villagers
                 string s = Specialisations.Unlocked(v, l); if (s.Length > 0) perks.Add(s);
             }
             string news = perks.Count > 0 ? $"{v.VName} reached level {level}: {string.Join(", ", perks)}" : $"{v.VName} reached level {level}";
-            if (perks.Count > 0) Plugin.Log.LogInfo($"Villagers: {news}");
             Player local = Player.m_localPlayer;
             if (local != null && v.OwnerId == local.GetPlayerID())
                 local.Message(MessageHud.MessageType.TopLeft, news);
@@ -327,7 +290,7 @@ namespace Villagers
             v.m_nview.Register<int>(BossXp.Rpc, (sender, boss) => { if (v.IsRunHere) BossXp.Award(v, boss); });
         }
 
-        /// <summary>Death record: the level packed into the job number (older records have none).</summary>
+        /// <summary>Death record: the level, packed into its job number.</summary>
         public static int Pack(Villager v) => Level(v) * 4096;
         public static int Unpack(int job) => (job / 4096) % 32;
 
@@ -336,7 +299,6 @@ namespace Villagers
             s_pending.Clear();
             s_flushAt.Clear();
             s_cache.Clear();
-            s_rate.Clear();
         }
     }
 }

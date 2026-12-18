@@ -4,7 +4,7 @@ namespace Villagers
     /// How keen a follower is to fight. Idea from Innangard's follower stances; written fresh here.
     ///  - Normal: fights what's after you, your villagers or itself, then the nearest enemy.
     ///  - Aggressive: goes after every enemy in a wider ring, and chases a little further from you.
-    ///  - Defensive: the old "hold back" order. Blocks, lets enemies come to it, and only fights what's after you,
+    ///  - Defensive: holds back. Blocks, lets enemies come to it, and only fights what's after you,
     ///    your villagers or itself.
     ///  - Passive: starts no fights. When something comes at it, it backs off toward you and blocks.
     ///    A creature you point at with the wheel's "Attack my target" is still fought.

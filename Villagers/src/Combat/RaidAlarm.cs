@@ -27,7 +27,6 @@ namespace Villagers
             s_states.Clear();
         }
 
-
         private static long Key(Vector3 c) => ((long)Mathf.RoundToInt(c.x / 4f) << 32) ^ (uint)Mathf.RoundToInt(c.z / 4f);
 
         public static bool On(Vector3 center, float radius) => On(center, radius, out _);
@@ -90,13 +89,10 @@ namespace Villagers
 
         private static void Announce(Vector3 center, float radius)
         {
-            Plugin.Log.LogInfo($"Villagers: raid alarm at the settlement near {center}");
             Player local = Player.m_localPlayer;
             if (local != null && Vector3.Distance(local.transform.position, center) < radius + 80f)
                 local.Message(MessageHud.MessageType.Center, "Raid alarm! The villagers are taking cover");
         }
 
-        /// <summary>For vlg_debug.</summary>
-        public static string Describe(Vector3 center, float radius) => On(center, radius, out Vector3 t) ? $"ON (trouble near {t:F0})" : "off";
     }
 }

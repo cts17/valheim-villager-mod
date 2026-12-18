@@ -36,7 +36,6 @@ namespace Villagers
             // items, so every 10 s gear check found "old copies". Hook is a no-op for the pack already hooked.
             if (m_packObj != null && m_packObj.IsValid && m_hookedInv != m_packObj.Inventory)
             {
-                if (VLog.On) VLog.Job(this, "pack", "its pack was loaded again: hooking the new one");
                 Hook(m_packObj.Inventory);
             }
             if (m_packObj == null || !m_packObj.IsValid)
@@ -74,10 +73,7 @@ namespace Villagers
                     ItemUtil.AddOrDrop(Pack, "Coins", due, transform.position); // over 999 or a full pack no longer loses coins
                     Zdo.Set(K_CoinsDue, 0);
                 }
-                if (VLog.On) VLog.Job(this, "pack", "pack ready");
             }
-            else if (!ready && m_packWasReady)
-                { if (VLog.On) VLog.Job(this, "pack", m_packObj != null && m_packObj.IsOpen ? "pack opened by a player; waiting" : "pack not usable here; waiting"); }
             m_packWasReady = ready;
         }
 
@@ -99,7 +95,6 @@ namespace Villagers
             m_packObj = vp;
             Hook(vp.Inventory);
             m_packWasReady = false;
-            if (VLog.On) VLog.Job(this, "pack", $"got its own pack object ({vp.Inventory.NrOfItems()} stacks moved in, {old.NrOfItems()} left behind)");
         }
 
         /// <summary>True when the pack is there to open now (E opens it, with the villager's settings beside it).</summary>
@@ -132,20 +127,6 @@ namespace Villagers
             }
             m_packObj.SetTitle(VName);
             return m_packObj.Container.Interact(p, false, false);
-        }
-
-        internal string PackLabel
-        {
-            get
-            {
-                if (!HasPackLink) return "built-in (not hired yet)";
-                if (m_packObj == null || !m_packObj.IsValid)
-                {
-                    m_packObj = Net.Find<VillagerPack>(ZdoLinks.Get(Zdo, K_Pack));
-                }
-                if (m_packObj == null) return "not loaded here";
-                return $"{(m_packObj.IsOpen ? "open" : "closed")}, run by {Net.RunnerLabel(m_packObj.Owner)}, {m_packObj.Inventory.NrOfItems()} stacks";
-            }
         }
 
         // ---------- gear ----------
@@ -218,42 +199,16 @@ namespace Villagers
                 foreach (ItemDrop.ItemData c in inv.GetAllItems())
                     if (c != null && c.m_shared.m_name == it.m_shared.m_name && c.m_quality == it.m_quality
                         && (c.m_gridPos.x == it.m_gridPos.x && c.m_gridPos.y == it.m_gridPos.y || copy == null)) copy = c;
-                string name = Localization.instance.Localize(it.m_shared.m_name);
-                if (copy == null)
-                {
-                    VLog.Once("worn-gone-" + GetInstanceID() + "-" + (int)(Time.time / 60f), $"{VName}: worn {name} is no longer in their pack (dressing again)");
-                    continue;
-                }
+                if (copy == null) continue; // gone from the pack: dressed again
                 // The copy goes on first (it takes the old one's place); only if that worked does anything come off,
                 // so a refusal never leaves them with nothing in hand.
                 bool on = false;
                 try { on = m_humanoid.EquipItem(copy, false); } catch { on = false; }
-                if (!on || !m_humanoid.IsItemEquiped(copy))
-                {
-                    VLog.Once("worn-copy-fail-" + GetInstanceID() + "-" + (int)(Time.time / 60f), $"{VName}: couldn't wear the pack's copy of {name} (dressing again)");
-                    continue;
-                }
+                if (!on || !m_humanoid.IsItemEquiped(copy)) continue; // dressed again
                 if (m_humanoid.IsItemEquiped(it)) m_humanoid.UnequipItem(it, false);
                 any = true;
-                float since = PackReload.SinceReread(m_packObj != null ? m_packObj.Container : null);
-                VLog.Once("worn-copy-" + GetInstanceID() + "-" + (int)(Time.time / 60f), $"{VName}: worn {name} was an old copy; wearing the pack's copy ("
-                    + (since < 0f ? "the pack was never read again since the game started" : $"the pack was read again {since:0} s ago")
-                    + (m_hookedInv != Pack ? ", and the villager was hooked to another pack's items" : "")
-                    + WhereOldCopy(it) + ")");
             }
             return any;
-        }
-
-        /// <summary>Where a stray worn copy lives, for the old-copy warning.</summary>
-        private string WhereOldCopy(ItemDrop.ItemData it)
-        {
-            try
-            {
-                string own = m_humanoid.GetInventory() != null && m_humanoid.GetInventory().ContainsItem(it) ? "in its own inventory" : "in no inventory of its own";
-                return $"; the old copy was {own}, at {it.m_gridPos.x},{it.m_gridPos.y}, durability {it.m_durability:0}"
-                    + (HoldingJobTool ? ", a job tool in hand" : "") + $", {Time.timeSinceLevelLoad:0} s into the game";
-            }
-            catch { return ""; }
         }
 
         /// <summary>Something worn is no longer in the pack.</summary>

@@ -1,8 +1,6 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Reflection;
-using System.Text;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -11,18 +9,17 @@ namespace Villagers
     /// <summary>
     /// Pieces borrowed from the game's own screens, so our windows look like them: the item tooltip box, the
     /// item slot and the panels' background art. Each is found the first time it's wanted and kept. When one can't be
-    /// found (a game update renamed it, or a UI mod replaced it) the caller gets null and draws its own, as before; the
+    /// found (a game update renamed it, or a UI mod replaced it) the caller gets null and draws its own; the
     /// log says so once.
-    /// The art now comes from the player's own inventory panel (dark and see-through, as the game draws it)
-    /// and, for the trader, from Haldor's store panel; the store's list row and Buy button are borrowed too. Once a
-    /// game, the parts found are written to the log (Dump), so a look that's off on someone's screen can be read there.
+    /// The art comes from the player's own inventory panel (dark and see-through, as the game draws it)
+    /// and, for the trader, from Haldor's store panel; the store's list row and Buy button are borrowed too.
     /// The game's text pieces are TextMeshPro, which this mod doesn't reference, so they're set by reflection.
     /// </summary>
     internal static class GameUi
     {
         private static GameObject s_tooltip, s_slot;
         private static Image s_panel, s_store;
-        private static bool s_triedTooltip, s_triedSlot, s_triedPanel, s_triedStore, s_dumped;
+        private static bool s_triedTooltip, s_triedSlot, s_triedPanel, s_triedStore;
 
         private static InventoryGrid Grid()
         {
@@ -299,7 +296,6 @@ namespace Villagers
                     if (i.name == "Equipped" || i.name == "AugaEquipped") mark = i;
                 }
                 if (mark == null && el.m_equiped != null && el.m_equiped.isActiveAndEnabled) mark = el.m_equiped;
-                Plugin.Log.LogInfo($"Villagers: a slot with something you wear ({it.m_shared.m_name}) shows: {string.Join("; ", seen.ToArray())}");
                 if (mark == null || mark.sprite == null) { s_eqTried = true; return; }
                 RectTransform pr = (RectTransform)el.transform, mr = mark.rectTransform;
                 Vector3[] c = new Vector3[4];
@@ -311,7 +307,6 @@ namespace Villagers
                 s_eqType = mark.type;
                 s_eqColor = mark.color * mark.canvasRenderer.GetColor();
                 s_eqFront = mark.transform.GetSiblingIndex() > (el.m_icon != null ? el.m_icon.transform.GetSiblingIndex() : 0);
-                Plugin.Log.LogInfo($"Villagers: chosen things now use the equipped mark \"{mark.name}\" ({s_eqSprite.name}, {s_eqColor}, edges {s_eqOffMin} {s_eqOffMax})");
                 s_eqLayers.RemoveAll(i => i == null);
                 foreach (Image i in s_eqLayers) StyleEq(i);
                 s_eqTried = true;
@@ -358,7 +353,6 @@ namespace Villagers
                 int best = -1, most = 0;
                 foreach (KeyValuePair<int, int> kv in counts) if (kv.Value > most) { most = kv.Value; best = kv.Key; }
                 LiveSlot = colours[best];
-                Plugin.Log.LogInfo($"Villagers: an empty inventory slot is drawn {LiveSlot.Value} (picture {first} x tint {firstRenderer}, {most} of {counts.Values.Sum()} empty slots); our slots now use it");
                 GameSlot.RepaintAll();
                 SlotTabs.RemoveAll(i => i == null);
                 foreach (Image i in SlotTabs) i.color = LiveSlot.Value;
@@ -384,7 +378,6 @@ namespace Villagers
                 }
                 catch (Exception e) { VLog.Once("game-panel", "Couldn't read the inventory panel's art: " + e.Message); }
                 if (s_panel == null) VLog.Once("game-panel-none", "The inventory panel's background wasn't found; windows keep Jötunn's wood panel");
-                else Plugin.Log.LogInfo($"Villagers: windows use the inventory panel's art ({s_panel.name}: {SpriteName(s_panel)})");
                 return s_panel;
             }
         }
@@ -401,7 +394,6 @@ namespace Villagers
                 s_triedStore = true;
                 try { s_store = LargestArt(sg.m_rootPanel.transform); }
                 catch (Exception e) { VLog.Once("game-store", "Couldn't read the store panel's art: " + e.Message); }
-                if (s_store != null) Plugin.Log.LogInfo($"Villagers: the trader uses the store panel's art ({s_store.name}: {SpriteName(s_store)})");
                 return s_store;
             }
         }
@@ -447,8 +439,6 @@ namespace Villagers
                 if (img != null && img.gameObject.name == name && Usable(img)) return img;
             return null;
         }
-
-        private static string SpriteName(Image img) => img != null && img.sprite != null ? img.sprite.name : "none";
 
         /// <summary>Draws a window's background with the game's panel art (the store's for the trader), when that was found.</summary>
         public static void DressPanel(GameObject go, bool store = false)
@@ -504,60 +494,6 @@ namespace Villagers
 
         private static MethodInfo s_hide;
         private static bool s_hideLooked;
-
-        // ---------- once a game: what was found, for the log ----------
-
-        /// <summary>Writes the parts of the game's screens our windows borrow to the log, once a game.</summary>
-        public static void Dump()
-        {
-            if (s_dumped || InventoryGui.instance == null) return;
-            s_dumped = true;
-            try
-            {
-                var sb = new StringBuilder("Villagers: the game's screens as found (for the look of our windows):");
-                InventoryGui gui = InventoryGui.instance;
-                Tree(sb, "inventory panel", gui.m_player, 2);
-                Tree(sb, "chest panel", gui.m_container, 1);
-                Tree(sb, "item slot", SlotPrefab != null ? SlotPrefab.transform : null, 2);
-                Tree(sb, "tooltip", TooltipPrefab != null ? TooltipPrefab.transform : null, 3);
-                StoreGui sg = StoreGui.instance;
-                Tree(sb, "store panel", sg != null && sg.m_rootPanel != null ? sg.m_rootPanel.transform : null, 2);
-                Tree(sb, "store row", StoreRow != null ? StoreRow.transform : null, 3);
-                Tree(sb, "store Buy button", StoreButton != null ? StoreButton.transform : null, 2);
-                sb.Append($"\n  slot step {SlotStep:0.#}, slot size {SlotSize:0.#}");
-                Button sb0 = SlotPrefab != null ? SlotPrefab.GetComponent<Button>() : null; // what darkens the slot
-                Image si = SlotPrefab != null ? SlotPrefab.GetComponent<Image>() : null;
-                if (sb0 != null) sb.Append($"\n  slot button: {sb0.transition}, normal {sb0.colors.normalColor}, x{sb0.colors.colorMultiplier}; slot picture colour {(si != null ? si.color.ToString() : "none")}");
-                Plugin.Log.LogInfo(sb.ToString());
-            }
-            catch (Exception e) { VLog.Once("game-ui-dump", "Couldn't list the game's screens: " + e.Message); }
-        }
-
-        private static void Tree(StringBuilder sb, string what, Transform t, int depth)
-        {
-            sb.Append($"\n  {what}:");
-            if (t == null) { sb.Append(" not found"); return; }
-            Walk(sb, t, 0, depth);
-        }
-
-        private static void Walk(StringBuilder sb, Transform t, int level, int depth)
-        {
-            sb.Append("\n    ").Append(new string(' ', level * 2)).Append(t.name);
-            RectTransform rt = t as RectTransform;
-            if (rt != null) sb.Append($" [{rt.rect.width:0}x{rt.rect.height:0}]");
-            if (!t.gameObject.activeSelf) sb.Append(" (off)");
-            var parts = new List<string>();
-            foreach (Component c in t.GetComponents<Component>())
-            {
-                if (c == null || c is Transform) continue;
-                string n = c.GetType().Name;
-                if (c is Image img) n += $"({SpriteName(img)}, {img.type}, a{img.color.a:0.##})";
-                parts.Add(n);
-            }
-            if (parts.Count > 0) sb.Append(" ").Append(string.Join(" ", parts));
-            if (level >= depth) return;
-            foreach (Transform ch in t) Walk(sb, ch, level + 1, depth);
-        }
 
         // ---------- TextMeshPro by reflection ----------
 

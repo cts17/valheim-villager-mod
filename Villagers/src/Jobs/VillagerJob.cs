@@ -32,7 +32,6 @@ namespace Villagers
             if (Busy && Time.time - m_lastProgress > VillagerConfig.GiveUpSeconds.Value)
             {
                 GiveUps++;
-                if (VLog.On) VLog.Job(V, "giveup", $"no progress for {VillagerConfig.GiveUpSeconds.Value:0} s on {BusyWith}; dropping it for 2 minutes");
                 JobReport.Problem(V, $"gave up on {BusyWith}: no work done for {VillagerConfig.GiveUpSeconds.Value:0} s (left alone for 2 minutes)", true);
                 Abandon();
                 Progress();
@@ -183,7 +182,6 @@ namespace Villagers
             {
                 m_goBestAt = Time.time;
                 m_goSpot = FindStandSpot(key as Component, pos, Mathf.Max(reach, 1.2f));
-                if (m_goSpot.HasValue && VLog.On) VLog.Job(V, "spot", $"walking to {(key ? Clean(key.name) : "a spot")} isn't getting closer; trying a spot at {m_goSpot.Value:F1}");
                 if (!m_goSpot.HasValue) m_goSpot = pos + Vector3.up * 1000f; // none found: don't look again this trip
             }
             if (V.m_mover != null && V.m_mover.KeptOut)
@@ -196,7 +194,6 @@ namespace Villagers
             }
             if (Time.time - m_goSince > 25f)
             {
-                if (VLog.On) VLog.Job(V, "goto", $"gave up walking to {(key ? key.name : "a spot")} at {pos} ({flat:0.0} m away, {d.y:0.0} m up) after 25 s");
                 Mover mv = V.m_mover;
                 string why = mv != null && mv.ShortRoute
                     ? $"couldn't get to {(key ? Clean(key.name) : "a spot")}: the only way found ends {Mathf.Abs(mv.ShortBy):0.0} m {(mv.ShortBy > 0f ? "below" : "above")} it, so no stairs or ramp they can use reach its floor (left alone for 2 minutes)"
@@ -246,7 +243,6 @@ namespace Villagers
                     }
                 m_pickTries = 0;
                 if (m_pickTarget == null) return false;
-                if (VLog.On) VLog.Job(V, "pickup", $"going to pick up {m_pickTarget.name} {Vector3.Distance(V.transform.position, m_pickTarget.transform.position):0.0} m away");
             }
 
             V.SetStatus("picking up");
@@ -257,7 +253,6 @@ namespace Villagers
                 if (V.TryPickup(m_pickTarget)) { m_pickTarget = null; Progress(); if (Perf.NextTaskAtOnce) m_pickScan = 0f; } // High: the next one at once
                 else if (++m_pickTries > 40)
                 {
-                    if (VLog.On) VLog.Job(V, "pickup", $"couldn't pick up {m_pickTarget.name} after 40 tries; skipping it for 2 minutes");
                     Ignore(m_pickTarget, 120f);
                     m_pickTarget = null;
                 }
@@ -293,7 +288,6 @@ namespace Villagers
                 {
                     // every chest full: drop the junk and go on with the rest
                     if (DropJunk(pred) > 0 && !V.HasItems(pred)) { m_storing = false; Progress(); return false; }
-                    if (VLog.On) VLog.Job(V, "store", "no chest with room inside the settlement");
                     V.SetStatus("no chest with room");
                     // which items, so it's clear whether chests are full or the signs send them nowhere
                     ItemDrop.ItemData first = V.Pack.GetAllItems().FirstOrDefault(it => !it.m_equipped && pred(it));
@@ -317,7 +311,6 @@ namespace Villagers
                     got[prefab] = (got.TryGetValue(prefab, out int had) ? had : 0) + n;
                 });
                 StoreBonus(m_storeChest, got);
-                if (VLog.On) VLog.Job(V, "store", $"stored {stored} items in a chest");
                 if (stored > 0) { Progress(); Leveling.Work(V, stored * 0.25f); }
                 m_storeChest = null;
                 if (!V.HasItems(pred)) m_storing = false;
@@ -338,7 +331,6 @@ namespace Villagers
                 if (extra <= 0) continue;
                 int put = ChestUtil.Put(chest, kv.Key, extra);
                 if (put > 0) WorkLog.Stored(V, kv.Key, put);
-                if (VLog.On) VLog.Job(V, "store", $"level bonus: {put} more {kv.Key}");
             }
         }
 
@@ -373,7 +365,6 @@ namespace Villagers
                     if (s.HasValue)
                     {
                         m_stand = s;
-                        if (VLog.On) VLog.Job(V, "spot", $"walking to {Clean(m_target.name)} isn't getting closer; trying a spot at {s.Value:F1}");
                     }
                 }
                 return;
@@ -768,7 +759,7 @@ namespace Villagers
 
         protected static bool NearBuilding(Vector3 pos, float dist)
         {
-            return PieceGrid.AnyWithin(pos, dist); // was a walk over every loaded piece, for every tree
+            return PieceGrid.AnyWithin(pos, dist);
         }
     }
 }

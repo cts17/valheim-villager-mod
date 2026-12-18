@@ -29,7 +29,6 @@ namespace Villagers
         private int m_corner;
         private float m_nextPath;
         private float m_pathAt; private Vector3 m_pathGoal, m_pathFrom; // when, from and to where the path was planned
-        private bool m_pathFailed;
 
         private Vector3 m_lastPos;
         private float m_stuckTimer;
@@ -57,7 +56,6 @@ namespace Villagers
         public bool ShortRoute { get; private set; }
         /// <summary>How far above (+) or below (-) the route's end the goal is.</summary>
         public float ShortBy { get; private set; }
-        public int ShortRoutes { get; private set; }
 
         // following a way from the settlement map.
         private bool m_mapRoute;
@@ -66,49 +64,20 @@ namespace Villagers
         private SettlementMap.RouteTicket m_mapTicket; // a settlement-map way being searched in the background
         private SettlementMap m_ticketMap;
         private bool m_ticketForPaths;
-        public int MapRoutes { get; private set; }
-        public int PathRoutes { get; private set; } // map ways taken to keep to paths
 
         // ladders on the map's way: entry i set means corner i to corner i+1 is that ladder.
         private readonly List<Component> m_ladderAt = new List<Component>();
-        public int LadderClimbs { get; private set; }
 
         // ledges, drops and doorways.
         private float m_ledgeCheck;
         private bool m_dropping;
-        public int LedgeStops { get; private set; }
-        public int SafeDrops { get; private set; }
         private Door m_lineDoor;
         private Vector3 m_lineIn, m_lineOut;
         private bool m_lineInDone;
         private float m_lineUntil;
-        public int DoorLineups { get; private set; }
-        public int RememberedTrips { get; private set; }
 
-        /// <summary>What the mover is doing, for vlg_debug.</summary>
-        // the walking states written every tick are kept as numbers and put into words only when read.
-        private string m_state = "idle";
-        private int m_stateKind; // 0 m_state, 1 the way ends on another floor, 2 following a way
-        private int m_stateCorners, m_stateSource; // 2: corners left; 0 map, 1 road, 2 route, 3 path
-        private float m_stateShort;
-        public string State
-        {
-            get
-            {
-                switch (m_stateKind)
-                {
-                    case 1: return $"the way there ends {Mathf.Abs(m_stateShort):0.0} m {(m_stateShort > 0f ? "below" : "above")} it";
-                    case 2:
-                        return m_stateSource == 0 ? $"following the settlement map ({m_stateCorners} corners left)"
-                            : m_stateSource == 3 ? $"following a path ({m_stateCorners} corners left)"
-                            : $"following a remembered {(m_stateSource == 1 ? "road" : "route")} ({m_stateCorners} corners left)";
-                    default: return m_state;
-                }
-            }
-            private set { m_state = value; m_stateKind = 0; }
-        }
+        private bool m_arrived; // reached the goal and stopped there
         public int Teleports { get; private set; }
-        public int StuckEvents { get; private set; }
 
         private static int s_solidMask;
         internal static int SolidMask
@@ -132,7 +101,7 @@ namespace Villagers
         /// <summary>Walks toward pos. True once within reach.</summary>
         /// <summary>When MoveTo was last called (the job stuck watcher counts only while the villager is trying to walk).</summary>
         public float LastMoveCall { get; private set; } = -100f;
-        public bool Walking => Time.time - LastMoveCall < 0.5f && !(m_stateKind == 0 && m_state == "arrived");
+        public bool Walking => Time.time - LastMoveCall < 0.5f && !m_arrived;
 
         // the goal the last run of a throttled layer walked toward, kept up every frame until the next run.
         private bool m_want, m_continuing;
@@ -175,7 +144,7 @@ namespace Villagers
             {
                 FinishTrip(goal, me);
                 Stop();
-                State = "arrived";
+                m_arrived = true;
                 return true;
             }
 
@@ -246,8 +215,6 @@ namespace Villagers
             m_idleDoorsDt = 0f;
         }
 
-        public int OpenDoors => m_doors.Count;
-
         /// <summary>The way ahead goes through a door closed to villagers.</summary>
         public bool KeptOut => Time.time < m_doors.KeptOutUntil;
 
@@ -262,7 +229,6 @@ namespace Villagers
             m_path.Clear();
             m_corner = 0;
             m_nextPath = 0f;
-            m_pathFailed = false;
             m_bestDist = Geo.FlatLen(goal - me);
             m_progressAt = Time.time;
             m_lastPos = me;
@@ -293,7 +259,7 @@ namespace Villagers
         private void FinishTrip(Vector3 goal, Vector3 me)
         {
             if (!m_hasGoal) return;
-            if (m_memRoute != null) { RememberedTrips++; return; }
+            if (m_memRoute != null) { return; }
             if (!m_searched || m_tripStuck > 1) return;
             if (m_trail.Count >= MaxTrail) return; // too long to have kept every step
             var trail = new List<Vector3>(m_trail);
@@ -309,7 +275,7 @@ namespace Villagers
             // Close and nothing in the way: walk straight, no search at all.
             if (dist < 8f && SameFloor(me, goal) && Clear(me, goal)) // never straight at a goal on another floor
             {
-                State = "walking straight";
+                m_arrived = false;
                 return goal;
             }
 
@@ -359,7 +325,7 @@ namespace Villagers
             else if (!pathsWay && m_mapTicket != null && m_ticketForPaths) waitMap = true;
             if (waitMap)
             {
-                if (m_path.Count == 0) { State = "waiting for the settlement map's way"; return goal; }
+                if (m_path.Count == 0) { m_arrived = false; return goal; }
             }
             else if (pathsWay)
             {
@@ -376,17 +342,14 @@ namespace Villagers
                 {
                     case PathBudget.Result.Found:
                         FireZones.PushOut(fresh, me);
-                        int detours = 0;
-                        try { detours = RouteMemory.SteerAround(fresh, me, goal); }
+                        try { RouteMemory.SteerAround(fresh, me, goal); }
                         catch (System.Exception e) { VLog.Once("routes-steer", "Couldn't steer round a trouble spot: " + e.Message); }
-                        if ((detours > 0) && VLog.On) VLog.Job(V, "mover", $"steering round {detours} trouble spot{(detours == 1 ? "" : "s")}", 10f);
                         m_path.Clear();
                         m_path.AddRange(fresh);
                         m_corner = 0;
                         m_mapRoute = false;
                         NavLinks.MarkLadders(m_path, m_ladderAt); // a ladder on the game's way is climbed
                         m_cornerNearIdx = -1;
-                        m_pathFailed = false;
                         CheckShort(goal);
                         if (ShortRoute) TryMap(me, goal);
                         m_nextPath = Time.time + Perf.Repath;
@@ -395,13 +358,12 @@ namespace Villagers
                         m_pathFrom = me;
                         break;
                     case PathBudget.Result.NoPath:
-                        m_pathFailed = true;
                         m_nextPath = Time.time + Perf.Repath;
                         TryMap(me, goal);
                         break;
                     case PathBudget.Result.Wait:
                         // Over the village's limit this frame: keep the old path, or head straight for a frame.
-                        if (m_path.Count == 0) { State = "waiting for a path"; return goal; }
+                        if (m_path.Count == 0) { m_arrived = false; return goal; }
                         break;
                 }
             }
@@ -409,7 +371,7 @@ namespace Villagers
             if (m_path.Count == 0)
             {
                 // No path: walk straight and let the stuck check work it out.
-                State = m_pathFailed ? "no path, walking straight" : "walking straight";
+                m_arrived = false;
                 return goal;
             }
 
@@ -431,7 +393,7 @@ namespace Villagers
             {
                 // at the end of a way that stops on another floor: walking on won't help.
                 if (m_shortAt < 0f) m_shortAt = Time.time;
-                m_stateKind = 1; m_stateShort = ShortBy;
+                m_arrived = false;
                 if (Time.time - m_shortAt > VillagerConfig.ShortRouteSeconds.Value)
                 {
                     m_shortAt = Time.time;
@@ -440,9 +402,7 @@ namespace Villagers
                 }
                 return m_path[m_path.Count - 1];
             }
-            m_stateKind = 2;
-            m_stateCorners = m_path.Count - m_corner;
-            m_stateSource = m_mapRoute ? 0 : m_memRoute != null && !m_roadDone ? (m_memRoute.Road ? 1 : 2) : 3;
+            m_arrived = false;
             if (m_corner >= m_path.Count) m_corner = m_path.Count - 1; // never past the end
             return m_path[m_corner];
         }
@@ -509,13 +469,13 @@ namespace Villagers
             m_pathFrom = V.transform.position;
             m_ladderAt.Clear();
             m_ladderAt.AddRange(ladders);
-            return UseMapRoute(route, goal, forPaths);
+            return UseMapRoute(route, goal);
         }
 
         private static readonly List<Vector3> s_route = new List<Vector3>(); // reused (main thread only)
         private static readonly List<Component> s_ladders = new List<Component>();
 
-        private bool UseMapRoute(List<Vector3> route, Vector3 goal, bool forPaths)
+        private bool UseMapRoute(List<Vector3> route, Vector3 goal)
         {
             Vector3 end = route[route.Count - 1];
             m_path.Clear();
@@ -524,15 +484,10 @@ namespace Villagers
             m_corner = 0;
             m_cornerNearIdx = -1;
             m_mapRoute = true;
-            m_pathFailed = false;
             m_nextPath = float.MaxValue;
             ShortRoute = false;
             ShortBy = 0f;
             m_shortAt = -1f;
-            MapRoutes++;
-            if (forPaths) PathRoutes++;
-            if (VLog.On) VLog.Job(V, "mover", forPaths ? $"settlement map's way to {goal:F1} ({route.Count} corners)"
-                : $"the game's walking map has no way to {goal:F1}; following the settlement map ({route.Count} corners)", 10f);
             return true;
         }
 
@@ -562,7 +517,6 @@ namespace Villagers
                 m_ladderAt.Clear();
                 m_mapOffUntil = Time.time + 15f;
                 if (V.HasHome) Settlement.For(V.Center, V.Radius).Map.MarkStale();
-                if (VLog.On) VLog.Job(V, "mover", "the ladder on the settlement map's way is gone", 5f);
                 return false;
             }
             Vector3 foot = m_path[c];
@@ -570,37 +524,15 @@ namespace Villagers
             Vector3 to = m_path[c + 1] + Vector3.up * 0.2f;
             bool up = to.y > me.y;
             V.TeleportTo(to);
-            LadderClimbs++;
             m_corner = c + 1;
             m_lastPos = to;
             m_progressAt = Time.time;
             m_bestDist = Geo.FlatLen(m_goal - to);
-            State = up ? "climbing a ladder" : "climbing down a ladder";
-            if (VLog.On) VLog.Job(V, "mover", $"{State} to {to:F1}", 5f);
+            m_arrived = false;
             return true;
         }
 
         private const float MaxStep = 1.05f;
-
-        /// <summary>
-        /// For vlg_path: the corners still ahead (and which of them end a ladder), the goal, and where the way
-        /// came from: "game", "remembered", "map" or "straight". False when not walking.
-        /// </summary>
-        public bool CopyWay(List<Vector3> pts, List<bool> ladder, out Vector3 goal, out string source)
-        {
-            pts.Clear();
-            ladder.Clear();
-            goal = m_goal;
-            source = m_mapRoute ? "map" : m_memRoute != null && !m_roadDone ? "remembered" : m_path.Count > 0 ? "game" : "straight";
-            if (!m_hasGoal || !Walking) return false;
-            for (int i = m_corner; i < m_path.Count; i++)
-            {
-                pts.Add(m_path[i]);
-                ladder.Add(i - 1 >= 0 && i - 1 < m_ladderAt.Count && !ReferenceEquals(m_ladderAt[i - 1], null));
-            }
-            if (pts.Count == 0 || Geo.FlatLen(pts[pts.Count - 1] - m_goal) > 0.3f) { pts.Add(m_goal); ladder.Add(false); }
-            return true;
-        }
 
         /// <summary>How far the ground falls (metres) a short way ahead in this direction. 12 when there is nothing below.</summary>
         internal static float DropAhead(Vector3 me, Vector3 dir, float ahead)
@@ -627,18 +559,16 @@ namespace Villagers
             bool meant = next.y < me.y - 0.9f && drop <= VillagerConfig.SafeDrop.Value + 0.3f;
             if (meant)
             {
-                if (!m_dropping) { m_dropping = true; SafeDrops++; if (VLog.On) VLog.Job(V, "mover", $"jumping down {drop:0.0} m on purpose", 5f); }
+                if (!m_dropping) { m_dropping = true;  }
                 return true;
             }
-            LedgeStops++;
             m_ai.StopMoving();
             m_detourDir = -dir.normalized;
             m_detourUntil = Time.time + 0.4f;
             m_nextPath = 0f;
             PathBudget.Forget(me, m_goal, VillagerNavMesh.For(m_ai.m_pathAgentType));
             try { RouteMemory.Stuck(me); } catch { }
-            State = drop >= 12f ? "stopped at a cliff edge" : $"stopped at a {drop:0.0} m ledge";
-            if (VLog.On) VLog.Job(V, "mover", $"{State}; asking for another way", 5f);
+            m_arrived = false;
             return false;
         }
 
@@ -684,8 +614,6 @@ namespace Villagers
                 m_lineOut = c - n * s * 1.1f;
                 m_lineInDone = false;
                 m_lineUntil = Time.time + 6f;
-                DoorLineups++;
-                if (VLog.On) VLog.Job(V, "mover", "lining up with a doorway", 5f);
                 return m_lineIn;
             }
             return next;
@@ -714,11 +642,6 @@ namespace Villagers
             Vector3 end = m_path[m_path.Count - 1];
             bool shortNow = Geo.FlatLen(end - goal) > 1.5f || !SameFloor(end, goal);
             shortNow = shortNow && Mathf.Abs(goal.y - end.y) >= VillagerConfig.SameFloorHeight.Value; // flat misses are the stuck check's job
-            if (shortNow && !ShortRoute)
-            {
-                ShortRoutes++;
-                if (VLog.On) VLog.Job(V, "mover", $"the way found ends at {end:F1}, {goal.y - end.y:0.0} m from the goal's height {goal:F1}: another floor the navmesh doesn't reach", 10f);
-            }
             if (!shortNow) m_shortAt = -1f;
             ShortRoute = shortNow;
             ShortBy = shortNow ? goal.y - end.y : 0f;
@@ -843,7 +766,6 @@ namespace Villagers
         private void Unstick(Vector3 me)
         {
             m_stuckCount++;
-            StuckEvents++;
             m_tripStuck++;
             m_nextPath = 0f; // ask for a new path next time
             try { RouteMemory.Stuck(me); } catch { }
@@ -853,7 +775,6 @@ namespace Villagers
                 RouteMemory.Failed(m_memRoute);
                 m_memRoute = null;
                 m_path.Clear();
-                if (VLog.On) VLog.Job(V, "mover", "stuck on a remembered route; forgetting it", 5f);
             }
             PathBudget.Forget(me, m_goal, VillagerNavMesh.For(m_ai.m_pathAgentType));
             if (m_mapRoute)
@@ -863,7 +784,6 @@ namespace Villagers
                 m_mapOffUntil = Time.time + 15f;
                 m_path.Clear();
                 m_ladderAt.Clear();
-                if (VLog.On) VLog.Job(V, "mover", "stuck on the settlement map's way; using the game's for 15 s", 5f);
             }
 
             Vector3 fwd = V.transform.forward;
@@ -875,8 +795,7 @@ namespace Villagers
             if (lowBlocked && highClear && m_stuckCount <= 2 && m_char.IsOnGround())
             {
                 m_char.Jump();
-                State = "jumping over something";
-                if (VLog.On) VLog.Job(V, "mover", "stuck: jumping over something low", 5f);
+                m_arrived = false;
                 return;
             }
 
@@ -893,21 +812,19 @@ namespace Villagers
                 // Alternate sides on repeated tries so it doesn't bounce on the same spot.
                 bool goRight = rightOpen && (!leftOpen || m_stuckCount % 2 == 1);
                 m_detourDir = ((goRight ? right : -right) + fwd * 0.3f).normalized;
-                State = "sidestepping";
+                m_arrived = false;
             }
             else if (!VillagerConfig.LedgeCheck.Value || DropAhead(me, -fwd, 1.2f) <= MaxStep)
             {
                 m_detourDir = -fwd;
-                State = "stepping back";
+                m_arrived = false;
             }
             else
             {
-                State = "stuck with a ledge on every side";
-                if (VLog.On) VLog.Job(V, "mover", "stuck: walls ahead and to the sides, a ledge behind; waiting for a new way", 5f);
+                m_arrived = false;
                 return;
             }
             m_detourUntil = Time.time + 0.8f;
-            if (VLog.On) VLog.Job(V, "mover", $"stuck: {State}", 5f);
         }
 
         private void LastResort(Vector3 me)
@@ -916,13 +833,11 @@ namespace Villagers
             float wait = StuckWait(me);
             if (wait >= 999f) // the setting's way of saying never
             {
-                if (VLog.On) VLog.Job(V, "mover", "no progress, but teleporting is off", 20f);
                 return;
             }
 
             Vector3 to = LandingNear(m_goal, me); // on the goal's floor, not its roof
             if (FireZones.Inside(to, out _)) to = FireZones.SafeGoal(to, me);
-            if (VLog.On) VLog.Job(V, "mover", $"no progress for {wait:0} s: teleporting to {to}");
             V.TeleportTo(to);
             Teleports++;
             NewGoal(m_goal, to);
@@ -1034,7 +949,6 @@ namespace Villagers
             if (JustTouched(door)) return false;                // another villager is opening it right now
             bool forward = Vector3.Dot(door.transform.forward, (me - door.transform.position).normalized) < 0f;
             Toggle(door, forward);
-            if (VLog.On) VLog.Job(V, "mover", "opened a door", 5f);
             return true;
         }
 

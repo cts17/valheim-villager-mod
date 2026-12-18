@@ -145,7 +145,6 @@ namespace Villagers
             var watch = System.Diagnostics.Stopwatch.StartNew();
             try { Build(db, c); }
             catch (Exception e) { VLog.Once("trader-values", "couldn't work out item values for traders: " + e.Message); }
-            Plugin.Log.LogInfo($"Villagers: traders: values for {s_info.Values.Count(i => i.Value > 0f)} items, {s_auto.Values.Sum(l => l.Count)} modded items for sale, {s_retired.Count} retired ({watch.ElapsedMilliseconds} ms)");
         }
 
         /// <summary>One way to make an item: what goes in (with amounts), and how many come out.</summary>

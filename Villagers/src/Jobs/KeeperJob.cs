@@ -33,7 +33,6 @@ namespace Villagers
         public KeeperJob(Villager v) : base(v) { }
         public override Villager.JobType Type => Villager.JobType.Keeper;
 
-        public static int Fed;   // for vlg_debug
 
         private Character m_animal;
         private ItemDrop m_food;        // the food prefab chosen for m_animal
@@ -55,8 +54,6 @@ namespace Villagers
         internal static void ResetWorld()
         {
             s_feed.Clear();
-            Fed = 0;
-            Butchered = 0;
         }
 
         private static bool IsProduct(string prefab) => VillagerConfig.KeeperCollectSet.Contains(prefab) || VillagerConfig.HerderDropSet.Contains(prefab);
@@ -263,8 +260,6 @@ namespace Villagers
             hit.m_damage.m_damage = m_cull.GetMaxHealth() * 10f + 1000f;
             m_cull.Damage(hit);
             m_lastCut = Time.time;
-            Butchered++;
-            if (VLog.On) VLog.Job(V, "herder", $"butchered {name}");
             Leveling.Work(V, 1f);
             if (VillagerConfig.HerderMeatTarget.Value > 0) m_nextMeatCull = Time.time + 180f;
             m_cull = null;
@@ -273,7 +268,6 @@ namespace Villagers
             return true;
         }
 
-        public static int Butchered; // for vlg_debug
 
         /// <summary>For choosing between jobs: the share of the settlement's tamed animals that are hungry (0 to 1).</summary>
         internal static float HungryShare(Vector3 center, float radius)
@@ -311,7 +305,6 @@ namespace Villagers
                 m_food = food;
                 Claims.Claim(V, c);
                 Progress();
-                if (VLog.On) VLog.Job(V, "keeper", $"going to feed {c.m_name} with {food.name}");
                 return;
             }
         }
@@ -345,7 +338,6 @@ namespace Villagers
             {
                 if (!FetchFromChests(dt, shared, Mathf.Max(1, VillagerConfig.KeeperFoodFetch.Value)))
                 {
-                    if (VLog.On) VLog.Job(V, "keeper", $"no {m_food.name} in the chests any more");
                     Ignore(m_animal, 30f);
                     m_animal = null;
                     m_food = null;
@@ -373,9 +365,7 @@ namespace Villagers
                 if (d != null) s_feed[d.GetInstanceID()] = Time.time + 60f;
             }
             V.Pack.RemoveItem(it, n);
-            Fed += n;
             Leveling.Work(V, n);
-            if (VLog.On) VLog.Job(V, "keeper", $"put down {n} {m_food.name} for {want} hungry {kind}");
             Progress();
             Ignore(m_animal, 20f); // give it time to eat before looking at it again
             m_animal = null;

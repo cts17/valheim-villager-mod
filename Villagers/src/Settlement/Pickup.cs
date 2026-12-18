@@ -211,7 +211,6 @@ namespace Villagers
             if (n > 0)
             {
                 m_v.SetStatus("got " + string.Join(", ", got) + " from the Blacksmith");
-                if (VLog.On) VLog.Job(m_v, "pickup", "collected " + string.Join(", ", got));
                 m_v.EquipBest();
             }
             m_chest = null;

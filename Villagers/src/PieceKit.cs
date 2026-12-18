@@ -222,7 +222,6 @@ namespace Villagers
                     Vector3 up = new Vector3(0f, -bottom, 0f);
                     foreach (Transform t in root.transform) t.localPosition += up;
                 }
-                Plugin.Log.LogInfo($"Villagers: {root.name} built from its blueprint, lifted {-bottom:0.00} m so it stands on the ground, by its {by}; meshes: {parts2}");
             }
             ClipBelowBase(root);
             return all;

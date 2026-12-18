@@ -43,7 +43,6 @@ namespace Villagers
                 m_anchor = Vector3.Distance(V.transform.position, V.Center) <= V.Radius ? V.transform.position : V.Center;
                 m_haveAnchor = true;
                 m_act = IdleAct.None;
-                if (VLog.On) VLog.Job(V, "idle", $"nothing to do ({reason}); idling near {m_anchor:F0}");
             }
             SayWhy(reason);
 

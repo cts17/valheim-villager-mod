@@ -91,10 +91,7 @@ namespace Villagers
                 s_effect.m_ttl = seconds;
                 seman.AddStatusEffect(s_effect, true);
             }
-            catch (System.Exception e)
-            {
-                if (VLog.On) VLog.Info($"Catching up effect not shown on {v.VName}: {e.Message} (the sprint still works)");
-            }
+            catch (System.Exception) { } // followers still sprint without the icon
         }
     }
 }

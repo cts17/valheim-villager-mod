@@ -57,7 +57,6 @@ namespace Villagers
             var picks = new string[GearLocks.Count];
             for (int i = 0; i < picks.Length; i++) picks[i] = GearLocks.Of(this, (GearLocks.Slot)i);
             Zdo.Set(KitKey(role), string.Join(";", picks));
-            if (VLog.On) VLog.Job(this, "kit", $"saved the {CombatRole.Name((CombatRole.Role)role)} kit: {string.Join(", ", picks.Where(x => x.Length > 0))}");
         }
 
         /// <summary>From the role RPC, on the runner: the new role's kit, if it has one, becomes the gear picks, and the errand starts.</summary>
@@ -82,7 +81,6 @@ namespace Villagers
             m_kitChest = null;
             m_kitItem = null;
             Zdo.Set(K_KitShort, "");
-            if (VLog.On) VLog.Job(this, "kit", $"switching to the {CombatRole.Name((CombatRole.Role)role)} kit: back {string.Join(", ", m_kitBack)}; fetch {string.Join(", ", m_kitFetch)}");
         }
 
         private bool Carries(string prefab) => Pack.GetAllItems().Any(it => ItemUtil.PrefabName(it) == prefab);
@@ -151,7 +149,6 @@ namespace Villagers
             Zdo.Set(K_KitShort, shortOf);
             m_packDirty = true;
             m_gearForce = true;
-            if (VLog.On) VLog.Job(this, "kit", shortOf.Length == 0 ? "kit ready" : "kit ready, missing " + shortOf);
             Player local = Player.m_localPlayer;
             if (local != null && IsMine(local) && shortOf.Length > 0)
                 local.Message(MessageHud.MessageType.TopLeft, $"{VName}'s kit is missing {shortOf}");

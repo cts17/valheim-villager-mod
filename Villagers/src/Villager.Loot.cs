@@ -59,7 +59,6 @@ namespace Villagers
                     && pack.CanAddItem(d.m_itemData, -1), out _);
                 if (m_lootTarget == null) return false;
                 m_lootSince = Time.time;
-                if (VLog.On) VLog.Job(this, "pickup", $"going for {m_lootTarget.name} {Vector3.Distance(transform.position, m_lootTarget.transform.position):0.0} m away while following");
             }
 
             ItemDrop target = m_lootTarget;

@@ -44,8 +44,6 @@ namespace Villagers
         private float m_packCheck;
         private bool m_packWasReady;
         private int m_packMissing;
-        private long m_lastOwnerSeen = -1L;
-        internal int m_ownerChanges;
         private VisEquipment m_vis;
         internal VillagerFood m_food;
         internal Pose m_pose;            // lying in bed, sitting on chairs
@@ -147,8 +145,6 @@ namespace Villagers
 
         /// <summary>When the current job ran out of things to do (-1 while busy). Read by the scheduler.</summary>
         internal float IdleSince = -1f;
-        /// <summary>Where vlg_goto sent them (this game only, not saved).</summary>
-        internal Vector3? TestGoal;
         /// <summary>The last element it was hurt by, and when (for picking a resistance mead).</summary>
         internal HitData.DamageType LastElement;
         internal float LastElementAt = -100f;
@@ -271,7 +267,7 @@ namespace Villagers
             Leveling.Register(this); // experience from hits that land on another game
             m_nview.Register(JobReport.AskRpc, sender => JobReport.RPC_Ask(this, sender));
             m_nview.Register<string>(Speech.SayRpc, (sender, text) => Speech.RPC_Say(this, text));
-            m_nview.Register<string, string>(JobReport.InfoRpc, (sender, text, line) => JobReport.RPC_Info(this, sender, text, line));
+            m_nview.Register<string>(JobReport.InfoRpc, (sender, text) => JobReport.RPC_Info(this, text));
             m_nview.Register<int>("VLG_SetLevel", (sender, level) => Leveling.Set(this, level));
             m_humanoid.m_onDeath += OnDeath;
         }
@@ -349,7 +345,6 @@ namespace Villagers
 
         private void Update()
         {
-            long t0 = PerfMeter.Begin();
             LooksTick();
             if (m_statusLocal != null && IsValid)
             {
@@ -357,7 +352,6 @@ namespace Villagers
                 else if (m_statusPending && Time.time >= m_statusSyncAt) SyncStatus();
             }
             UpdateInner();
-            PerfMeter.End(PerfMeter.Slot.Villagers, t0, this);
         }
 
         private void UpdateInner()
@@ -366,7 +360,6 @@ namespace Villagers
             if (Time.time >= m_houseAt) // housekeeping four times a second, not every frame
             {
                 m_houseAt = Time.time + 0.25f;
-                TrackOwner();
                 KnockOut.Track(this);
                 GameRules.UndoWorldModifiers(this, false);
                 if (VillagerConfig.PathSpeed.Value && m_nview.IsOwner()) // what they're walking on, for UsefulPaths' speeds
@@ -405,9 +398,7 @@ namespace Villagers
             if (m_slowTick >= 1f)
             {
                 m_slowTick -= 1f;
-                long ts = PerfMeter.Begin();
                 SlowTick();
-                PerfMeter.End(PerfMeter.Slot.SlowTick, ts);
             }
         }
 
@@ -415,21 +406,7 @@ namespace Villagers
         // The server decides who runs each villager (see Ownership.cs). A villager keeps everything that matters
         // in its saved data and its pack, so it can change hands at any time; it only has to pick its job target again.
 
-        /// <summary>The server's last reason for who runs this villager, for vlg_debug.</summary>
-        public string RunnerWhy => IsValid ? Ownership.WhyFor(Zdo.m_uid) : "";
         public string RunnerLabel => IsValid ? Net.RunnerLabel(Zdo.GetOwner()) : "nobody";
-
-        private void TrackOwner()
-        {
-            long owner = Zdo.GetOwner();
-            if (owner == m_lastOwnerSeen) return;
-            if (m_lastOwnerSeen != -1L)
-            {
-                m_ownerChanges++;
-                if (VLog.On) VLog.Job(this, "owner", $"now run by {Net.RunnerLabel(owner)}");
-            }
-            m_lastOwnerSeen = owner;
-        }
 
         // ---------- first spawn and looks ----------
 
@@ -523,20 +500,12 @@ namespace Villagers
             Zdo.Set(K_HairColor, r.HairColor);
             Zdo.Set(K_Owner, r.OwnerId);
             Zdo.Set(K_OwnerName, r.OwnerName);
-            // the second and third jobs are packed into the same number.
-            Zdo.Set(K_Job, r.Job % 16);
-            Zdo.Set(K_Job2, (r.Job / 16) % 16 - 1);
-            Zdo.Set(K_Job3, (r.Job / 256) % 16 - 1);
-            // jobs 16 and up (Tanner, Priest, Bard) don't fit the packed number, so newer records also carry them as text.
-            int[] jobs = DeathRecord.ParseJobs(r.Jobs);
-            if (jobs != null)
-            {
-                Zdo.Set(K_Job, jobs[0]);
-                Zdo.Set(K_Job2, jobs[1]);
-                Zdo.Set(K_Job3, jobs[2]);
-            }
+            int[] jobs = DeathRecord.ParseJobs(r.Jobs) ?? new[] { 0, -1, -1 };
+            Zdo.Set(K_Job, jobs[0]);
+            Zdo.Set(K_Job2, jobs[1]);
+            Zdo.Set(K_Job3, jobs[2]);
             if (r.Tier >= 0) Zdo.Set(K_Biome, r.Tier); // so the next raising costs the same
-            int level = Leveling.Unpack(r.Job); // older records carry no level
+            int level = Leveling.Unpack(r.Job);
             if (level > 0) Zdo.Set(Leveling.K_Level, level);
             Zdo.Set(K_HasHome, r.HasHome);
             Zdo.Set(K_Home, r.Home);
@@ -558,7 +527,7 @@ namespace Villagers
                 Beard = Zdo.GetString(K_Beard, ""),
                 Skin = Zdo.GetVec3(K_Skin, Vector3.one),
                 HairColor = Zdo.GetVec3(K_HairColor, Vector3.one),
-                Job = (int)Job + 16 * (Zdo.GetInt(K_Job2, -1) + 1) + 256 * (Zdo.GetInt(K_Job3, -1) + 1) + Leveling.Pack(this),
+                Job = Leveling.Pack(this), // the level
                 HasHome = HasHome,
                 Home = HomePos,
                 OwnerId = OwnerId,
@@ -726,7 +695,6 @@ namespace Villagers
                 return false;
             }
             bool ok = m_humanoid.Pickup(drop.gameObject, false, false);
-            if (VLog.On) VLog.Job(this, "pickup", ok ? $"picked up {drop.name}" : $"the game refused the pickup of {drop.name}");
             return ok;
         }
 
@@ -749,9 +717,7 @@ namespace Villagers
             if (m_humanoid.IsDead()) return true;
             if (Expedition.IsAway(this)) { Expedition.AwayTick(this); return false; } // out at the work camp
             if (Expedition.State(this) == Expedition.Back) Expedition.Unload(this); // no longer a miner: into the pack
-            long t0 = PerfMeter.Begin();
             bool vanilla = m_brain.Tick(dt);
-            PerfMeter.End(PerfMeter.Slot.Brain, t0, this);
             if (vanilla) m_mover.VanillaDoors(dt); // the game's AI walks our map through doors: open them for it
             else m_ai.m_timeSinceHurt += dt;       // the game's AI keeps this only while it runs
             return vanilla;

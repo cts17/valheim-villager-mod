@@ -27,7 +27,6 @@ namespace Villagers
 
         private static readonly List<Call> s_calls = new List<Call>();
         private static readonly Dictionary<ZDOID, float> s_sentAt = new Dictionary<ZDOID, float>();
-        public static int Calls; // for vlg_debug
 
         internal static void Register() => ZRoutedRpc.instance.Register<ZDOID, Vector3, Vector3, string>(Rpc, RPC_Call);
 
@@ -35,7 +34,6 @@ namespace Villagers
         {
             s_calls.Clear();
             s_sentAt.Clear();
-            Calls = 0;
         }
 
         private static float Lasts => Mathf.Max(5f, VillagerConfig.GuardCallSeconds.Value);
@@ -71,7 +69,6 @@ namespace Villagers
             s_sentAt[id] = Time.time;
             if (first)
             {
-                Calls++;
                 Speech.Say(v, Pick("Guards! Guards!", "Help! Over here!", "To me, guards!", "Something's after me! Guards!"));
             }
             ZRoutedRpc.instance.InvokeRoutedRPC(ZRoutedRpc.Everybody, Rpc, id, v.transform.position, v.HomePos, v.VName);

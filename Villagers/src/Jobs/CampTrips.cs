@@ -140,7 +140,6 @@ namespace Villagers
             if (!Expedition.StillOk(m_tripRide)) { m_tripCheck = 0f; return true; }
             m_tripLaunch = Expedition.StartLaunch(V, m_tripRide, m_tripCamp.Pos);
             if (crewAboard != null) foreach (Villager c in crewAboard) if (c != V && c.IsRunHere) m_tripLaunch.Crew.Add(c);
-            if (VLog.On) VLog.Job(V, "expedition", m_tripRide.Sea ? "aboard; sailing out" : "pulling the cart away");
             return true;
         }
 

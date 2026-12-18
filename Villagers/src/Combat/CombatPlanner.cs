@@ -155,7 +155,6 @@ namespace Villagers
                 if (!Mover.Clear(me, spot) || !SafeGround(spot)) continue;
                 m_ubSpot = spot;
                 m_ubUntil = Time.time + 0.9f;
-                FightLog.GuardStep(V, "stepped round something in the way");
                 Steer(spot, 0.4f, dt);
                 return true;
             }
@@ -163,7 +162,6 @@ namespace Villagers
         }
 
         // ---------- heading off ----------
-        private float m_headNoteAt;
 
         /// <summary>Where to run for an enemy on the move: where it will be when this villager gets there (up to 1.2 s on).</summary>
         private Vector3 HeadOff(Vector3 stand, float d, float reach)
@@ -173,7 +171,6 @@ namespace Villagers
             if (v.sqrMagnitude < 1.5f * 1.5f) return stand;
             Vector3 ahead = stand + v * Mathf.Clamp(d / 6f, 0f, 1.2f);
             if (!SafeGround(ahead)) return stand;
-            if (Time.time >= m_headNoteAt) { m_headNoteAt = Time.time + 4f; FightLog.GuardStep(V, "headed off a moving enemy"); }
             return ahead;
         }
 

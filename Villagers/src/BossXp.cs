@@ -58,7 +58,6 @@ namespace Villagers
                 if (mine) local.Message(MessageHud.MessageType.TopLeft, $"{v.VName} learned nothing more from {bossName}");
                 return;
             }
-            Plugin.Log.LogInfo($"Villagers: {v.VName} gained {xp:0} experience from {bossName} (kill {Kills(v, boss)})");
             if (mine) local.Message(MessageHud.MessageType.TopLeft, $"{v.VName} gained {xp:0} experience from {bossName}");
             Leveling.Add(v, xp, Leveling.Source.Boss);
         }
