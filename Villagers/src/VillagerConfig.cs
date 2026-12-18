@@ -86,6 +86,7 @@ namespace Villagers
         public static ConfigEntry<int> HerderMin, HerderMax, HerderMeatTarget; public static ConfigEntry<string> HerderButcher, HerderDrops;
         public static HashSet<string> HerderDropSet = new HashSet<string>();
         public static ConfigEntry<float> ForestRadius;
+        public static ConfigEntry<float> ChestReach;
         public static ConfigEntry<float> FishMarkerRadius;
         public static ConfigEntry<bool> RepairerFixesChests;
 
@@ -452,7 +453,9 @@ namespace Villagers
 
             FieldGateMaxSize = Admin(cfg, "05 - Work, all jobs", "FieldGateMaxSize", 40f,
                 "How far (metres) a field gate's fenced field may reach from the gate. Ground that runs on further isn't fenced in, so it's no field (6 to 100).");
-            ForestRadius = Admin(cfg, "05 - Work, all jobs", "ForestRadius", 25f, "Size of the area a forest marker gives your woodcutter to cut and replant The Zones tab can set one marker up to 80 m.");
+            ForestRadius = Admin(cfg, "05 - Work, all jobs", "ForestRadius", 25f, "Size of the area a forest marker gives your woodcutter to cut and replant. The Zones tab can set one marker up to 80 m.");
+            ChestReach = Admin(cfg, "05 - Work, all jobs", "ChestReach", 5f,
+                "A villager within this many metres of a chest can use it: they stop walking and take or put things there.");
             FishMarkerRadius = Admin(cfg, "05 - Work, all jobs", "FishMarkerRadius", 15f,
                 "How far from a fishing marker a fisher looks for a place on the shore to fish from. Markers count within FishRange of the stone.");
             // this PC's own choice (not sent by the server): each PC runs some of the villagers itself.
@@ -533,7 +536,7 @@ namespace Villagers
             PathSpeed = Admin(cfg, "09 - Movement", "PathSpeed", true,
                 "With RustyMods' UsefulPaths installed, villagers get the same speed it gives players on paved ground, floors and the rest (its own settings, read every 30 s). UsefulPaths only boosts players itself.");
             DoorLineup = Admin(cfg, "09 - Movement", "DoorLineup", true,
-                "A villager walking through a doorway first lines up in front of it, then walks straight through, instead of catching the frame.");
+                "A doorway is a 2 m corridor: a villager going through lines up 1 m in front of it, walks straight through to 1 m behind it, and only then turns, instead of catching the frame or the open door.");
             ShortRouteSeconds = Admin(cfg, "09 - Movement", "ShortRouteSeconds", 8f,
                 "When the only way found ends on another floor than the goal, a villager waits this many seconds at its end before the last resort (a teleport when no player is near) instead of 20.");
 

@@ -596,6 +596,10 @@ namespace Villagers
     /// </summary>
     internal static class ChestWalk
     {
+        /// <summary>Close enough to use the chest (ChestReach, 5 m by default).</summary>
+        public static bool InReach(Vector3 me, Container c) =>
+            c != null && Vector3.Distance(me, c.transform.position) <= Mathf.Max(1f, VillagerConfig.ChestReach.Value);
+
         public static Vector3? SpotBy(Container c, Vector3 from)
         {
             if (c == null) return null;
@@ -627,7 +631,7 @@ namespace Villagers
             Vector3 me = v.transform.position;
             Vector3 d = c.transform.position - me;
             float flat = new Vector2(d.x, d.z).magnitude;
-            if (flat <= 2.2f && Mathf.Abs(d.y) < 1.6f) return true;
+            if (InReach(me, c)) { v.StopMoving(); return true; }
             if (!looked && flat < 15f) { looked = true; spot = SpotBy(c, me); }
             if (spot.HasValue)
             {

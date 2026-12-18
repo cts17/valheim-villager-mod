@@ -375,7 +375,8 @@ namespace Villagers
                     Container chest = Find<Container>(v);
                     if (chest == null) { Done(v, "the chest you pointed at is gone"); return false; }
                     if (!v.PackReady) { v.StopMoving(); v.SetStatus("waiting for my pack"); return true; }
-                    if (!v.MoveTo(chest.transform.position, 2f, dt)) { v.SetStatus("taking what I gathered to the chest"); return true; }
+                    if (ChestWalk.InReach(v.transform.position, chest)) v.StopMoving();
+                    else if (!v.MoveTo(chest.transform.position, 2f, dt)) { v.SetStatus("taking what I gathered to the chest"); return true; }
                     if (!ChestUtil.IsUsableChest(chest)) { Done(v, "couldn't use the chest (it's open or private)"); return false; }
                     int n = ChestUtil.Deposit(chest, v.Pack, Haul, (prefab, k) => WorkLog.Stored(v, prefab, k));
                     Done(v, n > 0 ? $"put {n} things in the chest you pointed at" : "had nothing to put in that chest");

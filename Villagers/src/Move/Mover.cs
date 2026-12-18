@@ -148,7 +148,9 @@ namespace Villagers
                 return true;
             }
 
-            m_doors.Tick(dt, me, NoNewDoors ? Vector3.zero : goal - me); // a fight opens no doors
+            // doors are looked for along the way (its next corner), not toward the goal, which may be round a bend
+            Vector3 way = m_path.Count > 0 ? m_path[Mathf.Clamp(m_corner, 0, m_path.Count - 1)] - me : goal - me;
+            m_doors.Tick(dt, me, NoNewDoors ? Vector3.zero : way); // a fight opens no doors
             CheckProgress(dt, me, dist);
             if (!m_hasGoal) return false; // teleported this frame
             if (m_trail.Count < MaxTrail && Geo.FlatLen(me - m_trail[m_trail.Count - 1]) > 2.5f) m_trail.Add(me);
@@ -573,50 +575,96 @@ namespace Villagers
         }
 
         /// <summary>
-        /// About to go through a doorway at an angle: first walk to a point straight in front of it, then straight
-        /// through to a point behind it. Doors are found the way the door opener finds them.
+        /// A doorway is a 2 m corridor: a villager whose way goes through one first walks to a point 1 m in front of it
+        /// on its middle line, then straight through to 1 m behind it, and only then turns toward where it's going.
+        /// Corners of the way left on the near side are dropped, so it doesn't turn back for them.
         /// </summary>
-        private static readonly Collider[] s_lineCols = new Collider[16];
+        private const float DoorHalf = 1f;       // the corridor's length on each side of the door
+        private const float DoorHalfWidth = 1.3f; // how far from a door's middle a way still goes through it
+        private static readonly Collider[] s_lineCols = new Collider[64];
+        private static readonly List<Door> s_lineSeen = new List<Door>();
+        private static readonly List<Vector3> s_ahead = new List<Vector3>();
+        private float m_lineScanAt;
+        private Door m_lineLast;       // the door just walked through: not lined up for again at once
+        private float m_lineLastUntil;
+        private float m_lineSide;      // which side of the door it came from (+1 or -1 along the door's facing)
 
         private Vector3 LineUpForDoor(Vector3 me, Vector3 next)
         {
             if (m_lineDoor != null)
             {
                 if (!m_lineDoor || Time.time > m_lineUntil) { m_lineDoor = null; return next; }
+                if (!NoNewDoors && !m_doors.Open(m_lineDoor, me)) { m_lineDoor = null; return next; } // kept out, or locked
                 Vector3 n = DoorNormal(m_lineDoor);
                 Vector3 c = DoorCenter(m_lineDoor);
+                float along = Vector3.Dot(me - c, n) * m_lineSide; // + on the near side, - once through
                 if (!m_lineInDone)
                 {
-                    if (Geo.FlatLen(m_lineIn - me) < 0.35f) m_lineInDone = true;
+                    if (Geo.FlatLen(m_lineIn - me) < 0.35f || along < DoorHalf * 0.5f) m_lineInDone = true;
                     else return m_lineIn;
                 }
-                // Through once it's past the door's plane by half a metre.
-                if (Vector3.Dot(me - c, n) * Vector3.Dot(m_lineIn - c, n) < 0f && Mathf.Abs(Vector3.Dot(me - c, n)) > 0.5f) { m_lineDoor = null; return next; }
-                return m_lineOut;
+                if (along > -DoorHalf + 0.1f) return m_lineOut; // still in the corridor: straight on
+                // through: forget the corners left behind on the near side of the door.
+                while (m_corner < m_path.Count - 1 && Vector3.Dot(m_path[m_corner] - c, n) * m_lineSide > -DoorHalf
+                       && Geo.FlatLen(m_path[m_corner] - c) < 3f) m_corner++;
+                m_lineLast = m_lineDoor;
+                m_lineLastUntil = Time.time + 2f;
+                m_lineDoor = null;
+                return m_path.Count > 0 ? m_path[Mathf.Min(m_corner, m_path.Count - 1)] : next;
             }
-            Vector3 dir = next - me;
-            dir.y = 0f;
-            if (dir.sqrMagnitude < 0.01f) return next;
-            int cnt = Physics.OverlapSphereNonAlloc(me + dir.normalized * 1.4f + Vector3.up, 1.2f, s_lineCols, SolidMask, QueryTriggerInteraction.Ignore);
+            if (Time.time < m_lineScanAt) return next;
+            m_lineScanAt = Time.time + 0.15f;
+
+            // the way ahead, about 5 m of it: me, the point it's heading for, then the path's next corners.
+            s_ahead.Clear();
+            s_ahead.Add(me);
+            s_ahead.Add(next);
+            if (m_path.Count > 0 && m_corner < m_path.Count && (m_path[m_corner] - next).sqrMagnitude < 0.01f)
+                for (int k = m_corner + 1; k < m_path.Count && k <= m_corner + 3; k++) s_ahead.Add(m_path[k]);
+
+            int cnt = Physics.OverlapSphereNonAlloc(me + Vector3.up, 3f, s_lineCols, SolidMask, QueryTriggerInteraction.Ignore);
+            s_lineSeen.Clear();
             for (int i = 0; i < cnt; i++)
             {
                 Door door = s_lineCols[i].GetComponentInParent<Door>();
-                if (door == null) continue;
+                if (door == null || s_lineSeen.Contains(door)) continue;
+                s_lineSeen.Add(door);
+                if (door == m_lineLast && Time.time < m_lineLastUntil) continue;
                 Vector3 n = DoorNormal(door), c = DoorCenter(door);
-                float sideMe = Vector3.Dot(me - c, n), sideNext = Vector3.Dot(next - c, n);
-                if (sideMe * sideNext >= 0f && Geo.FlatLen(next - c) > 1.5f) continue;   // not going through it
-                Vector3 across = Vector3.Cross(Vector3.up, n);
-                if (Mathf.Abs(Vector3.Dot(me - c, across)) < 0.3f && Mathf.Abs(Vector3.Angle(Flat3(dir), sideMe > 0f ? -n : n)) < 25f) return next; // already lined up
+                if (!WayCrosses(c, n)) continue;
+                if (!NoNewDoors && !m_doors.Open(door, me)) continue; // kept out, or locked: the stuck check works it out
+                float sideMe = Vector3.Dot(me - c, n);
                 float s = sideMe >= 0f ? 1f : -1f;
                 m_lineDoor = door;
-                m_lineIn = c + n * s * 1.1f;
+                m_lineSide = s;
+                m_lineIn = c + n * s * DoorHalf;
                 m_lineIn.y = me.y;
-                m_lineOut = c - n * s * 1.1f;
-                m_lineInDone = false;
-                m_lineUntil = Time.time + 6f;
-                return m_lineIn;
+                m_lineOut = c - n * s * DoorHalf;
+                // already in the doorway or close to its middle line: straight through from here
+                Vector3 across = Vector3.Cross(Vector3.up, n);
+                m_lineInDone = Mathf.Abs(sideMe) < DoorHalf * 0.5f
+                    || (Mathf.Abs(Vector3.Dot(me - c, across)) < 0.25f && Mathf.Abs(sideMe) <= DoorHalf + 0.3f);
+                m_lineUntil = Time.time + 8f;
+                return m_lineInDone ? m_lineOut : m_lineIn;
             }
             return next;
+        }
+
+        /// <summary>Does the way ahead (s_ahead) pass through the door's opening?</summary>
+        private static bool WayCrosses(Vector3 c, Vector3 n)
+        {
+            Vector3 across = Vector3.Cross(Vector3.up, n);
+            float len = 0f;
+            for (int k = 0; k + 1 < s_ahead.Count && len < 6f; k++)
+            {
+                Vector3 a = s_ahead[k], b = s_ahead[k + 1];
+                len += Geo.FlatLen(b - a);
+                float sa = Vector3.Dot(a - c, n), sb = Vector3.Dot(b - c, n);
+                if (sa * sb > 0f || Mathf.Abs(sa - sb) < 0.001f) continue;
+                Vector3 p = Vector3.Lerp(a, b, sa / (sa - sb));
+                if (Mathf.Abs(Vector3.Dot(p - c, across)) <= DoorHalfWidth && p.y > c.y - 1.5f && p.y < c.y + 2.5f) return true;
+            }
+            return false;
         }
 
         private static Vector3 Flat3(Vector3 v) { v.y = 0f; return v; }
@@ -938,6 +986,21 @@ namespace Villagers
                 s_toClose.Add(door);
             }
             foreach (Door d in s_toClose) m_opened.Remove(d);
+        }
+
+        /// <summary>
+        /// The door a villager is about to walk through: opened if it's shut (and they may), remembered to close behind.
+        /// False when it's closed to villagers or locked.
+        /// </summary>
+        public bool Open(Door door, Vector3 me)
+        {
+            if (door == null || door.m_nview == null || !door.m_nview.IsValid()) return false;
+            if (KeepOut.Closed(door) && V.CurrentMode != Villager.Mode.Follow) { KeptOutUntil = Time.time + 3f; return false; }
+            if (State(door) != 0) return true; // open already
+            if (m_opened.ContainsKey(door) || JustTouched(door)) return true; // opening now
+            if (!TryOpen(door, me)) return door.m_keyItem == null && !Wards.Blocks(door.transform.position, V.OwnerId);
+            m_opened[door] = Time.time;
+            return true;
         }
 
         private bool TryOpen(Door door, Vector3 me)

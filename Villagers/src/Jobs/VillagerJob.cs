@@ -167,7 +167,8 @@ namespace Villagers
                 Vector3 ds = m_goSpot.Value - V.transform.position;
                 atSpot = new Vector2(ds.x, ds.z).magnitude <= 0.6f && Mover.SameFloor(V.transform.position, m_goSpot.Value) && flat <= reach + 1f;
             }
-            if ((flat <= reach && Mover.SameFloor(V.transform.position, pos)) || atSpot) // same floor, not one up or down
+            if ((flat <= reach && Mover.SameFloor(V.transform.position, pos)) || atSpot // same floor, not one up or down
+                || (key is Container chestKey && ChestWalk.InReach(V.transform.position, chestKey)))
             {
                 V.StopMoving();
                 m_goSince = Time.time;
