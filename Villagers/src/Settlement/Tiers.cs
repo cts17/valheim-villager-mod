@@ -126,14 +126,14 @@ namespace Villagers
         private static int[] Caps()
         {
             string t = VillagerConfig.TierWorkerCaps.Value;
-            if (s_caps == null || t != s_capsText) { s_capsText = t; s_caps = Numbers(t, new[] { 4, 6, 8, 10, 12, 14, 16 }); }
+            if (s_caps == null || t != s_capsText) { s_capsText = t; s_caps = Numbers(t, new[] { 3, 6, 9, 12, 15, 18, 21 }); }
             return s_caps;
         }
 
         private static int[] Ranges()
         {
             string t = VillagerConfig.TierRanges.Value;
-            if (s_ranges == null || t != s_rangeText) { s_rangeText = t; s_ranges = Numbers(t, new[] { 40, 60, 80, 100, 110, 120, 130 }); }
+            if (s_ranges == null || t != s_rangeText) { s_rangeText = t; s_ranges = Numbers(t, new[] { 40, 60, 80, 100, 115, 130, 150 }); }
             return s_ranges;
         }
 

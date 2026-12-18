@@ -52,8 +52,8 @@ namespace Villagers
         public static readonly Need[] All = { Need.Food, Need.Clothing, Need.Bed, Need.Chest, Need.Drink, Need.Pay, Need.Protection, Need.Music, Need.Religion };
         private static readonly string[] Word = { "food", "clothes", "a bed", "a chest", "a drink", "pay", "guards", "music", "a priest" };
         private static readonly string[] Good = { "fed", "clothed", "a bed of their own", "a chest of their own", "a drink", "paid", "guarded", "music", "a priest and a site" };
-        /// <summary>The tier from which each need is expected: Camp food, clothes, a bed and a chest; Outpost a drink and pay; Homestead guards; Hamlet music and religion (0.126.0: the old Hamlet, Village and Town).</summary>
-        private static readonly int[] From = { Tiers.Camp, Tiers.Camp, Tiers.Camp, Tiers.Camp, Tiers.Outpost, Tiers.Outpost, Tiers.Homestead, Tiers.Hamlet, Tiers.Hamlet };
+        /// <summary>0.126.0: the tier from which each need is expected: Camp food, clothes and a bed; Outpost a chest; Homestead a drink and pay; Hamlet guards and music; Settlement a priest.</summary>
+        private static readonly int[] From = { Tiers.Camp, Tiers.Camp, Tiers.Camp, Tiers.Outpost, Tiers.Homestead, Tiers.Homestead, Tiers.Hamlet, Tiers.Hamlet, Tiers.Settled };
 
         public static string NameOf(Need n) => Word[(int)n];
         public static int TierOf(Need n) => From[(int)n];

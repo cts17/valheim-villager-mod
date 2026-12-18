@@ -399,7 +399,7 @@ namespace Villagers
             // 0.114.0: a new name, so configs that still say 30 take the new default of 60.
             SettlementRadius = Admin(cfg, "04 - Settlement", "DefaultSettlementRadius", 60f,
                 "Radius of a settlement stone's area, in meters, until someone moves the Range slider in its panel (each stone keeps its own). Was SettlementRadius, 30.");
-            SettlementRadiusMax = Admin(cfg, "04 - Settlement", "SettlementRadiusMax", 100f,
+            SettlementRadiusMax = Admin(cfg, "04 - Settlement", "SettlementRadiusMax", 150f,
                 "The largest range the settlement panel's slider allows, in meters (the smallest is 15). A bigger area means more for villagers to look through and a bigger walking map.");
             SettlementStoneColour = Admin(cfg, "04 - Settlement", "SettlementStoneColour", "Red",
                 "Only for the old rune-table stone (used when a game lacks the marble post, block or torch the stone is built from since 0.80.0): its purple changed to this, Red or Grey. Needs a restart.");
@@ -988,16 +988,17 @@ namespace Villagers
             const string c39 = "04 - Settlement"; // 0.120.0
             SettlementTiers = Admin(cfg, c39, "SettlementTiers", true,
                 "Settlements grow from Camp to Outpost, Homestead, Hamlet, Settlement, Village and Town. Each tier opens jobs, buildings and more workers. Off: every job and building is open, with no worker limit.");
-            TierWorkerCaps = Admin(cfg, c39, "TierWorkerCaps", "4,6,8,10,12,14,16", "Villagers at work in a Camp, Outpost, Homestead, Hamlet, Settlement, Village and Town. Hiring is never limited, only working at the stone.");
-            TierRanges = Admin(cfg, c39, "TierRanges", "40,60,80,100,110,120,130", "The largest Range a stone's slider goes to at each tier, Camp to Town (never past SettlementRadiusMax).");
+            TierWorkerCaps = Admin(cfg, c39, "TierWorkerCaps", "3,6,9,12,15,18,21", "Villagers at work in a Camp, Outpost, Homestead, Hamlet, Settlement, Village and Town. Hiring is never limited, only working at the stone.");
+            TierRanges = Admin(cfg, c39, "TierRanges", "40,60,80,100,115,130,150", "The largest Range a stone's slider goes to at each tier, Camp to Town (never past SettlementRadiusMax).");
             TierBosses = Admin(cfg, c39, "TierBosses", "eikthyr, elder, bonemass, moder, yagluth, queen",
                 "The boss that must be beaten to raise a settlement to Outpost, Homestead, Hamlet, Settlement, Village and Town. Names: eikthyr, elder, bonemass, moder, yagluth, queen, fader, none, or a game key such as defeated_gdking.");
             TierChecklist = Admin(cfg, c39, "TierChecklist", true,
                 "Raising a tier also needs its checklist (beds, buildings, villagers at work, happiness). Off: the boss alone is enough.");
             LateBossWorkers = Admin(cfg, c39, "LateBossWorkers", 2, "Extra workers a Town gets for each later boss beaten (Moder, Yagluth, the Queen, Fader).");
             // 0.126.0: seven tiers. Settings still at the old four-tier defaults take the new ones.
-            if (TierWorkerCaps.Value.Replace(" ", "") == "4,8,12,16") TierWorkerCaps.Value = "4,6,8,10,12,14,16";
-            if (TierRanges.Value.Replace(" ", "") == "40,60,80,100") TierRanges.Value = "40,60,80,100,110,120,130";
+            { string w = TierWorkerCaps.Value.Replace(" ", ""); if (w == "4,8,12,16" || w == "4,6,8,10,12,14,16") TierWorkerCaps.Value = "3,6,9,12,15,18,21"; }
+            { string r = TierRanges.Value.Replace(" ", ""); if (r == "40,60,80,100" || r == "40,60,80,100,110,120,130") TierRanges.Value = "40,60,80,100,115,130,150"; }
+            if (UnityEngine.Mathf.Approximately(SettlementRadiusMax.Value, 100f)) SettlementRadiusMax.Value = 150f; // 0.126.0: a Town reaches 150 m
             if (TierBosses.Value.Replace(" ", "") == "eikthyr,elder,bonemass") TierBosses.Value = "eikthyr, elder, bonemass, moder, yagluth, queen";
             const string c35 = "04 - Settlement"; // 0.74.0
             KeepLoadedServer = Admin(cfg, c35, "KeepLoadedServer", true,

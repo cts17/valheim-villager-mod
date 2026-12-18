@@ -334,7 +334,7 @@ than workers do, and a spear they throw stays in their pack.
 ## Settlements
 
 A **Settlement stone** marks out a village 60 m out from the stone. The **Range** slider on its panel's Overview
-changes that stone's reach, from 15 m to 100 m (`SettlementRadiusMax`); the ring shows while you move it. A bigger
+changes that stone's reach, from 15 m to 150 m (`SettlementRadiusMax`); the ring shows while you move it. A bigger
 area gives villagers more to look through, so keep it to what the village needs. It's built with the hammer (Misc) near a workbench, for
 10 stone: a marble post with a stone block on top and a torch that never goes out. Workers live, work and store things
 inside it.
@@ -347,13 +347,13 @@ with no worker limit.
 
 | Tier | Raise it after | Jobs that open | Buildings that open | Workers | Range up to | Also opens |
 |---|---|---|---|---|---|---|
-| **Camp** | (where you start) | Woodcutter, Gatherer, Hunter, Cook | House, Storehouse | 4 | 40 m | |
+| **Camp** | (where you start) | Woodcutter, Gatherer, Hunter, Cook | House, Storehouse | 3 | 40 m | |
 | **Outpost** | Eikthyr | Farmer, Fisher, Miner, Tanner, Blacksmith, Herder | Tavern, Blacksmith, Smelter, Tannery, Farm | 6 | 60 m | Newcomers, evenings at the Tavern, cart trips to work camps |
-| **Homestead** | The Elder | Brewer, Trader, Steward, Guard | Brewery, Market, Dock, Guardhouse | 8 | 80 m | Ship trips and crypt runs, patrol routes, the first trader |
-| **Hamlet** | Bonemass | Priest, Bard | Religious site | 10 | 100 m | A second trader, Steward training twice as fast |
-| **Settlement** | Moder | | | 12 | 110 m | A third trader |
-| **Village** | Yagluth | | | 14 | 120 m | A fourth trader |
-| **Town** | The Queen | | | 16, +2 once Fader is beaten | 130 m | A fifth trader |
+| **Homestead** | The Elder | Brewer, Trader, Steward, Guard | Brewery, Market, Dock, Guardhouse | 9 | 80 m | Ship trips and crypt runs, patrol routes, the first trader |
+| **Hamlet** | Bonemass | Priest, Bard | Religious site | 12 | 100 m | A second trader, Steward training twice as fast |
+| **Settlement** | Moder | | | 15 | 115 m | A third trader |
+| **Village** | Yagluth | | | 18 | 130 m | A fourth trader |
+| **Town** | The Queen | | | 21, +2 once Fader is beaten | 150 m | A fifth trader |
 
 **Raising it.** The settlement panel's **Overview** shows a card with the tier, workers at work of the limit, and a
 checklist for the next tier, each line green when done:
@@ -706,7 +706,7 @@ Settings players often look for:
 | `RespawnMinutes` | 10 | Time before a dead villager comes back (only with `PaidRaising` off) |
 | `PaidRaising` / `RaiseCostShare` | on / 0.5 | The dead wait to be raised at the stone for this share of their hire price, or free at a Priest's dusk rite |
 | `SettlementTiers` | on | Settlements grow from Camp to Town (see Tiers). Off: every settlement is a Town with no worker limit |
-| `TierWorkerCaps` / `TierRanges` | 4,6,8,10,12,14,16 / 40,60,80,100,110,120,130 | Workers at work and the largest Range for each tier, Camp to Town |
+| `TierWorkerCaps` / `TierRanges` | 3,6,9,12,15,18,21 / 40,60,80,100,115,130,150 | Workers at work and the largest Range for each tier, Camp to Town |
 | `TierBosses` / `LateBossWorkers` | eikthyr, elder, bonemass / 2 | The boss each raise needs, and extra workers a Town gets for each boss after those |
 | `TierChecklist` | on | Raising also needs the checklist; off, the boss alone is enough |
 | `CartOre` / `ShipOre` | 41 / 77 | Ore a level 1 miner brings home from a work camp by cart and by ship (+5% per level) |
