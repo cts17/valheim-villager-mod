@@ -28,7 +28,59 @@ namespace Villagers
 
         internal static void ResetIdle() => s_said.Clear();
 
-        /// <summary>Called from Idle every frame there's nothing to do.</summary>
+        /// <summary>
+        /// Nothing to do: once idle for IdleStartSeconds, to the Tavern to sit (IdleTavern), else the idle life near the job.
+        /// </summary>
+        private void Rest(float dt, string reason)
+        {
+            if (VillagerConfig.IdleTavern.Value && V.IdleSince >= 0f && Time.time - V.IdleSince >= VillagerConfig.IdleStartSeconds.Value
+                && TavernTick(dt, reason)) return;
+            IdleLife(dt, reason);
+        }
+
+        private Vector3? m_tavernAt;
+        private float m_tavernPick;
+
+        /// <summary>Walks to the Tavern and sits on a free chair there (or stands by its sign). False when there's no Tavern.</summary>
+        private bool TavernTick(float dt, string reason)
+        {
+            if (m_chair != null && (!m_chair || Pose.Taken(m_chair, V))) { ReleaseChair(); m_tavernAt = null; }
+            if (!m_tavernAt.HasValue || (m_chair == null && Time.time >= m_tavernPick))
+            {
+                m_tavernPick = Time.time + 10f; // looked again now and then: a chair may have come free
+                Vector3? spot = Routine.TavernSpot(V, out _, out Chair seat);
+                if (!spot.HasValue) { m_tavernAt = null; return false; }
+                if (seat != m_chair) ReleaseChair();
+                m_chair = seat;
+                m_tavernAt = spot;
+                m_act = IdleAct.None;
+            }
+            string status = reason + " (resting in the Tavern)";
+            if (m_chair != null)
+            {
+                if (V.m_pose.On != m_chair && Vector3.Distance(V.transform.position, m_chair.transform.position) > 1.4f)
+                {
+                    V.SetStatus(reason + " (going to the Tavern)");
+                    V.MoveTo(m_chair.transform.position, 1.1f, dt);
+                    return true;
+                }
+                V.StopMoving();
+                if (!V.m_pose.HoldChair(m_chair)) { m_chair = null; m_tavernAt = null; return true; }
+                V.SetStatus(status);
+                return true;
+            }
+            if (Vector3.Distance(V.transform.position, m_tavernAt.Value) > 3f)
+            {
+                V.SetStatus(reason + " (going to the Tavern)");
+                V.MoveTo(m_tavernAt.Value, 2.5f, dt);
+                return true;
+            }
+            V.StopMoving();
+            V.SetStatus(status);
+            return true;
+        }
+
+        /// <summary>Called from Rest every frame there's nothing to do (no Tavern, or IdleTavern off).</summary>
         private void IdleLife(float dt, string reason)
         {
             if (!VillagerConfig.IdleLife.Value || V.IdleSince < 0f || Time.time - V.IdleSince < VillagerConfig.IdleStartSeconds.Value)
@@ -79,6 +131,7 @@ namespace Villagers
         /// <summary>Work again (or the job is left): stand up and forget the idle spot.</summary>
         private void StopIdleLife()
         {
+            m_tavernAt = null;
             if (!m_haveAnchor && m_chair == null) return;
             ReleaseChair();
             m_act = IdleAct.None;

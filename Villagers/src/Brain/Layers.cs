@@ -18,7 +18,8 @@ namespace Villagers
         public override bool Wants()
         {
             if (V.CurrentMode == Villager.Mode.Wild) return false;
-            if (FireZones.Inside(V.transform.position, out _)) { m_what = "fire"; return true; }
+            // only in the flames themselves: standing by a hearth to cook or reach a chest is fine (routes still keep clear)
+            if (FireZones.InFlames(V.transform.position, 0.2f)) { m_what = "fire"; return true; }
             if (Lava.At(V.transform.position)) { m_what = "lava"; return true; }
             if (V.m_humanoid.IsSwimming() && WantsOut()) { m_what = "water"; return true; }
             m_water.Reset();
@@ -46,7 +47,7 @@ namespace Villagers
 
         // Fire under its feet can't wait half a second.
         public override bool Urgent() => V.CurrentMode != Villager.Mode.Wild
-                                          && (FireZones.Inside(V.transform.position, out _, -0.3f) || Lava.At(V.transform.position));
+                                          && (FireZones.InFlames(V.transform.position) || Lava.At(V.transform.position));
 
         public override bool Tick(float dt)
         {

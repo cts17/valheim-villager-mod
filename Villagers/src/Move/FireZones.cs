@@ -18,7 +18,9 @@ namespace Villagers
         public struct Fire
         {
             public Vector3 Pos;
-            public float Radius;
+            public float Radius;     // the whole fire piece (routes keep FireMargin from this)
+            public Vector3 FlamePos; // where it actually burns (the game's damage area)
+            public float Flame;
         }
 
         private class Cell
@@ -68,7 +70,13 @@ namespace Villagers
                 }
             }
             foreach (Fireplace fp in c.Places)
-                if (fp && Hurts(fp)) c.Fires.Add(new Fire { Pos = fp.transform.position, Radius = RadiusOf(fp.GetComponent<Piece>()) });
+                if (fp && Hurts(fp))
+                {
+                    float r = RadiusOf(fp.GetComponent<Piece>());
+                    Vector3 at = fp.transform.position;
+                    float flame = FlameOf(fp, ref at, r);
+                    c.Fires.Add(new Fire { Pos = fp.transform.position, Radius = r, FlamePos = at, Flame = flame });
+                }
             return c.Fires;
         }
 
@@ -92,6 +100,34 @@ namespace Villagers
                 r = Mathf.Max(r, Mathf.Max(e.x, e.z));
             }
             return Mathf.Min(r, 4f);
+        }
+
+        /// <summary>The size of the fire's own damage area (its Aoe), or most of the piece when it has none.</summary>
+        private static float FlameOf(Fireplace fp, ref Vector3 at, float pieceRadius)
+        {
+            float best = 0f;
+            foreach (Aoe a in fp.GetComponentsInChildren<Aoe>(true))
+            {
+                float r = 0f;
+                if (a.m_useCollider != null) { Vector3 e = a.m_useCollider.bounds.extents; r = Mathf.Max(e.x, e.z); at = a.m_useCollider.bounds.center; }
+                else if (a.m_radius > 0f) { r = a.m_radius; at = a.transform.position; }
+                else
+                    foreach (Collider col in a.GetComponents<Collider>())
+                    {
+                        Vector3 e = col.bounds.extents;
+                        if (Mathf.Max(e.x, e.z) > r) { r = Mathf.Max(e.x, e.z); at = col.bounds.center; }
+                    }
+                best = Mathf.Max(best, r);
+            }
+            return best > 0.05f ? Mathf.Min(best, pieceRadius) : pieceRadius * 0.6f;
+        }
+
+        /// <summary>True when a point is in the flames themselves (the game's damage area), not just near the fire.</summary>
+        public static bool InFlames(Vector3 pos, float extra = 0f)
+        {
+            foreach (Fire f in Near(pos))
+                if (Geo.FlatLen(pos - f.FlamePos) < f.Flame + extra && Mathf.Abs(pos.y - f.FlamePos.y) < 2f) return true;
+            return false;
         }
 
         /// <summary>True when a point is inside a fire's danger area (with margin).</summary>

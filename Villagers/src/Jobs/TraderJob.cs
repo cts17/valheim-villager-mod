@@ -10,6 +10,7 @@ namespace Villagers
     {
         public TraderJob(Villager v) : base(v) { }
         public override Villager.JobType Type => Villager.JobType.Trader;
+        protected override bool ChecksSlowly => false; // keeps to its stall
 
         private static bool IsCoins(ItemDrop.ItemData it) => ItemUtil.PrefabName(it) == "Coins";
 

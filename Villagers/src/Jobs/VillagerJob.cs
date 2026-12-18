@@ -28,6 +28,15 @@ namespace Villagers
         /// <summary>Called by the villager instead of Tick: watches for a job stuck on one target.</summary>
         public void Run(float dt)
         {
+            // idle: resting (in the Tavern) until it's time to look for work again
+            if (Time.time < m_restUntil)
+            {
+                m_idled = true;
+                V.IdleRun = true;
+                Rest(dt, m_restWhy);
+                JobReport.Watch(V, null, null, 0f, true);
+                return;
+            }
             m_idled = false;
             if (Busy && Time.time - m_lastProgress > VillagerConfig.GiveUpSeconds.Value)
             {
@@ -37,7 +46,7 @@ namespace Villagers
                 Progress();
             }
             Tick(dt);
-            if (!m_idled) { V.IdleSince = -1f; if (!Waiting) JobReport.Working(V); if (!Waiting) StopIdleLife(); }
+            if (!m_idled && !Waiting) { V.IdleSince = -1f; JobReport.Working(V); StopIdleLife(); }
             // what the job is on, and the stuck watcher
             JobReport.Watch(V, Busy ? BusyWith : null, WatchPos, Time.time - m_lastProgress, m_idled);
         }
@@ -48,6 +57,7 @@ namespace Villagers
         /// <summary>Called when the villager switches to another job or stops working.</summary>
         public virtual void Leave()
         {
+            m_restUntil = -1f;
             StopIdleLife();
             DropRequest();
             Claims.Release(V);
@@ -87,8 +97,21 @@ namespace Villagers
             if (V.IdleSince < 0f) V.IdleSince = Time.time;
             m_lastProgress = Time.time; // not stuck, but no work done either (see StoreWhenIdle)
             if (ReturnLoans(dt)) return; // borrowed tools go back after a while with nothing to do
-            IdleLife(dt, reason); // chores, sitting, wandering near the job; says why now and then
+            // idle for a while: rest, and look for work again only now and then
+            float every = VillagerConfig.IdleCheckSeconds.Value;
+            if (ChecksSlowly && every > 0f && Time.time - V.IdleSince >= VillagerConfig.IdleStartSeconds.Value)
+            {
+                m_restUntil = Time.time + every * UnityEngine.Random.Range(2f / 3f, 4f / 3f);
+                m_restWhy = reason;
+            }
+            Rest(dt, reason);
         }
+
+        /// <summary>False for jobs that must notice work at once (healers, traders): they never rest between looks.</summary>
+        protected virtual bool ChecksSlowly => true;
+
+        private float m_restUntil = -1f;
+        private string m_restWhy = "";
 
         /// <summary>Asks the search budget for one area search this frame.</summary>
         protected bool TakeSearch()

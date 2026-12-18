@@ -339,6 +339,8 @@ namespace Villagers
         public static ConfigEntry<int> FarmerSeedReserve;
         public static ConfigEntry<bool> FarmersRestInWinter;
         public static ConfigEntry<bool> IdleLife;
+        public static ConfigEntry<bool> IdleTavern;
+        public static ConfigEntry<float> IdleCheckSeconds;
         public static ConfigEntry<float> IdleStartSeconds;
         public static ConfigEntry<float> IdleRadius;
         public static ConfigEntry<bool> IdleChores;
@@ -455,7 +457,7 @@ namespace Villagers
                 "How far (metres) a field gate's fenced field may reach from the gate. Ground that runs on further isn't fenced in, so it's no field (6 to 100).");
             ForestRadius = Admin(cfg, "05 - Work, all jobs", "ForestRadius", 25f, "Size of the area a forest marker gives your woodcutter to cut and replant. The Zones tab can set one marker up to 80 m.");
             ChestReach = Admin(cfg, "05 - Work, all jobs", "ChestReach", 5f,
-                "A villager within this many metres of a chest can use it: they stop walking and take or put things there.");
+                "A villager within this many metres of a chest, with nothing in between (no wall, floor or other piece), can use it: they stop walking and take or put things there.");
             FishMarkerRadius = Admin(cfg, "05 - Work, all jobs", "FishMarkerRadius", 15f,
                 "How far from a fishing marker a fisher looks for a place on the shore to fish from. Markers count within FishRange of the stone.");
             // this PC's own choice (not sent by the server): each PC runs some of the villagers itself.
@@ -1065,6 +1067,10 @@ namespace Villagers
                 "A worker with nothing to do tidies, sits or wanders near where it stopped instead of standing still. Off = they wait near home.");
             IdleStartSeconds = Admin(cfg, c28, "IdleStartSeconds", 10f,
                 "Seconds a worker waits with nothing to do before its idle life starts.");
+            IdleTavern = Admin(cfg, c28, "IdleTavern", true,
+                "A worker with nothing to do goes to the settlement's Tavern and sits there (a free chair, else by the sign). Without a Tavern, or off: its idle life near where it stopped.");
+            IdleCheckSeconds = Admin(cfg, c28, "IdleCheckSeconds", 45f,
+                "Once idle, a worker looks for work again only every this many seconds, give or take a third (45: every 30 to 60 s). Healers and traders keep looking all the time. 0: all the time."); 
             IdleRadius = Admin(cfg, c28, "IdleRadius", 10f,
                 "How far (m) an idle worker sits or wanders from where its job left it.");
             IdleChores = Admin(cfg, c28, "IdleChores", true,

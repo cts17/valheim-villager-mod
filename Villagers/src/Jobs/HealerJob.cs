@@ -25,6 +25,7 @@ namespace Villagers
         private float m_healAt;
         private bool m_knelt;
 
+        protected override bool ChecksSlowly => false; // someone knocked out can't wait a minute
         protected override bool Busy => m_patient != null;
         protected override string BusyWith => m_patient != null ? "tending " + m_patient.VName : "the sick";
 

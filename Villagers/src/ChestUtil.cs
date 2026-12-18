@@ -596,9 +596,29 @@ namespace Villagers
     /// </summary>
     internal static class ChestWalk
     {
-        /// <summary>Close enough to use the chest (ChestReach, 5 m by default).</summary>
-        public static bool InReach(Vector3 me, Container c) =>
-            c != null && Vector3.Distance(me, c.transform.position) <= Mathf.Max(1f, VillagerConfig.ChestReach.Value);
+        /// <summary>Close enough to use the chest (ChestReach, 5 m by default) and in sight of it: no wall, floor or
+        /// other piece between the villager's eyes and the chest. People and things lying about don't count.</summary>
+        public static bool InReach(Vector3 me, Container c)
+        {
+            if (c == null || Vector3.Distance(me, c.transform.position) > Mathf.Max(1f, VillagerConfig.ChestReach.Value)) return false;
+            Collider box = c.GetComponentInChildren<Collider>();
+            Vector3 to = box != null ? box.bounds.center : c.transform.position + Vector3.up * 0.4f;
+            Vector3 from = me + Vector3.up * 1.5f;
+            Vector3 d = to - from;
+            float len = d.magnitude;
+            if (len < 0.3f) return true;
+            int n = Physics.RaycastNonAlloc(from, d / len, s_sight, len, Mover.SolidMask, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < n; i++)
+            {
+                Collider col = s_sight[i].collider;
+                if (col == null || col.GetComponentInParent<Container>() == c) continue;
+                if (col.GetComponentInParent<Character>() != null || col.GetComponentInParent<ItemDrop>() != null) continue;
+                return false;
+            }
+            return true;
+        }
+
+        private static readonly RaycastHit[] s_sight = new RaycastHit[16];
 
         public static Vector3? SpotBy(Container c, Vector3 from)
         {
