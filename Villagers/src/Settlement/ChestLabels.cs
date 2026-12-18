@@ -1,11 +1,10 @@
 using System.Collections.Generic;
 using HarmonyLib;
-using UnityEngine;
 
 namespace Villagers
 {
     /// <summary>
-    /// 0.125.0: chest labels. Use an item on a settlement chest to label it for that item (up to 4, the same gesture as a
+    /// Chest labels. Use an item on a settlement chest to label it for that item (up to 4, the same gesture as a
     /// seed on the Field gate; the same item again takes the label off). Workers store labelled items there first and put
     /// nothing else in it. A chest with no label that holds one kind of thing only counts as that thing's chest: others go
     /// there last. Shift+E keeps a chest for you: workers neither take from it nor store in it.
@@ -149,7 +148,7 @@ namespace Villagers
                 {
                     var names = new List<string>();
                     foreach (string n in l) names.Add(UiKit.ItemName(n));
-                    sb.Append("\n<color=#9fd4ff>").Append(string.Join(", ", names)).Append("</color>"); // 0.126.0: the items alone, light blue
+                    sb.Append("\n<color=#9fd4ff>").Append(string.Join(", ", names)).Append("</color>"); // the items alone, light blue
                 }
                 else
                 {

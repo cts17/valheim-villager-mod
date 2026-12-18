@@ -4,16 +4,14 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// 0.28.0: which recipes a villager's owner has learned, so the Blacksmith only makes or upgrades what that player could.
+    /// Which recipes a villager's owner has learned, so the Blacksmith only makes or upgrades what that player could.
     /// The game keeps a player's known recipes (item names) on their own game only.
     ///
-    /// 0.40.0: up to 0.39.0 each game wrote its player's whole list onto the player object. The game resends everything on a
-    /// player object to everyone whenever the player moves, so a long list (10 KB or more late in the game) took up the
-    /// network budget and could cause lag in multiplayer. Now:
+    /// The list isn't kept on the player object: the game resends everything on it to everyone whenever the player
+    /// moves, and a long list (10 KB or more late in the game) would take up the network budget. Instead:
     /// - each game sends its player's list to every game once, by message, when it changes (checked every 30 s);
     /// - a game that needs a list it doesn't have (a player who joined later) asks for it, at most every 30 s per player,
-    ///   and that player's game answers just that game;
-    /// - the old saved list on the player object is cleared once, so it stops being sent.
+    ///   and that player's game answers just that game.
     /// A player who isn't in the world is remembered from the last list received; a player never heard from knows nothing.
     /// </summary>
     internal static class KnownRecipes

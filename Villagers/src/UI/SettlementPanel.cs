@@ -8,28 +8,27 @@ using UnityEngine.UI;
 namespace Villagers
 {
     /// <summary>
-    /// Phase 8: the settlement control panel. E on the settlement banner, or the panel key (Y) inside the settlement.
+    /// The settlement control panel. E on the settlement banner, or the panel key (Y) inside the settlement.
     /// Five tabs: Overview (alarms and problems), Villagers (one row each, with buttons), Stock (targets against the
-    /// chests), Buildings (each sign, its beds and residents) and, from 0.29.0, Requests (what villagers ask the Blacksmith,
+    /// chests), Buildings (each sign, its beds and residents), Requests (what villagers ask the Blacksmith,
     /// Cook and Brewer for, in the order they get served). Everything shown is read from what the villagers and
     /// buildings already keep; every button sends the same requests as the keys do, so the same rules apply
     /// (only the owner can change a villager).
-    /// 0.13.0 gave it the game's look: wood panel, tab and button sprites, orange headings, count tiles, health and
-    /// food bars, item icons and scrolling lists in place of pages. What it shows and what the buttons do are unchanged.
+    /// It has the game's look: wood panel, tab and button sprites, orange headings, count tiles, health and food bars,
+    /// item icons and scrolling lists.
     /// </summary>
-    internal partial class SettlementPanel : UiWindow<SettlementPanel> // 0.57.0: partial, the Zones tab is in SettlementZones.cs
+    internal partial class SettlementPanel : UiWindow<SettlementPanel> // partial, the Zones tab is in SettlementZones.cs
     {
         private const float W = 1100f, H = 720f;
         private const float Pad = 36f;
         private const float BodyTop = 142f;
         private const float BodyW = W - 2f * Pad, BodyH = H - BodyTop - 22f;
-        private static readonly string[] Tabs = { "Overview", "Villagers", "Stock", "Buildings", "Requests", "Zones", "Saga" }; // 0.70.0: Saga // 0.29.0: Requests; 0.57.0: Zones
+        private static readonly string[] Tabs = { "Overview", "Villagers", "Stock", "Buildings", "Requests", "Zones", "Saga" };
         private const int TabRequests = 4;
-
 
         private SettlementBanner m_banner;
         private Text m_title;
-        private Transform m_bodyRoot;        // 0.51.0: the body area; each tab keeps its own page in it
+        private Transform m_bodyRoot;        // the body area; each tab keeps its own page in it
         private Transform m_body;            // the page being built
         private int m_tab;
         private float m_refreshAt;
@@ -37,16 +36,15 @@ namespace Villagers
         private float m_shapeAt;
         private List<Action> m_refreshers = new List<Action>();   // the shown page's
         private readonly List<Button> m_tabButtons = new List<Button>();
-        private Text m_tabName;                 // 0.110.0: the open tab's name, beside the icon tabs
-        private const float TabW = 62f;
+        private Text m_tabName;                 // the open tab's name, beside the icon tabs
         private ScrollRect m_scroll;          // the tab's main list, so a rebuild keeps your place in it
         private bool m_scrollTop;             // the next page built starts at the top of its list
         private readonly Transform[] m_pages = new Transform[Tabs.Length];
         private readonly List<Action>[] m_pageRefresh = new List<Action>[Tabs.Length];
         private readonly ScrollRect[] m_pageScroll = new ScrollRect[Tabs.Length];
         private readonly string[] m_pageShape = new string[Tabs.Length];
-        private int m_reqFilter = -1;   // 0.29.0: Requests tab, -1 = every kind, else a RequestKind
-        private Villager m_talker;      // 0.29.0: the worker you opened it from, who answers at the top
+        private int m_reqFilter = -1;   // Requests tab, -1 = every kind, else a RequestKind
+        private Villager m_talker;      // the worker you opened it from, who answers at the top
 
         // ---------- opening and closing ----------
 
@@ -78,7 +76,7 @@ namespace Villagers
         }
 
         /// <summary>
-        /// 0.51.0: the panel's frame (title, tabs, Close). With BuildWindowsOnce on it is built once (or ahead of time,
+        /// The panel's frame (title, tabs, Close). With BuildWindowsOnce on it is built once (or ahead of time,
         /// see WindowCache) and kept hidden between uses; built again only if the game rebuilt the canvas under it.
         /// </summary>
         private static SettlementPanel Ready()
@@ -104,7 +102,7 @@ namespace Villagers
             return sp;
         }
 
-        /// <summary>0.51.0: builds the panel's frame ahead of time, hidden, so the first E on a banner doesn't hitch.</summary>
+        /// <summary>Builds the panel's frame ahead of time, hidden, so the first E on a banner doesn't hitch.</summary>
         public static void Prewarm()
         {
             if (WantsPrewarm) Ready();
@@ -115,7 +113,7 @@ namespace Villagers
         protected override void OnHide()
         {
             m_rebuildAt = -1f;
-            if (m_rangeAt > 0f && m_banner != null) m_banner.RequestRange(m_rangeWanted); // 0.114.0: a slider moved just before closing
+            if (m_rangeAt > 0f && m_banner != null) m_banner.RequestRange(m_rangeWanted); // a slider moved just before closing
             m_rangeAt = -1f;
             CloseJobPicker();
         }
@@ -137,10 +135,10 @@ namespace Villagers
         }
 
         /// <summary>
-        /// 0.29.0: the panel key on a Blacksmith, Cook or Brewer: their settlement's Requests tab, showing what others ask of
+        /// The panel key on a Blacksmith, Cook or Brewer: their settlement's Requests tab, showing what others ask of
         /// them. False when they don't fill requests or no banner covers them (the key then works as before).
         /// </summary>
-        public static bool OpenRequests(Player p, Villager v)
+        public static bool OpenRequests(Villager v)
         {
             if (v == null || !VillagerConfig.VillagerRequests.Value || !v.FillsRequests(out RequestKind kind)) return false;
             SettlementBanner b = (v.HasHome ? SettlementBanner.FindAtHome(v.HomePos) : null) ?? SettlementBanner.FindCovering(v.transform.position);
@@ -165,7 +163,7 @@ namespace Villagers
 
         protected override bool ClosesWithInventory => false;
 
-        /// <summary>0.114.0: the stone's ring shows while its panel is open, so it follows the Range slider.</summary>
+        /// <summary>The stone's ring shows while its panel is open, so it follows the Range slider.</summary>
         internal static bool ShowsRing(SettlementBanner b) => b != null && Shown != null && Shown.m_banner == b;
 
         protected override bool StillWanted(Player p) =>
@@ -180,7 +178,7 @@ namespace Villagers
                 Soon();
             }
             if (m_rebuildAt > 0f && Time.time >= m_rebuildAt) { m_rebuildAt = -1f; Rebuild(); return; }
-            // 0.51.0: the shown page is built again only when what it lays out has changed.
+            // the shown page is built again only when what it lays out has changed.
             if (Time.time >= m_shapeAt)
             {
                 m_shapeAt = Time.time + 2f;
@@ -205,18 +203,18 @@ namespace Villagers
             Transform t = transform;
             m_title = UiKit.Title(t, "Settlement", Pad, 22f, 700f);
             m_title.color = UiKit.Orange;
-            // 0.118.0: the console commands as buttons, for those who'd rather not type them.
+            // the console commands as buttons, for those who'd rather not type them.
             UiKit.IconBtn(t, "Hammer|Wishbone", "Tools", W - Pad - 48f, 24f, 48f, 44f, () => { Close(); CommandsWindow.Toggle(); },
                 "Console commands as buttons: vlg_perf, vlg_debug, vlg_panels_reset and the rest");
             for (int i = 0; i < Tabs.Length; i++)
             {
                 int tab = i;
-                // 0.110.0: icons only, the name on hover. 0.124.2: bare icons, centred under the name, the open one lit with a
+                // icons only, the name on hover. Bare icons, centred under the name, the open one lit with a
                 // gold mark under it, as the character panel's top bar is drawn.
-                // 0.124.4: inventory slots, as the villager window's buttons are, the open one in the gold frame.
+                // inventory slots, as the villager window's buttons are, the open one in the gold frame.
                 const float gs = 54f, gg = 14f;
                 float gx0 = (W - (Tabs.Length * gs + (Tabs.Length - 1) * gg)) / 2f;
-                m_tabButtons.Add(UiKit.IconTab(t, TabIcon(i), Tabs[i], gx0 + i * (gs + gg), 72f, gs, gs, () => // 0.70.0: seven tabs
+                m_tabButtons.Add(UiKit.IconTab(t, TabIcon(i), Tabs[i], gx0 + i * (gs + gg), 72f, gs, gs, () => // seven tabs
                 {
                     if (m_tab == tab) return;
                     CloseJobPicker();
@@ -225,7 +223,7 @@ namespace Villagers
                     ShowTab();
                 }));
             }
-            m_tabName = null; // 0.124.2: the lit tab says which is open; its name is on its hover
+            m_tabName = null; // the lit tab says which is open; its name is on its hover
             UiKit.Divider(t, Pad, 134f, BodyW);
             m_bodyRoot = UiKit.Group(t, Pad, BodyTop, BodyW, BodyH);
             m_body = m_bodyRoot;
@@ -234,23 +232,23 @@ namespace Villagers
         /// <summary>Builds the shown tab's page again now (after a button, or Refresh).</summary>
         private void Rebuild() => ShowTab(true);
 
-        /// <summary>0.94.0: each tab's icon (Overview, Villagers, Stock, Buildings, Requests, Zones, Saga).</summary>
+        /// <summary>Each tab's icon (Overview, Villagers, Stock, Buildings, Requests, Zones, Saga).</summary>
         private static Sprite TabIcon(int tab)
         {
             switch (tab)
             {
                 case 0: return VillagerIcons.Piece(SettlementBanner.PrefabName) ?? VillagerIcons.Piece("piece_banner01");
-                case 1: return VillagerIcons.Find(VillagerIcons.TabVillagers);   // 0.115.0: celebratory cap
+                case 1: return VillagerIcons.Find(VillagerIcons.TabVillagers);   // celebratory cap
                 case 2: return VillagerIcons.Piece("piece_chest_wood");
-                case 3: return VillagerIcons.Find(VillagerIcons.TabBuildings);   // 0.115.0: darkwood gate
-                case 4: return VillagerIcons.Find(VillagerIcons.TabRequests);    // 0.115.0: stone throne
-                case 5: return VillagerIcons.Piece("piece_cartographytable") ?? VillagerIcons.Piece("piece_banner01"); // 0.110.0: a map table
+                case 3: return VillagerIcons.Find(VillagerIcons.TabBuildings);   // darkwood gate
+                case 4: return VillagerIcons.Find(VillagerIcons.TabRequests);    // stone throne
+                case 5: return VillagerIcons.Piece("piece_cartographytable") ?? VillagerIcons.Piece("piece_banner01"); // a map table
                 case 6: return VillagerIcons.Item("Feathers");
                 default: return null;
             }
         }
 
-        /// <summary>0.94.0: the overview's count tiles (Villagers, In bed, Knocked out, Hungry, Idle, No bed).</summary>
+        /// <summary>The overview's count tiles (Villagers, In bed, Knocked out, Hungry, Idle, No bed).</summary>
         private static Sprite TileIcon(int i)
         {
             switch (i)
@@ -266,7 +264,7 @@ namespace Villagers
         }
 
         /// <summary>
-        /// 0.51.0: shows the current tab. Its page is kept from the last time it was shown and only built again when
+        /// Shows the current tab. Its page is kept from the last time it was shown and only built again when
         /// what it lays out has changed (see Shape) or force is set; with BuildWindowsOnce off it is built every time.
         /// </summary>
         private void ShowTab(bool force = false)
@@ -299,15 +297,15 @@ namespace Villagers
             m_body = page;
             m_refreshers = m_pageRefresh[tab] = new List<Action>();
             m_scroll = null;
-            m_refreshers.Add(() => UiKit.Tip(m_title, m_title.text + "\n" + SubtitleText())); // 0.121.0: the line under the title is its hover
+            m_refreshers.Add(() => UiKit.Tip(m_title, m_title.text + "\n" + SubtitleText())); // the line under the title is its hover
             switch (tab)
             {
                 case 1: BuildVillagers(); break;
                 case 2: BuildStock(); break;
                 case 3: BuildBuildings(); break;
                 case TabRequests: BuildRequests(); break;
-                case TabZones: BuildZones(); break; // 0.57.0
-                case TabSaga: BuildSaga(); break;   // 0.70.0
+                case TabZones: BuildZones(); break;
+                case TabSaga: BuildSaga(); break;
                 default: BuildOverview(); break;
             }
             m_pageScroll[tab] = m_scroll;
@@ -318,7 +316,7 @@ namespace Villagers
         }
 
         /// <summary>
-        /// 0.51.0: what a tab's page is laid out from: its rows and which buttons they have. The numbers and words in
+        /// What a tab's page is laid out from: its rows and which buttons they have. The numbers and words in
         /// them are filled in each second without building anything. A change here builds that page again.
         /// </summary>
         private string Shape(int tab)
@@ -330,7 +328,7 @@ namespace Villagers
                 case 1:
                     foreach (Villager v in People())
                         sb.Append(v.Zdo.m_uid.ID).Append(':').Append(v.VName).Append(':').Append((int)v.CurrentMode).Append(':').Append((int)v.Job).Append(';');
-                    foreach (Roster.Entry e in Fallen()) // 0.119.0
+                    foreach (Roster.Entry e in Fallen())
                         sb.Append('F').Append(e.SpiritId).Append(':').Append(e.Name).Append(':').Append(e.Waiting ? 'w' : 't').Append(';');
                     break;
                 case 2:
@@ -356,7 +354,7 @@ namespace Villagers
                     foreach (RoleSign s in Place.Signs)
                         if (s) sb.Append(s.GetInstanceID()).Append(':').Append((int)s.CurrentRole).Append(';');
                     break;
-                case TabZones: sb.Append(ZoneShape()); break; // 0.57.0
+                case TabZones: sb.Append(ZoneShape()); break;
                 case TabRequests:
                 {
                     sb.Append(VillagerConfig.VillagerRequests.Value).Append(m_reqFilter).Append(':').Append(m_talker ? m_talker.GetInstanceID() : 0).Append('|');
@@ -384,7 +382,7 @@ namespace Villagers
         // ---------- data ----------
 
         private Vector3 Center => m_banner.transform.position;
-        private float Radius => m_banner.Range; // 0.114.0: this stone's own range
+        private float Radius => m_banner.Range; // this stone's own range
         private Settlement Place => Settlement.For(Center, Radius);
 
         private List<Villager> People()
@@ -394,7 +392,7 @@ namespace Villagers
                 .OrderBy(v => v.VName).ToList();
         }
 
-        /// <summary>0.119.0: your fallen who lived here, and your fallen followers with no settlement (raised at any stone).</summary>
+        /// <summary>Your fallen who lived here, and your fallen followers with no settlement (raised at any stone).</summary>
         private List<Roster.Entry> Fallen()
         {
             return Roster.List.Where(e => e.Fallen && (!e.HasHome || Vector3.Distance(e.Home, Center) < 3f)).ToList();
@@ -418,7 +416,7 @@ namespace Villagers
             }
         }
 
-        // ---------- Requests (0.29.0) ----------
+        // ---------- Requests ----------
 
         private static readonly RequestKind[] s_kinds = { RequestKind.Gear, RequestKind.Food, RequestKind.Mead };
 
@@ -469,7 +467,7 @@ namespace Villagers
                 string worker = VillagerRequest.WorkerName(k);
                 Villager.JobType job = k == RequestKind.Gear ? Villager.JobType.Blacksmith : k == RequestKind.Food ? Villager.JobType.Cook : Villager.JobType.Brewer;
                 List<string> workers = people.Where(v => v.CurrentMode == Villager.Mode.Work
-                    && (v.Job == job || (job == Villager.JobType.Blacksmith && v.Job == Villager.JobType.Tanner))).Select(v => v.VName).ToList(); // 0.118.0
+                    && (v.Job == job || (job == Villager.JobType.Blacksmith && v.Job == Villager.JobType.Tanner))).Select(v => v.VName).ToList();
                 UiKit.Heading(content, $"For the {worker}", 0f, y, 360f);
                 Text who = UiKit.Label(content, workers.Count > 0 ? string.Join(", ", workers) + (workers.Count == 1 ? " works as one" : " work as one")
                     : UiKit.Col(UiKit.HexYellow, $"Nobody here works as a {worker.ToLowerInvariant()}"), 360f, y + 4f, rowW - 360f, 26f, UiKit.SizeSmall, TextAnchor.UpperRight);
@@ -493,7 +491,7 @@ namespace Villagers
                 y += 10f;
             }
             UiKit.SetContentHeight(content, y);
-            // 0.51.0: requests change on their own; Shape sees that and builds this page again.
+            // requests change on their own; Shape sees that and builds this page again.
         }
 
         private void RequestRow(Transform r, List<VillagerRequest> list, int i, float rowW, float rowH)
@@ -503,8 +501,8 @@ namespace Villagers
             UiKit.Inset(r, 0f, 0f, rowW, rowH, pinned ? 0.5f : 0.35f);
             Text n = UiKit.Label(r, $"{i + 1}.", 0f, 8f, 26f, 28f, 19, TextAnchor.UpperRight);
             n.color = UiKit.Orange;
-            UiKit.Icon(r, VillagerIcons.Request(q), 28f, 10f, 26f); // 0.94.0: what they want
-            bool choose = q.Kind == RequestKind.Gear && GearChoice.Choosable(q.What); // 0.79.0
+            UiKit.Icon(r, VillagerIcons.Request(q), 28f, 10f, 26f); // what they want
+            bool choose = q.Kind == RequestKind.Gear && GearChoice.Choosable(q.What);
             float textW = rowW - (choose ? 636f : 400f);
             UiKit.Label(r, $"<b>{q.From.VName}</b> wants {q.Label}", 58f, 6f, textW, 28f, UiKit.SizeBody);
             Text sub = UiKit.Label(r, SubLine(q, pinned), 58f, 32f, textW, 24f, UiKit.SizeSmall - 1);
@@ -577,7 +575,7 @@ namespace Villagers
             UiKit.Inset(b, 0f, 0f, leftW, 72f);
             Image warn = UiKit.Icon(b, UiKit.GameSprite("exclamation_mark"), 16f, 14f, 44f);
             Text alarm = UiKit.Label(b, "", 72f, 21f, leftW - 86f, 30f, UiKit.SizeHeading);
-            Text alarm2 = alarm; // 0.121.0: the line that was under it is on its hover
+            Text alarm2 = alarm; // the line that was under it is on its hover
 
             // Count tiles.
             string[] captions = { "Villagers", "In bed", "Knocked out", "Hungry", "Idle", "No bed" };
@@ -586,17 +584,17 @@ namespace Villagers
             for (int i = 0; i < captions.Length; i++)
             {
                 float x = i * (tileW + tileGap);
-                // 0.121.0: the icon and the number; what it counts is on the tile's hover.
+                // the icon and the number; what it counts is on the tile's hover.
                 Image tile = UiKit.Inset(b, x, tileY, tileW, 80f);
                 UiKit.Hint(tile, captions[i]);
-                Image ti = UiKit.Icon(b, TileIcon(i), x + (tileW - 34f) / 2f, tileY + 6f, 34f); // 0.94.0
+                Image ti = UiKit.Icon(b, TileIcon(i), x + (tileW - 34f) / 2f, tileY + 6f, 34f);
                 ti.raycastTarget = false;
                 if (i == 5) ti.color = new Color(1f, 0.55f, 0.5f, 0.9f); // no bed: the bed, reddened
                 numbers[i] = UiKit.Label(b, "0", x, tileY + 40f, tileW, 38f, 30, TextAnchor.MiddleCenter);
                 numbers[i].raycastTarget = false;
             }
 
-            // 0.120.0: the settlement's tier, what raising it needs, and the Raise button.
+            // the settlement's tier, what raising it needs, and the Raise button.
             BuildTierCard(b, 0f, 176f, leftW, 150f);
 
             // Problems.
@@ -625,7 +623,7 @@ namespace Villagers
                 UiKit.SetScrollText(problems, sb.ToString().TrimEnd());
             });
 
-            // Actions: 0.121.0, one row of icons, each named on its hover.
+            // Actions: one row of icons, each named on its hover.
             const float ag = 6f;
             float aw = (rightW - 5f * ag) / 6f;
             UiKit.IconButton alarmBtn = null;
@@ -640,7 +638,7 @@ namespace Villagers
                 UiKit.SetTabSelected(alarmBtn.B, on);
                 alarmBtn.Hint.Text = on ? "Clear the alarm" : "Sound the alarm\nEveryone takes cover or takes up arms";
             });
-            UiKit.IconBtn(b, VillagerIcons.Follow, "Followers", rightX + (aw + ag), 8f, aw, 52f, () => { Villager.RecallAll(Player.m_localPlayer); Soon(); }, "Call my followers to me"); // 0.81.0
+            UiKit.IconBtn(b, VillagerIcons.Follow, "Followers", rightX + (aw + ag), 8f, aw, 52f, () => { Villager.RecallAll(Player.m_localPlayer); Soon(); }, "Call my followers to me");
             UiKit.IconBtn(b, "piece:" + SettlementBanner.PrefabName + "|piece:fire_pit", "Gather", rightX + 2f * (aw + ag), 8f, aw, 52f, () =>
             {
                 Player p = Player.m_localPlayer;
@@ -649,7 +647,7 @@ namespace Villagers
                 p.Message(MessageHud.MessageType.Center, n > 0 ? $"Called {n} villager{(n == 1 ? "" : "s")} to the stone" : "None of the villagers here are yours");
                 Soon();
             }, "Call all to the stone");
-            UiKit.IconBtn(b, VillagerIcons.TabVillagers, "All", rightX + 3f * (aw + ag), 8f, aw, 52f, () =>   // 0.21.0: the villager list
+            UiKit.IconBtn(b, VillagerIcons.TabVillagers, "All", rightX + 3f * (aw + ag), 8f, aw, 52f, () =>   // the villager list
             {
                 Close();
                 RosterWindow.Toggle(Player.m_localPlayer);
@@ -661,7 +659,7 @@ namespace Villagers
                 Soon();
             }, "Forget routes\nThe villagers here work out their ways again");
 
-            // 0.114.0: this stone's range (the radius of its area), and whether it keeps running while nobody is near
+            // this stone's range (the radius of its area), and whether it keeps running while nobody is near
             // (that was only vlg_keeploaded, which still works).
             Text rCap = UiKit.Label(b, "Range", rightX, 140f, 70f, 26f, UiKit.SizeSmall);
             rCap.color = UiKit.Dim;
@@ -677,7 +675,7 @@ namespace Villagers
             UiKit.Hint(range, "How far the settlement reaches from the stone: the ring you see now. Villagers work, fetch and look for chests inside it. Bigger means more to look through.");
             m_refreshers.Add(() =>
             {
-                // 0.120.0: the slider ends at this stone's tier's range.
+                // the slider ends at this stone's tier's range.
                 int top = Mathf.Max(1, Mathf.RoundToInt((m_banner.MaxRangeHere - SettlementBanner.MinRange) / SettlementBanner.RangeStep));
                 if (!Mathf.Approximately(range.maxValue, top)) range.maxValue = top;
                 if (m_rangeAt > 0f) return; // you're moving it
@@ -713,7 +711,7 @@ namespace Villagers
         }
 
         /// <summary>
-        /// 0.120.0: the tier card on the Overview: the settlement's tier, its worker limit and range, the checklist for the
+        /// The tier card on the Overview: the settlement's tier, its worker limit and range, the checklist for the
         /// next tier (done in green, still needed in red) and the Raise button, which only shows when it's ready.
         /// </summary>
         private void BuildTierCard(Transform b, float x, float y, float w, float h)
@@ -746,7 +744,7 @@ namespace Villagers
                 int t = Tiers.Stored(m_banner);
                 int working = Tiers.Workers(m_banner).Count;
                 title.text = $"{Tiers.Name(t)}, tier {t + 1} of {Tiers.Top + 1}";
-                if (Needs.On) // 0.125.0: what workers expect here, and at the next tier
+                if (Needs.On) // what workers expect here, and at the next tier
                 {
                     string Of(System.Func<int, bool> at) => string.Join(", ", Needs.All.Where(n => at(Needs.TierOf(n))).Select(Needs.NameOf).ToArray());
                     string tip = $"Workers here expect\n{Of(x => x <= t)}";
@@ -780,7 +778,7 @@ namespace Villagers
 
         private static float RangeStepOf(float r) => Mathf.Round((r - SettlementBanner.MinRange) / SettlementBanner.RangeStep);
 
-        // 0.114.0: the Range slider's value, sent when the handle has rested for a moment.
+        // the Range slider's value, sent when the handle has rested for a moment.
         private float m_rangeWanted, m_rangeAt = -1f;
 
         private Vector3 AroundBanner(int i)
@@ -829,7 +827,7 @@ namespace Villagers
             Settlement place = Place;
             if (!place.HasRole(RoleSign.Role.Storehouse)) problems.Add("No Storehouse sign: workers store in any chest and use the config's stock targets");
             if (!place.HasRole(RoleSign.Role.Tavern)) problems.Add("No Tavern sign: cooks keep the config's meals");
-            else // 0.124.4: the Tavern wants a dining table
+            else // the Tavern wants a dining table
             {
                 bool table = false;
                 foreach (RoleSign sign in place.Signs) if (sign && sign.CurrentRole == RoleSign.Role.Tavern && sign.TableCount > 0) { table = true; break; }
@@ -839,7 +837,7 @@ namespace Villagers
             int full = place.Chests().Count(c => c && c.GetInventory() != null && c.GetInventory().GetEmptySlots() == 0);
             if (full > 0) problems.Add($"{full} chest{(full == 1 ? " is" : "s are")} full");
 
-            // Phase 10: where villagers keep getting stuck.
+            // where villagers keep getting stuck.
             foreach (string t in RouteMemory.TroubleLines(m_banner, 3)) problems.Add("Villagers keep getting stuck " + t);
 
             place.Stock().TryGetValue("Coins", out o.Coins);
@@ -860,7 +858,7 @@ namespace Villagers
         private void BuildVillagers()
         {
             List<Villager> people = People();
-            List<Roster.Entry> fallen = Fallen(); // 0.119.0
+            List<Roster.Entry> fallen = Fallen();
             if (people.Count == 0 && fallen.Count == 0)
             {
                 UiKit.Inset(m_body, 0f, 0f, BodyW, 90f);
@@ -868,7 +866,7 @@ namespace Villagers
                     "Bring a villager from your party inside the stone's area and press Shift+E on them: they leave your party and start work");
                 return;
             }
-            const float rowH = 76f, gap = 4f;   // 0.124.2: one roomy line per villager, details on hover
+            const float rowH = 76f, gap = 4f;   // one roomy line per villager, details on hover
             const float listH = BodyH - 10f;
             RectTransform content = UiKit.ScrollArea(m_body, 0f, 0f, BodyW, listH, out m_scroll);
             float rowW = BodyW - 18f;
@@ -879,7 +877,7 @@ namespace Villagers
                 BuildRow(r, v, rowW, rowH);
                 row++;
             }
-            // 0.119.0: the fallen, with the Raise button while they wait.
+            // the fallen, with the Raise button while they wait.
             float y = row * (rowH + gap);
             const float fallenH = 64f;
             foreach (Roster.Entry e in fallen)
@@ -891,7 +889,7 @@ namespace Villagers
             UiKit.SetContentHeight(content, y);
         }
 
-        /// <summary>0.119.0: one of the fallen: who, what they did, and Raise (paid by you, from your coins) or when they're back.</summary>
+        /// <summary>One of the fallen: who, what they did, and Raise (paid by you, from your coins) or when they're back.</summary>
         private void BuildFallenRow(Transform r, Roster.Entry e, float rowW, float rowH)
         {
             UiKit.Inset(r, 0f, 0f, rowW, rowH, 0.3f);
@@ -915,7 +913,7 @@ namespace Villagers
             }, UiKit.SizeSmall);
         }
 
-        /// <summary>0.81.0: the villager panel of one of your villagers, from a button instead of the panel key.</summary>
+        /// <summary>The villager panel of one of your villagers, from a button instead of the panel key.</summary>
         internal static void OpenVillager(Villager v)
         {
             Player p = Player.m_localPlayer;
@@ -928,7 +926,7 @@ namespace Villagers
         }
 
         /// <summary>
-        /// 0.124.2: a villager's row, kept to what reads at a glance: their portrait (click: their panel), the name in
+        /// A villager's row, kept to what reads at a glance: their portrait (click: their panel), the name in
         /// orange, job and level under it, a thin health bar and one mark for what needs you (knocked out, hungry, idle,
         /// called). Everything else (all their jobs, their role, what they're doing, their food) is on the name's hover;
         /// the rest of their settings are on their panel. On the right: Job, Call, Work here or Stop work, Bed, and a
@@ -936,7 +934,7 @@ namespace Villagers
         /// </summary>
         private void BuildRow(Transform r, Villager v, float rowW, float rowH)
         {
-            // 0.124.4: the row on a dark slot, as Haldor's store draws each of its rows.
+            // the row on a dark slot, as Haldor's store draws each of its rows.
             UiKit.Inset(r, 0f, 0f, rowW, rowH, 0.3f);
 
             const float face = 60f;
@@ -985,7 +983,7 @@ namespace Villagers
             ButtonsFor(r, v, rowW, (rowH - 48f) / 2f);
         }
 
-        /// <summary>0.124.2: the one mark on a villager's row: the most pressing thing about them, or none.</summary>
+        /// <summary>The one mark on a villager's row: the most pressing thing about them, or none.</summary>
         private static Sprite MarkIcon(Villager v)
         {
             if (v.IsDown) return VillagerIcons.Item("Club");
@@ -998,7 +996,7 @@ namespace Villagers
         private static string StripTags(string s) => System.Text.RegularExpressions.Regex.Replace(s ?? "", "<[^>]+>", "");
 
         /// <summary>
-        /// 0.124.2: the row's buttons, right-aligned slots: Job (the picker), Call, Work here or Stop work, Bed, and a
+        /// The row's buttons, right-aligned slots: Job (the picker), Call, Work here or Stop work, Bed, and a
         /// guard's Shift and Route. 2nd and 3rd jobs and the fighting role are on the villager's panel.
         /// </summary>
         private void ButtonsFor(Transform parent, Villager v, float rowW, float y)
@@ -1067,7 +1065,7 @@ namespace Villagers
             else if (jobs.Count > 1) jobText += ", now " + Villager.JobName(v.ActiveJob);
 
             string extra = CombatRole.Label(v);
-            if (Leveling.On) extra = Leveling.Label(v, false) + ", " + extra; // 0.20.0
+            if (Leveling.On) extra = Leveling.Label(v, false) + ", " + extra;
             if (v.Job == Villager.JobType.Guard)
                 extra += $", {Patrol.ShiftName(Patrol.ShiftOf(v))} shift" + (Patrol.HasRoute(v) ? $", route of {Patrol.Points(v).Count}" : ", no route");
             return jobText + "   " + UiKit.Col(UiKit.HexDim, extra);
@@ -1184,7 +1182,7 @@ namespace Villagers
             made.color = UiKit.Dim;
             m_refreshers.Add(() => made.text = VillagerConfig.CatchUp.Value ? VillagerConfig.CatchUpOutput.Value : "Catch-up is off");
 
-            // 0.117.0: the buildings' lists, one icon each; greyed when no such building has a sign yet.
+            // the buildings' lists, one icon each; greyed when no such building has a sign yet.
             RoleSign.Role[] roles = { RoleSign.Role.Storehouse, RoleSign.Role.Tavern, RoleSign.Role.Brewery, RoleSign.Role.Market, RoleSign.Role.Blacksmith, RoleSign.Role.Tannery };
             const float bw = 64f, bh = 54f;
             float gap = (rightW - roles.Length * bw) / (roles.Length - 1);
@@ -1228,7 +1226,7 @@ namespace Villagers
                 return;
             }
 
-            // 0.117.0: one short row per building: icon, name, distance, connected pieces, chests, beds, who lives here.
+            // one short row per building: icon, name, distance, connected pieces, chests, beds, who lives here.
             // The role steps with the arrows; everything else (size, outline, pickup, patrol) is on the sign's own window.
             float rowW = BodyW - 18f;
             const float rowH = 46f, rg = 6f, headH = 26f;

@@ -4,7 +4,7 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// 0.71.0: a villager plays one of the player body's emotes (toast, cheer, laugh, flex, challenge, thumbs up), seen on
+    /// A villager plays one of the player body's emotes (toast, cheer, laugh, flex, challenge, thumbs up), seen on
     /// every game near enough. The game plays a player's emote on each game from the player's saved data; villagers
     /// aren't players, so the game that runs them sends it to everyone and each plays it on its own copy. An emote the
     /// body doesn't know is skipped; one that holds (rather than plays once) is let go after a few seconds.
@@ -38,7 +38,7 @@ namespace Villagers
                     s_params = new Dictionary<string, AnimatorControllerParameterType>();
                     foreach (AnimatorControllerParameter par in a.parameters) s_params[par.name] = par.type;
                 }
-                // 0.72.0: "wave|thumbsup": the first one the body knows.
+                // "wave|thumbsup": the first one the body knows.
                 string name = null;
                 AnimatorControllerParameterType type = AnimatorControllerParameterType.Trigger;
                 foreach (string e in emote.Split('|'))
@@ -54,7 +54,7 @@ namespace Villagers
             catch (System.Exception e) { VLog.Once("emote", "A villager's emote failed: " + e.Message); }
         }
 
-        /// <summary>0.126.0: ends a looping emote (kneeling) on every game.</summary>
+        /// <summary>Ends a looping emote (kneeling) on every game.</summary>
         internal static void Stop(Villager v) => Play(v, "stop");
 
         /// <summary>Every frame: lets go of held emotes whose time is up.</summary>

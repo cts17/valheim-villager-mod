@@ -8,7 +8,7 @@ namespace Villagers
         private static bool Prefix(MonsterAI __instance, float dt)
         {
             if (!__instance.TryGetComponent(out Villager v)) return true;
-            // 0.67.0: an error in our brain mustn't reach the game's loop (see UpdateGuard): the game's AI runs this tick.
+            // an error in our brain mustn't reach the game's loop (see UpdateGuard): the game's AI runs this tick.
             try { return v.LetVanillaAIRun(dt); }
             catch (System.Exception e) { UpdateGuard.Report("brain", e); return true; }
         }
@@ -28,7 +28,7 @@ namespace Villagers
     {
         private static void Postfix(Character __instance, ref string __result)
         {
-            if (__instance.TryGetComponent(out Villager v) && v.IsValid) __result = v.FullName; // 0.70.0: with their byname
+            if (__instance.TryGetComponent(out Villager v) && v.IsValid) __result = v.FullName; // with their byname
         }
     }
 
@@ -40,19 +40,19 @@ namespace Villagers
             Net.RegisterRpcs();
             Respawner.RegisterRpc();
             ZRoutedRpc.instance.Register<long, UnityEngine.Vector3, UnityEngine.Vector3>(Villager.RecallRpc, Villager.RPC_Recall);
-            Travel.Register(); // 0.15.0: followers come through portals and dungeon doors
-            FollowerCatchUp.Register(); // 0.30.0: a follower left behind comes to you
-            TraderConfig.Register(); // 0.18.0: the server's trader file
-            Looks.Register(); // 0.126.0: the server's looks file
-            KnownRecipes.Register(); // 0.40.0: recipe lists by message, not on the player object
-            HiringConfig.Register(); // 0.23.0: the server's hiring file
-            Errands.Register();      // 0.24.0: kill counts for errands
-            ZRoutedRpc.instance.Register<long, long, long, long>(CombatDriver.TauntRpc, CombatDriver.RPC_Taunt); // 0.17.0
+            Travel.Register(); // followers come through portals and dungeon doors
+            FollowerCatchUp.Register(); // a follower left behind comes to you
+            TraderConfig.Register(); // the server's trader file
+            Looks.Register(); // the server's looks file
+            KnownRecipes.Register(); // recipe lists by message, not on the player object
+            HiringConfig.Register(); // the server's hiring file
+            Errands.Register();      // kill counts for errands
+            ZRoutedRpc.instance.Register<long, long, long, long>(CombatDriver.TauntRpc, CombatDriver.RPC_Taunt);
             Ownership.RegisterRpcs();
-            Roster.Register(); // 0.21.0: the villager list
+            Roster.Register(); // the villager list
             Omens.Register();
-            Expedition.Register(); // 0.85.0  // 0.73.0: when the next raid roll is due
-            GuardCall.Register(); // 0.77.0: workers in danger call the guards
+            Expedition.Register();
+            GuardCall.Register(); // workers in danger call the guards
             Plugin.Log.LogInfo($"Villagers: server = {Net.IsServer}, Serverbound = {Net.ServerboundLoaded}, " +
                                $"server can run villagers = {Net.ServerCanRun}, this PC is willing = {Ownership.WillingHere}");
         }
@@ -69,7 +69,7 @@ namespace Villagers
         }
     }
 
-    /// <summary>0.17.1: the owner of a chest handed it to someone opening it.</summary>
+    /// <summary>The owner of a chest handed it to someone opening it.</summary>
     [HarmonyPatch(typeof(Container), nameof(Container.RPC_RequestOpen))]
     internal static class Container_RPC_RequestOpen_Patch
     {
@@ -79,7 +79,7 @@ namespace Villagers
         }
     }
 
-    /// <summary>0.17.1: write what's worth keeping before the world is saved on the way out.</summary>
+    /// <summary>Write what's worth keeping before the world is saved on the way out.</summary>
     [HarmonyPatch(typeof(ZNet), nameof(ZNet.Shutdown))]
     internal static class ZNet_Shutdown_Patch
     {
@@ -90,7 +90,7 @@ namespace Villagers
         }
     }
 
-    /// <summary>0.17.1: leaving a world. Shared lists and caches start empty in the next one.</summary>
+    /// <summary>Leaving a world. Shared lists and caches start empty in the next one.</summary>
     [HarmonyPatch(typeof(ZNet), "OnDestroy")]
     internal static class ZNet_OnDestroy_Patch
     {
@@ -101,7 +101,7 @@ namespace Villagers
 namespace Villagers
 {
     /// <summary>
-    /// 0.66.0: the game's creature regen heals by the real time since it last ran. It only runs while the game's own AI
+    /// The game's creature regen heals by the real time since it last ran. It only runs while the game's own AI
     /// drives a villager, so after an hour under our brain the first tick healed them to full at once (knocked out too).
     /// For villagers the gap counts as at most one regen tick, and as nothing while knocked out.
     /// </summary>

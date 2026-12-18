@@ -6,14 +6,14 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// Phase 4: homes. Every working villager gets a bed of its own in a House (guards prefer a Guardhouse),
+    /// Homes. Every working villager gets a bed of its own in a House (guards prefer a Guardhouse),
     /// paired with the nearest free chest in the same building. The bed and chest are saved on the villager, so they
     /// stay its own until you move it or the bed is gone. Beds a player has claimed are never given to a villager.
     ///
     /// Whoever runs the villager hands out the bed. If two villagers ever hold the same bed (two games gave it out at
     /// once), the one moved there most recently keeps it, and the other looks for a new one.
     ///
-    /// "Move to": press Bed in your villager's panel (0.114.0; it was a key), then press E on a bed in a House.
+    /// "Move to": press Bed in your villager's panel, then press E on a bed in a House.
     /// </summary>
     internal static class Houses
     {
@@ -83,17 +83,17 @@ namespace Villagers
         }
 
         /// <summary>
-        /// 0.79.0: the building a job works in, whose beds its workers sleep in first (a smith over the forge, a cook
+        /// The building a job works in, whose beds its workers sleep in first (a smith over the forge, a cook
         /// above the tavern). Null for jobs without one (they sleep in a House).
         /// </summary>
         public static RoleSign.Role? WorkRole(Villager.JobType j) => JobInfo.Of(j).WorkRole;
 
-        /// <summary>0.79.0: a work building whose beds its workers may have.</summary>
+        /// <summary>A work building whose beds its workers may have.</summary>
         public static bool IsWorkBedRole(RoleSign.Role r) =>
             r == RoleSign.Role.Blacksmith || r == RoleSign.Role.Tannery || r == RoleSign.Role.Smelter || r == RoleSign.Role.Tavern || r == RoleSign.Role.Brewery
             || r == RoleSign.Role.Farm || r == RoleSign.Role.Market;
 
-        /// <summary>0.79.0: the building holding a villager bed: a House or Guardhouse, or a work building.</summary>
+        /// <summary>The building holding a villager bed: a House or Guardhouse, or a work building.</summary>
         public static RoleSign BedBuildingAt(Vector3 pos)
         {
             RoleSign s = RoleSign.Owning(pos);
@@ -103,7 +103,7 @@ namespace Villagers
         /// <summary>A bed some villager may sleep in: in a House, Guardhouse or work building, and not claimed by a player.</summary>
         public static bool IsVillagerBed(Bed b) => b != null && BedBuildingAt(b.transform.position) != null && !PlayerOwned(b);
 
-        /// <summary>0.79.0: a bed this villager may sleep in: in a House or Guardhouse, or in the building of its own job.</summary>
+        /// <summary>A bed this villager may sleep in: in a House or Guardhouse, or in the building of its own job.</summary>
         public static bool IsBedFor(Villager v, Bed b)
         {
             if (b == null || PlayerOwned(b)) return false;
@@ -160,7 +160,7 @@ namespace Villagers
                 return;
             }
 
-            // 0.79.0: a free bed in the building where it works comes first, even for a villager already housed.
+            // a free bed in the building where it works comes first, even for a villager already housed.
             if (bed != null && !InWorkBuilding(v, bed) && WorkRole(v.Job).HasValue)
             {
                 Bed better = FindFreeBed(v, true);
@@ -180,12 +180,12 @@ namespace Villagers
             Settlement s = Settlement.For(v.Center, v.Radius);
             bool guard = v.Job == Villager.JobType.Guard;
             RoleSign.Role? work = WorkRole(v.Job);
-            // 0.109.4: one plain pass, each bed's building looked up once (was LINQ looking it up three times a bed).
+            // one plain pass, each bed's building looked up once.
             // Same order: where it works first, then guards to the Guardhouse and everyone else to a House, then nearest.
             Bed best = null;
             int bestRank = int.MaxValue;
             float bestD = float.MaxValue;
-            HashSet<RoleSign> rivals = Bonds.RivalHouses(v); // 0.125.0: a House a rival sleeps in counts as 40 m further
+            HashSet<RoleSign> rivals = Bonds.RivalHouses(v); // a House a rival sleeps in counts as 40 m further
             foreach (Bed b in s.PiecesWith<Bed>())
             {
                 if (b == null || PlayerOwned(b)) continue;
@@ -227,7 +227,7 @@ namespace Villagers
         private static void PairChest(Villager v, Bed bed)
         {
             RoleSign home = HomeBuildingAt(bed.transform.position);
-            if (home == null) return; // 0.79.0: a bed in a work building gets no chest (its chests are the work's)
+            if (home == null) return; // a bed in a work building gets no chest (its chests are the work's)
             Settlement s = Settlement.For(v.Center, v.Radius);
             Container chest = s.AllChests
                 .Where(c => c != null && ChestUtil.IsUsableChest(c) && RoleSign.Owning(c.transform.position) == home)
@@ -242,7 +242,7 @@ namespace Villagers
         {
             if (home == null) return "a house";
             string role = home.CurrentRole == RoleSign.Role.Guardhouse ? "the Guardhouse" : home.CurrentRole == RoleSign.Role.House ? "a House"
-                : "the " + home.CurrentRole; // 0.79.0: a work building
+                : "the " + home.CurrentRole; // a work building
             return home.BuildingName.Length > 0 ? $"{role} \"{home.BuildingName}\"" : role;
         }
 
@@ -255,7 +255,7 @@ namespace Villagers
             return $"Home: bed in {where}{(ChestId(v).IsNone() ? ", no chest of their own" : ", with a chest")}";
         }
 
-        /// <summary>0.117.0: the names of the villagers whose beds are in this building (players' beds left out).</summary>
+        /// <summary>The names of the villagers whose beds are in this building (players' beds left out).</summary>
         public static List<string> ResidentNames(RoleSign sign)
         {
             var names = new List<string>();
@@ -274,7 +274,7 @@ namespace Villagers
         /// <summary>For a House or Guardhouse sign: who lives there and how many beds are free.</summary>
         public static string Residents(RoleSign sign)
         {
-            List<Piece> list = sign.PiecesInside(); // 0.95.0: the whole connected building
+            List<Piece> list = sign.PiecesInside(); // the whole connected building
             var names = new List<string>();
             int free = 0, players = 0;
             foreach (Piece p in list)
@@ -315,7 +315,7 @@ namespace Villagers
             int stored = ChestUtil.Deposit(chest, pack, it => !it.m_equipped && IsArmor(it));
 
             int food = pack.GetAllItems().Where(ItemUtil.IsFood).Sum(it => it.m_stack);
-            if (food > keep && ChestUtil.Claim(chest)) // 0.17.1: only into a chest this PC may change
+            if (food > keep && ChestUtil.Claim(chest)) // only into a chest this PC may change
             {
                 int extra = food - keep;
                 // The food it has least of goes first, so it keeps its best few kinds.
@@ -343,7 +343,7 @@ namespace Villagers
         private static Villager s_moving;
         private static float s_movingUntil;
 
-        /// <summary>0.17.1: leaving a world (see WorldReset).</summary>
+        /// <summary>Leaving a world (see WorldReset).</summary>
         internal static void ResetWorld()
         {
             s_moving = null;
@@ -393,7 +393,7 @@ namespace Villagers
         }
     }
 
-    /// <summary>Phase 5: the trader's seat. K on your trader, then E on a chair in the Market.</summary>
+    /// <summary>The trader's seat. K on your trader, then E on a chair in the Market.</summary>
     internal static class Seats
     {
         public static Chair SeatOf(Villager v)

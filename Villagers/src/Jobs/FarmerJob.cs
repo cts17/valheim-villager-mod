@@ -11,7 +11,7 @@ namespace Villagers
     /// </summary>
     internal class FarmerJob : VillagerJob
     {
-        protected override float StoreBonusChance(string prefab) => LevelPerks.StoreBonus(V); // 0.122.0: level 10
+        protected override float StoreBonusChance(string prefab) => LevelPerks.StoreBonus(V); // level 10
 
         public FarmerJob(Villager v) : base(v) { }
         public override Villager.JobType Type => Villager.JobType.Farmer;
@@ -39,7 +39,7 @@ namespace Villagers
                 return;
             }
 
-            long t = PerfMeter.Begin(); // 0.124.4: each step timed for the longest-run line
+            long t = PerfMeter.Begin(); // each step timed for the longest-run line
             if (HandleStore(dt, IsProduce, false)) { PerfMeter.Step("storing", t); return; }
             PerfMeter.Step("storing", t); t = PerfMeter.Begin();
             if (HandlePickup(dt, IsProduce)) { PerfMeter.Step("picking up", t); return; }
@@ -64,7 +64,7 @@ namespace Villagers
 
         private bool Ripe(Pickable p) => p && !IsIgnored(p) && RipeShared(p);
 
-        /// <summary>0.90.0: the part of Ripe that's the same for every farmer (for the work board).</summary>
+        /// <summary>The part of Ripe that's the same for every farmer (for the work board).</summary>
         private static bool RipeShared(Pickable p)
         {
             if (!p || !p.m_nview || !p.m_nview.IsValid() || p.m_picked) return false;
@@ -78,7 +78,7 @@ namespace Villagers
             {
                 m_harvest = null;
                 if (Time.time < m_scanAt || !TakeSearch()) return false;
-                m_scanAt = Time.time + Perf.Wait(3f); // 0.63.0
+                m_scanAt = Time.time + Perf.Wait(3f);
                 m_harvest = Scan.NearestOnBoard<Pickable>(V.Center, V.Radius, V.transform.position, "ripe", RipeShared, p => Free(p), out _, false, null, out _);
                 if (m_harvest == null) return false;
                 Claims.Claim(V, m_harvest);
@@ -98,7 +98,7 @@ namespace Villagers
                 Ignore(m_harvest, 10f);
                 m_harvest = null;
                 Progress();
-                if (Perf.NextTaskAtOnce) m_scanAt = 0f; // 0.63.0: High: straight on to the next ripe crop
+                if (Perf.NextTaskAtOnce) m_scanAt = 0f; // High: straight on to the next ripe crop
             }
             return true;
         }
@@ -109,7 +109,7 @@ namespace Villagers
         {
             Replant r = m_replant.FirstOrDefault(x => Time.time >= x.NotBefore);
             if (r == null) return false;
-            if (Seasons.Kills(r.Info)) { m_replant.Remove(r); return false; } // 0.99.1: winter would kill it
+            if (Seasons.Kills(r.Info)) { m_replant.Remove(r); return false; } // winter would kill it
 
             if (V.Pack.CountItems(r.Info.SeedShared) <= 0)
             {
@@ -127,8 +127,8 @@ namespace Villagers
                 && (!r.Info.Plant.m_needCultivatedGround || PlantTable.IsCultivated(pos)))
             {
                 PlantTable.Place(r.Info, pos, r.Rot, V.OwnerId);
-                Leveling.Work(V, 0.5f); // 0.20.0
-                if (!LevelPerks.KeepSeed(V)) V.Pack.RemoveItem(r.Info.SeedShared, 1); // 0.122.0: level 15
+                Leveling.Work(V, 0.5f);
+                if (!LevelPerks.KeepSeed(V)) V.Pack.RemoveItem(r.Info.SeedShared, 1); // level 15
                 Progress();
             }
             m_replant.Remove(r);

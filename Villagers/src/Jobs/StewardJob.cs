@@ -5,7 +5,7 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// 0.58.0: the treasury steward. With a steward at work in a settlement, workers no longer take their own wages from
+    /// The treasury steward. With a steward at work in a settlement, workers no longer take their own wages from
     /// the chests: the steward takes the coins owed from the treasury (a Market chest first, then the Storehouse's, then
     /// any), walks to each worker who is owed, and pays them in person. Coins paid leave the world, as wages did before.
     /// With nobody owed, the steward brings stray coins from other chests into the treasury, and says how long it will
@@ -15,14 +15,14 @@ namespace Villagers
     {
         public StewardJob(Villager v) : base(v) { m_care = new HealerJob(v); m_fix = new RepairerJob(v); }
 
-        // 0.83.0: the steward is the repairer too (buildings, worn gear, and yours on E), and trains residents.
+        // the steward is the repairer too (buildings, worn gear, and yours on E), and trains residents.
         private readonly RepairerJob m_fix;
         private Villager m_pupil;
         private float m_trainLeft, m_trainTickAt, m_trainPlanAt;
         private bool m_trainSaid;
         private static readonly Dictionary<ZDOID, float> s_trainedAt = new Dictionary<ZDOID, float>();
 
-        // 0.82.0: the steward is the settlement's healer too: the hurt (the knocked-out first) come before wages.
+        // the steward is the settlement's healer too: the hurt (the knocked-out first) come before wages.
         private readonly HealerJob m_care;
         public override Villager.JobType Type => Villager.JobType.Steward;
 
@@ -45,9 +45,9 @@ namespace Villagers
 
         public override void Tick(float dt)
         {
-            if (m_care.Tend(dt)) return; // 0.82.0
+            if (m_care.Tend(dt)) return;
             m_care.Mend();
-            if (Wages.Wage <= 0) { if (!m_fix.Fix(dt)) Upkeep(dt, null); return; } // 0.83.0: repairs after care
+            if (Wages.Wage <= 0) { if (!m_fix.Fix(dt)) Upkeep(dt, null); return; } // repairs after care
             List<Villager> owed = Owed();
             if (m_payee != null && (!m_payee || !m_payee.IsValid || Wages.Owed(m_payee) <= 0)) m_payee = null;
             if (m_payee == null) m_payee = owed.FirstOrDefault(v => Vector3.Distance(v.transform.position, V.Center) < V.Radius * 1.2f);
@@ -129,15 +129,15 @@ namespace Villagers
                     return;
                 }
             }
-            if (Train(dt)) return; // 0.83.0
+            if (Train(dt)) return;
             Idle(why ?? (Wages.Wage <= 0 ? "everyone's well, everything's mended" : TreasuryText()), dt);
         }
 
-        // ---------- 0.83.0: training ----------
+        // ---------- training ----------
 
         /// <summary>
         /// With nothing else to do, the steward trains a resident of a lower level: walks over, coaches them for
-        /// StewardTrainSeconds, and each second they gain StewardTrainXp for each of the Steward's levels (0.126.0). Each resident at most once in StewardTrainMinutes.
+        /// StewardTrainSeconds, and each second they gain StewardTrainXp for each of the Steward's levels. Each resident at most once in StewardTrainMinutes.
         /// </summary>
         private bool Train(float dt)
         {
@@ -177,7 +177,7 @@ namespace Villagers
             {
                 m_trainTickAt = Time.time + 1f;
                 m_trainLeft -= 1f;
-                // 0.126.0: StewardTrainXp a second for each of the Steward's levels (10: 200 at level 20), 200 at most
+                // StewardTrainXp a second for each of the Steward's levels (10: 200 at level 20), 200 at most
                 Leveling.Give(m_pupil, TrainXp(V), Leveling.Source.Other);
                 WorkLog.Add(V, "#trained", 1);
                 Leveling.Work(V, 0.2f);
@@ -194,7 +194,7 @@ namespace Villagers
 
         internal static void ResetWorld() => s_trainedAt.Clear();
 
-        /// <summary>0.126.0: experience a second this Steward's training gives.</summary>
+        /// <summary>Experience a second this Steward's training gives.</summary>
         internal static float TrainXp(Villager steward) =>
             Mathf.Clamp(Mathf.Max(0f, VillagerConfig.StewardTrainXp.Value) * Leveling.Level(steward), 0f, 200f);
 
@@ -204,7 +204,7 @@ namespace Villagers
         {
             Settlement s = Here;
             int coins = s.Chests().Sum(c => c.GetInventory().CountItems(Coins));
-            int perDay = Requests.Around(V.Center, V.Radius).Where(v => v.CurrentMode == Villager.Mode.Work).Sum(Wages.WageOf); // 0.60.4
+            int perDay = Requests.Around(V.Center, V.Radius).Where(v => v.CurrentMode == Villager.Mode.Work).Sum(Wages.WageOf);
             return perDay > 0 ? $"everyone is paid; the treasury has {coins} coins, enough for {coins / perDay} days of wages ({perDay} a day)"
                               : $"everyone is paid; the treasury has {coins} coins";
         }

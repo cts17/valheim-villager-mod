@@ -3,7 +3,7 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// 0.112.0: what kind of weapon an item is, read from the item's own data (skill type, one or two hands, its attacks),
+    /// What kind of weapon an item is, read from the item's own data (skill type, one or two hands, its attacks),
     /// so weapons from other mods (Valheim Armoury and the like) sort themselves the same way as the game's.
     ///  - The skill type decides the kind: knives, clubs (maces, clubs, sledges), axes, swords, spears, polearms
     ///    (atgeirs), bows, crossbows, magic. Two hands turns a sword, axe or club into a greatsword, battleaxe or sledge.
@@ -115,7 +115,7 @@ namespace Villagers
         {
             if (w == null || w.m_shared == null) return 1.5f;
             float range = w.m_shared.m_attack != null ? w.m_shared.m_attack.m_attackRange : 0f;
-            if (!VillagerConfig.WeaponAwareCombat.Value) return Mathf.Clamp(range > 0f ? range : 1.5f, 1.2f, 2.5f); // as before 0.112.0
+            if (!VillagerConfig.WeaponAwareCombat.Value) return Mathf.Clamp(range > 0f ? range : 1.5f, 1.2f, 2.5f); // as before
             Kind k = Of(w);
             if (range <= 0f) range = DefaultReach(k);
             return Mathf.Clamp(range, 1.2f, MaxReach(k));

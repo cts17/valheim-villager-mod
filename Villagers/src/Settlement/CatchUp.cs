@@ -6,7 +6,7 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// Phase 7: catch-up while away. A settlement only runs while someone is near enough for the game to load it.
+    /// Catch-up while away. A settlement only runs while someone is near enough for the game to load it.
     /// The game that holds the banner notes the time every 10 s. When the banner loads again after at least
     /// CatchUpMinDays of game time, it waits 10 s for the villagers to load, then turns the time away into a set amount
     /// of work per in-game day (CatchUpOutput, at most CatchUpMaxDays):
@@ -25,7 +25,7 @@ namespace Villagers
         private class State { public float LoadedAt; public bool Checked; public long Before; public float StampAt; }
         private static readonly Dictionary<int, State> s_states = new Dictionary<int, State>();
 
-        /// <summary>0.17.1: leaving a world (see WorldReset).</summary>
+        /// <summary>Leaving a world (see WorldReset).</summary>
         internal static void ResetWorld()
         {
             s_states.Clear();
@@ -84,7 +84,7 @@ namespace Villagers
             var made = new Dictionary<string, int>();
             var used = new Dictionary<string, int>();
             Dictionary<Villager.JobType, Output> outputs = ParseOutputs(VillagerConfig.CatchUpOutput.Value);
-            // 0.19.0: an older CatchUpOutput line has no hunter or fisher.
+            // an older CatchUpOutput line has no hunter or fisher.
             foreach (var kv in ParseOutputs("Hunter=RawMeat:4; Fisher=auto:3"))
                 if (!outputs.ContainsKey(kv.Key)) outputs[kv.Key] = kv.Value;
 
@@ -98,7 +98,7 @@ namespace Villagers
                 int inputPerDay = o.InputPerDay;
                 if (item == "auto" && v.Job == Villager.JobType.Fisher)
                 {
-                    // 0.19.0: the fish whose bait the chests hold most of, one bait a fish.
+                    // the fish whose bait the chests hold most of, one bait a fish.
                     FishSpots.Catch fc = FisherJob.BestFromChests(chests);
                     if (fc == null) continue;
                     item = fc.Fish;
@@ -153,7 +153,7 @@ namespace Villagers
                 local.Message(MessageHud.MessageType.TopLeft, summary);
         }
 
-        /// <summary>How much more a worker makes while away for their level (0.20.0 sets this; 1 = the configured amount).</summary>
+        /// <summary>How much more a worker makes while away for their level (1 = the configured amount).</summary>
         private static float XpScale(Villager v) =>
             Leveling.On && VillagerConfig.LevelsSpeedWork.Value ? 0.5f + 0.05f * Leveling.Level(v) : 1f;
 
@@ -269,7 +269,7 @@ namespace Villagers
                 ZNetView nv = f.GetComponent<ZNetView>();
                 if (nv == null || !nv.IsValid()) continue;
                 float fuel = nv.GetZDO().GetFloat(ZDOVars.s_fuel, 0f);
-                if (!Refuel.Dead(fuel)) continue; // 0.99.0: as a stoker would: only fires that went out
+                if (!Refuel.Dead(fuel)) continue; // as a stoker would: only fires that went out
                 int need = Mathf.FloorToInt(f.m_maxFuel - fuel);
                 string prefab = f.m_fuelItem.gameObject.name;
                 for (int i = 0; i < need; i++)

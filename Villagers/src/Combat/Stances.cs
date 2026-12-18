@@ -1,7 +1,7 @@
 namespace Villagers
 {
     /// <summary>
-    /// 0.30.0: how keen a follower is to fight. Idea from Innangard's follower stances; written fresh here.
+    /// How keen a follower is to fight. Idea from Innangard's follower stances; written fresh here.
     ///  - Normal: fights what's after you, your villagers or itself, then the nearest enemy.
     ///  - Aggressive: goes after every enemy in a wider ring, and chases a little further from you.
     ///  - Defensive: the old "hold back" order. Blocks, lets enemies come to it, and only fights what's after you,

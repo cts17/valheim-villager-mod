@@ -1,9 +1,8 @@
-using UnityEngine;
 
 namespace Villagers
 {
     /// <summary>
-    /// 0.124.4: weapons and arrows that suit the enemy. How hard an item hits this creature compared with a creature that
+    /// Weapons and arrows that suit the enemy. How hard an item hits this creature compared with a creature that
     /// takes everything normally, from the creature's own damage modifiers (a Skeleton weak to blunt, a Troll weak to
     /// pierce, a Draugr weak to fire, an Abomination resisting most): 1 = no better or worse, 2 = twice the damage.
     /// </summary>

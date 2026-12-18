@@ -4,17 +4,17 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// 0.60.7: a picture for each villager on the maps, from the game's own item icons: a worker's job (an axe for a
+    /// A picture for each villager on the maps, from the game's own item icons: a worker's job (an axe for a
     /// woodcutter, a pickaxe for a miner...), or a follower's combat role (a sword, a shield, arrows, a staff, a mead).
     /// </summary>
     internal static class VillagerIcons
     {
-        // 0.115.0: the icons you picked (game prefab names checked against the game's item and piece lists). Each is a
+        // the icons you picked (game prefab names checked against the game's item and piece lists). Each is a
         // Find spec, so where a name isn't found the next choice after '|' is used, and "name:" looks one up by the
         // name the game shows (for the barrel and the coin stack, whose prefab names couldn't be checked).
         private static readonly string[] JobItems =
         {
-            "ShieldBanded|SpearBronze|ArmorWolfChest|SpearFlint", // Guard (0.121.0): banded shield
+            "ShieldBanded|SpearBronze|ArmorWolfChest|SpearFlint", // Guard: banded shield
             "AxeIron|AxeStone",                                // Woodcutter: iron axe
             "PickaxeIron|PickaxeAntler",                       // Miner: iron pickaxe
             "Vineberry|Raspberry",                             // Gatherer: vineberry cluster
@@ -28,11 +28,11 @@ namespace Villagers
             "FishingRod",                                      // Fisher
             "HelmetBerserkerHood|TrophyBoar",                  // Herdsman: headdress of the bear
             "name:Barrel|piece:barrell|piece:piece_barrel|Honey", // Brewer: barrel
-            "piece:piece_chest|piece:piece_chest_wood|Lantern", // Steward (0.121.0): the reinforced chest they keep
-            "MeadHealthMinor",                                 // Healer (0.73.0)
-            "ArmorLeatherChest|DeerHide|LeatherScraps",        // Tanner (0.118.0): leather tunic
-            "piece:piece_brazierfloor01|piece:fire_pit|TrophyEikthyr", // Priest (0.121.0): the standing brazier, as their site
-            "Feathers|Tankard",                                // Bard (0.119.0)
+            "piece:piece_chest|piece:piece_chest_wood|Lantern", // Steward: the reinforced chest they keep
+            "MeadHealthMinor",                                 // Healer
+            "ArmorLeatherChest|DeerHide|LeatherScraps",        // Tanner: leather tunic
+            "piece:piece_brazierfloor01|piece:fire_pit|TrophyEikthyr", // Priest: the standing brazier, as their site
+            "Feathers|Tankard",                                // Bard
         };
 
         private static readonly string[] RoleItems =
@@ -66,7 +66,7 @@ namespace Villagers
         public static Sprite For(Villager v) =>
             v == null ? null : For((int)v.CurrentMode, (int)v.Job, (int)CombatRole.Chosen(v));
 
-        // ---------- 0.94.0: more icons for the panels ----------
+        // ---------- more icons for the panels ----------
 
         /// <summary>A job's icon (as on the map and in the job picker).</summary>
         public static Sprite Job(Villager.JobType j) => For((int)Villager.Mode.Work, (int)j, 0);
@@ -74,16 +74,16 @@ namespace Villagers
         /// <summary>A fighting role's icon.</summary>
         public static Sprite Role(CombatRole.Role r) => For((int)Villager.Mode.Follow, 0, (int)r);
 
-        // 0.108.0 / 0.109.0: the pictures for orders, shared by the wheel and the panels (see Find for the format).
+        // The pictures for orders, shared by the wheel and the panels (see Find for the format).
         internal const string Follow = "piece:piece_banner01|piece:piece_banner02|piece:piece_banner03";
         internal const string Wait = "piece:piece_chair|piece:piece_chair01|piece:bed";
         internal const string WorkHere = "Hammer";
         internal const string Bed = "piece:bed|piece:piece_bed02";
-        /// <summary>0.121.0: the raid alarm, a beacon fire; and Stop, a raised shield.</summary>
+        /// <summary>The raid alarm, a beacon fire; and Stop, a raised shield.</summary>
         internal const string Alarm = "piece:piece_bonfire|piece:bonfire|piece:fire_pit|Torch";
         internal const string Stop = "ShieldBanded|ShieldWood|Dandelion";
 
-        /// <summary>0.109.0: a work area's picture on the zones map: the item of the job that works it, so a marker
+        /// <summary>A work area's picture on the zones map: the item of the job that works it, so a marker
         /// matches the icons of the villagers working there.</summary>
         internal static string AreaSpec(AreaMarker.Kind k)
         {
@@ -102,7 +102,7 @@ namespace Villagers
         private static readonly char[] s_bar = { '|' };
 
         /// <summary>
-        /// 0.108.0: the first game icon found from a list of choices split by '|', so a missing one falls back to the
+        /// The first game icon found from a list of choices split by '|', so a missing one falls back to the
         /// next. "piece:fire_pit" is a building piece's icon, "ui:bed" one of the game's UI sprites, "se:Rested" a status
         /// effect's icon, and a bare name an item's (SwordIron). Null when none is found; the caller then shows text.
         /// Found icons are kept, so a page that opens again does no lookups.
@@ -153,40 +153,7 @@ namespace Villagers
             return s;
         }
 
-        // ---------- 0.115.0: the player's own health icon from the game's HUD ----------
-
-        private static Sprite s_health;
-        private static bool s_healthTried;
-
-        /// <summary>
-        /// The heart the player's health bar shows, found by its sprite's name among the HUD's pictures (the HUD has no
-        /// field for it). Null when there's none; the caller then shows the word. The names seen are logged once.
-        /// </summary>
-        public static Sprite PlayerHealth()
-        {
-            if (s_health != null || s_healthTried) return s_health;
-            if (Hud.instance == null) return null;
-            s_healthTried = true;
-            try
-            {
-                var seen = new List<string>();
-                foreach (UnityEngine.UI.Image img in Hud.instance.GetComponentsInChildren<UnityEngine.UI.Image>(true))
-                {
-                    if (img == null || img.sprite == null) continue;
-                    string n = img.sprite.name.ToLowerInvariant();
-                    string path = img.transform.parent != null ? img.transform.parent.name.ToLowerInvariant() : "";
-                    if (n.Contains("health") || n.Contains("heart") || path.Contains("health")) seen.Add(img.name + "=" + img.sprite.name);
-                    if ((n.Contains("heart") || n.Contains("health")) && !n.Contains("bar") && !n.Contains("fill")) { s_health = img.sprite; break; }
-                }
-                VLog.Once("hud-health-icon", s_health != null
-                    ? $"Health icon from the player's HUD: {s_health.name}"
-                    : "No health icon found on the player's HUD; the word shows. Seen: " + string.Join(", ", seen.ToArray()));
-            }
-            catch (System.Exception e) { VLog.Once("hud-health-icon-err", "Couldn't read the HUD's health icon: " + e.Message); }
-            return s_health;
-        }
-
-        // ---------- 0.115.0: a game icon by the name the game shows ----------
+        // ---------- a game icon by the name the game shows ----------
 
         private static Dictionary<string, Sprite> s_byName;
 
@@ -223,12 +190,12 @@ namespace Villagers
             return s_byName.TryGetValue(name.Trim(), out Sprite s) ? s : null;
         }
 
-        /// <summary>0.115.0: the Settlement window's own tabs.</summary>
+        /// <summary>The Settlement window's own tabs.</summary>
         internal const string TabVillagers = "HelmetCelebration|ArmorRagsChest";
         internal const string TabBuildings = "piece:darkwood_gate|piece:wood_roof";
-        internal const string TabRequests = "piece:sign|piece:piece_throne02|piece:piece_throne01"; // 0.121.0: a sign, as a notice
+        internal const string TabRequests = "piece:sign|piece:piece_throne02|piece:piece_throne01"; // a sign, as a notice
 
-        /// <summary>A building sign's type (moved here from the settlement panel, for the zones map too). 0.115.0: your picks.</summary>
+        /// <summary>A building sign's type (moved here from the settlement panel, for the zones map too). Your picks.</summary>
         public static Sprite Building(RoleSign.Role r)
         {
             switch (r)
@@ -243,8 +210,8 @@ namespace Villagers
                 case RoleSign.Role.Smelter: return Item("Coal");
                 case RoleSign.Role.Brewery: return Find("piece:fermenter|MeadHealthMinor");
                 case RoleSign.Role.Dock: return Find("piece:VikingShip|piece:Karve|FishingRod");
-                case RoleSign.Role.ReligiousSite: return Find("piece:piece_brazierfloor01|piece:fire_pit|SurtlingCore"); // 0.119.0
-                case RoleSign.Role.Tannery: return Find("piece:piece_workbench|LeatherScraps|ArmorLeatherChest"); // 0.120.0
+                case RoleSign.Role.ReligiousSite: return Find("piece:piece_brazierfloor01|piece:fire_pit|SurtlingCore");
+                case RoleSign.Role.Tannery: return Find("piece:piece_workbench|LeatherScraps|ArmorLeatherChest");
                 default: return null;
             }
         }

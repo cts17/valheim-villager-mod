@@ -3,7 +3,7 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// Phase 8 and on: short orders from the settlement panel and the companion wheel. Each lives on the villager's
+    /// Short orders from the settlement panel and the companion wheel. Each lives on the villager's
     /// saved data, set by the game that runs it (through the VLG_Command message), so it holds when the runner changes.
     /// </summary>
     internal static class Orders
@@ -11,15 +11,15 @@ namespace Villagers
         public static readonly int K_GatherAt = "vlg_gather_at".GetStableHashCode();   // ticks; "come here" for 20 s
         public static readonly int K_GatherPos = "vlg_gather_pos".GetStableHashCode();
 
-        // Phase 9: the companion wheel.
+        // the companion wheel.
         public static readonly int K_AttackUser = "vlg_attack_u".GetStableHashCode();  // the creature you pointed at (its ZDOID in two parts)
         public static readonly int K_AttackId = "vlg_attack_i".GetStableHashCode();
         public static readonly int K_AttackAt = "vlg_attack_at".GetStableHashCode();   // ticks; the order holds 30 s or until it dies
         public const string K_Form = "vlg_form";            // 0 auto, 1 wedge, 2 column, 3 ring, 4 spread out
 
-        public static readonly int K_BreakAt = "vlg_break_at".GetStableHashCode();     // 0.38.0: ticks; "break off" from the wheel or G
+        public static readonly int K_BreakAt = "vlg_break_at".GetStableHashCode();     // ticks; "break off" from the wheel or G
 
-        public enum Cmd { Gather = 0, Attack = 1, ClearAttack = 2, DrinkHeal = 3, BreakOff = 4, GoTo = 5, Sit = 6, Store = 7, Work = 8, CopyWork = 9, CopyPick = 10, GetReady = 11 } // 0.52.0: pointing
+        public enum Cmd { Gather = 0, Attack = 1, ClearAttack = 2, DrinkHeal = 3, BreakOff = 4, GoTo = 5, Sit = 6, Store = 7, Work = 8, CopyWork = 9, CopyPick = 10, GetReady = 11 } // pointing
 
         public const float AttackSeconds = 30f;
 
@@ -33,18 +33,18 @@ namespace Villagers
             return c != null && !c.IsDead() ? c : null;
         }
 
-        /// <summary>0.38.0: true for `BreakOffSeconds` after you told them to break off (the wheel, or calling them back with G).</summary>
+        /// <summary>True for `BreakOffSeconds` after you told them to break off (the wheel, or calling them back with G).</summary>
         public static bool BreakingOff(Villager v) =>
             v != null && v.IsValid && SecondsSince(v.Zdo.GetLong(K_BreakAt, 0L)) < Mathf.Max(0f, VillagerConfig.BreakOffSeconds.Value);
 
-        /// <summary>0.30.0: the Defensive stance (the old "hold back" order reads as it).</summary>
+        /// <summary>The Defensive stance (the old "hold back" order reads as it).</summary>
         public static bool HoldBack(Villager v) => Stances.Of(v) == Stances.Stance.Defensive;
-        // 0.114.0: switches in a villager's panel (0 or unset = on, as before; 1 = off).
+        // switches in a villager's panel (0 or unset = on, as before; 1 = off).
         public const string K_NoMeads = "vlg_nomeads";      // they don't drink meads on their own
         public const string K_NoThrow = "vlg_nothrow";      // they don't throw their spear
         public const string K_NoCatchUp = "vlg_nocatchup";  // they aren't brought to you when left far behind
 
-        /// <summary>0.114.0: true when one of the panel's switches above is turned off for this villager.</summary>
+        /// <summary>True when one of the panel's switches above is turned off for this villager.</summary>
         public static bool IsOff(Villager v, string key) => v != null && v.IsValid && v.Zdo.GetInt(key, 0) != 0;
 
         public static int Form(Villager v) => v != null && v.IsValid ? Mathf.Clamp(v.Zdo.GetInt(K_Form, 0), 0, 4) : 0;
@@ -58,10 +58,10 @@ namespace Villagers
             return true;
         }
 
-        /// <summary>The standing orders the wheel and the panel may set (0.18.0: a trader's biome; 0.30.0: the stance).</summary>
+        /// <summary>The standing orders the wheel and the panel may set (a trader's biome, the stance).</summary>
         internal static bool Settable(string key) =>
             key == K_Form || key == TraderBiomes.K_Biome || key == Stances.K_Stance
-            || key == K_NoMeads || key == K_NoThrow || key == K_NoCatchUp; // 0.114.0
+            || key == K_NoMeads || key == K_NoThrow || key == K_NoCatchUp;
 
         public const float GatherSeconds = 20f;
 

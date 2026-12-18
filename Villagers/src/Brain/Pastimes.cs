@@ -5,7 +5,7 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// 0.71.0: evening pastimes. After work, instead of only sitting at the Tavern, each worker picks one thing to do for
+    /// Evening pastimes. After work, instead of only sitting at the Tavern, each worker picks one thing to do for
     /// the evening, by their traits, and keeps it all evening:
     ///
     ///   Toast    round the settlement's fire, raising a drink now and then (to the fallen, if anyone fell lately).
@@ -23,7 +23,7 @@ namespace Villagers
     /// </summary>
     internal class Pastimes
     {
-        public enum Kind { Quiet, Toast, Spar, Stories, Listen } // 0.119.0: listen to the Bard
+        public enum Kind { Quiet, Toast, Spar, Stories, Listen } // listen to the Bard
 
         private readonly Villager V;
         private int m_day = -1;
@@ -40,7 +40,7 @@ namespace Villagers
         {
             if (!VillagerConfig.Pastimes.Value || !v.IsValid) return Kind.Quiet;
             float toast = 3f, spar = 2f, stories = 2f, quiet = 2f;
-            float listen = BardJob.Present(v.Center, v.Radius) ? 2f : 0f; // 0.119.0: only where a Bard works
+            float listen = BardJob.Present(v.Center, v.Radius) ? 2f : 0f; // only where a Bard works
             foreach (Traits.T t in Traits.Of(v))
                 switch (t)
                 {
@@ -96,7 +96,7 @@ namespace Villagers
             if (!m_cheered && m_spent > 60f && VillagerConfig.PastimeCheer.Value > 0f && V.IsRunHere)
             {
                 m_cheered = true;
-                Mood.Add(V, Mood.Pastime, "a good evening", VillagerConfig.PastimeCheer.Value, 1f); // 0.125.0: remembered for a day
+                Mood.Add(V, Mood.Pastime, "a good evening", VillagerConfig.PastimeCheer.Value, 1f); // remembered for a day
             }
             return true;
         }
@@ -201,7 +201,7 @@ namespace Villagers
                 Swing(1.6f, 3f);
                 return true;
             }
-            List<Villager> sparrers = Bonds.Pairs(Fellows(Kind.Spar)); // 0.125.0: friends together, rivals apart
+            List<Villager> sparrers = Bonds.Pairs(Fellows(Kind.Spar)); // friends together, rivals apart
             int i = sparrers.IndexOf(V);
             if (i < 0) return false;
             int partnerIdx = i % 2 == 0 ? i + 1 : i - 1;
@@ -257,7 +257,7 @@ namespace Villagers
             if (!GoTo(RingSpot(fire), dt, "evening: going to the fire for stories")) return true;
             List<Villager> circle = Fellows(Kind.Stories).Where(o => Vector3.Distance(o.transform.position, fire.transform.position) < 5f).ToList();
             Villager teller = circle.OrderByDescending(Leveling.Level).ThenBy(o => o.Zdo.m_uid.ID).FirstOrDefault() ?? V;
-            // 0.119.0: no tales over the music: the circle waits while a Bard plays near the fire.
+            // no tales over the music: the circle waits while a Bard plays near the fire.
             if (BardMusic.PlayingNear(fire.transform.position, 20f) != null)
             {
                 V.Face(fire.transform.position - V.transform.position);
@@ -281,7 +281,7 @@ namespace Villagers
             return true;
         }
 
-        // ---------- 0.119.0: listen to the Bard ----------
+        // ---------- listen to the Bard ----------
 
         private bool Listen(float dt)
         {

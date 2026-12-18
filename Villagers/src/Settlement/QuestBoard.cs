@@ -10,7 +10,7 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// The quest board (0.60.0; per player since 0.60.2; progression, daily quests and abandoning since 0.60.3).
+    /// The quest board: quests per player, following your boss progression, new ones daily, and abandoning.
     /// Built inside a settlement, it offers each player their own quests, of two kinds:
     ///   hunt:    kill N of a creature. Kills from the moment the quest was offered count.
     ///   trophy:  hand over N of a creature's trophies. E hands them over; handed-over trophies are destroyed.
@@ -19,14 +19,14 @@ namespace Villagers
     /// gave the player its defeat key (everyone near a boss when it dies gets it) or the player has had its trophy.
     /// A player is offered QuestsPerDay new quests the first time they look and again each game day, up to QuestBoardMax;
     /// when the list is full, the oldest quests not taken make room. A finished quest leaves the list.
-    /// 0.60.5: E opens the board's window (QuestWindow), where the player takes quests (a hunt counts kills from then),
+    /// E opens the board's window (QuestWindow), where the player takes quests (a hunt counts kills from then),
     /// hands them in, and abandons taken ones for half the cheer they'd have given.
     /// Each player's quests and progress are kept on their own character (Player.m_customData, saved with it), one entry per
     /// board, so players never share or overwrite each other's quests. Only that player's game reads or writes them; the
     /// board itself stores nothing but its face text.
-    /// 0.126.0: while a Steward works in the settlement, each worker above level 10 asks for a quest from the biome the
+    /// While a Steward works in the settlement, each worker above level 10 asks for a quest from the biome the
     /// player is working towards, once a game day (StewardQuests).
-    /// 0.126.0: two kinds, in two tabs. An official quest (the daily ones) pays the player coins by its biome and size
+    /// Two kinds, in two tabs. An official quest (the daily ones) pays the player coins by its biome and size
     /// (QuestCoinsByBiome, from the world like a trader's) and cheers every worker up a little (QuestHappiness). A
     /// villager's request cheers up the worker who asked (QuestAskerHappiness) and teaches them by its biome (QuestXpByBiome).
     /// The creatures come from a built-in list per biome plus the hiring file's slay lines (and its trophy fetch lines);
@@ -52,8 +52,8 @@ namespace Villagers
             public int Amount;
             public int Count;      // a hunt: the player's kill count when it was offered; a trophy quest: trophies handed over
             public int Tier;       // the biome it's from (0 Meadows .. 7 Deep North)
-            public bool Taken;     // 0.60.5: on offer until the player takes it; only a taken quest counts kills or can be abandoned
-            public string By;      // 0.126.0: the worker who asked for it (a Steward's settlement), or empty
+            public bool Taken;     // on offer until the player takes it; only a taken quest counts kills or can be abandoned
+            public string By;      // the worker who asked for it (a Steward's settlement), or empty
             public bool Live => !string.IsNullOrEmpty(Target) && Amount > 0;
         }
 
@@ -71,7 +71,7 @@ namespace Villagers
         };
 
         /// <summary>
-        /// 0.124.4: a few sheets of paper on both faces of the board's wood wall, as if notices were up for the taking.
+        /// A few sheets of paper on both faces of the board's wood wall, as if notices were up for the taking.
         /// Drawn only: no hit boxes, so they change nothing about placing or using the board.
         /// </summary>
         private static void Notices(GameObject go)
@@ -126,7 +126,7 @@ namespace Villagers
             Plugin.Log.LogInfo("Villagers: the quest board has notices on it");
         }
 
-        /// <summary>0.124.4: a sheet of old paper with lines of writing, for the notices.</summary>
+        /// <summary>A sheet of old paper with lines of writing, for the notices.</summary>
         private static Texture2D PaperTexture()
         {
             const int w = 48, h = 64;
@@ -161,7 +161,7 @@ namespace Villagers
 
         public static void RegisterPiece()
         {
-            // 0.96.0: the board is read from blueprints/Tested_Quest_board.blueprint as drawn in game, nothing added or
+            // the board is read from blueprints/Tested_Quest_board.blueprint as drawn in game, nothing added or
             // changed: a wood wall between two posts, under a roof. Without the wall in this game, the small sign.
             bool board = PrefabManager.Cache.GetPrefab<GameObject>("woodwall") != null;
             GameObject go = PrefabManager.Instance.CreateClonedPrefab(PrefabName, board ? "woodwall" : "sign");
@@ -171,13 +171,13 @@ namespace Villagers
                 {
                     System.Collections.Generic.List<Blueprint.Part> parts = Blueprint.Parse(Blueprint.FromFile("Tested_Quest_board.blueprint"));
                     int wall = parts.FindIndex(x => x.Prefab == "woodwall");
-                    if (wall >= 0) Blueprint.Build(go, parts, wall, true, true); // 0.115.0: stood on its poles' snap points
-                    Notices(go); // 0.124.4: the user asked for notices pinned to the board
+                    if (wall >= 0) Blueprint.Build(go, parts, wall, true, true); // stood on its poles' snap points
+                    Notices(go); // the user asked for notices pinned to the board
                 }
                 catch (Exception e) { Plugin.Log.LogWarning("Villagers: the quest board's posts and roof didn't build: " + e); }
             }
             go.AddComponent<QuestBoard>();
-            if (board) GroundSettler.Add(go, "quest board"); // 0.118.0: measured where it's placed
+            if (board) GroundSettler.Add(go, "quest board"); // measured where it's placed
             var config = new PieceConfig
             {
                 Name = "Quest board",
@@ -188,7 +188,7 @@ namespace Villagers
                 CraftingStation = board ? CraftingStations.Workbench : null,
                 Requirements = new[] { new RequirementConfig { Item = "Wood", Amount = board ? 10 : 4, Recover = true } }
             };
-            if (board) PieceKit.RenderIcon(go); // 0.94.0: its own picture in the hammer menu
+            if (board) PieceKit.RenderIcon(go); // its own picture in the hammer menu
             PieceManager.Instance.AddPiece(new CustomPiece(go, false, config));
             Plugin.Log.LogInfo("Quest board registered");
         }
@@ -253,13 +253,13 @@ namespace Villagers
             {
                 string[] f = part.Split('|');
                 if (f.Length == 2 && f[0] == "d") { long.TryParse(f[1], out day); continue; }
-                if (f.Length < 4 || (f[0] != "h" && f[0] != "t")) continue; // older entries (0.60.2 waiting places) are dropped
+                if (f.Length < 4 || (f[0] != "h" && f[0] != "t")) continue; // anything else isn't a quest
                 var q = new Quest { Kind = f[0] == "h" ? Kind.Hunt : Kind.Trophy, Target = f[1] };
                 int.TryParse(f[2], out q.Amount);
                 int.TryParse(f[3], out q.Count);
                 if (f.Length >= 5) int.TryParse(f[4], out q.Tier);
-                if (f.Length >= 7) q.By = f[6]; // 0.126.0
-                q.Taken = f.Length >= 6 ? f[5] == "1" : q.Kind == Kind.Trophy ? q.Count > 0 : Errands.KillCount(p, q.Target) > q.Count; // 0.60.3 lists: taken if started
+                if (f.Length >= 7) q.By = f[6];
+                q.Taken = f.Length >= 6 ? f[5] == "1" : q.Kind == Kind.Trophy ? q.Count > 0 : Errands.KillCount(p, q.Target) > q.Count; // lists without the field: taken if started
                 if (q.Live) list.Add(q);
             }
             return list;
@@ -282,13 +282,13 @@ namespace Villagers
         {
             List<Quest> list = Load(p, out long day);
             long today = Today;
-            bool asked = Asked(p, list, today); // 0.126.0: quests the settlement's workers ask for
+            bool asked = Asked(p, list, today); // quests the settlement's workers ask for
             if (day >= 0 && day >= today) { if (asked) Save(p, list, day); return list; }
             long days = day < 0 ? 1 : today - day;
             int add = (int)Math.Min((long)Max, days * PerDay);
             for (int k = 0; k < add; k++)
             {
-                if (list.Count(q => string.IsNullOrEmpty(q.By)) >= Max) // 0.126.0: workers' requests don't take room
+                if (list.Count(q => string.IsNullOrEmpty(q.By)) >= Max) // workers' requests don't take room
                 {
                     int old = list.FindIndex(q => !q.Taken && string.IsNullOrEmpty(q.By)); // the oldest quest not taken makes room (not one a worker asked for)
                     if (old < 0) break;
@@ -331,7 +331,7 @@ namespace Villagers
 
         // ---------- picking quests ----------
 
-        // ---------- 0.126.0: quests workers ask for ----------
+        // ---------- quests workers ask for ----------
 
         private static string Clean(string s) => (s ?? "").Replace("|", "").Replace(";", "").Replace("=", "").Replace(",", "");
 
@@ -376,7 +376,7 @@ namespace Villagers
             return added;
         }
 
-        /// <summary>0.126.0: what a finished quest teaches each worker, by its biome (QuestXpByBiome).</summary>
+        /// <summary>What a finished quest teaches each worker, by its biome (QuestXpByBiome).</summary>
         internal static float XpFor(int tier)
         {
             string[] parts = (VillagerConfig.QuestXpByBiome.Value ?? "").Split(',');
@@ -419,13 +419,13 @@ namespace Villagers
             return q;
         }
 
-        // ---------- what the window shows (0.60.5) ----------
+        // ---------- what the window shows ----------
 
         private static int Done(Quest q, Player p) =>
             q.Kind == Kind.Hunt ? (q.Taken ? Mathf.Clamp(Errands.KillCount(p, q.Target) - q.Count, 0, q.Amount) : 0) : Mathf.Min(q.Count, q.Amount);
 
         private static string Describe(Quest q) =>
-            (string.IsNullOrEmpty(q.By) ? "" : q.By + " asks: ") // 0.126.0
+            (string.IsNullOrEmpty(q.By) ? "" : q.By + " asks: ")
             + (q.Kind == Kind.Hunt ? $"Kill {q.Amount} {Errands.CreatureName(q.Target)}"
             : $"Bring {q.Amount} {Errands.ItemName(q.Target)}");
 
@@ -437,9 +437,9 @@ namespace Villagers
         internal struct Note
         {
             public string Id, Title, Biome, Icon;
-            public string Reward;  // 0.126.0: what finishing it gives, for the row's hover
+            public string Reward;  // what finishing it gives, for the row's hover
             public bool Hunt, Taken;
-            public bool Villager;  // 0.126.0: a worker's request (the Villagers tab), else official
+            public bool Villager;  // a worker's request (the Villagers tab), else official
             public int Done, Amount, Carried; // Carried: a trophy quest's trophies in the player's pack
             public bool Ready => Taken && (Hunt ? Done >= Amount : Carried > 0);
         }
@@ -567,7 +567,7 @@ namespace Villagers
             "an official quest pays coins by its biome and size and cheers the settlement up a little; " +
             "a villager's request cheers that villager up and teaches them (100 experience for the Meadows up to 4,000 for the Deep North)";
 
-        // ---------- 0.126.0: rewards ----------
+        // ---------- rewards ----------
 
         /// <summary>An official quest's coins: QuestCoinsByBiome is a hunt of 5 kills or 2 trophies; more or fewer scale it. Rounded to 5.</summary>
         private static int CoinsFor(Quest q)
@@ -601,7 +601,7 @@ namespace Villagers
             if (d != null) d.m_itemData.m_stack = n;
         }
 
-        // ---------- abandoning (0.60.3; from the window since 0.60.5) ----------
+        // ---------- abandoning ----------
 
         private static float OfficialMood => Mathf.Max(0f, VillagerConfig.QuestHappiness.Value);
         private static float AskerMood => Mathf.Max(0f, VillagerConfig.QuestAskerHappiness.Value);
@@ -648,12 +648,12 @@ namespace Villagers
         {
             SettlementBanner banner = Banner;
             Vector3 home = banner != null ? banner.transform.position : transform.position;
-            Saga.Note(home, $"{p.GetPlayerName()} finished a quest from the board: {Describe(q)}"); // 0.70.0
-            Supplies.Tell(home, $"{p.GetPlayerName()} finished the quest: {Describe(q)}"); // 0.125.0
+            Saga.Note(home, $"{p.GetPlayerName()} finished a quest from the board: {Describe(q)}");
+            Supplies.Tell(home, $"{p.GetPlayerName()} finished the quest: {Describe(q)}");
             string reward;
             if (string.IsNullOrEmpty(q.By))
             {
-                // 0.126.0: an official quest: coins (from the world, like Haldor's) and a little cheer for every worker
+                // an official quest: coins (from the world, like Haldor's) and a little cheer for every worker
                 int coins = CoinsFor(q);
                 GiveCoins(p, coins);
                 if (OfficialMood > 0f)
@@ -663,7 +663,7 @@ namespace Villagers
             }
             else
             {
-                // 0.126.0: a villager's request: cheer and experience for the one who asked
+                // a villager's request: cheer and experience for the one who asked
                 Villager asker = Asker(home, q.By);
                 float xp = XpFor(q.Tier);
                 if (asker != null)

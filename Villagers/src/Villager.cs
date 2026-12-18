@@ -1,17 +1,16 @@
 using System.Collections.Generic;
 using System.Linq;
-using System.Text;
 using UnityEngine;
 
 namespace Villagers
 {
-    // 0.106.0: Villager is split over partial files: Villager.cs (identity, mode, job, lifecycle), Villager.Upkeep.cs,
+    // Villager is split over partial files: Villager.cs (identity, mode, job, lifecycle), Villager.Upkeep.cs,
     // Villager.Pack.cs, Villager.Hover.cs and Villager.Orders.cs. The code is moved, not changed.
     public partial class Villager : MonoBehaviour, Interactable
     {
         public enum Mode { Wild = 0, Follow = 1, Wait = 2, Work = 3 }
-        public enum JobType { Guard = 0, Woodcutter = 1, Miner = 2, Gatherer = 3, Stoker = 4, Trader = 5, Farmer = 6, Cook = 7, Repairer = 8, Blacksmith = 9, Hunter = 10, Fisher = 11, Keeper = 12, Brewer = 13, Steward = 14, Healer = 15, Tanner = 16, Priest = 17, Bard = 18 } // 0.19.0: hunter and fisher; 0.22.0: animal keeper; 0.25.0: brewer
-        public const int JobCount = 19; // 0.58.0: steward; 0.73.0: healer; 0.118.0: tanner; 0.119.0: priest and bard
+        public enum JobType { Guard = 0, Woodcutter = 1, Miner = 2, Gatherer = 3, Stoker = 4, Trader = 5, Farmer = 6, Cook = 7, Repairer = 8, Blacksmith = 9, Hunter = 10, Fisher = 11, Keeper = 12, Brewer = 13, Steward = 14, Healer = 15, Tanner = 16, Priest = 17, Bard = 18 } // hunter and fisher; Animal keeper; Brewer
+        public const int JobCount = 19; // steward; Healer; Tanner; Priest and bard
 
         public static readonly List<Villager> Instances = new List<Villager>();
 
@@ -30,9 +29,9 @@ namespace Villagers
         internal static readonly int K_Skin = "vlg_skin".GetStableHashCode();
         internal static readonly int K_HairColor = "vlg_haircolor".GetStableHashCode();
         internal static readonly int K_Status = "vlg_status".GetStableHashCode();
-        private const string K_Pack = "vlg_pack";          // link to the pack object (phase 1)
+        private const string K_Pack = "vlg_pack";          // link to the pack object
         private static readonly int K_CoinsDue = "vlg_coinsdue".GetStableHashCode();  // trade coins waiting while the pack is open
-        internal const string K_Job2 = "vlg_job2";           // second and third jobs (phase 3), -1 = none
+        internal const string K_Job2 = "vlg_job2";           // second and third jobs, -1 = none
         internal const string K_Job3 = "vlg_job3";
 
         internal ZNetView m_nview;
@@ -49,22 +48,22 @@ namespace Villagers
         internal int m_ownerChanges;
         private VisEquipment m_vis;
         internal VillagerFood m_food;
-        internal Pose m_pose;            // 0.7.1: lying in bed, sitting on chairs
-        internal CombatDriver m_combat;  // phase 6: player-like fighting
-        internal PatrolWalker m_patrol;  // phase 6: guard patrol routes
+        internal Pose m_pose;            // lying in bed, sitting on chairs
+        internal CombatDriver m_combat;  // player-like fighting
+        internal PatrolWalker m_patrol;  // guard patrol routes
 
         private VillagerJob m_job;
         internal FoodErrand m_foodErrand;
-        internal PickupErrand m_pickupErrand; // 0.96.0
-        internal RequestErrand m_requestErrand; // 0.100.3
+        internal PickupErrand m_pickupErrand;
+        internal RequestErrand m_requestErrand;
         internal Mover m_mover;
         internal Brain m_brain;
         internal JobScheduler m_scheduler;
         private float m_slowTick;
         private float m_equipTimer;
-        private bool m_looksDirty;   // 0.32.0: write worn gear again (see GearLooks)
+        private bool m_looksDirty;   // write worn gear again (see GearLooks)
         private float m_looksTimer;
-        private float m_logTimer;    // 0.33.0
+        private float m_logTimer;
         private bool m_packDirty;
         private bool m_wasOwner;
 
@@ -73,16 +72,16 @@ namespace Villagers
         internal ZDO Zdo => m_nview.GetZDO();
         public bool IsValid => m_nview != null && m_nview.IsValid();
         public string VName => IsValid ? Zdo.GetString(K_Name, "Villager") : "Villager";
-        /// <summary>0.70.0: the byname they've earned ("the Unbroken"), or empty.</summary>
+        /// <summary>The byname they've earned ("the Unbroken"), or empty.</summary>
         public string Byname => IsValid ? Zdo.GetString(Bynames.K_Byname, "") : "";
-        /// <summary>0.70.0: name and byname: "Sigrid the Unbroken".</summary>
-        public string FullName { get { string b = Byname; string n = VName + Prestige.Mark(this); return string.IsNullOrEmpty(b) ? n : n + " " + b; } } // 0.126.0: the prestige mark
+        /// <summary>Name and byname: "Sigrid the Unbroken".</summary>
+        public string FullName { get { string b = Byname; string n = VName + Prestige.Mark(this); return string.IsNullOrEmpty(b) ? n : n + " " + b; } } // the prestige mark
         public long OwnerId { get { Fresh(); return m_ownerC; } }
         public string OwnerName => Zdo.GetString(K_OwnerName, "someone");
         public Mode CurrentMode { get { Fresh(); return m_modeC; } }
         public JobType Job { get { Fresh(); return m_jobC; } }
 
-        // 0.98.1: owner, mode and job are asked for all the time (often for every villager in a loop); they're read
+        // owner, mode and job are asked for all the time (often for every villager in a loop); they're read
         // from the saved data again only when that has changed (the game counts every change, here or sent to us).
         private ZDO m_cacheZdo;
         private uint m_cacheRev;
@@ -99,13 +98,13 @@ namespace Villagers
             m_ownerC = z.GetLong(K_Owner, 0L);
             m_modeC = (Mode)z.GetInt(K_Mode, 0);
             m_jobC = Choosable(z.GetInt(K_Job, 0));
-            // 0.102.5: the job list too, into one list kept for this villager, so asking for it makes nothing new.
+            // the job list too, into one list kept for this villager, so asking for it makes nothing new.
             m_jobsC.Clear();
             m_jobsC.Add(m_jobC);
             for (int i = 0; i < s_jobKeys.Length; i++)
             {
                 int j = z.GetInt(s_jobKeys[i], -1);
-                if (j >= 0 && j < JobCount && !m_jobsC.Contains(Choosable(j))) m_jobsC.Add(Choosable(j)); // 0.83.0: folded jobs
+                if (j >= 0 && j < JobCount && !m_jobsC.Contains(Choosable(j))) m_jobsC.Add(Choosable(j)); // folded jobs
             }
             m_cacheZdo = z;
             m_cacheRev = z.DataRevision;
@@ -121,8 +120,8 @@ namespace Villagers
         /// <summary>The jobs offered in lists and pickers (none of the parts).</summary>
         internal static bool Offered(int j) => j >= 0 && j < JobCount && (int)Choosable(j) == j;
 
-        /// <summary>Main job first, then the second and third jobs if set (phase 3).
-        /// 0.102.5: the same list each time, read again only when the saved data changes; read it, never change it.</summary>
+        /// <summary>Main job first, then the second and third jobs if set.
+        /// The same list each time, read again only when the saved data changes; read it, never change it.</summary>
         public List<JobType> JobList
         {
             get
@@ -148,12 +147,12 @@ namespace Villagers
 
         /// <summary>When the current job ran out of things to do (-1 while busy). Read by the scheduler.</summary>
         internal float IdleSince = -1f;
-        /// <summary>0.49.0: where vlg_goto sent them (this game only, not saved).</summary>
+        /// <summary>Where vlg_goto sent them (this game only, not saved).</summary>
         internal Vector3? TestGoal;
-        /// <summary>The last element it was hurt by, and when (for picking a resistance mead). Phase 4.</summary>
+        /// <summary>The last element it was hurt by, and when (for picking a resistance mead).</summary>
         internal HitData.DamageType LastElement;
         internal float LastElementAt = -100f;
-        internal float m_reqTimer = 5f; // 0.29.0: next look at what it needs (Requests)
+        internal float m_reqTimer = 5f; // next look at what it needs (Requests)
         private float m_houseTimer = 5f;
         public bool HasHome => Zdo.GetBool(K_HasHome, false);
         public Vector3 HomePos => Zdo.GetVec3(K_Home, transform.position);
@@ -179,7 +178,7 @@ namespace Villagers
         }
         public bool PackOpen => m_packObj != null && m_packObj.IsOpen;
         public Vector3 Center => HasHome ? HomePos : transform.position;
-        // 0.114.0: their settlement's own range (each stone has one now), looked up at most once a second.
+        // their settlement's own range (each stone has one now), looked up at most once a second.
         public float Radius
         {
             get
@@ -194,7 +193,7 @@ namespace Villagers
         }
         private float m_radius = 60f, m_radiusAt;
         public bool InCombat => m_ai.GetTargetCreature() != null || m_ai.IsAlerted() || (m_combat != null && m_combat.Target != null);
-        public bool IsDown => KnockOut.IsDown(this);   // phase 6: knocked out
+        public bool IsDown => KnockOut.IsDown(this);   // knocked out
 
         public bool IsMine(Player p) => p != null && IsValid && OwnerId == p.GetPlayerID();
 
@@ -202,10 +201,10 @@ namespace Villagers
 
         private void Awake()
         {
-            // 0.98.1: villagers loaded on the same frame don't all do their once-a-second checks on the same frame.
+            // villagers loaded on the same frame don't all do their once-a-second checks on the same frame.
             m_packCheck = UnityEngine.Random.Range(0f, 1f);
             m_slowTick = UnityEngine.Random.Range(0f, 1f);
-            // 0.104.1: the chores on longer timers fall on different slow ticks of each 10 s (looks at 3 and 8, houses at
+            // the chores on longer timers fall on different slow ticks of each 10 s (looks at 3 and 8, houses at
             // 5, gear at 7, the work log, wages and needs at 9), so no single tick of a villager does them all at once.
             m_looksTimer = 2f;
             m_equipTimer = 3f;
@@ -221,7 +220,7 @@ namespace Villagers
             m_patrol = new PatrolWalker(this);
             m_foodErrand = new FoodErrand(this);
             m_pickupErrand = new PickupErrand(this);
-            m_requestErrand = new RequestErrand(this); // 0.100.3
+            m_requestErrand = new RequestErrand(this);
             m_mover = new Mover(this, m_ai, m_humanoid);
             m_brain = new Brain(this);
             m_scheduler = new JobScheduler(this);
@@ -230,24 +229,23 @@ namespace Villagers
             Instances.Add(this);
 
             m_nview.Register<long, string>("VLG_Hire", RPC_Hire);
-            m_nview.Register<long, int>("VLG_QuestStart", (s, id, n) => Errands.RPC_Start(this, id, n)); // 0.24.0
-            m_nview.Register<int>("VLG_QuestGive", (s, n) => Errands.RPC_Give(this, n));                 // 0.24.0
+            m_nview.Register<long, int>("VLG_QuestStart", (s, id, n) => Errands.RPC_Start(this, id, n));
+            m_nview.Register<int>("VLG_QuestGive", (s, n) => Errands.RPC_Give(this, n));
             m_nview.Register<int, Vector3>("VLG_SetMode", RPC_SetMode);
             m_nview.Register<int>("VLG_SetJob", RPC_SetJob);
             m_nview.Register<Vector3, long, Vector3>(Expedition.EscortRpc, (s, camp, back, board) => Expedition.RPC_Escort(this, camp, back, board));
-            m_nview.Register<string, string>(GearChoice.Rpc, (s, what, prefab) => GearChoice.RPC_Set(this, what, prefab)); // 0.79.0
-            m_nview.Register<int>(Wages.PaidRpc, (s, n) => Wages.RPC_Paid(this, n)); // 0.58.0: the steward pays in person
-            m_nview.Register<float>(Needs.CheerRpc, (s, n) => Needs.RPC_Cheer(this, n)); // 0.60.0: a finished quest
-            m_nview.Register<string, string, float, float>(Mood.Rpc, (s, k, l, n, d) => Mood.RPC_Add(this, k, l, n, d)); // 0.125.0
-            m_nview.Register<string>("VLG_TellOwner", (s, t) => Leaving.RPC_TellOwner(this, t)); // 0.125.0
-            m_nview.Register<long, float>(Bonds.Rpc, (s, other, d) => Bonds.RPC_Bond(this, other, d)); // 0.125.0
-            m_nview.Register<string, string>(LookTest.Rpc, (s, slot, item) => LookTest.RPC_Show(this, slot, item)); // 0.126.0
-            m_nview.Register<string, string>(Looks.PickRpc, (s, what, value) => Looks.RPC_Pick(this, what, value)); // 0.126.0: the Looks window
-            m_nview.Register(Bynames.RaidedRpc, s => Bynames.RPC_Raided(this));          // 0.70.0: stood through a raid
-            m_nview.Register<string>(Emotes.Rpc, (s, e) => Emotes.RPC_Play(this, e));      // 0.71.0
-            m_nview.Register<float>(HealerJob.HealRpc, (s, hp) => HealerJob.RPC_Heal(this, hp)); // 0.73.0
+            m_nview.Register<string, string>(GearChoice.Rpc, (s, what, prefab) => GearChoice.RPC_Set(this, what, prefab));
+            m_nview.Register<int>(Wages.PaidRpc, (s, n) => Wages.RPC_Paid(this, n)); // the steward pays in person
+            m_nview.Register<float>(Needs.CheerRpc, (s, n) => Needs.RPC_Cheer(this, n)); // a finished quest
+            m_nview.Register<string, string, float, float>(Mood.Rpc, (s, k, l, n, d) => Mood.RPC_Add(this, k, l, n, d));
+            m_nview.Register<string>("VLG_TellOwner", (s, t) => Leaving.RPC_TellOwner(this, t));
+            m_nview.Register<long, float>(Bonds.Rpc, (s, other, d) => Bonds.RPC_Bond(this, other, d));
+            m_nview.Register<string, string>(Looks.PickRpc, (s, what, value) => Looks.RPC_Pick(this, what, value)); // the Looks window
+            m_nview.Register(Bynames.RaidedRpc, s => Bynames.RPC_Raided(this));          // stood through a raid
+            m_nview.Register<string>(Emotes.Rpc, (s, e) => Emotes.RPC_Play(this, e));
+            m_nview.Register<float>(HealerJob.HealRpc, (s, hp) => HealerJob.RPC_Heal(this, hp));
             m_nview.Register<int, int>("VLG_SetExtraJob", RPC_SetExtraJob);
-            m_nview.Register<string, bool>(BardJob.SongRpc, (s, track, now) => BardJob.RPC_Song(this, track, now)); // 0.120.0
+            m_nview.Register<string, bool>(BardJob.SongRpc, (s, track, now) => BardJob.RPC_Song(this, track, now));
             m_nview.Register<int>("VLG_TradeIncome", RPC_TradeIncome);
             m_nview.Register<Vector3, float>("VLG_Repair", RPC_Repair);
             m_nview.Register<long, long>("VLG_SetBed", RPC_SetBed);
@@ -257,24 +255,24 @@ namespace Villagers
             m_nview.Register<string>("VLG_SetPatrol", RPC_SetPatrol);
             m_nview.Register<int>("VLG_SetShift", RPC_SetShift);
             m_nview.Register<string>("VLG_Revive", RPC_Revive);
-            m_nview.Register<string, float>("VLG_ReviveAt", RPC_ReviveAt);                                             // 0.124.0: a Reviver
-            m_nview.Register<int>(Specialisations.PickRpc, (sender, path) => Specialisations.RPC_Pick(this, sender, path)); // 0.124.0
-            m_nview.Register<int, int, int>(Prestige.Rpc, (sender, c, a, b) => Prestige.RPC_Prestige(this, sender, c, a, b)); // 0.126.0
+            m_nview.Register<string, float>("VLG_ReviveAt", RPC_ReviveAt);                                             // a Reviver
+            m_nview.Register<int>(Specialisations.PickRpc, (sender, path) => Specialisations.RPC_Pick(this, sender, path));
+            m_nview.Register<int, int, int>(Prestige.Rpc, (sender, c, a, b) => Prestige.RPC_Prestige(this, sender, c, a, b));
             m_nview.Register<int, long, long, Vector3>("VLG_Command", RPC_Command);
             m_nview.Register<string, int>("VLG_SetOrder", RPC_SetOrder);
-            m_nview.Register<int>(Petition.Rpc, (s, yes) => Petition.RPC_Answer(this, yes)); // 0.100.3
-            m_nview.Register<ZPackage>("VLG_Give", RPC_Give); // 0.29.0: an item brought by a worker another game runs
-            m_nview.Register<int, string>(QuickSlots.Rpc, (sender, slot, prefab) => QuickSlots.RPC_Set(this, sender, slot, prefab)); // 0.31.0
-            // 0.33.0: the villager panel's work log, gear choices and hire price
+            m_nview.Register<int>(Petition.Rpc, (s, yes) => Petition.RPC_Answer(this, yes));
+            m_nview.Register<ZPackage>("VLG_Give", RPC_Give); // an item brought by a worker another game runs
+            m_nview.Register<int, string>(QuickSlots.Rpc, (sender, slot, prefab) => QuickSlots.RPC_Set(this, sender, slot, prefab));
+            // the villager panel's work log, gear choices and hire price
             m_nview.Register<string, int>(WorkLog.Rpc, (sender, key, n) => { if (m_nview.IsOwner()) WorkLog.Add(this, key, n); });
             m_nview.Register<int, string>(GearLocks.Rpc, RPC_SetLock);
-            m_nview.Register<int>(SaveKitRpc, RPC_SaveKit); // 0.126.0: gear kits
+            m_nview.Register<int>(SaveKitRpc, RPC_SaveKit); // gear kits
             m_nview.Register<int, string>(Wages.HiredRpc, (sender, price, what) => { if (m_nview.IsOwner()) Wages.Hired(Zdo, price, what); });
-            Leveling.Register(this); // 0.20.0: experience from hits that land on another game
-            m_nview.Register(JobReport.AskRpc, sender => JobReport.RPC_Ask(this, sender));                                  // 0.41.0
-            m_nview.Register<string>(Speech.SayRpc, (sender, text) => Speech.RPC_Say(this, text));                         // 0.44.0
-            m_nview.Register<string, string>(JobReport.InfoRpc, (sender, text, line) => JobReport.RPC_Info(this, sender, text, line)); // 0.41.0
-            m_nview.Register<int>("VLG_SetLevel", (sender, level) => Leveling.Set(this, level));   // phase 9: hold back, formation   // phase 8: orders from the panel and the wheel
+            Leveling.Register(this); // experience from hits that land on another game
+            m_nview.Register(JobReport.AskRpc, sender => JobReport.RPC_Ask(this, sender));
+            m_nview.Register<string>(Speech.SayRpc, (sender, text) => Speech.RPC_Say(this, text));
+            m_nview.Register<string, string>(JobReport.InfoRpc, (sender, text, line) => JobReport.RPC_Info(this, sender, text, line));
+            m_nview.Register<int>("VLG_SetLevel", (sender, level) => Leveling.Set(this, level));
             m_humanoid.m_onDeath += OnDeath;
         }
 
@@ -286,14 +284,14 @@ namespace Villagers
             if (m_pose != null && m_pose.Active) m_pose.Release(false);
         }
 
-        // 0.7.1: keeps a sleeping or seated villager on its bed or chair (only on the game that runs it).
+        // keeps a sleeping or seated villager on its bed or chair (only on the game that runs it).
         private void LateUpdate()
         {
             if (m_pose != null && m_pose.Active) m_pose.LateTick();
-            else if (m_landHoldUntil > 0f) HoldForGround(); // 0.53.0
+            else if (m_landHoldUntil > 0f) HoldForGround();
         }
 
-        // 0.53.0: after a teleport (a dungeon door, a portal, a recall) the villager hangs where it was put until there is
+        // after a teleport (a dungeon door, a portal, a recall) the villager hangs where it was put until there is
         // ground under it, so it can't fall through a dungeon floor that hasn't loaded yet and vanish.
         private float m_landHoldUntil;
         private bool m_landHolding;
@@ -324,10 +322,10 @@ namespace Villagers
         private void Start()
         {
             if (!IsValid || m_legacyPack == null || m_legacyPack.GetInventory() == null) return;
-            GameRules.UndoWorldModifiers(this, true); // 0.26.0: on every game, so nobody sees them grown
-            GameRules.Track(m_humanoid, true); // 0.60.1: world modifiers' speed is undone while they walk
-            Traits.ApplySpeed(this); // 0.59.0: nimble and clumsy
-            if (m_ai != null) m_ai.m_pathAgentType = VillagerNavMesh.For(m_ai.m_pathAgentType); // 0.66.0: the game's AI on our map too
+            GameRules.UndoWorldModifiers(this, true); // on every game, so nobody sees them grown
+            GameRules.Track(m_humanoid, true); // world modifiers' speed is undone while they walk
+            Traits.ApplySpeed(this); // nimble and clumsy
+            if (m_ai != null) m_ai.m_pathAgentType = VillagerNavMesh.For(m_ai.m_pathAgentType); // the game's AI on our map too
 
             // The villager fights and dresses from its pack, so both use the same inventory.
             // Wanderers use the built-in pack; a hired villager switches to its own pack object once it's loaded.
@@ -339,7 +337,7 @@ namespace Villagers
 
             if (m_nview.IsOwner())
             {
-                TombReclaim.EnsureUid(Zdo); // 0.32.0
+                TombReclaim.EnsureUid(Zdo);
                 m_looksDirty = true;
                 foreach (ItemDrop.ItemData it in Pack.GetAllItems()) it.m_equipped = false;
                 EquipBest();
@@ -351,7 +349,7 @@ namespace Villagers
 
         private void Update()
         {
-            long t0 = PerfMeter.Begin(); // 0.63.0
+            long t0 = PerfMeter.Begin();
             LooksTick();
             if (m_statusLocal != null && IsValid)
             {
@@ -365,13 +363,13 @@ namespace Villagers
         private void UpdateInner()
         {
             if (!IsValid) return;
-            if (Time.time >= m_houseAt) // 0.91.0: housekeeping four times a second, not every frame
+            if (Time.time >= m_houseAt) // housekeeping four times a second, not every frame
             {
                 m_houseAt = Time.time + 0.25f;
                 TrackOwner();
                 KnockOut.Track(this);
                 GameRules.UndoWorldModifiers(this, false);
-                if (VillagerConfig.PathSpeed.Value && m_nview.IsOwner()) // 0.92.0: what they're walking on, for UsefulPaths' speeds
+                if (VillagerConfig.PathSpeed.Value && m_nview.IsOwner()) // what they're walking on, for UsefulPaths' speeds
                     PathSpeed = m_humanoid.IsOnGround() ? PathGround.SpeedOn(PathGround.Under(transform.position)) : PathSpeed;
                 else PathSpeed = 1f;
             }
@@ -391,7 +389,7 @@ namespace Villagers
                 ApplyLooks();
                 EquipBest();
                 ApplyModeToAI();
-                m_looksDirty = true; // 0.32.0: this PC may hold stale names for their worn gear
+                m_looksDirty = true; // this PC may hold stale names for their worn gear
             }
             if (m_humanoid.IsDead()) return;
             TrackFall();
@@ -455,18 +453,18 @@ namespace Villagers
             Zdo.Set(K_Skin, Vector3.Lerp(Vector3.one, new Vector3(0.55f, 0.42f, 0.33f), Random.value));
             Zdo.Set(K_HairColor, HairColors[Random.Range(0, HairColors.Length)]);
             Zdo.Set(K_Mode, (int)Mode.Wild);
-            // 0.23.0: a wanderer belongs to the biome they spawned in: its levels, gear and food (the hiring file).
+            // a wanderer belongs to the biome they spawned in: its levels, gear and food (the hiring file).
             int tier = HiringConfig.TierAt(transform.position);
             Zdo.Set(K_Biome, tier);
             BiomeHire b = HiringConfig.Current.Tier(tier);
-            Leveling.Init(this, b.LevelMin, b.LevelMax); // 0.20.0, by biome from 0.23.0
+            Leveling.Init(this, b.LevelMin, b.LevelMax); // by biome from
             GiveStarterItems(b);
-            Errands.Pick(this, b); // 0.24.0
+            Errands.Pick(this);
         }
 
-        internal static readonly int K_Biome = "vlg_biome".GetStableHashCode(); // 0.23.0: tier of the biome a wanderer spawned in (0 Meadows .. 7 Deep North)
+        internal static readonly int K_Biome = "vlg_biome".GetStableHashCode(); // tier of the biome a wanderer spawned in (0 Meadows .. 7 Deep North)
 
-        /// <summary>0.23.0: the tier of the biome this villager came from (0, Meadows, if not known).</summary>
+        /// <summary>The tier of the biome this villager came from (0, Meadows, if not known).</summary>
         internal int BiomeTier => IsValid ? Mathf.Clamp(Zdo.GetInt(K_Biome, 0), 0, HiringConfig.Ids.Length - 1) : 0;
 
         private void GiveStarterItems(BiomeHire b)
@@ -478,7 +476,7 @@ namespace Villagers
             foreach (var kv in b.Food) ItemUtil.Add(Pack, kv.Key, kv.Value);
         }
 
-        /// <summary>0.126.0: from the Looks window, on whoever runs them: hair, beard, hair colour or skin.</summary>
+        /// <summary>From the Looks window, on whoever runs them: hair, beard, hair colour or skin.</summary>
         internal void SetLook(string what, string value)
         {
             if (!IsRunHere) return;
@@ -525,11 +523,11 @@ namespace Villagers
             Zdo.Set(K_HairColor, r.HairColor);
             Zdo.Set(K_Owner, r.OwnerId);
             Zdo.Set(K_OwnerName, r.OwnerName);
-            // Phase 3 packs the second and third jobs into the same number (older records have none).
+            // the second and third jobs are packed into the same number.
             Zdo.Set(K_Job, r.Job % 16);
             Zdo.Set(K_Job2, (r.Job / 16) % 16 - 1);
             Zdo.Set(K_Job3, (r.Job / 256) % 16 - 1);
-            // 0.119.0: jobs 16 and up (Tanner, Priest, Bard) don't fit the packed number, so newer records also carry them as text.
+            // jobs 16 and up (Tanner, Priest, Bard) don't fit the packed number, so newer records also carry them as text.
             int[] jobs = DeathRecord.ParseJobs(r.Jobs);
             if (jobs != null)
             {
@@ -537,17 +535,17 @@ namespace Villagers
                 Zdo.Set(K_Job2, jobs[1]);
                 Zdo.Set(K_Job3, jobs[2]);
             }
-            if (r.Tier >= 0) Zdo.Set(K_Biome, r.Tier); // 0.119.0: so the next raising costs the same
-            int level = Leveling.Unpack(r.Job); // 0.20.0: older records carry no level
+            if (r.Tier >= 0) Zdo.Set(K_Biome, r.Tier); // so the next raising costs the same
+            int level = Leveling.Unpack(r.Job); // older records carry no level
             if (level > 0) Zdo.Set(Leveling.K_Level, level);
             Zdo.Set(K_HasHome, r.HasHome);
             Zdo.Set(K_Home, r.Home);
             Zdo.Set(K_Mode, (int)(r.HasHome ? Mode.Work : Mode.Follow));
-            // 0.32.0: the same id as before, and the tombstone to get back.
+            // the same id as before, and the tombstone to get back.
             if (r.Uid != 0L) Zdo.Set(TombReclaim.K_Uid, r.Uid);
-            Bonds.Back(this, r.Uid); // 0.125.0: friends and rivals remember them
+            Bonds.Back(this, r.Uid); // friends and rivals remember them
             if (r.HasTomb) TombReclaim.Remember(Zdo, r.TombPos);
-            Carry.Unpack(Zdo, r.Extra); // 0.33.0
+            Carry.Unpack(Zdo, r.Extra);
         }
 
         internal DeathRecord ToRecord()
@@ -565,14 +563,14 @@ namespace Villagers
                 Home = HomePos,
                 OwnerId = OwnerId,
                 OwnerName = OwnerName,
-                Uid = Zdo.GetLong(TombReclaim.K_Uid, 0L), // 0.32.0
-                Extra = Carry.Pack(Zdo), // 0.33.0
-                Tier = BiomeTier, // 0.119.0: what raising them costs
-                Jobs = $"{(int)Job},{Zdo.GetInt(K_Job2, -1)},{Zdo.GetInt(K_Job3, -1)}" // 0.119.0
+                Uid = Zdo.GetLong(TombReclaim.K_Uid, 0L),
+                Extra = Carry.Pack(Zdo),
+                Tier = BiomeTier, // what raising them costs
+                Jobs = $"{(int)Job},{Zdo.GetInt(K_Job2, -1)},{Zdo.GetInt(K_Job3, -1)}"
             };
         }
 
-        // ---------- 0.33.0: the villager panel ----------
+        // ---------- the villager panel ----------
 
         internal void SendLog(string key, int n) { if (IsValid) m_nview.InvokeRPC(WorkLog.Rpc, key, n); }
         internal void SendLock(int slot, string prefab) { if (IsValid) m_nview.InvokeRPC(GearLocks.Rpc, slot, prefab ?? ""); }
@@ -590,7 +588,7 @@ namespace Villagers
         internal bool RequestJob(Player p, JobType j)
         {
             if (!IsMine(p) || CurrentMode == Mode.Wild) return false;
-            if (!TierAllows(p, j)) return false; // 0.120.0
+            if (!TierAllows(p, j)) return false;
             m_nview.InvokeRPC("VLG_SetJob", (int)j);
             return true;
         }
@@ -598,13 +596,13 @@ namespace Villagers
         internal bool RequestExtraJobTo(Player p, int slot, int job)
         {
             if (!IsMine(p) || CurrentMode == Mode.Wild) return false;
-            if (job >= 0 && job < JobCount && !TierAllows(p, (JobType)job)) return false; // 0.120.0
+            if (job >= 0 && job < JobCount && !TierAllows(p, (JobType)job)) return false;
             m_nview.InvokeRPC("VLG_SetExtraJob", slot, job);
             return true;
         }
 
         /// <summary>
-        /// 0.120.0: a job their settlement's tier has opened (and room for another trader). Says why not. A villager with no
+        /// A job their settlement's tier has opened (and room for another trader). Says why not. A villager with no
         /// settlement may take any job; it's checked again when they work.
         /// </summary>
         internal bool TierAllows(Player p, JobType j)
@@ -635,7 +633,7 @@ namespace Villagers
         internal int ExtraJob(int slot)
         {
             int j = IsValid ? Zdo.GetInt(slot == 3 ? K_Job3 : K_Job2, -1) : -1;
-            return j >= 0 && j < JobCount ? (int)Choosable(j) : j; // 0.83.0: folded jobs
+            return j >= 0 && j < JobCount ? (int)Choosable(j) : j; // folded jobs
         }
 
         /// <summary>Equips the item with the best positive score. False if none scores above zero.</summary>
@@ -667,24 +665,24 @@ namespace Villagers
             return Pack.GetAllItems().Any(it => !it.m_equipped && pred(it));
         }
 
-        /// <summary>Every trip goes through the mover (phase 2): path budget, fire, stuck check, doors.</summary>
+        /// <summary>Every trip goes through the mover: path budget, fire, stuck check, doors.</summary>
         internal bool MoveTo(Vector3 pos, float dist, float dt) => m_mover.MoveTo(pos, dist, dt);
 
-        /// <summary>0.90.0: until then, the work timer runs at the near rate (set while working at something).</summary>
+        /// <summary>Until then, the work timer runs at the near rate (set while working at something).</summary>
         internal float HurryUntil;
         private float m_houseAt;
-        /// <summary>0.92.0: UsefulPaths' speed for the ground underfoot (1 when off or not installed).</summary>
+        /// <summary>UsefulPaths' speed for the ground underfoot (1 when off or not installed).</summary>
         internal float PathSpeed = 1f;
 
-        /// <summary>0.111.0: Time.time until which this villager sprints after catching up (see CatchUpSprint).</summary>
+        /// <summary>Time.time until which this villager sprints after catching up (see CatchUpSprint).</summary>
         internal float SprintUntil;
-        /// <summary>0.91.0: set by a job run that found nothing to do (the brain then waits a few seconds).</summary>
+        /// <summary>Set by a job run that found nothing to do (the brain then waits a few seconds).</summary>
         internal bool IdleRun;
 
         internal void StopMoving() => m_mover.Stop();
 
         /// <summary>
-        /// Swings the equipped tool at a point. True when a swing started. 0.42.0: power = the weapon's second attack, which
+        /// Swings the equipped tool at a point. True when a swing started. Power = the weapon's second attack, which
         /// for an axe is the downward chop a player uses on stumps and on logs below them; a tool without one swings normally.
         /// </summary>
         internal bool SwingAt(Vector3 point, bool power = false)
@@ -696,13 +694,13 @@ namespace Villagers
             if (m_humanoid.InAttack()) return false;
             ItemDrop.ItemData w = m_humanoid.GetCurrentWeapon();
             if (power && (w == null || !w.HaveSecondaryAttack())) power = false;
-            if (power && EpicLoot.IsThrowable(w)) power = false; // 0.101.1: Epic Loot's Throwable would throw the tool away
-            // Phase 4: each swing uses stamina; when out, the villager waits for it to come back.
+            if (power && EpicLoot.IsThrowable(w)) power = false; // Epic Loot's Throwable would throw the tool away
+            // each swing uses stamina; when out, the villager waits for it to come back.
             float cost = VillagerConfig.SwingStamina.Value;
             if (power && w.m_shared.m_attack != null && w.m_shared.m_secondaryAttack != null && w.m_shared.m_attack.m_attackStamina > 0f)
-                cost *= Mathf.Clamp(w.m_shared.m_secondaryAttack.m_attackStamina / w.m_shared.m_attack.m_attackStamina, 1f, 3f); // 0.42.0
-            cost *= Needs.StaminaFactor(this) * Traits.StaminaFactor(this); // 0.58.0: a happy worker tires less; 0.59.0: weak
-            cost *= LevelPerks.StaminaUse(this); // 0.122.0: levels
+                cost *= Mathf.Clamp(w.m_shared.m_secondaryAttack.m_attackStamina / w.m_shared.m_attack.m_attackStamina, 1f, 3f);
+            cost *= Needs.StaminaFactor(this) * Traits.StaminaFactor(this); // a happy worker tires less; Weak
+            cost *= LevelPerks.StaminaUse(this); // levels
             if (VillagerConfig.Stamina.Value && m_food.Stamina < cost)
             {
                 SetStatus("catching their breath");
@@ -715,7 +713,7 @@ namespace Villagers
 
         internal float Reach()
         {
-            // 0.112.0: the weapon's own reach (spears and atgeirs up to 3.5 m; it was 2.5 m for everything).
+            // the weapon's own reach (spears and atgeirs up to 3.5 m; it was 2.5 m for everything).
             return WeaponKind.Reach(m_humanoid.GetCurrentWeapon());
         }
 
@@ -749,18 +747,18 @@ namespace Villagers
         {
             if (!IsValid || !m_nview.IsOwner()) return true;
             if (m_humanoid.IsDead()) return true;
-            if (Expedition.IsAway(this)) { Expedition.AwayTick(this); return false; } // 0.85.0: out at the work camp
+            if (Expedition.IsAway(this)) { Expedition.AwayTick(this); return false; } // out at the work camp
             if (Expedition.State(this) == Expedition.Back) Expedition.Unload(this); // no longer a miner: into the pack
-            long t0 = PerfMeter.Begin(); // 0.63.0
+            long t0 = PerfMeter.Begin();
             bool vanilla = m_brain.Tick(dt);
             PerfMeter.End(PerfMeter.Slot.Brain, t0, this);
-            if (vanilla) m_mover.VanillaDoors(dt); // 0.66.0: the game's AI walks our map through doors: open them for it
-            else m_ai.m_timeSinceHurt += dt;       // 0.66.0: the game's AI keeps this only while it runs
+            if (vanilla) m_mover.VanillaDoors(dt); // the game's AI walks our map through doors: open them for it
+            else m_ai.m_timeSinceHurt += dt;       // the game's AI keeps this only while it runs
             return vanilla;
         }
 
         /// <summary>
-        /// 0.66.0: turn to face a way. The game turns creatures toward their look direction every tick, so setting the body
+        /// Turn to face a way. The game turns creatures toward their look direction every tick, so setting the body
         /// alone was undone within a few frames.
         /// </summary>
         internal void Face(Vector3 dir)
@@ -781,20 +779,20 @@ namespace Villagers
                 IdleNearHome(dt);
                 return;
             }
-            if (Wages.OnStrike(this)) // 0.33.0
+            if (Wages.OnStrike(this))
             {
                 SetStatus($"not working until I'm paid ({Wages.Owed(this)} coins owed)");
                 IdleNearHome(dt);
                 return;
             }
-            if (Needs.OnBreak(this)) // 0.58.0: an unhappy worker stops now and then
+            if (Needs.OnBreak(this)) // an unhappy worker stops now and then
             {
-                SetStatus(Needs.BreakWhy(this)); // 0.60.4: or a lazy spell
+                SetStatus(Needs.BreakWhy(this)); // or a lazy spell
                 IdleNearHome(dt);
                 return;
             }
 
-            // 0.120.0: past the settlement's worker limit for its tier, they stay home and rest.
+            // past the settlement's worker limit for its tier, they stay home and rest.
             string tierWhy = Tiers.Blocked(this, Job);
             if (tierWhy.StartsWith("one too many", System.StringComparison.Ordinal))
             {
@@ -804,12 +802,12 @@ namespace Villagers
                 return;
             }
 
-            // 0.96.0: gear the Blacksmith left for them in the pickup chest.
+            // gear the Blacksmith left for them in the pickup chest.
             if (m_pickupErrand != null && m_pickupErrand.Tick(dt)) return;
-            if (m_requestErrand != null && m_requestErrand.Tick(dt)) return; // 0.100.3: what they asked for, from the chests
+            if (m_requestErrand != null && m_requestErrand.Tick(dt)) return; // what they asked for, from the chests
 
             JobType now = m_scheduler.Choose();
-            // 0.120.0: a job the settlement's tier hasn't opened yet: their main job instead if that one is open, else rest.
+            // a job the settlement's tier hasn't opened yet: their main job instead if that one is open, else rest.
             if (Tiers.Blocked(this, now).Length > 0 && now != Job && Tiers.Blocked(this, Job).Length == 0) now = Job;
             string locked = Tiers.Blocked(this, now);
             if (locked.Length > 0)
@@ -829,7 +827,7 @@ namespace Villagers
             m_job.Run(dt);
         }
 
-        /// <summary>0.120.0: stops the job they were doing (a tier limit sent them home).</summary>
+        /// <summary>Stops the job they were doing (a tier limit sent them home).</summary>
         private void LeaveJob()
         {
             if (m_job == null) return;
@@ -843,8 +841,8 @@ namespace Villagers
         {
             if (!IsValid || CurrentMode == Mode.Wild) return;
             m_humanoid.UnequipAllItems();
-            ClearExtras(); // 0.113.0
-            long uid = TombReclaim.EnsureUid(Zdo); // 0.32.0: their tombstone is marked, so they can get it back
+            ClearExtras();
+            long uid = TombReclaim.EnsureUid(Zdo); // their tombstone is marked, so they can get it back
             bool hadGear;
 
             if (HasPackLink)
@@ -874,13 +872,13 @@ namespace Villagers
             }
 
             // The server keeps the record and brings the villager back.
-            WorkLog.Flush(this); // 0.33.0: so the record carries all of it
-            if (HasHome) // 0.70.0: the saga
+            WorkLog.Flush(this); // so the record carries all of it
+            if (HasHome) // the saga
             {
                 Character by = m_humanoid.m_lastHit != null ? m_humanoid.m_lastHit.GetAttacker() : null;
                 Saga.Note(HomePos, $"{FullName} fell{(by != null && by != m_humanoid ? " to " + (by is Player pl ? pl.GetPlayerName() : Localization.instance.Localize(by.m_name)) : "")}");
-                Mood.AddAll(HomePos, Mood.Fell, $"{VName} fell", -10f, 2f, this); // 0.125.0
-                Bonds.Fell(this); // 0.125.0: friends grieve
+                Mood.AddAll(HomePos, Mood.Fell, $"{VName} fell", -10f, 2f, this);
+                Bonds.Fell(this); // friends grieve
             }
             DeathRecord rec = ToRecord();
             rec.HasTomb = hadGear;

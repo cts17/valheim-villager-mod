@@ -5,7 +5,7 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// 0.125.0: what the settlement's crafters have had to fetch from chests outside their own building lately (by
+    /// What the settlement's crafters have had to fetch from chests outside their own building lately (by
     /// building role and item), so the Bard can bring it in ahead of time; and news for the Bard to bring to the Tavern
     /// (a work camp trip back, a quest done). Kept in memory on each game: wants come from the crafters that game runs.
     /// </summary>

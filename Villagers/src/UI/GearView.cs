@@ -9,7 +9,7 @@ using UnityEngine.UI;
 namespace Villagers
 {
     /// <summary>
-    /// 0.31.0: the villager gear view. While a villager's pack is open, a panel beside the pack window shows what they
+    /// The villager gear view. While a villager's pack is open, a panel beside the pack window shows what they
     /// wear and hold, laid out the way Azumatt's Extended Player Inventory (AzuEPI) lays out your own equipment row:
     /// Helmet, Chest, Legs, Back, Utility, Ammo, Right hand, Left hand, with an armor total, then their quick slots
     /// (see QuickSlots), then a few lines on health, role, stance and weapon.
@@ -19,7 +19,7 @@ namespace Villagers
     /// sticks to the cursor, as when you move it), then click a quick slot. The item stays in the pack. Right-click a
     /// quick slot to clear it.
     ///
-    /// 0.113.0: worn gear lives in the pack's gear cells (see GearSlots), shown here and not in the pack grid, with
+    /// Worn gear lives in the pack's gear cells (see GearSlots), shown here and not in the pack grid, with
     /// three more slots: Trinket, Ring and Belt. Click an item, then a gear slot, and they wear it (it's also chosen
     /// for that slot in the villager panel). Click a worn item to pick it up; right-click it to put it back in the pack.
     ///
@@ -35,7 +35,7 @@ namespace Villagers
         private static readonly FieldInfo f_dragInv = AccessTools.Field(typeof(InventoryGui), "m_dragInventory");
 
         private const int Gear = 11;
-        private const int Helmet = 0, Chest = 1, Legs = 2, Back = 3, Utility = 4, Ammo = 5, Right = 6, Left = 7, Trinket = 8, Ring = 9, Belt = 10;
+        private const int Helmet = 0, Chest = 1, Legs = 2, Back = 3, Utility = 4, Ammo = 5, Right = 6, Left = 7;
         private static readonly string[] GearNames = { "Helmet", "Chest", "Legs", "Back", "Utility", "Ammo", "Right hand", "Left hand", "Trinket", "Ring", "Belt" };
         // Each spot here, as a gear cell of the pack.
         private static readonly int[] CellOf =
@@ -46,16 +46,16 @@ namespace Villagers
 
         private const float CellSize = 54f, Gap = 8f, Pad = 14f, RowH = CellSize + 18f, Cols = 3;
         private const float NarrowW = Cols * CellSize + (Cols - 1) * Gap + Pad * 2f;
-        private static float W = NarrowW;              // 0.120.1: wide under the pack in the one-panel layout
-        private static bool s_builtOne;                // 0.120.1: built for the one-panel layout
+        private static float W = NarrowW;              // wide under the pack in the one-panel layout
+        private static bool s_builtOne;                // built for the one-panel layout
         private static float s_builtPackW;
         internal static RectTransform Rect => s_panel != null && s_panel.activeInHierarchy ? s_rt : null;
-        /// <summary>0.124.2: their health, role and weapon on one line, for the hover on the villager window's name.</summary>
+        /// <summary>Their health, role and weapon on one line, for the hover on the villager window's name.</summary>
         internal static string StatsLine { get; private set; } = "";
         // The short names written in the gear slots, as the game names its equipment slots.
         private static readonly string[] SlotNames = { "Helmet", "Chest", "Legs", "Back", "Utility", "Ammo", "Right", "Left", "Trinket", "Ring", "Belt" };
 
-        // 0.121.0: each cell is the game's own inventory slot (GameSlot), its item tooltip the game's own.
+        // each cell is the game's own inventory slot (GameSlot), its item tooltip the game's own.
         // An empty gear cell shows a faint picture of what goes there.
         private static readonly string[] EmptyIcons =
         {
@@ -82,9 +82,9 @@ namespace Villagers
         // ---------- every frame ----------
 
         /// <summary>From Plugin.Update on your own game.</summary>
-        public static void Tick(Player p)
+        public static void Tick()
         {
-            try { TickInner(p); }
+            try { TickInner(); }
             catch (Exception e)
             {
                 VLog.Once("gear-view", "The villager gear view stopped: " + e.Message);
@@ -92,7 +92,7 @@ namespace Villagers
             }
         }
 
-        private static void TickInner(Player p)
+        private static void TickInner()
         {
             InventoryGui gui = InventoryGui.instance;
             VillagerPack pack = null;
@@ -106,7 +106,7 @@ namespace Villagers
             int quick = QuickSlots.Count;
             string side = VillagerConfig.GearViewSide.Value == "Left" ? "Left" : "Right";
             bool one = VillagerFrame.On;
-            // 0.120.2: in the villager's own window (VillagerFrame) when there is one.
+            // in the villager's own window (VillagerFrame) when there is one.
             Transform host = one ? VillagerFrame.Root : gui.m_container;
             if (host == null) { Hide(); return; }
             float packW = one ? VillagerFrame.GridW : gui.m_container.rect.width;
@@ -156,7 +156,7 @@ namespace Villagers
             s_panel = UiKit.WoodPanel(parent, "VLG_GearView", 0f, 0f, W, h, false);
             GameUi.DressPanel(s_panel);
             s_rt = s_panel.GetComponent<RectTransform>();
-            PanelMover.Attach(s_panel, "VLG_GearView", false); // 0.117.0
+            PanelMover.Attach(s_panel, "VLG_GearView", false);
             bool left = side == "Left";
             s_rt.anchorMin = s_rt.anchorMax = new Vector2(left ? 0f : 1f, 1f);
             s_rt.pivot = new Vector2(left ? 1f : 0f, 1f);
@@ -206,21 +206,21 @@ namespace Villagers
         }
 
         /// <summary>
-        /// 0.120.1: the one-panel layout: under the pack, about as wide as it. The gear in two rows of six (the armor total
+        /// The one-panel layout: under the pack, about as wide as it. The gear in two rows of six (the armor total
         /// last), the quick slots in a row under them. No captions or help text: each cell says what it is and what
         /// clicking does when the mouse is on it.
-        /// 0.124.2: the cells are the pack's own size and spacing, in the pack's columns, each named in its corner as the
+        /// The cells are the pack's own size and spacing, in the pack's columns, each named in its corner as the
         /// game names its equipment slots; the line of stats is on the hover of the window's name.
         /// </summary>
         private static void BuildWide(Transform parent, int quick, float packW)
         {
-            // 0.124.3: as many columns as the pack (8): helmet to left hand on the first row; trinket, ring, belt and the
+            // as many columns as the pack (8): helmet to left hand on the first row; trinket, ring, belt and the
             // armor total on the second, with the quick slots at its right end when they fit there, else in rows below.
             float size = GameUi.SlotSize, step = GameUi.SlotStep;
             int cols = Mathf.Max(6, GearSlots.Width);
             float rowW = cols * step - (step - size);
             W = Mathf.Max(packW, rowW);
-            // 0.124.4: after the gear, in one run with no gap: the quick slots, the armor total, and their full panel's
+            // after the gear, in one run with no gap: the quick slots, the armor total, and their full panel's
             // button in the corner (Trinket, Ring, Belt, Quick 1 to 3, Armor, Full panel on an 8-wide row).
             bool full = VillagerConfig.VillagerPanel.Value && s_builtOne;
             int gearRowsOnly = Mathf.CeilToInt(Gear / (float)cols);
@@ -252,7 +252,7 @@ namespace Villagers
                 s_gear[i].Tip(GearNames[i], "");
             }
             // The armor total in the cell after the gear, as the character panel shows yours.
-            // 0.124.4: in the villager window the armor is on the tab sticking out of its side (VillagerFrame), as in yours.
+            // in the villager window the armor is on the tab sticking out of its side (VillagerFrame), as in yours.
             int armorCell = quickBeside ? Gear + quick : Gear;
             if (!VillagerFrame.HasJuts)
             {
@@ -278,7 +278,7 @@ namespace Villagers
                 s_quick[i].Tip($"Quick slot {i + 1}", "");
             }
 
-            // 0.124.4: their full villager panel, in the bottom corner.
+            // their full villager panel, in the bottom corner.
             if (full)
             {
                 int fc = quickBeside ? Gear + quick + 1 : cols * gearRows - 1;
@@ -294,10 +294,10 @@ namespace Villagers
         private static void PlacePanel()
         {
             if (s_rt == null) return;
-            if (s_builtOne) return; // 0.120.2: the villager window places it
+            if (s_builtOne) return; // the villager window places it
             bool left = s_side == "Left";
             s_rt.anchoredPosition = new Vector2((left ? -8f : 8f) + VillagerConfig.GearViewOffsetX.Value, VillagerConfig.GearViewOffsetY.Value)
-                                    + PanelMover.Offset("VLG_GearView"); // 0.117.0: where you dragged it
+                                    + PanelMover.Offset("VLG_GearView"); // where you dragged it
         }
 
         private static GameSlot MakeCell(Transform parent, float x, float y, string label, Action enter, Action exit,
@@ -329,7 +329,7 @@ namespace Villagers
             string name = v != null ? v.VName : (pack.Container != null ? pack.Container.m_name : "Villager");
             if (s_title != null) s_title.text = $"{name}'s gear";
 
-            // What they wear and hold: 0.113.0 the pack's gear cells (tidied first when the pack is open here).
+            // What they wear and hold: the pack's gear cells (tidied first when the pack is open here).
             for (int i = 0; i < Gear; i++) s_worn[i] = null;
             if (GearSlots.Is(inv))
             {
@@ -355,7 +355,7 @@ namespace Villagers
                 if (it != null && i <= Back) armor += it.m_shared.m_armor + Mathf.Max(0, it.m_quality - 1) * it.m_shared.m_armorPerLevel;
             }
             if (s_armor != null) s_armor.text = $"{armor:0}";
-            VillagerFrame.SetJuts($"{armor:0}", $"{Mathf.CeilToInt(inv.GetTotalWeight())}/{Mathf.RoundToInt(VillagerConfig.MaxCarryWeight.Value)}"); // 0.124.4
+            VillagerFrame.SetJuts($"{armor:0}", $"{Mathf.CeilToInt(inv.GetTotalWeight())}/{Mathf.RoundToInt(VillagerConfig.MaxCarryWeight.Value)}");
 
             // Quick slots: the item set in each, with how many the pack holds.
             ZDO vz = ZDOMan.instance != null ? ZDOMan.instance.GetZDO(pack.VillagerId) : null;
@@ -388,7 +388,7 @@ namespace Villagers
             if (s_builtOne) UpdateHints();
         }
 
-        /// <summary>0.120.1: each cell's hover text in the one-panel layout: the slot, what's in it and what a click does.</summary>
+        /// <summary>Each cell's hover text in the one-panel layout: the slot, what's in it and what a click does.</summary>
         private static void UpdateHints()
         {
             for (int i = 0; i < Gear; i++)
@@ -434,7 +434,7 @@ namespace Villagers
         {
             GameSlot c = s_gear[i];
             if (it != null) { c.SetItem(it); c.Dim(false); return; }
-            if (s_builtOne) { c.SetItem(null, "", "", -1f, Color.white); return; } // 0.124.2: named in its corner, empty
+            if (s_builtOne) { c.SetItem(null, "", "", -1f, Color.white); return; } // named in its corner, empty
             c.SetItem(VillagerIcons.Find(EmptyIcons[i]), "", "", -1f, Color.white);
             if (c.Icon != null) c.Icon.color = new Color(0f, 0f, 0f, 0.45f); // a dark silhouette, as the game draws empty slots
         }
@@ -467,7 +467,7 @@ namespace Villagers
         // ---------- clicks ----------
 
         /// <summary>
-        /// 0.113.0: a gear slot. With an item on the cursor (from their pack or yours), they wear it there and it becomes
+        /// A gear slot. With an item on the cursor (from their pack or yours), they wear it there and it becomes
         /// your pick for that slot. With nothing on the cursor, the worn item comes up on the cursor; right-click puts it
         /// back in the pack. Either way that slot goes back to Auto, so they may pick it again once you close the pack.
         /// </summary>

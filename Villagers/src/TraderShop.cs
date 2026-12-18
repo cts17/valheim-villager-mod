@@ -24,7 +24,7 @@ namespace Villagers
     }
 
     /// <summary>
-    /// What a working Trader villager sells, and the purchase itself. 0.14.0: the mod's own trade window
+    /// What a working Trader villager sells, and the purchase itself. The mod's own trade window
     /// (TradeWindow) shows it; the game's shop window is kept as a fallback, which needs a Trader component,
     /// so each villager gets one on an inactive child object (inactive: the vanilla Trader code never runs on it).
     /// </summary>
@@ -37,7 +37,7 @@ namespace Villagers
 
         private static readonly Dictionary<Trader.TradeItem, ShopLine> s_sales = new Dictionary<Trader.TradeItem, ShopLine>();
 
-        /// <summary>0.17.1: leaving a world (see WorldReset).</summary>
+        /// <summary>Leaving a world (see WorldReset).</summary>
         internal static void ResetWorld()
         {
             s_sales.Clear();
@@ -53,7 +53,7 @@ namespace Villagers
         }
 
         /// <summary>
-        /// 0.124.4: a trader trades only at their stall in the Market, during the working day. At evening and night the
+        /// A trader trades only at their stall in the Market, during the working day. At evening and night the
         /// shop is shut until morning; away from the stall (walking there, storing coins) they send you to it.
         /// </summary>
         public static bool OpenNow(Villager v, Player p)
@@ -64,7 +64,7 @@ namespace Villagers
                 p?.Message(MessageHud.MessageType.Center, $"{v.VName} has closed the shop for the day. Come back in the morning");
                 return false;
             }
-            // 0.124.4: anywhere at the Market will do, not only the exact spot by the stall
+            // anywhere at the Market will do, not only the exact spot by the stall
             if (!AtMarket(v))
             {
                 p?.Message(MessageHud.MessageType.Center, $"{v.VName} trades only at the market");
@@ -74,7 +74,7 @@ namespace Villagers
         }
 
         /// <summary>
-        /// 0.124.4: the trader is at the market: at the stall, inside the Market building or within 12 m of its sign (or of
+        /// The trader is at the market: at the stall, inside the Market building or within 12 m of its sign (or of
         /// its seat); with no Market sign, within 12 m of where it stands to trade (the settlement stone).
         /// </summary>
         public static bool AtMarket(Villager v)
@@ -147,7 +147,7 @@ namespace Villagers
         ///   leaving out anything the settlement holds or its workers make;
         /// - each line can be bought TraderDailyStock times a day, refilled every morning;
         /// - prices rise 10% a purchase (up to +50%) and ease back a step a day;
-        /// - 0.14.0: one item of the week from the newest age you've reached, at TraderWeeklyPrice, changing every 7 days;
+        /// - One item of the week from the newest age you've reached, at TraderWeeklyPrice, changing every 7 days;
         /// - for other players, the Storehouse's surplus (above the stock targets) from ages they've reached, paid into the treasury chest.
         /// </summary>
         public static List<ShopLine> Lines(Villager v, Player p, out string weeklyName)
@@ -158,7 +158,7 @@ namespace Villagers
             Dictionary<string, int> held = s.Stock();
             HashSet<string> made = Produced(s);
             int daily = VillagerConfig.TraderDailyStock.Value;
-            // 0.18.0: the trader's biome list from villagers.traders.yaml, each line gated as the file says.
+            // the trader's biome list from villagers.traders.yaml, each line gated as the file says.
             List<VillagerConfig.StockLine> lines = TraderBiomes.Lines(TraderBiomes.IdOf(v));
             List<VillagerConfig.StockLine> open = lines.Where(l => TraderBiomes.Open(l, p)).ToList();
 
@@ -210,7 +210,7 @@ namespace Villagers
         private static void AddStorehouse(Villager v, Settlement s, Dictionary<string, int> held, Adder add)
         {
             Dictionary<string, int> targets = s.Targets(out _);
-            // 0.117.0: with a Market list, only the listed goods, from every chest (what the settlement holds), above
+            // with a Market list, only the listed goods, from every chest (what the settlement holds), above
             // the larger of the stock target and the amount kept back.
             Dictionary<string, int> market = KeepLists.SignList(s, RoleSign.Role.Market);
             if (market.Count > 0)
@@ -261,7 +261,7 @@ namespace Villagers
         {
             foreach (VillagerConfig.StockLine l in VillagerConfig.ParseBuys())
                 if (l.Prefab.Equals(prefab, System.StringComparison.OrdinalIgnoreCase)) return l.Price;
-            float each = TraderValues.BuyEach(prefab); // 0.126.0
+            float each = TraderValues.BuyEach(prefab);
             ItemDrop d = Drop(prefab);
             return Mathf.Max(each, d != null ? d.m_itemData.m_shared.m_value : 0f);
         }
@@ -281,13 +281,13 @@ namespace Villagers
         }
 
         /// <summary>
-        /// 0.14.0: the item of the week comes from the newest age you've reached: the stock lines of the last boss you've
-        /// beaten (or the lines with no boss, before Eikthyr). Up to 0.13.0 it came from the next, locked age.
+        /// The item of the week comes from the newest age you've reached: the stock lines of the last boss you've
+        /// beaten (or the lines with no boss, before Eikthyr).
         /// </summary>
         private static VillagerConfig.StockLine? WeeklyItem(List<VillagerConfig.StockLine> lines)
         {
             if (!VillagerConfig.TraderItemOfTheWeek.Value) return null;
-            List<VillagerConfig.StockLine> open = lines; // 0.18.0: already gated
+            List<VillagerConfig.StockLine> open = lines; // already gated
             List<VillagerConfig.StockLine> pool = null;
             for (int i = ItemAge.Order.Length - 1; i >= 0 && (pool == null || pool.Count == 0); i--)
             {
@@ -351,14 +351,14 @@ namespace Villagers
         private static void Booked(Villager v, ShopLine line, int price, Player buyer)
         {
             TraderBook.Bought(v, line.Key, line.Prefab);
-            bool vanish = TraderConfig.Current == null || TraderConfig.Current.CoinsVanish; // 0.126.0: the coins go off with the goods
+            bool vanish = TraderConfig.Current == null || TraderConfig.Current.CoinsVanish; // the coins go off with the goods
 
             if (vanish) { }
             else if (line.From == Source.Storehouse)
             {
                 Settlement s = Settlement.For(v.Center, v.Radius);
                 Container treasury = Treasury(s);
-                int stored = treasury != null ? ChestUtil.Put(treasury, "Coins", price) : 0; // 0.60.1: what really went in
+                int stored = treasury != null ? ChestUtil.Put(treasury, "Coins", price) : 0; // what really went in
                 if (stored < price)
                     v.SendTradeIncome(price - stored); // no treasury chest, or it's full: the trader carries the rest as before
             }
@@ -393,7 +393,7 @@ namespace Villagers
     }
 
     /// <summary>
-    /// 0.14.0: which age each item belongs to (TraderItemAges), so a trader never sells something from an age you
+    /// Which age each item belongs to (TraderItemAges), so a trader never sells something from an age you
     /// haven't reached, whatever its TraderStock line says. An item's age opens when its boss is beaten.
     /// </summary>
     internal static class ItemAge
@@ -401,7 +401,7 @@ namespace Villagers
         /// <summary>Boss keys in the order the game's ages open up.</summary>
         public static readonly string[] Order = new[] { "" }.Concat(BiomeInfo.BossKeys).ToArray();
 
-        /// <summary>The boss key an item's age opens with, or "" when it isn't listed (0.18.0: the ages list in villagers.traders.yaml).</summary>
+        /// <summary>The boss key an item's age opens with, or "" when it isn't listed (the ages list in villagers.traders.yaml).</summary>
         public static string KeyOf(string prefab)
         {
             Dictionary<string, string> ages = VillagerConfig.ParseAges();

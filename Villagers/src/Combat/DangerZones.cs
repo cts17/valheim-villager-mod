@@ -4,7 +4,7 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// 0.124.4: ground that hurts. An enemy's lasting damage area (a shaman's or blob's poison cloud, a Surtling's or a
+    /// Ground that hurts. An enemy's lasting damage area (a shaman's or blob's poison cloud, a Surtling's or a
     /// boss's fire, a slam's lingering patch), a burning area, or lava. A villager in a fight steps out of one, and doesn't
     /// walk into one to reach its enemy. Areas made by you, a tame or a villager are left alone.
     /// </summary>
@@ -54,7 +54,7 @@ namespace Villagers
         }
 
         /// <summary>
-        /// 0.124.4: what kind of area: from its damage, or (an area that takes its damage from the attack that made it, like a
+        /// What kind of area: from its damage, or (an area that takes its damage from the attack that made it, like a
         /// shaman's cloud) from its name.
         /// </summary>
         private static string Label(Aoe a)

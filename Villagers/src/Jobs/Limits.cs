@@ -6,7 +6,7 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// 0.43.0: knowing when to stop. Gatherers, woodcutters, miners, hunters and fishers leave a tree, rock, bush, animal or
+    /// Knowing when to stop. Gatherers, woodcutters, miners, hunters and fishers leave a tree, rock, bush, animal or
     /// fishing spot alone once the settlement's chests hold StockLimit of everything it gives (StockLimits sets amounts per
     /// item). When no chest has room, a worker drops what's junk from its pack (JunkItems, and anything already at its limit)
     /// so it doesn't stand still with a full pack, and doesn't pick those up again for 10 minutes.

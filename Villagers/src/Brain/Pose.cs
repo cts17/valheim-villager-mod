@@ -1,11 +1,10 @@
 using System.Collections.Generic;
-using HarmonyLib;
 using UnityEngine;
 
 namespace Villagers
 {
     /// <summary>
-    /// 0.7.1: lying in a bed and sitting on a chair, with the player's own animations ("attach_bed", "attach_chair").
+    /// Lying in a bed and sitting on a chair, with the player's own animations ("attach_bed", "attach_chair").
     /// The villager's body is pinned to the bed's or chair's attach point, the piece's colliders stop pushing it away,
     /// and the animation flag is synced to everyone through the villager's ZDO, so other players see it too.
     ///
@@ -22,11 +21,11 @@ namespace Villagers
         // Pieces in use on this game: one villager to a bed or chair.
         private static readonly Dictionary<int, Villager> s_inUse = new Dictionary<int, Villager>();
 
-        /// <summary>0.17.1: leaving a world (see WorldReset).</summary>
+        /// <summary>Leaving a world (see WorldReset).</summary>
         internal static void ResetWorld()
         {
             s_inUse.Clear();
-            s_seatPoints.Clear(); // 0.53.0
+            s_seatPoints.Clear();
         }
 
 
@@ -45,17 +44,17 @@ namespace Villagers
         public Component On => m_on;
         public bool LyingDown => Active && m_anim == AnimBed;
 
-        private static readonly List<Nearby.Entry> s_near = new List<Nearby.Entry>(); // 0.104.2
+        private static readonly List<Nearby.Entry> s_near = new List<Nearby.Entry>();
 
         /// <summary>True when another villager on this game is already lying or sitting on this piece.</summary>
         public static bool Taken(Component piece, Villager by)
         {
             if (piece == null) return false;
             if (s_inUse.TryGetValue(piece.GetInstanceID(), out Villager v) && v != null && v != by && v.m_pose.On == piece) return true;
-            // 0.53.0: s_inUse only knows villagers run on this game. A player sitting there, or a villager run on another PC,
+            // s_inUse only knows villagers run on this game. A player sitting there, or a villager run on another PC,
             // shows as someone already at the seat's attach point.
             Vector3 seat = SeatPoint(piece);
-            Nearby.Near(seat, 1f, s_near); // 0.104.2: only the characters around the seat
+            Nearby.Near(seat, 1f, s_near); // only the characters around the seat
             for (int i = 0; i < s_near.Count; i++)
             {
                 Character c = s_near[i].C;
@@ -75,7 +74,7 @@ namespace Villagers
             {
                 t = null;
                 if (piece is Chair ch) t = ch.m_attachPoint;
-                else if (piece is Bed bed) t = bed.m_spawnPoint; // 0.102.4: directly (was Traverse)
+                else if (piece is Bed bed) t = bed.m_spawnPoint; // directly
                 if (s_seatPoints.Count > 512) s_seatPoints.Clear();
                 s_seatPoints[id] = t;
             }
@@ -88,7 +87,7 @@ namespace Villagers
             if (bed == null) return false;
             if (m_on != bed)
             {
-                Transform point = bed.m_spawnPoint; // 0.102.4
+                Transform point = bed.m_spawnPoint;
                 if (!Begin(bed, point, point == null ? new Vector3(0f, 0.5f, 0f) : Vector3.zero, AnimBed, new Vector3(0f, 0.5f, 0f)))
                     return false;
             }
@@ -102,7 +101,7 @@ namespace Villagers
             if (chair == null) return false;
             if (m_on != chair)
             {
-                Transform point = chair.m_attachPoint; // 0.102.4: directly (was Traverse)
+                Transform point = chair.m_attachPoint; // directly
                 string anim = chair.m_attachAnimation;
                 Vector3 detach = chair.m_detachOffset;
                 if (detach == Vector3.zero) detach = new Vector3(0f, 0.5f, 0.8f);
@@ -114,7 +113,7 @@ namespace Villagers
             return true;
         }
 
-        // Phase 6: lying on the ground, knocked out. A small marker object stands in for the bed.
+        // lying on the ground, knocked out. A small marker object stands in for the bed.
         private GameObject m_groundPoint;
 
         /// <summary>Lie on the ground where the villager is (call every tick while knocked out).</summary>
@@ -128,7 +127,7 @@ namespace Villagers
             if (m_groundPoint == null) m_groundPoint = new GameObject("vlg_down_point");
             m_groundPoint.transform.position = V.transform.position;
             m_groundPoint.transform.rotation = Quaternion.Euler(0f, V.transform.eulerAngles.y, 0f);
-            Ship ship = ShipUnder(V.transform.position); // 0.125.0: knocked out aboard: lies on the deck as the ship sails
+            Ship ship = ShipUnder(V.transform.position); // knocked out aboard: lies on the deck as the ship sails
             m_groundPoint.transform.SetParent(ship != null ? ship.transform : null, true);
             if (!Begin(m_groundPoint.transform, m_groundPoint.transform, new Vector3(0f, 0.1f, 0f), AnimBed, new Vector3(0f, 0.3f, 0f), ship))
                 return false;
@@ -137,7 +136,7 @@ namespace Villagers
         }
 
         /// <summary>
-        /// 0.15.0: sit or stand on a ship (call every tick while aboard). The ship's colliders stop pushing the villager,
+        /// Sit or stand on a ship (call every tick while aboard). The ship's colliders stop pushing the villager,
         /// and the pin follows the seat as the ship moves. An empty anim means standing on the deck.
         /// </summary>
         public bool HoldSeat(Component on, Transform point, string anim, Vector3 detach, Component ship)
@@ -190,7 +189,7 @@ namespace Villagers
             Pin();
         }
 
-        /// <summary>0.125.0: the ship under this spot (its deck within 3 m below), or null.</summary>
+        /// <summary>The ship under this spot (its deck within 3 m below), or null.</summary>
         internal static Ship ShipUnder(Vector3 pos)
         {
             int n = Physics.RaycastNonAlloc(pos + Vector3.up * 0.5f, Vector3.down, s_down, 3.5f);
@@ -203,7 +202,7 @@ namespace Villagers
         }
         private static readonly RaycastHit[] s_down = new RaycastHit[8];
 
-        // 0.125.0: standing on a deck spot in a fight, turned to face the enemy (the spot itself keeps its heading).
+        // standing on a deck spot in a fight, turned to face the enemy (the spot itself keeps its heading).
         private Vector3 m_face;
         public void SetFace(Vector3 dir) { dir.y = 0f; m_face = dir.sqrMagnitude > 0.01f ? dir.normalized : Vector3.zero; }
 

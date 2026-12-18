@@ -1,7 +1,7 @@
 namespace Villagers
 {
     /// <summary>
-    /// 0.17.1: leaving a world (ZNet.OnDestroy). Shared lists and caches are kept in static fields, which outlive the
+    /// Leaving a world (ZNet.OnDestroy). Shared lists and caches are kept in static fields, which outlive the
     /// world; without this, the next world could briefly see settlements, ownership timers, fire cells and so on from
     /// the last one (most were keyed by position or by Unity instance id, which repeat). Lists of live objects that
     /// remove themselves in OnDestroy (Villager.Instances, SettlementBanner.All, RoleSign.All, AreaMarker.All) and
@@ -11,51 +11,51 @@ namespace Villagers
     {
         public static void Run()
         {
-            Step("window input block", UiKit.ResetBlocks); // 0.126.0
+            Step("window input block", UiKit.ResetBlocks);
             Step("chests", ChestUtil.ResetWorld);
-            Step("projectiles", ProjectileWatch.ResetWorld); // 0.124.4
-            Step("damage memory", DamageMemory.ResetWorld); // 0.124.4
-            Step("work log", WorkLog.ResetWorld); // 0.33.0
-            Step("steward training", StewardJob.ResetWorld); // 0.83.0
-            Step("bard music", BardMusic.ResetWorld); // 0.119.0
-            Step("bard audiences", BardJob.ResetWorld); // 0.119.0
-            Step("blessings", Faith.ResetWorld); // 0.119.0
-            Step("followers' cards", FollowerHud.Reset); // 0.60.9
-            Step("job reports", JobReport.ResetWorld); // 0.41.0
-            Step("settlement maps", SettlementMap.ResetWorld); // 0.46.0
-            Step("paths", PathGround.ResetWorld); // 0.92.0
-            Step("pickup chests", Pickup.ResetWorld); // 0.96.0
-            Step("building outlines", RoleSign.ResetCaches); // 0.96.2
-            Step("movement overlay", MoveTests.ResetWorld); // 0.49.0
-            Step("window prebuild", WindowCache.Reset); // 0.51.0
-            Step("pointing", Pointing.ResetWorld); // 0.52.0
-            Step("doors", Doors.ResetWorld);       // 0.53.0
-            Step("lava", Lava.ResetWorld);         // 0.53.0
-            Step("mimic", Mimic.ResetWorld);       // 0.55.0
-            Step("junk list", VillagerJob.ResetLimits); // 0.43.0
-            Step("idle speech", VillagerJob.ResetIdle); // 0.44.0
+            Step("projectiles", ProjectileWatch.ResetWorld);
+            Step("damage memory", DamageMemory.ResetWorld);
+            Step("work log", WorkLog.ResetWorld);
+            Step("steward training", StewardJob.ResetWorld);
+            Step("bard music", BardMusic.ResetWorld);
+            Step("bard audiences", BardJob.ResetWorld);
+            Step("blessings", Faith.ResetWorld);
+            Step("followers' cards", FollowerHud.Reset);
+            Step("job reports", JobReport.ResetWorld);
+            Step("settlement maps", SettlementMap.ResetWorld);
+            Step("paths", PathGround.ResetWorld);
+            Step("pickup chests", Pickup.ResetWorld);
+            Step("building outlines", RoleSign.ResetCaches);
+            Step("movement overlay", MoveTests.ResetWorld);
+            Step("window prebuild", WindowCache.Reset);
+            Step("pointing", Pointing.ResetWorld);
+            Step("doors", Doors.ResetWorld);
+            Step("lava", Lava.ResetWorld);
+            Step("mimic", Mimic.ResetWorld);
+            Step("junk list", VillagerJob.ResetLimits);
+            Step("idle speech", VillagerJob.ResetIdle);
             Step("scans", Scan.ResetWorld);
-            Step("stations", CraftUtil.ResetStations); // 0.100.4
+            Step("stations", CraftUtil.ResetStations);
             Step("ownership", Ownership.ResetWorld);
             Step("respawner", Respawner.ResetWorld);
             Step("settlements", Settlement.ResetWorld);
             Step("catch-up", CatchUp.ResetWorld);
             Step("routes", RouteMemory.ResetWorld);
             Step("paths", PathBudget.ResetWorld);
-            Step("stair links", NavLinks.ResetWorld); // 0.67.0
-            Step("tames", TamePass.ResetWorld);       // 0.67.0
-            Step("newcomers", Newcomers.ResetWorld);  // 0.69.0
-            Step("saga", Saga.ResetWorld);            // 0.70.0
-            Step("tiers", Tiers.ResetWorld);          // 0.120.0
-            Step("emotes", Emotes.ResetWorld);        // 0.71.0
-            Step("chatter", Chatter.ResetWorld);      // 0.72.0
-            Step("omens", Omens.ResetWorld);          // 0.73.0
-            Step("nearby", Nearby.ResetWorld);        // 0.104.2
+            Step("stair links", NavLinks.ResetWorld);
+            Step("tames", TamePass.ResetWorld);
+            Step("newcomers", Newcomers.ResetWorld);
+            Step("saga", Saga.ResetWorld);
+            Step("tiers", Tiers.ResetWorld);
+            Step("emotes", Emotes.ResetWorld);
+            Step("chatter", Chatter.ResetWorld);
+            Step("omens", Omens.ResetWorld);
+            Step("nearby", Nearby.ResetWorld);
             Step("fires", FireZones.ResetWorld);
-            Step("fight log", FightLog.ResetWorld); // 0.124.4: a fight still going is written
+            Step("fight log", FightLog.ResetWorld); // a fight still going is written
             Step("ships", ShipSeats.ResetWorld);
             Step("travel", Travel.ResetWorld);
-            Step("follower catch-up", FollowerCatchUp.ResetWorld); // 0.30.0
+            Step("follower catch-up", FollowerCatchUp.ResetWorld);
             Step("poses", Pose.ResetWorld);
             Step("threats", Threats.ResetWorld);
             Step("knock-outs", KnockOut.ResetWorld);
@@ -68,32 +68,32 @@ namespace Villagers
             Step("blacksmith", BlacksmithJob.ResetWorld);
             Step("known recipes", KnownRecipes.ResetWorld);
             Step("requests", Requests.ResetWorld);
-            Step("errands", Errands.ResetWorld); // 0.60.3: creature and trophy lookups
+            Step("errands", Errands.ResetWorld); // creature and trophy lookups
             Step("trader shop", TraderShop.ResetWorld);
             Step("trader book", TraderBook.ResetWorld);
             Step("trader market", TraderMarket.ResetWorld);
             Step("trader file", TraderConfig.ResetWorld);
-            Step("looks file", Looks.ResetWorld); // 0.126.0
+            Step("looks file", Looks.ResetWorld);
             Step("hiring file", HiringConfig.ResetWorld);
             Step("translated names", Loc.ResetWorld);
             Step("fishing spots", FishSpots.ResetWorld);
             Step("levels", Leveling.ResetWorld);
-            Step("paths", Specialisations.ResetWorld); // 0.124.0
+            Step("paths", Specialisations.ResetWorld);
             Step("villager list", Roster.ResetWorld);
             Step("animal keeper", KeeperJob.ResetWorld);
             Step("brewer", BrewerJob.ResetWorld);
-            Step("needs", Needs.ResetWorld); // 0.58.0
-            Step("bonds", Bonds.ResetWorld); // 0.125.0
-            Step("supplies", Supplies.ResetWorld); // 0.125.0
-            Step("traits", Traits.ResetWorld); // 0.59.0
-            Step("quest boards", QuestBoard.ResetWorld); // 0.60.0
+            Step("needs", Needs.ResetWorld);
+            Step("bonds", Bonds.ResetWorld);
+            Step("supplies", Supplies.ResetWorld);
+            Step("traits", Traits.ResetWorld);
+            Step("quest boards", QuestBoard.ResetWorld);
             Step("game rules", GameRules.ResetWorld);
-            Step("keep running", KeepLoaded.ResetWorld); // 0.74.0
-            Step("expeditions", Expedition.ResetWorld); // 0.85.0
-            Step("docks", DockSigns.ResetWorld); // 0.88.0
-            Step("piece grid", PieceGrid.ResetWorld); // 0.76.0
-            Step("guard calls", GuardCall.ResetWorld); // 0.77.0
-            Step("object links", ZdoLinks.ResetWorld); // 0.78.0
+            Step("keep running", KeepLoaded.ResetWorld);
+            Step("expeditions", Expedition.ResetWorld);
+            Step("docks", DockSigns.ResetWorld);
+            Step("piece grid", PieceGrid.ResetWorld);
+            Step("guard calls", GuardCall.ResetWorld);
+            Step("object links", ZdoLinks.ResetWorld);
             Step("log", VLog.ResetWorld);
         }
 

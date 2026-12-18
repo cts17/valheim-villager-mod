@@ -5,7 +5,7 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// 0.72.0: villagers talk.
+    /// Villagers talk.
     ///
     /// - In pairs: two residents of a settlement within 4 m of each other, neither fighting, down or asleep, now and then
     ///   (each at most every ChatterSeconds) talk about something from the last two days of the settlement's saga: a
@@ -112,7 +112,7 @@ namespace Villagers
             s_lastTopic[me] = topic.Text;
             s_lastTopic[other.Zdo.m_uid] = topic.Text;
             Speech.Say(v, say);
-            Bonds.Shared(v, other, Bonds.Event.Talk); // 0.125.0
+            Bonds.Shared(v, other, Bonds.Event.Talk);
             s_replies.Add(new Reply { V = other, Text = answer, At = Time.time + 3.5f });
             Talks++;
         }

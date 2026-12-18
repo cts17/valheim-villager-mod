@@ -7,7 +7,7 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// 0.125.0: friendships and rivalries. Each worker keeps a score with up to 8 others (vlg_bonds: uid~score~day|...,
+    /// Friendships and rivalries. Each worker keeps a score with up to 8 others (vlg_bonds: uid~score~day|...,
     /// by the lasting id that survives death), from -100 to 100: friends at 40 and up, rivals at -40 and down.
     ///
     /// Working side by side, sparring, an evening at the same fire, a talk, a feast, a fight together and sharing a House
@@ -189,11 +189,11 @@ namespace Villagers
             Send(b, ia, d);
             if (VLog.On) VLog.Job(a, "bonds", $"{(sour ? "fell out a little with" : "got on with")} {b.VName}: {Why[(int)e]} ({before:0} {(d >= 0 ? "+" : "")}{d:0.#})");
             float after = before + d;
-            if (before < Friend && after >= Friend) First(a, b, $"{a.VName} and {b.VName} became friends", true);
-            else if (before > Rival && after <= Rival) First(a, b, $"{a.VName} and {b.VName} fell out", false);
+            if (before < Friend && after >= Friend) First(a, $"{a.VName} and {b.VName} became friends", true);
+            else if (before > Rival && after <= Rival) First(a, $"{a.VName} and {b.VName} fell out", false);
         }
 
-        private static void First(Villager a, Villager b, string line, bool friends)
+        private static void First(Villager a, string line, bool friends)
         {
             if (!s_firsts.Add(line)) return;
             Saga.Note(a.HomePos, line);
@@ -224,7 +224,7 @@ namespace Villagers
             return outList;
         }
 
-        /// <summary>A chair beside a friend's in the Tavern comes first (0.125.0); 0 means no friend near it, less is closer.</summary>
+        /// <summary>A chair beside a friend's in the Tavern comes first; 0 means no friend near it, less is closer.</summary>
         public static float SeatScore(Villager v, Vector3 chair)
         {
             if (!On) return 0f;
@@ -289,7 +289,7 @@ namespace Villagers
             "Say that again, {0}.", "Nobody asked you, {0}.", "You'd know, {0}. You'd know.", "Sit somewhere else, {0}.", "Oh, it's you, {0}.",
         };
 
-        /// <summary>0.125.0: rivals in the same Tavern of an evening: one argument a day at most, a third of evenings.</summary>
+        /// <summary>Rivals in the same Tavern of an evening: one argument a day at most, a third of evenings.</summary>
         private static void Argue(Villager a, Villager b)
         {
             if (!VillagerConfig.RivalArguments.Value) return;

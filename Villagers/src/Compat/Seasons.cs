@@ -7,7 +7,7 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// 0.99.1: the Seasons mod (shudnal), as a soft dependency. In its winter most crops die and fields turn back to dirt,
+    /// The Seasons mod (shudnal), as a soft dependency. In its winter most crops die and fields turn back to dirt,
     /// so farmers with another job do that job instead, and nobody plants a crop that won't survive the winter.
     /// Only Seasons' own settings are read (which world key marks winter, which crops survive it), through BepInEx's
     /// config of the installed plugin; nothing of its code. Without Seasons, it's never winter here.

@@ -4,7 +4,7 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// Phase 6: one shared list of hostile creatures near villagers, rebuilt twice a second on each game, instead of
+    /// One shared list of hostile creatures near villagers, rebuilt twice a second on each game, instead of
     /// every villager searching for enemies itself. Each entry remembers whom that creature is after, so a villager can
     /// tell "the troll is after me" from "the troll is after Cody".
     /// </summary>
@@ -21,7 +21,7 @@ namespace Villagers
         private static readonly List<Entry> s_result = new List<Entry>();
         private static float s_next;
 
-        /// <summary>0.17.1: leaving a world (see WorldReset).</summary>
+        /// <summary>Leaving a world (see WorldReset).</summary>
         internal static void ResetWorld()
         {
             s_all.Clear();
@@ -36,7 +36,7 @@ namespace Villagers
         public static void Refresh()
         {
             if (Time.time < s_next) return;
-            s_next = Time.time + Perf.ThreatRefresh; // 0.63.0: was 0.5 s
+            s_next = Time.time + Perf.ThreatRefresh; // was 0.5 s
             long t0 = PerfMeter.Begin();
             try { Rebuild(); }
             finally { PerfMeter.End(PerfMeter.Slot.Threats, t0); }
@@ -50,7 +50,7 @@ namespace Villagers
             if (Villager.Instances.Count == 0) return;
 
             // Only creatures near a villager this game runs matter.
-            List<Vector3> centres = s_centres; // 0.102.5: one list kept, not a new one per rebuild
+            List<Vector3> centres = s_centres; // one list kept, not a new one per rebuild
             centres.Clear();
             Villager probe = null;
             foreach (Villager v in Villager.Instances)
@@ -62,7 +62,7 @@ namespace Villagers
             if (probe == null) return;
 
             const float range = 40f;
-            List<Nearby.Entry> all = Nearby.All; // 0.104.2: this frame's characters, villagers already known
+            List<Nearby.Entry> all = Nearby.All; // this frame's characters, villagers already known
             for (int i = 0; i < all.Count; i++)
             {
                 Character c = all[i].C;
@@ -111,7 +111,7 @@ namespace Villagers
     }
 
     /// <summary>
-    /// Phase 6: at most a few combat decisions per frame, so a big fight doesn't cost one frame everything.
+    /// At most a few combat decisions per frame, so a big fight doesn't cost one frame everything.
     /// Reactions (blocking) are not counted: they are cheap and can't wait.
     /// </summary>
     internal static class CombatBudget
@@ -122,7 +122,7 @@ namespace Villagers
         public static bool Take()
         {
             if (Time.frameCount != s_frame) { s_frame = Time.frameCount; s_used = 0; }
-            if (s_used >= Perf.CombatPerFrame) return false; // 0.63.0
+            if (s_used >= Perf.CombatPerFrame) return false;
             s_used++;
             return true;
         }

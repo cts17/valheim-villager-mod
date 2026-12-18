@@ -4,12 +4,12 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// 0.30.0: a follower left behind comes to you on its own (idea from Innangard's "teleport back when left behind";
+    /// A follower left behind comes to you on its own (idea from Innangard's "teleport back when left behind";
     /// written fresh here). It works like the call key, without the key.
     ///
-    /// 0.111.0: keener, and it lands them somewhere sensible.
+    /// Keener, and it lands them somewhere sensible.
     ///  - Every CatchUpCheckSeconds (1 s), while you're on firm ground (not on a ship, swimming, in the air, teleporting
-    ///    or dead), your game picks a free spot near you (0.117.0: 10 m ahead of you and 45 degrees to one side first,
+    ///    or dead), your game picks a free spot near you (10 m ahead of you and 45 degrees to one side first,
     ///    behind you only when there's no room there; on your floor, out of water, fire and lava, no wall between, the
     ///    fewest enemies close by) and tells everyone where you are and where that spot is.
     ///  - Whoever runs each of your followers looks at how far it is. It comes to that spot when it has been more than
@@ -22,12 +22,12 @@ namespace Villagers
     ///    other way round (the dungeon door brings them). The call key still brings everyone.
     ///  - Waiting villagers, knocked-out ones and ones whose pack someone has open never move.
     ///  - Once there, it leaves any fight it was in and sprints for a while (CatchUpSprint).
-    ///  - 0.118.0: each follower has its own slot: the first ahead of you on the left, the second ahead on the right,
+    ///  - Each follower has its own slot: the first ahead of you on the left, the second ahead on the right,
     ///    the third a little behind on the left, the fourth a little behind on the right. No message when they come.
     /// </summary>
     internal static class FollowerCatchUp
     {
-        public const string Rpc = "VLG_CatchUp3"; // 0.118.0: one landing spot for each slot (was VLG_CatchUp2, one spot)
+        public const string Rpc = "VLG_CatchUp3"; // one landing spot for each slot
         private const int Slots = 4;
 
         /// <summary>The game puts dungeon and house interiors this high up (what Character.InInterior tests).</summary>
@@ -71,7 +71,7 @@ namespace Villagers
             fwd.y = 0f;
             fwd = fwd.sqrMagnitude > 0.01f ? fwd.normalized : Vector3.forward;
             Vector3 spot = PickSpot(p, pos, fwd, out Vector3 found) ? found : new Vector3(pos.x, NoSpotY, pos.z);
-            // 0.118.0: and a spot for each of the four slots (ahead left, ahead right, behind left, behind right)
+            // and a spot for each of the four slots (ahead left, ahead right, behind left, behind right)
             ZPackage pkg = new ZPackage();
             pkg.Write(p.GetPlayerID());
             pkg.Write(pos);
@@ -128,7 +128,7 @@ namespace Villagers
             Vector3 back = -fwd;
             bool found = false;
             float best = float.MaxValue;
-            // 0.117.0: ahead of you and to one side first, 45 degrees off your forward: 10 m, then 8, then 6 (turn about,
+            // ahead of you and to one side first, 45 degrees off your forward: 10 m, then 8, then 6 (turn about,
             // so a second catch-up lands on the other side). Behind you only when none of those has room.
             s_side = !s_side;
             for (int ri = 0; ri < s_ahead.Length; ri++)
@@ -273,9 +273,9 @@ namespace Villagers
                 Vector3 vp = v.transform.position;
                 float d = Vector3.Distance(vp, pos);
                 if (v.CurrentMode != Villager.Mode.Follow || v.IsDown || d > far || !v.PackReady
-                    || Orders.IsOff(v, Orders.K_NoCatchUp) // 0.114.0: switched off in their panel
+                    || Orders.IsOff(v, Orders.K_NoCatchUp) // switched off in their panel
                     || (vp.y > InteriorHeight) != leaderInside
-                    || (v.m_brain != null && v.m_brain.ActiveName == "tombstone")) // 0.32.0: not while going to their tombstone
+                    || (v.m_brain != null && v.m_brain.ActiveName == "tombstone")) // not while going to their tombstone
                 { s_track.Remove(id); continue; }
                 CombatDriver cd = v.m_combat;
                 bool fighting = cd != null && cd.Target != null;
@@ -286,10 +286,10 @@ namespace Villagers
                 landed++;
                 v.m_pose.Release(false);
                 v.StopMoving();
-                if (fighting && VillagerConfig.BreakOffSeconds.Value > 0f) v.BreakOffFight(); // 0.111.0: you've gone, so have they
+                if (fighting && VillagerConfig.BreakOffSeconds.Value > 0f) v.BreakOffFight(); // you've gone, so have they
                 v.TeleportTo(to);
                 CatchUpSprint.Start(v);
-                v.StartDash(playerId); // 0.124.4: running on your way at once
+                v.StartDash(playerId); // running on your way at once
                 s_track.Remove(id);
                 s_names.Add(v.VName);
                 if (VLog.On) VLog.Job(v, "travel", $"was {d:0} m from its leader ({why}); came to it");
@@ -309,7 +309,7 @@ namespace Villagers
                         float d = Vector3.Distance(zp, pos);
                         bool down = z.GetLong(KnockOut.K_DownAt, 0L) != 0L;
                         if (z.GetInt(Villager.K_Mode, 0) != (int)Villager.Mode.Follow || down || d > far
-                            || z.GetInt(Orders.K_NoCatchUp, 0) != 0 // 0.114.0
+                            || z.GetInt(Orders.K_NoCatchUp, 0) != 0
                             || (zp.y > InteriorHeight) != leaderInside) { s_track.Remove(z.m_uid); continue; }
                         if (!Due(z.m_uid, d, near, now, false, out _)) continue;
                         Vector3 to = LandAt(z.m_uid, playerId, pos, forward, spot, hasSpot, landed);
@@ -321,7 +321,7 @@ namespace Villagers
                     }
             }
 
-            // 0.118.0: no message; you see them arrive (the log still says who came, with VillagerLog on)
+            // no message; you see them arrive (the log still says who came, with VillagerLog on)
         }
 
         /// <summary>

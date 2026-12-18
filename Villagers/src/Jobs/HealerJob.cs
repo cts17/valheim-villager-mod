@@ -5,7 +5,7 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// 0.73.0: the settlement healer.
+    /// The settlement healer.
     ///
     /// - Tends hurt residents at home: the knocked-out first (helps them up), then whoever has the least health left
     ///   under HealerAbove (90%). Walks over and heals them each second by HealerRate of their health, more with the
@@ -47,7 +47,7 @@ namespace Villagers
         internal bool HasPatient => m_patient != null;
         internal string PatientName => m_patient ? m_patient.VName : "";
 
-        /// <summary>0.82.0: the healer between patients mends themselves (also called by the steward).</summary>
+        /// <summary>The healer between patients mends themselves (also called by the steward).</summary>
         internal void Mend()
         {
             if (V.m_humanoid.GetHealth() < V.m_humanoid.GetMaxHealth() && Time.time >= m_healAt)
@@ -57,14 +57,14 @@ namespace Villagers
             }
         }
 
-        /// <summary>0.82.0: tends the next hurt resident. False when nobody needs it (the steward then does its other work).</summary>
+        /// <summary>Tends the next hurt resident. False when nobody needs it (the steward then does its other work).</summary>
         internal bool Tend(float dt)
         {
             if (m_patient != null && (!m_patient || !m_patient.IsValid || m_patient.m_humanoid.IsDead() || !Hurt(m_patient) || (m_patient.InCombat && !m_patient.IsDown)))
             {
                 if (m_patient && m_patient.IsValid && !Hurt(m_patient)) Speech.Say(V, Pick("There. Good as new.", "Off you go. Be more careful.", "That'll mend."));
                 m_patient = null;
-                if (m_knelt) Emotes.Stop(V); // 0.126.0: off its knees (another helped them up, or they're mended)
+                if (m_knelt) Emotes.Stop(V); // off its knees (another helped them up, or they're mended)
                 m_knelt = false;
                 m_upSince = -1f;
             }
@@ -85,7 +85,7 @@ namespace Villagers
             if (!m_knelt) { m_knelt = true; Emotes.Play(V, "kneel|comehere"); }
             if (m_patient.IsDown)
             {
-                // 0.126.0: it takes a healer 2 s (a Reviver 1 s), unhit
+                // it takes a healer 2 s (a Reviver 1 s), unhit
                 if (m_upSince < 0f || (V.m_combat != null && V.m_combat.LastHitAt > m_upSince)) m_upSince = Time.time;
                 float need = KnockOut.HelpSeconds(V, true);
                 V.SetStatus($"helping {m_patient.VName} up ({Mathf.Max(0f, need - (Time.time - m_upSince)):0.0} s)");
@@ -107,14 +107,14 @@ namespace Villagers
             return true;
         }
 
-        private float m_upSince = -1f; // 0.126.0: when it knelt to help a knocked-out patient up
+        private float m_upSince = -1f; // when it knelt to help a knocked-out patient up
 
         internal const string HealRpc = "VLG_Heal";
 
         /// <summary>Health a second: HealerRate of the patient's, +5% of that for each of the healer's levels.</summary>
         private float Amount(Villager patient) =>
             Mathf.Max(1f, patient.m_humanoid.GetMaxHealth() * Mathf.Max(0f, VillagerConfig.HealerRate.Value) * (1f + 0.05f * (Leveling.Level(V) - 1))
-                          * Faith.HealingAt(patient.transform.position)); // 0.119.0: faster inside a Religious site
+                          * Faith.HealingAt(patient.transform.position)); // faster inside a Religious site
 
         internal static void RPC_Heal(Villager v, float hp)
         {
@@ -132,7 +132,7 @@ namespace Villagers
     }
 
     /// <summary>
-    /// 0.73.0: the healer's omens. The server knows when the game will next roll for a raid (its random-event timer);
+    /// The healer's omens. The server knows when the game will next roll for a raid (its random-event timer);
     /// every 30 s it tells every game how long until that roll and its chance. At dusk, a healer at work warns their
     /// settlement if the roll comes before the next dusk. Once an evening for each settlement.
     /// </summary>
@@ -172,7 +172,7 @@ namespace Villagers
             if (rollIn < 0f || rollIn > EnvMan.instance.m_dayLengthSec) return;
             SettlementBanner b = SettlementBanner.FindAtHome(healer.HomePos);
             if (b != null && Saga.Recent(b, 0).Any(e => e.Text.Contains("warned of a raid"))) return; // another healer did tonight
-            // 0.119.0: the Priest (Godi) reads the omens where there is one; the steward otherwise.
+            // the Priest (Godi) reads the omens where there is one; the steward otherwise.
             bool priest = healer.Job == Villager.JobType.Priest;
             string who = priest ? Faith.Titles(Faith.StyleIn(healer.Center, healer.Radius)).Job.ToLowerInvariant() : "steward";
             Speech.Say(healer, priest ? "The signs are dark. Trouble comes before tomorrow's dusk. Keep your weapons close tonight."

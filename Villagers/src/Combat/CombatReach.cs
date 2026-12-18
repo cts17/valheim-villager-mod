@@ -4,7 +4,7 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// 0.36.0: only fight what they can see or reach, and move safely in a fight. Ideas from Offline Companions Reborn by
+    /// Only fight what they can see or reach, and move safely in a fight. Ideas from Offline Companions Reborn by
     /// Maddhattr (MIT), written fresh for this mod.
     ///
     /// - Sight: an enemy is only picked when the villager has seen it in the last few seconds (nothing solid between its eyes
@@ -38,7 +38,7 @@ namespace Villagers
             {
                 m_checkedAt[c] = now;
                 Vector3 eye = V.m_humanoid.GetEyePoint();
-                // 0.124.4: its middle, then its head, then its feet: one of them in sight is enough (half behind a wall or
+                // its middle, then its head, then its feet: one of them in sight is enough (half behind a wall or
                 // a rise in the ground no longer hides it); the extra lines are only tried when the first is blocked
                 Vector3 mid = c.GetCenterPoint();
                 Vector3 feet = c.transform.position + Vector3.up * 0.3f;
@@ -80,7 +80,7 @@ namespace Villagers
         }
 
         /// <summary>
-        /// Melee can't get at it: out in deep water. 0.124.4: also when the villager is swimming too (nobody can swing a
+        /// Melee can't get at it: out in deep water. Also when the villager is swimming too (nobody can swing a
         /// weapon while swimming, so following it out only ends in "swimming to the shore").
         /// </summary>
         private bool MeleeCantReach(Character c) => SightOn && OutInDeepWater(c);
@@ -100,7 +100,7 @@ namespace Villagers
                 }
                 return;
             }
-            if (ThrowInstead(c)) return; // 0.112.0: a spear, with another weapon to fight on with
+            if (ThrowInstead(c)) return; // a spear, with another weapon to fight on with
             if (ordered) return; // you said attack: keep trying
             m_skipUntil[c] = Time.time + 15f;
             if (VLog.On) VLog.Job(V, "combat", $"can't get at {Name(c)} ({why}): leaving it for now");
@@ -113,7 +113,7 @@ namespace Villagers
             if (!SightOn) return;
             if (Target != m_chaseTarget) { m_chaseTarget = Target; m_chaseBest = d; m_chaseBestAt = Time.time; return; }
             if (d < m_chaseBest - 0.75f) { m_chaseBest = d; m_chaseBestAt = Time.time; return; }
-            if (Time.time - m_chaseBestAt > (m_forYou ? 12f : 6f)) // 0.124.4: longer after what you're fighting
+            if (Time.time - m_chaseBestAt > (m_forYou ? 12f : 6f)) // longer after what you're fighting
             {
                 m_chaseBestAt = Time.time;
                 m_chaseBest = d;

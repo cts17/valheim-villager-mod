@@ -5,13 +5,13 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// 0.25.0: the brewer keeps the settlement's fermenters going.
+    /// The brewer keeps the settlement's fermenters going.
     ///   1. Taps fermenters whose mead is ready, picks up the mead and stores it (Brewery first, then the Storehouse).
     ///   2. Fills empty fermenters with a mead base from the chests: the base whose mead the settlement has least of.
     ///   3. With an empty fermenter and no base in the chests, makes a base at a cauldron from what the chests hold.
     /// Once the settlement has a Brewery sign, they only use the fermenters and cauldrons inside a Brewery.
-    /// The fermenter calls (RPC_Tap, RPC_AddItem) and its status are the game's own. 0.40.0: RPC_AddItem takes the base's prefab
-    /// hash and a flag (checked in the game's code at build time); up to 0.39.0 the name was sent and the base was lost.
+    /// The fermenter calls (RPC_Tap, RPC_AddItem) and its status are the game's own. RPC_AddItem takes the base's prefab
+    /// hash and a flag (checked in the game's code at build time), not its name.
     /// </summary>
     internal class BrewerJob : VillagerJob
     {
@@ -26,7 +26,7 @@ namespace Villagers
         private string m_basePrefab = "", m_baseShared = "";
         private float m_planAt;
         private bool m_hadFermenter;
-        private string m_baseWhy = ""; // 0.41.0
+        private string m_baseWhy = "";
         private readonly HashSet<string> m_outputs = new HashSet<string>();
 
         private bool IsMead(ItemDrop.ItemData it) => m_outputs.Contains(ItemUtil.PrefabName(it));
@@ -59,7 +59,7 @@ namespace Villagers
 
             if (m_station == null && !Crafting && Time.time >= m_planAt)
             {
-                m_planAt = Time.time + Perf.Wait(4f); // 0.63.0
+                m_planAt = Time.time + Perf.Wait(4f);
                 Plan();
             }
             if (m_station != null)
@@ -70,17 +70,17 @@ namespace Villagers
             }
             if (CraftTick(dt, PlanBase)) return;
             if (HandleStore(dt, IsMead, true)) return;
-            Idle(!m_hadFermenter ? "no fermenter here" : m_baseWhy.Length > 0 ? m_baseWhy : "the fermenters are busy", dt); // 0.41.0
+            Idle(!m_hadFermenter ? "no fermenter here" : m_baseWhy.Length > 0 ? m_baseWhy : "the fermenters are busy", dt);
         }
 
         // ---------- which fermenters ----------
 
         private List<Fermenter> Fermenters()
         {
-            List<Fermenter> list = Scan.Of<Fermenter>(V.Center, V.Radius); // 0.68.0: the settlement's shared work list
+            List<Fermenter> list = Scan.Of<Fermenter>(V.Center, V.Radius); // the settlement's shared work list
             list.RemoveAll(f => !f.m_nview || !f.m_nview.IsValid());
             Settlement here = Settlement.For(V.Center, V.Radius);
-            list.RemoveAll(f => here.IsWarded(f)); // 0.42.0: another player's ward
+            list.RemoveAll(f => here.IsWarded(f)); // another player's ward
             if (here.HasRole(RoleSign.Role.Brewery))
                 list.RemoveAll(f => { RoleSign b = here.BuildingAt(f.transform.position); return b == null || b.CurrentRole != RoleSign.Role.Brewery; });
             foreach (Fermenter f in list)
@@ -124,8 +124,8 @@ namespace Villagers
             Dictionary<string, int> stock = s.Stock();
             Fermenter.ItemConversion best = null;
             int fewest = int.MaxValue;
-            List<VillagerRequest> asked = Requests.Ranked(V.Center, V.Radius, RequestKind.Mead); // 0.29.0: asked-for meads first
-            Dictionary<string, int> list = KeepLists.SignList(s, RoleSign.Role.Brewery); // 0.117.0: the Brewery's meads
+            List<VillagerRequest> asked = Requests.Ranked(V.Center, V.Radius, RequestKind.Mead); // asked-for meads first
+            Dictionary<string, int> list = KeepLists.SignList(s, RoleSign.Role.Brewery); // the Brewery's meads
             foreach (Fermenter.ItemConversion c in f.m_conversion)
             {
                 if (!Brews(c, list, stock, asked)) continue;
@@ -140,7 +140,7 @@ namespace Villagers
         }
 
         /// <summary>
-        /// 0.117.0: whether this fermenter conversion may be brewed. A mead a villager asks for always may. With a Brewery
+        /// Whether this fermenter conversion may be brewed. A mead a villager asks for always may. With a Brewery
         /// list, only listed meads below their amount; without one, the config's BrewSet as before.
         /// </summary>
         private static bool Brews(Fermenter.ItemConversion c, Dictionary<string, int> list, Dictionary<string, int> stock, List<VillagerRequest> asked)
@@ -156,7 +156,7 @@ namespace Villagers
             return VillagerConfig.BrewSet.Count == 0 || VillagerConfig.BrewSet.Contains(c.m_from.gameObject.name);
         }
 
-        /// <summary>0.29.0: true when the mead this makes fills the request (Matches skips equipped items, so a fresh copy).</summary>
+        /// <summary>True when the mead this makes fills the request (Matches skips equipped items, so a fresh copy).</summary>
         private static bool Wants(VillagerRequest q, ItemDrop mead) => mead && q.Matches(mead.m_itemData.Clone());
 
         // ---------- tapping and filling ----------
@@ -193,7 +193,7 @@ namespace Villagers
             if (g != Go.Arrived) return;
             if (m_station.GetStatus() == Fermenter.Status.Empty)
             {
-                m_station.m_nview.InvokeRPC("RPC_AddItem", m_basePrefab.GetStableHashCode(), false); // 0.40.0: the game takes the prefab hash and a flag, not the name
+                m_station.m_nview.InvokeRPC("RPC_AddItem", m_basePrefab.GetStableHashCode(), false); // the game takes the prefab hash and a flag, not the name
                 V.Pack.RemoveItem(m_baseShared, 1);
                 Filled++;
                 Leveling.Work(V, 1f);
@@ -217,8 +217,8 @@ namespace Villagers
             Dictionary<string, int> have = CraftUtil.Available(s, V.Pack);
             Dictionary<string, int> stock = s.Stock();
             bool breweryOnly = s.HasRole(RoleSign.Role.Brewery);
-            List<VillagerRequest> asked = Requests.Ranked(V.Center, V.Radius, RequestKind.Mead); // 0.29.0
-            Dictionary<string, int> list = KeepLists.SignList(s, RoleSign.Role.Brewery); // 0.117.0
+            List<VillagerRequest> asked = Requests.Ranked(V.Center, V.Radius, RequestKind.Mead);
+            Dictionary<string, int> list = KeepLists.SignList(s, RoleSign.Role.Brewery);
             foreach (Fermenter.ItemConversion c in empty.m_conversion
                 .Where(x => Brews(x, list, stock, asked))
                 .OrderBy(x => asked.Any(q => Wants(q, x.m_to)) ? 0 : 1)

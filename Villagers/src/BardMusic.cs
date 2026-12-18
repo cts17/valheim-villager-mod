@@ -9,7 +9,7 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// 0.119.0: the Bard's music, played on each PC. The Bard's villager carries the song ("track#clip") and when it
+    /// The Bard's music, played on each PC. The Bard's villager carries the song ("track#clip") and when it
     /// started; every PC within range plays that clip from the game's own soundtrack on a sound source at the Bard, from
     /// the same point in the song, so everyone nearby hears the same thing. The game's own music is turned down while
     /// you can hear a Bard, and a playing Bard adds comfort nearby. Nothing here changes the world: it's sound and looks.
@@ -62,7 +62,7 @@ namespace Villagers
             return s_musicList?.GetValue(mm) as IEnumerable;
         }
 
-        /// <summary>0.120.1: every track of the game's soundtrack this PC has sound for, in the game's order (for the song picker).</summary>
+        /// <summary>Every track of the game's soundtrack this PC has sound for, in the game's order (for the song picker).</summary>
         public static List<string> AllTracks()
         {
             var names = new List<string>();
@@ -84,7 +84,7 @@ namespace Villagers
             return names;
         }
 
-        /// <summary>0.120.1: a track the game has by that name; true where there's no music at all (a dedicated server).</summary>
+        /// <summary>A track the game has by that name; true where there's no music at all (a dedicated server).</summary>
         public static bool Known(string name)
         {
             IEnumerable list = Tracks();

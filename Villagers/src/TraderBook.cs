@@ -6,7 +6,7 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// Phase 5: the trader's sales book, saved on the trader villager. For each item: how many were bought today
+    /// The trader's sales book, saved on the trader villager. For each item: how many were bought today
     /// (the daily stock refills every morning), and how far its price has risen (10% a purchase, up to +50%,
     /// easing one step each day). Whoever runs the trader writes it; buyers ask them to with a message.
     /// </summary>
@@ -61,7 +61,7 @@ namespace Villagers
         // Purchases made from this game that the trader's runner may not have written yet (a few seconds).
         private static readonly Dictionary<string, KeyValuePair<int, float>> s_pending = new Dictionary<string, KeyValuePair<int, float>>();
 
-        /// <summary>0.17.1: leaving a world (see WorldReset).</summary>
+        /// <summary>Leaving a world (see WorldReset).</summary>
         internal static void ResetWorld()
         {
             s_pending.Clear();

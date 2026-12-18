@@ -1,8 +1,6 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
-using BepInEx;
 using UnityEngine;
 
 namespace Villagers
@@ -21,14 +19,14 @@ namespace Villagers
         public string Id;       // normalised: lower case, no spaces
         public string Name;     // as written in the file
         public string Unlock = "";  // boss key that opens this biome's stock
-        public string Full;         // 0.39.0: gate discovered: boss key that opens the whole list ("never": none). null = the built-in default
+        public string Full;         // gate discovered: boss key that opens the whole list ("never": none). null = the built-in default
         public List<VillagerConfig.StockLine> Sells = new List<VillagerConfig.StockLine>();
     }
 
     /// <summary>
-    /// 0.18.0: everything about traders lives in its own file, BepInEx/config/villagers.traders.yaml, instead of
+    /// Everything about traders lives in its own file, BepInEx/config/villagers.traders.yaml, instead of
     /// villagers.valheim.cfg: the settings, what each biome's trader sells, what traders buy, and which boss opens
-    /// each item's age. The file is written with the defaults the first time the game starts with 0.18.0, and read
+    /// each item's age. The file is written with the defaults the first time the game starts with the mod, and read
     /// again whenever it changes (checked every few seconds), so you can edit it while playing.
     ///
     /// In multiplayer the server's file counts: a player's game asks the server for its copy on joining, and the
@@ -45,10 +43,10 @@ namespace Villagers
         public const string TextRpc = "VLG_TradersText";
 
         // ---------- settings (defaults match the old .cfg) ----------
-        public string Gate = "bosses"; // a file with no gate line keeps the old behaviour; the default file says discovered (0.39.0)
+        public string Gate = "bosses"; // a file with no gate line keeps the old behaviour; the default file says discovered
         public bool Window = true;
         public bool PaysOwner = true;
-        public bool CoinsVanish = true; // 0.126.0: coins paid for goods go off to where the goods came from, as with Haldor
+        public bool CoinsVanish = true; // coins paid for goods go off to where the goods came from, as with Haldor
         public bool SkipsOwnGoods = true;
         public int DailyStock = 5;
         public bool ItemOfTheWeek = true;
@@ -62,9 +60,9 @@ namespace Villagers
         public int TrophyPrice = 10;
         public int DefaultDemand = 50;
         public float RecoveryDays = 3f;
-        public int SellLimit = 500;        // 0.61.2: sales of one item that take its price to nothing (replaces each line's demand)
-        public float SellLimitDays = 10f;  // 0.61.2: days for that to recover fully (replaces recoveryDays)
-        // 0.126.0: prices worked out from values (TraderValues)
+        public int SellLimit = 500;        // sales of one item that take its price to nothing (replaces each line's demand)
+        public float SellLimitDays = 10f;  // days for that to recover fully (replaces recoveryDays)
+        // prices worked out from values (TraderValues)
         public float SellMarkup = 1f, BuyShare = 0.3f, CraftMarkup = 1.33f, MeadFloor = 8f;
         public float TrophyCommon = 5f, TrophyUncommon = 15f, TrophyRare = 40f;
         public const string Made = "made";
@@ -138,17 +136,17 @@ namespace Villagers
                     Ages[item.ToLowerInvariant()] = boss;
                 return;
             }
-            if (path.Length == 1 && path[0] == "values") // 0.126.0: a raw item's value in each biome
+            if (path.Length == 1 && path[0] == "values") // a raw item's value in each biome
             {
                 Values[NormBiome(key)] = Mathf.Max(0f, Float(value, 1f));
                 return;
             }
-            if (path.Length == 1 && path[0] == "kinds") // 0.126.0: times the biome's value, by kind of item
+            if (path.Length == 1 && path[0] == "kinds") // times the biome's value, by kind of item
             {
                 Kinds[key.ToLowerInvariant()] = Mathf.Max(0f, Float(value, 1f));
                 return;
             }
-            if (path.Length == 1 && path[0] == "trophies") // 0.126.0: Trophy: biome, rarity
+            if (path.Length == 1 && path[0] == "trophies") // Trophy: biome, rarity
             {
                 string[] t = value.Split(',').Select(x => x.Trim()).ToArray();
                 Trophies[key] = new TrophyLine { Biome = NormBiome(t[0]), Rarity = t.Length > 1 ? t[1].ToLowerInvariant() : "common" };
@@ -179,7 +177,7 @@ namespace Villagers
             {
                 BiomeStock b = Biome(path[1]);
                 string[] f = value.Split(',').Select(x => x.Trim()).ToArray();
-                // 0.126.0: the second field is a price, a kind (bulk, common...), or "made" (also when it's left out)
+                // the second field is a price, a kind (bulk, common...), or "made" (also when it's left out)
                 string second = f.Length > 1 ? f[1].ToLowerInvariant() : Made;
                 bool fixedPrice = int.TryParse(second, out int price);
                 if (!fixedPrice && second != Made && !Kinds.ContainsKey(second))
@@ -225,9 +223,9 @@ namespace Villagers
                 case "trophyprice": TrophyPrice = Int(v, TrophyPrice); break;
                 case "defaultdemand": DefaultDemand = Int(v, DefaultDemand); break;
                 case "recoverydays": RecoveryDays = Float(v, RecoveryDays); break;
-                case "selllimit": SellLimit = Int(v, SellLimit); break; // 0.61.2
+                case "selllimit": SellLimit = Int(v, SellLimit); break;
                 case "selllimitdays": SellLimitDays = Float(v, SellLimitDays); break;
-                case "sellmarkup": SellMarkup = Float(v, SellMarkup); break;     // 0.126.0
+                case "sellmarkup": SellMarkup = Float(v, SellMarkup); break;
                 case "buyshare": BuyShare = Float(v, BuyShare); break;
                 case "craftmarkup": CraftMarkup = Float(v, CraftMarkup); break;
                 case "meadfloor": MeadFloor = Float(v, MeadFloor); break;
@@ -241,7 +239,7 @@ namespace Villagers
         // ---------- the default file ----------
 
         public const string DefaultText =
-@"# Villagers: what traders sell and buy (0.18.0).
+@"# Villagers: what traders sell and buy.
 # Edit this file while the game runs: changes are read within a few seconds. On a server, the server's copy counts,
 # and players' games get it when they join or when it changes. Delete the file to get these defaults back.
 #
@@ -251,7 +249,7 @@ namespace Villagers
 # Each biome has   unlock: boss   (gate: bosses opens the list then) and   full: boss   (gate: discovered opens the whole
 # list then; before that only what you've found). full: never means only what you've found, ever.
 #
-# Lines are   Item: amount, kind   or   Item: amount, kind, boss   (0.126.0)
+# Lines are   Item: amount, kind   or   Item: amount, kind, boss
 #   Item   = the game's item name (prefab), any case. A name the game doesn't know is skipped (the log says so).
 #   amount = how many come per purchase.
 #   kind   = what one is worth: the biome's value (values: below) times the kind's (kinds: below), e.g. bulk or ore.
@@ -266,10 +264,10 @@ namespace Villagers
 
 settings:
   gate: discovered        # when a biome's goods are for sale.
-                          #   discovered (0.39.0): each item once you've found it yourself (picked it up or made it), and
+                          #   discovered: each item once you've found it yourself (picked it up or made it), and
                           #     the whole list once the biome's 'full' boss is beaten (the item's own boss and age below
                           #     still count then). Each boss opens its own biome: Eikthyr all of the Meadows, the Elder all
-                          #     of the Black Forest, Bonemass the Swamp... (0.40.0)
+                          #     of the Black Forest, Bonemass the Swamp...
                           #   bosses: once the biome's unlock boss is beaten (and the item's own boss and age below).
                           #   known: once you've had the item yourself. either: bosses or known. off: always, everything.
   window: true            # talking to a trader opens the mod's trade window (false: the game's shop window)
@@ -285,7 +283,7 @@ settings:
   maxRise: 0.5            # the most a price can go up (0.5 = 50%)
   sellsStorehouse: true   # other players can buy your Storehouse surplus from your trader
   storehouseMarkup: 2     # Storehouse goods sell for this many times what the trader would pay for them
-  sellMarkup: 1           # a trader sells at this many times an item's value (0.126.0)
+  sellMarkup: 1           # a trader sells at this many times an item's value
   buyShare: 0.3           # and pays this share of it for anything they deal in (fractions of a coin are kept for you)
   craftMarkup: 1.33       # something made is worth what goes in times this
   meadFloor: 8            # a mead is worth at least its biome's value times this
@@ -484,7 +482,7 @@ biomes:
 
 buys:                     # Item: price[, demand[, boss]]: a fixed price a trader pays for one, in place of buyShare of its value.
 
-values:                   # 0.126.0: what one raw item is worth in each biome (times its kind)
+values:                   # what one raw item is worth in each biome (times its kind)
   Meadows: 1
   BlackForest: 2
   Swamp: 4
@@ -495,14 +493,14 @@ values:                   # 0.126.0: what one raw item is worth in each biome (t
   Ashlands: 20
   DeepNorth: 25
 
-kinds:                    # 0.126.0: times the biome's value
+kinds:                    # times the biome's value
   bulk: 0.5
   common: 1
   uncommon: 3
   ore: 4
   rare: 15
 
-trophies:                 # 0.126.0: Trophy: biome, rarity (common, uncommon, rare). Others sell for trophyPrice.
+trophies:                 # Trophy: biome, rarity (common, uncommon, rare). Others sell for trophyPrice.
   TrophyBoar: Meadows, common
   TrophyDeer: Meadows, common
   TrophyNeck: Meadows, common
@@ -564,16 +562,16 @@ ages:                     # the boss each item's age opens with. A trader never 
     }
 
     /// <summary>
-    /// 0.18.0: which biome each trader sells from, and what that means for their stock. The choice is kept on the
+    /// Which biome each trader sells from, and what that means for their stock. The choice is kept on the
     /// villager (vlg_tbiome: 0 = the biome their settlement stands in, else a place in Ids, plus one), set by their
     /// owner from the trade window through the order request the panel already uses.
     /// </summary>
     internal static class TraderBiomes
     {
         public const string K_Biome = "vlg_tbiome";         // the choice their owner made (maybe not in effect yet)
-        public const string K_BiomePrev = "vlg_tbiome_prev"; // 0.118.0: the choice in effect on the day of a change
-        public const string K_BiomeDay = "vlg_tbiome_day";   // 0.118.0: the day it was last changed
-        // 0.118.0: one biome each; no "Mixed" (a trader set to it goes back to where they stand)
+        public const string K_BiomePrev = "vlg_tbiome_prev"; // the choice in effect on the day of a change
+        public const string K_BiomeDay = "vlg_tbiome_day";   // the day it was last changed
+        // one biome each; no "Mixed" (a trader set to it goes back to where they stand)
         public static readonly string[] Ids = BiomeInfo.Ids.Concat(new[] { "ocean" }).ToArray();
         public static readonly string[] Names = BiomeInfo.Names.Concat(new[] { "Ocean" }).ToArray();
 
@@ -584,7 +582,7 @@ ages:                     # the boss each item's age opens with. A trader never 
         public static int Wanted(Villager v) => v != null && v.IsValid ? Clean(v.Zdo.GetInt(K_Biome, 0)) : 0;
 
         /// <summary>
-        /// 0.118.0: the choice in effect today. A change takes effect once the trader has slept on it: until the next
+        /// The choice in effect today. A change takes effect once the trader has slept on it: until the next
         /// day, they sell what they were set to that morning.
         /// </summary>
         public static int Choice(Villager v)
@@ -606,7 +604,7 @@ ages:                     # the boss each item's age opens with. A trader never 
         }
 
         /// <summary>
-        /// 0.118.0: on the trader's runner, before the new choice is stored: remembers what's in effect today, so the
+        /// On the trader's runner, before the new choice is stored: remembers what's in effect today, so the
         /// change waits for the next day. A second change on the same day keeps today's.
         /// </summary>
         internal static void OnChange(ZDO z)
@@ -660,13 +658,13 @@ ages:                     # the boss each item's age opens with. A trader never 
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             IEnumerable<BiomeStock> biomes = c.Biomes.Values.Where(b => b.Id == id);
             foreach (BiomeStock b in biomes)
-                // 0.126.0: no retired items (every recipe switched off); modded items traced to this biome join the list
+                // no retired items (every recipe switched off); modded items traced to this biome join the list
                 foreach (VillagerConfig.StockLine l in b.Sells.Concat(TraderValues.AutoLines(b.Id)))
                 {
                     if (TraderValues.IsRetired(l.Prefab)) continue;
                     if (!seen.Add(l.Prefab)) continue;
                     VillagerConfig.StockLine x = l;
-                    if (!string.IsNullOrEmpty(x.Kind)) // 0.126.0: the price from its value
+                    if (!string.IsNullOrEmpty(x.Kind)) // the price from its value
                     {
                         x.Price = TraderValues.SellPrice(x.Prefab, x.Stack);
                         if (x.Price <= 0) { VLog.Once("trader-novalue-" + x.Prefab, $"{TraderConfig.FileName}: no value for {x.Prefab} (give it a kind or a price)"); continue; }
@@ -685,13 +683,12 @@ ages:                     # the boss each item's age opens with. A trader never 
             return TraderConfig.Current.Biomes.TryGetValue(id, out BiomeStock b) ? b.Unlock : "";
         }
 
-        /// <summary>0.39.0: a biome's 'full' boss that never comes.</summary>
+        /// <summary>A biome's 'full' boss that never comes.</summary>
         public const string Never = "never";
 
         /// <summary>
-        /// 0.40.0: the built-in 'full' boss for each biome when the file has no full: line: the biome's own boss, the one
+        /// The built-in 'full' boss for each biome when the file has no full: line: the biome's own boss, the one
         /// you beat to overcome it. Eikthyr opens all of the Meadows, the Elder all of the Black Forest, and so on.
-        /// (0.39.0 had it one biome later.)
         /// </summary>
         public static string DefaultFull(string id)
         {
@@ -707,7 +704,7 @@ ages:                     # the boss each item's age opens with. A trader never 
             switch (TraderConfig.Current.Gate)
             {
                 case "discovered": case "discovery": case "found":
-                    // 0.39.0: what you've found yourself; everything once the biome's full boss is down (the item's own
+                    // what you've found yourself; everything once the biome's full boss is down (the item's own
                     // boss and age still count then).
                     if (Known(line.Prefab, p)) return true;
                     if (string.IsNullOrEmpty(line.FullKey) || line.FullKey == Never) return false;
@@ -741,7 +738,7 @@ ages:                     # the boss each item's age opens with. A trader never 
 
         public static bool IsDiscovered(string gate) => gate == "discovered" || gate == "discovery" || gate == "found";
 
-        /// <summary>0.39.0: "Everything once The Elder is beaten." for the trade window, or "" when not under gate: discovered.</summary>
+        /// <summary>"Everything once The Elder is beaten." for the trade window, or "" when not under gate: discovered.</summary>
         public static string FullNote(string id)
         {
             if (!IsDiscovered(TraderConfig.Current.Gate)) return "";

@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using BepInEx.Configuration;
-using Jotunn.Configs;
 using UnityEngine;
 
 namespace Villagers
@@ -21,10 +20,10 @@ namespace Villagers
         public static ConfigEntry<float> MeadHealthThreshold;
         public static ConfigEntry<float> MaxCarryWeight;
         public static ConfigEntry<float> RespawnMinutes;
-        public static ConfigEntry<bool> ReclaimTombstone; // 0.32.0
-        public static ConfigEntry<float> ReclaimFollowRange, ReclaimHomeRange; // 0.32.0
-        public static ConfigEntry<int> DailyWage, WageStrikeDays; // 0.33.0
-        public static ConfigEntry<bool> VillagerPanel; // 0.33.0
+        public static ConfigEntry<bool> ReclaimTombstone;
+        public static ConfigEntry<float> ReclaimFollowRange, ReclaimHomeRange;
+        public static ConfigEntry<int> DailyWage, WageStrikeDays;
+        public static ConfigEntry<bool> VillagerPanel;
         public static ConfigEntry<bool> WorkersNeedFood;
 
         // Spawning
@@ -33,8 +32,8 @@ namespace Villagers
         public static ConfigEntry<float> SpawnInterval;
 
         // Settlement and jobs
-        public static ConfigEntry<float> SettlementRadius;     // 0.114.0: the default for a new stone (each has its own now)
-        public static ConfigEntry<float> SettlementRadiusMax;  // 0.114.0: the top of the panel's slider
+        public static ConfigEntry<float> SettlementRadius;     // the default for a new stone (each has its own now)
+        public static ConfigEntry<float> SettlementRadiusMax;  // the top of the panel's slider
         public static ConfigEntry<float> AvoidBuildingsDistance;
         public static ConfigEntry<string> WoodItems;
         public static ConfigEntry<string> MineItems;
@@ -42,55 +41,55 @@ namespace Villagers
         public static ConfigEntry<string> GatherItems;
         public static ConfigEntry<string> GatherExclude;
         public static ConfigEntry<bool> StokerFillFires;
-        public static ConfigEntry<string> StokerKilnWood;   // 0.53.0
-        public static ConfigEntry<float> ArmorScale;        // 0.53.0
-        public static ConfigEntry<bool> LandingHold;        // 0.53.0
-        public static ConfigEntry<float> LandingHoldSeconds; // 0.53.0
-        public static ConfigEntry<bool> AvoidLava;          // 0.53.0
-        public static ConfigEntry<bool> NeedsOn, NeedsSkillGain, UnhappyBreaks, StewardGathersCoins; // 0.58.0
-        public static ConfigEntry<bool> Friendships, RivalArguments; // 0.125.0
-        public static ConfigEntry<bool> UnhappyLeave, Feasts, HuginTips, ChestLabels, BardCarries; public static ConfigEntry<int> UnhappyLeaveDays, FeastEveryDays; // 0.125.0
-        public static ConfigEntry<float> StewardTrainXp, StewardTrainSeconds, StewardTrainMinutes; // 0.83.0
-        public static ConfigEntry<bool> TraitsOn; public static ConfigEntry<int> TraitsPerVillager; // 0.59.0; renamed 0.60.4
-        public static ConfigEntry<bool> QuestBoardOn; public static ConfigEntry<int> QuestBoardMax, QuestsPerDay; public static ConfigEntry<string> QuestCoinsByBiome; // 0.60.0, 0.60.3; 0.126.0
-        public static ConfigEntry<float> QuestHappiness, QuestAskerHappiness; public static ConfigEntry<string> QuestXpByBiome; public static ConfigEntry<bool> StewardQuests; // 0.126.0 // 0.60.0
+        public static ConfigEntry<string> StokerKilnWood;
+        public static ConfigEntry<float> ArmorScale;
+        public static ConfigEntry<bool> LandingHold;
+        public static ConfigEntry<float> LandingHoldSeconds;
+        public static ConfigEntry<bool> AvoidLava;
+        public static ConfigEntry<bool> NeedsOn, NeedsSkillGain, UnhappyBreaks, StewardGathersCoins;
+        public static ConfigEntry<bool> Friendships, RivalArguments;
+        public static ConfigEntry<bool> UnhappyLeave, Feasts, HuginTips, ChestLabels, BardCarries; public static ConfigEntry<int> UnhappyLeaveDays, FeastEveryDays;
+        public static ConfigEntry<float> StewardTrainXp, StewardTrainSeconds, StewardTrainMinutes;
+        public static ConfigEntry<bool> TraitsOn; public static ConfigEntry<int> TraitsPerVillager;
+        public static ConfigEntry<bool> QuestBoardOn; public static ConfigEntry<int> QuestBoardMax, QuestsPerDay; public static ConfigEntry<string> QuestCoinsByBiome;
+        public static ConfigEntry<float> QuestHappiness, QuestAskerHappiness; public static ConfigEntry<string> QuestXpByBiome; public static ConfigEntry<bool> StewardQuests;
 
-        // Version 2 jobs
-        public static readonly TraderValue<bool> TraderPaysOwner = new TraderValue<bool>(c => c.PaysOwner); // 0.18.0: villagers.traders.yaml
-        public static readonly TraderValue<int> MarketDefaultDemand = new TraderValue<int>(c => c.DefaultDemand); // 0.18.0: villagers.traders.yaml
-        public static readonly TraderValue<float> MarketRecoveryDays = new TraderValue<float>(c => c.SellLimitDays); // 0.18.0: villagers.traders.yaml; 0.61.2: sellLimitDays
-        public static readonly TraderValue<int> MarketSellLimit = new TraderValue<int>(c => c.SellLimit); // 0.61.2
+        // Jobs
+        public static readonly TraderValue<bool> TraderPaysOwner = new TraderValue<bool>(c => c.PaysOwner); // villagers.traders.yaml
+        public static readonly TraderValue<int> MarketDefaultDemand = new TraderValue<int>(c => c.DefaultDemand); // villagers.traders.yaml
+        public static readonly TraderValue<float> MarketRecoveryDays = new TraderValue<float>(c => c.SellLimitDays); // villagers.traders.yaml; SellLimitDays
+        public static readonly TraderValue<int> MarketSellLimit = new TraderValue<int>(c => c.SellLimit);
         public static ConfigEntry<int> FarmerSeedFetch;
-        public static ConfigEntry<float> FieldGateMaxSize; // 0.61.0
-        public static ConfigEntry<int> FarmerGrid; // 0.62.1
-        public static ConfigEntry<Perf.Mode> PerformanceMode; // 0.63.0
-        public static ConfigEntry<float> SimpleLooksBeyond; // 0.98.2
-        public static ConfigEntry<bool> VillagerNavMesh; public static ConfigEntry<float> NavMeshStep; // 0.64.0
-        public static ConfigEntry<float> NavMeshHeight; // 0.66.0
-        public static ConfigEntry<bool> StairLinks, PassThroughTames, PassThroughPeople, NoDigging; // 0.67.0; 0.99.0: people
-        public static ConfigEntry<bool> Newcomers; public static ConfigEntry<float> NewcomerChance, NewcomerHappiness; // 0.69.0
-        public static ConfigEntry<int> NewcomerFood, NewcomerMax; // 0.69.0
-        public static ConfigEntry<float> HealerRate, HealerAbove; public static ConfigEntry<bool> HealerOmens; // 0.73.0
-        public static ConfigEntry<bool> PaidRaising, Gatherings; public static ConfigEntry<float> RaiseCostShare, BlessMinutes, GatherCheer, SiteHealing; // 0.119.0
-        public static ConfigEntry<int> GatherEvery, BardComfort; public static ConfigEntry<string> BardTracks; // 0.119.0
-        public static ConfigEntry<float> BardVolume, BardMusicDuck, BardRange; // 0.119.0 (this PC)
-        public static ConfigEntry<bool> Expeditions; public static ConfigEntry<float> ExpeditionMinutes, ExpeditionCampRadius; // 0.85.0
-        public static ConfigEntry<bool> CampWood, CampGathering, CampGame; public static ConfigEntry<int> CampGameShare; // 0.125.0
-        public static ConfigEntry<float> CartOre, ShipOre; // 0.120.0: in place of ExpeditionOre
-        public static ConfigEntry<bool> SettlementTiers, TierChecklist; public static ConfigEntry<string> TierWorkerCaps, TierRanges, TierBosses; public static ConfigEntry<int> LateBossWorkers; // 0.120.0
-        public static ConfigEntry<float> ExpeditionCryptIron; public static ConfigEntry<int> ExpeditionCryptGuards; // 0.86.0
-        public static ConfigEntry<bool> KeepLoadedServer, KeepLoadedHost, KeepLoadedWorkers; public static ConfigEntry<int> KeepLoadedMax, KeepLoadedZones; // 0.74.0
-        public static ConfigEntry<bool> KeepLoadedViaFgn; // 0.75.0
-        public static ConfigEntry<bool> Chatter, Greetings, NeedTags; public static ConfigEntry<float> ChatterSeconds, GreetMinutes; // 0.72.0
-        public static ConfigEntry<bool> Pastimes; public static ConfigEntry<float> PastimeCheer; // 0.71.0
-        public static ConfigEntry<bool> Saga, Bynames; public static ConfigEntry<int> SagaMax, BynameRaids; public static ConfigEntry<float> BynameHours; // 0.70.0
-        public static ConfigEntry<float> PenRadius; public static ConfigEntry<int> HerderMin, HerderMax, HerderMeatTarget; public static ConfigEntry<string> HerderButcher, HerderDrops; // 0.62.0
+        public static ConfigEntry<float> FieldGateMaxSize;
+        public static ConfigEntry<int> FarmerGrid;
+        public static ConfigEntry<Perf.Mode> PerformanceMode;
+        public static ConfigEntry<float> SimpleLooksBeyond;
+        public static ConfigEntry<bool> VillagerNavMesh; public static ConfigEntry<float> NavMeshStep;
+        public static ConfigEntry<float> NavMeshHeight;
+        public static ConfigEntry<bool> StairLinks, PassThroughTames, PassThroughPeople, NoDigging; // people
+        public static ConfigEntry<bool> Newcomers; public static ConfigEntry<float> NewcomerChance, NewcomerHappiness;
+        public static ConfigEntry<int> NewcomerFood, NewcomerMax;
+        public static ConfigEntry<float> HealerRate, HealerAbove; public static ConfigEntry<bool> HealerOmens;
+        public static ConfigEntry<bool> PaidRaising, Gatherings; public static ConfigEntry<float> RaiseCostShare, BlessMinutes, GatherCheer, SiteHealing;
+        public static ConfigEntry<int> GatherEvery, BardComfort; public static ConfigEntry<string> BardTracks;
+        public static ConfigEntry<float> BardVolume, BardMusicDuck, BardRange; // this PC
+        public static ConfigEntry<bool> Expeditions; public static ConfigEntry<float> ExpeditionMinutes, ExpeditionCampRadius;
+        public static ConfigEntry<bool> CampWood, CampGathering, CampGame; public static ConfigEntry<int> CampGameShare;
+        public static ConfigEntry<float> CartOre, ShipOre; // in place of ExpeditionOre
+        public static ConfigEntry<bool> SettlementTiers, TierChecklist; public static ConfigEntry<string> TierWorkerCaps, TierRanges, TierBosses; public static ConfigEntry<int> LateBossWorkers;
+        public static ConfigEntry<float> ExpeditionCryptIron; public static ConfigEntry<int> ExpeditionCryptGuards;
+        public static ConfigEntry<bool> KeepLoadedServer, KeepLoadedHost, KeepLoadedWorkers; public static ConfigEntry<int> KeepLoadedMax, KeepLoadedZones;
+        public static ConfigEntry<bool> KeepLoadedViaFgn;
+        public static ConfigEntry<bool> Chatter, Greetings, NeedTags; public static ConfigEntry<float> ChatterSeconds, GreetMinutes;
+        public static ConfigEntry<bool> Pastimes; public static ConfigEntry<float> PastimeCheer;
+        public static ConfigEntry<bool> Saga, Bynames; public static ConfigEntry<int> SagaMax, BynameRaids; public static ConfigEntry<float> BynameHours;
+        public static ConfigEntry<float> PenRadius; public static ConfigEntry<int> HerderMin, HerderMax, HerderMeatTarget; public static ConfigEntry<string> HerderButcher, HerderDrops;
         public static HashSet<string> HerderDropSet = new HashSet<string>();
         public static ConfigEntry<float> ForestRadius;
-        public static ConfigEntry<float> FishMarkerRadius, HuntMarkerRadius, MineMarkerRadius, MineMarkerReach; // 0.25.0
+        public static ConfigEntry<float> FishMarkerRadius, HuntMarkerRadius, MineMarkerRadius, MineMarkerReach;
         public static ConfigEntry<bool> RepairerFixesChests;
 
-        // Server (phase 1)
+        // Server
         public enum ServerRunMode { Auto, On, Off }
         public static ConfigEntry<ServerRunMode> ServerCanRun;
         public static ConfigEntry<float> ClaimRange;
@@ -98,30 +97,30 @@ namespace Villagers
         public static ConfigEntry<float> MinHoldSeconds;
         public static ConfigEntry<bool> RunOnThisPC;
 
-        // Movement (phase 2)
-        public static ConfigEntry<float> PathMsPerFrame; // 0.65.0: was PathSearchesPerFrame
+        // Movement
+        public static ConfigEntry<float> PathMsPerFrame; // was PathSearchesPerFrame
         public static ConfigEntry<float> FireMargin;
         public static ConfigEntry<float> TeleportMinPlayerDistance;
-        public static ConfigEntry<float> StuckTeleportSeconds, StuckTeleportSecondsWatched; // 0.100.6
+        public static ConfigEntry<float> StuckTeleportSeconds, StuckTeleportSecondsWatched;
         public static ConfigEntry<float> SameFloorHeight;
         public static ConfigEntry<float> ShortRouteSeconds;
         public static ConfigEntry<bool> SettlementMap;
-        public static ConfigEntry<float> MapCellSize; public static ConfigEntry<bool> MapFirst; // 0.100.7
+        public static ConfigEntry<float> MapCellSize; public static ConfigEntry<bool> MapFirst;
         public static ConfigEntry<bool> UiLayer;
         public static ConfigEntry<int> UiSortingOrder;
-        public static ConfigEntry<bool> UiBuildOnce, UiPrebuild;   // 0.51.0
-        public static ConfigEntry<string> PanelPositions;          // 0.117.0
-        public static ConfigEntry<bool> ResetPanelPositions;       // 0.117.0
-        public static ConfigEntry<int> TraderSellAllLimit;         // 0.118.0
-        public static ConfigEntry<float> MapMsPerFrame; // 0.65.0: was MapWorkPerFrame
+        public static ConfigEntry<bool> UiBuildOnce, UiPrebuild;
+        public static ConfigEntry<string> PanelPositions;
+        public static ConfigEntry<bool> ResetPanelPositions;
+        public static ConfigEntry<int> TraderSellAllLimit;
+        public static ConfigEntry<float> MapMsPerFrame; // was MapWorkPerFrame
         public static ConfigEntry<bool> Ladders;
         public static ConfigEntry<bool> LedgeCheck;
         public static ConfigEntry<float> SafeDrop;
-        public static ConfigEntry<bool> PreferPaths, PathSpeed;  // 0.92.0
+        public static ConfigEntry<bool> PreferPaths, PathSpeed;
         public static ConfigEntry<float> PathCost;
         public static ConfigEntry<bool> DoorLineup;
 
-        // Jobs v3 (phase 3)
+        // Job running
         public static ConfigEntry<int> SearchesPerFrame;
         public static ConfigEntry<float> GiveUpSeconds;
         public static ConfigEntry<float> ClaimSeconds;
@@ -130,7 +129,7 @@ namespace Villagers
         public static ConfigEntry<float> ShortageMargin;
         public static ConfigEntry<float> JobHoldSeconds;
 
-        // Phase 4: homes, routine, stamina
+        // homes, routine, stamina
         public static ConfigEntry<bool> Houses;
         public static ConfigEntry<bool> DailyRoutine;
         public static ConfigEntry<float> WakeAt;
@@ -147,81 +146,80 @@ namespace Villagers
         public static ConfigEntry<float> SwingStamina;
         public static ConfigEntry<bool> FightMeads;
 
-        // Phase 5: crafting and the trader
+        // crafting and the trader
         public static ConfigEntry<float> CraftSeconds;
         public static ConfigEntry<bool> CookUsesCauldron;
         public static ConfigEntry<string> CauldronMeals;
         public static ConfigEntry<bool> BlacksmithRepairs;
-        public static ConfigEntry<int> ArmoryReserve;   // 0.100.0
-        public static ConfigEntry<bool> ArmorySwaps;    // 0.100.0
-        public static ConfigEntry<bool> ArmoryRecycle;  // 0.100.0
+        public static ConfigEntry<int> ArmoryReserve;
+        public static ConfigEntry<bool> ArmorySwaps;
+        public static ConfigEntry<bool> ArmoryRecycle;
         public static ConfigEntry<bool> BlacksmithMakesGear;
         public static ConfigEntry<float> GearCooldownSeconds;
-        public static ConfigEntry<bool> BlacksmithUpgrades, OnlyKnownRecipes; // 0.28.0
-        public static ConfigEntry<bool> VillagerRequests; // 0.29.0
-        public static ConfigEntry<float> AggressiveEngageRange, FollowerLeash; // 0.30.0
-        public static ConfigEntry<bool> FollowerCatchUp; // 0.30.0
-        public static ConfigEntry<float> CatchUpDistance, CatchUpMaxDistance; // 0.30.0
-        public static ConfigEntry<float> CatchUpCheckSeconds, CatchUpFarSeconds, CatchUpStuckDistance, CatchUpStuckSeconds; // 0.111.0
-        public static ConfigEntry<float> CatchUpSprintSeconds, CatchUpSprintSpeed, FollowerDisengageDistance; // 0.111.0
-        public static ConfigEntry<float> FollowerSpeed; // 0.117.0
-        public static ConfigEntry<bool> FollowerFreeRunning; // 0.117.0
-        public static ConfigEntry<bool> FollowersPickUp; // 0.118.0
-        public static ConfigEntry<float> FollowerPickupRange; // 0.118.0
-        public static ConfigEntry<bool> GearView; // 0.31.0
-        public static ConfigEntry<int> VillagerQuickSlots; // 0.31.0
-        public static ConfigEntry<string> GearViewSide; // 0.31.0
-        public static ConfigEntry<float> GearViewOffsetX, GearViewOffsetY; // 0.31.0
-        public static ConfigEntry<bool> SettingsColumn; // 0.114.0
-        public static ConfigEntry<bool> OnePanel; // 0.120.1
-        public static ConfigEntry<float> SettingsColumnOffsetX, SettingsColumnOffsetY; // 0.114.0
-        public static readonly TraderValue<bool> TraderSkipsOwnGoods = new TraderValue<bool>(c => c.SkipsOwnGoods); // 0.18.0: villagers.traders.yaml
-        public static readonly TraderValue<int> TraderDailyStock = new TraderValue<int>(c => c.DailyStock); // 0.18.0: villagers.traders.yaml
-        public static readonly TraderValue<bool> TraderItemOfTheWeek = new TraderValue<bool>(c => c.ItemOfTheWeek); // 0.18.0: villagers.traders.yaml
-        public static readonly TraderValue<int> TraderWeeklyStock = new TraderValue<int>(c => c.WeeklyStock); // 0.18.0: villagers.traders.yaml
-        public static readonly TraderValue<float> TraderWeeklyPrice = new TraderValue<float>(c => c.WeeklyPrice); // 0.18.0: villagers.traders.yaml
-        public static readonly TraderValue<bool> TraderWindow = new TraderValue<bool>(c => c.Window); // 0.18.0: villagers.traders.yaml
-        public static readonly TraderValue<float> TraderRisePerBuy = new TraderValue<float>(c => c.RisePerBuy); // 0.18.0: villagers.traders.yaml
-        public static readonly TraderValue<float> TraderMaxRise = new TraderValue<float>(c => c.MaxRise); // 0.18.0: villagers.traders.yaml
-        public static readonly TraderValue<bool> TraderSellsStorehouse = new TraderValue<bool>(c => c.SellsStorehouse); // 0.18.0: villagers.traders.yaml
-        public static readonly TraderValue<float> StorehouseMarkup = new TraderValue<float>(c => c.StorehouseMarkup); // 0.18.0: villagers.traders.yaml
-        public static readonly TraderValue<bool> TraderBuysValuables = new TraderValue<bool>(c => c.BuysValuables); // 0.18.0: villagers.traders.yaml
-        public static readonly TraderValue<int> TrophyPrice = new TraderValue<int>(c => c.TrophyPrice); // 0.18.0: villagers.traders.yaml
+        public static ConfigEntry<bool> BlacksmithUpgrades, OnlyKnownRecipes;
+        public static ConfigEntry<bool> VillagerRequests;
+        public static ConfigEntry<float> AggressiveEngageRange, FollowerLeash;
+        public static ConfigEntry<bool> FollowerCatchUp;
+        public static ConfigEntry<float> CatchUpDistance, CatchUpMaxDistance;
+        public static ConfigEntry<float> CatchUpCheckSeconds, CatchUpFarSeconds, CatchUpStuckDistance, CatchUpStuckSeconds;
+        public static ConfigEntry<float> CatchUpSprintSeconds, CatchUpSprintSpeed, FollowerDisengageDistance;
+        public static ConfigEntry<float> FollowerSpeed;
+        public static ConfigEntry<bool> FollowerFreeRunning;
+        public static ConfigEntry<bool> FollowersPickUp;
+        public static ConfigEntry<float> FollowerPickupRange;
+        public static ConfigEntry<bool> GearView;
+        public static ConfigEntry<int> VillagerQuickSlots;
+        public static ConfigEntry<string> GearViewSide;
+        public static ConfigEntry<float> GearViewOffsetX, GearViewOffsetY;
+        public static ConfigEntry<bool> SettingsColumn;
+        public static ConfigEntry<bool> OnePanel;
+        public static ConfigEntry<float> SettingsColumnOffsetX, SettingsColumnOffsetY;
+        public static readonly TraderValue<bool> TraderSkipsOwnGoods = new TraderValue<bool>(c => c.SkipsOwnGoods); // villagers.traders.yaml
+        public static readonly TraderValue<int> TraderDailyStock = new TraderValue<int>(c => c.DailyStock); // villagers.traders.yaml
+        public static readonly TraderValue<bool> TraderItemOfTheWeek = new TraderValue<bool>(c => c.ItemOfTheWeek); // villagers.traders.yaml
+        public static readonly TraderValue<int> TraderWeeklyStock = new TraderValue<int>(c => c.WeeklyStock); // villagers.traders.yaml
+        public static readonly TraderValue<float> TraderWeeklyPrice = new TraderValue<float>(c => c.WeeklyPrice); // villagers.traders.yaml
+        public static readonly TraderValue<bool> TraderWindow = new TraderValue<bool>(c => c.Window); // villagers.traders.yaml
+        public static readonly TraderValue<float> TraderRisePerBuy = new TraderValue<float>(c => c.RisePerBuy); // villagers.traders.yaml
+        public static readonly TraderValue<float> TraderMaxRise = new TraderValue<float>(c => c.MaxRise); // villagers.traders.yaml
+        public static readonly TraderValue<bool> TraderSellsStorehouse = new TraderValue<bool>(c => c.SellsStorehouse); // villagers.traders.yaml
+        public static readonly TraderValue<float> StorehouseMarkup = new TraderValue<float>(c => c.StorehouseMarkup); // villagers.traders.yaml
+        public static readonly TraderValue<bool> TraderBuysValuables = new TraderValue<bool>(c => c.BuysValuables); // villagers.traders.yaml
+        public static readonly TraderValue<int> TrophyPrice = new TraderValue<int>(c => c.TrophyPrice); // villagers.traders.yaml
 
         // Keys (local, not synced)
-        // 13 - Combat (phase 6)
+        // 13 - Combat
         public static ConfigEntry<bool> SmartCombat;
         public static ConfigEntry<int> CombatDecisionsPerFrame;
         public static ConfigEntry<float> FollowerEngageRange;
         public static ConfigEntry<float> CorneredRange;
         public static ConfigEntry<float> RangedDistance;
         public static ConfigEntry<float> BlockChance;
-        public static ConfigEntry<float> DodgeChance;    // 0.17.0
-        public static ConfigEntry<bool> MeleeTactics;   // 0.34.0
+        public static ConfigEntry<float> DodgeChance;
+        public static ConfigEntry<bool> MeleeTactics;
         public static ConfigEntry<int> ComboHits;
         public static ConfigEntry<float> ParryChance, ParryChanceMax, StepOutChance, StaminaReserve, BlockReaction;
         public static ConfigEntry<bool> CombatSpacing;
-        public static ConfigEntry<bool> WeaponAwareCombat, SpearThrow, AutoRole; // 0.112.0
-        public static ConfigEntry<bool> GroupClear, Flanking; // 0.35.0
+        public static ConfigEntry<bool> WeaponAwareCombat, SpearThrow, AutoRole;
+        public static ConfigEntry<bool> GroupClear, Flanking;
         public static ConfigEntry<int> GroupSize;
-        public static ConfigEntry<bool> FightOnlyWhatTheySee; // 0.36.0
-        public static ConfigEntry<bool> BowDraw, BowLead; // 0.37.0
-        public static ConfigEntry<bool> ArrowsLikeBetterArchery; // 0.118.0
-        public static ConfigEntry<float> BreakOffSeconds, DefendRange; // 0.38.0
-        public static ConfigEntry<float> RetreatSeconds, RetreatCooldown; // 0.60.5
-        public static ConfigEntry<string> SettlementStoneColour; // 0.60.5
-        public static ConfigEntry<float> SettlementStoneLower; // 0.120.1 (was SettlementStoneSink); 0.124.4 key SettlementStoneDepth
-        public static ConfigEntry<bool> IndoorFights; // 0.38.0
-        public static ConfigEntry<float> BowMinDraw, BowFullDrawRange; // 0.37.0
-        public static ConfigEntry<float> BowShootRange; // 0.124.4
-        public static ConfigEntry<int> ArcherArrows; // 0.124.4
-        public static ConfigEntry<float> DodgeStamina;   // 0.17.0
-        public static ConfigEntry<bool> ArmorWorks;        // 0.17.2
-        public static ConfigEntry<bool> PlayerDamageRules; // 0.17.2
+        public static ConfigEntry<bool> FightOnlyWhatTheySee;
+        public static ConfigEntry<bool> BowDraw, BowLead;
+        public static ConfigEntry<bool> ArrowsLikeBetterArchery;
+        public static ConfigEntry<float> BreakOffSeconds, DefendRange;
+        public static ConfigEntry<float> RetreatSeconds, RetreatCooldown;
+        public static ConfigEntry<float> SettlementStoneLower; // key SettlementStoneExtraDepth
+        public static ConfigEntry<bool> IndoorFights;
+        public static ConfigEntry<float> BowMinDraw, BowFullDrawRange;
+        public static ConfigEntry<float> BowShootRange;
+        public static ConfigEntry<int> ArcherArrows;
+        public static ConfigEntry<float> DodgeStamina;
+        public static ConfigEntry<bool> ArmorWorks;
+        public static ConfigEntry<bool> PlayerDamageRules;
         public static ConfigEntry<float> EitrRegen;
         public static ConfigEntry<float> HealerHelpsBelow;
         public static ConfigEntry<float> SupportStaffSeconds;
-        public static ConfigEntry<float> HealerMeadSeconds; // 0.123.0
+        public static ConfigEntry<float> HealerMeadSeconds;
         public static ConfigEntry<bool> FocusFire;
         public static ConfigEntry<bool> KnockOut;
         public static ConfigEntry<float> DownSeconds;
@@ -229,80 +227,80 @@ namespace Villagers
         public static ConfigEntry<bool> Formations;
         public static ConfigEntry<bool> RaidAlarm;
         public static ConfigEntry<int> RaidEnemyCount;
-        public static ConfigEntry<bool> CrowdAlarm, CallGuards; public static ConfigEntry<float> DangerRange, GuardCallSeconds; // 0.77.0
+        public static ConfigEntry<bool> CrowdAlarm, CallGuards; public static ConfigEntry<float> DangerRange, GuardCallSeconds;
 
-        // 14 - Guards and patrols (phase 6)
+        // 14 - Guards and patrols
         public static ConfigEntry<float> GuardEngageRange;
         public static ConfigEntry<int> MaxPatrolPoints;
         public static ConfigEntry<float> PatrolPause;
-        public static ConfigEntry<bool> GuardAutoPatrol; // 0.95.0
+        public static ConfigEntry<bool> GuardAutoPatrol;
         public static ConfigEntry<float> PatrolLoopDistance;
         public static ConfigEntry<bool> GuardFuelTopUp;
 
-        // 15 - While away (phase 7)
+        // 15 - While away
         public static ConfigEntry<bool> CatchUp;
-        // Phase 8: settlement panel
+        // settlement panel
         public static ConfigEntry<bool> ShowSettlementPanel;
         public static ConfigEntry<float> AlarmMinutes;
         public static ConfigEntry<KeyboardShortcut> PanelKey;
-        // Phase 9: companion wheel
+        // companion wheel
         public static ConfigEntry<bool> CompanionWheel;
-        public static ConfigEntry<bool> GameWheel; // 0.124.4
+        public static ConfigEntry<bool> GameWheel;
         public static ConfigEntry<KeyboardShortcut> WheelKey;
         public static ConfigEntry<float> WheelReach;
         public static ConfigEntry<float> WheelAttackRange;
-        public static ConfigEntry<bool> PointOrders;                // 0.52.0
-        public static ConfigEntry<int> PointWorkers;                // 0.54.0
-        public static ConfigEntry<float> PointWorkArea;             // 0.54.0
-        public static ConfigEntry<bool> PointPickup;                // 0.54.0
-        public static ConfigEntry<bool> MimicOrders;                // 0.55.0
-        public static ConfigEntry<bool> DoorKeepOut;                // 0.56.0
-        public static ConfigEntry<float> MimicRange;                // 0.55.0
+        public static ConfigEntry<bool> PointOrders;
+        public static ConfigEntry<int> PointWorkers;
+        public static ConfigEntry<float> PointWorkArea;
+        public static ConfigEntry<bool> PointPickup;
+        public static ConfigEntry<bool> MimicOrders;
+        public static ConfigEntry<bool> DoorKeepOut;
+        public static ConfigEntry<float> MimicRange;
         public static ConfigEntry<KeyboardShortcut> PointKey;
         public static ConfigEntry<float> PointRange, PointGiveUpSeconds;
-        // Phase 10: route memory
+        // route memory
         public static ConfigEntry<bool> RouteMemory;
         public static ConfigEntry<int> MaxRoutes;
         public static ConfigEntry<float> MinRouteLength;
         public static ConfigEntry<int> TroubleCount;
-        public static ConfigEntry<bool> Roads;               // 0.16.0
-        public static ConfigEntry<int> MaxRoads;             // 0.16.0
-        public static ConfigEntry<bool> SteerAroundTrouble;  // 0.16.0
-        // 0.15.0: travel
+        public static ConfigEntry<bool> Roads;
+        public static ConfigEntry<int> MaxRoads;
+        public static ConfigEntry<bool> SteerAroundTrouble;
+        // travel
         public static ConfigEntry<bool> FollowThroughPortals;
         public static ConfigEntry<float> FollowThroughRange;
         public static ConfigEntry<bool> FollowersObeyPortalRules;
         public static ConfigEntry<bool> FollowOnShips;
-        public static ConfigEntry<float> BoardRange; public static ConfigEntry<bool> ShipCombat; public static ConfigEntry<float> ShipShootRange; // 0.125.0
+        public static ConfigEntry<float> BoardRange; public static ConfigEntry<bool> ShipCombat; public static ConfigEntry<float> ShipShootRange;
         public static ConfigEntry<float> CatchUpMinDays;
         public static ConfigEntry<float> CatchUpMaxDays;
         public static ConfigEntry<string> CatchUpOutput;
 
-        // 0.20.0: levels
+        // levels
         public static ConfigEntry<bool> Levels;
         public static ConfigEntry<bool> LevelsInWork;
         public static ConfigEntry<float> SkillPerLevel;
         public static ConfigEntry<int> StartLevel;
         public static ConfigEntry<int> StartLevelMax;
-        public static ConfigEntry<string> XpTable, PrestigeTiers; // 0.126.0
-        public static ConfigEntry<float> CompanionXpFactor, KillXpPerHealth, AboveCapFactor, BossXpRange, BossRepeat; // 0.126.0
-        public static ConfigEntry<int> WorkerCapPerBoss, CompanionCapPerBoss, PrestigeLevel, MaxKeptSpecs; // 0.126.0
-        public static ConfigEntry<bool> BossXpOn, PrestigeOn; // 0.126.0
+        public static ConfigEntry<string> XpTable, PrestigeTiers;
+        public static ConfigEntry<float> CompanionXpFactor, KillXpPerHealth, AboveCapFactor, BossXpRange, BossRepeat;
+        public static ConfigEntry<int> WorkerCapPerBoss, CompanionCapPerBoss, PrestigeLevel, MaxKeptSpecs;
+        public static ConfigEntry<bool> BossXpOn, PrestigeOn;
         public static ConfigEntry<float> XpPerHit;
         public static ConfigEntry<float> XpPerWork;
         public static ConfigEntry<bool> LevelsSpeedWork;
-        public static ConfigEntry<bool> LevelSteadyGains, LevelMilestones; // 0.122.0
+        public static ConfigEntry<bool> LevelSteadyGains, LevelMilestones;
         public static ConfigEntry<float> LevelRunSpeed;
-        public static ConfigEntry<bool> Specialisations;            // 0.124.0
+        public static ConfigEntry<bool> Specialisations;
         public static ConfigEntry<int> SpecFirstLevel, SpecSecondLevel;
-        public static ConfigEntry<bool> MapPins;                    // 0.21.0: the villager list
+        public static ConfigEntry<bool> MapPins;                    // the villager list
         public static ConfigEntry<int> PinIcon;
-        public static ConfigEntry<bool> ZoneMapShaded, PinJobIcons; // 0.60.7
-        public static ConfigEntry<bool> FollowerHud; public static ConfigEntry<float> FollowerHudX, FollowerHudY; // 0.60.9
+        public static ConfigEntry<bool> ZoneMapShaded, PinJobIcons;
+        public static ConfigEntry<bool> FollowerHud; public static ConfigEntry<float> FollowerHudX, FollowerHudY;
         public static ConfigEntry<float> RosterSeconds;
         public static ConfigEntry<KeyboardShortcut> RosterKey;
 
-        // 0.19.0: hunting and fishing
+        // hunting and fishing
         public static ConfigEntry<string> HuntTargets;
         public static ConfigEntry<string> HuntItems;
         public static ConfigEntry<float> HuntRange;
@@ -315,10 +313,10 @@ namespace Villagers
         public static ConfigEntry<float> CatchUpMealsPerDay;
 
         public static ConfigEntry<bool> DebugLog;
-        public static ConfigEntry<bool> JobLog;            // 0.41.0
-        public static ConfigEntry<bool> FightLog;          // 0.124.3
-        public static ConfigEntry<float> StuckWatchSeconds; // 0.41.0
-        // 0.42.0: "05 - Work, all jobs"
+        public static ConfigEntry<bool> JobLog;
+        public static ConfigEntry<bool> FightLog;
+        public static ConfigEntry<float> StuckWatchSeconds;
+        // "05 - Work, all jobs"
         public static ConfigEntry<bool> RespectWards;
         public static ConfigEntry<bool> ToolsFromChests;
         public static ConfigEntry<float> ToolReturnSeconds;
@@ -331,7 +329,7 @@ namespace Villagers
         public static ConfigEntry<int> CookOtherFoods;
         public static ConfigEntry<string> CookStations;
         public static HashSet<string> CookStationSet = new HashSet<string>();
-        // 0.43.0: "05 - Work, all jobs", when to stop
+        // "05 - Work, all jobs", when to stop
         public static ConfigEntry<int> StockLimit;
         public static ConfigEntry<string> StockLimits;
         public static Dictionary<string, int> StockLimitMap = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
@@ -341,7 +339,7 @@ namespace Villagers
         public static ConfigEntry<int> CookRawReserve;
         public static ConfigEntry<int> CookCookedLimit;
         public static ConfigEntry<int> FarmerSeedReserve;
-        public static ConfigEntry<bool> FarmersRestInWinter; // 0.99.1
+        public static ConfigEntry<bool> FarmersRestInWinter;
         public static ConfigEntry<bool> IdleLife;
         public static ConfigEntry<float> IdleStartSeconds;
         public static ConfigEntry<float> IdleRadius;
@@ -353,9 +351,9 @@ namespace Villagers
         public static ConfigEntry<float> IdleSpeechSeconds;
         public static ConfigEntry<float> IdleSpeechRange;
         public static ConfigEntry<KeyboardShortcut> RecallKey;
-        public static ConfigEntry<KeyboardShortcut> WheelBackKey, CloseWindowsKey, ConsolePanelKey; // 0.118.0
+        public static ConfigEntry<KeyboardShortcut> WheelBackKey, CloseWindowsKey, ConsolePanelKey;
 
-        /// <summary>0.118.0: a setting moved to another section keeps the value set under the old one.</summary>
+        /// <summary>A setting moved to another section keeps the value set under the old one.</summary>
         private static void Carry<T>(ConfigFile cfg, string oldSection, ConfigEntry<T> moved)
         {
             try
@@ -374,7 +372,7 @@ namespace Villagers
         public static void Bind(ConfigFile cfg)
         {
             MaxFollowers = Admin(cfg, "01 - General", "MaxFollowers", 3, "How many villagers can follow you at once. Settled workers don't count.");
-            HireFoodAmount = Admin(cfg, "01 - General", "HireFoodAmount", 5, "How many of one food you hand over to hire a villager instead of coins. From 0.24.0 only when hire_with_food is true in villagers.hiring.yaml.");
+            HireFoodAmount = Admin(cfg, "01 - General", "HireFoodAmount", 5, "How many of one food you hand over to hire a villager instead of coins. Only when hire_with_food is true in villagers.hiring.yaml.");
 
             BaseHealth = Admin(cfg, "10 - Needs, routine and levels", "BaseHealth", 25f, "Max health with no food eaten.");
             FoodHealthMultiplier = Admin(cfg, "10 - Needs, routine and levels", "FoodHealthMultiplier", 1f, "Multiplies the health each food gives.");
@@ -384,7 +382,7 @@ namespace Villagers
             MaxCarryWeight = Admin(cfg, "10 - Needs, routine and levels", "MaxCarryWeight", 300f, "Workers go store their haul once the pack is this heavy.");
             RespawnMinutes = Admin(cfg, "10 - Needs, routine and levels", "RespawnMinutes", 10f, "Minutes before a dead villager comes back.");
             ReclaimTombstone = Admin(cfg, "10 - Needs, routine and levels", "ReclaimTombstone", true,
-                "A villager who comes back after dying walks to their tombstone and takes their things back. Off: you loot it as before.");
+                "A villager who comes back after dying walks to their tombstone and takes their things back. Off: you loot it yourself.");
             ReclaimFollowRange = Admin(cfg, "10 - Needs, routine and levels", "ReclaimFollowRange", 60f,
                 "A follower goes for their tombstone when it's within this many metres of you.");
             ReclaimHomeRange = Admin(cfg, "10 - Needs, routine and levels", "ReclaimHomeRange", 200f,
@@ -399,15 +397,12 @@ namespace Villagers
             SpawnChance = Admin(cfg, "01 - General", "SpawnChance", 8f, "Percent chance per spawn check. Needs a restart.");
             SpawnInterval = Admin(cfg, "01 - General", "SpawnInterval", 900f, "Seconds between spawn checks. Needs a restart.");
 
-            // 0.114.0: a new name, so configs that still say 30 take the new default of 60.
+            // a new name, so configs that still say 30 take the new default of 60.
             SettlementRadius = Admin(cfg, "04 - Settlement", "DefaultSettlementRadius", 60f,
                 "Radius of a settlement stone's area, in meters, until someone moves the Range slider in its panel (each stone keeps its own). Was SettlementRadius, 30.");
             SettlementRadiusMax = Admin(cfg, "04 - Settlement", "SettlementRadiusMax", 150f,
                 "The largest range the settlement panel's slider allows, in meters (the smallest is 15). A bigger area means more for villagers to look through and a bigger walking map.");
-            SettlementStoneColour = Admin(cfg, "04 - Settlement", "SettlementStoneColour", "Red",
-                "Only for the old rune-table stone (used when a game lacks the marble post, block or torch the stone is built from since 0.80.0): its purple changed to this, Red or Grey. Needs a restart.");
-            // 0.124.4: a new name, so 0 reaches games that kept an older value. The build preview now stands where the stone
-            // is built (PieceKit.ClipBelowBase), so it needs no lowering; 1.1 m put it too low.
+            // The build preview stands where the stone is built (PieceKit.ClipBelowBase), so it needs no lowering by default.
             SettlementStoneLower = cfg.Bind("04 - Settlement", "SettlementStoneExtraDepth", 0f,
                 "(This game only, looks only) how much further below where it's placed (where the build preview showed it) the settlement stone is set, in metres (0 to 5). Its range ring stays on the ground.");
             AvoidBuildingsDistance = Admin(cfg, "05 - Work, all jobs", "AvoidBuildingsDistance", 8f, "Woodcutters skip standing trees this close to a building piece.");
@@ -418,7 +413,7 @@ namespace Villagers
             GatherExclude = Admin(cfg, "05 - Work, all jobs", "GatherExclude", "Barley, Flax, Carrot, Turnip, Onion, Seed, Magecap, Jotun, Vineberry, Fiddlehead", "Gatherers leave pickables whose name contains any of these (your crops).");
             StokerFillFires = Admin(cfg, "05 - Work, all jobs", "StokerFillFires", true, "Stokers also refuel campfires, hearths and torches.");
             StokerKilnWood = Admin(cfg, "05 - Work, all jobs", "StokerKilnWood", "Wood",
-                "Item prefab names, comma separated, that stokers put in charcoal kilns. Fine wood, core wood and the rest stay in the chests. Smelters and furnaces are fed as before.");
+                "Item prefab names, comma separated, that stokers put in charcoal kilns. Fine wood, core wood and the rest stay in the chests. Smelters and furnaces are fed whatever they accept.");
             LandingHold = Admin(cfg, "09 - Movement", "LandingHold", true,
                 "After a teleport (dungeon door, portal, recall) a villager waits in the air until there is ground under it, so it can't fall through a floor that hasn't loaded.");
             LandingHoldSeconds = Admin(cfg, "09 - Movement", "LandingHoldSeconds", 8f, "The longest a villager waits for the ground after a teleport.");
@@ -427,17 +422,17 @@ namespace Villagers
             QuestBoardMax = Admin(cfg, "04 - Settlement", "QuestBoardMax", 12, "How many quests a board offers each player at most (1 to 20).");
             QuestsPerDay = Admin(cfg, "04 - Settlement", "QuestsPerDay", 3, "New quests a board offers each player every game day (the oldest untouched ones make room when it's full).");
             QuestHappiness = Admin(cfg, "04 - Settlement", "QuestHappiness", 4f, "Happiness every worker in the settlement gains when an official quest is finished (needs NeedsOn). Abandoning one takes half of it away.");
-            if (Mathf.Approximately(QuestHappiness.Value, 10f)) QuestHappiness.Value = 4f; // 0.126.0: official quests cheer a little
-            // 0.126.0: by the quest's biome, Meadows to Deep North (QuestXp, one number for all, is gone)
+            if (Mathf.Approximately(QuestHappiness.Value, 10f)) QuestHappiness.Value = 4f; // official quests cheer a little
+            // by the quest's biome, Meadows to Deep North (QuestXp, one number for all, is gone)
             QuestXpByBiome = Admin(cfg, "04 - Settlement", "QuestXpByBiome", "100,200,300,500,800,1200,2000,4000",
                 "Experience every worker in the settlement gains when a quest is finished, by the quest's biome: Meadows, Black Forest, Swamp, Mountain, Plains, Mistlands, Ashlands, Deep North. It isn't cut by the soft cap.");
             StewardQuests = Admin(cfg, "04 - Settlement", "StewardQuests", true,
-                "0.126.0: while a Steward is at work, each worker above level 10 asks for a quest on the settlement's boards once a game day, from the biome you're working towards (the one after your last boss).");
-            // 0.126.0: official quests pay coins from the world by biome (QuestCoins, from the settlement's chests, is gone)
+                "While a Steward is at work, each worker above level 10 asks for a quest on the settlement's boards once a game day, from the biome you're working towards (the one after your last boss).");
+            // official quests pay coins from the world by biome (QuestCoins, from the settlement's chests, is gone)
             QuestCoinsByBiome = Admin(cfg, "04 - Settlement", "QuestCoinsByBiome", "10,25,50,80,120,180,260,400",
                 "Coins an official quest pays, by its biome (Meadows to Deep North), for a hunt of 5 or 2 trophies; bigger and smaller quests pay in proportion, rounded to 5.");
             QuestAskerHappiness = Admin(cfg, "04 - Settlement", "QuestAskerHappiness", 20f,
-                "0.126.0: happiness the worker who asked for a quest gains when it's finished (needs NeedsOn). Abandoning it takes half of it away.");
+                "Happiness the worker who asked for a quest gains when it's finished (needs NeedsOn). Abandoning it takes half of it away.");
             TraitsOn = Admin(cfg, "10 - Needs, routine and levels", "TraitsOn", true,
                 "Every villager has personality traits (curious, intelligent, patient, impatient, strong, weak, nimble, clumsy, confident, nervous, sociable, loner, cheerful, grumpy) that change how they work, fight, learn and get along. They show on hover and in the villager panel.");
             TraitsPerVillager = Admin(cfg, "10 - Needs, routine and levels", "TraitsPerVillager", 3,
@@ -452,7 +447,6 @@ namespace Villagers
                 "Workers become friends or rivals from working, sparring, eating and fighting together, by how their traits get on. Friends sit, spar and take breaks together, help each other in a fight, grieve each other and stay a day longer before leaving.");
             RivalArguments = Admin(cfg, "10 - Needs, routine and levels", "RivalArguments", true,
                 "Rivals in the same Tavern now and then argue: both lose a little happiness for the evening. Off: they only keep apart.");
-            // 0.125.0
             UnhappyLeave = Admin(cfg, "10 - Needs, routine and levels", "UnhappyLeave", true,
                 "A worker who stays under 20 happiness for UnhappyLeaveDays days warns you, and a day after the warning, if nothing is better, stores their things in the settlement's chests and leaves for good.");
             UnhappyLeaveDays = Admin(cfg, "10 - Needs, routine and levels", "UnhappyLeaveDays", 2,
@@ -468,7 +462,7 @@ namespace Villagers
                 "The game's raven explains each part of Villagers the first time you meet it (once per character).");
             StewardTrainXp = Admin(cfg, "06 - Work, single jobs", "StewardTrainXp", 10f,
                 "A steward with nothing else to do trains a resident of a lower level; each second of it they gain this much for each of the Steward's levels (10: 200 a second from a level 20 Steward; 200 at most). 0 turns training off.");
-            if (Mathf.Approximately(StewardTrainXp.Value, 2f) || Mathf.Approximately(StewardTrainXp.Value, 36f)) StewardTrainXp.Value = 10f; // 0.126.0: by the Steward's level
+            if (Mathf.Approximately(StewardTrainXp.Value, 2f) || Mathf.Approximately(StewardTrainXp.Value, 36f)) StewardTrainXp.Value = 10f; // by the Steward's level
             StewardTrainSeconds = Admin(cfg, "06 - Work, single jobs", "StewardTrainSeconds", 10f, "How long one training session lasts.");
             StewardTrainMinutes = Admin(cfg, "06 - Work, single jobs", "StewardTrainMinutes", 10f, "Each resident is trained at most once in this many minutes.");
             StewardGathersCoins = Admin(cfg, "06 - Work, single jobs", "StewardGathersCoins", true,
@@ -486,9 +480,9 @@ namespace Villagers
             MineMarkerRadius = Admin(cfg, "05 - Work, all jobs", "MineMarkerRadius", 20f, "The area a mining marker gives a miner.");
             MineMarkerReach = Admin(cfg, "05 - Work, all jobs", "MineMarkerReach", 60f,
                 "How far past the settlement's edge a mining marker may stand and still count.");
-            // 0.63.0: this PC's own choice (not sent by the server): each PC runs some of the villagers itself.
+            // this PC's own choice (not sent by the server): each PC runs some of the villagers itself.
             PerformanceMode = cfg.Bind("01 - General", "PerformanceMode", Perf.Mode.Balanced,
-                "How much of this PC's time villagers may use. Balanced: as before. High (strong PCs): followers decide four times a second, " +
+                "How much of this PC's time villagers may use. Balanced: the default. High (strong PCs): followers decide four times a second, " +
                 "fights are decided two to three times as often, villagers far from you still fight with their own combat when an enemy is near, " +
                 "paths to a moving goal are planned every second, and workers go straight on to their next task. Low (weak PCs, busy servers): " +
                 "about half as often as Balanced. The console command vlg_perf measures what it costs.");
@@ -537,7 +531,7 @@ namespace Villagers
             TeleportMinPlayerDistance = Admin(cfg, "09 - Movement", "TeleportMinPlayerDistance", 40f,
                 "A player this close (metres) to a stuck villager or its goal counts as watching (StuckTeleportSecondsWatched).");
             StuckTeleportSeconds = Admin(cfg, "09 - Movement", "StuckTeleportSeconds", 5f,
-                "Seconds a villager gets no closer to where it's going (and reaches no corner of its way) before it's moved there. Up to 0.100.5 it was 20, and never with a player near.");
+                "Seconds a villager gets no closer to where it's going (and reaches no corner of its way) before it's moved there.");
             StuckTeleportSecondsWatched = Admin(cfg, "09 - Movement", "StuckTeleportSecondsWatched", 10f,
                 "The same while a player is within TeleportMinPlayerDistance. 999 or more: never while watched.");
             SameFloorHeight = Admin(cfg, "09 - Movement", "SameFloorHeight", 1.2f,
@@ -549,7 +543,7 @@ namespace Villagers
             MapFirst = Admin(cfg, "09 - Movement", "MapFirst", false,
                 "For trips inside the settlement, villagers follow the settlement map's way first once it's built, and the game's own walking map only when the settlement map has no way. Off: the settlement map is only asked when the game's finds no way (or, with paths, to keep to them).");
             MapMsPerFrame = Admin(cfg, "09 - Movement", "MapMsPerFrame", 1.5f,
-                "How much of each frame (milliseconds) building settlement maps may take, when they check one thing at a time (0.101.0: normally their checks run in batches on Unity's worker threads and this isn't used). Lower it if building one stutters. " +
+                "How much of each frame (milliseconds) building settlement maps may take, when they check one thing at a time (normally their checks run in batches on Unity's worker threads and this isn't used). Lower it if building one stutters. " +
                 "PerformanceMode High doubles it, Low halves it.");
             Ladders = Admin(cfg, "09 - Movement", "Ladders", true,
                 "The settlement map joins the foot and top of each of the game's ladders, and villagers climb them up and down the way a player does.");
@@ -594,7 +588,7 @@ namespace Villagers
             Houses = Admin(cfg, "10 - Needs, routine and levels", "Houses", true,
                 "Working villagers get a bed of their own in a House (guards prefer a Guardhouse) and the nearest free chest in that building.");
             DailyRoutine = Admin(cfg, "10 - Needs, routine and levels", "DailyRoutine", true,
-                "Workers stop at dusk, spend the evening at the Tavern, sleep in their bed and start again at dawn. Off = they work around the clock as before.");
+                "Workers stop at dusk, spend the evening at the Tavern, sleep in their bed and start again at dawn. Off = they work around the clock.");
             WakeAt = Admin(cfg, "10 - Needs, routine and levels", "WakeAt", 0.25f,
                 "When villagers get up, as a part of the day (0 = midnight, 0.25 = dawn, 0.5 = noon).");
             StopWorkAt = Admin(cfg, "10 - Needs, routine and levels", "StopWorkAt", 0.70f,
@@ -644,7 +638,7 @@ namespace Villagers
 
             const string c13 = "07 - Combat";
             SmartCombat = Admin(cfg, c13, "SmartCombat", true,
-                "Villagers fight like players (roles, blocking, bursts of swings) instead of with the monster AI. Off = the old way.");
+                "Villagers fight like players (roles, blocking, bursts of swings) instead of with the monster AI. Off = the game's monster AI.");
             CombatDecisionsPerFrame = Admin(cfg, c13, "CombatDecisionsPerFrame", 2, "The most combat decisions made in one frame, across all villagers.");
             FollowerEngageRange = Admin(cfg, c13, "FollowerEngageRange", 20f, "How far from themselves following and waiting villagers go after enemies.");
             AggressiveEngageRange = Admin(cfg, c13, "AggressiveEngageRange", 30f,
@@ -658,9 +652,9 @@ namespace Villagers
             DodgeChance = Admin(cfg, c13, "DodgeChance", 0.3f,
                 "How often a villager rolls out of the way of a swing at them instead of blocking (0 to 1). Tanks never roll.");
             DodgeStamina = Admin(cfg, c13, "DodgeStamina", 15f, "Stamina a roll costs (when villagers use stamina).");
-            // 0.34.0: melee like a player (ideas from Offline Companions Reborn by Maddhattr, MIT; our own code).
+            // melee like a player (ideas from Offline Companions Reborn by Maddhattr, MIT; our own code).
             MeleeTactics = Admin(cfg, c13, "MeleeTactics", true,
-                "Villagers fight in combos on an opening, step out of swings, keep their distance and keep stamina for blocking. Off = the 0.33.0 way.");
+                "Villagers fight in combos on an opening, step out of swings, keep their distance and keep stamina for blocking.");
             ComboHits = Admin(cfg, c13, "ComboHits", 3, "The most swings in one combo (the weapon's own combo is the limit too). 1 = no combos.");
             ParryChance = Admin(cfg, c13, "ParryChance", 0.25f, "How often a block is timed as a parry, at the lowest level (0 to 1).");
             ParryChanceMax = Admin(cfg, c13, "ParryChanceMax", 0.65f, "How often a block is timed as a parry at the highest level (0 to 1).");
@@ -671,20 +665,20 @@ namespace Villagers
             BlockReaction = Admin(cfg, c13, "BlockReaction", 0.2f, "About how long a villager takes to react to a swing, in seconds (varies a little each time).");
             CombatSpacing = Admin(cfg, c13, "CombatSpacing", true,
                 "One on one, a villager waits just outside the enemy's reach and goes in when it can't swing back in time.");
-            // 0.112.0: weapon-aware fighting.
+            // weapon-aware fighting.
             WeaponAwareCombat = Admin(cfg, c13, "WeaponAwareCombat", true,
-                "Villagers fight to their weapon: real reach for spears and atgeirs (up to 3.5 m) with spacing to match, wider swings for sweeping weapons, secondary attacks where they help (mace and sword openers, atgeir spins in a crowd, knife lunges, a power hit on a staggered enemy), and a weapon that suits their role. Off = every weapon fights the same, as before.");
+                "Villagers fight to their weapon: real reach for spears and atgeirs (up to 3.5 m) with spacing to match, wider swings for sweeping weapons, secondary attacks where they help (mace and sword openers, atgeir spins in a crowd, knife lunges, a power hit on a staggered enemy), and a weapon that suits their role. Off = every weapon fights the same.");
             SpearThrow = Admin(cfg, c13, "SpearThrow", true,
                 "A villager with a spear throws it at an enemy it can't reach or that's 6 to 20 m off, only when it carries another melee weapon to fight with, and picks the spear up afterwards.");
             AutoRole = Admin(cfg, c13, "AutoRole", true,
-                "A villager whose role you never set picks one from what it carries: a staff and eitr food = Mage, a support staff = Healer, a bow or crossbow with ammo = Archer, a tower shield = Tank, otherwise Melee. Off = Melee, as before.");
+                "A villager whose role you never set picks one from what it carries: a staff and eitr food = Mage, a support staff = Healer, a bow or crossbow with ammo = Archer, a tower shield = Tank, otherwise Melee. Off = Melee.");
             GroupClear = Admin(cfg, c13, "GroupClear", true,
                 "With enemies on a villager from different sides, it moves until they're all on one side (a couple of seconds at most).");
             GroupSize = Admin(cfg, c13, "GroupSize", 2, "How many enemies on a villager count as a group to get clear of.");
             FightOnlyWhatTheySee = Admin(cfg, c13, "FightOnlyWhatTheySee", true,
                 "Villagers only go after enemies they can see or that are right on them, let go of (or shoot) what they can't get to, open no doors in a fight, and keep off drops, deep water and fire while fighting.");
             BowDraw = Admin(cfg, c13, "BowDraw", true,
-                "Archers draw a bow like a player (draw time, stamina, a partial draw up close or when an enemy rushes in). False: the arrow goes off at once with no draw, as before.");
+                "Archers draw a bow like a player (draw time, stamina, a partial draw up close or when an enemy rushes in). False: the arrow goes off at once with no draw.");
             BowMinDraw = Admin(cfg, c13, "BowMinDraw", 0.5f, "The least draw (0.2 to 1) an archer lets go at, when an enemy is rushing in or it's low on stamina.");
             BowFullDrawRange = Admin(cfg, c13, "BowFullDrawRange", 15f, "At this distance or further, archers always draw fully.");
             ArcherArrows = Admin(cfg, c13, "ArcherArrows", 60, "Arrows (or bolts) a villager with a bow tries to carry. Below half, it asks the Tanner or Blacksmith for more, and at its settlement it fetches them from the chests.");
@@ -714,7 +708,7 @@ namespace Villagers
             EitrRegen = Admin(cfg, c13, "EitrRegen", 2f, "Eitr a villager gets back per second, when its food gives eitr.");
             HealerHelpsBelow = Admin(cfg, c13, "HealerHelpsBelow", 0.5f, "Healers give a healing mead to you or a villager below this much health (0 to 1).");
             HealerMeadSeconds = Admin(cfg, c13, "HealerMeadSeconds", 60f,
-                "0.123.0: a healer pours a mead's healing straight into you or a villager, without the mead's effect, so your own mead cooldown is left alone. " +
+                "A healer pours a mead's healing straight into you or a villager, without the mead's effect, so your own mead cooldown is left alone. " +
                 "It then waits this long before giving that same friend another.");
             SupportStaffSeconds = Admin(cfg, c13, "SupportStaffSeconds", 20f, "How often a healer casts a support staff (shield or summons) while friends fight.");
             FocusFire = Admin(cfg, c13, "FocusFire", true, "When you hit something, your companions nearby go for it first.");
@@ -769,13 +763,13 @@ namespace Villagers
             const string c21 = "10 - Needs, routine and levels";
             Levels = Admin(cfg, c21, "Levels", true,
                 "Villagers have levels 1 to 20, and each level counts as SkillPerLevel levels in every skill (weapons, blocking, tools), " +
-                "rolling hits the way a player's skills do. Off: villagers hit with the game's creature rolls (close to full damage every hit), as before 0.20.0.");
+                "rolling hits the way a player's skills do. Off: villagers hit with the game's creature rolls (close to full damage every hit).");
             LevelsInWork = Admin(cfg, c21, "LevelsInWork", true,
-                "Levels also decide how hard tools hit in work (axes on trees, pickaxes on rocks). Off: work swings keep the old creature roll.");
+                "Levels also decide how hard tools hit in work (axes on trees, pickaxes on rocks). Off: work swings use the game's creature roll.");
             SkillPerLevel = Admin(cfg, c21, "SkillPerLevel", 5f, "Skill levels per villager level (5: level 1 = skill 5, level 20 = skill 100).");
-            StartLevel = Admin(cfg, c21, "StartLevel", 1, "Villagers from before 0.20.0 start at a level between these two. From 0.23.0 new wanderers start at their biome's levels in villagers.hiring.yaml.");
+            StartLevel = Admin(cfg, c21, "StartLevel", 1, "A villager with no level yet starts at a level between these two. Wanderers start at their biome's levels in villagers.hiring.yaml.");
             StartLevelMax = Admin(cfg, c21, "StartLevelMax", 3, "See StartLevel.");
-            // 0.126.0: a table instead of XpPerLevel × level, and every source 18 times what it was to match it
+            // a table instead of XpPerLevel × level, and every source 18 times what it was to match it
             XpTable = Admin(cfg, c21, "XpTable", Leveling.DefaultTable,
                 "Experience to go from each level to the next: the first number is level 1 to 2, the 19th is 19 to 20 (167,200 in all by default).");
             XpPerHit = Admin(cfg, c21, "XpPerHit", 15f, "Experience for each hit a villager lands on a creature.");
@@ -784,36 +778,36 @@ namespace Villagers
             LevelsSpeedWork = Admin(cfg, c21, "LevelsSpeedWork", true,
                 "Higher levels fish faster (a cast takes half as long at level 20) and add more while you're away (x0.55 at level 1, x1 at level 10, x1.5 at level 20).");
             LevelSteadyGains = Admin(cfg, c21, "LevelSteadyGains", true,
-                "0.122.0: every level adds a little, the way a player's skills do. At level 20: swings cost a third less stamina and staffs a third less eitr, " +
-                "crafting takes 40 % less time, and running is LevelRunSpeed faster. Off: levels only change how hard hits land, as before.");
+                "Every level adds a little, the way a player's skills do. At level 20: swings cost a third less stamina and staffs a third less eitr, " +
+                "crafting takes 40 % less time, and running is LevelRunSpeed faster. Off: levels only change how hard hits land.");
             LevelMilestones = Admin(cfg, c21, "LevelMilestones", true,
-                "0.122.0: perks at levels 5, 10, 15 and 20, for fighting and for each job (see the README, Levels and skills). Off: no perks.");
+                "Perks at levels 5, 10, 15 and 20, for fighting and for each job (see the README, Levels and skills). Off: no perks.");
             LevelRunSpeed = Admin(cfg, c21, "LevelRunSpeed", 0.10f, "How much faster a level 20 villager runs, rising a little each level (0.10: 10 % at level 20). Needs LevelSteadyGains.");
             Specialisations = Admin(cfg, c21, "Specialisations", true,
-                "0.124.0: each combat role has four paths. A villager picks one at SpecFirstLevel and a second at SpecSecondLevel, " +
+                "Each combat role has four paths. A villager picks one at SpecFirstLevel and a second at SpecSecondLevel, " +
                 "for good, in the Specialise window beside their role. Not on Auto. Needs Levels and SmartCombat. Off: picks are kept but do nothing.");
             SpecFirstLevel = Admin(cfg, c21, "SpecFirstLevel", 7, "The level a villager picks their first path for a combat role at.");
             SpecSecondLevel = Admin(cfg, c21, "SpecSecondLevel", 14, "The level a villager picks their second path for a combat role at.");
             KillXpPerHealth = Admin(cfg, c21, "KillXpPerHealth", 0.7f,
-                "0.126.0: a creature killed by a villager gives them its base health times this, times its level (one more for each star). Fighting experience.");
-            CompanionXpFactor = Admin(cfg, c21, "CompanionXpFactor", 2f, "0.126.0: companions (villagers following a player) get this much fighting experience (hits and kills).");
+                "A creature killed by a villager gives them its base health times this, times its level (one more for each star). Fighting experience.");
+            CompanionXpFactor = Admin(cfg, c21, "CompanionXpFactor", 2f, "Companions (villagers following a player) get this much fighting experience (hits and kills).");
             WorkerCapPerBoss = Admin(cfg, c21, "WorkerCapPerBoss", 3,
-                "0.126.0: the soft cap for villagers at home: experience comes in full up to this times (bosses beaten + 1): 3 at first, 6 after Eikthyr, up to 20.");
+                "The soft cap for villagers at home: experience comes in full up to this times (bosses beaten + 1): 3 at first, 6 after Eikthyr, up to 20.");
             CompanionCapPerBoss = Admin(cfg, c21, "CompanionCapPerBoss", 5,
-                "0.126.0: the same for companions: 5 at first, 10 after Eikthyr, 15 after the Elder, 20 after Bonemass. It also sets each boss's band (see BossRepeat).");
-            AboveCapFactor = Admin(cfg, c21, "AboveCapFactor", 0.25f, "0.126.0: experience past the soft cap comes at this much (bosses' experience doesn't).");
+                "The same for companions: 5 at first, 10 after Eikthyr, 15 after the Elder, 20 after Bonemass. It also sets each boss's band (see BossRepeat).");
+            AboveCapFactor = Admin(cfg, c21, "AboveCapFactor", 0.25f, "Experience past the soft cap comes at this much (bosses' experience doesn't).");
             BossXpOn = Admin(cfg, c21, "BossXp", true,
-                "0.126.0: a boss gives each companion within BossXpRange a level's worth of experience at its level: Eikthyr what 3 to 4 takes, the Elder 6 to 7, Bonemass 9 to 10, and so on.");
-            BossXpRange = Admin(cfg, c21, "BossXpRange", 40f, "0.126.0: how near a boss a companion must be when it dies (metres).");
+                "A boss gives each companion within BossXpRange a level's worth of experience at its level: Eikthyr what 3 to 4 takes, the Elder 6 to 7, Bonemass 9 to 10, and so on.");
+            BossXpRange = Admin(cfg, c21, "BossXpRange", 40f, "How near a boss a companion must be when it dies (metres).");
             BossRepeat = Admin(cfg, c21, "BossRepeat", 0.28f,
-                "0.126.0: each kill of a boss after a companion's first gives this much of it (0.28: Bonemass ten times takes a companion from 19 to 20), and nothing once they're past the boss's band (Eikthyr 10, the Elder 15, the rest 20).");
+                "Each kill of a boss after a companion's first gives this much of it (at 0.28, Bonemass ten times takes a companion from 19 to 20), and nothing once they're past the boss's band (Eikthyr 10, the Elder 15, the rest 20).");
             PrestigeOn = Admin(cfg, c21, "PrestigeOn", true,
-                "0.126.0: a level 20 villager can prestige: back to PrestigeLevel, keeping one path for good or swapping a trait.");
+                "A level 20 villager can prestige: back to PrestigeLevel, keeping one path for good or swapping a trait.");
             PrestigeTiers = Admin(cfg, c21, "PrestigeTiers", "4,5,6,7",
-                "0.126.0: the settlement tier each prestige needs (4 Hamlet, 5 Settlement, 6 Village, 7 Town); as many prestiges as numbers.");
-            PrestigeLevel = Admin(cfg, c21, "PrestigeLevel", 5, "0.126.0: the level a prestige goes back to.");
-            MaxKeptSpecs = Admin(cfg, c21, "MaxKeptSpecs", 2, "0.126.0: paths a villager can keep for good through prestiges.");
-            if (Mathf.Approximately(XpPerHit.Value, 1f) || Mathf.Approximately(XpPerHit.Value, 18f)) XpPerHit.Value = 15f; // 0.126.0: still an old default
+                "The settlement tier each prestige needs (4 Hamlet, 5 Settlement, 6 Village, 7 Town); as many prestiges as numbers.");
+            PrestigeLevel = Admin(cfg, c21, "PrestigeLevel", 5, "The level a prestige goes back to.");
+            MaxKeptSpecs = Admin(cfg, c21, "MaxKeptSpecs", 2, "Paths a villager can keep for good through prestiges.");
+            if (Mathf.Approximately(XpPerHit.Value, 1f) || Mathf.Approximately(XpPerHit.Value, 18f)) XpPerHit.Value = 15f; // still an old default
             if (Mathf.Approximately(XpPerWork.Value, 1f) || Mathf.Approximately(XpPerWork.Value, 18f)) XpPerWork.Value = 15f;
             const string c22 = "03 - Panels";
             MapPins = cfg.Bind(c22, "MapPins", true,
@@ -823,16 +817,16 @@ namespace Villagers
             FollowerHud = cfg.Bind(c22, "FollowerHud", true,
                 "While villagers follow you, a card for each at the left of the screen: combat role, stance, what they're doing in a fight, health and stamina.");
             FollowerHudX = cfg.Bind(c22, "FollowerHudX", 20f, "The followers' cards, distance from the left edge of the screen.");
-            FollowerHudY = cfg.Bind(c22, "FollowerHudY", 265f, "The followers' cards, distance from the top of the screen. 0.115.0: 265, was 220 (a little lower).");
-            if (Mathf.Abs(FollowerHudY.Value - 220f) < 0.01f) FollowerHudY.Value = 265f; // 0.115.0: the old default moves down too
+            FollowerHudY = cfg.Bind(c22, "FollowerHudY", 265f, "The followers' cards, distance from the top of the screen.");
+            if (Mathf.Abs(FollowerHudY.Value - 220f) < 0.01f) FollowerHudY.Value = 265f; // the old default moves down too
             PinJobIcons = cfg.Bind(c22, "PinJobIcons", true,
                 "Villager pins on the map show what they do: a worker's job (an axe for a woodcutter...) or a follower's combat role (a sword, a shield...). Off: the PinIcon pin.");
             ZoneMapShaded = cfg.Bind(c22, "ZoneMapShaded", true,
                 "The settlement panel's Zones map is drawn like the big map (hills and forests). Off: plain biome colours, if the shaded one looks wrong.");
             RosterSeconds = cfg.Bind(c22, "RosterSeconds", 10f, "How often your game asks the server for your villager list while pins are on or the list is open.");
-            RosterKey = cfg.Bind("02 - Keys", "RosterKey", new KeyboardShortcut(KeyCode.O, KeyCode.LeftShift), "Opens or closes the list of every villager you've hired."); // 0.118.0: was under 22
+            RosterKey = cfg.Bind("02 - Keys", "RosterKey", new KeyboardShortcut(KeyCode.O, KeyCode.LeftShift), "Opens or closes the list of every villager you've hired."); // was under 22
             Carry(cfg, c22, RosterKey); // keeps a key you set there
-            const string c23 = "06 - Work, single jobs"; // 0.62.0: was "23 - Animal keeper"
+            const string c23 = "06 - Work, single jobs"; // was "23 - Animal keeper"
             KeeperFoodFetch = Admin(cfg, c23, "KeeperFoodFetch", 10,
                 "How many of an animal's food a herder takes from the chests at a time. They put one down for each hungry animal of that kind nearby.");
             KeeperCollect = Admin(cfg, c23, "KeeperCollect", "ChickenEgg",
@@ -879,13 +873,13 @@ namespace Villagers
             SettingsColumnOffsetY = cfg.Bind(c37, "SettingsColumnOffsetY", 0f, "Moves that column up (positive) or down, in pixels.");
             const string c16 = "03 - Panels";
             ShowSettlementPanel = cfg.Bind(c16, "SettlementPanel", true,
-                "E on the settlement stone (or the panel key inside a settlement) opens the settlement panel. Off: E lists the workers as before.");
+                "E on the settlement stone (or the panel key inside a settlement) opens the settlement panel. Off: E lists the workers.");
             UiLayer = cfg.Bind(c16, "WindowLayer", true,
-                "(This game only) the villagers' windows and wheel draw on their own layer just above the game's HUD, so hover text and HUD pieces never cover them or catch their clicks. Off = Jötunn's canvas, as before.");
+                "(This game only) the villagers' windows and wheel draw on their own layer just above the game's HUD, so hover text and HUD pieces never cover them or catch their clicks. Off = Jötunn's canvas.");
             UiSortingOrder = cfg.Bind(c16, "WindowDrawingOrder", 0,
                 "(This game only) the drawing order of that layer. 0 = just above the highest of the game's canvases (the menu and console stay above). Raise it if another mod's window covers ours.");
             UiBuildOnce = cfg.Bind(c16, "BuildWindowsOnce", true,
-                "(This game only) the companion wheel and the settlement panel are built once, then hidden and shown again. The wheel reuses its slices, and each panel tab keeps its page until what it lists changes (a villager comes or goes, a job or work changes, a stock item gets short or full, a request comes in or moves). Off = built fresh each time, as before.");
+                "(This game only) the companion wheel and the settlement panel are built once, then hidden and shown again. The wheel reuses its slices, and each panel tab keeps its page until what it lists changes (a villager comes or goes, a job or work changes, a stock item gets short or full, a request comes in or moves). Off = built fresh each time.");
             PanelPositions = cfg.Bind(c16, "PanelPositions", "",
                 "(This game only) where you've dragged the Villagers panels, as Name=x,y offsets from their usual place. Written for you when you drag one; empty = every panel in its usual place.");
             ResetPanelPositions = cfg.Bind(c16, "ResetPanelPositions", false,
@@ -946,7 +940,7 @@ namespace Villagers
             BoardRange = Admin(cfg, c19, "BoardRange", 12f,
                 "A follower within this many metres of you gets on when you board a ship.");
             ShipCombat = Admin(cfg, c19, "ShipCombat", true,
-                "Followers on your ship fight from it: archers and mages stand at the rail and shoot, a tank with a shield stands at the bow, the rest stay seated unless something is on the deck."); // 0.125.0
+                "Followers on your ship fight from it: archers and mages stand at the rail and shoot, a tank with a shield stands at the bow, the rest stay seated unless something is on the deck.");
             ShipShootRange = Admin(cfg, c19, "ShipShootRange", 40f, "How far from the ship followers shoot at sea creatures (10 to 60 m).");
             const string c17 = "03 - Panels";
             CompanionWheel = cfg.Bind(c17, "CompanionWheel", true, "Hold or tap the wheel key for a wheel of orders for the villagers with you.");
@@ -965,13 +959,13 @@ namespace Villagers
             PointGiveUpSeconds = Admin(cfg, "08 - Followers, orders and travel", "PointGiveUpSeconds", 60f, "A villager who hasn't reached the spot, seat or chest you pointed at by then gives up and waits where they are.");
             PointKey = cfg.Bind("02 - Keys", "PointKey", new KeyboardShortcut(KeyCode.V, KeyCode.LeftShift),
                 "Look at a creature, seat, chest or spot and press this to send the villagers with you there. Look at one of your villagers first to pick just them.");
-            // 0.118.0: Y (was Shift+T in WheelKey, which ConfigTidy now removes).
+            // Y.
             WheelKey = cfg.Bind("02 - Keys", "CompanionMenuKey", new KeyboardShortcut(KeyCode.Y),
                 "Hold for the companion wheel, point at a slice and let go; or tap it and click. 1 to 8 pick a slice, right-click or Backspace goes back. A slice with > opens more. Look at a villager first, then click the middle for their own slices.");
             PanelKey = cfg.Bind("02 - Keys", "PanelKey", new KeyboardShortcut(KeyCode.Y, KeyCode.LeftShift), "Opens or closes the panel of the settlement you're standing in.");
             GuardFuelTopUp = Admin(cfg, c14, "GuardFuelTopUp", true, "Guards top up a light on their route when it is below 30% fuel.");
 
-            const string c30 = "04 - Settlement"; // 0.69.0
+            const string c30 = "04 - Settlement";
             Newcomers = Admin(cfg, c30, "Newcomers", true,
                 "A stranger may move into a settlement (once a day at most) when it has a free villager bed, spare food in its chests and happy villagers. " +
                 "They join for free, belong to whoever owns most of the settlement's villagers, and take the job the settlement has fewest of.");
@@ -983,7 +977,7 @@ namespace Villagers
                 "The average happiness (0 to 100) of the settlement's villagers needed for a stranger to move in.");
             NewcomerMax = Admin(cfg, c30, "NewcomerMax", 12,
                 "No strangers move into a settlement that already has this many villagers.");
-            const string c31 = "04 - Settlement"; // 0.70.0
+            const string c31 = "04 - Settlement";
             Saga = Admin(cfg, c31, "Saga", true,
                 "Each settlement keeps a saga (the Saga tab of its panel): raids held off, villagers who fell, quests done, levels reached, newcomers, bynames and slain bosses.");
             SagaMax = Admin(cfg, c31, "SagaMax", 100, "The most entries a saga keeps; the oldest go first.");
@@ -991,23 +985,23 @@ namespace Villagers
                 "villagers earn a byname: \"the Unbroken\" after BynameRaids raids, \"the Slayer\" after 100 kills, or their job's (\"the Woodsman\") after BynameHours at it.");
             BynameRaids = Admin(cfg, c31, "BynameRaids", 3, "Raids a villager must stand through at home to be called \"the Unbroken\".");
             BynameHours = Admin(cfg, c31, "BynameHours", 3f, "Hours (real time) at work in one job for its byname.");
-            const string c32 = "04 - Settlement"; // 0.71.0
+            const string c32 = "04 - Settlement";
             Pastimes = Admin(cfg, c32, "Pastimes", true,
                 "After work, villagers toast at the settlement's fire, spar (at a training dummy or with each other) or tell stories, by their traits. Off: the Tavern only.");
             PastimeCheer = Admin(cfg, c32, "PastimeCheer", 5f, "Happiness an evening's pastime gives (once an evening, after a minute of it).");
-            const string c33 = "04 - Settlement"; // 0.72.0
+            const string c33 = "04 - Settlement";
             Chatter = Admin(cfg, c33, "Chatter", true, "Residents near each other talk in pairs about the last two days of their settlement's saga (deaths, raids, bosses, newcomers, bynames).");
             ChatterSeconds = Admin(cfg, c33, "ChatterSeconds", 180f, "The least time (seconds) between two talks for one villager.");
             Greetings = Admin(cfg, c33, "Greetings", true, "Villagers greet players who come near by name, with a wave.");
             GreetMinutes = Admin(cfg, c33, "GreetMinutes", 10f, "The least time (minutes) before a villager greets the same player again.");
             NeedTags = cfg.Bind(c33, "NeedTags", true, "\"Hungry\" and \"No bed\" float over residents who lack them, within 12 m of you (this PC only).");
-            const string c34 = "06 - Work, single jobs"; // 0.73.0
+            const string c34 = "06 - Work, single jobs";
             HealerRate = Admin(cfg, c34, "HealerRate", 0.02f, "The share of a patient's health a steward (healer) gives back each second (0.02 = 2%), +5% of that for each healer level.");
             HealerAbove = Admin(cfg, c34, "HealerAbove", 0.9f, "Residents with less health than this share (0.9 = 90%) are tended.");
-            HealerOmens = Admin(cfg, c34, "HealerOmens", true, "At dusk a steward (0.82.0: the healer is the steward now) warns if the game's next raid roll comes before the next dusk.");
-            const string c38 = "06 - Work, single jobs"; // 0.119.0
+            HealerOmens = Admin(cfg, c34, "HealerOmens", true, "At dusk a steward warns if the game's next raid roll comes before the next dusk.");
+            const string c38 = "06 - Work, single jobs";
             PaidRaising = Admin(cfg, c38, "PaidRaising", true,
-                "Fallen villagers wait at the settlement stone until someone raises them: for coins from the Villagers tab of the stone's panel, or free at a Priest's dusk rite. Off: they come back after RespawnMinutes, as before.");
+                "Fallen villagers wait at the settlement stone until someone raises them: for coins from the Villagers tab of the stone's panel, or free at a Priest's dusk rite. Off: they come back after RespawnMinutes.");
             RaiseCostShare = Admin(cfg, c38, "RaiseCostShare", 0.5f, "Raising costs this share of what hiring someone from their biome costs (0.5 = half). The player who raises pays, from the coins they carry.");
             BlessMinutes = Admin(cfg, c38, "BlessMinutes", 20f, "How long a Priest's blessing lasts. While blessed you lose no skills if you die. Once a game day for each player.");
             Gatherings = Admin(cfg, c38, "Gatherings", true, "Every GatherEvery days, for the first hour after waking, the settlement gathers at its Religious site when a Priest works there.");
@@ -1020,7 +1014,7 @@ namespace Villagers
             BardVolume = cfg.Bind(c38, "BardVolume", 0.8f, "(This PC) how loud the Bard's music is, 0 to 1. It also follows the game's music volume.");
             BardMusicDuck = cfg.Bind(c38, "BardMusicDuck", 0.25f, "(This PC) the game's own music drops to this share while you can hear a Bard (1 = leave it alone).");
             BardRange = cfg.Bind(c38, "BardRange", 30f, "(This PC) how far away you can hear a Bard, in metres. The music fades out towards this distance.");
-            const string c39 = "04 - Settlement"; // 0.120.0
+            const string c39 = "04 - Settlement";
             SettlementTiers = Admin(cfg, c39, "SettlementTiers", true,
                 "Settlements grow from Camp to Outpost, Homestead, Hamlet, Settlement, Village and Town. Each tier opens jobs, buildings and more workers. Off: every job and building is open, with no worker limit.");
             TierWorkerCaps = Admin(cfg, c39, "TierWorkerCaps", "3,6,9,12,15,18,21", "Villagers at work in a Camp, Outpost, Homestead, Hamlet, Settlement, Village and Town. Hiring is never limited, only working at the stone.");
@@ -1030,12 +1024,12 @@ namespace Villagers
             TierChecklist = Admin(cfg, c39, "TierChecklist", true,
                 "Raising a tier also needs its checklist (beds, buildings, villagers at work, happiness). Off: the boss alone is enough.");
             LateBossWorkers = Admin(cfg, c39, "LateBossWorkers", 2, "Extra workers a Town gets for each later boss beaten (Moder, Yagluth, the Queen, Fader).");
-            // 0.126.0: seven tiers. Settings still at the old four-tier defaults take the new ones.
+            // seven tiers. Settings still at the old four-tier defaults take the new ones.
             { string w = TierWorkerCaps.Value.Replace(" ", ""); if (w == "4,8,12,16" || w == "4,6,8,10,12,14,16") TierWorkerCaps.Value = "3,6,9,12,15,18,21"; }
             { string r = TierRanges.Value.Replace(" ", ""); if (r == "40,60,80,100" || r == "40,60,80,100,110,120,130") TierRanges.Value = "40,60,80,100,115,130,150"; }
-            if (UnityEngine.Mathf.Approximately(SettlementRadiusMax.Value, 100f)) SettlementRadiusMax.Value = 150f; // 0.126.0: a Town reaches 150 m
+            if (UnityEngine.Mathf.Approximately(SettlementRadiusMax.Value, 100f)) SettlementRadiusMax.Value = 150f; // a Town reaches 150 m
             if (TierBosses.Value.Replace(" ", "") == "eikthyr,elder,bonemass") TierBosses.Value = "eikthyr, elder, bonemass, moder, yagluth, queen";
-            const string c35 = "04 - Settlement"; // 0.74.0
+            const string c35 = "04 - Settlement";
             KeepLoadedServer = Admin(cfg, c35, "KeepLoadedServer", true,
                 "A dedicated server keeps settlements running while no player is near: it loads the area round each settlement stone and runs it itself, until a player comes. Needs this mod on the server.");
             KeepLoadedHost = cfg.Bind(c35, "KeepLoadedHost", false,
@@ -1047,7 +1041,7 @@ namespace Villagers
                 "A worker out beyond those zones (at a far forest or mine marker) keeps the zones round it loaded too, so it isn't left frozen at the edge.");
             KeepLoadedViaFgn = Admin(cfg, c35, "KeepLoadedViaFgn", true,
                 "With Fire's Ghetto Networking's server-side simulation on, kept settlements are handed to its keep-alive instead of loaded by Villagers (FGN then decides how much round each is loaded; KeepLoadedZones is not used).");
-            const string c36 = "06 - Work, single jobs"; // 0.85.0
+            const string c36 = "06 - Work, single jobs";
             Expeditions = Admin(cfg, c36, "Expeditions", true, "Miners go on expeditions to your open work camps and come back with ore.");
             ExpeditionMinutes = Admin(cfg, c36, "ExpeditionMinutes", 30f, "How long a miner is away on one expedition (real minutes; time skipped by sleeping counts).");
             CartOre = Admin(cfg, c36, "CartOre", 41f, "Ore one level 1 miner brings back from a trip by cart, +5% for each level above 1 (about 80 at level 20), as long as the camp's deposits hold out.");
@@ -1099,7 +1093,7 @@ namespace Villagers
                 "Farmers keep this many of each seed for replanting what they harvest, and only plant new field spots with the rest.");
 
             IdleLife = Admin(cfg, c28, "IdleLife", true,
-                "A worker with nothing to do tidies, sits or wanders near where it stopped instead of standing still. Off = the old wait near home.");
+                "A worker with nothing to do tidies, sits or wanders near where it stopped instead of standing still. Off = they wait near home.");
             IdleStartSeconds = Admin(cfg, c28, "IdleStartSeconds", 10f,
                 "Seconds a worker waits with nothing to do before its idle life starts.");
             IdleRadius = Admin(cfg, c28, "IdleRadius", 10f,
@@ -1130,7 +1124,7 @@ namespace Villagers
 
             VillagerPanel = cfg.Bind("03 - Panels", "VillagerPanel", true, "The big villager panel (the More button beside a villager's pack).");
             RecallKey = cfg.Bind("02 - Keys", "RecallKey", new KeyboardShortcut(KeyCode.G, KeyCode.LeftShift), "Calls your following villagers to you.");
-            // 0.118.0: the rest of our keys, so every one can be set here. E and Shift+E on a villager, sign or board are the
+            // the rest of our keys, so every one can be set here. E and Shift+E on a villager, sign or board are the
             // game's own Use key (and Shift), set in the game's controls.
             WheelBackKey = cfg.Bind("02 - Keys", "CompanionMenuBackKey", new KeyboardShortcut(KeyCode.Backspace),
                 "Goes back a page in the companion wheel (right-click does too).");
@@ -1161,16 +1155,16 @@ namespace Villagers
         public static HashSet<string> HuntSet = new HashSet<string>();
         public static HashSet<string> HuntTargetSet = new HashSet<string>();
 
-        // 0.19.0: what hunters and fishers make, for choosing between jobs (added if an older JobProducts line lacks them)
+        // what hunters and fishers make, for choosing between jobs (added if an older JobProducts line lacks them)
         private const string HunterProducts = "Hunter: RawMeat DeerMeat NeckTail HareMeat LoxMeat LeatherScraps DeerHide LoxPelt";
         private const string FisherProducts = "Fisher: Fish1 Fish2 Fish3 Fish4_cave Fish5 Fish6 Fish7 Fish8 Fish9 Fish10 Fish11 Fish12";
-        private const string KeeperProducts = "Keeper: ChickenEgg"; // 0.22.0
-        private const string BrewerProducts = "Brewer: MeadHealthMinor MeadStaminaMinor MeadTasty MeadPoisonResist MeadFrostResist MeadHealthMedium MeadStaminaMedium"; // 0.25.0
-        public static ConfigEntry<string> BrewBases; // 0.25.0
-        public static ConfigEntry<bool> GearWears, FallDamage, IgnoreWorldModifiers, NoCameraShake; // 0.26.0
+        private const string KeeperProducts = "Keeper: ChickenEgg";
+        private const string BrewerProducts = "Brewer: MeadHealthMinor MeadStaminaMinor MeadTasty MeadPoisonResist MeadFrostResist MeadHealthMedium MeadStaminaMedium";
+        public static ConfigEntry<string> BrewBases;
+        public static ConfigEntry<bool> GearWears, FallDamage, IgnoreWorldModifiers, NoCameraShake;
         public static HashSet<string> BrewSet = new HashSet<string>();
 
-        // 0.22.0: animal keeper
+        // animal keeper
         public static ConfigEntry<int> KeeperFoodFetch;
         public static ConfigEntry<string> KeeperCollect;
         public static ConfigEntry<string> KeeperHatch;
@@ -1208,11 +1202,11 @@ namespace Villagers
             HuntSet = ToSet(HuntItems.Value);
             HuntTargetSet = ToSet(HuntTargets.Value);
             if (KeeperCollect != null) KeeperCollectSet = ToSet(KeeperCollect.Value);
-            if (HerderDrops != null) HerderDropSet = ToSet(HerderDrops.Value); // 0.62.0
+            if (HerderDrops != null) HerderDropSet = ToSet(HerderDrops.Value);
             if (KeeperHatch != null) KeeperHatchRules = ParseHatch(KeeperHatch.Value);
             if (BrewBases != null) BrewSet = ToSet(BrewBases.Value);
-            if (CookStations != null) CookStationSet = ToSet(CookStations.Value); // 0.42.0
-            if (StockLimits != null) // 0.43.0
+            if (CookStations != null) CookStationSet = ToSet(CookStations.Value);
+            if (StockLimits != null)
             {
                 var m = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
                 foreach (string part in Split(StockLimits.Value))
@@ -1239,10 +1233,10 @@ namespace Villagers
             public int Stack;    // sells: how many come per purchase. buys: demand.
             public int Price;
             public string GlobalKey;
-            public string ItemKey;  // 0.39.0: the line's own boss, before the biome's unlock is added
-            public string FullKey;  // 0.39.0: the boss that opens the whole of this line's biome under gate: discovered ("never": none does)
-            public string Kind;     // 0.126.0: sells: a kind (bulk, common...) or "made" for a price worked out live; null: Price as written
-            public float Each;      // 0.126.0: buys: what one is worth to the trader, in coins (may be a fraction); 0: Price
+            public string ItemKey;  // the line's own boss, before the biome's unlock is added
+            public string FullKey;  // the boss that opens the whole of this line's biome under gate: discovered ("never": none does)
+            public string Kind;     // sells: a kind (bulk, common...) or "made" for a price worked out live; null: Price as written
+            public float Each;      // buys: what one is worth to the trader, in coins (may be a fraction); 0: Price
         }
 
         /// <summary>Turns a boss name into the game key that's set when it's beaten. Anything else passes through.</summary>
@@ -1262,10 +1256,10 @@ namespace Villagers
             }
         }
 
-        /// <summary>0.18.0: what traders buy, from villagers.traders.yaml.</summary>
+        /// <summary>What traders buy, from villagers.traders.yaml.</summary>
         public static List<StockLine> ParseBuys() => TraderConfig.Current.Buys;
 
-        /// <summary>0.18.0: the boss each item's age opens with (prefab lower case to boss key), from villagers.traders.yaml.</summary>
+        /// <summary>The boss each item's age opens with (prefab lower case to boss key), from villagers.traders.yaml.</summary>
         public static Dictionary<string, string> ParseAges() => TraderConfig.Current.Ages;
 
         /// <summary>Item:amount list (comma, semicolon or new line between entries). Item names match prefab names, any case.</summary>

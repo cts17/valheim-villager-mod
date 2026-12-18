@@ -6,7 +6,7 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// 0.96.0: the Blacksmith's pickup chest. Gear the Blacksmith makes for a villager goes into the pickup chest of its
+    /// The Blacksmith's pickup chest. Gear the Blacksmith makes for a villager goes into the pickup chest of its
     /// building, marked with that villager's name, and they come and collect it themselves. The chest is chosen on the
     /// Settlement panel's Buildings tab (then E on the chest); with none chosen it's the chest in the building nearest its sign.
     /// Marked items are left alone by everyone else.
@@ -19,7 +19,7 @@ namespace Villagers
 
         // ---------- which chest ----------
 
-        public static bool HasPickup(RoleSign sign) => sign != null && RoleSign.IsArmory(sign.CurrentRole); // 0.120.0: and the Tannery
+        public static bool HasPickup(RoleSign sign) => sign != null && RoleSign.IsArmory(sign.CurrentRole); // and the Tannery
 
         /// <summary>The chest chosen on the sign, if it's still there, usable and in the building.</summary>
         private static Container Chosen(RoleSign sign)
@@ -141,14 +141,14 @@ namespace Villagers
             if (it == null || v == null || !v.IsValid) return;
             if (it.m_customData == null) it.m_customData = new Dictionary<string, string>();
             it.m_customData[K_For] = IdText(v);
-            CraftUtil.MarksVersion++; // 0.101.0
+            CraftUtil.MarksVersion++;
             it.m_customData[K_ForName] = v.VName;
         }
 
         public static void Unmark(ItemDrop.ItemData it)
         {
             if (it?.m_customData == null) return;
-            if (it.m_customData.Remove(K_For)) CraftUtil.MarksVersion++; // 0.101.0
+            if (it.m_customData.Remove(K_For)) CraftUtil.MarksVersion++;
             it.m_customData.Remove(K_ForName);
         }
 
@@ -166,7 +166,7 @@ namespace Villagers
         }
     }
 
-    /// <summary>0.96.0: a villager goes to collect what the Blacksmith left for them in the pickup chest.</summary>
+    /// <summary>A villager goes to collect what the Blacksmith left for them in the pickup chest.</summary>
     internal class PickupErrand
     {
         private readonly Villager m_v;
@@ -204,7 +204,7 @@ namespace Villagers
             if (first == null) { m_chest = null; return false; }
 
             m_v.SetStatus($"collecting {Loc.Of(first.m_shared.m_name)} from the Blacksmith");
-            if (!ChestWalk.Reach(m_v, m_chest, ref m_spot, ref m_looked, dt)) return true; // 0.100.3
+            if (!ChestWalk.Reach(m_v, m_chest, ref m_spot, ref m_looked, dt)) return true;
             m_v.StopMoving();
             var got = new List<string>();
             int n = ChestUtil.TakeReserved(m_chest, m_v.Pack, id, got);

@@ -7,10 +7,10 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// 0.24.0: a wanderer's errand. Each wanderer has one, picked from their biome's list in the hiring file when they
+    /// A wanderer's errand. Each wanderer has one, picked from their biome's list in the hiring file when they
     /// spawn. Doing it takes quest_discount percent (half by default) off their coin cost.
     ///   fetch Trophy:amount  use the trophy on them (with it on your hotbar) to hand it over; anyone's deliveries count.
-    ///                      Handed-over trophies are used up. Since 0.60.3 only trophies: a fetch line for anything else
+    ///                      Handed-over trophies are used up. Only trophies: a fetch line for anything else
     ///                      is ignored (errands are kills and trophies only), and a biome left with no usable line uses
     ///                      the built-in list.
     ///   slay Creature:count  Shift+E on them to take it on, then kill that many; only your own kills after you took it on count.
@@ -53,7 +53,7 @@ namespace Villagers
             return e;
         }
 
-        /// <summary>0.60.3: errands are kills and trophies only: a slay line, or a fetch line for a trophy.</summary>
+        /// <summary>Errands are kills and trophies only: a slay line, or a fetch line for a trophy.</summary>
         public static bool Usable(Errand e) => e.Valid && (e.Slay ? Creatures(e.Target).Count > 0 : IsTrophy(e.Target));
 
         /// <summary>The usable errands of a biome tier: the hiring file's, or the built-in ones if it has none left.</summary>
@@ -66,7 +66,7 @@ namespace Villagers
         }
 
         /// <summary>Picks one of the biome's errands for a new wanderer (on the game that runs them).</summary>
-        public static void Pick(Villager v, BiomeHire b)
+        public static void Pick(Villager v)
         {
             List<Errand> list = Lines(v.BiomeTier);
             if (list.Count == 0) return;
@@ -96,7 +96,7 @@ namespace Villagers
             return list[(int)((uint)v.Zdo.m_uid.ID % (uint)list.Count)];
         }
 
-        // ---------- creatures and trophies (0.60.3, shared with the quest board) ----------
+        // ---------- creatures and trophies (shared with the quest board) ----------
 
         private static readonly Dictionary<string, List<GameObject>> s_creatures = new Dictionary<string, List<GameObject>>(StringComparer.OrdinalIgnoreCase);
         private static readonly Dictionary<string, string> s_trophy = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);

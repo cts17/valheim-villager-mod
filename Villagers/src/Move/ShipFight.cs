@@ -5,7 +5,7 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// 0.125.0: fighting from your ship. While something hostile is within ShipShootRange of the ship, archers and mages
+    /// Fighting from your ship. While something hostile is within ShipShootRange of the ship, archers and mages
     /// stand at a deck spot on its side with a clear line and shoot; a tank with a shield stands at the deck spot nearest
     /// the bow and blocks; healers and melee fighters stay seated, unless an enemy comes within 3 m (a drake, a mosquito
     /// over the deck), when they stand where they are and swing. Held on their spot all the while (no walking, dodging or
@@ -19,8 +19,6 @@ namespace Villagers
 
         private ShipSeats.Seat m_station;
         private float m_lookAt, m_lastThreat = -100f;
-
-        public bool AtStation => m_station != null;
 
         /// <summary>From the aboard layer. True while at battle stations (the layer then keeps out of the way).</summary>
         public bool Tick(Ship ship, float dt)

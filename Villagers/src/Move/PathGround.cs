@@ -8,7 +8,7 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// 0.92.0: paths. What a villager is standing on (paved or worked ground, a wood or stone floor), whether that counts as
+    /// Paths. What a villager is standing on (paved or worked ground, a wood or stone floor), whether that counts as
     /// a path for the settlement map, and the speed RustyMods' UsefulPaths gives a player there, so villagers match it.
     /// UsefulPaths only gives players its boost; its settings are read through BepInEx's own config (server-synced values
     /// included). Our own code.
@@ -32,7 +32,7 @@ namespace Villagers
             }
         }
 
-        // 0.95.0: which ground was generated again, and when, so a settlement only re-reads its paths when its own changed.
+        // which ground was generated again, and when, so a settlement only re-reads its paths when its own changed.
         private static readonly List<Heightmap> s_changed = new List<Heightmap>();
         private static readonly List<int> s_changedAt = new List<int>();
 

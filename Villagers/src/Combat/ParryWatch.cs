@@ -3,7 +3,7 @@ using HarmonyLib;
 namespace Villagers
 {
     /// <summary>
-    /// 0.124.4: tells a villager the moment it parries (a blocked hit in the parry moment, with a shield or weapon that
+    /// Tells a villager the moment it parries (a blocked hit in the parry moment, with a shield or weapon that
     /// parries), so it counters at once (CombatDriver.NoteParried). Only on the game that runs the villager.
     /// </summary>
     [HarmonyPatch(typeof(Humanoid), nameof(Humanoid.BlockAttack))]

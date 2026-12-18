@@ -7,7 +7,7 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// 0.119.0: the Religious site and what happens there. A building sign set to Religious site (no roof needed) has a
+    /// The Religious site and what happens there. A building sign set to Religious site (no roof needed) has a
     /// style: a Nordic shrine (the default) or a Church. The style only changes words: the Priest is called a Godi at a
     /// shrine, the gathering an Offering instead of a Service, and the greeting.
     ///
@@ -274,7 +274,7 @@ namespace Villagers
         internal static void ResetWorld() { s_until = 0f; s_nextAct.Clear(); }
     }
 
-    /// <summary>0.119.0: while Blessed, dying lowers no skills.</summary>
+    /// <summary>While Blessed, dying lowers no skills.</summary>
     [HarmonyPatch(typeof(Skills), nameof(Skills.OnDeath))]
     internal static class Skills_OnDeath_Blessed
     {
@@ -289,7 +289,7 @@ namespace Villagers
     }
 
     /// <summary>
-    /// 0.119.0: the Priest (Godi at a Nordic shrine). Tends the Religious site: keeps its fires lit from the settlement's
+    /// The Priest (Godi at a Nordic shrine). Tends the Religious site: keeps its fires lit from the settlement's
     /// chests (the site's own first), then stands at its focal point. Players get a blessing from them (Faith.Bless); they
     /// lead the gathering every few mornings, read the omens at dusk in place of the steward, and hold the dusk rite that
     /// raises the settlement's fallen. With more than one Priest, the one with the lowest id leads and the others tend.
@@ -367,7 +367,7 @@ namespace Villagers
             int need = Mathf.Max(1, Mathf.FloorToInt(m_fire.m_maxFuel - Fuel(m_fire)));
             if (V.Pack.CountItems(fuel) <= 0)
             {
-                if (FetchSiteFuel(site, dt, fuel, need)) return true;
+                if (FetchSiteFuel(dt, fuel, need)) return true;
                 Ignore(m_fire, 120f);
                 JobReport.Problem(V, $"the {Loc.Of(m_fire.m_name)} at the {w.Site.ToLowerInvariant()} is out, and no chest has {Loc.Of(fuel)}", false);
                 m_fire = null;
@@ -387,7 +387,7 @@ namespace Villagers
         private Container m_fuelChest;
 
         /// <summary>The site's own chests first, then any settlement chest.</summary>
-        private bool FetchSiteFuel(RoleSign site, float dt, string fuel, int need)
+        private bool FetchSiteFuel(float dt, string fuel, int need)
         {
             bool Same(ItemDrop.ItemData it) => it.m_shared.m_name == fuel;
             if (m_fuelChest == null || !ChestUtil.IsUsableChest(m_fuelChest))

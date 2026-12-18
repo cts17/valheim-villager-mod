@@ -2,8 +2,8 @@ using UnityEngine;
 
 namespace Villagers
 {
-    // The brain's layers, in the order the brain checks them (phase 2).
-    // Phase 6: fighting, formations and patrols are the villager's own; wandering and waiting still use the game's AI.
+    // The brain's layers, in the order the brain checks them.
+    // fighting, formations and patrols are the villager's own; wandering and waiting still use the game's AI.
 
     /// <summary>Safety: standing in fire, or swimming while at work. Gets out first, whatever else is going on.</summary>
     internal class SafetyLayer : BrainLayer
@@ -11,7 +11,7 @@ namespace Villagers
         public SafetyLayer(Villager v) : base(v) { m_water = new WaterExit(v); }
         public override string Name => "safety";
 
-        private readonly WaterExit m_water; // 0.100.1
+        private readonly WaterExit m_water;
 
         private string m_what = "";
 
@@ -19,14 +19,14 @@ namespace Villagers
         {
             if (V.CurrentMode == Villager.Mode.Wild) return false;
             if (FireZones.Inside(V.transform.position, out _)) { m_what = "fire"; return true; }
-            if (Lava.At(V.transform.position)) { m_what = "lava"; return true; } // 0.53.0
+            if (Lava.At(V.transform.position)) { m_what = "lava"; return true; }
             if (V.m_humanoid.IsSwimming() && WantsOut()) { m_what = "water"; return true; }
             m_water.Reset();
             return false;
         }
 
         /// <summary>
-        /// 0.100.1: every hired villager gets out of the water (it was only workers), except one following you while
+        /// Every hired villager gets out of the water (it was only workers), except one following you while
         /// you're in the water too, or one standing guard or waiting where you put them.
         /// </summary>
         private bool WantsOut()
@@ -58,7 +58,7 @@ namespace Villagers
                 V.m_mover.MoveTo(safe, 0.3f, dt);
                 return false;
             }
-            if (m_what == "lava") // 0.53.0
+            if (m_what == "lava")
             {
                 V.SetStatus("getting off the lava");
                 V.m_mover.MoveTo(Lava.SafeGoal(me, me), 0.3f, dt);
@@ -71,7 +71,7 @@ namespace Villagers
     }
 
     /// <summary>
-    /// Combat: a threat to the villager, you or the settlement. Phase 6: the villager's own combat driver fights
+    /// Combat: a threat to the villager, you or the settlement. The villager's own combat driver fights
     /// (roles, blocking, focus fire, the raid alarm). Past 60 m from every player, or with SmartCombat off,
     /// the game's own AI fights as before.
     /// </summary>
@@ -82,12 +82,12 @@ namespace Villagers
 
         private bool m_vanilla;
 
-        // 0.124.4: followers always fight with it, however far from a player (a follower sent off or left behind fought
+        // followers always fight with it, however far from a player (a follower sent off or left behind fought
         // with the game's simple AI before); guards do too while an enemy is near, in any PerformanceMode.
         private bool UseDriver => VillagerConfig.SmartCombat.Value && V.CurrentMode != Villager.Mode.Wild
                                   && (V.CurrentMode == Villager.Mode.Follow
                                       || Players.AnyWithin(V.transform.position, 60f)
-                                      || ((Perf.High || V.Job == Villager.JobType.Guard) && Threats.Near(V.transform.position, Perf.FarFightRange).Count > 0)); // 0.63.0
+                                      || ((Perf.High || V.Job == Villager.JobType.Guard) && Threats.Near(V.transform.position, Perf.FarFightRange).Count > 0));
 
         public override bool Wants()
         {
@@ -136,7 +136,7 @@ namespace Villagers
     }
 
     /// <summary>
-    /// Orders: follow, wait, wander (not hired) and guard. Phase 6: followers keep a formation near you and guards with a
+    /// Orders: follow, wait, wander (not hired) and guard. Followers keep a formation near you and guards with a
     /// patrol route walk it; the rest uses the game's AI. Any hired villager whose pack is open or still loading stands
     /// still, so nothing is lost or moved away.
     /// </summary>
@@ -150,8 +150,8 @@ namespace Villagers
         public override bool Wants()
         {
             if (PackWait) return true;
-            if (V.CurrentMode != Villager.Mode.Wild && Orders.GatherActive(V, out _)) return true; // phase 8: called over
-            if (V.KitBusy) return true; // 0.126.0: fetching a role's gear kit
+            if (V.CurrentMode != Villager.Mode.Wild && Orders.GatherActive(V, out _)) return true; // called over
+            if (V.KitBusy) return true; // fetching a role's gear kit
             return V.CurrentMode != Villager.Mode.Work || V.Job == Villager.JobType.Guard;
         }
 
@@ -163,9 +163,9 @@ namespace Villagers
                 if (V.CurrentMode == Villager.Mode.Work) V.SetStatus(V.PackOpen ? "waiting while you look in my pack" : "waiting for my pack");
                 return false;
             }
-            // 0.52.0: an order by pointing (go there, sit there, empty your pack into that chest).
+            // an order by pointing (go there, sit there, empty your pack into that chest).
             if (V.CurrentMode == Villager.Mode.Wait && Pointing.Tick(V, dt)) return false;
-            // Phase 8: "come here" from the panel or the wheel, for 20 s.
+            // "come here" from the panel or the wheel, for 20 s.
             if (V.CurrentMode != Villager.Mode.Wild && Orders.GatherActive(V, out Vector3 called))
             {
                 if (V.MoveTo(called, 2.5f, dt))
@@ -176,15 +176,15 @@ namespace Villagers
                 else if (V.CurrentMode == Villager.Mode.Work) V.SetStatus("coming, I was called");
                 return false;
             }
-            if (V.CurrentMode == Villager.Mode.Follow && V.DashTick(dt)) return false; // 0.124.4: just caught up: running on your way
-            if (V.KitTick(dt)) return false; // 0.126.0: a new role's gear kit, from the chests
-            if (V.CurrentMode == Villager.Mode.Follow && V.ReadyTick(dt)) return false; // 0.125.0: getting ready (the wheel)
-            if (V.CurrentMode == Villager.Mode.Follow) V.FollowerRepairTick(); // 0.124.4: mends its gear as you pass a station
-            if (V.CurrentMode == Villager.Mode.Follow && V.FollowerArrowTick(dt)) return false; // 0.124.4: arrows from the settlement
-            if (V.CurrentMode == Villager.Mode.Follow && V.FollowerLootTick(dt)) return false; // 0.118.0
+            if (V.CurrentMode == Villager.Mode.Follow && V.DashTick()) return false; // just caught up: running on your way
+            if (V.KitTick(dt)) return false; // a new role's gear kit, from the chests
+            if (V.CurrentMode == Villager.Mode.Follow && V.ReadyTick(dt)) return false; // getting ready (the wheel)
+            if (V.CurrentMode == Villager.Mode.Follow) V.FollowerRepairTick(); // mends its gear as you pass a station
+            if (V.CurrentMode == Villager.Mode.Follow && V.FollowerArrowTick(dt)) return false; // arrows from the settlement
+            if (V.CurrentMode == Villager.Mode.Follow && V.FollowerLootTick(dt)) return false;
             if (V.CurrentMode == Villager.Mode.Follow && Formation.Tick(V, dt)) return false;
             if (V.CurrentMode == Villager.Mode.Work && V.Job == Villager.JobType.Guard && Patrol.HasRoute(V) && V.m_patrol.Tick(dt)) return false;
-            if (V.CurrentMode == Villager.Mode.Work && V.Job == Villager.JobType.Guard && !Patrol.HasRoute(V) && V.m_patrol.TickAuto(dt)) return false; // 0.95.0
+            if (V.CurrentMode == Villager.Mode.Work && V.Job == Villager.JobType.Guard && !Patrol.HasRoute(V) && V.m_patrol.TickAuto(dt)) return false;
             if (V.CurrentMode == Villager.Mode.Work && V.Job == Villager.JobType.Guard)
                 V.SetStatus(Patrol.HasRoute(V) ? "guarding (every patrol point is missing)" : "guarding the settlement");
             return true;
@@ -198,12 +198,12 @@ namespace Villagers
     {
         public NeedsLayer(Villager v) : base(v) { }
         public override string Name => "needs";
-        public override bool Throttled => true; // 0.90.0
+        public override bool Throttled => true;
 
         public override bool Wants()
         {
             if (V.CurrentMode != Villager.Mode.Work || !VillagerConfig.WorkersNeedFood.Value) return false;
-            // At night only a villager with nothing at all to eat gets up for food (phase 4).
+            // At night only a villager with nothing at all to eat gets up for food.
             if (Routine.IsSleepTime(V) && !V.m_food.IsHungry) return false;
             return V.m_foodErrand.Needed();
         }
@@ -231,7 +231,7 @@ namespace Villagers
     {
         public WorkLayer(Villager v) : base(v) { }
         public override string Name => "work";
-        public override bool Throttled => true; // 0.90.0
+        public override bool Throttled => true;
 
         public override bool Wants() => V.CurrentMode == Villager.Mode.Work;
 
@@ -244,12 +244,12 @@ namespace Villagers
         public override void Leave() => V.StopMoving();
     }
 
-    /// <summary>Idle: whatever is left. (The evening at the tavern and sleeping are in the routine layer, phase 4.)</summary>
+    /// <summary>Idle: whatever is left. (The evening at the tavern and sleeping are in the routine layer.)</summary>
     internal class IdleLayer : BrainLayer
     {
         public IdleLayer(Villager v) : base(v) { }
         public override string Name => "idle";
-        public override bool Throttled => true; // 0.90.0
+        public override bool Throttled => true;
         public override bool Wants() => true;
 
         public override bool Tick(float dt)

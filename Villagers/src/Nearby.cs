@@ -4,7 +4,7 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// 0.104.2: every loaded character once per frame, with where it stands and whether it is a player or a villager,
+    /// Every loaded character once per frame, with where it stands and whether it is a player or a villager,
     /// and (when first asked for a place) sorted into 16 m squares. Code that looked through all characters and asked
     /// each for its transform and for a Villager component now reads this instead. Whether a character is a villager is
     /// kept by its id, since that never changes. Read it, never change it; a character in it can have gone since, so

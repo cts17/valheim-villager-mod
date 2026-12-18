@@ -9,7 +9,7 @@ using UnityEngine.UI;
 namespace Villagers
 {
     /// <summary>
-    /// 0.114.0: the villager's settings, beside their pack. E on one of your villagers opens their pack in the game's
+    /// The villager's settings, beside their pack. E on one of your villagers opens their pack in the game's
     /// inventory window; the gear view (GearView) sits on one side of it and this column on the other. It holds what the
     /// keys used to do, so the keys are gone:
     ///
@@ -31,9 +31,9 @@ namespace Villagers
     {
         private static readonly FieldInfo f_container = AccessTools.Field(typeof(InventoryGui), "m_currentContainer");
 
-        // 0.124.2: everything on one square grid: S-sized slot buttons, Step apart, six across. In the villager window
+        // everything on one square grid: S-sized slot buttons, Step apart, six across. In the villager window
         // the window's own edge is the padding and its name is over the whole window; alone, the column has both.
-        // 0.124.4: four across and five down, each cell the pack's own slot size and spacing, so the column reads as part
+        // four across and five down, each cell the pack's own slot size and spacing, so the column reads as part
         // of the inventory beside it.
         private static float S = 64f, G = 6f, Step = 70f;
         private const int Cols = 4;
@@ -45,11 +45,11 @@ namespace Villagers
         private static RectTransform s_rt;
         private static Transform s_parent;
         private static string s_side = "";
-        private static bool s_builtOne; // 0.120.1
+        private static bool s_builtOne;
         internal static RectTransform Rect => s_panel != null && s_panel.activeInHierarchy ? s_rt : null;
-        /// <summary>0.124.2: the villager the column is for (the villager window's name), else null.</summary>
+        /// <summary>The villager the column is for (the villager window's name), else null.</summary>
         internal static Villager Current => s_panel != null && s_panel.activeInHierarchy ? s_v : null;
-        /// <summary>0.124.2: what they're doing, for the hover on the villager window's name.</summary>
+        /// <summary>What they're doing, for the hover on the villager window's name.</summary>
         internal static string Doing { get; private set; } = "";
         private static Transform s_party, s_work;
         private static Text s_title;
@@ -96,9 +96,9 @@ namespace Villagers
             if (s_v == null || !s_v.IsValid || !s_v.IsMine(p) || s_v.CurrentMode == Villager.Mode.Wild) { Hide(); return; }
 
             // Opposite the gear view (or on the left when the gear view is off).
-            bool one = VillagerFrame.On; // 0.120.1: on the left, flush with the pack window
+            bool one = VillagerFrame.On; // on the left, flush with the pack window
             string side = !one && VillagerConfig.GearView.Value && VillagerConfig.GearViewSide.Value == "Left" ? "Right" : "Left";
-            Transform host = one ? VillagerFrame.Root : gui.m_container; // 0.120.2: in the villager's own window
+            Transform host = one ? VillagerFrame.Root : gui.m_container; // in the villager's own window
             if (host == null) { Hide(); return; }
             if (s_panel == null || s_parent != host || s_side != side || s_builtOne != one) Build(host, side);
             if (s_panel == null) return;
@@ -166,7 +166,7 @@ namespace Villagers
             Inner = Cols * Step - G;
             W = Inner + 2f * Pad;
             TopY = s_builtOne ? 0f : 40f;
-            GroupY = TopY + Step; // 0.124.4: the groups' rows continue the top row's grid
+            GroupY = TopY + Step; // the groups' rows continue the top row's grid
 
             float hParty = BuildHeightParty(), hWork = BuildHeightWork();
             float h = GroupY + Mathf.Max(hParty, hWork) + Pad;
@@ -178,8 +178,8 @@ namespace Villagers
             s_rt.anchorMin = s_rt.anchorMax = new Vector2(left ? 0f : 1f, 1f);
             s_rt.pivot = new Vector2(left ? 1f : 0f, 1f);
             s_rt.sizeDelta = new Vector2(W, h);
-            if (s_builtOne) VillagerFrame.Clear(s_panel); // 0.120.1: the frame draws the wood; dragging moves all of it
-            else PanelMover.Attach(s_panel, MoverKey, false); // 0.117.0
+            if (s_builtOne) VillagerFrame.Clear(s_panel); // the frame draws the wood; dragging moves all of it
+            else PanelMover.Attach(s_panel, MoverKey, false);
             Transform t = s_panel.transform;
 
             BuildTop(t);
@@ -200,15 +200,15 @@ namespace Villagers
         {
             if (s_rt == null) return;
             bool left = s_side == "Left";
-            if (s_builtOne) return; // 0.120.2: the villager window places it
+            if (s_builtOne) return; // the villager window places it
             s_rt.anchoredPosition = new Vector2((left ? -8f : 8f) + VillagerConfig.SettingsColumnOffsetX.Value, VillagerConfig.SettingsColumnOffsetY.Value)
-                                    + PanelMover.Offset(MoverKey); // 0.117.0: where you dragged it
+                                    + PanelMover.Offset(MoverKey); // where you dragged it
         }
 
         private static void BuildTop(Transform t)
         {
-            // 0.121.0: their job's icon by the name; what they're doing is on the name's hover.
-            // 0.124.2: in the villager window the name is the window's own, over the whole of it.
+            // their job's icon by the name; what they're doing is on the name's hover.
+            // in the villager window the name is the window's own, over the whole of it.
             if (!s_builtOne)
             {
                 s_titleIcon = UiKit.Icon(t, null, Pad, 8f, 28f);
@@ -254,11 +254,11 @@ namespace Villagers
                 for (int i = 0; i < modes.Length; i++) UiKit.SetTabSelected(btns[i], s_v.CurrentMode == modes[i]);
             });
 
-            if (VillagerConfig.SmartCombat.Value) SpecButton(t, X(3), TopY, S, S); // 0.124.0 Paths; 0.124.4 on the top row
-            // 0.124.4: "Their full panel" is in the gear rows' bottom corner (GearView), beside the armor.
+            if (VillagerConfig.SmartCombat.Value) SpecButton(t, X(3), TopY, S, S); // Paths
+            // "Their full panel" is in the gear rows' bottom corner (GearView), beside the armor.
         }
 
-        /// <summary>0.124.4: their full villager panel, from the gear rows' corner button.</summary>
+        /// <summary>Their full villager panel, from the gear rows' corner button.</summary>
         internal static void OpenFullPanel()
         {
             Villager v = s_v;
@@ -266,17 +266,17 @@ namespace Villagers
             AfterClosing(() => VillagerPanel.Open(v));
         }
 
-        /// <summary>0.124.2: the left edge of grid column c.</summary>
+        /// <summary>The left edge of grid column c.</summary>
         private static float X(int c) => Pad + c * Step;
 
-        /// <summary>0.124.2: the top of grid row r of a group.</summary>
+        /// <summary>The top of grid row r of a group.</summary>
         private static float Y(int r) => r * Step;
 
         // ---------- in your party ----------
 
-        // 0.121.0: no captions; each row is icons named on hover. Formation is one button that steps through them,
+        // no captions; each row is icons named on hover. Formation is one button that steps through them,
         // and the three switches are icons drawn lit while on.
-        // 0.124.4: four rows of four under the top row: stances; Auto and three roles; the other two roles, formation and
+        // four rows of four under the top row: stances; Auto and three roles; the other two roles, formation and
         // mead (help up while knocked out); stop attacking and the three switches.
         private static float PartyStance => Y(0);
         private static float PartyRole => Y(1);
@@ -320,7 +320,7 @@ namespace Villagers
             }, "Drink a healing mead now, if they carry one and aren't at full health");
             Button up = UiKit.IconBtn(g, "se:Rested|piece:bed", "Help up", X(3), r2, aw, ah, () =>
             {
-                PlayerHelpUp.Begin(Me, s_v); // 0.126.0
+                PlayerHelpUp.Begin(Me, s_v);
                 Soon();
             }, "Help them back on their feet");
             s_refreshers.Add(() =>
@@ -343,7 +343,7 @@ namespace Villagers
                 "Off: they aren't brought to you when you get far ahead of them");
         }
 
-        /// <summary>0.124.0: Paths: opens the paths of their role; lit while a pick is open.</summary>
+        /// <summary>Paths: opens the paths of their role; lit while a pick is open.</summary>
         private static void SpecButton(Transform g, float x, float y, float w, float h)
         {
             var spec = new UiKit.IconButton(g, VillagerIcons.Find("HelmetBronze|HelmetLeather"), "Paths", x, y, w, h, () =>
@@ -390,7 +390,7 @@ namespace Villagers
             Soon();
         }
 
-        /// <summary>0.121.0: a switch as an icon, drawn lit while on; the hover says which and whether it's on.</summary>
+        /// <summary>A switch as an icon, drawn lit while on; the hover says which and whether it's on.</summary>
         private static void SwitchIcon(Transform g, float x, float y, float w, float h, string icon, string key, string label, string offHint)
         {
             UiKit.IconButton b = null;
@@ -411,7 +411,7 @@ namespace Villagers
 
         // ---------- working ----------
 
-        // 0.120.1: Job, 2nd job and 3rd job are one icon button each, like Follow, Wait and Work; a click opens a small
+        // Job, 2nd job and 3rd job are one icon button each, like Follow, Wait and Work; a click opens a small
         // 4 by 4 picker of the jobs (Esc, a click elsewhere or a pick closes it). No captions: the hover says which job.
         private static float JobBtnW => S;
         private static float JobBtnH => S;
@@ -435,7 +435,7 @@ namespace Villagers
                     b.Hint.Text = which + ": " + (j < 0 ? "none" : Villager.JobName((Villager.JobType)j));
                 });
             }
-            // 0.124.4: Job, 2nd and 3rd job and what their job does for you on the first row; the roles on the next two
+            // Job, 2nd and 3rd job and what their job does for you on the first row; the roles on the next two
             // (as in the party); bed, and a guard's shift and route, after Mage and Healer and on the last row.
             RoleRow(g, Y(1));
             float y = Y(2);
@@ -460,7 +460,7 @@ namespace Villagers
             });
 
             // What their job does for you: the shop, a repair, a blessing, the songs, the requests others make of them.
-            // 0.120.1: an icon of its own, beside Role and Bed (or Shift and Route for a guard), its name on hover.
+            // an icon of its own, beside Role and Bed (or Shift and Route for a guard), its name on hover.
             var serve = new UiKit.IconButton(g, null, "", X(3), 0f, aw, ah, Serve, "", UiKit.SizeSmall);
             s_refreshers.Add(() =>
             {
@@ -473,7 +473,7 @@ namespace Villagers
             });
         }
 
-        /// <summary>0.120.1: the serve button's icon.</summary>
+        /// <summary>The serve button's icon.</summary>
         private static string ServeIcon(string label) =>
             label == "Open shop" ? "name:Coin stack|piece:piece_coinpile|Coins"
             : label == "Repair my gear" ? "Hammer"
@@ -486,8 +486,8 @@ namespace Villagers
             if (v.CurrentMode != Villager.Mode.Work) return "";
             if (v.Job == Villager.JobType.Trader) return "Open shop";
             if (v.Job == Villager.JobType.Steward) return "Repair my gear";
-            if (v.Job == Villager.JobType.Priest) return "Ask for a blessing"; // 0.119.0
-            if (v.Job == Villager.JobType.Bard) return "Songs"; // 0.120.0: pick or queue the music
+            if (v.Job == Villager.JobType.Priest) return "Ask for a blessing";
+            if (v.Job == Villager.JobType.Bard) return "Songs"; // pick or queue the music
             if (VillagerConfig.VillagerRequests.Value && v.FillsRequests(out _)) return "Requests";
             return "";
         }
@@ -498,12 +498,12 @@ namespace Villagers
             Player p = Me;
             if (v == null || p == null) return;
             if (v.Job == Villager.JobType.Steward) { v.RepairFor(p); return; }
-            if (v.Job == Villager.JobType.Priest) { Faith.Bless(p, v); return; } // 0.119.0
-            if (v.Job == Villager.JobType.Bard) { Vector3 at = v.transform.position; AfterClosing(() => SongWindow.Open(BardJob.BardAt(at) ?? v, at)); return; } // 0.120.0
+            if (v.Job == Villager.JobType.Priest) { Faith.Bless(p, v); return; }
+            if (v.Job == Villager.JobType.Bard) { Vector3 at = v.transform.position; AfterClosing(() => SongWindow.Open(BardJob.BardAt(at) ?? v, at)); return; }
             if (v.Job == Villager.JobType.Trader) { AfterClosing(() => TraderShop.Open(v, p)); return; }
             AfterClosing(() =>
             {
-                if (!SettlementPanel.OpenRequests(p, v)) p.Message(MessageHud.MessageType.Center, $"Nobody has asked {v.VName} for anything");
+                if (!SettlementPanel.OpenRequests(v)) p.Message(MessageHud.MessageType.Center, $"Nobody has asked {v.VName} for anything");
             });
         }
 
@@ -590,9 +590,9 @@ namespace Villagers
             for (int k = 0; k < roles.Count; k++)
             {
                 int r = roles[k];
-                Sprite icon = r < 0 ? VillagerIcons.Find("ArmorLeatherChest|ArmorRagsChest|ArmorBronzeChest") : VillagerIcons.Role((CombatRole.Role)r); // 0.124.2: Auto is the gear they wear
+                Sprite icon = r < 0 ? VillagerIcons.Find("ArmorLeatherChest|ArmorRagsChest|ArmorBronzeChest") : VillagerIcons.Role((CombatRole.Role)r); // Auto is the gear they wear
                 string name = r < 0 ? "Auto" : CombatRole.Name((CombatRole.Role)r);
-                btns.Add(UiKit.IconTab(g, icon, name, X(k % Cols), y + (k / Cols) * Step, rw, S, () => // 0.124.4: four across, wrapping
+                btns.Add(UiKit.IconTab(g, icon, name, X(k % Cols), y + (k / Cols) * Step, rw, S, () => // four across, wrapping
                 {
                     if (r < 0) s_v.RequestAutoRole(Me);
                     else s_v.RequestRole(Me, (CombatRole.Role)r);

@@ -5,7 +5,7 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// 0.37.0: archers draw a bow like a player holding the attack button. Ideas from Offline Companions Reborn by Maddhattr
+    /// Archers draw a bow like a player holding the attack button. Ideas from Offline Companions Reborn by Maddhattr
     /// (MIT), written fresh for this mod.
     ///
     /// Before this, a villager's arrow went off at once with no draw, which the game shoots as a weak, wide arrow. Now:
@@ -15,9 +15,9 @@ namespace Villagers
     /// - How far to draw: a full draw at range; close in, just enough that the spread still lands; when the enemy is rushing
     ///   in, or stamina is low and the enemy is close, the least draw (`BowMinDraw`).
     /// - Stamina: drawing costs stamina each second (half once fully drawn). A villager that can't afford the draw waits for
-    ///   stamina for three draws first (0.126.0); running dry mid-draw lets the arrow go if it's drawn enough, otherwise drops it.
+    ///   stamina for three draws first; running dry mid-draw lets the arrow go if it's drawn enough, otherwise drops it.
     /// - Aim: only lets go when facing the enemy and nothing solid is between its eyes or bow hand and the enemy; aims ahead
-    ///   of a moving enemy and high enough for the arrow's drop (0.118.0: from its real speed and gravity, ArrowFlight).
+    ///   of a moving enemy and high enough for the arrow's drop (from its real speed and gravity, ArrowFlight).
     /// - A clear shot: blocked by a tree or rock, it steps to the side (up to 6 m, over safe ground) to find a clear line.
     /// </summary>
     internal partial class CombatDriver
@@ -56,10 +56,10 @@ namespace Villagers
             if (!VillagerConfig.Stamina.Value) return 0f;
             float drain = w.m_shared.m_attack.m_drawStaminaDrain;
             if (drain <= 0f) return 0f;
-            return drain * Mathf.Min(1f - 0.33f * SkillFactor, LevelPerks.Has(V, 20) ? 0.5f : 1f); // 0.122.0: Seasoned at level 20
+            return drain * Mathf.Min(1f - 0.33f * SkillFactor, LevelPerks.Has(V, 20) ? 0.5f : 1f); // Seasoned at level 20
         }
 
-        private float DrawPct(ItemDrop.ItemData w)
+        private float DrawPct()
         {
             if (!m_drawing) return 0f;
             try { return Mathf.Clamp01(V.m_humanoid.GetAttackDrawPercentage()); } catch { return 0f; }
@@ -73,14 +73,14 @@ namespace Villagers
             ItemDrop.ItemData w = h.GetCurrentWeapon();
             if (w == null || !NeedsDraw(w) || h.IsBlocking() || Time.time - m_drawWantAt > 1f || Target == null)
             {
-                // 0.124.4: why a draw was dropped, for the fight log
+                // why a draw was dropped, for the fight log
                 FightLog.BowStep(V, w == null ? "draw dropped: no weapon in hand" : !NeedsDraw(w) ? "draw dropped: weapon in hand isn't a bow (" + w.m_shared.m_name + ")"
                     : h.IsBlocking() ? "draw dropped: blocking" : Target == null ? "draw dropped: no target" : "draw dropped: stopped aiming");
                 BowCancel();
                 return;
             }
             float drain = DrawDrain(w);
-            float pct = DrawPct(w);
+            float pct = DrawPct();
             if (drain > 0f)
             {
                 float use = drain * dt * (pct >= 1f ? 0.5f : 1f);
@@ -97,7 +97,7 @@ namespace Villagers
             // The game reads the draw from this timer against the bow's own draw time; the skill makes it run faster.
             float scale = Mathf.Max(0.1f, w.m_shared.m_attack.m_drawDurationMin) / FullDrawSeconds(w);
             s_drawTime(h) = s_drawTime(h) + dt * scale;
-            pct = DrawPct(w);
+            pct = DrawPct();
             ZSyncAnimation anim = h.GetComponent<ZSyncAnimation>();
             string state = w.m_shared.m_attack.m_drawAnimationState;
             if (anim != null && !string.IsNullOrEmpty(state))
@@ -122,7 +122,7 @@ namespace Villagers
         }
 
         /// <summary>Like a player, it doesn't start a draw it can't finish: once out of breath it waits for enough for three
-        /// full draws (0.126.0; it was half its stamina, which kept an archer with a big stamina pool out of a fight).</summary>
+        /// full draws.</summary>
         private bool TooTiredToDraw(ItemDrop.ItemData w, float dist)
         {
             if (!VillagerConfig.Stamina.Value) return false;
@@ -156,7 +156,7 @@ namespace Villagers
             float closing = Vector3.Dot(Target.GetVelocity(), toMe);
             if (dist < 8f && closing > 1f)
             {
-                float left = (1f - DrawPct(w)) * FullDrawSeconds(w);
+                float left = (1f - DrawPct()) * FullDrawSeconds(w);
                 if ((dist - 2f) / closing < left) return min; // it's rushing in: shoot now
             }
             if (dist >= fullRange) return 1f;
@@ -176,7 +176,7 @@ namespace Villagers
         }
 
         /// <summary>
-        /// Where to aim: ahead of a moving enemy, and high enough for the arrow's drop. 0.118.0: from the arrow's real
+        /// Where to aim: ahead of a moving enemy, and high enough for the arrow's drop. From the arrow's real
         /// speed at the draw it will let go at and its real gravity (BetterArchery's, when villagers' arrows match it;
         /// ArrowFlight), solving the launch angle and flight time instead of a rough allowance, twice over so the lead
         /// uses the true flight time.
@@ -184,11 +184,11 @@ namespace Villagers
         private Vector3 AimPoint(ItemDrop.ItemData w)
         {
             Vector3 at = Target.GetCenterPoint();
-            if (Pinned && Target.InWater()) at += Vector3.up * 0.4f; // 0.125.0: a serpent half under water
+            if (Pinned && Target.InWater()) at += Vector3.up * 0.4f; // a serpent half under water
             if (!VillagerConfig.BowLead.Value) return at;
             Vector3 eye = V.m_humanoid.GetEyePoint();
             float dist = Vector3.Distance(eye, at);
-            float pct = Mathf.Max(DrawPct(w), ReleaseAt(w, dist));
+            float pct = Mathf.Max(DrawPct(), ReleaseAt(w, dist));
             float speed = ArrowFlight.Speed(w, pct);
             float g = ArrowFlight.Gravity(w, V.m_humanoid.GetAmmoItem());
             Vector3 vel = Target.GetVelocity();
@@ -222,14 +222,14 @@ namespace Villagers
             Vector3 hand = standAt + Vector3.up * 1.3f + dir * 0.3f;
             return !Physics.Linecast(eye, to, Mover.SolidMask, QueryTriggerInteraction.Ignore)
                 && !Physics.Linecast(hand, to, Mover.SolidMask, QueryTriggerInteraction.Ignore)
-                && !FriendInLine(hand, to, c); // 0.124.4: nor you, a villager or a tame in the way
+                && !FriendInLine(hand, to, c); // nor you, a villager or a tame in the way
         }
 
         private static int s_charMask;
         private static readonly RaycastHit[] s_lineHits = new RaycastHit[16];
 
         /// <summary>
-        /// 0.124.4: a player, a villager or a tamed creature in the way of a shot from here to there (a 0.3 m wide line,
+        /// A player, a villager or a tamed creature in the way of a shot from here to there (a 0.3 m wide line,
         /// stopping short of the target). Then it holds the shot, or steps aside for a clear line, instead of hitting them.
         /// </summary>
         private bool FriendInLine(Vector3 from, Vector3 to, Character target)
@@ -259,7 +259,7 @@ namespace Villagers
             Humanoid h = V.m_humanoid;
             if (!m_drawing)
             {
-                // 0.124.4: each reason it doesn't draw goes to the fight log (once a second), to find where an archer stops
+                // each reason it doesn't draw goes to the fight log (once a second), to find where an archer stops
                 if (!canShoot) { BowWhy("not drawing: too far (" + (dist < 30f ? "under 30 m" : dist < 40f ? "30-40 m" : dist < 60f ? "40-60 m" : "60 m+") + ")"); return false; }
                 if (h.InAttack()) { BowWhy("not drawing: still in an attack"); return false; }
                 if (h.IsBlocking()) { BowWhy("not drawing: blocking"); return false; }
@@ -290,21 +290,21 @@ namespace Villagers
             }
             m_drawWantAt = Time.time;
             V.m_ai.LookAt(AimPoint(w));
-            if (DrawPct(w) < ReleaseAt(w, dist)) return true;
+            if (DrawPct() < ReleaseAt(w, dist)) return true;
             if (!canShoot || !Facing(Target, Pinned ? 17f : 15f) || !ClearBowLine(V.transform.position, Target)) // drawn: hold it
             {
                 BowWhy(!canShoot ? "holding: too far" : !Facing(Target, Pinned ? 17f : 15f) ? "holding: not facing it"
                     : FriendInLine(V.transform.position + Vector3.up * 1.3f, Target.GetCenterPoint(), Target) ? "holding: a friend in the way" : "holding: no clear line");
                 return true;
             }
-            // 0.125.0: on a rolling deck, wait (up to a second) for the roll to ease
+            // on a rolling deck, wait (up to a second) for the roll to ease
             if (Pinned && Rolling())
             {
                 if (m_rollSince < 0f) m_rollSince = Time.time;
                 if (Time.time - m_rollSince < 1f) { BowWhy("holding: the deck is rolling"); return true; }
             }
             m_rollSince = -1f;
-            float pct = DrawPct(w);
+            float pct = DrawPct();
             bool shot = h.StartAttack(Target, false);
             if (VLog.On) VLog.Job(V, "combat", $"{(shot ? "shot" : "couldn't shoot")} at {Name(Target)} at {pct * 100f:0}% draw after {Time.time - m_drawStartedAt:0.0} s");
             BowCancel();
@@ -313,7 +313,7 @@ namespace Villagers
             {
                 m_lastOwnSwingAt = Time.time;
                 m_nextSwing = Time.time + 0.2f;
-                Specialisations.NoteShot(V, Target); // 0.124.0: Ranger
+                Specialisations.NoteShot(V, Target); // Ranger
             }
             return true;
         }
@@ -321,7 +321,7 @@ namespace Villagers
         private float m_bowWhyAt;
         private string m_bowWhy;
 
-        /// <summary>0.124.4: a reason the bow is waiting, counted in the fight log at most once a second per reason.</summary>
+        /// <summary>A reason the bow is waiting, counted in the fight log at most once a second per reason.</summary>
         private void BowWhy(string why)
         {
             if (why == m_bowWhy && Time.time < m_bowWhyAt) return;
@@ -330,12 +330,12 @@ namespace Villagers
             FightLog.BowStep(V, why);
         }
 
-        // ---------- 0.126.0: no clear line in a crowd ----------
+        // ---------- no clear line in a crowd ----------
         private Character m_blockedPick;
         private float m_blockedSince, m_crowdedUntil;
 
         /// <summary>
-        /// 0.126.0: its pick has had no clear line for 1.5 s (a friend or a wall in the way): the nearest enemy it can shoot
+        /// Its pick has had no clear line for 1.5 s (a friend or a wall in the way): the nearest enemy it can shoot
         /// from here instead. None, in a dungeon, with friends in the way for 3 s and a melee weapon in its pack: it fights
         /// with that for 6 s (the weapon choice reads m_crowdedUntil), then tries the bow again.
         /// </summary>
@@ -391,7 +391,7 @@ namespace Villagers
             Vector3 me = V.transform.position;
             Vector3 toT = Flat(Target.transform.position - me);
             Vector3 side = Vector3.Cross(Vector3.up, toT);
-            bool indoors = InDungeon(V.m_humanoid); // 0.126.0: a corridor has no room 2.5 m to the side
+            bool indoors = InDungeon(V.m_humanoid); // a corridor has no room 2.5 m to the side
             float[] offs = indoors ? s_indoorOffs : s_offs;
             if (indoors) keepAway = Mathf.Min(keepAway, 3f);
             foreach (float o in offs)
@@ -408,7 +408,7 @@ namespace Villagers
                 FightLog.BowStep(V, "moved for a clear line");
                 return spot;
             }
-            // 0.124.4: nothing to the side: a few steps closer, while that stays clear of it
+            // nothing to the side: a few steps closer, while that stays clear of it
             float dist = Geo.FlatLen(Target.transform.position - me);
             foreach (float len in indoors ? s_closerIndoors : s_closer)
             {

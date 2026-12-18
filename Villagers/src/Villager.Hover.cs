@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace Villagers
 {
-    // 0.106.0: part of Villager, split out of Villager.cs unchanged: interaction and hover text.
+    // part of Villager, split out of Villager.cs unchanged: interaction and hover text.
     public partial class Villager
     {
         // ---------- interaction ----------
@@ -22,10 +22,10 @@ namespace Villagers
             Player p = user as Player;
             if (p == null) return false;
 
-            // Phase 6: anyone can help a knocked-out villager up; finishing a patrol route.
+            // anyone can help a knocked-out villager up; finishing a patrol route.
             if (IsDown && CurrentMode != Mode.Wild)
             {
-                PlayerHelpUp.Begin(p, this); // 0.126.0: 3 s, unhit
+                PlayerHelpUp.Begin(p, this); // 3 s, unhit
                 return true;
             }
             if (Patrol.IsEditing(this) && IsMine(p))
@@ -34,7 +34,7 @@ namespace Villagers
                 return true;
             }
 
-            if (CurrentMode == Mode.Wild && Petition.Asking(this)) // 0.100.3: asking to join
+            if (CurrentMode == Mode.Wild && Petition.Asking(this)) // asking to join
             {
                 Petition.Answer(this, p, !alt);
                 return true;
@@ -42,25 +42,25 @@ namespace Villagers
             if (CurrentMode == Mode.Wild)
             {
                 if (!alt) TryHireWithCoins(p);
-                else Errands.TakeOn(this, p); // 0.24.0
+                else Errands.TakeOn(this, p);
                 return true;
             }
-            // Traders and repairers serve anyone else who walks up. 0.114.0: their owner gets their panel instead, which has
-            // the shop and repair buttons. 0.118.0: a trader opens the shop for their owner too (the shop has a button
+            // Traders and repairers serve anyone else who walks up. Their owner gets their panel instead, which has
+            // the shop and repair buttons. A trader opens the shop for their owner too (the shop has a button
             // for their panel).
             bool mine = IsMine(p);
             if (!alt && CurrentMode == Mode.Work && Job == JobType.Trader)
             {
-                if (mine && !TraderShop.OpenNow(this, null)) return OpenOwnPanel(p); // 0.126.0: shop shut (night, away): their panel
+                if (mine && !TraderShop.OpenNow(this, null)) return OpenOwnPanel(p); // shop shut (night, away): their panel
                 TraderShop.Open(this, p);
                 return true;
             }
-            if (!alt && !mine && CurrentMode == Mode.Work && Job == JobType.Steward) // 0.83.0: the steward repairs now
+            if (!alt && !mine && CurrentMode == Mode.Work && Job == JobType.Steward) // the steward repairs now
             {
                 RepairFor(p);
                 return true;
             }
-            if (!alt && !mine && CurrentMode == Mode.Work && Job == JobType.Priest) // 0.119.0: a blessing, once a day
+            if (!alt && !mine && CurrentMode == Mode.Work && Job == JobType.Priest) // a blessing, once a day
             {
                 Faith.Bless(p, this);
                 return true;
@@ -72,10 +72,10 @@ namespace Villagers
             }
             if (alt)
             {
-                RequestParty(p); // 0.114.0: Shift+E brings them into your party or lets them go
+                RequestParty(p); // Shift+E brings them into your party or lets them go
                 return true;
             }
-            // 0.114.0: E opens their panel: the pack, with their gear on one side and their settings on the other
+            // E opens their panel: the pack, with their gear on one side and their settings on the other
             // (VillagerSide). With no pack to open yet, the big villager panel instead.
             return OpenOwnPanel(p);
         }
@@ -101,8 +101,8 @@ namespace Villagers
         {
             Player p = user as Player;
             if (p == null || item == null || !IsValid) return false;
-            if (CurrentMode == Mode.Wild && Petition.Asking(this)) return false; // 0.100.3
-            if (CurrentMode == Mode.Wild && Errands.TryGive(this, p, item)) return true; // 0.24.0: their errand
+            if (CurrentMode == Mode.Wild && Petition.Asking(this)) return false;
+            if (CurrentMode == Mode.Wild && Errands.TryGive(this, p, item)) return true; // their errand
             if (CurrentMode == Mode.Wild && ItemUtil.IsFood(item))
             {
                 if (HiringConfig.Current.HireWithFood) TryHireWithFood(p, item);
@@ -125,7 +125,7 @@ namespace Villagers
 
         private void TryHireWithCoins(Player p)
         {
-            int cost = Errands.Cost(this, p); // 0.24.0: by biome, less once their errand is done
+            int cost = Errands.Cost(this, p); // by biome, less once their errand is done
             if (!CanLeadMore(p))
             {
                 p.Message(MessageHud.MessageType.Center, $"You already lead {VillagerConfig.MaxFollowers.Value} villagers. Settle one at a settlement stone first.");
@@ -141,7 +141,7 @@ namespace Villagers
             }
             inv.RemoveItem("$item_coins", cost);
             Hire(p);
-            m_nview.InvokeRPC(Wages.HiredRpc, cost, "coins"); // 0.33.0
+            m_nview.InvokeRPC(Wages.HiredRpc, cost, "coins");
         }
 
         private void TryHireWithFood(Player p, ItemDrop.ItemData food)
@@ -161,7 +161,7 @@ namespace Villagers
             }
             inv.RemoveItem(name, need);
             Hire(p);
-            m_nview.InvokeRPC(Wages.HiredRpc, need, ItemUtil.PrefabName(food)); // 0.33.0
+            m_nview.InvokeRPC(Wages.HiredRpc, need, ItemUtil.PrefabName(food));
         }
 
         private void Hire(Player p)
@@ -180,7 +180,7 @@ namespace Villagers
         }
 
         /// <summary>
-        /// 0.114.0: Shift+E on your villager. Not in your party: they join it and follow you (up to MaxFollowers). In it:
+        /// Shift+E on your villager. Not in your party: they join it and follow you (up to MaxFollowers). In it:
         /// they leave it, and work if they stand inside a settlement stone's area, or wait where they are.
         /// </summary>
         internal void RequestParty(Player p)
@@ -212,7 +212,7 @@ namespace Villagers
         }
 
         /// <summary>
-        /// 0.69.0: a stranger moving into a settlement (on the game that made them, after their first-time setup):
+        /// A stranger moving into a settlement (on the game that made them, after their first-time setup):
         /// belongs to the owner, works at the settlement stone at 'home', with this job. Nothing to pay.
         /// </summary>
         internal void JoinAsNewcomer(long owner, string ownerName, Vector3 home, JobType job)
@@ -229,7 +229,7 @@ namespace Villagers
         private void RPC_SetMode(long sender, int mode, Vector3 home)
         {
             if (!m_nview.IsOwner()) return;
-            Pointing.Forget(this); // 0.52.0: a new mode ends a pointing order
+            Pointing.Forget(this); // a new mode ends a pointing order
             Zdo.Set(K_Mode, mode);
             if ((Mode)mode == Mode.Work)
             {
@@ -249,9 +249,9 @@ namespace Villagers
         private void RPC_TradeIncome(long sender, int coins)
         {
             if (!m_nview.IsOwner() || coins <= 0) return;
-            WorkLog.Add(this, "#coins", coins); // 0.33.0
+            WorkLog.Add(this, "#coins", coins);
             if (!PackReady) { Zdo.Set(K_CoinsDue, Zdo.GetInt(K_CoinsDue, 0) + coins); return; }
-            ItemUtil.AddOrDrop(Pack, "Coins", coins, transform.position); // 0.60.1
+            ItemUtil.AddOrDrop(Pack, "Coins", coins, transform.position);
         }
 
         internal void RequestRepair(Vector3 center, float radius)
@@ -259,7 +259,7 @@ namespace Villagers
             if (IsValid) m_nview.InvokeRPC("VLG_Repair", center, radius);
         }
 
-        /// <summary>0.29.0: hands an item to this villager through the game that runs it (the item's look and stats travel with it).</summary>
+        /// <summary>Hands an item to this villager through the game that runs it (the item's look and stats travel with it).</summary>
         internal void RequestGive(ItemDrop.ItemData it)
         {
             if (!IsValid || it == null) return;
@@ -271,7 +271,7 @@ namespace Villagers
             pkg.Write(it.m_variant);
             pkg.Write(it.m_crafterID);
             pkg.Write(it.m_crafterName ?? "");
-            pkg.Write(Armory.ToRecycle(it)); // 0.100.0
+            pkg.Write(Armory.ToRecycle(it));
             m_nview.InvokeRPC("VLG_Give", pkg);
         }
 
@@ -307,7 +307,7 @@ namespace Villagers
             RepairUtil.RepairInventory(Pack, center, radius);
         }
 
-        /// <summary>Move to: asks whoever runs this villager to give it this bed (phase 4).</summary>
+        /// <summary>Move to: asks whoever runs this villager to give it this bed.</summary>
         internal void RequestBed(ZDOID bed)
         {
             if (IsValid) m_nview.InvokeRPC("VLG_SetBed", bed.UserID, (long)bed.ID);
@@ -321,7 +321,7 @@ namespace Villagers
             Houses.SetHome(this, bed, true);
         }
 
-        /// <summary>Phase 5: the trader's seat, a chair in the Market.</summary>
+        /// <summary>The trader's seat, a chair in the Market.</summary>
         internal const string K_Seat = "vlg_seat";
 
         internal void RequestSeat(ZDOID chair)
@@ -336,7 +336,7 @@ namespace Villagers
             if (VLog.On) VLog.Job(this, "trader", "got a seat in the Market");
         }
 
-        /// <summary>Phase 5: a purchase from this trader, for its sales book (daily stock, rising prices).</summary>
+        /// <summary>A purchase from this trader, for its sales book (daily stock, rising prices).</summary>
         internal void RequestRecordSale(string key, string prefab)
         {
             if (IsValid) m_nview.InvokeRPC("VLG_TraderSold", key, prefab);
@@ -365,7 +365,7 @@ namespace Villagers
             {
                 case Mode.Wild:
                     m_ai.SetFollowTarget(null);
-                    if (Petition.Asking(this)) { m_ai.SetPatrolPoint(Petition.WaitSpot(this)); m_ai.m_randomMoveRange = 3f; } // 0.100.3
+                    if (Petition.Asking(this)) { m_ai.SetPatrolPoint(Petition.WaitSpot(this)); m_ai.m_randomMoveRange = 3f; }
                     else { m_ai.ResetPatrolPoint(); m_ai.m_randomMoveRange = 20f; }
                     break;
                 case Mode.Follow:
@@ -413,26 +413,26 @@ namespace Villagers
             foreach (Villager v in Instances.ToList())
             {
                 if (!v || !v.IsValid || !v.m_nview.IsOwner()) continue;
-                // 0.52.0: a follower you sent somewhere by pointing follows you again
+                // a follower you sent somewhere by pointing follows you again
                 if (v.OwnerId == playerId && v.CurrentMode == Mode.Wait && Pointing.SentFromFollowing(v))
                 {
                     Pointing.Forget(v);
                     v.SetModeHere(Mode.Follow);
                 }
                 if (v.OwnerId != playerId || v.CurrentMode != Mode.Follow) continue;
-                if (VillagerConfig.BreakOffSeconds.Value > 0f && v.m_combat != null && v.m_combat.Target != null) v.BreakOffFight(); // 0.38.0
+                if (VillagerConfig.BreakOffSeconds.Value > 0f && v.m_combat != null && v.m_combat.Target != null) v.BreakOffFight();
                 if (Vector3.Distance(v.transform.position, pos) < 12f) continue;
-                v.TeleportTo(SlotSpot(pos, forward, FollowerSlot(v.Zdo.m_uid, playerId))); // 0.118.0: each to its own slot
-                CatchUpSprint.Start(v); // 0.111.0
-                v.StartDash(playerId); // 0.124.4
+                v.TeleportTo(SlotSpot(pos, forward, FollowerSlot(v.Zdo.m_uid, playerId))); // each to its own slot
+                CatchUpSprint.Start(v);
+                v.StartDash(playerId);
                 n++;
             }
             if (Net.IsServer) n += MoveUnloadedFollowers(playerId, pos, forward);
-            // 0.118.0: no message; you see them arrive
+            // no message; you see them arrive
         }
 
         /// <summary>
-        /// 0.118.0: each follower has its own landing slot, so they don't all arrive on one spot. Slot 0 is ahead of you
+        /// Each follower has its own landing slot, so they don't all arrive on one spot. Slot 0 is ahead of you
         /// and to the left, slot 1 ahead and to the right, slot 2 a little behind you on the left, slot 3 a little behind
         /// on the right. A fifth and later follower stands beside you, left then right, a step further out each time.
         /// </summary>
@@ -471,13 +471,10 @@ namespace Villagers
             return at;
         }
 
-        /// <summary>Kept for callers that land one follower with no slot: the first slot.</summary>
-        internal static Vector3 SpotAhead(Vector3 pos, Vector3 forward) => SlotSpot(pos, forward, 0);
-
         private static readonly List<ZDOID> s_slotIds = new List<ZDOID>();
 
         /// <summary>
-        /// 0.118.0: which slot this follower takes: its place among your followers, in a fixed order (by id), so the
+        /// Which slot this follower takes: its place among your followers, in a fixed order (by id), so the
         /// same companion lands on the same side each time.
         /// </summary>
         internal static int FollowerSlot(ZDOID id, long playerId)
@@ -509,7 +506,7 @@ namespace Villagers
         }
 
         /// <summary>
-        /// 0.126.0: where a follower lands after a portal or a dungeon door: in front of you, within sight, on the floor.
+        /// Where a follower lands after a portal or a dungeon door: in front of you, within sight, on the floor.
         /// Each follower has its own place in a short row across your path (the middle, then left and right of it, a step
         /// further out each time), tried from 2.5 m out down to 1 m, so none lands in a wall or behind you in a doorway.
         /// </summary>
@@ -542,7 +539,7 @@ namespace Villagers
             if (body) body.position = to;
             if (m_packObj != null && m_packObj.OwnedHere) m_packObj.transform.position = to + Vector3.up;
             ApplyModeToAI();
-            HoldUntilLanded(VillagerConfig.LandingHoldSeconds.Value); // 0.53.0
+            HoldUntilLanded(VillagerConfig.LandingHoldSeconds.Value);
         }
 
         /// <summary>Server only: followers whose area isn't loaded are moved in the save data, pack and all.</summary>
@@ -553,8 +550,8 @@ namespace Villagers
             {
                 if (z == null || ZNetScene.instance.FindInstance(z.m_uid) != null) continue;
                 if (z.GetLong(K_Owner, 0L) != playerId || z.GetInt(K_Mode, 0) != (int)Mode.Follow) continue;
-                MoveZdo(z, SlotSpot(pos, forward, FollowerSlot(z.m_uid, playerId))); // 0.118.0
-                CatchUpSprint.Mark(z); // 0.111.0
+                MoveZdo(z, SlotSpot(pos, forward, FollowerSlot(z.m_uid, playerId)));
+                CatchUpSprint.Mark(z);
                 n++;
             }
             return n;
@@ -572,11 +569,11 @@ namespace Villagers
             }
         }
 
-        /// <summary>0.15.0, server only: moves one follower that nobody has loaded here (it came through a portal with its leader).</summary>
+        /// <summary>Server only: moves one follower that nobody has loaded here (it came through a portal with its leader).</summary>
         internal static bool MoveUnloadedFollower(ZDOID id, long playerId, Vector3 pos, Vector3 forward) =>
-            MoveUnloadedFollower(id, playerId, SpotInFront(pos, forward, FollowerSlot(id, playerId))); // 0.126.0: in front of you
+            MoveUnloadedFollower(id, playerId, SpotInFront(pos, forward, FollowerSlot(id, playerId))); // in front of you
 
-        /// <summary>0.111.0: the same, to a spot already picked (the catch-up's landing spot).</summary>
+        /// <summary>The same, to a spot already picked (the catch-up's landing spot).</summary>
         internal static bool MoveUnloadedFollower(ZDOID id, long playerId, Vector3 to)
         {
             if (ZNetScene.instance == null || ZDOMan.instance == null || ZNetScene.instance.FindInstance(id) != null) return false;
@@ -588,8 +585,8 @@ namespace Villagers
 
         // ---------- hover text ----------
 
-        /// <summary>0.29.0: what they ask for, and on a Blacksmith, Cook or Brewer, the key that shows what others ask of them.</summary>
-        /// <summary>0.120.1: the first thing they want, for the hover ("and 2 more" when there are more).</summary>
+        /// <summary>What they ask for, and on a Blacksmith, Cook or Brewer, the key that shows what others ask of them.</summary>
+        /// <summary>The first thing they want, for the hover ("and 2 more" when there are more).</summary>
         private string FirstWant()
         {
             if (!VillagerConfig.VillagerRequests.Value || CurrentMode != Mode.Work) return "";
@@ -604,18 +601,7 @@ namespace Villagers
             return more > 0 ? $"{first} (and {more} more)" : first;
         }
 
-        private string RequestLines()
-        {
-            if (!VillagerConfig.VillagerRequests.Value || CurrentMode != Mode.Work) return "";
-            var sb = new StringBuilder();
-            foreach (VillagerRequest r in Requests.Of(this))
-                sb.Append($"\n<color=#e8c070>Wants {r.Label} from the {VillagerRequest.WorkerName(r.Kind).ToLowerInvariant()}</color>");
-            if (FillsRequests(out _) && !IsMine(Player.m_localPlayer)) // 0.114.0: their owner has a Requests button in the panel
-                sb.Append($"\n[<color=yellow><b>{VillagerConfig.PanelKey.Value}</b></color>] Talk about requests");
-            return sb.ToString();
-        }
-
-        /// <summary>0.29.0: true for a worker who fills requests (by their first job), with the kind they fill.</summary>
+        /// <summary>True for a worker who fills requests (by their first job), with the kind they fill.</summary>
         internal bool FillsRequests(out RequestKind kind)
         {
             kind = RequestKind.Gear;
@@ -623,7 +609,7 @@ namespace Villagers
             switch (Job)
             {
                 case JobType.Blacksmith:
-                case JobType.Tanner: kind = RequestKind.Gear; return true; // 0.118.0
+                case JobType.Tanner: kind = RequestKind.Gear; return true;
                 case JobType.Cook: kind = RequestKind.Food; return true;
                 case JobType.Brewer: kind = RequestKind.Mead; return true;
                 default: return false;
@@ -634,14 +620,14 @@ namespace Villagers
         {
             if (!IsValid) return "";
             var sb = new StringBuilder();
-            sb.Append(FullName); // 0.70.0: with their byname
+            sb.Append(FullName); // with their byname
             if (CurrentMode == Mode.Wild)
             {
-                sb.Append($"\n<color=#bbbbbb>Wandering villager from the {HiringConfig.Names[BiomeTier]}, {Leveling.Label(this, false)}</color>"); // 0.23.0
-                if (Traits.Of(this).Length > 0) sb.Append($"\n<color=#bbbbbb>{Traits.Names(this)}</color>"); // 0.59.0
-                if (Petition.Asking(this)) return Localization.instance.Localize(sb.Append(Petition.Hover(this)).ToString()); // 0.100.3
+                sb.Append($"\n<color=#bbbbbb>Wandering villager from the {HiringConfig.Names[BiomeTier]}, {Leveling.Label(this, false)}</color>");
+                if (Traits.Of(this).Length > 0) sb.Append($"\n<color=#bbbbbb>{Traits.Names(this)}</color>");
+                if (Petition.Asking(this)) return Localization.instance.Localize(sb.Append(Petition.Hover(this)).ToString());
                 Player me = Player.m_localPlayer;
-                int cost = me != null ? Errands.Cost(this, me) : HiringConfig.Current.Tier(BiomeTier).Cost; // 0.24.0
+                int cost = me != null ? Errands.Cost(this, me) : HiringConfig.Current.Tier(BiomeTier).Cost;
                 sb.Append($"\n[<color=yellow><b>$KEY_Use</b></color>] Hire for {cost} coins");
                 if (HiringConfig.Current.HireWithFood) sb.Append($"\nOr use {VillagerConfig.HireFoodAmount.Value} of one food on them");
                 sb.Append(Errands.HoverLines(this, me));
@@ -654,7 +640,7 @@ namespace Villagers
                 sb.Append("\n[<color=yellow><b>$KEY_Use</b></color>] Help up (stay 3 s, unhit)");
                 return Localization.instance.Localize(sb.ToString());
             }
-            // 0.120.1: only their role, what they're doing now and what they want; the rest is in their panel.
+            // only their role, what they're doing now and what they want; the rest is in their panel.
             string role = CurrentMode == Mode.Work ? JobName(ActiveJob)
                 : VillagerConfig.SmartCombat.Value ? CombatRole.Label(this) : ModeLabel();
             string now = Status;
@@ -662,7 +648,7 @@ namespace Villagers
             sb.Append($"\n<color=#bbbbbb>{role}:</color> {now}");
             string want = FirstWant();
             if (want.Length > 0) sb.Append($"\n<color=#e8c070>{want}</color>");
-            // 0.114.0: two keys on your own villager; everything else is in their panel.
+            // two keys on your own villager; everything else is in their panel.
             Player local = Player.m_localPlayer;
             if (IsMine(local))
             {
@@ -677,21 +663,12 @@ namespace Villagers
                     sb.Append("\n[<color=yellow><b>$KEY_Use</b></color>] Buy\nUse an item on them to sell it");
                 else if (CurrentMode == Mode.Work && Job == JobType.Steward)
                     sb.Append("\n[<color=yellow><b>$KEY_Use</b></color>] Repair your gear");
-                else if (CurrentMode == Mode.Work && Job == JobType.Priest) // 0.119.0
+                else if (CurrentMode == Mode.Work && Job == JobType.Priest)
                     sb.Append("\n[<color=yellow><b>$KEY_Use</b></color>] Ask for a blessing");
                 sb.Append($"\nWorks for {OwnerName}");
             }
             return Localization.instance.Localize(sb.ToString());
         }
 
-        private string RoleLine()
-        {
-            CombatRole.Role chosen = CombatRole.Chosen(this);
-            CombatRole.Role eff = CombatRole.Effective(this, out string why);
-            string line = $"Role: {CombatRole.Label(this)}"; // 0.112.0: "Auto (Archer)" on Auto
-            if (eff != chosen) line += $" <color=#ff8080>({why}: fights as {CombatRole.Name(eff)})</color>";
-            if (chosen == CombatRole.Role.Mage || m_food.MaxEitr > 0f) line += $", eitr {m_food.Eitr:0}/{m_food.MaxEitr:0}";
-            return line;
-        }
     }
 }

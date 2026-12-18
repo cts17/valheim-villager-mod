@@ -9,11 +9,11 @@ using UnityEngine.UI;
 namespace Villagers
 {
     /// <summary>
-    /// 0.121.0: pieces borrowed from the game's own screens, so our windows look like them: the item tooltip box, the
+    /// Pieces borrowed from the game's own screens, so our windows look like them: the item tooltip box, the
     /// item slot and the panels' background art. Each is found the first time it's wanted and kept. When one can't be
     /// found (a game update renamed it, or a UI mod replaced it) the caller gets null and draws its own, as before; the
     /// log says so once.
-    /// 0.124.2: the art now comes from the player's own inventory panel (dark and see-through, as the game draws it)
+    /// The art now comes from the player's own inventory panel (dark and see-through, as the game draws it)
     /// and, for the trader, from Haldor's store panel; the store's list row and Buy button are borrowed too. Once a
     /// game, the parts found are written to the log (Dump), so a look that's off on someone's screen can be read there.
     /// The game's text pieces are TextMeshPro, which this mod doesn't reference, so they're set by reflection.
@@ -74,7 +74,7 @@ namespace Villagers
             }
         }
 
-        /// <summary>0.124.2: the step from one inventory slot to the next (the pack grid's), 70 when unknown.</summary>
+        /// <summary>The step from one inventory slot to the next (the pack grid's), 70 when unknown.</summary>
         public static float SlotStep
         {
             get
@@ -85,7 +85,7 @@ namespace Villagers
             }
         }
 
-        /// <summary>0.124.2: an inventory slot's own size (a little under the step), 64 when unknown.</summary>
+        /// <summary>An inventory slot's own size (a little under the step), 64 when unknown.</summary>
         public static float SlotSize
         {
             get
@@ -99,7 +99,7 @@ namespace Villagers
         }
 
         /// <summary>The background of the player's own inventory panel: the art our windows are drawn with. Null when not found.</summary>
-        /// <summary>0.124.4: the picture behind every inventory slot (item_background, sliced), for our boxes and tabs.</summary>
+        /// <summary>The picture behind every inventory slot (item_background, sliced), for our boxes and tabs.</summary>
         public static Sprite SlotSprite
         {
             get
@@ -110,7 +110,7 @@ namespace Villagers
             }
         }
 
-        /// <summary>0.124.4: the slot's dark tint (its button's normal colour), as the inventory draws its slots.</summary>
+        /// <summary>The slot's dark tint (its button's normal colour), as the inventory draws its slots.</summary>
         public static Color SlotTint
         {
             get
@@ -122,13 +122,13 @@ namespace Villagers
         }
 
         /// <summary>
-        /// 0.124.4: an empty inventory slot's colour as the game really draws it (picture colour times what its button
+        /// An empty inventory slot's colour as the game really draws it (picture colour times what its button
         /// tint left on it), read off your own inventory while it's open; null until then. Our slots use it.
         /// </summary>
         public static Color? LiveSlot { get; private set; }
 
         /// <summary>
-        /// 0.124.4: the game's "equipped" layer of an inventory slot (the square behind an equipped item), copied into
+        /// The game's "equipped" layer of an inventory slot (the square behind an equipped item), copied into
         /// a part, filling it, behind its other contents and hidden. Shown for a chosen job, stance, mode or switch.
         /// Null when the game's slot isn't there to copy from.
         /// </summary>
@@ -158,7 +158,7 @@ namespace Villagers
             return go;
         }
 
-        /// <summary>0.124.4: a copy of one of the tabs that stick out of the side of the player's inventory (armor, weight).</summary>
+        /// <summary>A copy of one of the tabs that stick out of the side of the player's inventory (armor, weight).</summary>
         internal class Jut
         {
             public GameObject Go;
@@ -168,7 +168,7 @@ namespace Villagers
         }
 
         /// <summary>
-        /// 0.124.4: copies the player inventory's armor (or weight) tab into a window, sticking out of its right edge just
+        /// Copies the player inventory's armor (or weight) tab into a window, sticking out of its right edge just
         /// as the game's sticks out of the player's inventory, the same distance from the top. Null when it isn't there.
         /// </summary>
         public static Jut MakeJut(RectTransform window, bool weight, float extraDown = 0f)
@@ -207,7 +207,7 @@ namespace Villagers
         }
 
         /// <summary>
-        /// 0.124.4: a button sticking out of a window's side in the style of the inventory's armor tab: its background,
+        /// A button sticking out of a window's side in the style of the inventory's armor tab: its background,
         /// our icon in place of the shield and no number. Index 0 is level with the armor tab, 1 with the weight tab, and
         /// so on down. Null when the tab can't be copied.
         /// </summary>
@@ -223,7 +223,7 @@ namespace Villagers
             if (j.Icon != null && icon != null) { j.Icon.sprite = icon; j.Icon.preserveAspect = true; }
             if (j.Icon != null)
             {
-                // 0.126.0: the icon fills most of the tab, centred (the armor tab keeps its shield small, beside the number)
+                // the icon fills most of the tab, centred (the armor tab keeps its shield small, beside the number)
                 RectTransform it = (RectTransform)j.Icon.transform;
                 RectTransform box = (RectTransform)j.Go.transform;
                 if (it.parent != box) it.SetParent(box, false);
@@ -243,7 +243,7 @@ namespace Villagers
             return j;
         }
 
-        /// <summary>0.124.4: the vertical spacing between the player inventory's armor and weight tabs (0 if not found).</summary>
+        /// <summary>The vertical spacing between the player inventory's armor and weight tabs (0 if not found).</summary>
         public static float JutStep()
         {
             InventoryGui gui = InventoryGui.instance;
@@ -258,7 +258,7 @@ namespace Villagers
             return p;
         }
 
-        // 0.124.4: the equipped mark as the player's inventory really draws it (another mod may draw its own, such as a
+        // the equipped mark as the player's inventory really draws it (another mod may draw its own, such as a
         // pale frame with four small points), read from a slot holding something you wear.
         private static Sprite s_eqSprite;
         private static Color s_eqColor;
@@ -321,7 +321,7 @@ namespace Villagers
 
         private static bool s_eqTried;
 
-        /// <summary>0.124.4: our text tabs drawn as slots (UiKit.SlotLook), painted again when LiveSlot is found.</summary>
+        /// <summary>Our text tabs drawn as slots (UiKit.SlotLook), painted again when LiveSlot is found.</summary>
         internal static readonly List<Image> SlotTabs = new List<Image>();
         private static float s_liveNext;
 
@@ -375,8 +375,8 @@ namespace Villagers
                 InventoryGui gui = InventoryGui.instance;
                 if (gui == null || gui.m_player == null) return null;
                 s_triedPanel = true;
-                // 0.124.3: the panel's own "Bkg" (the chest window's first: our windows sit where it does). 0.124.2 took the
-                // biggest picture, which is the soft shadow ("Darken") drawn round the panel, so windows had no background.
+                // the panel's own "Bkg" (the chest window's first: our windows sit where it does), not the biggest
+                // picture, which is the soft shadow ("Darken") drawn round the panel.
                 try
                 {
                     s_panel = Named(gui.m_container, "Bkg") ?? Named(gui.m_player, "Bkg");
@@ -389,7 +389,7 @@ namespace Villagers
             }
         }
 
-        /// <summary>0.124.2: the background of the game's store (Haldor's) panel, for the trader. Null when not found.</summary>
+        /// <summary>The background of the game's store (Haldor's) panel, for the trader. Null when not found.</summary>
         public static Image StoreArt
         {
             get
@@ -406,10 +406,10 @@ namespace Villagers
             }
         }
 
-        /// <summary>0.124.2: the store's list row (icon, name, price), or null.</summary>
+        /// <summary>The store's list row (icon, name, price), or null.</summary>
         public static GameObject StoreRow => StoreGui.instance != null ? StoreGui.instance.m_listElement : null;
 
-        /// <summary>0.124.2: the store's Buy button, or null.</summary>
+        /// <summary>The store's Buy button, or null.</summary>
         public static Button StoreButton => StoreGui.instance != null ? StoreGui.instance.m_buyButton : null;
 
         /// <summary>The image drawn biggest in a panel (itself or a child up to two down) that has a sprite and shows.</summary>
@@ -439,7 +439,7 @@ namespace Villagers
                                                     && img.sprite.name.IndexOf("darken", StringComparison.OrdinalIgnoreCase) < 0
                                                     && img.gameObject.name.IndexOf("darken", StringComparison.OrdinalIgnoreCase) < 0;
 
-        /// <summary>0.124.3: the picture on a child of this name (any depth), when it has art.</summary>
+        /// <summary>The picture on a child of this name (any depth), when it has art.</summary>
         private static Image Named(Component root, string name)
         {
             if (root == null) return null;
@@ -455,7 +455,7 @@ namespace Villagers
         {
             if (!TryDress(go, store) && go != null)
             {
-                // 0.124.4: built before the game's inventory screen existed (windows are made ahead of time), so the
+                // built before the game's inventory screen existed (windows are made ahead of time), so the
                 // game's art wasn't there yet and the panel kept Jötunn's light wood, the colour of a slot under the
                 // mouse. Dressed as soon as the art is there, at the latest when the panel is next shown.
                 LateDress late = go.GetComponent<LateDress>() ?? go.AddComponent<LateDress>();
@@ -463,7 +463,7 @@ namespace Villagers
             }
         }
 
-        /// <summary>0.124.4: puts the game's panel art on a panel that was made before the art could be found.</summary>
+        /// <summary>Puts the game's panel art on a panel that was made before the art could be found.</summary>
         internal class LateDress : MonoBehaviour
         {
             public bool Store;
@@ -488,24 +488,6 @@ namespace Villagers
             img.pixelsPerUnitMultiplier = art.pixelsPerUnitMultiplier;
             img.fillCenter = art.fillCenter;
             img.material = art.material;
-            return true;
-        }
-
-        /// <summary>
-        /// 0.124.2: hover text on a part that takes the mouse, in our copy of the game's tooltip box (HoverHint). The
-        /// game's own tooltip component isn't used on our windows: it waits for the game's own screens and never showed
-        /// over ours. A topic over the text; text alone shows as the body.
-        /// </summary>
-        public static bool SetTooltip(GameObject go, string topic, string text)
-        {
-            if (go == null) return false;
-            foreach (UITooltip u in go.GetComponents<UITooltip>()) if (u != null) u.enabled = false;
-            Graphic g = go.GetComponent<Graphic>();
-            if (g != null) g.raycastTarget = true;
-            HoverHint h = go.GetComponent<HoverHint>() ?? go.AddComponent<HoverHint>();
-            topic = topic ?? "";
-            text = text ?? "";
-            h.Text = topic.Length == 0 ? text : text.Length == 0 ? topic : topic + "\n" + text;
             return true;
         }
 
@@ -543,7 +525,7 @@ namespace Villagers
                 Tree(sb, "store row", StoreRow != null ? StoreRow.transform : null, 3);
                 Tree(sb, "store Buy button", StoreButton != null ? StoreButton.transform : null, 2);
                 sb.Append($"\n  slot step {SlotStep:0.#}, slot size {SlotSize:0.#}");
-                Button sb0 = SlotPrefab != null ? SlotPrefab.GetComponent<Button>() : null; // 0.124.3: what darkens the slot
+                Button sb0 = SlotPrefab != null ? SlotPrefab.GetComponent<Button>() : null; // what darkens the slot
                 Image si = SlotPrefab != null ? SlotPrefab.GetComponent<Image>() : null;
                 if (sb0 != null) sb.Append($"\n  slot button: {sb0.transition}, normal {sb0.colors.normalColor}, x{sb0.colors.colorMultiplier}; slot picture colour {(si != null ? si.color.ToString() : "none")}");
                 Plugin.Log.LogInfo(sb.ToString());
@@ -588,7 +570,7 @@ namespace Villagers
             return null;
         }
 
-        /// <summary>0.124.2: the TextMeshPro text on the first part below root whose name is (or, failing that, holds) name.</summary>
+        /// <summary>The TextMeshPro text on the first part below root whose name is (or, failing that, holds) name.</summary>
         public static Component TmpNamed(Transform root, string name)
         {
             if (root == null) return null;
@@ -635,7 +617,7 @@ namespace Villagers
         }
 
         /// <summary>
-        /// 0.124.2: a copy of one of the game's parts that does nothing on its own: no click it was wired to, no
+        /// A copy of one of the game's parts that does nothing on its own: no click it was wired to, no
         /// tooltip, no gamepad hint. Our code gives it what it does.
         /// </summary>
         public static GameObject Borrow(GameObject prefab, Transform parent)

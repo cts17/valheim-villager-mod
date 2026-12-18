@@ -5,13 +5,13 @@ using HarmonyLib;
 namespace Villagers
 {
     /// <summary>
-    /// 0.27.0: one patch on Character.RPC_Damage in place of five (from a review of Offline Companions Reborn). It finds the
+    /// One patch on Character.RPC_Damage in place of five (from a review of Offline Companions Reborn). It finds the
     /// villager that was hit once, then runs the old steps in a fixed order:
     ///   1. meads (DamageWatch), focus fire (FocusFire) and experience for a villager's hit (Leveling), which only note things;
     ///   2. the roll (DodgeGuard): a villager mid-roll is missed and the hit stops here;
     ///   3. armor and the player's damage rules (VillagerArmor), and no camera shake from the hit's effects (GameRules).
     /// The knock-out check stays on Character.ApplyDamage, which the game calls later inside the same hit, so it still
-    /// comes after armor. Behaviour is the same as 0.26.0.
+    /// comes after armor.
     /// </summary>
     internal static class DamagePath
     {
@@ -43,19 +43,19 @@ namespace Villagers
             Villager hurt = __instance is Player ? null : __instance.GetComponent<Villager>();
 
             if (hurt != null) DamageWatch.OnDamage(hurt, __1);
-            if (hurt != null) Traits.NoteHit(hurt, __1.GetAttacker()); // 0.60.4: protective villagers
+            if (hurt != null) Traits.NoteHit(hurt, __1.GetAttacker()); // protective villagers
             FocusFire.OnDamage(__instance, hurt, __1);
             Leveling.OnDamage(__instance, hurt, __1);
             if (hurt == null)
             {
-                if (__instance is Player p) Specialisations.OnPlayerHit(p, __1); // 0.124.0: a Protector nearby
-                else { Ambush(__instance, __1); Specialisations.OnCreatureHit(__instance, __1); } // 0.124.0: the attacker's paths
+                if (__instance is Player p) Specialisations.OnPlayerHit(p, __1); // a Protector nearby
+                else { Ambush(__instance, __1); Specialisations.OnCreatureHit(__instance, __1); } // the attacker's paths
                 return true;
             }
 
             __state = 1;
             if (!DodgeGuard.Lands(hurt, __1)) return false;
-            Specialisations.OnVillagerHit(hurt, __1); // 0.124.0: Vanguard, Holdfast, a Protector nearby
+            Specialisations.OnVillagerHit(hurt, __1); // Vanguard, Holdfast, a Protector nearby
             VillagerArmor.Before(__instance, hurt, __1);
             GameRules.QuietBegin();
             __state = 2;
@@ -63,7 +63,7 @@ namespace Villagers
         }
 
         /// <summary>
-        /// 0.122.0, level 10: a villager's sneak attack (the game's backstab, on a creature that hasn't noticed anyone, from
+        /// Level 10: a villager's sneak attack (the game's backstab, on a creature that hasn't noticed anyone, from
         /// behind) is 1.5 times bigger, 2 times at level 20. The game still decides whether it is one.
         /// </summary>
         private static void Ambush(Character target, HitData hit)

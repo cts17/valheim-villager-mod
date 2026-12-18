@@ -1,11 +1,9 @@
-using System.Collections.Generic;
-using System.Linq;
 using UnityEngine;
 
 namespace Villagers
 {
     /// <summary>
-    /// 0.125.0: moving on. A worker kept under 20 happiness for UnhappyLeaveDays days tells you they're thinking of
+    /// Moving on. A worker kept under 20 happiness for UnhappyLeaveDays days tells you they're thinking of
     /// leaving (only while you're in the game, so it's never a surprise), and why. If nothing is better a day later, they
     /// store everything they carry in the settlement's chests (what doesn't fit goes in a tombstone for you) and leave for
     /// good. Back over 30 happiness, it's forgotten. Off with UnhappyLeave.
@@ -54,7 +52,7 @@ namespace Villagers
                 Saga.Note(v.HomePos, $"{v.FullName} spoke of leaving");
                 return;
             }
-            // 0.125.0: a friend in the settlement keeps them a day longer
+            // a friend in the settlement keeps them a day longer
             if (now - warned < Day * (Bonds.HasFriendHere(v) ? 2f : 1f) || !v.PackReady || v.InCombat || v.IsDown) return;
             v.LeaveSettlement(Needs.Missing(v));
         }
@@ -87,7 +85,7 @@ namespace Villagers
 
     public partial class Villager
     {
-        /// <summary>0.125.0: stores what it carries in the settlement's chests and leaves for good.</summary>
+        /// <summary>Stores what it carries in the settlement's chests and leaves for good.</summary>
         internal void LeaveSettlement(string why)
         {
             if (!IsRunHere || !PackReady) return;
@@ -112,7 +110,7 @@ namespace Villagers
                 Leaving.Tell(this, line + (left ? ". What didn't fit in the chests is in a tombstone" : ""), false);
                 if (VLog.On) VLog.Job(this, "needs", $"left the settlement: stored {stored} items{(left ? ", the rest in a tombstone" : "")}");
                 Mood.AddAll(HomePos, Mood.Leaving, $"{VName} left", -4f, 2f, this);
-                Bonds.Left(this); // 0.125.0
+                Bonds.Left(this);
                 ZNetScene.instance.Destroy(gameObject);
             }
             catch (System.Exception e) { Plugin.Log.LogWarning($"Villagers: {VName} couldn't leave cleanly: {e}"); }

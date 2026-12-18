@@ -3,14 +3,14 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// 0.112.0: fighting to the weapon in hand (see WeaponKind for how a weapon is sorted).
+    /// Fighting to the weapon in hand (see WeaponKind for how a weapon is sorted).
     ///  - Spears and atgeirs: they fight from their long reach, step back to it when an enemy gets in close, and step
     ///    back to it after a combo.
     ///  - Secondary attacks: a mace or sword opens with its heavy, staggering blow now and then (more often against an
     ///    enemy behind its shield); an atgeir spins when two or more enemies are on it; an axe, greatsword, battleaxe or
     ///    sledge spends its power hit on a staggered enemy; a knife lunges in from just outside its reach.
     ///  - Spear throw: at an enemy 6 to 20 m off with a clear line that it can't get to, or that has kept out of reach
-    ///    for 2 s. 0.117.0: the spear never leaves the pack (KeepThrownSpear), so it throws again after 3 s if it still
+    ///    for 2 s. The spear never leaves the pack (KeepThrownSpear), so it throws again after 3 s if it still
     ///    can't get there, and there's nothing to pick up afterwards.
     /// </summary>
     internal partial class CombatDriver
@@ -22,20 +22,7 @@ namespace Villagers
         private float m_throwCheckAt;
         private Character m_throwAt;         // wants to throw at this one
         private float m_throwAimUntil;
-
-        // the spear in the air or on the ground
-        private string m_thrownName;
-        private ItemDrop.ItemData m_thrownItem;
-        private float m_thrownAt = -100f;
-        private Vector3 m_thrownTo;
-        private ItemDrop m_retrieveDrop;
-        private float m_retrieveScanAt;
-
-        /// <summary>A thrown spear to pick up, with no fight on.</summary>
-        public bool Retrieving => m_thrownName != null && Target == null && Now != Stance.Flee && Now != Stance.Alarm;
-
-        /// <summary>The spear just thrown, for a few seconds: not to be picked as the next weapon while it's still in the pack.</summary>
-        private ItemDrop.ItemData ThrownSkip => Time.time - m_thrownAt < 3f ? m_thrownItem : null;
+        private float m_thrownAt = -100f;     // the last spear throw
 
         private WeaponKind.Kind KindInHand(ItemDrop.ItemData w) => Aware ? WeaponKind.Of(w) : WeaponKind.Kind.Other;
 
@@ -62,7 +49,7 @@ namespace Villagers
         // ---------- the secondary attack ----------
 
         /// <summary>Starting a new combo: whether its first (and only) swing is the weapon's secondary attack.</summary>
-        // ---------- 0.124.4: the counter after a parry ----------
+        // ---------- the counter after a parry ----------
         private float m_parriedAt = -10f;
 
         /// <summary>Within 1.5 s of a parry of its own, with the enemy still reeling.</summary>
@@ -101,7 +88,7 @@ namespace Villagers
             float cost = stam * WeaponKind.SecondaryCostFactor(w);
             float floor = Cornered() ? 0f : Reserve * 0.5f;
             if (VillagerConfig.Stamina.Value && StamNow - cost < floor) return false;
-            if (Specialisations.Crowded(V)) return true; // 0.124.0: a Brawler swings wide with 2 or more enemies within 3 m
+            if (Specialisations.Crowded(V)) return true; // a Brawler swings wide with 2 or more enemies within 3 m
             switch (use)
             {
                 case WeaponKind.Second.Opener:
@@ -152,8 +139,8 @@ namespace Villagers
         private bool CanThrowAt(Character c, bool cantReach)
         {
             if (!Aware || !VillagerConfig.SpearThrow.Value || c == null || !V.PackReady) return false;
-            if (Time.time - m_thrownAt < 3f) return false; // 0.117.0: the spear stays in the pack, so a short wait between throws
-            if (Orders.IsOff(V, Orders.K_NoThrow)) return false; // 0.114.0: switched off in their panel
+            if (Time.time - m_thrownAt < 3f) return false; // the spear stays in the pack, so a short wait between throws
+            if (Orders.IsOff(V, Orders.K_NoThrow)) return false; // switched off in their panel
             ItemDrop.ItemData w = V.m_humanoid.GetCurrentWeapon();
             if (WeaponKind.SecondaryUse(w) != WeaponKind.Second.Throw) return false;
             if (GearLocks.Of(V, GearLocks.Slot.Weapon).Length > 0) return false; // you chose this weapon: it stays in hand
@@ -190,7 +177,7 @@ namespace Villagers
             SetBlock(false);
             if (!V.m_humanoid.StartAttack(Target, true)) { m_throwAt = null; return false; }
             if (VillagerConfig.Stamina.Value) V.m_food.UseStamina(cost);
-            // 0.117.0: the spear stays in the pack and in hand (KeepThrownSpear), so there's nothing to pick up afterwards
+            // the spear stays in the pack and in hand (KeepThrownSpear), so there's nothing to pick up afterwards
             m_thrownAt = Time.time;
             m_secondAt = Time.time;
             m_lastOwnSwingAt = Time.time;
@@ -207,53 +194,6 @@ namespace Villagers
             m_throwAt = c;
             m_throwAimUntil = Time.time + 1.2f;
             return true;
-        }
-
-        /// <summary>No fight on and a spear out there: go and pick it up. True = doing that this frame.</summary>
-        private bool RetrieveTick(float dt)
-        {
-            if (m_thrownName == null) return false;
-            float age = Time.time - m_thrownAt;
-            Character owner = OwnerCharacter();
-            bool tooFar = V.CurrentMode == Villager.Mode.Follow && owner != null && Vector3.Distance(owner.transform.position, m_thrownTo) > 30f;
-            if (age > 40f || tooFar || !V.PackReady || V.PackNearlyFull())
-            {
-                if (VLog.On) VLog.Job(V, "combat", $"left {Localization.instance.Localize(m_thrownName)} where it fell");
-                ClearThrown();
-                return false;
-            }
-
-            if (m_retrieveDrop != null && (!m_retrieveDrop || !m_retrieveDrop.m_nview || !m_retrieveDrop.m_nview.IsValid())) m_retrieveDrop = null;
-            if (m_retrieveDrop == null && Time.time >= m_retrieveScanAt)
-            {
-                m_retrieveScanAt = Time.time + 1f;
-                string want = m_thrownName;
-                m_retrieveDrop = Scan.Nearest<ItemDrop>(m_thrownTo, 15f, V.transform.position,
-                    d => d.m_nview && d.m_nview.IsValid() && d.m_itemData != null && d.m_itemData.m_shared.m_name == want, out _, false);
-            }
-            if (m_retrieveDrop == null)
-            {
-                if (age < 3f) return false; // still in the air
-                V.SetStatus("looking for their spear");
-                if (Vector3.Distance(V.transform.position, m_thrownTo) > 3f) V.MoveTo(m_thrownTo, 2f, dt);
-                else V.StopMoving();
-                return true;
-            }
-            V.SetStatus("picking up their spear");
-            if (V.MoveTo(m_retrieveDrop.transform.position, 1.3f, dt) && V.TryPickup(m_retrieveDrop))
-            {
-                if (VLog.On) VLog.Job(V, "combat", $"picked up {Localization.instance.Localize(m_thrownName)}");
-                ClearThrown();
-                EquipForRole(V);
-            }
-            return true;
-        }
-
-        private void ClearThrown()
-        {
-            m_thrownName = null;
-            m_thrownItem = null;
-            m_retrieveDrop = null;
         }
     }
 }

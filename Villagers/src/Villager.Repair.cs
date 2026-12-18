@@ -5,7 +5,7 @@ namespace Villagers
 {
     public partial class Villager
     {
-        // ---------- 0.124.4: followers repair their gear at a station you pass ----------
+        // ---------- followers repair their gear at a station you pass ----------
 
         /// <summary>How near a workbench or forge a follower has to be (and you to it) for it to repair its gear.</summary>
         private const float RepairNear = 10f;

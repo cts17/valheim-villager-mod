@@ -8,11 +8,11 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// Phase 6: guard patrol routes and shifts.
+    /// Guard patrol routes and shifts.
     ///
     /// A route is up to 12 light sources (standing torches, braziers, sconces, fires: anything with the game's Fireplace).
-    /// Press Route in your guard's panel (0.114.0; it was a key), press E on each light in order (numbers float above them
-    /// as you go), then press E on the guard (0.117.0: or the Guardhouse sign) to finish. Pressing E on a light that's already in the route does nothing;
+    /// Press Route in your guard's panel, press E on each light in order (numbers float above them
+    /// as you go), then press E on the guard (or the Guardhouse sign) to finish. Pressing E on a light that's already in the route does nothing;
     /// Esc cancels. Finishing with no lights clears the route.
     ///
     /// The guard walks a smooth curve through the points, pauses a few seconds at each, and loops when the last point is
@@ -64,7 +64,7 @@ namespace Villagers
             if (!v.IsValid) return Shift.AllDay;
             int s = v.Zdo.GetInt(K_Shift, -1);
             if (s >= 0) return (Shift)Mathf.Clamp(s, 0, 2);
-            // 0.125.0: not set by you: a guard keeps the shift of a guard friend who has one set
+            // not set by you: a guard keeps the shift of a guard friend who has one set
             foreach (Villager f in Bonds.Friends(v))
                 if (f.Job == Villager.JobType.Guard && f.IsValid && f.Zdo.GetInt(K_Shift, -1) >= 0) return (Shift)Mathf.Clamp(f.Zdo.GetInt(K_Shift, 0), 0, 2);
             return Shift.AllDay;
@@ -142,7 +142,7 @@ namespace Villagers
 
         public static bool IsEditing(Villager v) => v != null && s_editing == v;
 
-        /// <summary>0.114.0: a route is being set (Esc cancels it).</summary>
+        /// <summary>A route is being set (Esc cancels it).</summary>
         public static bool Editing => s_editing != null;
 
         /// <summary>Route in your guard's panel: start setting their route; pressed again: cancel.</summary>
@@ -162,7 +162,7 @@ namespace Villagers
                 p.Message(MessageHud.MessageType.Center, $"{v.VName} isn't a guard. Make them a Guard first (in their panel)");
                 return;
             }
-            if (Tiers.Of(v) < Tiers.Homestead) { p.Message(MessageHud.MessageType.Center, "Patrol routes open at " + Tiers.Name(Tiers.Homestead)); return; } // 0.120.0
+            if (Tiers.Of(v) < Tiers.Homestead) { p.Message(MessageHud.MessageType.Center, "Patrol routes open at " + Tiers.Name(Tiers.Homestead)); return; }
             s_editing = v;
             s_new.Clear();
             p.Message(MessageHud.MessageType.Center,
@@ -257,25 +257,6 @@ namespace Villagers
             return lines.Count == 0 ? "" : "\n" + string.Join("\n", lines);
         }
 
-        public static string GuardLines(Villager v)
-        {
-            var sb = new System.Text.StringBuilder();
-            List<ZDOID> ids = Points(v);
-            Shift shift = ShiftOf(v);
-            if (ids.Count == 0) sb.Append("\nPatrol: none (Route in their panel sets one)");
-            else
-            {
-                List<Vector3> pts = Resolve(ids, out int missing);
-                Curve(pts, out _, out bool loop);
-                int next = v.Zdo.GetInt(K_Next, 0);
-                sb.Append($"\nPatrol: {ids.Count} points, {(loop ? "loop" : "there and back")}{(next > 0 ? $", next {next}" : "")}");
-                if (missing > 0) sb.Append($"\n<color=#ff8080>{missing} patrol point{(missing == 1 ? " is" : "s are")} missing and skipped</color>");
-            }
-            sb.Append($", shift: {ShiftName(shift)}");
-            if (IsEditing(v)) sb.Append($"\n[<color=yellow><b>$KEY_Use</b></color>] Finish the patrol route ({s_new.Count} points)");
-            return sb.ToString();
-        }
-
         // ---------- drawing the route while the hammer is out ----------
 
         private class Drawn { public LineRenderer Line; public string From = ""; }
@@ -284,7 +265,7 @@ namespace Villagers
         private static bool s_noShader;
         private static float s_drawCheck;
 
-        /// <summary>0.17.1: leaving a world (see WorldReset).</summary>
+        /// <summary>Leaving a world (see WorldReset).</summary>
         internal static void ResetWorld()
         {
             foreach (Drawn d in s_drawn.Values) if (d.Line != null) UnityEngine.Object.Destroy(d.Line.gameObject);
@@ -368,7 +349,7 @@ namespace Villagers
     {
         private readonly Villager V;
 
-        // ---------- 0.95.0: the automatic patrol, for a guard with no route of lights ----------
+        // ---------- the automatic patrol, for a guard with no route of lights ----------
         // Twelve points round the settlement's outskirts (at 80% of its radius, moved onto the settlement map's nearest
         // open ground) and its centre. A lap goes half way round, straight through the centre back to where it began,
         // round the other half, and through the centre again; each lap starts two points further on, so the crossings
@@ -622,7 +603,7 @@ namespace Villagers
             ZNetView nv = f.GetComponent<ZNetView>();
             if (nv == null || !nv.IsValid()) return;
             float fuel = nv.GetZDO().GetFloat(ZDOVars.s_fuel, 0f);
-            if (!Refuel.Dead(fuel)) return; // 0.99.0: only a fire that has gone out (was: under 30%)
+            if (!Refuel.Dead(fuel)) return; // only a fire that has gone out
 
             string prefab = f.m_fuelItem.gameObject.name;
             int need = Mathf.FloorToInt(f.m_maxFuel - fuel);

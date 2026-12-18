@@ -9,7 +9,7 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// 0.100.0: the Blacksmith's armory, worn. A villager asks for a stronger piece when the Blacksmith's chests keep one on the
+    /// The Blacksmith's armory, worn. A villager asks for a stronger piece when the Blacksmith's chests keep one on the
     /// armory list (never for a slot locked in the villager panel); once they wear it, they hand the old piece back to the
     /// smith, marked to be recycled. The smith recycles it at the station that makes it (see Recycler), or stores it in the
     /// Blacksmith's chests when it can't be recycled.
@@ -45,7 +45,7 @@ namespace Villagers
         /// <summary>The armory list: the Blacksmith sign's list, by prefab (empty when nothing is kept).</summary>
         public static Dictionary<string, int> List(Settlement s)
         {
-            // 0.120.0: the Blacksmith's and the Tannery's lists together (the larger amount wins).
+            // the Blacksmith's and the Tannery's lists together (the larger amount wins).
             Dictionary<string, int> d = KeepLists.SignList(s, RoleSign.Role.Blacksmith);
             foreach (var kv in KeepLists.SignList(s, RoleSign.Role.Tannery))
                 if (!d.TryGetValue(kv.Key, out int n) || kv.Value > n) d[kv.Key] = kv.Value;
@@ -99,7 +99,7 @@ namespace Villagers
         // ---------- handing the old piece back ----------
 
         /// <summary>
-        /// 0.100.3: at the chest they took a stronger piece from: a piece worse than the one now worn in its slot is left in
+        /// At the chest they took a stronger piece from: a piece worse than the one now worn in its slot is left in
         /// that chest, marked for the smith to recycle. Kept when the slot is locked in the villager panel.
         /// </summary>
         public static void LeaveSpares(Villager v, Container chest)
@@ -125,7 +125,7 @@ namespace Villagers
     }
 
     /// <summary>
-    /// 0.100.0: recycling an old piece the way Azumatt's Recycle_N_Reclaim does it, when that mod is installed. Its settings are
+    /// Recycling an old piece the way Azumatt's Recycle_N_Reclaim does it, when that mod is installed. Its settings are
     /// read from its own config (RecyclingRate, at least one back for single items, no zero yields, unknown recipes), and its
     /// public rules (GroupUtils: per-item rates and the items it won't reclaim) are asked by reflection; nothing of its code.
     /// The yield is the recipe's materials for every quality level the item has, times the rate, rounded down.

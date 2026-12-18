@@ -5,7 +5,7 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// 0.125.0: what a worker remembers for a while, each lifting or lowering their happiness until it fades: a feast,
+    /// What a worker remembers for a while, each lifting or lowering their happiness until it fades: a feast,
     /// news the Bard brought, a quest done or given up, a friend who fell, a raid, a level reached, being knocked out, the
     /// settlement growing. The same thing again refreshes it rather than adding up.
     ///

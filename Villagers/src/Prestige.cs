@@ -3,7 +3,7 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// 0.126.0: prestige. A level 20 villager can start again from PrestigeLevel (5) with no experience, and in return
+    /// Prestige. A level 20 villager can start again from PrestigeLevel (5) with no experience, and in return
     /// keep one of their paths for good (it counts at any level; at most MaxKeptSpecs) or swap one trait for another.
     /// Each prestige needs their settlement at a tier (PrestigeTiers: Hamlet, Settlement, Village, Town by default); a
     /// companion with no home uses the settlement you're standing in. Boss kill counts start again, so each boss in their

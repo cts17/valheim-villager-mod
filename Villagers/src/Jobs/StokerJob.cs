@@ -7,7 +7,7 @@ namespace Villagers
     /// <summary>
     /// Keeps smelters, kilns, furnaces (and, if enabled, fires and torches) fed from settlement chests,
     /// and stores what they produce.
-    /// 0.99.0: a station is fed only once it has run out (a fire gone out, a smelter out of fuel or ore), and then
+    /// A station is fed only once it has run out (a fire gone out, a smelter out of fuel or ore), and then
     /// filled as full as the chests allow in one visit; it burns through that before anyone comes back.
     /// </summary>
     internal static class Refuel
@@ -21,7 +21,7 @@ namespace Villagers
         public StokerJob(Villager v) : base(v) { }
         public override Villager.JobType Type => Villager.JobType.Stoker;
 
-        /// <summary>0.79.0: one thing to put in a station (a station's whole load is fetched, then put in at once).</summary>
+        /// <summary>One thing to put in a station (a station's whole load is fetched, then put in at once).</summary>
         private class Load
         {
             public string Prefab;      // item prefab name, for the smelter RPC
@@ -45,12 +45,12 @@ namespace Villagers
 
         private bool IsOutput(ItemDrop.ItemData it) => m_outputs.Contains(ItemUtil.PrefabName(it));
 
-        // 0.53.0: what we're carrying to a station isn't stored back first (coal fetched for a smelter is also a kiln's output).
+        // what we're carrying to a station isn't stored back first (coal fetched for a smelter is also a kiln's output).
         private bool IsOutputToStore(ItemDrop.ItemData it) =>
             IsOutput(it) && (m_task == null || !m_task.Carries(it.m_shared.m_name));
 
         /// <summary>
-        /// 0.53.0: a kiln (every conversion makes Coal) is only fed the wood named in StokerKilnWood, so fine wood and
+        /// A kiln (every conversion makes Coal) is only fed the wood named in StokerKilnWood, so fine wood and
         /// core wood stay in the chests for building. Smelters and furnaces take everything they accept, as before.
         /// </summary>
         private static bool Allowed(Smelter s, Smelter.ItemConversion conv)
@@ -85,7 +85,7 @@ namespace Villagers
                 m_task = null;
                 if (Stokes && Time.time >= m_planAt)
                 {
-                    m_planAt = Time.time + Perf.Wait(4f); // 0.63.0
+                    m_planAt = Time.time + Perf.Wait(4f);
                     m_task = Plan();
                     if (m_task != null) { Claims.Claim(V, m_task.Station); Progress(); }
                 }
@@ -97,7 +97,7 @@ namespace Villagers
                 return;
             }
 
-            // 0.79.0: gather the whole load (fuel and every kind of ore that fits, from as many chests as it takes),
+            // gather the whole load (fuel and every kind of ore that fits, from as many chests as it takes),
             // then put it all in at one visit.
             if (!m_loaded && Fetch(dt)) return;
             m_loaded = true;
@@ -111,14 +111,14 @@ namespace Villagers
 
         private int Short(Load l) => Mathf.Max(0, l.Amount - V.Pack.CountItems(l.SharedName));
 
-        /// <summary>Every smelter is fed. The Blacksmith (phase 5) does its smithing here.</summary>
+        /// <summary>Every smelter is fed. The Blacksmith does its smithing here.</summary>
         protected virtual void NothingToStoke(float dt) => Idle(StokeWhy, dt);
 
-        /// <summary>0.118.0: whether this job feeds the smelters (the Tanner does only when the settlement has no Blacksmith).</summary>
+        /// <summary>Whether this job feeds the smelters (the Tanner does only when the settlement has no Blacksmith).</summary>
         protected virtual bool Stokes => true;
 
         /// <summary>
-        /// 0.41.0: why the last plan found nothing to carry, with names: "no Copper ore or Tin ore in the chests for the smelter",
+        /// Why the last plan found nothing to carry, with names: "no Copper ore or Tin ore in the chests for the smelter",
         /// "no Coal in the chests for the smelter", or "everything is fed". One reason at a time, the nearest station's first.
         /// </summary>
         protected string StokeWhy { get; private set; } = "everything is fed";
@@ -155,7 +155,7 @@ namespace Villagers
         {
             V.SetStatus("feeding " + Loc.Of(StationName(m_task.Station)));
             Go g = GoTo(m_task.Station, m_task.Station.transform.position, 2.2f, dt);
-            if (g == Go.GaveUp) { Ignore(m_task.Station, 60f); m_task = null; Claims.Release(V); return; } // 0.99.0: not straight back to it
+            if (g == Go.GaveUp) { Ignore(m_task.Station, 60f); m_task = null; Claims.Release(V); return; } // not straight back to it
             if (g != Go.Arrived) return;
 
             ZNetView nview = m_task.Station.GetComponent<ZNetView>();
@@ -164,7 +164,7 @@ namespace Villagers
                 int n = Mathf.Min(V.Pack.CountItems(l.SharedName), l.Amount);
                 for (int i = 0; i < n; i++)
                 {
-                    if (l.IsOre) nview.InvokeRPC("RPC_AddOre", l.Prefab, false); // 0.78.0: the game now also takes "cheated"
+                    if (l.IsOre) nview.InvokeRPC("RPC_AddOre", l.Prefab, false); // the game now also takes "cheated"
                     else nview.InvokeRPC("RPC_AddFuel");
                 }
                 if (n > 0) V.Pack.RemoveItem(l.SharedName, n);
@@ -177,7 +177,7 @@ namespace Villagers
 
         protected override bool Busy => m_task != null;
         protected override string BusyWith => m_task != null && m_task.Station ? m_task.Station.name : "a station";
-        protected override RoleSign.Role[] StoreIn => new[] { RoleSign.Role.Smelter, RoleSign.Role.Blacksmith, RoleSign.Role.Storehouse }; // 0.25.0: Smelter first
+        protected override RoleSign.Role[] StoreIn => new[] { RoleSign.Role.Smelter, RoleSign.Role.Blacksmith, RoleSign.Role.Storehouse }; // Smelter first
 
         protected override void Abandon()
         {
@@ -206,17 +206,17 @@ namespace Villagers
             List<Container> chests = ChestUtil.ChestsAround(V.Center, V.Radius);
             Settlement settlement = Settlement.For(V.Center, V.Radius);
             int Available(string sharedName) =>
-                V.Pack.CountItems(sharedName) + CraftUtil.InChests(settlement, sharedName); // 0.101.0: counted once per chest change
+                V.Pack.CountItems(sharedName) + CraftUtil.InChests(settlement, sharedName); // counted once per chest change
 
-            // 0.68.0: from the settlement's shared work lists
+            // from the settlement's shared work lists
             List<Smelter> smelters = Scan.Of<Smelter>(V.Center, V.Radius);
             smelters.RemoveAll(s => !s.m_nview || !s.m_nview.IsValid());
             List<Fireplace> fires = Scan.Of<Fireplace>(V.Center, V.Radius);
             fires.RemoveAll(f => !f.m_nview || !f.m_nview.IsValid() || f.m_infiniteFuel);
 
-            // 0.25.0: once the settlement has a Smelter sign, only the smelters inside a Smelter building.
+            // once the settlement has a Smelter sign, only the smelters inside a Smelter building.
             Settlement here = Settlement.For(V.Center, V.Radius);
-            smelters.RemoveAll(s => here.IsWarded(s)); // 0.42.0: another player's ward
+            smelters.RemoveAll(s => here.IsWarded(s)); // another player's ward
             fires.RemoveAll(f => Wards.Blocks(f.transform.position, here.Owner));
             if (here.HasRole(RoleSign.Role.Smelter))
                 smelters.RemoveAll(s => { RoleSign b = here.BuildingAt(s.transform.position); return b == null || b.CurrentRole != RoleSign.Role.Smelter; });
@@ -225,14 +225,14 @@ namespace Villagers
                 foreach (Smelter.ItemConversion conv in s.m_conversion)
                     if (conv.m_to) m_outputs.Add(conv.m_to.gameObject.name);
 
-            var why = new List<string>(); // 0.41.0
+            var why = new List<string>();
             if (smelters.Count == 0) why.Add(here.HasRole(RoleSign.Role.Smelter) ? "no smelter or kiln inside a Smelter building" : "no smelter or kiln here");
 
             foreach (Smelter s in smelters.OrderBy(x => Vector3.Distance(V.transform.position, x.transform.position)))
             {
                 if (!Free(s)) continue;
-                // 0.79.0: a station that wants feeding gets its whole load in one visit: fuel topped up to full, and as
-                // much ore of every kind it takes as fits. 0.99.0: only once it has run out of fuel or of ore (was: half).
+                // a station that wants feeding gets its whole load in one visit: fuel topped up to full, and as
+                // much ore of every kind it takes as fits. Only once it has run out of fuel or of ore.
                 int fuelNeed = s.m_fuelItem != null && s.m_maxFuel > 0 ? Mathf.FloorToInt(s.m_maxFuel - s.GetFuel()) : 0;
                 int oreRoom = s.m_maxOre - s.GetQueueSize();
                 bool fuelLow = s.m_fuelItem != null && s.m_maxFuel > 0 && s.GetFuel() < 1f;
@@ -253,7 +253,7 @@ namespace Villagers
                     foreach (Smelter.ItemConversion conv in s.m_conversion)
                     {
                         if (room <= 0) break;
-                        if (!conv.m_from || !Allowed(s, conv)) continue; // 0.53.0
+                        if (!conv.m_from || !Allowed(s, conv)) continue;
                         string name = conv.m_from.m_itemData.m_shared.m_name;
                         if (task.Carries(name)) continue;
                         int have = Available(name);
@@ -283,7 +283,7 @@ namespace Villagers
                     float fuel = f.m_nview.GetZDO().GetFloat(ZDOVars.s_fuel, 0f);
                     int need = Mathf.FloorToInt(f.m_maxFuel - fuel);
                     string name = f.m_fuelItem.m_itemData.m_shared.m_name;
-                    if (Refuel.Dead(fuel) && need >= 1) // 0.99.0: only a fire that has gone out (was: half)
+                    if (Refuel.Dead(fuel) && need >= 1) // only a fire that has gone out
                     {
                         if (Available(name) > 0)
                         {

@@ -24,8 +24,8 @@ namespace Villagers
         public static bool Add(Inventory inv, string prefabName, int amount) => AddCount(inv, prefabName, amount) >= Mathf.Max(1, amount);
 
         /// <summary>
-        /// 0.60.1: adds up to amount new items, a stack at a time, and returns how many went in. Up to 0.60.0 Add put in at most
-        /// one stack whatever the amount, so callers asking for more (a quest hand-in of 100 wood, over 999 coins) lost the rest.
+        /// Adds up to amount new items, a stack at a time, and returns how many went in (more than one stack when
+        /// needed: a quest hand-in of 100 wood, over 999 coins).
         /// </summary>
         public static int AddCount(Inventory inv, string prefabName, int amount)
         {
@@ -55,7 +55,7 @@ namespace Villagers
             return Mathf.Max(0, inv.CountItems(name) - before);
         }
 
-        /// <summary>0.60.1: adds coins (or anything) to a villager's pack; what doesn't fit is dropped at their feet, not lost.</summary>
+        /// <summary>Adds coins (or anything) to a villager's pack; what doesn't fit is dropped at their feet, not lost.</summary>
         public static void AddOrDrop(Inventory inv, string prefabName, int amount, Vector3 at)
         {
             if (amount <= 0) return;

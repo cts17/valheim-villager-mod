@@ -8,7 +8,7 @@ using UnityEngine.EventSystems;
 namespace Villagers
 {
     /// <summary>
-    /// 0.117.0: every Villagers panel can be dragged by its background, and stays where you put it. Other mods (Extended
+    /// Every Villagers panel can be dragged by its background, and stays where you put it. Other mods (Extended
     /// Player Inventory, Quick Slots and the like) push the inventory and the HUD about, so a panel placed beside them can
     /// end up off screen: drag it back, and the place is kept for next time.
     ///
@@ -152,7 +152,7 @@ namespace Villagers
             VillagerConfig.PanelPositions.Value = text;
         }
 
-        /// <summary>0.118.0: moves a key's saved offset by d (for a panel the game owns, like the pack window).</summary>
+        /// <summary>Moves a key's saved offset by d (for a panel the game owns, like the pack window).</summary>
         internal static void Add(string key, Vector2 d)
         {
             Load();
@@ -175,7 +175,7 @@ namespace Villagers
         }
     }
 
-    /// <summary>0.117.0: vlg_panels_reset puts every Villagers panel back where the mod puts it.</summary>
+    /// <summary>Vlg_panels_reset puts every Villagers panel back where the mod puts it.</summary>
     internal class ResetPanelsCommand : ConsoleCommand
     {
         public override string Name => "vlg_panels_reset";

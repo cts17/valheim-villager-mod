@@ -8,9 +8,9 @@ namespace Villagers
     /// <summary>
     /// A hired villager's pack, as an object of its own that walks along with the villager.
     ///
-    /// In version 2 the pack shared the villager's network object, and opening any chest hands that
-    /// object to the game that opened it. So opening the pack moved the villager's whole brain to your PC.
-    /// Now only the pack moves to your PC while you look in it. The villager stands still and waits,
+    /// Opening any chest hands its network object to the game that opened it; with the pack on the villager's own
+    /// object, that would move the villager's whole brain to your PC. So only the pack moves to your PC while you look
+    /// in it. The villager stands still and waits,
     /// and when you close the pack it goes back to the server.
     /// </summary>
     public class VillagerPack : MonoBehaviour
@@ -40,7 +40,7 @@ namespace Villagers
             get
             {
                 Inventory inv = m_container.GetInventory();
-                if (!m_gearRows && inv != null) { GearSlots.Register(inv); m_gearRows = true; } // 0.113.0
+                if (!m_gearRows && inv != null) { GearSlots.Register(inv); m_gearRows = true; }
                 return inv;
             }
         }
@@ -66,7 +66,7 @@ namespace Villagers
 
             Container pack = go.AddComponent<Container>();
             pack.m_name = "Pack";
-            pack.m_width = GearSlots.Width;   // 0.124.3: 8 wide (6 from 0.120.1)
+            pack.m_width = GearSlots.Width;   // 8 wide
             pack.m_height = GearSlots.Height; // four rows of pack, two of gear cells (GearSlots)
             pack.m_privacy = Container.PrivacySetting.Public;
             pack.m_checkGuardStone = false;
@@ -157,17 +157,17 @@ namespace Villagers
         /// <summary>A pack whose villager is gone turns into a tombstone (if it holds anything) after 15 seconds.</summary>
         private void CheckOrphan()
         {
-            if (IsOpen || m_nview.GetZDO().GetBool(Expedition.K_PackAway, false)) { m_orphanStrikes = 0; return; } // 0.85.0: away with its miner
+            if (IsOpen || m_nview.GetZDO().GetBool(Expedition.K_PackAway, false)) { m_orphanStrikes = 0; return; } // away with its miner
             ZDOID vid = VillagerId;
             bool gone = vid.IsNone() || ZDOMan.instance.GetZDO(vid) == null;
-            if (gone && RelinkByUid()) gone = false; // 0.78.0: its villager may be loaded with a new id (world reloaded)
+            if (gone && RelinkByUid()) gone = false; // its villager may be loaded with a new id (world reloaded)
             m_orphanStrikes = gone ? m_orphanStrikes + 1 : 0;
             if (m_orphanStrikes < 3) return;
             VLogPack($"villager is gone, so the pack becomes a tombstone ({Inventory.NrOfItems()} stacks)");
             TurnIntoTombstone();
         }
 
-        /// <summary>0.78.0: finds this pack's villager among those loaded here by their lasting id, and links to them again.</summary>
+        /// <summary>Finds this pack's villager among those loaded here by their lasting id, and links to them again.</summary>
         private bool RelinkByUid()
         {
             long uid = m_nview.GetZDO().GetLong(TombReclaim.K_Uid, 0L);
@@ -182,7 +182,7 @@ namespace Villagers
             return false;
         }
 
-        /// <summary>0.32.0: the villager's id, so a tombstone this pack turns into is marked as theirs.</summary>
+        /// <summary>The villager's id, so a tombstone this pack turns into is marked as theirs.</summary>
         internal void SetVillagerUid(long uid)
         {
             if (!OwnedHere || uid == 0L) return;
@@ -196,7 +196,7 @@ namespace Villagers
             if (!OwnedHere) return;
             ZDO z = m_nview.GetZDO();
             Inventory inv = Inventory;
-            GearSlots.Unfile(inv, transform.position); // 0.113.0: worn gear into the pack rows (a tombstone has no gear cells)
+            GearSlots.Unfile(inv, transform.position); // worn gear into the pack rows (a tombstone has no gear cells)
             foreach (ItemDrop.ItemData it in inv.GetAllItems()) it.m_equipped = false;
 
             long ownerId = z.GetLong(K_OwnerId, 0L);
@@ -208,7 +208,7 @@ namespace Villagers
                     GameObject tomb = Object.Instantiate(prefab, transform.position, Quaternion.identity);
                     tomb.GetComponent<Container>().GetInventory().MoveInventoryToGrave(inv);
                     tomb.GetComponent<TombStone>().Setup(z.GetString(K_Name, "Villager"), ownerId);
-                    TombReclaim.Tag(tomb, z.GetLong(TombReclaim.K_Uid, 0L)); // 0.32.0
+                    TombReclaim.Tag(tomb, z.GetLong(TombReclaim.K_Uid, 0L));
                 }
                 else Plugin.Log.LogWarning("Couldn't find the tombstone prefab; the villager's pack stays where it is.");
             }

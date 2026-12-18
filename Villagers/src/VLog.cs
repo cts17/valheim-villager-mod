@@ -19,7 +19,7 @@ namespace Villagers
         /// </summary>
         private static readonly HashSet<string> s_once = new HashSet<string>();
 
-        /// <summary>0.17.1: leaving a world (see WorldReset).</summary>
+        /// <summary>Leaving a world (see WorldReset).</summary>
         internal static void ResetWorld()
         {
             s_last.Clear();
@@ -33,7 +33,7 @@ namespace Villagers
             if (s_once.Add(key)) Plugin.Log.LogWarning(message);
         }
 
-        /// <summary>0.15.0: a general line, written only when DetailedLog is on.</summary>
+        /// <summary>A general line, written only when DetailedLog is on.</summary>
         public static void Info(string message)
         {
             if (On) Plugin.Log.LogInfo(message);

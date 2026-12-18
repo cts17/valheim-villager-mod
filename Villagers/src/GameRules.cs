@@ -6,23 +6,23 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// 0.26.0: game rules the game only gives players, given to villagers too (ideas from a review of Offline
+    /// Game rules the game only gives players, given to villagers too (ideas from a review of Offline
     /// Companions Reborn, MIT; this code is our own):
     ///   - their weapons, tools, shields and armour wear down like yours (GearWears)
     ///   - their blocks, hits and being hit don't shake your camera (NoCameraShake)
     ///   - they take fall damage like you (FallDamage), in Villager.TrackFall
     ///   - world modifiers that make enemies bigger and faster leave them alone: size in UndoWorldModifiers, speed in
-    ///     Character_UpdateWalking_Speed (0.60.1)
+    ///     Character_UpdateWalking_Speed
     /// </summary>
     internal static class GameRules
     {
         private static bool IsVillager(Character c) => c != null && c.GetComponent<Villager>() != null;
 
         // ---------- gear wear ----------
-        // 0.60.1: the game wears a player's weapon in Attack.DoMeleeAttack (only when the swing hit something) and in
+        // the game wears a player's weapon in Attack.DoMeleeAttack (only when the swing hit something) and in
         // Attack.ProjectileAttackTriggered (each shot), both times Game.m_durabilityRate (the world's durability setting),
         // behind a check that the attacker IsPlayer(). That one check is swapped for WearsGear, so villagers follow exactly
-        // the player's rule. Up to 0.60.0 the mod wore the weapon on every swing, misses included, at the plain rate.
+        // the player's rule.
 
         /// <summary>The game's "is this a player" check before weapon wear: players, and villagers while GearWears is on.</summary>
         private static bool WearsGear(Character c) =>
@@ -79,8 +79,8 @@ namespace Villagers
         }
 
         /// <summary>
-        /// A block: the game already takes wear off the shield (or the weapon used to block) for any humanoid, so up to 0.39.0
-        /// villagers' shields wore twice as fast. 0.40.0: no extra wear here, only swapping a shield the block broke.
+        /// A block: the game already takes wear off the shield (or the weapon used to block) for any humanoid, so up to
+        /// villagers' shields wore twice as fast. No extra wear here, only swapping a shield the block broke.
         /// </summary>
         [HarmonyPatch(typeof(Humanoid), nameof(Humanoid.BlockAttack))]
         private static class Humanoid_BlockAttack_Patch
@@ -109,7 +109,7 @@ namespace Villagers
 
         private static int s_quiet;
 
-        /// <summary>From DamagePath (0.27.0): a hit on a villager starts and ends here.</summary>
+        /// <summary>From DamagePath: a hit on a villager starts and ends here.</summary>
         internal static void QuietBegin() => s_quiet++;
         internal static void QuietEnd() { if (s_quiet > 0) s_quiet--; }
 
@@ -176,7 +176,7 @@ namespace Villagers
             h.m_runTurnSpeed = s_prefab.m_runTurnSpeed;
         }
 
-        // 0.60.1: the speed part. The game doesn't change a non-player's speed fields: every frame, Character.UpdateWalking
+        // the speed part. The game doesn't change a non-player's speed fields: every frame, Character.UpdateWalking
         // multiplies the speed it picked by Game.m_enemySpeedSize (outdoors only) and by
         // 1 + Game.m_worldLevel * m_worldLevelEnemyMoveSpeedMultiplier. For a villager the speed fields are divided by that
         // same factor for the length of the call and put back after, so they come out at their own speed.
@@ -200,12 +200,12 @@ namespace Villagers
                     if (!__instance.InInterior()) f *= Game.m_enemySpeedSize;
                     if (worldLevel) f *= 1f + Game.m_worldLevel * Game.instance.m_worldLevelEnemyMoveSpeedMultiplier;
                 }
-                float run = 1f; // 0.122.0: levels make running (only running) a little faster
-                // 0.92.0: UsefulPaths' speed for the ground underfoot (the fields are divided by f, so a boost divides it)
+                float run = 1f; // levels make running (only running) a little faster
+                // UsefulPaths' speed for the ground underfoot (the fields are divided by f, so a boost divides it)
                 if (__instance.TryGetComponent(out Villager v))
                 {
                     if (v.PathSpeed > 0.01f) f /= v.PathSpeed;
-                    // 0.111.0: sprinting after catching up (1 when not); 0.117.0: a follower is 30% faster anyway
+                    // sprinting after catching up (1 when not); A follower is 30% faster anyway
                     f /= Mathf.Max(CatchUpSprint.Factor(v), FollowerPace(v));
                     run = LevelPerks.RunFactor(v);
                 }
@@ -230,7 +230,7 @@ namespace Villagers
             }
         }
 
-        /// <summary>0.117.0: a follower's speed against other villagers' (FollowerSpeed, 1.3 normally).</summary>
+        /// <summary>A follower's speed against other villagers' (FollowerSpeed, 1.3 normally).</summary>
         internal static float FollowerPace(Villager v) =>
             v.CurrentMode == Villager.Mode.Follow && !v.IsDown ? Mathf.Clamp(VillagerConfig.FollowerSpeed.Value, 1f, 2f) : 1f;
 

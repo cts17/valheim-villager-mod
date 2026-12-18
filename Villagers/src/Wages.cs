@@ -5,7 +5,7 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// 0.33.0: what a villager was paid to join, and (optional) a daily wage.
+    /// What a villager was paid to join, and (optional) a daily wage.
     ///
     /// The hire price and day are noted when you hire them. With DailyWage above 0, each new game day a worker at a
     /// settlement is owed that many coins and takes them from the settlement's chests (a Market chest first). The coins
@@ -36,7 +36,7 @@ namespace Villagers
 
         public static int Wage => Mathf.Max(0, VillagerConfig.DailyWage.Value);
 
-        /// <summary>0.60.4: this villager's daily wage (thrifty and greedy).</summary>
+        /// <summary>This villager's daily wage (thrifty and greedy).</summary>
         public static int WageOf(Villager v) => Wage <= 0 ? 0 : Mathf.Max(1, Mathf.RoundToInt(Wage * Traits.WageFactor(v)));
 
         /// <summary>On the PC that runs the villager, from the hire RPC.</summary>
@@ -51,7 +51,7 @@ namespace Villagers
         public static int Owed(Villager v) => v.IsValid ? v.Zdo.GetInt(K_Owed, 0) : 0;
         public static int Paid(Villager v) => v.IsValid ? v.Zdo.GetInt(K_Paid, 0) : 0;
 
-        /// <summary>0.58.0: the steward pays a worker in person; runs on the worker's owner.</summary>
+        /// <summary>The steward pays a worker in person; runs on the worker's owner.</summary>
         internal const string PaidRpc = "VLG_Paid";
 
         internal static void RPC_Paid(Villager v, int coins)
@@ -76,7 +76,7 @@ namespace Villagers
         {
             if (!v.IsRunHere || v.CurrentMode != Villager.Mode.Work || !v.HasHome) return;
             ZDO z = v.Zdo;
-            int wage = WageOf(v); // 0.60.4
+            int wage = WageOf(v);
             int today = Today;
             int last = z.GetInt(K_PayDay, -1);
             if (last < 0 || last > today) { z.Set(K_PayDay, today); return; }
@@ -89,7 +89,7 @@ namespace Villagers
             }
             int owed = z.GetInt(K_Owed, 0);
             if (owed <= 0) return;
-            if (v.Job != Villager.JobType.Steward && StewardJob.Present(v.Center, v.Radius)) return; // 0.58.0: the steward pays
+            if (v.Job != Villager.JobType.Steward && StewardJob.Present(v.Center, v.Radius)) return; // the steward pays
             int got = TakeCoins(v, owed);
             if (got <= 0) return;
             z.Set(K_Owed, owed - got);

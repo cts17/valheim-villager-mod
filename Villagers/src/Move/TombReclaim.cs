@@ -4,14 +4,13 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// 0.32.0: a villager who fell walks back to their tombstone, once they're back, and takes their things.
+    /// A villager who fell walks back to their tombstone, once they're back, and takes their things.
     ///
     /// Every villager gets an id that survives death (vlg_uid). Their tombstone is marked with it, and the death record
     /// carries it and where they fell, so the villager who comes back knows which tombstone is theirs and where it is.
     /// A follower goes when the tombstone is within ReclaimFollowRange of you; a worker goes when it's within
     /// ReclaimHomeRange of their settlement (not at night). Further away, the hover says how far, so you can take them.
     /// Anything that doesn't fit in their pack stays in the tombstone, and you can still loot it yourself.
-    /// Tombstones from before 0.32.0 are matched by the villager's name and owner.
     /// </summary>
     internal static class TombReclaim
     {
@@ -89,17 +88,14 @@ namespace Villagers
             long uid = v.Zdo.GetLong(K_Uid, 0L);
             TombStone best = null;
             float bestD = radius;
-            foreach (TombStone t in Object.FindObjectsByType<TombStone>(FindObjectsSortMode.None)) // 0.40.0: the newer Unity call
+            foreach (TombStone t in Object.FindObjectsByType<TombStone>(FindObjectsSortMode.None)) // the newer Unity call
             {
                 if (t == null) continue;
                 ZNetView nv = t.GetComponent<ZNetView>();
                 if (nv == null || !nv.IsValid()) continue;
                 ZDO z = nv.GetZDO();
                 long tag = z.GetLong(K_TombUid, 0L);
-                bool mine = tag != 0L
-                    ? tag == uid && uid != 0L
-                    : z.GetLong(ZDOVars.s_owner, 0L) == v.OwnerId && z.GetString(ZDOVars.s_ownerName, "") == v.VName;
-                if (!mine) continue;
+                if (tag == 0L || tag != uid) continue;
                 float d = Vector3.Distance(t.transform.position, pos);
                 if (d <= bestD) { bestD = d; best = t; }
             }
@@ -155,7 +151,7 @@ namespace Villagers
         }
     }
 
-    /// <summary>0.32.0: walking back to the tombstone and taking their things (see TombReclaim).</summary>
+    /// <summary>Walking back to the tombstone and taking their things (see TombReclaim).</summary>
     internal class TombLayer : BrainLayer
     {
         public TombLayer(Villager v) : base(v) { }

@@ -1,10 +1,9 @@
-using System.Linq;
 using UnityEngine;
 
 namespace Villagers
 {
     /// <summary>
-    /// Sits at its seat in the Market (phase 5), or stands at the Market sign or banner, and sells to anyone who presses E on them.
+    /// Sits at its seat in the Market, or stands at the Market sign or banner, and sells to anyone who presses E on them.
     /// Coins other players pay end up in the villager's pack, and this job carries them to a chest.
     /// </summary>
     internal class TraderJob : VillagerJob
@@ -14,7 +13,7 @@ namespace Villagers
 
         private static bool IsCoins(ItemDrop.ItemData it) => ItemUtil.PrefabName(it) == "Coins";
 
-        // Coins go to the treasury: a Market chest, then the Storehouse (phase 5).
+        // Coins go to the treasury: a Market chest, then the Storehouse.
         protected override RoleSign.Role[] StoreIn => new[] { RoleSign.Role.Market, RoleSign.Role.Storehouse };
 
         public override void Tick(float dt)
@@ -26,11 +25,11 @@ namespace Villagers
                 if (HandleStore(dt, IsCoins, true)) return;
             }
 
-            // Phase 5: at its seat (a chair in the Market) if it has one; phase 3: else in front of the Market sign, else at the banner.
+            // at its seat (a chair in the Market) if it has one; else in front of the Market sign, else at the banner.
             // At night the daily routine sends it home to bed.
             Chair seat = Seats.SeatOf(V);
             Component spot = seat;
-            if (spot == null) spot = Settlement.For(V.Center, V.Radius).SignOf(RoleSign.Role.Market); // 0.102.5: no LINQ
+            if (spot == null) spot = Settlement.For(V.Center, V.Radius).SignOf(RoleSign.Role.Market); // no LINQ
             if (spot == null) spot = SettlementBanner.FindAtHome(V.HomePos);
             Vector3 stand = seat != null ? seat.transform.position : spot ? spot.transform.position + spot.transform.forward * 2f : V.Center;
             bool seated = seat != null && V.m_pose.On == seat;
@@ -39,7 +38,7 @@ namespace Villagers
                 V.SetStatus("going to the stall");
                 return;
             }
-            // 0.7.1: sit on its seat instead of standing next to it.
+            // sit on its seat instead of standing next to it.
             if (seat != null && V.m_pose.HoldChair(seat))
             {
                 V.SetStatus("open for trade (seated)");

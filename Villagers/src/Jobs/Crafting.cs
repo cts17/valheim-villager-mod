@@ -8,7 +8,7 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// Phase 5: making things at the game's own crafting stations (cauldron, workbench, forge...) with the game's own recipes.
+    /// Making things at the game's own crafting stations (cauldron, workbench, forge...) with the game's own recipes.
     /// The villager fetches every ingredient from the settlement chests into its pack, walks to the station, works at it for
     /// a few seconds, and the ingredients turn into the item. Stations that need a fire under them (the cauldron) only
     /// count while it burns.
@@ -21,11 +21,11 @@ namespace Villagers
         public static Recipe RecipeFor(string prefab)
         {
             if (!Fresh() || prefab == null) return null;
-            // 0.100.4: every item's recipe is filed in one pass (Fresh); before, each new item walked the whole recipe list.
+            // every item's recipe is filed in one pass (Fresh); before, each new item walked the whole recipe list.
             return s_recipeFor.TryGetValue(prefab, out Recipe known) ? known : null;
         }
 
-        // 0.99.0: the game's recipes looked at once, again when the recipe list changes (another world, a mod adding some).
+        // the game's recipes looked at once, again when the recipe list changes (another world, a mod adding some).
         private static ObjectDB s_db;
         private static int s_dbCount = -1;
         private static readonly List<Recipe> s_makeable = new List<Recipe>();
@@ -43,7 +43,7 @@ namespace Villagers
             foreach (Recipe r in db.m_recipes)
             {
                 if (Makes(r)) s_makeable.Add(r);
-                // 0.96.0: a recipe that only upgrades isn't one to make the item new with; it's still the one to upgrade by.
+                // a recipe that only upgrades isn't one to make the item new with; it's still the one to upgrade by.
                 if (!r || !r.m_enabled || !r.m_item || !r.m_craftingStation || r.m_craftingStation.m_upgrader) continue;
                 string name = Prefab(r.m_item);
                 if (!s_recipeFor.TryGetValue(name, out Recipe had) || (had.m_noCraftOnlyUpgrade && !r.m_noCraftOnlyUpgrade))
@@ -52,15 +52,15 @@ namespace Villagers
             return true;
         }
 
-        /// <summary>0.99.0: every recipe a villager may make an item new with (Makes), looked up once. Don't change the list.</summary>
+        /// <summary>Every recipe a villager may make an item new with (Makes), looked up once. Don't change the list.</summary>
         public static List<Recipe> Makeable => Fresh() ? s_makeable : new List<Recipe>();
 
-        /// <summary>0.96.0: a recipe a villager may make an item new with: enabled, at an ordinary station, not upgrade-only.</summary>
+        /// <summary>A recipe a villager may make an item new with: enabled, at an ordinary station, not upgrade-only.</summary>
         public static bool Makes(Recipe r) =>
             r && r.m_enabled && r.m_item && r.m_craftingStation && !r.m_craftingStation.m_upgrader && !r.m_noCraftOnlyUpgrade;
 
         /// <summary>
-        /// 0.96.0: an ingredient paid at an ordinary station. Upgrade materials (the game's idols, m_upgraderResource) are
+        /// An ingredient paid at an ordinary station. Upgrade materials (the game's idols, m_upgraderResource) are
         /// only for the Refinement Forge's upgrades, which villagers leave to players, as the game skips them at other stations.
         /// </summary>
         public static bool Paid(Piece.Requirement req) => req != null && req.m_resItem && !req.m_upgraderResource;
@@ -87,7 +87,7 @@ namespace Villagers
             return s_haveFire.GetValue(st) is bool b && b;
         }
 
-        /// <summary>0.28.0: the station level a recipe needs to make (or upgrade to) this quality, as for a player.</summary>
+        /// <summary>The station level a recipe needs to make (or upgrade to) this quality, as for a player.</summary>
         public static int StationLevel(Recipe r, int quality) => Mathf.Max(1, r.m_minStationLevel) + Mathf.Max(1, quality) - 1;
 
         public static bool CanMakeAt(Recipe r, CraftingStation st, int quality = 1) =>
@@ -100,11 +100,11 @@ namespace Villagers
         public static CraftingStation StationFor(Settlement s, Recipe r, Vector3 near, params RoleSign.Role[] roles) =>
             StationForQuality(s, r, 1, near, roles);
 
-        /// <summary>0.28.0: the same, for a station that can make the item at this quality (an upgrade needs a higher level).</summary>
+        /// <summary>The same, for a station that can make the item at this quality (an upgrade needs a higher level).</summary>
         public static CraftingStation StationForQuality(Settlement s, Recipe r, int quality, Vector3 near, params RoleSign.Role[] roles)
         {
             if (r == null || !r.m_craftingStation) return null;
-            // 0.100.4: from the settlement's station index (renewed each second) instead of every station, its level and the
+            // from the settlement's station index (renewed each second) instead of every station, its level and the
             // building it stands in looked up again for every recipe a plan weighs.
             if (!StationIndex(s).TryGetValue(r.m_craftingStation.m_name, out List<StationInfo> list)) return null;
             bool byRole = false;
@@ -148,7 +148,7 @@ namespace Villagers
 
         internal static void ResetStations() { s_stations.Clear(); s_counts.Clear(); }
 
-        // ---------- 0.101.0: what the chests hold, read again only when a chest changed ----------
+        // ---------- what the chests hold, read again only when a chest changed ----------
 
         /// <summary>Bumped whenever an item is marked or unmarked for pickup (that changes what's free, not the chest's data).</summary>
         public static int MarksVersion;
@@ -180,7 +180,7 @@ namespace Villagers
         }
 
         /// <summary>The settlement's chests' counts, by $name, read again when the stamp moves (or after 15 s anyway).</summary>
-        /// <summary>0.118.0: the stamp of the settlement's chests (moves when any chest's contents change).</summary>
+        /// <summary>The stamp of the settlement's chests (moves when any chest's contents change).</summary>
         public static long ChestStampOf(Settlement s) => s == null ? 0L : Counts(s).Stamp;
 
         private static ChestCounts Counts(Settlement s)
@@ -211,7 +211,7 @@ namespace Villagers
             return cc;
         }
 
-        /// <summary>0.101.0: how many of an item ($name) the settlement's chests hold, set aside for pickup or not.</summary>
+        /// <summary>How many of an item ($name) the settlement's chests hold, set aside for pickup or not.</summary>
         public static int InChests(Settlement s, string sharedName, bool free = false)
         {
             ChestCounts cc = Counts(s);
@@ -261,7 +261,7 @@ namespace Villagers
         }
 
         /// <summary>
-        /// Takes a recipe's materials out of the pack. 0.122.0: keep is the share held back, for crafters' level perks.
+        /// Takes a recipe's materials out of the pack. Keep is the share held back, for crafters' level perks.
         /// 1 keeps everything (a free craft). Below 1 each material keeps that share, the part of an item left over kept
         /// by chance (30 % of 2 keeps 1 six times in ten), and at least one item and never all are kept, so small recipes
         /// save something too. Returns how many items were kept back.
@@ -321,7 +321,7 @@ namespace Villagers
             return it;
         }
 
-        /// <summary>0.41.0: what a recipe is short of, as "Honey 0/3, Barley 2/4" (up to three), or "" when it has everything.</summary>
+        /// <summary>What a recipe is short of, as "Honey 0/3, Barley 2/4" (up to three), or "" when it has everything.</summary>
         public static string ShortText(Recipe r, Dictionary<string, int> have, int times = 1, int quality = 1)
         {
             var parts = new List<string>();
@@ -337,7 +337,7 @@ namespace Villagers
             return string.Join(", ", parts);
         }
 
-        /// <summary>0.41.0: the station a recipe needs, as "a Cauldron (level 2)".</summary>
+        /// <summary>The station a recipe needs, as "a Cauldron (level 2)".</summary>
         public static string StationText(Recipe r, int quality = 1)
         {
             if (!r || !r.m_craftingStation) return "no station";
@@ -357,9 +357,9 @@ namespace Villagers
             public CraftingStation Station;
             public string Why = "";
             public Action<ItemDrop.ItemData> Done;
-            /// <summary>0.28.0: the quality the recipe is worked at (above 1 = an upgrade's cost and station level).</summary>
+            /// <summary>The quality the recipe is worked at (above 1 = an upgrade's cost and station level).</summary>
             public int Quality = 1;
-            /// <summary>0.28.0: set for work that doesn't make a new item (an upgrade): called when the work at the station
+            /// <summary>Set for work that doesn't make a new item (an upgrade): called when the work at the station
             /// is done, with the ingredients still in the pack. Nothing is used up or made.</summary>
             public Action Worked;
         }
@@ -372,7 +372,7 @@ namespace Villagers
 
         protected bool Crafting => m_craft != null;
 
-        // 0.118.0: a plan that found nothing to make isn't worked out again while nothing it reads has changed (the
+        // a plan that found nothing to make isn't worked out again while nothing it reads has changed (the
         // job's PlanStamp), for up to NothingToMakeFor seconds. A job that returns 0 plans every time, as before.
         private long m_nullStamp;
         private float m_nullAt = -1000f;
@@ -397,7 +397,7 @@ namespace Villagers
             if (m_craft == null)
             {
                 if (Time.time < m_craftPlanAt) return false;
-                m_craftPlanAt = Time.time + Perf.Wait(5f); // 0.63.0
+                m_craftPlanAt = Time.time + Perf.Wait(5f);
                 long stamp = PlanStamp();
                 if (stamp != 0L && stamp == m_nullStamp && Time.time - m_nullAt < NothingToMakeFor) return false;
                 long tp = PerfMeter.Begin();
@@ -423,13 +423,13 @@ namespace Villagers
                     {
                         ItemDrop.ItemData sample = c.GetInventory().GetAllItems().FirstOrDefault(Same);
                         int took = ChestUtil.Take(c, V.Pack, Same, more);
-                        if (took > 0) Supplies.Fetched(V, c, sample); // 0.125.0: for the Bard
+                        if (took > 0) Supplies.Fetched(V, c, sample); // for the Bard
                         return took;
                     });
                 if (t == Trip.NoChest)
                 {
                     if (VLog.On) VLog.Job(V, "craft", $"no {shared} in the chests for {CraftUtil.Name(m_craft.Recipe)}; giving up for now");
-                    JobReport.Problem(V, $"no {Loc.Of(shared)} left in the chests for {CraftUtil.Name(m_craft.Recipe)} (someone took it first?); tries again in 30 s"); // 0.41.0
+                    JobReport.Problem(V, $"no {Loc.Of(shared)} left in the chests for {CraftUtil.Name(m_craft.Recipe)} (someone took it first?); tries again in 30 s");
                     DropCraft(30f);
                     return false;
                 }
@@ -448,7 +448,7 @@ namespace Villagers
             V.m_ai.LookAt(st.transform.position);
             V.SetStatus(m_craft.Worked != null ? $"working on {m_craft.Why}" : $"making {CraftUtil.Name(m_craft.Recipe)}");
             Claims.Claim(V, st);
-            if (Time.time - m_craftStarted < LevelPerks.CraftSeconds(V)) return true; // 0.122.0: quicker with level
+            if (Time.time - m_craftStarted < LevelPerks.CraftSeconds(V)) return true; // quicker with level
 
             if (m_craft.Worked != null)
             {
@@ -460,7 +460,7 @@ namespace Villagers
                 return true;
             }
 
-            // 0.122.0, level 10: now and then a craft comes out doubled. Gear doesn't stack, so a piece of gear is made for free
+            // level 10: now and then a craft comes out doubled. Gear doesn't stack, so a piece of gear is made for free
             // instead (the materials stay in the pack): the same worth as a second one, without handing out spare gear.
             bool lucky = UnityEngine.Random.value < LevelPerks.DoubleCraft(V);
             bool stacks = m_craft.Recipe.m_item.m_itemData.m_shared.m_maxStackSize > 1;
@@ -477,8 +477,8 @@ namespace Villagers
                 ItemDrop.DropItem(made, made.m_stack, st.transform.position + Vector3.up, Quaternion.identity);
             }
             Crafted++;
-            WorkLog.Add(V, "c:" + ItemUtil.PrefabName(made), made.m_stack); // 0.33.0
-            Leveling.Work(V, 2f); // 0.20.0
+            WorkLog.Add(V, "c:" + ItemUtil.PrefabName(made), made.m_stack);
+            Leveling.Work(V, 2f);
             Progress();
             if (VLog.On) VLog.Job(V, "craft", $"made {made.m_stack} {CraftUtil.Name(m_craft.Recipe)}");
             Action<ItemDrop.ItemData> done = m_craft.Done;

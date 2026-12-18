@@ -7,7 +7,7 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// 0.17.2: villagers take hits the way a player does.
+    /// Villagers take hits the way a player does.
     ///
     /// The game only applies body armor to players: Character.RPC_Damage checks IsPlayer() before it calls
     /// GetBodyArmor() and ApplyArmor(). Villagers are Humanoids, not Players, so the armor they wore did nothing and a
@@ -44,7 +44,7 @@ namespace Villagers
                 else
                     h.Patch(s_resistance, postfix: new HarmonyMethod(typeof(VillagerArmor), nameof(ResistancePostfix)));
 
-                // 0.27.0: the hit itself goes through DamagePath, which calls Before and After.
+                // the hit itself goes through DamagePath, which calls Before and After.
             }
             catch (Exception e) { Plugin.Log.LogWarning($"Could not set up villagers' armor: {e.Message}"); }
         }
@@ -59,11 +59,11 @@ namespace Villagers
         private static float Piece(ItemDrop.ItemData it)
         {
             if (it == null) return 0f;
-            // 0.101.1: times the item's own Epic Loot armor %, which works for anyone (the game's world-level bonus stays out, as before)
+            // times the item's own Epic Loot armor %, which works for anyone (the game's world-level bonus stays out, as before)
             return (it.m_shared.m_armor + Mathf.Max(0, it.m_quality - 1) * it.m_shared.m_armorPerLevel) * EpicLoot.ArmorFactor(it);
         }
 
-        /// <summary>From DamagePath (0.27.0), after the dodge check.</summary>
+        /// <summary>From DamagePath, after the dodge check.</summary>
         internal static void Before(Character __instance, Villager v, HitData __1)
         {
             s_target = null;
@@ -118,7 +118,7 @@ namespace Villagers
             float armor = 0f;
             if (VillagerConfig.ArmorWorks.Value)
             {
-                armor = BodyArmor(v.m_humanoid) * Mathf.Max(0f, VillagerConfig.ArmorScale.Value); // 0.53.0
+                armor = BodyArmor(v.m_humanoid) * Mathf.Max(0f, VillagerConfig.ArmorScale.Value);
                 if (armor > 0f)
                 {
                     hit.ApplyArmor(armor);

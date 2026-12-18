@@ -5,13 +5,13 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// Phase 5: the Blacksmith works at the forge (in the Blacksmith building if there is one). In order:
+    /// The Blacksmith works at the forge (in the Blacksmith building if there is one). In order:
     /// - keeps the smelters fuelled and empties them, like the Stoker (it is one, with more to do);
     /// - repairs the worn gear of the villagers who work in the settlement;
     /// - makes the orders on the Blacksmith sign (Shift+E on it: Item:amount, made until the settlement has that many) and stores them;
     /// - makes better armor, or a missing axe or pickaxe, for workers who need it, when the materials are in the chests,
     ///   and carries it to them (they put it on themselves);
-    /// - 0.28.0: upgrades the gear workers already have to the next quality, with the game's own upgrade recipe, at a station
+    /// - Upgrades the gear workers already have to the next quality, with the game's own upgrade recipe, at a station
     ///   of the level the upgrade needs, with materials from the chests; it works at the station, then walks to the villager
     ///   and fits the upgrade there (the item never leaves their pack), which also mends it.
     /// New gear is made at quality 1. Only recipes the villager's owner has learned (OnlyKnownRecipes).
@@ -21,7 +21,7 @@ namespace Villagers
         public BlacksmithJob(Villager v) : base(v) { }
         public override Villager.JobType Type => Villager.JobType.Blacksmith;
 
-        // ---------- 0.118.0: the Blacksmith and the Tanner split the work by station ----------
+        // ---------- the Blacksmith and the Tanner split the work by station ----------
 
         /// <summary>A recipe made at a workbench (leather, troll and fur armor, capes, bows, clubs, wooden shields...).</summary>
         internal static bool AtBench(Recipe r) => r != null && r.m_craftingStation && r.m_craftingStation.m_name == "$piece_workbench";
@@ -51,9 +51,9 @@ namespace Villagers
         /// made at a workbench, the Tanner what is; either of them everything when the settlement has no one in the other job.</summary>
         protected virtual bool Mine(Recipe r) => r == null || !AtBench(r) || !PartnerHere;
 
-        private static readonly RoleSign.Role[] s_smithWhere = { RoleSign.Role.Blacksmith, RoleSign.Role.Tannery }; // 0.120.0: the Tannery's benches when it fills in
-        private static readonly RoleSign.Role[] s_tannerWhere = { RoleSign.Role.Tannery, RoleSign.Role.Blacksmith }; // 0.120.0
-        /// <summary>0.120.0: the buildings whose stations this crafter uses: the Tanner's Tannery first.</summary>
+        private static readonly RoleSign.Role[] s_smithWhere = { RoleSign.Role.Blacksmith, RoleSign.Role.Tannery }; // the Tannery's benches when it fills in
+        private static readonly RoleSign.Role[] s_tannerWhere = { RoleSign.Role.Tannery, RoleSign.Role.Blacksmith };
+        /// <summary>The buildings whose stations this crafter uses: the Tanner's Tannery first.</summary>
         private RoleSign.Role[] s_where => Type == Villager.JobType.Tanner ? s_tannerWhere : s_smithWhere;
         private readonly HashSet<string> m_orders = new HashSet<string>();   // made for an order: store them
         private Villager m_deliverTo;
@@ -62,17 +62,17 @@ namespace Villagers
         private Villager m_visit;
         private float m_repairPlanAt;
         private static readonly Dictionary<ZDOID, float> s_lastGift = new Dictionary<ZDOID, float>();
-        // 0.28.0: an upgrade worked at the station, waiting to be fitted at the villager
+        // an upgrade worked at the station, waiting to be fitted at the villager
         private Villager m_fitTo;
         private string m_fitItem;
         private int m_fitQuality;
         private Recipe m_fitRecipe;
         private float m_fitSince;
         private readonly HashSet<string> m_leftover = new HashSet<string>(); // materials of an upgrade that didn't happen: store them
-        // 0.96.0: gear made for a villager, on its way to the pickup chest
+        // gear made for a villager, on its way to the pickup chest
         private Container m_pickupChest;
 
-        /// <summary>0.17.1: leaving a world (see WorldReset).</summary>
+        /// <summary>Leaving a world (see WorldReset).</summary>
         internal static void ResetWorld()
         {
             s_lastGift.Clear();
@@ -80,13 +80,13 @@ namespace Villagers
 
 
         private bool IsOrder(ItemDrop.ItemData it) =>
-            // 0.100.2: not what's on its way to someone
+            // not what's on its way to someone
             !it.m_equipped && !Pickup.Reserved(it) && !ServingRequest(it) && (
                 m_orders.Contains(ItemUtil.PrefabName(it)) || (m_fitTo == null && !Crafting && m_leftover.Contains(it.m_shared.m_name)));
 
-        // 0.100.0: armory gear and recycled materials go to the Blacksmith's chests first.
+        // armory gear and recycled materials go to the Blacksmith's chests first.
         private static readonly RoleSign.Role[] s_smithStore = { RoleSign.Role.Blacksmith, RoleSign.Role.Tannery, RoleSign.Role.Storehouse, RoleSign.Role.Smelter };
-        private static readonly RoleSign.Role[] s_tannerStore = { RoleSign.Role.Tannery, RoleSign.Role.Blacksmith, RoleSign.Role.Storehouse }; // 0.120.0
+        private static readonly RoleSign.Role[] s_tannerStore = { RoleSign.Role.Tannery, RoleSign.Role.Blacksmith, RoleSign.Role.Storehouse };
         private RoleSign.Role[] s_armoryStore => Type == Villager.JobType.Tanner ? s_tannerStore : s_smithStore;
         private bool m_armoryStoring;
         protected override RoleSign.Role[] StoreIn => m_armoryStoring ? s_armoryStore : base.StoreIn;
@@ -113,12 +113,12 @@ namespace Villagers
         protected override void NothingToStoke(float dt)
         {
             if (Repairs(dt)) return;
-            // 0.100.3: gear already in a chest is collected by whoever asked for it (RequestErrand).
-            if (Recycle(dt)) return; // 0.100.0: old pieces handed back
+            // gear already in a chest is collected by whoever asked for it (RequestErrand).
+            if (Recycle(dt)) return; // old pieces handed back
             if (CraftTick(dt, PlanSmith)) return;
             Idle((Settlement.For(V.Center, V.Radius).PiecesWith<CraftingStation>().Count == 0
                 ? "needs a forge or workbench here" : SmithWhy.Length > 0 ? SmithWhy : "no orders and nobody needs gear")
-                + (StokeWhy != "everything is fed" && !StokeWhy.StartsWith("no smelter") ? "; smelters: " + StokeWhy : ""), dt); // 0.41.0
+                + (StokeWhy != "everything is fed" && !StokeWhy.StartsWith("no smelter") ? "; smelters: " + StokeWhy : ""), dt);
         }
 
         protected override bool Busy => base.Busy || m_recycleAt != null || Crafting || m_pickupChest != null || m_deliverTo != null || m_visit != null || m_fitTo != null || OnRequest;
@@ -140,7 +140,7 @@ namespace Villagers
             m_recycleChest = null;
         }
 
-        // ---------- recycling (0.100.0) ----------
+        // ---------- recycling ----------
 
         private CraftingStation m_recycleAt;
         private Container m_recycleChest;
@@ -248,7 +248,7 @@ namespace Villagers
         // ---------- what to make ----------
 
         /// <summary>
-        /// 0.118.0: what a plan reads, in one number: the chests' contents, this pack, and the gear requests. While it
+        /// What a plan reads, in one number: the chests' contents, this pack, and the gear requests. While it
         /// stays the same, a plan that found nothing (say, a Bronze Helmet short of Deer Hide) isn't worked out again.
         /// </summary>
         protected override long PlanStamp()
@@ -269,14 +269,14 @@ namespace Villagers
             Settlement s = Settlement.For(V.Center, V.Radius);
             Dictionary<string, int> have = CraftUtil.Available(s, V.Pack);
             SmithWhy = "";
-            // 0.100.0: villagers' requests first, then the armory list.
+            // villagers' requests first, then the armory list.
             return PlanRequested(s, have) ?? PlanOrder(s, have) ?? PlanGear(s, have) ?? PlanUpgrade(s, have);
         }
 
-        /// <summary>0.41.0: why the first unmet order can't be made, e.g. "order Bronze: Copper 4/2, Tin 0/1".</summary>
+        /// <summary>Why the first unmet order can't be made, e.g. "order Bronze: Copper 4/2, Tin 0/1".</summary>
         private string SmithWhy = "";
 
-        /// <summary>0.100.0: making this leaves at least ArmoryReserve of every material in the chests.</summary>
+        /// <summary>Making this leaves at least ArmoryReserve of every material in the chests.</summary>
         private static bool KeepsReserve(Recipe r, Dictionary<string, int> have, out string shortOf)
         {
             shortOf = "";
@@ -294,7 +294,7 @@ namespace Villagers
 
         private CraftPlan PlanOrder(Settlement s, Dictionary<string, int> have)
         {
-            Dictionary<string, int> stock = KeepLists.ArmoryStock(s); // 0.100.0: what the Blacksmith's chests keep
+            Dictionary<string, int> stock = KeepLists.ArmoryStock(s); // what the Blacksmith's chests keep
             foreach (RoleSign sign in s.Signs.Where(x => x && RoleSign.IsArmory(x.CurrentRole) && x.TargetsText.Length > 0))
             {
                 foreach (var kv in sign.ListOrDefault())
@@ -307,7 +307,7 @@ namespace Villagers
                         VLog.Once("order-" + kv.Key, $"Blacksmith order '{kv.Key}': the game has no recipe that makes it at a station");
                         continue;
                     }
-                    if (!Mine(r)) continue; // 0.118.0: the other crafter's station
+                    if (!Mine(r)) continue; // the other crafter's station
                     if (!CraftUtil.Affordable(r, have))
                     {
                         if (SmithWhy.Length == 0) SmithWhy = $"armory {CraftUtil.Name(r)} ({n} of {kv.Value} kept) is short of {CraftUtil.ShortText(r, have)}";
@@ -353,9 +353,9 @@ namespace Villagers
                 if (Vector3.Distance(o.transform.position, V.Center) > V.Radius) continue;
                 ZDOID id = o.Zdo.m_uid;
                 if (s_lastGift.TryGetValue(id, out float last) && Time.time - last < VillagerConfig.GearCooldownSeconds.Value) continue;
-                if (Pickup.Waiting(o)) continue; // 0.96.0
+                if (Pickup.Waiting(o)) continue;
 
-                List<Recipe> known = recipes.Where(r => KnownRecipes.Knows(o.OwnerId, r)).ToList(); // 0.28.0
+                List<Recipe> known = recipes.Where(r => KnownRecipes.Knows(o.OwnerId, r)).ToList();
                 if (known.Count == 0) continue;
                 CraftPlan p = PlanTool(s, o, known) ?? PlanArmor(s, o, known);
                 if (p != null) return p;
@@ -390,14 +390,14 @@ namespace Villagers
                     .FirstOrDefault(x => CraftUtil.StationFor(s, x, V.transform.position, s_where) != null);
                 if (r == null) continue;
                 CraftPlan g = Gift(s, o, r, $"better {slot} for {o.VName}");
-                if (g != null) return g; // 0.118.0: else the next slot (this one may be the other crafter's)
+                if (g != null) return g; // else the next slot (this one may be the other crafter's)
             }
             return null;
         }
 
         private CraftPlan Gift(Settlement s, Villager o, Recipe r, string why)
         {
-            if (!Mine(r)) return null; // 0.118.0: the best piece is the other crafter's to make
+            if (!Mine(r)) return null; // the best piece is the other crafter's to make
             CraftingStation st = CraftUtil.StationFor(s, r, V.transform.position, s_where);
             if (st == null || !Free(st)) return null;
             s_lastGift[o.Zdo.m_uid] = Time.time;
@@ -407,7 +407,7 @@ namespace Villagers
                 Done = it =>
                 {
                     m_deliverTo = o; m_deliverItem = ItemUtil.PrefabName(it); m_deliverSince = Time.time;
-                    // 0.96.0: into the building's pickup chest, marked for them, when it has one; else carried to them.
+                    // into the building's pickup chest, marked for them, when it has one; else carried to them.
                     Container pick = Pickup.ChestFor(s, st.transform.position);
                     if (pick != null && it != null)
                     {
@@ -418,10 +418,10 @@ namespace Villagers
             };
         }
 
-        // ---------- 0.29.0: requests ----------
+        // ---------- requests ----------
 
         /// <summary>
-        /// 0.100.2: gear for a request, taken from a chest: left in the Blacksmith's pickup chest, marked for them, and they
+        /// Gear for a request, taken from a chest: left in the Blacksmith's pickup chest, marked for them, and they
         /// come and collect it. Carried to them only when the settlement has no pickup chest.
         /// </summary>
         protected override bool HandOver(VillagerRequest r)
@@ -441,7 +441,7 @@ namespace Villagers
 
         /// <summary>
         /// The villagers' gear requests, in the order they're served: a tool or a piece of armor is made (with the best
-        /// recipe their owner knows and the chests can pay for) and carried to them; an upgrade is done as in 0.28.0.
+        /// recipe their owner knows and the chests can pay for) and carried to them; an upgrade is done as below.
         /// Requests skip the gift wait (GearCooldownSeconds), since the villager asked.
         /// </summary>
         private CraftPlan PlanRequested(Settlement s, Dictionary<string, int> have)
@@ -453,8 +453,8 @@ namespace Villagers
             {
                 Villager o = q.From;
                 if (!o || !o.IsValid || o == V || IsIgnored(o)) continue;
-                if (Pickup.Waiting(o)) continue; // 0.96.0: it's in the pickup chest for them already
-                string onIt = Requests.WhoIsOnIt(q); // 0.118.0: the Blacksmith or the Tanner has it in hand already
+                if (Pickup.Waiting(o)) continue; // it's in the pickup chest for them already
+                string onIt = Requests.WhoIsOnIt(q); // the Blacksmith or the Tanner has it in hand already
                 if (onIt != null && onIt != V.VName) continue;
                 if (q.What.StartsWith("upgrade:"))
                 {
@@ -466,25 +466,25 @@ namespace Villagers
                     if (up != null) { Requests.OnIt(q, V.VName); return up; }
                     continue;
                 }
-                if (q.What.StartsWith(Armory.BetterPrefix)) continue; // 0.100.0: served from the armory's stock, never made
-                // 0.100.3: one is in a chest already: they come and take it themselves.
+                if (q.What.StartsWith(Armory.BetterPrefix)) continue; // served from the armory's stock, never made
+                // one is in a chest already: they come and take it themselves.
                 if (ChestUtil.FindChestWith(V.Center, V.Radius, q.Matches, V.transform.position) != null) continue;
                 if (!VillagerConfig.BlacksmithMakesGear.Value) continue;
                 if (recipes == null)
                     recipes = CraftUtil.Makeable.Where(r => CraftUtil.Affordable(r, have)).ToList();
                 List<Recipe> known = recipes.Where(r => KnownRecipes.Knows(o.OwnerId, r)).ToList();
                 Recipe pick = null;
-                Recipe chosen = GearChoice.Chosen(o, q.What); // 0.79.0: the version you chose on the Requests tab
+                Recipe chosen = GearChoice.Chosen(o, q.What); // the version you chose on the Requests tab
                 if (chosen != null)
                 {
-                    if (!Mine(chosen)) continue; // 0.118.0: the other crafter's
+                    if (!Mine(chosen)) continue; // the other crafter's
                     if (CraftUtil.Affordable(chosen, have) && CraftUtil.StationFor(s, chosen, V.transform.position, s_where) != null) pick = chosen;
                     else if (SmithWhy.Length == 0)
                         SmithWhy = $"{o.VName}'s {CraftUtil.Name(chosen)} waits for " +
                                    (CraftUtil.Affordable(chosen, have) ? CraftUtil.StationText(chosen) : CraftUtil.ShortText(chosen, have));
                     if (pick == null) continue; // wait for that one rather than make another
                 }
-                else if (q.What.StartsWith("ammo:")) // 0.124.4: the best arrows (or bolts) their owner knows and the chests pay for
+                else if (q.What.StartsWith("ammo:")) // the best arrows (or bolts) their owner knows and the chests pay for
                 {
                     string type = q.What.Substring(5);
                     pick = known.Where(x => Villager.IsAmmoFor(x.m_item.m_itemData, type) && Mine(x))
@@ -509,7 +509,7 @@ namespace Villagers
                 .OrderByDescending(x => x.m_item.m_itemData.m_shared.m_toolTier)
                 .FirstOrDefault(x => CraftUtil.StationFor(s, x, V.transform.position, s_where) != null);
 
-        // ---------- 0.28.0: upgrades ----------
+        // ---------- upgrades ----------
 
         private static bool IsTool(ItemDrop.ItemData it) =>
             it.m_shared.m_itemType == ItemDrop.ItemData.ItemType.Tool
@@ -554,7 +554,7 @@ namespace Villagers
             return best == null ? null : UpgradePlan(bestFor, best, bestRecipe, bestStation);
         }
 
-        /// <summary>0.29.0: the upgrade of one item (a request names it), when it can be done now.</summary>
+        /// <summary>The upgrade of one item (a request names it), when it can be done now.</summary>
         private CraftPlan UpgradeFor(Settlement s, Dictionary<string, int> have, Villager o, ItemDrop.ItemData it)
         {
             int next = it.m_quality + 1;
@@ -642,7 +642,7 @@ namespace Villagers
 
             if (!o.IsRunHere)
             {
-                // 0.29.0: another game runs them; it puts the item in their pack.
+                // another game runs them; it puts the item in their pack.
                 V.Pack.RemoveItem(item);
                 o.RequestGive(item);
                 if (VLog.On) VLog.Job(V, "gift", $"handed {item.m_shared.m_name} to {o.VName} (run by another game)");
@@ -650,7 +650,7 @@ namespace Villagers
                 Progress();
                 return;
             }
-            if (o.PackReady && o.Pack.CanAddItem(item) && o.Pack.AddItem(item)) // 0.113.0: only once it's really in
+            if (o.PackReady && o.Pack.CanAddItem(item) && o.Pack.AddItem(item)) // only once it's really in
             {
                 V.Pack.RemoveItem(item);
                 if (VLog.On) VLog.Job(V, "gift", $"gave {item.m_shared.m_name} to {o.VName}");
@@ -662,7 +662,7 @@ namespace Villagers
             StoreInstead(item);
         }
 
-        /// <summary>0.96.0: carries the gear to the pickup chest and leaves it there, marked for whoever it's for.</summary>
+        /// <summary>Carries the gear to the pickup chest and leaves it there, marked for whoever it's for.</summary>
         private void ToPickup(float dt)
         {
             ItemDrop.ItemData item = V.Pack.GetAllItems().FirstOrDefault(it => !it.m_equipped && Pickup.Reserved(it));
@@ -683,7 +683,7 @@ namespace Villagers
         }
 
         /// <summary>
-        /// The pickup chest couldn't take it (full, gone or out of reach). 0.100.2: stored in the Blacksmith's chests rather
+        /// The pickup chest couldn't take it (full, gone or out of reach). Stored in the Blacksmith's chests rather
         /// than carried to them; their request stands, and it's set out for them again once there's room.
         /// </summary>
         private void GiveByHand(ItemDrop.ItemData item)

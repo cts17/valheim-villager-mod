@@ -6,7 +6,7 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// 0.117.0: Esc closes every Villagers window that's open (the settlement panel, a villager's panel, the shop, the
+    /// Esc closes every Villagers window that's open (the settlement panel, a villager's panel, the shop, the
     /// quest board, the villager list, a building sign's window, a building's list and the companion wheel), and stops
     /// setting a patrol route, without the game's menu opening on the same press. With none of ours open, Esc does what
     /// it always does.
@@ -19,7 +19,7 @@ namespace Villagers
         [HarmonyPrefix]
         private static bool Prefix()
         {
-            // 0.121.1: not Menu.IsVisible or TextInput.IsVisible: Jötunn makes both say yes while our window blocks the
+            // not Menu.IsVisible or TextInput.IsVisible: Jötunn makes both say yes while our window blocks the
             // game's input, so Esc never closed anything of ours.
             if (GameMenuUp() || !Pressed()) return true;
             if (s_frame == Time.frameCount) return false; // already handled this press
@@ -44,7 +44,7 @@ namespace Villagers
             return t != null && t.m_panel != null && t.m_panel.gameObject.activeInHierarchy;
         }
 
-        /// <summary>0.118.0: the close key (CloseWindowsKey, Esc by default).</summary>
+        /// <summary>The close key (CloseWindowsKey, Esc by default).</summary>
         private static bool Pressed()
         {
             KeyboardShortcut k = VillagerConfig.CloseWindowsKey.Value;
@@ -68,10 +68,10 @@ namespace Villagers
             BuildingWindow.Close();
             KeepListWindow.Close();
             CompanionWheel.Close();
-            CommandsWindow.Close(); // 0.118.0
-            SongWindow.Close(); // 0.121.0: the Close buttons are gone, so Esc closes every window
-            SpecWindow.Close(); // 0.124.0
-            LooksWindow.Close(); // 0.126.0
+            CommandsWindow.Close();
+            SongWindow.Close(); // the Close buttons are gone, so Esc closes every window
+            SpecWindow.Close();
+            LooksWindow.Close();
             CampWindow.Close();
             PrestigeWindow.Close();
             return true;

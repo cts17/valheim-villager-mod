@@ -4,10 +4,10 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// One gate for every path search the village makes (phase 2).
+    /// One gate for every path search the village makes.
     ///
-    /// - New searches by all villagers run by this game share a time per frame (0.65.0: PathMsPerFrame; at least one runs).
-    /// - 0.65.0: a trip that failed twice, 5 s or more apart, is remembered as impossible for 60 s, or until something is
+    /// - New searches by all villagers run by this game share a time per frame (PathMsPerFrame; at least one runs).
+    /// - A trip that failed twice, 5 s or more apart, is remembered as impossible for 60 s, or until something is
     ///   built or taken down (BuildWatch). Once isn't enough: the game builds its walking map only where it's asked for,
     ///   so a first search in a new place can fail just because the map there isn't built yet.
     /// - The same trip from about the same spot reuses an answer from the last few seconds.
@@ -25,7 +25,7 @@ namespace Villagers
             public float Time;
             public bool Ok;
             public List<Vector3> Path;
-            public float FirstFail;   // 0.65.0: when this trip first failed (failed again later: remembered for long)
+            public float FirstFail;   // when this trip first failed (failed again later: remembered for long)
             public bool Long;
             public int Build;         // BuildWatch.Version when it last failed
         }
@@ -38,13 +38,12 @@ namespace Villagers
         private static int s_used;
         private static float s_nextSweep;
 
-        /// <summary>0.17.1: leaving a world (see WorldReset).</summary>
+        /// <summary>Leaving a world (see WorldReset).</summary>
         internal static void ResetWorld()
         {
             s_cache.Clear();
             s_nextSweep = 0f;
         }
-
 
         /// <summary>Searches made and cache hits since start, for vlg_debug.</summary>
         public static int Searches, Hits, Waits;
@@ -73,7 +72,7 @@ namespace Villagers
             }
 
             if (Time.frameCount != s_frame) { s_frame = Time.frameCount; s_used = 0; s_spent = 0; }
-            if (s_used > 0 && s_spent * 1000.0 / System.Diagnostics.Stopwatch.Frequency >= Perf.PathMs) // 0.65.0: by time
+            if (s_used > 0 && s_spent * 1000.0 / System.Diagnostics.Stopwatch.Frequency >= Perf.PathMs) // by time
             {
                 Waits++;
                 return Result.Wait;
@@ -103,19 +102,10 @@ namespace Villagers
             return Result.Found;
         }
 
-        private static readonly List<string> s_old = new List<string>(); // 0.102.1: reused
-
-        /// <summary>0.67.0: something was built or taken down: found ways may run through it now. Failures stay (BuildWatch).</summary>
-        public static void ForgetAll()
-        {
-            s_old.Clear();
-            foreach (var kv in s_cache) if (kv.Value.Ok) s_old.Add(kv.Key);
-            foreach (string k in s_old) s_cache.Remove(k);
-            s_old.Clear();
-        }
+        private static readonly List<string> s_old = new List<string>(); // reused
 
         /// <summary>
-        /// 0.102.1: something was built or taken down at pos: forget found ways that pass within r of it (on the ground
+        /// Something was built or taken down at pos: forget found ways that pass within r of it (on the ground
         /// plan), not every way in the world. Failures stay (BuildWatch).
         /// </summary>
         public static void ForgetNear(Vector3 pos, float r)
@@ -163,9 +153,9 @@ namespace Villagers
         {
             if (now < s_nextSweep) return;
             s_nextSweep = now + 10f;
-            s_old.Clear(); // 0.102.1: reused list
+            s_old.Clear(); // reused list
             foreach (var kv in s_cache)
-                if (now - kv.Value.Time > (kv.Value.Ok ? CacheSeconds : FailSeconds)) s_old.Add(kv.Key); // 0.65.0: failures kept longer
+                if (now - kv.Value.Time > (kv.Value.Ok ? CacheSeconds : FailSeconds)) s_old.Add(kv.Key); // failures kept longer
             foreach (string k in s_old) s_cache.Remove(k);
             s_old.Clear();
         }

@@ -5,7 +5,7 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// 0.69.0: newcomers. A settlement with a free villager bed, spare food in its chests and happy villagers draws a
+    /// Newcomers. A settlement with a free villager bed, spare food in its chests and happy villagers draws a
     /// stranger now and then: at most one a day, with NewcomerChance each day everything is right. They walk in from the
     /// edge of the settlement, belong to whoever owns most of its villagers, and take the job it has fewest of.
     ///
@@ -40,7 +40,7 @@ namespace Villagers
                 if (p.V == null || Time.time > p.Until) { s_pending.RemoveAt(i); continue; }
                 if (!p.V.SetUp) continue;
                 s_pending.RemoveAt(i);
-                // 0.100.3: they ask to join and wait by the stone for an answer.
+                // they ask to join and wait by the stone for an answer.
                 Petition.Start(p.V, p.Owner, p.OwnerName, p.Home, p.Job);
                 Speech.Say(p.V, "I heard there was a bed going here. Mind if I stay?");
                 Plugin.Log.LogInfo($"Villagers: {p.V.VName} asks to join the settlement at {p.Home:F0} as a {Villager.JobName(p.Job)}");
@@ -51,7 +51,7 @@ namespace Villagers
 
             if (Time.time < s_checkAt) return;
             s_checkAt = Time.time + 60f;
-            Petition.Expire(); // 0.100.3
+            Petition.Expire();
             if (!VillagerConfig.Newcomers.Value || EnvMan.instance == null || ZNetScene.instance == null) return;
             foreach (SettlementBanner b in SettlementBanner.All)
             {
@@ -83,7 +83,7 @@ namespace Villagers
                 && Vector3.Distance(v.HomePos, home) < 1f).ToList();
             if (people.Count == 0) { why = "nobody lives here yet"; return false; }
             if (people.Count >= VillagerConfig.NewcomerMax.Value) { why = $"full ({people.Count} villagers)"; return false; }
-            // 0.120.0: strangers come to a Hamlet or bigger, and only while it has work for one more.
+            // strangers come to a Hamlet or bigger, and only while it has work for one more.
             SettlementBanner stone = SettlementBanner.FindAtHome(home);
             int tier = Tiers.Of(stone);
             if (tier < Tiers.Outpost) { why = $"a Camp gets no newcomers (they come once it's an {Tiers.Name(Tiers.Outpost)})"; return false; }
@@ -134,7 +134,7 @@ namespace Villagers
             }
             if (!found) return false;
 
-            int tier = Tiers.Of(SettlementBanner.FindAtHome(home)); // 0.120.0: a job the settlement has opened
+            int tier = Tiers.Of(SettlementBanner.FindAtHome(home)); // a job the settlement has opened
             Villager.JobType[] open = Starters.Where(j => Tiers.JobOpen(j, tier)).ToArray();
             if (open.Length == 0) open = new[] { Villager.JobType.Woodcutter };
             Villager.JobType job = open.OrderBy(j => people.Count(v => v.Job == j)).ThenBy(j => System.Array.IndexOf(Starters, j)).First();

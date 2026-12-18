@@ -5,11 +5,11 @@ using UnityEngine.UI;
 namespace Villagers
 {
     /// <summary>
-    /// 0.120.0: the Bard's song picker, opened from the Bard (Songs) or from the Tavern sign. One row per track in
+    /// The Bard's song picker, opened from the Bard (Songs) or from the Tavern sign. One row per track in
     /// BardTracks: Play now starts it straight away (or first thing when the evening music starts), Queue adds it to
     /// the list played next. The pick and the queue live on the Bard, so everyone sees and hears the same.
     /// </summary>
-    /// 0.120.1: every track of the game's soundtrack, as a grid of buttons: click plays it now, right-click queues it.
+    /// Every track of the game's soundtrack, as a grid of buttons: click plays it now, right-click queues it.
     /// No help text: the hover says what a click does.
     internal class SongWindow : UiWindow<SongWindow>
     {
@@ -60,7 +60,7 @@ namespace Villagers
         protected override void Build()
         {
             Transform t = transform;
-            // 0.121.0: the song playing is the lit button; what plays next is on the title's hover. Esc closes it.
+            // the song playing is the lit button; what plays next is on the title's hover. Esc closes it.
             m_title = UiKit.Title(t, $"{m_bard.VName}'s songs", Pad, 18f, W - 2f * Pad);
             m_title.color = UiKit.Orange;
 

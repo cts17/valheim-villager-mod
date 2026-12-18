@@ -6,7 +6,7 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// 0.125.0: work camp trips for woodcutters, gatherers and hunters, the way miners go for ore (MinerJob keeps its own,
+    /// Work camp trips for woodcutters, gatherers and hunters, the way miners go for ore (MinerJob keeps its own,
     /// with crypt runs). A worker goes when there's nothing left to do at home, or when they're one of two or more of
     /// their job in the settlement (the first stays home). They store what they carry, take an axe (woodcutters), walk to
     /// a karve or longship at the Dock or a cart, crew up, and go; back, they carry the load in. A hunter's ground of the

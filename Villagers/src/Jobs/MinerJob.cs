@@ -7,7 +7,7 @@ namespace Villagers
     /// <summary>Breaks rocks and ore deposits inside the settlement and stores stone and ore.</summary>
     internal class MinerJob : VillagerJob
     {
-        // 0.122.0: level 10 (not ore brought back from a work camp, which already gets more with level)
+        // level 10 (not ore brought back from a work camp, which already gets more with level)
         protected override float StoreBonusChance(string prefab) => Expedition.State(V) == Expedition.Back ? 0f : LevelPerks.StoreBonus(V);
 
         public MinerJob(Villager v) : base(v) { }
@@ -22,7 +22,7 @@ namespace Villagers
             return VillagerConfig.MineTargetParts.Any(part => n.Contains(part));
         }
 
-        // 0.25.0: mining markers. With any, the miner only mines inside them (they may stand a little past the settlement's edge).
+        // mining markers. With any, the miner only mines inside them (they may stand a little past the settlement's edge).
         private List<AreaMarker> m_mines = new List<AreaMarker>();
         private float m_mineCheck;
         protected override List<AreaMarker> ExtraAreas() => m_mines;
@@ -69,7 +69,7 @@ namespace Villagers
 
             int tier = ToolTier(m_target);
             ToolState pick = EnsureTool(dt, it => it.m_shared.m_damages.m_pickaxe > 0f && it.m_shared.m_toolTier >= tier
-                ? it.m_shared.m_damages.m_pickaxe + it.m_shared.m_toolTier : 0f, "a pickaxe"); // 0.42.0: from a chest if need be
+                ? it.m_shared.m_damages.m_pickaxe + it.m_shared.m_toolTier : 0f, "a pickaxe"); // from a chest if need be
             if (pick == ToolState.Fetching) return;
             if (pick == ToolState.None)
             {
@@ -77,13 +77,13 @@ namespace Villagers
                 string what = Clean(m_target.name);
                 m_target = null;
                 int best = BestToolTier(it => it.m_shared.m_damages.m_pickaxe > 0f);
-                Idle(best < 0 ? "needs a pickaxe in their pack or a settlement chest" : $"needs a pickaxe of tier {tier} or better for {what} (best in pack: tier {best}; none in the chests)", dt); // 0.41.0
+                Idle(best < 0 ? "needs a pickaxe in their pack or a settlement chest" : $"needs a pickaxe of tier {tier} or better for {what} (best in pack: tier {best}; none in the chests)", dt);
                 return;
             }
             WorkOnTarget(dt, "mining");
         }
 
-        // ---------- 0.85.0: expeditions ----------
+        // ---------- expeditions ----------
 
         private float m_campCheck;
         private Expedition.Camp m_camp;
@@ -96,7 +96,7 @@ namespace Villagers
         private Expedition.Ride m_ride;
         /// <summary>Why a camp is waiting but they can't go (no vehicle), for the idle status.</summary>
         private string m_noRide = "";
-        private Expedition.Launch m_launch; // 0.95.0
+        private Expedition.Launch m_launch;
 
         /// <summary>
         /// With an open work camp of their owner's and a way there (a karve or longship at the Dock, or a cart): stores what
@@ -105,15 +105,15 @@ namespace Villagers
         private bool ExpeditionTick(float dt)
         {
             if (!Expedition.On) return false;
-            if (Tiers.Of(V) < Tiers.Outpost) return false; // 0.120.0: work camps open at Hamlet
-            // 0.120.0: crewing someone else's ship: riding out on deck, then off to its camp once it has sailed.
+            if (Tiers.Of(V) < Tiers.Outpost) return false; // work camps open at Hamlet
+            // crewing someone else's ship: riding out on deck, then off to its camp once it has sailed.
             if (Expedition.RidingOut(V)) { V.SetStatus("sailing out with the crew"); return true; }
             if (!Expedition.CrewShip(V).IsNone() && Expedition.FollowCrew(V, Mathf.Max(0, BestToolTier(it => it.m_shared.m_damages.m_pickaxe > 0f))))
             {
                 m_camp = null; m_ride = null; m_launch = null;
                 return true;
             }
-            // 0.95.0: setting off: sailing out or pulling the cart away, then gone.
+            // setting off: sailing out or pulling the cart away, then gone.
             if (m_launch != null && m_camp != null && m_ride != null)
             {
                 if (!m_launch.Done)
@@ -131,7 +131,7 @@ namespace Villagers
                     if (guards.Count >= Expedition.GuardsNeeded) along = guards.Take(Expedition.GuardsNeeded).ToList();
                 }
                 if (!Expedition.Depart(V, m_camp, Mathf.Max(0, BestToolTier(it => it.m_shared.m_damages.m_pickaxe > 0f)), done.Ride, along, true)) m_campCheck = 0f;
-                m_camp = null; // 0.120.0: kept through the launch (they were cleared at its start, so leaving waited for the next camp check)
+                m_camp = null; // kept through the launch (they were cleared at its start, so leaving waited for the next camp check)
                 m_ride = null;
                 return true;
             }
@@ -144,7 +144,7 @@ namespace Villagers
                 {
                     m_campTier = BestToolTier(it => it.m_shared.m_damages.m_pickaxe > 0f);
                     m_camp = Expedition.CampFor(V, Mathf.Max(0, m_campTier), GuardsReady());
-                    if (m_camp == null) V.Zdo.Set(Expedition.K_NoPick, Orders.Now); // 0.120.0: can't go now, so no ship waits for them
+                    if (m_camp == null) V.Zdo.Set(Expedition.K_NoPick, Orders.Now); // can't go now, so no ship waits for them
                 }
                 if (m_camp != null && !Expedition.StillOk(m_ride)) m_ride = Expedition.FindRide(V);
                 if (m_camp != null && m_ride == null)
@@ -161,13 +161,13 @@ namespace Villagers
             if (pick == ToolState.None)
             {
                 m_camp = null; m_campCheck = Time.time + 60f;
-                V.Zdo.Set(Expedition.K_NoPick, Orders.Now); // 0.120.0: a ship doesn't wait for them
+                V.Zdo.Set(Expedition.K_NoPick, Orders.Now); // a ship doesn't wait for them
                 Expedition.LeaveCrew(V);
                 return false;
             }
             int tier = BestToolTier(it => it.m_shared.m_damages.m_pickaxe > 0f);
             if (tier != m_campTier) { m_campTier = tier; m_camp = Expedition.CampFor(V, Mathf.Max(0, tier), GuardsReady()); if (m_camp == null) return false; }
-            bool crew = m_ride.Sea && !m_camp.Crypt; // 0.120.0: a ship takes a crew; crypt runs keep to one miner and their guards
+            bool crew = m_ride.Sea && !m_camp.Crypt; // a ship takes a crew; crypt runs keep to one miner and their guards
             if (crew) Expedition.JoinCrew(V, m_ride.Vehicle, false);
             V.SetStatus($"off to the work camp by {m_ride.Name}");
             Go g = GoTo(m_ride.Key, m_ride.Board, 2.5f, dt);
@@ -176,7 +176,7 @@ namespace Villagers
             List<Villager> crewAboard = null;
             if (crew)
             {
-                // 0.120.0: wait at the Dock for everyone who can go, up to a full crew; the captain sails.
+                // wait at the Dock for everyone who can go, up to a full crew; the captain sails.
                 Expedition.JoinCrew(V, m_ride.Vehicle, true);
                 if (!Expedition.CrewReady(V, m_ride.Vehicle, out crewAboard, out int wanted))
                 {
@@ -195,8 +195,8 @@ namespace Villagers
                 else if (m_camp.OreFor(Mathf.Max(0, tier)) <= 0) { m_camp = null; m_campCheck = Time.time + 30f; return false; }
             }
             if (!Expedition.StillOk(m_ride)) { m_campCheck = 0f; return true; }
-            m_launch = Expedition.StartLaunch(V, m_ride, m_camp.Pos); // 0.95.0: seen to go first
-            if (crewAboard != null) foreach (Villager c in crewAboard) if (c != V && c.IsRunHere) m_launch.Crew.Add(c); // 0.120.0
+            m_launch = Expedition.StartLaunch(V, m_ride, m_camp.Pos); // seen to go first
+            if (crewAboard != null) foreach (Villager c in crewAboard) if (c != V && c.IsRunHere) m_launch.Crew.Add(c);
             if (VLog.On) VLog.Job(V, "expedition", m_ride.Sea ? $"aboard; sailing out{(crewAboard != null && crewAboard.Count > 1 ? $" with a crew of {crewAboard.Count}" : "")}" : "pulling the cart away");
             return true;
         }
@@ -231,7 +231,7 @@ namespace Villagers
             return true;
         }
 
-        // 0.120.0: crypt runs (with their guards) open at Village.
+        // crypt runs (with their guards) open at Village.
         private bool GuardsReady() => Tiers.Of(V) >= Tiers.Homestead && Expedition.Escorts(V).Count >= Expedition.GuardsNeeded;
 
         private static bool StillThere(UnityEngine.Component c)

@@ -1,15 +1,14 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using HarmonyLib;
 using UnityEngine;
 
 namespace Villagers
 {
     /// <summary>
-    /// Phase 3: what each settlement holds, kept in one place so every villager doesn't scan for it again.
+    /// What each settlement holds, kept in one place so every villager doesn't scan for it again.
     /// The building pieces inside a banner's radius are listed once and refreshed when a piece is built or
-    /// removed nearby (or every 30 s anyway). 0.102.2: the refresh after a change is done from the plugin's frame tick,
+    /// removed nearby (or every 30 s anyway). The refresh after a change is done from the plugin's frame tick,
     /// one settlement per frame, not by whichever villager asks first. Chests, cooking stations, smelters and role signs come from
     /// that list. Each game keeps its own copy; nothing here is saved or sent.
     /// </summary>
@@ -18,15 +17,14 @@ namespace Villagers
         private static readonly Dictionary<Vector3Int, Settlement> s_all = new Dictionary<Vector3Int, Settlement>();
         private static float s_sweep;
 
-        /// <summary>0.17.1: leaving a world (see WorldReset).</summary>
+        /// <summary>Leaving a world (see WorldReset).</summary>
         internal static void ResetWorld()
         {
             s_all.Clear();
             s_sweep = 0f;
-            s_compOf.Clear(); // 0.109.4
-            PieceInfo.ResetWorld(); // 0.103.0
+            s_compOf.Clear();
+            PieceInfo.ResetWorld();
         }
-
 
         public readonly Vector3 Center;
         public readonly float Radius;
@@ -38,8 +36,8 @@ namespace Villagers
         private bool m_dirty = true;
         private float m_minNext;
         private float m_lastUsed;
-        // 0.97.0: every piece seen here this session, by its id, with where it stood
-        // 0.124.4: B is measured only for pieces that were built after the first read (or once they move); the first read
+        // every piece seen here this session, by its id, with where it stood
+        // B is measured only for pieces that were built after the first read (or once they move); the first read
         // of a settlement measured all 10,000 pieces in one frame (47 ms). Unmeasured, a small box where it stands.
         private class Seen
         {
@@ -52,7 +50,7 @@ namespace Villagers
         public int RealChanges;
         private SettlementMap m_map;
 
-        /// <summary>0.46.0: this settlement's own map of floors, stairs, doors and ladders (built when first asked).</summary>
+        /// <summary>This settlement's own map of floors, stairs, doors and ladders (built when first asked).</summary>
         public SettlementMap Map => m_map ?? (m_map = new SettlementMap(this));
 
         private Settlement(Vector3 center, float radius)
@@ -74,14 +72,14 @@ namespace Villagers
                 s_all[key] = s;
             }
             s.m_lastUsed = Time.time;
-            // 0.102.2: a new settlement lists its pieces at once (callers need its chests now); after that a refresh is
+            // a new settlement lists its pieces at once (callers need its chests now); after that a refresh is
             // queued and done by TickAll, so no villager's job run pays for re-reading a whole base.
             if (s.Refreshes == 0) s.RefreshIfNeeded(whole: true);
             return s;
         }
 
         /// <summary>
-        /// 0.102.2: called every frame from the plugin. Re-reads at most one changed settlement per frame (one that a
+        /// Called every frame from the plugin. Re-reads at most one changed settlement per frame (one that a
         /// villager asked for in the last minute), and forgets settlements nobody asked for in two minutes.
         /// </summary>
         internal static void TickAll()
@@ -91,7 +89,7 @@ namespace Villagers
             Settlement next = null;
             foreach (Settlement s in s_all.Values)
             {
-                if (s.m_pos >= 0) { next = s; break; } // 0.109.2: one under way goes on first
+                if (s.m_pos >= 0) { next = s; break; } // one under way goes on first
                 if (next == null && s.m_dirty && now >= s.m_minNext && now - s.m_lastUsed <= 60f) next = s;
             }
             next?.RefreshIfNeeded();
@@ -111,9 +109,9 @@ namespace Villagers
         {
             if (Time.time < s_sweep) return;
             s_sweep = Time.time + 60f;
-            s_unused.Clear(); // 0.102.2: a reused list instead of LINQ
+            s_unused.Clear(); // a reused list instead of LINQ
             foreach (KeyValuePair<Vector3Int, Settlement> kv in s_all)
-                // 0.124.4: 15 minutes (was 2): a trip out and back (an Eikthyr fight) no longer forgets the settlement, so
+                // 15 minutes: a trip out and back (an Eikthyr fight) no longer forgets the settlement, so
                 // coming home doesn't read all its pieces again and build its walking map from scratch (7.9 s, a 200 ms frame).
                 if (Time.time - kv.Value.m_lastUsed > 900f) s_unused.Add(kv.Key);
             foreach (Vector3Int k in s_unused) s_all.Remove(k);
@@ -131,7 +129,7 @@ namespace Villagers
             return b;
         }
 
-        // ---------- 0.109.2: a refresh is done a slice at a time ----------
+        // ---------- a refresh is done a slice at a time ----------
         // Reading 10,000 pieces took tens of milliseconds in one frame. Now the piece list is gathered in one frame, then
         // RefreshMsPerFrame of each later frame works through it, and the lists everyone reads (Pieces, AllChests, Signs)
         // are swapped for the new ones only at the end. The first refresh of a settlement is still done whole (its callers
@@ -167,7 +165,7 @@ namespace Villagers
                 if (p == null || p.m_nview == null || !p.m_nview.IsValid()) { m_next[m_pos++] = null; continue; }
                 m_pos++;
                 TrackPiece(p);
-                // 0.103.0: what kind of piece each is was worked out once (PieceInfo), not asked of Unity again every refresh.
+                // what kind of piece each is was worked out once (PieceInfo), not asked of Unity again every refresh.
                 PieceInfo info = PieceInfo.Of(p);
                 if (info.Chest != null) m_nextChests.Add(info.Chest);
                 if (info.Sign != null) m_nextSigns.Add(info.Sign);
@@ -178,7 +176,7 @@ namespace Villagers
         /// <summary>One piece: seen before where it stands now, moved, or new (each change is passed to the map as a place).</summary>
         private void TrackPiece(Piece p)
         {
-            // 0.96.0: ships rock and carts roll: they don't change the buildings or the walking map.
+            // ships rock and carts roll: they don't change the buildings or the walking map.
             if ((PieceInfo.Of(p).Kind & PieceKind.Moves) != 0) return;
             ZDO z = p.m_nview.GetZDO();
             if (z == null) return;
@@ -195,7 +193,7 @@ namespace Villagers
             }
             if (!m_knownOnce)
             {
-                m_known[z.m_uid] = new Seen { At = at }; // 0.124.4: the first read only notes where each piece stands
+                m_known[z.m_uid] = new Seen { At = at }; // the first read only notes where each piece stands
                 return;
             }
             Bounds nb = BoundsOf(p);
@@ -229,10 +227,10 @@ namespace Villagers
             m_next.Clear();
             AllChests.Clear(); AllChests.AddRange(m_nextChests); m_nextChests.Clear();
             Signs.Clear(); Signs.AddRange(m_nextSigns); m_nextSigns.Clear();
-            m_with.Clear(); // 0.109.4: the PiecesWith lists are made again from the new pieces (0.109.2 left this out)
+            m_with.Clear(); // the PiecesWith lists are made again from the new pieces
             Refreshes++;
 
-            // 0.97.0: what was really built, taken down or moved is mended in the map, there. Pieces that only loaded in
+            // what was really built, taken down or moved is mended in the map, there. Pieces that only loaded in
             // or out with their area (walking about a big settlement) change nothing, so the map isn't built again for them.
             bool first = !m_knownOnce;
             m_knownOnce = true;
@@ -245,11 +243,11 @@ namespace Villagers
 
             foreach (RoleSign rs in Signs)
             {
-                rs.MarkStale(false); // contents read again; the outline is kept (0.97.0)
+                rs.MarkStale(false); // contents read again; the outline is kept
                 if (m_lastChanges.Count > 0) rs.PiecesChanged(m_lastChanges);
             }
 
-            // 0.42.0: pieces behind another player's ward are left alone, as a player would have to.
+            // pieces behind another player's ward are left alone, as a player would have to.
             Owner = Wards.SettlementOwner(Pieces, Center);
             Warded.Clear();
             if (Owner != 0L)
@@ -272,7 +270,7 @@ namespace Villagers
                 m_minNext = Time.time + 2f;
                 m_dirty = false;
             }
-            long t0 = PerfMeter.Begin(); // 0.102.0: vlg_perf times each refresh (0.109.2: each slice of one)
+            long t0 = PerfMeter.Begin(); // vlg_perf times each slice of a refresh
             try
             {
                 if (m_pos < 0) BeginRefresh();
@@ -285,15 +283,13 @@ namespace Villagers
             }
         }
 
-        public bool Refreshing => m_pos >= 0;
-
-        private int m_measured; // 0.102.0: pieces measured for size in the last refresh (for vlg_perf)
+        private int m_measured; // pieces measured for size in the last refresh (for vlg_perf)
         private readonly HashSet<ZDOID> m_nowIds = new HashSet<ZDOID>();
         private readonly List<ZDOID> m_goneIds = new List<ZDOID>();
 
-        /// <summary>0.42.0: the banner's builder, whose ward permission the settlement goes by (0 = none found).</summary>
+        /// <summary>The banner's builder, whose ward permission the settlement goes by (0 = none found).</summary>
         public long Owner;
-        /// <summary>0.42.0: chests, stations and doors behind another player's ward, refreshed with the piece list.</summary>
+        /// <summary>Chests, stations and doors behind another player's ward, refreshed with the piece list.</summary>
         public readonly HashSet<Piece> Warded = new HashSet<Piece>();
 
         public bool IsWarded(Component c)
@@ -323,7 +319,7 @@ namespace Villagers
 
         public bool HasRole(RoleSign.Role role) => SignOf(role) != null;
 
-        /// <summary>0.102.5: the first sign with this role, or null (a loop, where LINQ made garbage on every call).</summary>
+        /// <summary>The first sign with this role, or null (a loop, where LINQ made garbage on every call).</summary>
         public RoleSign SignOf(RoleSign.Role role)
         {
             for (int i = 0; i < Signs.Count; i++) if (Signs[i] && Signs[i].CurrentRole == role) return Signs[i];
@@ -333,15 +329,15 @@ namespace Villagers
         /// <summary>The sign whose building holds this point, or null.</summary>
         public RoleSign BuildingAt(Vector3 pos) => RoleSign.Owning(pos);
 
-        /// <summary>0.125.0: inside this settlement's ring (flat distance).</summary>
+        /// <summary>Inside this settlement's ring (flat distance).</summary>
         public bool Contains(Vector3 pos) { Vector3 d = pos - Center; d.y = 0f; return d.magnitude <= Radius; }
 
         /// <summary>
         /// Chests villagers may use. With no role signs in the settlement, every usable chest counts (as before).
         /// A chest in a House never counts (those are homes). Once there are signs for work or storage buildings,
-        /// only chests inside a signed building count. (0.7.1: a House sign alone used to switch every other chest off.)
+        /// only chests inside a signed building count.
         /// </summary>
-        // 0.98.1: the usable chests and the building each is in, worked out at most once a second (and again after the
+        // the usable chests and the building each is in, worked out at most once a second (and again after the
         // piece list is read), instead of for every chest search of every villager.
         private readonly List<Container> m_chests = new List<Container>();
         private readonly Dictionary<Container, RoleSign> m_chestIn = new Dictionary<Container, RoleSign>();
@@ -371,16 +367,16 @@ namespace Villagers
             foreach (Container c in AllChests)
             {
                 if (!ChestUtil.IsUsableChest(c)) continue;
-                if (DiningTable.Is(c)) continue; // 0.124.4: a dining table is set by the cook, never a store
-                if (ChestLabels.On && ChestLabels.IsKept(c)) continue; // 0.125.0: a player's own chest
-                if (IsWarded(c)) continue; // 0.42.0
+                if (DiningTable.Is(c)) continue; // a dining table is set by the cook, never a store
+                if (ChestLabels.On && ChestLabels.IsKept(c)) continue; // a player's own chest
+                if (IsWarded(c)) continue;
                 RoleSign b = HasSigns ? BuildingAt(c.transform.position) : null;
                 if (HasSigns)
                 {
                     if (b != null && b.CurrentRole == RoleSign.Role.House) continue;
                     if (b == null && workSigns) continue;
                 }
-                // A chest that is a villager's own (phase 4) is theirs, not the settlement's.
+                // A chest that is a villager's own is theirs, not the settlement's.
                 if (m_ownChests.Count > 0 && m_ownChests.Contains(Houses.IdOf(c))) continue;
                 m_chests.Add(c);
                 m_chestIn[c] = b;
@@ -408,7 +404,7 @@ namespace Villagers
         }
 
         /// <summary>
-        /// The pieces' T components (ones behind another player's ward left out). 0.103.0: worked out once per piece list,
+        /// The pieces' T components (ones behind another player's ward left out). Worked out once per piece list,
         /// not on every call; looked for again when one of them is gone. Shared: read it, never change it. Each new piece
         /// list gets a new list, so one being read when the pieces are listed again isn't changed under the reader.
         /// </summary>
@@ -423,13 +419,13 @@ namespace Villagers
             }
             var list = new List<T>();
             var seen = new HashSet<int>();
-            // 0.109.4: what each piece holds of this type is asked of Unity once per piece, not again after every refresh
+            // what each piece holds of this type is asked of Unity once per piece, not again after every refresh
             // (10,000 GetComponentInChildren calls in one frame each time the list was made again).
             if (!s_compOf.TryGetValue(typeof(T), out Dictionary<int, Component> of)) s_compOf[typeof(T)] = of = new Dictionary<int, Component>();
             if (of.Count > 200000) of.Clear();
             foreach (Piece p in Pieces)
             {
-                if (p == null || Warded.Contains(p)) continue; // 0.42.0
+                if (p == null || Warded.Contains(p)) continue;
                 int id = p.GetInstanceID();
                 if (!of.TryGetValue(id, out Component found)) { found = p.GetComponentInChildren<T>(); of[id] = found; }
                 T c = found as T;
@@ -439,9 +435,9 @@ namespace Villagers
             return list;
         }
 
-        // 0.103.0: PiecesWith lists by type, emptied whenever the pieces are listed again.
+        // PiecesWith lists by type, emptied whenever the pieces are listed again.
         private readonly Dictionary<Type, object> m_with = new Dictionary<Type, object>();
-        private static readonly Dictionary<Type, Dictionary<int, Component>> s_compOf = new Dictionary<Type, Dictionary<int, Component>>(); // 0.109.4
+        private static readonly Dictionary<Type, Dictionary<int, Component>> s_compOf = new Dictionary<Type, Dictionary<int, Component>>();
 
         // ---------- stock (for the scheduler) ----------
 
@@ -518,14 +514,14 @@ namespace Villagers
             {
                 string named = store.BuildingName;
                 from = named.Length > 0 ? "the Storehouse sign " + named : "the Storehouse sign";
-                return store.ListOrDefault(); // 0.103.1: parsed once per change of the sign's text
+                return store.ListOrDefault(); // parsed once per change of the sign's text
             }
             from = "the config default";
             return VillagerConfig.DefaultTargets;
         }
     }
 
-    /// <summary>0.103.0: what sort of piece something is, as far as settlements care.</summary>
+    /// <summary>What sort of piece something is, as far as settlements care.</summary>
     [Flags]
     internal enum PieceKind
     {
@@ -541,7 +537,7 @@ namespace Villagers
     }
 
     /// <summary>
-    /// 0.103.0: each piece's kind and the components settlements read from it, worked out once and kept by the piece's
+    /// Each piece's kind and the components settlements read from it, worked out once and kept by the piece's
     /// id, so a settlement listing its pieces again doesn't ask Unity for six components of every piece each time.
     /// Forgotten when the piece goes (PieceWatch) or the world is left; looked at afresh every five minutes anyway, in
     /// case another mod gives a piece a part later.
@@ -596,7 +592,7 @@ namespace Villagers
         }
     }
 
-    /// <summary>Phase 3: caps how many area searches all villagers together start in one frame.</summary>
+    /// <summary>Caps how many area searches all villagers together start in one frame.</summary>
     internal static class SearchBudget
     {
         private static int s_frame = -1;
@@ -652,7 +648,7 @@ namespace Villagers
             if (__instance != null) Settlement.PieceChanged(__instance.transform.position);
         }
 
-        // 0.103.0: a piece going also drops what was known about it.
+        // a piece going also drops what was known about it.
         private static void Destroyed(Piece __instance)
         {
             if (__instance is null) return;

@@ -4,7 +4,7 @@ using System.IO;
 namespace Villagers
 {
     /// <summary>
-    /// 0.124.4 test: the fight reports and the load tables, also written to BepInEx/VillagersReports.log, which the game
+    /// The fight reports and the load tables, also written to BepInEx/VillagersReports.log, which the game
     /// doesn't wipe when it starts (LogOutput.log is). Each game start begins with a dated line; past 5 MB the file is
     /// renamed with the date and a new one begins.
     /// </summary>

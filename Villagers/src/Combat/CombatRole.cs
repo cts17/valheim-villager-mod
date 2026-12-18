@@ -5,11 +5,11 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// Phase 6: a villager's fighting role. You pick it (in their panel or on the companion wheel), but the gear in their pack decides whether
+    /// A villager's fighting role. You pick it (in their panel or on the companion wheel), but the gear in their pack decides whether
     /// they can play it: a Tank needs a shield, an Archer a bow or crossbow and ammo, a Mage a staff and eitr from food,
     /// a Healer healing meads or a support staff. Without the gear they fight as Melee, and the hover says why.
     ///
-    /// 0.112.0: a villager whose role was never set is on Auto: it plays the role its gear suits (see AutoPick), and the
+    /// A villager whose role was never set is on Auto: it plays the role its gear suits (see AutoPick), and the
     /// panels say "Auto (Archer)". The role key cycles through Auto too. Weapon picks weigh the kind of weapon and the
     /// role: a tank takes a one-handed weapon to go with its shield, a backup weapon for an archer, mage or healer is
     /// preferably one-handed, and quick weapons count for a little more than their damage per hit.
@@ -20,7 +20,7 @@ namespace Villagers
         public const int Count = 5;
         internal static readonly int K_Role = "vlg_crole".GetStableHashCode();   // "vlg_role" is the building sign's key
 
-        /// <summary>0.112.0: the role key's value: -1 = never set or set back to Auto.</summary>
+        /// <summary>The role key's value: -1 = never set or set back to Auto.</summary>
         public const int AutoValue = -1;
 
         public static int Raw(Villager v) => v.IsValid ? Mathf.Clamp(v.Zdo.GetInt(K_Role, AutoValue), AutoValue, Count - 1) : 0;
@@ -40,7 +40,7 @@ namespace Villagers
         public static string Label(Villager v) => IsAuto(v) ? "Auto (" + Name(Chosen(v)) + ")" : Name(Chosen(v));
 
         /// <summary>
-        /// 0.112.0: the role a villager's gear suits: a staff and eitr food = Mage, a support staff = Healer, a bow or
+        /// The role a villager's gear suits: a staff and eitr food = Mage, a support staff = Healer, a bow or
         /// crossbow with ammo = Archer, a tower shield (no parry bonus) = Tank, otherwise Melee. Healing meads alone don't
         /// make a healer (everyone carries some).
         /// </summary>
@@ -100,11 +100,11 @@ namespace Villagers
 
         private static bool Usable(ItemDrop.ItemData it) => !it.m_shared.m_useDurability || it.m_durability > 0f;
 
-        public static ItemDrop.ItemData BestShield(List<ItemDrop.ItemData> items) => GearUtil.BestShield(items); // 0.101.1: one score for every pick
+        public static ItemDrop.ItemData BestShield(List<ItemDrop.ItemData> items) => GearUtil.BestShield(items); // one score for every pick
 
         public static ItemDrop.ItemData AmmoFor(List<ItemDrop.ItemData> items, ItemDrop.ItemData weapon)
         {
-            // 0.124.4: with an enemy in mind (Matchups.Against), the arrows that hurt it most; otherwise the first, as before
+            // with an enemy in mind (Matchups.Against), the arrows that hurt it most; otherwise the first, as before
             ItemDrop.ItemData best = null;
             float bestScore = float.MinValue;
             foreach (ItemDrop.ItemData it in items)
@@ -119,11 +119,11 @@ namespace Villagers
 
         public static bool IsRanged(ItemDrop.ItemData it) => it != null &&
             (it.m_shared.m_skillType == Skills.SkillType.Bows || it.m_shared.m_skillType == Skills.SkillType.Crossbows
-             || WeaponKind.ModRanged(it)); // 0.112.0: a mod's bow with its own skill
+             || WeaponKind.ModRanged(it)); // a mod's bow with its own skill
 
         public static bool IsStaff(ItemDrop.ItemData it) => it != null &&
             (it.m_shared.m_skillType == Skills.SkillType.ElementalMagic || it.m_shared.m_skillType == Skills.SkillType.BloodMagic
-             || WeaponKind.ModMagic(it)); // 0.112.0: a mod's staff with its own skill
+             || WeaponKind.ModMagic(it)); // a mod's staff with its own skill
 
         /// <summary>The staff fits this kind of magic (a mod's own magic skill counts as elemental).</summary>
         private static bool StaffFor(ItemDrop.ItemData it, Skills.SkillType skill) =>
@@ -155,18 +155,18 @@ namespace Villagers
             return best;
         }
 
-        public static ItemDrop.ItemData BestMelee(List<ItemDrop.ItemData> items) => BestMeleeFor(items, Role.Melee, null);
+        public static ItemDrop.ItemData BestMelee(List<ItemDrop.ItemData> items) => BestMeleeFor(items, Role.Melee);
 
         public static bool IsMeleeWeapon(ItemDrop.ItemData it) =>
             it != null && it.IsWeapon() && Usable(it) && !IsRanged(it) && !IsStaff(it)
             && it.m_shared.m_skillType != Skills.SkillType.Pickaxes && string.IsNullOrEmpty(it.m_shared.m_ammoType);
 
         /// <summary>
-        /// 0.112.0: the melee weapon that suits this role. Damage per hit, weighed by how quick the kind is; a tank with
+        /// The melee weapon that suits this role. Damage per hit, weighed by how quick the kind is; a tank with
         /// a shield only takes one-handed weapons (maces a little ahead, for the stagger); the backup weapon of an archer,
-        /// mage or healer is preferably one-handed. "skip" is left out (a spear that's just been thrown, say).
+        /// mage or healer is preferably one-handed.
         /// </summary>
-        public static ItemDrop.ItemData BestMeleeFor(List<ItemDrop.ItemData> items, Role role, ItemDrop.ItemData skip)
+        public static ItemDrop.ItemData BestMeleeFor(List<ItemDrop.ItemData> items, Role role)
         {
             bool aware = VillagerConfig.WeaponAwareCombat.Value;
             bool shield = aware && role == Role.Tank && BestShield(items) != null;
@@ -174,9 +174,9 @@ namespace Villagers
             float bestScore = float.MinValue;
             foreach (ItemDrop.ItemData it in items)
             {
-                if (it == skip || !IsMeleeWeapon(it)) continue;
+                if (!IsMeleeWeapon(it)) continue;
                 float score = GearUtil.WeaponScore(it);
-                if (Matchups.Against != null) score *= Matchups.Factor(it, Matchups.Against); // 0.124.4: suits the enemy
+                if (Matchups.Against != null) score *= Matchups.Factor(it, Matchups.Against); // suits the enemy
                 if (aware)
                 {
                     WeaponKind.Kind k = WeaponKind.Of(it);
@@ -191,26 +191,18 @@ namespace Villagers
             return best;
         }
 
-        /// <summary>0.112.0: another melee weapon besides this one (so a spear can be thrown).</summary>
-        public static bool HasOtherMelee(List<ItemDrop.ItemData> items, ItemDrop.ItemData not)
-        {
-            foreach (ItemDrop.ItemData it in items)
-                if (it != not && IsMeleeWeapon(it)) return true;
-            return false;
-        }
-
         public static IEnumerable<ItemDrop.ItemData> HealingMeads(List<ItemDrop.ItemData> items) => items
             .Where(it => it.m_shared.m_consumeStatusEffect is SE_Stats se && VillagerFood.Heals(se));
 
-        /// <summary>0.123.0: the health a healing mead gives, all of it (what a healer pours into a friend).</summary>
+        /// <summary>The health a healing mead gives, all of it (what a healer pours into a friend).</summary>
         public static float MeadHealing(ItemDrop.ItemData mead) =>
             mead != null && mead.m_shared.m_consumeStatusEffect is SE_Stats se ? VillagerFood.HealthGiven(se) : 0f;
 
-        /// <summary>0.124.0, Apothecary: meads that give stamina (or eitr).</summary>
+        /// <summary>Apothecary: meads that give stamina (or eitr).</summary>
         public static IEnumerable<ItemDrop.ItemData> RestoreMeads(List<ItemDrop.ItemData> items, bool eitr) => items
             .Where(it => it.m_shared.m_consumeStatusEffect is SE_Stats se && VillagerFood.Restores(se, eitr) > 0f);
 
-        /// <summary>0.124.0: the stamina (or eitr) a mead gives, all of it.</summary>
+        /// <summary>The stamina (or eitr) a mead gives, all of it.</summary>
         public static float MeadRestore(ItemDrop.ItemData mead, bool eitr) =>
             mead != null && mead.m_shared.m_consumeStatusEffect is SE_Stats se ? VillagerFood.Restores(se, eitr) : 0f;
 
@@ -225,12 +217,10 @@ namespace Villagers
         }
 
         /// <summary>Melee weapon, plus a shield when the weapon leaves a hand free.</summary>
-        public static bool EquipMelee(Villager v) => EquipMelee(v, null);
-
-        public static bool EquipMelee(Villager v, ItemDrop.ItemData skip)
+        public static bool EquipMelee(Villager v)
         {
             List<ItemDrop.ItemData> items = v.Pack.GetAllItems();
-            ItemDrop.ItemData w = BestMeleeFor(items, Effective(v), skip);
+            ItemDrop.ItemData w = BestMeleeFor(items, Effective(v));
             if (w == null) return false;
             Equip(v.m_humanoid, w);
             if (!TwoHanded(w)) Equip(v.m_humanoid, BestShield(items));

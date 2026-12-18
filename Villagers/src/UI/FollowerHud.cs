@@ -6,9 +6,9 @@ using UnityEngine.UI;
 namespace Villagers
 {
     /// <summary>
-    /// 0.60.9: party frames. While villagers follow you, a small card for each sits at the left of the screen: their
+    /// Party frames. While villagers follow you, a small card for each sits at the left of the screen: their
     /// combat role's icon, name and level, role and stance, what they're doing in a fight, and bars for health and
-    /// stamina like the game's. 0.115.0: a large role icon with the name and health, stamina and eitr bars beside it. Hidden when the game's HUD is hidden, under the menu, or with FollowerHud off.
+    /// stamina like the game's. A large role icon with the name and health, stamina and eitr bars beside it. Hidden when the game's HUD is hidden, under the menu, or with FollowerHud off.
     /// Cards are made once and reused; they update five times a second.
     /// </summary>
     internal static class FollowerHud
@@ -74,7 +74,7 @@ namespace Villagers
                 s_root = new GameObject("VLG_FollowerHud", typeof(RectTransform));
                 s_root.transform.SetParent(parent, false);
                 s_root.transform.SetAsFirstSibling(); // under any window
-                PanelMover.Attach(s_root, "VLG_FollowerHud", false); // 0.117.0: drag the cards (with the inventory open, so the mouse shows)
+                PanelMover.Attach(s_root, "VLG_FollowerHud", false); // drag the cards (with the inventory open, so the mouse shows)
             }
             if (!s_root.activeSelf) s_root.SetActive(true);
             RectTransform rt = (RectTransform)s_root.transform;
@@ -101,8 +101,8 @@ namespace Villagers
             Transform t = c.Root.transform;
 
             Image back = UiKit.Inset(t, 0f, 0f, CardW, CardH, 0.5f);
-            back.raycastTarget = true; // 0.117.0: something to grab, to drag the cards
-            // 0.115.0: the role as a large icon filling the card's height, and right next to it the name and the bars
+            back.raycastTarget = true; // something to grab, to drag the cards
+            // the role as a large icon filling the card's height, and right next to it the name and the bars
             // for health, stamina and eitr (the eitr bar only for one who has eaten something that gives eitr).
             Image slot = UiKit.Inset(t, 3f, 3f, CardH - 6f, CardH - 6f, 0.45f);
             slot.raycastTarget = false;
@@ -113,7 +113,7 @@ namespace Villagers
             c.Name = UiKit.Label(t, "", x, 1f, w, 20f, UiKit.SizeSmall);
             c.Name.color = UiKit.Beige;
             c.Name.horizontalOverflow = HorizontalWrapMode.Overflow;
-            c.Line = c.Name; // 0.115.0: no second line; a few words on their state follow the name
+            c.Line = c.Name; // no second line; a few words on their state follow the name
 
             c.Health = new UiKit.Bar(t, x, 23f, w, 13f, UiKit.HealthColor(1f));
             c.HealthText = UiKit.Label(c.Health.Root.transform, "", 0f, -2f, w - 4f, 16f, UiKit.SizeSmall - 3, TextAnchor.MiddleRight);
@@ -153,7 +153,7 @@ namespace Villagers
         {
             if (v.IsDown) return UiKit.Col(UiKit.HexRed, "knocked out");
             CombatDriver cd = v.m_combat;
-            if ((cd == null || cd.Target == null) && CatchUpSprint.Left(v) > 0f) return UiKit.Col(UiKit.HexGreen, "catching up"); // 0.111.0
+            if ((cd == null || cd.Target == null) && CatchUpSprint.Left(v) > 0f) return UiKit.Col(UiKit.HexGreen, "catching up");
             if (cd == null || cd.Target == null) return "";
             switch (cd.Now)
             {

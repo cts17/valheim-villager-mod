@@ -4,7 +4,7 @@ using UnityEngine.UI;
 namespace Villagers
 {
     /// <summary>
-    /// 0.124.0: the Paths window: the four paths of a villager's chosen role, as four cards. A path is picked at
+    /// The Paths window: the four paths of a villager's chosen role, as four cards. A path is picked at
     /// SpecFirstLevel (7) and a second at SpecSecondLevel (14), and picks are for good, so Choose asks once more
     /// (Confirm) before it counts. Opened from Paths (the helmet) in the villager's settings beside the inventory.
     /// </summary>
@@ -69,7 +69,7 @@ namespace Villagers
 
         private int SlotOf(int path)
         {
-            for (int s = 0; s < Specialisations.AllSlots; s++) // 0.126.0: kept ones too
+            for (int s = 0; s < Specialisations.AllSlots; s++) // kept ones too
                 if (Specialisations.Picked(m_v, m_role, s) == path) return s;
             return -1;
         }
@@ -114,7 +114,7 @@ namespace Villagers
                 int slot = SlotOf(path);
                 string label;
                 bool grey, lit = false;
-                if (slot >= Specialisations.Slots) { label = "Kept for good"; grey = false; lit = true; } // 0.126.0: by a prestige
+                if (slot >= Specialisations.Slots) { label = "Kept for good"; grey = false; lit = true; } // by a prestige
                 else if (slot >= 0) { label = $"Chosen (level {Specialisations.SlotLevel(slot)})"; grey = false; lit = true; }
                 else if (open >= 0) { label = m_confirm == i ? "Confirm" : "Choose"; grey = false; }
                 else if (next >= 0) { label = $"Opens at level {Specialisations.SlotLevel(next)}"; grey = true; }

@@ -7,12 +7,12 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// 0.55.0: "Do as I do". Turned on from the companion wheel, your followers copy what you're doing:
+    /// "Do as I do". Turned on from the companion wheel, your followers copy what you're doing:
     ///  - swing an axe at a tree, log or stump and each free follower goes to chop another one near you (the same kind of
     ///    tree first), then comes back to follow you;
     ///  - swing a pickaxe at a rock or ore vein and they break others like it near you;
     ///  - pick a berry bush, mushroom or other pickable and they pick others of the same kind near you.
-    /// Everything is sent from your PC as the pointing orders are (0.54.0), so it works the same on a server.
+    /// Everything is sent from your PC as the pointing orders are, so it works the same on a server.
     /// Idea from Vikings for Hire's "do as I do"; our own code.
     /// </summary>
     internal static class Mimic
@@ -165,7 +165,7 @@ namespace Villagers
         }
     }
 
-    /// <summary>0.55.0: tells "Do as I do" when you (not a villager) pick something.</summary>
+    /// <summary>Tells "Do as I do" when you (not a villager) pick something.</summary>
     [HarmonyPatch(typeof(Pickable), nameof(Pickable.Interact))]
     internal static class MimicPickPatch
     {

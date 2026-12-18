@@ -1,12 +1,11 @@
 using System.Collections.Generic;
 using System.Linq;
-using HarmonyLib;
 using UnityEngine;
 
 namespace Villagers
 {
     /// <summary>
-    /// 0.15.0: the places on a ship where villagers can ride. The ship's own seats come first (if it has any), then
+    /// The places on a ship where villagers can ride. The ship's own seats come first (if it has any), then
     /// spots on the deck, found once per ship by looking down at its deck from above. The deck spots are small empty
     /// objects parented to the ship, so they move with it, and they keep clear of the helm.
     /// </summary>
@@ -22,14 +21,14 @@ namespace Villagers
 
         private static readonly Dictionary<int, List<Seat>> s_seats = new Dictionary<int, List<Seat>>();
 
-        /// <summary>0.17.1: leaving a world (see WorldReset).</summary>
+        /// <summary>Leaving a world (see WorldReset).</summary>
         internal static void ResetWorld()
         {
             s_seats.Clear();
         }
 
 
-        // 0.27.0: reused buffers for the physics checks below (none of them nest).
+        // reused buffers for the physics checks below (none of them nest).
         private static readonly Collider[] s_cols = new Collider[64];
         private static readonly RaycastHit[] s_rays = new RaycastHit[32];
 
@@ -69,7 +68,7 @@ namespace Villagers
             ShipControlls controls = ship.GetComponentInChildren<ShipControlls>();
             if (controls != null)
             {
-                Transform at = controls.m_attachPoint; // 0.102.4: directly (was Traverse)
+                Transform at = controls.m_attachPoint; // directly
                 helm = at != null ? at.position : controls.transform.position;
             }
 
@@ -77,7 +76,7 @@ namespace Villagers
             foreach (Chair chair in ship.GetComponentsInChildren<Chair>())
             {
                 if (chair == null) continue;
-                Transform point = chair.m_attachPoint; // 0.102.4: directly (was Traverse)
+                Transform point = chair.m_attachPoint; // directly
                 if (point == null) continue;
                 string anim = chair.m_attachAnimation;
                 Vector3 detach = chair.m_detachOffset;
@@ -149,7 +148,7 @@ namespace Villagers
     }
 
     /// <summary>
-    /// 0.15.0: riding the leader's ship. When the leader is on a ship and a follower is within BoardRange, the follower
+    /// Riding the leader's ship. When the leader is on a ship and a follower is within BoardRange, the follower
     /// gets on and takes a place (a seat, or a spot on the deck), and is pinned there while the ship sails. Followers
     /// stay aboard while the leader swims or climbs back on, and get off next to the leader once the leader is on land.
     /// A villager told to wait while aboard stays on the ship.
@@ -157,7 +156,7 @@ namespace Villagers
     internal class AboardLayer : BrainLayer
     {
         public AboardLayer(Villager v) : base(v) { m_fight = new ShipFight(v); }
-        private readonly ShipFight m_fight; // 0.125.0
+        private readonly ShipFight m_fight;
         public override string Name => "aboard";
 
         private Ship m_ship;
@@ -195,7 +194,7 @@ namespace Villagers
         {
             if (m_ship == null || !m_ship) return true;
             V.StopMoving();
-            if (V.CurrentMode == Villager.Mode.Follow && m_fight.Tick(m_ship, dt)) return false; // 0.125.0: battle stations
+            if (V.CurrentMode == Villager.Mode.Follow && m_fight.Tick(m_ship, dt)) return false; // battle stations
             if (m_seat != null && m_seat.Point != null
                 && V.m_pose.HoldSeat(m_seat.On, m_seat.Point, m_seat.Anim, m_seat.Detach, m_ship))
                 return false;

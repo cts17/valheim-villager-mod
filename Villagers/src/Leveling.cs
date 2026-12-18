@@ -7,7 +7,7 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// 0.20.0: villager levels 1 to 20. Each level counts as SkillPerLevel (5) levels in every skill, so a level 1
+    /// Villager levels 1 to 20. Each level counts as SkillPerLevel (5) levels in every skill, so a level 1
     /// villager has 5 in spears, axes, bows, blocking and the rest, and a level 20 villager has 100.
     ///
     /// The game gives skills only to players: for anything else Character.GetSkillFactor is 0 and
@@ -18,7 +18,7 @@ namespace Villagers
     ///
     /// Experience: XpPerHit for each hit landed on a creature, and XpPerWork for each unit of work (a swing that
     /// damages a tree or rock, an item stored, a crop or sapling planted, something crafted; a fish counts 3).
-    /// Going from level L to L+1 takes the L-th number of XpTable (0.126.0; it was XpPerLevel × L). Kept on the villager (vlg_level, vlg_xp), written by the game that
+    /// Going from level L to L+1 takes the L-th number of XpTable. Kept on the villager (vlg_level, vlg_xp), written by the game that
     /// runs them, and carried through death and respawn.
     /// </summary>
     internal static class Leveling
@@ -26,10 +26,10 @@ namespace Villagers
         public static readonly int K_Level = "vlg_level".GetStableHashCode();
         public static readonly int K_Xp = "vlg_xp".GetStableHashCode();
         public const int MaxLevel = 20;
-        internal const string XpRpc = "VLG_Xp"; // 0.60.0: internal, for the quest board
-        internal const string XpFromRpc = "VLG_XpFrom"; // 0.126.0: with where it came from
+        internal const string XpRpc = "VLG_Xp"; // internal, for the quest board
+        internal const string XpFromRpc = "VLG_XpFrom"; // with where it came from
 
-        /// <summary>0.126.0: experience for a villager, here or sent to the game that runs them.</summary>
+        /// <summary>Experience for a villager, here or sent to the game that runs them.</summary>
         public static void Give(Villager v, float xp, Source from)
         {
             if (v == null || !v.IsValid || xp <= 0f) return;
@@ -37,7 +37,7 @@ namespace Villagers
             else v.m_nview.InvokeRPC(XpFromRpc, xp, (int)from);
         }
 
-        // ---------- 0.126.0: experience per in-game day (vlg_xprate) ----------
+        // ---------- experience per in-game day (vlg_xprate) ----------
 
         private class RateLog { public double Since; public float Gained; }
         private static readonly Dictionary<int, RateLog> s_rate = new Dictionary<int, RateLog>();
@@ -85,7 +85,7 @@ namespace Villagers
 
         public static float Skill(Villager v) => Mathf.Clamp(Level(v) * VillagerConfig.SkillPerLevel.Value, 0f, 100f);
         public static float Factor(Villager v) => Skill(v) / 100f;
-        // 0.126.0: experience for each level from a table (XpTable): from level L to L+1 takes the L-th number.
+        // experience for each level from a table (XpTable): from level L to L+1 takes the L-th number.
         private static string s_tableText;
         private static float[] s_table;
         public const string DefaultTable = "400,900,1400,2100,2800,3600,4500,5400,6500,7600,8800,10100,11400,12900,14400,16000,17700,19400,21300,23200";
@@ -105,14 +105,14 @@ namespace Villagers
             return Mathf.Max(1f, s_table[i]);
         }
 
-        /// <summary>0.126.0: where experience came from: work, fighting, a boss, or anything else (quests, training).</summary>
+        /// <summary>Where experience came from: work, fighting, a boss, or anything else (quests, training).</summary>
         public enum Source { Other, Work, Combat, Boss, Quest } // Quest: finished quests, which skip the soft cap
 
-        /// <summary>0.126.0: someone following a player: a companion, who levels faster from fighting.</summary>
+        /// <summary>Someone following a player: a companion, who levels faster from fighting.</summary>
         public static bool IsCompanion(Villager v) => v != null && v.IsValid && v.CurrentMode == Villager.Mode.Follow;
 
         /// <summary>
-        /// 0.126.0: the soft cap: the level up to which experience comes in full. It rises with each boss of the world
+        /// The soft cap: the level up to which experience comes in full. It rises with each boss of the world
         /// beaten (Eikthyr to the Queen): for workers WorkerCapPerBoss a boss from 3, for companions CompanionCapPerBoss from 5.
         /// </summary>
         public static int SoftCap(Villager v)
@@ -137,7 +137,7 @@ namespace Villagers
         /// <summary>For a new villager: a level between StartLevel and StartLevelMax.</summary>
         public static void Init(Villager v) => Init(v, VillagerConfig.StartLevel.Value, VillagerConfig.StartLevelMax.Value);
 
-        /// <summary>0.23.0: a new wanderer's level, between the levels of the biome they spawned in.</summary>
+        /// <summary>A new wanderer's level, between the levels of the biome they spawned in.</summary>
         public static void Init(Villager v, int low, int high)
         {
             int lo = Mathf.Clamp(low, 1, MaxLevel);
@@ -147,7 +147,7 @@ namespace Villagers
         }
 
         /// <summary>Experience from work, on the game that runs the villager (scaled by XpPerWork).</summary>
-        public static void Work(Villager v, float units) => Add(v, units * VillagerConfig.XpPerWork.Value * Needs.SkillFactor(v) * Traits.WorkLearnFactor(v), Source.Work); // 0.58.0: needs; 0.59.0: curious
+        public static void Work(Villager v, float units) => Add(v, units * VillagerConfig.XpPerWork.Value * Needs.SkillFactor(v) * Traits.WorkLearnFactor(v), Source.Work); // needs; Curious
 
         public static void Add(Villager v, float xp) => Add(v, xp, Source.Other);
 
@@ -159,9 +159,9 @@ namespace Villagers
             if (level >= MaxLevel) return;
             if (from != Source.Boss)
             {
-                xp *= Traits.LearnFactor(v) * Traits.MentorFactor(v); // 0.59.0: intelligent; 0.60.4: a mentor nearby
-                if (from == Source.Combat && IsCompanion(v)) xp *= Mathf.Max(0f, VillagerConfig.CompanionXpFactor.Value); // 0.126.0
-                if (from != Source.Quest && level >= SoftCap(v)) xp *= Mathf.Clamp01(VillagerConfig.AboveCapFactor.Value); // 0.126.0: past the soft cap
+                xp *= Traits.LearnFactor(v) * Traits.MentorFactor(v); // intelligent; A mentor nearby
+                if (from == Source.Combat && IsCompanion(v)) xp *= Mathf.Max(0f, VillagerConfig.CompanionXpFactor.Value);
+                if (from != Source.Quest && level >= SoftCap(v)) xp *= Mathf.Clamp01(VillagerConfig.AboveCapFactor.Value); // past the soft cap
             }
             if (xp <= 0f) return;
             Rate(v, xp);
@@ -192,20 +192,20 @@ namespace Villagers
             {
                 LevelUps++;
                 Plugin.Log.LogInfo($"Villagers: {v.VName} reached level {level}");
-                if (v.HasHome && v.CurrentMode == Villager.Mode.Work) Saga.Note(v.HomePos, $"{v.FullName} reached level {level}"); // 0.70.0
-                Mood.Add(v, Mood.Level, $"reached level {level}", 6f, 1f); // 0.125.0
+                if (v.HasHome && v.CurrentMode == Villager.Mode.Work) Saga.Note(v.HomePos, $"{v.FullName} reached level {level}");
+                Mood.Add(v, Mood.Level, $"reached level {level}", 6f, 1f);
                 Announce(v, before, level);
             }
         }
 
-        /// <summary>The level-up message to the owner, with the perks each level passed unlocks (0.122.0).</summary>
+        /// <summary>The level-up message to the owner, with the perks each level passed unlocks.</summary>
         private static void Announce(Villager v, int before, int level)
         {
             List<string> perks = new List<string>();
             for (int l = before + 1; l <= level; l++)
             {
                 string u = LevelPerks.Unlocked(v, l); if (u.Length > 0) perks.Add(u);
-                string s = Specialisations.Unlocked(v, l); if (s.Length > 0) perks.Add(s); // 0.124.0
+                string s = Specialisations.Unlocked(v, l); if (s.Length > 0) perks.Add(s);
             }
             string news = perks.Count > 0 ? $"{v.VName} reached level {level}: {string.Join(", ", perks)}" : $"{v.VName} reached level {level}";
             if (perks.Count > 0) Plugin.Log.LogInfo($"Villagers: {news}");
@@ -230,7 +230,7 @@ namespace Villagers
             int before = Level(v);
             v.Zdo.Set(K_Level, Mathf.Clamp(level, 1, MaxLevel));
             v.Zdo.Set(K_Xp, 0f);
-            if (Level(v) > before) Announce(v, before, Level(v)); // 0.122.0: so the perks show when testing
+            if (Level(v) > before) Announce(v, before, Level(v)); // so the new perks show
         }
 
         // ---------- the game's skill questions ----------
@@ -296,11 +296,11 @@ namespace Villagers
                 float mid = Mathf.Lerp(0.4f, 1f, Factor(v));
                 float lo = Mathf.Clamp01(mid - 0.15f);
                 float hi = Mathf.Clamp01(mid + 0.15f);
-                __result = Mathf.Lerp(lo, hi, UnityEngine.Random.value) * Traits.DamageFactor(v) * Traits.ProtectFactor(v); // 0.59.0: strong and weak; 0.60.4: protective
-                __result *= LevelPerks.TakeRiposte(v); // 0.122.0: level 15, the hit after a parry
-                __result *= Specialisations.DealtFactor(v); // 0.124.0: Berserker, Duelist, Skirmisher
+                __result = Mathf.Lerp(lo, hi, UnityEngine.Random.value) * Traits.DamageFactor(v) * Traits.ProtectFactor(v); // strong and weak; Protective
+                __result *= LevelPerks.TakeRiposte(v); // level 15, the hit after a parry
+                __result *= Specialisations.DealtFactor(v); // Berserker, Duelist, Skirmisher
             }
-            if (UnityEngine.Random.value < LevelPerks.CritChance(v)) __result *= 3f; // 0.122.0: woodcutter 10, miner 5
+            if (UnityEngine.Random.value < LevelPerks.CritChance(v)) __result *= 3f; // woodcutter 10, miner 5
         }
 
         /// <summary>A hit from a villager on a creature: experience for that villager, sent to the game that runs them if that's another.</summary>
@@ -336,7 +336,7 @@ namespace Villagers
             s_pending.Clear();
             s_flushAt.Clear();
             s_cache.Clear();
-            s_rate.Clear(); // 0.126.0
+            s_rate.Clear();
         }
     }
 }

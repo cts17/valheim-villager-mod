@@ -4,7 +4,7 @@ using UnityEngine.UI;
 namespace Villagers
 {
     /// <summary>
-    /// 0.126.0: a live picture of a villager in a window (the Looks window). A small camera of our own stands in front of
+    /// A live picture of a villager in a window (the Looks window). A small camera of our own stands in front of
     /// them, follows them, and draws them into a picture in the window: what you see is what every player sees, picks and
     /// colours included, as soon as their PC draws them. Things further than a few metres behind them are left out.
     /// Removed with the window.

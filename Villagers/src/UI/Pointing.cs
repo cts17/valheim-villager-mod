@@ -6,7 +6,7 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// 0.52.0: orders by pointing. Look at something and press the point key (V):
+    /// Orders by pointing. Look at something and press the point key (V):
     /// - a creature: everyone with you goes after it (as the wheel's "Attack my target");
     /// - a chair, bench or throne: the nearest villager with you walks over and sits there until you call them;
     /// - a chest you may open: everyone with you walks over and puts in what they gathered (materials, trophies, fish),
@@ -19,7 +19,7 @@ namespace Villagers
     /// </summary>
     internal static class Pointing
     {
-        public enum Kind { None = 0, Go = 1, Sit = 2, Store = 3, Work = 4, Pick = 5 } // 0.54.0: Work = chop or break; 0.55.0: Pick
+        public enum Kind { None = 0, Go = 1, Sit = 2, Store = 3, Work = 4, Pick = 5 } // Work = chop or break; Pick
 
         public static readonly int K_Kind = "vlg_point_kind".GetStableHashCode();
         public static readonly int K_Pos = "vlg_point_pos".GetStableHashCode();
@@ -28,10 +28,10 @@ namespace Villagers
         public static readonly int K_At = "vlg_point_at".GetStableHashCode();       // ticks, when the order came
         public static readonly int K_There = "vlg_point_there".GetStableHashCode(); // got there (sitting now)
         public static readonly int K_WasFollowing = "vlg_point_follow".GetStableHashCode(); // G makes them a follower again
-        public static readonly int K_ThenFollow = "vlg_point_then".GetStableHashCode();     // 0.55.0: follow again when done
-        public static readonly int K_Item = "vlg_point_item".GetStableHashCode();           // 0.55.0: what the pickable gives
+        public static readonly int K_ThenFollow = "vlg_point_then".GetStableHashCode();     // follow again when done
+        public static readonly int K_Item = "vlg_point_item".GetStableHashCode();           // what the pickable gives
 
-        /// <summary>0.55.0: carrying out a pointing (or copying) order now.</summary>
+        /// <summary>Carrying out a pointing (or copying) order now.</summary>
         internal static bool Busy(Villager v) => v != null && v.IsValid && v.Zdo.GetInt(K_Kind, 0) != 0;
 
         private const float SelectSeconds = 15f;
@@ -84,7 +84,7 @@ namespace Villagers
                 return;
             }
 
-            // 0.56.0: a door: close it to villagers, or open it to them again (no villagers needed for this).
+            // a door: close it to villagers, or open it to them again (no villagers needed for this).
             Door door = col.GetComponentInParent<Door>();
             if (door != null && VillagerConfig.DoorKeepOut.Value) { KeepOut.Toggle(p, door); return; }
 
@@ -109,7 +109,7 @@ namespace Villagers
             if (chair != null) { Sit(p, group, one, chair); return; }
             Container chest = col.GetComponentInParent<Container>();
             if (chest != null) { Store(p, group, chest); return; }
-            Component work = Workable(col); // 0.54.0: a tree, log, stump, rock or ore vein
+            Component work = Workable(col); // a tree, log, stump, rock or ore vein
             if (work != null) { Work(p, group, one, work); return; }
             if (hit.normal.y < 0.5f) { Say(p, "Point at the ground or a floor to send them there"); return; }
             GoTo(p, group, hit.point);
@@ -184,7 +184,7 @@ namespace Villagers
             Say(p, n == 1 ? $"{group[0].VName} puts what they gathered in that chest" : $"{n} villagers put what they gathered in that chest");
         }
 
-        // ---------- 0.54.0: chop or break what you point at ----------
+        // ---------- chop or break what you point at ----------
 
         /// <summary>A tree, felled log, stump, rock, ore vein or other breakable thing of the world (not something built).</summary>
         internal static Component Workable(Collider col)
@@ -258,7 +258,7 @@ namespace Villagers
         internal static void Receive(Villager v, Kind kind, ZDOID target, Vector3 pos, bool thenFollow = false)
         {
             if (!v.IsRunHere || (v.CurrentMode != Villager.Mode.Follow && v.CurrentMode != Villager.Mode.Wait)) return;
-            if (thenFollow && (v.CurrentMode != Villager.Mode.Follow || Busy(v))) return; // 0.55.0: copying is for free followers only
+            if (thenFollow && (v.CurrentMode != Villager.Mode.Follow || Busy(v))) return; // copying is for free followers only
             v.Zdo.Set(K_ThenFollow, thenFollow);
             v.Zdo.Set(K_Item, "");
             ReleaseSeat(v);
@@ -297,9 +297,9 @@ namespace Villagers
 
         private static void Done(Villager v, string status)
         {
-            if (v.Zdo.GetInt(K_Kind, 0) == (int)Kind.Work) v.EquipBest(); // 0.54.0: weapon back in hand
+            if (v.Zdo.GetInt(K_Kind, 0) == (int)Kind.Work) v.EquipBest(); // weapon back in hand
             v.Zdo.Set(K_Kind, 0);
-            if (v.Zdo.GetBool(K_ThenFollow, false)) // 0.55.0: copying you: back to following
+            if (v.Zdo.GetBool(K_ThenFollow, false)) // copying you: back to following
             {
                 v.Zdo.Set(K_ThenFollow, false);
                 if (v.Zdo.GetBool(K_WasFollowing, false))
@@ -334,7 +334,7 @@ namespace Villagers
                 case Kind.Go:
                 {
                     Vector3 to = v.Zdo.GetVec3(K_Pos, v.transform.position);
-                    if (v.m_mover.KeptOut) { Done(v, "a door closed to villagers is in the way"); return false; } // 0.56.0
+                    if (v.m_mover.KeptOut) { Done(v, "a door closed to villagers is in the way"); return false; }
                     if (v.MoveTo(to, 1.2f, dt)) Done(v, "waiting where you pointed");
                     else v.SetStatus("going where you pointed");
                     return true;
@@ -356,7 +356,7 @@ namespace Villagers
                         Vector3 seat = chair.transform.position;
                         if (Vector3.Distance(v.transform.position, seat) > 1.6f || !Mover.SameFloor(v.transform.position, seat))
                         {
-                            if (v.m_mover.KeptOut) { Done(v, "a door closed to villagers is in the way"); return false; } // 0.56.0
+                            if (v.m_mover.KeptOut) { Done(v, "a door closed to villagers is in the way"); return false; }
                             v.MoveTo(seat, 1.0f, dt);
                             v.SetStatus("going to sit where you pointed");
                             return true;
@@ -368,8 +368,8 @@ namespace Villagers
                     v.SetStatus("sitting where you pointed");
                     return true;
                 }
-                case Kind.Work: return WorkTick(v, dt); // 0.54.0
-                case Kind.Pick: return PickTick(v, dt); // 0.55.0
+                case Kind.Work: return WorkTick(v, dt);
+                case Kind.Pick: return PickTick(v, dt);
                 case Kind.Store:
                 {
                     Container chest = Find<Container>(v);
@@ -387,7 +387,7 @@ namespace Villagers
         }
 
         /// <summary>
-        /// 0.54.0: chop or break what you pointed at. The villager takes the right tool from their pack (axe or pickaxe, of
+        /// Chop or break what you pointed at. The villager takes the right tool from their pack (axe or pickaxe, of
         /// the tier the thing needs), walks up and swings until it's gone, then carries on with what it left behind within
         /// PointWorkArea (a tree's logs and stump, a rock's pieces), then picks up what dropped there.
         /// </summary>
@@ -449,7 +449,7 @@ namespace Villagers
             return true;
         }
 
-        /// <summary>0.55.0: pick the pickable they were sent to, then pick up what it dropped.</summary>
+        /// <summary>Pick the pickable they were sent to, then pick up what it dropped.</summary>
         private static bool PickTick(Villager v, float dt)
         {
             string item = v.Zdo.GetString(K_Item, "");

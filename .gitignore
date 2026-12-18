@@ -5,5 +5,5 @@ obj/
 .vs/
 .idea/
 
-# 0.27.0: local build paths
+# Local build paths
 Environment.props

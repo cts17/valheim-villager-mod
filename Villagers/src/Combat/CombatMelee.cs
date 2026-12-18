@@ -6,7 +6,7 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// 0.34.0: melee like a player. Ideas from Offline Companions Reborn by Maddhattr (MIT), written fresh for this mod.
+    /// Melee like a player. Ideas from Offline Companions Reborn by Maddhattr (MIT), written fresh for this mod.
     ///
     /// - Combos: a non-player's next swing used to wait for the whole swing to end, and the game only carries a combo on
     ///   when the next swing starts at the swing's chain point, so villagers only ever did swing one. ChainPatch lets a
@@ -40,7 +40,7 @@ namespace Villagers
         private Vector3 m_stepDir;
         private bool m_stepRun;
         private Character m_stepFrom;
-        private float m_stepKeep;   // 0.112.0: stepping to this distance (a long weapon's own reach); 0 = out of its reach
+        private float m_stepKeep;   // stepping to this distance (a long weapon's own reach); 0 = out of its reach
 
         // spacing: going in for a combo
         private bool m_dipping;
@@ -73,7 +73,7 @@ namespace Villagers
         {
             float lo = Mathf.Clamp01(VillagerConfig.ParryChance.Value);
             float hi = Mathf.Max(lo, Mathf.Clamp01(VillagerConfig.ParryChanceMax.Value));
-            return Mathf.Clamp01(Mathf.Lerp(lo, hi, SkillFactor) + Specialisations.ParryBonus(V)); // 0.124.0: Duelist
+            return Mathf.Clamp01(Mathf.Lerp(lo, hi, SkillFactor) + Specialisations.ParryBonus(V)); // Duelist
         }
 
         // ---------- reach ----------
@@ -155,7 +155,7 @@ namespace Villagers
         }
 
         /// <summary>
-        /// 0.124.0, Protector: an enemy mid-swing within r of this villager that is after a friend (you, or one of your
+        /// Protector: an enemy mid-swing within r of this villager that is after a friend (you, or one of your
         /// villagers), so it raises its shield beside them.
         /// </summary>
         private Character SwingAtFriend(float r)
@@ -179,7 +179,7 @@ namespace Villagers
         private float m_guardRanAt = -100f;
 
         /// <summary>
-        /// 0.124.4 test: why a hit from this attacker got past the guard, for the fight log. Called as the damage lands
+        /// Why a hit from this attacker got past the guard, for the fight log. Called as the damage lands
         /// (Character.ApplyDamage), after the game's block check.
         /// </summary>
         internal string GuardDownWhy(Character attacker, HitData hit)
@@ -210,24 +210,24 @@ namespace Villagers
 
         private float m_heldForSwing = -1f;
 
-        /// <summary>0.124.4: what one block costs this villager (the game's block stamina drain).</summary>
+        /// <summary>What one block costs this villager (the game's block stamina drain).</summary>
         private float BlockCost => Mathf.Max(5f, V.m_humanoid.m_blockStaminaDrain);
 
         /// <summary>
-        /// 0.124.4: a tank facing a heavy hitter doesn't swing if the swing would leave it short of two blocks' stamina; a
+        /// A tank facing a heavy hitter doesn't swing if the swing would leave it short of two blocks' stamina; a
         /// broken guard against a troll is how tanks got knocked out.
         /// </summary>
-        private bool TankSavesStamina(ItemDrop.ItemData weapon)
+        private bool TankSavesStamina()
         {
             if (!VillagerConfig.Stamina.Value || Role != CombatRole.Role.Tank || !Heavy(Target)) return false;
-            if (StamNow - SwingCost(weapon) >= BlockCost * 2f) return false;
+            if (StamNow - SwingCost() >= BlockCost * 2f) return false;
             if (Time.time >= m_saveNoteAt) { m_saveNoteAt = Time.time + 3f; FightLog.GuardStep(V, "kept its stamina to block"); }
             EndCombo();
             return true;
         }
         private float m_saveNoteAt;
 
-        // ---------- 0.124.4: arrows, spit and spells on their way ----------
+        // ---------- arrows, spit and spells on their way ----------
         private Projectile m_projSeen;
         private float m_projReactAt;
         private bool m_projBlock, m_projRoll;
@@ -274,7 +274,7 @@ namespace Villagers
             return true;
         }
 
-        // ---------- 0.124.4: parries timed from learned swings ----------
+        // ---------- parries timed from learned swings ----------
         private string m_watchKey;
         private Attack m_watchAttack;
         private bool m_parryTimed, m_timedRaised;
@@ -286,7 +286,7 @@ namespace Villagers
             Attack a;
             try { a = h.m_currentAttack; } catch { return null; }
             if (a == null || a.m_attackType == Attack.AttackType.Projectile || a.m_attackType == Attack.AttackType.TriggerProjectile) return null;
-            if (a.m_attackProjectile != null) return null; // 0.124.4: a spray or spit fired from a swing isn't a swing to time
+            if (a.m_attackProjectile != null) return null; // a spray or spit fired from a swing isn't a swing to time
             return a;
         }
 
@@ -309,13 +309,13 @@ namespace Villagers
             FightLog.GuardStep(V, "timing a parry from what it learned");
         }
 
-        // ---------- 0.124.4: reading the swing ----------
+        // ---------- reading the swing ----------
 
         /// <summary>How often a villager reads a swing for what it is (the rest go by the dice): 60 % unskilled, 95 % at top skill.</summary>
         private float ReadChance => Mathf.Lerp(0.6f, 0.95f, SkillFactor);
 
         /// <summary>
-        /// 0.124.4: the enemy's actual attack picks the answer, instead of one dice roll for every swing.
+        /// The enemy's actual attack picks the answer, instead of one dice roll for every swing.
         /// - It can't be blocked, or it's an area slam: roll out of it (or step out of reach when it can't roll).
         /// - It hits harder than its guard can take and it has no shield: roll, if it can.
         /// - Otherwise: block (the parry chance stays as rolled: a good villager times it).
@@ -359,7 +359,7 @@ namespace Villagers
             FightLog.GuardStep(V, "read the swing: " + what);
         }
 
-        // ---------- 0.124.4: walls in the swing ----------
+        // ---------- walls in the swing ----------
         // An idea seen in Offline Companions Reborn (MIT), written fresh: before a swing, look for building pieces inside
         // the weapon's arc and reach; if there are any, step round the enemy to a spot whose arc is clear, so the swing
         // lands on the enemy and not on your walls. Nowhere clear (a narrow corridor): it swings anyway.
@@ -367,7 +367,6 @@ namespace Villagers
         private static int s_pieceMask;
         private Vector3 m_wallSpot;
         private float m_wallUntil, m_wallCheckAt;
-        private bool m_wallBlocked;
 
         /// <summary>True while it's stepping to a clear spot instead of swinging.</summary>
         private bool WallInTheWay(ItemDrop.ItemData weapon)
@@ -423,7 +422,7 @@ namespace Villagers
         }
 
         /// <summary>
-        /// 0.124.4: a tank that chose to block the swing coming at it doesn't start (or chain) a swing of its own until that
+        /// A tank that chose to block the swing coming at it doesn't start (or chain) a swing of its own until that
         /// swing has landed, so the guard is up when it hits. It hits back once the swing lands, as before.
         /// </summary>
         private bool TankHoldsForBlock()
@@ -442,16 +441,16 @@ namespace Villagers
         {
             m_guardRanAt = Time.time;
             if (!VillagerConfig.SmartCombat.Value) return;
-            // 0.124.4: something latched on (a tick): no guard and no rolls, just pull it off
+            // something latched on (a tick): no guard and no rolls, just pull it off
             if (Why == "latched onto me" && Target != null && !Target.IsDead())
             {
                 if (m_blocking) SetBlock(false);
                 m_guardWhy = "a tick was latched on";
                 return;
             }
-            if (WatchProjectiles()) return; // 0.124.4: an arrow or spell on its way comes first
+            if (WatchProjectiles()) return; // an arrow or spell on its way comes first
             Character attacker = SwingAtMe();
-            if (attacker == null && Specialisations.Has(V, Specialisations.Path.Protector)) attacker = SwingAtFriend(6f); // 0.124.0
+            if (attacker == null && Specialisations.Has(V, Specialisations.Path.Protector)) attacker = SwingAtFriend(6f);
             bool committed = V.m_humanoid.InAttack() || (Tactics && m_burstLeft > 0);
 
             if (attacker != null)
@@ -461,21 +460,21 @@ namespace Villagers
                     // A new swing: one roll for how (and whether) this villager reacts to it.
                     m_watching = attacker;
                     m_swingSeenAt = Time.time;
-                    m_watchKey = SwingTimes.KeyOf(attacker); // 0.124.4: to learn how long it takes to land
+                    m_watchKey = SwingTimes.KeyOf(attacker); // to learn how long it takes to land
                     m_watchAttack = MeleeAttackOf(attacker);
                     if (m_watchAttack == null) m_watchKey = null; // thrown, spat or cast: not timed
                     m_parryTimed = false;
                     float react = Tactics ? Mathf.Max(0.05f, VillagerConfig.BlockReaction.Value) * Random.Range(0.75f, 1.5f) : Random.Range(0.1f, 0.35f);
-                    m_reactAt = Time.time + react * (Companion ? 0.7f : 1f); // 0.117.0: companions get their shield up sooner
+                    m_reactAt = Time.time + react * (Companion ? 0.7f : 1f); // companions get their shield up sooner
                     m_willDodge = CanDodge() && Random.value < VillagerConfig.DodgeChance.Value * Traits.DodgeFactor(V)
-                                  * Specialisations.DodgeFactor(V, attacker); // 0.17.0; 0.59.0: nimble and clumsy; 0.124.0: Skirmisher, Bowfighter
+                                  * Specialisations.DodgeFactor(V, attacker); // nimble and clumsy; Skirmisher, Bowfighter
                     m_willStep = !m_willDodge && Tactics && Random.value < StepChance(attacker);
-                    m_willBlock = !m_willDodge && !m_willStep && Random.value < Specialisations.BlockChance(V, VillagerConfig.BlockChance.Value); // 0.124.0: Bulwark, Holdfast
+                    m_willBlock = !m_willDodge && !m_willStep && Random.value < Specialisations.BlockChance(V, VillagerConfig.BlockChance.Value); // Bulwark, Holdfast
                     m_parryRoll = Random.value < ParryChanceNow();
                     m_blockCharged = false;
-                    ReadSwing(attacker); // 0.124.4: the swing itself decides, when they read it
-                    TimedParry();        // 0.124.4: a swing it knows: the shield goes up just before it lands
-                    // 0.124.4 test: what it chose for this swing, for the fight log
+                    ReadSwing(attacker); // the swing itself decides, when they read it
+                    TimedParry();        // a swing it knows: the shield goes up just before it lands
+                    // what it chose for this swing, for the fight log
                     FightLog.GuardStep(V, "swings seen");
                     FightLog.GuardStep(V, m_willDodge ? "chose: roll" : m_willStep ? "chose: step aside" : m_willBlock ? "chose: block" : "chose: nothing (the dice)");
                 }
@@ -517,14 +516,14 @@ namespace Villagers
                         {
                             SetBlock(true);
                             if (Tactics && !m_parryRoll) SetBlockTimer(0.3f); // the shield was "up" already: a plain block
-                            if (!m_blockCharged && VillagerConfig.Stamina.Value) V.m_food.UseStamina(VillagerConfig.SwingStamina.Value * 0.5f * Specialisations.BlockStamina(V)); // 0.124.0: Bulwark
+                            if (!m_blockCharged && VillagerConfig.Stamina.Value) V.m_food.UseStamina(VillagerConfig.SwingStamina.Value * 0.5f * Specialisations.BlockStamina(V)); // Bulwark
                             m_blockCharged = true;
                         }
                     }
                     else if (m_blocking && Tactics && m_parryRoll && !m_parryTimed) SetBlockTimer(0f); // a parry: the block goes up just in time
                     else if (m_blocking && Tactics && m_parryTimed && !m_timedRaised)
                     {
-                        // 0.124.4: a timed parry with the guard already up: the shield is brought up afresh at the moment
+                        // a timed parry with the guard already up: the shield is brought up afresh at the moment
                         // it chose (the game's parry window runs from when the guard went up), once
                         SetBlockTimer(0f);
                         m_timedRaised = true;
@@ -543,7 +542,7 @@ namespace Villagers
 
         private void SetBlockTimer(float t)
         {
-            V.m_humanoid.m_blockTimer = t; // 0.102.4: the game's field directly (the game assembly is publicized; was Traverse)
+            V.m_humanoid.m_blockTimer = t; // the game's field directly (the game assembly is publicized; was Traverse)
         }
 
         private bool BlocksWithTorch()
@@ -575,7 +574,7 @@ namespace Villagers
             if (from == null) return false;
             Vector3 me = V.transform.position;
             float d = Vector3.Distance(me, from.transform.position);
-            float need = (keepAt > 0f ? keepAt : Danger(from) + 0.4f) - d; // 0.112.0: or back to a long weapon's reach
+            float need = (keepAt > 0f ? keepAt : Danger(from) + 0.4f) - d; // or back to a long weapon's reach
             if (need <= 0f) return true;               // already out of reach
             if (!always && need > 2.5f) return false;  // too deep in to get out in time: block
 
@@ -620,7 +619,7 @@ namespace Villagers
             return false;
         }
 
-        /// <summary>No wall along the way, and safe ground halfway and at the end (0.36.0: no deep water or fire either).</summary>
+        /// <summary>No wall along the way, and safe ground halfway and at the end (no deep water or fire either).</summary>
         private bool SafeStep(Vector3 from, Vector3 dir, float len)
         {
             Vector3 to = from + dir * len;
@@ -666,7 +665,7 @@ namespace Villagers
             return sw == m_watching && m_swingLandedAt >= m_swingSeenAt;
         }
 
-        private float SwingCost(ItemDrop.ItemData w)
+        private float SwingCost()
         {
             if (!VillagerConfig.Stamina.Value) return 0f;
             return VillagerConfig.SwingStamina.Value;
@@ -702,24 +701,24 @@ namespace Villagers
         }
 
         /// <summary>Nearly dead, it can afford the swings, and nothing else will be on it while it gets its breath back.</summary>
-        private bool CanFinish(ItemDrop.ItemData w)
+        private bool CanFinish()
         {
             int hits = HitsToKill();
             if (hits > Mathf.Max(1, VillagerConfig.ComboHits.Value)) return false;
-            float cost = SwingCost(w);
+            float cost = SwingCost();
             if (cost > 0f && StamNow < hits * cost) return false;
             foreach (Character c in AttackersNear()) if (c != Target) return false;
             return true;
         }
 
-        private bool CanPunish(ItemDrop.ItemData w)
-            => Target != null && Target.IsStaggering() && Time.time - m_punishedAt > 1.5f && StamNow >= SwingCost(w);
+        private bool CanPunish()
+            => Target != null && Target.IsStaggering() && Time.time - m_punishedAt > 1.5f && StamNow >= SwingCost();
 
         /// <summary>Whether a new combo may start now, and if so how many swings.</summary>
         private int ComboToStart(ItemDrop.ItemData w)
         {
-            bool punish = CanPunish(w);
-            m_finishing = CanFinish(w);
+            bool punish = CanPunish();
+            m_finishing = CanFinish();
             if (!punish && !m_finishing)
             {
                 if (!Opening()) return 0;
@@ -734,7 +733,7 @@ namespace Villagers
             if (size > 1 && !punish && !m_finishing && Random.value < 0.2f) size--; // now and then one short, not a machine
             if (m_finishing) size = Mathf.Clamp(Mathf.Max(size, HitsToKill()), 1, max);
 
-            float cost = SwingCost(w);
+            float cost = SwingCost();
             float floor = m_finishing || Cornered() ? 0f : Reserve * 0.5f;
             while (size > 1 && StamNow - size * cost < floor) size--;
             if (StamNow - cost < floor && !punish) return 0;
@@ -759,7 +758,7 @@ namespace Villagers
             if (!VillagerConfig.Stamina.Value || !Tactics) { m_recovering = false; return; }
             float frac = StamNow / StamMax;
             float reserve = Mathf.Clamp01(VillagerConfig.StaminaReserve.Value);
-            // 0.124.4: a tank facing a heavy hitter also steps back when it can't afford a block
+            // a tank facing a heavy hitter also steps back when it can't afford a block
             bool tankShort = Role == CombatRole.Role.Tank && Heavy(Target) && StamNow < BlockCost * 1.2f;
             if (frac < reserve || tankShort)
             {
@@ -778,7 +777,7 @@ namespace Villagers
             bool group = AttackersNear().Count > 1;
             if (spacing || tired || (group && Random.value < 0.5f) || Random.value < 0.25f)
             {
-                if (!tired && LongAfterCombo()) return; // 0.112.0: a spear or atgeir steps back to its own reach
+                if (!tired && LongAfterCombo()) return; // a spear or atgeir steps back to its own reach
                 StartStep(Target, false);
             }
         }
@@ -805,8 +804,8 @@ namespace Villagers
             TrackDamage();
             if (StepTick()) return true;
             if (m_burstLeft > 0 || V.m_humanoid.InAttack()) return false; // committed to the combo
-            if (CanPunish(weapon) || CanFinish(weapon)) return false;   // go in
-            if (LongSpacing(weapon, d, reach)) return true;             // 0.112.0: too close for a spear or atgeir
+            if (CanPunish() || CanFinish()) return false;   // go in
+            if (LongSpacing(weapon, d, reach)) return true;             // too close for a spear or atgeir
 
             Vector3 me = V.transform.position;
             Vector3 t = Target.transform.position;
@@ -823,20 +822,20 @@ namespace Villagers
                 return true;
             }
 
-            // 0.35.0: groups and flanking
+            // groups and flanking
             if (GroupTick()) return true;
-            if (FlankTick(weapon, reach)) return true;
+            if (FlankTick(reach)) return true;
 
             if (!SpacingTarget()) { m_dipping = false; return false; }
             float danger = Danger(Target);
             if (reach >= danger + 0.2f) return false; // it outreaches the enemy: hit from outside its reach
 
-            // 0.35.0: once it goes in, it keeps going until it swings, the enemy swings, or the moment has passed.
+            // once it goes in, it keeps going until it swings, the enemy swings, or the moment has passed.
             if (m_dipping && (Time.time > m_dipUntil || Target.InAttack())) m_dipping = false;
             if (m_dipping) return false;
             float readyIn = EnemyReadyIn(Target);
             float getThere = Mathf.Max(0f, d - reach * 0.9f) / 3.5f + 0.35f;
-            bool canGo = !VillagerConfig.Stamina.Value || StamNow - SwingCost(weapon) >= Reserve;
+            bool canGo = !VillagerConfig.Stamina.Value || StamNow - SwingCost() >= Reserve;
             if (canGo && !Target.InAttack() && readyIn > getThere)
             {
                 m_dipping = true; // it can't swing back in time: go in for a combo
@@ -858,7 +857,7 @@ namespace Villagers
         private void NoteLanded(Character attacker)
         {
             if (attacker == null || attacker != m_watching) return;
-            // 0.124.4: learned only from the very swing it watched start (not a later one, not a rock thrown meanwhile)
+            // learned only from the very swing it watched start (not a later one, not a rock thrown meanwhile)
             if (m_watchKey != null && m_swingLandedAt < m_swingSeenAt && m_watchAttack != null && MeleeAttackOf(attacker) == m_watchAttack)
                 SwingTimes.Learn(m_watchKey, Time.time - m_swingSeenAt);
             m_swingLandedAt = Time.time;
@@ -866,7 +865,7 @@ namespace Villagers
     }
 
     /// <summary>
-    /// 0.34.0: a villager mid-combo starts its next swing at the swing's chain point, like a player holding attack.
+    /// A villager mid-combo starts its next swing at the swing's chain point, like a player holding attack.
     /// Player overrides HaveQueuedChain and doesn't call this one, so this only reaches non-players.
     /// </summary>
     internal static class ChainPatch

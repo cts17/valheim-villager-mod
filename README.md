@@ -44,7 +44,7 @@ Villagers needs **BepInEx** and **Jötunn** (2.30 or later). With a mod manager 
 Villagers and both come with it. To install by hand, put `Villagers.dll` in `BepInEx/plugins/Villagers/`.
 
 In multiplayer, everyone who joins needs Villagers too, and so does a dedicated server. The first two numbers of the
-version must match: 0.124.1 and 0.124.2 play together, 0.123 and 0.124 don't. The game tells you when you try to join.
+version must match: 1.0.0 and 1.0.2 play together, 1.0 and 1.1 don't. The game tells you when you try to join.
 
 Don't use Villagers alongside other companion or villager mods (Vikings for Hire, Offline Companions and the like).
 They change the same parts of the game.

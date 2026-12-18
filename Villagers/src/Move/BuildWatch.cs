@@ -3,7 +3,7 @@ using HarmonyLib;
 namespace Villagers
 {
     /// <summary>
-    /// 0.65.0: counts building pieces appearing and going (placed, destroyed, or loaded and unloaded with the area), so
+    /// Counts building pieces appearing and going (placed, destroyed, or loaded and unloaded with the area), so
     /// what was learned about the ground around them (a trip found impossible) can be forgotten when it may have changed.
     /// </summary>
     internal static class BuildWatch
@@ -21,7 +21,7 @@ namespace Villagers
 namespace Villagers
 {
     /// <summary>
-    /// 0.76.0: where the loaded building pieces stand, in 8 m squares, so "is there a building near here?" looks at a
+    /// Where the loaded building pieces stand, in 8 m squares, so "is there a building near here?" looks at a
     /// few squares instead of every piece in the loaded world (the game's GetAllPiecesInRadius walks them all, which a
     /// woodcutter did for every tree it considered: slower and slower as a village grew).
     /// Built again when pieces have come or gone (BuildWatch.Version, at most once a second).

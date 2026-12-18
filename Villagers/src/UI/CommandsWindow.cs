@@ -6,7 +6,7 @@ using UnityEngine.UI;
 namespace Villagers
 {
     /// <summary>
-    /// 0.118.0: the console commands as buttons, for those who'd rather not type in the F5 console. Opened from the small
+    /// The console commands as buttons, for those who'd rather not type in the F5 console. Opened from the small
     /// tools button on the settlement panel (or ConsolePanelKey). Each button runs the command as typed and shows what it
     /// printed underneath.
     /// </summary>
@@ -52,7 +52,7 @@ namespace Villagers
             Transform t = transform;
             Text title = UiKit.Title(t, "Console commands", Pad, 20f, 600f);
             title.color = UiKit.Orange;
-            UiKit.Tip(title, "The same as typing them in the F5 console"); // 0.120.1: no notes on the panel
+            UiKit.Tip(title, "The same as typing them in the F5 console"); // no notes on the panel
             UiKit.Divider(t, Pad, 88f, W - 2f * Pad);
 
             const int perRow = 3;

@@ -5,13 +5,13 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// 0.19.0: hunts wild animals (HuntTargets) within HuntRange of the banner, with a bow and arrows from about
+    /// Hunts wild animals (HuntTargets) within HuntRange of the banner, with a bow and arrows from about
     /// HuntBowRange or a melee weapon up close, then picks up what the kill drops (HuntItems) and stores it.
     /// Tamed animals are never hunted. An animal that gets away for 25 s is left alone for 2 minutes.
     /// </summary>
     internal class HunterJob : VillagerJob
     {
-        protected override float StoreBonusChance(string prefab) => LevelPerks.StoreBonus(V); // 0.122.0: level 15
+        protected override float StoreBonusChance(string prefab) => LevelPerks.StoreBonus(V); // level 15
 
         public HunterJob(Villager v) : base(v) { }
         public override Villager.JobType Type => Villager.JobType.Hunter;
@@ -52,7 +52,7 @@ namespace Villagers
             base.Leave();
         }
 
-        // 0.25.0: hunting markers. With any, the hunter only hunts animals inside them.
+        // hunting markers. With any, the hunter only hunts animals inside them.
         private List<AreaMarker> m_grounds = new List<AreaMarker>();
         private float m_groundCheck;
 
@@ -67,7 +67,7 @@ namespace Villagers
                 m_groundCheck = Time.time + 10f;
                 m_grounds = AreaMarker.For(AreaMarker.Kind.Hunting, V.Center, V.Radius);
             }
-            if (CampTrip(dt, IsHunted)) return; // 0.125.0: work camp trips
+            if (CampTrip(dt, IsHunted)) return; // work camp trips
             if (HandleStore(dt, IsHunted, false)) return;
             if (HandleLoot(dt)) return;
 
@@ -100,7 +100,7 @@ namespace Villagers
                     return;
                 }
                 if (!TakeSearch()) return;
-                m_nextLook = Time.time + Perf.Wait(3f); // 0.63.0
+                m_nextLook = Time.time + Perf.Wait(3f);
                 m_limitSkipped = "";
                 m_prey = FindPrey();
                 m_nothingLastLook = m_prey == null;
@@ -112,7 +112,7 @@ namespace Villagers
             }
 
             m_preyPos = m_prey.transform.position;
-            V.HurryUntil = Time.time + 1f; // 0.90.0: prey moves; the chase keeps the near rate
+            V.HurryUntil = Time.time + 1f; // prey moves; the chase keeps the near rate
             bool bow = CombatRole.EquipRanged(V);
             if (!bow && !CombatRole.EquipMelee(V))
             {
@@ -126,7 +126,7 @@ namespace Villagers
             float hp = m_prey.GetHealth();
             if (hp < m_preyHealth) { m_preyHealth = hp; Progress(); }
 
-            float range = bow ? Mathf.Max(5f, VillagerConfig.HuntBowRange.Value * Traits.SightFactor(V)) : V.Reach() + m_prey.GetRadius(); // 0.60.4
+            float range = bow ? Mathf.Max(5f, VillagerConfig.HuntBowRange.Value * Traits.SightFactor(V)) : V.Reach() + m_prey.GetRadius();
             float dist = Vector3.Distance(V.transform.position, m_preyPos);
             V.SetStatus($"hunting {Loc.Of(m_prey.m_name)}");
             if (dist > range || (bow && !ClearShot(m_prey)))
@@ -161,13 +161,13 @@ namespace Villagers
         {
             if (HandleStore(dt, IsHunted, true)) return;
             NothingAtHome();
-            Idle(NothingLeft(m_grounds.Count > 0 ? "no animals to hunt inside the hunting markers" : $"no animals to hunt within {VillagerConfig.HuntRange.Value:0} m"), dt); // 0.43.0
+            Idle(NothingLeft(m_grounds.Count > 0 ? "no animals to hunt inside the hunting markers" : $"no animals to hunt within {VillagerConfig.HuntRange.Value:0} m"), dt);
         }
 
         private bool PreyOk(Character c)
         {
             if (c == null || !c || c.GetHealth() <= 0f || IsIgnored(c) || c.IsTamed()) return false;
-            // 0.25.0: a chased animal may run 20 m past the hunting ground before it's let go.
+            // a chased animal may run 20 m past the hunting ground before it's let go.
             Vector3 p = c.transform.position;
             if (m_grounds.Count > 0 ? !m_grounds.Any(m => m && Vector3.Distance(m.transform.position, p) <= m.Radius + 20f)
                                     : Vector3.Distance(p, V.Center) > VillagerConfig.HuntRange.Value + 20f) return false;
@@ -176,7 +176,7 @@ namespace Villagers
 
         private Character FindPrey()
         {
-            // 0.104.2: one pass over this frame's characters (Nearby) instead of LINQ over all of them; the same tests in
+            // one pass over this frame's characters (Nearby) instead of LINQ over all of them; the same tests in
             // the same order, and the nearest kept (the first of equals, as before).
             Vector3 me = V.transform.position;
             Character best = null;
@@ -188,14 +188,14 @@ namespace Villagers
                 Character c = e.C;
                 if (c == null || e.Player || c.GetHealth() <= 0f || c.IsTamed() || c.InWater()) continue;
                 if (!VillagerConfig.HuntTargetSet.Contains(Utils.GetPrefabName(c.gameObject))) continue;
-                if (!InGrounds(e.Pos) || IsIgnored(c) || Claims.TakenByOther(V, c) || e.Villager || PreyAtLimit(c)) continue; // 0.43.0
+                if (!InGrounds(e.Pos) || IsIgnored(c) || Claims.TakenByOther(V, c) || e.Villager || PreyAtLimit(c)) continue;
                 float d = Vector3.Distance(e.Pos, me);
                 if (d < bestD) { best = c; bestD = d; }
             }
             return best;
         }
 
-        /// <summary>0.43.0: the chests already hold the stock limit of everything this animal drops.</summary>
+        /// <summary>The chests already hold the stock limit of everything this animal drops.</summary>
         private bool PreyAtLimit(Character c)
         {
             CharacterDrop cd = c.GetComponent<CharacterDrop>();

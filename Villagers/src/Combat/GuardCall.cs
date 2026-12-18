@@ -4,7 +4,7 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// 0.77.0: calling the guards. A worker in danger (an enemy after them, or one close by) shouts for the guards and
+    /// Calling the guards. A worker in danger (an enemy after them, or one close by) shouts for the guards and
     /// runs to the nearest guard of their settlement, and that settlement's guards run to the caller. Everyone else carries
     /// on. Only a real raid (or the alarm sounded by hand) sends workers indoors now.
     ///

@@ -5,7 +5,7 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// 0.126.0 (gear kits and outfits): a gear kit for each fighting role. In the villager panel each role (Melee, Tank,
+    /// A gear kit for each fighting role. In the villager panel each role (Melee, Tank,
     /// Archer, Mage, Healer) has a small icon: click it to save the villager's gear picks as that role's kit. Switching to a
     /// role (panel or wheel) that has a kit takes its picks, and the villager goes to the settlement's chests: first they
     /// put back the pieces the old role picked that the new one doesn't, then they fetch the new kit's pieces they don't

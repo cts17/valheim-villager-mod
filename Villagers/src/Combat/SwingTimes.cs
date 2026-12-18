@@ -7,7 +7,7 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// 0.124.4: how long each creature's attack takes from the moment a villager sees it start to the moment it lands,
+    /// How long each creature's attack takes from the moment a villager sees it start to the moment it lands,
     /// learned from the swings villagers watch (by creature and attack animation), and kept in
     /// BepInEx/VillagersSwingTimes.txt so it isn't learned again every game. A villager that knows a swing raises a
     /// parrying shield just before it lands; the less skilled, the further off its timing.

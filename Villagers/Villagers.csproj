@@ -8,7 +8,7 @@
     BepInExPath = the BepInEx folder your game actually loads (r2modman profiles keep their own)
   -->
 
-  <!-- 0.27.0: your own paths go in Environment.props next to this file (copy Environment.props.example; git ignores it). -->
+  <!-- Your own paths go in Environment.props next to this file (copy Environment.props.example; git ignores it). -->
   <Import Project="Environment.props" Condition="Exists('Environment.props')" />
 
   <PropertyGroup>
@@ -28,7 +28,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- 0.96.0: the settlement stone and quest board are read from these, exactly as drawn in game -->
+    <!-- The settlement stone and quest board are read from these, exactly as drawn in game -->
     <EmbeddedResource Include="blueprints\*.blueprint" LogicalName="Villagers.blueprints.%(Filename)%(Extension)" />
   </ItemGroup>
   <ItemGroup>
@@ -45,10 +45,6 @@
       <HintPath>$(ManagedPath)/assembly_utils.dll</HintPath>
       <Private>false</Private>
     </Reference>
-    <Reference Include="SoftReferenceableAssets">
-      <HintPath>$(ManagedPath)/SoftReferenceableAssets.dll</HintPath>
-      <Private>false</Private>
-    </Reference>
     <Reference Include="assembly_guiutils">
       <HintPath>$(ManagedPath)/assembly_guiutils.dll</HintPath>
       <Private>false</Private>
@@ -61,11 +57,11 @@
     <Reference Include="$(ManagedPath)/UnityEngine.ParticleSystemModule.dll"><Private>false</Private></Reference>
     <Reference Include="$(ManagedPath)/UnityEngine.AIModule.dll"><Private>false</Private></Reference>
     <Reference Include="$(ManagedPath)/UnityEngine.AssetBundleModule.dll"><Private>false</Private></Reference>
-    <Reference Include="$(ManagedPath)/UnityEngine.AudioModule.dll"><Private>false</Private></Reference> <!-- 0.119.0: the Bard's music -->
+    <Reference Include="$(ManagedPath)/UnityEngine.AudioModule.dll"><Private>false</Private></Reference> <!-- the Bard's music -->
     <Reference Include="$(ManagedPath)/Splatform.dll"><Private>false</Private></Reference>
-    <!-- Phase 8 and 9: the settlement panel and the companion wheel are plain Unity UI. -->
+    <!-- The windows are plain Unity UI. -->
     <Reference Include="$(ManagedPath)/UnityEngine.UI.dll"><Private>false</Private></Reference>
-    <Reference Include="$(ManagedPath)/Unity.TextMeshPro.dll"><Private>false</Private></Reference> <!-- 0.124.4: the game's armor and weight tabs -->
+    <Reference Include="$(ManagedPath)/Unity.TextMeshPro.dll"><Private>false</Private></Reference> <!-- the game's armor and weight tabs -->
     <Reference Include="$(ManagedPath)/UnityEngine.UIModule.dll"><Private>false</Private></Reference>
     <Reference Include="$(ManagedPath)/UnityEngine.TextRenderingModule.dll"><Private>false</Private></Reference>
     <Reference Include="BepInEx">
@@ -82,7 +78,7 @@
     </Reference>
   </ItemGroup>
 
-  <!-- 0.27.0: with DeployDir set (in Environment.props or -p:DeployDir=...), each build copies Villagers.dll there,
+  <!-- With DeployDir set (in Environment.props or -p:DeployDir=...), each build copies Villagers.dll there,
        for example into your Gale or r2modman profile's BepInEx/plugins folder. -->
   <Target Name="DeployToProfile" AfterTargets="Build" Condition="'$(DeployDir)' != ''">
     <MakeDir Directories="$(DeployDir)" />

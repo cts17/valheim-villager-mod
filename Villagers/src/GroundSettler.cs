@@ -4,7 +4,7 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// 0.118.0: the work camp, the quest board and the settlement stone stand on the ground they're placed on, measured
+    /// The work camp, the quest board and the settlement stone stand on the ground they're placed on, measured
     /// in the world once the piece is placed (or loaded), not worked out from the prefab.
     ///
     /// Three earlier fixes moved the parts so the lowest one met the piece's origin, and all three pieces still floated
@@ -27,7 +27,7 @@ namespace Villagers
         /// <summary>Read each time, for a piece whose depth is a setting (the settlement stone).</summary>
         public System.Func<float> ExtraSink;
         /// <summary>
-        /// 0.124.4: which setting ExtraSink reads, by name. Unity doesn't copy a delegate when it makes a piece from its
+        /// Which setting ExtraSink reads, by name. Unity doesn't copy a delegate when it makes a piece from its
         /// prefab, so ExtraSink was always empty on a placed stone and its depth setting never took effect.
         /// </summary>
         public string SinkKey = "";
@@ -39,8 +39,8 @@ namespace Villagers
             return 0f;
         }
         /// <summary>
-        /// 0.120.1: lowered this far from where it was placed, not stood on its lowest drawn part. The settlement stone's
-        /// marble post reaches 1.6 m underground, so standing it on that raised the whole stone (0.119.0 moved it up 1.55 m).
+        /// Lowered this far from where it was placed, not stood on its lowest drawn part. The settlement stone's
+        /// marble post reaches 1.6 m underground, so standing it on that raised the whole stone (so it's moved up 1.55 m).
         /// </summary>
         public bool FromPlaced;
 
@@ -111,7 +111,7 @@ namespace Villagers
             {
                 if (only != null && t != only) continue;
                 if (t.GetComponentInChildren<CircleProjector>(true) != null) continue; // the settlement ring stays on the ground
-                if (t.name.StartsWith("hitbox", System.StringComparison.Ordinal)) continue; // 0.124.4: hit boxes stay above ground (PieceKit.ClipBelowBase)
+                if (t.name.StartsWith("hitbox", System.StringComparison.Ordinal)) continue; // hit boxes stay above ground (PieceKit.ClipBelowBase)
                 t.position += new Vector3(0f, dy, 0f);
             }
         }

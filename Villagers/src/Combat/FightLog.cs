@@ -10,7 +10,7 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// 0.124.3: the fight log, to measure how well your villagers fight before and after a change to their combat.
+    /// The fight log, to measure how well your villagers fight before and after a change to their combat.
     ///
     /// A fight starts when one of your villagers run on this PC (following you, or within 40 m of you) takes on an enemy,
     /// hits or is hit, and ends 6 s after the last of them stops. For each villager it counts damage dealt and taken,
@@ -31,8 +31,8 @@ namespace Villagers
             public int DodgesAtStart;
             public bool WasBack, WasDown;
             public float SampleAt;
-            public readonly Dictionary<string, int> Bow = new Dictionary<string, int>(); // 0.124.4: each step of the bow
-            public readonly Dictionary<string, int> Guard = new Dictionary<string, int>(); // 0.124.4 test: swings seen, choices, why a hit got past the guard
+            public readonly Dictionary<string, int> Bow = new Dictionary<string, int>(); // each step of the bow
+            public readonly Dictionary<string, int> Guard = new Dictionary<string, int>(); // swings seen, choices, why a hit got past the guard
             public readonly Dictionary<string, float> Doing = new Dictionary<string, float>(); // what they were busy with, seconds
 
             public void Add(Stat o)
@@ -132,7 +132,7 @@ namespace Villagers
                     Stat s = Get(hurt);
                     s.Taken += d;
                     if (attacker != null) { s.HitsTaken++; if (by == null && !(attacker is Player)) NoteEnemy(attacker); }
-                    if (attacker != null && d > 0f && by == null && !(attacker is Player)) // 0.124.4 test: why the guard didn't take it
+                    if (attacker != null && d > 0f && by == null && !(attacker is Player)) // why the guard didn't take it
                     {
                         string why;
                         try { why = hurt.m_combat != null ? hurt.m_combat.GuardDownWhy(attacker, __0) : "no combat driver"; }
@@ -191,7 +191,7 @@ namespace Villagers
         }
 
         /// <summary>From DodgeGuard: a swing that missed because this villager was rolling.</summary>
-        /// <summary>0.124.4: one step of a villager's bow (draw started, couldn't draw and why, shot, held), to see where it stops.</summary>
+        /// <summary>One step of a villager's bow (draw started, couldn't draw and why, shot, held), to see where it stops.</summary>
         public static void BowStep(Villager v, string what)
         {
             if (!On || s_now == null || v == null || !Tracked(v)) return;
@@ -199,7 +199,7 @@ namespace Villagers
             s.Bow[what] = (s.Bow.TryGetValue(what, out int n) ? n : 0) + 1;
         }
 
-        /// <summary>0.124.4 test: one step of a villager's guard (a swing seen, what it chose, why a hit got past), to see why it rarely blocks.</summary>
+        /// <summary>One step of a villager's guard (a swing seen, what it chose, why a hit got past), to see why it rarely blocks.</summary>
         public static void GuardStep(Villager v, string what)
         {
             if (!On || s_now == null || v == null || !Tracked(v)) return;
@@ -325,7 +325,7 @@ namespace Villagers
             s_now = null;
             if (f == null || f.Villagers.Count == 0) return;
             Player me = Player.m_localPlayer;
-            if (me != null && (me.GetHealth() > 0f || me.IsDead())) f.You.HpEnd = me.GetHealth(); // 0.124.4: leaving the game read 0
+            if (me != null && (me.GetHealth() > 0f || me.IsDead())) f.You.HpEnd = me.GetHealth(); // leaving the game read 0
             float secs = Mathf.Max(0.1f, f.Last - f.Start);
 
             var sb = new StringBuilder();
@@ -360,8 +360,8 @@ namespace Villagers
             sb.Append($"\n  villagers together: dealt {dealt:0} ({dealt / secs:0.0} a second), took {taken:0} ({taken / secs:0.0} a second)");
             s_youTotal.Add(f.You);
             Plugin.Log.LogInfo(sb.ToString());
-            ReportFile.Append(sb.ToString()); // 0.124.4 test: kept across game starts
-            SwingTimes.Save(); // 0.124.4: what was learned in the fight
+            ReportFile.Append(sb.ToString()); // kept across game starts
+            SwingTimes.Save(); // what was learned in the fight
             WriteCsv(f, secs);
         }
 

@@ -7,7 +7,7 @@ using Random = UnityEngine.Random;
 namespace Villagers
 {
     /// <summary>
-    /// 0.119.0: the Bard. By day they run errands for everyone: a meal, a mead or a piece of gear that someone has asked
+    /// The Bard. By day they run errands for everyone: a meal, a mead or a piece of gear that someone has asked
     /// for is fetched from the chests and taken to them (the Cook, Brewer, Blacksmith and Tanner can stay at their work).
     /// In the evening they take a seat in the Tavern and play the game's own music there, heard by everyone nearby
     /// (BardMusic does the sound on each PC, from the song written on the Bard).
@@ -24,7 +24,7 @@ namespace Villagers
         internal static readonly int K_SongLen = "vlg_song_len".GetStableHashCode();
 
         /// <summary>
-        /// 0.120.0: the song picker. A player's "play now" (a track, or "" for none waiting) and the queue of tracks to
+        /// The song picker. A player's "play now" (a track, or "" for none waiting) and the queue of tracks to
         /// play next (comma-separated, oldest first), both on the Bard, written by whoever runs the Bard (SongRpc).
         /// </summary>
         internal static readonly int K_SongNow = "vlg_song_now".GetStableHashCode();
@@ -50,8 +50,8 @@ namespace Villagers
             // shared look-up only searches every few seconds, so the kinds take turns.
             if (HandleRequests(dt, Kinds[m_turn], Takes[m_turn])) { m_turnAt = Time.time + 7f; return; }
             if (Time.time > m_turnAt) { m_turn = (m_turn + 1) % Kinds.Length; m_turnAt = Time.time + 7f; }
-            if (NewsTick(dt)) return;   // 0.125.0: news to the Tavern
-            if (SupplyTick(dt)) return; // 0.125.0: materials to the crafters, goods back to the Storehouse
+            if (NewsTick(dt)) return;   // news to the Tavern
+            if (SupplyTick(dt)) return; // materials to the crafters, goods back to the Storehouse
 
             if (Routine.TavernSpot(V, out _) == null) { Idle("no errands to run (and no Tavern to wait in)", dt); return; }
             Idle("waiting at the Tavern for errands", dt);
@@ -64,7 +64,7 @@ namespace Villagers
 
         protected override void Delivered(int n) { if (n > 0) WorkLog.Add(V, "#errand", 1); }
 
-        // ---------- 0.125.0: news ----------
+        // ---------- news ----------
 
         private Supplies.News m_news;
 
@@ -92,7 +92,7 @@ namespace Villagers
             return true;
         }
 
-        // ---------- 0.125.0: supplies ----------
+        // ---------- supplies ----------
 
         private static readonly RoleSign.Role[] Makers = { RoleSign.Role.Blacksmith, RoleSign.Role.Tannery, RoleSign.Role.Brewery, RoleSign.Role.Smelter };
 
@@ -259,7 +259,7 @@ namespace Villagers
             string asked = v.Zdo.GetString(K_SongNow, "");
             if (asked.Length > 0)
             {
-                v.Zdo.Set(K_SongNow, ""); // 0.120.0: a player picked this one to play right away
+                v.Zdo.Set(K_SongNow, ""); // a player picked this one to play right away
                 song = NextSong(v, now, asked);
             }
             else if (song.Length == 0 || now - started > len + 2.0)
@@ -296,7 +296,7 @@ namespace Villagers
             return song;
         }
 
-        // ---------- 0.120.0: the song picker ----------
+        // ---------- the song picker ----------
 
         /// <summary>The tracks a Bard can play (the BardTracks setting).</summary>
         internal static List<string> Tracks()
@@ -326,7 +326,7 @@ namespace Villagers
         {
             if (v == null || !v.IsRunHere) return;
             track = (track ?? "").Trim();
-            if (track.Length > 0 && !Tracks().Contains(track) && !BardMusic.Known(track)) return; // 0.120.1: any track of the soundtrack
+            if (track.Length > 0 && !Tracks().Contains(track) && !BardMusic.Known(track)) return; // any track of the soundtrack
             if (now) { v.Zdo.Set(K_SongNow, track); return; }
             if (track.Length == 0) { v.Zdo.Set(K_SongQueue, ""); return; }
             List<string> queue = Queue(v);

@@ -8,14 +8,14 @@ using UnityEngine.UI;
 namespace Villagers
 {
     /// <summary>
-    /// Phases 8 and 9, restyled in 0.13.0: the pieces the settlement panel and the companion wheel are built from,
+    /// The pieces the settlement panel and the companion wheel are built from,
     /// dressed in Valheim's own look. The wood panel, the font, the button, tab, field and bar sprites, the item icons
     /// and the scrollbar style all come from the game through Jötunn. Every sprite is looked up by name and cached;
     /// when one isn't found the piece falls back to a plain coloured box, so a renamed sprite costs looks, not a crash.
     /// </summary>
     internal static class UiKit
     {
-        // Valheim's own text colours (0.121.0: the values Jötunn reads from the game: ValheimOrange, ValheimBeige, ValheimYellow).
+        // Valheim's own text colours (the values Jötunn reads from the game: ValheimOrange, ValheimBeige, ValheimYellow).
         public static readonly Color Orange = new Color(1f, 0.631f, 0.235f, 1f);
         public static readonly Color Beige = new Color(0.8529f, 0.725f, 0.5331f, 1f);
         public static readonly Color Dim = new Color(0.72f, 0.67f, 0.58f, 1f);
@@ -49,7 +49,7 @@ namespace Villagers
 
         private static Font s_titleFont;
 
-        /// <summary>0.121.0: the game's Norse capitals, as its window and item names use; the body font when missing.</summary>
+        /// <summary>The game's Norse capitals, as its window and item names use; the body font when missing.</summary>
         public static Font TitleFont
         {
             get
@@ -61,7 +61,7 @@ namespace Villagers
         }
 
         /// <summary>
-        /// Where our windows go. 0.50.0: our own layer inside the screen-space canvas Jötunn keeps in front of the game's
+        /// Where our windows go. Our own layer inside the screen-space canvas Jötunn keeps in front of the game's
         /// windows, with its own drawing order set just above the game's HUD (UiSortingOrder, 0 = that). So the HUD's
         /// hover text never draws over the wheel and no HUD strip catches clicks meant for a window. It hides while the
         /// game's menu is open. UiLayer off puts windows straight on Jötunn's canvas, as before.
@@ -107,13 +107,13 @@ namespace Villagers
         private static int Order()
         {
             int set = VillagerConfig.UiSortingOrder.Value;
-            if (set != 0) return Mathf.Min(set, HoverHint.Order - 1); // 0.115.0: never over the hover labels
+            if (set != 0) return Mathf.Min(set, HoverHint.Order - 1); // never over the hover labels
             int max = 0;
-            foreach (Canvas c in UnityEngine.Object.FindObjectsOfType<Canvas>())
+            foreach (Canvas c in UnityEngine.Object.FindObjectsByType<Canvas>(FindObjectsSortMode.None))
             {
                 if (c == null || c == s_layerCanvas || !c.isActiveAndEnabled) continue;
                 if (c.renderMode == RenderMode.WorldSpace) continue;
-                // 0.115.0: not our own hover-label canvas (or any other of ours): counting it put the windows above it
+                // not our own hover-label canvas (or any other of ours): counting it put the windows above it
                 // once a label had been shown, so labels drew under the panels.
                 if (c.gameObject.name.StartsWith("VLG_", StringComparison.Ordinal) && c.gameObject.name != "VLG_WindowLayer") continue;
                 if (!c.isRootCanvas && !c.overrideSorting) continue;
@@ -121,7 +121,7 @@ namespace Villagers
                 if ((Holds(c, Menu.instance) || Holds(c, global::Console.instance)) && !Holds(c, Hud.instance)) continue;
                 max = Mathf.Max(max, c.sortingOrder);
             }
-            return Mathf.Min(max + 1, HoverHint.Order - 1); // 0.115.0: always under the hover labels
+            return Mathf.Min(max + 1, HoverHint.Order - 1); // always under the hover labels
         }
 
         private static bool Holds(Canvas c, Component thing) => thing != null && thing.transform.IsChildOf(c.transform);
@@ -138,7 +138,7 @@ namespace Villagers
             if (order != s_order) { s_order = order; s_layerCanvas.sortingOrder = order; }
         }
 
-        /// <summary>0.51.0: how often the wheel, the settlement panel's frame and its pages were built.</summary>
+        /// <summary>How often the wheel, the settlement panel's frame and its pages were built.</summary>
         public static int WheelBuilds, PanelBuilds, PageBuilds;
 
         public static string WindowText =>
@@ -146,7 +146,7 @@ namespace Villagers
 
         public static string LayerText => !VillagerConfig.UiLayer.Value ? "off (Jötunn's canvas)" : s_layer == null ? "not made yet" : $"drawing order {s_order}";
 
-        /// <summary>0.50.0: a window that opens or comes back is drawn over the other villager windows.</summary>
+        /// <summary>A window that opens or comes back is drawn over the other villager windows.</summary>
         public static void Front(GameObject go)
         {
             if (go != null) go.transform.SetAsLastSibling();
@@ -188,7 +188,7 @@ namespace Villagers
             return s;
         }
 
-        /// <summary>0.121.0: an item's own data from the game (for its tooltip and description), by prefab name, or null.</summary>
+        /// <summary>An item's own data from the game (for its tooltip and description), by prefab name, or null.</summary>
         public static ItemDrop.ItemData ItemData(string prefab)
         {
             try
@@ -200,17 +200,7 @@ namespace Villagers
             catch { return null; }
         }
 
-        /// <summary>0.121.0: the first sentence of an item's description, as the game words it.</summary>
-        public static string ItemBlurb(ItemDrop.ItemData it)
-        {
-            if (it == null) return "";
-            string d = "";
-            try { d = Localization.instance.Localize(it.m_shared.m_description) ?? ""; } catch { }
-            int dot = d.IndexOf(". ", StringComparison.Ordinal);
-            return dot > 0 ? d.Substring(0, dot + 1) : d;
-        }
-
-        /// <summary>0.121.0: Shift is held (for "all" on a plus button). Read through the game's ZInput.GetKey, found by
+        /// <summary>Shift is held (for "all" on a plus button). Read through the game's ZInput.GetKey, found by
         /// reflection so a change to its signature costs the shortcut, not the build.</summary>
         public static bool Shift => Key(KeyCode.LeftShift) || Key(KeyCode.RightShift);
 
@@ -260,8 +250,8 @@ namespace Villagers
         {
             Transform root = Root;
             if (root == null) return null;
-            GameObject go = WoodPanel(root, name, 0f, 0f, w, h, false); // 0.117.0: dragged by our own mover, which keeps the place
-            GameUi.DressPanel(go); // 0.121.0: drawn like the game's chest and crafting windows
+            GameObject go = WoodPanel(root, name, 0f, 0f, w, h, false); // dragged by our own mover, which keeps the place
+            GameUi.DressPanel(go); // drawn like the game's chest and crafting windows
             Front(go);
             PanelMover.Attach(go, name, true);
             return go;
@@ -313,7 +303,7 @@ namespace Villagers
         /// <summary>A darker inset, like the boxes inside the game's crafting and chest windows.</summary>
         public static Image Inset(Transform parent, float x, float y, float w, float h, float alpha = 0.45f)
         {
-            // 0.124.4: the inventory slot's own picture and dark tint, as the store's list and coin boxes are drawn.
+            // the inventory slot's own picture and dark tint, as the store's list and coin boxes are drawn.
             Image img = Box(parent, new Color(0f, 0f, 0f, alpha)).GetComponent<Image>();
             Sprite s = GameUi.SlotSprite;
             if (s != null)
@@ -408,8 +398,8 @@ namespace Villagers
         }
 
         /// <summary>
-        /// 0.121.0: a window's name, as the game writes its window names: orange, in its Norse capitals.
-        /// 0.124.2: centred across the window, larger, as the game's STORE and character panels have it (center false
+        /// A window's name, as the game writes its window names: orange, in its Norse capitals.
+        /// Centred across the window, larger, as the game's STORE and character panels have it (center false
         /// keeps it at x, w, for a window with something beside its name).
         /// </summary>
         public static Text Title(Transform parent, string s, float x, float y, float w, bool center = true)
@@ -471,7 +461,7 @@ namespace Villagers
             Button b = go.AddComponent<Button>();
             b.targetGraphic = img;
             Sprite normal = GameSprite("button");
-            if (GameButtonLook(b, img)) { }  // 0.124.2: the game's own Buy button, as Haldor's store draws it
+            if (GameButtonLook(b, img)) { }  // the game's own Buy button, as Haldor's store draws it
             else if (normal != null)
             {
                 img.sprite = normal;
@@ -516,7 +506,7 @@ namespace Villagers
         public static readonly Color ButtonTextColor = new Color(1f, 0.93f, 0.80f, 1f);
         private static Color? s_buttonText;
 
-        /// <summary>0.124.2: draws a button as the game's store draws its Buy button (sprite, states and text colour).</summary>
+        /// <summary>Draws a button as the game's store draws its Buy button (sprite, states and text colour).</summary>
         private static bool GameButtonLook(Button b, Image img)
         {
             Button game = GameUi.StoreButton;
@@ -544,7 +534,7 @@ namespace Villagers
         public static Button Tab(Transform parent, string s, float x, float y, float w, float h, Action onClick)
         {
             Button b = Btn(parent, s, x, y, w, h, onClick, SizeButton + 1);
-            if (SlotLook(b)) return b; // 0.124.4: drawn like the inventory's slots
+            if (SlotLook(b)) return b; // drawn like the inventory's slots
             Sprite tab = GameSprite("button_tab");
             if (tab != null)
             {
@@ -562,10 +552,10 @@ namespace Villagers
             return b;
         }
 
-        /// <summary>0.124.4: marks a text tab drawn as a dark inventory slot; the open one gets the slot's gold frame.</summary>
+        /// <summary>Marks a text tab drawn as a dark inventory slot; the open one gets the slot's gold frame.</summary>
         internal class SlotTabTag : MonoBehaviour { public Image Frame; }
 
-        /// <summary>0.124.4: a tab drawn as the inventory draws its slots: the slot picture with its dark tint, lighter
+        /// <summary>A tab drawn as the inventory draws its slots: the slot picture with its dark tint, lighter
         /// under the mouse, and the gold selection frame round the open one.</summary>
         private static bool SlotLook(Button b)
         {
@@ -583,7 +573,7 @@ namespace Villagers
             OnHover(b.gameObject, () => img.color = Lift(GameUi.LiveSlot ?? n), () => img.color = GameUi.LiveSlot ?? n);
             GameUi.SlotTabs.Add(img);
             var tag = b.gameObject.AddComponent<SlotTabTag>();
-            // 0.124.4: the open one shows the game's equipped look, not the gold selection frame (a hard white box)
+            // the open one shows the game's equipped look, not the gold selection frame (a hard white box)
             GameObject eq = GameUi.EquippedLayer(b.transform);
             if (eq != null) tag.Frame = eq.GetComponent<Image>();
             Text t = ButtonText(b);
@@ -593,7 +583,7 @@ namespace Villagers
 
         private static Color Lift(Color c) => new Color(Mathf.Min(1f, c.r * 1.6f + 0.08f), Mathf.Min(1f, c.g * 1.55f + 0.07f), Mathf.Min(1f, c.b * 1.4f + 0.05f), Mathf.Min(1f, c.a + 0.1f));
 
-        /// <summary>0.94.0: a small icon at the left of a button or tab, its label moved over to make room.</summary>
+        /// <summary>A small icon at the left of a button or tab, its label moved over to make room.</summary>
         public static Image ButtonIcon(Button b, Sprite s, float size = 24f)
         {
             if (b == null || s == null) return null;
@@ -610,7 +600,7 @@ namespace Villagers
             return img;
         }
 
-        /// <summary>0.120.0: greys a button (still clickable, so it can say why) for something the settlement's tier hasn't opened.</summary>
+        /// <summary>Greys a button (still clickable, so it can say why) for something the settlement's tier hasn't opened.</summary>
         public static void Greyed(Component c, bool grey)
         {
             if (c == null) return;
@@ -619,7 +609,7 @@ namespace Villagers
             g.alpha = grey ? 0.4f : 1f;
         }
 
-        /// <summary>0.109.0: a hover label on a button or any other part that takes the mouse; returns it so its text
+        /// <summary>A hover label on a button or any other part that takes the mouse; returns it so its text
         /// can be changed later. A second call on the same part changes the text.</summary>
         public static HoverHint Hint(Component c, string text)
         {
@@ -630,7 +620,7 @@ namespace Villagers
             return h;
         }
 
-        /// <summary>0.120.1: a hover label on a piece of text (a heading or a short note), which then takes the mouse.</summary>
+        /// <summary>A hover label on a piece of text (a heading or a short note), which then takes the mouse.</summary>
         public static HoverHint Tip(Text t, string text)
         {
             if (t == null) return null;
@@ -639,8 +629,8 @@ namespace Villagers
         }
 
         /// <summary>
-        /// 0.110.0: a tab that shows only a game icon, its name on hover; the name shows on the tab itself when the icon
-        /// is missing. 0.124.2: drawn as one of the game's item slots (as its equipment slots are), the chosen one gold.
+        /// A tab that shows only a game icon, its name on hover; the name shows on the tab itself when the icon
+        /// is missing. Drawn as one of the game's item slots (as its equipment slots are), the chosen one gold.
         /// </summary>
         public static Button IconTab(Transform parent, Sprite icon, string name, float x, float y, float w, float h, Action onClick, string hint = null)
         {
@@ -648,7 +638,7 @@ namespace Villagers
             return ib.B;
         }
 
-        /// <summary>0.110.0: a plain button that shows only a game icon, with its name on hover (or as text when the
+        /// <summary>A plain button that shows only a game icon, with its name on hover (or as text when the
         /// icon is missing).</summary>
         public static Button IconBtn(Transform parent, string iconSpec, string name, float x, float y, float w, float h, Action onClick, string hint = null, int size = SizeSmall)
         {
@@ -657,9 +647,9 @@ namespace Villagers
         }
 
         /// <summary>
-        /// 0.109.0: a button that shows a game icon, or its short name when the icon is missing, with a hover label
+        /// A button that shows a game icon, or its short name when the icon is missing, with a hover label
         /// saying what it does. Set changes the icon and name later without making anything.
-        /// 0.124.2: a game item slot, square, centred in the w by h it's given (no raised tab any more).
+        /// A game item slot, square, centred in the w by h it's given (no raised tab any more).
         /// </summary>
         public class IconButton
         {
@@ -708,59 +698,8 @@ namespace Villagers
             public void Dim(bool dim) { if (Icon != null) Icon.color = dim ? new Color(1f, 1f, 1f, 0.45f) : Color.white; }
         }
 
-        /// <summary>0.124.2: marks a button that is a game slot, so SetTabSelected lights it the slot's way.</summary>
+        /// <summary>Marks a button that is a game slot, so SetTabSelected lights it the slot's way.</summary>
         internal class SlotTag : MonoBehaviour { public GameSlot Slot; }
-
-        /// <summary>0.124.2: marks a tab that is a bare icon (GlyphTab).</summary>
-        internal class GlyphTag : MonoBehaviour { public Image Icon; public Image Mark; }
-
-        /// <summary>
-        /// 0.124.2: a tab that is a bare game icon, no box, as the character panel's top bar is drawn: the open tab in
-        /// full colour with a gold mark under it, the others dimmed. Its name on hover.
-        /// </summary>
-        public static Button GlyphTab(Transform parent, Sprite icon, string name, float x, float y, float size, Action onClick, string hint = null)
-        {
-            GameObject go = Box(parent, new Color(0f, 0f, 0f, 0f));
-            go.name = "glyph tab";
-            Place(go, x, y, size, size);
-            Image catcher = go.GetComponent<Image>();
-            catcher.raycastTarget = true;
-            Button b = go.AddComponent<Button>();
-            b.transition = Selectable.Transition.None;
-            Navigation nav = b.navigation;
-            nav.mode = Navigation.Mode.None;
-            b.navigation = nav;
-            if (onClick != null)
-                b.onClick.AddListener(() =>
-                {
-                    try { onClick(); }
-                    catch (Exception e) { Plugin.Log.LogWarning("Villagers: a tab failed: " + e); }
-                });
-            var tag = go.AddComponent<GlyphTag>();
-            tag.Icon = Icon(go.transform, icon, 4f, 2f, size - 8f);
-            tag.Icon.raycastTarget = false;
-            if (icon == null)
-            {
-                Text t = Label(go.transform, name, 0f, 0f, size, size, SizeSmall, TextAnchor.MiddleCenter);
-                t.resizeTextForBestFit = true;
-                t.resizeTextMinSize = 9;
-                t.resizeTextMaxSize = SizeSmall;
-            }
-            GameObject mark = Box(go.transform, Orange);
-            mark.name = "mark";
-            Place(mark, size * 0.2f, size + 2f, size * 0.6f, 3f);
-            tag.Mark = mark.GetComponent<Image>();
-            Sprite line = GameSprite("BraidLineHorisontalMedium");
-            if (line != null) { tag.Mark.sprite = line; tag.Mark.color = Color.white; Place(mark, 0f, size - 2f, size, 10f); }
-            mark.SetActive(false);
-            OnHover(go, () => { if (!mark.activeSelf && tag.Icon != null) tag.Icon.color = new Color(1f, 1f, 1f, 0.85f); },
-                        () => { if (!mark.activeSelf && tag.Icon != null) tag.Icon.color = GlyphOff; });
-            if (tag.Icon != null) tag.Icon.color = GlyphOff;
-            Hint(catcher, hint ?? name);
-            return b;
-        }
-
-        private static readonly Color GlyphOff = new Color(0.72f, 0.68f, 0.62f, 0.8f); // 0.124.3: brighter (was hard to see)
 
         public static void SetTabSelected(Button b, bool on)
         {
@@ -776,13 +715,6 @@ namespace Villagers
                 if (tt != null) tt.color = on ? Orange : ButtonTextColor;
                 return;
             }
-            GlyphTag gt = b.GetComponent<GlyphTag>();
-            if (gt != null)
-            {
-                if (gt.Icon != null) gt.Icon.color = on ? Color.white : GlyphOff;
-                if (gt.Mark != null && gt.Mark.gameObject.activeSelf != on) gt.Mark.gameObject.SetActive(on);
-                return;
-            }
             Image img = b.GetComponent<Image>();
             Sprite sel = GameSprite("button_tab_selected");
             Sprite tab = GameSprite("button_tab");
@@ -793,7 +725,7 @@ namespace Villagers
         }
 
         /// <summary>
-        /// 0.114.0: an on/off switch: a small tab that reads On (drawn selected) or Off, with its label beside it. Click
+        /// An on/off switch: a small tab that reads On (drawn selected) or Off, with its label beside it. Click
         /// calls onClick; the caller sets the look with SetSwitch once the change is made.
         /// </summary>
         public static Button Switch(Transform parent, string label, float x, float y, float w, Action onClick, string hint = null)
@@ -813,7 +745,7 @@ namespace Villagers
         }
 
         /// <summary>
-        /// 0.114.0: a slider in the game's colours: a dark trough, an orange fill and a handle. Placed like the rest (x, y
+        /// A slider in the game's colours: a dark trough, an orange fill and a handle. Placed like the rest (x, y
         /// from the parent's top left). onChange gets each new value while it's dragged; set the value from code with
         /// SetValueWithoutNotify so that doesn't call it.
         /// </summary>
@@ -1045,7 +977,7 @@ namespace Villagers
         // ---------- input ----------
 
         /// <summary>
-        /// Runs enter and exit when the mouse goes over and off a piece. 0.124.2: through a small relay of our own, not
+        /// Runs enter and exit when the mouse goes over and off a piece. Through a small relay of our own, not
         /// an EventTrigger, which also took the mouse wheel and stopped lists scrolling under the mouse.
         /// </summary>
         public static void OnHover(GameObject go, Action enter, Action exit)
@@ -1055,7 +987,7 @@ namespace Villagers
             r.Exit += exit;
         }
 
-        /// <summary>0.124.2: runs click(button) when the piece is clicked, any mouse button (the wheel still scrolls the list under it).</summary>
+        /// <summary>Runs click(button) when the piece is clicked, any mouse button (the wheel still scrolls the list under it).</summary>
         public static void Click(GameObject go, Action<PointerEventData.InputButton> click)
         {
             PointerRelay r = go.GetComponent<PointerRelay>() ?? go.AddComponent<PointerRelay>();
@@ -1082,7 +1014,7 @@ namespace Villagers
         private static int s_blocks;
 
         /// <summary>Shows the mouse and stops the player and camera from moving while a screen is open. Counted, so two screens can share it.</summary>
-        // 0.126.0: Jötunn counts block requests (each true adds one, each false takes one away), so we hold exactly
+        // Jötunn counts block requests (each true adds one, each false takes one away), so we hold exactly
         // one request while any window of ours is open. Before, a second window (the Looks window over a villager's
         // panel) sent true again on closing the first, and the count never got back to 0: the game kept ignoring input.
         private static bool s_held;

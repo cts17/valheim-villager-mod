@@ -5,7 +5,7 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// 0.124.4: enemy arrows, spit, rocks and spells in flight. Each one an enemy fires is noted as it's set up (not
+    /// Enemy arrows, spit, rocks and spells in flight. Each one an enemy fires is noted as it's set up (not
     /// searched for), and a villager asks for the soonest one heading at it: its path (with its drop) passing within its
     /// own width of the villager's middle in the next 0.8 s. The villager then raises its shield toward it, or rolls aside.
     /// </summary>

@@ -5,7 +5,7 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// 0.60.6: puts a piece together from the game's own parts: copies of a piece's look (no colliders or scripts),
+    /// Puts a piece together from the game's own parts: copies of a piece's look (no colliders or scripts),
     /// stretched and turned to run between two points, and plain shapes (notes, pins) in a tinted copy of a game
     /// material. Everything is measured from the meshes, so nothing depends on how a part is drawn or where its pivot is.
     /// </summary>
@@ -28,7 +28,7 @@ namespace Villagers
         }
 
         /// <summary>
-        /// 0.94.0: a hammer-menu picture of the piece as it's really drawn (a copied piece otherwise keeps the picture of
+        /// A hammer-menu picture of the piece as it's really drawn (a copied piece otherwise keeps the picture of
         /// the game piece it was copied from), taken with Jötunn's renderer.
         /// </summary>
         public static void RenderIcon(GameObject prefab)
@@ -45,7 +45,7 @@ namespace Villagers
         }
 
         /// <summary>
-        /// 0.96.2: puts a copy where it sits inside its own piece, whatever the prefab stored: a whole prefab at the
+        /// Puts a copy where it sits inside its own piece, whatever the prefab stored: a whole prefab at the
         /// holder's origin, unturned, at size 1 (as a built piece is); a model from inside one (its "new" look) at its offset,
         /// turn and size within that piece. A prefab's own stored place is not carried over (it put the stone's post and
         /// torch far up in the air).
@@ -104,40 +104,13 @@ namespace Villagers
             return any;
         }
 
-        /// <summary>
-        /// 0.117.0: on a piece just made in the world (placed, loaded or the build ghost): moves everything under root up
-        /// or down so the lowest thing actually drawn sits at root's origin, which is where the hammer put it on the
-        /// ground. Measured from what's shown in the world, not from the prefab, which left the quest board in the air.
-        /// Nothing moves for less than 3 cm or more than 4 m (something odd: left as it is). The shift, or 0.
-        /// </summary>
-        public static float SettleOnOrigin(GameObject root, string logName)
-        {
-            if (root == null) return 0f;
-            float low = float.MaxValue;
-            foreach (MeshRenderer r in root.GetComponentsInChildren<MeshRenderer>(false))
-            {
-                if (!r.enabled || !r.gameObject.activeInHierarchy) continue;
-                if (r.shadowCastingMode == UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly) continue;
-                MeshFilter mf = r.GetComponent<MeshFilter>();
-                if (mf == null || mf.sharedMesh == null) continue;
-                low = Mathf.Min(low, r.bounds.min.y);
-            }
-            if (low == float.MaxValue) return 0f;
-            float shift = root.transform.position.y - low;
-            if (Mathf.Abs(shift) < 0.03f || Mathf.Abs(shift) > 4f) return 0f;
-            Vector3 up = root.transform.InverseTransformVector(new Vector3(0f, shift, 0f));
-            foreach (Transform t in root.transform) t.localPosition += up;
-            VLog.Once("settle-" + logName, $"Villagers: the {logName} was moved {shift:0.00} m so it stands on the ground");
-            return shift;
-        }
-
     }
 }
 
 namespace Villagers
 {
     /// <summary>
-    /// 0.80.0: builds a piece from a PlanBuild blueprint (the settlement stone and quest board, as drawn in game):
+    /// Builds a piece from a PlanBuild blueprint (the settlement stone and quest board, as drawn in game):
     /// the piece is a copy of one part, and every other part's look is added at its place, each with a box to hover and
     /// stand on. Lit torches stay lit (for show; they need no fuel). The whole thing is then lifted so it stands on the
     /// ground where it is placed. The blueprint files are in the repository's Villagers/blueprints folder.
@@ -155,7 +128,7 @@ namespace Villagers
         private static float F(string s) => float.Parse(s, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture);
 
         /// <summary>
-        /// 0.96.0: a blueprint file from the repository's Villagers/blueprints folder, built into the mod as it is (so the
+        /// A blueprint file from the repository's Villagers/blueprints folder, built into the mod as it is (so the
         /// piece is exactly what was drawn in game). Empty when it's missing.
         /// </summary>
         public static string FromFile(string file)
@@ -212,7 +185,7 @@ namespace Villagers
             {
                 if (i == baseIndex) continue;
                 Part p = parts[i];
-                // 0.96.0: each part sits in a holder placed as the blueprint says; the copied model keeps its own offset,
+                // each part sits in a holder placed as the blueprint says; the copied model keeps its own offset,
                 // turn and size inside the game's piece (overwriting them is what made the quest board's wood oversized).
                 var holder = new GameObject(p.Prefab + " (part)");
                 holder.layer = root.layer;
@@ -229,12 +202,12 @@ namespace Villagers
                     box.size = lb.size;
                 }
             }
-            // Stand on the ground: lift (or lower) everything so the lowest point is at the piece's origin. 0.96.4: measured
+            // Stand on the ground: lift (or lower) everything so the lowest point is at the piece's origin. Measured
             // from what's drawn: the blueprint's parts and the copied piece's own "new" model, not its hidden worn and broken
             // models or anything else it carries (something there reached lower and left the quest board floating).
             if (ground && DrawnBounds(root, out Bounds rb, out string parts2))
             {
-                // 0.115.0: the pieces' own snap points (the ends of a pole, the corners of a wall) say where a piece
+                // the pieces' own snap points (the ends of a pole, the corners of a wall) say where a piece
                 // really ends; the meshes reached a metre lower on the quest board's bottom pole. Where there are snap
                 // points they decide (the quest board asks for this), else the drawn meshes.
                 float bottom = rb.min.y;
@@ -256,7 +229,7 @@ namespace Villagers
         }
 
         /// <summary>
-        /// 0.124.4: no hit box reaches below the piece's base. The game places the build preview so its lowest hit box
+        /// No hit box reaches below the piece's base. The game places the build preview so its lowest hit box
         /// touches the ground where you aim (Player.UpdatePlacementGhost), and the piece is built where the preview stood.
         /// The parts that reach into the ground (the quest board's poles, about 1 m; the parts round the settlement stone,
         /// 2 m) lifted the preview, and the stone, that far into the air. What's drawn still reaches into the ground; only
@@ -294,7 +267,7 @@ namespace Villagers
         }
 
         /// <summary>
-        /// 0.115.0: the lowest snap point of the piece and its parts, in root's space. A part's look sits in its holder as
+        /// The lowest snap point of the piece and its parts, in root's space. A part's look sits in its holder as
         /// it does in its own prefab, so the prefab's snap points carry straight over.
         /// </summary>
         private static bool SnapBottom(GameObject root, out float minY, out string text)
@@ -339,7 +312,7 @@ namespace Villagers
             return any;
         }
 
-        /// <summary>0.96.4: the bounds of what's drawn, in root's space, and each part's lowest point for the log.</summary>
+        /// <summary>The bounds of what's drawn, in root's space, and each part's lowest point for the log.</summary>
         private static bool DrawnBounds(GameObject root, out Bounds all, out string text)
         {
             Bounds acc = default;
@@ -369,7 +342,7 @@ namespace Villagers
             if (src == null || src.GetComponent<Fireplace>() == null) return PieceKit.Look(prefab, parent);
             GameObject go = UnityEngine.Object.Instantiate(src, parent, false);
             go.name = prefab + " (look)";
-            PieceKit.PlaceAsInPiece(go.transform, src.transform, src.transform); // 0.96.2
+            PieceKit.PlaceAsInPiece(go.transform, src.transform, src.transform);
             Fireplace fp = go.GetComponent<Fireplace>();
             void Set(GameObject o, bool on) { if (o != null) o.SetActive(on); }
             Set(fp.m_enabledObject, true); Set(fp.m_enabledObjectHigh, true); Set(fp.m_enabledObjectLow, false);

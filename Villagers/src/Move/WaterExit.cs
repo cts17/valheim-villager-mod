@@ -4,9 +4,8 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// 0.100.1: getting out of the water. Up to 0.100.0 a swimming worker headed for the settlement stone on the walking
-    /// map, which often led along the water or into a bank or dock too high to climb, and nobody can jump while swimming.
-    /// Now they look for the nearest dry ground low enough to climb onto (a beach, a low bank, a dock's edge), swim
+    /// Getting out of the water. Heading for the settlement stone on the walking map often leads along the water or into
+    /// a bank or dock too high to climb, and nobody can jump while swimming. So a swimming worker looks for the nearest dry ground low enough to climb onto (a beach, a low bank, a dock's edge), swim
     /// straight to it, and climb out once they're at its edge, as a player would with a jump. Ground no one can climb onto
     /// is skipped for a while; after 45 s in the water they climb out at the best spot found whatever it is.
     /// </summary>

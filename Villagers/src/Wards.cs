@@ -4,7 +4,7 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// 0.42.0: other players' wards. A player can't open a chest, use a station or open a door inside someone else's
+    /// Other players' wards. A player can't open a chest, use a station or open a door inside someone else's
     /// active ward unless that ward lists them, and villagers now follow the same rule: they leave those chests, stations
     /// and doors alone. Whose permission counts is the villager's owner (for settlement lists, the banner's builder).
     /// Trees, rocks and drops inside a ward are not touched by this, as for a player.
@@ -37,7 +37,7 @@ namespace Villagers
         {
             foreach (Piece p in pieces)
             {
-                if (p == null || (p.transform.position - center).sqrMagnitude > 2.25f) continue; // 0.109.2: distance first, it's cheap
+                if (p == null || (p.transform.position - center).sqrMagnitude > 2.25f) continue; // distance first, it's cheap
                 if (p.GetComponent<SettlementBanner>() == null) continue;
                 return p.GetCreator();
             }

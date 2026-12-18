@@ -6,7 +6,7 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// 0.53.0: keeps villagers off Ashlands lava. The game's own lava test is looked up by reflection (a method named
+    /// Keeps villagers off Ashlands lava. The game's own lava test is looked up by reflection (a method named
     /// IsLava that takes a position, on ZoneSystem), so this keeps building if the game renames it; if none is found,
     /// nothing counts as lava and villagers behave as before. Results are kept per 1 m square for 10 seconds,
     /// and only Ashlands ground is tested at all.

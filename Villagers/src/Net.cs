@@ -130,19 +130,7 @@ namespace Villagers
             return false;
         }
 
-        public static IEnumerable<Vector3> Positions()
-        {
-            foreach (Player p in Player.GetAllPlayers())
-                if (p) yield return p.transform.position;
-            if (ZNet.instance == null || ZDOMan.instance == null) yield break;
-            foreach (ZNetPeer peer in ZNet.instance.GetPeers())
-            {
-                ZDO z = ZDOMan.instance.GetZDO(peer.m_characterID);
-                if (z != null) yield return z.GetPosition();
-            }
-        }
-
-        /// <summary>0.27.0: a plain loop (no iterator or lambda), since the brain asks this often.</summary>
+        /// <summary>A plain loop (no iterator or lambda), since the brain asks this often.</summary>
         public static bool AnyWithin(Vector3 point, float range)
         {
             float r2 = range * range;
@@ -161,7 +149,7 @@ namespace Villagers
     /// <summary>
     /// Stores a link to another object in a ZDO.
     ///
-    /// 0.78.0: the game's chunked world saves give every object a new id each time the world loads, so an id kept in a
+    /// The game's chunked world saves give every object a new id each time the world loads, so an id kept in a
     /// ZDO points at nothing (or at something else) after a reload. That is how villagers lost their packs (each pack,
     /// finding no villager, turned into a tombstone) and their beds, chests and seats. A link now also keeps the
     /// target's prefab and where it stood, and is checked on every read:
@@ -210,7 +198,7 @@ namespace Villagers
             return user == 0L && id == 0L ? ZDOID.None : new ZDOID(user, (uint)id);
         }
 
-        // 0.102.3: the last answer per link, reused while neither the linking object's data nor the target changed.
+        // the last answer per link, reused while neither the linking object's data nor the target changed.
         private struct LinkKey
         {
             public ZDOID Uid;
@@ -232,7 +220,7 @@ namespace Villagers
             public Vector3 Was;     // the kept place, for ByPlace
         }
 
-        // 0.102.3: a target not found is looked for again after 3 s, 15 s, 1 min, then every 5 min (was every 3 s forever).
+        // a target not found is looked for again after 3 s, 15 s, 1 min, then every 5 min.
         private sealed class Tried
         {
             public float Next;
@@ -278,7 +266,7 @@ namespace Villagers
             if (tried == null) s_tried[lk] = tried = new Tried();
             tried.Next = now + s_backoff[Mathf.Min(tried.N, s_backoff.Length - 1)];
             tried.N++;
-            long t0 = PerfMeter.Begin(); // 0.102.0
+            long t0 = PerfMeter.Begin();
             ZDOID again = Search(z, key, k);
             PerfMeter.End(PerfMeter.Slot.LinkSearch, t0);
             if (again.IsNone()) { Missed++; return raw; }
@@ -293,7 +281,7 @@ namespace Villagers
             return Remember(lk, z, k, key, again);
         }
 
-        /// <summary>0.102.3: keeps an answer that fits, to be reused until the linking object's data or the target changes.</summary>
+        /// <summary>Keeps an answer that fits, to be reused until the linking object's data or the target changes.</summary>
         private static ZDOID Remember(LinkKey lk, ZDO z, Keys k, string key, ZDOID result)
         {
             if (!s_cache.TryGetValue(lk, out Cached c)) s_cache[lk] = c = new Cached();
@@ -362,7 +350,7 @@ namespace Villagers
             Keys k = KeysOf(key);
             Write(z, k, value);
             if (s_found.TryGetValue(z.m_uid, out var found)) found.Remove(key);
-            Forget(z, key); // 0.102.3
+            Forget(z, key);
             ZDO t = ZDOMan.instance != null && !value.IsNone() ? ZDOMan.instance.GetZDO(value) : null;
             if (t != null)
             {
@@ -378,7 +366,7 @@ namespace Villagers
             z.Set(k.I, 0L);
             z.Set(k.Prefab, 0);
             if (s_found.TryGetValue(z.m_uid, out var found)) found.Remove(key);
-            Forget(z, key); // 0.102.3
+            Forget(z, key);
         }
 
         private static void Forget(ZDO z, string key)
@@ -414,10 +402,10 @@ namespace Villagers
         private readonly float m_rest;
         private float m_restUntil;
 
-        /// <param name="rest">0.96.2: seconds to wait after a full pass before starting the next (0: straight on).</param>
+        /// <param name="rest">Seconds to wait after a full pass before starting the next (0: straight on).</param>
         public ZdoScan(string prefab, float rest = 0f) { m_prefab = prefab; m_rest = rest; }
 
-        /// <summary>0.17.1: start over (leaving a world).</summary>
+        /// <summary>Start over (leaving a world).</summary>
         public void Reset()
         {
             m_work = new List<ZDO>();

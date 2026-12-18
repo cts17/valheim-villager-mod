@@ -8,7 +8,7 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// Phase 10: route memory. Each settlement remembers the routes its villagers walked successfully (from one spot to
+    /// Route memory. Each settlement remembers the routes its villagers walked successfully (from one spot to
     /// another inside the settlement, at least 12 m, with at most one stuck moment), as a short list of corners. A later
     /// trip that starts on or near a remembered route and ends where it ends walks it straight away, with no path search
     /// and no new search every 2 s; it works backwards too. A remembered route is checked for a clear line between its
@@ -26,7 +26,7 @@ namespace Villagers
             public List<Vector3> Pts = new List<Vector3>();
             public int Uses;
             public float LastUsed;
-            public bool Road;   // 0.16.0: from this settlement to another one
+            public bool Road;   // from this settlement to another one
         }
 
         internal class Book
@@ -42,18 +42,18 @@ namespace Villagers
         {
             public Book Book;
             public Route Route;
-            public bool Road;   // 0.16.0: the trip searches the last stretch itself
+            public bool Road;   // the trip searches the last stretch itself
         }
 
         private static readonly int K_Routes = "vlg_routes".GetStableHashCode();
         private const float Cell = 4f;
         private const int MaxPoints = 32;
-        private const int MaxRoadPoints = 64;   // 0.16.0
-        private const float RoadJoin = 25f;     // 0.16.0: how far from a road's corner a villager may start and still use it
+        private const int MaxRoadPoints = 64;
+        private const float RoadJoin = 25f;     // how far from a road's corner a villager may start and still use it
 
         private static readonly Dictionary<int, Book> s_books = new Dictionary<int, Book>();
 
-        /// <summary>0.17.1: leaving a world (see WorldReset).</summary>
+        /// <summary>Leaving a world (see WorldReset).</summary>
         internal static void ResetWorld()
         {
             s_books.Clear();
@@ -61,7 +61,7 @@ namespace Villagers
 
         /// <summary>For vlg_debug: trips that used a remembered route, routes saved, routes dropped.</summary>
         public static int Hits, Saved, Dropped;
-        /// <summary>0.16.0: trips that used a road between settlements, detours round trouble spots.</summary>
+        /// <summary>Trips that used a road between settlements, detours round trouble spots.</summary>
         public static int RoadHits, Detours;
 
         private static bool On => VillagerConfig.RouteMemory.Value;
@@ -162,7 +162,7 @@ namespace Villagers
         }
 
         /// <summary>
-        /// 0.16.0: a road from this settlement to the goal's settlement (kept in either settlement's book, used either way
+        /// A road from this settlement to the goal's settlement (kept in either settlement's book, used either way
         /// round). The villager may join it up to 25 m from where they stand, with a clear line to the joining corner.
         /// The road ends somewhere in the goal's settlement; the mover searches the last stretch from there.
         /// </summary>
@@ -244,7 +244,7 @@ namespace Villagers
             if (Length(trail, 0) < VillagerConfig.MinRouteLength.Value) return;
             SettlementBanner b = SettlementBanner.FindCovering(from);
             if (b == null) return;
-            // 0.16.0: a trip that ends in another settlement is kept as a road.
+            // a trip that ends in another settlement is kept as a road.
             bool road = Geo.FlatLen(goal - b.transform.position) > b.Range;
             if (road)
             {
@@ -355,7 +355,7 @@ namespace Villagers
             Save(b, force: false);
         }
 
-        /// <summary>0.17.1: from ZNet.Shutdown, before the world is saved on the way out: write every changed book this game runs.</summary>
+        /// <summary>From ZNet.Shutdown, before the world is saved on the way out: write every changed book this game runs.</summary>
         public static void SaveAll()
         {
             foreach (SettlementBanner b in SettlementBanner.All.ToArray())
@@ -424,7 +424,7 @@ namespace Villagers
         private static string F(float v) => v.ToString("0.0", CultureInfo.InvariantCulture);
         private static float P(string s) => float.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out float v) ? v : 0f;
 
-        // ---------- 0.16.0: steering around trouble spots ----------
+        // ---------- steering around trouble spots ----------
 
         /// <summary>
         /// A fresh path that runs through a trouble spot (a 4 m square where villagers got stuck TroubleCount times or more)
@@ -563,7 +563,7 @@ namespace Villagers
             return true;
         }
 
-        private static readonly RaycastHit[] s_rays = new RaycastHit[32]; // 0.27.0: reused
+        private static readonly RaycastHit[] s_rays = new RaycastHit[32]; // reused
 
         private static List<Vector3> Reversed(List<Vector3> pts)
         {

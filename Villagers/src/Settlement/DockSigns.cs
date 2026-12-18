@@ -15,10 +15,10 @@ namespace Villagers
         {
             public int Seen = -1; // the sign's Changes and reach at the last look
             public readonly List<FishSpots.Spot> Spots = new List<FishSpots.Spot>();
-            public Look Pending;  // 0.109.1: a look over the dock under way (the old spots are used meanwhile)
+            public Look Pending;  // a look over the dock under way (the old spots are used meanwhile)
         }
 
-        /// <summary>0.109.1: one look over a dock, done a few points at a time within DockMsPerFrame of each frame.</summary>
+        /// <summary>One look over a dock, done a few points at a time within DockMsPerFrame of each frame.</summary>
         private class Look
         {
             public Vector3 Center;
@@ -48,7 +48,7 @@ namespace Villagers
             if (now != e.Seen)
             {
                 e.Seen = now;
-                // 0.109.1: start a new look (a newer change restarts it); the spots found last time stay in use until it's done.
+                // start a new look (a newer change restarts it); the spots found last time stay in use until it's done.
                 e.Pending = ZoneSystem.instance != null ? Begin(sign) : null;
             }
             if (e.Pending != null)
@@ -72,7 +72,7 @@ namespace Villagers
             return e.Spots;
         }
 
-        /// <summary>0.109.1: a look over this dock is still under way and nothing was found before it.</summary>
+        /// <summary>A look over this dock is still under way and nothing was found before it.</summary>
         public static bool Looking(RoleSign sign) =>
             sign != null && s_edges.TryGetValue(sign, out Edges e) && e.Pending != null && e.Spots.Count == 0;
 
@@ -84,7 +84,7 @@ namespace Villagers
         }
 
         private static readonly RaycastHit[] s_hits = new RaycastHit[32];
-        private static readonly Dictionary<int, bool> s_isPiece = new Dictionary<int, bool>(); // 0.109.1: per collider, once
+        private static readonly Dictionary<int, bool> s_isPiece = new Dictionary<int, bool>(); // per collider, once
 
         private static bool IsPiece(Collider c)
         {
@@ -102,7 +102,7 @@ namespace Villagers
             if (s_mask == 0) s_mask = LayerMask.GetMask("piece", "piece_nonsolid", "Default", "static_solid");
             // The lowest floor above the water (a roof over the dock isn't where anyone stands).
             bool any = false;
-            int n = Physics.RaycastNonAlloc(new Vector3(xz.x, water + 8f, xz.z), Vector3.down, s_hits, 9f, s_mask); // 0.109.1: no array each time
+            int n = Physics.RaycastNonAlloc(new Vector3(xz.x, water + 8f, xz.z), Vector3.down, s_hits, 9f, s_mask); // no array each time
             for (int k = 0; k < n; k++)
             {
                 RaycastHit hit = s_hits[k];
@@ -130,13 +130,13 @@ namespace Villagers
         {
             Vector3 c = sign.transform.position;
             float r = sign.Reach;
-            // 0.95.0: over the dock's own footprint where the sign is on it, else a circle round the sign.
+            // over the dock's own footprint where the sign is on it, else a circle round the sign.
             List<Vector3> grid = sign.FootprintPoints();
             if (grid.Count == 0)
                 for (float x = -r; x <= r; x += 1f)
                     for (float z = -r; z <= r; z += 1f)
                         if (x * x + z * z <= r * r) grid.Add(c + new Vector3(x, 0f, z));
-            // 0.95.0: half-metre steps, and only where there's floor all round (0.6 m each way at the same height), so a
+            // half-metre steps, and only where there's floor all round (0.6 m each way at the same height), so a
             // fisher standing there isn't on the very edge and doesn't step off it.
             var fine = new List<Vector3>(grid.Count * 4);
             foreach (Vector3 g in grid)

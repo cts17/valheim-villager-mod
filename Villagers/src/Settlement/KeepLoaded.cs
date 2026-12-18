@@ -5,7 +5,7 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// 0.74.0: settlements keep running while nobody is near.
+    /// Settlements keep running while nobody is near.
     ///
     /// Each game loads and runs only the zones around one point: its player, or on a dedicated server the world's
     /// centre. Whoever has a zone loaded and owns its objects runs it. Here the game that is the server (a dedicated
@@ -35,7 +35,7 @@ namespace Villagers
         public static int Settlements, Workers, Claimed, Skipped;
         public static int Zones => s_zoneList.Count;
 
-        /// <summary>0.76.0: whether this point is in a zone this game keeps running.</summary>
+        /// <summary>Whether this point is in a zone this game keeps running.</summary>
         public static bool Covers(Vector3 pos) => s_zoneList.Count > 0 && s_zones.Contains(ZoneSystem.GetZone(pos));
 
         /// <summary>Whether this game keeps settlements running.</summary>
@@ -48,7 +48,7 @@ namespace Villagers
             }
         }
 
-        /// <summary>0.75.0: FGN's keep-alive loads the kept areas, so our own loading stands down (see Fgn).</summary>
+        /// <summary>FGN's keep-alive loads the kept areas, so our own loading stands down (see Fgn).</summary>
         private static bool s_viaFgn;
         private static bool Active => !s_viaFgn && s_zoneList.Count > 0 && ZNet.instance != null && ZoneSystem.instance != null && ZDOMan.instance != null;
 
@@ -68,7 +68,7 @@ namespace Villagers
 
         public static void Tick()
         {
-            if (Net.IsServer && ZDOMan.instance != null && Fgn.Present) Fgn.ExcludeVillagers(); // 0.75.0
+            if (Net.IsServer && ZDOMan.instance != null && Fgn.Present) Fgn.ExcludeVillagers();
             if (!On)
             {
                 if (s_zoneList.Count > 0) { s_zones.Clear(); s_zoneList.Clear(); Settlements = Workers = 0; Fgn.BeginPlan(); Fgn.EndPlan(); }
@@ -154,7 +154,7 @@ namespace Villagers
                 foreach (ZDO v in s.Value)
                 {
                     if (v.GetInt(Villager.K_Mode, 0) != (int)Villager.Mode.Work) continue;
-                    if (v.GetInt(Expedition.K_State, Expedition.Home) == Expedition.Away) continue; // 0.85.0: out at a work camp
+                    if (v.GetInt(Expedition.K_State, Expedition.Home) == Expedition.Away) continue; // out at a work camp
                     Vector3 vp = v.GetPosition();
                     Vector2s vz = ZoneSystem.GetZone(vp);
                     if (s_zones.Contains(vz) || NearPlayer(vp, players)) continue;
@@ -296,7 +296,7 @@ namespace Villagers
         }
     }
 
-    /// <summary>0.74.0: vlg_keeploaded [on|off] for the settlement you stand in.</summary>
+    /// <summary>Vlg_keeploaded [on|off] for the settlement you stand in.</summary>
     internal class KeepLoadedCommand : Jotunn.Entities.ConsoleCommand
     {
         public override string Name => "vlg_keeploaded";

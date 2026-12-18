@@ -4,7 +4,7 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// 0.38.0: breaking off a fight and fighting indoors. Ideas from Offline Companions Reborn by Maddhattr (MIT), written
+    /// Breaking off a fight and fighting indoors. Ideas from Offline Companions Reborn by Maddhattr (MIT), written
     /// fresh for this mod.
     ///
     /// - Break off: the wheel's "Break off", or calling followers back with G, makes them leave the fight and come back to

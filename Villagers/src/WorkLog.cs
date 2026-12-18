@@ -4,12 +4,11 @@ using System.Globalization;
 using System.Linq;
 using System.Text;
 using HarmonyLib;
-using UnityEngine;
 
 namespace Villagers
 {
     /// <summary>
-    /// 0.33.0: what a villager has done since you hired them, for the villager panel.
+    /// What a villager has done since you hired them, for the villager panel.
     ///
     /// Counts are kept in memory on the PC that runs the villager and written to the villager every 10 s, as one
     /// string ("key=count;..."). Keys: "s:Prefab" stored in a chest, "c:Prefab" made, "e:Prefab" eaten, and "#kill",
@@ -57,7 +56,7 @@ namespace Villagers
         }
 
         /// <summary>Saved counts plus what this PC hasn't written yet.</summary>
-        /// <summary>0.70.0: one count from the log.</summary>
+        /// <summary>One count from the log.</summary>
         public static long Count(Villager v, string key) => Read(v).TryGetValue(key, out long n) ? n : 0L;
 
         public static Dictionary<string, long> Read(Villager v)

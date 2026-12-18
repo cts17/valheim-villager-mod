@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace Villagers
 {
-    // 0.113.0: part of Villager: worn gear in its gear cells, and the trinket, ring and belt slots.
+    // part of Villager: worn gear in its gear cells, and the trinket, ring and belt slots.
     public partial class Villager
     {
         // Our own slots (the game gives a character one utility slot). Kept by whoever runs the villager; the pack's
@@ -89,7 +89,7 @@ namespace Villagers
 
         /// <summary>Our slots holding something that left the pack, or that the game's own slots took.</summary>
         /// <summary>
-        /// 0.120.1: in one of the game's own slots. Not IsItemEquiped: our trinket, ring and belt items carry the equipped
+        /// In one of the game's own slots. Not IsItemEquiped: our trinket, ring and belt items carry the equipped
         /// mark too (they sit in gear cells), and if the game's check reads that mark they looked taken every second,
         /// which dressed the villager again on every pack change.
         /// </summary>
@@ -161,7 +161,7 @@ namespace Villagers
             s_strays.Clear();
             foreach (ItemDrop.ItemData it in inv.GetAllItems())
             {
-                // 0.120.1: anything outside the grid (a pack saved when it was 8 wide) goes back in the pack too.
+                // anything outside the grid (a pack saved when it was 8 wide) goes back in the pack too.
                 bool outside = it.m_gridPos.x < 0 || it.m_gridPos.x >= inv.GetWidth() || it.m_gridPos.y < 0 || it.m_gridPos.y >= inv.GetHeight();
                 if (!outside && it.m_gridPos.y < GearSlots.PackRows) continue;
                 int c = outside ? -1 : GearSlots.CellAt(it.m_gridPos);
@@ -178,10 +178,10 @@ namespace Villagers
                 changed = true;
             }
             s_strays.Clear();
-            m_wornKey = WornKey(); // 0.118.0
+            m_wornKey = WornKey();
             if (changed)
             {
-                // 0.118.0: filing that moves something every time is a loop; say so once a minute in the log.
+                // filing that moves something every time is a loop; say so once a minute in the log.
                 m_fileMoves++;
                 if (m_fileMoves >= 3 && VLog.On) VLog.Job(this, "gear", $"gear filed again {m_fileMoves} checks in a row", 60f);
                 inv.Changed();
@@ -265,7 +265,7 @@ namespace Villagers
         /// </summary>
         private void UpkeepExtras()
         {
-            // 0.118.0: nothing in our slots and no effect of theirs to take off: nothing to do.
+            // nothing in our slots and no effect of theirs to take off: nothing to do.
             if (m_extraSE.Count == 0 && m_adrenaline <= 0f)
             {
                 bool any = false;

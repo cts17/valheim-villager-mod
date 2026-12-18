@@ -3,7 +3,7 @@ using HarmonyLib;
 namespace Villagers
 {
     /// <summary>
-    /// 0.126.0: villagers are never starred. The game gives creatures stars when they spawn (a chance to level up, or the
+    /// Villagers are never starred. The game gives creatures stars when they spawn (a chance to level up, or the
     /// spawn command's level), which here would only add the game's health and damage on top of the mod's own levels.
     /// Any star level asked for a villager is taken as 1, and one already starred loses its stars when it loads.
     /// A villager's level (1 to 20) is the mod's own: vlg_level.

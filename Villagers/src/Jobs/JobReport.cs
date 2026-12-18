@@ -6,7 +6,7 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// 0.41.0: what each working villager is doing, what is stopping it, and what went wrong lately.
+    /// What each working villager is doing, what is stopping it, and what went wrong lately.
     /// Kept on the game that runs the villager (the job runs there), and read by:
     ///   - the villager panel's Job view and the vlg_jobs console command, which ask that game for it (VLG_JobAsk / VLG_JobInfo);
     ///   - the BepInEx log, when JobLog (or DetailedLog) is on: one line each time the reason changes, a job gives up, or the
@@ -144,7 +144,7 @@ namespace Villagers
             sb.Append($"\nLast work done: {r.SinceProgress:0} s ago");
             sb.Append($"\nGave up: {r.GiveUps} times · stuck: {r.Stucks} times");
             if (v.m_scheduler != null) sb.Append($"\nJobs: {v.m_scheduler.Describe()}");
-            // 0.42.0: borrowed tools, and what another player's ward keeps them from
+            // borrowed tools, and what another player's ward keeps them from
             string loans = v.IsValid ? v.Zdo.GetString(VillagerJob.K_Loans, "") : "";
             if (loans.Length > 0)
                 sb.Append($"\nBorrowed from the chests: {string.Join(", ", loans.Split(';').Select(x => x.Split('@')[0]))}");
@@ -208,7 +208,7 @@ namespace Villagers
         }
     }
 
-    /// <summary>0.41.0: every loaded villager's job, step, reason and last problem, asked from the game that runs each one.</summary>
+    /// <summary>Every loaded villager's job, step, reason and last problem, asked from the game that runs each one.</summary>
     internal class JobsCommand : Jotunn.Entities.ConsoleCommand
     {
         public override string Name => "vlg_jobs";

@@ -4,7 +4,7 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// 0.51.0: builds the companion wheel and the settlement panel's frame ahead of time, hidden, a few seconds after
+    /// Builds the companion wheel and the settlement panel's frame ahead of time, hidden, a few seconds after
     /// the local player spawns: one window per step, a few seconds apart, so neither the spawn nor the first use of a
     /// window stutters. Only with BuildWindowsOnce and PrebuildWindows on. Stops trying after three failures.
     /// </summary>

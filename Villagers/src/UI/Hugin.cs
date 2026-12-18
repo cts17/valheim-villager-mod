@@ -1,10 +1,9 @@
-using System.Collections.Generic;
 using UnityEngine;
 
 namespace Villagers
 {
     /// <summary>
-    /// 0.125.0: the game's raven explains each part of Villagers the first time you meet it, once per character, the way
+    /// The game's raven explains each part of Villagers the first time you meet it, once per character, the way
     /// it teaches the rest of the game (Player.ShowTutorial: a raven flies in with a topic and a text). Off with HuginTips.
     /// </summary>
     internal static class Hugin
@@ -12,7 +11,7 @@ namespace Villagers
         public const string Wanderer = "vlg_wanderer", Follower = "vlg_follower", Stone = "vlg_stone", Sign = "vlg_sign",
             FieldGate = "vlg_fieldgate", Camp = "vlg_camp", Tier = "vlg_tier", Table = "vlg_table", Chest = "vlg_chest",
             ChestLabel = "vlg_chestlabel", Board = "vlg_board", Feast = "vlg_feast", Leaving = "vlg_leaving", Ready = "vlg_ready",
-            ShipFight = "vlg_shipfight", CampKinds = "vlg_campkinds", Friends = "vlg_friends"; // 0.125.0
+            ShipFight = "vlg_shipfight", CampKinds = "vlg_campkinds", Friends = "vlg_friends";
 
         private class T { public string Key, Topic, Text; }
 

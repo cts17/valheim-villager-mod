@@ -8,7 +8,7 @@ using UnityEngine.UI;
 namespace Villagers
 {
     /// <summary>
-    /// 0.57.0: the settlement panel's Zones tab, a top-down map of the settlement. It shows the settlement's edge, its
+    /// The settlement panel's Zones tab, a top-down map of the settlement. It shows the settlement's edge, its
     /// buildings (role signs), every work area marker (fields, forests, fishing, pens) at its real size,
     /// your villagers and you. Click a marker to pick it, then move it (click Move, then a spot on the map), make its
     /// area bigger or smaller, or pause it so workers leave it alone. Idea from Vikings for Hire's zones window; our own code.
@@ -22,14 +22,14 @@ namespace Villagers
         private RectTransform m_zoneMap;
         private float m_zoneScale = 1f;
         private static Sprite s_disc, s_ring;
-        // 0.97.0: drawing a building's area: two clicks (opposite corners) add a rectangle; the map is centred on it
+        // drawing a building's area: two clicks (opposite corners) add a rectangle; the map is centred on it
         private RoleSign m_drawSign;
         private bool m_drawHas, m_drawFresh;
         private Vector3 m_drawFirst;
         private Vector3 m_zoneCenter;
 
         /// <summary>
-        /// 0.117.0: from a building sign's window: the settlement panel opens on the Zones map, ready to draw that
+        /// From a building sign's window: the settlement panel opens on the Zones map, ready to draw that
         /// building's area. False (with a message) when the sign isn't inside a settlement stone's area.
         /// </summary>
         public static bool OpenDrawing(RoleSign s)
@@ -47,7 +47,7 @@ namespace Villagers
             return true;
         }
 
-        /// <summary>0.97.0: from the Buildings tab: draw this building's area on the Zones map.</summary>
+        /// <summary>From the Buildings tab: draw this building's area on the Zones map.</summary>
         private void StartDrawing(RoleSign s)
         {
             if (s == null || !PrivateArea.CheckAccess(s.transform.position)) return;
@@ -68,7 +68,7 @@ namespace Villagers
                 case AreaMarker.Kind.Forest: return new Color(0.35f, 0.80f, 0.35f);
                 case AreaMarker.Kind.Fishing: return new Color(0.40f, 0.70f, 1f);
                 case AreaMarker.Kind.Hunting: return new Color(0.95f, 0.45f, 0.35f);
-                case AreaMarker.Kind.Pen: return new Color(0.80f, 0.55f, 0.30f); // 0.62.0
+                case AreaMarker.Kind.Pen: return new Color(0.80f, 0.55f, 0.30f);
                 default: return new Color(0.75f, 0.75f, 0.80f);
             }
         }
@@ -77,7 +77,7 @@ namespace Villagers
             k == AreaMarker.Kind.Field ? "Field" : k == AreaMarker.Kind.Forest ? "Forest" : k == AreaMarker.Kind.Fishing ? "Fishing"
             : k == AreaMarker.Kind.Hunting ? "Hunting" : k == AreaMarker.Kind.Pen ? "Pen" : "Mining";
 
-        /// <summary>0.109.0: a work area marker's hover label on the zones map.</summary>
+        /// <summary>A work area marker's hover label on the zones map.</summary>
         private static string AreaHint(AreaMarker m)
         {
             string kind = m.m_fenced ? (m.m_kind == AreaMarker.Kind.Pen ? "Fenced pen" : "Fenced garden") : KindName(m.m_kind) + " area";
@@ -148,7 +148,7 @@ namespace Villagers
             m_zoneCenter = Center;
             if (m_drawSign != null)
             {
-                // 0.97.0: drawing: close in on the building
+                // drawing: close in on the building
                 m_zoneCenter = m_drawSign.transform.position;
                 view = 18f;
                 if (m_drawSign.OutlineBox(out Bounds ob))
@@ -171,12 +171,12 @@ namespace Villagers
             trigger.triggers.Add(entry);
             mapGo.AddComponent<RectMask2D>();
             Transform map = mapGo.transform;
-            WorldMapUnder(map, view); // 0.60.7: the game's own map of the ground, under everything else
+            WorldMapUnder(map, view); // the game's own map of the ground, under everything else
 
             // The settlement's edge.
             Image edge = Dot(map, Round(true), new Color(1f, 0.63f, 0.24f, 0.9f), ToMap(Center), Radius * 2f * m_zoneScale);
             edge.raycastTarget = false;
-            // 0.97.0: each building's outline (traced or drawn), the one being drawn brighter.
+            // each building's outline (traced or drawn), the one being drawn brighter.
             foreach (RoleSign s in Place.Signs)
             {
                 if (!s) continue;
@@ -199,10 +199,10 @@ namespace Villagers
             {
                 if (!s) continue;
                 Vector2 at = ToMap(s.transform.position);
-                Sprite ic = VillagerIcons.Building(s.CurrentRole); // 0.94.0: the building type's icon, else its first letter
+                Sprite ic = VillagerIcons.Building(s.CurrentRole); // the building type's icon, else its first letter
                 if (ic != null)
                 {
-                    // 0.115.0: just the icon, no square behind it
+                    // just the icon, no square behind it
                     Image bi = Dot(map, ic, Color.white, at, 24f);
                     bi.preserveAspect = true;
                     bi.raycastTarget = false;
@@ -222,7 +222,7 @@ namespace Villagers
                 Color col = KindColor(m.m_kind);
                 bool sel = m.Id == m_zoneSel;
                 float alpha = m.Paused ? 0.10f : sel ? 0.45f : 0.28f;
-                if (m.m_fenced) FencedArea(map, m, new Color(col.r, col.g, col.b, sel ? alpha + 0.2f : alpha + 0.1f)); // 0.61.0: its real shape
+                if (m.m_fenced) FencedArea(map, m, new Color(col.r, col.g, col.b, sel ? alpha + 0.2f : alpha + 0.1f)); // its real shape
                 else
                 {
                     Image area = Dot(map, Round(false), new Color(col.r, col.g, col.b, alpha), at, Mathf.Max(10f, m.Radius * 2f * m_zoneScale));
@@ -230,7 +230,7 @@ namespace Villagers
                     if (sel) Dot(map, Round(true), Color.white, at, Mathf.Max(12f, m.Radius * 2f * m_zoneScale) + 4f).raycastTarget = false;
                 }
                 AreaMarker mk = m;
-                // 0.109.0: a small picture of the area's kind (the item of the job that works it) instead of a
+                // a small picture of the area's kind (the item of the job that works it) instead of a
                 // two-letter code, greyed when paused, with a hover label naming it.
                 string code = (m.m_fenced ? (m.m_kind == AreaMarker.Kind.Pen ? "PG" : "Ga") : KindName(m.m_kind).Substring(0, 2)) + (m.Paused ? " -" : "");
                 var pick = new UiKit.IconButton(map, VillagerIcons.Find(VillagerIcons.AreaSpec(m.m_kind)), code, 0f, 0f, 30f, 30f, () =>
@@ -248,7 +248,7 @@ namespace Villagers
             var icons = new Dictionary<Villager, Image>();
             foreach (Villager v in people.Take(60))
             {
-                // 0.60.7: the job's (or the combat role's) icon. 0.115.0: just the icon, with no disc behind it; one
+                // the job's (or the combat role's) icon. Just the icon, with no disc behind it; one
                 // without an icon is a small dot in the mode's colour.
                 Image icon = Dot(map, Round(false), UiKit.Dim, Vector2.zero, 10f);
                 icon.raycastTarget = false;
@@ -286,7 +286,7 @@ namespace Villagers
             float rx = ZoneMapSize + 30f, rw = BodyW - rx;
             UiKit.Heading(b, "Work areas", rx, 0f, rw);
             var key = new StringBuilder();
-            foreach (AreaMarker.Kind k in new[] { AreaMarker.Kind.Field, AreaMarker.Kind.Forest, AreaMarker.Kind.Fishing, AreaMarker.Kind.Pen }) // 0.115.0: no hunting or mining markers
+            foreach (AreaMarker.Kind k in new[] { AreaMarker.Kind.Field, AreaMarker.Kind.Forest, AreaMarker.Kind.Fishing, AreaMarker.Kind.Pen }) // no hunting or mining markers
             {
                 Color c = KindColor(k);
                 int n = markers.Count(m => m.m_kind == k);
@@ -336,7 +336,7 @@ namespace Villagers
                 AreaMarker m = ZoneSelected();
                 if (m == null) { info.text = "That marker is gone."; return; }
                 float d = Geo.FlatLen(m.transform.position - Center);
-                if (m.m_fenced) // 0.61.0
+                if (m.m_fenced)
                 {
                     FenceField f = m.m_field;
                     info.text = $"<b>{(m.m_kind == AreaMarker.Kind.Pen ? "Pen" : "Field")} gate</b>\n" +
@@ -352,7 +352,7 @@ namespace Villagers
                             (m_zoneMoving ? "\n" + UiKit.Col(UiKit.HexYellow, "Click the map where it should go") : "");
             });
             float y = 300f, bw = (rw - 32f - 8f) / 2f;
-            if (selm.m_fenced) // 0.61.0: a gate's field is its fence: it can only be paused
+            if (selm.m_fenced) // a gate's field is its fence: it can only be paused
             {
                 UiKit.Hint(UiKit.Btn(b, selm.Paused ? "Resume" : "Pause", rx + 16f, y, bw, 40f, () => ZoneChange(m => m.SetPaused(!m.Paused))),
                     "To change the field, move its fence: the gate finds the new field within a few seconds");
@@ -368,7 +368,7 @@ namespace Villagers
         }
 
         /// <summary>
-        /// 0.60.7: the game's map of the ground (as on the big map, M), cut to the area shown, under the zones map. The
+        /// The game's map of the ground (as on the big map, M), cut to the area shown, under the zones map. The
         /// map's picture covers the whole world: textureSize pixels of pixelSize metres, the world's centre in the middle.
         /// </summary>
         private void WorldMapUnder(Transform map, float view)
@@ -383,7 +383,7 @@ namespace Villagers
                 UiKit.Fill(go);
                 RawImage img = go.AddComponent<RawImage>();
                 img.raycastTarget = false;
-                // 0.115.0: a picture of just this patch of ground, made here from the game's map data (its colours,
+                // a picture of just this patch of ground, made here from the game's map data (its colours,
                 // heights and forests), so it no longer depends on the big map's material, which left the map grey
                 // when the big map hadn't set it up. Where that can't be read, the old way.
                 Texture2D own = Patch(mm, m_zoneCenter, view);
@@ -405,7 +405,7 @@ namespace Villagers
             catch (System.Exception e) { VLog.Once("zones-worldmap", "Couldn't put the world map under the zones map: " + e.Message); }
         }
 
-        // 0.115.0: the last patch made, kept while the zones map shows the same place
+        // the last patch made, kept while the zones map shows the same place
         private static Texture2D s_patch;
         private static Vector3 s_patchAt;
         private static float s_patchView, s_patchMade = -100f;
@@ -413,7 +413,7 @@ namespace Villagers
         private const int PatchSize = 192;
 
         /// <summary>
-        /// 0.115.0: the ground round a point, view metres each way: the map's biome colours, water where the ground is
+        /// The ground round a point, view metres each way: the map's biome colours, water where the ground is
         /// below the sea, hills shaded from the north-west and forests darkened, as the big map draws them. Null when
         /// the game's map isn't made yet or can't be read.
         /// </summary>
@@ -470,7 +470,7 @@ namespace Villagers
             return s_patch;
         }
 
-        /// <summary>0.61.0: a field gate's fenced field, drawn square by square.</summary>
+        /// <summary>A field gate's fenced field, drawn square by square.</summary>
         private void FencedArea(Transform map, AreaMarker m, Color c)
         {
             FenceField f = m.m_field;
@@ -517,7 +517,7 @@ namespace Villagers
             if (e == null || m_zoneMap == null) return;
             if (m_drawSign != null)
             {
-                // 0.97.0: a corner of the building's area
+                // a corner of the building's area
                 if (!m_drawSign) { m_drawSign = null; Rebuild(); return; }
                 if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(m_zoneMap, e.position, e.pressEventCamera, out Vector2 at)) return;
                 Vector2 fc = new Vector2(at.x - ZoneMapSize / 2f, at.y + ZoneMapSize / 2f);

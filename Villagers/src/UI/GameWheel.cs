@@ -8,7 +8,7 @@ using Valheim.UI;
 namespace Villagers
 {
     /// <summary>
-    /// 0.124.4: the companion wheel is the game's own radial menu (the T wheel), opened the way the game opens it and
+    /// The companion wheel is the game's own radial menu (the T wheel), opened the way the game opens it and
     /// filled with our orders. The game draws it, animates it, reads the mouse and gamepad, shows the pointed order's
     /// name and text in the middle, and adds Back on inner pages.
     ///
@@ -105,7 +105,7 @@ namespace Villagers
             }
             s_radial = r;
             s_wheelAimed = aimed;
-            s_wheelTarget = FindTarget(p);
+            s_wheelTarget = FindTarget();
             s_openedAt = Time.time;
             try
             {
@@ -189,7 +189,7 @@ namespace Villagers
             string title = group.Count == 1 ? "1 companion with you" : $"{group.Count} companions with you";
             return Page(title, Emote(global::Emotes.ComeHere), (r, me, list) =>
             {
-                // 0.124.4: first, at the top of the wheel
+                // first, at the top of the wheel
                 Character target = s_wheelTarget;
                 string targetName = target != null ? Localization.instance.Localize(target.m_name) : "";
                 list.Add(Act("Attack my target", target != null ? $"Everyone with you goes after the {targetName} you're looking at"
@@ -250,7 +250,7 @@ namespace Villagers
                     Say(p, n > 0 ? $"{n} gather around you" : "Nobody to gather");
                 }));
                 list.Add(Act("Call back", $"Everyone following you comes to you, as {VillagerConfig.RecallKey.Value} does", Emote(global::Emotes.Wave) ?? Ico(IcoCallBack), () => Villager.RecallAll(p)));
-                // 0.125.0: get ready before setting out
+                // get ready before setting out
                 bool here = SettlementBanner.FindCovering(p.transform.position) != null;
                 for (int i = 0; i < 4; i++)
                 {

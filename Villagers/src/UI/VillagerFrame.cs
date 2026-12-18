@@ -8,8 +8,8 @@ using UnityEngine.UI;
 namespace Villagers
 {
     /// <summary>
-    /// 0.120.1: a villager's pack, gear view and settings column as one panel (OnePanel).
-    /// 0.120.2: its own window, not the game's chest window. While a villager's pack is open the chest window is hidden
+    /// A villager's pack, gear view and settings column as one panel (OnePanel).
+    /// Its own window, not the game's chest window. While a villager's pack is open the chest window is hidden
     /// (so no other mod's chest buttons show on it) and its item grid is moved into this window, right of the settings
     /// column with the gear strip under it. The game still runs the pack as a container (who has it open, saving,
     /// dragging items, shift-click); only the window is ours. Everything goes back as it was when anything else opens
@@ -18,7 +18,7 @@ namespace Villagers
     internal static class VillagerFrame
     {
         public const float Gap = 10f, Pad = 18f;
-        private const float TitleH = 50f;          // 0.124.2: the name over the whole window
+        private const float TitleH = 50f;          // the name over the whole window
         private static Text s_title;
         private const string Key = "VLG_VillagerWindow";
 
@@ -64,7 +64,7 @@ namespace Villagers
                         && InventoryGui.IsVisible() && f_container.GetValue(gui) is Container c && c != null && c.GetComponent<VillagerPack>() != null;
             if (!open)
             {
-                // 0.121.1: once per kind of container, why it didn't get the villager window (for the log).
+                // once per kind of container, why it didn't get the villager window (for the log).
                 if (gui != null && f_container != null && InventoryGui.IsVisible() && f_container.GetValue(gui) is Container oc && oc != null
                     && (oc.GetComponent<VillagerPack>() != null || oc.GetComponentInParent<Villager>() != null))
                     VLog.Once("villager-frame-skip-" + oc.name, $"Villager window: not used for {oc.name} (pack {oc.GetComponent<VillagerPack>() != null}, "
@@ -80,7 +80,7 @@ namespace Villagers
             if (s_win.transform.GetSiblingIndex() != parent.childCount - 1) s_win.transform.SetAsLastSibling();
             Take(gui);
             s_open = true;
-            GameUi.Dump(); // 0.124.2: once a game, the game's parts we borrow, for the log
+            GameUi.Dump(); // once a game, the game's parts we borrow, for the log
         }
 
         /// <summary>From Plugin.Update, after GearView.Tick and VillagerSide.Tick: places the three parts and sizes the window.</summary>
@@ -97,7 +97,7 @@ namespace Villagers
                 float gx = Pad + (hasSide ? sideW + Gap : 0f), gy = TitleH;
 
                 if (hasSide) Put(side, Pad, TitleH);
-                Title(gx, gy);
+                Title();
                 Put(s_grid, gx, gy);
                 s_grid.sizeDelta = new Vector2(GridW, s_gridH);
                 if (hasGear) Put(gear, gx, gy + s_gridH + Gap);
@@ -111,7 +111,7 @@ namespace Villagers
                     RectTransform tr = s_title.rectTransform;
                     tr.sizeDelta = new Vector2(w, TitleH);
                 }
-                // 0.124.2: where the chest window would be (its top-left corner); then wherever you dragged the window.
+                // where the chest window would be (its top-left corner); then wherever you dragged the window.
                 InventoryGui gui = InventoryGui.instance;
                 RectTransform parent = s_rt.parent as RectTransform;
                 if (gui != null && gui.m_container != null && parent != null)
@@ -127,8 +127,8 @@ namespace Villagers
             catch (Exception e) { VLog.Once("villager-frame-layout", "The villager window couldn't lay itself out: " + e.Message); }
         }
 
-        /// <summary>0.124.2: the villager's name, centred over the window in the game's Norse capitals; what they're doing on its hover.</summary>
-        private static void Title(float gx, float gy)
+        /// <summary>The villager's name, centred over the window in the game's Norse capitals; what they're doing on its hover.</summary>
+        private static void Title()
         {
             Villager v = VillagerSide.Current;
             if (s_title == null)
@@ -163,12 +163,12 @@ namespace Villagers
             if (s_win != null) UnityEngine.Object.Destroy(s_win);
             s_win = UiKit.WoodPanel(parent, Key, 0f, 0f, 400f, 300f, false);
             s_title = null;
-            GameUi.DressPanel(s_win); // 0.121.0: the chest window's own art
+            GameUi.DressPanel(s_win); // the chest window's own art
             s_rt = s_win.GetComponent<RectTransform>();
             Image img = s_win.GetComponent<Image>();
             if (img != null) img.raycastTarget = true;
             PanelMover.Attach(s_win, Key, false);
-            // 0.124.4: the armor and weight tabs stick out of the window's side, as they do from your own inventory.
+            // the armor and weight tabs stick out of the window's side, as they do from your own inventory.
             s_armorJut = GameUi.MakeJut(s_rt, false);
             s_weightJut = GameUi.MakeJut(s_rt, true);
         }
@@ -176,7 +176,7 @@ namespace Villagers
         private static GameUi.Jut s_armorJut, s_weightJut;
         public static bool HasJuts => s_win != null && s_armorJut != null;
 
-        /// <summary>0.124.4: the villager's armor and their pack's weight on the tabs at the window's side.</summary>
+        /// <summary>The villager's armor and their pack's weight on the tabs at the window's side.</summary>
         public static void SetJuts(string armor, string weight)
         {
             s_armorJut?.Set(armor);

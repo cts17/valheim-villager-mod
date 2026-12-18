@@ -6,7 +6,7 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// 0.49.0: tools for testing movement in the game.
+    /// Tools for testing movement in the game.
     ///
     /// - vlg_goto: the villager you look at (or the nearest of yours within 15 m) walks to the spot under your
     ///   crosshair, by the normal mover, for up to 60 s, and says how it went. vlg_goto stop ends it.
@@ -142,7 +142,7 @@ namespace Villagers
         }
     }
 
-    /// <summary>0.49.0: the test walk sent by vlg_goto. Ahead of orders, needs and work, below fights and safety.</summary>
+    /// <summary>The test walk sent by vlg_goto. Ahead of orders, needs and work, below fights and safety.</summary>
     internal class TestWalkLayer : BrainLayer
     {
         public TestWalkLayer(Villager v) : base(v) { }

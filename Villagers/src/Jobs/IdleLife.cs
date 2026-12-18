@@ -5,7 +5,7 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// 0.44.0: what a worker does when its job has nothing to do, so it doesn't look stuck. After IdleStartSeconds of
+    /// What a worker does when its job has nothing to do, so it doesn't look stuck. After IdleStartSeconds of
     /// nothing, it stays near where its job left it (IdleRadius) and, in turn: tidies up (picks up wood, stone, ore, berries
     /// and meat lying in the settlement and puts them in a chest), sits on a free chair or bench, or wanders about, sometimes
     /// over to a chest or station to look at it. It says why it's idle over its head when it starts, and again at most every
@@ -234,10 +234,10 @@ namespace Villagers
                 if (since < every && !(newReason && since > Mathf.Min(60f, every))) return;
             }
             s_said[id] = new KeyValuePair<float, string>(Time.time, reason);
-            Speech.Say(V, Short(reason)); // 0.124.2: a few words over their head; the full reason is on their hover
+            Speech.Say(V, Short(reason)); // a few words over their head; the full reason is on their hover
         }
 
-        /// <summary>0.124.2: the reason cut to its first words ("needs Fishing Bait in their pack or a chest" becomes "Needs Fishing Bait").</summary>
+        /// <summary>The reason cut to its first words ("needs Fishing Bait in their pack or a chest" becomes "Needs Fishing Bait").</summary>
         private static string Short(string reason)
         {
             string s = reason.Trim();

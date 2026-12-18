@@ -4,7 +4,7 @@ using System.Linq;
 namespace Villagers
 {
     /// <summary>
-    /// 0.79.0: which version of a requested tool or piece of armor the Blacksmith makes (a Flint axe or a Bronze axe).
+    /// Which version of a requested tool or piece of armor the Blacksmith makes (a Flint axe or a Bronze axe).
     /// Chosen per villager and request on the Requests tab ("Make:" button). Left on "best the chests can pay for",
     /// the Blacksmith makes the best one whose materials are in the settlement's chests, as before. With a version
     /// chosen, it makes that one, waits for its materials rather than make another, and only that version in the

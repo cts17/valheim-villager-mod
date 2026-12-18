@@ -7,7 +7,7 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// 0.42.0: tools from the settlement's chests. A worker whose pack has no tool for the job (or only a broken one) takes
+    /// Tools from the settlement's chests. A worker whose pack has no tool for the job (or only a broken one) takes
     /// the best one from a settlement chest, works with it, and puts it back once it has had nothing to do for a while
     /// (ToolReturnSeconds), in the chest it came from if that still has room, else any settlement chest with room.
     /// What was borrowed is kept on the villager (vlg_loans: prefab@x,y,z separated by ;) so it survives a restart.

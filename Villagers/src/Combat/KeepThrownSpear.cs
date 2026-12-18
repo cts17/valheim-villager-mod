@@ -5,7 +5,7 @@ using HarmonyLib;
 namespace Villagers
 {
     /// <summary>
-    /// 0.117.0: a villager's thrown spear never leaves their pack. The throw still flies and hits as before, but the game
+    /// A villager's thrown spear never leaves their pack. The throw still flies and hits as before, but the game
     /// doesn't take the spear out of their inventory, and the spear doesn't land as an item to pick up (which would make
     /// a second one). This also ends the gear checks and "item is not in this container" warnings that came from a spear
     /// leaving the pack and coming back mid-fight.

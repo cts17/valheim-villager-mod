@@ -1,6 +1,5 @@
 using System.Collections.Generic;
 using System.Globalization;
-using System.Linq;
 using Jotunn.Entities;
 using Jotunn.Managers;
 using UnityEngine;
@@ -15,12 +14,12 @@ namespace Villagers
         public bool HasHome;
         public long OwnerId;
         public double RespawnAt;
-        public long Uid;          // 0.32.0: the villager's id, which their tombstone carries
-        public bool HasTomb;      // 0.32.0: they left a tombstone with their things
+        public long Uid;          // the villager's id, which their tombstone carries
+        public bool HasTomb;      // they left a tombstone with their things
         public Vector3 TombPos;
-        public string Extra = ""; // 0.33.0: work log, pay, gear picks, quick slots, stance (see Carry)
-        public int Tier = -1;     // 0.119.0: the biome tier they were hired from (-1 on older records: counts as Meadows)
-        public string Jobs = "";  // 0.119.0: "main,second,third", for jobs 16 and up that the packed number can't hold
+        public string Extra = ""; // work log, pay, gear picks, quick slots, stance (see Carry)
+        public int Tier = -1;     // the biome tier they were hired from (-1 on older records: counts as Meadows)
+        public string Jobs = "";  // "main,second,third", for jobs 16 and up that the packed number can't hold
 
         private static readonly CultureInfo CI = CultureInfo.InvariantCulture;
 
@@ -53,12 +52,11 @@ namespace Villagers
                     OwnerId = long.Parse(f[9], CI),
                     OwnerName = f[10],
                     RespawnAt = double.Parse(f[11], CI),
-                    // 0.32.0: older records end here
+                    // older records end here
                     Uid = f.Length >= 15 ? long.Parse(f[12], CI) : 0L,
                     HasTomb = f.Length >= 15 && f[13] == "1",
                     TombPos = f.Length >= 15 ? PV(f[14]) : Vector3.zero,
                     Extra = f.Length >= 16 ? f[15] : "",
-                    // 0.119.0
                     Tier = f.Length >= 18 && int.TryParse(f[16], NumberStyles.Integer, CI, out int t) ? t : -1,
                     Jobs = f.Length >= 18 ? f[17] : ""
                 };
@@ -66,7 +64,7 @@ namespace Villagers
             catch { return null; }
         }
 
-        /// <summary>0.119.0: the main job, for lists (older records pack it in the number).</summary>
+        /// <summary>The main job, for lists (older records pack it in the number).</summary>
         public int MainJob
         {
             get
@@ -76,7 +74,7 @@ namespace Villagers
             }
         }
 
-        /// <summary>0.119.0: the three jobs from "main,second,third" (-1 for none), or null when the record has none.</summary>
+        /// <summary>The three jobs from "main,second,third" (-1 for none), or null when the record has none.</summary>
         public static int[] ParseJobs(string s)
         {
             if (string.IsNullOrEmpty(s)) return null;
@@ -109,30 +107,30 @@ namespace Villagers
     /// marker (a "spirit") holding the villager's record and the time it may come back. Every few seconds the
     /// server looks through the spirits, even in areas nobody has loaded. A villager with a settlement comes
     /// back at its banner once a player is within 80 m of it; one without comes back next to its owner,
-    /// whenever the owner is in the game. Version 2 kept this list on your character and your PC did the respawn.
+    /// whenever the owner is in the game.
     /// </summary>
     internal static class Respawner
     {
         public const string FallenRpc = "VLG_Fallen";
-        public const string RaiseRpc = "VLG_Raise";          // 0.119.0: a player pays to raise one of the fallen
-        public const string RefundRpc = "VLG_RaiseRefund";   // 0.119.0: coins back when it couldn't be done
-        public const string RiteRpc = "VLG_Rite";            // 0.119.0: the Priest's dusk rite raises the settlement's fallen
+        public const string RaiseRpc = "VLG_Raise";          // a player pays to raise one of the fallen
+        public const string RefundRpc = "VLG_RaiseRefund";   // coins back when it couldn't be done
+        public const string RiteRpc = "VLG_Rite";            // the Priest's dusk rite raises the settlement's fallen
         public const string SpiritPrefab = "VLG_VillagerSpirit";
 
         internal static readonly int K_Record = "vlg_rec".GetStableHashCode();
         internal static readonly int K_Due = "vlg_due".GetStableHashCode();
-        internal static readonly int K_Wait = "vlg_wait".GetStableHashCode();     // 0.119.0: waits to be raised (no timer)
-        internal static readonly int K_Raised = "vlg_raised".GetStableHashCode(); // 0.119.0: raised, back when someone is near
+        internal static readonly int K_Wait = "vlg_wait".GetStableHashCode();     // waits to be raised (no timer)
+        internal static readonly int K_Raised = "vlg_raised".GetStableHashCode(); // raised, back when someone is near
 
         private static ZdoScan s_spirits;
         private static ZdoScan s_banners;
         private static readonly HashSet<ZDOID> s_done = new HashSet<ZDOID>();
         private static float s_timer;
 
-        /// <summary>0.21.0: every fallen villager waiting to come back, for the villager list (server; null until the first pass).</summary>
+        /// <summary>Every fallen villager waiting to come back, for the villager list (server; null until the first pass).</summary>
         internal static List<ZDO> Spirits => s_spirits != null && s_spirits.Ready ? s_spirits.Last : null;
 
-        /// <summary>0.17.1: leaving a world (see WorldReset).</summary>
+        /// <summary>Leaving a world (see WorldReset).</summary>
         internal static void ResetWorld()
         {
             s_spirits = null;
@@ -183,7 +181,7 @@ namespace Villagers
             z.Set(K_Due, (long)due);
             if (VillagerConfig.PaidRaising.Value)
             {
-                // 0.119.0: no timer. They wait at the settlement stone to be raised, for coins or at the Priest's dusk rite.
+                // no timer. They wait at the settlement stone to be raised, for coins or at the Priest's dusk rite.
                 z.Set(K_Wait, true);
                 Plugin.Log.LogInfo($"{rec.Name} fell; waiting to be raised");
                 Net.Tell(rec.OwnerId,
@@ -214,7 +212,7 @@ namespace Villagers
             foreach (ZDO z in s_spirits.Last)
             {
                 if (z == null || s_done.Contains(z.m_uid) || ZDOMan.instance.GetZDO(z.m_uid) == null) continue;
-                if (z.GetBool(K_Wait, false) ? !z.GetBool(K_Raised, false) : now < z.GetLong(K_Due, 0L)) continue; // 0.119.0
+                if (z.GetBool(K_Wait, false) ? !z.GetBool(K_Raised, false) : now < z.GetLong(K_Due, 0L)) continue;
                 DeathRecord rec = DeathRecord.Parse(z.GetString(K_Record, ""));
                 if (rec == null) { Remove(z); continue; }
                 if (TryBringBack(rec)) Remove(z);
@@ -245,7 +243,7 @@ namespace Villagers
             return true;
         }
 
-        // ---------- 0.119.0: raising the fallen ----------
+        // ---------- raising the fallen ----------
 
         /// <summary>Coins to raise them: a share of what hiring someone from their biome costs.</summary>
         internal static int Cost(DeathRecord rec)

@@ -8,7 +8,7 @@ using UnityEngine.UI;
 namespace Villagers
 {
     /// <summary>
-    /// Phase 6: knocked out instead of killed. A hit that would kill a hired villager leaves it on the ground at 1 health
+    /// Knocked out instead of killed. A hit that would kill a hired villager leaves it on the ground at 1 health
     /// instead. Monsters lose interest in it, and a friend (another of your villagers within 20 m) or you (press E) can
     /// help it up, at a quarter of its health. Lying there too long (DownSeconds), or being hit by a creature again
     /// once the first few seconds are over, kills it as before: tombstone, and back at the banner later.
@@ -22,15 +22,15 @@ namespace Villagers
         private static MethodInfo s_applyDamage;
         private static bool s_finishing;
         private static readonly HashSet<Character> s_down = new HashSet<Character>();
-        private static readonly HashSet<Character> s_meantToDie = new HashSet<Character>(); // 0.67.0: finished on purpose
+        private static readonly HashSet<Character> s_meantToDie = new HashSet<Character>(); // finished on purpose
 
-        /// <summary>0.17.1: leaving a world (see WorldReset).</summary>
+        /// <summary>Leaving a world (see WorldReset).</summary>
         internal static void ResetWorld()
         {
             s_down.Clear();
             s_meantToDie.Clear();
             s_finishing = false;
-            PlayerHelpUp.ResetWorld(); // 0.126.0
+            PlayerHelpUp.ResetWorld();
         }
 
 
@@ -116,7 +116,7 @@ namespace Villagers
         }
 
         /// <summary>
-        /// 0.67.0: the game is about to kill a villager whose health reached 0 without a hit we saw (another mod or effect
+        /// The game is about to kill a villager whose health reached 0 without a hit we saw (another mod or effect
         /// set it straight): knocked out instead, as from a hit. False when it should die (finished, down, wild, or off).
         /// </summary>
         internal static bool CatchDeath(Villager v, HitData lastHit)
@@ -131,7 +131,7 @@ namespace Villagers
         {
             v.m_humanoid.SetHealth(1f);
             v.Zdo.Set(K_DownAt, Now);
-            Mood.Add(v, Mood.Down, "knocked out", -6f, 1f); // 0.125.0
+            Mood.Add(v, Mood.Down, "knocked out", -6f, 1f);
             Track(v);
             v.m_combat.Reset();
             v.m_brain.Reset();
@@ -145,7 +145,7 @@ namespace Villagers
         }
 
         /// <summary>Gets a downed villager back up (on the game that runs it).</summary>
-        public static void Revive(Villager v, string by, float share = -1f) // 0.124.0: share for a Reviver or Holdfast
+        public static void Revive(Villager v, string by, float share = -1f) // share for a Reviver or Holdfast
         {
             if (!v.IsRunHere || !v.IsDown) return;
             v.Zdo.Set(K_DownAt, 0L);
@@ -155,13 +155,13 @@ namespace Villagers
             float back = share > 0f ? Mathf.Max(share, VillagerConfig.ReviveHealth.Value) : VillagerConfig.ReviveHealth.Value;
             v.m_humanoid.SetHealth(Mathf.Max(1f, max * Mathf.Clamp01(back)));
             v.m_brain.Reset();
-            v.m_combat?.NoteHelpedUp(); // 0.126.0: keeps back with you for a while
+            v.m_combat?.NoteHelpedUp(); // keeps back with you for a while
             if (VLog.On) VLog.Job(v, "down", $"helped up by {by}");
             v.SetStatus($"back on their feet (thanks to {by})");
         }
 
         /// <summary>
-        /// 0.126.0: how long helping a friend up takes, unhit the whole time: 3 s for you or a villager, 2 s for a healer
+        /// How long helping a friend up takes, unhit the whole time: 3 s for you or a villager, 2 s for a healer
         /// (the Healer role or a healer at home), 1 s for a Reviver.
         /// </summary>
         public static float HelpSeconds(Villager helper, bool healer = false)
@@ -203,7 +203,7 @@ namespace Villagers
     }
 
     /// <summary>
-    /// 0.126.0: you helping a knocked-out villager up: kneel beside it (within 2.5 m) for 3 s without being hit. Moving
+    /// You helping a knocked-out villager up: kneel beside it (within 2.5 m) for 3 s without being hit. Moving
     /// away, being hit, or it getting up some other way stops it; you can start again.
     /// </summary>
     internal static class PlayerHelpUp
@@ -214,7 +214,7 @@ namespace Villagers
 
         public static bool Helping(Villager v) => s_v != null && s_v == v;
 
-        // 0.126.0: a ring round the crosshair that fills as you help them up
+        // a ring round the crosshair that fills as you help them up
         private static GameObject s_ring;
         private static Image s_fill;
         private static Text s_label;
@@ -301,7 +301,7 @@ namespace Villagers
         public static void ResetWorld() { s_v = null; s_ring = null; }
     }
 
-    /// <summary>Phase 6: lying on the ground, knocked out. Comes before everything else.</summary>
+    /// <summary>Lying on the ground, knocked out. Comes before everything else.</summary>
     internal class DownLayer : BrainLayer
     {
         public DownLayer(Villager v) : base(v) { }
@@ -312,7 +312,7 @@ namespace Villagers
         public override bool Tick(float dt)
         {
             V.StopMoving();
-            if (Specialisations.TryGetUp(V)) return false; // 0.124.0: Holdfast, once a fight
+            if (Specialisations.TryGetUp(V)) return false; // Holdfast, once a fight
             V.m_pose.HoldGround();
             float left = KnockOut.SecondsLeft(V);
             V.SetStatus($"knocked out ({left:0} s left)");
@@ -323,17 +323,17 @@ namespace Villagers
         public override void Leave() => V.m_pose.Release(true);
     }
 
-    /// <summary>Phase 6: a friend is down nearby: go and help them up.</summary>
+    /// <summary>A friend is down nearby: go and help them up.</summary>
     internal class HelpLayer : BrainLayer
     {
         public HelpLayer(Villager v, bool first = false) : base(v) { m_first = first; }
         public override string Name => m_first ? "help a friend first (Reviver)" : "help a friend";
 
-        private readonly bool m_first; // 0.124.0: the Reviver's copy, before the fight
+        private readonly bool m_first; // the Reviver's copy, before the fight
         private Villager m_friend;
         private float m_with;
-        private bool m_knelt;  // 0.126.0: on its knees beside the friend
-        private float m_since; // 0.126.0: when it started helping (a hit after that starts it over)
+        private bool m_knelt;  // on its knees beside the friend
+        private float m_since; // when it started helping (a hit after that starts it over)
 
         public override bool Wants()
         {
@@ -364,7 +364,7 @@ namespace Villagers
             V.StopMoving();
             V.m_ai.LookAt(m_friend.transform.position);
             if (m_with <= 0f) { m_since = Time.time; if (!m_knelt) { m_knelt = true; Emotes.Play(V, "kneel|comehere"); } }
-            // 0.126.0: hit while helping: start again
+            // hit while helping: start again
             if (V.m_combat != null && V.m_combat.LastHitAt > m_since) { m_with = 0f; m_since = Time.time; V.SetStatus($"hit while helping {m_friend.VName} up"); return false; }
             m_with += dt;
             float need = KnockOut.HelpSeconds(V);
@@ -372,7 +372,7 @@ namespace Villagers
             if (m_with >= need)
             {
                 m_with = 0f;
-                if (Specialisations.Has(V, Specialisations.Path.Reviver)) m_friend.RequestRevive(V.VName, 0.75f); // 0.124.0
+                if (Specialisations.Has(V, Specialisations.Path.Reviver)) m_friend.RequestRevive(V.VName, 0.75f);
                 else m_friend.RequestRevive(V.VName);
             }
             return false;
@@ -380,7 +380,7 @@ namespace Villagers
 
         public override void Leave() { StandUp(); V.StopMoving(); }
 
-        /// <summary>0.126.0: the friend is up (whoever helped) or it gave up: off its knees and back to what it was doing.</summary>
+        /// <summary>The friend is up (whoever helped) or it gave up: off its knees and back to what it was doing.</summary>
         private void StandUp()
         {
             m_with = 0f;

@@ -1,13 +1,11 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
-using BepInEx;
 using UnityEngine;
 
 namespace Villagers
 {
-    /// <summary>What wanderers of one biome are like (0.23.0).</summary>
+    /// <summary>What wanderers of one biome are like.</summary>
     internal class BiomeHire
     {
         public string Id;            // meadows, blackforest, ...
@@ -19,13 +17,13 @@ namespace Villagers
         public int ArmorChance = 100;                       // percent
         public List<KeyValuePair<string, int>> Extras = new List<KeyValuePair<string, int>>(); // always (shield, arrows)
         public List<KeyValuePair<string, int>> Food = new List<KeyValuePair<string, int>>();
-        public int Cost = 500;                              // 0.24.0: coins to hire
-        public List<string> Quests = new List<string>();    // 0.24.0: "fetch Item:amount" or "slay Creature:count"
+        public int Cost = 500;                              // coins to hire
+        public List<string> Quests = new List<string>();    // "fetch Item:amount" or "slay Creature:count"
         public bool QuestsSet;                              // the file gave this biome's quests (replacing the defaults)
     }
 
     /// <summary>
-    /// 0.23.0: the hiring file, BepInEx/config/villagers.hiring.yaml. One section per biome says whether wanderers
+    /// The hiring file, BepInEx/config/villagers.hiring.yaml. One section per biome says whether wanderers
     /// spawn there, the levels they start at, and the weapons, armour and food they carry. Written with the defaults
     /// when it's missing, read again within 3 s of an edit, and on a server sent to every player (like the trader file).
     /// Whether a biome spawns wanderers at all is read when the game starts (the game sets its spawn list then).
@@ -47,7 +45,7 @@ namespace Villagers
         public readonly Dictionary<string, BiomeHire> Biomes = new Dictionary<string, BiomeHire>();
         public string Text = "";
 
-        // 0.24.0: settings
+        // settings
         public bool HireWithFood = false;
         public int QuestDiscount = 50;   // percent off the coin cost once a wanderer's errand is done
 
@@ -122,7 +120,7 @@ namespace Villagers
             return c;
         }
 
-        /// <summary>Reads one "key: value" line of a section. Settings and the 0.24.0 keys are read in the partial below.</summary>
+        /// <summary>Reads one "key: value" line of a section. Settings are read in the partial below.</summary>
         private void Take(string section, string key, string value, string where, int line)
         {
             if (section == null) return;
@@ -157,7 +155,7 @@ namespace Villagers
             }
         }
 
-        /// <summary>Settings section (0.24.0 adds to it). False when this isn't the settings section.</summary>
+        /// <summary>Settings section. False when this isn't the settings section.</summary>
         private bool TakeSetting(string section, string key, string value) => section == "settings" && TakeSettingLine(key, value);
 
         private bool TakeSettingLine(string key, string value)
@@ -171,7 +169,7 @@ namespace Villagers
             return true;
         }
 
-        /// <summary>0.24.0: cost and errands. "quest" lines add up; the first one replaces the built-in list.</summary>
+        /// <summary>Cost and errands. "quest" lines add up; the first one replaces the built-in list.</summary>
         private bool TakeMore(BiomeHire b, string key, string value)
         {
             switch (key)
@@ -189,7 +187,7 @@ namespace Villagers
         /// <summary>The coins a wanderer of this tier costs: 500 in the Meadows and 500 more per biome after it.</summary>
         public static int DefaultCost(int tier) => 500 * (tier + 1);
 
-        // 0.60.3: kills and trophies only (no "bring" errands for other items).
+        // kills and trophies only (no "bring" errands for other items).
         private static readonly string[] DefaultQuests =
         {
             "slay Neck:4; slay Boar:5; fetch TrophyBoar:1; fetch TrophyDeer:1",
@@ -280,21 +278,21 @@ namespace Villagers
         public static string DefaultText()
         {
             var sb = new System.Text.StringBuilder();
-            sb.Append("# Villagers hiring file (0.24.0). One section per biome, from the Meadows to the Deep North.\n");
+            sb.Append("# Villagers hiring file. One section per biome, from the Meadows to the Deep North.\n");
             sb.Append("#   spawn:        whether wanderers spawn in this biome (read when the game starts)\n");
             sb.Append("#   levels:       the levels a new wanderer starts at, low-high (1 to 20)\n");
             sb.Append("#   weapons:      a wanderer carries one of these\n");
             sb.Append("#   armor:        and each of these pieces, with armor_chance percent chance each\n");
             sb.Append("#   extras:       always carried (shields, arrows), Item:amount\n");
             sb.Append("#   food:         always carried, Item:amount\n");
-            sb.Append("#   cost:         coins to hire one (0.24.0)\n");
+            sb.Append("#   cost:         coins to hire one\n");
             sb.Append("#   quest:        an errand a wanderer can give, one per line: slay Creature:count, or fetch Trophy:amount\n");
             sb.Append("#                 (slay counts creatures whose game name starts with Creature; fetch takes trophies only,\n");
             sb.Append("#                 other items are ignored). Each wanderer picks one. Quest boards use the slay lines too.\n");
             sb.Append("# Names are the game's item and creature names. An unknown item is skipped with a line in the log.\n");
             sb.Append("# On a server, the server's copy is sent to everyone.\n\n");
             sb.Append("settings:\n");
-            sb.Append("  hire_with_food: false   # true: a wanderer can also be hired with food (HireFoodAmount of one food), as before 0.24.0\n");
+            sb.Append("  hire_with_food: false   # true: a wanderer can also be hired with food (HireFoodAmount of one food)\n");
             sb.Append("  quest_discount: 50      # percent off the coins once you've done a wanderer's errand\n\n");
             for (int t = 0; t < Ids.Length; t++)
             {

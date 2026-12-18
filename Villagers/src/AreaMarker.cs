@@ -16,25 +16,25 @@ namespace Villagers
     /// </summary>
     public class AreaMarker : MonoBehaviour, Hoverable, Interactable
     {
-        public enum Kind { Field = 0, Forest = 1, Fishing = 2, Hunting = 3, Mining = 4, Pen = 5 } // 0.25.0: fishing, hunting, mining; 0.62.0: pen
+        public enum Kind { Field = 0, Forest = 1, Fishing = 2, Hunting = 3, Mining = 4, Pen = 5 } // fishing, hunting, mining; Pen
 
         public const string ForestPrefab = "VLG_ForestMarker";
         public const string FishingPrefab = "VLG_FishingMarker";
         public const string HuntingPrefab = "VLG_HuntingMarker";
         public const string MiningPrefab = "VLG_MiningMarker";
-        public const string GatePrefab = "VLG_FieldGate"; // 0.61.0
-        public const string PenPrefab = "VLG_PenMarker";     // 0.62.0
-        public const string PenGatePrefab = "VLG_PenGate";   // 0.62.0
+        public const string GatePrefab = "VLG_FieldGate";
+        public const string PenPrefab = "VLG_PenMarker";
+        public const string PenGatePrefab = "VLG_PenGate";
         private static readonly int K_Seed = "vlg_seed".GetStableHashCode();
-        private static readonly int K_Radius = "vlg_radius".GetStableHashCode(); // 0.57.0: this marker's own size, 0 = the config's
-        private static readonly int K_Paused = "vlg_paused".GetStableHashCode(); // 0.57.0: workers leave it alone
+        private static readonly int K_Radius = "vlg_radius".GetStableHashCode(); // this marker's own size, 0 = the config's
+        private static readonly int K_Paused = "vlg_paused".GetStableHashCode(); // workers leave it alone
 
         public static readonly List<AreaMarker> All = new List<AreaMarker>();
 
         public Kind m_kind;
         public CircleProjector m_ring;
-        public bool m_fenced;           // 0.61.0: a field gate
-        public float m_gateHalf = 1f;   // 0.61.0: half the gate's width, measured when it's made
+        public bool m_fenced;           // a field gate
+        public float m_gateHalf = 1f;   // half the gate's width, measured when it's made
         internal FenceField m_field;
         private ZNetView m_nview;
         private bool m_ghost;
@@ -43,14 +43,14 @@ namespace Villagers
         {
             get
             {
-                if (m_fenced) return m_field != null ? m_field.Reach : 2f; // 0.61.0: reaches the far side of the field
-                if (IsValid) { float own = m_nview.GetZDO().GetFloat(K_Radius, 0f); if (own > 0f) return own; } // 0.57.0
+                if (m_fenced) return m_field != null ? m_field.Reach : 2f; // reaches the far side of the field
+                if (IsValid) { float own = m_nview.GetZDO().GetFloat(K_Radius, 0f); if (own > 0f) return own; }
                 switch (m_kind)
                 {
                     case Kind.Forest: return VillagerConfig.ForestRadius.Value;
                     case Kind.Fishing: return VillagerConfig.FishMarkerRadius.Value;
                     case Kind.Hunting: return VillagerConfig.HuntMarkerRadius.Value;
-                    case Kind.Pen: return VillagerConfig.PenRadius.Value; // 0.62.0
+                    case Kind.Pen: return VillagerConfig.PenRadius.Value;
                     default: return VillagerConfig.MineMarkerRadius.Value;
                 }
             }
@@ -59,7 +59,7 @@ namespace Villagers
         private bool Plants => m_kind == Kind.Field || m_kind == Kind.Forest;
 
         /// <summary>
-        /// 0.25.0: how far from the banner a marker of this kind counts. Fields and forests stand inside the settlement;
+        /// How far from the banner a marker of this kind counts. Fields and forests stand inside the settlement;
         /// fishing and hunting markers within FishRange and HuntRange of the banner; mining markers up to MineMarkerReach
         /// past the settlement's edge.
         /// </summary>
@@ -78,7 +78,7 @@ namespace Villagers
         public static List<AreaMarker> For(Kind kind, Vector3 center, float settlementRadius) => In(kind, center, RangeFor(kind, settlementRadius));
         public bool IsValid => m_nview != null && m_nview.IsValid();
 
-        // ---------- 0.57.0: set from the settlement panel's Zones tab ----------
+        // ---------- set from the settlement panel's Zones tab ----------
 
         public ZDOID Id => IsValid ? m_nview.GetZDO().m_uid : ZDOID.None;
         public bool Paused => IsValid && m_nview.GetZDO().GetBool(K_Paused, false);
@@ -93,7 +93,7 @@ namespace Villagers
         {
             if (!IsValid || m_fenced) return; // a field gate's field is its fence
             Own();
-            m_nview.GetZDO().Set(K_Radius, r <= 0f ? 0f : Mathf.Clamp(r, 2f, m_kind == Kind.Forest ? 80f : 40f)); // 0.84.0: forests up to 80 m
+            m_nview.GetZDO().Set(K_Radius, r <= 0f ? 0f : Mathf.Clamp(r, 2f, m_kind == Kind.Forest ? 80f : 40f)); // forests up to 80 m
             if (m_ring != null) m_ring.m_radius = Radius;
         }
 
@@ -129,25 +129,24 @@ namespace Villagers
         {
             Register(ForestPrefab, Kind.Forest, "Forest marker",
                 "Marks a forest inside your settlement. A woodcutter working there only cuts trees inside it, and plants saplings where there's room.");
-            // 0.25.0
             Register(FishingPrefab, Kind.Fishing, "Fishing marker",
                 "Put it on a shore near your settlement. Fishers fish only from the shore around fishing markers when there are any.");
-            // 0.115.0: no more hunting, mining or pen poles: the hammer doesn't offer them. Ones already built still load
+            // no more hunting, mining or pen poles: the hammer doesn't offer them. Ones already built still load
             // (so they can be taken down with the hammer), do nothing, and say so when you look at them.
             RegisterRetired(HuntingPrefab, Kind.Hunting);
             RegisterRetired(MiningPrefab, Kind.Mining);
             RegisterGate(GatePrefab, Kind.Field, "Field gate", "A gate for a fenced field inside your settlement. Farmers plant and harvest the ground fenced in behind it, " +
-                                                                "whatever its shape. Use a seed on it to choose the crop."); // 0.61.0
-            // 0.62.0: pens for the herder
-            RegisterRetired(PenPrefab, Kind.Pen); // 0.115.0: the pen gate stays
+                                                                "whatever its shape. Use a seed on it to choose the crop.");
+            // pens for the herder
+            RegisterRetired(PenPrefab, Kind.Pen); // the pen gate stays
             RegisterGate(PenGatePrefab, Kind.Pen, "Pen gate", "A gate for a fenced pen inside your settlement. Herders look after the tamed animals " +
                                                               "fenced in behind it: they feed them so they breed, and butcher the extra ones.");
         }
 
-        /// <summary>0.61.0: the field gate (0.62.0: and the pen gate), the game's fence gate (0.80.0) with a marker on it.</summary>
+        /// <summary>The field gate and the pen gate: the game's fence gate with a marker on it.</summary>
         private static void RegisterGate(string prefabName, Kind kind, string name, string description)
         {
-            // 0.80.0: the fence gate (it fits a fence), or the big wooden gate in a game without one.
+            // the fence gate (it fits a fence), or the big wooden gate in a game without one.
             string from = PrefabManager.Cache.GetPrefab<GameObject>("wood_fence_gate") != null ? "wood_fence_gate" : "wood_gate";
             if (PrefabManager.Cache.GetPrefab<GameObject>(from) == null) { Plugin.Log.LogWarning($"Villagers: no wood_gate in this game, so no {name.ToLower()}"); return; }
             GameObject go = PrefabManager.Instance.CreateClonedPrefab(prefabName, from);
@@ -168,7 +167,7 @@ namespace Villagers
             Plugin.Log.LogInfo($"Villagers: {name.ToLower()} registered from {from} ({2f * marker.m_gateHalf:0.0} m wide)");
         }
 
-        /// <summary>0.115.0: a marker the hammer no longer builds, kept as a plain prefab so built ones load and can be removed.</summary>
+        /// <summary>A marker the hammer no longer builds, kept as a plain prefab so built ones load and can be removed.</summary>
         private static void RegisterRetired(string prefabName, Kind kind)
         {
             GameObject go = PrefabManager.Instance.CreateClonedPrefab(prefabName, "wood_pole2")
@@ -179,7 +178,7 @@ namespace Villagers
             PrefabManager.Instance.AddPrefab(new CustomPrefab(go, false));
         }
 
-        /// <summary>0.115.0: a hunting, mining or pen pole from before; it marks nothing now.</summary>
+        /// <summary>A hunting, mining or pen pole from before; it marks nothing now.</summary>
         public bool Retired => !m_fenced && (m_kind == Kind.Hunting || m_kind == Kind.Mining || m_kind == Kind.Pen);
 
         private static void Register(string prefabName, Kind kind, string name, string description)
@@ -226,15 +225,15 @@ namespace Villagers
                 m_ring.gameObject.SetActive(m_ghost);
             }
             if (!m_ghost) All.Add(this);
-            if (m_fenced && !m_ghost) m_field = new FenceField(this); // 0.61.0
+            if (m_fenced && !m_ghost) m_field = new FenceField(this);
         }
 
         private void OnDestroy() => All.Remove(this);
 
         private void Update()
         {
-            if (m_field != null) m_field.Tick(); // 0.61.0: the fence changed: find the field again
-            else if (!m_ghost) FollowSavedPlace(); // 0.57.0
+            if (m_field != null) m_field.Tick(); // the fence changed: find the field again
+            else if (!m_ghost) FollowSavedPlace();
             if (m_ghost || m_ring == null) return;
             Player p = Player.m_localPlayer;
             GameObject hover = p ? p.GetHoverObject() : null;
@@ -251,15 +250,15 @@ namespace Villagers
         /// <summary>Markers of this kind that stand inside the given settlement.</summary>
         public static List<AreaMarker> In(Kind kind, Vector3 center, float radius)
         {
-            return All.Where(m => m && m.IsValid && m.m_kind == kind && !m.Paused // 0.57.0: paused areas don't count
-                && !m.Retired // 0.115.0
-                && (!m.m_fenced || (m.m_field != null && m.m_field.Closed)) // 0.61.0: a gate counts once its field is fenced in
+            return All.Where(m => m && m.IsValid && m.m_kind == kind && !m.Paused // paused areas don't count
+                && !m.Retired
+                && (!m.m_fenced || (m.m_field != null && m.m_field.Closed)) // a gate counts once its field is fenced in
                 && Vector3.Distance(m.transform.position, center) <= radius).ToList();
         }
 
         public bool Covers(Vector3 pos)
         {
-            if (m_fenced) return m_field != null && m_field.Contains(pos); // 0.61.0
+            if (m_fenced) return m_field != null && m_field.Contains(pos);
             Vector3 d = pos - transform.position;
             d.y = 0f;
             return d.magnitude <= Radius;
@@ -285,11 +284,11 @@ namespace Villagers
 
         public string GetHoverText()
         {
-            if (Retired) return Localization.instance.Localize($"{GetHoverName()}\n<color=orange>No longer used: villagers ignore it. Take it down with the hammer.</color>"); // 0.115.0
-            if (m_kind == Kind.Pen) return PenHoverText(); // 0.62.0
+            if (Retired) return Localization.instance.Localize($"{GetHoverName()}\n<color=orange>No longer used: villagers ignore it. Take it down with the hammer.</color>");
+            if (m_kind == Kind.Pen) return PenHoverText();
             if (!Plants)
             {
-                // 0.25.0: fishing, hunting and mining markers only mark an area.
+                // fishing, hunting and mining markers only mark an area.
                 string job = m_kind == Kind.Fishing ? "Fishers fish from the shore" : m_kind == Kind.Hunting ? "Hunters hunt" : "Miners mine";
                 string t = $"{GetHoverName()} ({Radius:0} m)\n{job} only inside markers like this one";
                 if (SettlementBanner.FindCovering(transform.position) == null && !NearAnyBanner())
@@ -308,7 +307,7 @@ namespace Villagers
             return Localization.instance.Localize(text);
         }
 
-        /// <summary>0.61.0: the gate's part of its hover text (the game's own "open" line follows it).</summary>
+        /// <summary>The gate's part of its hover text (the game's own "open" line follows it).</summary>
         private string GateHoverText(string what, bool chosen)
         {
             string text = "Field gate";
@@ -323,7 +322,7 @@ namespace Villagers
             return Localization.instance.Localize(text);
         }
 
-        /// <summary>0.62.0: a pen's hover text: its size (or why a gate has no pen) and the animals in it.</summary>
+        /// <summary>A pen's hover text: its size (or why a gate has no pen) and the animals in it.</summary>
         private string PenHoverText()
         {
             string text = GetHoverName();

@@ -7,7 +7,7 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// 0.75.0: Fire's Ghetto Networking (FGN), as a soft dependency. Nothing here is needed: without FGN, settlements are
+    /// Fire's Ghetto Networking (FGN), as a soft dependency. Nothing here is needed: without FGN, settlements are
     /// kept running by KeepLoaded's own loading.
     ///
     /// Only FGN's public API (FgnApi, version 10 or newer) is called, by reflection: no reference to its DLL and nothing of

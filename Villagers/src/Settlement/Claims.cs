@@ -3,7 +3,7 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// Phase 3: claims, so two villagers don't walk to the same tree, rock, bush or station.
+    /// Claims, so two villagers don't walk to the same tree, rock, bush or station.
     /// Each villager writes its one claim (the target's id and when the claim runs out) into its own saved data.
     /// That data reaches every game, so the check works whichever PC or the server runs each villager.
     /// A claim runs out after ClaimSeconds unless renewed; a villager renews it while working on the target.

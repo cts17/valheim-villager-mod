@@ -10,7 +10,7 @@ using UnityEngine.UI;
 namespace Villagers
 {
     /// <summary>
-    /// 0.21.0: every villager you've hired, wherever they are in the world, with pins on your map.
+    /// Every villager you've hired, wherever they are in the world, with pins on your map.
     ///
     /// Only the server has every villager (most are in areas nobody has loaded), so your game asks it for your list:
     /// every RosterSeconds while pins are on or the list is open. The server answers from the list of villagers it
@@ -26,13 +26,13 @@ namespace Villagers
         internal class Entry
         {
             public string Name = "";
-            public int Job, Mode, Level, Role; // 0.60.7: Role, the combat role, for the pin's icon
+            public int Job, Mode, Level, Role; // Role, the combat role, for the pin's icon
             public Vector3 Pos, Home;
             public bool HasHome, Fallen;
-            public int BackInSeconds;            // 0.119.0: -1 while they wait to be raised
+            public int BackInSeconds;            // -1 while they wait to be raised
             public string Status = "";
-            public long SpiritUser, SpiritId;    // 0.119.0: the fallen's marker, for the Raise button
-            public int RaiseCost;                // 0.119.0
+            public long SpiritUser, SpiritId;    // the fallen's marker, for the Raise button
+            public int RaiseCost;
             public bool Waiting => Fallen && BackInSeconds < 0;
         }
 
@@ -66,7 +66,7 @@ namespace Villagers
         /// <summary>From Plugin.Update: asks for the list while pins are on or the list is open, and keeps the pins current.</summary>
         public static void Tick(Player p)
         {
-            bool want = VillagerConfig.MapPins.Value || RosterWindow.IsOpen || SettlementPanel.IsOpen; // 0.119.0: the panel lists the fallen
+            bool want = VillagerConfig.MapPins.Value || RosterWindow.IsOpen || SettlementPanel.IsOpen; // the panel lists the fallen
             if (!want) { ClearPins(); return; }
             if (Time.time >= s_askAt) Ask(p);
         }
@@ -120,7 +120,7 @@ namespace Villagers
                     DeathRecord rec = DeathRecord.Parse(z.GetString(Respawner.K_Record, ""));
                     if (rec == null || rec.OwnerId != playerId) continue;
                     int left = (int)Math.Max(0.0, z.GetLong(Respawner.K_Due, 0L) - now);
-                    if (z.GetBool(Respawner.K_Wait, false)) left = z.GetBool(Respawner.K_Raised, false) ? 0 : -1; // 0.119.0
+                    if (z.GetBool(Respawner.K_Wait, false)) left = z.GetBool(Respawner.K_Raised, false) ? 0 : -1;
                     int level = Leveling.Unpack(rec.Job);
                     Row(sb, rec.Name, rec.MainJob, (int)(rec.HasHome ? Villager.Mode.Work : Villager.Mode.Follow), Mathf.Max(1, level),
                         z.GetPosition(), rec.HasHome, rec.Home, true, left, "", 0, z.m_uid, Respawner.Cost(rec));
@@ -160,7 +160,7 @@ namespace Villagers
                         BackInSeconds = int.Parse(f[8], CI),
                         Status = f[9],
                         Role = f.Length > 10 && int.TryParse(f[10], NumberStyles.Integer, CI, out int r) ? r : 0, // older servers send no role
-                        SpiritUser = f.Length > 13 && long.TryParse(f[11], NumberStyles.Integer, CI, out long su) ? su : 0L, // 0.119.0
+                        SpiritUser = f.Length > 13 && long.TryParse(f[11], NumberStyles.Integer, CI, out long su) ? su : 0L,
                         SpiritId = f.Length > 13 && long.TryParse(f[12], NumberStyles.Integer, CI, out long si) ? si : 0L,
                         RaiseCost = f.Length > 13 && int.TryParse(f[13], NumberStyles.Integer, CI, out int rc) ? rc : 0,
                     });
@@ -196,7 +196,7 @@ namespace Villagers
         public static string BackIn(Entry e)
         {
             if (!e.Fallen) return "";
-            if (e.Waiting) return "waiting to be raised"; // 0.119.0
+            if (e.Waiting) return "waiting to be raised";
             int m = Mathf.CeilToInt(e.BackInSeconds / 60f);
             return m <= 0 ? "back when someone is near" : $"back in about {m} min";
         }
@@ -233,9 +233,9 @@ namespace Villagers
                 string label = e.Fallen ? $"{e.Name} (fallen, {BackIn(e)})" : $"{e.Name} ({JobOrMode(e)})";
                 try
                 {
-                    // 0.60.7: the job's or combat role's icon (the pin's picture is made from this on the map's next update).
+                    // the job's or combat role's icon (the pin's picture is made from this on the map's next update).
                     Sprite look = VillagerConfig.PinJobIcons.Value && !e.Fallen ? VillagerIcons.For(e.Mode, e.Job, e.Role) : null;
-                    if (look != null) label = e.Name; // 0.126.0: the icon says the role; just the name
+                    if (look != null) label = e.Name; // the icon says the role; just the name
                     Minimap.PinData pin = Minimap.instance.AddPin(e.Pos, type, label, false, false);
                     if (look != null && pin != null) pin.m_icon = look;
                     s_pins.Add(pin);
@@ -273,7 +273,7 @@ namespace Villagers
     }
 
     /// <summary>
-    /// 0.21.0: the villager list window (RosterKey, O by default, or the panel's "All my villagers" button).
+    /// The villager list window (RosterKey, O by default, or the panel's "All my villagers" button).
     /// One row per villager you've hired: name, level, job or what they're doing, how far and which way from you,
     /// and a Map button. Fallen villagers show when they'll be back.
     /// </summary>
@@ -282,7 +282,6 @@ namespace Villagers
         private const float W = 900f, H = 640f, Pad = 30f;
 
         private RectTransform m_content;
-        private ScrollRect m_scroll;
         private Text m_title;
         private float m_refreshAt;
         private int m_shownCount = -1;
@@ -301,9 +300,9 @@ namespace Villagers
             Transform t = transform;
             m_title = UiKit.Title(t, "Your villagers", Pad, 20f, 600f);
             m_title.color = UiKit.Orange;
-            // 0.121.0: how many and how fresh the list is are on the title's hover; Esc closes it.
+            // how many and how fresh the list is are on the title's hover; Esc closes it.
             UiKit.IconBtn(t, "Wishbone|YagluthDrop", "Refresh", W - Pad - 52f, 20f, 52f, 44f, () => Roster.Ask(Player.m_localPlayer), "Ask again where everyone is");
-            m_content = UiKit.ScrollArea(t, Pad, 76f, W - 2f * Pad, H - 76f - 24f, out m_scroll);
+            m_content = UiKit.ScrollArea(t, Pad, 76f, W - 2f * Pad, H - 76f - 24f, out _);
         }
 
         protected override void Tick(Player p)
@@ -332,7 +331,7 @@ namespace Villagers
             {
                 Transform r = UiKit.Group(m_content, 0f, row * (rowH + gap), rowW, rowH);
                 UiKit.Inset(r, 0f, 0f, rowW, rowH, 0.38f);
-                // 0.121.0: their job's icon in an item slot (level in its corner), the name and where they are; what
+                // their job's icon in an item slot (level in its corner), the name and where they are; what
                 // they're doing is on the slot's hover.
                 GameSlot slot = GameSlot.Make(r, 6f, 4f, 56f);
                 slot.SetItem(VillagerIcons.For(e.Mode, e.Job, e.Role), "", Leveling.On ? e.Level.ToString() : "", -1f, Color.white);
@@ -346,9 +345,9 @@ namespace Villagers
                 Text where = UiKit.Label(r, Roster.Where(e, p.transform.position), 380f, 20f, 260f, 24f, UiKit.SizeSmall);
                 where.color = UiKit.Beige;
                 Vector3 pos = e.Pos;
-                // 0.110.0: a map-table picture, named on hover.
+                // a map-table picture, named on hover.
                 UiKit.IconBtn(r, "piece:piece_cartographytable|Wishbone", "Map", rowW - 58f, 12f, 46f, 38f, () => { Close(); Roster.ShowOnMap(pos); }, "Show where they are on the map");
-                if (!e.Fallen) // 0.81.0: their villager panel, when they're loaded near you
+                if (!e.Fallen) // their villager panel, when they're loaded near you
                 {
                     string who = e.Name;
                     UiKit.IconBtn(r, VillagerIcons.TabVillagers, "Open", rowW - 110f, 12f, 46f, 38f, () =>

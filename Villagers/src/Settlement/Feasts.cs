@@ -4,7 +4,7 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// 0.125.0: feasts. Once every FeastEveryDays days, or after a boss falls, the cook makes one of the game's Feasts (the
+    /// Feasts. Once every FeastEveryDays days, or after a boss falls, the cook makes one of the game's Feasts (the
     /// best one the owner knows and the chests can pay for) and lays it on a dining table in the Tavern. That evening each
     /// worker eats a portion from it (a food slot, as a player's) and stays cheered for three days; the saga notes it.
     ///
@@ -165,7 +165,7 @@ namespace Villagers
             ItemDrop food = f.m_foodItem != null ? f.m_foodItem : f.GetComponent<ItemDrop>();
             if (food != null) v.m_food.EatNow(food.m_itemData);
             Mood.Add(v, Mood.Feast, "a feast in the Tavern", Cheer, CheerDays);
-            foreach (Villager o in Villager.Instances) // 0.125.0: eating together
+            foreach (Villager o in Villager.Instances) // eating together
                 if (o != null && o != v && o.IsValid && Vector3.Distance(o.transform.position, f.transform.position) < 6f) Bonds.Shared(v, o, Bonds.Event.Feast);
             if (VLog.On) VLog.Job(v, "needs", "ate at the feast");
             return true;

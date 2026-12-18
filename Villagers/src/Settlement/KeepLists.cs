@@ -20,7 +20,7 @@ namespace Villagers
     }
 
     /// <summary>
-    /// 0.100.0: what the Tavern menu and the Blacksmith's armory windows list, and what each line's status is. Both lists are
+    /// What the Tavern menu and the Blacksmith's armory windows list, and what each line's status is. Both lists are
     /// kept on their building's sign (the same Item:amount list the sign has always held), so the cook and the smith read
     /// them as before.
     /// </summary>
@@ -31,14 +31,14 @@ namespace Villagers
         public static int DefaultAmount(RoleSign.Role r) =>
             r == RoleSign.Role.Tavern ? FoodDefault : r == RoleSign.Role.Brewery ? MeadDefault : r == RoleSign.Role.Market ? MarketDefault : SmithDefault;
 
-        /// <summary>0.117.0: how much one press of + or - changes an amount.</summary>
+        /// <summary>How much one press of + or - changes an amount.</summary>
         public static int Step(RoleSign.Role r) => RoleSign.IsArmory(r) ? 1 : 5;
 
-        /// <summary>0.117.0: the smallest amount (the market's "keep back" may be none).</summary>
+        /// <summary>The smallest amount (the market's "keep back" may be none).</summary>
         public static int MinAmount(RoleSign.Role r) => r == RoleSign.Role.Market ? 0 : 1;
 
         /// <summary>
-        /// 0.117.0: every list on the settlement's signs of this role, merged (the larger amount wins). Empty when no such
+        /// Every list on the settlement's signs of this role, merged (the larger amount wins). Empty when no such
         /// sign has a list. Built new on each call.
         /// </summary>
         public static Dictionary<string, int> SignList(Settlement s, RoleSign.Role role)
@@ -54,7 +54,7 @@ namespace Villagers
             return d;
         }
 
-        // ---------- the Brewery's meads (0.117.0) ----------
+        // ---------- the Brewery's meads ----------
 
         private static readonly List<Fermenter> s_fermenters = new List<Fermenter>();
         private static ZNetScene s_fermentersOf;
@@ -101,7 +101,7 @@ namespace Villagers
             return list;
         }
 
-        // ---------- the Market's goods (0.117.0) ----------
+        // ---------- the Market's goods ----------
 
         /// <summary>What the market can sell: everything in the settlement's chests with a price, and anything already listed.</summary>
         public static List<KeepEntry> MarketGoods(Settlement s, ICollection<string> listed)
@@ -235,7 +235,7 @@ namespace Villagers
             foreach (Recipe r in CraftUtil.Makeable)
             {
                 if (VillagerConfig.CookStationSet.Contains(r.m_craftingStation.m_name)) continue;
-                if (benchOnly && !BlacksmithJob.AtBench(r)) continue; // 0.120.0: the Tannery lists workbench gear only
+                if (benchOnly && !BlacksmithJob.AtBench(r)) continue; // the Tannery lists workbench gear only
                 ItemDrop.ItemData item = r.m_item.m_itemData;
                 ItemDrop.ItemData.SharedData sh = item.m_shared;
                 ItemDrop.ItemData.ItemType t = sh.m_itemType;
@@ -286,7 +286,7 @@ namespace Villagers
 
         // ---------- stock and status ----------
 
-        /// <summary>0.120.0: the chests inside Blacksmith and Tannery buildings.</summary>
+        /// <summary>The chests inside Blacksmith and Tannery buildings.</summary>
         public static List<Container> ArmoryChests(Settlement s)
         {
             List<Container> chests = s.ChestsIn(RoleSign.Role.Blacksmith);
@@ -314,13 +314,13 @@ namespace Villagers
         public static string Status(KeepEntry e, Settlement s, RoleSign.Role role, Vector3 near, Dictionary<string, int> have,
                                     Dictionary<string, int> stock, out Color colour)
         {
-            if (role == RoleSign.Role.Market) // 0.117.0
+            if (role == RoleSign.Role.Market)
             {
                 stock.TryGetValue(e.Prefab, out int n);
                 colour = n > 0 ? UiKit.Green : UiKit.Yellow;
                 return n > 0 ? $"{n} in the chests" : "none in the chests";
             }
-            if (role == RoleSign.Role.Brewery) // 0.117.0
+            if (role == RoleSign.Role.Brewery)
             {
                 bool any = false;
                 foreach (Fermenter f in s.PiecesWith<Fermenter>()) if (f) { any = true; break; }

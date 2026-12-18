@@ -4,7 +4,7 @@ namespace Villagers
 {
     internal static class GearUtil
     {
-        // ---------- 0.101.1: one score per kind of item, shared by every gear pick ----------
+        // ---------- one score per kind of item, shared by every gear pick ----------
 
         /// <summary>A weapon's damage, with a small tie-breaker for Epic Loot durability or indestructible.</summary>
         public static float WeaponScore(ItemDrop.ItemData it) => it.GetDamage().GetTotalDamage() * EpicLoot.WearFactor(it);
@@ -68,7 +68,7 @@ namespace Villagers
             EquipBestOfType(h, items, ItemDrop.ItemData.ItemType.Chest);
             EquipBestOfType(h, items, ItemDrop.ItemData.ItemType.Legs);
             EquipBestOfType(h, items, ItemDrop.ItemData.ItemType.Shoulder);
-            // 0.113.0: the utility slot is chosen with trinket, ring and belt (Villager.EquipExtras).
+            // the utility slot is chosen with trinket, ring and belt (Villager.EquipExtras).
         }
 
         private static void EquipBestOfType(Humanoid h, List<ItemDrop.ItemData> items, ItemDrop.ItemData.ItemType type)

@@ -4,7 +4,7 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// 0.56.0: doors closed to villagers. Point at a door (V) to close it to villagers, and again to open it to them.
+    /// Doors closed to villagers. Point at a door (V) to close it to villagers, and again to open it to them.
     /// Working villagers and villagers you sent somewhere by pointing don't open it or walk through it, open or shut;
     /// a trip that needs it is given up with a note in the job report. Followers with you still come through,
     /// since you're letting them in. The mark is kept on the door itself, so everyone on a server sees and keeps it.
@@ -47,7 +47,7 @@ namespace Villagers
         }
     }
 
-    /// <summary>0.56.0: the door's hover text says when it is closed to villagers.</summary>
+    /// <summary>The door's hover text says when it is closed to villagers.</summary>
     [HarmonyPatch(typeof(Door), nameof(Door.GetHoverText))]
     internal static class KeepOutHoverPatch
     {

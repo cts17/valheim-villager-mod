@@ -8,7 +8,7 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// 0.126.0: what every item is worth to a trader, worked out live from the game's own item and recipe data, so other
+    /// What every item is worth to a trader, worked out live from the game's own item and recipe data, so other
     /// mods' items and other mods' changes to recipes (Wacky's Database and the like) count.
     ///
     /// Raw items get their value from the trader file: the biome they're listed under (values:) times their kind

@@ -6,7 +6,7 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// 0.15.0: followers come with you through portals and dungeon doors.
+    /// Followers come with you through portals and dungeon doors.
     ///
     /// Your game watches you. When a teleport starts (a portal, a dungeon door, anything that teleports you), it notes
     /// your followers within FollowThroughRange. When you arrive, it tells every game which followers those were:
@@ -24,7 +24,7 @@ namespace Villagers
         private static string s_pending = "";
         private static long s_pendingPlayer;
 
-        /// <summary>0.17.1: leaving a world (see WorldReset).</summary>
+        /// <summary>Leaving a world (see WorldReset).</summary>
         internal static void ResetWorld()
         {
             s_wasTeleporting = false;
@@ -101,7 +101,7 @@ namespace Villagers
                 if (Vector3.Distance(v.transform.position, pos) < 6f) continue;
                 v.m_pose.Release(false);
                 v.StopMoving();
-                v.TeleportTo(Villager.SpotInFront(pos, forward, Villager.FollowerSlot(v.Zdo.m_uid, playerId))); // 0.126.0: in front, not behind in the doorway
+                v.TeleportTo(Villager.SpotInFront(pos, forward, Villager.FollowerSlot(v.Zdo.m_uid, playerId))); // in front, not behind in the doorway
                 n++;
             }
             if (Net.IsServer)

@@ -7,7 +7,7 @@ using UnityEngine.UI;
 namespace Villagers
 {
     /// <summary>
-    /// 0.121.0: an item cell that is the game's own inventory slot (its frame, icon, stack count in the corner, quality
+    /// An item cell that is the game's own inventory slot (its frame, icon, stack count in the corner, quality
     /// number and durability bar), scaled to the size asked for, with the game's item tooltip. When the game's slot
     /// can't be found it draws the old cell of ours instead, with the same parts, so callers never need to know.
     /// Clicks come through OnClick; the slot's own input handler is left without callbacks.
@@ -26,7 +26,7 @@ namespace Villagers
         private Text m_amountText, m_qualityText;
         private UiKit.Bar m_ourBar;
         private GameObject m_barGo, m_selected;
-        private string m_amount, m_quality; // null at first, so the first SetItem clears the game slot's sample text (0.124.2)
+        private string m_amount, m_quality; // null at first, so the first SetItem clears the game slot's sample text
         private Text m_label;
         private bool m_ours;
         private Color m_frameColor = Color.white;
@@ -36,7 +36,7 @@ namespace Villagers
 
         private static readonly List<GameSlot> s_all = new List<GameSlot>();
 
-        /// <summary>0.124.4: every slot painted again once the game's real slot colour is known (GameUi.LiveSlot).</summary>
+        /// <summary>Every slot painted again once the game's real slot colour is known (GameUi.LiveSlot).</summary>
         internal static void RepaintAll()
         {
             s_all.RemoveAll(x => x.Frame == null);
@@ -62,7 +62,7 @@ namespace Villagers
 
         private bool FromGame(Transform parent, GameObject prefab, float x, float y)
         {
-            Go = GameUi.Borrow(prefab, parent); // 0.124.2: no game tooltip or clicks of its own
+            Go = GameUi.Borrow(prefab, parent); // no game tooltip or clicks of its own
             Go.name = "VLG_slot";
             Rt = Go.GetComponent<RectTransform>();
             Vector2 native = Rt.rect.size.x > 1f ? Rt.rect.size : (Rt.sizeDelta.x > 1f ? Rt.sizeDelta : new Vector2(64f, 64f));
@@ -75,7 +75,7 @@ namespace Villagers
             Frame = Go.GetComponent<Image>();
             if (Frame == null) Frame = Go.AddComponent<Image>();
             Frame.raycastTarget = true;
-            // 0.124.4: the dark of the game's slot comes from its button's tint, which isn't always put on our copies,
+            // the dark of the game's slot comes from its button's tint, which isn't always put on our copies,
             // leaving them as light as the game's slot under the mouse. Paint the dark on the picture itself and let our
             // own hover lighten it, so the cell always looks like an untouched inventory slot.
             Button gb = Go.GetComponent<Button>();
@@ -93,14 +93,14 @@ namespace Villagers
             if (Icon == null) { UnityEngine.Object.Destroy(Go); Go = null; return false; }
             m_amountTmp = GameUi.Tmp(t.Find("amount"));
             m_qualityTmp = GameUi.Tmp(t.Find("quality"));
-            // 0.124.4: as the game does when it sets up a slot (InventoryElement.Initialize): its faint white
+            // as the game does when it sets up a slot (InventoryElement.Initialize): its faint white
             // drop-focus layer is made clear. Left on, it lightened our copies.
             Image drop = t.Find("dropFocus")?.GetComponent<Image>();
             if (drop != null) drop.color = Color.clear;
             Transform dur = t.Find("durability");
             m_barGo = dur != null ? dur.gameObject : null;
             if (dur != null) foreach (Component c in dur.GetComponents<Component>()) if (c != null && c.GetType().Name == "GuiBar") { m_bar = c; break; }
-            // 0.124.4: chosen = the game's equipped look (the blue square behind an equipped item), not its gold
+            // chosen = the game's equipped look (the blue square behind an equipped item), not its gold
             // selection frame, which read as a hard white box round every chosen job, stance and switch.
             m_selected = GameUi.EquippedLayer(t);
             // Off: what only the player's own inventory uses.
@@ -119,10 +119,10 @@ namespace Villagers
             m_ours = true;
             Frame = UiKit.Inset(parent, x, y, m_size, m_size, 0.5f);
             Frame.raycastTarget = true;
-            m_frameColor = Frame.color; // 0.124.4: the inventory slot's dark, as on the game's own (Paint)
+            m_frameColor = Frame.color; // the inventory slot's dark, as on the game's own (Paint)
             Paint();
             Go = Frame.gameObject;
-            m_selected = GameUi.EquippedLayer(Frame.transform); // 0.124.4: the game's equipped look when chosen
+            m_selected = GameUi.EquippedLayer(Frame.transform); // the game's equipped look when chosen
             Rt = Go.GetComponent<RectTransform>();
             float pad = Mathf.Round(m_size * 0.13f);
             Icon = UiKit.Icon(Frame.transform, null, pad, pad, m_size - 2f * pad);
@@ -210,7 +210,7 @@ namespace Villagers
             if (m_selected == null && on && m_ours && Frame != null) m_selected = GameUi.EquippedLayer(Frame.transform); // made before the game's slot existed
             if (m_selected != null && m_selected.activeSelf != on) m_selected.SetActive(on);
             if (Frame == null) return;
-            // 0.124.3: the game's gold selection frame does the showing; the cell only warms a little (it was painted gold
+            // the game's gold selection frame does the showing; the cell only warms a little (it was painted gold
             // all over, which read as a bright yellow box). Our own slot, with no frame, warms a little more.
             m_sel = on;
             Paint();
@@ -218,7 +218,7 @@ namespace Villagers
 
         private bool m_hot, m_sel;
 
-        /// <summary>0.124.4: a game slot's colour: dark as in the inventory, lifted under the mouse, warmed when chosen.</summary>
+        /// <summary>A game slot's colour: dark as in the inventory, lifted under the mouse, warmed when chosen.</summary>
         private void Paint()
         {
             if (Frame == null) return;
@@ -229,7 +229,7 @@ namespace Villagers
         }
 
         /// <summary>
-        /// 0.124.2: a small name in the slot's top-left corner, as the game's equipment slots are named ("Helmet",
+        /// A small name in the slot's top-left corner, as the game's equipment slots are named ("Helmet",
         /// "Back"). Empty hides it.
         /// </summary>
         public void Label(string s)
@@ -249,13 +249,13 @@ namespace Villagers
             if (m_label.gameObject.activeSelf != s.Length > 0) m_label.gameObject.SetActive(s.Length > 0);
         }
 
-        /// <summary>0.124.2: the slot as a button: a click runs onClick, and the frame lights up under the mouse.</summary>
+        /// <summary>The slot as a button: a click runs onClick, and the frame lights up under the mouse.</summary>
         public Button AsButton(Action onClick)
         {
             Button had = Go.GetComponent<Button>();
             Button b = had ?? Go.AddComponent<Button>();
             ColorBlock cb = b.colors;
-            // 0.124.4: the inventory slot's dark is painted on the picture (FromGame, Ours), for both kinds, so a slot
+            // the inventory slot's dark is painted on the picture (FromGame, Ours), for both kinds, so a slot
             // made before the game's inventory existed looks the same; under the mouse it lifts as the game's slot does.
             // (Before, the tint transitions left our slots as light as a slot under the mouse.)
             b.targetGraphic = Frame;

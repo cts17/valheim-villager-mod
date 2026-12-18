@@ -4,7 +4,7 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// 0.42.0: where to stand. The route to a chest, station, tree or rock ends at its nearest point, which can be inside a
+    /// Where to stand. The route to a chest, station, tree or rock ends at its nearest point, which can be inside a
     /// wall, behind another rock or on a slope a villager can't stand on. When the walk stops getting closer, or swings
     /// don't land, the villager looks around the point for a spot within reach on about the same height, with room to
     /// stand and nothing between it and the point, and goes there. After three spots it leaves the thing for 2 minutes.
@@ -134,7 +134,7 @@ namespace Villagers
             return true;
         }
 
-        /// <summary>0.42.0: true when this swing should be the weapon's second attack (the woodcutter's downward chop).</summary>
+        /// <summary>True when this swing should be the weapon's second attack (the woodcutter's downward chop).</summary>
         protected virtual bool PowerSwing(Vector3 point) => false;
     }
 }

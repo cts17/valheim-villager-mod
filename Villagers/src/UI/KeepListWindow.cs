@@ -5,14 +5,14 @@ using UnityEngine.UI;
 namespace Villagers
 {
     /// <summary>
-    /// 0.100.0: the Tavern menu and the Blacksmith's armory. Every food the player has discovered (or every piece of gear they
+    /// The Tavern menu and the Blacksmith's armory. Every food the player has discovered (or every piece of gear they
     /// know how to make), grouped, each with a box to tick, the amount to keep and how many are kept now, and one line on
     /// what stands in the way. Ticking writes the building sign's list at once; the cook prepares only what's on the menu,
     /// and the smith keeps the armory stocked. Anyone the ward lets in can change it.
-    /// 0.117.0: the Brewery's meads and the Market's goods use the same window.
+    /// The Brewery's meads and the Market's goods use the same window.
     /// </summary>
     /// <remarks>
-    /// 0.121.0: laid out like the game's crafting window. The list is a grid of item slots under their group's name:
+    /// Laid out like the game's crafting window. The list is a grid of item slots under their group's name:
     /// a ticked one is drawn selected with how many are kept now and the amount wanted in its corner, and a coloured dot
     /// says whether it can be made now (green), is short of something (yellow) or needs a station (red). The slot's
     /// tooltip says the rest. Click one to show it in the pane on the right, with Keep or Remove and the amount; right-click
@@ -48,7 +48,7 @@ namespace Villagers
             Player p = Player.m_localPlayer;
             if (sign == null || p == null || !sign.IsValid) return false;
             RoleSign.Role role = sign.CurrentRole;
-            if (!RoleSign.HasMenuWindow(role)) return false; // 0.117.0: the Brewery and the Market too
+            if (!RoleSign.HasMenuWindow(role)) return false; // the Brewery and the Market too
             if (!sign.CanEdit)
             {
                 p.Message(MessageHud.MessageType.Center, "You can't change that here (a ward keeps you out)");
@@ -66,7 +66,7 @@ namespace Villagers
             for (int i = 0; i < s_filters.Length; i++)
             {
                 int k = i;
-                string label = i == 2 && m_role == RoleSign.Role.Market ? "In stock" : s_filters[i]; // 0.117.0
+                string label = i == 2 && m_role == RoleSign.Role.Market ? "In stock" : s_filters[i];
                 string icon = i == 2 && m_role == RoleSign.Role.Market ? "Coins" : s_filterIcons[i];
                 Button b = UiKit.IconTab(t, VillagerIcons.Find(icon), label, Pad + i * 70f, 66f, 64f, 44f, () => { m_filter = k; Rebuild(true); });
                 m_filters.Add(b);
@@ -106,20 +106,20 @@ namespace Villagers
 
         private Text m_titleText;
 
-        /// <summary>0.120.1: how the list works, on the title's hover; the line at the bottom only says what just happened.</summary>
+        /// <summary>How the list works, on the title's hover; the line at the bottom only says what just happened.</summary>
         private void Hint()
         {
             string how;
             switch (m_role)
             {
                 case RoleSign.Role.Tavern:
-                    how = "Tick a food to keep that many made. The cook prepares only what's on the menu.\nNothing ticked: the cook makes the config's meals and a few of everything else, as before.";
+                    how = "Tick a food to keep that many made. The cook prepares only what's on the menu.\nNothing ticked: the cook makes the config's meals and a few of everything else.";
                     break;
                 case RoleSign.Role.Brewery:
-                    how = "Tick a mead to keep that many brewed. The brewer fills fermenters only for ticked meads that are short.\nNothing ticked: the brewer keeps every mead topped up, as before. Meads villagers ask for still come first.";
+                    how = "Tick a mead to keep that many brewed. The brewer fills fermenters only for ticked meads that are short.\nNothing ticked: the brewer keeps every mead topped up. Meads villagers ask for still come first.";
                     break;
                 case RoleSign.Role.Market:
-                    how = "Tick what the market sells to other players, and how many of each to keep back.\nNothing ticked: it sells what the Storehouse holds above the stock targets, as before.";
+                    how = "Tick what the market sells to other players, and how many of each to keep back.\nNothing ticked: it sells what the Storehouse holds above the stock targets.";
                     break;
                 default:
                     how = "Tick gear to keep that many in the Blacksmith's chests. The Blacksmith (forge pieces) and the Tanner (workbench pieces) make them once villagers' requests are done.\nVillagers take a stronger piece from here when one is kept, and hand their old one back.";
@@ -248,7 +248,7 @@ namespace Villagers
         {
             GameSlot slot = GameSlot.Make(parent, x, y, Cell);
             int amount = on ? m_keep[e.Prefab] : 0;
-            bool market = m_role == RoleSign.Role.Market; // 0.117.0: the market's amount is how many to keep back
+            bool market = m_role == RoleSign.Role.Market; // the market's amount is how many to keep back
             string corner = on ? (market ? amount.ToString() : $"{now}/{amount}") : now > 0 ? now.ToString() : "";
             slot.SetItem(UiKit.ItemIcon(e.Prefab), corner, "", -1f, Color.white);
             slot.SetAmountColor(!on || market ? Color.white : now >= amount ? UiKit.Green : UiKit.Yellow);
@@ -306,8 +306,6 @@ namespace Villagers
             }
             UiKit.Btn(t, on ? "Remove" : "Keep", (PaneW - 160f) / 2f, ListH - 66f, 160f, 46f, () => Toggle(prefab), UiKit.SizeHeading);
         }
-
-        private static string Hex(Color c) => "#" + ColorUtility.ToHtmlStringRGB(c);
 
         // ---------- changes ----------
 

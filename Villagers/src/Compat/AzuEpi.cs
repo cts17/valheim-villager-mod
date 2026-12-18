@@ -7,7 +7,7 @@ using HarmonyLib;
 namespace Villagers
 {
     /// <summary>
-    /// 0.31.0: Azumatt's Extended Player Inventory (AzuEPI), as a soft dependency. Nothing here is needed: without AzuEPI
+    /// Azumatt's Extended Player Inventory (AzuEPI), as a soft dependency. Nothing here is needed: without AzuEPI
     /// the villager gear view works on its own.
     ///
     /// AzuEPI states no license and its source isn't for copying, so this file only calls its public API by reflection
@@ -52,7 +52,7 @@ namespace Villagers
             }
         }
 
-        // ---------- 0.113.0: its slot categories, for villagers' trinket, ring, belt and utility slots ----------
+        // ---------- its slot categories, for villagers' trinket, ring, belt and utility slots ----------
 
         private static bool s_slotsRead;
         private static readonly List<GearSlots.Kind> s_slotKinds = new List<GearSlots.Kind>();

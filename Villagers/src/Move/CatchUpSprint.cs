@@ -3,7 +3,7 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// 0.111.0: after a follower comes to you on its own (or with the call key), it runs CatchUpSprintSpeed times as fast
+    /// After a follower comes to you on its own (or with the call key), it runs CatchUpSprintSpeed times as fast
     /// (twice, normally) for CatchUpSprintSeconds (10 s), and running costs it no stamina meanwhile.
     ///  - A real status effect, "Catching up", sits on the villager while it lasts. Another catch-up in that time starts
     ///    the 10 s again; it never adds up to more than one.

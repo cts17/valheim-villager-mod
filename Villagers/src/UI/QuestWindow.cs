@@ -7,7 +7,7 @@ using UnityEngine.UI;
 namespace Villagers
 {
     /// <summary>
-    /// 0.60.5: the quest board's window, in the game's look (0.60.8): its wood panel, dark inset rows with item icons,
+    /// The quest board's window, in the game's look: its wood panel, dark inset rows with item icons,
     /// orange headings and its buttons. Your quests on the left (ready ones first) with a progress bar, Hand in or Hand
     /// over, and Abandon (a second click within 5 s confirms; it costs half the reward); what's posted on the right, each
     /// with Take. Esc or walking away closes it.
@@ -31,7 +31,7 @@ namespace Villagers
         private float m_tick;
         private int m_sig;
         private string m_confirmId;
-        private bool m_villagers; // 0.126.0: the Villagers tab (workers' requests), else Official
+        private bool m_villagers; // the Villagers tab (workers' requests), else Official
         private Button m_tabOfficial, m_tabVillagers;
         private float m_confirmUntil;
 
@@ -39,7 +39,7 @@ namespace Villagers
         {
             if (board == null || p == null) return false;
             if (Shown != null && Shown.m_board == board) return true;
-            // 0.126.0: the side of the board you stand at picks the tab: the front official notices, the back villagers' requests
+            // the side of the board you stand at picks the tab: the front official notices, the back villagers' requests
             Vector3 to = p.transform.position - board.transform.position;
             bool back = Vector3.Dot(to, board.transform.forward) < 0f;
             if (Shown != null) Shown.m_villagers = back;
@@ -79,7 +79,7 @@ namespace Villagers
             Text title = UiKit.Title(t, "Quest board", Pad, 22f, 560f);
             m_titleText = title;
             title.color = UiKit.Orange;
-            // 0.126.0: two tabs: the settlement's official quests and its villagers' requests
+            // two tabs: the settlement's official quests and its villagers' requests
             m_tabOfficial = UiKit.Tab(t, "Official", W - Pad - 2f * 200f - 8f, 18f, 200f, 42f, () => { m_villagers = false; Rebuild(); });
             m_tabVillagers = UiKit.Tab(t, "Villagers", W - Pad - 200f, 18f, 200f, 42f, () => { m_villagers = true; Rebuild(); });
             UiKit.Heading(t, "Your quests", Pad, 72f, 200f);
@@ -97,7 +97,7 @@ namespace Villagers
 
         private void ShowHint()
         {
-            // 0.121.0: the biomes and the rules are on the title's hover; what just happened shows at the top left as the
+            // the biomes and the rules are on the title's hover; what just happened shows at the top left as the
             // game's own messages do. Esc closes the board.
             UiKit.Tip(m_titleText, "Quest board\n" + (m_biomes.Length > 0 ? m_biomes + "\n" : "") + $"Finishing a quest: {QuestBoard.RewardText()}.\n" +
                 $"Kills count once a hunt is taken. Handed-over trophies are destroyed. Abandoning a quest {QuestBoard.AbandonCostText()}.\n" +
@@ -122,7 +122,7 @@ namespace Villagers
 
             List<QuestBoard.Note> all = m_board.Notes(p);
             m_sig = Sig(all);
-            var notes = all.Where(n => n.Villager == m_villagers).ToList(); // 0.126.0: this tab's
+            var notes = all.Where(n => n.Villager == m_villagers).ToList(); // this tab's
             int asked = all.Count(n => n.Villager);
             SetTab(m_tabOfficial, $"Official ({all.Count - asked})", !m_villagers);
             SetTab(m_tabVillagers, $"Villagers ({asked})", m_villagers);
@@ -173,11 +173,11 @@ namespace Villagers
         private void Row(Transform r, QuestBoard.Note n, float w)
         {
             UiKit.Inset(r, 0f, 0f, w, RowH, n.Ready ? 0.55f : 0.38f);
-            // 0.121.0: the icon sits in the game's own item slot; what kind of quest it is, and how many you carry, is on its hover.
+            // the icon sits in the game's own item slot; what kind of quest it is, and how many you carry, is on its hover.
             GameSlot slot = GameSlot.Make(r, 8f, 10f, 64f);
             Sprite icon = string.IsNullOrEmpty(n.Icon) ? null : UiKit.ItemIcon(n.Icon);
             slot.SetItem(icon, "", "", -1f, Color.white);
-            string kindTip = $"{n.Biome} {(n.Hunt ? "hunt" : "trophies")}\nReward: {n.Reward}"; // 0.126.0
+            string kindTip = $"{n.Biome} {(n.Hunt ? "hunt" : "trophies")}\nReward: {n.Reward}";
             slot.Tip(n.Title, n.Taken && !n.Hunt ? $"{kindTip}\nYou carry {n.Carried}" : kindTip);
 
             const float tx = 84f;

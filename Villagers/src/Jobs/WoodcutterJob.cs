@@ -11,7 +11,7 @@ namespace Villagers
     /// </summary>
     internal class WoodcutterJob : VillagerJob
     {
-        protected override float StoreBonusChance(string prefab) => LevelPerks.StoreBonus(V); // 0.122.0: level 5
+        protected override float StoreBonusChance(string prefab) => LevelPerks.StoreBonus(V); // level 5
 
         public WoodcutterJob(Villager v) : base(v) { }
         public override Villager.JobType Type => Villager.JobType.Woodcutter;
@@ -21,7 +21,7 @@ namespace Villagers
 
         public override void Tick(float dt)
         {
-            if (CampTrip(dt, IsWood)) return; // 0.125.0: work camp trips
+            if (CampTrip(dt, IsWood)) return; // work camp trips
             if (HandleStore(dt, IsWood, false)) return;
             if (HandlePickup(dt, n => VillagerConfig.WoodSet.Contains(n))) return;
 
@@ -37,7 +37,7 @@ namespace Villagers
 
             int tier = ToolTier(m_target);
             ToolState axe = EnsureTool(dt, it => it.m_shared.m_damages.m_chop > 0f && it.m_shared.m_toolTier >= tier
-                ? it.m_shared.m_damages.m_chop + it.m_shared.m_toolTier : 0f, "an axe"); // 0.42.0: from a chest if need be
+                ? it.m_shared.m_damages.m_chop + it.m_shared.m_toolTier : 0f, "an axe"); // from a chest if need be
             if (axe == ToolState.Fetching) return;
             if (axe == ToolState.None)
             {
@@ -45,14 +45,14 @@ namespace Villagers
                 string what = Clean(m_target.name);
                 m_target = null;
                 int best = BestToolTier(it => it.m_shared.m_damages.m_chop > 0f);
-                Idle(best < 0 ? "needs an axe in their pack or a settlement chest" : $"needs an axe of tier {tier} or better for {what} (best in pack: tier {best}; none in the chests)", dt); // 0.41.0
+                Idle(best < 0 ? "needs an axe in their pack or a settlement chest" : $"needs an axe of tier {tier} or better for {what} (best in pack: tier {best}; none in the chests)", dt);
                 return;
             }
             WorkOnTarget(dt, "chopping");
         }
 
         /// <summary>
-        /// 0.42.0: the downward chop (the axe's second attack) where a player would use it: on stumps, and on logs lying
+        /// The downward chop (the axe's second attack) where a player would use it: on stumps, and on logs lying
         /// below the villager's feet (their top under LowChopBelow), which the level swing passes over.
         /// </summary>
         protected override bool PowerSwing(Vector3 point)
@@ -67,7 +67,7 @@ namespace Villagers
         }
 
         private List<AreaMarker> m_forests = new List<AreaMarker>();
-        protected override List<AreaMarker> ExtraAreas() => m_forests; // 0.84.0: big forests reach past the edge
+        protected override List<AreaMarker> ExtraAreas() => m_forests; // big forests reach past the edge
         private float m_forestCheck;
 
         /// <summary>Where standing trees may be felled: inside forest markers if there are any.</summary>
@@ -93,7 +93,7 @@ namespace Villagers
                 var stump = NearestOnBoard<Destructible>("stump", d => d.m_nview && d.m_nview.IsValid() && d.m_destructibleType == DestructibleType.Tree, false);
                 if (stump != null) return stump;
                 m_limitSkipped = "";
-                return NearestOnBoard<TreeBase>("tree", t => t.m_nview && t.m_nview.IsValid() && MayFell(t) && UnderLimit(t)); // 0.43.0: stock limit (logs and stumps are cleared anyway)
+                return NearestOnBoard<TreeBase>("tree", t => t.m_nview && t.m_nview.IsValid() && MayFell(t) && UnderLimit(t)); // stock limit (logs and stumps are cleared anyway)
             });
         }
 

@@ -9,14 +9,14 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// 0.46.0: the settlement's own map of where a villager can stand and walk, floor by floor.
+    /// The settlement's own map of where a villager can stand and walk, floor by floor.
     ///
     /// The game's walking map (navmesh) often misses second floors: stairs too narrow for it, floors it never joined up.
     /// So each settlement samples its own area on a grid (MapCellSize): every surface a villager could stand on (ground,
     /// floors, stair treads, ramps), with room for their body, links between neighbouring spots they can step between (a
     /// gentle rise on stairs or a ramp, no ledge, no wall; closed doors count as open), and the ladders and doors it found.
     ///
-    /// 0.101.0: how it's kept.
+    /// How it's kept.
     /// - The links are a frozen snapshot (Graph): flat arrays, one block of ways per spot, with each way's length and extra
     ///   cost worked out once. Searches (on our own thread) read a snapshot; a new map, or a mend where something was
     ///   built, makes a new snapshot and swaps it in whole. Nothing a search reads is ever changed under it, so there are no
@@ -24,20 +24,20 @@ namespace Villagers
     /// - Building and mending ask Unity's physics in batches (RaycastCommand, OverlapCapsuleCommand), which Unity runs on
     ///   its own worker threads: each frame queues the next batch and reads the last one. If batches ever fail, the map
     ///   falls back to asking one at a time within MapMsPerFrame of each frame.
-    /// - Mends (0.97.0) are spread over frames like builds, instead of done all at once in one frame.
+    /// - Mends are spread over frames like builds, instead of done all at once in one frame.
     /// Each game keeps its own map; nothing is saved or sent. Our own code.
     /// </summary>
     internal class SettlementMap
     {
-        // 0.100.7: the grid is MapCellSize (0.33 m by default; 1 m before), read once per game session.
+        // the grid is MapCellSize (0.33 m by default; 1 m before), read once per game session.
         private static float s_cell = -1f;
         private static float Cell => s_cell > 0f ? s_cell : (s_cell = Mathf.Clamp(VillagerConfig.MapCellSize.Value, 0.2f, 1f));
         // Between neighbouring spots, only on a slope (stairs, ramps): about as much as the spots are apart (45 degrees),
         // and never less than a tread's height on a fine grid.
         private static float MaxRise => Mathf.Max(0.6f, 1.05f * Cell);
         private const float Step = 0.45f;      // a rise this small needs no slope under it
-        private const float BodyRadius = 0.35f; // 0.100.7: room around a spot to stand in
-        /// <summary>0.100.7: how many squares make this many metres.</summary>
+        private const float BodyRadius = 0.35f; // room around a spot to stand in
+        /// <summary>How many squares make this many metres.</summary>
         private static int Squares(float metres) => Mathf.Max(1, Mathf.CeilToInt(metres / Cell));
 
         internal struct Spot
@@ -45,16 +45,16 @@ namespace Villagers
             public int X, Z;
             public float Y;
             public bool Piece;
-            public bool Path; // 0.92.0: paved ground or an outdoor floor
+            public bool Path; // paved ground or an outdoor floor
         }
 
-        /// <summary>0.101.0: where a column's spots are in the spot list (a column's spots are always together).</summary>
+        /// <summary>Where a column's spots are in the spot list (a column's spots are always together).</summary>
         internal struct ColRange { public int Start, Count; }
 
         // Kinds of way.
         private const byte KLevel = 0, KStairs = 1, KDrop = 2, KLadder = 3;
 
-        /// <summary>0.101.0: the frozen links searches read. Never changed once made (but for a spot's Path flag).</summary>
+        /// <summary>The frozen links searches read. Never changed once made (but for a spot's Path flag).</summary>
         internal sealed class Graph
         {
             public Spot[] Spots;
@@ -64,7 +64,7 @@ namespace Villagers
             public float[] Len;    // metres
             public float[] Extra;  // stairs, ladder, drop
             public byte[] Kind;
-            public int[] Part;     // 0.100.7: which joined-up part of the map each spot is in (ways either way)
+            public int[] Part;     // which joined-up part of the map each spot is in (ways either way)
             public int Ways(int i) => Off[i + 1] - Off[i];
         }
 
@@ -74,27 +74,27 @@ namespace Villagers
             public Dictionary<long, ColRange> ByColumn = new Dictionary<long, ColRange>();
             public readonly List<KeyValuePair<Vector3, Vector3>> Ladders = new List<KeyValuePair<Vector3, Vector3>>();
             public readonly List<Component> LadderParts = new List<Component>();
-            public readonly Dictionary<long, int> LadderLink = new Dictionary<long, int>(); // 0.47.0: spot pair -> ladder
+            public readonly Dictionary<long, int> LadderLink = new Dictionary<long, int>(); // spot pair -> ladder
             public int StairLinks, DoorLinks, Floors, LadderLinks, DropLinks;
-            public int PathSpots;       // 0.92.0
+            public int PathSpots;
             public int PaintVersion;    // PathGround.PaintVersion when the ground's paths were last read
         }
 
         private readonly Settlement S;
         private Data m_ready;        // the map in use
         private Builder m_full;      // a whole new map being built
-        private Builder m_mend;      // 0.101.0: a mend under way
+        private Builder m_mend;      // a mend under way
         private int m_half;
         private float m_top, m_bottom;
         private bool m_stale = true;
         private float m_nextBuild;
 
         public int Builds { get; private set; }
-        /// <summary>0.96.2: maps finished on this PC, and how long the last one took (for vlg_perf).</summary>
+        /// <summary>Maps finished on this PC, and how long the last one took (for vlg_perf).</summary>
         public static int AllBuilds;
         public static float LastAnySeconds;
         public int Routes, Misses;
-        /// <summary>0.95.0: the last ask was turned away for this frame's share of searches, not for having no way.</summary>
+        /// <summary>The last ask was turned away for this frame's share of searches, not for having no way.</summary>
         public bool LastBusy { get; private set; }
         public float LastBuildSeconds { get; private set; }
         public bool Ready => m_ready != null && m_ready.G != null;
@@ -102,19 +102,19 @@ namespace Villagers
 
         private static readonly List<Builder> s_building = new List<Builder>();
         private static int s_frame = -1, s_routesThisFrame;
-        /// <summary>0.101.0: batched physics failed once: ask one at a time from then on.</summary>
+        /// <summary>Batched physics failed once: ask one at a time from then on.</summary>
         private static bool s_noBatch;
         public static int BatchesRun;
-        public static int Overflows; // 0.106.1: rays that hit more than a batch slot held, checked again one at a time
+        public static int Overflows; // rays that hit more than a batch slot held, checked again one at a time
 
         public SettlementMap(Settlement s) { S = s; }
 
-        /// <summary>0.17.1 pattern: leaving a world.</summary>
+        /// <summary>Leaving a world.</summary>
         internal static void ResetWorld()
         {
             foreach (Builder b in s_building) b.Abort();
             s_building.Clear(); s_kindOf.Clear(); s_cell = -1f;
-            s_epoch++; // 0.100.8: searches asked in the old world are dropped
+            s_epoch++; // searches asked in the old world are dropped
             lock (s_queue) s_queue.Clear();
         }
 
@@ -127,7 +127,7 @@ namespace Villagers
             return m;
         }
 
-        /// <summary>0.92.0: the map is built and has paths (paved ground or outdoor floors) to prefer.</summary>
+        /// <summary>The map is built and has paths (paved ground or outdoor floors) to prefer.</summary>
         public bool HasPaths
         {
             get
@@ -140,8 +140,8 @@ namespace Villagers
         private float m_pathsAt;
 
         /// <summary>
-        /// 0.92.0: the ground was painted (or dug) since: read which ground spots are paved again, every few seconds at most.
-        /// 0.101.0: written straight into the snapshot's spots (one flag each; a search reading it meanwhile just sees the
+        /// The ground was painted (or dug) since: read which ground spots are paved again, every few seconds at most.
+        /// Written straight into the snapshot's spots (one flag each; a search reading it meanwhile just sees the
         /// old or the new flag).
         /// </summary>
         private void RefreshPaths()
@@ -152,7 +152,7 @@ namespace Villagers
             m_pathsAt = Time.time + 3f;
             int since = d.PaintVersion;
             d.PaintVersion = PathGround.PaintVersion;
-            if (!PathGround.ChangedNear(S.Center, S.Radius, since)) return; // 0.95.0: ground elsewhere
+            if (!PathGround.ChangedNear(S.Center, S.Radius, since)) return; // ground elsewhere
             long t0 = PerfMeter.Begin();
             int count = 0;
             Heightmap hm = null;
@@ -174,7 +174,7 @@ namespace Villagers
         }
 
         /// <summary>
-        /// 0.95.0: a well-joined spot (three or more ways on) near this point on the map, outdoors ground first: for guards'
+        /// A well-joined spot (three or more ways on) near this point on the map, outdoors ground first: for guards'
         /// patrol points. Looks outward square by square up to 'search' metres. False with no map or nothing near.
         /// </summary>
         public bool WalkableNear(Vector3 p, int search, out Vector3 at)
@@ -184,7 +184,7 @@ namespace Villagers
             Graph g = d?.G;
             if (g == null) return false;
             int cx = Mathf.RoundToInt((p.x - S.Center.x) / Cell), cz = Mathf.RoundToInt((p.z - S.Center.z) / Cell);
-            int squares = Squares(search); // 0.100.7: search is in metres
+            int squares = Squares(search); // search is in metres
             for (int r = 0; r <= squares; r++)
             {
                 int best = -1;
@@ -212,17 +212,17 @@ namespace Villagers
         /// <summary>Pieces were added or removed: build again when next asked (the old map stays in use meanwhile).</summary>
         public void MarkStale() => m_stale = true;
 
-        // ---------- 0.97.0: mending the map where something was built ----------
+        // ---------- mending the map where something was built ----------
 
         private readonly List<Bounds> m_changes = new List<Bounds>();
         private float m_patchAt;
         public int Patches { get; private set; }
         public static int AllPatches;
-        // More changed than this at once: build the whole map again. 0.101.0: by area, whatever the grid (about 1,500 m²).
+        // More changed than this at once: build the whole map again. By area, whatever the grid (about 1,500 m²).
         private static int MaxPatchColumns => Mathf.RoundToInt(1500f / (Cell * Cell));
 
         /// <summary>
-        /// 0.97.0: a piece was built, taken down or moved within these bounds: the map is mended there (soon, a few changes
+        /// A piece was built, taken down or moved within these bounds: the map is mended there (soon, a few changes
         /// at a time) instead of built again whole. Before the first map, or while one is being built, it waits for that one.
         /// </summary>
         public void Changed(Bounds b)
@@ -236,7 +236,7 @@ namespace Villagers
 
         private void PatchIfDue()
         {
-            if (m_changes.Count == 0 || Time.time < m_patchAt || m_mend != null) return; // 0.101.0: one mend at a time
+            if (m_changes.Count == 0 || Time.time < m_patchAt || m_mend != null) return; // one mend at a time
             if (!Ready || m_full != null || m_stale) { m_changes.Clear(); m_stale = true; return; }
             var cols = new HashSet<long>();
             int margin = Squares(2f); // walls and doors change the ways between neighbours too
@@ -265,7 +265,7 @@ namespace Villagers
 
         private void Asked()
         {
-            PatchIfDue(); // 0.97.0
+            PatchIfDue();
             if (!m_stale || m_full != null || Time.time < m_nextBuild) return;
             m_stale = false;
             m_nextBuild = Time.time + 20f;
@@ -280,7 +280,7 @@ namespace Villagers
             m_half = Mathf.CeilToInt(S.Radius / Cell);
             var d = new Data { PaintVersion = PathGround.PaintVersion };
             m_full = Builder.ForBuild(this, d);
-            // 0.118.0: how high and low the pieces reach, and where the ladders are, is read a few hundred pieces a frame
+            // how high and low the pieces reach, and where the ladders are, is read a few hundred pieces a frame
             // (Prep) instead of all at once: in a settlement of thousands of pieces that one frame took about 100 ms.
             m_full.PrepPieces = new List<Piece>(S.Pieces);
             m_full.PrepTop = S.Center.y + 10f;
@@ -289,7 +289,7 @@ namespace Villagers
             s_building.Add(m_full);
         }
 
-        /// <summary>0.118.0: some more of a whole build's piece pass, within this frame's map time. True when it's done.</summary>
+        /// <summary>Some more of a whole build's piece pass, within this frame's map time. True when it's done.</summary>
         private bool PrepStep(Builder b)
         {
             List<Piece> list = b.PrepPieces;
@@ -314,7 +314,7 @@ namespace Villagers
             return true;
         }
 
-        // 0.124.4 test: the longest single step of a map build or mend, and which part it was
+        // the longest single step of a map build or mend, and which part it was
         internal static double WorstStepMs;
         internal static string WorstStepWhat = "";
 
@@ -334,11 +334,11 @@ namespace Villagers
             {
                 Builder b = s_building[i];
                 bool more;
-                string phase = b.Phase; // 0.124.4 test
+                string phase = b.Phase;
                 long st = System.Diagnostics.Stopwatch.GetTimestamp();
                 try
                 {
-                    if (b.Prepping) { b.Map.PrepStep(b); more = true; } // 0.118.0
+                    if (b.Prepping) { b.Map.PrepStep(b); more = true; }
                     else if (s_noBatch || b.Sync) more = b.StepSync();
                     else { more = b.StepBatched(); queued = true; }
                 }
@@ -350,7 +350,7 @@ namespace Villagers
                         // The batched way failed: this one and every later map ask one at a time.
                         VLog.Once("map-batch", "Settlement maps: batched physics checks failed, checking one at a time: " + e.Message);
                         s_noBatch = true;
-                        // 0.106.1: every other map being built has batches out too. Let go of them and start that map
+                        // every other map being built has batches out too. Let go of them and start that map
                         // again one check at a time, or their buffers leak and the columns they held are never read.
                         for (int j = 0; j < s_building.Count; j++)
                         {
@@ -417,9 +417,9 @@ namespace Villagers
             return c;
         }
 
-        private static readonly Dictionary<int, byte> s_kindOf = new Dictionary<int, byte>(); // 0.100.7: 1 piece, 2 door
+        private static readonly Dictionary<int, byte> s_kindOf = new Dictionary<int, byte>(); // 1 piece, 2 door
 
-        /// <summary>0.100.7: what a collider is part of (1 a piece, 2 a door), looked up once per collider.</summary>
+        /// <summary>What a collider is part of (1 a piece, 2 a door), looked up once per collider.</summary>
         private static byte KindOf(int id, Collider c)
         {
             if (s_kindOf.TryGetValue(id, out byte kind)) return kind;
@@ -437,7 +437,7 @@ namespace Villagers
         private static QueryParameters Query => new QueryParameters(Mover.SolidMask, false, QueryTriggerInteraction.Ignore, false);
 
         /// <summary>
-        /// 0.101.0: one build of a whole map, or one mend of some columns of the map in use. Samples its columns, then links
+        /// One build of a whole map, or one mend of some columns of the map in use. Samples its columns, then links
         /// the spots, then freezes the result into a new snapshot. In a mend, spots of the columns redone stay in the list
         /// unreachable, so nothing else's numbering changes; the next whole build tidies them away.
         /// </summary>
@@ -456,12 +456,12 @@ namespace Villagers
             public readonly List<int> LinkFrom = new List<int>();
             public int NextLink;
             public bool Linking, Sync;
-            // 0.124.4 test: which part of the build the next step is
+            // which part of the build the next step is
             public string Phase => Prepping ? "reading the pieces" : !Linking ? (Sync ? "column checks (one at a time)" : "column checks")
                 : NextLink < LinkFrom.Count || m_linkPending ? "linking spots" : m_freeze == 0 ? "ladders, then handing the snapshot off"
                 : m_freeze == 1 ? "waiting for the snapshot" : "swapping the new map in";
             public float Started;
-            // 0.118.0: a whole build's first pass over the pieces (heights and ladders), spread over frames.
+            // a whole build's first pass over the pieces (heights and ladders), spread over frames.
             public bool Prepping;
             public List<Piece> PrepPieces;
             public int PrepI;
@@ -500,7 +500,7 @@ namespace Villagers
             public void Restart()
             {
                 NextCol = 0; NextLink = 0; Linking = false; Sync = true;
-                m_freeze = 0; m_freezeGen++; m_frozen = null; // 0.109.3: a freeze under way is ignored
+                m_freeze = 0; m_freezeGen++; m_frozen = null; // a freeze under way is ignored
                 NewSpots.Clear(); NewCols.Clear(); LinkFrom.Clear();
                 m_ef.Clear(); m_et.Clear(); m_el.Clear(); m_ex.Clear(); m_ek.Clear();
                 m_stairs = m_doors = m_drops = 0;
@@ -550,7 +550,7 @@ namespace Villagers
             private static readonly RaycastHit[] s_sorted = new RaycastHit[64];
 
             /// <summary>One frame of the batched way: read what's back, queue what's next. False when finished.</summary>
-            // 0.120.1: how many columns and spots go in one batch, sized from how long the last ones took on the main thread
+            // how many columns and spots go in one batch, sized from how long the last ones took on the main thread
             // (reading each hit's kind, the paved-ground check per spot, the pairs). A fixed 2,048 columns took over 100 ms in
             // one frame the first time a settlement of 10,000 pieces was built.
             private int m_chunkCols = 256, m_chunkSpots = 256, m_lastN;
@@ -584,7 +584,7 @@ namespace Villagers
                 if (m_linkPending) { m_openJob.Complete(); m_oneJob.Complete(); BatchesRun++; ReadLinks(); }
                 if (NextLink < LinkFrom.Count) { ScheduleLinks(); return true; }
                 if (m_linkPending) return true;
-                return FinishStep(); // 0.109.3
+                return FinishStep();
             }
 
             private void ScheduleRays()
@@ -624,12 +624,12 @@ namespace Villagers
                         for (int h = 0; h < MaxHits; h++)
                         {
                             RaycastHit hit = m_rayHits[k * MaxHits + h];
-                            if (hit.colliderInstanceID == 0) break; // 0.106.1: the first empty result ends the ray's hits
+                            if (hit.colliderInstanceID == 0) break; // the first empty result ends the ray's hits
                             s_sorted[n++] = hit;
                         }
                         if (n == MaxHits)
                         {
-                            // 0.106.1: the ray hit more than it could hold, and the ones dropped may be the floor or the
+                            // the ray hit more than it could hold, and the ones dropped may be the floor or the
                             // ground. Ask again for this column alone, with room for 64 as the one-at-a-time way has.
                             Vector3 c = Map.CellCenter(KeyX(m_batchKeys[k]), KeyZ(m_batchKeys[k]));
                             n = Physics.RaycastNonAlloc(new Vector3(c.x, Map.m_top, c.z), Vector3.down, s_sorted, Map.m_top - Map.m_bottom,
@@ -767,11 +767,11 @@ namespace Villagers
                     if (!ColumnOf(ColumnKey(a.X + s_dirs[k, 0], a.Z + s_dirs[k, 1]), out ColRange col)) continue;
                     for (int j = col.Start; j < col.Start + col.Count; j++)
                     {
-                        if (Cols != null && i < BaseCount && j < BaseCount) continue; // 0.97.0: both kept as they were
+                        if (Cols != null && i < BaseCount && j < BaseCount) continue; // both kept as they were
                         float dy = SpotAt(j).Y - a.Y;
                         if (Mathf.Abs(dy) > maxRise)
                         {
-                            if (Mathf.Abs(dy) <= safeDrop) m_found.Add(new PairRef { A = i, B = j, Drop = true }); // 0.48.0: a way down only
+                            if (Mathf.Abs(dy) <= safeDrop) m_found.Add(new PairRef { A = i, B = j, Drop = true }); // a way down only
                             continue;
                         }
                         m_found.Add(new PairRef { A = i, B = j });
@@ -866,11 +866,11 @@ namespace Villagers
                             for (int h = 0; h < OpenHits; h++)
                             {
                                 RaycastHit hit = m_openHits[(p.Multi + r) * OpenHits + h];
-                                if (hit.colliderInstanceID == 0) break; // 0.106.1: the first empty result ends the ray's hits
+                                if (hit.colliderInstanceID == 0) break; // the first empty result ends the ray's hits
                                 if ((KindOf(hit) & 2) != 0)
                                 {
                                     door = true;
-                                    // 0.106.1: every slot a door, so a wall may have been left out: check this pair again.
+                                    // every slot a door, so a wall may have been left out: check this pair again.
                                     if (h == OpenHits - 1) { Overflows++; open = Open(Map.Pos(SpotAt(p.A)), Map.Pos(SpotAt(p.B)), out door); r = 2; break; }
                                     continue;
                                 }
@@ -917,7 +917,7 @@ namespace Villagers
                         if (Open(pa, pb, out bool door)) AddLink(f.A, f.B, door);
                     }
                 }
-                return FinishStep(); // 0.109.3
+                return FinishStep();
             }
 
             private void SampleSync(SettlementMap M, long key, float water)
@@ -973,7 +973,7 @@ namespace Villagers
                 return Mathf.Abs(h.point.y - mid.y) < 0.35f;
             }
 
-            /// <summary>0.48.0: room to step off the edge at the top, and nothing in the way of the fall.</summary>
+            /// <summary>Room to step off the edge at the top, and nothing in the way of the fall.</summary>
             private static bool DropOpen(Vector3 hi, Vector3 lo)
             {
                 Vector3 over = new Vector3(lo.x, hi.y, lo.z);
@@ -1011,11 +1011,11 @@ namespace Villagers
             private void AddDrop(int i, int j)
             {
                 bool down = SpotAt(j).Y < SpotAt(i).Y;
-                AddWay(down ? i : j, down ? j : i, KDrop, 1f); // 0.48.0: a drop costs a little
+                AddWay(down ? i : j, down ? j : i, KDrop, 1f); // a drop costs a little
                 m_drops++;
             }
 
-            /// <summary>0.47.0: each ladder joins the spot at its foot to the spot at its top, both ways. Whole builds only.</summary>
+            /// <summary>Each ladder joins the spot at its foot to the spot at its top, both ways. Whole builds only.</summary>
             private void LinkLadders()
             {
                 Data d = Into;
@@ -1024,7 +1024,7 @@ namespace Villagers
                     int a = NearestFree(d.Ladders[k].Key, 1.5f), b = NearestFree(d.Ladders[k].Value, 1.2f);
                     if (a < 0 || b < 0 || a == b || Mathf.Abs(SpotAt(a).Y - SpotAt(b).Y) < 1f) continue;
                     bool up = SpotAt(b).Y > SpotAt(a).Y;
-                    // 0.47.0: stairs first when both go; going down a ladder costs like a drop too.
+                    // stairs first when both go; going down a ladder costs like a drop too.
                     AddWay(a, b, KLadder, 2f + (up ? 0f : 1f));
                     AddWay(b, a, KLadder, 2f + (up ? 1f : 0f));
                     d.LadderLink[PairKey(a, b)] = k;
@@ -1059,7 +1059,7 @@ namespace Villagers
 
             // ---------- freezing ----------
 
-            // 0.109.3: the new snapshot is put together on a pool thread (it only reads the old snapshot, which never
+            // the new snapshot is put together on a pool thread (it only reads the old snapshot, which never
             // changes, and this builder's own lists, which are finished): copying some 35,000 spots and their ways and
             // finding the joined-up parts took tens of milliseconds in one frame. The main thread then swaps it in.
             private volatile int m_freeze; // 0 not started, 1 under way, 2 done, 3 failed
@@ -1072,7 +1072,7 @@ namespace Villagers
             {
                 if (m_freeze == 0)
                 {
-                    if (Cols == null && VillagerConfig.Ladders.Value) LinkLadders(); // 0.47.0 (reads the map's columns: main thread)
+                    if (Cols == null && VillagerConfig.Ladders.Value) LinkLadders(); // reads the map's columns: main thread
                     m_freeze = 1;
                     int gen = ++m_freezeGen;
                     ThreadPool.QueueUserWorkItem(_ =>
@@ -1084,7 +1084,7 @@ namespace Villagers
                         try { g = Freeze(out cols, out paths, out floors); }
                         catch (Exception e) { error = e.Message; }
                         if (gen != m_freezeGen) return; // started over meanwhile
-                        m_swapCols = cols; m_swapPaths = paths; m_swapFloors = floors; // 0.124.4
+                        m_swapCols = cols; m_swapPaths = paths; m_swapFloors = floors;
                         m_frozen = g;
                         m_freezeError = error;
                         m_freeze = error == null ? 2 : 3;
@@ -1137,7 +1137,7 @@ namespace Villagers
                     g.To[w] = m_et[e]; g.Len[w] = m_el[e]; g.Extra[w] = m_ex[e]; g.Kind[w] = m_ek[e];
                 }
                 g.Part = Components(g);
-                // 0.124.4: the column table and the counts for the swap, here instead of on the main thread (a whole
+                // the column table and the counts for the swap, here instead of on the main thread (a whole
                 // build's swap took 179 ms in one frame). Only this map's builder changes its table, and only in Swap.
                 if (Cols == null) cols = new Dictionary<long, ColRange>(NewCols);
                 else
@@ -1165,7 +1165,7 @@ namespace Villagers
             private void Swap(Graph g)
             {
                 Data d = Into;
-                d.ByColumn = m_swapCols; // 0.124.4: made on the pool thread with the snapshot
+                d.ByColumn = m_swapCols; // made on the pool thread with the snapshot
                 m_swapCols = null;
                 d.StairLinks += m_stairs; d.DoorLinks += m_doors; d.DropLinks += m_drops;
                 d.PathSpots = m_swapPaths;
@@ -1188,7 +1188,7 @@ namespace Villagers
         }
 
         /// <summary>
-        /// 0.100.7: the joined-up parts of the map (links taken both ways), so a search between two parts that never meet
+        /// The joined-up parts of the map (links taken both ways), so a search between two parts that never meet
         /// stops at once instead of looking at every spot it can reach.
         /// </summary>
         private static int[] Components(Graph g)
@@ -1215,12 +1215,12 @@ namespace Villagers
         private static Type s_ladderType;
         private static bool s_ladderLooked;
 
-        // 0.118.0: which kinds of piece hold a ladder, by the piece's name, so the rest aren't searched every build.
+        // which kinds of piece hold a ladder, by the piece's name, so the rest aren't searched every build.
         private static readonly Dictionary<string, bool> s_hasLadder = new Dictionary<string, bool>();
 
         /// <summary>
         /// The game's ladders (Ladder: use it and you're moved to its top), found by name so a game without them is fine.
-        /// 0.118.0: one piece at a time, from the whole build's piece pass.
+        /// One piece at a time, from the whole build's piece pass.
         /// </summary>
         private static void LadderOf(Data d, Piece p)
         {
@@ -1235,7 +1235,7 @@ namespace Villagers
             Component l = p.GetComponentInChildren(s_ladderType);
             if (!has) s_hasLadder[kind] = l != null;
             if (l == null) return;
-            Transform top = l is Ladder lad ? lad.m_targetPos : null; // 0.102.4: directly (was Traverse)
+            Transform top = l is Ladder lad ? lad.m_targetPos : null; // directly
             if (top == null) return;
             d.Ladders.Add(new KeyValuePair<Vector3, Vector3>(l.transform.position, top.position));
             d.LadderParts.Add(l);
@@ -1243,12 +1243,12 @@ namespace Villagers
 
         private static long PairKey(int a, int b) => ((long)a << 32) ^ (uint)b;
 
-        // ---------- 0.100.8: searches on a background thread ----------
+        // ---------- searches on a background thread ----------
         //
         // The search only reads a frozen snapshot (Graph) and does plain arithmetic, so it runs on one worker thread of ours
         // and never costs the game's main thread a frame. The main thread asks (picks the start and goal spots), the worker
         // searches, and the mover picks the way up a frame or two later and straightens it into corners (that part casts
-        // rays, so it stays on the main thread). 0.101.0: no locks: a mend makes a new snapshot instead of changing this one.
+        // rays, so it stays on the main thread). No locks: a mend makes a new snapshot instead of changing this one.
 
         /// <summary>One way asked for. Done once State is no longer 0.</summary>
         internal sealed class RouteTicket
@@ -1274,7 +1274,7 @@ namespace Villagers
         private const int MaxQueued = 24, MaxAskPerFrame = 4;
         public static int SearchesAsked, SearchesAnswered, WorkerErrors;
         private static long s_workerTicks;
-        /// <summary>0.100.8: milliseconds the worker thread has spent searching (off the game's frame), for vlg_perf.</summary>
+        /// <summary>Milliseconds the worker thread has spent searching (off the game's frame), for vlg_perf.</summary>
         public static double WorkerMs => Interlocked.Read(ref s_workerTicks) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
 
         /// <summary>
@@ -1340,7 +1340,7 @@ namespace Villagers
                     ladder.Add(li >= 0 && li < d.LadderParts.Count ? d.LadderParts[li] : null);
                     keep.Add(li >= 0 || (k > 0 && !ReferenceEquals(ladder[k - 1], null))); // both ends of a ladder stay corners
                 }
-                // 0.92.0: on a map with paths, a straight stretch may not leave or join a path in its middle (it would cut across
+                // on a map with paths, a straight stretch may not leave or join a path in its middle (it would cut across
                 // the grass), and stays short along a path so the way follows its bends.
                 List<bool> onPath = null;
                 if (d.PathSpots > 0 && VillagerConfig.PreferPaths.Value)
@@ -1399,7 +1399,7 @@ namespace Villagers
             int cx = Mathf.RoundToInt((p.x - S.Center.x) / Cell), cz = Mathf.RoundToInt((p.z - S.Center.z) / Cell);
             int best = -1;
             float bestD = float.MaxValue;
-            int w = Squares(2f); // 0.100.7: 2 m whatever the grid
+            int w = Squares(2f); // 2 m whatever the grid
             for (int dx = -w; dx <= w; dx++)
                 for (int dz = -w; dz <= w; dz++)
                 {
@@ -1417,16 +1417,16 @@ namespace Villagers
             return best;
         }
 
-        // 0.100.7: the search's working arrays, kept between searches (marked by search number instead of cleared).
-        // 0.100.8: only the worker thread uses them.
+        // the search's working arrays, kept between searches (marked by search number instead of cleared).
+        // only the worker thread uses them.
         private static float[] s_g = new float[0];
         private static int[] s_came = new int[0], s_seen = new int[0], s_done = new int[0];
         private static int s_search;
         private static readonly Heap s_open = new Heap();
 
         /// <summary>
-        /// A* over the spots. 0.100.7: arrays instead of dictionaries, the step limit scaled to the grid, and on a fine grid
-        /// the estimate leans on a little (a few percent longer way, far fewer spots looked at). 0.101.0: over the snapshot's
+        /// A* over the spots. Arrays instead of dictionaries, the step limit scaled to the grid, and on a fine grid
+        /// the estimate leans on a little (a few percent longer way, far fewer spots looked at). Over the snapshot's
         /// flat arrays, with each way's length and extra cost worked out when the map was made.
         /// </summary>
         private List<int> Search(RouteTicket t)
@@ -1443,7 +1443,7 @@ namespace Villagers
             int mark = s_search;
             Spot[] spots = d.Spots;
             Vector3 gp = Pos(spots[goal]);
-            // 0.92.0: a metre on a path costs PathCost of a metre off it, so villagers keep to paths (read on the main thread).
+            // a metre on a path costs PathCost of a metre off it, so villagers keep to paths (read on the main thread).
             float pathCost = t.PathCost, est = t.Est, mixed = (1f + pathCost) * 0.5f;
             int limit = t.Limit;
             int[] off = d.Off, to = d.To;
@@ -1577,7 +1577,7 @@ namespace Villagers
             }
         }
 
-        /// <summary>0.49.0: the links within range of a point, as lines, for vlg_map.</summary>
+        /// <summary>The links within range of a point, as lines, for vlg_map.</summary>
         public void Lines(Vector3 near, float range, List<Vector3> a, List<Vector3> b, List<Color> col, Color level, Color stairs, Color ladder, Color drop)
         {
             Data d = m_ready;
@@ -1607,7 +1607,7 @@ namespace Villagers
                 }
         }
 
-        /// <summary>The ladders found (bottom, top), for 0.47.0.</summary>
+        /// <summary>The ladders found (bottom, top).</summary>
         public IList<KeyValuePair<Vector3, Vector3>> Ladders => m_ready != null ? m_ready.Ladders : (IList<KeyValuePair<Vector3, Vector3>>)Array.Empty<KeyValuePair<Vector3, Vector3>>();
     }
 }

@@ -5,7 +5,7 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// 0.124.4: arrows (or bolts) for a villager with a bow or crossbow.
+    /// Arrows (or bolts) for a villager with a bow or crossbow.
     /// - Out of them in a fight: tells you once and fights with a melee weapon from the pack (fists when there's none).
     /// - Fewer than half of ArcherArrows: asks the settlement for more (a gear request: the Tanner makes workbench arrows,
     ///   the Blacksmith forge arrows), in any mode, so a follower asks too.

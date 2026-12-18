@@ -5,7 +5,7 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// 0.125.0: "Get ready" (the companion wheel). A follower in a settlement mends its gear at the settlement's
+    /// "Get ready" (the companion wheel). A follower in a settlement mends its gear at the settlement's
     /// stations, fills its quiver, and packs healing meads, the resistance mead for the biome you named, what's in its
     /// quick slots and food, from the settlement's chests; then comes back to you. Its party card shows "getting ready",
     /// then "ready" or what it couldn't find.

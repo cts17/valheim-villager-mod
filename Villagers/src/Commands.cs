@@ -51,7 +51,7 @@ namespace Villagers
             if (p == null) return;
             var near = Villager.Instances.Where(v => v && v.IsValid && Vector3.Distance(v.transform.position, p.transform.position) < 15f).ToList();
             string self = $"This PC runs villagers: {(Ownership.WillingHere ? "yes" : "no")} (RunVillagersOnThisPC). Window layer: {UiKit.LayerText}. Windows: {UiKit.WindowText}.";
-            SettlementBanner here = SettlementBanner.FindCovering(p.transform.position); // 0.69.0
+            SettlementBanner here = SettlementBanner.FindCovering(p.transform.position);
             if (here != null)
                 self += Newcomers.Ready(here.transform.position, out string why, out _) ? " Newcomers: this settlement would take a stranger today."
                     : $" Newcomers: not yet ({why}).";
@@ -81,25 +81,25 @@ namespace Villagers
                     $"shared scans reused {Scan.CacheHits} times, fresh {Scan.CacheMisses}; claims kept others off {Claims.Blocked} times. " +
                     $"Settlement: {SettlementLine(v)}. " +
                     $"Catch-up: {(banner != null ? (CatchUp.Summary(banner.GetComponent<ZNetView>()) is string cu && cu.Length > 0 ? cu : "none yet") : "-")}. " +
-                    $"Kept running while nobody is near (0.74.0): {(banner != null && KeepLoaded.IsOff(banner) ? "off for this settlement" : KeepLoaded.Describe())}. " +
+                    $"Kept running while nobody is near: {(banner != null && KeepLoaded.IsOff(banner) ? "off for this settlement" : KeepLoaded.Describe())}. " +
                     Expedition.Describe() + ". " +
                     $"Home: {Houses.HomeLine(v)}. Day: {Routine.DayFraction():0.00} ({Routine.PhaseOf(v)}), heavy rain: {Routine.HeavyRain()}. " +
                     $"Stamina: {v.m_food.DescribeStamina()}. " +
-                    $"Combat (phase 6): {(VillagerConfig.SmartCombat.Value ? v.m_combat.Describe() : "game AI")}, enemies in the shared list {Threats.Count}, " +
+                    $"Combat: {(VillagerConfig.SmartCombat.Value ? v.m_combat.Describe() : "game AI")}, enemies in the shared list {Threats.Count}, " +
                     $"down: {(v.IsDown ? $"yes, {KnockOut.SecondsLeft(v):0} s left" : "no")}, raid alarm: {RaidAlarm.Describe(v.Center, v.Radius)}, " +
                     $"formation: {(v.CurrentMode == Villager.Mode.Follow ? Formation.Name(Formation.Current(v.OwnerId)) : "-")} (wheel: {Formation.Choices[Orders.Form(v)]}), " +
-                    $"routes (phase 10): {(banner != null ? RouteMemory.Describe(banner) : "-")}, this villager walked {v.m_mover.RememberedTrips} remembered routes, " +
+                    $"routes: {(banner != null ? RouteMemory.Describe(banner) : "-")}, this villager walked {v.m_mover.RememberedTrips} remembered routes, " +
                     $"all villagers: {RouteMemory.Hits} trips on remembered routes, {RouteMemory.Saved} routes learned, {RouteMemory.Dropped} dropped, {RouteMemory.RoadHits} trips on roads, {RouteMemory.Detours} detours round trouble spots; " +
-                    $"orders (phases 8 and 9): stance {Stances.Name(Stances.Of(v))}, attack {(Orders.AttackTarget(v) is Character at ? at.m_name : "none")}, called {Orders.GatherActive(v, out _)}, " +
+                    $"orders: stance {Stances.Name(Stances.Of(v))}, attack {(Orders.AttackTarget(v) is Character at ? at.m_name : "none")}, called {Orders.GatherActive(v, out _)}, " +
                     $"patrol: {(Patrol.HasRoute(v) ? Patrol.Points(v).Count + " points" : "none")}, shift: {Patrol.ShiftName(Patrol.ShiftOf(v))}; " +
-                    $"hunting and fishing (0.19.0, all villagers on this PC): {HunterJob.Kills} kills, {FisherJob.Casts} casts, {FisherJob.Catches} fish; animal keepers put down {KeeperJob.Fed} food; brewers tapped {BrewerJob.Tapped} and filled {BrewerJob.Filled} fermenters";
+                    $"hunting and fishing (all villagers on this PC): {HunterJob.Kills} kills, {FisherJob.Casts} casts, {FisherJob.Catches} fish; animal keepers put down {KeeperJob.Fed} food; brewers tapped {BrewerJob.Tapped} and filled {BrewerJob.Filled} fermenters";
                 global::Console.instance.Print(line);
                 Plugin.Log.LogInfo("[vlg_debug] " + line);
             }
         }
     }
 
-    /// <summary>Phase 10: what the settlement you stand in remembers, or "vlg_routes clear" to forget it.</summary>
+    /// <summary>What the settlement you stand in remembers, or "vlg_routes clear" to forget it.</summary>
     internal class RoutesCommand : ConsoleCommand
     {
         public override string Name => "vlg_routes";
@@ -122,7 +122,7 @@ namespace Villagers
         }
     }
 
-    /// <summary>0.20.0: sets the level of the nearest villager (admin), for testing.</summary>
+    /// <summary>Sets the level of the nearest villager (admin).</summary>
     internal class LevelVillagerCommand : ConsoleCommand
     {
         public override string Name => "vlg_level";
@@ -138,7 +138,7 @@ namespace Villagers
                 return;
             }
             if (args.Length < 1 || !int.TryParse(args[0], out int level)) { global::Console.instance.Print(Help); return; }
-            // 0.126.0: the villager you look at, else the nearest within 15 m
+            // the villager you look at, else the nearest within 15 m
             Villager v = Villager.FromHover(p) ?? Villager.Instances.Where(x => x && x.IsValid && Vector3.Distance(x.transform.position, p.transform.position) < 15f)
                 .OrderBy(x => Vector3.Distance(x.transform.position, p.transform.position)).FirstOrDefault();
             if (v == null) { global::Console.instance.Print("No villager within 15 m."); return; }
@@ -148,7 +148,7 @@ namespace Villagers
         }
     }
 
-    /// <summary>0.126.0: experience per in-game day of the villagers this game runs, to tune the rates.</summary>
+    /// <summary>Experience per in-game day of the villagers this game runs, to tune the rates.</summary>
     internal class XpRateCommand : ConsoleCommand
     {
         public override string Name => "vlg_xprate";
@@ -172,11 +172,11 @@ namespace Villagers
         }
     }
 
-    /// <summary>0.124.0: shows or clears the nearest villager's paths (admin; clearing is for testing).</summary>
+    /// <summary>Shows the nearest villager's paths.</summary>
     internal class SpecVillagerCommand : ConsoleCommand
     {
         public override string Name => "vlg_spec";
-        public override string Help => "Shows the paths of the villager nearest you, within 15 m. vlg_spec clear forgets the picks of their role (admin, testing).";
+        public override string Help => "Shows the paths of the villager nearest you, within 15 m.";
 
         public override void Run(string[] args)
         {
@@ -186,14 +186,6 @@ namespace Villagers
                 .OrderBy(x => Vector3.Distance(x.transform.position, p.transform.position)).FirstOrDefault();
             if (v == null) { global::Console.instance.Print("No villager within 15 m."); return; }
             if (!Specialisations.ActiveRole(v, out CombatRole.Role r)) { global::Console.instance.Print($"{v.VName} has no paths (Auto role, or specialisations are off)."); return; }
-            if (args.Length > 0 && args[0] == "clear")
-            {
-                if (!(ZNet.instance.IsServer() || SynchronizationManager.Instance.PlayerIsAdmin)) { global::Console.instance.Print("Only admins can clear paths."); return; }
-                if (!v.IsRunHere) { global::Console.instance.Print($"Your game doesn't run {v.VName} right now, so it can't clear their paths."); return; }
-                Specialisations.Clear(v, r);
-                global::Console.instance.Print($"Forgot {v.VName}'s {CombatRole.Name(r)} paths.");
-                return;
-            }
             for (int s = 0; s < Specialisations.Slots; s++)
             {
                 int path = Specialisations.Picked(v, r, s);

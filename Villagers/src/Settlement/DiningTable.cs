@@ -7,7 +7,7 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// 0.124.4: the dining table. The game's wooden table with room for 8 things. The Tavern wants one: the cook sets it
+    /// The dining table. The game's wooden table with room for 8 things. The Tavern wants one: the cook sets it
     /// with food, and once a settlement has a table its hungry workers eat only from its tables, so they no longer look
     /// through every chest. A table is never a store: nothing else is put in or taken out of it.
     /// </summary>

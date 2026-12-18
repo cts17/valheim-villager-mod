@@ -4,7 +4,7 @@ namespace Villagers
 {
     public partial class Villager
     {
-        // ---------- 0.124.4: running on at once after a catch-up ----------
+        // ---------- running on at once after a catch-up ----------
         // A follower brought to you used to stand still for a moment while its way to you was worked out, and by then
         // you'd gone on and it fell behind again. Now, for the first 3 s, it runs straight the way you're going (your
         // heading, measured from how you move, so it follows your turns), then the usual following takes over.
@@ -30,7 +30,7 @@ namespace Villagers
         }
 
         /// <summary>True while it's dashing (the follow layer does nothing else meanwhile).</summary>
-        internal bool DashTick(float dt)
+        internal bool DashTick()
         {
             if (Time.time >= m_dashUntil) return false;
             Player p = LeaderById(m_dashLeader);

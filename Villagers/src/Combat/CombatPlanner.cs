@@ -4,7 +4,7 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// 0.124.4: who hurt whom in the last 10 s (enemies hitting you or a villager), for the party's target picks.
+    /// Who hurt whom in the last 10 s (enemies hitting you or a villager), for the party's target picks.
     /// </summary>
     internal static class DamageMemory
     {
@@ -40,14 +40,14 @@ namespace Villagers
 
     internal partial class CombatDriver
     {
-        // ---------- 0.124.4: the party planner's weights ----------
+        // ---------- the party planner's weights ----------
 
         /// <summary>
         /// How much further away an enemy counts for this villager's pick (1 = as far as it is): melee leaves an enemy two
         /// others are already on for one nobody is; whatever hurt you or a villager in the last 10 s comes sooner; an
         /// archer goes for enemy archers and casters, and for anything running off hurt.
         /// </summary>
-        private float PickWeight(Character c, float d, out float add)
+        private float PickWeight(Character c, out float add)
         {
             add = 0f;
             float mult = 1f;
@@ -61,7 +61,7 @@ namespace Villagers
                 if (on >= 2) add += 4f * (on - 1);
             }
             if (DamageMemory.Recent(c) > 0f) mult *= 0.8f;
-            // 0.126.0: in a dungeon, melee goes for the enemy archers that shoot over their front line (a skeleton archer
+            // in a dungeon, melee goes for the enemy archers that shoot over their front line (a skeleton archer
             // behind the swords); one shooting at this villager without a shield, sooner still
             if (Role == CombatRole.Role.Melee && ShootsBack(c) && InDungeon(V.m_humanoid)) mult *= 0.5f;
             if (!ranged && c == m_lastAttacker && Time.time - m_lastHitAt < 6f && ShootsBack(c) && !HasShield()) mult *= 0.5f;
@@ -73,7 +73,7 @@ namespace Villagers
             return mult;
         }
 
-        /// <summary>0.126.0: a shield in its hand.</summary>
+        /// <summary>A shield in its hand.</summary>
         private bool HasShield()
         {
             ItemDrop.ItemData b = V.m_humanoid.GetCurrentBlocker();
@@ -101,7 +101,7 @@ namespace Villagers
             return Vector3.Dot(v, Flat(c.transform.position - V.transform.position)) > 1.5f;
         }
 
-        // ---------- 0.124.4: jumping on a stagger ----------
+        // ---------- jumping on a stagger ----------
 
         /// <summary>A melee villager: the nearest staggered enemy within 4 m, still a fighter, or null.</summary>
         private Character StaggeredNear(List<Threats.Entry> near)
@@ -118,7 +118,7 @@ namespace Villagers
             return best;
         }
 
-        // ---------- 0.124.4: something in the way ----------
+        // ---------- something in the way ----------
         private Vector3 m_ubPos, m_ubSpot;
         private float m_ubAt, m_ubUntil;
         private int m_ubStuck;
@@ -162,7 +162,7 @@ namespace Villagers
             return false;
         }
 
-        // ---------- 0.124.4: heading off ----------
+        // ---------- heading off ----------
         private float m_headNoteAt;
 
         /// <summary>Where to run for an enemy on the move: where it will be when this villager gets there (up to 1.2 s on).</summary>
@@ -177,7 +177,7 @@ namespace Villagers
             return ahead;
         }
 
-        // ---------- 0.124.4: scored standing spots ----------
+        // ---------- scored standing spots ----------
         private Vector3 m_spot, m_spotTargetPos;
         private float m_spotAt;
         private Character m_spotFor;

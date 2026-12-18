@@ -4,9 +4,9 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// 0.126.0: seven tiers now: Camp, Outpost, Homestead, Hamlet, Settlement, Village, Town. What follows names the
+    /// Seven tiers now: Camp, Outpost, Homestead, Hamlet, Settlement, Village, Town. What follows names the
     /// first four by their old names (Hamlet, Village, Town = Outpost, Homestead, Hamlet now).
-    /// 0.120.0: settlement tiers. A settlement starts as a Camp and is raised to a Hamlet, a Village and a Town, each after a
+    /// Settlement tiers. A settlement starts as a Camp and is raised to a Hamlet, a Village and a Town, each after a
     /// boss (Eikthyr, the Elder, Bonemass by default) and a short checklist. Each tier opens jobs and building roles, more
     /// villagers at work, a bigger Range, and some of the settlement's systems (newcomers and evenings at Hamlet; patrol
     /// routes, ships, crypt runs and the first trader at Village; the Priest, the Bard, a second trader and better Steward
@@ -17,7 +17,7 @@ namespace Villagers
     /// </summary>
     internal static class Tiers
     {
-        // 0.126.0: seven tiers. The first four are the old four (Camp, Hamlet, Village, Town become Camp, Outpost,
+        // seven tiers. The first four are the old four (Camp, Hamlet, Village, Town become Camp, Outpost,
         // Homestead, Hamlet: same requirements and unlocks, same stored numbers); Settled, Village and Town are new.
         public const int Camp = 0, Outpost = 1, Homestead = 2, Hamlet = 3, Settled = 4, Village = 5, Town = 6, Top = Town;
         public const int Count = Top + 1;
@@ -153,7 +153,7 @@ namespace Villagers
         public static int LateBosses()
         {
             int n = 0;
-            // 0.126.0: a boss needed to raise a tier counts there, not again here (by default only Fader is left)
+            // a boss needed to raise a tier counts there, not again here (by default only Fader is left)
             var used = new HashSet<string>();
             for (int t = Outpost; t <= Top; t++) { BossFor(t, out _, out string key); if (key.Length > 0) used.Add(key); }
             foreach (string k in s_lateBosses) if (!used.Contains(k) && Progression.Has(k)) n++;
@@ -178,7 +178,7 @@ namespace Villagers
             return Mathf.Clamp(r[Mathf.Clamp(tier, 0, Top)], SettlementBanner.MinRange, SettlementBanner.MaxRange);
         }
 
-        /// <summary>0.126.0: traders who may work in a settlement of this tier: one where traders open, and one more each tier after.</summary>
+        /// <summary>Traders who may work in a settlement of this tier: one where traders open, and one more each tier after.</summary>
         public static int TraderCap(int tier)
         {
             if (!On) return int.MaxValue;
@@ -339,7 +339,7 @@ namespace Villagers
                     Need($"10 villagers at work ({workers.Count})", workers.Count >= 10);
                     break;
                 }
-                // 0.126.0: the three new tiers
+                // the three new tiers
                 case Settled:
                 {
                     Need("A religious site with a Priest at work", s.HasRole(RoleSign.Role.ReligiousSite) && Count(Villager.JobType.Priest) > 0);
@@ -409,7 +409,7 @@ namespace Villagers
 
             b.NView.InvokeRPC(ZNetView.Everybody, RaiseRpc, next);
             Saga.Note(b.transform.position, $"{p.GetPlayerName()} raised the settlement to a {Name(next)}");
-            if (p == Player.m_localPlayer) Hugin.Tip(Hugin.Tier); // 0.125.0
+            if (p == Player.m_localPlayer) Hugin.Tip(Hugin.Tier);
             p.Message(MessageHud.MessageType.Center, $"The settlement is now a {Name(next)}!");
             foreach (Villager v in Workers(b)) Emotes.Play(v, "cheer|thumbsup|wave");
         }
@@ -423,7 +423,7 @@ namespace Villagers
             if (to == now + 1 && to <= Top)
             {
                 z.Set(K_Tier, to);
-                Mood.AddAll(b.transform.position, Mood.Tier, $"the settlement became a {Name(to)}", 8f, 3f); // 0.125.0
+                Mood.AddAll(b.transform.position, Mood.Tier, $"the settlement became a {Name(to)}", 8f, 3f);
             }
         }
 

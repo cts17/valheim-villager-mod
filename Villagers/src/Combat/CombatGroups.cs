@@ -4,7 +4,7 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// 0.35.0: groups and flanking. Ideas from Offline Companions Reborn by Maddhattr (MIT), written fresh for this mod.
+    /// Groups and flanking. Ideas from Offline Companions Reborn by Maddhattr (MIT), written fresh for this mod.
     ///
     /// - Getting clear: with GroupSize or more enemies on a villager from different sides, it moves (facing them) until
     ///   they're all on one side, for a couple of seconds at most, then fights where it stands for a while.
@@ -101,7 +101,7 @@ namespace Villagers
         }
 
         /// <summary>Each melee frame (not mid-combo). True = it's working round behind its target this frame.</summary>
-        private bool FlankTick(ItemDrop.ItemData weapon, float reach)
+        private bool FlankTick(float reach)
         {
             Character t = Target;
             if (!VillagerConfig.Flanking.Value || t == null || Role == CombatRole.Role.Tank || t.IsStaggering()

@@ -1,13 +1,11 @@
 using System.Collections.Generic;
 using System.Linq;
-using System.Reflection;
-using HarmonyLib;
 using UnityEngine;
 
 namespace Villagers
 {
     /// <summary>
-    /// Phase 6: formations for villagers following you. A column (single file) on a cleared path or under a roof, a
+    /// Formations for villagers following you. A column (single file) on a cleared path or under a roof, a
     /// wedge behind you in the open, and a ring around you once you stop. Each follower takes a slot by its place among
     /// your followers. Far from you (over 30 m) or in a fight, the usual following and fighting take over.
     /// </summary>
@@ -18,7 +16,7 @@ namespace Villagers
         private class OwnerState { public float MovedAt; public Vector3 Forward = Vector3.forward; public Shape Shape; public float ShapeAt; }
         private static readonly Dictionary<long, OwnerState> s_owners = new Dictionary<long, OwnerState>();
 
-        /// <summary>0.17.1: leaving a world (see WorldReset).</summary>
+        /// <summary>Leaving a world (see WorldReset).</summary>
         internal static void ResetWorld()
         {
             s_owners.Clear();
@@ -59,7 +57,7 @@ namespace Villagers
                 else if (moving) st.Shape = OnPath(op) ? Shape.Column : Shape.Wedge;
             }
 
-            // Phase 9: a shape picked on the wheel holds until you pick Auto again.
+            // a shape picked on the wheel holds until you pick Auto again.
             int forced = Orders.Form(v);
             Shape shape = forced == 1 ? Shape.Wedge : forced == 2 ? Shape.Column : forced == 3 ? Shape.Ring : forced == 4 ? Shape.Spread : st.Shape;
 
@@ -114,14 +112,14 @@ namespace Villagers
             try
             {
                 Heightmap hm = Heightmap.FindHeightmap(pos);
-                return hm != null && hm.IsCleared(pos); // 0.27.0: a direct call (the game's code is opened up at build time)
+                return hm != null && hm.IsCleared(pos); // a direct call (the game's code is opened up at build time)
             }
             catch { return false; }
         }
 
         public static string Name(Shape s) => s == Shape.Column ? "column" : s == Shape.Ring ? "ring" : s == Shape.Spread ? "spread out" : "wedge";
 
-        /// <summary>Phase 9: the wheel's formation names, by the number kept on each follower (0 = auto).</summary>
+        /// <summary>The wheel's formation names, by the number kept on each follower (0 = auto).</summary>
         public static readonly string[] Choices = { "Auto", "Wedge", "Column", "Ring", "Spread out" };
     }
 }

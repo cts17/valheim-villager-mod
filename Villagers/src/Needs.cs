@@ -5,7 +5,7 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// 0.58.0: a worker's four needs, their happiness, and what both do.
+    /// A worker's four needs, their happiness, and what both do.
     ///
     /// The needs: food (something eaten that hasn't worn off), a drink (a mead today or yesterday; each worker has one a
     /// day, a Tasty mead first, from their pack or else from a settlement chest, the Tavern's first), a bed of their own,
@@ -23,7 +23,7 @@ namespace Villagers
     {
         internal static readonly int K_Happy = "vlg_happy".GetStableHashCode();
         internal static readonly int K_DrankDay = "vlg_drankday".GetStableHashCode();
-        internal static readonly int K_DrinksToday = "vlg_drinks".GetStableHashCode(); // 0.60.4: meads on K_DrankDay (heavy drinkers want two)
+        internal static readonly int K_DrinksToday = "vlg_drinks".GetStableHashCode(); // meads on K_DrankDay (heavy drinkers want two)
         private static readonly Dictionary<int, float> s_lazyAt = new Dictionary<int, float>();
         private static readonly Dictionary<int, string> s_breakWhy = new Dictionary<int, string>();
         private static readonly Dictionary<int, float> s_breakAt = new Dictionary<int, float>();
@@ -31,28 +31,28 @@ namespace Villagers
 
         public static bool On => VillagerConfig.NeedsOn.Value;
 
-        /// <summary>0.60.0: a finished quest cheers a worker up; runs on the worker's owner.</summary>
+        /// <summary>A finished quest cheers a worker up; runs on the worker's owner.</summary>
         internal const string CheerRpc = "VLG_Cheer";
 
         internal static void RPC_Cheer(Villager v, float amount)
         {
             if (!On || !v.IsRunHere) return;
-            // 0.125.0: remembered for a while instead of a one-off jump
+            // remembered for a while instead of a one-off jump
             if (amount >= 0f) Mood.Add(v, Mood.Quest, "a quest finished", Mathf.Clamp(amount, 0f, 30f), 2f);
             else Mood.Add(v, Mood.QuestLost, "a quest given up", Mathf.Clamp(amount, -30f, 0f), 1f);
         }
 
-        // ---------- 0.125.0: what happiness is made of ----------
+        // ---------- what happiness is made of ----------
 
         private const float Base = 10f, NeedsWeight = 72f, Extra = 3f;
 
-        // ---------- 0.125.0: needs, and which ones each settlement tier expects ----------
+        // ---------- needs, and which ones each settlement tier expects ----------
 
         public enum Need { Food, Clothing, Bed, Chest, Drink, Pay, Protection, Music, Religion }
         public static readonly Need[] All = { Need.Food, Need.Clothing, Need.Bed, Need.Chest, Need.Drink, Need.Pay, Need.Protection, Need.Music, Need.Religion };
         private static readonly string[] Word = { "food", "clothes", "a bed", "a chest", "a drink", "pay", "guards", "music", "a priest" };
         private static readonly string[] Good = { "fed", "clothed", "a bed of their own", "a chest of their own", "a drink", "paid", "guarded", "music", "a priest and a site" };
-        /// <summary>0.126.0: the tier from which each need is expected: Camp food, clothes and a bed; Outpost a chest; Homestead a drink and pay; Hamlet guards and music; Settlement a priest.</summary>
+        /// <summary>The tier from which each need is expected: Camp food, clothes and a bed; Outpost a chest; Homestead a drink and pay; Hamlet guards and music; Settlement a priest.</summary>
         private static readonly int[] From = { Tiers.Camp, Tiers.Camp, Tiers.Camp, Tiers.Outpost, Tiers.Homestead, Tiers.Homestead, Tiers.Hamlet, Tiers.Hamlet, Tiers.Settled };
 
         public static string NameOf(Need n) => Word[(int)n];
@@ -133,7 +133,7 @@ namespace Villagers
             var l = new List<KeyValuePair<string, float>>();
             void Add(string what, float n) { if (Mathf.Abs(n) >= 0.5f) l.Add(new KeyValuePair<string, float>(what, n)); }
             Add("settled", Base);
-            // 0.125.0: the needs this settlement's tier makes them expect share the weight; others met are a small extra
+            // the needs this settlement's tier makes them expect share the weight; others met are a small extra
             List<Need> expected = Expected(v);
             float each = NeedsWeight / Mathf.Max(1, expected.Count);
             foreach (Need n in All)
@@ -161,7 +161,7 @@ namespace Villagers
 
         public static bool Fed(Villager v) => !v.m_food.IsHungry;
         /// <summary>
-        /// A mead today or yesterday. 0.60.4: always for a teetotaller; a heavy drinker needs two the same day (yesterday's
+        /// A mead today or yesterday. Always for a teetotaller; a heavy drinker needs two the same day (yesterday's
         /// two count until today's first).
         /// </summary>
         public static bool Drank(Villager v)
@@ -214,7 +214,7 @@ namespace Villagers
             if (!On || !VillagerConfig.UnhappyBreaks.Value) return false;
             int id = v.GetInstanceID();
             if (s_breakUntil.TryGetValue(id, out float until) && Time.time < until) return true;
-            // 0.60.4: a lazy worker takes a 30 s idle spell every 3 to 5 minutes, happy or not.
+            // a lazy worker takes a 30 s idle spell every 3 to 5 minutes, happy or not.
             if (Traits.Has(v, Traits.T.Lazy))
             {
                 if (!s_lazyAt.TryGetValue(id, out float lazy)) s_lazyAt[id] = lazy = Time.time + Random.Range(180f, 300f);
@@ -228,11 +228,11 @@ namespace Villagers
             }
             float h = Happiness(v);
             if (h >= 35f) { s_breakAt.Remove(id); return false; }
-            float gap = Traits.BreakGapFactor(v); // 0.59.0: patient workers stop half as often
+            float gap = Traits.BreakGapFactor(v); // patient workers stop half as often
             if (!s_breakAt.TryGetValue(id, out float at)) { s_breakAt[id] = Time.time + (60f + h * 4f) * gap; return false; }
-            // 0.125.0: a friend near on a break: theirs comes now, if it was due within a minute
+            // a friend near on a break: theirs comes now, if it was due within a minute
             if (Time.time < at && !(at - Time.time < 60f && FriendOnBreak(v))) return false;
-            float len = 30f * Traits.BreakLengthFactor(v); // 0.60.4: hardworking and lazy
+            float len = 30f * Traits.BreakLengthFactor(v); // hardworking and lazy
             s_breakUntil[id] = Time.time + len;
             s_breakAt[id] = Time.time + len + (60f + h * 4f) * gap; // 1 to 3 minutes of work between breaks
             s_breakWhy[id] = $"taking a break, unhappy (no {Missing(v)})";
@@ -251,15 +251,15 @@ namespace Villagers
         public static void Tick(Villager v)
         {
             if (!On || !v.IsRunHere || v.CurrentMode != Villager.Mode.Work || !v.HasHome) return;
-            if (WantsDrink(v)) TryDrink(v); // one a day (0.60.4: none for a teetotaller, two for a heavy drinker)
+            if (WantsDrink(v)) TryDrink(v); // one a day (none for a teetotaller, two for a heavy drinker)
             float h = Happiness(v);
-            float target = Target(v); // 0.125.0: needs, comfort, food, traits and moods (0.59.0: traits)
+            float target = Target(v); // needs, comfort, food, traits and moods
             float step = Mathf.Max(0.5f, Mathf.Abs(target - h) * 0.04f);
-            if (target < h) step *= Traits.FallFactor(v); // 0.59.0: patient and impatient
+            if (target < h) step *= Traits.FallFactor(v); // patient and impatient
             float next = Mathf.MoveTowards(h, target, step);
             if (Mathf.Abs(next - h) > 0.05f) v.Zdo.Set(K_Happy, next);
             Leaving.Tick(v, next);
-            Bonds.Tick(v); // 0.125.0: friends and rivals
+            Bonds.Tick(v); // friends and rivals
         }
 
         private static bool IsDrink(ItemDrop.ItemData it)

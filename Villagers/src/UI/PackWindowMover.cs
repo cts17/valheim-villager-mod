@@ -7,7 +7,7 @@ using UnityEngine.EventSystems;
 namespace Villagers
 {
     /// <summary>
-    /// 0.118.0: a villager's pack window can be dragged too. The pack opens in the game's own chest window, which never
+    /// A villager's pack window can be dragged too. The pack opens in the game's own chest window, which never
     /// moves, so this sits on that window: while a villager's pack is open, drag the window by its frame or title (not
     /// by a slot, so moving items works as before) and it stays there for the next pack you open. Chests still open in
     /// their usual place: the window goes back when a chest is open, and comes out again for a pack. Kept with the other

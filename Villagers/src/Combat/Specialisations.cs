@@ -4,7 +4,7 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// 0.124.0: specialisations for the five combat roles. Each role has four paths. A villager picks one path for a
+    /// Specialisations for the five combat roles. Each role has four paths. A villager picks one path for a
     /// role at SpecFirstLevel (7) and a second at SpecSecondLevel (14), in the Paths window (the helmet button in
     /// their settings). Picks are for good. Each role keeps its own picks, so switching role and back keeps them. Auto has
     /// none: choose a role first.
@@ -31,7 +31,7 @@ namespace Villagers
 
         public const int PerRole = 4;
         public const int Slots = 2; // picks that can be made at levels 7 and 14
-        public const int AllSlots = 4; // 0.126.0: slots 2 and 3 (bits 8 to 15) hold paths kept for good by a prestige
+        public const int AllSlots = 4; // slots 2 and 3 (bits 8 to 15) hold paths kept for good by a prestige
         public const string PickRpc = "VLG_Spec";
 
         internal static readonly string[] KeyNames = { "vlg_spec0", "vlg_spec1", "vlg_spec2", "vlg_spec3", "vlg_spec4" };
@@ -116,7 +116,7 @@ namespace Villagers
             Plugin.Log.LogInfo($"Villagers: {v.VName} took the {Name(p)} path ({CombatRole.Name(r)}, level {SlotLevel(slot)} pick)");
         }
 
-        /// <summary>0.126.0: paths kept for good by a prestige, in every role.</summary>
+        /// <summary>Paths kept for good by a prestige, in every role.</summary>
         public static int KeptCount(Villager v)
         {
             int n = 0;
@@ -126,7 +126,7 @@ namespace Villagers
             return n;
         }
 
-        /// <summary>0.126.0: paths picked at 7 and 14 (not kept ones) in every role, that a prestige could keep.</summary>
+        /// <summary>Paths picked at 7 and 14 (not kept ones) in every role, that a prestige could keep.</summary>
         public static System.Collections.Generic.List<Path> Keepable(Villager v)
         {
             var l = new System.Collections.Generic.List<Path>();
@@ -140,7 +140,7 @@ namespace Villagers
         }
 
         /// <summary>
-        /// 0.126.0: a prestige, on the game that runs the villager: the 7 and 14 picks of every role are forgotten, and
+        /// A prestige, on the game that runs the villager: the 7 and 14 picks of every role are forgotten, and
         /// this path (when one of them, -1 for none) is kept for good in a free kept slot of its role.
         /// </summary>
         internal static void Prestige(Villager v, int keep)
@@ -162,12 +162,6 @@ namespace Villagers
                 }
                 v.Zdo.Set(s_keys[r], kept);
             }
-        }
-
-        /// <summary>vlg_spec: forget every pick of this role (for testing; on the game that runs them).</summary>
-        internal static void Clear(Villager v, CombatRole.Role r)
-        {
-            if (v != null && v.IsRunHere) v.Zdo.Set(s_keys[(int)r], 0);
         }
 
         /// <summary>For the level-up message: a path to choose at this level ("" when none).</summary>

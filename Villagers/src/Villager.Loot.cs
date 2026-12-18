@@ -4,7 +4,7 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// 0.118.0: your followers pick up what's lying near them, the way you'd grab loot as you go: when they aren't
+    /// Your followers pick up what's lying near them, the way you'd grab loot as you go: when they aren't
     /// fighting, you're close by, and their pack has room for it. They leave alone anything you dropped yourself (the
     /// game marks those as not for picking up), go no further than FollowerPickupRange from themselves (and that plus
     /// 5 m from you), and give up on an item they can't reach within 8 s, leaving it for a minute.
@@ -26,7 +26,7 @@ namespace Villagers
         {
             if (!VillagerConfig.FollowersPickUp.Value || IsDown || !PackReady) { m_lootTarget = null; return false; }
             if (m_combat != null && m_combat.Target != null) { m_lootTarget = null; m_lootCalmAt = Time.time + LootCalm; return false; }
-            // 0.124.4: not while a fight is still on: an enemy within 25 m after someone, or a target in the last few seconds
+            // not while a fight is still on: an enemy within 25 m after someone, or a target in the last few seconds
             if (Time.time - m_lootFightCheck > 0.5f)
             {
                 m_lootFightCheck = Time.time;

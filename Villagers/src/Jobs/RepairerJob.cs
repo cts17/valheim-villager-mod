@@ -25,13 +25,13 @@ namespace Villagers
 
         internal bool HasWork => m_visit != null;
 
-        /// <summary>0.83.0: one step of repairs (also the steward's). False when there's nothing to repair.</summary>
+        /// <summary>One step of repairs (also the steward's). False when there's nothing to repair.</summary>
         internal bool Fix(float dt)
         {
             if (m_visit != null && !m_visit) m_visit = null;
             if (m_visit == null && m_scan != null)
             {
-                if (!StepScan()) return false; // 0.120.1: still looking over the buildings
+                if (!StepScan()) return false; // still looking over the buildings
                 m_visit = m_scanBest;
                 m_scanBest = null;
             }
@@ -55,12 +55,12 @@ namespace Villagers
 
             if (m_visit is Container c)
             {
-                // 0.17.1: through ChestUtil.Claim, so a chest open on another PC is left alone.
-                if (ChestUtil.Claim(c)) WorkLog.Add(V, "#repair", RepairUtil.RepairInventory(c.GetInventory(), V.Center, V.Radius)); // 0.33.0
+                // through ChestUtil.Claim, so a chest open on another PC is left alone.
+                if (ChestUtil.Claim(c)) WorkLog.Add(V, "#repair", RepairUtil.RepairInventory(c.GetInventory(), V.Center, V.Radius));
             }
             else if (m_visit is WearNTear piece)
             {
-                if (piece.Repair()) WorkLog.Add(V, "#fixed", 1); // 0.33.0
+                if (piece.Repair()) WorkLog.Add(V, "#fixed", 1);
                 Ignore(piece, 30f);
             }
             else if (m_visit is Villager other && other.IsValid)
@@ -102,7 +102,7 @@ namespace Villagers
                 if (chest != null) return chest;
             }
 
-            // 0.120.1: the damaged pieces are looked for a slice at a time (StepScan): in one go, over some 10,000 pieces,
+            // the damaged pieces are looked for a slice at a time (StepScan): in one go, over some 10,000 pieces,
             // it took the steward 70 to 100 ms in one frame.
             m_scan = Settlement.For(V.Center, V.Radius).PiecesWith<WearNTear>();
             m_scanI = 0;

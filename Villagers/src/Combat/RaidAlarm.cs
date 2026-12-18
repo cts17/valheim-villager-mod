@@ -1,13 +1,11 @@
-using System;
 using System.Collections.Generic;
-using HarmonyLib;
 using UnityEngine;
 
 namespace Villagers
 {
     /// <summary>
-    /// Phase 6: the raid alarm. A settlement's alarm sounds when one of the game's raids (a random event) is on near it,
-    /// or (0.77.0: only with CrowdAlarm on) when RaidEnemyCount or more enemies are inside its area (plus 10 m). It stays on for 30 s after the last sign
+    /// The raid alarm. A settlement's alarm sounds when one of the game's raids (a random event) is on near it,
+    /// or (only with CrowdAlarm on) when RaidEnemyCount or more enemies are inside its area (plus 10 m). It stays on for 30 s after the last sign
     /// of trouble. While it sounds, workers run for their house or the tavern and fight only when cornered, and guards
     /// head for the patrol point nearest the trouble. Each game works this out for itself from what it can see.
     /// </summary>
@@ -23,7 +21,7 @@ namespace Villagers
 
         private static readonly Dictionary<long, State> s_states = new Dictionary<long, State>();
 
-        /// <summary>0.17.1: leaving a world (see WorldReset).</summary>
+        /// <summary>Leaving a world (see WorldReset).</summary>
         internal static void ResetWorld()
         {
             s_states.Clear();
@@ -38,7 +36,7 @@ namespace Villagers
         {
             trouble = center;
             if (!VillagerConfig.RaidAlarm.Value) return false;
-            // Phase 8: sounded by hand from the settlement panel.
+            // sounded by hand from the settlement panel.
             foreach (SettlementBanner b in SettlementBanner.All)
                 if (b && b.ManualAlarm && Vector3.Distance(b.transform.position, center) <= radius) { trouble = b.transform.position; return true; }
             long key = Key(center);
@@ -70,7 +68,7 @@ namespace Villagers
             {
                 if (RandEventSystem.instance != null)
                 {
-                    RandomEvent ev = RandEventSystem.instance.m_randomEvent; // 0.102.4: directly (was Traverse)
+                    RandomEvent ev = RandEventSystem.instance.m_randomEvent; // directly
                     if (ev != null)
                     {
                         Vector3 pos = ev.m_pos;
@@ -80,7 +78,7 @@ namespace Villagers
             }
             catch { }
 
-            // Or a crowd of enemies inside the settlement (0.77.0: only with CrowdAlarm on; otherwise the guards handle it).
+            // Or a crowd of enemies inside the settlement (only with CrowdAlarm on; otherwise the guards handle it).
             if (!VillagerConfig.CrowdAlarm.Value) return false;
             List<Threats.Entry> near = Threats.Near(center, radius + 10f);
             if (near.Count < Mathf.Max(1, VillagerConfig.RaidEnemyCount.Value)) return false;

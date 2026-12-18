@@ -7,14 +7,14 @@ using UnityEngine.AI;
 namespace Villagers
 {
     /// <summary>
-    /// 0.67.0: stairs and ladders joined into the villager walking map, so the game's own path search (ours and the
+    /// Stairs and ladders joined into the villager walking map, so the game's own path search (ours and the
     /// game's AI) goes up and down them instead of finding no way, or a way that ends at the bottom.
     ///
     /// - Stair and ladder pieces are noted as they come into the world (by name, then looked at properly).
     /// - Every 4 s, ones within 64 m of a villager get a "this connects" link from the floor at one end to the floor at
     ///   the other, both ways, on the villager walking map only. A piece whose ends can't be found yet (the map there
     ///   isn't built yet) is tried again later, at most 5 times, and again after the next building change.
-    /// - 0.102.1: a pass looks at up to 30 pieces as before, but spread over frames within a time limit per frame
+    /// - A pass looks at up to 30 pieces as before, but spread over frames within a time limit per frame
     ///   (0.5 ms on Balanced), instead of all in one frame (that was the 7 ms "stairs and ladders" stutter). A piece that
     ///   failed is tried again after a growing wait (8 s, 16 s, ... up to 2 minutes) and at once when something is built
     ///   or taken down within 8 m of it, instead of every piece starting over whenever any piece anywhere loaded in.
@@ -29,13 +29,13 @@ namespace Villagers
         private static readonly List<Piece> s_candidates = new List<Piece>();
         private static readonly HashSet<Piece> s_known = new HashSet<Piece>();
         private static readonly Dictionary<Piece, Link> s_links = new Dictionary<Piece, Link>();
-        // 0.102.1: failed tries per piece and when it may be tried again
+        // failed tries per piece and when it may be tried again
         private class Tries { public int N; public float Next; }
         private static readonly Dictionary<Piece, Tries> s_tries = new Dictionary<Piece, Tries>();
         private static readonly List<Piece> s_gone = new List<Piece>();
         private static int s_agentId = int.MinValue;
         private static float s_at;
-        private static int s_cursor, s_passLeft; // 0.102.1: where this pass is, and how many tries it has left
+        private static int s_cursor, s_passLeft; // where this pass is, and how many tries it has left
         private const int TriesPerPass = 30;
         private const float RetryNear = 8f;
         private static readonly System.Diagnostics.Stopwatch s_watch = new System.Diagnostics.Stopwatch();
@@ -85,8 +85,8 @@ namespace Villagers
                 if (pf == null) return;
                 RefreshTile(pf, pos, Pathfinding.AgentType.Humanoid);
                 if (VillagerNavMesh.Ready) RefreshTile(pf, pos, VillagerNavMesh.Agent);
-                PathBudget.ForgetNear(pos, RetryNear); // 0.102.1: only ways that pass near the change (was every way)
-                RetryAround(pos);                      // 0.102.1: stairs here that failed may link now
+                PathBudget.ForgetNear(pos, RetryNear); // only ways that pass near the change
+                RetryAround(pos);                      // stairs here that failed may link now
             }
             catch (Exception e) { VLog.Once("nav-refresh", "Couldn't refresh the walking map after building: " + e.Message); }
         }
@@ -106,7 +106,7 @@ namespace Villagers
             catch (Exception e) { s_passLeft = 0; VLog.Once("nav-links", "Couldn't join stairs and ladders into the walking map: " + e.Message); }
         }
 
-        /// <summary>0.102.1: milliseconds of a frame the stair and ladder checks may take (at least one check runs).</summary>
+        /// <summary>Milliseconds of a frame the stair and ladder checks may take (at least one check runs).</summary>
         private static double BudgetMs => Perf.High ? 1.0 : Perf.Low ? 0.25 : 0.5;
 
         /// <summary>Every 4 s: drop links whose piece is gone, then start a pass over the candidates.</summary>
@@ -144,7 +144,7 @@ namespace Villagers
 
         private static readonly Predicate<Piece> IsGone = p => p == null;
 
-        /// <summary>0.102.1: goes on with this pass until the frame's time is spent (one try at least).</summary>
+        /// <summary>Goes on with this pass until the frame's time is spent (one try at least).</summary>
         private static void ScanSome(double budgetMs)
         {
             s_watch.Reset();
@@ -167,7 +167,7 @@ namespace Villagers
             s_passLeft = 0; // went through every candidate
         }
 
-        /// <summary>0.102.1: something was built or taken down here: stairs and ladders near it that failed are tried again soon.</summary>
+        /// <summary>Something was built or taken down here: stairs and ladders near it that failed are tried again soon.</summary>
         private static void RetryAround(Vector3 pos)
         {
             if (s_tries.Count == 0) return;
@@ -228,7 +228,7 @@ namespace Villagers
         /// The floor just past the bottom and the top of a stair piece. Looks down along the piece's two flat axes for
         /// where its own surface starts and ends; the axis that rises most is the way up.
         /// </summary>
-        // 0.105.0: a stair piece's shape, kept per prefab in the piece's own space, so the next stair of the same kind is
+        // a stair piece's shape, kept per prefab in the piece's own space, so the next stair of the same kind is
         // checked with four rays instead of measured with about seventy. Kept only from a stair measured whole (its
         // surface rose nearly its full height, and floor was found past both ends).
         private sealed class StairShape
@@ -253,7 +253,7 @@ namespace Villagers
             return MeasureEnds(p, kind, out low, out high);
         }
 
-        /// <summary>0.105.0: the kept shape placed on this stair: both ends confirmed on its own surface, floor past both.</summary>
+        /// <summary>The kept shape placed on this stair: both ends confirmed on its own surface, floor past both.</summary>
         private static bool QuickEnds(Piece p, StairShape shape, out Vector3 low, out Vector3 high)
         {
             low = high = Vector3.zero;
@@ -331,7 +331,7 @@ namespace Villagers
             Vector3 hiTop = centre + bestAxis * bestHiT + Vector3.up * bestHiY, loTop = centre + bestAxis * bestLoT + Vector3.up * bestLoY;
             high = hiFloor ?? hiTop;
             low = loFloor ?? loTop;
-            // 0.105.0: a stair measured whole gives its shape to the rest of its kind.
+            // a stair measured whole gives its shape to the rest of its kind.
             if (hiFloor != null && loFloor != null && bestRise >= bb.size.y * 0.7f && !s_shapes.ContainsKey(kind))
                 s_shapes[kind] = new StairShape { LowTop = p.transform.InverseTransformPoint(loTop), HighTop = p.transform.InverseTransformPoint(hiTop) };
             return true;

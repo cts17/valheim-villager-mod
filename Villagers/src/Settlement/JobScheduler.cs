@@ -5,7 +5,7 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// Phase 3: a villager can have up to three jobs (main job with J, second with H, third with Shift+H).
+    /// A villager can have up to three jobs (main job with J, second with H, third with Shift+H).
     /// Every 5 s the scheduler picks which one to do now: the job whose products are furthest below the
     /// settlement's stock targets (from the Storehouse sign, else the config). Earlier jobs on the list win
     /// unless a later one is short by ShortageMargin more. A job is kept at least JobHoldSeconds, unless it has
@@ -31,11 +31,11 @@ namespace Villagers
         public static readonly Villager.JobType[] Extras =
         {
             Villager.JobType.Woodcutter, Villager.JobType.Miner, Villager.JobType.Gatherer,
-            Villager.JobType.Blacksmith, Villager.JobType.Farmer, Villager.JobType.Cook, // 0.83.0: the blacksmith (who stokes) for the stoker
-            Villager.JobType.Hunter, Villager.JobType.Fisher, // 0.19.0
-            Villager.JobType.Keeper, // 0.22.0
-            Villager.JobType.Brewer, // 0.25.0
-            Villager.JobType.Tanner  // 0.118.0
+            Villager.JobType.Blacksmith, Villager.JobType.Farmer, Villager.JobType.Cook, // the blacksmith (who stokes) for the stoker
+            Villager.JobType.Hunter, Villager.JobType.Fisher,
+            Villager.JobType.Keeper,
+            Villager.JobType.Brewer,
+            Villager.JobType.Tanner
         };
 
         public void Reset() { m_started = false; m_nextPick = 0f; m_rest.Clear(); }
@@ -54,11 +54,11 @@ namespace Villagers
             // Guards, traders and repairers stay put: a list only applies to jobs that make things.
             if (jobs.Count <= 1 || !Extras.Contains(jobs[0])) return jobs[0] == m_current ? m_current : SwitchTo(jobs[0], "only job");
             if (Time.time < m_nextPick) return m_current;
-            m_nextPick = Time.time + Perf.Wait(5f); // 0.63.0
+            m_nextPick = Time.time + Perf.Wait(5f);
 
             bool idle = V.IdleSince >= 0f && Time.time - V.IdleSince > 10f;
             if (idle) m_rest[m_current] = Time.time + 60f;
-            // 0.99.1: in Seasons' winter a farmer with another job does that one, at once.
+            // in Seasons' winter a farmer with another job does that one, at once.
             bool winter = jobs.Contains(Villager.JobType.Farmer) && Seasons.Winter;
             bool leaveFarm = winter && m_current == Villager.JobType.Farmer;
             if (!idle && !leaveFarm && Time.time - m_since < VillagerConfig.JobHoldSeconds.Value) return m_current;
@@ -74,7 +74,7 @@ namespace Villagers
             {
                 if (winter && j == Villager.JobType.Farmer) continue;
                 if (Resting(j) && !(leaveFarm && j == FirstNotFarm(jobs))) continue;
-                float score = j == Villager.JobType.Keeper ? KeeperJob.HungryShare(V.Center, V.Radius) : Shortage(j, stock, targets); // 0.22.0
+                float score = j == Villager.JobType.Keeper ? KeeperJob.HungryShare(V.Center, V.Radius) : Shortage(j, stock, targets);
                 if (!any || score > bestScore + VillagerConfig.ShortageMargin.Value) { best = j; bestScore = score; any = true; }
             }
             if (!any) return m_current; // every job is resting: stay with this one (it shows why it's idle)
@@ -121,7 +121,7 @@ namespace Villagers
                 stock.TryGetValue(item, out int have);
                 worst = Mathf.Max(worst, Mathf.Clamp01((want - have) / (float)want));
             }
-            // 0.19.0: AnyMeat / AnyFish count everything a hunter or fisher brings in together.
+            // AnyMeat / AnyFish count everything a hunter or fisher brings in together.
             string any = job == Villager.JobType.Hunter ? "AnyMeat" : job == Villager.JobType.Fisher ? "AnyFish" : null;
             if (any != null && targets.TryGetValue(any, out int wantAny) && wantAny > 0)
             {

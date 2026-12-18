@@ -1,7 +1,7 @@
 namespace Villagers
 {
     /// <summary>
-    /// 0.102.5: saved-data keys with a number on the end ("item0", "slot3"), made once and kept, so reading a smelter's
+    /// Saved-data keys with a number on the end ("item0", "slot3"), made once and kept, so reading a smelter's
     /// queue or a cooking station's slots doesn't build a new string for every slot every time.
     /// </summary>
     internal static class ZKeys

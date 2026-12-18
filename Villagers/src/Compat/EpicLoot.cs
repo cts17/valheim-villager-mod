@@ -6,7 +6,7 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// 0.101.1: Epic Loot (randyknapp.mods.epicloot), as a soft dependency, for villagers' gear picks.
+    /// Epic Loot (randyknapp.mods.epicloot), as a soft dependency, for villagers' gear picks.
     ///
     /// Nearly all of Epic Loot's enchantments only work for a player: each effect checks for one in its own code, so a
     /// villager holding a "+8% fire" sword does no extra fire damage. Villagers therefore counts only what really works on

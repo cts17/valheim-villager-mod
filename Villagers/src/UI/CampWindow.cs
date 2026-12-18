@@ -6,7 +6,7 @@ using UnityEngine.UI;
 namespace Villagers
 {
     /// <summary>
-    /// 0.125.0: a work camp's own window, opened with E on the camp, as a building sign's is:
+    /// A work camp's own window, opened with E on the camp, as a building sign's is:
     ///  - open or closed, and "Look again" (count what's around it now);
     ///  - the four kinds of work (ore, wood, gathering, game), lit for each kind it serves; click to turn one off or on;
     ///  - everything found around it, an item slot each with how much is ready: click one to leave it where it is

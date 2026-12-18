@@ -6,7 +6,7 @@ using UnityEngine.AI;
 namespace Villagers
 {
     /// <summary>
-    /// 0.64.0: the villagers' own walking map inside the game's pathfinding.
+    /// The villagers' own walking map inside the game's pathfinding.
     ///
     /// The game keeps one navmesh per kind of walker (agent type), built tile by tile in the background by Unity's
     /// NavMeshBuilder, only for tiles a path search asks for, and rebuilt now and then while they're in use. Its humanoid
@@ -24,13 +24,13 @@ namespace Villagers
         internal const Pathfinding.AgentType Agent = (Pathfinding.AgentType)57;
 
         internal static bool Ready;
-        internal static int AgentId; // 0.67.0: Unity's number for our walking map (for stair and ladder links)
+        internal static int AgentId; // Unity's number for our walking map (for stair and ladder links)
         public static int TilesBuilt, DoorsLeftOut;
 
         /// <summary>The agent type to ask the game for paths with, for a villager whose own type is 'own'.</summary>
         internal static Pathfinding.AgentType For(Pathfinding.AgentType own) =>
             Ready && VillagerConfig.VillagerNavMesh.Value && (own == Pathfinding.AgentType.Humanoid || own == Agent) ? Agent
-            : own == Agent ? Pathfinding.AgentType.Humanoid : own; // 0.66.0: the game's AI may hold ours
+            : own == Agent ? Pathfinding.AgentType.Humanoid : own; // the game's AI may hold ours
 
         [HarmonyPatch(typeof(Pathfinding), nameof(Pathfinding.SetupAgents))]
         private static class SetupPatch
@@ -45,7 +45,7 @@ namespace Villagers
                     if (human == null) return;
                     Pathfinding.AgentSettings mine = __instance.AddAgent(Agent, human); // copies height, radius, climb and slope
                     mine.m_build.agentClimb = Mathf.Clamp(VillagerConfig.NavMeshStep.Value, 0.3f, 1f);
-                    mine.m_build.agentHeight = Mathf.Clamp(VillagerConfig.NavMeshHeight.Value, 1.4f, 2f); // 0.66.0
+                    mine.m_build.agentHeight = Mathf.Clamp(VillagerConfig.NavMeshHeight.Value, 1.4f, 2f);
                     mine.m_canWalk = human.m_canWalk;
                     mine.m_canSwim = human.m_canSwim;
                     mine.m_swimDepth = human.m_swimDepth;

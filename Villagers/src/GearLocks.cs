@@ -4,7 +4,7 @@ using System.Linq;
 namespace Villagers
 {
     /// <summary>
-    /// 0.33.0: the gear you pick for a villager in the villager panel. Each slot is Auto (they pick the best, as before)
+    /// The gear you pick for a villager in the villager panel. Each slot is Auto (they pick the best, as before)
     /// or one item: whenever that item is in their pack (and not broken) they wear or hold it. A chosen weapon wins over
     /// their fighting role's pick, except while they hold a work tool. A chosen shield isn't used with a two-handed weapon.
     /// Kept on the villager as prefab names, so it still works after the item is repaired, swapped for a better copy of
@@ -12,7 +12,7 @@ namespace Villagers
     /// </summary>
     internal static class GearLocks
     {
-        // 0.113.0: Trinket, Ring and Belt, our own slots (see GearSlots).
+        // Trinket, Ring and Belt, our own slots (see GearSlots).
         public enum Slot { Weapon = 0, Shield = 1, Helmet = 2, Chest = 3, Legs = 4, Cape = 5, Utility = 6, Trinket = 7, Ring = 8, Belt = 9 }
         public const int Count = 10;
         public static readonly string[] Names = { "Weapon", "Shield", "Helmet", "Chest", "Legs", "Cape", "Utility", "Trinket", "Ring", "Belt" };
@@ -74,7 +74,7 @@ namespace Villagers
             if (!v.PackReady || v.HoldingJobTool) return false;
             ItemDrop.ItemData it = Pick(v, Slot.Weapon);
             if (it == null) return false;
-            // 0.124.4: a picked bow or crossbow with no arrows or bolts in the pack isn't put in hand: the fight code would
+            // a picked bow or crossbow with no arrows or bolts in the pack isn't put in hand: the fight code would
             // take it off again at once, and dressing (on every pack change) put it back, 24 times in one fight.
             if (Villager.NeedsAmmo(it) && CombatRole.AmmoFor(v.Pack.GetAllItems(), it) == null) return false;
             Humanoid h = v.m_humanoid;
@@ -93,7 +93,7 @@ namespace Villagers
                 var s = (Slot)i;
                 ItemDrop.ItemData it = Pick(v, s);
                 if (it == null) continue;
-                if (s >= Slot.Trinket) { v.WearExtra(ExtraOf(s), it); continue; } // 0.113.0: our own slots
+                if (s >= Slot.Trinket) { v.WearExtra(ExtraOf(s), it); continue; } // our own slots
                 if (h.IsItemEquiped(it)) continue;
                 if (s == Slot.Shield && h.m_rightItem != null
                     && (h.m_rightItem.m_shared.m_itemType == ItemDrop.ItemData.ItemType.TwoHandedWeapon
@@ -105,7 +105,7 @@ namespace Villagers
         public static GearSlots.Extra ExtraOf(Slot s) =>
             s == Slot.Ring ? GearSlots.Extra.Ring : s == Slot.Belt ? GearSlots.Extra.Belt : GearSlots.Extra.Trinket;
 
-        /// <summary>0.113.0: the lock that a gear cell sets, or -1 (ammo has none).</summary>
+        /// <summary>The lock that a gear cell sets, or -1 (ammo has none).</summary>
         public static int ForCell(int cell, ItemDrop.ItemData it)
         {
             switch (cell)

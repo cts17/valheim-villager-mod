@@ -1,12 +1,11 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
-using UnityEngine;
 
 namespace Villagers
 {
     /// <summary>
-    /// 0.104.0: the settlement-wide work the plugin does every frame, in one list instead of a row of calls in
+    /// The settlement-wide work the plugin does every frame, in one list instead of a row of calls in
     /// Plugin.Update. Each task is run in its own try/catch (one that throws no longer stops the ones after it), its time
     /// is added up for vlg_perf, and the ones marked deferrable (strangers moving in, the saga, emotes, chatter,
     /// omens, walking through tames) wait for the next frame when this frame's tasks have already used their share.

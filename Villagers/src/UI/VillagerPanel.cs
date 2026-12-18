@@ -8,7 +8,7 @@ using UnityEngine.UI;
 namespace Villagers
 {
     /// <summary>
-    /// 0.33.0: one villager's panel. 0.114.0: opened with More in the settings column beside their pack (E on them), or
+    /// One villager's panel. Opened with More in the settings column beside their pack (E on them), or
     /// from their picture in the settlement panel and the roster (the key it had is gone).
     ///
     /// Left: their job (pick one outright), second and third jobs, follow, wait or work, stance and fighting role.
@@ -27,8 +27,8 @@ namespace Villagers
         private const float Top = 96f;
 
         private Villager m_v;
-        private bool m_jobView;   // 0.41.0
-        private float m_askAt;    // 0.41.0
+        private bool m_jobView;
+        private float m_askAt;
         private Text m_title;
         private float m_refreshAt;
         private readonly List<Action> m_refreshers = new List<Action>();
@@ -75,9 +75,9 @@ namespace Villagers
             Transform t = transform;
             m_title = UiKit.Title(t, "", Pad, 20f, 760f);
             m_title.color = UiKit.Orange;
-            // 0.126.0: their looks (job look, your picks, hair, colours), in their own window
+            // their looks (job look, your picks, hair, colours), in their own window
             UiKit.IconBtn(t, "HelmetHat5|ArmorTunic4|CapeLinen", "Looks", W - Pad - 56f, 26f, 52f, 48f, () => { Villager v = m_v; LooksWindow.Open(v); }, "Looks: what they show, hair and colours");
-            // 0.126.0: Prestige, once they reach level 20
+            // Prestige, once they reach level 20
             Button prestige = UiKit.IconBtn(t, "YmirRemains|TrophyEikthyr", "Prestige", W - Pad - 114f, 26f, 52f, 48f, () => { Villager v = m_v; PrestigeWindow.Open(v); },
                 "Prestige: start again from level 5 and keep a path for good, or swap a trait");
             m_refreshers.Add(() =>
@@ -87,14 +87,14 @@ namespace Villagers
             });
             m_refreshers.Add(() =>
             {
-                string traits = Traits.Names(m_v); // 0.59.0: what each does is under Work
-                // 0.124.3: the name alone in the title letters (the level and traits were small Norse letters no one could
+                string traits = Traits.Names(m_v); // what each does is under Work
+                // the name alone in the title letters (the level and traits were small Norse letters no one could
                 // read); those are on the name's hover.
                 if (m_title.text != m_v.FullName) m_title.text = m_v.FullName;
                 string what = m_v.CurrentMode == Villager.Mode.Work ? $"Working as {Villager.JobName(m_v.Job)}"
                     : m_v.CurrentMode == Villager.Mode.Follow ? "Following you" : "Waiting";
                 string status = m_v.Status;
-                // 0.121.0: what they're doing and their health are on the name's hover.
+                // what they're doing and their health are on the name's hover.
                 UiKit.Tip(m_title, m_v.FullName + "\n" + Leveling.Label(m_v, true) + CapLine() + (traits.Length > 0 ? "\n" + traits : "") + "\n" + what + (status.Length > 0 ? "\n" + status : "")
                     + $"\n{m_v.m_humanoid.GetHealth():0}/{m_v.m_humanoid.GetMaxHealth():0} health");
             });
@@ -112,15 +112,15 @@ namespace Villagers
         private void BuildJobs(Transform t)
         {
             Text heading = UiKit.Heading(t, "Job", ColA, Top, ColAW);
-            // 0.110.0: a grid of job pictures, each named on hover; the heading names the current job.
-            // 0.124.4: four to a row, square; the second and third jobs are one square each beside the grid.
+            // a grid of job pictures, each named on hover; the heading names the current job.
+            // four to a row, square; the second and third jobs are one square each beside the grid.
             const int cols = 4;
             const float bw = 58f, bh = 58f, gx = 6f, gy = 6f;
             var buttons = new List<Button>();
             var jobsShown = new List<Villager.JobType>();
             for (int j = 0; j < Villager.JobCount; j++)
             {
-                if (!Villager.Offered(j)) continue; // 0.82.0: no Healer (the Steward heals)
+                if (!Villager.Offered(j)) continue; // no Healer (the Steward heals)
                 int i = jobsShown.Count;
                 var job = (Villager.JobType)j;
                 float x = ColA + (i % cols) * (bw + gx);
@@ -132,7 +132,7 @@ namespace Villagers
             int shownJob = -1;
             m_refreshers.Add(() =>
             {
-                int tier = Tiers.Of(m_v); // 0.120.0: jobs the settlement hasn't opened are greyed
+                int tier = Tiers.Of(m_v); // jobs the settlement hasn't opened are greyed
                 for (int i = 0; i < buttons.Count; i++)
                 {
                     UiKit.SetTabSelected(buttons[i], m_v.Job == jobsShown[i]);
@@ -146,11 +146,11 @@ namespace Villagers
             float ex = ColA + cols * (bw + gx) + 12f;
             ExtraBox(t, 2, "2nd job", ex, Top + 34f, bw);
             ExtraBox(t, 3, "3rd job", ex, Top + 34f + bh + gy, bw);
-            // 0.120.1: the note on second jobs is on the main job's heading's hover.
+            // the note on second jobs is on the main job's heading's hover.
             UiKit.Tip(heading, "Second and third jobs only count with a main job that makes things");
         }
 
-        /// <summary>0.124.4: a second or third job as one square: click for the next job that makes things, Shift-click
+        /// <summary>A second or third job as one square: click for the next job that makes things, Shift-click
         /// for none.</summary>
         private void ExtraBox(Transform t, int slot, string label, float x, float y, float size)
         {
@@ -188,7 +188,7 @@ namespace Villagers
             var modeNames = new[] { "Follow me", "Wait here", "Work here" };
             var modeIcons = new[] { VillagerIcons.Follow, VillagerIcons.Wait, VillagerIcons.WorkHere };
             var modeBtns = new List<Button>();
-            // 0.109.0: the wheel's pictures for these orders. 0.110.0: pictures only, named on hover, with what
+            // the wheel's pictures for these orders. Pictures only, named on hover, with what
             // they're doing now beside them.
             const float mw = 60f;
             for (int i = 0; i < modes.Length; i++)
@@ -208,7 +208,7 @@ namespace Villagers
                     : m_v.CurrentMode == Villager.Mode.Work ? "Working" : "";
             });
 
-            // Stance (0.30.0).
+            // Stance.
             Text sCap = UiKit.Label(t, "Stance", ColA, y0 + 76f, ColAW, 22f, UiKit.SizeSmall);
             sCap.color = UiKit.Dim;
             var stanceBtns = new List<Button>();
@@ -216,7 +216,7 @@ namespace Villagers
             for (int i = 0; i < Stances.Names.Length; i++)
             {
                 var st = (Stances.Stance)i;
-                // 0.109.0: the stance's picture (as on the wheel) instead of its name, which didn't fit beside one; the
+                // the stance's picture (as on the wheel) instead of its name, which didn't fit beside one; the
                 // name shows in the "Stance:" line above and on hover.
                 Button sb = UiKit.Tab(t, "", ColA + i * (sw + 8f), y0 + 98f, sw, 30f, () =>
                 {
@@ -237,17 +237,17 @@ namespace Villagers
                 Stances.Stance cur = Stances.Of(m_v);
                 for (int i = 0; i < stanceBtns.Count; i++) UiKit.SetTabSelected(stanceBtns[i], (int)cur == i);
                 if (shownStance != (int)cur) { shownStance = (int)cur; sCap.text = "Stance: " + UiKit.Col(UiKit.HexOrange, Stances.Name(cur)); }
-                sTip.text = Stances.Applies(m_v) ? "" : "Stances apply while they follow you or wait."; // 0.110.0: the tip itself is on hover
+                sTip.text = Stances.Applies(m_v) ? "" : "Stances apply while they follow you or wait."; // the tip itself is on hover
             });
 
             // Fighting role.
             if (VillagerConfig.SmartCombat.Value)
             {
-                // 0.94.0: the role's icon. 0.110.0: the icon is the button (it was a Change role button beside the name).
+                // the role's icon. The icon is the button (it was a Change role button beside the name).
                 var roleBtn = new UiKit.IconButton(t, null, "Role", ColA, y0 + 172f, 42f, 42f, () => { m_v.RequestNextRole(Me); Soon(); },
                     "Fighting role: click for the next one", UiKit.SizeSmall);
                 Text role = UiKit.Label(t, "", ColA + 50f, y0 + 168f, ColAW - 50f, 24f, UiKit.SizeSmall);
-                // 0.126.0: a gear kit for each role: click a role's small icon to save their gear picks as its kit
+                // a gear kit for each role: click a role's small icon to save their gear picks as its kit
                 var kits = new List<UiKit.IconButton>();
                 for (int k = 0; k < CombatRole.Count; k++)
                 {
@@ -276,7 +276,7 @@ namespace Villagers
                 {
                     CombatRole.Role chosen = CombatRole.Chosen(m_v);
                     CombatRole.Role eff = CombatRole.Effective(m_v);
-                    int key = (int)chosen + (CombatRole.IsAuto(m_v) ? 100 : 0); // 0.112.0: Auto shows as such
+                    int key = (int)chosen + (CombatRole.IsAuto(m_v) ? 100 : 0); // Auto shows as such
                     if (shownRole == key && shownEff == (int)eff) return;
                     shownRole = key; shownEff = (int)eff;
                     roleBtn.Set(VillagerIcons.Role(chosen), "Role");
@@ -291,12 +291,12 @@ namespace Villagers
         {
             UiKit.Tip(UiKit.Heading(t, "Equipment", ColB, Top, ColBW),
                 "Auto: they wear the best they carry. Pick an item and they use it whenever it's in their pack.");
-            const float rowH = 44f; // 0.113.0: ten slots now (trinket, ring, belt), so a little tighter
+            const float rowH = 44f; // ten slots now (trinket, ring, belt), so a little tighter
             for (int i = 0; i < GearLocks.Count; i++)
                 GearRow(t, (GearLocks.Slot)i, Top + 76f + i * rowH);
 
             float yb = Top + 76f + GearLocks.Count * rowH + 6f;
-            // 0.110.0: a chest picture, named on hover, in place of the "Open their pack" button.
+            // a chest picture, named on hover, in place of the "Open their pack" button.
             UiKit.IconBtn(t, "piece:piece_chest_wood|piece:piece_chest", "Pack", ColB, yb - 2f, 46f, 40f, () =>
             {
                 Villager v = m_v;
@@ -344,7 +344,7 @@ namespace Villagers
                 case GearLocks.Slot.Legs: return h.m_legItem;
                 case GearLocks.Slot.Cape: return h.m_shoulderItem;
                 case GearLocks.Slot.Utility: return h.m_utilityItem;
-                case GearLocks.Slot.Trinket: return m_v.ShownIn(GearSlots.Trinket); // 0.113.0
+                case GearLocks.Slot.Trinket: return m_v.ShownIn(GearSlots.Trinket);
                 case GearLocks.Slot.Ring: return m_v.ShownIn(GearSlots.Ring);
                 case GearLocks.Slot.Belt: return m_v.ShownIn(GearSlots.Belt);
             }
@@ -374,7 +374,7 @@ namespace Villagers
             for (int i = 0; i < 3; i++)
             {
                 float y = Top + 34f + i * 28f;
-                foodIcons[i] = UiKit.Icon(t, null, ColC, y, 22f); // 0.94.0
+                foodIcons[i] = UiKit.Icon(t, null, ColC, y, 22f);
                 names[i] = UiKit.Label(t, "", ColC + 26f, y, 144f, 24f, UiKit.SizeSmall);
                 bars[i] = new UiKit.Bar(t, ColC + 174f, y + 5f, 90f, 13f, UiKit.Green);
                 mins[i] = UiKit.Label(t, "", ColC + 268f, y, 58f, 24f, UiKit.SizeSmall - 2);
@@ -412,21 +412,21 @@ namespace Villagers
         private void BuildPay(Transform t)
         {
             const float y0 = Top + 172f;
-            UiKit.Heading(t, "Pay and needs", ColC, y0, ColCW); // 0.58.0: needs
+            UiKit.Heading(t, "Pay and needs", ColC, y0, ColCW); // needs
             Text pay = UiKit.Label(t, "", ColC, y0 + 32f, ColCW, 72f, UiKit.SizeSmall - 2);
-            HoverHint why = UiKit.Tip(pay, ""); // 0.125.0: what the happiness is made of, on hover
+            HoverHint why = UiKit.Tip(pay, ""); // what the happiness is made of, on hover
             m_refreshers.Add(() =>
             {
                 int friends = 0, rivals = 0;
                 string bonds = Bonds.On ? Bonds.Describe(m_v, out friends, out rivals) : "";
                 if (why != null) why.Text = (Needs.On ? "Happiness\n" + Mood.Breakdown(m_v) : "") + (bonds.Length > 0 ? "\n\n" + bonds : "");
                 var sb = new StringBuilder(Wages.HireText(m_v));
-                // 0.125.0: friends and rivals, by name on hover
+                // friends and rivals, by name on hover
                 if (friends + rivals > 0)
                     sb.Append("\n" + string.Join("  ", new[] {
                         friends > 0 ? $"<color={UiKit.HexGreen}>{friends} friend{(friends == 1 ? "" : "s")}</color>" : "",
                         rivals > 0 ? $"<color={UiKit.HexRed}>{rivals} rival{(rivals == 1 ? "" : "s")}</color>" : "" }.Where(x => x.Length > 0)));
-                int wage = Wages.WageOf(m_v); // 0.60.4: thrifty and greedy
+                int wage = Wages.WageOf(m_v); // thrifty and greedy
                 if (wage <= 0) sb.Append("\nNo daily wage (DailyWage is 0)");
                 else
                 {
@@ -439,7 +439,7 @@ namespace Villagers
                 {
                     float h = Needs.Happiness(m_v);
                     sb.Append($"\n<color={(h < 35f ? UiKit.HexRed : h < 75f ? UiKit.HexYellow : UiKit.HexGreen)}>{needs}</color>");
-                    if (Leaving.Warned(m_v)) sb.Append($"\n<color={UiKit.HexRed}>Thinking of leaving</color>"); // 0.125.0
+                    if (Leaving.Warned(m_v)) sb.Append($"\n<color={UiKit.HexRed}>Thinking of leaving</color>");
                 }
                 pay.text = sb.ToString();
             });
@@ -448,7 +448,7 @@ namespace Villagers
         private void BuildWork(Transform t)
         {
             const float y0 = Top + 280f;
-            // 0.41.0: two views here: the work done, and the job right now (asked from the game that runs the villager)
+            // two views here: the work done, and the job right now (asked from the game that runs the villager)
             float tw = (ColCW - 8f) / 2f;
             Button workTab = UiKit.Tab(t, "Work done", ColC, y0, tw, 28f, () => { m_jobView = false; Soon(); });
             Button jobTab = UiKit.Tab(t, "Job now", ColC + tw + 8f, y0, tw, 28f, () => { m_jobView = true; m_askAt = 0f; JobReport.Ask(m_v); Soon(); });
@@ -475,22 +475,22 @@ namespace Villagers
             Dictionary<string, long> d = WorkLog.Read(m_v);
             var sb = new StringBuilder();
             long sec = WorkLog.Count(d, "#worksec");
-            Traits.T[] traits = Traits.Of(m_v); // 0.59.0
+            Traits.T[] traits = Traits.Of(m_v);
             if (traits.Length > 0) sb.Append("Traits: " + string.Join("; ", traits.Select(x => $"{Traits.Name(x)}, {Traits.Describe(x)}")) + "\n\n");
             sb.Append($"Time at work: {sec / 3600} h {sec % 3600 / 60} min");
             Line(sb, "Kills", WorkLog.Count(d, "#kill"));
             Line(sb, "Items repaired", WorkLog.Count(d, "#repair"));
-            Line(sb, "Old pieces recycled", WorkLog.Count(d, "#recycled")); // 0.100.0
+            Line(sb, "Old pieces recycled", WorkLog.Count(d, "#recycled"));
             Line(sb, "Buildings repaired", WorkLog.Count(d, "#fixed"));
             Line(sb, "Coins taken in trading", WorkLog.Count(d, "#coins"));
-            Line(sb, "Wages paid out as steward", WorkLog.Count(d, "#paid")); // 0.58.0
-            Line(sb, "Seconds spent training others", WorkLog.Count(d, "#trained")); // 0.83.0
-            Line(sb, "Fires lit at the Religious site", WorkLog.Count(d, "#lit")); // 0.119.0
-            Line(sb, "Errands run", WorkLog.Count(d, "#errand")); // 0.119.0: the Bard's deliveries
+            Line(sb, "Wages paid out as steward", WorkLog.Count(d, "#paid"));
+            Line(sb, "Seconds spent training others", WorkLog.Count(d, "#trained"));
+            Line(sb, "Fires lit at the Religious site", WorkLog.Count(d, "#lit"));
+            Line(sb, "Errands run", WorkLog.Count(d, "#errand")); // the Bard's deliveries
             Items(sb, "Stored in chests", WorkLog.Items(d, "s:", 10));
             Items(sb, "Made", WorkLog.Items(d, "c:", 8));
             Items(sb, "Ate", WorkLog.Items(d, "e:", 6));
-            if (d.Count == 0) sb.Append("\n\nNothing yet. Work since 0.33.0 is counted from now on.");
+            if (d.Count == 0) sb.Append("\n\nNothing yet.");
             return sb.ToString();
         }
 
@@ -506,7 +506,7 @@ namespace Villagers
             foreach (var kv in items) sb.Append($"\n{UiKit.ItemName(kv.Key)} × {kv.Value}");
         }
 
-        /// <summary>0.126.0: the soft cap on the name's hover: full experience up to this level.</summary>
+        /// <summary>The soft cap on the name's hover: full experience up to this level.</summary>
         private string CapLine()
         {
             if (!Leveling.On || m_v == null) return "";

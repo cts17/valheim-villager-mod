@@ -3,7 +3,7 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// 0.100.3: a newcomer asks to join instead of moving straight in. They wait by the settlement stone, still a stranger,
+    /// A newcomer asks to join instead of moving straight in. They wait by the settlement stone, still a stranger,
     /// for up to two days. The settlement's owner (or anyone the ward there lets in) presses E to let them stay, and they
     /// join as before (free, in a free bed, with the job the settlement has fewest of); Shift+E sends them away, and they're
     /// an ordinary wandering stranger after that. Nobody else can hire them while they ask.
@@ -85,7 +85,7 @@ namespace Villagers
             Newcomers.Arrived++;
             Speech.Say(v, "Thank you. I won't let you down.");
             Plugin.Log.LogInfo($"Villagers: {v.VName} was let into the settlement at {home:F0} as a {Villager.JobName(job)}");
-            Saga.Note(home, $"{v.VName} moved in, a stranger looking for a home"); // 0.70.0
+            Saga.Note(home, $"{v.VName} moved in, a stranger looking for a home");
         }
 
         /// <summary>Once a minute on each game, for the newcomers it runs: two days without an answer and they move on.</summary>

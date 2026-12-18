@@ -5,7 +5,7 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// 0.125.0: what a work camp finds besides ore. Trees for woodcutters (used up, like ore), plants that grow back for
+    /// What a work camp finds besides ore. Trees for woodcutters (used up, like ore), plants that grow back for
     /// gatherers (each refills on its own respawn time), and animals for hunters (a share a day of each kind, up to the
     /// most seen at once). Each is one Expedition.Vein with its Kind; what a source already gave keeps from scan to scan.
     /// </summary>

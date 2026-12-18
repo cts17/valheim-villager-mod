@@ -22,7 +22,7 @@ namespace Villagers
         }
 
         /// <summary>
-        /// Usable chests of the settlement around center. Phase 3: comes from the settlement registry (no physics scan),
+        /// Usable chests of the settlement around center. Comes from the settlement registry (no physics scan),
         /// and once the settlement has building signs, only chests in signed buildings other than Houses count.
         /// </summary>
         public static List<Container> ChestsAround(Vector3 center, float radius)
@@ -32,7 +32,7 @@ namespace Villagers
 
         public static Container FindChestWith(Vector3 center, float radius, Func<ItemDrop.ItemData, bool> pred, Vector3 from)
         {
-            // 0.101.0: plain loops (no LINQ garbage): the nearest chest holding a free one.
+            // plain loops (no LINQ garbage): the nearest chest holding a free one.
             Container best = null;
             float bestD = float.MaxValue;
             foreach (Container c in ChestsAround(center, radius))
@@ -54,7 +54,7 @@ namespace Villagers
             if (toStore.Count == 0) return null;
             Settlement s = Settlement.For(center, radius);
             List<Container> chests = s.Chests();
-            // Phase 3: buildings named for this job first (for example the Farm for a farmer), then the Storehouse.
+            // buildings named for this job first (for example the Farm for a farmer), then the Storehouse.
             int Rank(Container c)
             {
                 if (prefer == null || !s.HasSigns) return 0;
@@ -64,8 +64,8 @@ namespace Villagers
                 return b != null && b.CurrentRole == RoleSign.Role.Storehouse ? prefer.Length : prefer.Length + 1;
             }
             // Prefer a chest that already holds the same kind of item, then the nearest with room.
-            // 0.101.0: one plain pass (same order as before: rank, then same kind held, then distance; the first of equals).
-            // 0.125.0: a chest labelled (or holding only) what's carried before any other; one labelled for other things
+            // one plain pass (same order as before: rank, then same kind held, then distance; the first of equals).
+            // a chest labelled (or holding only) what's carried before any other; one labelled for other things
             // never; one holding only something else last of all.
             Container labelled = null;
             float labelledD = float.MaxValue;
@@ -104,15 +104,6 @@ namespace Villagers
 
         private static readonly List<ItemDrop.ItemData> s_toStore = new List<ItemDrop.ItemData>();
 
-        public static int CountInChests(Vector3 center, float radius, Func<ItemDrop.ItemData, bool> pred)
-        {
-            int n = 0;
-            foreach (Container c in ChestsAround(center, radius))
-                foreach (ItemDrop.ItemData it in c.GetInventory().GetAllItems())
-                    if (pred(it)) n += it.m_stack;
-            return n;
-        }
-
         internal static bool Claim(Container c)
         {
             if (!IsUsableChest(c)) return false;
@@ -120,7 +111,7 @@ namespace Villagers
             return c.m_nview.IsOwner();
         }
 
-        // ---------- 0.17.1: chests open on another PC ----------
+        // ---------- chests open on another PC ----------
         //
         // The game's Container.IsInUse() only knows about this PC. Whoever opens a chest becomes its owner, so a villager
         // run on another PC used to see it as free, take it over, and the player's moves in the open window stopped being
@@ -166,7 +157,7 @@ namespace Villagers
             if (uid != ZDOMan.GetSessionID() && z.GetOwner() == uid) s_handedAt[z.m_uid] = Time.time;
         }
 
-        /// <summary>0.17.1: leaving a world.</summary>
+        /// <summary>Leaving a world.</summary>
         internal static void ResetWorld()
         {
             s_handedAt.Clear();
@@ -175,7 +166,7 @@ namespace Villagers
         private static int s_mergeNotes;
 
         /// <summary>
-        /// 0.124.4: part-full stacks of the same thing in a chest are put together, up to the item's stack size as the game
+        /// Part-full stacks of the same thing in a chest are put together, up to the item's stack size as the game
         /// has it now (another mod may have raised it: stacks stored before that stay at the old size until merged). The
         /// game's own rule for what stacks together: same item, quality and world level; items with extra data are left.
         /// </summary>
@@ -218,13 +209,13 @@ namespace Villagers
         public static int Take(Container c, Inventory into, Func<ItemDrop.ItemData, bool> pred, int max)
         {
             if (!Claim(c)) return 0;
-            MergeStacks(c); // 0.124.4
+            MergeStacks(c);
             Inventory chest = c.GetInventory();
             int moved = 0;
             foreach (ItemDrop.ItemData it in chest.GetAllItems().ToList())
             {
                 if (moved >= max) break;
-                if (Pickup.Reserved(it) || !pred(it)) continue; // 0.96.0: set aside for someone
+                if (Pickup.Reserved(it) || !pred(it)) continue; // set aside for someone
                 int amount = Mathf.Min(it.m_stack, max - moved);
                 ItemDrop.ItemData copy = it.Clone();
                 copy.m_stack = amount;
@@ -236,7 +227,7 @@ namespace Villagers
             return moved;
         }
 
-        /// <summary>0.96.0: takes what's set aside for this villager (by lasting id) and clears the mark. Names go in got.</summary>
+        /// <summary>Takes what's set aside for this villager (by lasting id) and clears the mark. Names go in got.</summary>
         public static int TakeReserved(Container c, Inventory into, string id, List<string> got)
         {
             if (!Claim(c)) return 0;
@@ -255,7 +246,7 @@ namespace Villagers
             return moved;
         }
 
-        /// <summary>Takes one of an item (by prefab name) out of the first of these chests that has one. Phase 5.</summary>
+        /// <summary>Takes one of an item (by prefab name) out of the first of these chests that has one.</summary>
         public static bool TakeOne(IEnumerable<Container> chests, string prefab)
         {
             foreach (Container c in chests)
@@ -268,7 +259,7 @@ namespace Villagers
             return false;
         }
 
-        /// <summary>0.60.1: puts up to amount new items into a chest, a stack at a time; returns how many went in.</summary>
+        /// <summary>Puts up to amount new items into a chest, a stack at a time; returns how many went in.</summary>
         public static int Put(Container c, string prefab, int amount)
         {
             if (amount <= 0 || !Claim(c)) return 0;
@@ -279,18 +270,18 @@ namespace Villagers
         public static int Deposit(Container c, Inventory from, Func<ItemDrop.ItemData, bool> pred, Action<string, int> stored = null)
         {
             if (!Claim(c)) return 0;
-            MergeStacks(c); // 0.124.4: first, so a chest of old-size stacks has room
+            MergeStacks(c); // first, so a chest of old-size stacks has room
             Inventory chest = c.GetInventory();
             int moved = 0;
             List<ItemDrop.ItemData> carrying = from.GetAllItems().Where(x => !x.m_equipped && pred(x)).ToList();
-            Func<ItemDrop.ItemData, bool> allows = ChestLabels.Allows(c, carrying); // 0.125.0: labels
+            Func<ItemDrop.ItemData, bool> allows = ChestLabels.Allows(c, carrying); // labels
             foreach (ItemDrop.ItemData it in carrying)
             {
                 if (allows != null && !allows(it)) continue;
                 if (!chest.CanAddItem(it)) continue;
                 int stack = it.m_stack;
                 from.RemoveItem(it);
-                if (chest.AddItem(it)) { moved += stack; stored?.Invoke(ItemUtil.PrefabName(it), stack); } // 0.33.0: the work log
+                if (chest.AddItem(it)) { moved += stack; stored?.Invoke(ItemUtil.PrefabName(it), stack); } // the work log
                 else from.AddItem(it); // put it back if the chest refused after all
             }
             return moved;
@@ -301,8 +292,8 @@ namespace Villagers
     {
         private static int s_mask;
 
-        // Every layer except ones that never hold a work target. Version 0.1.0 listed six layers by name,
-        // and berry bushes and mushrooms aren't on any of them, so gatherers never saw them.
+        // Every layer except ones that never hold a work target (berry bushes and mushrooms sit on layers a short
+        // list by name would miss).
         private static int Mask
         {
             get
@@ -321,7 +312,7 @@ namespace Villagers
         /// <summary>Colliders around a point. Returns a fresh list, so callers may nest scans.</summary>
         public static List<Collider> Around(Vector3 center, float radius)
         {
-            // 0.27.0: into one reused buffer, grown when it fills, then copied out.
+            // into one reused buffer, grown when it fills, then copied out.
             int n;
             while ((n = Physics.OverlapSphereNonAlloc(center, radius, s_buf, Mask, QueryTriggerInteraction.Collide)) >= s_buf.Length)
                 s_buf = new Collider[s_buf.Length * 2];
@@ -334,10 +325,10 @@ namespace Villagers
         private static Collider[] s_buf = new Collider[1024];
 
         private struct CachedScan { public float Until; public List<Collider> Hits; public int Stamp; }
-        private static int s_stamp; // 0.68.0: each fresh scan gets a new number, so work lists know when to sort again
+        private static int s_stamp; // each fresh scan gets a new number, so work lists know when to sort again
         private static readonly Dictionary<Vector3Int, CachedScan> s_cache = new Dictionary<Vector3Int, CachedScan>();
 
-        /// <summary>0.17.1: leaving a world (see WorldReset).</summary>
+        /// <summary>Leaving a world (see WorldReset).</summary>
         internal static void ResetWorld() { s_cache.Clear(); s_shared.Clear(); s_lists.Clear(); s_boards.Clear(); s_parentOf.Clear(); }
         public static int CacheHits, CacheMisses;
 
@@ -352,12 +343,12 @@ namespace Villagers
             return c;
         }
 
-        // 0.65.0: one scan of a spot shared by every villager looking there for a moment (ScanShareSeconds).
+        // one scan of a spot shared by every villager looking there for a moment (ScanShareSeconds).
         private static readonly Dictionary<Vector4, CachedScan> s_shared = new Dictionary<Vector4, CachedScan>();
         public static int SharedHits, SharedMisses;
 
         /// <summary>
-        /// 0.65.0: like Around, but the same spot and size scanned in the last moment (1 to 4 s by PerformanceMode) is reused.
+        /// Like Around, but the same spot and size scanned in the last moment (1 to 4 s by PerformanceMode) is reused.
         /// Fine for finding work; not for checking a spot that was just changed (planting room). Callers skip destroyed entries.
         /// </summary>
         public static List<Collider> Shared(Vector3 center, float radius) => SharedEntry(center, radius).Hits;
@@ -376,7 +367,7 @@ namespace Villagers
             return c;
         }
 
-        // ---------- 0.68.0: work lists ----------
+        // ---------- work lists ----------
         //
         // Before, every villager's search went through every collider of the settlement scan (often thousands: walls,
         // floors, trees, rocks) asking each "are you a T?" (GetComponentInParent). Now each scan is sorted by kind once,
@@ -401,7 +392,7 @@ namespace Villagers
         }
 
         private static readonly Dictionary<ListKey, WorkList> s_lists = new Dictionary<ListKey, WorkList>();
-        private static readonly Dictionary<Type, Dictionary<int, Component>> s_parentOf = new Dictionary<Type, Dictionary<int, Component>>(); // 0.100.4
+        private static readonly Dictionary<Type, Dictionary<int, Component>> s_parentOf = new Dictionary<Type, Dictionary<int, Component>>();
         public static int ListsSorted, ListsReused;
 
         private static WorkList ListOf<T>(Vector3 center, float radius, bool cached) where T : Component
@@ -424,7 +415,7 @@ namespace Villagers
             wl.Stamp = scan.Stamp;
             wl.PerCollider.Clear(); wl.Cols.Clear(); wl.Each.Clear();
             var seen = new HashSet<int>();
-            // 0.100.4: what each collider belongs to is remembered between scans (buildings, trees and rocks don't move to
+            // what each collider belongs to is remembered between scans (buildings, trees and rocks don't move to
             // another parent), so a renewed scan costs a dictionary look per collider instead of a walk up its parents.
             if (!s_parentOf.TryGetValue(typeof(T), out Dictionary<int, Component> known))
                 s_parentOf[typeof(T)] = known = new Dictionary<int, Component>();
@@ -444,7 +435,7 @@ namespace Villagers
             return wl;
         }
 
-        /// <summary>0.68.0: every T in the area (each once, still alive), from the shared work list. A fresh list each call.</summary>
+        /// <summary>Every T in the area (each once, still alive), from the shared work list. A fresh list each call.</summary>
         public static List<T> Of<T>(Vector3 center, float radius, bool cached = false) where T : Component
         {
             long t0 = PerfMeter.Begin();
@@ -456,7 +447,7 @@ namespace Villagers
         }
 
         /// <summary>Nearest component of type T (found on a collider or its parents) that passes the filter.</summary>
-        // ---------- 0.90.0: the work board ----------
+        // ---------- the work board ----------
         // One settlement's list of work of one kind (the trees that may be felled, the rocks to mine, the ripe crops): the
         // job's rules are checked once for the whole settlement and kept for ScanShareSeconds, or until the area is
         // scanned again. Each worker then only skips what's claimed or what they gave up on, and takes the nearest.
@@ -470,7 +461,7 @@ namespace Villagers
             public string Note = "";
         }
 
-        // 0.102.5: boards found by a key made of plain fields, not a string built on every call.
+        // boards found by a key made of plain fields, not a string built on every call.
         private struct BoardKey
         {
             public Type Of;
@@ -501,7 +492,7 @@ namespace Villagers
         private static readonly Dictionary<BoardKey, Board> s_boards = new Dictionary<BoardKey, Board>(new BoardKeyComparer());
         private static readonly Dictionary<int, int> s_boardIndex = new Dictionary<int, int>();
         public static int BoardsBuilt, BoardsUsed;
-        /// <summary>0.91.0: goes up whenever a rebuilt board holds more work than before: idle workers look again.</summary>
+        /// <summary>Goes up whenever a rebuilt board holds more work than before: idle workers look again.</summary>
         public static int BoardsGrew;
 
         /// <summary>
@@ -585,7 +576,7 @@ namespace Villagers
 
         public static T Nearest<T>(Vector3 center, float radius, Vector3 from, Func<T, bool> ok, out Collider hitCollider, bool cached = false) where T : Component
         {
-            long t0 = PerfMeter.Begin(); // 0.63.0
+            long t0 = PerfMeter.Begin();
             T found = NearestInner(center, radius, from, ok, out hitCollider, cached);
             PerfMeter.End(PerfMeter.Slot.Scans, t0);
             return found;
@@ -596,11 +587,11 @@ namespace Villagers
             T best = null;
             hitCollider = null;
             float bestDist = float.MaxValue;
-            // 0.102.5: a verdict table borrowed from a small pool (the test may itself ask for a nearest thing).
+            // a verdict table borrowed from a small pool (the test may itself ask for a nearest thing).
             Dictionary<int, bool> verdict = s_verdicts.Count > 0 ? s_verdicts.Pop() : new Dictionary<int, bool>();
             try
             {
-                WorkList wl = ListOf<T>(center, radius, cached); // 0.68.0: only the T's, sorted once for everyone
+                WorkList wl = ListOf<T>(center, radius, cached); // only the T's, sorted once for everyone
                 for (int i = 0; i < wl.Cols.Count; i++)
                 {
                     Collider col = wl.Cols[i];
@@ -628,7 +619,7 @@ namespace Villagers
 namespace Villagers
 {
     /// <summary>
-    /// 0.100.3: walking up to a chest. A chest against a wall or tucked between other pieces can't be walked into, so the
+    /// Walking up to a chest. A chest against a wall or tucked between other pieces can't be walked into, so the
     /// villager heads for a clear spot just beside it (looked for once per trip: floor under it, head room, same floor) and
     /// is there when within reach of the chest or on that spot.
     /// </summary>

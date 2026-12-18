@@ -3,7 +3,7 @@ using UnityEngine.UI;
 
 namespace Villagers
 {
-    /// <summary>0.70.0: the settlement panel's Saga tab: what has happened at this settlement, newest first (see Saga).</summary>
+    /// <summary>The settlement panel's Saga tab: what has happened at this settlement, newest first (see Saga).</summary>
     internal partial class SettlementPanel
     {
         private const int TabSaga = 6;

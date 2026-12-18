@@ -7,7 +7,7 @@ using UnityEngine.UI;
 namespace Villagers
 {
     /// <summary>
-    /// 0.126.0: one villager's looks, opened from the villager panel (the mirror icon by their name). For looks only:
+    /// One villager's looks, opened from the villager panel (the mirror icon by their name). For looks only:
     /// armour always comes from what they really have equipped.
     ///
     /// Left: helmet, chest, legs and cape as they show now (click one to choose for it), hair and beard (arrows), hair
@@ -18,8 +18,8 @@ namespace Villagers
     /// </summary>
     internal class LooksWindow : UiWindow<LooksWindow>
     {
-        private const float W = 1190f, H = 790f, Pad = 30f; // 0.126.0: taller, for the dye palette
-        private const float X0 = Pad + 250f;      // 0.126.0: the preview is left of everything
+        private const float W = 1190f, H = 790f, Pad = 30f; // taller, for the dye palette
+        private const float X0 = Pad + 250f;      // the preview is left of everything
         private const float RightX = 650f;
         private const int Cols = 8, Rows = 5, PerPage = Cols * Rows;
         private static readonly string[] SlotNames = { "Helmet", "Chest", "Legs", "Cape" };
@@ -95,7 +95,7 @@ namespace Villagers
             m_title.color = UiKit.Orange;
             UiKit.Divider(t, Pad, 80f, W - 2f * Pad);
 
-            // 0.126.0: the villager as everyone sees them now
+            // the villager as everyone sees them now
             UiKit.Inset(t, Pad, 96f, 230f, 470f, 0.6f);
             m_preview = PreviewCam.Make(t, m_v, Pad + 5f, 101f, 220f, 460f);
             UiKit.Btn(t, "Turn", Pad + 75f, 572f, 80f, 32f, () => { if (m_preview != null) m_preview.Turn(); }, UiKit.SizeSmall);
@@ -106,7 +106,7 @@ namespace Villagers
                 int slot = i;
                 float y = 96f + i * 72f;
                 Dim(UiKit.Label(t, SlotNames[i], X0, y + 16f, 70f, 28f, UiKit.SizeBody));
-                // 0.126.0: arrows either side step through the job's look, their real gear and what you've found
+                // arrows either side step through the job's look, their real gear and what you've found
                 UiKit.Btn(t, "<", X0 + 66f, y + 12f, 30f, 36f, () => Cycle(slot, -1), UiKit.SizeBody);
                 GameSlot s = GameSlot.Make(t, X0 + 100f, y, 60f);
                 s.AsButton(() => { m_slot = slot; m_page = 0; Refresh(); });
@@ -176,7 +176,7 @@ namespace Villagers
             m_tints.Add(Swatch(m_tintRow.transform, new Color(0.35f, 0.33f, 0.30f), sx, ty + 2f, 22f, () => Send("tint:" + Looks.Slots[m_slot], ""), "Its own colour (or the job's)", m_tintMarks));
             m_tints.Add(Swatch(m_tintRow.transform, new Color(0.75f, 0.70f, 0.62f), sx, ty + 2f + 25f, 22f, () => Send("tint:" + Looks.Slots[m_slot], "none"), "No colour: as the game made it", m_tintMarks));
             sx += 38f;
-            // 0.126.0: the dye palette, 12 dyes across and 5 shades down
+            // the dye palette, 12 dyes across and 5 shades down
             for (int sh = 0; sh < Looks.ShadeCount; sh++)
                 for (int d = 0; d < Looks.DyeCount; d++)
                 {
@@ -204,7 +204,7 @@ namespace Villagers
         // ---------- what can be picked ----------
 
         /// <summary>
-        /// 0.126.0: always on offer, found or not: all of Hildir's clothes, and the armour of the Meadows and the Black Forest.
+        /// Always on offer, found or not: all of Hildir's clothes, and the armour of the Meadows and the Black Forest.
         /// Later armour joins once you've found it, as before. A name the game doesn't have is skipped.
         /// </summary>
         private static readonly HashSet<string> Baseline = new HashSet<string>(BaselineNames());
@@ -232,7 +232,7 @@ namespace Villagers
                 if (d == null) continue;
                 ItemDrop.ItemData.SharedData sh = d.m_itemData.m_shared;
                 if (sh.m_itemType != SlotTypes[slot] || sh.m_icons == null || sh.m_icons.Length == 0) continue;
-                if (!Baseline.Contains(go.name) && !p.IsKnownMaterial(sh.m_name) && !p.m_noPlacementCost) continue; // 0.126.0: the baseline, or found or bought
+                if (!Baseline.Contains(go.name) && !p.IsKnownMaterial(sh.m_name) && !p.m_noPlacementCost) continue; // the baseline, or found or bought
                 list.Add(go.name);
             }
             return list.OrderBy(n => Localization.instance.Localize(ObjectDB.instance.GetItemPrefab(n).GetComponent<ItemDrop>().m_itemData.m_shared.m_name)).ToList();
@@ -256,7 +256,7 @@ namespace Villagers
             List<string> items = Candidates(slot);
             var all = new List<string> { "", "real" };
             all.AddRange(items);
-            int pick = m_v.Zdo.GetInt(LookTest.K_Show[slot], 0);
+            int pick = m_v.Zdo.GetInt(ShownGear.K_Show[slot], 0);
             int i = pick == 0 ? 0 : pick == -1 ? 1 : all.FindIndex(x => x.Length > 0 && x != "real" && x.GetStableHashCode() == pick);
             if (i < 0) i = 0;
             i = ((i + dir) % all.Count + all.Count) % all.Count;
@@ -346,7 +346,7 @@ namespace Villagers
             {
                 string drawn = PrefabOf(z.GetInt(DrawnKeys[i], 0));
                 ItemDrop.ItemData.SharedData sh = Shared(drawn);
-                int pick = z.GetInt(LookTest.K_Show[i], 0);
+                int pick = z.GetInt(ShownGear.K_Show[i], 0);
                 int rgb = z.GetInt(Looks.K_Tint[i], 0);
                 m_worn[i].SetItem(sh != null && sh.m_icons.Length > 0 ? sh.m_icons[0] : null, "", "", -1f, Color.white);
                 m_worn[i].Select(i == m_slot);
@@ -376,7 +376,7 @@ namespace Villagers
             m_prev.gameObject.SetActive(pages > 1);
             m_next.gameObject.SetActive(pages > 1);
             m_pickHead.text = $"{SlotNames[m_slot]}: the job's look, their real gear, or anything you've found";
-            int pickNow = z.GetInt(LookTest.K_Show[m_slot], 0);
+            int pickNow = z.GetInt(ShownGear.K_Show[m_slot], 0);
             for (int c = 0; c < PerPage; c++)
             {
                 int i = m_page * PerPage + c;

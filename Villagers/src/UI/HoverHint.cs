@@ -6,17 +6,17 @@ using UnityEngine.UI;
 namespace Villagers
 {
     /// <summary>
-    /// 0.109.0: a hover label. Put it on a button (UiKit.Hint) and pointing at the button shows a box with its text
+    /// A hover label. Put it on a button (UiKit.Hint) and pointing at the button shows a box with its text
     /// beside the mouse; moving off, or the button going away, hides it. One box is shared by every hint; it never
     /// catches the mouse, so it can't make the button lose the hover.
-    /// 0.110.0: the box lives on its own screen-wide canvas drawn above everything else, scaled like the canvas of the
+    /// The box lives on its own screen-wide canvas drawn above everything else, scaled like the canvas of the
     /// button pointed at, and kept on screen.
     /// </summary>
     /// <remarks>
-    /// 0.124.2: the box is a copy of the game's own tooltip box (the one items show in the inventory), filled and placed
+    /// The box is a copy of the game's own tooltip box (the one items show in the inventory), filled and placed
     /// by us: the first line is its heading and the rest the text under it, as the game shows an item's name over its
-    /// description. 0.121.0 handed the text to the game's tooltip component instead, which never showed over our
-    /// windows, so nothing showed at all. Our own dark box, laid out the same way, is only the fallback.
+    /// description (the game's own tooltip component never shows over our windows). Our own dark box, laid out the same
+    /// way, is only the fallback.
     /// </remarks>
     internal class HoverHint : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
     {
@@ -49,14 +49,14 @@ namespace Villagers
             if (topic == m_rawTopic && body == m_rawBody) return;
             m_rawTopic = topic;
             m_rawBody = body;
-            // 0.124.3: the game's item text comes with $words for the language file ("$item_weight"): the game's own
+            // the game's item text comes with $words for the language file ("$item_weight"): the game's own
             // tooltip turns them into words, so we do too.
             m_topic = Words(topic);
             m_body = Words(body);
             if (s_owner == this && s_box != null && s_box.activeSelf) Fill(); // shown now: follow the change
         }
 
-        /// <summary>0.109.0's box sizes.</summary>
+        /// <summary>The box sizes.</summary>
         private const float MaxW = 340f, PadX = 12f, PadY = 9f;
         private static readonly Color BoxColor = new Color(0.08f, 0.06f, 0.045f, 0.94f);
 
@@ -64,7 +64,7 @@ namespace Villagers
         private static RectTransform s_boxRt;
         private static Canvas s_canvas;
         private static CanvasScaler s_scaler;
-        /// <summary>0.115.0: the labels' drawing order, the highest a canvas can have; the window layer stays under it.</summary>
+        /// <summary>The labels' drawing order, the highest a canvas can have; the window layer stays under it.</summary>
         internal const int Order = 32767;
         private static HoverHint s_owner;
         private static Vector2 s_mouse;
@@ -148,7 +148,7 @@ namespace Villagers
             return size;
         }
 
-        // 0.126.0: the game's box is a fixed width (310); it now fits the text, up to that width.
+        // the game's box is a fixed width (310); it now fits the text, up to that width.
         private static RectTransform s_gBkg, s_gTopicRt, s_gTextRt;
         private static LayoutElement s_gTopicLe;
         private static float s_gBkgW0, s_gTopicW0, s_gTextW0;
@@ -260,7 +260,7 @@ namespace Villagers
             s_boxRt.anchoredPosition = new Vector2(x, y);
         }
 
-        /// <summary>0.110.0: the label's own canvas, made once and kept between scenes, drawn above every other.</summary>
+        /// <summary>The label's own canvas, made once and kept between scenes, drawn above every other.</summary>
         private static bool Ensure()
         {
             if (s_box != null)
@@ -277,7 +277,7 @@ namespace Villagers
                 s_canvas = root.AddComponent<Canvas>();
                 s_canvas.renderMode = RenderMode.ScreenSpaceOverlay;
                 s_canvas.overrideSorting = true;
-                s_canvas.sortingOrder = Order;                  // above the game's menus and every mod window (0.115.0: the highest there is)
+                s_canvas.sortingOrder = Order;                  // above the game's menus and every mod window (the highest there is)
                 s_scaler = root.AddComponent<CanvasScaler>();
                 s_scaler.uiScaleMode = CanvasScaler.ScaleMode.ConstantPixelSize;
                 s_scaler.scaleFactor = 1f;

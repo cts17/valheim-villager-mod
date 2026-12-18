@@ -6,13 +6,13 @@ namespace Villagers
     /// <summary>Picks berries, mushrooms, flint, stone and the like inside the settlement. Leaves your crops alone.</summary>
     internal class GathererJob : VillagerJob
     {
-        protected override float StoreBonusChance(string prefab) => LevelPerks.StoreBonus(V); // 0.122.0: level 10
+        protected override float StoreBonusChance(string prefab) => LevelPerks.StoreBonus(V); // level 10
 
         public GathererJob(Villager v) : base(v) { }
         public override Villager.JobType Type => Villager.JobType.Gatherer;
-        public override bool HoldsTool => m_mining; // 0.85.0: while breaking stone
+        public override bool HoldsTool => m_mining; // while breaking stone
 
-        // ---------- 0.85.0: stone, with a pickaxe of their own ----------
+        // ---------- stone, with a pickaxe of their own ----------
         // A gatherer with a pickaxe in their pack breaks plain rocks (ones that only give stone) when there's nothing left
         // to pick. Without one they only pick: they never fetch or ask for a pickaxe.
 
@@ -21,14 +21,6 @@ namespace Villagers
 
         private static float PickScore(ItemDrop.ItemData it) =>
             it.m_shared.m_damages.m_pickaxe > 0f && !(it.m_shared.m_useDurability && it.m_durability <= 0f) ? it.m_shared.m_damages.m_pickaxe + 100f * it.m_shared.m_toolTier : 0f;
-
-        private static DropTable DropsOf(Component c)
-        {
-            if (c is MineRock5 r5) return r5.m_dropItems;
-            if (c is MineRock r) return r.m_dropItems;
-            DropOnDestroyed d = c.GetComponent<DropOnDestroyed>();
-            return d != null ? d.m_dropWhenDestroyed : null;
-        }
 
         private static bool StoneOnly(Component c)
         {
@@ -55,7 +47,7 @@ namespace Villagers
 
         private bool StoneOk(Component c, int tier) => StoneShared(c, tier) && !IsIgnored(c);
 
-        /// <summary>0.90.0: the part of StoneOk that's the same for every gatherer (for the work board).</summary>
+        /// <summary>The part of StoneOk that's the same for every gatherer (for the work board).</summary>
         private static bool StoneShared(Component c, int tier) =>
             c != null && c.GetComponent<ZNetView>() is ZNetView nv && nv.IsValid() && TierOf(c) <= tier && StoneOnly(c);
 
@@ -85,13 +77,13 @@ namespace Villagers
         private Pickable m_pick;
         private Collider m_pickCollider;
         private float m_scan;
-        // 0.7.1: true only after a real search came back empty. Before, the gap between two searches (3 s, or a frame
+        // true only after a real search came back empty. Before, the gap between two searches (3 s, or a frame
         // without search budget) also counted as "nothing left", so a gatherer ran to a chest after every single pick.
         private bool m_foundNothing;
 
         private static bool IsGathered(ItemDrop.ItemData it) => VillagerConfig.GatherSet.Contains(ItemUtil.PrefabName(it));
 
-        // 0.27.0: whether a kind of pickable is on the exclude list, worked out once per kind (by its prefab number) and
+        // whether a kind of pickable is on the exclude list, worked out once per kind (by its prefab number) and
         // again only when the list changes.
         private static readonly System.Collections.Generic.Dictionary<int, bool> s_excluded = new System.Collections.Generic.Dictionary<int, bool>();
         private static System.Collections.Generic.List<string> s_excludedFor;
@@ -111,11 +103,11 @@ namespace Villagers
 
         private bool CanPick(Pickable p) => p != null && !IsIgnored(p) && CanPickShared(p);
 
-        /// <summary>0.90.0: the part of CanPick that's the same for every gatherer (for the work board).</summary>
+        /// <summary>The part of CanPick that's the same for every gatherer (for the work board).</summary>
         private bool CanPickShared(Pickable p)
         {
             if (p == null || !p.m_nview || !p.m_nview.IsValid() || p.m_picked) return false;
-            if (p.m_itemPrefab != null && AtLimit(p.m_itemPrefab.name)) { m_limitSkipped = Clean(p.name); return false; } // 0.43.0
+            if (p.m_itemPrefab != null && AtLimit(p.m_itemPrefab.name)) { m_limitSkipped = Clean(p.name); return false; }
             return !Excluded(p);
         }
 
@@ -125,7 +117,7 @@ namespace Villagers
             int total = 0, picked = 0, excluded = 0, ignored = 0;
             var names = new System.Collections.Generic.HashSet<string>();
             var seen = new System.Collections.Generic.HashSet<int>();
-            foreach (Collider col in Scan.Shared(V.Center, V.Radius)) // 0.65.0
+            foreach (Collider col in Scan.Shared(V.Center, V.Radius))
             {
                 Pickable p = col.GetComponentInParent<Pickable>();
                 if (p == null || !seen.Add(p.GetInstanceID())) continue;
@@ -146,7 +138,7 @@ namespace Villagers
 
         public override void Tick(float dt)
         {
-            if (CampTrip(dt, IsGathered)) return; // 0.125.0: work camp trips
+            if (CampTrip(dt, IsGathered)) return; // work camp trips
             if (HandleStore(dt, IsGathered, false)) return;
             if (HandlePickup(dt, n => VillagerConfig.GatherSet.Contains(n))) return;
 
@@ -155,7 +147,7 @@ namespace Villagers
                 m_pick = null;
                 if (Time.time >= m_scan && TakeSearch())
                 {
-                    m_scan = Time.time + Perf.Wait(3f); // 0.63.0
+                    m_scan = Time.time + Perf.Wait(3f);
                     m_limitSkipped = "";
                     m_pick = Scan.NearestOnBoard<Pickable>(V.Center, V.Radius, V.transform.position, "pick", CanPickShared, p => Free(p), out m_pickCollider,
                                                            false, () => m_limitSkipped, out string note);
@@ -176,7 +168,7 @@ namespace Villagers
                     V.SetStatus("gathering");
                     return;
                 }
-                if (BreakStone(dt)) return; // 0.85.0
+                if (BreakStone(dt)) return;
                 if (HandleStore(dt, IsGathered, true)) return;
                 NothingAtHome();
                 Idle(NothingLeft(TripNote.Length > 0 ? "nothing left to gather; " + TripNote : "nothing left to gather"), dt);

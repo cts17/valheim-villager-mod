@@ -5,7 +5,7 @@ using UnityEngine.UI;
 namespace Villagers
 {
     /// <summary>
-    /// 0.126.0: the Prestige window, from the Prestige button (Ymir flesh) on a level 20 villager's panel. Says what a
+    /// The Prestige window, from the Prestige button (Ymir flesh) on a level 20 villager's panel. Says what a
     /// prestige does and what it needs, and offers the choice: keep one of their paths for good, or swap one trait (pick
     /// the trait, then what it becomes). Prestige asks once more (Confirm) before it happens.
     /// </summary>

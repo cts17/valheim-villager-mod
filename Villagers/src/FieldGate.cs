@@ -6,7 +6,7 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// 0.61.0: the field a field gate opens onto: the ground fenced in on one side of the gate.
+    /// The field a field gate opens onto: the ground fenced in on one side of the gate.
     ///
     /// The ground is checked in half-metre squares, spreading out from just in front of and just behind the gate, until it
     /// meets a building piece (fence, stakes, wall... anything you built, except crops). A side that runs out past

@@ -5,7 +5,7 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// 0.100.3: a villager collects what they asked for themselves. Workers only put what they make into chests; a villager
+    /// A villager collects what they asked for themselves. Workers only put what they make into chests; a villager
     /// with an open request (a tool or armor, a meal or a food for a quick slot, a mead) walks to a chest holding something
     /// that fills it (the Blacksmith's, Tavern's or Brewery's chests first, then any settlement chest), takes it and puts it
     /// on. A stronger armory piece swapped in: the old one is left in that same chest, marked for the smith to recycle.
@@ -50,7 +50,7 @@ namespace Villagers
             m_v.StopMoving();
             VillagerRequest req = m_req;
             int n = ChestUtil.Take(m_chest, m_v.Pack, req.Matches, req.What.StartsWith("ammo:")
-                ? Mathf.Max(1, VillagerConfig.ArcherArrows.Value - m_v.AmmoCount(req.What.Substring(5))) : Take(req.Kind)); // 0.124.4: a quiverful
+                ? Mathf.Max(1, VillagerConfig.ArcherArrows.Value - m_v.AmmoCount(req.What.Substring(5))) : Take(req.Kind)); // a quiverful
             if (n > 0)
             {
                 if (VLog.On) VLog.Job(m_v, "request", $"took {req.Label} from a chest");

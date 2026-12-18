@@ -8,7 +8,7 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// 0.126.0 (gear kits and outfits): what a villager shows, for looks only. Armour, set bonuses and weight always come
+    /// What a villager shows, for looks only. Armour, set bonuses and weight always come
     /// from what they really have equipped.
     ///
     /// Each job has a look (villagers.looks.yaml: helmet, chest, legs and cape, each an item and maybe a colour). Guards
@@ -22,7 +22,7 @@ namespace Villagers
     internal class Looks
     {
         public const string FileName = "villagers.looks.yaml";
-        /// <summary>0.126.0: "none" in a slot: nothing shows there (looks only).</summary>
+        /// <summary>"none" in a slot: nothing shows there (looks only).</summary>
         internal const int NoneHash = -2;
         public static readonly string[] Slots = { "helmet", "chest", "legs", "cape" };
         internal static readonly int[] K_Look =
@@ -65,7 +65,7 @@ namespace Villagers
             ["white"] = new Color(0.92f, 0.90f, 0.86f),
         };
 
-        // ---------- 0.126.0: the dye palette: 12 dyes in 5 shades, the Looks window's swatches ----------
+        // ---------- the dye palette: 12 dyes in 5 shades, the Looks window's swatches ----------
 
         /// <summary>The dyes, left to right: name, hue (degrees) and saturation (%).</summary>
         internal static readonly string[] DyeNames = { "madder", "rust", "weld", "olive", "moss", "sea", "woad", "indigo", "heather", "berry", "walnut", "undyed" };
@@ -73,16 +73,13 @@ namespace Villagers
         private static readonly float[] DyeHue = { 356f, 18f, 42f, 68f, 125f, 172f, 208f, 234f, 278f, 332f, 28f, 40f };
         private static readonly float[] DyeSat = { 52f, 55f, 58f, 38f, 32f, 38f, 45f, 38f, 30f, 40f, 32f, 6f };
         /// <summary>The shades, top to bottom: name and lightness (%).</summary>
-        // 0.126.0: pale (too near light in game) is gone; rich is mid's lightness a little darker with stronger colour
+        // pale (too near light in game) is gone; rich is mid's lightness a little darker with stronger colour
         internal static readonly string[] ShadeNames = { "light", "mid", "rich", "deep", "dark" };
         private static readonly float[] ShadeLight = { 66f, 52f, 45f, 36f, 24f };
         private static readonly float[] ShadeSatBoost = { 1f, 1f, 1.7f, 1.1f, 1f };
 
         public static int DyeCount => DyeNames.Length;
         public static int ShadeCount => ShadeNames.Length;
-
-        /// <summary>"deep woad": also a name a job look in villagers.looks.yaml can use.</summary>
-        public static string PaletteName(int dye, int shade) => ShadeNames[shade] + " " + DyeNames[dye];
 
         public static Color Palette(int dye, int shade) =>
             Hsl(DyeHue[dye], Mathf.Clamp01(DyeSat[dye] * ShadeSatBoost[shade] / 100f), ShadeLight[shade] / 100f);
@@ -276,8 +273,8 @@ jobs:
                 if (v.InCombat) s_fightUntil[v.Zdo.m_uid] = Time.time + Mathf.Max(0f, c.FightHold);
                 if (s_fightUntil.TryGetValue(v.Zdo.m_uid, out float until) && Time.time < until) return;
             }
-            // your own picks first (0.126.0: the Looks window): a piece (-1: their real one) and a colour (-1: none)
-            int picked = v.Zdo.GetInt(LookTest.K_Show[slot], 0);
+            // your own picks first (the Looks window): a piece (-1: their real one) and a colour (-1: none)
+            int picked = v.Zdo.GetInt(ShownGear.K_Show[slot], 0);
             int tint = v.Zdo.GetInt(K_PTint[slot], 0);
             rgb = tint > 0 ? tint : 0;
             if (picked == -1) return;
@@ -290,7 +287,7 @@ jobs:
             if (opts.Count == 0) return;
             long uid = v.Zdo.GetLong(TombReclaim.K_Uid, 0L);
             Piece p = opts[(int)((ulong)(uid ^ ((long)v.Job * 7919L)) % (ulong)opts.Count)];
-            if (p.Item == "none") { hash = NoneHash; rgb = 0; return; } // 0.126.0: nothing shows there
+            if (p.Item == "none") { hash = NoneHash; rgb = 0; return; } // nothing shows there
             if (ObjectDB.instance == null || ObjectDB.instance.GetItemPrefab(p.Item) == null)
             {
                 VLog.Once("looks-item-" + p.Item, $"Villagers: {FileName}: no item called {p.Item} ({v.Job}, {Slots[slot]})");
@@ -306,7 +303,7 @@ jobs:
             if (v == null || !v.IsRunHere || vis == null) return;
             bool redraw = false;
             // the cape's style, for a cape shown over the real one
-            int capeVar = v.Zdo.GetInt(K_Look[3], 0) != 0 || v.Zdo.GetInt(LookTest.K_Show[3], 0) > 0 ? Mathf.Max(0, v.Zdo.GetInt(K_PVarCape, 0) - 1) : 0;
+            int capeVar = v.Zdo.GetInt(K_Look[3], 0) != 0 || v.Zdo.GetInt(ShownGear.K_Show[3], 0) > 0 ? Mathf.Max(0, v.Zdo.GetInt(K_PVarCape, 0) - 1) : 0;
             if (v.Zdo.GetInt(K_CapeVar, 0) != capeVar)
             {
                 v.Zdo.Set(K_CapeVar, capeVar);
@@ -330,13 +327,13 @@ jobs:
                         default: vis.SetShoulderItem(-1, 0, 0); break;
                     }
             }
-            // 0.126.0: hands free at work for jobs with no weapon or tool
+            // hands free at work for jobs with no weapon or tool
             bool free = WantsHandsFree(v);
             if (v.Zdo.GetBool(K_HandsFree, false) != free) { v.Zdo.Set(K_HandsFree, free); redraw = true; }
             if (redraw) GearLooks.Force(h, vis);
         }
 
-        /// <summary>0.126.0: a fight starting can't wait for the next second: show the weapon again at once.</summary>
+        /// <summary>A fight starting can't wait for the next second: show the weapon again at once.</summary>
         internal static void FightStarts(Villager v)
         {
             if (v == null || !v.IsRunHere || !v.Zdo.GetBool(K_HandsFree, false)) return;
@@ -345,7 +342,7 @@ jobs:
             if (vis != null) GearLooks.Force(v.m_humanoid, vis);
         }
 
-        // ---------- your picks (0.126.0: the Looks window) ----------
+        // ---------- your picks (the Looks window) ----------
 
         internal static readonly int[] K_PTint =
         {
@@ -390,7 +387,7 @@ jobs:
                 int hash = value.Length == 0 ? 0 : value == "real" ? -1 : value.GetStableHashCode();
                 if (hash > 0 && (ObjectDB.instance == null || ObjectDB.instance.GetItemPrefab(value) == null)) return;
                 if (hash == 0 && value.Length > 0) hash = 1; // a name hashing to 0: never
-                z.Set(LookTest.K_Show[slot], hash);
+                z.Set(ShownGear.K_Show[slot], hash);
             }
             else if (what.StartsWith("tint:"))
             {
@@ -426,7 +423,7 @@ jobs:
             return v.Zdo.GetInt(K_Look[slot], 0);
         }
 
-        // ---------- 0.126.0: hands free ----------
+        // ---------- hands free ----------
 
         internal static readonly int K_HandsFree = "vlg_handsfree".GetStableHashCode();
 
@@ -463,7 +460,7 @@ jobs:
     }
 
     /// <summary>
-    /// 0.126.0: lays each villager's saved colours on what they show, on every PC. The chest and legs are textures laid on the
+    /// Lays each villager's saved colours on what they show, on every PC. The chest and legs are textures laid on the
     /// body, so each gets a recoloured copy (made once per texture and colour); helmet and cape meshes get the same on their
     /// own texture. A colour that changes or goes: the game draws that piece again from its own textures first.
     /// </summary>
@@ -548,17 +545,15 @@ jobs:
         {
             Texture tex = m.GetTexture(prop);
             if (tex == null || s_ours.Contains(tex.GetInstanceID())) return;
-            Texture2D dyed = Dyed(tex, col, false, out _);
+            Texture2D dyed = Dyed(tex, col);
             if (dyed != null) m.SetTexture(prop, dyed);
         }
 
-        internal static bool IsOurs(Texture t) => t != null && s_ours.Contains(t.GetInstanceID());
-
-        /// <summary>A recoloured copy of a texture: its main colour only, or (all) everything. Kept and reused.</summary>
-        internal static Texture2D Dyed(Texture src, Color col, bool all, out string note)
+        /// <summary>A recoloured copy of a texture, its main colour only. Kept and reused.</summary>
+        private static Texture2D Dyed(Texture src, Color col)
         {
-            string key = src.GetInstanceID() + ":" + ColorUtility.ToHtmlStringRGB(col) + (all ? "a" : "d");
-            if (s_cache.TryGetValue(key, out Texture2D had) && had != null) { note = "(again)"; return had; }
+            string key = src.GetInstanceID() + ":" + ColorUtility.ToHtmlStringRGB(col);
+            if (s_cache.TryGetValue(key, out Texture2D had) && had != null) return had;
             int w = src.width, h = src.height;
             RenderTexture rt = RenderTexture.GetTemporary(w, h, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Default);
             RenderTexture prev = RenderTexture.active;
@@ -587,20 +582,14 @@ jobs:
             float mainHue = (main + 0.5f) / 36f;
             float avgV = n > 0 ? (float)(vSum / n) : 0.5f, avgS = n > 0 ? (float)(sSum / n) : 0.3f;
             Color.RGBToHSV(col, out float th, out float ts, out float tv);
-            int changed = 0, seen = 0;
             for (int i = 0; i < px.Length; i++)
             {
                 Color32 c = px[i];
                 if (c.a < 8) continue;
-                seen++;
                 Color.RGBToHSV(c, out float hh, out float ss, out float vv);
-                float weight = 1f;
-                if (!all)
-                {
-                    float d = Mathf.Abs(hh - mainHue);
-                    d = Mathf.Min(d, 1f - d) * 360f;
-                    weight = Mathf.InverseLerp(45f, 20f, d) * Mathf.InverseLerp(0.06f, 0.18f, ss);
-                }
+                float d = Mathf.Abs(hh - mainHue);
+                d = Mathf.Min(d, 1f - d) * 360f;
+                float weight = Mathf.InverseLerp(45f, 20f, d) * Mathf.InverseLerp(0.06f, 0.18f, ss);
                 if (weight <= 0.01f) continue;
                 float nv = Mathf.Clamp01(vv * (0.35f + tv) / Mathf.Max(0.15f, avgV + 0.35f));
                 float ns = Mathf.Clamp01(ts * Mathf.Clamp(ss / Mathf.Max(0.05f, avgS), 0.6f, 1.4f));
@@ -609,13 +598,11 @@ jobs:
                 Color r = Color.Lerp(o, dyed, weight);
                 r.a = o.a;
                 px[i] = r;
-                changed++;
             }
             copy.SetPixels32(px);
             copy.Apply(true);
             s_cache[key] = copy;
             s_ours.Add(copy.GetInstanceID());
-            note = $"{w}x{h}, main hue {mainHue * 360f:0}, {(seen > 0 ? 100f * changed / seen : 0f):0}% recoloured";
             return copy;
         }
     }

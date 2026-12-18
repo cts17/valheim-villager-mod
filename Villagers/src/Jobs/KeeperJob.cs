@@ -5,10 +5,10 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// 0.22.0: the animal keeper (0.62.0: the herder) looks after your tamed animals inside the settlement, or only those
+    /// The animal keeper (the herder) looks after your tamed animals inside the settlement, or only those
     /// inside pens (pen markers and pen gates, fenced like a field gate's field) when the settlement has any.
     ///
-    /// 0.62.0, breeding and butchering, per kind of animal (young ones count with their grown kind):
+    /// Breeding and butchering, per kind of animal (young ones count with their grown kind):
     ///   - fed animals breed as the game has them, up to HerderMax of each kind (the game's own limit is raised to it
     ///     inside settlements);
     ///   - past HerderMax, the herder butchers grown ones until there are HerderMax;
@@ -27,7 +27,7 @@ namespace Villagers
     /// </summary>
     internal class KeeperJob : VillagerJob
     {
-        // 0.122.0: level 5, meat and hides from butchering only
+        // level 5, meat and hides from butchering only
         protected override float StoreBonusChance(string prefab) => VillagerConfig.HerderDropSet.Contains(prefab) ? LevelPerks.ButcherBonus(V) : 0f;
 
         public KeeperJob(Villager v) : base(v) { }
@@ -79,12 +79,12 @@ namespace Villagers
         public override void Tick(float dt)
         {
             if (HandleStore(dt, IsProduct, false)) return;
-            if (CullTick(dt)) return; // 0.62.0: butchering
+            if (CullTick(dt)) return; // butchering
 
             if (m_animal != null && (!m_animal || m_animal.IsDead() || !Hungry(m_animal))) { m_animal = null; m_food = null; Claims.Release(V); }
             if (m_animal == null && Time.time >= m_planAt)
             {
-                m_planAt = Time.time + Perf.Wait(4f); // 0.63.0
+                m_planAt = Time.time + Perf.Wait(4f);
                 Plan();
             }
             if (m_animal != null && m_food != null)
@@ -109,10 +109,10 @@ namespace Villagers
         /// <summary>Tamed animals this herder looks after: those in the settlement's pens, or with no pens, the settlement.</summary>
         internal List<Character> Animals()
         {
-            List<AreaMarker> pens = AreaMarker.In(AreaMarker.Kind.Pen, V.Center, V.Radius); // 0.62.0
+            List<AreaMarker> pens = AreaMarker.In(AreaMarker.Kind.Pen, V.Center, V.Radius);
             float r = V.Radius;
             var list = new List<Character>();
-            List<Nearby.Entry> chars = Nearby.All; // 0.104.2
+            List<Nearby.Entry> chars = Nearby.All;
             for (int i = 0; i < chars.Count; i++)
             {
                 if (chars[i].Villager) continue;
@@ -127,7 +127,7 @@ namespace Villagers
         private static bool IsTame(Character c) =>
             c != null && !c.IsPlayer() && !c.IsDead() && c.IsTamed() && c.GetComponent<Villager>() == null && c.GetComponent<Tameable>() != null;
 
-        /// <summary>0.62.0: the kind an animal counts as: a young one counts with what it grows into.</summary>
+        /// <summary>The kind an animal counts as: a young one counts with what it grows into.</summary>
         internal static string KindOf(Character c)
         {
             Growup g = c.GetComponent<Growup>();
@@ -137,7 +137,7 @@ namespace Villagers
             return Utils.GetPrefabName(c.gameObject);
         }
 
-        /// <summary>0.62.0: for a pen's hover text: "Boar 4, Hen 7 (2 young)".</summary>
+        /// <summary>For a pen's hover text: "Boar 4, Hen 7 (2 young)".</summary>
         internal static string PenSummary(AreaMarker pen)
         {
             var count = new Dictionary<string, int>();
@@ -154,7 +154,7 @@ namespace Villagers
             return string.Join(", ", count.Select(kv => $"{kv.Key} {kv.Value}")) + (young > 0 ? $" ({young} young)" : "");
         }
 
-        // ---------- 0.62.0: butchering ----------
+        // ---------- butchering ----------
 
         private Character m_cull;
         private float m_cullPlanAt, m_nextMeatCull, m_cutAt, m_lastCut = -999f;
@@ -250,7 +250,7 @@ namespace Villagers
                 if (!V.m_humanoid.IsItemEquiped(blade)) V.m_humanoid.EquipItem(blade);
                 Vector3 to = m_cull.transform.position - V.transform.position; to.y = 0f;
                 if (to.sqrMagnitude > 0.01f) V.Face(to);
-                // 0.66.0: only the swing's animation. A real attack with the butcher knife (it hits only tamed animals)
+                // only the swing's animation. A real attack with the butcher knife (it hits only tamed animals)
                 // could wound or kill the animal next to this one; the cut itself is ours, so it never misses.
                 string anim = blade.m_shared.m_attack != null ? blade.m_shared.m_attack.m_attackAnimation : "";
                 if (V.m_humanoid.m_zanim != null && !string.IsNullOrEmpty(anim)) V.m_humanoid.m_zanim.SetTrigger(anim);
@@ -279,7 +279,7 @@ namespace Villagers
         internal static float HungryShare(Vector3 center, float radius)
         {
             int all = 0, hungry = 0;
-            List<Nearby.Entry> chars = Nearby.All; // 0.104.2
+            List<Nearby.Entry> chars = Nearby.All;
             for (int i = 0; i < chars.Count; i++)
             {
                 Character c = chars[i].C;
@@ -390,11 +390,11 @@ namespace Villagers
         {
             if (!VillagerConfig.KeeperHatchRules.TryGetValue(prefab, out KeyValuePair<string[], int> rule)) return false;
             int count = Animals().Count(c => rule.Key.Any(part => KindOf(c).StartsWith(part)));
-            return count < Mathf.Min(rule.Value, Mathf.Max(1, VillagerConfig.HerderMax.Value)); // 0.62.0: never past HerderMax
+            return count < Mathf.Min(rule.Value, Mathf.Max(1, VillagerConfig.HerderMax.Value)); // never past HerderMax
         }
     }
 
-    /// <summary>0.62.0: inside a settlement, tamed animals breed up to HerderMax of their kind (the game's limit is lower).</summary>
+    /// <summary>Inside a settlement, tamed animals breed up to HerderMax of their kind (the game's limit is lower).</summary>
     [HarmonyLib.HarmonyPatch(typeof(Procreation), "Procreate")]
     internal static class HerderBreedingPatch
     {

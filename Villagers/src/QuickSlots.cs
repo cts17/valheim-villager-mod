@@ -5,7 +5,7 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// 0.31.0: a villager's quick slots: foods and meads you choose for them to keep at hand, as your own quick slots do.
+    /// A villager's quick slots: foods and meads you choose for them to keep at hand, as your own quick slots do.
     /// Set them in the gear view beside the villager's pack (drop a food or mead on a slot; right-click clears it).
     ///  - Each slot names an item (by prefab), not a stack. It shows how many of it the pack holds.
     ///  - The villager eats and drinks quick-slot items before others of the same use.
@@ -15,7 +15,7 @@ namespace Villagers
     internal static class QuickSlots
     {
         public const int Max = 8;
-        internal const string K_QuickName = "vlg_quick"; // 0.33.0: by name, for Carry
+        internal const string K_QuickName = "vlg_quick"; // by name, for Carry
         private static readonly int K_Quick = K_QuickName.GetStableHashCode();
         public const string Rpc = "VLG_SetQuick";
 

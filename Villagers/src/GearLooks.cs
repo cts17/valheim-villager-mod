@@ -5,7 +5,7 @@ using HarmonyLib;
 namespace Villagers
 {
     /// <summary>
-    /// 0.32.0: keeps what a villager wears and holds on their body in step with what they have equipped.
+    /// Keeps what a villager wears and holds on their body in step with what they have equipped.
     ///
     /// The game draws worn gear from item names saved on the character (helmet, chest, legs, cape, hands, back, utility).
     /// The game only writes a name when it changes on the PC that runs the character, and it compares with what that PC

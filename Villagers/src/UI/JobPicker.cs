@@ -5,7 +5,7 @@ using UnityEngine.UI;
 namespace Villagers
 {
     /// <summary>
-    /// 0.79.0: the Job, 2nd job and 3rd job buttons on the Villagers tab open a picker with every choice at once (one click),
+    /// The Job, 2nd job and 3rd job buttons on the Villagers tab open a picker with every choice at once (one click),
     /// instead of stepping to the next job on each click. Drawn over the settlement panel; Cancel or a choice closes it.
     /// </summary>
     internal partial class SettlementPanel
@@ -53,7 +53,7 @@ namespace Villagers
             Transform box = UiKit.Group(pt, bx, by, boxW, boxH);
             Image back = UiKit.SpriteBox(box, "woodpanel_settings", Color.white, new Color(0.18f, 0.13f, 0.09f, 0.98f));
             UiKit.Place(back.gameObject, 0f, 0f, boxW, boxH);
-            GameUi.DressPanel(back.gameObject); // 0.124.4: the game's dark panel art, not the light settings wood
+            GameUi.DressPanel(back.gameObject); // the game's dark panel art, not the light settings wood
             UiKit.Inset(box, 6f, 6f, boxW - 12f, boxH - 12f, 0.55f);
             string what = slot == 1 ? "job" : slot == 2 ? "second job" : "third job";
             Text title = UiKit.Label(box, $"Choose {v.VName}'s {what}", pad, 18f, boxW - 2f * pad, 36f, UiKit.SizeHeading);
@@ -68,12 +68,12 @@ namespace Villagers
                 string name = job < 0 ? "None" : Villager.JobName((Villager.JobType)job);
                 Button b = UiKit.Tab(box, name, x, y, bw, bh, () => PickJob(v, slot, job));
                 UiKit.SetTabSelected(b, job == current);
-                if (job >= 0 && !Tiers.JobOpen((Villager.JobType)job, Tiers.Of(v))) // 0.120.0
+                if (job >= 0 && !Tiers.JobOpen((Villager.JobType)job, Tiers.Of(v)))
                 {
                     UiKit.Greyed(b, true);
                     UiKit.Hint(b, Tiers.OpensAt(Tiers.JobTier((Villager.JobType)job)));
                 }
-                // 0.107.1: the icon through ButtonIcon, which moves the name over, instead of spaces in front of it.
+                // the icon through ButtonIcon, which moves the name over, instead of spaces in front of it.
                 Sprite icon = job < 0 ? null : VillagerIcons.For((int)Villager.Mode.Work, job, 0);
                 if (icon != null) UiKit.ButtonIcon(b, icon, bh - 12f);
             }
@@ -87,7 +87,7 @@ namespace Villagers
             if (v == null || !v.IsValid || p == null) return;
             if (slot == 1)
             {
-                if (v.RequestJob(p, (Villager.JobType)job)) // 0.120.0: false when the tier hasn't opened it (it says why)
+                if (v.RequestJob(p, (Villager.JobType)job)) // false when the tier hasn't opened it (it says why)
                     p.Message(MessageHud.MessageType.Center, $"{v.VName} is now a {Villager.JobName((Villager.JobType)job)}");
             }
             else

@@ -5,7 +5,7 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// 0.59.0: personality traits. Every villager has a few (TraitsPerVillager, 3 by default since 0.60.4), picked once from their id so they
+    /// Personality traits. Every villager has a few (TraitsPerVillager, 3 by default), picked once from their id so they
     /// stay the same on every game and after a reload, and never two that cancel out (strong and weak, sociable and
     /// loner and so on). Each one changes how they work, fight, learn or get along:
     ///
@@ -22,7 +22,7 @@ namespace Villagers
     ///   Cheerful     +10 happiness, and +5 to villagers     Grumpy       -10 happiness, and -5 to villagers
     ///                within 8 m.                                         within 8 m.
     ///
-    ///   0.60.4 adds 18 more (32 in all):
+    ///   And 18 more (32 in all):
     ///   Hardworking  unhappy breaks half as long; work      Lazy         a 30 s idle spell every 3 to 5 minutes;
     ///                swings cost 10% less stamina.                       unhappy breaks half as long again.
     ///   Tough        15% more health.                       Frail        15% less health.
@@ -38,20 +38,20 @@ namespace Villagers
     ///   Mentor       other villagers within 10 m learn 15% faster.
     ///   Protective   goes for whatever just hit a villager within 15 m, and hits it 15% harder.
     ///
-    /// Happiness is the one from Needs (0.58.0), so the getting-along traits show up in how hard people work and learn.
+    /// Happiness is the one from Needs, so the getting-along traits show up in how hard people work and learn.
     /// Idea from Vikings for Hire's traits; our own code and our own list (Cody's picks plus opposites).
     /// </summary>
     internal static class Traits
     {
-        // New traits go at the end: the first 14 are picked exactly as in 0.59.0, so villagers keep the traits they have.
+        // New traits go at the end, so villagers keep the traits they have.
         public enum T
         {
             Curious, Intelligent, Patient, Impatient, Strong, Weak, Nimble, Clumsy, Confident, Nervous, Sociable, Loner, Cheerful, Grumpy,
             Hardworking, Lazy, Tough, Frail, Thrifty, Greedy, EarlyRiser, NightOwl, SharpEyed, ShortSighted,
-            LightEater, Glutton, Teetotal, HeavyDrinker, LightSleeper, HeavySleeper, Mentor, Protective, // 0.60.4
+            LightEater, Glutton, Teetotal, HeavyDrinker, LightSleeper, HeavySleeper, Mentor, Protective,
         }
 
-        private const int OldCount = 14; // traits up to 0.59.0
+        private const int OldCount = 14; // traits up to
 
         private static readonly T[][] Opposites =
         {
@@ -63,7 +63,7 @@ namespace Villagers
         };
 
         /// <summary>
-        /// 0.60.1: the number traits are picked from, kept on the villager and carried through death (Carry.cs). Up to 0.60.0
+        /// The number traits are picked from, kept on the villager and carried through death (Carry.cs). Up to
         /// traits came from the object id, which is new after a respawn, so a villager came back with other traits. The
         /// seed is that same old id number, saved the first time, so nobody's traits change with this version.
         /// </summary>
@@ -82,12 +82,12 @@ namespace Villagers
         {
             if (!On || v == null || !v.IsValid) return new T[0];
             int seed = Seed(v);
-            string swaps = v.Zdo.GetString(K_Swaps, ""); // 0.126.0: traits changed by a prestige
+            string swaps = v.Zdo.GetString(K_Swaps, ""); // traits changed by a prestige
             int key = swaps.Length == 0 ? seed : seed ^ swaps.GetStableHashCode();
             if (s_cache.TryGetValue(key, out T[] got)) return got;
             int count = Mathf.Clamp(VillagerConfig.TraitsPerVillager.Value, 0, 5);
             var rng = new System.Random(seed);
-            // 0.60.4: the first two come from the 0.59.0 list with the same rolls, so nobody's two traits change; the rest come
+            // the first two come from the first 14 with the same rolls, so nobody's first two traits change; the rest come
             // from the whole list.
             var all = System.Enum.GetValues(typeof(T)).Cast<T>().ToList();
             var pool = all.Where(t => (int)t < OldCount).ToList();
@@ -112,10 +112,10 @@ namespace Villagers
             return arr;
         }
 
-        /// <summary>0.126.0: traits swapped by a prestige ("from>to;..."), kept on the villager and carried through death.</summary>
+        /// <summary>Traits swapped by a prestige ("from>to;..."), kept on the villager and carried through death.</summary>
         internal const string K_Swaps = "vlg_traitswaps";
 
-        /// <summary>0.126.0: the traits that could replace this one of theirs: not theirs already, and no opposite of another of theirs.</summary>
+        /// <summary>The traits that could replace this one of theirs: not theirs already, and no opposite of another of theirs.</summary>
         public static List<T> Replacements(Villager v, T drop)
         {
             T[] mine = Of(v);
@@ -124,7 +124,7 @@ namespace Villagers
                 .Where(t => !mine.Contains(t) && !others.Any(o => OppositeOf(o, t))).ToList();
         }
 
-        /// <summary>0.126.0: on the game that runs them: one trait for another (when allowed).</summary>
+        /// <summary>On the game that runs them: one trait for another (when allowed).</summary>
         internal static bool Swap(Villager v, T drop, T take)
         {
             if (v == null || !v.IsRunHere || !Has(v, drop) || !Replacements(v, drop).Contains(take)) return false;
@@ -220,7 +220,7 @@ namespace Villagers
             h.m_runSpeed = b.z * f;
         }
 
-        // ---------- 0.60.4: body, pay, day and senses ----------
+        // ---------- body, pay, day and senses ----------
 
         /// <summary>Max health from food (VillagerFood).</summary>
         public static float HealthFactor(Villager v) => Has(v, T.Tough) ? 1.15f : Has(v, T.Frail) ? 0.85f : 1f;
@@ -243,7 +243,7 @@ namespace Villagers
         /// <summary>How long an unhappy break lasts, against the usual 30 s.</summary>
         public static float BreakLengthFactor(Villager v) => Has(v, T.Hardworking) ? 0.5f : Has(v, T.Lazy) ? 1.5f : 1f;
 
-        // ---------- 0.60.4: mentors ----------
+        // ---------- mentors ----------
 
         private static readonly Dictionary<int, KeyValuePair<float, bool>> s_mentored = new Dictionary<int, KeyValuePair<float, bool>>();
 
@@ -260,7 +260,7 @@ namespace Villagers
             return near ? 1.15f : 1f;
         }
 
-        // ---------- 0.60.4: protective ----------
+        // ---------- protective ----------
 
         private struct Hit { public Vector3 Where; public float At; public Villager Victim; }
         private static readonly Dictionary<Character, Hit> s_hitVillager = new Dictionary<Character, Hit>();
@@ -270,10 +270,10 @@ namespace Villagers
         {
             if (victim == null || attacker == null || attacker is Player || attacker.GetComponent<Villager>() != null) return;
             if (s_hitVillager.Count > 200) s_hitVillager.Clear();
-            s_hitVillager[attacker] = new Hit { Where = victim.transform.position, At = Time.time, Victim = victim }; // 0.125.0: who
+            s_hitVillager[attacker] = new Hit { Where = victim.transform.position, At = Time.time, Victim = victim }; // who
         }
 
-        /// <summary>0.125.0: c hit one of v's friends in the last 8 s.</summary>
+        /// <summary>C hit one of v's friends in the last 8 s.</summary>
         public static bool HurtMyFriend(Villager v, Character c)
         {
             if (c == null || !s_hitVillager.TryGetValue(c, out Hit h) || Time.time - h.At > 8f) return false;
@@ -312,7 +312,7 @@ namespace Villagers
             if (Has(v, T.Grumpy)) b -= 10f;
             if (Has(v, T.Confident)) b += 5f;
             if (Has(v, T.Nervous)) b -= 5f;
-            if (Has(v, T.HeavyDrinker) && Needs.Drank(v)) b += 10f; // 0.60.4
+            if (Has(v, T.HeavyDrinker) && Needs.Drank(v)) b += 10f;
             bool social = Has(v, T.Sociable), loner = Has(v, T.Loner);
             Vector3 me = v.transform.position;
             int near8 = 0;

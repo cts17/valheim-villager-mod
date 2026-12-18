@@ -6,7 +6,7 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// 0.19.0: fishes from a spot on the shore within FishRange of the banner. The fisher needs a fishing rod and the
+    /// Fishes from a spot on the shore within FishRange of the banner. The fisher needs a fishing rod and the
     /// bait the water there takes (FishTable: the biome of the water decides the fish and the bait), fetched from the
     /// settlement's chests. Standing at the water with the rod, each cast takes FishSeconds and one bait, and lands a fish
     /// with FishChance. (The game's own reeling can't be played by a villager, so the catch is rolled.)
@@ -18,7 +18,7 @@ namespace Villagers
         public override bool HoldsTool => true;
 
         private float m_castStart = -1f;
-        private float m_wetSince = -1f; // 0.95.0
+        private float m_wetSince = -1f;
         public static int Casts, Catches;
 
         internal static bool IsFish(ItemDrop.ItemData it) =>
@@ -37,26 +37,26 @@ namespace Villagers
         {
             if (HandleStore(dt, IsFish, false)) return;
 
-            // 0.25.0: with fishing markers, only the shore around them.
+            // with fishing markers, only the shore around them.
             if (Time.time >= m_markerCheck)
             {
                 m_markerCheck = Time.time + 10f;
                 m_markers = AreaMarker.For(AreaMarker.Kind.Fishing, V.Center, V.Radius);
             }
-            FishSpots.Spot spot = DockSpot(out bool dockLooking); // 0.87.0: off a dock first
+            FishSpots.Spot spot = DockSpot(out bool dockLooking); // off a dock first
             bool searching = false;
-            if (spot == null && dockLooking) { V.SetStatus("looking over the dock"); V.IdleNearHome(dt); return; } // 0.109.1
+            if (spot == null && dockLooking) { V.SetStatus("looking over the dock"); V.IdleNearHome(dt); return; }
             if (spot != null) { }
             else if (m_markers.Count == 0)
             {
-                spot = FishSpots.For(V.Center, this);
+                spot = FishSpots.For(V.Center);
                 searching = spot == null && FishSpots.Searching(V.Center);
             }
             else
             {
                 foreach (AreaMarker m in m_markers.Where(x => x).OrderBy(x => Vector3.Distance(x.transform.position, V.transform.position)))
                 {
-                    spot = FishSpots.For(m.transform.position, this, m.Radius);
+                    spot = FishSpots.For(m.transform.position, m.Radius);
                     if (spot != null) break;
                     if (FishSpots.Searching(m.transform.position)) searching = true;
                 }
@@ -69,7 +69,7 @@ namespace Villagers
                 return;
             }
 
-            ToolState rod = EnsureTool(dt, it => ItemUtil.PrefabName(it) == "FishingRod" ? 1f : 0f, "a fishing rod"); // 0.42.0
+            ToolState rod = EnsureTool(dt, it => ItemUtil.PrefabName(it) == "FishingRod" ? 1f : 0f, "a fishing rod");
             if (rod == ToolState.Fetching) return;
             if (rod == ToolState.None)
             {
@@ -83,7 +83,7 @@ namespace Villagers
                 Idle("the fish table has nothing for this water", dt);
                 return;
             }
-            if (AtLimit(c.Fish)) // 0.43.0
+            if (AtLimit(c.Fish))
             {
                 if (HandleStore(dt, IsFish, true)) return;
                 Idle($"the chests hold {LimitText(c.Fish)} or more (stock limit)", dt);
@@ -98,7 +98,7 @@ namespace Villagers
                 return;
             }
 
-            // 0.95.0: fell in: after a few seconds in the water, they climb back up onto the spot (docks have no ladders).
+            // fell in: after a few seconds in the water, they climb back up onto the spot (docks have no ladders).
             if (V.m_humanoid.InWater())
             {
                 if (m_wetSince < 0f) m_wetSince = Time.time;
@@ -122,7 +122,7 @@ namespace Villagers
                 return;
             }
             if (g != Go.Arrived) { V.SetStatus("going fishing"); return; }
-            V.StopMoving(); // 0.95.0: stand still at the edge, not drifting over it
+            V.StopMoving(); // stand still at the edge, not drifting over it
 
             V.m_ai.LookAt(spot.Water + Vector3.up * 0.5f);
             V.SetStatus($"fishing for {Loc.Of(c.FishShared)}");
@@ -140,7 +140,7 @@ namespace Villagers
                     Catches++;
                     OnCatch();
                     if (VLog.On) VLog.Job(V, "fish", $"caught a {c.Fish}");
-                    // 0.122.0: from level 10 a catch now and then brings a second fish
+                    // from level 10 a catch now and then brings a second fish
                     if (UnityEngine.Random.value < LevelPerks.SecondFish(V) && ItemUtil.Add(V.Pack, c.Fish, 1))
                     {
                         Catches++;
@@ -152,7 +152,7 @@ namespace Villagers
             else if (VLog.On) VLog.Job(V, "fish", "a cast with no catch");
         }
 
-        /// <summary>0.87.0: a place at the end of a dock in this settlement (each fisher keeps to one side), or null.</summary>
+        /// <summary>A place at the end of a dock in this settlement (each fisher keeps to one side), or null.</summary>
         private FishSpots.Spot DockSpot(out bool looking)
         {
             looking = false;
@@ -167,15 +167,15 @@ namespace Villagers
             return null;
         }
 
-        /// <summary>Seconds per cast; 0.20.0: shorter at higher levels.</summary>
+        /// <summary>Seconds per cast; Shorter at higher levels.</summary>
         private float CastSeconds()
         {
             float s = Mathf.Max(5f, VillagerConfig.FishSeconds.Value);
-            if (Leveling.On && VillagerConfig.LevelsSpeedWork.Value) s *= Mathf.Lerp(1f, 0.5f, Leveling.Factor(V)); // 0.20.0
+            if (Leveling.On && VillagerConfig.LevelsSpeedWork.Value) s *= Mathf.Lerp(1f, 0.5f, Leveling.Factor(V));
             return s;
         }
 
-        private void OnCatch() => Leveling.Work(V, 3f); // 0.20.0
+        private void OnCatch() => Leveling.Work(V, 3f);
 
         /// <summary>For catch-up: the fish whose bait the chests hold most of, or null.</summary>
         internal static FishSpots.Catch BestFromChests(List<Container> chests)
@@ -192,7 +192,7 @@ namespace Villagers
     }
 
     /// <summary>
-    /// 0.19.0: spots on the shore near each settlement, found a little at a time (one of 16 directions per search):
+    /// Spots on the shore near each settlement, found a little at a time (one of 16 directions per search):
     /// walking out from the banner, the last dry ground before water at least 0.8 m deep. Shared by all fishers of a settlement.
     /// </summary>
     internal static class FishSpots
@@ -225,7 +225,7 @@ namespace Villagers
         public static bool Searching(Vector3 center) => s_areas.TryGetValue(KeyOf(center), out Area a) && a.NextDir < Directions;
 
         /// <summary>The nearest usable spot, or null. While the search isn't finished, looks one more direction when the job gets a search.</summary>
-        public static Spot For(Vector3 center, FisherJob job, float range = -1f) // 0.25.0: range for fishing markers
+        public static Spot For(Vector3 center, float range = -1f) // range for fishing markers
         {
             if (range <= 0f) range = Mathf.Max(10f, VillagerConfig.FishRange.Value);
             Vector3Int key = KeyOf(center);

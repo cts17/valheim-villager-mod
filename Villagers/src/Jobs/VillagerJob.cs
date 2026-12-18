@@ -18,7 +18,7 @@ namespace Villagers
         public virtual bool HoldsTool => false;
         public abstract void Tick(float dt);
 
-        // ---------- phase 3: running a job (give-up timer, idle reasons, search budget) ----------
+        // ---------- running a job (give-up timer, idle reasons, search budget) ----------
 
         private float m_lastProgress = Time.time;
         private bool m_idled;
@@ -33,24 +33,24 @@ namespace Villagers
             {
                 GiveUps++;
                 if (VLog.On) VLog.Job(V, "giveup", $"no progress for {VillagerConfig.GiveUpSeconds.Value:0} s on {BusyWith}; dropping it for 2 minutes");
-                JobReport.Problem(V, $"gave up on {BusyWith}: no work done for {VillagerConfig.GiveUpSeconds.Value:0} s (left alone for 2 minutes)", true); // 0.41.0
+                JobReport.Problem(V, $"gave up on {BusyWith}: no work done for {VillagerConfig.GiveUpSeconds.Value:0} s (left alone for 2 minutes)", true);
                 Abandon();
                 Progress();
             }
             Tick(dt);
-            if (!m_idled) { V.IdleSince = -1f; if (!Waiting) JobReport.Working(V); if (!Waiting) StopIdleLife(); } // 0.44.0
-            // 0.41.0: what the job is on, and the stuck watcher
+            if (!m_idled) { V.IdleSince = -1f; if (!Waiting) JobReport.Working(V); if (!Waiting) StopIdleLife(); }
+            // what the job is on, and the stuck watcher
             JobReport.Watch(V, Busy ? BusyWith : null, WatchPos, Time.time - m_lastProgress, m_idled);
         }
 
-        /// <summary>0.41.0: where the job is heading, for the report's distance (the current target, else where it last walked to).</summary>
+        /// <summary>Where the job is heading, for the report's distance (the current target, else where it last walked to).</summary>
         protected virtual Vector3? WatchPos => m_target ? m_target.transform.position : (m_goId != 0 ? m_goPos : (Vector3?)null);
 
         /// <summary>Called when the villager switches to another job or stops working.</summary>
         public virtual void Leave()
         {
-            StopIdleLife(); // 0.44.0
-            DropRequest(); // 0.29.0
+            StopIdleLife();
+            DropRequest();
             Claims.Release(V);
             V.StopMoving();
         }
@@ -65,8 +65,8 @@ namespace Villagers
         /// <summary>Drops whatever the job is stuck on and leaves it alone for 2 minutes.</summary>
         protected virtual void Abandon()
         {
-            DropRequest(); // 0.29.0
-            m_batch.Clear(); // 0.62.1
+            DropRequest();
+            m_batch.Clear();
             if (m_target) Ignore(m_target, 120f);
             m_target = null;
             m_targetCollider = null;
@@ -82,13 +82,13 @@ namespace Villagers
         {
             if (Waiting) return;
             m_idled = true;
-            V.IdleRun = true; // 0.91.0
+            V.IdleRun = true;
             V.SetStatus(reason);
-            JobReport.Blocked(V, reason); // 0.41.0
+            JobReport.Blocked(V, reason);
             if (V.IdleSince < 0f) V.IdleSince = Time.time;
             Progress();
-            if (ReturnLoans(dt)) return; // 0.42.0: borrowed tools go back after a while with nothing to do
-            IdleLife(dt, reason); // 0.44.0: chores, sitting, wandering near the job; says why now and then
+            if (ReturnLoans(dt)) return; // borrowed tools go back after a while with nothing to do
+            IdleLife(dt, reason); // chores, sitting, wandering near the job; says why now and then
         }
 
         /// <summary>Asks the search budget for one area search this frame.</summary>
@@ -103,11 +103,11 @@ namespace Villagers
         protected bool Waiting => m_waitFrame == Time.frameCount;
 
         /// <summary>Not ignored and not claimed by another villager.</summary>
-        protected bool Free(Component c) => c != null && !IsIgnored(c) && !Claims.TakenByOther(V, c) && !Here.IsWarded(c); // 0.42.0: wards
+        protected bool Free(Component c) => c != null && !IsIgnored(c) && !Claims.TakenByOther(V, c) && !Here.IsWarded(c); // wards
 
         private Settlement m_here;
         private int m_hereFrame = -1;
-        /// <summary>0.42.0: this villager's settlement, looked up once a frame.</summary>
+        /// <summary>This villager's settlement, looked up once a frame.</summary>
         protected Settlement Here
         {
             get
@@ -140,7 +140,7 @@ namespace Villagers
         private float m_goSince;
         private Vector3 m_goPos;
 
-        /// <summary>0.41.0: the highest tool tier among unbroken pack items that match, or -1 when there are none.</summary>
+        /// <summary>The highest tool tier among unbroken pack items that match, or -1 when there are none.</summary>
         protected int BestToolTier(Func<ItemDrop.ItemData, bool> kind)
         {
             int best = -1;
@@ -149,7 +149,7 @@ namespace Villagers
             return best;
         }
 
-        /// <summary>0.41.0: an object's name without the game's "(Clone)".</summary>
+        /// <summary>An object's name without the game's "(Clone)".</summary>
         protected static string Clean(string name) => string.IsNullOrEmpty(name) ? "something" : name.Replace("(Clone)", "").Trim();
 
         protected Go GoTo(UnityEngine.Object key, Vector3 pos, float reach, float dt, bool spots = true)
@@ -168,15 +168,15 @@ namespace Villagers
                 Vector3 ds = m_goSpot.Value - V.transform.position;
                 atSpot = new Vector2(ds.x, ds.z).magnitude <= 0.6f && Mover.SameFloor(V.transform.position, m_goSpot.Value) && flat <= reach + 1f;
             }
-            if ((flat <= reach && Mover.SameFloor(V.transform.position, pos)) || atSpot) // 0.45.0: same floor, not one up or down
+            if ((flat <= reach && Mover.SameFloor(V.transform.position, pos)) || atSpot) // same floor, not one up or down
             {
                 V.StopMoving();
                 m_goSince = Time.time;
                 return Go.Arrived;
             }
-            // 0.42.0: no closer for a while: stand somewhere else around it (once per trip).
+            // no closer for a while: stand somewhere else around it (once per trip).
             if (flat < m_goBest - 0.5f) { m_goBest = flat; m_goBestAt = Time.time; }
-            // 0.100.3: a chest gets its spot at once (they're mostly against walls or among other pieces).
+            // a chest gets its spot at once (they're mostly against walls or among other pieces).
             bool chest = key is Container && flat < 12f;
             if (spots && !m_goSpot.HasValue && VillagerConfig.StandSpotTries.Value > 0
                 && (chest || (Time.time - m_goBestAt > VillagerConfig.StandSpotAfter.Value && flat < 6f)))
@@ -186,7 +186,7 @@ namespace Villagers
                 if (m_goSpot.HasValue && VLog.On) VLog.Job(V, "spot", $"walking to {(key ? Clean(key.name) : "a spot")} isn't getting closer; trying a spot at {m_goSpot.Value:F1}");
                 if (!m_goSpot.HasValue) m_goSpot = pos + Vector3.up * 1000f; // none found: don't look again this trip
             }
-            if (V.m_mover != null && V.m_mover.KeptOut) // 0.56.0
+            if (V.m_mover != null && V.m_mover.KeptOut)
             {
                 JobReport.Problem(V, $"couldn't get to {(key ? Clean(key.name) : "a spot")}: a door closed to villagers is in the way (left alone for 2 minutes)", true);
                 Ignore(key, 120f);
@@ -198,10 +198,10 @@ namespace Villagers
             {
                 if (VLog.On) VLog.Job(V, "goto", $"gave up walking to {(key ? key.name : "a spot")} at {pos} ({flat:0.0} m away, {d.y:0.0} m up) after 25 s");
                 Mover mv = V.m_mover;
-                string why = mv != null && mv.ShortRoute // 0.45.0
+                string why = mv != null && mv.ShortRoute
                     ? $"couldn't get to {(key ? Clean(key.name) : "a spot")}: the only way found ends {Mathf.Abs(mv.ShortBy):0.0} m {(mv.ShortBy > 0f ? "below" : "above")} it, so no stairs or ramp they can use reach its floor (left alone for 2 minutes)"
                     : $"couldn't get to {(key ? Clean(key.name) : "a spot")}: still {flat:0.0} m away and {d.y:0.0} m up after 25 s (left alone for 2 minutes)";
-                JobReport.Problem(V, why, true); // 0.41.0
+                JobReport.Problem(V, why, true);
                 Ignore(key, 120f);
                 m_goId = 0;
                 V.StopMoving();
@@ -234,9 +234,9 @@ namespace Villagers
                 if (Time.time < m_pickScan || !TakeSearch()) return false;
                 m_pickScan = Time.time + Perf.Wait(2f);
                 Func<ItemDrop, bool> ok = d => d.m_nview && d.m_nview.IsValid() && !IsIgnored(d) && !KeeperJob.IsFeed(d) && wanted(ItemUtil.PrefabName(d))
-                    && !Junked(ItemUtil.PrefabName(d)); // 0.22.0: leave animal feed alone; 0.43.0: and junk dropped because the chests are full
+                    && !Junked(ItemUtil.PrefabName(d)); // leave animal feed alone; And junk dropped because the chests are full
                 m_pickTarget = Scan.Nearest<ItemDrop>(V.Center, V.Radius, V.transform.position, ok, out _);
-                // 0.25.0: also around this job's markers outside the settlement (mining markers past its edge)
+                // also around this job's markers outside the settlement (mining markers past its edge)
                 if (m_pickTarget == null)
                     foreach (AreaMarker m in ExtraAreas())
                     {
@@ -254,7 +254,7 @@ namespace Villagers
             if (g == Go.GaveUp) { m_pickTarget = null; return false; }
             if (g == Go.Arrived)
             {
-                if (V.TryPickup(m_pickTarget)) { m_pickTarget = null; Progress(); if (Perf.NextTaskAtOnce) m_pickScan = 0f; } // 0.63.0: High: the next one at once
+                if (V.TryPickup(m_pickTarget)) { m_pickTarget = null; Progress(); if (Perf.NextTaskAtOnce) m_pickScan = 0f; } // High: the next one at once
                 else if (++m_pickTries > 40)
                 {
                     if (VLog.On) VLog.Job(V, "pickup", $"couldn't pick up {m_pickTarget.name} after 40 tries; skipping it for 2 minutes");
@@ -291,11 +291,11 @@ namespace Villagers
                 m_storeChest = ChestUtil.FindChestWithRoom(V.Center, V.Radius, V.Pack, pred, V.transform.position, StoreIn);
                 if (m_storeChest == null)
                 {
-                    // 0.43.0: every chest full: drop the junk and go on with the rest
+                    // every chest full: drop the junk and go on with the rest
                     if (DropJunk(pred) > 0 && !V.HasItems(pred)) { m_storing = false; Progress(); return false; }
                     if (VLog.On) VLog.Job(V, "store", "no chest with room inside the settlement");
                     V.SetStatus("no chest with room");
-                    // 0.41.0: which items, so it's clear whether chests are full or the signs send them nowhere
+                    // which items, so it's clear whether chests are full or the signs send them nowhere
                     ItemDrop.ItemData first = V.Pack.GetAllItems().FirstOrDefault(it => !it.m_equipped && pred(it));
                     JobReport.Problem(V, $"no chest with room for {(first != null ? Loc.Of(first.m_shared.m_name) : "what they carry")}"
                         + $" in the settlement's {string.Join(" or ", StoreIn.Select(r => r.ToString()))} chests, or its other chests when it has no such sign (tries again in 20 s)");
@@ -310,25 +310,25 @@ namespace Villagers
             if (g == Go.GaveUp) { m_storeChest = null; m_storing = false; return false; }
             if (g == Go.Arrived)
             {
-                Dictionary<string, int> got = new Dictionary<string, int>(); // 0.122.0: what went in, for the level bonus
+                Dictionary<string, int> got = new Dictionary<string, int>(); // what went in, for the level bonus
                 int stored = ChestUtil.Deposit(m_storeChest, V.Pack, pred, (prefab, n) =>
                 {
-                    WorkLog.Stored(V, prefab, n); // 0.33.0: the work log
+                    WorkLog.Stored(V, prefab, n); // the work log
                     got[prefab] = (got.TryGetValue(prefab, out int had) ? had : 0) + n;
                 });
                 StoreBonus(m_storeChest, got);
                 if (VLog.On) VLog.Job(V, "store", $"stored {stored} items in a chest");
-                if (stored > 0) { Progress(); Leveling.Work(V, stored * 0.25f); } // 0.20.0
+                if (stored > 0) { Progress(); Leveling.Work(V, stored * 0.25f); }
                 m_storeChest = null;
                 if (!V.HasItems(pred)) m_storing = false;
             }
             return true;
         }
 
-        /// <summary>0.122.0: the chance each item stored is matched by one more, from the villager's level (0 for most jobs).</summary>
+        /// <summary>The chance each item stored is matched by one more, from the villager's level (0 for most jobs).</summary>
         protected virtual float StoreBonusChance(string prefab) => 0f;
 
-        /// <summary>0.122.0: the level bonus on what was just stored, put in the same chest (what doesn't fit is lost).</summary>
+        /// <summary>The level bonus on what was just stored, put in the same chest (what doesn't fit is lost).</summary>
         private void StoreBonus(Container chest, Dictionary<string, int> got)
         {
             if (chest == null || got.Count == 0) return;
@@ -355,13 +355,13 @@ namespace Villagers
         protected void WorkOnTarget(float dt, string status)
         {
             V.SetStatus(status);
-            V.HurryUntil = Time.time + 1f; // 0.90.0: swinging keeps the near rate, far from players too
-            if (m_standFor != m_target.GetInstanceID()) ResetSpot(m_target); // 0.42.0
+            V.HurryUntil = Time.time + 1f; // swinging keeps the near rate, far from players too
+            if (m_standFor != m_target.GetInstanceID()) ResetSpot(m_target);
             Vector3 from = m_stand ?? V.transform.position;
             Vector3 p = m_targetCollider ? m_targetCollider.ClosestPointOnBounds(from) : m_target.transform.position;
             float reach = V.Reach();
 
-            // 0.42.0: a stand spot, once the walk stops getting closer or swings don't land.
+            // a stand spot, once the walk stops getting closer or swings don't land.
             Go g = m_stand.HasValue ? GoTo(m_target, m_stand.Value, 0.6f, dt, false) : GoTo(m_target, p, reach, dt, false);
             if (g == Go.GaveUp) { m_target = null; return; }
             if (g == Go.Moving)
@@ -392,11 +392,11 @@ namespace Villagers
             ZNetView nv = m_target ? m_target.GetComponentInParent<ZNetView>() : null;
             float health = nv != null && nv.IsValid() ? nv.GetZDO().GetFloat("health", -12345f) : -12345f;
             if (health == -12345f || health < m_lastHealth || m_lastHealthOf != m_target) Progress();
-            if (health != -12345f && health < m_lastHealth && m_lastHealthOf == m_target) Leveling.Work(V, 1f); // 0.20.0
+            if (health != -12345f && health < m_lastHealth && m_lastHealthOf == m_target) Leveling.Work(V, 1f);
             m_lastHealth = health;
             m_lastHealthOf = m_target;
 
-            // 0.42.0: swings that don't land. Each new swing checks whether the one before took any health off; rocks that
+            // swings that don't land. Each new swing checks whether the one before took any health off; rocks that
             // keep health per piece (MineRock5) can't be checked this way and are left to the stuck watcher.
             if (swung && !(m_target is MineRock5) && VillagerConfig.StandSpotTries.Value > 0)
             {
@@ -425,7 +425,7 @@ namespace Villagers
             m_scanCollider = null;
             m_target = scan();
             m_targetCollider = m_target != null ? m_scanCollider : null;
-            if (m_target == null) m_targetScan = Time.time + Perf.Wait(3f); // 0.63.0: PerformanceMode
+            if (m_target == null) m_targetScan = Time.time + Perf.Wait(3f); // PerformanceMode
             else { Claims.Claim(V, m_target); Progress(); }
             return m_target != null;
         }
@@ -438,12 +438,12 @@ namespace Villagers
         /// </summary>
         private bool LostClaim(Component target) => Claims.TakenByOther(V, target) && Claims.OtherWins(V, target);
 
-        /// <summary>0.25.0: markers whose areas this job also works in (and picks up drops around). None by default.</summary>
+        /// <summary>Markers whose areas this job also works in (and picks up drops around). None by default.</summary>
         protected virtual List<AreaMarker> ExtraAreas() => s_noAreas;
         private static readonly List<AreaMarker> s_noAreas = new List<AreaMarker>();
 
         /// <summary>
-        /// 0.90.0: the nearest T on the settlement's work board for this rule: 'shared' is the job's test, the same for
+        /// The nearest T on the settlement's work board for this rule: 'shared' is the job's test, the same for
         /// every worker (checked once for the settlement); this worker then skips only what's claimed, warded or given up.
         /// cached: from the settlement's 10 s scan (standing trees and rocks), else the shared one of a few seconds.
         /// </summary>
@@ -464,7 +464,7 @@ namespace Villagers
             return found;
         }
 
-        /// <summary>0.90.0: the nearest T on the board of any of these markers (the marker's own area is part of the rule).</summary>
+        /// <summary>The nearest T on the board of any of these markers (the marker's own area is part of the rule).</summary>
         protected Component NearestOnBoardInMarkers<T>(List<AreaMarker> markers, string rule, Func<T, bool> shared) where T : Component
         {
             T best = null;
@@ -553,14 +553,14 @@ namespace Villagers
         /// </summary>
         protected bool PlantInAreas(float dt, AreaMarker.Kind kind)
         {
-            if (BatchTick()) return true; // 0.62.1: the rest of a grid, planted from where they stand
+            if (BatchTick()) return true; // the rest of a grid, planted from where they stand
             if (m_spot == null || !m_spot.Marker)
             {
                 m_spot = null;
                 if (Time.time < m_spotScan || !TakeSearch()) return false;
                 m_spotScan = Time.time + Perf.Wait(5f);
                 m_spot = FindSpot(kind);
-                if (m_fsMore) m_spotScan = 0f; // 0.124.4: out of time: the rest of the fields on the next run
+                if (m_fsMore) m_spotScan = 0f; // out of time: the rest of the fields on the next run
                 if (m_spot == null) return false;
             }
 
@@ -601,17 +601,17 @@ namespace Villagers
             if (PlantTable.Ground(ref pos))
             {
                 PlantTable.Place(info, pos, Quaternion.Euler(0f, UnityEngine.Random.Range(0f, 360f), 0f), V.OwnerId);
-                if (!LevelPerks.KeepSeed(V)) V.Pack.RemoveItem(info.SeedShared, 1); // 0.122.0: a level 15 farmer now and then keeps the seed
+                if (!LevelPerks.KeepSeed(V)) V.Pack.RemoveItem(info.SeedShared, 1); // a level 15 farmer now and then keeps the seed
                 Progress();
-                Leveling.Work(V, 0.5f); // 0.20.0
-                if (kind == AreaMarker.Kind.Field) StartBatch(m_spot.Marker, info, pos); // 0.62.1
-                if (Perf.NextTaskAtOnce) m_spotScan = 0f; // 0.63.0: High: on to the next spot at once
+                Leveling.Work(V, 0.5f);
+                if (kind == AreaMarker.Kind.Field) StartBatch(m_spot.Marker, info, pos);
+                if (Perf.NextTaskAtOnce) m_spotScan = 0f; // High: on to the next spot at once
             }
             m_spot = null;
             return true;
         }
 
-        // ---------- 0.62.1: planting a grid at once ----------
+        // ---------- planting a grid at once ----------
         // Like the mods that plant many at once: after the first seed of a stop, the farmer plants the rest of a
         // square around it (GridSize: bigger with their level, up to FarmerGridMax) (at the crop's spacing, lined up with the field's grid) without
         // walking, a moment apart, cultivating as they go. Spots that don't fit (no room, outside the field, bad ground)
@@ -622,7 +622,7 @@ namespace Villagers
         private PlantInfo m_batchInfo;
         private float m_batchNext;
 
-        /// <summary>0.62.2: the square a farmer plants at a stop, by level: 1-3 one, 4-7 two by two, 8-11 three by three...</summary>
+        /// <summary>The square a farmer plants at a stop, by level: 1-3 one, 4-7 two by two, 8-11 three by three...</summary>
         internal static int GridSize(Villager v) =>
             Mathf.Clamp(1 + Leveling.Level(v) / 4, 1, Mathf.Clamp(VillagerConfig.FarmerGrid.Value, 1, 7));
 
@@ -650,11 +650,11 @@ namespace Villagers
             if (!SpotFits(m_batchMarker, m_batchInfo, ref pos)) return true; // skipped at once, next one on the next frame
             if (m_batchInfo.Plant.m_needCultivatedGround && !PlantTable.IsCultivated(pos) && !PlantTable.Cultivate(pos)) { MarkBad(pos); return true; }
             PlantTable.Place(m_batchInfo, pos, Quaternion.Euler(0f, UnityEngine.Random.Range(0f, 360f), 0f), V.OwnerId);
-            if (!LevelPerks.KeepSeed(V)) V.Pack.RemoveItem(m_batchInfo.SeedShared, 1); // 0.122.0: a level 15 farmer now and then keeps the seed
+            if (!LevelPerks.KeepSeed(V)) V.Pack.RemoveItem(m_batchInfo.SeedShared, 1); // a level 15 farmer now and then keeps the seed
             Progress();
             Leveling.Work(V, 0.5f);
             Vector3 look = pos - V.transform.position; look.y = 0f;
-            if (look.sqrMagnitude > 0.01f) V.Face(look); // 0.66.0: and the look direction, or the game turns them back
+            if (look.sqrMagnitude > 0.01f) V.Face(look); // and the look direction, or the game turns them back
             m_batchNext = Time.time + 0.35f;
             return true;
         }
@@ -670,7 +670,7 @@ namespace Villagers
             return PlantTable.HasRoom(pos, info);
         }
 
-        // 0.124.4: a search through full fields (a physics check at every spot) took 67 ms in one go; it now stops after
+        // a search through full fields (a physics check at every spot) took 67 ms in one go; it now stops after
         // 3 ms and goes on from the same spot on the next run.
         private List<AreaMarker> m_fsMarkers;
         private AreaMarker.Kind m_fsKind;
@@ -713,7 +713,7 @@ namespace Villagers
                             return null;
                         }
                         Vector3 pos = new Vector3(c.x + x, c.y, c.z + z);
-                        if (marker.m_fenced && !FencedSpot(marker, pos)) continue; // 0.61.0: inside the fence, off its edge
+                        if (marker.m_fenced && !FencedSpot(marker, pos)) continue; // inside the fence, off its edge
                         if (IsBad(pos) || !PlantTable.Ground(ref pos)) continue;
                         if (!PlantTable.HasRoom(pos, info)) continue;
                         return new Spot { Marker = marker, Info = info, Pos = pos };
@@ -723,7 +723,7 @@ namespace Villagers
             return null;
         }
 
-        /// <summary>0.61.0: a spot in a field gate's field with fenced-in ground all round it (half a metre), so crops
+        /// <summary>A spot in a field gate's field with fenced-in ground all round it (half a metre), so crops
         /// don't go right up against the fence.</summary>
         private static bool FencedSpot(AreaMarker marker, Vector3 pos)
         {
@@ -740,17 +740,17 @@ namespace Villagers
             if (chosen.Length > 0)
             {
                 PlantInfo info = PlantTable.BySeed(chosen);
-                if (Seasons.Kills(info)) return null; // 0.99.1: winter would kill it
-                int keep = trees ? 0 : Mathf.Max(0, VillagerConfig.FarmerSeedReserve.Value); // 0.43.0
+                if (Seasons.Kills(info)) return null; // winter would kill it
+                int keep = trees ? 0 : Mathf.Max(0, VillagerConfig.FarmerSeedReserve.Value);
                 return info != null && Available(info.SeedShared) > keep ? info : null;
             }
-            int reserve = trees ? 0 : Mathf.Max(0, VillagerConfig.FarmerSeedReserve.Value); // 0.43.0: seeds kept for replanting
-            // The plant with the most seeds to spare (0.101.0: a plain loop, the first best kept as before).
+            int reserve = trees ? 0 : Mathf.Max(0, VillagerConfig.FarmerSeedReserve.Value); // seeds kept for replanting
+            // The plant with the most seeds to spare (a plain loop; the first best is kept).
             PlantInfo best = null;
             int bestN = reserve;
             foreach (PlantInfo i in PlantTable.All)
             {
-                if (i.IsTree != trees || !PlantTable.GrowsIn(i, marker.transform.position) || Seasons.Kills(i)) continue; // 0.99.1
+                if (i.IsTree != trees || !PlantTable.GrowsIn(i, marker.transform.position) || Seasons.Kills(i)) continue;
                 int n = Available(i.SeedShared);
                 if (n > bestN) { bestN = n; best = i; }
             }
@@ -759,7 +759,7 @@ namespace Villagers
 
         private int Available(string sharedName)
         {
-            return V.Pack.CountItems(sharedName) + CraftUtil.InChests(Settlement.For(V.Center, V.Radius), sharedName); // 0.101.0
+            return V.Pack.CountItems(sharedName) + CraftUtil.InChests(Settlement.For(V.Center, V.Radius), sharedName);
         }
 
         private static Vector3Int Cell(Vector3 p) => new Vector3Int(Mathf.RoundToInt(p.x * 2f), 0, Mathf.RoundToInt(p.z * 2f));
@@ -768,7 +768,7 @@ namespace Villagers
 
         protected static bool NearBuilding(Vector3 pos, float dist)
         {
-            return PieceGrid.AnyWithin(pos, dist); // 0.76.0: was a walk over every loaded piece, for every tree
+            return PieceGrid.AnyWithin(pos, dist); // was a walk over every loaded piece, for every tree
         }
     }
 }

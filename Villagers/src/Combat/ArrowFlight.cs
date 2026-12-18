@@ -8,7 +8,7 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// 0.118.0: how a villager's arrow really flies, and BetterArchery (by ishid4) for villagers.
+    /// How a villager's arrow really flies, and BetterArchery (by ishid4) for villagers.
     ///
     /// BetterArchery changes the player's arrows only: a faster arrow (its "Set Arrow Velocity", 70 by default, vanilla
     /// 60), more gravity (its "Set Arrow Gravity", 15, vanilla 5), a tighter spread at full draw ("Set Arrow Accuracy",

@@ -3,7 +3,7 @@ using System.Collections.Generic;
 namespace Villagers
 {
     /// <summary>
-    /// 0.98.1: item and piece names ("$item_wood") translated once and remembered. Status lines name items on every
+    /// Item and piece names ("$item_wood") translated once and remembered. Status lines name items on every
     /// work step; asking the game to translate each time made new text for nothing. Anything else passes straight
     /// to the game. Forgotten on leaving a world (the language may change in the menu).
     /// </summary>

@@ -5,7 +5,7 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// 0.126.0: experience for kills and for bosses.
+    /// Experience for kills and for bosses.
     ///
     /// A creature killed by a villager gives them its base health × KillXpPerHealth, times its level (one more for each
     /// star): fighting, so companions get CompanionXpFactor of it.

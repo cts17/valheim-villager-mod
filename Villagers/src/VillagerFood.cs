@@ -9,7 +9,7 @@ namespace Villagers
 {
     /// <summary>
     /// Three food slots like a player's. Each slot adds max health and healing until it runs out.
-    /// Phase 4 adds stamina (base plus each food's stamina; running and tool swings use it), being rested after a night
+    /// Also stamina (base plus each food's stamina; running and tool swings use it), being rested after a night
     /// in bed (faster stamina and health regen), and meads picked by need.
     /// Runs only on the client that simulates the villager; everything is saved to the villager's ZDO.
     /// </summary>
@@ -34,7 +34,7 @@ namespace Villagers
         private float m_saveTimer;
         private float m_stamina = -1f;   // -1 = not read from the ZDO yet
         private float m_lastStaminaUse;
-        private float m_eitr = -1f;      // phase 6: eitr from food, for mages (not saved: it refills quickly)
+        private float m_eitr = -1f;      // eitr from food, for mages (not saved: it refills quickly)
         private float m_lastEitrUse;
         private static readonly Dictionary<string, float> s_foodEitr = new Dictionary<string, float>();
         private bool m_winded;           // ran out: walks until stamina is back to 75%
@@ -51,7 +51,7 @@ namespace Villagers
         {
             List<Slot> slots = Load();
             bool changed = false;
-            float burnScale = Mathf.Max(0.01f, VillagerConfig.FoodDurationMultiplier.Value) / Traits.FoodBurnFactor(m_v); // 0.60.4: light eater, glutton
+            float burnScale = Mathf.Max(0.01f, VillagerConfig.FoodDurationMultiplier.Value) / Traits.FoodBurnFactor(m_v); // light eater, glutton
 
             for (int i = slots.Count - 1; i >= 0; i--)
             {
@@ -63,7 +63,7 @@ namespace Villagers
 
             Humanoid h = m_v.m_humanoid;
             float max = (VillagerConfig.BaseHealth.Value + slots.Sum(s => s.Health) * VillagerConfig.FoodHealthMultiplier.Value)
-                        * Traits.HealthFactor(m_v); // 0.60.4: tough and frail
+                        * Traits.HealthFactor(m_v); // tough and frail
             if (Mathf.Abs(h.GetMaxHealth() - max) > 0.5f) h.SetMaxHealth(max);
 
             m_regenTimer += dt;
@@ -72,7 +72,7 @@ namespace Villagers
                 m_regenTimer = 0f;
                 float regen = slots.Sum(s => s.Regen) * VillagerConfig.RegenMultiplier.Value;
                 if (Rested) regen *= 1.25f;
-                if (regen > 0f && h.GetHealth() < max && !m_v.IsDown) h.Heal(regen, true); // phase 6: no healing while knocked out
+                if (regen > 0f && h.GetHealth() < max && !m_v.IsDown) h.Heal(regen, true); // no healing while knocked out
             }
 
             RegenStamina(dt);
@@ -86,14 +86,14 @@ namespace Villagers
             }
 
             m_saveTimer += dt;
-            if (changed || m_saveTimer >= 30f) // 0.98.3: was 10 s; each save goes out to every player (eating still saves at once)
+            if (changed || m_saveTimer >= 30f) // was 10 s; each save goes out to every player (eating still saves at once)
             {
                 m_saveTimer = 0f;
                 Save(slots);
             }
         }
 
-        /// <summary>0.125.0: eats this now (a feast's portion): a slot of its own, the weakest one making way when all are full.</summary>
+        /// <summary>Eats this now (a feast's portion): a slot of its own, the weakest one making way when all are full.</summary>
         public void EatNow(ItemDrop.ItemData food)
         {
             if (food == null || food.m_shared.m_food <= 0f) return;
@@ -122,7 +122,7 @@ namespace Villagers
                 ItemDrop.ItemData same = inv.GetAllItems().FirstOrDefault(it => ItemUtil.PrefabName(it) == s.Item);
                 if (same == null) continue;
                 inv.RemoveOneItem(same);
-                WorkLog.Add(m_v, "e:" + s.Item, 1); // 0.33.0
+                WorkLog.Add(m_v, "e:" + s.Item, 1);
                 s.Time = s.Burn;
                 ate = true;
             }
@@ -131,7 +131,7 @@ namespace Villagers
             {
                 ItemDrop.ItemData best = inv.GetAllItems()
                     .Where(it => ItemUtil.IsFood(it) && !Feasts.IsFeast(it) && slots.All(s => s.Item != ItemUtil.PrefabName(it)))
-                    .OrderByDescending(it => QuickSlots.Has(m_v, it)) // 0.31.0: what you put in a quick slot first
+                    .OrderByDescending(it => QuickSlots.Has(m_v, it)) // what you put in a quick slot first
                     .ThenByDescending(it => it.m_shared.m_food)
                     .FirstOrDefault();
                 if (best == null) break;
@@ -146,17 +146,17 @@ namespace Villagers
                     Regen = best.m_shared.m_foodRegen,
                     Stamina = best.m_shared.m_foodStamina
                 });
-                WorkLog.Add(m_v, "e:" + ItemUtil.PrefabName(best), 1); // 0.33.0
+                WorkLog.Add(m_v, "e:" + ItemUtil.PrefabName(best), 1);
                 inv.RemoveOneItem(best);
                 ate = true;
             }
             return ate;
         }
 
-        // ---------- stamina and rest (phase 4) ----------
+        // ---------- stamina and rest ----------
 
         private static bool StaminaOn => VillagerConfig.Stamina.Value;
-        // ---------- eitr (phase 6) ----------
+        // ---------- eitr ----------
 
         /// <summary>Eitr from the foods eaten, like a player's. A mage casts only while it has some.</summary>
         public float MaxEitr => Load().Sum(x => FoodEitr(x.Item));
@@ -220,14 +220,14 @@ namespace Villagers
             return true;
         }
 
-        /// <summary>0.122.0: stamina given back (a level 5 villager's block), up to the most they can have.</summary>
+        /// <summary>Stamina given back (a level 5 villager's block), up to the most they can have.</summary>
         public void AddStamina(float amount)
         {
             if (!StaminaOn || amount <= 0f) return;
             m_stamina = Mathf.Min(MaxStamina, Stamina + amount);
         }
 
-        /// <summary>0.124.0: eitr poured in by an Apothecary, up to the most they can have.</summary>
+        /// <summary>Eitr poured in by an Apothecary, up to the most they can have.</summary>
         public void AddEitr(float amount)
         {
             if (amount <= 0f) return;
@@ -238,9 +238,9 @@ namespace Villagers
         public bool CanRun(float dt)
         {
             if (!StaminaOn) return true;
-            if (CatchUpSprint.On(m_v)) return true; // 0.111.0: catching up costs no stamina
-            if (VillagerConfig.FollowerFreeRunning.Value && m_v.CurrentMode == Villager.Mode.Follow) { m_winded = false; return true; } // 0.117.0
-            if (m_winded && Stamina < MaxStamina * 0.75f) return false; // 0.7.1: was 30 %, which had them run dry over and over
+            if (CatchUpSprint.On(m_v)) return true; // catching up costs no stamina
+            if (VillagerConfig.FollowerFreeRunning.Value && m_v.CurrentMode == Villager.Mode.Follow) { m_winded = false; return true; }
+            if (m_winded && Stamina < MaxStamina * 0.75f) return false; // was 30 %, which had them run dry over and over
             m_winded = false;
             float cost = VillagerConfig.RunStaminaPerSecond.Value * dt;
             if (Stamina < cost + 1f) { m_winded = true; return false; }
@@ -269,7 +269,7 @@ namespace Villagers
             if (VLog.On) VLog.Job(m_v, "routine", "woke up rested");
         }
 
-        // ---------- meads by need (phase 4) ----------
+        // ---------- meads by need ----------
 
         private static readonly Dictionary<string, FieldInfo> s_fields = new Dictionary<string, FieldInfo>();
 
@@ -285,9 +285,9 @@ namespace Villagers
         }
 
         internal static bool Heals(SE_Stats se) => Field(se, "m_healthOverTime", 0f) > 0f || Field(se, "m_healthUpFront", 0f) > 0f;
-        /// <summary>0.123.0: all the health a mead gives, up front and over time.</summary>
+        /// <summary>All the health a mead gives, up front and over time.</summary>
         internal static float HealthGiven(SE_Stats se) => Field(se, "m_healthUpFront", 0f) + Field(se, "m_healthOverTime", 0f);
-        /// <summary>0.124.0: all the stamina (or eitr) a mead gives, up front and over time.</summary>
+        /// <summary>All the stamina (or eitr) a mead gives, up front and over time.</summary>
         internal static float Restores(SE_Stats se, bool eitr) => eitr
             ? Field(se, "m_eitrUpFront", 0f) + Field(se, "m_eitrOverTime", 0f)
             : Field(se, "m_staminaUpFront", 0f) + Field(se, "m_staminaOverTime", 0f);
@@ -313,7 +313,7 @@ namespace Villagers
         /// </summary>
         private float m_forceHealUntil;
 
-        /// <summary>Phase 9: the wheel's "drink a healing mead": the next mead check counts the villager as hurt.</summary>
+        /// <summary>The wheel's "drink a healing mead": the next mead check counts the villager as hurt.</summary>
         public void DrinkHealingSoon()
         {
             m_forceHealUntil = Time.time + 3f;
@@ -324,7 +324,7 @@ namespace Villagers
         {
             Humanoid h = m_v.m_humanoid;
             if (!m_v.PackReady || h.GetMaxHealth() <= 0f || m_v.IsDown) return;
-            // 0.114.0: "Drink meads on their own" off in their panel: only when you tell them to (the wheel or the panel).
+            // "Drink meads on their own" off in their panel: only when you tell them to (the wheel or the panel).
             if (Time.time >= m_forceHealUntil && Orders.IsOff(m_v, Orders.K_NoMeads)) return;
 
             bool hurt = h.GetHealth() / h.GetMaxHealth() <= VillagerConfig.MeadHealthThreshold.Value
@@ -351,7 +351,7 @@ namespace Villagers
                 else if (fighting && BoostsAttack(se)) { score = 2; w = "fighting"; }
                 else if (tired && RestoresStamina(se)) { score = 1; w = "out of stamina"; }
                 if (score == 0) continue;
-                score = score * 2 + (QuickSlots.Has(m_v, it) ? 1 : 0); // 0.31.0: a quick-slot mead first, among those of the same use
+                score = score * 2 + (QuickSlots.Has(m_v, it) ? 1 : 0); // a quick-slot mead first, among those of the same use
                 if (score > pickScore) { pick = it; pickSe = se; pickScore = score; why = w; }
             }
             if (pick == null) return;
@@ -362,7 +362,7 @@ namespace Villagers
             m_v.Pack.RemoveOneItem(pick);
         }
 
-        /// <summary>0.33.0: what they've eaten and how long each lasts, for the villager panel.</summary>
+        /// <summary>What they've eaten and how long each lasts, for the villager panel.</summary>
         internal struct FoodNow { public string Item, Display; public float MinutesLeft, Frac, Health, Stamina; }
 
         internal List<FoodNow> Current()
@@ -411,7 +411,7 @@ namespace Villagers
             foreach (string line in data.Split('\n'))
             {
                 string[] f = line.Split('\t');
-                if (f.Length < 6) continue; // 7th field (stamina) added in 0.6.0
+                if (f.Length < 6) continue; // 7th field (stamina) added in
                 list.Add(new Slot
                 {
                     Item = f[0],
@@ -459,7 +459,7 @@ namespace Villagers
         }
 
         /// <summary>
-        /// Its own chest first (phase 4), then the Tavern's, then any settlement chest. 0.124.4: once the settlement has a
+        /// Its own chest first, then the Tavern's, then any settlement chest. Once the settlement has a
         /// dining table, only the tables (the cook sets them), so nobody looks through every chest.
         /// </summary>
         private Container PickChest()
@@ -488,7 +488,7 @@ namespace Villagers
                 if (Time.time < m_retry) return false;
                 long tp = PerfMeter.Begin();
                 m_chest = PickChest();
-                PerfMeter.Step("looking for a chest with food", tp); // 0.124.4
+                PerfMeter.Step("looking for a chest with food", tp);
                 m_since = Time.time;
                 if (m_chest == null) { m_retry = Time.time + 20f; return false; }
                 m_spot = null;
@@ -502,7 +502,7 @@ namespace Villagers
             }
 
             m_v.SetStatus("fetching food");
-            if (!ChestWalk.Reach(m_v, m_chest, ref m_spot, ref m_looked, dt)) return true; // 0.100.3
+            if (!ChestWalk.Reach(m_v, m_chest, ref m_spot, ref m_looked, dt)) return true;
 
             m_v.StopMoving();
             // Up to three kinds of food, a few of each.

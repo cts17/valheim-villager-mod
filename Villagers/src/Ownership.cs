@@ -4,7 +4,7 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// Decides which game runs each villager (0.3.2: dynamic instead of always the server).
+    /// Decides which game runs each villager.
     ///
     /// The server decides, once a second, for every villager that has a player near it:
     /// 1. A willing PC that already runs it keeps it while its player is within KeepRange (no flip-flopping at the edge).
@@ -20,8 +20,8 @@ namespace Villagers
     internal static class Ownership
     {
         public const string WillingRpc = "VLG_Willing";
-        public const string WhyAskRpc = "VLG_WhyAsk";   // 0.17.1: a PC asks the server why it runs a villager
-        public const string WhyIsRpc = "VLG_WhyIs";     // 0.17.1: the server's answer
+        public const string WhyAskRpc = "VLG_WhyAsk";   // a PC asks the server why it runs a villager
+        public const string WhyIsRpc = "VLG_WhyIs";     // the server's answer
 
         private const string K_Pack = "vlg_pack";
         private static readonly int K_PackOpen = "vlg_open".GetStableHashCode();
@@ -30,7 +30,7 @@ namespace Villagers
         private static readonly Dictionary<ZDOID, float> s_lastHand = new Dictionary<ZDOID, float>();
         private static readonly Dictionary<ZDOID, List<float>> s_hands = new Dictionary<ZDOID, List<float>>();
         private static readonly Dictionary<ZDOID, float> s_pausedUntil = new Dictionary<ZDOID, float>();
-        // 0.17.1: the server's reasons stay in its memory. Writing them into the villager's ZDO (which a PC usually owns)
+        // the server's reasons stay in its memory. Writing them into the villager's ZDO (which a PC usually owns)
         // sent an update every second for every villager near a player, and two games writing the same ZDO can lose
         // each other's changes. PCs ask for a reason when vlg_debug wants it.
         private static readonly Dictionary<ZDOID, string> s_why = new Dictionary<ZDOID, string>();
@@ -39,7 +39,7 @@ namespace Villagers
         private static readonly ZdoScan s_scan = new ZdoScan(VillagerPrefab.PrefabName);
         private static float s_timer;
 
-        /// <summary>0.21.0: every villager in the world, for the villager list (server; null until the first pass).</summary>
+        /// <summary>Every villager in the world, for the villager list (server; null until the first pass).</summary>
         internal static List<ZDO> AllVillagers => s_scan.Ready ? s_scan.Last : null;
 
         private static bool? s_sent;
@@ -145,7 +145,7 @@ namespace Villagers
 
             long owner = z.GetOwner();
             long server = Net.MyUid;
-            // 0.76.0: on a hosted or single-player world, only where this game has the villager loaded (round its player, or
+            // on a hosted or single-player world, only where this game has the villager loaded (round its player, or
             // a settlement kept running). Elsewhere the game gives it straight back to nobody, and it went round and round.
             bool serverCan = Net.ServerCanRun && (ZNet.instance.IsDedicated()
                 || ZNetScene.InActiveArea(pos, ZNet.instance.GetReferencePosition()) || KeepLoaded.Covers(pos));
@@ -264,7 +264,7 @@ namespace Villagers
             s_why[z.m_uid] = why;
         }
 
-        // ---------- 0.17.1: the reason, for vlg_debug ----------
+        // ---------- the reason, for vlg_debug ----------
 
         /// <summary>
         /// The server's reason for who runs this villager. On the server it's read straight away; on a PC the first call
@@ -304,7 +304,7 @@ namespace Villagers
             Plugin.Log.LogInfo("[vlg_debug] " + line);
         }
 
-        /// <summary>0.17.1: leaving a world.</summary>
+        /// <summary>Leaving a world.</summary>
         internal static void ResetWorld()
         {
             s_willing.Clear();

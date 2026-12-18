@@ -6,7 +6,7 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// 0.44.0: a villager says a line: the game's own floating NPC text over their head, shown on every game whose player
+    /// A villager says a line: the game's own floating NPC text over their head, shown on every game whose player
     /// is within IdleSpeechRange. Sent from the game that runs the villager to every game.
     /// </summary>
     internal static class Speech
@@ -23,7 +23,7 @@ namespace Villagers
             v.m_nview.InvokeRPC(ZNetView.Everybody, SayRpc, text);
         }
 
-        /// <summary>0.72.0: when each villager last said something on this game (so the needs tag waits its turn).</summary>
+        /// <summary>When each villager last said something on this game (so the needs tag waits its turn).</summary>
         internal static readonly System.Collections.Generic.Dictionary<int, float> LastSaid = new System.Collections.Generic.Dictionary<int, float>();
 
         /// <summary>The RPC: shows the line here if this game's player is near.</summary>
@@ -37,7 +37,7 @@ namespace Villagers
             Show(v, text, 6f, range);
         }
 
-        /// <summary>0.72.0: shows text over a villager on this game only (the game's floating NPC text: one at a time each).</summary>
+        /// <summary>Shows text over a villager on this game only (the game's floating NPC text: one at a time each).</summary>
         internal static void Show(Villager v, string text, float seconds, float range)
         {
             try

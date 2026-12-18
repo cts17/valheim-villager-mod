@@ -4,7 +4,7 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// Keeps villagers' routes clear of fire (phase 2).
+    /// Keeps villagers' routes clear of fire.
     ///
     /// Campfires, hearths, bonfires and other burning pieces that hurt are kept a little distance from every route,
     /// and a goal inside their flames moves to the edge. Torches, sconces and braziers don't count (they don't hurt),
@@ -32,7 +32,7 @@ namespace Villagers
         private static readonly Dictionary<Vector2Int, Cell> s_cells = new Dictionary<Vector2Int, Cell>();
         private static readonly List<Piece> s_pieces = new List<Piece>();
 
-        /// <summary>0.17.1: leaving a world (see WorldReset).</summary>
+        /// <summary>Leaving a world (see WorldReset).</summary>
         internal static void ResetWorld()
         {
             s_cells.Clear();

@@ -6,7 +6,7 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// 0.67.0: the game updates every creature in one loop with no error handling, so an error while updating one
+    /// The game updates every creature in one loop with no error handling, so an error while updating one
     /// villager stopped every creature after it in that loop for the frame (and the game's working list isn't cleared,
     /// so it grows). Errors from a villager's update are logged once per kind and stop there; other creatures' errors
     /// are left to the game as before.
@@ -47,7 +47,7 @@ namespace Villagers
         }
     }
 
-    /// <summary>0.67.0: health set straight to 0 (another mod, an effect) knocks a villager out instead of killing it.</summary>
+    /// <summary>Health set straight to 0 (another mod, an effect) knocks a villager out instead of killing it.</summary>
     [HarmonyPatch(typeof(Character), "CheckDeath")]
     internal static class DeathNet
     {
@@ -67,7 +67,7 @@ namespace Villagers
         }
     }
 
-    /// <summary>0.67.0: a villager's swing (pickaxe, sledge, anything) never digs or raises the ground.</summary>
+    /// <summary>A villager's swing (pickaxe, sledge, anything) never digs or raises the ground.</summary>
     [HarmonyPatch(typeof(Attack), "OnAttackTrigger")]
     internal static class NoDigging
     {
@@ -86,8 +86,8 @@ namespace Villagers
     }
 
     /// <summary>
-    /// 0.67.0: villagers and tamed animals walk through each other (herders in pens, villagers past livestock).
-    /// 0.99.0: villagers through each other and through players too (PassThroughPeople), so nobody shoves anyone in a
+    /// Villagers and tamed animals walk through each other (herders in pens, villagers past livestock).
+    /// Villagers through each other and through players too (PassThroughPeople), so nobody shoves anyone in a
     /// doorway. Checked every 3 s for whoever came into the world since; each pair is set once (the physics engine keeps it).
     /// </summary>
     internal static class TamePass
@@ -105,7 +105,7 @@ namespace Villagers
             s_at = Time.time + 3f;
             if (s_done.Count > 50000) s_done.Clear();
             s_others.Clear();
-            List<Nearby.Entry> all = Nearby.All; // 0.104.2
+            List<Nearby.Entry> all = Nearby.All;
             for (int i = 0; i < all.Count; i++)
             {
                 Character c = all[i].C;

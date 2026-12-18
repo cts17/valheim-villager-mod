@@ -29,8 +29,8 @@ namespace Villagers
         {
             if (it == null || it.m_equipped) return false;
             ItemDrop.ItemData.SharedData sh = it.m_shared;
-            if (What.StartsWith(Armory.BetterPrefix)) return Armory.MatchesBetter(What, it); // 0.100.0: from the armory
-            // 0.79.0: with a version chosen for the Blacksmith, only that version fills it.
+            if (What.StartsWith(Armory.BetterPrefix)) return Armory.MatchesBetter(What, it); // from the armory
+            // with a version chosen for the Blacksmith, only that version fills it.
             string chosen = GearChoice.Of(From, What);
             if (chosen.Length > 0) return ItemUtil.PrefabName(it) == chosen;
             if (What == "tool:axe") return sh.m_skillType == Skills.SkillType.Axes;
@@ -38,8 +38,8 @@ namespace Villagers
             if (What.StartsWith("armor:"))
                 return Enum.TryParse(What.Substring(6), out ItemDrop.ItemData.ItemType t) && sh.m_itemType == t;
             if (What == "food") return ItemUtil.IsFood(it);
-            if (What.StartsWith("ammo:")) return Villager.IsAmmoFor(it, What.Substring(5)); // 0.124.4: arrows or bolts
-            if (What.StartsWith("item:")) return ItemUtil.PrefabName(it) == What.Substring(5); // 0.31.0: a quick slot to fill
+            if (What.StartsWith("ammo:")) return Villager.IsAmmoFor(it, What.Substring(5)); // arrows or bolts
+            if (What.StartsWith("item:")) return ItemUtil.PrefabName(it) == What.Substring(5); // a quick slot to fill
             if (What.StartsWith("mead:"))
             {
                 if (!(sh.m_consumeStatusEffect is SE_Stats se)) return false;
@@ -66,7 +66,7 @@ namespace Villagers
                 }
                 if (Armory.ParseBetter(What, out ItemDrop.ItemData.ItemType better, out _)) return "a stronger " + Armory.SlotLabel(better) + " from the armory";
                 if (What.StartsWith("upgrade:")) return "an upgrade for their " + Requests.ItemName(What.Substring(8));
-                if (What.StartsWith("ammo:")) return Villager.AmmoLabel(What.Substring(5)); // 0.124.4
+                if (What.StartsWith("ammo:")) return Villager.AmmoLabel(What.Substring(5));
                 if (What.StartsWith("item:")) return Requests.ItemName(What.Substring(5)) + " for a quick slot";
                 if (What.StartsWith("mead:")) return "a mead against " + What.Substring(5).ToLowerInvariant();
                 if (What.StartsWith("armor:")) return What.Substring(6).ToLowerInvariant() + " armor";
@@ -76,7 +76,7 @@ namespace Villagers
     }
 
     /// <summary>
-    /// 0.29.0: villagers' requests ("missions") for the settlement's Blacksmith (new or upgraded gear), Cook (food) and
+    /// Villagers' requests ("missions") for the settlement's Blacksmith (new or upgraded gear), Cook (food) and
     /// Brewer (meads). Idea from VillagePlebs (MIT), written fresh here.
     /// - Whoever runs a working villager looks at it every 20 s and writes what it needs on the villager (one request per
     ///   kind at most), so every game sees the same list.
@@ -191,7 +191,7 @@ namespace Villagers
             string old = v.Zdo.GetString(K_Req, "");
             List<VillagerRequest> want = VillagerConfig.VillagerRequests.Value && v.CurrentMode == Villager.Mode.Work && v.PackReady && !v.IsDown
                 ? Needs(v) : new List<VillagerRequest>();
-            // 0.124.4: a follower or a waiting villager still asks for arrows, so the Tanner has them ready when it's home
+            // a follower or a waiting villager still asks for arrows, so the Tanner has them ready when it's home
             if (VillagerConfig.VillagerRequests.Value && v.CurrentMode != Villager.Mode.Work && v.CurrentMode != Villager.Mode.Wild && v.PackReady && !v.IsDown)
             {
                 string ammo = v.AmmoNeed(out int have);
@@ -223,11 +223,11 @@ namespace Villagers
                 list.Add(new VillagerRequest { From = v, Kind = k, What = what, Why = why, Since = now, Urgency = urgency });
 
             // Gear, from the Blacksmith: a missing work tool, then a missing piece of armor, then an upgrade.
-            // 0.124.4: arrows for a bow (or bolts for a crossbow) come first: an archer without them can't do its part
+            // arrows for a bow (or bolts for a crossbow) come first: an archer without them can't do its part
             string ammoNeed = v.AmmoNeed(out int ammoHave);
             if (ammoNeed != null)
                 Add(RequestKind.Gear, ammoNeed, ammoHave == 0 ? "out of them" : $"only {ammoHave} left", ammoHave == 0 ? 260 : 160);
-            if (ammoNeed == null && v.Job != Villager.JobType.Blacksmith && v.Job != Villager.JobType.Tanner) // 0.118.0: the crafters make their own
+            if (ammoNeed == null && v.Job != Villager.JobType.Blacksmith && v.Job != Villager.JobType.Tanner) // the crafters make their own
             {
                 if (VillagerConfig.BlacksmithMakesGear.Value)
                 {
@@ -247,7 +247,7 @@ namespace Villagers
                 }
                 if (list.Count == 0)
                 {
-                    string better = Armory.BetterWanted(v, items); // 0.100.0
+                    string better = Armory.BetterWanted(v, items);
                     if (better != null) Add(RequestKind.Gear, better, "the armory keeps a stronger one", jobs.Contains(Villager.JobType.Guard) ? 130 : 110);
                 }
                 if (list.Count == 0 && VillagerConfig.BlacksmithUpgrades.Value)
@@ -261,7 +261,7 @@ namespace Villagers
                 }
             }
 
-            // 0.31.0: a food or mead you put in their quick slots that they've run out of, by name.
+            // a food or mead you put in their quick slots that they've run out of, by name.
             string quickFood = v.Job != Villager.JobType.Cook ? QuickSlots.Missing(v, v.Pack, true) : null;
             if (quickFood != null) Add(RequestKind.Food, "item:" + quickFood, "a quick slot is empty", v.m_food.IsHungry ? 300 : 220);
             string quickMead = v.Job != Villager.JobType.Brewer ? QuickSlots.Missing(v, v.Pack, false) : null;
@@ -293,7 +293,7 @@ namespace Villagers
         /// <summary>Moves up to max of the items that fill the request from the worker's pack to the villager.</summary>
         internal static int Give(Villager from, Villager to, Func<ItemDrop.ItemData, bool> pred, int max) => Give(from, to, pred, max, null);
 
-        /// <summary>0.100.0: mark changes what's handed over (the armory's recycle mark) before it goes.</summary>
+        /// <summary>Mark changes what's handed over (the armory's recycle mark) before it goes.</summary>
         internal static int Give(Villager from, Villager to, Func<ItemDrop.ItemData, bool> pred, int max, Action<ItemDrop.ItemData> mark)
         {
             int left = max;
@@ -370,7 +370,7 @@ namespace Villagers
 
     internal abstract partial class VillagerJob
     {
-        // ---------- 0.29.0: carrying what a request asks for ----------
+        // ---------- carrying what a request asks for ----------
 
         private VillagerRequest m_req;
         private Container m_reqChest;
@@ -378,19 +378,19 @@ namespace Villagers
 
         protected bool OnRequest => m_req != null;
         protected void DropRequest() { m_req = null; m_reqChest = null; }
-        private int m_reqPlanFrom; // 0.124.4: where a time-boxed look through the requests stopped
+        private int m_reqPlanFrom; // where a time-boxed look through the requests stopped
         private RequestKind m_reqPlanKind;
 
-        /// <summary>0.100.2: this item fills the request being served now (so it isn't put away on the way).</summary>
+        /// <summary>This item fills the request being served now (so it isn't put away on the way).</summary>
         protected bool ServingRequest(ItemDrop.ItemData it) => m_req != null && m_req.Matches(it);
 
         /// <summary>
-        /// 0.100.2: once the worker has the item: true when it's been left for the villager some other way (the Blacksmith's
+        /// Once the worker has the item: true when it's been left for the villager some other way (the Blacksmith's
         /// pickup chest), so it isn't carried to them.
         /// </summary>
         protected virtual bool HandOver(VillagerRequest r) => false;
 
-        /// <summary>0.119.0: after handing a request over in person (the Bard counts its errands).</summary>
+        /// <summary>After handing a request over in person (the Bard counts its errands).</summary>
         protected virtual void Delivered(int n) { }
 
         /// <summary>
@@ -404,7 +404,7 @@ namespace Villagers
             {
                 if (Time.time < m_reqPlanAt) return false;
                 m_reqPlanAt = Time.time + 6f;
-                // 0.124.4: at most ~3 ms a look (a Bard's look through every request against every chest took 88 ms in
+                // at most ~3 ms a look (a Bard's look through every request against every chest took 88 ms in
                 // one frame); the rest of the list is looked at a moment later, from where this look stopped.
                 long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
                 long budget = System.Diagnostics.Stopwatch.Frequency * 3 / 1000;
@@ -421,7 +421,7 @@ namespace Villagers
                         break;
                     }
                     if (!r.From || r.From == V || IsIgnored(r.From)) continue;
-                    if (kind == RequestKind.Gear && Pickup.Waiting(r.From)) continue; // 0.100.2: it's in the pickup chest already
+                    if (kind == RequestKind.Gear && Pickup.Waiting(r.From)) continue; // it's in the pickup chest already
                     if (V.Pack.GetAllItems().Any(r.Matches)) { m_req = r; m_reqChest = null; break; }
                     Container c = ChestUtil.FindChestWith(V.Center, V.Radius, r.Matches, V.transform.position);
                     if (c != null) { m_req = r; m_reqChest = c; break; }
@@ -461,7 +461,7 @@ namespace Villagers
             if (at != Go.Arrived) return true;
 
             int given = Requests.Give(V, o, m_req.Matches, take);
-            Delivered(given); // 0.119.0
+            Delivered(given);
             if (VLog.On) VLog.Job(V, "request", $"gave {given} ({m_req.Label}) to {o.VName}");
             if (o.IsRunHere) o.SetStatus($"got {m_req.Label} from {V.VName}");
             Ignore(o, 90f); // their next look at what they need comes within 20 s

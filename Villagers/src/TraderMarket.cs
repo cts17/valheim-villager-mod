@@ -13,7 +13,7 @@ namespace Villagers
     /// uses up one unit of demand, and the price of the next unit is base x (1 - used / demand), so after
     /// 'demand' units it's worth nothing. Used demand recovers in a straight line over MarketRecoveryDays.
     /// The record is kept per player and per world, in the character file.
-    /// Phase 5: items not on TraderBuys sell at the game's own value, and trophies at TrophyPrice.
+    /// Items not on TraderBuys sell at the game's own value, and trophies at TrophyPrice.
     /// </summary>
     internal static class TraderMarket
     {
@@ -34,7 +34,7 @@ namespace Villagers
 
         private static Offer s_offer;
 
-        /// <summary>0.17.1: leaving a world (see WorldReset).</summary>
+        /// <summary>Leaving a world (see WorldReset).</summary>
         internal static void ResetWorld()
         {
             s_offer = null;
@@ -54,12 +54,12 @@ namespace Villagers
         }
 
         /// <summary>
-        /// Called from Villager.UseItem when the villager is a working trader. 0.14.0: opens the trade window with that
+        /// Called from Villager.UseItem when the villager is a working trader. Opens the trade window with that
         /// item at the top of the Sell side; the old offer-then-use-again way is kept for when the window is off or fails.
         /// </summary>
         public static void UseItemOn(Villager v, Player p, ItemDrop.ItemData item)
         {
-            if (!TraderShop.OpenNow(v, p)) return; // 0.124.4: only at the stall, during the day
+            if (!TraderShop.OpenNow(v, p)) return; // only at the stall, during the day
             if (VillagerConfig.TraderWindow.Value && TradeWindow.Open(v, p, ItemUtil.PrefabName(item))) return;
 
             string prefab = ItemUtil.PrefabName(item);
@@ -109,7 +109,7 @@ namespace Villagers
         }
 
         /// <summary>
-        /// What a trader pays for an item: its TraderBuys line, else (Phase 5) the game's own value for anything that has one
+        /// What a trader pays for an item: its TraderBuys line, else the game's own value for anything that has one
         /// (gems, amber, necklaces...) and TrophyPrice for trophies, with the default demand. Null when they don't buy it.
         /// </summary>
         private static VillagerConfig.StockLine? BuyLine(ItemDrop.ItemData item)
@@ -123,7 +123,7 @@ namespace Villagers
             if (line != null) { VillagerConfig.StockLine l0 = line.Value; l0.Each = l0.Price; line = l0; }
             else
             {
-                // 0.126.0: buyShare of what it's worth (TraderValues), for what traders deal in; trophies by biome and
+                // buyShare of what it's worth (TraderValues), for what traders deal in; trophies by biome and
                 // rarity; valuables (anything else with a value in the game) at that value.
                 ItemDrop.ItemData.SharedData sh = item.m_shared;
                 float each = 0f;
@@ -139,18 +139,18 @@ namespace Villagers
                 if (each > 0f)
                     line = new VillagerConfig.StockLine { Prefab = prefab, Price = Mathf.Max(1, Mathf.CeilToInt(each)), Each = each, Stack = VillagerConfig.MarketDefaultDemand.Value, GlobalKey = "" };
             }
-            if (line != null) { VillagerConfig.StockLine l = line.Value; l.Stack = Limit; line = l; } // 0.61.2: one limit for every item
+            if (line != null) { VillagerConfig.StockLine l = line.Value; l.Stack = Limit; line = l; } // one limit for every item
             return line;
         }
 
-        /// <summary>0.126.0: something worth less than a coin is bought ten at a time (at least ten, in tens).</summary>
+        /// <summary>Something worth less than a coin is bought ten at a time (at least ten, in tens).</summary>
         public const int SmallLot = 10;
         internal static int Lot(VillagerConfig.StockLine l) => Each(l) < 1f ? SmallLot : 1;
 
-        /// <summary>0.126.0: what one is worth to the trader, a fraction of a coin included.</summary>
+        /// <summary>What one is worth to the trader, a fraction of a coin included.</summary>
         private static float Each(VillagerConfig.StockLine l) => l.Each > 0f ? l.Each : l.Price;
 
-        /// <summary>0.61.2: sales of one item (sellLimit, 500 since 0.126.0) that take its price to nothing; they recover steadily over sellLimitDays (10).</summary>
+        /// <summary>Sales of one item (sellLimit, 500) that take its price to nothing; they recover steadily over sellLimitDays (10).</summary>
         private static int Limit => Mathf.Max(1, VillagerConfig.MarketSellLimit.Value);
 
         /// <summary>One thing you carry that the trader will buy, with what they'd pay right now.</summary>
@@ -161,12 +161,12 @@ namespace Villagers
             public string Name;         // as the game shows it
             public int Carried;         // how many you carry, not counting equipped items
             public int OneCoins;        // what the next one would fetch
-            public int FiveUnits, FiveCoins; // 0.61.1: five of them (fewer if you carry fewer, or they want fewer)
-            public int OneUnits;        // 0.61.1: 1, or 0 when they want no more
+            public int FiveUnits, FiveCoins; // five of them (fewer if you carry fewer, or they want fewer)
+            public int OneUnits;        // 1, or 0 when they want no more
             public int AllUnits;        // how many of what you carry they'd take
             public int AllCoins;        // what those would fetch together
-            public bool Dropped;        // 0.121.0: the price is down from earlier sales (it recovers over a few days)
-            public int Lot = 1;         // 0.126.0: bought this many at a time (10 for what's worth less than a coin)
+            public bool Dropped;        // the price is down from earlier sales (it recovers over a few days)
+            public int Lot = 1;         // bought this many at a time (10 for what's worth less than a coin)
         }
 
         /// <summary>What you carry that the trader buys, for the trade window's Sell side, in inventory order.</summary>
@@ -236,7 +236,7 @@ namespace Villagers
 
             inv.RemoveItem(item.m_shared.m_name, units);
             if (coins > 0) GiveCoins(p, coins);
-            SetChange(p, left); // 0.61.1: part of a coin is kept for next time, so selling one at a time pays the same as all at once
+            SetChange(p, left); // part of a coin is kept for next time, so selling one at a time pays the same as all at once
             market[prefab] = new Entry { Used = used + units, At = Now };
             Save(p, market);
             message = coins > 0 ? $"Sold {units} {itemName} to {v.VName} for {coins} coin{(coins == 1 ? "" : "s")}"
@@ -244,7 +244,7 @@ namespace Villagers
             return true;
         }
 
-        /// <summary>0.121.0: what selling 'count' of an item you carry would fetch now (whole coins, with your change),
+        /// <summary>What selling 'count' of an item you carry would fetch now (whole coins, with your change),
         /// and how many of them the trader would take. 0 units when they take none.</summary>
         public static int QuoteFor(Player p, string prefab, int count, out int coins)
         {
@@ -279,7 +279,7 @@ namespace Villagers
                 if (value <= 0f) break;
                 total += price * value;
                 units++;
-                if (units % lot == 0) { lotUnits = units; atLot = total; } // 0.126.0: whole lots only
+                if (units % lot == 0) { lotUnits = units; atLot = total; } // whole lots only
             }
             units = lotUnits;
             total = atLot;
@@ -289,7 +289,7 @@ namespace Villagers
             return units;
         }
 
-        // 0.61.1: the part of a coin you're owed from earlier sales, kept on your character.
+        // the part of a coin you're owed from earlier sales, kept on your character.
         private static string ChangeKey => DataKey + ".change";
 
         private static float Change(Player p) =>
@@ -353,7 +353,7 @@ namespace Villagers
             var rows = new List<string>();
             foreach (KeyValuePair<string, Entry> kv in market)
             {
-                float used = Mathf.Max(0f, kv.Value.Used - (float)(MaxDemandOf(kv.Key) * System.Math.Max(0.0, Now - kv.Value.At) / RecoverySeconds));
+                float used = Mathf.Max(0f, kv.Value.Used - (float)(MaxDemand() * System.Math.Max(0.0, Now - kv.Value.At) / RecoverySeconds));
                 if (used <= 0f) continue;
                 rows.Add(string.Format(CultureInfo.InvariantCulture, "{0}={1}@{2}", kv.Key, used, Now));
             }
@@ -361,9 +361,9 @@ namespace Villagers
             else p.m_customData[DataKey] = string.Join("\n", rows);
         }
 
-        private static int MaxDemandOf(string prefab)
+        private static int MaxDemand()
         {
-            return Limit; // 0.61.2
+            return Limit;
         }
     }
 }

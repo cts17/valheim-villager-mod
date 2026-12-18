@@ -6,7 +6,7 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// 0.63.0: PerformanceMode. One setting for how much of this PC's time villagers may use, read by each system:
+    /// PerformanceMode. One setting for how much of this PC's time villagers may use, read by each system:
     ///   Balanced: what earlier versions did (the default);
     ///   High: quicker decisions, fights and paths, and no waiting between tasks, for strong PCs;
     ///   Low: about half as often as Balanced, for weak PCs and busy servers.
@@ -20,34 +20,34 @@ namespace Villagers
         public static bool High => Now == Mode.High;
         public static bool Low => Now == Mode.Low;
 
-        /// <summary>Seconds between a villager's decisions with a player nearby. 0.65.0: followers decide more often than the rest.</summary>
+        /// <summary>Seconds between a villager's decisions with a player nearby. Followers decide more often than the rest.</summary>
         public static float ThinkNear(Villager v)
         {
             bool follow = v.CurrentMode == Villager.Mode.Follow;
             switch (Now)
             {
-                // 0.117.0: followers quicker again (Balanced 0.3 s, was 0.5), so they notice an enemy sooner
+                // followers quicker again (Balanced 0.3 s, was 0.5), so they notice an enemy sooner
                 case Mode.High: return follow ? 0.2f : 0.5f;
                 case Mode.Low: return follow ? 0.4f : 1f;
-                default: return follow ? 0.3f : 0.7f; // 0.65.0: workers 0.7 s (was 0.5)
+                default: return follow ? 0.3f : 0.7f; // workers 0.7 s
             }
         }
 
-        /// <summary>Seconds between decisions with no player within 60 m. 0.65.0: Balanced 1 s (was 2).</summary>
+        /// <summary>Seconds between decisions with no player within 60 m. Balanced 1 s.</summary>
         public static float ThinkFar => High ? 0.5f : Low ? 2f : 1f;
 
         /// <summary>
-        /// 0.90.0: how often the everyday layers (work, needs, routine, idle) run: the job's own logic. Between runs the
+        /// How often the everyday layers (work, needs, routine, idle) run: the job's own logic. Between runs the
         /// villager keeps walking to where the last run sent them. Working at something (swinging at a tree or rock) runs
         /// at the near rate wherever they are, so nothing gets done slower.
         /// </summary>
-        public static float WorkNear => High ? 0.25f : Low ? 0.75f : 0.5f;   // 0.91.0: Balanced at 0.5 s, like Vikings for Hire's workers
+        public static float WorkNear => High ? 0.25f : Low ? 0.75f : 0.5f;   // Balanced at 0.5 s, like Vikings for Hire's workers
         public static float WorkFar => High ? 1f : Low ? 2.5f : 2f;
-        /// <summary>0.91.0: the rate while working at something (swinging, chasing): wherever the villager is.</summary>
+        /// <summary>The rate while working at something (swinging, chasing): wherever the villager is.</summary>
         public static float WorkHurry => High ? 0.2f : Low ? 0.4f : 0.3f;
-        /// <summary>0.91.0: a worker who found nothing to do runs again only after this long (or when there's new work).</summary>
+        /// <summary>A worker who found nothing to do runs again only after this long (or when there's new work).</summary>
         public static float IdleRetry => (High ? 3f : Low ? 5f : 4f) * Random.Range(0.85f, 1.15f);
-        /// <summary>0.91.0: how often a walking villager is steered between job runs (the game keeps them walking meanwhile).</summary>
+        /// <summary>How often a walking villager is steered between job runs (the game keeps them walking meanwhile).</summary>
         public const float SteerEvery = 0.1f;
 
         /// <summary>High: a villager far from players still fights with its own combat while an enemy is this close.</summary>
@@ -56,7 +56,7 @@ namespace Villagers
         /// <summary>Seconds until a villager's next combat decision (a random time in this range).</summary>
         public static float CombatDecideMin => High ? 0.25f : Low ? 1f : 0.5f;
         public static float CombatDecideMax => High ? 0.6f : Low ? 2f : 1.5f;
-        /// <summary>0.115.0: how often a villager already fighting decides again (whom, which stance, retreat).</summary>
+        /// <summary>How often a villager already fighting decides again (whom, which stance, retreat).</summary>
         public static float CombatEngagedMin => High ? 0.2f : Low ? 0.6f : 0.3f;
         public static float CombatEngagedMax => High ? 0.4f : Low ? 1.2f : 0.6f;
 
@@ -70,23 +70,23 @@ namespace Villagers
         }
 
         /// <summary>Seconds between rebuilds of the shared list of enemies near villagers.</summary>
-        public static float ThreatRefresh => High ? 0.2f : Low ? 1f : 0.3f; // 0.117.0: Balanced 0.3 s (was 0.5), so enemies are seen sooner
+        public static float ThreatRefresh => High ? 0.2f : Low ? 1f : 0.3f; // Balanced 0.3 s, so enemies are seen sooner
 
         /// <summary>Seconds before a path is planned again anyway.</summary>
         public static float Repath => Low ? 3f : 2f;
-        /// <summary>0.65.0: the soonest a path is planned again when its goal moved over a metre, or the villager drifted 6 m off it.</summary>
+        /// <summary>The soonest a path is planned again when its goal moved over a metre, or the villager drifted 6 m off it.</summary>
         public static float RepathMoving => High ? 0.5f : Low ? 2f : 1f;
 
-        /// <summary>0.65.0: milliseconds of each frame for path searches, and for building settlement maps.</summary>
+        /// <summary>Milliseconds of each frame for path searches, and for building settlement maps.</summary>
         public static double PathMs => Mathf.Max(0.1f, VillagerConfig.PathMsPerFrame.Value) * (High ? 2.0 : Low ? 0.5 : 1.0);
         public static double MapMs => Mathf.Max(0.1f, VillagerConfig.MapMsPerFrame.Value) * (High ? 2.0 : Low ? 0.5 : 1.0);
 
-        /// <summary>0.65.0: how long one area scan is shared by every villager looking at the same spot.</summary>
+        /// <summary>How long one area scan is shared by every villager looking at the same spot.</summary>
         public static float ScanShareSeconds => High ? 1f : Low ? 4f : 2f;
 
         /// <summary>
         /// A wait after a search found nothing (or between looks), scaled: High waits less, Low more.
-        /// 0.65.0: with 20% either way at random, so villagers that started together don't all search on the same frame.
+        /// With 20% either way at random, so villagers that started together don't all search on the same frame.
         /// </summary>
         public static float Wait(float seconds) => (High ? seconds * 0.6f : Low ? seconds * 1.5f : seconds) * Random.Range(0.8f, 1.2f);
 
@@ -95,7 +95,7 @@ namespace Villagers
     }
 
     /// <summary>
-    /// 0.63.0: vlg_perf. Times the villager systems on this PC for a while, then writes a table to the log and console:
+    /// Vlg_perf. Times the villager systems on this PC for a while, then writes a table to the log and console:
     /// time per frame on average and in the worst frame, and how often each ran. Costs nothing while it isn't measuring.
     /// </summary>
     internal static class PerfMeter
@@ -106,7 +106,7 @@ namespace Villagers
         {
             "Villager updates (pack, needs, slow tick)", "  Slow tick (food, requests, houses; once a second)",
             "    Houses (every 10 s)", "    Own requests (every 20 s)", "    Gear check (all of it, includes the rows below)",
-            "      Dressing again (pack gear changed, or the 10 s check)", "      Filing worn gear in its cells", "      Ring, belt and trinket effects", // 0.118.0
+            "      Dressing again (pack gear changed, or the 10 s check)", "      Filing worn gear in its cells", "      Ring, belt and trinket effects",
             "Brain (decisions + every-frame work, includes the rows below)",
             "  Decisions", "  Combat decisions", "  Enemy list", "  Path searches (game)", "  Settlement-map routes", "  Work searches",
             "  Job runs (work, needs, routine, idle)", "    Crafting plans (what to make)", "  Steering between job runs",
@@ -114,7 +114,7 @@ namespace Villagers
             "  Keep-loaded areas", "  Expeditions",
             "Building outlines (counted in the rows above too)", "Paved ground re-read",
             "Watching swings (block, parry, dodge; in Brain too)", "Hits on villagers (rolls, armor, meads)",
-            "Settlement piece lists read again (in the rows above too)", "Links looked for again (seat, bed, pack; in the rows above too)" // 0.102.0
+            "Settlement piece lists read again (in the rows above too)", "Links looked for again (seat, bed, pack; in the rows above too)"
         };
 
         private const int N = (int)Slot.Count;
@@ -122,24 +122,24 @@ namespace Villagers
         private static readonly int[] s_calls = new int[N];
         private static bool s_on;
         private static int s_mapsAtStart, s_patchesAtStart;
-        private static int s_searchesAtStart; private static double s_workerMsAtStart; // 0.100.8
+        private static int s_searchesAtStart; private static double s_workerMsAtStart;
         private static float s_until, s_started;
         private static int s_frameNo = -1, s_frames;
         private static long s_frameStart, s_worstFrame, s_allFrames;
 
         public static bool On => s_on;
 
-        // 0.120.1: why villagers were dressed again: asked to, pack gear changed, something worn left the pack, the 10 s check.
+        // why villagers were dressed again: asked to, pack gear changed, something worn left the pack, the 10 s check.
         private static readonly int[] s_redress = new int[4];
         public static void Redressed(int why) { if (s_on && why >= 0 && why < 4) s_redress[why]++; }
 
-        // 0.98.2: each villager's own time (updates and brain), to find one that costs far more than the rest.
+        // each villager's own time (updates and brain), to find one that costs far more than the rest.
         private static readonly Dictionary<Villager, long> s_byVillager = new Dictionary<Villager, long>();
-        // 0.100.4: the longest single job run, and whose it was (what a stutter comes from).
+        // the longest single job run, and whose it was (what a stutter comes from).
         private static long s_worstRun;
         private static string s_worstRunWho = "";
 
-        // 0.124.4: the slowest named step inside the current job run, so the longest run says what it was spent on.
+        // the slowest named step inside the current job run, so the longest run says what it was spent on.
         private static long s_stepWorst;
         private static string s_stepName = "";
         public static void RunStart() { s_stepWorst = 0L; s_stepName = ""; }
@@ -158,7 +158,7 @@ namespace Villagers
             long d = Stopwatch.GetTimestamp() - t0;
             if (d <= s_worstRun) return;
             s_worstRun = d;
-            // 0.100.5: what it was doing then (not at the end of the measuring), and whether the game's memory clean-up
+            // what it was doing then (not at the end of the measuring), and whether the game's memory clean-up
             // ran inside it: that pause lands in whatever code happens to be running, ours or not.
             bool gc = System.GC.CollectionCount(0) != gcBefore;
             s_worstRunWho = $"{v.FullName} ({Villager.JobName(v.Job)}, {layer}, \"{v.Status}\")"
@@ -166,14 +166,14 @@ namespace Villagers
                             + (gc ? "; a memory clean-up (the whole game's) ran during it, so most of that is the clean-up's pause" : "");
         }
 
-        // 0.102.0: the longest single settlement refresh, and what it read (the trader's 84 ms run in 0.100.4 is thought to be one).
+        // the longest single settlement refresh, and what it read.
         private static long s_worstRefresh;
         private static string s_worstRefreshWhat = "";
 
-        /// <summary>0.102.0: true while a villager's job run is running (set by the brain).</summary>
+        /// <summary>True while a villager's job run is running (set by the brain).</summary>
         public static bool InJobRun;
 
-        /// <summary>0.102.0: a whole settlement refresh just measured: kept when it's the longest yet.</summary>
+        /// <summary>A whole settlement refresh just measured: kept when it's the longest yet.</summary>
         public static void RefreshRun(long t0, Vector3 center, int pieces, int measured)
         {
             if (!s_on || t0 == 0L) return;
@@ -219,8 +219,8 @@ namespace Villagers
             s_worstFrame = 0;
             s_worstRun = 0;
             s_worstRunWho = "";
-            s_worstRefresh = 0; s_worstRefreshWhat = ""; // 0.102.0
-            VillageClock.ResetCounts(); // 0.104.0
+            s_worstRefresh = 0; s_worstRefreshWhat = "";
+            VillageClock.ResetCounts();
             s_allFrames = 0;
             s_frameNo = Time.frameCount;
             s_frameStart = Stopwatch.GetTimestamp();
@@ -229,9 +229,9 @@ namespace Villagers
             s_on = true;
             s_byVillager.Clear();
             s_gcAtStart = System.GC.CollectionCount(0);
-            System.Array.Clear(s_redress, 0, s_redress.Length); // 0.120.1
+            System.Array.Clear(s_redress, 0, s_redress.Length);
             s_mapsAtStart = SettlementMap.AllBuilds;
-            s_searchesAtStart = SettlementMap.SearchesAnswered; s_workerMsAtStart = SettlementMap.WorkerMs; // 0.100.8
+            s_searchesAtStart = SettlementMap.SearchesAnswered; s_workerMsAtStart = SettlementMap.WorkerMs;
             s_patchesAtStart = SettlementMap.AllPatches;
         }
 
@@ -285,13 +285,13 @@ namespace Villagers
             sb.AppendLine(string.Format("{0,-62} {1,10} {2,10} {3,10}", "System", "ms/frame", "worst ms", "runs/s"));
             for (int i = 0; i < N; i++)
                 sb.AppendLine(string.Format("{0,-62} {1,10:0.000} {2,10:0.00} {3,10:0}", s_names[i], Ms(s_total[i]) / frames, Ms(s_worst[i]), s_calls[i] / secs));
-            // 0.98.2: memory clean-ups (each one a short pause for the whole game, from every mod's throwaway objects)
+            // memory clean-ups (each one a short pause for the whole game, from every mod's throwaway objects)
             int gc = System.GC.CollectionCount(0) - s_gcAtStart;
             sb.AppendLine($"Memory clean-ups (the whole game, every mod): {gc}, one every {(gc > 0 ? secs / gc : secs):0.0} s");
-            int redress = s_redress[0] + s_redress[1] + s_redress[2] + s_redress[3]; // 0.120.1
+            int redress = s_redress[0] + s_redress[1] + s_redress[2] + s_redress[3];
             sb.AppendLine($"Dressed again: {redress} times ({redress / secs:0.0}/s): asked to {s_redress[0]}, pack gear changed {s_redress[1]}, " +
                           $"something worn left the pack {s_redress[2]}, the 10 s check {s_redress[3]}; packs read again since the game started: {PackReload.Rereads}");
-            if (SettlementMap.WorstStepMs > 0.0) sb.AppendLine($"Longest settlement-map step since the game started: {SettlementMap.WorstStepMs:0.0} ms ({SettlementMap.WorstStepWhat})"); // 0.124.4 test
+            if (SettlementMap.WorstStepMs > 0.0) sb.AppendLine($"Longest settlement-map step since the game started: {SettlementMap.WorstStepMs:0.0} ms ({SettlementMap.WorstStepWhat})");
             Villager worst = null; long worstT = 0, sum = 0;
             foreach (KeyValuePair<Villager, long> kv in s_byVillager)
             {
@@ -301,14 +301,14 @@ namespace Villagers
             if (worst != null && s_byVillager.Count > 1)
                 sb.AppendLine($"Costliest villager: {worst.FullName} ({Villager.JobName(worst.Job)}, {worst.CurrentMode}, \"{worst.Status}\"): " +
                               $"{Ms(worstT) / frames:0.000} ms/frame, {100.0 * worstT / System.Math.Max(1L, sum):0}% of all villagers' time; the average is {Ms(sum) / frames / s_byVillager.Count:0.000}");
-            if (s_worstRun > 0L) sb.AppendLine($"Longest single job run: {Ms(s_worstRun):0.0} ms, {s_worstRunWho}"); // 0.100.4
-            if (s_worstRefresh > 0L) sb.AppendLine($"Longest settlement refresh: {Ms(s_worstRefresh):0.0} ms, {s_worstRefreshWhat}"); // 0.102.0
-            string clock = VillageClock.Report(System.Math.Max(1, s_frames)); // 0.104.0
+            if (s_worstRun > 0L) sb.AppendLine($"Longest single job run: {Ms(s_worstRun):0.0} ms, {s_worstRunWho}");
+            if (s_worstRefresh > 0L) sb.AppendLine($"Longest settlement refresh: {Ms(s_worstRefresh):0.0} ms, {s_worstRefreshWhat}");
+            string clock = VillageClock.Report(System.Math.Max(1, s_frames));
             if (clock.Length > 0) sb.AppendLine(clock);
             s_byVillager.Clear();
             string text = sb.ToString().TrimEnd();
             Plugin.Log.LogInfo(text);
-            ReportFile.Append(text); // 0.124.4 test: kept across game starts
+            ReportFile.Append(text); // kept across game starts
             if (Console.instance != null) foreach (string line in text.Split('\n')) Console.instance.Print(line.TrimEnd());
             if (Player.m_localPlayer != null) Player.m_localPlayer.Message(MessageHud.MessageType.TopLeft, "Villagers: load measured, the table is in the log (F5 console too)");
         }

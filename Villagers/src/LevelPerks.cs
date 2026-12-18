@@ -5,7 +5,7 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// 0.122.0: levels that feel like a player's skills. Two parts, each with its own setting:
+    /// Levels that feel like a player's skills. Two parts, each with its own setting:
     ///
     /// Steady gains (LevelSteadyGains): a little more every level, the way a skill does at 1 to 100. At level 20 swings
     /// cost a third less stamina, staffs a third less eitr, crafting takes 40 % less time and running is LevelRunSpeed
@@ -152,7 +152,7 @@ namespace Villagers
         private static void OnBlocked(Villager v, bool parry)
         {
             if (!Has(v, 5)) return;
-            v.m_food?.AddStamina((parry ? 6f : 3f) * Specialisations.GuardUp(v)); // 0.124.0: Bulwark twice as much
+            v.m_food?.AddStamina((parry ? 6f : 3f) * Specialisations.GuardUp(v)); // Bulwark twice as much
             if (parry && Has(v, 15)) s_riposteUntil[v.GetInstanceID()] = Time.time + 2f;
         }
 
@@ -162,7 +162,7 @@ namespace Villagers
             private static void Prefix(Humanoid __instance, out bool __state)
             {
                 __state = false;
-                if ((!Miles && !Specialisations.On) || __instance == null || __instance.IsPlayer()) return; // 0.124.0: Duelist too
+                if ((!Miles && !Specialisations.On) || __instance == null || __instance.IsPlayer()) return; // Duelist too
                 ItemDrop.ItemData blocker = __instance.GetCurrentBlocker();
                 // the game's own test for a parry, read before the block resets the timer
                 __state = blocker != null && blocker.m_shared.m_timedBlockBonus > 1f
@@ -175,7 +175,7 @@ namespace Villagers
                 Villager v = __instance.GetComponent<Villager>();
                 if (v == null || !v.IsRunHere) return;
                 if (Miles) OnBlocked(v, __state);
-                Specialisations.OnBlocked(v, __state); // 0.124.0: Duelist's hit after a parry
+                Specialisations.OnBlocked(v, __state); // Duelist's hit after a parry
             }
         }
 

@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using System.Linq;
 using System.Text;
 using HarmonyLib;
 using Jotunn.Configs;
@@ -10,7 +9,7 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// Phase 3: a building sign. Hang it in a building and press E to say what the building is for.
+    /// A building sign. Hang it in a building and press E to say what the building is for.
     /// The building is every piece within the sign's reach that is under a roof (Farm and Market skip the roof check)
     /// and closer to this sign than to any other. Once a settlement has signs, villagers only use chests in signed
     /// buildings (never a House's), cooks cook in the Tavern, the trader stands at the Market, farmers store in the Farm,
@@ -20,10 +19,10 @@ namespace Villagers
     public class RoleSign : MonoBehaviour, TextReceiver
     {
         public const string PrefabName = "VLG_RoleSign";
-        public enum Role { House = 0, Tavern = 1, Blacksmith = 2, Market = 3, Farm = 4, Storehouse = 5, Guardhouse = 6, Smelter = 7, Brewery = 8, Dock = 9, ReligiousSite = 10, Tannery = 11 } // 0.25.0: smelter, brewery; 0.119.0: religious site; 0.120.0: tannery
-        private const int RoleCount = 12; // 0.88.0: dock; 0.119.0: religious site; 0.120.0: tannery
+        public enum Role { House = 0, Tavern = 1, Blacksmith = 2, Market = 3, Farm = 4, Storehouse = 5, Guardhouse = 6, Smelter = 7, Brewery = 8, Dock = 9, ReligiousSite = 10, Tannery = 11 } // smelter, brewery; Religious site; Tannery
+        private const int RoleCount = 12; // dock; Religious site; Tannery
 
-        /// <summary>0.25.0: one line on who works in a building of this role, for the sign's hover.</summary>
+        /// <summary>One line on who works in a building of this role, for the sign's hover.</summary>
         public static string WhoWorks(Role r)
         {
             switch (r)
@@ -42,14 +41,14 @@ namespace Villagers
             }
         }
         private static readonly float[] s_reach = { 6f, 10f, 15f };   // with no building to follow: a circle this wide
-        private static readonly float[] s_spread = { 12f, 24f, 40f }; // 0.95.0: how far the building may spread from the sign
+        private static readonly float[] s_spread = { 12f, 24f, 40f }; // how far the building may spread from the sign
         private static readonly string[] s_reachName = { "small", "medium", "large" };
 
         private static readonly int K_Role = "vlg_role".GetStableHashCode();
         private static readonly int K_Name = "vlg_bname".GetStableHashCode();
         private static readonly int K_Reach = "vlg_reach".GetStableHashCode();
         private static readonly int K_Targets = "vlg_targets".GetStableHashCode();
-        private static readonly int K_Outline = "vlg_outline".GetStableHashCode(); // 0.97.0: the building's kept outline (see EnsureBuilding)
+        private static readonly int K_Outline = "vlg_outline".GetStableHashCode(); // the building's kept outline (see EnsureBuilding)
 
         public static readonly List<RoleSign> All = new List<RoleSign>();
 
@@ -64,13 +63,13 @@ namespace Villagers
         public string TargetsText => IsValid ? Zdo.GetString(K_Targets, "") : "";
         private int ReachIndex => IsValid ? Mathf.Clamp(Zdo.GetInt(K_Reach, 1), 0, 2) : 1;
         /// <summary>
-        /// 0.95.0: how far the building reaches from the sign: as far as its connected pieces go (see Building), or, when the
+        /// How far the building reaches from the sign: as far as its connected pieces go (see Building), or, when the
         /// sign isn't on a building, the old circle.
         /// </summary>
         public float Reach { get { EnsureBuilding(); return m_cells.Count > 0 ? m_extent : s_reach[ReachIndex]; } }
-        public bool NeedsRoof => CurrentRole != Role.Farm && CurrentRole != Role.Market && CurrentRole != Role.Dock && CurrentRole != Role.ReligiousSite; // 0.119.0: a shrine may stand in the open
+        public bool NeedsRoof => CurrentRole != Role.Farm && CurrentRole != Role.Market && CurrentRole != Role.Dock && CurrentRole != Role.ReligiousSite; // a shrine may stand in the open
 
-        // 0.119.0: a Religious site's style (0 Nordic shrine, the default; 1 Church), which names the Priest and the gathering.
+        // a Religious site's style (0 Nordic shrine, the default; 1 Church), which names the Priest and the gathering.
         private static readonly int K_Faith = "vlg_faith".GetStableHashCode();
         internal Faith.Style Style => IsValid && Zdo.GetInt(K_Faith, 0) == 1 ? Faith.Style.Church : Faith.Style.Nordic;
 
@@ -125,12 +124,11 @@ namespace Villagers
 
         private static readonly Dictionary<Vector3Int, KeyValuePair<float, bool>> s_roof = new Dictionary<Vector3Int, KeyValuePair<float, bool>>();
 
-        /// <summary>0.17.1: leaving a world (see WorldReset).</summary>
+        /// <summary>Leaving a world (see WorldReset).</summary>
         internal static void ResetWorld()
         {
             s_roof.Clear();
         }
-
 
         /// <summary>Under a roof? Asked of the game's own cover check (the one beds and fires use), remembered for 30 s.</summary>
         public static bool UnderRoof(Vector3 pos)
@@ -155,7 +153,7 @@ namespace Villagers
             return !NeedsRoof || UnderRoof(pos);
         }
 
-        // ---------- 0.95.0: the building, as the pieces connected to the sign ----------
+        // ---------- the building, as the pieces connected to the sign ----------
         // From the piece the sign hangs on, every piece touching it, every piece touching those, and so on, up to
         // SpreadLimit from the sign; furniture standing on the floors counts as it touches them. The building's footprint
         // is the 1 m squares its pieces cover, with the squares they enclose (walled in along both the x and z lines).
@@ -193,7 +191,7 @@ namespace Villagers
             return list;
         }
 
-        // ---------- 0.97.0: the outline is kept on the sign ----------
+        // ---------- the outline is kept on the sign ----------
         // Traced once from the connected pieces and saved on the sign ("t|minY|maxY|count|rows"), or drawn by hand on the
         // Zones map ("d|..."). A traced outline is traced again only when a piece is built, taken down or moved next to it
         // (or with Trace again on the Buildings tab, or a new spread size); a drawn one stays as drawn. Rows are
@@ -209,14 +207,14 @@ namespace Villagers
         /// <summary>Changes whenever the kept outline does (for the Zones map).</summary>
         public int OutlineVersion { get { EnsureBuilding(); return (m_parsed ?? "").GetHashCode() ^ m_cells.Count; } }
 
-        // 0.103.1: the sign's saved data unchanged since the last look, and that look found a saved outline: nothing to do.
+        // the sign's saved data unchanged since the last look, and that look found a saved outline: nothing to do.
         private ZDO m_ensuredZdo;
         private uint m_ensuredRev;
 
         private void EnsureBuilding()
         {
             if (!IsValid) return;
-            if (m_trace != null) { Trace(); return; } // 0.109.2: a trace under way goes on (the old outline is used meanwhile)
+            if (m_trace != null) { Trace(); return; } // a trace under way goes on (the old outline is used meanwhile)
             ZDO z = Zdo;
             bool due = m_retraceAt > 0f && Time.time >= m_retraceAt;
             if (!due && ReferenceEquals(z, m_ensuredZdo) && z.DataRevision == m_ensuredRev) return;
@@ -249,7 +247,7 @@ namespace Villagers
                 m_trace = null; m_members.Clear(); m_cells.Clear(); done = true;
             }
             PerfMeter.End(PerfMeter.Slot.Outline, t0);
-            if (!done) return; // 0.109.2: more next frame
+            if (!done) return; // more next frame
             m_traced = m_members.Count;
             m_kind = m_cells.Count > 0 ? 't' : '\0';
             m_insideStale = true;
@@ -353,7 +351,7 @@ namespace Villagers
         }
 
         /// <summary>
-        /// 0.97.0: from the settlement: pieces were built, taken down or moved here. A traced outline next to them is traced
+        /// From the settlement: pieces were built, taken down or moved here. A traced outline next to them is traced
         /// again in a few seconds (so a run of building is one trace); a drawn one is left as drawn.
         /// </summary>
         internal void PiecesChanged(List<Bounds> changes)
@@ -368,15 +366,15 @@ namespace Villagers
                 if (near.Intersects(b)) { m_retraceAt = Time.time + 3f; m_buildingStale = true; return; }
         }
 
-        /// <summary>0.97.0: Buildings tab: forget the outline (drawn or traced) and trace it again now.</summary>
+        /// <summary>Buildings tab: forget the outline (drawn or traced) and trace it again now.</summary>
         public void TraceAgain(Player p)
         {
             if (!IsValid || !PrivateArea.CheckAccess(transform.position)) return;
             m_nview.ClaimOwnership();
-            m_trace = null; // 0.109.2: a trace under way starts over
+            m_trace = null; // a trace under way starts over
             Zdo.Set(K_Outline, "");
             m_parsed = null;
-            m_ensuredZdo = null; // 0.103.1
+            m_ensuredZdo = null;
             m_buildingStale = true;
             m_localTried = false;
             m_kind = '\0';
@@ -385,7 +383,7 @@ namespace Villagers
             p?.Message(MessageHud.MessageType.Center, m_cells.Count > 0 ? $"Traced again: {m_traced} connected pieces" : "Found no building around the sign: it covers a circle");
         }
 
-        /// <summary>0.97.0: Zones map: adds a drawn rectangle (world x/z corners) to the outline, which is then kept as drawn.</summary>
+        /// <summary>Zones map: adds a drawn rectangle (world x/z corners) to the outline, which is then kept as drawn.</summary>
         public void DrawRect(Vector3 a, Vector3 b, bool startOver)
         {
             if (!IsValid || !PrivateArea.CheckAccess(transform.position)) return;
@@ -418,7 +416,7 @@ namespace Villagers
             Settlement.PieceChanged(transform.position);
         }
 
-        /// <summary>0.97.0: the outline as a picture for the Zones map (white squares inside), and the world area it covers.</summary>
+        /// <summary>The outline as a picture for the Zones map (white squares inside), and the world area it covers.</summary>
         public Texture2D OutlinePicture(out Rect world)
         {
             world = default;
@@ -446,7 +444,7 @@ namespace Villagers
         private string m_pictureOf;
         private Rect m_pictureRect;
 
-        // 0.96.2: a piece's solid bounds and a collider's piece are kept between traces (pieces rarely move), so tracing a
+        // a piece's solid bounds and a collider's piece are kept between traces (pieces rarely move), so tracing a
         // big building no longer gathers every piece's colliders again each time.
         private class Solid { public Vector3 At; public bool Any; public Bounds B; }
         private static readonly Dictionary<int, Solid> s_solid = new Dictionary<int, Solid>();
@@ -487,7 +485,7 @@ namespace Villagers
             return any;
         }
 
-        // 0.109.2: a trace is followed a few pieces at a time, within TraceMsPerFrame of each frame shared by every sign
+        // a trace is followed a few pieces at a time, within TraceMsPerFrame of each frame shared by every sign
         // (it was done whole in one frame: up to 3,000 pieces with a physics check each). Until it's done the outline
         // found before stays in use.
         private class TraceState
@@ -610,14 +608,14 @@ namespace Villagers
 
         private bool m_stale = true;
         private int m_scannedAs = -1; // role and reach at the last look
-        private int m_pieces, m_chests, m_beds, m_cooking, m_crafting, m_smelters, m_fires, m_tables;
+        private int m_pieces, m_chests, m_beds, m_tables;
 
         /// <summary>Goes up each time something was built or removed around the building (or its reach changed).</summary>
         public int Changes { get; private set; }
 
-        /// <summary>Something was built or removed around here: look again when next asked.</summary>
-        /// <summary>The building's contents are read again; with shape, its outline is traced again too (0.96.0: only when
-        /// pieces were added, removed or moved, since tracing it is the costly part).</summary>
+        /// <summary>Something was built or removed around here: look again when next asked. The building's contents are
+        /// read again; with shape, its outline is traced again too (only when pieces were added, removed or moved, since
+        /// tracing it is the costly part).</summary>
         public void MarkStale(bool shape = true) { m_stale = true; m_insideStale = true; if (shape) m_buildingStale = true; Changes++; }
 
         private void ScanContents()
@@ -626,22 +624,18 @@ namespace Villagers
             if (!m_stale && scannedAs == m_scannedAs) return;
             m_stale = false;
             m_scannedAs = scannedAs;
-            m_pieces = m_chests = m_beds = m_cooking = m_crafting = m_smelters = m_fires = m_tables = 0;
+            m_pieces = m_chests = m_beds = m_tables = 0;
             foreach (Piece p in PiecesInside())
             {
                 m_pieces++;
-                if (p.GetComponent<DiningTable>()) m_tables++; // 0.124.4
+                if (p.GetComponent<DiningTable>()) m_tables++;
                 else if (p.GetComponent<Container>()) m_chests++;
                 if (p.GetComponent<Bed>()) m_beds++;
-                if (p.GetComponentInChildren<CookingStation>()) m_cooking++;
-                if (p.GetComponent<CraftingStation>()) m_crafting++;
-                if (p.GetComponent<Smelter>()) m_smelters++;
-                if (p.GetComponent<Fireplace>()) m_fires++;
             }
         }
 
-        /// <summary>0.95.0: the pieces this building holds: its connected pieces, else what's in reach and owned by it.</summary>
-        // 0.96.0: what's inside is kept until the building or its contents change (MarkStale), not gathered for every ask.
+        /// <summary>The pieces this building holds: its connected pieces, else what's in reach and owned by it.</summary>
+        // what's inside is kept until the building or its contents change (MarkStale), not gathered for every ask.
         private List<Piece> m_inside;
         private int m_insideAs = -1;
         private float m_insideAt;
@@ -685,31 +679,21 @@ namespace Villagers
             return list;
         }
 
-        public static string RoleName(Role r) => r == Role.ReligiousSite ? "Religious site" : r.ToString(); // 0.119.0
+        public static string RoleName(Role r) => r == Role.ReligiousSite ? "Religious site" : r.ToString();
 
-        /// <summary>0.119.0: on the sign's face a Religious site reads as its style (Nordic shrine or Church).</summary>
+        /// <summary>On the sign's face a Religious site reads as its style (Nordic shrine or Church).</summary>
         private string FaceName => CurrentRole == Role.ReligiousSite ? Faith.Titles(Style).Site : RoleName(CurrentRole);
 
         private string Label() => BuildingName.Length > 0 ? $"{FaceName}\n{BuildingName}" : FaceName;
 
-        /// <summary>0.96.0: where gear made for villagers waits for them.</summary>
-        public string PickupText()
-        {
-            Container c = Pickup.ChestOf(this);
-            if (c == null) return "<color=#ffaa55>Pickup chest: none (put a chest in the building); gear is carried to them</color>";
-            float d = Vector3.Distance(c.transform.position, transform.position);
-            return Pickup.IsChosen(this) ? $"Pickup chest: the one you chose, {d:0} m from the sign"
-                                         : $"Pickup chest: the one nearest the sign ({d:0} m); choose another on the Buildings tab";
-        }
-
         public string HoverText()
         {
             if (!IsValid) return "";
-            // 0.120.1: the role, its name and a warning if it found nothing; the details are in its window (E).
+            // the role, its name and a warning if it found nothing; the details are in its window (E).
             ScanContents();
             var sb = new StringBuilder();
             sb.Append(RoleName(CurrentRole));
-            if (CurrentRole == Role.ReligiousSite) sb.Append($" ({Faith.Titles(Style).Site})"); // 0.119.0
+            if (CurrentRole == Role.ReligiousSite) sb.Append($" ({Faith.Titles(Style).Site})");
             if (BuildingName.Length > 0) sb.Append($" \"{BuildingName}\"");
             if (m_pieces == 0) sb.Append("\n<color=#ffaa55>Not on a building</color>");
             sb.Append(Patrol.Editing && CurrentRole == Role.Guardhouse
@@ -719,22 +703,22 @@ namespace Villagers
         }
 
         /// <summary>
-        /// Signs that hold a list (Shift+E): the Storehouse's stock targets (phase 3), the Tavern's meals to keep
-        /// and the Blacksmith's orders (phase 5). All are Item:amount lists, counted against the settlement's stock.
+        /// Signs that hold a list (Shift+E): the Storehouse's stock targets, the Tavern's meals to keep
+        /// and the Blacksmith's orders. All are Item:amount lists, counted against the settlement's stock.
         /// </summary>
-        /// 0.117.0: and the Brewery's meads and the Market's goods.
+        /// And the Brewery's meads and the Market's goods.
         public static bool HasList(Role r) => r == Role.Storehouse || r == Role.Tavern || IsArmory(r) || r == Role.Brewery || r == Role.Market;
 
-        /// <summary>0.120.0: a building that keeps an Armory list: the Blacksmith (forge gear) and the Tannery (workbench gear).</summary>
+        /// <summary>A building that keeps an Armory list: the Blacksmith (forge gear) and the Tannery (workbench gear).</summary>
         public static bool IsArmory(Role r) => r == Role.Blacksmith || r == Role.Tannery;
 
-        /// <summary>0.117.0: lists kept in the menu window (KeepListWindow); the Storehouse's targets are typed.</summary>
+        /// <summary>Lists kept in the menu window (KeepListWindow); the Storehouse's targets are typed.</summary>
         public static bool HasMenuWindow(Role r) => r == Role.Tavern || IsArmory(r) || r == Role.Brewery || r == Role.Market;
 
-        /// <summary>0.117.0: what the role's list is called, for buttons' hover labels and the window's title.</summary>
+        /// <summary>What the role's list is called, for buttons' hover labels and the window's title.</summary>
         public static string ListAction(Role r) =>
             r == Role.Tavern ? "Tavern menu" : IsArmory(r) ? "Armory" : r == Role.Brewery ? "Brewery meads"
-            : r == Role.Market ? "Market goods" : "Stock targets"; // 0.100.0: windows
+            : r == Role.Market ? "Market goods" : "Stock targets"; // windows
 
         private static string ListPrompt(Role r) =>
             r == Role.Tavern ? "Meals to keep made, as Item:amount (for example CarrotSoup:10, QueensJam:10)"
@@ -742,7 +726,7 @@ namespace Villagers
             : "Stock targets, as Item:amount, Item:amount";
 
         /// <summary>This sign's list. The Storehouse falls back to the config's stock targets, the Tavern to its meals; the Blacksmith has none.</summary>
-        /// 0.103.1: the parsed list is kept until the sign's text changes, and shared: read it, never change it.
+        /// The parsed list is kept until the sign's text changes, and shared: read it, never change it.
         public Dictionary<string, int> ListOrDefault()
         {
             string text = TargetsText;
@@ -764,32 +748,10 @@ namespace Villagers
         private Dictionary<string, int> m_list;
         private static readonly Dictionary<string, int> s_noList = new Dictionary<string, int>();
 
-        private string TargetsSummary()
-        {
-            SettlementBanner banner = SettlementBanner.FindCovering(transform.position);
-            Dictionary<string, int> targets = ListOrDefault();
-            string what = ListAction(CurrentRole);
-            string head = TargetsText.Length > 0 ? $"{what}:"
-                : IsArmory(CurrentRole) ? "Armory: nothing kept"
-                : CurrentRole == Role.Brewery ? "Brewery meads: none picked (the brewer makes whatever's lowest)"
-                : CurrentRole == Role.Market ? "Market goods: none picked (Storehouse surplus is sold)"
-                : $"{what} (config default):";
-            if (targets.Count == 0) return head;
-            if (banner == null) return head + " " + VillagerConfig.TargetsToText(targets) + "\n<color=#ffaa55>Not inside a settlement stone's area</color>";
-            Dictionary<string, int> stock = Settlement.For(banner.transform.position, banner.Range).Stock();
-            var lines = targets.Take(8).Select(kv =>
-            {
-                stock.TryGetValue(kv.Key, out int have);
-                string col = have >= kv.Value ? "#88dd88" : "#ffaa55";
-                return $"<color={col}>{kv.Key} {have}/{kv.Value}</color>";
-            });
-            return head + "\n" + string.Join(", ", lines) + (targets.Count > 8 ? $" and {targets.Count - 8} more" : "");
-        }
-
         // ---------- using it ----------
 
         /// <summary>
-        /// 0.117.0: E opens the building's window (BuildingWindow), where its role, name, size, outline, menu and patrol
+        /// E opens the building's window (BuildingWindow), where its role, name, size, outline, menu and patrol
         /// routes are set. Shift+E does nothing. While a patrol route is being set, E on a Guardhouse sign finishes it.
         /// </summary>
         public bool Interact(Humanoid user, bool hold, bool alt)
@@ -805,18 +767,18 @@ namespace Villagers
             return true;
         }
 
-        /// <summary>0.117.0: the number of roles there are, for the role pickers.</summary>
+        /// <summary>The number of roles there are, for the role pickers.</summary>
         public static int RoleTotal => RoleCount;
 
         /// <summary>
-        /// 0.117.0: a new role, from the building window or the Buildings tab. The old role's list (a menu, the meads, the
+        /// A new role, from the building window or the Buildings tab. The old role's list (a menu, the meads, the
         /// goods) is cleared with it: each role's list means something different. False when a ward keeps this player out.
         /// </summary>
         public bool SetRole(Player p, Role r)
         {
             if (!IsValid || !CanEdit) { p?.Message(MessageHud.MessageType.Center, "You can't change that sign here (a ward keeps you out)"); return false; }
             if (r == CurrentRole) return true;
-            int tier = Tiers.At(transform.position); // 0.120.0
+            int tier = Tiers.At(transform.position);
             if (!Tiers.RoleOpen(r, tier)) { p?.Message(MessageHud.MessageType.Center, $"{RoleName(r)}: {Tiers.OpensAt(Tiers.RoleTier(r))}"); return false; }
             Write(K_Role, (int)r);
             if (TargetsText.Length > 0) Write(K_Targets, "");
@@ -827,8 +789,8 @@ namespace Villagers
             return true;
         }
 
-        /// <summary>0.117.0: the next or previous role (by is 1 or -1).</summary>
-        /// 0.120.0: roles the settlement's tier hasn't opened are skipped.
+        /// <summary>The next or previous role (by is 1 or -1).</summary>
+        /// Roles the settlement's tier hasn't opened are skipped.
         public bool StepRole(Player p, int by)
         {
             int tier = Tiers.At(transform.position);
@@ -841,7 +803,7 @@ namespace Villagers
             return SetRole(p, (Role)r);
         }
 
-        /// <summary>0.117.0: asks for the building's name (the game's text box).</summary>
+        /// <summary>Asks for the building's name (the game's text box).</summary>
         public void Rename()
         {
             if (!IsValid || !CanEdit) return;
@@ -849,13 +811,13 @@ namespace Villagers
             TextInput.instance.RequestText(this, "Building name", 40);
         }
 
-        /// <summary>0.117.0: what the building holds, as the sign counts it.</summary>
+        /// <summary>What the building holds, as the sign counts it.</summary>
         public int PieceCount { get { ScanContents(); return m_pieces; } }
         public int ChestCount { get { ScanContents(); return m_chests; } }
         public int BedCount { get { ScanContents(); return m_beds; } }
-        public int TableCount { get { ScanContents(); return m_tables; } } // 0.124.4: dining tables
+        public int TableCount { get { ScanContents(); return m_tables; } } // dining tables
 
-        /// <summary>0.117.0: a short line on what the building's area is: traced, drawn, or a circle.</summary>
+        /// <summary>A short line on what the building's area is: traced, drawn, or a circle.</summary>
         public string AreaLine()
         {
             EnsureBuilding();
@@ -865,20 +827,20 @@ namespace Villagers
 
         public static string ReachName(int level) => s_reachName[Mathf.Clamp(level, 0, s_reachName.Length - 1)];
 
-        /// <summary>Phase 8: opens the list editor (stock targets, meals, orders, meads or goods).</summary>
+        /// <summary>Opens the list editor (stock targets, meals, orders, meads or goods).</summary>
         public bool EditList()
         {
             if (!IsValid || !HasList(CurrentRole) || !PrivateArea.CheckAccess(transform.position)) return false;
-            if (HasMenuWindow(CurrentRole)) return KeepListWindow.Open(this); // 0.100.0; 0.117.0: brewery and market too
+            if (HasMenuWindow(CurrentRole)) return KeepListWindow.Open(this); // brewery and market too
             m_editingTargets = true;
             TextInput.instance.RequestText(this, ListPrompt(CurrentRole), 400);
             return true;
         }
 
-        /// <summary>0.100.0: this player may change the sign (no ward keeps them out). Checked without flashing the ward.</summary>
+        /// <summary>This player may change the sign (no ward keeps them out). Checked without flashing the ward.</summary>
         public bool CanEdit => IsValid && PrivateArea.CheckAccess(transform.position, 0f, false, false);
 
-        /// <summary>0.100.0: the list from the Tavern menu or armory window. False when a ward keeps this player out.</summary>
+        /// <summary>The list from the Tavern menu or armory window. False when a ward keeps this player out.</summary>
         public bool SetList(Dictionary<string, int> list)
         {
             if (!CanEdit || !HasList(CurrentRole)) return false;
@@ -886,8 +848,7 @@ namespace Villagers
             return true;
         }
 
-
-        /// <summary>0.81.0: the reach by number (0 small, 1 medium, 2 large), for the settlement panel's Buildings tab.</summary>
+        /// <summary>The reach by number (0 small, 1 medium, 2 large), for the settlement panel's Buildings tab.</summary>
         public int ReachLevel => ReachIndex;
 
         public void SetReach(Player p, int next)
@@ -895,7 +856,7 @@ namespace Villagers
             if (!IsValid || !PrivateArea.CheckAccess(transform.position)) return;
             next = Mathf.Clamp(next, 0, s_reach.Length - 1);
             Write(K_Reach, next);
-            // 0.97.0: a traced outline is traced again with the new spread; a drawn one stays.
+            // a traced outline is traced again with the new spread; a drawn one stays.
             if (Zdo.GetString(K_Outline, "").StartsWith("t")) { Zdo.Set(K_Outline, ""); m_parsed = null; m_ensuredZdo = null; m_localTried = false; }
             MarkStale();
             Settlement.PieceChanged(transform.position);
@@ -925,7 +886,7 @@ namespace Villagers
             }
         }
 
-        /// <summary>0.96.0: a link to another object (the pickup chest), or None to clear it.</summary>
+        /// <summary>A link to another object (the pickup chest), or None to clear it.</summary>
         internal void SetLink(string key, ZDOID id)
         {
             if (!IsValid) return;
@@ -958,7 +919,7 @@ namespace Villagers
     {
         private static bool Prefix(Sign __instance, ref string __result)
         {
-            QuestBoard qb = __instance.GetComponent<QuestBoard>(); // 0.60.0
+            QuestBoard qb = __instance.GetComponent<QuestBoard>();
             if (qb != null) { __result = qb.GetHoverText(); return false; }
             RoleSign rs = __instance.GetComponent<RoleSign>();
             if (rs == null) return true;
@@ -972,7 +933,7 @@ namespace Villagers
     {
         private static bool Prefix(Sign __instance, ref string __result)
         {
-            if (__instance.GetComponent<QuestBoard>() != null) { __result = "Quest board"; return false; } // 0.60.0
+            if (__instance.GetComponent<QuestBoard>() != null) { __result = "Quest board"; return false; }
             if (__instance.GetComponent<RoleSign>() == null) return true;
             __result = "Building sign";
             return false;
@@ -985,7 +946,7 @@ namespace Villagers
         // Arguments by position (__0, __1, __2), so a renamed parameter in a game update can't break the patch.
         private static bool Prefix(Sign __instance, Humanoid __0, bool __1, bool __2, ref bool __result)
         {
-            QuestBoard qb = __instance.GetComponent<QuestBoard>(); // 0.60.0
+            QuestBoard qb = __instance.GetComponent<QuestBoard>();
             if (qb != null) { __result = qb.Interact(__0, __1, __2); return false; }
             RoleSign rs = __instance.GetComponent<RoleSign>();
             if (rs == null) return true;

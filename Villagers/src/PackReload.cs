@@ -4,7 +4,7 @@ using HarmonyLib;
 namespace Villagers
 {
     /// <summary>
-    /// 0.124.4: a villager's pack reads its items again only when the items changed.
+    /// A villager's pack reads its items again only when the items changed.
     ///
     /// The game's container reads all its items again from the saved data whenever anything on its saved record changes
     /// (Container.Load compares the record's revision), and moving the object counts. A pack follows its villager, moved
@@ -21,12 +21,12 @@ namespace Villagers
     internal static class PackReload
     {
         private static readonly ConditionalWeakTable<Container, byte[]> s_last = new ConditionalWeakTable<Container, byte[]>();
-        // 0.124.4 test: when each pack was last really read again (its items changed outside this game's own saves)
+        // when each pack was last really read again (its items changed outside this game's own saves)
         private static readonly ConditionalWeakTable<Container, float[]> s_rereadAt = new ConditionalWeakTable<Container, float[]>();
         private static readonly int K_PackName = "vlg_name".GetStableHashCode();
         internal static int Rereads;
 
-        /// <summary>0.124.4 test: seconds since this pack was last read again, or -1 if never since the game started.</summary>
+        /// <summary>Seconds since this pack was last read again, or -1 if never since the game started.</summary>
         internal static float SinceReread(Container c)
         {
             if (c == null || !s_rereadAt.TryGetValue(c, out float[] at)) return -1f;
@@ -75,7 +75,7 @@ namespace Villagers
             byte[] now = Items(__instance);
             if (s_last.TryGetValue(__instance, out byte[] prev))
             {
-                // 0.124.4 test: not the first read: something changed the items without this game's Container.Save
+                // not the first read: something changed the items without this game's Container.Save
                 Rereads++;
                 s_rereadAt.Remove(__instance);
                 s_rereadAt.Add(__instance, new[] { UnityEngine.Time.time });

@@ -1,15 +1,14 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using HarmonyLib;
 using UnityEngine;
 
 namespace Villagers
 {
     /// <summary>
-    /// Phase 4: the daily routine. Workers stop at dusk, eat, spend a little time at the Tavern, and go to bed.
+    /// The daily routine. Workers stop at dusk, eat, spend a little time at the Tavern, and go to bed.
     /// They get up at dawn and go back to work. Outdoor workers shelter indoors in heavy rain.
-    /// Guards keep their post (the orders layer runs them), unless they work a day or night shift (phase 6). Meals themselves come from the needs layer: a villager with
+    /// Guards keep their post (the orders layer runs them), unless they work a day or night shift. Meals themselves come from the needs layer: a villager with
     /// an empty food slot and nothing to eat goes to its own chest, then the Tavern, then any settlement chest.
     /// </summary>
     internal static class Routine
@@ -29,7 +28,7 @@ namespace Villagers
         {
             if (!Enabled) return Phase.Work;
             float f = DayFraction();
-            float shift = Traits.DayShift(v); // 0.60.4: early riser, night owl
+            float shift = Traits.DayShift(v); // early riser, night owl
             float wake = VillagerConfig.WakeAt.Value + shift;
             float dusk = VillagerConfig.StopWorkAt.Value + shift;
             float bed = Mathf.Min(0.99f, VillagerConfig.BedAt.Value + Spread(v) + shift);
@@ -72,7 +71,7 @@ namespace Villagers
             Bed bed = Houses.BedOf(v);
             if (bed != null) return bed.transform.position;
             Settlement s = Settlement.For(v.Center, v.Radius);
-            // 0.102.5: one pass instead of LINQ: a Tavern first, then the nearest (first of equals kept, as before).
+            // one pass instead of LINQ: a Tavern first, then the nearest (first of equals kept, as before).
             RoleSign best = null;
             int bestRank = int.MaxValue;
             float bestD = float.MaxValue;
@@ -95,7 +94,7 @@ namespace Villagers
             what = "";
             seat = null;
             Settlement s = Settlement.For(v.Center, v.Radius);
-            RoleSign tavern = null; // 0.102.5: the nearest Tavern sign, in one pass
+            RoleSign tavern = null; // the nearest Tavern sign, in one pass
             float tavernD = float.MaxValue;
             for (int i = 0; i < s.Signs.Count; i++)
             {
@@ -110,7 +109,7 @@ namespace Villagers
             if (chairs.Count > 0)
             {
                 // Spread villagers over the chairs, each starting from the same one; a chair someone already sits on
-                // (another villager, or a trader's own seat) is skipped (0.7.1).
+                // (another villager, or a trader's own seat) is skipped.
                 int start = (int)(v.Zdo.m_uid.ID % (uint)chairs.Count);
                 Chair pick = null;
                 float pickScore = float.MaxValue;
@@ -118,7 +117,7 @@ namespace Villagers
                 {
                     Chair chair = chairs[(start + i) % chairs.Count];
                     if (Pose.Taken(chair, v) || Seats.OwnerOf(chair) != null) continue;
-                    float sc = Bonds.SeatScore(v, chair.transform.position); // 0.125.0: beside a friend, away from a rival
+                    float sc = Bonds.SeatScore(v, chair.transform.position); // beside a friend, away from a rival
                     if (sc < pickScore) { pick = chair; pickScore = sc; }
                     if (sc == 0f && pickScore == 0f && pick == chair && !Bonds.On) break;
                 }
@@ -139,12 +138,12 @@ namespace Villagers
     {
         public RoutineLayer(Villager v) : base(v) { }
         public override string Name => "routine";
-        public override bool Throttled => true; // 0.90.0
+        public override bool Throttled => true;
 
         private static readonly int K_Routine = "vlg_routine".GetStableHashCode();
-        private enum Doing { None, Evening, Sleep, Shelter, Gathering } // 0.119.0: gathering
+        private enum Doing { None, Evening, Sleep, Shelter, Gathering } // gathering
         private Doing m_doing;
-        private Pastimes m_pastime; // 0.71.0
+        private Pastimes m_pastime;
         private float m_asleepFor;
         private bool m_tidied;
         private string m_said = "";
@@ -155,7 +154,7 @@ namespace Villagers
             if (V.CurrentMode != Villager.Mode.Work) return false;
             if (V.Job == Villager.JobType.Guard)
             {
-                // Phase 6: guard shifts. All day = always on duty (as before); day = the usual evening and night;
+                // guard shifts. All day = always on duty (as before); day = the usual evening and night;
                 // night = sleeps through the working day and is on duty from the evening to dawn.
                 Patrol.Shift shift = Patrol.ShiftOf(V);
                 Routine.Phase phase = Routine.PhaseOf(V);
@@ -175,10 +174,10 @@ namespace Villagers
             {
                 case Routine.Phase.Sleep: m_doing = Doing.Sleep; return true;
                 case Routine.Phase.Evening:
-                    if (Tiers.Of(V) < Tiers.Outpost) break; // 0.120.0: a Camp has no evenings; they work on until bed
+                    if (Tiers.Of(V) < Tiers.Outpost) break; // a Camp has no evenings; they work on until bed
                     m_doing = Doing.Evening; return true;
             }
-            if (Faith.GatheringNow(V)) { m_doing = Doing.Gathering; return true; } // 0.119.0: the first hour of every third day
+            if (Faith.GatheringNow(V)) { m_doing = Doing.Gathering; return true; } // the first hour of every third day
             if (Routine.WorksOutdoors(V.ActiveJob) && Routine.HeavyRain() && Routine.Shelter(V) != null)
             {
                 m_doing = Doing.Shelter;
@@ -210,7 +209,7 @@ namespace Villagers
 
         private void Sleep(float dt)
         {
-            if (V.Job == Villager.JobType.Bard) BardJob.StopPlaying(V); // 0.119.0: the music stops at bedtime
+            if (V.Job == Villager.JobType.Bard) BardJob.StopPlaying(V); // the music stops at bedtime
             Bed bed = Houses.BedOf(V);
             Vector3 where = bed != null ? bed.transform.position : V.Center;
             float reach = bed != null ? 1.6f : 5f;
@@ -223,14 +222,14 @@ namespace Villagers
             }
             V.StopMoving();
             if (!m_tidied) { m_tidied = true; Houses.TidyAtHome(V); }
-            // 0.7.1: lie down in the bed (they used to stand beside it).
+            // lie down in the bed (they used to stand beside it).
             bool lying = bed != null && V.m_pose.HoldBed(bed);
             if (bed != null && !lying) V.m_ai.LookAt(bed.transform.position);
             m_asleepFor += dt;
             Say(lying ? "asleep in bed" : bed != null ? "resting by the bed" : "resting (no bed of their own)", "asleep");
         }
 
-        // 0.125.0: the evening's feast, a portion each
+        // the evening's feast, a portion each
         private int m_feastDay = -1;
         private float m_feastLook;
         private Feast m_feast;
@@ -267,13 +266,13 @@ namespace Villagers
 
         private void Evening(float dt)
         {
-            // 0.71.0: a pastime for the evening (toasts, sparring, stories); a quiet evening at the Tavern otherwise.
-            // 0.73.0: a warning of tomorrow's raid (0.82.0: the steward's; 0.119.0: the Priest's, where there is one at work).
+            // a pastime for the evening (toasts, sparring, stories); a quiet evening at the Tavern otherwise.
+            // a warning of tomorrow's raid (the steward's, or the Priest's where there is one at work).
             if (V.Job == Villager.JobType.Priest || (V.Job == Villager.JobType.Steward && !PriestJob.Present(V.Center, V.Radius))) Omens.Evening(V);
-            // 0.119.0: the Priest's dusk rite at the Religious site, and the Bard's evening at the Tavern.
+            // the Priest's dusk rite at the Religious site, and the Bard's evening at the Tavern.
             if (V.Job == Villager.JobType.Priest && PriestJob.Rite(V, dt, out string rite)) { Say(rite, "rite"); return; }
             if (V.Job == Villager.JobType.Bard && BardJob.Perform(V, dt, out string playing)) { Say(playing, "playing"); return; }
-            if (FeastTick(dt)) return; // 0.125.0: a feast in the Tavern comes first
+            if (FeastTick(dt)) return; // a feast in the Tavern comes first
             if (m_pastime == null) m_pastime = new Pastimes(V);
             if (m_pastime.Tick(dt)) { Say(m_pastime.Status, "pastime"); return; }
             Vector3? spot = Routine.TavernSpot(V, out string what, out Chair seat);
@@ -291,7 +290,7 @@ namespace Villagers
                 return;
             }
             V.StopMoving();
-            // 0.7.1: sit on the chair instead of standing next to it.
+            // sit on the chair instead of standing next to it.
             bool sitting = seat != null && V.m_pose.HoldChair(seat);
             if (!sitting) V.m_ai.LookAt(spot.Value);
             Say(sitting ? "evening: sitting at the tavern" : "evening: at the tavern", "tavern");
@@ -318,12 +317,12 @@ namespace Villagers
             if (m_asleepFor >= VillagerConfig.RestedAfterSleep.Value)
             {
                 V.m_food.MakeRested();
-                if (V.IsRunHere && Traits.Has(V, Traits.T.HeavySleeper)) Needs.RPC_Cheer(V, 10f); // 0.60.4: wakes happy
+                if (V.IsRunHere && Traits.Has(V, Traits.T.HeavySleeper)) Needs.RPC_Cheer(V, 10f); // wakes happy
             }
             m_asleepFor = 0f;
             m_tidied = false;
             m_pastime?.Reset();
-            if (V.Job == Villager.JobType.Bard) BardJob.StopPlaying(V); // 0.119.0
+            if (V.Job == Villager.JobType.Bard) BardJob.StopPlaying(V);
             m_said = "";
             if (V.IsRunHere) V.Zdo.Set(K_Routine, "");
         }
@@ -332,7 +331,7 @@ namespace Villagers
     /// <summary>Remembers the last element (fire, frost, poison, lightning, spirit) a villager was hurt by, for meads.</summary>
     internal static class DamageWatch
     {
-        /// <summary>From DamagePath (0.27.0), for a hit on a villager.</summary>
+        /// <summary>From DamagePath, for a hit on a villager.</summary>
         internal static void OnDamage(Villager v, HitData __1)
         {
             try
