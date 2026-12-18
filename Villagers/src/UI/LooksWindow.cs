@@ -204,6 +204,25 @@ namespace Villagers
 
         // ---------- what can be picked ----------
 
+        /// <summary>
+        /// 0.126.0: always on offer, found or not: all of Hildir's clothes, and the armour of the Meadows, the Black Forest and
+        /// the Swamp. Later armour joins once you've found it, as before. A name the game doesn't have is skipped.
+        /// </summary>
+        private static readonly HashSet<string> Baseline = new HashSet<string>(BaselineNames());
+
+        private static IEnumerable<string> BaselineNames()
+        {
+            for (int i = 1; i <= 10; i++) { yield return "ArmorDress" + i; yield return "ArmorTunic" + i; yield return "HelmetHat" + i; }
+            foreach (string n in new[]
+            {
+                "ArmorHarvester1", "ArmorHarvester2", "HelmetStrawHat", "HelmetSweatBand",               // Hildir
+                "ArmorRagsChest", "ArmorRagsLegs", "ArmorLeatherChest", "ArmorLeatherLegs", "HelmetLeather", "CapeDeerHide", // Meadows
+                "ArmorTrollLeatherChest", "ArmorTrollLeatherLegs", "HelmetTrollLeather", "CapeTrollHide",                  // Black Forest
+                "ArmorBronzeChest", "ArmorBronzeLegs", "HelmetBronze",
+                "ArmorIronChest", "ArmorIronLegs", "HelmetIron", "ArmorRootChest", "ArmorRootLegs", "HelmetRoot",          // Swamp
+            }) yield return n;
+        }
+
         private static List<string> Candidates(int slot)
         {
             Player p = Player.m_localPlayer;
@@ -215,7 +234,7 @@ namespace Villagers
                 if (d == null) continue;
                 ItemDrop.ItemData.SharedData sh = d.m_itemData.m_shared;
                 if (sh.m_itemType != SlotTypes[slot] || sh.m_icons == null || sh.m_icons.Length == 0) continue;
-                if (!p.IsKnownMaterial(sh.m_name) && !p.m_noPlacementCost) continue; // found or bought
+                if (!Baseline.Contains(go.name) && !p.IsKnownMaterial(sh.m_name) && !p.m_noPlacementCost) continue; // 0.126.0: the baseline, or found or bought
                 list.Add(go.name);
             }
             return list.OrderBy(n => Localization.instance.Localize(ObjectDB.instance.GetItemPrefab(n).GetComponent<ItemDrop>().m_itemData.m_shared.m_name)).ToList();
