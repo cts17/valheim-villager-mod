@@ -18,7 +18,7 @@ namespace Villagers
     /// </summary>
     internal class LooksWindow : UiWindow<LooksWindow>
     {
-        private const float W = 1190f, H = 660f, Pad = 30f;
+        private const float W = 1190f, H = 790f, Pad = 30f; // 0.126.0: taller, for the dye palette
         private const float X0 = Pad + 250f;      // 0.126.0: the preview is left of everything
         private const float RightX = 650f;
         private const int Cols = 8, Rows = 5, PerPage = Cols * Rows;
@@ -27,8 +27,6 @@ namespace Villagers
         {
             ItemDrop.ItemData.ItemType.Helmet, ItemDrop.ItemData.ItemType.Chest, ItemDrop.ItemData.ItemType.Legs, ItemDrop.ItemData.ItemType.Shoulder,
         };
-        private static readonly string[] SwatchNames =
-            { "red", "darkred", "orange", "amber", "yellow", "gold", "green", "palegreen", "teal", "blue", "darkblue", "purple", "brown", "black", "grey", "white" };
         private static readonly Vector3[] SkinTones = Enumerable.Range(0, 8).Select(i => Vector3.Lerp(Vector3.one, new Vector3(0.55f, 0.42f, 0.33f), i / 7f)).ToArray();
         private static readonly Vector3[] HairTones =
         {
@@ -175,18 +173,19 @@ namespace Villagers
             UiKit.Place(m_tintRow, 0f, 0f, W, H);
             Dim(UiKit.Label(m_tintRow.transform, "Colour", RightX, ty, 80f, 28f, UiKit.SizeSmall));
             float sx = RightX + 70f;
-            m_tints.Add(Swatch(m_tintRow.transform, new Color(0.35f, 0.33f, 0.30f), sx, ty + 2f, 20f, () => Send("tint:" + Looks.Slots[m_slot], ""), "Its own colour (or the job's)", m_tintMarks));
-            sx += 25f;
-            m_tints.Add(Swatch(m_tintRow.transform, new Color(0.75f, 0.70f, 0.62f), sx, ty + 2f, 20f, () => Send("tint:" + Looks.Slots[m_slot], "none"), "No colour: as the game made it", m_tintMarks));
-            sx += 30f;
-            foreach (string n in SwatchNames)
-            {
-                string name = n;
-                Looks.TryColour(n, out Color c);
-                m_tints.Add(Swatch(m_tintRow.transform, c, sx, ty + 2f, 20f, () => Send("tint:" + Looks.Slots[m_slot], name), name, m_tintMarks));
-                sx += 24f;
-            }
-            float cy = ty + 44f;
+            m_tints.Add(Swatch(m_tintRow.transform, new Color(0.35f, 0.33f, 0.30f), sx, ty + 2f, 22f, () => Send("tint:" + Looks.Slots[m_slot], ""), "Its own colour (or the job's)", m_tintMarks));
+            m_tints.Add(Swatch(m_tintRow.transform, new Color(0.75f, 0.70f, 0.62f), sx, ty + 2f + 25f, 22f, () => Send("tint:" + Looks.Slots[m_slot], "none"), "No colour: as the game made it", m_tintMarks));
+            sx += 38f;
+            // 0.126.0: the dye palette, 12 dyes across and 5 shades down
+            for (int sh = 0; sh < Looks.ShadeCount; sh++)
+                for (int d = 0; d < Looks.DyeCount; d++)
+                {
+                    Color c = Looks.Palette(d, sh);
+                    string hex = "#" + ColorUtility.ToHtmlStringRGB(c);
+                    string label = $"{Looks.ShadeNames[sh]} {Looks.DyeNames[d]} ({Looks.DyeColours[d].ToLowerInvariant()})";
+                    m_tints.Add(Swatch(m_tintRow.transform, c, sx + d * 25f, ty + 2f + sh * 25f, 22f, () => Send("tint:" + Looks.Slots[m_slot], hex), label, m_tintMarks));
+                }
+            float cy = ty + 2f + Looks.ShadeCount * 25f + 14f;
             m_styleRow = new GameObject("style", typeof(RectTransform));
             m_styleRow.transform.SetParent(t, false);
             UiKit.Place(m_styleRow, 0f, 0f, W, H);
@@ -205,8 +204,8 @@ namespace Villagers
         // ---------- what can be picked ----------
 
         /// <summary>
-        /// 0.126.0: always on offer, found or not: all of Hildir's clothes, and the armour of the Meadows, the Black Forest and
-        /// the Swamp. Later armour joins once you've found it, as before. A name the game doesn't have is skipped.
+        /// 0.126.0: always on offer, found or not: all of Hildir's clothes, and the armour of the Meadows and the Black Forest.
+        /// Later armour joins once you've found it, as before. A name the game doesn't have is skipped.
         /// </summary>
         private static readonly HashSet<string> Baseline = new HashSet<string>(BaselineNames());
 
@@ -219,7 +218,6 @@ namespace Villagers
                 "ArmorRagsChest", "ArmorRagsLegs", "ArmorLeatherChest", "ArmorLeatherLegs", "HelmetLeather", "CapeDeerHide", // Meadows
                 "ArmorTrollLeatherChest", "ArmorTrollLeatherLegs", "HelmetTrollLeather", "CapeTrollHide",                  // Black Forest
                 "ArmorBronzeChest", "ArmorBronzeLegs", "HelmetBronze",
-                "ArmorIronChest", "ArmorIronLegs", "HelmetIron", "ArmorRootChest", "ArmorRootLegs", "HelmetRoot",          // Swamp
             }) yield return n;
         }
 
@@ -415,7 +413,8 @@ namespace Villagers
             int ptint = z.GetInt(Looks.K_PTint[m_slot], 0);
             for (int k = 0; k < m_tintMarks.Count; k++)
             {
-                bool on = k == 0 ? ptint == 0 : k == 1 ? ptint == -1 : Looks.TryColour(SwatchNames[k - 2], out Color c) && Looks.Pack(c) == ptint;
+                bool on = k == 0 ? ptint == 0 : k == 1 ? ptint == -1
+                    : Looks.Pack(Looks.Palette((k - 2) % Looks.DyeCount, (k - 2) / Looks.DyeCount)) == ptint;
                 m_tintMarks[k].SetActive(on);
             }
 

@@ -65,6 +65,39 @@ namespace Villagers
             ["white"] = new Color(0.92f, 0.90f, 0.86f),
         };
 
+        // ---------- 0.126.0: the dye palette: 12 dyes in 5 shades, the Looks window's swatches ----------
+
+        /// <summary>The dyes, left to right: name, hue (degrees) and saturation (%).</summary>
+        internal static readonly string[] DyeNames = { "madder", "rust", "weld", "olive", "moss", "sea", "woad", "indigo", "heather", "berry", "walnut", "undyed" };
+        internal static readonly string[] DyeColours = { "Red", "Rust", "Gold", "Olive", "Green", "Teal", "Blue", "Indigo", "Purple", "Rose", "Brown", "Grey" };
+        private static readonly float[] DyeHue = { 356f, 18f, 42f, 68f, 125f, 172f, 208f, 234f, 278f, 332f, 28f, 40f };
+        private static readonly float[] DyeSat = { 52f, 55f, 58f, 38f, 32f, 38f, 45f, 38f, 30f, 40f, 32f, 6f };
+        /// <summary>The shades, top to bottom: name and lightness (%).</summary>
+        internal static readonly string[] ShadeNames = { "pale", "light", "mid", "deep", "dark" };
+        private static readonly float[] ShadeLight = { 80f, 66f, 52f, 38f, 24f };
+
+        public static int DyeCount => DyeNames.Length;
+        public static int ShadeCount => ShadeNames.Length;
+
+        /// <summary>"deep woad": also a name a job look in villagers.looks.yaml can use.</summary>
+        public static string PaletteName(int dye, int shade) => ShadeNames[shade] + " " + DyeNames[dye];
+
+        public static Color Palette(int dye, int shade) => Hsl(DyeHue[dye], DyeSat[dye] / 100f, ShadeLight[shade] / 100f);
+
+        private static Color Hsl(float h, float s, float l)
+        {
+            float a = s * Mathf.Min(l, 1f - l);
+            float F(float n) { float k = (n + h / 30f) % 12f; return l - a * Mathf.Max(-1f, Mathf.Min(k - 3f, Mathf.Min(9f - k, 1f))); }
+            return new Color(F(0f), F(8f), F(4f));
+        }
+
+        static Looks()
+        {
+            for (int d = 0; d < DyeNames.Length; d++)
+                for (int sh = 0; sh < ShadeNames.Length; sh++)
+                    Named[(ShadeNames[sh] + DyeNames[d]).ToLowerInvariant()] = Palette(d, sh);
+        }
+
         public static bool TryColour(string s, out Color c)
         {
             s = (s ?? "").Trim().ToLowerInvariant().Replace(" ", "");
@@ -129,7 +162,9 @@ namespace Villagers
         private const string DefaultText =
 @"# Villagers: what each job wears, for looks only. Armour always comes from what a villager really has equipped.
 # Each piece: an item name and, if you like, a colour (red, darkred, orange, amber, yellow, gold, green, palegreen,
-# teal, blue, darkblue, purple, brown, black, grey, white, or #rrggbb). A colour recolours the piece's main colour only.
+# teal, blue, darkblue, purple, brown, black, grey, white, a dye from the Looks window's palette written as one word,
+# such as deepwoad or palemadder (pale, light, mid, deep, dark + madder, rust, weld, olive, moss, sea, woad, indigo,
+# heather, berry, walnut, undyed), or #rrggbb). A colour recolours the piece's main colour only.
 # 'none' shows nothing there. Several choices with | between them: each villager keeps one (dress or tunic). '-' shows their real gear.
 # Edits are read while you play. In multiplayer the server's file counts.
 
