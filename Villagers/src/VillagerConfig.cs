@@ -380,7 +380,7 @@ namespace Villagers
 
             // a new name, so configs that still say 30 take the new default of 60.
             SettlementRadius = Admin(cfg, "04 - Settlement", "DefaultSettlementRadius", 60f,
-                "Radius of a settlement stone's area, in meters, until someone moves the Range slider in its panel (each stone keeps its own). Was SettlementRadius, 30.");
+                "Radius of a settlement stone's area, in meters, until someone moves the Range slider in its panel (each stone keeps its own).");
             SettlementRadiusMax = Admin(cfg, "04 - Settlement", "SettlementRadiusMax", 150f,
                 "The largest range the settlement panel's slider allows, in meters (the smallest is 15). A bigger area means more for villagers to look through and a bigger walking map.");
             // The build preview stands where the stone is built (PieceKit.ClipBelowBase), so it needs no lowering by default.
@@ -513,8 +513,8 @@ namespace Villagers
                 "A villager counts as at its goal only when the height difference is under this (metres), or under 2.5 m with no floor in between. Stops them stopping under a chest one floor up.");
             SettlementMap = Admin(cfg, "09 - Movement", "SettlementMap", true,
                 "Each settlement maps its own floors, stairs, ramps, doors and ladders on a grid (MapCellSize), and villagers use it when the game finds no way, or a way that ends on another floor.");
-            MapCellSize = Admin(cfg, "09 - Movement", "MapCellSize", 0.33f,
-                "The settlement map's grid (metres, 0.2 to 1). Finer finds narrower gaps and stairs but takes longer to build (about 9 times longer at 0.33 than at 1) and to search. Read when a world is loaded.");
+            MapCellSize = Admin(cfg, "09 - Movement", "MapCellSize", 0.1f,
+                "The settlement map's grid (metres, 0.1 to 1). Finer finds narrower gaps and stairs but takes longer to build and to search, and uses more memory: the work grows with the square, so 0.1 is about 11 times 0.33. Read when a world is loaded.");
             MapFirst = Admin(cfg, "09 - Movement", "MapFirst", false,
                 "For trips inside the settlement, villagers follow the settlement map's way first once it's built, and the game's own walking map only when the settlement map has no way. Off: the settlement map is only asked when the game's finds no way (or, with paths, to keep to them).");
             MapMsPerFrame = Admin(cfg, "09 - Movement", "MapMsPerFrame", 1.5f,

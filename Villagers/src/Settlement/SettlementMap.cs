@@ -29,9 +29,9 @@ namespace Villagers
     /// </summary>
     internal class SettlementMap
     {
-        // the grid is MapCellSize (0.33 m by default; 1 m before), read once per game session.
+        // the grid is MapCellSize (0.1 m by default), read once per game session.
         private static float s_cell = -1f;
-        private static float Cell => s_cell > 0f ? s_cell : (s_cell = Mathf.Clamp(VillagerConfig.MapCellSize.Value, 0.2f, 1f));
+        private static float Cell => s_cell > 0f ? s_cell : (s_cell = Mathf.Clamp(VillagerConfig.MapCellSize.Value, 0.1f, 1f));
         // Between neighbouring spots, only on a slope (stairs, ramps): about as much as the spots are apart (45 degrees),
         // and never less than a tread's height on a fine grid.
         private static float MaxRise => Mathf.Max(0.6f, 1.05f * Cell);
@@ -1254,7 +1254,7 @@ namespace Villagers
             var t = new RouteTicket
             {
                 Map = this, D = d, G = g, Start = start, Goal = goal, To = to, Epoch = s_epoch, AskedAt = Time.time,
-                Limit = Mathf.Min(400000, Mathf.RoundToInt(maxSteps / (Cell * Cell))),
+                Limit = Mathf.Min(2500000, Mathf.RoundToInt(maxSteps / (Cell * Cell))), // the same area (m²) on any grid
                 PathCost = pathCost, Est = Mathf.Min(1f, pathCost) * (Cell < 0.9f ? 1.25f : 1f),
             };
             // Parts of the map that never meet: no way, at once.
