@@ -7,7 +7,7 @@ namespace Villagers
     /// <summary>
     /// The Blacksmith works at the forge (in the Blacksmith building if there is one). In order:
     /// - keeps the smelters fuelled and empties them, like the Stoker (it is one, with more to do);
-    /// - repairs the worn gear of the villagers who work in the settlement;
+    /// - repairs the gear of the villagers who work in the settlement once it is fully broken;
     /// - makes the orders on the Blacksmith sign (Shift+E on it: Item:amount, made until the settlement has that many) and stores them;
     /// - makes better armor, or a missing axe or pickaxe, for workers who need it, when the materials are in the chests,
     ///   and carries it to them (they put it on themselves);
@@ -226,7 +226,7 @@ namespace Villagers
                 if (stations.Count == 0) return false;
                 m_visit = Villager.Instances.FirstOrDefault(o => o && o != V && o.IsValid && o.CurrentMode == Villager.Mode.Work
                     && Vector3.Distance(o.transform.position, V.Center) <= V.Radius && !IsIgnored(o)
-                    && o.Pack.GetAllItems().Any(it => it.m_equipped && RepairUtil.CanRepair(it, stations)));
+                    && o.Pack.GetAllItems().Any(it => RepairUtil.IsBroken(it) && RepairUtil.CanRepair(it, stations))); // only fully broken gear
                 if (m_visit == null) return false;
                 Progress();
             }
@@ -236,7 +236,7 @@ namespace Villagers
             if (g == Go.GaveUp) { m_visit = null; return false; }
             if (g != Go.Arrived) return true;
             // The other villager's pack belongs to whoever runs that villager, so ask them to do it.
-            m_visit.RequestRepair(V.Center, V.Radius);
+            m_visit.RequestRepairBroken(V.Center, V.Radius);
             Ignore(m_visit, 60f);
             m_visit = null;
             Progress();

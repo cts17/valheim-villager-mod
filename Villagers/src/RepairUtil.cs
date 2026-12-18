@@ -15,6 +15,9 @@ namespace Villagers
                 && it.m_durability < it.GetMaxDurability();
         }
 
+        /// <summary>Worn right through: no durability left.</summary>
+        public static bool IsBroken(ItemDrop.ItemData it) => NeedsRepair(it) && it.m_durability <= 0f;
+
         public static bool CanRepair(ItemDrop.ItemData it, List<CraftingStation> stations)
         {
             if (!NeedsRepair(it) || ObjectDB.instance == null) return false;
@@ -37,8 +40,8 @@ namespace Villagers
             return list;
         }
 
-        /// <summary>Repairs what it can in the inventory. Returns how many items were repaired.</summary>
-        public static int RepairInventory(Inventory inv, Vector3 center, float radius)
+        /// <summary>Repairs what it can in the inventory (brokenOnly: only what's fully broken). Returns how many items were repaired.</summary>
+        public static int RepairInventory(Inventory inv, Vector3 center, float radius, bool brokenOnly = false)
         {
             if (inv == null) return 0;
             List<CraftingStation> stations = StationsIn(center, radius);
@@ -46,7 +49,7 @@ namespace Villagers
             int n = 0;
             foreach (ItemDrop.ItemData it in inv.GetAllItems())
             {
-                if (!CanRepair(it, stations)) continue;
+                if (!CanRepair(it, stations) || (brokenOnly && !IsBroken(it))) continue;
                 it.m_durability = it.GetMaxDurability();
                 n++;
             }

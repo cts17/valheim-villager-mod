@@ -598,7 +598,7 @@ namespace Villagers
             CauldronMeals = Admin(cfg, "05 - Work, all jobs", "CauldronMeals",
                 "QueensJam:10, CarrotSoup:10, Sausages:10, TurnipStew:10, BlackSoup:10, OnionSoup:10, ShocklateSmoothie:10, MinceMeatSauce:10",
                 "Meals the cook keeps made, as Item:amount. A Tavern sign's list (Shift+E on it) replaces this for its settlement.");
-            BlacksmithRepairs = Admin(cfg, "05 - Work, all jobs", "BlacksmithRepairs", true, "The Blacksmith repairs the worn gear of the settlement's workers.");
+            BlacksmithRepairs = Admin(cfg, "05 - Work, all jobs", "BlacksmithRepairs", true, "The Blacksmith (and the Tanner, at the workbench) repairs the settlement workers' gear once it's fully broken, not before.");
             ArmoryReserve = Admin(cfg, "05 - Work, all jobs", "ArmoryReserve", 10,
                 "The Blacksmith makes armory gear (ticked in the Armory window) only while the chests keep at least this many of every material it takes. Requests from villagers don't wait for this.");
             ArmorySwaps = Admin(cfg, "05 - Work, all jobs", "ArmorySwaps", true,
@@ -728,7 +728,7 @@ namespace Villagers
             HuntTargets = Admin(cfg, c20, "HuntTargets", "Deer, Boar, Neck, Hare",
                 "Which animals hunters go after (the game's creature names). Tamed animals are always left alone. Add Lox only for well-armed hunters.");
             HuntItems = Admin(cfg, c20, "HuntItems",
-                "RawMeat, DeerMeat, NeckTail, HareMeat, LoxMeat, LeatherScraps, DeerHide, LoxPelt, Feathers, HardAntler, TrophyDeer, TrophyBoar, TrophyNeck, TrophyHare, TrophyLox",
+                "RawMeat, DeerMeat, NeckTail, HareMeat, LoxMeat, LeatherScraps, DeerHide, ScaleHide, LoxPelt, Feathers, HardAntler, TrophyDeer, TrophyBoar, TrophyNeck, TrophyHare, TrophyLox",
                 "What hunters pick up from their kills and store.");
             HuntRange = Admin(cfg, c20, "HuntRange", 80f, "How far from the settlement stone (metres) hunters go after animals.");
             HuntBowRange = Admin(cfg, c20, "HuntBowRange", 20f, "With a bow and arrows, hunters shoot from about this far (metres). Otherwise they use a melee weapon up close.");

@@ -259,6 +259,12 @@ namespace Villagers
             if (IsValid) m_nview.InvokeRPC("VLG_Repair", center, radius);
         }
 
+        /// <summary>The Blacksmith's and Tanner's repairs: only what's fully broken.</summary>
+        internal void RequestRepairBroken(Vector3 center, float radius)
+        {
+            if (IsValid) m_nview.InvokeRPC("VLG_RepairBroken", center, radius);
+        }
+
         /// <summary>Hands an item to this villager through the game that runs it (the item's look and stats travel with it).</summary>
         internal void RequestGive(ItemDrop.ItemData it)
         {
@@ -305,6 +311,12 @@ namespace Villagers
         {
             if (!m_nview.IsOwner() || !PackReady) return;
             RepairUtil.RepairInventory(Pack, center, radius);
+        }
+
+        private void RPC_RepairBroken(long sender, Vector3 center, float radius)
+        {
+            if (!m_nview.IsOwner() || !PackReady) return;
+            if (RepairUtil.RepairInventory(Pack, center, radius, true) > 0) EquipBest(); // a mended weapon goes back in hand
         }
 
         /// <summary>Move to: asks whoever runs this villager to give it this bed.</summary>

@@ -23,8 +23,9 @@ namespace Villagers
         private float m_nextSwing;
         private bool m_nothingLastLook; // true when the last look found nothing
 
-        private Vector3 m_killPos;
-        private float m_lootUntil = -1f;
+        // where its kills fell (and when), visited until what they dropped is picked up (3 minutes at most)
+        private readonly List<KeyValuePair<Vector3, float>> m_kills = new List<KeyValuePair<Vector3, float>>();
+        private const float KillKeep = 180f, DropWait = 12f, LootRadius = 8f, StrayRadius = 25f;
         private float m_lootScan;
         private ItemDrop m_loot;
         private int m_lootTries;
@@ -47,7 +48,7 @@ namespace Villagers
         {
             m_prey = null;
             m_loot = null;
-            m_lootUntil = -1f;
+            m_kills.Clear();
             base.Leave();
         }
 
@@ -67,8 +68,7 @@ namespace Villagers
                 if (died)
                 {
                     Kills++;
-                    m_killPos = m_preyPos;
-                    m_lootUntil = Time.time + 20f;
+                    m_kills.Add(new KeyValuePair<Vector3, float>(m_preyPos, Time.time));
                     m_lootScan = 0f;
                 }
                 m_prey = null;
@@ -88,6 +88,8 @@ namespace Villagers
                 }
                 if (!TakeSearch()) return;
                 m_nextLook = Time.time + Perf.Wait(3f);
+                // first, what's lying about nearby: kills made while fighting, or left when the pack was full
+                if (FindStrayLoot()) return;
                 m_limitSkipped = "";
                 m_prey = FindPrey();
                 m_nothingLastLook = m_prey == null;
@@ -196,27 +198,51 @@ namespace Villagers
             return !Physics.Linecast(eye, c.GetCenterPoint(), Mover.SolidMask);
         }
 
-        /// <summary>For 20 s after a kill: walks to where it fell and picks up what it dropped. True while busy.</summary>
+        private bool IsLoot(ItemDrop d) =>
+            d.m_nview && d.m_nview.IsValid() && !IsIgnored(d) && !Junked(ItemUtil.PrefabName(d)) && VillagerConfig.HuntSet.Contains(ItemUtil.PrefabName(d));
+
+        /// <summary>Hunted things lying within StrayRadius of the hunter, in its hunting grounds. True when one was found.</summary>
+        private bool FindStrayLoot()
+        {
+            if (V.PackNearlyFull()) return false;
+            m_loot = Scan.Nearest<ItemDrop>(V.transform.position, StrayRadius, V.transform.position,
+                d => IsLoot(d) && InGrounds(d.transform.position), out _, false);
+            m_lootTries = 0;
+            return m_loot != null;
+        }
+
+        /// <summary>
+        /// Walks to where its kills fell and picks up what they dropped (some drop only when the body fades, so it waits
+        /// by a fresh one for a few seconds). With a full pack it stores first (top of Tick) and comes back for the rest.
+        /// True while busy.
+        /// </summary>
         private bool HandleLoot(float dt)
         {
-            if (m_lootUntil < 0f) return false;
-            if (Time.time > m_lootUntil || V.PackNearlyFull()) { m_lootUntil = -1f; m_loot = null; return false; }
+            if (m_kills.Count == 0 && m_loot == null) return false;
+            if (V.PackNearlyFull()) return false;
+            m_kills.RemoveAll(k => Time.time - k.Value > KillKeep);
 
             if (m_loot == null || !m_loot || !m_loot.m_nview || !m_loot.m_nview.IsValid())
             {
                 m_loot = null;
+                if (m_kills.Count == 0) return false;
                 if (Time.time >= m_lootScan && TakeSearch())
                 {
-                    m_lootScan = Time.time + 2f;
-                    m_loot = Scan.Nearest<ItemDrop>(m_killPos, 8f, V.transform.position,
-                        d => d.m_nview && d.m_nview.IsValid() && !IsIgnored(d) && VillagerConfig.HuntSet.Contains(ItemUtil.PrefabName(d)), out _, false);
+                    m_lootScan = Time.time + 1.5f;
                     m_lootTries = 0;
+                    for (int i = m_kills.Count - 1; i >= 0 && m_loot == null; i--)
+                    {
+                        m_loot = Scan.Nearest<ItemDrop>(m_kills[i].Key, LootRadius, V.transform.position, IsLoot, out _, false);
+                        if (m_loot == null && Time.time - m_kills[i].Value > DropWait) m_kills.RemoveAt(i); // nothing (left) there
+                    }
                 }
                 if (m_loot == null)
                 {
-                    // Drops of some animals only appear when the body fades: wait by it.
+                    if (m_kills.Count == 0) return false;
+                    // Drops of some animals only appear when the body fades: wait by the latest kill.
+                    Vector3 at = m_kills[m_kills.Count - 1].Key;
                     V.SetStatus("waiting for the kill to drop");
-                    if (Vector3.Distance(V.transform.position, m_killPos) > 3f) V.MoveTo(m_killPos, 2f, dt);
+                    if (Vector3.Distance(V.transform.position, at) > 3f) V.MoveTo(at, 2f, dt);
                     else V.StopMoving();
                     return true;
                 }
@@ -224,10 +250,10 @@ namespace Villagers
 
             V.SetStatus("picking up the kill");
             Go g = GoTo(m_loot, m_loot.transform.position, 1.3f, dt);
-            if (g == Go.GaveUp) { m_loot = null; return true; }
+            if (g == Go.GaveUp) { Ignore(m_loot, 120f); m_loot = null; return true; }
             if (g == Go.Arrived)
             {
-                if (V.TryPickup(m_loot)) { m_loot = null; Progress(); m_lootUntil = Mathf.Max(m_lootUntil, Time.time + 4f); }
+                if (V.TryPickup(m_loot)) { m_loot = null; Progress(); m_lootScan = 0f; }
                 else if (++m_lootTries > 40) { Ignore(m_loot, 120f); m_loot = null; }
             }
             return true;

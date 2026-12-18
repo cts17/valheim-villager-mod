@@ -244,6 +244,7 @@ namespace Villagers
             m_nview.Register<string, bool>(BardJob.SongRpc, (s, track, now) => BardJob.RPC_Song(this, track, now));
             m_nview.Register<int>("VLG_TradeIncome", RPC_TradeIncome);
             m_nview.Register<Vector3, float>("VLG_Repair", RPC_Repair);
+            m_nview.Register<Vector3, float>("VLG_RepairBroken", RPC_RepairBroken);
             m_nview.Register<long, long>("VLG_SetBed", RPC_SetBed);
             m_nview.Register<long, long>("VLG_SetSeat", RPC_SetSeat);
             m_nview.Register<string, string>("VLG_TraderSold", RPC_TraderSold);
