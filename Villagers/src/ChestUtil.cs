@@ -160,10 +160,53 @@ namespace Villagers
             s_handedAt.Clear();
         }
 
+        private static int s_mergeNotes;
+
+        /// <summary>
+        /// 0.124.4: part-full stacks of the same thing in a chest are put together, up to the item's stack size as the game
+        /// has it now (another mod may have raised it: stacks stored before that stay at the old size until merged). The
+        /// game's own rule for what stacks together: same item, quality and world level; items with extra data are left.
+        /// </summary>
+        public static void MergeStacks(Container c)
+        {
+            Inventory inv = c != null ? c.GetInventory() : null;
+            if (inv == null) return;
+            List<ItemDrop.ItemData> items = inv.GetAllItems();
+            bool changed = false;
+            for (int i = 0; i < items.Count; i++)
+            {
+                ItemDrop.ItemData a = items[i];
+                int max = a.m_shared.m_maxStackSize;
+                if (max <= 1 || a.m_stack >= max || (a.m_customData != null && a.m_customData.Count > 0)) continue;
+                List<int> was = null;
+                for (int j = i + 1; j < items.Count && a.m_stack < max; j++)
+                {
+                    ItemDrop.ItemData b = items[j];
+                    if (b.m_shared.m_name != a.m_shared.m_name || b.m_quality != a.m_quality || b.m_worldLevel != a.m_worldLevel) continue;
+                    if (b.m_customData != null && b.m_customData.Count > 0) continue;
+                    if (was == null) was = new List<int> { a.m_stack };
+                    was.Add(b.m_stack);
+                    int move = Mathf.Min(max - a.m_stack, b.m_stack);
+                    a.m_stack += move;
+                    b.m_stack -= move;
+                    changed = true;
+                    if (b.m_stack <= 0) { items.RemoveAt(j); j--; }
+                }
+                if (was != null && s_mergeNotes < 5)
+                {
+                    s_mergeNotes++;
+                    Plugin.Log.LogInfo($"Villagers: put together stacks of {Localization.instance.Localize(a.m_shared.m_name)} " +
+                                       $"({string.Join(", ", was)}) in a chest; its stack size is {max}");
+                }
+            }
+            if (changed) inv.Changed();
+        }
+
         /// <summary>Moves up to max items that match pred from the chest into the inventory.</summary>
         public static int Take(Container c, Inventory into, Func<ItemDrop.ItemData, bool> pred, int max)
         {
             if (!Claim(c)) return 0;
+            MergeStacks(c); // 0.124.4
             Inventory chest = c.GetInventory();
             int moved = 0;
             foreach (ItemDrop.ItemData it in chest.GetAllItems().ToList())
@@ -224,6 +267,7 @@ namespace Villagers
         public static int Deposit(Container c, Inventory from, Func<ItemDrop.ItemData, bool> pred, Action<string, int> stored = null)
         {
             if (!Claim(c)) return 0;
+            MergeStacks(c); // 0.124.4: first, so a chest of old-size stacks has room
             Inventory chest = c.GetInventory();
             int moved = 0;
             foreach (ItemDrop.ItemData it in from.GetAllItems().ToList())
