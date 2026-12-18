@@ -49,6 +49,7 @@ namespace Villagers
             AddCommand(new KeepLoadedCommand()); // 0.74.0
             AddCommand(new LevelVillagerCommand()); // 0.20.0
             AddCommand(new SpecVillagerCommand()); // 0.124.0
+            AddCommand(new XpRateCommand()); // 0.126.0
             AddCommand(new JobsCommand());          // 0.41.0
             AddCommand(new GotoCommand());          // 0.49.0
             AddCommand(new PathCommand());          // 0.49.0

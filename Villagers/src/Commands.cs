@@ -148,6 +148,30 @@ namespace Villagers
         }
     }
 
+    /// <summary>0.126.0: experience per in-game day of the villagers this game runs, to tune the rates.</summary>
+    internal class XpRateCommand : ConsoleCommand
+    {
+        public override string Name => "vlg_xprate";
+        public override string Help => "Experience per in-game day of each villager your game runs, since it first saw them learn; vlg_xprate reset starts counting again.";
+
+        public override void Run(string[] args)
+        {
+            if (args.Length > 0 && args[0] == "reset") { Leveling.ResetRates(); global::Console.instance.Print("Counting experience from now."); return; }
+            int shown = 0;
+            foreach (Villager v in Villager.Instances.Where(x => x && x.IsValid && x.IsRunHere).OrderBy(x => x.VName))
+            {
+                int l = Leveling.Level(v);
+                string kind = Leveling.IsCompanion(v) ? "companion" : v.CurrentMode == Villager.Mode.Work ? Villager.JobName(v.Job) : "idle";
+                string rate = Leveling.RateOf(v, out float perDay, out double days)
+                    ? $"{perDay:0} a day over {days:0.0} days" + (l < Leveling.MaxLevel && perDay > 0f ? $", next level in {(Leveling.XpToNext(l) - Leveling.Xp(v)) / perDay:0.0} days" : "")
+                    : "not enough yet";
+                global::Console.instance.Print($"{v.VName} ({kind}), level {l}, cap {Leveling.SoftCap(v)}: {rate}");
+                shown++;
+            }
+            if (shown == 0) global::Console.instance.Print("Your game runs no villagers right now.");
+        }
+    }
+
     /// <summary>0.124.0: shows or clears the nearest villager's paths (admin; clearing is for testing).</summary>
     internal class SpecVillagerCommand : ConsoleCommand
     {

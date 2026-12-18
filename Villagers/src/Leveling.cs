@@ -18,7 +18,7 @@ namespace Villagers
     ///
     /// Experience: XpPerHit for each hit landed on a creature, and XpPerWork for each unit of work (a swing that
     /// damages a tree or rock, an item stored, a crop or sapling planted, something crafted; a fish counts 3).
-    /// Going from level L to L+1 takes XpPerLevel × L. Kept on the villager (vlg_level, vlg_xp), written by the game that
+    /// Going from level L to L+1 takes the L-th number of XpTable (0.126.0; it was XpPerLevel × L). Kept on the villager (vlg_level, vlg_xp), written by the game that
     /// runs them, and carried through death and respawn.
     /// </summary>
     internal static class Leveling
@@ -27,6 +27,47 @@ namespace Villagers
         public static readonly int K_Xp = "vlg_xp".GetStableHashCode();
         public const int MaxLevel = 20;
         internal const string XpRpc = "VLG_Xp"; // 0.60.0: internal, for the quest board
+        internal const string XpFromRpc = "VLG_XpFrom"; // 0.126.0: with where it came from
+
+        /// <summary>0.126.0: experience for a villager, here or sent to the game that runs them.</summary>
+        public static void Give(Villager v, float xp, Source from)
+        {
+            if (v == null || !v.IsValid || xp <= 0f) return;
+            if (v.IsRunHere) Add(v, xp, from);
+            else v.m_nview.InvokeRPC(XpFromRpc, xp, (int)from);
+        }
+
+        // ---------- 0.126.0: experience per in-game day (vlg_xprate) ----------
+
+        private class RateLog { public double Since; public float Gained; }
+        private static readonly Dictionary<int, RateLog> s_rate = new Dictionary<int, RateLog>();
+
+        private static double Day()
+        {
+            EnvMan e = EnvMan.instance;
+            double len = e != null && e.m_dayLengthSec > 0 ? e.m_dayLengthSec : 1800.0;
+            return ZNet.instance != null ? ZNet.instance.GetTimeSeconds() / len : Time.time / len;
+        }
+
+        private static void Rate(Villager v, float xp)
+        {
+            int id = v.GetInstanceID();
+            if (!s_rate.TryGetValue(id, out RateLog r)) s_rate[id] = r = new RateLog { Since = Day() };
+            r.Gained += xp;
+        }
+
+        /// <summary>Experience a villager run here has gained per in-game day since it was first seen gaining any (false when too soon).</summary>
+        public static bool RateOf(Villager v, out float perDay, out double days)
+        {
+            perDay = 0f; days = 0;
+            if (v == null || !s_rate.TryGetValue(v.GetInstanceID(), out RateLog r)) return false;
+            days = Day() - r.Since;
+            if (days < 0.05) return false;
+            perDay = (float)(r.Gained / days);
+            return true;
+        }
+
+        internal static void ResetRates() => s_rate.Clear();
 
         private static readonly Dictionary<int, float> s_pending = new Dictionary<int, float>();
         private static readonly Dictionary<int, float> s_flushAt = new Dictionary<int, float>();
@@ -44,7 +85,43 @@ namespace Villagers
 
         public static float Skill(Villager v) => Mathf.Clamp(Level(v) * VillagerConfig.SkillPerLevel.Value, 0f, 100f);
         public static float Factor(Villager v) => Skill(v) / 100f;
-        public static float XpToNext(int level) => Mathf.Max(1f, VillagerConfig.XpPerLevel.Value * level);
+        // 0.126.0: experience for each level from a table (XpTable): from level L to L+1 takes the L-th number.
+        private static string s_tableText;
+        private static float[] s_table;
+        public const string DefaultTable = "400,900,1400,2100,2800,3600,4500,5400,6500,7600,8800,10100,11400,12900,14400,16000,17700,19400,21300,23200";
+        public static float XpToNext(int level)
+        {
+            string t = VillagerConfig.XpTable.Value;
+            if (s_table == null || t != s_tableText)
+            {
+                s_tableText = t;
+                var l = new List<float>();
+                foreach (string part in (t ?? "").Split(','))
+                    if (float.TryParse(part.Trim(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float n) && n > 0f) l.Add(n);
+                if (l.Count == 0) foreach (string part in DefaultTable.Split(',')) l.Add(float.Parse(part, System.Globalization.CultureInfo.InvariantCulture));
+                s_table = l.ToArray();
+            }
+            int i = Mathf.Clamp(level - 1, 0, s_table.Length - 1);
+            return Mathf.Max(1f, s_table[i]);
+        }
+
+        /// <summary>0.126.0: where experience came from: work, fighting, a boss, or anything else (quests, training).</summary>
+        public enum Source { Other, Work, Combat, Boss }
+
+        /// <summary>0.126.0: someone following a player: a companion, who levels faster from fighting.</summary>
+        public static bool IsCompanion(Villager v) => v != null && v.IsValid && v.CurrentMode == Villager.Mode.Follow;
+
+        /// <summary>
+        /// 0.126.0: the soft cap: the level up to which experience comes in full. It rises with each boss of the world
+        /// beaten (Eikthyr to the Queen): for workers WorkerCapPerBoss a boss from 3, for companions CompanionCapPerBoss from 5.
+        /// </summary>
+        public static int SoftCap(Villager v)
+        {
+            int beaten = 0;
+            for (int i = 0; i < 6 && i < BiomeInfo.BossKeys.Length; i++) if (Progression.Has(BiomeInfo.BossKeys[i])) beaten++;
+            int per = IsCompanion(v) ? VillagerConfig.CompanionCapPerBoss.Value : VillagerConfig.WorkerCapPerBoss.Value;
+            return Mathf.Clamp(per * (beaten + 1), 1, MaxLevel);
+        }
         public static float Xp(Villager v) => v != null && v.IsValid ? v.Zdo.GetFloat(K_Xp, 0f) + Pending(v) : 0f;
         private static float Pending(Villager v) => s_pending.TryGetValue(v.GetInstanceID(), out float p) ? p : 0f;
 
@@ -70,16 +147,25 @@ namespace Villagers
         }
 
         /// <summary>Experience from work, on the game that runs the villager (scaled by XpPerWork).</summary>
-        public static void Work(Villager v, float units) => Add(v, units * VillagerConfig.XpPerWork.Value * Needs.SkillFactor(v) * Traits.WorkLearnFactor(v)); // 0.58.0: needs; 0.59.0: curious
+        public static void Work(Villager v, float units) => Add(v, units * VillagerConfig.XpPerWork.Value * Needs.SkillFactor(v) * Traits.WorkLearnFactor(v), Source.Work); // 0.58.0: needs; 0.59.0: curious
+
+        public static void Add(Villager v, float xp) => Add(v, xp, Source.Other);
 
         /// <summary>Adds experience on the game that runs the villager; writes it at most every 5 s, or at once on a level-up.</summary>
-        public static void Add(Villager v, float xp)
+        public static void Add(Villager v, float xp, Source from)
         {
             if (!On || v == null || !v.IsRunHere || xp <= 0f) return;
-            xp *= Traits.LearnFactor(v) * Traits.MentorFactor(v); // 0.59.0: intelligent; 0.60.4: a mentor nearby
-            int id = v.GetInstanceID();
             int level = Level(v);
             if (level >= MaxLevel) return;
+            if (from != Source.Boss)
+            {
+                xp *= Traits.LearnFactor(v) * Traits.MentorFactor(v); // 0.59.0: intelligent; 0.60.4: a mentor nearby
+                if (from == Source.Combat && IsCompanion(v)) xp *= Mathf.Max(0f, VillagerConfig.CompanionXpFactor.Value); // 0.126.0
+                if (level >= SoftCap(v)) xp *= Mathf.Clamp01(VillagerConfig.AboveCapFactor.Value); // 0.126.0: past the soft cap
+            }
+            if (xp <= 0f) return;
+            Rate(v, xp);
+            int id = v.GetInstanceID();
             s_pending.TryGetValue(id, out float p);
             p += xp;
             s_pending[id] = p;
@@ -228,8 +314,7 @@ namespace Villagers
                 Villager v = Of(attacker);
                 if (v == null || !v.IsValid) return;
                 float xp = VillagerConfig.XpPerHit.Value;
-                if (v.IsRunHere) Add(v, xp);
-                else v.m_nview.InvokeRPC(XpRpc, xp);
+                Give(v, xp, Source.Combat);
             }
             catch { /* experience is never worth breaking a hit */ }
         }
@@ -237,7 +322,9 @@ namespace Villagers
         /// <summary>Registered by each villager: experience sent from the game where its hit landed.</summary>
         public static void Register(Villager v)
         {
-            v.m_nview.Register<float>(XpRpc, (sender, xp) => { if (v.IsRunHere) Add(v, Mathf.Clamp(xp, 0f, 10f)); });
+            v.m_nview.Register<float>(XpRpc, (sender, xp) => { if (v.IsRunHere) Add(v, Mathf.Clamp(xp, 0f, 2000f)); });
+            v.m_nview.Register<float, int>(XpFromRpc, (sender, xp, from) => { if (v.IsRunHere) Add(v, Mathf.Clamp(xp, 0f, 50000f), (Source)Mathf.Clamp(from, 0, 3)); });
+            v.m_nview.Register<int>(BossXp.Rpc, (sender, boss) => { if (v.IsRunHere) BossXp.Award(v, boss); });
         }
 
         /// <summary>Death record: the level packed into the job number (older records have none).</summary>
@@ -249,6 +336,7 @@ namespace Villagers
             s_pending.Clear();
             s_flushAt.Clear();
             s_cache.Clear();
+            s_rate.Clear(); // 0.126.0
         }
     }
 }

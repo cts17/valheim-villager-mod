@@ -76,7 +76,7 @@ namespace Villagers
         /// <summary>0.70.0: the byname they've earned ("the Unbroken"), or empty.</summary>
         public string Byname => IsValid ? Zdo.GetString(Bynames.K_Byname, "") : "";
         /// <summary>0.70.0: name and byname: "Sigrid the Unbroken".</summary>
-        public string FullName { get { string b = Byname; return string.IsNullOrEmpty(b) ? VName : VName + " " + b; } }
+        public string FullName { get { string b = Byname; string n = VName + Prestige.Mark(this); return string.IsNullOrEmpty(b) ? n : n + " " + b; } } // 0.126.0: the prestige mark
         public long OwnerId { get { Fresh(); return m_ownerC; } }
         public string OwnerName => Zdo.GetString(K_OwnerName, "someone");
         public Mode CurrentMode { get { Fresh(); return m_modeC; } }
@@ -259,6 +259,7 @@ namespace Villagers
             m_nview.Register<string>("VLG_Revive", RPC_Revive);
             m_nview.Register<string, float>("VLG_ReviveAt", RPC_ReviveAt);                                             // 0.124.0: a Reviver
             m_nview.Register<int>(Specialisations.PickRpc, (sender, path) => Specialisations.RPC_Pick(this, sender, path)); // 0.124.0
+            m_nview.Register<int, int, int>(Prestige.Rpc, (sender, c, a, b) => Prestige.RPC_Prestige(this, sender, c, a, b)); // 0.126.0
             m_nview.Register<int, long, long, Vector3>("VLG_Command", RPC_Command);
             m_nview.Register<string, int>("VLG_SetOrder", RPC_SetOrder);
             m_nview.Register<int>(Petition.Rpc, (s, yes) => Petition.RPC_Answer(this, yes)); // 0.100.3

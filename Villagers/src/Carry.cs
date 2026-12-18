@@ -18,13 +18,19 @@ namespace Villagers
             yield return Wages.K_HireWhat;
             for (int i = 0; i < GearLocks.Count; i++) yield return GearLocks.Key((GearLocks.Slot)i);
             for (int i = 0; i < CombatRole.Count; i++) yield return Villager.KitKey(i); // 0.126.0: gear kits
+            yield return Traits.K_Swaps; // 0.126.0: traits swapped by a prestige
         }
 
         private static string[] IntKeys =
             { Wages.K_HirePrice, Wages.K_HireDay, Wages.K_Paid, Wages.K_Owed, Stances.K_Stance, Traits.K_Seed }; // 0.60.1: traits
         // 0.126.0: the looks you picked (the Looks window) are added to IntKeys below
 
-        static Carry() { IntKeys = IntKeys.Concat(Looks.CarriedKeys).ToArray(); }
+        // 0.126.0: also paths (they were lost on death before), prestiges and boss kills
+        static Carry()
+        {
+            IntKeys = IntKeys.Concat(Looks.CarriedKeys).Concat(Specialisations.KeyNames).Concat(BossXp.CountKeys)
+                .Concat(new[] { Prestige.K_Count }).ToArray();
+        }
 
         private static string Clean(string s) => (s ?? "").Replace("^", "").Replace("~", "").Replace("|", "").Replace("\n", " ");
 

@@ -284,7 +284,10 @@ namespace Villagers
         public static ConfigEntry<float> SkillPerLevel;
         public static ConfigEntry<int> StartLevel;
         public static ConfigEntry<int> StartLevelMax;
-        public static ConfigEntry<float> XpPerLevel;
+        public static ConfigEntry<string> XpTable, PrestigeTiers; // 0.126.0
+        public static ConfigEntry<float> CompanionXpFactor, KillXpPerHealth, AboveCapFactor, BossXpRange, BossRepeat; // 0.126.0
+        public static ConfigEntry<int> WorkerCapPerBoss, CompanionCapPerBoss, PrestigeLevel, MaxKeptSpecs; // 0.126.0
+        public static ConfigEntry<bool> BossXpOn, PrestigeOn; // 0.126.0
         public static ConfigEntry<float> XpPerHit;
         public static ConfigEntry<float> XpPerWork;
         public static ConfigEntry<bool> LevelsSpeedWork;
@@ -424,7 +427,8 @@ namespace Villagers
             QuestBoardMax = Admin(cfg, "04 - Settlement", "QuestBoardMax", 12, "How many quests a board offers each player at most (1 to 20).");
             QuestsPerDay = Admin(cfg, "04 - Settlement", "QuestsPerDay", 3, "New quests a board offers each player every game day (the oldest untouched ones make room when it's full).");
             QuestHappiness = Admin(cfg, "04 - Settlement", "QuestHappiness", 10f, "Happiness every worker in the settlement gains when a quest is finished (needs NeedsOn). Abandoning a quest takes half of it away.");
-            QuestXp = Admin(cfg, "04 - Settlement", "QuestXp", 5f, "Experience every worker in the settlement gains when a quest is finished (10 at most).");
+            QuestXp = Admin(cfg, "04 - Settlement", "QuestXp", 90f, "Experience every worker in the settlement gains when a quest is finished (2000 at most).");
+            if (Mathf.Approximately(QuestXp.Value, 5f)) QuestXp.Value = 90f; // 0.126.0: the bigger experience table
             QuestCoins = Admin(cfg, "04 - Settlement", "QuestCoins", 0,
                 "Coins the player who finishes a quest gets from the settlement's chests (a Market chest first). Abandoning a quest costs half this, paid into a settlement chest. 0 = none, since in a game of your own they'd be your own coins; useful on a server.");
             TraitsOn = Admin(cfg, "10 - Needs, routine and levels", "TraitsOn", true,
@@ -455,8 +459,9 @@ namespace Villagers
                 "Between errands, the Bard carries what a crafter went looking for from other chests into that crafter's building (the Tavern, Blacksmith, Brewery, Tannery, Smelter), and brings news of finished quests and work camp trips to the Tavern.");
             HuginTips = cfg.Bind("01 - General", "HuginTips", true,
                 "The game's raven explains each part of Villagers the first time you meet it (once per character).");
-            StewardTrainXp = Admin(cfg, "06 - Work, single jobs", "StewardTrainXp", 2f,
-                "A steward with nothing else to do trains a resident of a lower level; they gain this much experience each second of it (10 at most, 0 turns training off).");
+            StewardTrainXp = Admin(cfg, "06 - Work, single jobs", "StewardTrainXp", 36f,
+                "A steward with nothing else to do trains a resident of a lower level; they gain this much experience each second of it (180 at most, 0 turns training off).");
+            if (Mathf.Approximately(StewardTrainXp.Value, 2f)) StewardTrainXp.Value = 36f; // 0.126.0: the bigger experience table
             StewardTrainSeconds = Admin(cfg, "06 - Work, single jobs", "StewardTrainSeconds", 10f, "How long one training session lasts.");
             StewardTrainMinutes = Admin(cfg, "06 - Work, single jobs", "StewardTrainMinutes", 10f, "Each resident is trained at most once in this many minutes.");
             StewardGathersCoins = Admin(cfg, "06 - Work, single jobs", "StewardGathersCoins", true,
@@ -763,9 +768,11 @@ namespace Villagers
             SkillPerLevel = Admin(cfg, c21, "SkillPerLevel", 5f, "Skill levels per villager level (5: level 1 = skill 5, level 20 = skill 100).");
             StartLevel = Admin(cfg, c21, "StartLevel", 1, "Villagers from before 0.20.0 start at a level between these two. From 0.23.0 new wanderers start at their biome's levels in villagers.hiring.yaml.");
             StartLevelMax = Admin(cfg, c21, "StartLevelMax", 3, "See StartLevel.");
-            XpPerLevel = Admin(cfg, c21, "XpPerLevel", 50f, "Experience to go from level L to L+1 is this times L (50: 50 for level 2, 950 for level 20, 9500 in all).");
-            XpPerHit = Admin(cfg, c21, "XpPerHit", 1f, "Experience for each hit a villager lands on a creature.");
-            XpPerWork = Admin(cfg, c21, "XpPerWork", 1f,
+            // 0.126.0: a table instead of XpPerLevel × level, and every source 18 times what it was to match it
+            XpTable = Admin(cfg, c21, "XpTable", Leveling.DefaultTable,
+                "Experience to go from each level to the next: the first number is level 1 to 2, the 19th is 19 to 20 (167,200 in all by default).");
+            XpPerHit = Admin(cfg, c21, "XpPerHit", 18f, "Experience for each hit a villager lands on a creature.");
+            XpPerWork = Admin(cfg, c21, "XpPerWork", 18f,
                 "Experience for each unit of work: a swing that damages a tree or rock, an item stored, a crop or sapling planted, something crafted (a fish counts 3).");
             LevelsSpeedWork = Admin(cfg, c21, "LevelsSpeedWork", true,
                 "Higher levels fish faster (a cast takes half as long at level 20) and add more while you're away (x0.55 at level 1, x1 at level 10, x1.5 at level 20).");
@@ -780,6 +787,27 @@ namespace Villagers
                 "for good, in the Specialise window beside their role. Not on Auto. Needs Levels and SmartCombat. Off: picks are kept but do nothing.");
             SpecFirstLevel = Admin(cfg, c21, "SpecFirstLevel", 7, "The level a villager picks their first path for a combat role at.");
             SpecSecondLevel = Admin(cfg, c21, "SpecSecondLevel", 14, "The level a villager picks their second path for a combat role at.");
+            KillXpPerHealth = Admin(cfg, c21, "KillXpPerHealth", 0.7f,
+                "0.126.0: a creature killed by a villager gives them its base health times this, times its level (one more for each star). Fighting experience.");
+            CompanionXpFactor = Admin(cfg, c21, "CompanionXpFactor", 2f, "0.126.0: companions (villagers following a player) get this much fighting experience (hits and kills).");
+            WorkerCapPerBoss = Admin(cfg, c21, "WorkerCapPerBoss", 3,
+                "0.126.0: the soft cap for villagers at home: experience comes in full up to this times (bosses beaten + 1): 3 at first, 6 after Eikthyr, up to 20.");
+            CompanionCapPerBoss = Admin(cfg, c21, "CompanionCapPerBoss", 5,
+                "0.126.0: the same for companions: 5 at first, 10 after Eikthyr, 15 after the Elder, 20 after Bonemass. It also sets each boss's band (see BossRepeat).");
+            AboveCapFactor = Admin(cfg, c21, "AboveCapFactor", 0.25f, "0.126.0: experience past the soft cap comes at this much (bosses' experience doesn't).");
+            BossXpOn = Admin(cfg, c21, "BossXp", true,
+                "0.126.0: a boss gives each companion within BossXpRange a level's worth of experience at its level: Eikthyr what 3 to 4 takes, the Elder 6 to 7, Bonemass 9 to 10, and so on.");
+            BossXpRange = Admin(cfg, c21, "BossXpRange", 40f, "0.126.0: how near a boss a companion must be when it dies (metres).");
+            BossRepeat = Admin(cfg, c21, "BossRepeat", 0.28f,
+                "0.126.0: each kill of a boss after a companion's first gives this much of it (0.28: Bonemass ten times takes a companion from 19 to 20), and nothing once they're past the boss's band (Eikthyr 10, the Elder 15, the rest 20).");
+            PrestigeOn = Admin(cfg, c21, "PrestigeOn", true,
+                "0.126.0: a level 20 villager can prestige: back to PrestigeLevel, keeping one path for good or swapping a trait.");
+            PrestigeTiers = Admin(cfg, c21, "PrestigeTiers", "4,5,6,7",
+                "0.126.0: the settlement tier each prestige needs (4 Hamlet, 5 Settlement, 6 Village, 7 Town); as many prestiges as numbers.");
+            PrestigeLevel = Admin(cfg, c21, "PrestigeLevel", 5, "0.126.0: the level a prestige goes back to.");
+            MaxKeptSpecs = Admin(cfg, c21, "MaxKeptSpecs", 2, "0.126.0: paths a villager can keep for good through prestiges.");
+            if (Mathf.Approximately(XpPerHit.Value, 1f)) XpPerHit.Value = 18f; // 0.126.0: still the old default
+            if (Mathf.Approximately(XpPerWork.Value, 1f)) XpPerWork.Value = 18f;
             const string c22 = "03 - Panels";
             MapPins = cfg.Bind(c22, "MapPins", true,
                 "Pins on your map for every villager you've hired, wherever they are (and fallen ones, with when they'll be back). " +

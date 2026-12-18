@@ -69,7 +69,7 @@ namespace Villagers
 
         private int SlotOf(int path)
         {
-            for (int s = 0; s < Specialisations.Slots; s++)
+            for (int s = 0; s < Specialisations.AllSlots; s++) // 0.126.0: kept ones too
                 if (Specialisations.Picked(m_v, m_role, s) == path) return s;
             return -1;
         }
@@ -114,7 +114,8 @@ namespace Villagers
                 int slot = SlotOf(path);
                 string label;
                 bool grey, lit = false;
-                if (slot >= 0) { label = $"Chosen (level {Specialisations.SlotLevel(slot)})"; grey = false; lit = true; }
+                if (slot >= Specialisations.Slots) { label = "Kept for good"; grey = false; lit = true; } // 0.126.0: by a prestige
+                else if (slot >= 0) { label = $"Chosen (level {Specialisations.SlotLevel(slot)})"; grey = false; lit = true; }
                 else if (open >= 0) { label = m_confirm == i ? "Confirm" : "Choose"; grey = false; }
                 else if (next >= 0) { label = $"Opens at level {Specialisations.SlotLevel(next)}"; grey = true; }
                 else { label = "Not chosen"; grey = true; }

@@ -30,9 +30,11 @@ namespace Villagers
         }
 
         public const int PerRole = 4;
-        public const int Slots = 2; // picks that can be made; a third slot (bits 8 to 11) is kept for prestige
+        public const int Slots = 2; // picks that can be made at levels 7 and 14
+        public const int AllSlots = 4; // 0.126.0: slots 2 and 3 (bits 8 to 15) hold paths kept for good by a prestige
         public const string PickRpc = "VLG_Spec";
 
+        internal static readonly string[] KeyNames = { "vlg_spec0", "vlg_spec1", "vlg_spec2", "vlg_spec3", "vlg_spec4" };
         private static readonly int[] s_keys =
         {
             "vlg_spec0".GetStableHashCode(), "vlg_spec1".GetStableHashCode(), "vlg_spec2".GetStableHashCode(),
@@ -78,7 +80,7 @@ namespace Villagers
             if (packed == 0) return false;
             int want = (int)p % PerRole + 1;
             int level = Leveling.Level(v);
-            for (int slot = 0; slot < 3; slot++)
+            for (int slot = 0; slot < AllSlots; slot++)
                 if (((packed >> (4 * slot)) & 15) == want && level >= SlotLevel(slot)) return true;
             return false;
         }
@@ -105,13 +107,61 @@ namespace Villagers
             if (v == null || !v.m_nview.IsOwner() || path < 0 || path >= CombatRole.Count * PerRole) return;
             Path p = (Path)path;
             if (!ActiveRole(v, out CombatRole.Role r) || r != RoleOf(p)) return;
-            for (int s = 0; s < 3; s++) if (Picked(v, r, s) == path) return; // already theirs
+            for (int s = 0; s < AllSlots; s++) if (Picked(v, r, s) == path) return; // already theirs (or kept for good)
             int slot = OpenSlot(v);
             if (slot < 0) return;
             int packed = v.Zdo.GetInt(s_keys[(int)r], 0);
             packed |= ((int)p % PerRole + 1) << (4 * slot);
             v.Zdo.Set(s_keys[(int)r], packed);
             Plugin.Log.LogInfo($"Villagers: {v.VName} took the {Name(p)} path ({CombatRole.Name(r)}, level {SlotLevel(slot)} pick)");
+        }
+
+        /// <summary>0.126.0: paths kept for good by a prestige, in every role.</summary>
+        public static int KeptCount(Villager v)
+        {
+            int n = 0;
+            for (int r = 0; r < CombatRole.Count; r++)
+                for (int s = Slots; s < AllSlots; s++)
+                    if (Picked(v, (CombatRole.Role)r, s) >= 0) n++;
+            return n;
+        }
+
+        /// <summary>0.126.0: paths picked at 7 and 14 (not kept ones) in every role, that a prestige could keep.</summary>
+        public static System.Collections.Generic.List<Path> Keepable(Villager v)
+        {
+            var l = new System.Collections.Generic.List<Path>();
+            for (int r = 0; r < CombatRole.Count; r++)
+                for (int s = 0; s < Slots; s++)
+                {
+                    int p = Picked(v, (CombatRole.Role)r, s);
+                    if (p >= 0) l.Add((Path)p);
+                }
+            return l;
+        }
+
+        /// <summary>
+        /// 0.126.0: a prestige, on the game that runs the villager: the 7 and 14 picks of every role are forgotten, and
+        /// this path (when one of them, -1 for none) is kept for good in a free kept slot of its role.
+        /// </summary>
+        internal static void Prestige(Villager v, int keep)
+        {
+            if (v == null || !v.IsRunHere) return;
+            for (int r = 0; r < CombatRole.Count; r++)
+            {
+                int packed = v.Zdo.GetInt(s_keys[r], 0);
+                int kept = packed & ~0xFF; // slots 2 and 3
+                if (keep >= 0 && (int)RoleOf((Path)keep) == r)
+                {
+                    int want = keep % PerRole + 1;
+                    bool had = ((packed & 15) == want) || (((packed >> 4) & 15) == want);
+                    if (had)
+                    {
+                        if (((kept >> 8) & 15) == 0) kept |= want << 8;
+                        else if (((kept >> 12) & 15) == 0) kept |= want << 12;
+                    }
+                }
+                v.Zdo.Set(s_keys[r], kept);
+            }
         }
 
         /// <summary>vlg_spec: forget every pick of this role (for testing; on the game that runs them).</summary>

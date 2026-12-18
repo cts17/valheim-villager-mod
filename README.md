@@ -107,8 +107,37 @@ sight: point at a button, a name or a heading and what it is and does shows in t
 ## Your villagers
 
 **Levels and skills.** Each villager has a level from 1 to 20, and every level is worth 5 points in every skill. A
-level 1 villager fights and works like a beginner, a level 20 like a master. They gain experience by landing hits
-and by working. Wanderers further from the Meadows start at a higher level and carry better gear.
+level 1 villager fights and works like a beginner, a level 20 like a master. They gain experience by landing hits,
+by kills (more for bigger and starred creatures) and by working. Wanderers further from the Meadows start at a higher
+level and carry better gear.
+
+**How fast they level.** Each level takes more than the last: 400 experience from level 1 to 2, 7,600 from 10 to
+11 and 21,300 from 19 to 20 (167,200 in all; `XpTable`). How far they learn in full depends on the bosses your world
+has beaten; past that they still learn, at a quarter of the pace. The level hover on their panel shows where they are.
+
+| Bosses beaten | Villagers at home, in full to | Companions, in full to |
+|---|---|---|
+| none | 3 | 5 |
+| Eikthyr | 6 | 10 |
+| the Elder | 9 | 15 |
+| Bonemass | 12 | 20 |
+| Moder | 15 | 20 |
+| Yagluth | 18 | 20 |
+| the Queen | 20 | 20 |
+
+**Companions** (villagers following you) get twice the experience from fighting. When a boss dies, every companion
+within 40 m gets a level's worth at the boss's level: Eikthyr what 3 to 4 takes, the Elder 6 to 7, Bonemass 9 to
+10, Moder 12 to 13, Yagluth 15 to 16, the Queen 18 to 19, Fader 19 to 20. The first kill pays in full, each one after
+28% of it, and a boss gives nothing to a companion past its band (Eikthyr 10, the Elder 15, the others 20): about ten
+Bonemass fights take a companion from 19 to 20, and farming Eikthyr stops paying at 10. `vlg_xprate` in the console
+shows how much each villager your game runs learns per in-game day.
+
+**Prestige.** A villager at level 20 shows a **Prestige** button on their panel. Prestige takes them back to level 5
+with no experience, every boss pays them in full once more, and in return they either **keep one of their paths for
+good** (it counts at any level; two at most) or **swap one trait** for another that doesn't clash with the rest. The
+first prestige needs their settlement to be a Hamlet, the second a Settlement, the third a Village and the last a Town
+(a companion with no home uses the settlement you're standing in). Their prestiges show after their name (I to IV)
+and stay through death.
 
 Every level also adds a little, the way a player's skills do: by level 20 swings cost a third less stamina and staffs
 a third less eitr, crafting takes 40% less time and running is 10% faster. At levels 5, 10, 15 and 20 they pick up

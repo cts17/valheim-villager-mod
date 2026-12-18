@@ -77,6 +77,14 @@ namespace Villagers
             m_title.color = UiKit.Orange;
             // 0.126.0: their looks (job look, your picks, hair, colours), in their own window
             UiKit.IconBtn(t, "HelmetHat5|ArmorTunic4|CapeLinen", "Looks", W - Pad - 56f, 26f, 52f, 48f, () => { Villager v = m_v; LooksWindow.Open(v); }, "Looks: what they show, hair and colours");
+            // 0.126.0: Prestige, once they reach level 20
+            Button prestige = UiKit.IconBtn(t, "YmirRemains|TrophyEikthyr", "Prestige", W - Pad - 114f, 26f, 52f, 48f, () => { Villager v = m_v; PrestigeWindow.Open(v); },
+                "Prestige: start again from level 5 and keep a path for good, or swap a trait");
+            m_refreshers.Add(() =>
+            {
+                bool show = Prestige.On && m_v.IsMine(Player.m_localPlayer) && Leveling.Level(m_v) >= Leveling.MaxLevel && Prestige.Count(m_v) < Prestige.Max;
+                if (prestige.gameObject.activeSelf != show) prestige.gameObject.SetActive(show);
+            });
             m_refreshers.Add(() =>
             {
                 string traits = Traits.Names(m_v); // 0.59.0: what each does is under Work
@@ -87,7 +95,7 @@ namespace Villagers
                     : m_v.CurrentMode == Villager.Mode.Follow ? "Following you" : "Waiting";
                 string status = m_v.Status;
                 // 0.121.0: what they're doing and their health are on the name's hover.
-                UiKit.Tip(m_title, m_v.FullName + "\n" + Leveling.Label(m_v, true) + (traits.Length > 0 ? "\n" + traits : "") + "\n" + what + (status.Length > 0 ? "\n" + status : "")
+                UiKit.Tip(m_title, m_v.FullName + "\n" + Leveling.Label(m_v, true) + CapLine() + (traits.Length > 0 ? "\n" + traits : "") + "\n" + what + (status.Length > 0 ? "\n" + status : "")
                     + $"\n{m_v.m_humanoid.GetHealth():0}/{m_v.m_humanoid.GetMaxHealth():0} health");
             });
 
@@ -496,6 +504,15 @@ namespace Villagers
             if (items.Count == 0) return;
             sb.Append($"\n\n<color={UiKit.HexOrange}>{heading}</color>");
             foreach (var kv in items) sb.Append($"\n{UiKit.ItemName(kv.Key)} × {kv.Value}");
+        }
+
+        /// <summary>0.126.0: the soft cap on the name's hover: full experience up to this level.</summary>
+        private string CapLine()
+        {
+            if (!Leveling.On || m_v == null) return "";
+            int l = Leveling.Level(m_v), cap = Leveling.SoftCap(m_v);
+            if (l >= Leveling.MaxLevel) return "";
+            return l >= cap ? $"\nPast {cap}: learns slowly until the next boss falls" : $"\nLearns in full up to level {cap}";
         }
     }
 }

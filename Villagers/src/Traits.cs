@@ -82,7 +82,9 @@ namespace Villagers
         {
             if (!On || v == null || !v.IsValid) return new T[0];
             int seed = Seed(v);
-            if (s_cache.TryGetValue(seed, out T[] got)) return got;
+            string swaps = v.Zdo.GetString(K_Swaps, ""); // 0.126.0: traits changed by a prestige
+            int key = swaps.Length == 0 ? seed : seed ^ swaps.GetStableHashCode();
+            if (s_cache.TryGetValue(key, out T[] got)) return got;
             int count = Mathf.Clamp(VillagerConfig.TraitsPerVillager.Value, 0, 5);
             var rng = new System.Random(seed);
             // 0.60.4: the first two come from the 0.59.0 list with the same rolls, so nobody's two traits change; the rest come
@@ -98,9 +100,38 @@ namespace Villagers
                 pool.Remove(t);
                 foreach (T[] pair in Opposites) if (pair.Contains(t)) foreach (T o in pair) pool.Remove(o);
             }
+            foreach (string sw in swaps.Split(';'))
+            {
+                string[] f = sw.Split('>');
+                if (f.Length != 2 || !int.TryParse(f[0], out int from) || !int.TryParse(f[1], out int to)) continue;
+                int at = picked.IndexOf((T)from);
+                if (at >= 0 && System.Enum.IsDefined(typeof(T), to) && !picked.Contains((T)to)) picked[at] = (T)to;
+            }
             T[] arr = picked.OrderBy(t => (int)t).ToArray();
-            s_cache[seed] = arr;
+            s_cache[key] = arr;
             return arr;
+        }
+
+        /// <summary>0.126.0: traits swapped by a prestige ("from>to;..."), kept on the villager and carried through death.</summary>
+        internal const string K_Swaps = "vlg_traitswaps";
+
+        /// <summary>0.126.0: the traits that could replace this one of theirs: not theirs already, and no opposite of another of theirs.</summary>
+        public static List<T> Replacements(Villager v, T drop)
+        {
+            T[] mine = Of(v);
+            var others = mine.Where(t => t != drop).ToList();
+            return System.Enum.GetValues(typeof(T)).Cast<T>()
+                .Where(t => !mine.Contains(t) && !others.Any(o => OppositeOf(o, t))).ToList();
+        }
+
+        /// <summary>0.126.0: on the game that runs them: one trait for another (when allowed).</summary>
+        internal static bool Swap(Villager v, T drop, T take)
+        {
+            if (v == null || !v.IsRunHere || !Has(v, drop) || !Replacements(v, drop).Contains(take)) return false;
+            string s = v.Zdo.GetString(K_Swaps, "");
+            s = (s.Length > 0 ? s + ";" : "") + (int)drop + ">" + (int)take;
+            v.Zdo.Set(K_Swaps, s);
+            return true;
         }
 
         private static int Seed(Villager v)
