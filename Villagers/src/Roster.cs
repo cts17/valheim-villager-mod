@@ -233,9 +233,10 @@ namespace Villagers
                 string label = e.Fallen ? $"{e.Name} (fallen, {BackIn(e)})" : $"{e.Name} ({JobOrMode(e)})";
                 try
                 {
-                    Minimap.PinData pin = Minimap.instance.AddPin(e.Pos, type, label, false, false);
                     // 0.60.7: the job's or combat role's icon (the pin's picture is made from this on the map's next update).
                     Sprite look = VillagerConfig.PinJobIcons.Value && !e.Fallen ? VillagerIcons.For(e.Mode, e.Job, e.Role) : null;
+                    if (look != null) label = e.Name; // 0.126.0: the icon says the role; just the name
+                    Minimap.PinData pin = Minimap.instance.AddPin(e.Pos, type, label, false, false);
                     if (look != null && pin != null) pin.m_icon = look;
                     s_pins.Add(pin);
                 }

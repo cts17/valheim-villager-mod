@@ -54,6 +54,9 @@ namespace Villagers
             catch (System.Exception e) { VLog.Once("emote", "A villager's emote failed: " + e.Message); }
         }
 
+        /// <summary>0.126.0: ends a looping emote (kneeling) on every game.</summary>
+        internal static void Stop(Villager v) => Play(v, "stop");
+
         /// <summary>Every frame: lets go of held emotes whose time is up.</summary>
         internal static void Tick()
         {

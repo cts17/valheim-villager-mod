@@ -51,6 +51,7 @@ namespace Villagers
             bool mine = IsMine(p);
             if (!alt && CurrentMode == Mode.Work && Job == JobType.Trader)
             {
+                if (mine && !TraderShop.OpenNow(this, null)) return OpenOwnPanel(p); // 0.126.0: shop shut (night, away): their panel
                 TraderShop.Open(this, p);
                 return true;
             }

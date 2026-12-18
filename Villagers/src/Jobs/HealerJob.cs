@@ -64,7 +64,9 @@ namespace Villagers
             {
                 if (m_patient && m_patient.IsValid && !Hurt(m_patient)) Speech.Say(V, Pick("There. Good as new.", "Off you go. Be more careful.", "That'll mend."));
                 m_patient = null;
+                if (m_knelt) Emotes.Stop(V); // 0.126.0: off its knees (another helped them up, or they're mended)
                 m_knelt = false;
+                m_upSince = -1f;
             }
             if (m_patient == null)
             {

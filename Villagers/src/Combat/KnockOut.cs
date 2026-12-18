@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Reflection;
 using HarmonyLib;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace Villagers
 {
@@ -209,9 +210,50 @@ namespace Villagers
     {
         private const float Reach = 2.5f;
         private static Villager s_v;
-        private static float s_start, s_health, s_noteAt;
+        private static float s_start, s_health;
 
         public static bool Helping(Villager v) => s_v != null && s_v == v;
+
+        // 0.126.0: a ring round the crosshair that fills as you help them up
+        private static GameObject s_ring;
+        private static Image s_fill;
+        private static Text s_label;
+
+        private static void ShowRing(float frac, string name)
+        {
+            try
+            {
+                Transform root = UiKit.Root;
+                if (root == null) return;
+                if (s_ring == null || s_ring.transform.parent != root)
+                {
+                    if (s_ring != null) UnityEngine.Object.Destroy(s_ring);
+                    s_ring = new GameObject("vlg_helpup", typeof(RectTransform));
+                    s_ring.transform.SetParent(root, false);
+                    UiKit.PlaceCentered(s_ring, 0f, 0f, 120f, 150f);
+                    Image back = UiKit.Box(s_ring.transform, new Color(0f, 0f, 0f, 0.55f)).GetComponent<Image>();
+                    back.sprite = UiKit.Ring(0.78f);
+                    UiKit.PlaceCentered(back.gameObject, 0f, 15f, 64f, 64f);
+                    s_fill = UiKit.Box(s_ring.transform, UiKit.Orange).GetComponent<Image>();
+                    s_fill.sprite = UiKit.Ring(0.78f);
+                    s_fill.type = Image.Type.Filled;
+                    s_fill.fillMethod = Image.FillMethod.Radial360;
+                    s_fill.fillOrigin = (int)Image.Origin360.Top;
+                    s_fill.fillClockwise = true;
+                    UiKit.PlaceCentered(s_fill.gameObject, 0f, 15f, 64f, 64f);
+                    s_label = UiKit.Label(s_ring.transform, "", 0f, 0f, 120f, 24f, UiKit.SizeSmall, TextAnchor.MiddleCenter);
+                    UiKit.PlaceCentered(s_label.gameObject, 0f, -35f, 220f, 24f);
+                    s_label.color = UiKit.Beige;
+                }
+                s_ring.SetActive(true);
+                s_ring.transform.SetAsLastSibling();
+                s_fill.fillAmount = Mathf.Clamp01(frac);
+                s_label.text = $"Helping {name} up";
+            }
+            catch (Exception e) { VLog.Once("helpup-ring", "Couldn't draw the help-up ring: " + e.Message); }
+        }
+
+        private static void HideRing() { if (s_ring != null) s_ring.SetActive(false); }
 
         public static void Begin(Player p, Villager v)
         {
@@ -225,7 +267,6 @@ namespace Villagers
             s_v = v;
             s_start = Time.time;
             s_health = p.GetHealth();
-            s_noteAt = 0f;
             try { p.StartEmote("kneel", false); } catch { }
         }
 
@@ -234,12 +275,13 @@ namespace Villagers
             if (p != null && !string.IsNullOrEmpty(why)) p.Message(MessageHud.MessageType.Center, why);
             try { if (p != null && p.InEmote()) p.StopEmote(); } catch { }
             s_v = null;
+            HideRing();
         }
 
         public static void Tick(Player p)
         {
             if (s_v == null) return;
-            if (p == null || p.IsDead() || !s_v || !s_v.IsValid) { s_v = null; return; }
+            if (p == null || p.IsDead() || !s_v || !s_v.IsValid) { s_v = null; HideRing(); return; }
             Villager v = s_v;
             if (!v.IsDown) { Stop(p, null); return; }
             if (Vector3.Distance(p.transform.position, v.transform.position) > Reach) { Stop(p, $"You stopped helping {v.VName} up"); return; }
@@ -251,17 +293,12 @@ namespace Villagers
             {
                 Stop(p, null);
                 v.RequestRevive(p.GetPlayerName());
-                p.Message(MessageHud.MessageType.Center, $"{v.VName} is back on their feet");
                 return;
             }
-            if (Time.time >= s_noteAt)
-            {
-                s_noteAt = Time.time + 0.5f;
-                p.Message(MessageHud.MessageType.Center, $"Helping {v.VName} up... {left:0.0} s");
-            }
+            ShowRing(1f - left / KnockOut.PlayerHelpSeconds, v.VName);
         }
 
-        public static void ResetWorld() => s_v = null;
+        public static void ResetWorld() { s_v = null; s_ring = null; }
     }
 
     /// <summary>Phase 6: lying on the ground, knocked out. Comes before everything else.</summary>
@@ -295,6 +332,7 @@ namespace Villagers
         private readonly bool m_first; // 0.124.0: the Reviver's copy, before the fight
         private Villager m_friend;
         private float m_with;
+        private bool m_knelt;  // 0.126.0: on its knees beside the friend
         private float m_since; // 0.126.0: when it started helping (a hit after that starts it over)
 
         public override bool Wants()
@@ -314,9 +352,10 @@ namespace Villagers
 
         public override bool Tick(float dt)
         {
-            if (m_friend == null || !m_friend || !m_friend.IsDown) { m_with = 0f; return false; }
+            if (m_friend == null || !m_friend || !m_friend.IsDown) { StandUp(); return false; }
             if (Vector3.Distance(V.transform.position, m_friend.transform.position) > 1.6f)
             {
+                if (m_knelt) { m_knelt = false; Emotes.Stop(V); }
                 V.SetStatus($"running to help {m_friend.VName} up");
                 V.MoveTo(m_friend.transform.position, 1.3f, dt);
                 m_with = 0f;
@@ -324,7 +363,7 @@ namespace Villagers
             }
             V.StopMoving();
             V.m_ai.LookAt(m_friend.transform.position);
-            if (m_with <= 0f) { m_since = Time.time; Emotes.Play(V, "kneel|comehere"); }
+            if (m_with <= 0f) { m_since = Time.time; if (!m_knelt) { m_knelt = true; Emotes.Play(V, "kneel|comehere"); } }
             // 0.126.0: hit while helping: start again
             if (V.m_combat != null && V.m_combat.LastHitAt > m_since) { m_with = 0f; m_since = Time.time; V.SetStatus($"hit while helping {m_friend.VName} up"); return false; }
             m_with += dt;
@@ -339,6 +378,15 @@ namespace Villagers
             return false;
         }
 
-        public override void Leave() { m_with = 0f; V.StopMoving(); }
+        public override void Leave() { StandUp(); V.StopMoving(); }
+
+        /// <summary>0.126.0: the friend is up (whoever helped) or it gave up: off its knees and back to what it was doing.</summary>
+        private void StandUp()
+        {
+            m_with = 0f;
+            if (m_knelt) { m_knelt = false; Emotes.Stop(V); }
+            if ((V.Status ?? "").StartsWith("helping ") || (V.Status ?? "").StartsWith("running to help ") || (V.Status ?? "").StartsWith("hit while helping"))
+                V.SetStatus("");
+        }
     }
 }
