@@ -40,6 +40,7 @@ namespace Villagers
         private float m_rowH = 50f;
         private Text m_coins;
         private UiKit.IconButton m_sellBtn, m_biomeBtn;
+        private GameUi.Jut m_biomeJut; // 0.126.0: its icon is the boss of the biome traded (or to be traded from tomorrow)
         private HoverHint m_biomeHint;
         private RectTransform m_list, m_buyList, m_sellList;
         private ScrollRect m_scroll;
@@ -113,8 +114,9 @@ namespace Villagers
             if (m_villager.IsMine(me))
             {
                 RectTransform rt = (RectTransform)t;
-                string biomeIcon = "BeechSeeds|PineCone|Wood", panelIcon = "HelmetLeather|TrophyBoar";
+                string biomeIcon = BiomeIcon(m_villager), panelIcon = "HelmetLeather|TrophyBoar";
                 GameUi.Jut jb = GameUi.MakeJutButton(rt, 0, VillagerIcons.Find(biomeIcon), NextBiome);
+                m_biomeJut = jb;
                 GameUi.Jut jp = jb != null ? GameUi.MakeJutButton(rt, 1, VillagerIcons.Find(panelIcon), OpenPanel) : null;
                 if (jb != null && jp != null)
                 {
@@ -125,6 +127,7 @@ namespace Villagers
                 else
                 {
                     if (jb != null) Destroy(jb.Go);
+                    m_biomeJut = null;
                     float sx = W + 8f, sy = 24f;
                     m_biomeBtn = new UiKit.IconButton(t, VillagerIcons.Find(biomeIcon), "Biome", sx, sy, Side, Side, NextBiome, "", UiKit.SizeSmall);
                     new UiKit.IconButton(t, VillagerIcons.Find(panelIcon), "Panel", sx, sy + Side + 8f, Side, Side, OpenPanel,
@@ -236,9 +239,29 @@ namespace Villagers
         }
 
         /// <summary>The owner's biome button says on hover which biome's goods they sell, and any change waiting for tomorrow.</summary>
+        /// <summary>
+        /// 0.126.0: the biome button's icon: the trophy of the boss of the biome they trade, or of the one they'll trade
+        /// from tomorrow when it's been changed. The Ocean shows a serpent's; the Deep North (no boss yet) Fader's.
+        /// </summary>
+        private static string BiomeIcon(Villager v)
+        {
+            int want = TraderBiomes.Wanted(v);
+            string id = want == 0 ? TraderBiomes.AutoId(v.Center) : TraderBiomes.Ids[want - 1];
+            if (id == "ocean") return "TrophySerpent|TrophyBonemass";
+            int i = System.Array.IndexOf(BiomeInfo.Ids, id);
+            if (i < 0) return "TrophyEikthyr";
+            return BiomeInfo.BossTrophies[Mathf.Min(i, BiomeInfo.BossTrophies.Length - 1)] + "|TrophyEikthyr";
+        }
+
         private void BiomeHint()
         {
             if (m_biomeBtn == null && m_biomeHint == null) return;
+            Sprite boss = VillagerIcons.Find(BiomeIcon(m_villager));
+            if (boss != null)
+            {
+                if (m_biomeBtn != null) m_biomeBtn.Set(boss, "Biome");
+                if (m_biomeJut != null && m_biomeJut.Icon != null && m_biomeJut.Icon.sprite != boss) m_biomeJut.Icon.sprite = boss;
+            }
             string text = "Click to change biome. The new goods start tomorrow.";
             if (TraderBiomes.Pending(m_villager, out string later)) text = $"{later} from tomorrow. Click to change again.";
             string found = TraderBiomes.FullNote(TraderBiomes.IdOf(m_villager)); // 0.39.0
