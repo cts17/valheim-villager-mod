@@ -132,6 +132,15 @@ namespace Villagers
             }
         }
 
+        private static readonly string[] Biomes = { "Meadows", "Black Forest", "Swamp", "Mountains", "Plains", "Mistlands", "Ashlands", "Deep North" };
+
+        /// <summary>For the camp's window: "Black Forest" (the Ocean counts with the Swamp's tier but keeps its name).</summary>
+        internal static string BiomeName(Vector3 pos)
+        {
+            if (WorldGenerator.instance != null && WorldGenerator.instance.GetBiome(pos) == Heightmap.Biome.Ocean) return "Ocean";
+            return Biomes[Mathf.Clamp(BiomeTier(pos), 0, 7)];
+        }
+
         private static List<Expedition.Vein> Game(Vector3 c, float r, Dictionary<string, Expedition.Vein> old)
         {
             var seen = new Dictionary<int, int>();

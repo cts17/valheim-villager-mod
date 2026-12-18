@@ -106,6 +106,7 @@ namespace Villagers
         }
 
         private static List<Camp> s_camps = new List<Camp>();
+        internal static List<Camp> Camps => s_camps; // 0.125.0: for the camp's window
         /// <summary>
         /// The nearest open camp of this villager's owner with ore their pickaxe tier can break, or (0.86.0) by a crypt
         /// when enough guards in bronze or better can go along.
@@ -758,11 +759,13 @@ namespace Villagers
                 int gather = 0;
                 double now = ZNet.instance.GetTimeSeconds();
                 var ores = new Dictionary<string, int>();
+                HashSet<string> skip = Skipped(c);
                 foreach (Vein vein in ParseVeins(c.GetString(K_Veins, "")))
                 {
                     vein.Refill(now); // 0.125.0: what has grown back counts
                     foreach (KeyValuePair<string, float> kv in vein.Ore)
                     {
+                        if (skip.Contains(kv.Key)) continue; // 0.125.0: left where it is
                         int n = Mathf.FloorToInt(kv.Value);
                         int t = Mathf.Clamp(vein.Tier, 0, 7);
                         if (vein.Kind == KindWood) { wood[t] += n; continue; }
@@ -870,6 +873,7 @@ namespace Villagers
                 if (weak) want *= 0.5f; // 0.125.0: hunting ground too hard for their gear: half, and home hurt
                 double now = ZNet.instance.GetTimeSeconds();
                 List<Vein> veins = ParseVeins(camp.GetString(K_Veins, ""));
+                HashSet<string> skip = Skipped(camp);
                 foreach (Vein vein in veins)
                 {
                     if (want <= 0f) break;
@@ -879,6 +883,7 @@ namespace Villagers
                     foreach (string ore in vein.Ore.Keys.ToList())
                     {
                         if (want <= 0f) break;
+                        if (skip.Contains(ore)) continue; // 0.125.0: the builder said not to bring it
                         float take = Mathf.Min(want, vein.Ore[ore]);
                         if (take <= 0f) continue;
                         vein.Ore[ore] -= take;
@@ -995,6 +1000,11 @@ namespace Villagers
         internal static readonly int K_Kind = "vlg_exp_kind".GetStableHashCode();   // on a villager: the kind of this trip
         internal static readonly int K_Weak = "vlg_exp_weak".GetStableHashCode();   // a hunter gone with weaker gear than the ground needs
         internal static readonly int K_Kinds = "vlg_camp_kinds".GetStableHashCode(); // on a camp: the kinds it's kept to (bits; none = all)
+        internal static readonly int K_Skip = "vlg_camp_skip".GetStableHashCode();   // 0.125.0: on a camp: items not to bring back (a,b,c)
+
+        /// <summary>0.125.0: the items the camp's builder said not to bring back.</summary>
+        internal static HashSet<string> Skipped(ZDO camp) =>
+            new HashSet<string>((camp?.GetString(K_Skip, "") ?? "").Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries));
         internal static readonly string[] KindNames = { "ore", "wood", "gathering", "game" };
         internal static readonly string[] KindWorkers = { "Miners", "Woodcutters", "Gatherers", "Hunters" };
 
@@ -1148,7 +1158,30 @@ namespace Villagers
         private int m_scans;
         private bool m_noticed;
 
-        private bool IsValid => m_nview != null && m_nview.IsValid();
+        internal bool IsValid => m_nview != null && m_nview.IsValid();
+        internal ZNetView View => m_nview;
+        internal Sprite PieceIcon => m_piece != null ? m_piece.m_icon : null;
+
+        /// <summary>0.125.0: only whoever built the camp may change it (anyone may look).</summary>
+        internal bool MayChange(Player p) => p != null && (m_piece == null || m_piece.GetCreator() == 0L || m_piece.GetCreator() == p.GetPlayerID());
+
+        /// <summary>0.125.0: from the camp's window: change it, telling the server so the camps are sent again.</summary>
+        internal void Change(System.Action<ZDO> set)
+        {
+            if (!IsValid) return;
+            if (!m_nview.IsOwner()) m_nview.ClaimOwnership();
+            set(m_nview.GetZDO());
+            Expedition.Notice(m_nview);
+        }
+
+        /// <summary>0.125.0: "Look again" in the window: counts what's around the camp now.</summary>
+        internal void ScanNow()
+        {
+            if (!IsValid) return;
+            if (!m_nview.IsOwner()) m_nview.ClaimOwnership();
+            try { Scan(); Expedition.Notice(m_nview); }
+            catch (Exception e) { VLog.Once("camp-scan", "Villagers: the work camp couldn't look at its deposits: " + e.Message); }
+        }
 
         private void Awake()
         {
@@ -1279,23 +1312,14 @@ namespace Villagers
             if (camp != null && camp.Miners > 0)
                 sb.Append($"\n{camp.Miners} worker{(camp.Miners == 1 ? "" : "s")} here, the next back in {Mathf.CeilToInt(Mathf.Max(0f, camp.NextBack))} min");
             if (!Expedition.On) sb.Append("\n<color=orange>Expeditions are off (Expeditions in the config)</color>");
-            sb.Append($"\n[<color=yellow><b>$KEY_Use</b></color>] {(closed ? "Open" : "Close")} the camp");
-            sb.Append("\n<color=#b8ab94>Use ore, wood, a berry or meat on it to keep it to that kind</color>");
+            sb.Append("\n[<color=yellow><b>$KEY_Use</b></color>] Open the camp");
             return Localization.instance.Localize(sb.ToString());
         }
 
         public bool Interact(Humanoid user, bool hold, bool alt)
         {
-            if (hold || !IsValid || !(user is Player p)) return false;
-            if (m_piece != null && m_piece.GetCreator() != 0L && m_piece.GetCreator() != p.GetPlayerID())
-            {
-                p.Message(MessageHud.MessageType.Center, "Only whoever built this camp can open or close it");
-                return true;
-            }
-            if (!m_nview.IsOwner()) m_nview.ClaimOwnership();
-            bool closed = !m_nview.GetZDO().GetBool(Expedition.K_Closed, false);
-            m_nview.GetZDO().Set(Expedition.K_Closed, closed);
-            p.Message(MessageHud.MessageType.Center, closed ? "The work camp is closed" : "The work camp is open for your miners");
+            if (hold || alt || !IsValid || !(user is Player p) || p != Player.m_localPlayer) return false;
+            CampWindow.Open(this); // 0.125.0: the camp's own window, as a building sign has
             return true;
         }
 
