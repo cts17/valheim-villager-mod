@@ -78,11 +78,13 @@ namespace Villagers
 
             Dictionary<string, Entry> market = Load(p);
             float used = UsedNow(market, prefab, line.Value.Stack);
-            int units = Quote(Each(line.Value), line.Value.Stack, used, carried, Change(p), out int coins, out float left);
+            int units = QuoteLine(line.Value, used, carried, Change(p), out int coins, out float left);
 
             if (units <= 0)
             {
-                p.Message(MessageHud.MessageType.Center, $"{v.VName} has bought all the {itemName} they want for now");
+                p.Message(MessageHud.MessageType.Center, carried < Lot(line.Value)
+                    ? $"{v.VName} buys {itemName} {Lot(line.Value)} at a time"
+                    : $"{v.VName} has bought all the {itemName} they want for now");
                 return;
             }
 
@@ -141,6 +143,10 @@ namespace Villagers
             return line;
         }
 
+        /// <summary>0.126.0: something worth less than a coin is bought ten at a time (at least ten, in tens).</summary>
+        public const int SmallLot = 10;
+        internal static int Lot(VillagerConfig.StockLine l) => Each(l) < 1f ? SmallLot : 1;
+
         /// <summary>0.126.0: what one is worth to the trader, a fraction of a coin included.</summary>
         private static float Each(VillagerConfig.StockLine l) => l.Each > 0f ? l.Each : l.Price;
 
@@ -160,6 +166,7 @@ namespace Villagers
             public int AllUnits;        // how many of what you carry they'd take
             public int AllCoins;        // what those would fetch together
             public bool Dropped;        // 0.121.0: the price is down from earlier sales (it recovers over a few days)
+            public int Lot = 1;         // 0.126.0: bought this many at a time (10 for what's worth less than a coin)
         }
 
         /// <summary>What you carry that the trader buys, for the trade window's Sell side, in inventory order.</summary>
@@ -181,9 +188,10 @@ namespace Villagers
                 if (carried <= 0) continue;
                 float used = UsedNow(market, prefab, line.Value.Stack);
                 float change = Change(p);
-                int oneUnits = Quote(Each(line.Value), line.Value.Stack, used, 1, change, out int one);
-                int fiveUnits = Quote(Each(line.Value), line.Value.Stack, used, Mathf.Min(5, carried), change, out int five);
-                int units = Quote(Each(line.Value), line.Value.Stack, used, carried, change, out int all);
+                int lot = Lot(line.Value);
+                int oneUnits = QuoteLine(line.Value, used, lot, change, out int one);
+                int fiveUnits = QuoteLine(line.Value, used, Mathf.Min(5 * lot, carried), change, out int five);
+                int units = QuoteLine(line.Value, used, carried, change, out int all);
                 result.Add(new SellLine
                 {
                     Prefab = prefab,
@@ -196,7 +204,8 @@ namespace Villagers
                     FiveCoins = five,
                     AllUnits = units,
                     AllCoins = all,
-                    Dropped = used > 0.01f
+                    Dropped = used > 0.01f,
+                    Lot = lot
                 });
             }
             return result;
@@ -217,8 +226,13 @@ namespace Villagers
             Dictionary<string, Entry> market = Load(p);
             float used = UsedNow(market, prefab, line.Value.Stack);
             float change = Change(p);
-            int units = Quote(Each(line.Value), line.Value.Stack, used, Mathf.Min(count, carried), change, out int coins, out float left);
-            if (units <= 0) { message = $"{v.VName} has bought all the {itemName} they want for now"; return false; }
+            int units = QuoteLine(line.Value, used, Mathf.Min(count, carried), change, out int coins, out float left);
+            if (units <= 0)
+            {
+                message = Mathf.Min(count, carried) < Lot(line.Value) ? $"{v.VName} buys {itemName} {Lot(line.Value)} at a time"
+                    : $"{v.VName} has bought all the {itemName} they want for now";
+                return false;
+            }
 
             inv.RemoveItem(item.m_shared.m_name, units);
             if (coins > 0) GiveCoins(p, coins);
@@ -243,25 +257,32 @@ namespace Villagers
             if (line == null || !Progression.Has(line.Value.GlobalKey)) return 0;
             int carried = inv.GetAllItems().Where(it => !it.m_equipped && it.m_shared.m_name == item.m_shared.m_name).Sum(it => it.m_stack);
             float used = UsedNow(Load(p), prefab, line.Value.Stack);
-            return Quote(Each(line.Value), line.Value.Stack, used, Mathf.Min(count, carried), Change(p), out coins);
+            return QuoteLine(line.Value, used, Mathf.Min(count, carried), Change(p), out coins);
         }
 
-        private static int Quote(float price, int demand, float used, int count, float change, out int coins) =>
-            Quote(price, demand, used, count, change, out coins, out _);
+        private static int QuoteLine(VillagerConfig.StockLine l, float used, int count, float change, out int coins) =>
+            Quote(Each(l), l.Stack, used, count, change, Lot(l), out coins, out _);
+
+        private static int QuoteLine(VillagerConfig.StockLine l, float used, int count, float change, out int coins, out float left) =>
+            Quote(Each(l), l.Stack, used, count, change, Lot(l), out coins, out left);
 
         /// <summary>How many of 'count' units the trader takes, and what they pay in whole coins (with the change carried
         /// from earlier sales); left is the part of a coin carried on.</summary>
-        private static int Quote(float price, int demand, float used, int count, float change, out int coins, out float left)
+        private static int Quote(float price, int demand, float used, int count, float change, int lot, out int coins, out float left)
         {
-            double total = 0;
-            int units = 0;
+            double total = 0, atLot = 0;
+            int units = 0, lotUnits = 0;
+            lot = Mathf.Max(1, lot);
             for (int i = 0; i < count; i++)
             {
                 float value = 1f - (used + i) / demand;
                 if (value <= 0f) break;
                 total += price * value;
                 units++;
+                if (units % lot == 0) { lotUnits = units; atLot = total; } // 0.126.0: whole lots only
             }
+            units = lotUnits;
+            total = atLot;
             total += change;
             coins = (int)System.Math.Floor(total);
             left = Mathf.Clamp((float)(total - coins), 0f, 0.999f);

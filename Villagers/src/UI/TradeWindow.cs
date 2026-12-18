@@ -37,6 +37,7 @@ namespace Villagers
         private bool m_selling;
         private string m_pickBuy, m_pickSell; // the picked line's key / prefab
         private int m_amount = 1;
+        private int m_lot = 1;
         private float m_rowH = 50f;
         private Text m_coins;
         private UiKit.IconButton m_sellBtn, m_biomeBtn;
@@ -307,7 +308,10 @@ namespace Villagers
             {
                 TraderMarket.SellLine s = m_sells[i];
                 bool none = s.AllUnits <= 0;
-                string offer = none ? $"{m_villager.VName} wants no more for now"
+                bool few = none && s.Carried < s.Lot; // 0.126.0: fewer than they buy at a time
+                string offer = few ? $"{m_villager.VName} buys these {s.Lot} at a time"
+                    : none ? $"{m_villager.VName} wants no more for now"
+                    : s.Lot > 1 ? $"{s.Lot} for {CoinsText(s.OneCoins)} (they buy these {s.Lot} at a time)\n{5 * s.Lot} for {CoinsText(s.FiveCoins)}"
                     : $"Next one: {CoinsText(s.OneCoins)}\nFive for {CoinsText(s.FiveCoins)}"
                       + (s.AllUnits < s.Carried ? $"\nThey'll take {s.AllUnits} more" : "")
                       + (s.Dropped ? "\nThe price is down from earlier sales" : "");
@@ -434,19 +438,20 @@ namespace Villagers
             TraderMarket.SellLine s = m_sells.FirstOrDefault(x => x.Prefab == m_pickSell);
             if (s == null) return;
             int max = Mathf.Max(0, s.AllUnits);
-            m_amount = Mathf.Clamp(m_amount, max > 0 ? 1 : 0, max);
+            m_lot = Mathf.Max(1, s.Lot); // 0.126.0: in tens for what's worth less than a coin
+            m_amount = Mathf.Clamp(m_amount - m_amount % m_lot, max > 0 ? m_lot : 0, max);
             const float sw = 40f, aw = 64f;
             int units = TraderMarket.QuoteFor(p, s.Prefab, m_amount, out int coins);
             // The amount, then what it fetches: - 3 + = 24 coins.
             float x0 = (AW - (2f * sw + aw + 16f + 110f)) / 2f;
             Button minus = UiKit.Btn(t, "-", x0, 0f, sw, 36f, () => Step(-1, max), UiKit.SizeHeading);
-            minus.interactable = m_amount > 1;
-            UiKit.Hint(minus, "One fewer\nShift: just one");
+            minus.interactable = m_amount > m_lot;
+            UiKit.Hint(minus, m_lot > 1 ? $"{m_lot} fewer\nShift: just {m_lot}" : "One fewer\nShift: just one");
             Text amount = UiKit.Label(t, m_amount.ToString(), x0 + sw + 4f, 0f, aw, 36f, UiKit.SizeHeading, TextAnchor.MiddleCenter);
             amount.color = UiKit.Beige;
             Button plus = UiKit.Btn(t, "+", x0 + sw + aw + 8f, 0f, sw, 36f, () => Step(1, max), UiKit.SizeHeading);
             plus.interactable = m_amount < max;
-            UiKit.Hint(plus, $"One more\nShift: all they'll take ({max})");
+            UiKit.Hint(plus, m_lot > 1 ? $"{m_lot} more\nShift: all they'll take ({max})" : $"One more\nShift: all they'll take ({max})");
             float cx = x0 + 2f * sw + aw + 24f;
             UiKit.Icon(t, UiKit.ItemIcon("Coins") ?? UiKit.GameSprite("coins"), cx, 5f, 26f).raycastTarget = false;
             Text fetch = UiKit.Label(t, coins.ToString(), cx + 32f, 0f, 80f, 36f, UiKit.SizeHeading, TextAnchor.MiddleLeft);
@@ -456,7 +461,8 @@ namespace Villagers
             int count = m_amount;
             Button sell = UiKit.Btn(t, "Sell", bx, by, BtnW, BtnH, () => DoSell(prefab, count), UiKit.SizeHeading);
             sell.interactable = units > 0;
-            UiKit.Hint(sell, units > 0 ? $"{m_amount} {s.Name} for {CoinsText(coins)}" : $"{m_villager.VName} wants no more for now");
+            UiKit.Hint(sell, units > 0 ? $"{m_amount} {s.Name} for {CoinsText(coins)}"
+                : s.Carried < m_lot ? $"{m_villager.VName} buys these {m_lot} at a time" : $"{m_villager.VName} wants no more for now");
         }
 
         /// <summary>Minus and plus: one at a time; with Shift, plus goes to all they'll take and minus back to one.</summary>
@@ -464,8 +470,9 @@ namespace Villagers
         {
             int limit = Mathf.Max(1, VillagerConfig.TraderSellAllLimit.Value);
             int top = Mathf.Min(max, limit);
-            if (UiKit.Shift) m_amount = dir > 0 ? top : 1;
-            else m_amount = Mathf.Clamp(m_amount + dir, 1, Mathf.Max(1, top));
+            top -= top % m_lot; // 0.126.0: whole lots
+            if (UiKit.Shift) m_amount = dir > 0 ? top : m_lot;
+            else m_amount = Mathf.Clamp(m_amount + dir * m_lot, m_lot, Mathf.Max(m_lot, top));
             Rebuild();
         }
 
