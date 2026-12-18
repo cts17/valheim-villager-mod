@@ -44,7 +44,7 @@ namespace Villagers
             if (!found)
             {
                 if (Waiting) return;
-                if (HandleStore(dt, IsMined, true)) return;
+                if (StoreWhenIdle(dt, IsMined)) return;
                 string none = "nothing left to mine";
                 Idle(NothingLeft(m_noRide.Length > 0 ? none + "; " + m_noRide : none), dt);
                 return;

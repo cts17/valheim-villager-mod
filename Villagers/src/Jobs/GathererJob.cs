@@ -141,7 +141,7 @@ namespace Villagers
                     return;
                 }
                 if (BreakStone(dt)) return;
-                if (HandleStore(dt, IsGathered, true)) return;
+                if (StoreWhenIdle(dt, IsGathered)) return;
                 NothingAtHome();
                 Idle(NothingLeft(TripNote.Length > 0 ? "nothing left to gather; " + TripNote : "nothing left to gather"), dt);
                 return;

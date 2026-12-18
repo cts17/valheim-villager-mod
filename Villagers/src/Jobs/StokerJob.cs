@@ -92,7 +92,7 @@ namespace Villagers
             }
             if (m_task == null)
             {
-                if (HandleStore(dt, IsOutput, true)) return;
+                if (StoreWhenIdle(dt, IsOutput)) return;
                 NothingToStoke(dt);
                 return;
             }

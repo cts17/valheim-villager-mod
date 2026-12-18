@@ -29,7 +29,7 @@ namespace Villagers
             {
                 if (Waiting) return;
                 if (PlantInAreas(dt, AreaMarker.Kind.Forest)) return;
-                if (HandleStore(dt, IsWood, true)) return;
+                if (StoreWhenIdle(dt, IsWood)) return;
                 NothingAtHome();
                 Idle(NothingLeft(TripNote.Length > 0 ? "nothing left to chop; " + TripNote : "nothing left to chop"), dt);
                 return;

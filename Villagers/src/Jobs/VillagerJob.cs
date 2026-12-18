@@ -55,7 +55,7 @@ namespace Villagers
         }
 
         /// <summary>Something got done (a hit landed, an item picked up, stored, fetched or delivered).</summary>
-        protected void Progress() => m_lastProgress = Time.time;
+        protected void Progress() { m_lastProgress = Time.time; m_noWorkSince = -1f; }
 
         /// <summary>True while the job is working toward a target (so the give-up timer applies).</summary>
         protected virtual bool Busy => m_target != null;
@@ -85,7 +85,7 @@ namespace Villagers
             V.SetStatus(reason);
             JobReport.Blocked(V, reason);
             if (V.IdleSince < 0f) V.IdleSince = Time.time;
-            Progress();
+            m_lastProgress = Time.time; // not stuck, but no work done either (see StoreWhenIdle)
             if (ReturnLoans(dt)) return; // borrowed tools go back after a while with nothing to do
             IdleLife(dt, reason); // chores, sitting, wandering near the job; says why now and then
         }
@@ -266,6 +266,28 @@ namespace Villagers
         private bool m_storing;
         private Container m_storeChest;
         private float m_noChestUntil;
+        private float m_noWorkSince = -1f;  // when the job last found nothing to do, with no work done since
+        private double m_storedAt = -1.0;   // game time of the last trip to the chests
+
+        private const float StoreIdleSeconds = 15f; // this long with nothing to do: the haul goes to the chests
+
+        /// <summary>
+        /// For a job that found nothing to do this moment: stores its haul only once there's been nothing to do for
+        /// StoreIdleSeconds, or half a game day has gone by since the last trip to the chests (so twice a day at most
+        /// for a busy worker). A full pack is stored at once anyway (HandleStore with force off, at the top of each job).
+        /// A short wait between tasks (the next spot to plant, the next tree) no longer sends them off to the chests.
+        /// </summary>
+        protected bool StoreWhenIdle(float dt, Func<ItemDrop.ItemData, bool> pred)
+        {
+            if (m_storing) return HandleStore(dt, pred, true);
+            if (!V.HasItems(pred)) return false;
+            if (m_noWorkSince < 0f) m_noWorkSince = Time.time;
+            double now = ZNet.instance != null ? ZNet.instance.GetTimeSeconds() : Time.time;
+            if (m_storedAt < 0.0) m_storedAt = now; // counted from when the job started
+            float day = EnvMan.instance ? Mathf.Max(60f, (float)EnvMan.instance.m_dayLengthSec) : 1800f;
+            bool due = Time.time - m_noWorkSince >= StoreIdleSeconds || now - m_storedAt >= day * 0.5f;
+            return due && HandleStore(dt, pred, true);
+        }
 
         /// <summary>
         /// Carries matching items to a chest with room. Starts when the pack is nearly full,
@@ -313,6 +335,7 @@ namespace Villagers
                 });
                 StoreBonus(m_storeChest, got);
                 if (stored > 0) { Progress(); Leveling.Work(V, stored * 0.25f); }
+                m_storedAt = ZNet.instance != null ? ZNet.instance.GetTimeSeconds() : Time.time;
                 m_storeChest = null;
                 if (!V.HasItems(pred)) m_storing = false;
             }
@@ -597,7 +620,7 @@ namespace Villagers
                 Progress();
                 Leveling.Work(V, 0.5f);
                 if (kind == AreaMarker.Kind.Field) StartBatch(m_spot.Marker, info, pos);
-                if (Perf.NextTaskAtOnce) m_spotScan = 0f; // High: on to the next spot at once
+                m_spotScan = 0f; // straight on to the next free spot: a field is planted in one go
             }
             m_spot = null;
             return true;

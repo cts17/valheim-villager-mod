@@ -44,7 +44,7 @@ namespace Villagers
             if (DoReplant(dt)) return;
             if (DoHarvest(dt)) return;
             if (PlantInAreas(dt, AreaMarker.Kind.Field)) return;
-            if (HandleStore(dt, IsProduce, true)) return;
+            if (StoreWhenIdle(dt, IsProduce)) return;
 
             if (Waiting) return;
             Idle(AreaMarker.In(AreaMarker.Kind.Field, V.Center, V.Radius).Count > 0

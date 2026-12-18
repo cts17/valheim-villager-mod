@@ -63,7 +63,7 @@ namespace Villagers
             if (spot == null)
             {
                 if (searching) { V.SetStatus("looking for water"); V.IdleNearHome(dt); return; }
-                if (HandleStore(dt, IsFish, true)) return;
+                if (StoreWhenIdle(dt, IsFish)) return;
                 Idle(m_markers.Count > 0 ? "no water by the fishing markers" : $"no water within {VillagerConfig.FishRange.Value:0} m of the stone", dt);
                 return;
             }
@@ -84,7 +84,7 @@ namespace Villagers
             }
             if (AtLimit(c.Fish))
             {
-                if (HandleStore(dt, IsFish, true)) return;
+                if (StoreWhenIdle(dt, IsFish)) return;
                 Idle($"the chests hold {LimitText(c.Fish)} or more (stock limit)", dt);
                 return;
             }
@@ -92,7 +92,7 @@ namespace Villagers
             {
                 m_castStart = -1f;
                 if (FetchFromChests(dt, c.BaitShared, Mathf.Max(1, VillagerConfig.FishBaitFetch.Value))) return;
-                if (HandleStore(dt, IsFish, true)) return;
+                if (StoreWhenIdle(dt, IsFish)) return;
                 Idle($"needs {Loc.Of(c.BaitShared)} in their pack or a chest", dt);
                 return;
             }

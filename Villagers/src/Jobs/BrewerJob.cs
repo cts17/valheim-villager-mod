@@ -67,7 +67,7 @@ namespace Villagers
                 return;
             }
             if (CraftTick(dt, PlanBase)) return;
-            if (HandleStore(dt, IsMead, true)) return;
+            if (StoreWhenIdle(dt, IsMead)) return;
             Idle(!m_hadFermenter ? "no fermenter here" : m_baseWhy.Length > 0 ? m_baseWhy : "the fermenters are busy", dt);
         }
 

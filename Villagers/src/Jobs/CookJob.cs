@@ -55,7 +55,7 @@ namespace Villagers
             }
             if (m_task == null)
             {
-                if (HandleStore(dt, IsOutput, true)) return;
+                if (StoreWhenIdle(dt, IsOutput)) return;
                 if (CraftTick(dt, PlanMeal)) return;
                 Idle(!m_hadStation ? (m_tavernOnly ? "needs a cooking station in the Tavern" : "needs a cooking station here")
                     : m_why.Length > 0 ? m_why + (m_mealWhy.Length > 0 ? "; " + m_mealWhy : "") : "waiting for food to cook", dt);

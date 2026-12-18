@@ -93,7 +93,7 @@ namespace Villagers
             // What the animals leave (eggs), and for two minutes after a cut, what the butchered one left.
             if (HandlePickup(dt, n => (VillagerConfig.KeeperCollectSet.Contains(n) && !LeaveToHatch(n))
                                       || (Time.time - m_lastCut < 120f && VillagerConfig.HerderDropSet.Contains(n)))) return;
-            if (HandleStore(dt, IsProduct, true)) return;
+            if (StoreWhenIdle(dt, IsProduct)) return;
             Idle(Animals().Count == 0 ? (InPens ? "no tamed animals in the pens" : "no tamed animals here")
                 : m_noFoodLastLook ? "no food the animals eat in the chests"
                 : m_noKnife ? "the animals are fed (needs a butcher knife to butcher)" : "the animals are fed", dt);

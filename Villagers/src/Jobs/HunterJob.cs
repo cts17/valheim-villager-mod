@@ -144,7 +144,7 @@ namespace Villagers
 
         private void IdleOrStore(float dt)
         {
-            if (HandleStore(dt, IsHunted, true)) return;
+            if (StoreWhenIdle(dt, IsHunted)) return;
             NothingAtHome();
             Idle(NothingLeft($"no animals to hunt within {VillagerConfig.HuntRange.Value:0} m"), dt);
         }
