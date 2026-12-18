@@ -292,7 +292,7 @@ namespace Villagers
         /// <summary>A free karve or longship moored at one of the settlement's Docks, else a free cart in the settlement; or null.</summary>
         public static Ride FindRide(Villager v)
         {
-            bool ships = Tiers.Of(v) >= Tiers.Village; // 0.120.0: ships from the Dock open at Village; carts at Hamlet
+            bool ships = Tiers.Of(v) >= Tiers.Homestead; // 0.120.0: ships from the Dock open at Village; carts at Hamlet
             if (ships)
             foreach (RoleSign sign in DockSigns.In(v.Center, v.Radius).OrderBy(x => Vector3.Distance(x.transform.position, v.transform.position)))
                 foreach (IMonoUpdater u in Ship.Instances)

@@ -86,7 +86,7 @@ namespace Villagers
             // 0.120.0: strangers come to a Hamlet or bigger, and only while it has work for one more.
             SettlementBanner stone = SettlementBanner.FindAtHome(home);
             int tier = Tiers.Of(stone);
-            if (tier < Tiers.Hamlet) { why = "a Camp gets no newcomers (they come once it's a Hamlet)"; return false; }
+            if (tier < Tiers.Outpost) { why = $"a Camp gets no newcomers (they come once it's an {Tiers.Name(Tiers.Outpost)})"; return false; }
             if (people.Count >= Tiers.WorkerCap(tier)) { why = $"a {Tiers.Name(tier)} has work for {Tiers.WorkerCap(tier)}"; return false; }
             if (Petition.Pending(home)) { why = "a stranger is already asking to join"; return false; }
 

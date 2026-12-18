@@ -4,6 +4,8 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
+    /// 0.126.0: seven tiers now: Camp, Outpost, Homestead, Hamlet, Settlement, Village, Town. What follows names the
+    /// first four by their old names (Hamlet, Village, Town = Outpost, Homestead, Hamlet now).
     /// 0.120.0: settlement tiers. A settlement starts as a Camp and is raised to a Hamlet, a Village and a Town, each after a
     /// boss (Eikthyr, the Elder, Bonemass by default) and a short checklist. Each tier opens jobs and building roles, more
     /// villagers at work, a bigger Range, and some of the settlement's systems (newcomers and evenings at Hamlet; patrol
@@ -15,11 +17,14 @@ namespace Villagers
     /// </summary>
     internal static class Tiers
     {
-        public const int Camp = 0, Hamlet = 1, Village = 2, Town = 3, Top = Town;
+        // 0.126.0: seven tiers. The first four are the old four (Camp, Hamlet, Village, Town become Camp, Outpost,
+        // Homestead, Hamlet: same requirements and unlocks, same stored numbers); Settled, Village and Town are new.
+        public const int Camp = 0, Outpost = 1, Homestead = 2, Hamlet = 3, Settled = 4, Village = 5, Town = 6, Top = Town;
+        public const int Count = Top + 1;
         internal static readonly int K_Tier = "vlg_tier".GetStableHashCode();
         internal const string RaiseRpc = "VLG_RaiseTier";
 
-        private static readonly string[] s_names = { "Camp", "Hamlet", "Village", "Town" };
+        private static readonly string[] s_names = { "Camp", "Outpost", "Homestead", "Hamlet", "Settlement", "Village", "Town" };
         public static string Name(int tier) => s_names[Mathf.Clamp(tier, 0, Top)];
 
         public static bool On => VillagerConfig.SettlementTiers != null && VillagerConfig.SettlementTiers.Value;
@@ -43,16 +48,16 @@ namespace Villagers
                 case Villager.JobType.Blacksmith:
                 case Villager.JobType.Stoker:
                 case Villager.JobType.Keeper:
-                    return Hamlet;
+                    return Outpost;
                 case Villager.JobType.Brewer:
                 case Villager.JobType.Trader:
                 case Villager.JobType.Steward:
                 case Villager.JobType.Healer:
                 case Villager.JobType.Repairer:
                 case Villager.JobType.Guard:
-                    return Village;
+                    return Homestead;
                 default:
-                    return Town; // Priest, Bard
+                    return Hamlet; // Priest, Bard
             }
         }
 
@@ -69,14 +74,14 @@ namespace Villagers
                 case RoleSign.Role.Smelter:
                 case RoleSign.Role.Tannery:
                 case RoleSign.Role.Farm:
-                    return Hamlet;
+                    return Outpost;
                 case RoleSign.Role.Brewery:
                 case RoleSign.Role.Market:
                 case RoleSign.Role.Dock:
                 case RoleSign.Role.Guardhouse:
-                    return Village;
+                    return Homestead;
                 default:
-                    return Town; // Religious site
+                    return Hamlet; // Religious site
             }
         }
 
@@ -121,14 +126,14 @@ namespace Villagers
         private static int[] Caps()
         {
             string t = VillagerConfig.TierWorkerCaps.Value;
-            if (s_caps == null || t != s_capsText) { s_capsText = t; s_caps = Numbers(t, new[] { 4, 8, 12, 16 }); }
+            if (s_caps == null || t != s_capsText) { s_capsText = t; s_caps = Numbers(t, new[] { 4, 6, 8, 10, 12, 14, 16 }); }
             return s_caps;
         }
 
         private static int[] Ranges()
         {
             string t = VillagerConfig.TierRanges.Value;
-            if (s_ranges == null || t != s_rangeText) { s_rangeText = t; s_ranges = Numbers(t, new[] { 40, 60, 80, 100 }); }
+            if (s_ranges == null || t != s_rangeText) { s_rangeText = t; s_ranges = Numbers(t, new[] { 40, 60, 80, 100, 110, 120, 130 }); }
             return s_ranges;
         }
 
@@ -138,7 +143,7 @@ namespace Villagers
             foreach (string part in (text ?? "").Split(','))
                 if (int.TryParse(part.Trim(), out int n)) list.Add(n);
             if (list.Count == 0) return fallback;
-            while (list.Count < 4) list.Add(list[list.Count - 1]);
+            while (list.Count < Count) list.Add(list[list.Count - 1]);
             return list.ToArray();
         }
 
@@ -148,7 +153,10 @@ namespace Villagers
         public static int LateBosses()
         {
             int n = 0;
-            foreach (string k in s_lateBosses) if (Progression.Has(k)) n++;
+            // 0.126.0: a boss needed to raise a tier counts there, not again here (by default only Fader is left)
+            var used = new HashSet<string>();
+            for (int t = Outpost; t <= Top; t++) { BossFor(t, out _, out string key); if (key.Length > 0) used.Add(key); }
+            foreach (string k in s_lateBosses) if (!used.Contains(k) && Progression.Has(k)) n++;
             return n;
         }
 
@@ -170,11 +178,16 @@ namespace Villagers
             return Mathf.Clamp(r[Mathf.Clamp(tier, 0, Top)], SettlementBanner.MinRange, SettlementBanner.MaxRange);
         }
 
-        /// <summary>Traders who may work in a settlement of this tier: none before Village, one there, two at Town.</summary>
-        public static int TraderCap(int tier) => !On ? int.MaxValue : tier >= Town ? 2 : tier >= Village ? 1 : 0;
+        /// <summary>0.126.0: traders who may work in a settlement of this tier: one where traders open, and one more each tier after.</summary>
+        public static int TraderCap(int tier)
+        {
+            if (!On) return int.MaxValue;
+            int from = JobTier(Villager.JobType.Trader);
+            return tier < from ? 0 : tier - from + 1;
+        }
 
-        /// <summary>The Steward trains residents this much faster at Town.</summary>
-        public static float TrainBoost(int tier) => On && tier >= Town ? 2f : 1f;
+        /// <summary>The Steward trains residents this much faster from Hamlet (the old Town).</summary>
+        public static float TrainBoost(int tier) => On && tier >= Hamlet ? 2f : 1f;
 
         // ---------- who works here ----------
 
@@ -232,7 +245,7 @@ namespace Villagers
             {
                 int traders = TraderCap(tier);
                 int at = Rank(b, v, w => w.Job == Villager.JobType.Trader, s_traderRanks);
-                if (traders <= 0 || at >= traders) return traders <= 0 ? "Traders open at Village" : $"a {Name(tier)} has room for {traders} trader{(traders == 1 ? "" : "s")}";
+                if (traders <= 0 || at >= traders) return traders <= 0 ? "Traders open at " + Name(JobTier(Villager.JobType.Trader)) : $"a {Name(tier)} has room for {traders} trader{(traders == 1 ? "" : "s")}";
             }
             return "";
         }
@@ -256,13 +269,13 @@ namespace Villagers
             }
         }
 
-        private static readonly string[] s_bossDefault = { "eikthyr", "elder", "bonemass" };
+        private static readonly string[] s_bossDefault = { "eikthyr", "elder", "bonemass", "moder", "yagluth", "queen" };
 
-        /// <summary>The boss for raising to this tier (1 to 3), as a name and a key.</summary>
+        /// <summary>The boss for raising to this tier (1 to 6), as a name and a key.</summary>
         public static void BossFor(int next, out string name, out string key)
         {
             string[] parts = (VillagerConfig.TierBosses.Value ?? "").Split(',');
-            int i = Mathf.Clamp(next - 1, 0, 2);
+            int i = Mathf.Clamp(next - 1, 0, s_bossDefault.Length - 1);
             string raw = i < parts.Length && parts[i].Trim().Length > 0 ? parts[i].Trim() : s_bossDefault[i];
             key = BossKey(raw);
             switch (key)
@@ -285,7 +298,7 @@ namespace Villagers
         public static List<Item> Checklist(SettlementBanner b, int next)
         {
             var list = new List<Item>();
-            if (b == null || next < Hamlet || next > Top) return list;
+            if (b == null || next < Outpost || next > Top) return list;
             BossFor(next, out string boss, out string key);
             if (key.Length > 0) list.Add(new Item { Text = $"{boss} beaten", Done = Progression.Has(key) });
             if (!VillagerConfig.TierChecklist.Value) return list;
@@ -294,10 +307,17 @@ namespace Villagers
             List<Villager> workers = Workers(b);
             int Count(Villager.JobType j) { int n = 0; foreach (Villager w in workers) if (w.Job == j) n++; return n; }
             void Need(string text, bool done) => list.Add(new Item { Text = text, Done = done });
+            void Happy(int pct)
+            {
+                float happy = 0f;
+                foreach (Villager w in workers) happy += Needs.Happiness(w);
+                int avg = workers.Count > 0 ? Mathf.RoundToInt(happy / workers.Count) : 0;
+                Need($"Average happiness {pct}% ({avg}%)", VillagerConfig.NeedsOn.Value ? workers.Count > 0 && avg >= pct : true);
+            }
 
             switch (next)
             {
-                case Hamlet:
+                case Outpost:
                 {
                     int beds = 0;
                     foreach (RoleSign sign in s.Signs) if (sign && sign.CurrentRole == RoleSign.Role.House) beds += sign.BedCount;
@@ -305,23 +325,46 @@ namespace Villagers
                     Need($"3 villagers at work ({workers.Count})", workers.Count >= 3);
                     break;
                 }
-                case Village:
+                case Homestead:
                 {
                     Need("A Tavern", s.HasRole(RoleSign.Role.Tavern));
                     Need("A Blacksmith with a forge", HasForge(s));
                     Need($"6 villagers at work ({workers.Count})", workers.Count >= 6);
-                    float happy = 0f;
-                    foreach (Villager w in workers) happy += Needs.Happiness(w);
-                    int avg = workers.Count > 0 ? Mathf.RoundToInt(happy / workers.Count) : 0;
-                    Need($"Average happiness 60% ({avg}%)", VillagerConfig.NeedsOn.Value ? workers.Count > 0 && avg >= 60 : true);
+                    Happy(60);
                     break;
                 }
-                case Town:
+                case Hamlet:
                 {
                     Need("A Market with a trader at work", s.HasRole(RoleSign.Role.Market) && Count(Villager.JobType.Trader) > 0);
                     int guards = Count(Villager.JobType.Guard);
                     Need($"A Guardhouse with 2 guards ({guards})", s.HasRole(RoleSign.Role.Guardhouse) && guards >= 2);
                     Need($"10 villagers at work ({workers.Count})", workers.Count >= 10);
+                    break;
+                }
+                // 0.126.0: the three new tiers
+                case Settled:
+                {
+                    Need("A religious site with a Priest at work", s.HasRole(RoleSign.Role.ReligiousSite) && Count(Villager.JobType.Priest) > 0);
+                    Need("A Bard at work", Count(Villager.JobType.Bard) > 0);
+                    Need($"12 villagers at work ({workers.Count})", workers.Count >= 12);
+                    Happy(65);
+                    break;
+                }
+                case Village:
+                {
+                    int traders = Count(Villager.JobType.Trader), guards = Count(Villager.JobType.Guard);
+                    Need($"3 traders at work ({traders})", traders >= 3);
+                    Need($"3 guards at work ({guards})", guards >= 3);
+                    Need("A Dock", s.HasRole(RoleSign.Role.Dock));
+                    Need($"14 villagers at work ({workers.Count})", workers.Count >= 14);
+                    break;
+                }
+                case Town:
+                {
+                    int guards = Count(Villager.JobType.Guard);
+                    Need($"4 guards at work ({guards})", guards >= 4);
+                    Need($"16 villagers at work ({workers.Count})", workers.Count >= 16);
+                    Happy(75);
                     break;
                 }
             }
@@ -362,7 +405,7 @@ namespace Villagers
             if (p == null || b == null || b.NView == null || !b.NView.IsValid()) return;
             int now = Stored(b), next = now + 1;
             if (!On) { p.Message(MessageHud.MessageType.Center, "Settlement tiers are off (SettlementTiers)"); return; }
-            if (next > Top) { p.Message(MessageHud.MessageType.Center, "This settlement is already a Town"); return; }
+            if (next > Top) { p.Message(MessageHud.MessageType.Center, $"This settlement is already a {Name(Top)}"); return; }
             if (!CanRaise(p, b)) { p.Message(MessageHud.MessageType.Center, "Only the stone's builder or someone with villagers working here can raise it"); return; }
             if (!Ready(b, next)) { p.Message(MessageHud.MessageType.Center, $"Not ready to become a {Name(next)}: see the checklist"); return; }
 
@@ -386,7 +429,7 @@ namespace Villagers
             }
         }
 
-        /// <summary>The stone's hover line: "Hamlet, tier 2 of 4", and "Ready to raise" when the checklist is done.</summary>
+        /// <summary>The stone's hover line: "Outpost, tier 2 of 7", and "Ready to raise" when the checklist is done.</summary>
         public static string HoverLine(SettlementBanner b)
         {
             if (!On || b == null) return "";

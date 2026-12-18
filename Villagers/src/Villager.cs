@@ -623,7 +623,7 @@ namespace Villagers
                 int cap = Tiers.TraderCap(tier);
                 if (traders >= cap)
                 {
-                    p?.Message(MessageHud.MessageType.Center, cap <= 1 ? $"A {Tiers.Name(tier)} has room for one trader; a second opens at Town"
+                    p?.Message(MessageHud.MessageType.Center, tier < Tiers.Top ? $"A {Tiers.Name(tier)} has room for {cap} trader{(cap == 1 ? "" : "s")}; a {Tiers.Name(tier + 1)} has room for {Tiers.TraderCap(tier + 1)}"
                         : $"A {Tiers.Name(tier)} has room for {cap} traders");
                     return false;
                 }

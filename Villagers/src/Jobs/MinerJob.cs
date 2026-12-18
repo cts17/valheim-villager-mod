@@ -105,7 +105,7 @@ namespace Villagers
         private bool ExpeditionTick(float dt)
         {
             if (!Expedition.On) return false;
-            if (Tiers.Of(V) < Tiers.Hamlet) return false; // 0.120.0: work camps open at Hamlet
+            if (Tiers.Of(V) < Tiers.Outpost) return false; // 0.120.0: work camps open at Hamlet
             // 0.120.0: crewing someone else's ship: riding out on deck, then off to its camp once it has sailed.
             if (Expedition.RidingOut(V)) { V.SetStatus("sailing out with the crew"); return true; }
             if (!Expedition.CrewShip(V).IsNone() && Expedition.FollowCrew(V, Mathf.Max(0, BestToolTier(it => it.m_shared.m_damages.m_pickaxe > 0f))))
@@ -232,7 +232,7 @@ namespace Villagers
         }
 
         // 0.120.0: crypt runs (with their guards) open at Village.
-        private bool GuardsReady() => Tiers.Of(V) >= Tiers.Village && Expedition.Escorts(V).Count >= Expedition.GuardsNeeded;
+        private bool GuardsReady() => Tiers.Of(V) >= Tiers.Homestead && Expedition.Escorts(V).Count >= Expedition.GuardsNeeded;
 
         private static bool StillThere(UnityEngine.Component c)
         {

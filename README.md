@@ -10,7 +10,7 @@ trade in a village of your own.
   doing.
 - **Build a settlement** where they work 16 jobs, from woodcutter and miner to cook, blacksmith, tanner, trader, guard, priest and bard,
   living by day and night in houses, taverns and smithies you mark out.
-- **Watch it grow** from a Camp to a Hamlet, a Village and a Town as you beat the bosses: each tier opens new jobs,
+- **Watch it grow** from a Camp through Outpost, Homestead, Hamlet, Settlement and Village to a Town as you beat the bosses: each tier opens new jobs,
   buildings and room for more workers. Newcomers ask to join, villagers earn bynames, and the settlement keeps a saga
   of what happened there.
 
@@ -348,16 +348,22 @@ with no worker limit.
 | Tier | Raise it after | Jobs that open | Buildings that open | Workers | Range up to | Also opens |
 |---|---|---|---|---|---|---|
 | **Camp** | (where you start) | Woodcutter, Gatherer, Hunter, Cook | House, Storehouse | 4 | 40 m | |
-| **Hamlet** | Eikthyr | Farmer, Fisher, Miner, Tanner, Blacksmith, Herder | Tavern, Blacksmith, Smelter, Tannery, Farm | 8 | 60 m | Newcomers, evenings at the Tavern, cart trips to work camps |
-| **Village** | The Elder | Brewer, Trader, Steward, Guard | Brewery, Market, Dock, Guardhouse | 12 | 80 m | Ship trips and crypt runs, patrol routes, the first trader |
-| **Town** | Bonemass | Priest, Bard | Religious site | 16, +2 for each later boss | 100 m | A second trader, Steward training twice as fast |
+| **Outpost** | Eikthyr | Farmer, Fisher, Miner, Tanner, Blacksmith, Herder | Tavern, Blacksmith, Smelter, Tannery, Farm | 6 | 60 m | Newcomers, evenings at the Tavern, cart trips to work camps |
+| **Homestead** | The Elder | Brewer, Trader, Steward, Guard | Brewery, Market, Dock, Guardhouse | 8 | 80 m | Ship trips and crypt runs, patrol routes, the first trader |
+| **Hamlet** | Bonemass | Priest, Bard | Religious site | 10 | 100 m | A second trader, Steward training twice as fast |
+| **Settlement** | Moder | | | 12 | 110 m | A third trader |
+| **Village** | Yagluth | | | 14 | 120 m | A fourth trader |
+| **Town** | The Queen | | | 16, +2 once Fader is beaten | 130 m | A fifth trader |
 
 **Raising it.** The settlement panel's **Overview** shows a card with the tier, workers at work of the limit, and a
 checklist for the next tier, each line green when done:
 
-- **Hamlet:** Eikthyr beaten, beds for 4 in Houses, 3 villagers at work.
-- **Village:** the Elder beaten, a Tavern, a Blacksmith with a forge in it, 6 at work, the settlement 60% happy on average.
-- **Town:** Bonemass beaten, a Market with a trader at work, a Guardhouse with 2 guards at work, 10 at work.
+- **Outpost:** Eikthyr beaten, beds for 4 in Houses, 3 villagers at work.
+- **Homestead:** the Elder beaten, a Tavern, a Blacksmith with a forge in it, 6 at work, the settlement 60% happy on average.
+- **Hamlet:** Bonemass beaten, a Market with a trader at work, a Guardhouse with 2 guards at work, 10 at work.
+- **Settlement:** Moder beaten, a Religious site with a Priest at work, a Bard at work, 12 at work, 65% happy.
+- **Village:** Yagluth beaten, 3 traders and 3 guards at work, a Dock, 14 at work.
+- **Town:** the Queen beaten, 4 guards at work, 16 at work, 75% happy.
 
 When every line is green, the stone's hover text says so and **Raise to …** on the card does it (the stone's builder or
 anyone with villagers there). Workers cheer, and the saga notes it.
@@ -499,8 +505,8 @@ Metal is rarely near home, so miners go out for it.
 1. **Build a Work camp** (Hammer → Misc, 10 wood and 4 stone) next to ore deposits anywhere: copper in the Black
    Forest, silver in the Mountains, and so on. It's a campfire with a log to sit on and a chopping block beside it. It notes the deposits within 40 m and about how much ore each holds;
    its hover text shows them. **E** opens or closes it.
-2. **Give them a way there.** A **cart** inside the settlement (from Hamlet), or a **karve or longship** moored at
-   your settlement's **Dock** (from Village). Without either, miners stay home and mine around the settlement. Nobody
+2. **Give them a way there.** A **cart** inside the settlement (from Outpost), or a **karve or longship** moored at
+   your settlement's **Dock** (from Homestead). Without either, miners stay home and mine around the settlement. Nobody
    may be aboard the ship or pulling the cart when they leave.
 3. **Your miners go.** A miner whose owner has an open camp with ore their pickaxe can break takes a pickaxe and leaves
    with the ship or cart. A cart takes one miner. A ship sails with a crew: a karve takes 2 miners and a longship 4.
@@ -700,7 +706,7 @@ Settings players often look for:
 | `RespawnMinutes` | 10 | Time before a dead villager comes back (only with `PaidRaising` off) |
 | `PaidRaising` / `RaiseCostShare` | on / 0.5 | The dead wait to be raised at the stone for this share of their hire price, or free at a Priest's dusk rite |
 | `SettlementTiers` | on | Settlements grow from Camp to Town (see Tiers). Off: every settlement is a Town with no worker limit |
-| `TierWorkerCaps` / `TierRanges` | 4,8,12,16 / 40,60,80,100 | Workers at work and the largest Range for Camp, Hamlet, Village and Town |
+| `TierWorkerCaps` / `TierRanges` | 4,6,8,10,12,14,16 / 40,60,80,100,110,120,130 | Workers at work and the largest Range for each tier, Camp to Town |
 | `TierBosses` / `LateBossWorkers` | eikthyr, elder, bonemass / 2 | The boss each raise needs, and extra workers a Town gets for each boss after those |
 | `TierChecklist` | on | Raising also needs the checklist; off, the boss alone is enough |
 | `CartOre` / `ShipOre` | 41 / 77 | Ore a level 1 miner brings home from a work camp by cart and by ship (+5% per level) |

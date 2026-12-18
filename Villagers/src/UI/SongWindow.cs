@@ -37,7 +37,7 @@ namespace Villagers
             if (p == null) return false;
             if (bard == null || !bard.IsValid)
             {
-                p.Message(MessageHud.MessageType.Center, "No Bard is at work here. Hire one at Town to pick the songs");
+                p.Message(MessageHud.MessageType.Center, $"No Bard is at work here. Hire one at {Tiers.Name(Tiers.JobTier(Villager.JobType.Bard))} to pick the songs");
                 return false;
             }
             List<string> songs = Songs();

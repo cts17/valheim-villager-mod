@@ -39,7 +39,7 @@ namespace Villagers
             }
         }
 
-        private bool HuntEscortReady() => Tiers.Of(V) >= Tiers.Village && Expedition.Escorts(V).Count >= Expedition.GuardsNeeded;
+        private bool HuntEscortReady() => Tiers.Of(V) >= Tiers.Homestead && Expedition.Escorts(V).Count >= Expedition.GuardsNeeded;
 
         /// <summary>One of two or more of this job in the settlement, and not the first of them (who keeps home going).</summary>
         private bool SpareHand()
@@ -63,7 +63,7 @@ namespace Villagers
         {
             if (!Expedition.On || !Expedition.KindOn(TripKind)) return false;
             if (Expedition.State(V) == Expedition.Back) return TripCarryIn(dt, stored);
-            if (Tiers.Of(V) < Tiers.Hamlet) return false;
+            if (Tiers.Of(V) < Tiers.Outpost) return false;
             if (Expedition.RidingOut(V)) { V.SetStatus("sailing out with the crew"); return true; }
             if (!Expedition.CrewShip(V).IsNone() && Expedition.FollowCrew(V, Mathf.Max(0, TripToolTier())))
             {

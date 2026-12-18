@@ -987,14 +987,18 @@ namespace Villagers
             BardRange = cfg.Bind(c38, "BardRange", 30f, "(This PC) how far away you can hear a Bard, in metres. The music fades out towards this distance.");
             const string c39 = "04 - Settlement"; // 0.120.0
             SettlementTiers = Admin(cfg, c39, "SettlementTiers", true,
-                "Settlements grow from Camp to Hamlet, Village and Town. Each tier opens jobs, buildings and more workers. Off: every job and building is open, with no worker limit.");
-            TierWorkerCaps = Admin(cfg, c39, "TierWorkerCaps", "4,8,12,16", "Villagers at work in a Camp, Hamlet, Village and Town. Hiring is never limited, only working at the stone.");
-            TierRanges = Admin(cfg, c39, "TierRanges", "40,60,80,100", "The largest Range a stone's slider goes to at each tier (never past SettlementRadiusMax).");
-            TierBosses = Admin(cfg, c39, "TierBosses", "eikthyr, elder, bonemass",
-                "The boss that must be beaten to raise a settlement to Hamlet, Village and Town. Names: eikthyr, elder, bonemass, moder, yagluth, queen, fader, none, or a game key such as defeated_gdking.");
+                "Settlements grow from Camp to Outpost, Homestead, Hamlet, Settlement, Village and Town. Each tier opens jobs, buildings and more workers. Off: every job and building is open, with no worker limit.");
+            TierWorkerCaps = Admin(cfg, c39, "TierWorkerCaps", "4,6,8,10,12,14,16", "Villagers at work in a Camp, Outpost, Homestead, Hamlet, Settlement, Village and Town. Hiring is never limited, only working at the stone.");
+            TierRanges = Admin(cfg, c39, "TierRanges", "40,60,80,100,110,120,130", "The largest Range a stone's slider goes to at each tier, Camp to Town (never past SettlementRadiusMax).");
+            TierBosses = Admin(cfg, c39, "TierBosses", "eikthyr, elder, bonemass, moder, yagluth, queen",
+                "The boss that must be beaten to raise a settlement to Outpost, Homestead, Hamlet, Settlement, Village and Town. Names: eikthyr, elder, bonemass, moder, yagluth, queen, fader, none, or a game key such as defeated_gdking.");
             TierChecklist = Admin(cfg, c39, "TierChecklist", true,
                 "Raising a tier also needs its checklist (beds, buildings, villagers at work, happiness). Off: the boss alone is enough.");
             LateBossWorkers = Admin(cfg, c39, "LateBossWorkers", 2, "Extra workers a Town gets for each later boss beaten (Moder, Yagluth, the Queen, Fader).");
+            // 0.126.0: seven tiers. Settings still at the old four-tier defaults take the new ones.
+            if (TierWorkerCaps.Value.Replace(" ", "") == "4,8,12,16") TierWorkerCaps.Value = "4,6,8,10,12,14,16";
+            if (TierRanges.Value.Replace(" ", "") == "40,60,80,100") TierRanges.Value = "40,60,80,100,110,120,130";
+            if (TierBosses.Value.Replace(" ", "") == "eikthyr,elder,bonemass") TierBosses.Value = "eikthyr, elder, bonemass, moder, yagluth, queen";
             const string c35 = "04 - Settlement"; // 0.74.0
             KeepLoadedServer = Admin(cfg, c35, "KeepLoadedServer", true,
                 "A dedicated server keeps settlements running while no player is near: it loads the area round each settlement stone and runs it itself, until a player comes. Needs this mod on the server.");
