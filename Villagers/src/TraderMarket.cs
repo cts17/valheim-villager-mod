@@ -78,7 +78,7 @@ namespace Villagers
 
             Dictionary<string, Entry> market = Load(p);
             float used = UsedNow(market, prefab, line.Value.Stack);
-            int units = Quote(line.Value.Price, line.Value.Stack, used, carried, Change(p), out int coins, out float left);
+            int units = Quote(Each(line.Value), line.Value.Stack, used, carried, Change(p), out int coins, out float left);
 
             if (units <= 0)
             {
@@ -114,25 +114,35 @@ namespace Villagers
         {
             string prefab = ItemUtil.PrefabName(item);
             if (prefab == "Coins") return null;
+            // a buys: line in the trader file says it outright
             VillagerConfig.StockLine? line = VillagerConfig.ParseBuys()
                 .Where(l => l.Prefab.Equals(prefab, System.StringComparison.OrdinalIgnoreCase))
                 .Select(l => (VillagerConfig.StockLine?)l).FirstOrDefault();
-            if (line == null && VillagerConfig.TraderBuysValuables.Value)
+            if (line != null) { VillagerConfig.StockLine l0 = line.Value; l0.Each = l0.Price; line = l0; }
+            else
             {
-                int price = item.m_shared.m_value;
-                if (price <= 0 && item.m_shared.m_itemType == ItemDrop.ItemData.ItemType.Trophy) price = VillagerConfig.TrophyPrice.Value;
-                if (price > 0)
-                    line = new VillagerConfig.StockLine { Prefab = prefab, Price = price, Stack = VillagerConfig.MarketDefaultDemand.Value, GlobalKey = "" };
-            }
-            if (line == null)
-            {
-                // 0.126.0: a modded item, at half what a trader would sell it for
-                float mp = TraderModded.ModdedPrice(prefab);
-                if (mp > 0f) line = new VillagerConfig.StockLine { Prefab = prefab, Price = Mathf.Max(1, Mathf.RoundToInt(mp * 0.5f)), Stack = VillagerConfig.MarketDefaultDemand.Value, GlobalKey = "" };
+                // 0.126.0: buyShare of what it's worth (TraderValues), for what traders deal in; trophies by biome and
+                // rarity; valuables (anything else with a value in the game) at that value.
+                ItemDrop.ItemData.SharedData sh = item.m_shared;
+                float each = 0f;
+                if (sh.m_itemType == ItemDrop.ItemData.ItemType.Trophy)
+                {
+                    if (VillagerConfig.TraderBuysValuables.Value) each = TraderValues.TrophyPrice(prefab);
+                }
+                else
+                {
+                    if (TraderValues.Sellable(sh)) each = TraderValues.BuyEach(prefab);
+                    if (VillagerConfig.TraderBuysValuables.Value && sh.m_value > each) each = sh.m_value;
+                }
+                if (each > 0f)
+                    line = new VillagerConfig.StockLine { Prefab = prefab, Price = Mathf.Max(1, Mathf.CeilToInt(each)), Each = each, Stack = VillagerConfig.MarketDefaultDemand.Value, GlobalKey = "" };
             }
             if (line != null) { VillagerConfig.StockLine l = line.Value; l.Stack = Limit; line = l; } // 0.61.2: one limit for every item
             return line;
         }
+
+        /// <summary>0.126.0: what one is worth to the trader, a fraction of a coin included.</summary>
+        private static float Each(VillagerConfig.StockLine l) => l.Each > 0f ? l.Each : l.Price;
 
         /// <summary>0.61.2: sales of one item (sellLimit, 200) that take its price to nothing; they recover over sellLimitDays (10).</summary>
         private static int Limit => Mathf.Max(1, VillagerConfig.MarketSellLimit.Value);
@@ -171,9 +181,9 @@ namespace Villagers
                 if (carried <= 0) continue;
                 float used = UsedNow(market, prefab, line.Value.Stack);
                 float change = Change(p);
-                int oneUnits = Quote(line.Value.Price, line.Value.Stack, used, 1, change, out int one);
-                int fiveUnits = Quote(line.Value.Price, line.Value.Stack, used, Mathf.Min(5, carried), change, out int five);
-                int units = Quote(line.Value.Price, line.Value.Stack, used, carried, change, out int all);
+                int oneUnits = Quote(Each(line.Value), line.Value.Stack, used, 1, change, out int one);
+                int fiveUnits = Quote(Each(line.Value), line.Value.Stack, used, Mathf.Min(5, carried), change, out int five);
+                int units = Quote(Each(line.Value), line.Value.Stack, used, carried, change, out int all);
                 result.Add(new SellLine
                 {
                     Prefab = prefab,
@@ -207,7 +217,7 @@ namespace Villagers
             Dictionary<string, Entry> market = Load(p);
             float used = UsedNow(market, prefab, line.Value.Stack);
             float change = Change(p);
-            int units = Quote(line.Value.Price, line.Value.Stack, used, Mathf.Min(count, carried), change, out int coins, out float left);
+            int units = Quote(Each(line.Value), line.Value.Stack, used, Mathf.Min(count, carried), change, out int coins, out float left);
             if (units <= 0) { message = $"{v.VName} has bought all the {itemName} they want for now"; return false; }
 
             inv.RemoveItem(item.m_shared.m_name, units);
@@ -233,15 +243,15 @@ namespace Villagers
             if (line == null || !Progression.Has(line.Value.GlobalKey)) return 0;
             int carried = inv.GetAllItems().Where(it => !it.m_equipped && it.m_shared.m_name == item.m_shared.m_name).Sum(it => it.m_stack);
             float used = UsedNow(Load(p), prefab, line.Value.Stack);
-            return Quote(line.Value.Price, line.Value.Stack, used, Mathf.Min(count, carried), Change(p), out coins);
+            return Quote(Each(line.Value), line.Value.Stack, used, Mathf.Min(count, carried), Change(p), out coins);
         }
 
-        private static int Quote(int price, int demand, float used, int count, float change, out int coins) =>
+        private static int Quote(float price, int demand, float used, int count, float change, out int coins) =>
             Quote(price, demand, used, count, change, out coins, out _);
 
         /// <summary>How many of 'count' units the trader takes, and what they pay in whole coins (with the change carried
         /// from earlier sales); left is the part of a coin carried on.</summary>
-        private static int Quote(int price, int demand, float used, int count, float change, out int coins, out float left)
+        private static int Quote(float price, int demand, float used, int count, float change, out int coins, out float left)
         {
             double total = 0;
             int units = 0;

@@ -1241,6 +1241,8 @@ namespace Villagers
             public string GlobalKey;
             public string ItemKey;  // 0.39.0: the line's own boss, before the biome's unlock is added
             public string FullKey;  // 0.39.0: the boss that opens the whole of this line's biome under gate: discovered ("never": none does)
+            public string Kind;     // 0.126.0: sells: a kind (bulk, common...) or "made" for a price worked out live; null: Price as written
+            public float Each;      // 0.126.0: buys: what one is worth to the trader, in coins (may be a fraction); 0: Price
         }
 
         /// <summary>Turns a boss name into the game key that's set when it's beaten. Anything else passes through.</summary>

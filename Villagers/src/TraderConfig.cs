@@ -64,6 +64,21 @@ namespace Villagers
         public float RecoveryDays = 3f;
         public int SellLimit = 200;        // 0.61.2: sales of one item that take its price to nothing (replaces each line's demand)
         public float SellLimitDays = 10f;  // 0.61.2: days for that to recover fully (replaces recoveryDays)
+        // 0.126.0: prices worked out from values (TraderValues)
+        public float SellMarkup = 1f, BuyShare = 0.3f, CraftMarkup = 1.33f, MeadFloor = 8f;
+        public float TrophyCommon = 5f, TrophyUncommon = 15f, TrophyRare = 40f;
+        public const string Made = "made";
+        public readonly Dictionary<string, float> Values = new Dictionary<string, float>
+        {
+            { "meadows", 1f }, { "blackforest", 2f }, { "swamp", 4f }, { "ocean", 4f }, { "mountain", 7f },
+            { "plains", 10f }, { "mistlands", 14f }, { "ashlands", 20f }, { "deepnorth", 25f },
+        };
+        public readonly Dictionary<string, float> Kinds = new Dictionary<string, float>
+        {
+            { "bulk", 0.5f }, { "common", 1f }, { "uncommon", 3f }, { "ore", 4f }, { "rare", 15f },
+        };
+        public class TrophyLine { public string Biome; public string Rarity; }
+        public readonly Dictionary<string, TrophyLine> Trophies = new Dictionary<string, TrophyLine>(StringComparer.OrdinalIgnoreCase);
 
         public readonly Dictionary<string, BiomeStock> Biomes = new Dictionary<string, BiomeStock>();
         public readonly List<VillagerConfig.StockLine> Buys = new List<VillagerConfig.StockLine>();
@@ -123,6 +138,22 @@ namespace Villagers
                     Ages[item.ToLowerInvariant()] = boss;
                 return;
             }
+            if (path.Length == 1 && path[0] == "values") // 0.126.0: a raw item's value in each biome
+            {
+                Values[NormBiome(key)] = Mathf.Max(0f, Float(value, 1f));
+                return;
+            }
+            if (path.Length == 1 && path[0] == "kinds") // 0.126.0: times the biome's value, by kind of item
+            {
+                Kinds[key.ToLowerInvariant()] = Mathf.Max(0f, Float(value, 1f));
+                return;
+            }
+            if (path.Length == 1 && path[0] == "trophies") // 0.126.0: Trophy: biome, rarity
+            {
+                string[] t = value.Split(',').Select(x => x.Trim()).ToArray();
+                Trophies[key] = new TrophyLine { Biome = NormBiome(t[0]), Rarity = t.Length > 1 ? t[1].ToLowerInvariant() : "common" };
+                return;
+            }
             if (path.Length == 1 && path[0] == "buys")
             {
                 string[] f = value.Split(',').Select(x => x.Trim()).ToArray();
@@ -148,12 +179,17 @@ namespace Villagers
             {
                 BiomeStock b = Biome(path[1]);
                 string[] f = value.Split(',').Select(x => x.Trim()).ToArray();
-                if (f.Length < 2) throw new Exception($"'{key}: {value}' needs an amount and a price");
+                // 0.126.0: the second field is a price, a kind (bulk, common...), or "made" (also when it's left out)
+                string second = f.Length > 1 ? f[1].ToLowerInvariant() : Made;
+                bool fixedPrice = int.TryParse(second, out int price);
+                if (!fixedPrice && second != Made && !Kinds.ContainsKey(second))
+                    VLog.Once($"traders-kind-{line}", $"{where}, line {line}: '{f[1]}' is neither a price nor a kind ({string.Join(", ", Kinds.Keys)}, made)");
                 b.Sells.Add(new VillagerConfig.StockLine
                 {
                     Prefab = key,
                     Stack = Mathf.Max(1, Int(f[0], 1)),
-                    Price = Mathf.Max(1, Int(f[1], 1)),
+                    Price = fixedPrice ? Mathf.Max(1, price) : 0,
+                    Kind = fixedPrice ? null : second,
                     GlobalKey = f.Length > 2 ? VillagerConfig.BossKey(f[2]) : ""
                 });
                 return;
@@ -191,6 +227,13 @@ namespace Villagers
                 case "recoverydays": RecoveryDays = Float(v, RecoveryDays); break;
                 case "selllimit": SellLimit = Int(v, SellLimit); break; // 0.61.2
                 case "selllimitdays": SellLimitDays = Float(v, SellLimitDays); break;
+                case "sellmarkup": SellMarkup = Float(v, SellMarkup); break;     // 0.126.0
+                case "buyshare": BuyShare = Float(v, BuyShare); break;
+                case "craftmarkup": CraftMarkup = Float(v, CraftMarkup); break;
+                case "meadfloor": MeadFloor = Float(v, MeadFloor); break;
+                case "trophycommon": TrophyCommon = Float(v, TrophyCommon); break;
+                case "trophyuncommon": TrophyUncommon = Float(v, TrophyUncommon); break;
+                case "trophyrare": TrophyRare = Float(v, TrophyRare); break;
                 default: VLog.Once($"traders-line-{line}", $"{where}, line {line}: unknown setting '{key}'"); break;
             }
         }
@@ -208,10 +251,16 @@ namespace Villagers
 # Each biome has   unlock: boss   (gate: bosses opens the list then) and   full: boss   (gate: discovered opens the whole
 # list then; before that only what you've found). full: never means only what you've found, ever.
 #
-# Lines are   Item: amount, price   or   Item: amount, price, boss
+# Lines are   Item: amount, kind   or   Item: amount, kind, boss   (0.126.0)
 #   Item   = the game's item name (prefab), any case. A name the game doesn't know is skipped (the log says so).
-#   amount = how many come per purchase; price = coins for that many.
+#   amount = how many come per purchase.
+#   kind   = what one is worth: the biome's value (values: below) times the kind's (kinds: below), e.g. bulk or ore.
+#            made: worked out from the game's own recipes, so other mods' recipe changes count: what goes in, times
+#            craftMarkup, divided by how many come out (the cheapest way to make it). A number instead is a fixed price
+#            in coins for that many.
 #   boss   = optional: this item waits for that boss even after the biome is open.
+# Items from other mods are added by themselves, to the biome of what they're made from. Items whose recipes are all
+# switched off aren't sold.
 # Bosses: eikthyr, elder, bonemass, moder, yagluth, queen, fader, or any game key like defeated_gdking.
 # Indent with spaces (any number, but the same inside a list). '- item' lists aren't understood.
 
@@ -236,8 +285,15 @@ settings:
   maxRise: 0.5            # the most a price can go up (0.5 = 50%)
   sellsStorehouse: true   # other players can buy your Storehouse surplus from your trader
   storehouseMarkup: 2     # Storehouse goods sell for this many times what the trader would pay for them
-  buysValuables: true     # traders also buy anything with a value in the game (gems, amber...) and trophies
-  trophyPrice: 10         # what a trader pays for a trophy
+  sellMarkup: 1           # a trader sells at this many times an item's value (0.126.0)
+  buyShare: 0.3           # and pays this share of it for anything they deal in (fractions of a coin are kept for you)
+  craftMarkup: 1.33       # something made is worth what goes in times this
+  meadFloor: 8            # a mead is worth at least its biome's value times this
+  buysValuables: true     # traders also buy anything with a value in the game (gems, amber...) at that value, and trophies
+  trophyCommon: 5         # a trophy listed under trophies: is worth its biome's value times this (common),
+  trophyUncommon: 15      #   this (uncommon)
+  trophyRare: 40          #   or this (rare)
+  trophyPrice: 10         # what a trader pays for a trophy that isn't listed
   sellLimit: 200          # each item you sell to a trader lowers its price; after this many it's worth nothing
   sellLimitDays: 10       # in-game days for a price you've sold down to come all the way back
 
@@ -246,179 +302,179 @@ biomes:
     unlock: none
     full: eikthyr
     sells:
-      Wood: 20, 20
-      Stone: 20, 20
-      Flint: 10, 20
-      Resin: 10, 20
-      Feathers: 10, 30
-      LeatherScraps: 10, 30
-      DeerHide: 5, 40
-      RawMeat: 5, 30
-      DeerMeat: 5, 40
-      NeckTail: 5, 30
-      Raspberry: 10, 20
-      Mushroom: 10, 20
-      Dandelion: 10, 20
-      Honey: 5, 40
-      QueenBee: 1, 150
-      BeechSeeds: 10, 20
-      Acorn: 5, 60
-      ArrowWood: 20, 20
-      ArrowFlint: 20, 40
-      CookedMeat: 5, 50
-      MeadHealthMinor: 1, 40
-      MeadStaminaMinor: 1, 40
-      HardAntler: 1, 200, eikthyr
+      Wood: 20, bulk
+      Stone: 20, bulk
+      Flint: 10, common
+      Resin: 10, common
+      Feathers: 10, common
+      LeatherScraps: 10, common
+      DeerHide: 5, uncommon
+      RawMeat: 5, common
+      DeerMeat: 5, common
+      NeckTail: 5, common
+      Raspberry: 10, bulk
+      Mushroom: 10, bulk
+      Dandelion: 10, bulk
+      Honey: 5, uncommon
+      QueenBee: 1, 120
+      BeechSeeds: 10, bulk
+      Acorn: 5, uncommon
+      ArrowWood: 20, made
+      ArrowFlint: 20, made
+      CookedMeat: 5, made
+      MeadHealthMinor: 1, made
+      MeadStaminaMinor: 1, made
+      HardAntler: 1, 150, eikthyr
 
   BlackForest:
     unlock: eikthyr
     full: elder
     sells:
-      FineWood: 20, 40
-      RoundLog: 20, 40
-      PineCone: 10, 30
-      FirCone: 10, 20
-      BirchSeeds: 10, 30
-      CopperOre: 10, 100
-      TinOre: 10, 80
-      Copper: 5, 120
-      Tin: 5, 80
-      Bronze: 5, 200
-      BronzeNails: 20, 60
-      Coal: 20, 40
-      SurtlingCore: 2, 100
-      BoneFragments: 10, 30
-      GreydwarfEye: 10, 30
-      AncientSeed: 1, 100
-      TrollHide: 5, 150
-      Blueberries: 10, 20
-      Thistle: 10, 30
-      MushroomYellow: 10, 30
-      CarrotSeeds: 5, 40
-      Carrot: 5, 40
-      ArrowFire: 20, 60
-      ArrowBronze: 20, 80
+      FineWood: 20, bulk
+      RoundLog: 20, bulk
+      PineCone: 10, bulk
+      FirCone: 10, bulk
+      BirchSeeds: 10, bulk
+      CopperOre: 10, ore
+      TinOre: 10, ore
+      Copper: 5, made
+      Tin: 5, made
+      Bronze: 5, made
+      BronzeNails: 20, made
+      Coal: 20, made
+      SurtlingCore: 2, rare
+      BoneFragments: 10, bulk
+      GreydwarfEye: 10, bulk
+      AncientSeed: 1, rare
+      TrollHide: 5, uncommon
+      Blueberries: 10, bulk
+      Thistle: 10, common
+      MushroomYellow: 10, common
+      CarrotSeeds: 5, common
+      Carrot: 5, common
+      ArrowFire: 20, made
+      ArrowBronze: 20, made
       CryptKey: 1, 300, elder
 
   Swamp:
     unlock: elder
     full: bonemass
     sells:
-      ElderBark: 20, 60
-      IronScrap: 10, 150
-      Iron: 5, 250
-      IronNails: 20, 120
-      Chain: 1, 120
-      Ooze: 10, 60
-      Bloodbag: 10, 60
-      Entrails: 10, 40
-      WitheredBone: 5, 80
-      Guck: 10, 60
-      Root: 5, 80
-      TurnipSeeds: 5, 60
-      Turnip: 5, 60
-      ArrowIron: 20, 120
-      ArrowPoison: 20, 100
-      MeadPoisonResist: 1, 80
-      MeadHealthMedium: 1, 80
+      ElderBark: 20, bulk
+      IronScrap: 10, ore
+      Iron: 5, made
+      IronNails: 20, made
+      Chain: 1, made
+      Ooze: 10, common
+      Bloodbag: 10, common
+      Entrails: 10, bulk
+      WitheredBone: 5, uncommon
+      Guck: 10, common
+      Root: 5, uncommon
+      TurnipSeeds: 5, common
+      Turnip: 5, common
+      ArrowIron: 20, made
+      ArrowPoison: 20, made
+      MeadPoisonResist: 1, made
+      MeadHealthMedium: 1, made
       Wishbone: 1, 400, bonemass
 
   Mountain:
     unlock: bonemass
     full: moder
     sells:
-      SilverOre: 5, 250
-      Silver: 5, 400
-      WolfPelt: 5, 80
-      WolfFang: 5, 60
-      WolfClaw: 5, 60
-      WolfMeat: 5, 60
-      Obsidian: 10, 60
-      FreezeGland: 5, 80
-      Crystal: 5, 100
-      JuteRed: 5, 80
-      OnionSeeds: 5, 60
-      Onion: 5, 60
-      ArrowObsidian: 20, 100
-      ArrowFrost: 20, 150
-      MeadFrostResist: 1, 80
+      SilverOre: 5, ore
+      Silver: 5, made
+      WolfPelt: 5, uncommon
+      WolfFang: 5, common
+      WolfClaw: 5, uncommon
+      WolfMeat: 5, common
+      Obsidian: 10, bulk
+      FreezeGland: 5, common
+      Crystal: 5, uncommon
+      JuteRed: 5, uncommon
+      OnionSeeds: 5, common
+      Onion: 5, common
+      ArrowObsidian: 20, made
+      ArrowFrost: 20, made
+      MeadFrostResist: 1, made
       DragonTear: 1, 400, moder
 
   Plains:
     unlock: moder
     full: yagluth
     sells:
-      BlackMetalScrap: 10, 300
-      BlackMetal: 5, 500
-      Barley: 10, 100
-      BarleyFlour: 10, 120
-      Flax: 10, 100
-      LinenThread: 10, 150
-      LoxPelt: 5, 150
-      LoxMeat: 5, 100
-      Needle: 10, 80
-      Tar: 10, 80
-      Cloudberry: 10, 60
-      GoblinTotem: 1, 150
-      ArrowNeedle: 20, 150
+      BlackMetalScrap: 10, ore
+      BlackMetal: 5, made
+      Barley: 10, bulk
+      BarleyFlour: 10, made
+      Flax: 10, bulk
+      LinenThread: 10, made
+      LoxPelt: 5, uncommon
+      LoxMeat: 5, common
+      Needle: 10, bulk
+      Tar: 10, common
+      Cloudberry: 10, bulk
+      GoblinTotem: 1, rare
+      ArrowNeedle: 20, made
       YagluthDrop: 1, 500, yagluth
 
   Mistlands:
     unlock: yagluth
     full: queen
     sells:
-      YggdrasilWood: 20, 120
-      Sap: 10, 120
-      Eitr: 5, 300
-      Softtissue: 10, 150
-      BlackMarble: 20, 100
-      BlackCore: 2, 400
-      Carapace: 5, 250
-      Mandible: 5, 150
-      Bilebag: 5, 150
-      RoyalJelly: 5, 150
-      ScaleHide: 5, 200
-      Wisp: 5, 150
-      GiantBloodSack: 5, 120
-      MushroomJotunPuffs: 5, 120
-      MushroomMagecap: 5, 120
-      JuteBlue: 5, 150
-      HareMeat: 5, 80
-      BugMeat: 5, 80
-      ChickenEgg: 2, 150
+      YggdrasilWood: 20, bulk
+      Sap: 10, common
+      Eitr: 5, made
+      Softtissue: 10, common
+      BlackMarble: 20, bulk
+      BlackCore: 2, rare
+      Carapace: 5, common
+      Mandible: 5, uncommon
+      Bilebag: 5, uncommon
+      RoyalJelly: 5, common
+      ScaleHide: 5, common
+      Wisp: 5, common
+      GiantBloodSack: 5, common
+      MushroomJotunPuffs: 5, common
+      MushroomMagecap: 5, common
+      JuteBlue: 5, uncommon
+      HareMeat: 5, common
+      BugMeat: 5, common
+      ChickenEgg: 2, uncommon
       QueenDrop: 1, 600, queen
 
   Ashlands:
     unlock: queen
     full: fader
     sells:
-      FlametalOreNew: 5, 600
-      FlametalNew: 5, 800
-      Blackwood: 20, 150
-      Grausten: 20, 150
-      AskHide: 5, 250
-      AsksvinMeat: 5, 150
-      VoltureMeat: 5, 120
-      CharredBone: 10, 120
-      CelestialFeather: 5, 300
-      CharcoalResin: 10, 150
-      MoltenCore: 2, 500
-      MorgenSinew: 5, 300
-      MorgenHeart: 1, 800
-      ProustitePowder: 5, 300
-      SulfurStone: 5, 250
-      BonemawSerpentTooth: 2, 400
-      Fiddleheadfern: 10, 150
-      Vineberry: 10, 150
-      MushroomSmokePuff: 5, 150
+      FlametalOreNew: 5, ore
+      FlametalNew: 5, made
+      Blackwood: 20, bulk
+      Grausten: 20, bulk
+      AskHide: 5, uncommon
+      AsksvinMeat: 5, common
+      VoltureMeat: 5, common
+      CharredBone: 10, bulk
+      CelestialFeather: 5, uncommon
+      CharcoalResin: 10, common
+      MoltenCore: 2, rare
+      MorgenSinew: 5, uncommon
+      MorgenHeart: 1, rare
+      ProustitePowder: 5, uncommon
+      SulfurStone: 5, common
+      BonemawSerpentTooth: 2, uncommon
+      Fiddleheadfern: 10, common
+      Vineberry: 10, common
+      MushroomSmokePuff: 5, common
 
   Ocean:
     unlock: eikthyr
     full: elder
     sells:
-      SerpentScale: 5, 200, elder
-      SerpentMeat: 5, 150, elder
-      Chitin: 10, 100, elder
+      SerpentScale: 5, uncommon, elder
+      SerpentMeat: 5, uncommon, elder
+      Chitin: 10, common, elder
 
   DeepNorth:
     unlock: fader
@@ -426,29 +482,76 @@ biomes:
     sells:
       # The game has little here yet. Add lines when there is.
 
-buys:                     # Item: price, demand[, boss]. Each one you sell lowers the price; after sellLimit of them it's worth nothing until it recovers. (The demand number is no longer used since 0.61.2.)
-  Wood: 1, 200
-  Stone: 1, 200
-  Coal: 1, 100
-  Resin: 1, 50
-  BoneFragments: 1, 50
-  DeerHide: 2, 40
-  TrollHide: 5, 20
-  Raspberry: 1, 50
-  Blueberries: 1, 50
-  Mushroom: 1, 50
-  Carrot: 2, 50
-  Turnip: 3, 50
-  Onion: 3, 50
-  CarrotSeeds: 1, 30
-  TurnipSeeds: 1, 30
-  OnionSeeds: 1, 30
-  Barley: 2, 60
-  Flax: 2, 60
-  Amber: 5, 20
-  AmberPearl: 10, 20
-  Ruby: 20, 10
-  SilverNecklace: 30, 10
+buys:                     # Item: price[, demand[, boss]]: a fixed price a trader pays for one, in place of buyShare of its value.
+
+values:                   # 0.126.0: what one raw item is worth in each biome (times its kind)
+  Meadows: 1
+  BlackForest: 2
+  Swamp: 4
+  Ocean: 4
+  Mountain: 7
+  Plains: 10
+  Mistlands: 14
+  Ashlands: 20
+  DeepNorth: 25
+
+kinds:                    # 0.126.0: times the biome's value
+  bulk: 0.5
+  common: 1
+  uncommon: 3
+  ore: 4
+  rare: 15
+
+trophies:                 # 0.126.0: Trophy: biome, rarity (common, uncommon, rare). Others sell for trophyPrice.
+  TrophyBoar: Meadows, common
+  TrophyDeer: Meadows, common
+  TrophyNeck: Meadows, common
+  TrophyGreydwarf: BlackForest, common
+  TrophySkeleton: BlackForest, common
+  TrophyGreydwarfBrute: BlackForest, uncommon
+  TrophyGreydwarfShaman: BlackForest, uncommon
+  TrophyBjorn: BlackForest, uncommon
+  TrophyFrostTroll: BlackForest, rare
+  TrophyGhost: BlackForest, rare
+  TrophyDraugr: Swamp, common
+  TrophyDraugrFem: Swamp, common
+  TrophyBlob: Swamp, common
+  TrophyLeech: Swamp, common
+  TrophySurtling: Swamp, common
+  TrophyDraugrElite: Swamp, uncommon
+  TrophyWraith: Swamp, uncommon
+  TrophySkeletonPoison: Swamp, uncommon
+  TrophyKvastur: Swamp, uncommon
+  TrophyAbomination: Swamp, rare
+  TrophySerpent: Ocean, rare
+  TrophyWolf: Mountain, common
+  TrophyHatchling: Mountain, common
+  TrophyFenring: Mountain, uncommon
+  TrophyCultist: Mountain, uncommon
+  TrophyUlv: Mountain, uncommon
+  TrophySGolem: Mountain, rare
+  TrophyDeathsquito: Plains, common
+  TrophyGoblin: Plains, common
+  TrophyGoblinBrute: Plains, uncommon
+  TrophyGoblinShaman: Plains, uncommon
+  TrophyLox: Plains, uncommon
+  TrophyGrowth: Plains, uncommon
+  TrophyBjornUndead: Plains, rare
+  TrophySeeker: Mistlands, common
+  TrophyTick: Mistlands, common
+  TrophyHare: Mistlands, common
+  TrophySeekerBrute: Mistlands, uncommon
+  TrophyDvergr: Mistlands, uncommon
+  TrophyGjall: Mistlands, rare
+  TrophyCharredMelee: Ashlands, common
+  TrophyCharredArcher: Ashlands, common
+  TrophyAsksvin: Ashlands, common
+  TrophyVolture: Ashlands, common
+  TrophyBlob_Lava: Ashlands, common
+  TrophyCharredMage: Ashlands, uncommon
+  TrophyMorgen: Ashlands, rare
+  TrophyFallenValkyrie: Ashlands, rare
+  TrophyBonemawSerpent: Ashlands, rare
 
 ages:                     # the boss each item's age opens with. A trader never sells an item before its boss is beaten (gate: bosses).
   eikthyr: CopperOre, Copper, TinOre, Tin, Bronze, BronzeNails, TrollHide, SurtlingCore, CarrotSeeds, Carrot
@@ -558,11 +661,16 @@ ages:                     # the boss each item's age opens with. A trader never 
             IEnumerable<BiomeStock> biomes = c.Biomes.Values.Where(b => b.Id == id);
             foreach (BiomeStock b in biomes)
                 // 0.126.0: no retired items (every recipe switched off); modded items traced to this biome join the list
-                foreach (VillagerConfig.StockLine l in b.Sells.Concat(TraderModded.AutoLines(b.Id)))
+                foreach (VillagerConfig.StockLine l in b.Sells.Concat(TraderValues.AutoLines(b.Id)))
                 {
-                    if (TraderModded.IsRetired(l.Prefab)) continue;
+                    if (TraderValues.IsRetired(l.Prefab)) continue;
                     if (!seen.Add(l.Prefab)) continue;
                     VillagerConfig.StockLine x = l;
+                    if (!string.IsNullOrEmpty(x.Kind)) // 0.126.0: the price from its value
+                    {
+                        x.Price = TraderValues.SellPrice(x.Prefab, x.Stack);
+                        if (x.Price <= 0) { VLog.Once("trader-novalue-" + x.Prefab, $"{TraderConfig.FileName}: no value for {x.Prefab} (give it a kind or a price)"); continue; }
+                    }
                     x.GlobalKey = ItemAge.Later(l.GlobalKey, b.Unlock);
                     x.FullKey = FullOf(b);
                     x.ItemKey = l.GlobalKey ?? "";

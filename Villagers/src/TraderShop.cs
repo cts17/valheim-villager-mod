@@ -261,8 +261,9 @@ namespace Villagers
         {
             foreach (VillagerConfig.StockLine l in VillagerConfig.ParseBuys())
                 if (l.Prefab.Equals(prefab, System.StringComparison.OrdinalIgnoreCase)) return l.Price;
+            float each = TraderValues.BuyEach(prefab); // 0.126.0
             ItemDrop d = Drop(prefab);
-            return d != null ? d.m_itemData.m_shared.m_value : 0f;
+            return Mathf.Max(each, d != null ? d.m_itemData.m_shared.m_value : 0f);
         }
 
         /// <summary>Items the settlement's workers make (JobProducts for every job they have).</summary>
