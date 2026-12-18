@@ -1082,10 +1082,20 @@ namespace Villagers
         private static int s_blocks;
 
         /// <summary>Shows the mouse and stops the player and camera from moving while a screen is open. Counted, so two screens can share it.</summary>
+        // 0.126.0: Jötunn counts block requests (each true adds one, each false takes one away), so we hold exactly
+        // one request while any window of ours is open. Before, a second window (the Looks window over a villager's
+        // panel) sent true again on closing the first, and the count never got back to 0: the game kept ignoring input.
+        private static bool s_held;
+
+        /// <summary>On leaving or loading a world: nothing of ours holds a block any more (Jötunn starts its count again too).</summary>
+        internal static void ResetBlocks() { s_blocks = 0; s_held = false; }
+
         public static void Block(bool on)
         {
             s_blocks = Mathf.Max(0, s_blocks + (on ? 1 : -1));
-            try { GUIManager.BlockInput(s_blocks > 0); }
+            bool want = s_blocks > 0;
+            if (want == s_held) return;
+            try { GUIManager.BlockInput(want); s_held = want; }
             catch (Exception e) { VLog.Once("ui-block", "Couldn't block game input for a screen: " + e.Message); }
         }
 

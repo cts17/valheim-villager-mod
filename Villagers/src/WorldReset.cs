@@ -11,6 +11,7 @@ namespace Villagers
     {
         public static void Run()
         {
+            Step("window input block", UiKit.ResetBlocks); // 0.126.0
             Step("chests", ChestUtil.ResetWorld);
             Step("projectiles", ProjectileWatch.ResetWorld); // 0.124.4
             Step("damage memory", DamageMemory.ResetWorld); // 0.124.4
