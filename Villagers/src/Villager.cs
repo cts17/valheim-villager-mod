@@ -267,6 +267,7 @@ namespace Villagers
             // 0.33.0: the villager panel's work log, gear choices and hire price
             m_nview.Register<string, int>(WorkLog.Rpc, (sender, key, n) => { if (m_nview.IsOwner()) WorkLog.Add(this, key, n); });
             m_nview.Register<int, string>(GearLocks.Rpc, RPC_SetLock);
+            m_nview.Register<int>(SaveKitRpc, RPC_SaveKit); // 0.126.0: gear kits
             m_nview.Register<int, string>(Wages.HiredRpc, (sender, price, what) => { if (m_nview.IsOwner()) Wages.Hired(Zdo, price, what); });
             Leveling.Register(this); // 0.20.0: experience from hits that land on another game
             m_nview.Register(JobReport.AskRpc, sender => JobReport.RPC_Ask(this, sender));                                  // 0.41.0

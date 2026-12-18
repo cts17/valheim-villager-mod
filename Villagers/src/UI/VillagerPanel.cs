@@ -238,7 +238,31 @@ namespace Villagers
                 // 0.94.0: the role's icon. 0.110.0: the icon is the button (it was a Change role button beside the name).
                 var roleBtn = new UiKit.IconButton(t, null, "Role", ColA, y0 + 172f, 42f, 42f, () => { m_v.RequestNextRole(Me); Soon(); },
                     "Fighting role: click for the next one", UiKit.SizeSmall);
-                Text role = UiKit.Label(t, "", ColA + 50f, y0 + 180f, ColAW - 50f, 26f, UiKit.SizeSmall);
+                Text role = UiKit.Label(t, "", ColA + 50f, y0 + 168f, ColAW - 50f, 24f, UiKit.SizeSmall);
+                // 0.126.0: a gear kit for each role: click a role's small icon to save their gear picks as its kit
+                var kits = new List<UiKit.IconButton>();
+                for (int k = 0; k < CombatRole.Count; k++)
+                {
+                    var kr = (CombatRole.Role)k;
+                    kits.Add(new UiKit.IconButton(t, VillagerIcons.Role(kr), CombatRole.Name(kr).Substring(0, 1), ColA + 50f + k * 30f, y0 + 194f, 26f, 26f,
+                        () => { if (m_v.RequestSaveKit(Me, kr)) Me?.Message(MessageHud.MessageType.TopLeft, $"{m_v.VName}: gear picks saved as the {CombatRole.Name(kr)} kit"); Soon(); },
+                        "", UiKit.SizeSmall));
+                }
+                Text kitShort = UiKit.Label(t, "", ColA + 50f + CombatRole.Count * 30f + 4f, y0 + 196f, ColAW - 54f - CombatRole.Count * 30f, 24f, UiKit.SizeSmall - 2);
+                m_refreshers.Add(() =>
+                {
+                    for (int k = 0; k < kits.Count; k++)
+                    {
+                        string[] kit = m_v.Kit(k);
+                        kits[k].Dim(kit == null);
+                        string list = kit == null ? "none saved" : string.Join(", ", kit.Where(x => x.Length > 0).Select(UiKit.ItemName));
+                        kits[k].Hint.Text = $"{CombatRole.Name((CombatRole.Role)k)} kit: {(list.Length > 0 ? list : "all Auto")}\nClick to save their gear picks now as this kit."
+                            + "\nSwitching to this role then fetches the kit from the settlement's chests.";
+                    }
+                    string miss = m_v.KitShort;
+                    kitShort.text = m_v.KitBusy ? "fetching kit..." : miss.Length > 0 ? $"<color={UiKit.HexRed}>missing {miss}</color>" : "";
+                    UiKit.Tip(kitShort, miss.Length > 0 ? "Not in any settlement chest at the last role switch: worn by someone else, or gone" : "");
+                });
                 int shownRole = -1, shownEff = -1;
                 m_refreshers.Add(() =>
                 {

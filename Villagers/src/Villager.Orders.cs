@@ -25,7 +25,9 @@ namespace Villagers
         private void RPC_SetRole(long sender, int role)
         {
             if (!m_nview.IsOwner()) return;
+            int was = Zdo.GetInt(CombatRole.K_Role, CombatRole.AutoValue);
             Zdo.Set(CombatRole.K_Role, Mathf.Clamp(role, CombatRole.AutoValue, CombatRole.Count - 1)); // 0.112.0: -1 = Auto
+            if (role >= 0 && role != was) LoadKit(role); // 0.126.0: the role's gear kit
             m_packDirty = true; // re-arm for the new role
             m_gearForce = true;
         }

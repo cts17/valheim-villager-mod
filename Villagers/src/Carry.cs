@@ -17,6 +17,7 @@ namespace Villagers
             yield return QuickSlots.K_QuickName;
             yield return Wages.K_HireWhat;
             for (int i = 0; i < GearLocks.Count; i++) yield return GearLocks.Key((GearLocks.Slot)i);
+            for (int i = 0; i < CombatRole.Count; i++) yield return Villager.KitKey(i); // 0.126.0: gear kits
         }
 
         private static string[] IntKeys =

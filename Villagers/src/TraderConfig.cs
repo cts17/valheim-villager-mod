@@ -48,6 +48,7 @@ namespace Villagers
         public string Gate = "bosses"; // a file with no gate line keeps the old behaviour; the default file says discovered (0.39.0)
         public bool Window = true;
         public bool PaysOwner = true;
+        public bool CoinsVanish = true; // 0.126.0: coins paid for goods go off to where the goods came from, as with Haldor
         public bool SkipsOwnGoods = true;
         public int DailyStock = 5;
         public bool ItemOfTheWeek = true;
@@ -174,6 +175,7 @@ namespace Villagers
                 case "gate": Gate = v.ToLowerInvariant(); break;
                 case "window": Window = Bool(v, Window); break;
                 case "paysowner": PaysOwner = Bool(v, PaysOwner); break;
+                case "coinsvanish": CoinsVanish = Bool(v, CoinsVanish); break;
                 case "skipsowngoods": SkipsOwnGoods = Bool(v, SkipsOwnGoods); break;
                 case "dailystock": DailyStock = Int(v, DailyStock); break;
                 case "itemoftheweek": ItemOfTheWeek = Bool(v, ItemOfTheWeek); break;
@@ -222,6 +224,8 @@ settings:
                           #   bosses: once the biome's unlock boss is beaten (and the item's own boss and age below).
                           #   known: once you've had the item yourself. either: bosses or known. off: always, everything.
   window: true            # talking to a trader opens the mod's trade window (false: the game's shop window)
+  coinsVanish: true       # coins paid for anything bought from your trader are gone, as with Haldor and Hildir: the
+                          #   goods were bought from elsewhere in the world (false: they're kept, as below)
   paysOwner: true         # coins other players pay your trader go into your settlement's chests
   skipsOwnGoods: true     # don't sell what the settlement has in its chests or what its workers make
   dailyStock: 5           # how many times each item can be bought a day, refilled every morning (0 = no limit)

@@ -350,8 +350,10 @@ namespace Villagers
         private static void Booked(Villager v, ShopLine line, int price, Player buyer)
         {
             TraderBook.Bought(v, line.Key, line.Prefab);
+            bool vanish = TraderConfig.Current == null || TraderConfig.Current.CoinsVanish; // 0.126.0: the coins go off with the goods
 
-            if (line.From == Source.Storehouse)
+            if (vanish) { }
+            else if (line.From == Source.Storehouse)
             {
                 Settlement s = Settlement.For(v.Center, v.Radius);
                 Container treasury = Treasury(s);
