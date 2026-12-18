@@ -72,6 +72,7 @@ namespace Villagers
             Step("trader book", TraderBook.ResetWorld);
             Step("trader market", TraderMarket.ResetWorld);
             Step("trader file", TraderConfig.ResetWorld);
+            Step("looks file", Looks.ResetWorld); // 0.126.0
             Step("hiring file", HiringConfig.ResetWorld);
             Step("translated names", Loc.ResetWorld);
             Step("fishing spots", FishSpots.ResetWorld);

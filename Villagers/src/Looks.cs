@@ -1,0 +1,449 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using HarmonyLib;
+using UnityEngine;
+
+namespace Villagers
+{
+    /// <summary>
+    /// 0.126.0 (gear kits and outfits): what a villager shows, for looks only. Armour, set bonuses and weight always come
+    /// from what they really have equipped.
+    ///
+    /// Each job has a look (villagers.looks.yaml: helmet, chest, legs and cape, each an item and maybe a colour). Guards
+    /// and villagers out with you show their real gear; so does anyone fighting, until a few seconds after. A piece you
+    /// picked for a villager (vlg_show_*) comes before the job's.
+    ///
+    /// Whoever runs the villager works out what shows and saves it on them (vlg_look_* the item, vlg_tint_* the colour);
+    /// every PC draws from those, so everyone sees the same. A colour is laid on by recolouring the piece's main colour
+    /// (Tints): trim, metal and stitching of other colours stay as they are.
+    /// </summary>
+    internal class Looks
+    {
+        public const string FileName = "villagers.looks.yaml";
+        public static readonly string[] Slots = { "helmet", "chest", "legs", "cape" };
+        internal static readonly int[] K_Look =
+        {
+            "vlg_look_helmet".GetStableHashCode(), "vlg_look_chest".GetStableHashCode(),
+            "vlg_look_legs".GetStableHashCode(), "vlg_look_cape".GetStableHashCode(),
+        };
+        internal static readonly int[] K_Tint =
+        {
+            "vlg_tint_helmet".GetStableHashCode(), "vlg_tint_chest".GetStableHashCode(),
+            "vlg_tint_legs".GetStableHashCode(), "vlg_tint_cape".GetStableHashCode(),
+        };
+
+        public class Piece { public string Item = ""; public int Rgb; } // Rgb: 0 none, else 0x1000000 | rrggbb
+        public class Look { public readonly List<Piece>[] Options = { new List<Piece>(), new List<Piece>(), new List<Piece>(), new List<Piece>() }; }
+
+        public bool JobLooks = true, RealGearInFight = true, GuardsReal = true, FollowersReal = true;
+        public float FightHold = 8f;
+        public readonly Dictionary<Villager.JobType, Look> Jobs = new Dictionary<Villager.JobType, Look>();
+        public string Text = "";
+
+        private static readonly ServerFile<Looks> s_file = new ServerFile<Looks>(FileName, "looks", "VLG_LooksAsk", "VLG_LooksText",
+            () => DefaultText, Parse, c => c.Text, c => $"{c.Jobs.Count} job looks");
+
+        public static Looks Current => s_file.Current ?? new Looks();
+        public static void Register() => s_file.Register();
+        public static void ServerTick() => s_file.ServerTick();
+        public static void Tick() => s_file.Tick();
+        internal static void ResetWorld() { s_file.ResetWorld(); s_fightUntil.Clear(); }
+
+        // ---------- colours ----------
+
+        internal static readonly Dictionary<string, Color> Named = new Dictionary<string, Color>
+        {
+            ["red"] = new Color(0.62f, 0.12f, 0.10f), ["darkred"] = new Color(0.38f, 0.07f, 0.06f), ["orange"] = new Color(0.85f, 0.42f, 0.10f),
+            ["amber"] = new Color(0.78f, 0.52f, 0.14f), ["yellow"] = new Color(0.88f, 0.74f, 0.20f), ["gold"] = new Color(0.80f, 0.62f, 0.18f),
+            ["green"] = new Color(0.22f, 0.45f, 0.16f), ["palegreen"] = new Color(0.62f, 0.78f, 0.55f), ["teal"] = new Color(0.12f, 0.48f, 0.48f),
+            ["blue"] = new Color(0.14f, 0.26f, 0.62f), ["darkblue"] = new Color(0.08f, 0.12f, 0.36f), ["purple"] = new Color(0.40f, 0.16f, 0.52f),
+            ["brown"] = new Color(0.40f, 0.25f, 0.13f), ["black"] = new Color(0.10f, 0.10f, 0.10f), ["grey"] = new Color(0.50f, 0.50f, 0.50f),
+            ["white"] = new Color(0.92f, 0.90f, 0.86f),
+        };
+
+        public static bool TryColour(string s, out Color c)
+        {
+            s = (s ?? "").Trim().ToLowerInvariant().Replace(" ", "");
+            if (Named.TryGetValue(s, out c)) return true;
+            return ColorUtility.TryParseHtmlString(s.StartsWith("#") ? s : "#" + s, out c);
+        }
+
+        public static int Pack(Color c) => 0x1000000 | (Mathf.RoundToInt(Mathf.Clamp01(c.r) * 255f) << 16) | (Mathf.RoundToInt(Mathf.Clamp01(c.g) * 255f) << 8) | Mathf.RoundToInt(Mathf.Clamp01(c.b) * 255f);
+        public static Color Unpack(int rgb) => new Color(((rgb >> 16) & 255) / 255f, ((rgb >> 8) & 255) / 255f, (rgb & 255) / 255f);
+
+        // ---------- the file ----------
+
+        public static Looks Parse(string text, string where)
+        {
+            var c = new Looks { Text = text ?? "" };
+            string section = "", job = "";
+            YamlLines.Read(c.Text, where, "looks", " (use 'chest: Item colour')", (indent, key, value, line) =>
+            {
+                string k = key.Trim();
+                if (value.Length == 0)
+                {
+                    if (indent == 0) { section = k.ToLowerInvariant(); job = ""; }
+                    else job = k;
+                    return;
+                }
+                if (section == "settings")
+                {
+                    switch (k.ToLowerInvariant())
+                    {
+                        case "joblooks": c.JobLooks = YamlLines.Bool(value, true); break;
+                        case "realgearinfight": c.RealGearInFight = YamlLines.Bool(value, true); break;
+                        case "fighthold": c.FightHold = float.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out float f) ? f : 8f; break;
+                        case "guardsshowrealgear": c.GuardsReal = YamlLines.Bool(value, true); break;
+                        case "followersshowrealgear": c.FollowersReal = YamlLines.Bool(value, true); break;
+                        default: VLog.Once("looks-key-" + k, $"{where}, line {line}: no setting called {k}"); break;
+                    }
+                    return;
+                }
+                if (section != "jobs" || job.Length == 0) return;
+                if (!Enum.TryParse(job, true, out Villager.JobType jt)) { VLog.Once("looks-job-" + job, $"{where}, line {line}: no job called {job}"); return; }
+                int slot = Array.IndexOf(Slots, k.ToLowerInvariant());
+                if (slot < 0) { VLog.Once("looks-slot-" + k, $"{where}, line {line}: {k} isn't helmet, chest, legs or cape"); return; }
+                if (!c.Jobs.TryGetValue(jt, out Look look)) c.Jobs[jt] = look = new Look();
+                look.Options[slot].Clear();
+                foreach (string opt in value.Split('|').Select(x => x.Trim()).Where(x => x.Length > 0))
+                {
+                    string[] f = opt.Split(new[] { ' ' }, 2, StringSplitOptions.RemoveEmptyEntries);
+                    if (f[0] == "-" || f[0].Equals("real", StringComparison.OrdinalIgnoreCase)) continue;
+                    var p = new Piece { Item = f[0] };
+                    if (f.Length > 1)
+                    {
+                        if (TryColour(f[1], out Color col)) p.Rgb = Pack(col);
+                        else VLog.Once("looks-colour-" + f[1], $"{where}, line {line}: no colour called {f[1]}");
+                    }
+                    look.Options[slot].Add(p);
+                }
+            });
+            return c;
+        }
+
+        private const string DefaultText =
+@"# Villagers: what each job wears, for looks only. Armour always comes from what a villager really has equipped.
+# Each piece: an item name and, if you like, a colour (red, darkred, orange, amber, yellow, gold, green, palegreen,
+# teal, blue, darkblue, purple, brown, black, grey, white, or #rrggbb). A colour recolours the piece's main colour only.
+# Several choices with | between them: each villager keeps one (dress or tunic). '-' shows their real gear.
+# Edits are read while you play. In multiplayer the server's file counts.
+
+settings:
+  jobLooks: true
+  realGearInFight: true       # while fighting, show what they really wear
+  fightHold: 8                # seconds after a fight before the look comes back
+  guardsShowRealGear: true
+  followersShowRealGear: true # villagers out with you
+
+jobs:
+  Woodcutter:
+    helmet: HelmetAshlandsMediumHood
+    chest: ArmorAshlandsMediumChest
+    legs: ArmorAshlandsMediumlegs
+    cape: CapeLinen red
+  Hunter:
+    helmet: HelmetFenring
+    chest: ArmorTrollLeatherChest green
+    legs: ArmorTrollLeatherLegs green
+    cape: CapeWolf
+  Tanner:
+    helmet: HelmetHat3            # fur cap, brown
+    chest: ArmorTrollLeatherChest
+    legs: ArmorTrollLeatherLegs
+    cape: CapeDeerHide
+  Miner:
+    helmet: HelmetDverger
+    chest: ArmorLeatherChest grey
+    legs: ArmorBronzeLegs
+    cape: CapeLinen grey
+  Blacksmith:
+    helmet: HelmetBronze
+    chest: ArmorTrollLeatherChest black
+    legs: ArmorIronLegs
+    cape: CapeLinen darkred
+  Farmer:
+    helmet: HelmetStrawHat
+    chest: ArmorHarvester1 | ArmorHarvester2   # harvest tunic or dress
+    legs: ArmorLeatherLegs brown
+    cape: CapeLinen green
+  Keeper:
+    helmet: HelmetHat2            # twisted headscarf, green
+    chest: ArmorTunic10           # simple tunic, natural
+    legs: ArmorWolfLegs
+    cape: CapeLox
+  Gatherer:
+    helmet: HelmetMidsummerCrown
+    chest: ArmorDress7 | ArmorTunic7   # simple dress or tunic, yellow
+    legs: ArmorLeatherLegs green
+    cape: CapeLinen yellow
+  Fisher:
+    helmet: HelmetTrollLeather yellow
+    chest: ArmorTunic1            # simple tunic, blue
+    legs: ArmorLeatherLegs black
+    cape: CapeLinen teal
+  Cook:
+    helmet: HelmetHat5 white      # simple cap
+    chest: ArmorTunic10 white | ArmorDress10 white
+    legs: ArmorLeatherLegs white
+    cape: CapeLinen orange
+  Brewer:
+    helmet: HelmetHat7            # twisted headscarf, red
+    chest: ArmorRootChest
+    legs: ArmorLeatherLegs
+    cape: CapeLinen amber
+  Bard:
+    helmet: HelmetHat5            # simple cap, red
+    chest: ArmorTunic5            # cape tunic, red
+    legs: ArmorLeatherLegs yellow
+    cape: CapeFeather
+  Healer:
+    helmet: HelmetHat1 white      # tied headscarf
+    chest: ArmorDress2 palegreen | ArmorTunic1 palegreen
+    legs: ArmorLeatherLegs white
+    cape: CapeLinen white
+  Priest:
+    helmet: HelmetMage
+    chest: ArmorMageChest
+    legs: ArmorMageLegs
+    cape: CapeLinen gold
+  Steward:
+    helmet: HelmetHat4 purple     # extravagant cap
+    chest: ArmorPaddedCuirass
+    legs: ArmorPaddedGreaves
+    cape: CapeLinen purple
+  Trader:
+    helmet: HelmetHat9            # extravagant cap, orange
+    chest: ArmorMageChest_Ashlands
+    legs: ArmorLeatherLegs
+    cape: CapeAsksvin
+";
+
+        // ---------- what shows ----------
+
+        private static readonly Dictionary<ZDOID, float> s_fightUntil = new Dictionary<ZDOID, float>();
+
+        /// <summary>The item and colour this villager should show in a slot now: (0, 0) for their real gear.</summary>
+        private static void Want(Villager v, int slot, out int hash, out int rgb)
+        {
+            hash = 0; rgb = 0;
+            Looks c = Current;
+            // a fight: real gear, held a little after
+            if (c.RealGearInFight)
+            {
+                if (v.InCombat) s_fightUntil[v.Zdo.m_uid] = Time.time + Mathf.Max(0f, c.FightHold);
+                if (s_fightUntil.TryGetValue(v.Zdo.m_uid, out float until) && Time.time < until) return;
+            }
+            int picked = v.Zdo.GetInt(LookTest.K_Show[slot], 0); // your own pick first
+            if (picked != 0) { hash = picked; return; }
+            if (!c.JobLooks) return;
+            if (v.CurrentMode == Villager.Mode.Follow ? c.FollowersReal : v.CurrentMode != Villager.Mode.Work) return;
+            if (c.GuardsReal && v.Job == Villager.JobType.Guard) return;
+            if (!c.Jobs.TryGetValue(v.Job, out Look look)) return;
+            List<Piece> opts = look.Options[slot];
+            if (opts.Count == 0) return;
+            long uid = v.Zdo.GetLong(TombReclaim.K_Uid, 0L);
+            Piece p = opts[(int)((ulong)(uid ^ ((long)v.Job * 7919L)) % (ulong)opts.Count)];
+            if (ObjectDB.instance == null || ObjectDB.instance.GetItemPrefab(p.Item) == null)
+            {
+                VLog.Once("looks-item-" + p.Item, $"Villagers: {FileName}: no item called {p.Item} ({v.Job}, {Slots[slot]})");
+                return;
+            }
+            hash = p.Item.GetStableHashCode();
+            rgb = p.Rgb;
+        }
+
+        /// <summary>Every second on whoever runs the villager (with the pack ready): saves what shows, and draws it again if it changed.</summary>
+        public static void OwnerTick(Villager v, Humanoid h, VisEquipment vis)
+        {
+            if (v == null || !v.IsRunHere || vis == null) return;
+            bool redraw = false;
+            for (int i = 0; i < 4; i++)
+            {
+                Want(v, i, out int hash, out int rgb);
+                if (v.Zdo.GetInt(K_Tint[i], 0) != rgb) v.Zdo.Set(K_Tint[i], rgb);
+                int had = v.Zdo.GetInt(K_Look[i], 0);
+                if (had == hash) continue;
+                v.Zdo.Set(K_Look[i], hash);
+                redraw = true;
+                if (hash == 0) // back to the real piece: the game writes a name again only when it changes
+                    switch (i)
+                    {
+                        case 0: vis.SetHelmetItem(-1); break;
+                        case 1: vis.SetChestItem(-1); break;
+                        case 2: vis.SetLegItem(-1); break;
+                        default: vis.SetShoulderItem(-1, 0, 0); break;
+                    }
+            }
+            if (redraw) GearLooks.Force(h, vis);
+        }
+
+        /// <summary>For the shown-gear patches: the item to show in this slot, or 0 for the real one.</summary>
+        internal static int Shown(VisEquipment vis, int slot)
+        {
+            if (vis == null) return 0;
+            Villager v = vis.GetComponent<Villager>();
+            if (v == null || !v.IsValid) return 0;
+            return v.Zdo.GetInt(K_Look[slot], 0);
+        }
+    }
+
+    /// <summary>
+    /// 0.126.0: lays each villager's saved colours on what they show, on every PC. The chest and legs are textures laid on the
+    /// body, so each gets a recoloured copy (made once per texture and colour); helmet and cape meshes get the same on their
+    /// own texture. A colour that changes or goes: the game draws that piece again from its own textures first.
+    /// </summary>
+    internal static class Tints
+    {
+        private static readonly string[] HashFields = { "m_currentHelmetItemHash", "m_currentChestItemHash", "m_currentLegItemHash", "m_currentShoulderItemHash" };
+        private static System.Reflection.FieldInfo[] s_hash;
+
+        internal class State : MonoBehaviour
+        {
+            public readonly int[] Had = new int[4];
+            public float Next;
+        }
+
+        [HarmonyPatch(typeof(VisEquipment), "CustomUpdate")]
+        private static class Update
+        {
+            private static void Postfix(VisEquipment __instance)
+            {
+                if (__instance.m_nview == null) return;
+                ZDO z = __instance.m_nview.GetZDO();
+                if (z == null || __instance.GetComponent<Villager>() == null) return;
+                State s = __instance.GetComponent<State>();
+                if (s == null) s = __instance.gameObject.AddComponent<State>();
+                if (Time.time < s.Next) return;
+                s.Next = Time.time + 0.5f;
+                try { Apply(__instance, z, s); }
+                catch (Exception e) { VLog.Once("tints", "Villagers: couldn't colour a villager's clothes: " + e.Message); }
+            }
+        }
+
+        private static void Redraw(VisEquipment vis, int slot)
+        {
+            if (s_hash == null) s_hash = HashFields.Select(f => AccessTools.Field(typeof(VisEquipment), f)).ToArray();
+            s_hash[slot]?.SetValue(vis, -1);
+        }
+
+        private static void Apply(VisEquipment vis, ZDO z, State s)
+        {
+            for (int i = 0; i < 4; i++)
+            {
+                int rgb = z.GetInt(Looks.K_Tint[i], 0);
+                if (rgb != s.Had[i])
+                {
+                    if (s.Had[i] != 0) { Redraw(vis, i); s.Had[i] = rgb; continue; } // drawn plain first, coloured next time
+                    s.Had[i] = rgb;
+                }
+                if (rgb == 0) continue;
+                Color col = Looks.Unpack(rgb);
+                if (i == 1 || i == 2)
+                {
+                    SkinnedMeshRenderer body = vis.m_bodyModel;
+                    string prop = i == 1 ? "_ChestTex" : "_LegsTex";
+                    if (body != null)
+                    {
+                        Material m = body.material;
+                        if (m.HasProperty(prop)) Dye(m, prop, col);
+                    }
+                }
+                var meshes = new List<GameObject>();
+                if (i == 0 && vis.m_helmetItemInstance != null) meshes.Add(vis.m_helmetItemInstance);
+                if (i == 1 && vis.m_chestItemInstances != null) meshes.AddRange(vis.m_chestItemInstances);
+                if (i == 2 && vis.m_legItemInstances != null) meshes.AddRange(vis.m_legItemInstances);
+                if (i == 3 && vis.m_shoulderItemInstances != null) meshes.AddRange(vis.m_shoulderItemInstances);
+                foreach (GameObject go in meshes)
+                {
+                    if (go == null) continue;
+                    foreach (Renderer r in go.GetComponentsInChildren<Renderer>(true))
+                    {
+                        if (r is ParticleSystemRenderer) continue;
+                        foreach (Material m in r.materials)
+                            if (m != null && m.HasProperty("_MainTex")) Dye(m, "_MainTex", col);
+                    }
+                }
+            }
+        }
+
+        private static readonly Dictionary<string, Texture2D> s_cache = new Dictionary<string, Texture2D>();
+        private static readonly HashSet<int> s_ours = new HashSet<int>();
+
+        private static void Dye(Material m, string prop, Color col)
+        {
+            Texture tex = m.GetTexture(prop);
+            if (tex == null || s_ours.Contains(tex.GetInstanceID())) return;
+            Texture2D dyed = Dyed(tex, col, false, out _);
+            if (dyed != null) m.SetTexture(prop, dyed);
+        }
+
+        internal static bool IsOurs(Texture t) => t != null && s_ours.Contains(t.GetInstanceID());
+
+        /// <summary>A recoloured copy of a texture: its main colour only, or (all) everything. Kept and reused.</summary>
+        internal static Texture2D Dyed(Texture src, Color col, bool all, out string note)
+        {
+            string key = src.GetInstanceID() + ":" + ColorUtility.ToHtmlStringRGB(col) + (all ? "a" : "d");
+            if (s_cache.TryGetValue(key, out Texture2D had) && had != null) { note = "(again)"; return had; }
+            int w = src.width, h = src.height;
+            RenderTexture rt = RenderTexture.GetTemporary(w, h, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Default);
+            RenderTexture prev = RenderTexture.active;
+            Graphics.Blit(src, rt);
+            RenderTexture.active = rt;
+            var copy = new Texture2D(w, h, TextureFormat.RGBA32, true) { name = src.name + " (vlg tint)", wrapMode = src.wrapMode, filterMode = src.filterMode, anisoLevel = src.anisoLevel };
+            copy.ReadPixels(new Rect(0, 0, w, h), 0, 0);
+            RenderTexture.active = prev;
+            RenderTexture.ReleaseTemporary(rt);
+            Color32[] px = copy.GetPixels32();
+
+            // the piece's main colour: the hue most of its coloured, visible pixels have
+            var bins = new float[36];
+            double vSum = 0, sSum = 0, n = 0;
+            for (int i = 0; i < px.Length; i += 3)
+            {
+                Color32 c = px[i];
+                if (c.a < 25) continue;
+                Color.RGBToHSV(c, out float hh, out float ss, out float vv);
+                if (vv < 0.06f) continue;
+                if (ss > 0.1f) bins[Mathf.Clamp((int)(hh * 36f), 0, 35)] += ss;
+                vSum += vv; sSum += ss; n++;
+            }
+            int main = 0;
+            for (int i = 1; i < 36; i++) if (bins[i] > bins[main]) main = i;
+            float mainHue = (main + 0.5f) / 36f;
+            float avgV = n > 0 ? (float)(vSum / n) : 0.5f, avgS = n > 0 ? (float)(sSum / n) : 0.3f;
+            Color.RGBToHSV(col, out float th, out float ts, out float tv);
+            int changed = 0, seen = 0;
+            for (int i = 0; i < px.Length; i++)
+            {
+                Color32 c = px[i];
+                if (c.a < 8) continue;
+                seen++;
+                Color.RGBToHSV(c, out float hh, out float ss, out float vv);
+                float weight = 1f;
+                if (!all)
+                {
+                    float d = Mathf.Abs(hh - mainHue);
+                    d = Mathf.Min(d, 1f - d) * 360f;
+                    weight = Mathf.InverseLerp(45f, 20f, d) * Mathf.InverseLerp(0.06f, 0.18f, ss);
+                }
+                if (weight <= 0.01f) continue;
+                float nv = Mathf.Clamp01(vv * (0.35f + tv) / Mathf.Max(0.15f, avgV + 0.35f));
+                float ns = Mathf.Clamp01(ts * Mathf.Clamp(ss / Mathf.Max(0.05f, avgS), 0.6f, 1.4f));
+                Color dyed = Color.HSVToRGB(th, ns, nv);
+                Color o = c;
+                Color r = Color.Lerp(o, dyed, weight);
+                r.a = o.a;
+                px[i] = r;
+                changed++;
+            }
+            copy.SetPixels32(px);
+            copy.Apply(true);
+            s_cache[key] = copy;
+            s_ours.Add(copy.GetInstanceID());
+            note = $"{w}x{h}, main hue {mainHue * 360f:0}, {(seen > 0 ? 100f * changed / seen : 0f):0}% recoloured";
+            return copy;
+        }
+    }
+}

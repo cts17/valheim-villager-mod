@@ -158,6 +158,7 @@ namespace Villagers
                 Respawner.ServerTick();
                 Ownership.ServerTick();
                 TraderConfig.ServerTick(); // 0.18.0: notices edits to the trader file and sends them out
+                Looks.ServerTick(); // 0.126.0
                 HiringConfig.ServerTick(); // 0.23.0: the same for the hiring file
             }
             Ownership.ClientTick();
@@ -177,6 +178,7 @@ namespace Villagers
             GameUi.Tick();   // 0.124.4: the real slot colour, read off your inventory
             FollowerCatchUp.Tick(p); // 0.30.0: followers left behind come to you
             TraderConfig.Tick(); // 0.18.0: asks the server for its trader file
+            Looks.Tick(); // 0.126.0
             HiringConfig.Tick(); // 0.23.0: and for its hiring file
             Patrol.DrawTick();
             MoveTests.Tick(p); // 0.49.0: villager_path and villager_map

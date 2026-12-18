@@ -35,9 +35,7 @@ namespace Villagers
         private static int Shown(VisEquipment vis, int slot)
         {
             if (vis == null) return 0;
-            Villager v = vis.GetComponent<Villager>();
-            if (v == null || !v.IsValid) return 0;
-            return v.Zdo.GetInt(K_Show[slot], 0);
+            return Looks.Shown(vis, slot); // 0.126.0: your pick, else the job's look, else the real piece
         }
 
         [HarmonyPatch(typeof(VisEquipment), nameof(VisEquipment.SetHelmetItem))]
@@ -66,18 +64,7 @@ namespace Villagers
             int i = Array.IndexOf(Slots, slot);
             if (i < 0) return;
             v.Zdo.Set(K_Show[i], string.IsNullOrEmpty(prefab) ? 0 : prefab.GetStableHashCode());
-            VisEquipment vis = v.GetComponent<VisEquipment>();
-            if (vis == null) return;
-            // a slot back to its equipped item: the game writes it again only when the name changes
-            if (string.IsNullOrEmpty(prefab))
-                switch (i)
-                {
-                    case 0: vis.SetHelmetItem(-1); break;
-                    case 1: vis.SetChestItem(-1); break;
-                    case 2: vis.SetLegItem(-1); break;
-                    default: vis.SetShoulderItem(-1, 0, 0); break;
-                }
-            GearLooks.Force(v.m_humanoid, vis);
+            Looks.OwnerTick(v, v.m_humanoid, v.GetComponent<VisEquipment>()); // shows the change now
         }
 
         // ---------- tint ----------
@@ -91,8 +78,6 @@ namespace Villagers
             public string Report = "";
         }
 
-        private static readonly Dictionary<string, Texture2D> s_cache = new Dictionary<string, Texture2D>();
-        private static readonly HashSet<int> s_ours = new HashSet<int>();
 
         [HarmonyPatch(typeof(VisEquipment), "CustomUpdate")]
         private static class TintUpdate
@@ -118,7 +103,7 @@ namespace Villagers
                 {
                     if (!m.HasProperty(prop)) continue;
                     Texture tex = m.GetTexture(prop);
-                    if (tex == null || s_ours.Contains(tex.GetInstanceID())) continue;
+                    if (tex == null || Tints.IsOurs(tex)) continue;
                     Texture2D dyed = Dyed(tex, t, out string note);
                     if (dyed != null) m.SetTexture(prop, dyed);
                     notes.Add($"{(prop == "_ChestTex" ? "chest" : "legs")}: {tex.name} {note}");
@@ -137,7 +122,7 @@ namespace Villagers
                     {
                         if (m == null || !m.HasProperty("_MainTex")) continue;
                         Texture tex = m.GetTexture("_MainTex");
-                        if (tex == null || s_ours.Contains(tex.GetInstanceID())) continue;
+                        if (tex == null || Tints.IsOurs(tex)) continue;
                         Texture2D dyed = Dyed(tex, t, out string note);
                         if (dyed != null) m.SetTexture("_MainTex", dyed);
                         notes.Add($"{go.name.Replace("(Clone)", "")}/{r.name}: {tex.name} {note}");
@@ -151,69 +136,7 @@ namespace Villagers
             }
         }
 
-        private static Texture2D Dyed(Texture src, Tint t, out string note)
-        {
-            string key = src.GetInstanceID() + ":" + ColorUtility.ToHtmlStringRGB(t.Color) + (t.All ? "a" : "d");
-            if (s_cache.TryGetValue(key, out Texture2D had) && had != null) { note = "(again)"; return had; }
-            int w = src.width, h = src.height;
-            RenderTexture rt = RenderTexture.GetTemporary(w, h, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Default);
-            RenderTexture prev = RenderTexture.active;
-            Graphics.Blit(src, rt);
-            RenderTexture.active = rt;
-            var copy = new Texture2D(w, h, TextureFormat.RGBA32, true) { name = src.name + " (vlg tint)", wrapMode = src.wrapMode, filterMode = src.filterMode, anisoLevel = src.anisoLevel };
-            copy.ReadPixels(new Rect(0, 0, w, h), 0, 0);
-            RenderTexture.active = prev;
-            RenderTexture.ReleaseTemporary(rt);
-            Color32[] px = copy.GetPixels32();
-
-            // the piece's main colour: the hue most of its coloured, visible pixels have
-            var bins = new float[36];
-            double vSum = 0, sSum = 0, n = 0;
-            for (int i = 0; i < px.Length; i += 3)
-            {
-                Color32 c = px[i];
-                if (c.a < 25) continue;
-                Color.RGBToHSV(c, out float hh, out float ss, out float vv);
-                if (vv < 0.06f) continue;
-                if (ss > 0.1f) bins[Mathf.Clamp((int)(hh * 36f), 0, 35)] += ss;
-                vSum += vv; sSum += ss; n++;
-            }
-            int main = 0;
-            for (int i = 1; i < 36; i++) if (bins[i] > bins[main]) main = i;
-            float mainHue = (main + 0.5f) / 36f;
-            float avgV = n > 0 ? (float)(vSum / n) : 0.5f, avgS = n > 0 ? (float)(sSum / n) : 0.3f;
-            Color.RGBToHSV(t.Color, out float th, out float ts, out float tv);
-            int changed = 0, seen = 0;
-            for (int i = 0; i < px.Length; i++)
-            {
-                Color32 c = px[i];
-                if (c.a < 8) continue;
-                seen++;
-                Color.RGBToHSV(c, out float hh, out float ss, out float vv);
-                float weight = 1f;
-                if (!t.All)
-                {
-                    float d = Mathf.Abs(hh - mainHue);
-                    d = Mathf.Min(d, 1f - d) * 360f;
-                    weight = Mathf.InverseLerp(45f, 20f, d) * Mathf.InverseLerp(0.06f, 0.18f, ss);
-                }
-                if (weight <= 0.01f) continue;
-                float nv = Mathf.Clamp01(vv * (0.35f + tv) / Mathf.Max(0.15f, avgV + 0.35f) * 1.0f);
-                float ns = Mathf.Clamp01(ts * Mathf.Clamp(ss / Mathf.Max(0.05f, avgS), 0.6f, 1.4f));
-                Color dyed = Color.HSVToRGB(th, ns, nv);
-                Color o = c;
-                Color r = Color.Lerp(o, dyed, weight);
-                r.a = o.a;
-                px[i] = r;
-                changed++;
-            }
-            copy.SetPixels32(px);
-            copy.Apply(true);
-            s_cache[key] = copy;
-            s_ours.Add(copy.GetInstanceID());
-            note = $"{w}x{h}, main hue {mainHue * 360f:0}, {(seen > 0 ? 100f * changed / seen : 0f):0}% recoloured";
-            return copy;
-        }
+        private static Texture2D Dyed(Texture src, Tint t, out string note) => Tints.Dyed(src, t.Color, t.All, out note);
 
         /// <summary>Takes the tint off: the game draws each piece again from its own textures.</summary>
         private static void Untint(VisEquipment vis)

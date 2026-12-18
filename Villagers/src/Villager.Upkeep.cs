@@ -119,6 +119,7 @@ namespace Villagers
                 if (m_looksDirty || GearLooks.OutOfStep(m_vis, Zdo)) GearLooks.Force(m_humanoid, m_vis);
                 m_looksDirty = false;
             }
+            if (PackReady && !m_packDirty && m_vis != null) Looks.OwnerTick(this, m_humanoid, m_vis); // 0.126.0: job looks
             // 0.33.0: time at work, the work log and wages.
             if (CurrentMode == Mode.Work && m_brain != null && m_brain.ActiveName == "work") WorkLog.Add(this, "#worksec", 1);
             m_logTimer += 1f;
