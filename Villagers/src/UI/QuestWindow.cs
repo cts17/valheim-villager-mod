@@ -31,13 +31,19 @@ namespace Villagers
         private float m_tick;
         private int m_sig;
         private string m_confirmId;
+        private bool m_villagers; // 0.126.0: the Villagers tab (workers' requests), else Official
+        private Button m_tabOfficial, m_tabVillagers;
         private float m_confirmUntil;
 
         public static bool Open(QuestBoard board, Player p)
         {
             if (board == null || p == null) return false;
             if (Shown != null && Shown.m_board == board) return true;
-            return Show("VLG_QuestWindow", W, H, "quest board window", qw => qw.m_board = board) != null;
+            // 0.126.0: the side of the board you stand at picks the tab: the front official notices, the back villagers' requests
+            Vector3 to = p.transform.position - board.transform.position;
+            bool back = Vector3.Dot(to, board.transform.forward) < 0f;
+            if (Shown != null) Shown.m_villagers = back;
+            return Show("VLG_QuestWindow", W, H, "quest board window", qw => { qw.m_board = board; qw.m_villagers = back; }) != null;
         }
 
         protected override void Build() { BuildFrame(); Rebuild(); }
@@ -73,6 +79,9 @@ namespace Villagers
             Text title = UiKit.Title(t, "Quest board", Pad, 22f, 560f);
             m_titleText = title;
             title.color = UiKit.Orange;
+            // 0.126.0: two tabs: the settlement's official quests and its villagers' requests
+            m_tabOfficial = UiKit.Tab(t, "Official", W - Pad - 2f * 200f - 8f, 18f, 200f, 42f, () => { m_villagers = false; Rebuild(); });
+            m_tabVillagers = UiKit.Tab(t, "Villagers", W - Pad - 200f, 18f, 200f, 42f, () => { m_villagers = true; Rebuild(); });
             UiKit.Heading(t, "Your quests", Pad, 72f, 200f);
             m_mineNote = UiKit.Label(t, "", Pad + 160f, 76f, ColW - 160f, 26f, UiKit.SizeSmall, TextAnchor.MiddleRight);
             m_mineNote.color = UiKit.Dim;
@@ -111,8 +120,12 @@ namespace Villagers
             for (int i = m_mine.childCount - 1; i >= 0; i--) Destroy(m_mine.GetChild(i).gameObject);
             for (int i = m_posted.childCount - 1; i >= 0; i--) Destroy(m_posted.GetChild(i).gameObject);
 
-            List<QuestBoard.Note> notes = m_board.Notes(p);
-            m_sig = Sig(notes);
+            List<QuestBoard.Note> all = m_board.Notes(p);
+            m_sig = Sig(all);
+            var notes = all.Where(n => n.Villager == m_villagers).ToList(); // 0.126.0: this tab's
+            int asked = all.Count(n => n.Villager);
+            SetTab(m_tabOfficial, $"Official ({all.Count - asked})", !m_villagers);
+            SetTab(m_tabVillagers, $"Villagers ({asked})", m_villagers);
             // (No tuples or LINQ sorting by tuple here: the game's runtime has no System.ValueTuple.)
             var mine = new List<QuestBoard.Note>();
             foreach (QuestBoard.Note n in notes) if (n.Ready) mine.Add(n);
@@ -132,13 +145,23 @@ namespace Villagers
                 Row(UiKit.Group(m_mine, 0f, i * (RowH + RowGap), rowW, RowH), mine[i], rowW);
             UiKit.SetContentHeight(m_mine, Mathf.Max(1, mine.Count) * (RowH + RowGap));
 
-            if (posted.Count == 0) Empty(m_posted, rowW, $"Nothing more posted for you today. {QuestBoard.NewPerDay} new quests go up each day.");
+            if (posted.Count == 0) Empty(m_posted, rowW, m_villagers
+                ? "Nobody is asking for anything. While a Steward works here, workers above level 10 ask for a quest once a day."
+                : $"Nothing more posted for you today. {QuestBoard.NewPerDay} new quests go up each day.");
             for (int i = 0; i < posted.Count; i++)
                 Row(UiKit.Group(m_posted, 0f, i * (RowH + RowGap), rowW, RowH), posted[i], rowW);
             UiKit.SetContentHeight(m_posted, Mathf.Max(1, posted.Count) * (RowH + RowGap));
 
             m_mine.anchoredPosition = new Vector2(m_mine.anchoredPosition.x, mineY);
             m_posted.anchoredPosition = new Vector2(m_posted.anchoredPosition.x, postedY);
+        }
+
+        private static void SetTab(Button b, string label, bool on)
+        {
+            if (b == null) return;
+            Text t = UiKit.ButtonText(b);
+            if (t != null && t.text != label) t.text = label;
+            UiKit.SetTabSelected(b, on);
         }
 
         private static void Empty(Transform list, float w, string s)
@@ -154,7 +177,7 @@ namespace Villagers
             GameSlot slot = GameSlot.Make(r, 8f, 10f, 64f);
             Sprite icon = string.IsNullOrEmpty(n.Icon) ? null : UiKit.ItemIcon(n.Icon);
             slot.SetItem(icon, "", "", -1f, Color.white);
-            string kindTip = $"{n.Biome} {(n.Hunt ? "hunt" : "trophies")}";
+            string kindTip = $"{n.Biome} {(n.Hunt ? "hunt" : "trophies")}\nReward: {n.Reward}"; // 0.126.0
             slot.Tip(n.Title, n.Taken && !n.Hunt ? $"{kindTip}\nYou carry {n.Carried}" : kindTip);
 
             const float tx = 84f;

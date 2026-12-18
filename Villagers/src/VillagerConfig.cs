@@ -52,8 +52,8 @@ namespace Villagers
         public static ConfigEntry<bool> UnhappyLeave, Feasts, HuginTips, ChestLabels, BardCarries; public static ConfigEntry<int> UnhappyLeaveDays, FeastEveryDays; // 0.125.0
         public static ConfigEntry<float> StewardTrainXp, StewardTrainSeconds, StewardTrainMinutes; // 0.83.0
         public static ConfigEntry<bool> TraitsOn; public static ConfigEntry<int> TraitsPerVillager; // 0.59.0; renamed 0.60.4
-        public static ConfigEntry<bool> QuestBoardOn; public static ConfigEntry<int> QuestBoardMax, QuestsPerDay, QuestCoins; // 0.60.0, 0.60.3
-        public static ConfigEntry<float> QuestHappiness; public static ConfigEntry<string> QuestXpByBiome; public static ConfigEntry<bool> StewardQuests; // 0.126.0 // 0.60.0
+        public static ConfigEntry<bool> QuestBoardOn; public static ConfigEntry<int> QuestBoardMax, QuestsPerDay; public static ConfigEntry<string> QuestCoinsByBiome; // 0.60.0, 0.60.3; 0.126.0
+        public static ConfigEntry<float> QuestHappiness, QuestAskerHappiness; public static ConfigEntry<string> QuestXpByBiome; public static ConfigEntry<bool> StewardQuests; // 0.126.0 // 0.60.0
 
         // Version 2 jobs
         public static readonly TraderValue<bool> TraderPaysOwner = new TraderValue<bool>(c => c.PaysOwner); // 0.18.0: villagers.traders.yaml
@@ -426,14 +426,18 @@ namespace Villagers
                 "Quest boards (Hammer, Misc) give each player their own quests: kill creatures, or hand in their trophies (which are destroyed), from the biome of the last boss that player beat and the next one. Each player's quests are kept on their own character.");
             QuestBoardMax = Admin(cfg, "04 - Settlement", "QuestBoardMax", 12, "How many quests a board offers each player at most (1 to 20).");
             QuestsPerDay = Admin(cfg, "04 - Settlement", "QuestsPerDay", 3, "New quests a board offers each player every game day (the oldest untouched ones make room when it's full).");
-            QuestHappiness = Admin(cfg, "04 - Settlement", "QuestHappiness", 10f, "Happiness every worker in the settlement gains when a quest is finished (needs NeedsOn). Abandoning a quest takes half of it away.");
+            QuestHappiness = Admin(cfg, "04 - Settlement", "QuestHappiness", 4f, "Happiness every worker in the settlement gains when an official quest is finished (needs NeedsOn). Abandoning one takes half of it away.");
+            if (Mathf.Approximately(QuestHappiness.Value, 10f)) QuestHappiness.Value = 4f; // 0.126.0: official quests cheer a little
             // 0.126.0: by the quest's biome, Meadows to Deep North (QuestXp, one number for all, is gone)
             QuestXpByBiome = Admin(cfg, "04 - Settlement", "QuestXpByBiome", "100,200,300,500,800,1200,2000,4000",
                 "Experience every worker in the settlement gains when a quest is finished, by the quest's biome: Meadows, Black Forest, Swamp, Mountain, Plains, Mistlands, Ashlands, Deep North. It isn't cut by the soft cap.");
             StewardQuests = Admin(cfg, "04 - Settlement", "StewardQuests", true,
                 "0.126.0: while a Steward is at work, each worker above level 10 asks for a quest on the settlement's boards once a game day, from the biome you're working towards (the one after your last boss).");
-            QuestCoins = Admin(cfg, "04 - Settlement", "QuestCoins", 0,
-                "Coins the player who finishes a quest gets from the settlement's chests (a Market chest first). Abandoning a quest costs half this, paid into a settlement chest. 0 = none, since in a game of your own they'd be your own coins; useful on a server.");
+            // 0.126.0: official quests pay coins from the world by biome (QuestCoins, from the settlement's chests, is gone)
+            QuestCoinsByBiome = Admin(cfg, "04 - Settlement", "QuestCoinsByBiome", "10,25,50,80,120,180,260,400",
+                "Coins an official quest pays, by its biome (Meadows to Deep North), for a hunt of 5 or 2 trophies; bigger and smaller quests pay in proportion, rounded to 5.");
+            QuestAskerHappiness = Admin(cfg, "04 - Settlement", "QuestAskerHappiness", 20f,
+                "0.126.0: happiness the worker who asked for a quest gains when it's finished (needs NeedsOn). Abandoning it takes half of it away.");
             TraitsOn = Admin(cfg, "10 - Needs, routine and levels", "TraitsOn", true,
                 "Every villager has personality traits (curious, intelligent, patient, impatient, strong, weak, nimble, clumsy, confident, nervous, sociable, loner, cheerful, grumpy) that change how they work, fight, learn and get along. They show on hover and in the villager panel.");
             TraitsPerVillager = Admin(cfg, "10 - Needs, routine and levels", "TraitsPerVillager", 3,

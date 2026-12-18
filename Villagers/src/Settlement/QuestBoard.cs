@@ -20,15 +20,15 @@ namespace Villagers
     /// A player is offered QuestsPerDay new quests the first time they look and again each game day, up to QuestBoardMax;
     /// when the list is full, the oldest quests not taken make room. A finished quest leaves the list.
     /// 0.60.5: E opens the board's window (QuestWindow), where the player takes quests (a hunt counts kills from then),
-    /// hands them in, and abandons taken ones for half the reward: half of QuestCoins from the player into a settlement
-    /// chest, and the settlement's workers lose half of QuestHappiness.
+    /// hands them in, and abandons taken ones for half the cheer they'd have given.
     /// Each player's quests and progress are kept on their own character (Player.m_customData, saved with it), one entry per
     /// board, so players never share or overwrite each other's quests. Only that player's game reads or writes them; the
     /// board itself stores nothing but its face text.
     /// 0.126.0: while a Steward works in the settlement, each worker above level 10 asks for a quest from the biome the
     /// player is working towards, once a game day (StewardQuests).
-    /// Finishing one cheers up every worker in the settlement (QuestHappiness) and teaches them by its biome (QuestXpByBiome), and
-    /// can pay the player coins from the settlement's chests (QuestCoins, 0 by default).
+    /// 0.126.0: two kinds, in two tabs. An official quest (the daily ones) pays the player coins by its biome and size
+    /// (QuestCoinsByBiome, from the world like a trader's) and cheers every worker up a little (QuestHappiness). A
+    /// villager's request cheers up the worker who asked (QuestAskerHappiness) and teaches them by its biome (QuestXpByBiome).
     /// The creatures come from a built-in list per biome plus the hiring file's slay lines (and its trophy fetch lines);
     /// a creature or trophy this game doesn't have is skipped. Idea from Vikings for Hire's quest board; our own code.
     /// </summary>
@@ -288,7 +288,7 @@ namespace Villagers
             int add = (int)Math.Min((long)Max, days * PerDay);
             for (int k = 0; k < add; k++)
             {
-                if (list.Count >= Max)
+                if (list.Count(q => string.IsNullOrEmpty(q.By)) >= Max) // 0.126.0: workers' requests don't take room
                 {
                     int old = list.FindIndex(q => !q.Taken && string.IsNullOrEmpty(q.By)); // the oldest quest not taken makes room (not one a worker asked for)
                     if (old < 0) break;
@@ -437,7 +437,9 @@ namespace Villagers
         internal struct Note
         {
             public string Id, Title, Biome, Icon;
+            public string Reward;  // 0.126.0: what finishing it gives, for the row's hover
             public bool Hunt, Taken;
+            public bool Villager;  // 0.126.0: a worker's request (the Villagers tab), else official
             public int Done, Amount, Carried; // Carried: a trophy quest's trophies in the player's pack
             public bool Ready => Taken && (Hunt ? Done >= Amount : Carried > 0);
         }
@@ -465,6 +467,7 @@ namespace Villagers
                 notes.Add(new Note
                 {
                     Id = IdOf(q), Title = Describe(q), Biome = Where(q), Hunt = q.Kind == Kind.Hunt, Taken = q.Taken,
+                    Villager = !string.IsNullOrEmpty(q.By), Reward = RewardOf(q),
                     Icon = q.Kind == Kind.Hunt ? Errands.TrophyOf(q.Target) : q.Target,
                     Done = Done(q, p), Amount = q.Amount, Carried = q.Kind == Kind.Trophy ? Trophies(p, q.Target).Sum(it => it.m_stack) : 0,
                 });
@@ -560,54 +563,70 @@ namespace Villagers
         public float GetHoverOffset() => 0f;
         public bool UseItem(Humanoid user, ItemDrop.ItemData item) => false;
 
-        internal static string RewardText()
+        internal static string RewardText() =>
+            "an official quest pays coins by its biome and size and cheers the settlement up a little; " +
+            "a villager's request cheers that villager up and teaches them (100 experience for the Meadows up to 4,000 for the Deep North)";
+
+        // ---------- 0.126.0: rewards ----------
+
+        /// <summary>An official quest's coins: QuestCoinsByBiome is a hunt of 5 kills or 2 trophies; more or fewer scale it. Rounded to 5.</summary>
+        private static int CoinsFor(Quest q)
         {
-            var parts = new List<string>();
-            if (VillagerConfig.QuestHappiness.Value > 0f) parts.Add("the settlement's workers cheer up");
-            parts.Add("and learn (100 experience for a Meadows quest, up to 4,000 for the Deep North)");
-            int coins = VillagerConfig.QuestCoins.Value;
-            if (coins > 0) parts.Add($"{coins} coins from the settlement's chests");
-            return parts.Count > 0 ? string.Join(", ", parts) : "thanks";
+            string[] parts = (VillagerConfig.QuestCoinsByBiome.Value ?? "").Split(',');
+            int[] fallback = { 10, 25, 50, 80, 120, 180, 260, 400 };
+            int i = Mathf.Clamp(q.Tier, 0, fallback.Length - 1);
+            float b = fallback[i];
+            if (i < parts.Length && float.TryParse(parts[i].Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out float x)) b = x;
+            float size = q.Kind == Kind.Hunt ? q.Amount / 5f : q.Amount / 2f;
+            return Mathf.Max(0, Mathf.RoundToInt(b * Mathf.Clamp(size, 0.4f, 3f) / 5f) * 5);
+        }
+
+        private static string RewardOf(Quest q) =>
+            string.IsNullOrEmpty(q.By)
+                ? $"{CoinsFor(q)} coins, and the settlement cheers up a little"
+                : $"{q.By} cheers up and learns {XpFor(q.Tier):0} experience";
+
+        /// <summary>The worker who asked for this quest, if they're about the settlement.</summary>
+        private static Villager Asker(Vector3 home, string name) =>
+            Requests.Around(home, SettlementBanner.RangeAt(home)).FirstOrDefault(v => v.IsValid && Clean(v.VName) == name);
+
+        private static void GiveCoins(Player p, int n)
+        {
+            GameObject coin = ObjectDB.instance != null ? ObjectDB.instance.GetItemPrefab("Coins") : null;
+            if (coin == null || n <= 0) return;
+            Inventory inv = p.GetInventory();
+            if (inv.CanAddItem(coin, n)) { inv.AddItem(coin, n); return; }
+            GameObject drop = Instantiate(coin, p.transform.position + p.transform.forward + Vector3.up, Quaternion.identity);
+            ItemDrop d = drop.GetComponent<ItemDrop>();
+            if (d != null) d.m_itemData.m_stack = n;
         }
 
         // ---------- abandoning (0.60.3; from the window since 0.60.5) ----------
 
-        private static int AbandonCoins => Mathf.CeilToInt(Mathf.Max(0, VillagerConfig.QuestCoins.Value) * 0.5f);
-        private static float AbandonMood => Mathf.Max(0f, VillagerConfig.QuestHappiness.Value) * 0.5f;
+        private static float OfficialMood => Mathf.Max(0f, VillagerConfig.QuestHappiness.Value);
+        private static float AskerMood => Mathf.Max(0f, VillagerConfig.QuestAskerHappiness.Value);
 
-        internal static string AbandonCostText()
-        {
-            var parts = new List<string>();
-            if (AbandonCoins > 0) parts.Add($"{AbandonCoins} coins");
-            if (AbandonMood > 0f && Needs.On) parts.Add("the workers lose some cheer");
-            return parts.Count > 0 ? "costs " + string.Join(", ", parts) : "costs nothing";   // 0.107.1: was "free", which read "Abandoning a quest free"
-        }
+        internal static string AbandonCostText() =>
+            Needs.On ? "costs some cheer: the settlement's for an official quest, the asker's for a villager's request" : "costs nothing";
 
-        /// <summary>Gives up a taken quest, for half the reward: half of QuestCoins from the player into a settlement chest,
-        /// half of QuestHappiness from the settlement's workers.</summary>
+        /// <summary>Gives up a taken quest: the settlement's workers lose half an official quest's cheer, or the asker half of theirs.</summary>
         internal bool Abandon(Player p, string id, out string msg)
         {
             if (!Find(p, id, out List<Quest> all, out int i, out msg)) return false;
             Quest q = all[i];
             if (!q.Taken) { msg = "You haven't taken that one"; return false; }
-            int coins = AbandonCoins;
-            Inventory inv = p.GetInventory();
-            if (coins > 0 && inv.CountItems("$item_coins") < coins) { msg = $"Abandoning it costs {coins} coins, and you carry fewer"; return false; }
             Vector3 home = Banner.transform.position;
-            if (coins > 0)
+            if (string.IsNullOrEmpty(q.By))
             {
-                inv.RemoveItem("$item_coins", coins);
-                Settlement s = Settlement.For(home, SettlementBanner.RangeAt(home));
-                int left = coins;
-                foreach (Container c in s.ChestsIn(RoleSign.Role.Market).Concat(s.Chests()).Distinct())
-                {
-                    if (left <= 0) break;
-                    left -= ChestUtil.Put(c, "Coins", left);
-                }
+                if (OfficialMood > 0f)
+                    foreach (Villager v in Requests.Around(home, SettlementBanner.RangeAt(home)).Where(v => v.CurrentMode == Villager.Mode.Work))
+                        v.m_nview.InvokeRPC(Needs.CheerRpc, -OfficialMood * 0.5f);
             }
-            if (AbandonMood > 0f)
-                foreach (Villager v in Requests.Around(home, SettlementBanner.RangeAt(home)).Where(v => v.CurrentMode == Villager.Mode.Work))
-                    v.m_nview.InvokeRPC(Needs.CheerRpc, -AbandonMood);
+            else
+            {
+                Villager asker = Asker(home, q.By);
+                if (asker != null && AskerMood > 0f) asker.m_nview.InvokeRPC(Needs.CheerRpc, -AskerMood * 0.5f);
+            }
             all.RemoveAt(i);
             Save(p, all);
             msg = $"Quest abandoned: {Describe(q)}";
@@ -631,24 +650,32 @@ namespace Villagers
             Vector3 home = banner != null ? banner.transform.position : transform.position;
             Saga.Note(home, $"{p.GetPlayerName()} finished a quest from the board: {Describe(q)}"); // 0.70.0
             Supplies.Tell(home, $"{p.GetPlayerName()} finished the quest: {Describe(q)}"); // 0.125.0
-            foreach (Villager v in Requests.Around(home, SettlementBanner.RangeAt(home)).Where(v => v.CurrentMode == Villager.Mode.Work))
+            string reward;
+            if (string.IsNullOrEmpty(q.By))
             {
-                if (VillagerConfig.QuestHappiness.Value > 0f) v.m_nview.InvokeRPC(Needs.CheerRpc, VillagerConfig.QuestHappiness.Value);
-                Leveling.Give(v, XpFor(q.Tier), Leveling.Source.Quest); // 0.126.0: by the quest's biome
+                // 0.126.0: an official quest: coins (from the world, like Haldor's) and a little cheer for every worker
+                int coins = CoinsFor(q);
+                GiveCoins(p, coins);
+                if (OfficialMood > 0f)
+                    foreach (Villager v in Requests.Around(home, SettlementBanner.RangeAt(home)).Where(v => v.CurrentMode == Villager.Mode.Work))
+                        v.m_nview.InvokeRPC(Needs.CheerRpc, OfficialMood);
+                reward = coins > 0 ? $". {coins} coins" : "";
             }
-            int paid = 0;
-            int coins = VillagerConfig.QuestCoins.Value;
-            if (coins > 0 && banner != null)
+            else
             {
-                Settlement s = Settlement.For(home, SettlementBanner.RangeAt(home));
-                foreach (Container c in s.ChestsIn(RoleSign.Role.Market).Concat(s.Chests()).Distinct())
+                // 0.126.0: a villager's request: cheer and experience for the one who asked
+                Villager asker = Asker(home, q.By);
+                float xp = XpFor(q.Tier);
+                if (asker != null)
                 {
-                    if (paid >= coins) break;
-                    paid += ChestUtil.Take(c, p.GetInventory(), it => it.m_shared.m_name == "$item_coins", coins - paid);
+                    if (AskerMood > 0f) asker.m_nview.InvokeRPC(Needs.CheerRpc, AskerMood);
+                    Leveling.Give(asker, xp, Leveling.Source.Quest);
+                    reward = $". {asker.VName} learns {xp:0} experience";
                 }
+                else reward = $". {q.By} isn't about the settlement to thank you";
             }
-            if (VLog.On) Plugin.Log.LogInfo($"Villagers: quest done at a board: {Describe(q)}, {paid} coins paid");
-            return $"Quest done: {Describe(q)}{(paid > 0 ? $". {paid} coins" : "")}";
+            if (VLog.On) Plugin.Log.LogInfo($"Villagers: quest done at a board: {Describe(q)}{reward}");
+            return $"Quest done: {Describe(q)}{reward}";
         }
     }
 }

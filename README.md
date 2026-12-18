@@ -648,16 +648,21 @@ Each player's board is kept on their character, so friends never take or spoil e
 
 - **Take:** start a quest. Take as many as you like.
 - **Hand in / Hand over:** finish a hunt, or hand over trophies.
-- **Abandon** (click twice): give up a taken quest, for half the reward lost.
+- **Abandon** (click twice): give up a taken quest.
 
-**Workers ask for quests.** While a **Steward** works in the settlement, every worker above level 10 asks for one
-quest a day, from the biome you're working towards (the one after your last boss). Their quests show their name
-("Halvard asks: …") and stay on the board beside the daily ones until you finish or abandon them.
+The board's window has two tabs, and the side of the board you stand at opens one of them:
 
-Finishing a quest cheers up the settlement's workers and teaches each of them by the quest's biome: 100 experience
-for the Meadows, 200 Black Forest, 300 Swamp, 500 Mountain, 800 Plains, 1,200 Mistlands, 2,000 Ashlands and 4,000
-the Deep North (`QuestXpByBiome`). Quest experience isn't cut by the soft cap, so it's how workers past it keep
-growing. Coin rewards are off by default (`QuestCoins`).
+- **Official** (the front): the daily quests above. Each pays **coins** by its biome and size, from 10 for a
+  Meadows hunt of 5 to 400 for the Deep North (`QuestCoinsByBiome`; bigger quests pay more), and cheers every
+  worker in the settlement up a little.
+- **Villagers** (the back): while a **Steward** works in the settlement, every worker above level 10 asks for one
+  quest a day, from the biome you're working towards (the one after your last boss). Each shows who asked
+  ("Halvard asks: …") and stays until you finish or abandon it. Finishing it cheers up **that worker** and teaches
+  them by the quest's biome: 100 experience for the Meadows, 200 Black Forest, 300 Swamp, 500 Mountain, 800 Plains,
+  1,200 Mistlands, 2,000 Ashlands and 4,000 the Deep North (`QuestXpByBiome`). It isn't cut by the soft cap, so it's
+  how workers past it keep growing.
+
+Hover a quest's icon to see its reward. Abandoning a taken quest costs half the cheer it would have given.
 
 ---
 
