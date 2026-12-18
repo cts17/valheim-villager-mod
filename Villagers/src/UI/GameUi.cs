@@ -221,6 +221,19 @@ namespace Villagers
             foreach (Component c in j.Go.GetComponentsInChildren<Component>(true))
                 if (c != null && (c.GetType().Name == "UITooltip")) UnityEngine.Object.Destroy(c);
             if (j.Icon != null && icon != null) { j.Icon.sprite = icon; j.Icon.preserveAspect = true; }
+            if (j.Icon != null)
+            {
+                // 0.126.0: the icon fills most of the tab, centred (the armor tab keeps its shield small, beside the number)
+                RectTransform it = (RectTransform)j.Icon.transform;
+                RectTransform box = (RectTransform)j.Go.transform;
+                if (it.parent != box) it.SetParent(box, false);
+                float side = Mathf.Min(box.sizeDelta.x, box.sizeDelta.y) * 0.78f;
+                it.anchorMin = it.anchorMax = it.pivot = new Vector2(0.5f, 0.5f);
+                it.anchoredPosition = Vector2.zero;
+                it.sizeDelta = new Vector2(side, side);
+                it.localScale = Vector3.one;
+                it.SetAsLastSibling();
+            }
             Image back = j.Go.GetComponent<Image>();
             if (back == null) { back = j.Go.AddComponent<Image>(); back.color = new Color(0f, 0f, 0f, 0f); }
             back.raycastTarget = true;

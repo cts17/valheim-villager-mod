@@ -73,8 +73,10 @@ namespace Villagers
         private static readonly float[] DyeHue = { 356f, 18f, 42f, 68f, 125f, 172f, 208f, 234f, 278f, 332f, 28f, 40f };
         private static readonly float[] DyeSat = { 52f, 55f, 58f, 38f, 32f, 38f, 45f, 38f, 30f, 40f, 32f, 6f };
         /// <summary>The shades, top to bottom: name and lightness (%).</summary>
-        internal static readonly string[] ShadeNames = { "pale", "light", "mid", "deep", "dark" };
-        private static readonly float[] ShadeLight = { 80f, 66f, 52f, 38f, 24f };
+        // 0.126.0: pale (too near light in game) is gone; rich is mid's lightness a little darker with stronger colour
+        internal static readonly string[] ShadeNames = { "light", "mid", "rich", "deep", "dark" };
+        private static readonly float[] ShadeLight = { 66f, 52f, 45f, 36f, 24f };
+        private static readonly float[] ShadeSatBoost = { 1f, 1f, 1.7f, 1.1f, 1f };
 
         public static int DyeCount => DyeNames.Length;
         public static int ShadeCount => ShadeNames.Length;
@@ -82,7 +84,8 @@ namespace Villagers
         /// <summary>"deep woad": also a name a job look in villagers.looks.yaml can use.</summary>
         public static string PaletteName(int dye, int shade) => ShadeNames[shade] + " " + DyeNames[dye];
 
-        public static Color Palette(int dye, int shade) => Hsl(DyeHue[dye], DyeSat[dye] / 100f, ShadeLight[shade] / 100f);
+        public static Color Palette(int dye, int shade) =>
+            Hsl(DyeHue[dye], Mathf.Clamp01(DyeSat[dye] * ShadeSatBoost[shade] / 100f), ShadeLight[shade] / 100f);
 
         private static Color Hsl(float h, float s, float l)
         {
@@ -163,7 +166,7 @@ namespace Villagers
 @"# Villagers: what each job wears, for looks only. Armour always comes from what a villager really has equipped.
 # Each piece: an item name and, if you like, a colour (red, darkred, orange, amber, yellow, gold, green, palegreen,
 # teal, blue, darkblue, purple, brown, black, grey, white, a dye from the Looks window's palette written as one word,
-# such as deepwoad or palemadder (pale, light, mid, deep, dark + madder, rust, weld, olive, moss, sea, woad, indigo,
+# such as deepwoad or richmadder (light, mid, rich, deep, dark + madder, rust, weld, olive, moss, sea, woad, indigo,
 # heather, berry, walnut, undyed), or #rrggbb). A colour recolours the piece's main colour only.
 # 'none' shows nothing there. Several choices with | between them: each villager keeps one (dress or tunic). '-' shows their real gear.
 # Edits are read while you play. In multiplayer the server's file counts.
@@ -327,7 +330,19 @@ jobs:
                         default: vis.SetShoulderItem(-1, 0, 0); break;
                     }
             }
+            // 0.126.0: hands free at work for jobs with no weapon or tool
+            bool free = WantsHandsFree(v);
+            if (v.Zdo.GetBool(K_HandsFree, false) != free) { v.Zdo.Set(K_HandsFree, free); redraw = true; }
             if (redraw) GearLooks.Force(h, vis);
+        }
+
+        /// <summary>0.126.0: a fight starting can't wait for the next second: show the weapon again at once.</summary>
+        internal static void FightStarts(Villager v)
+        {
+            if (v == null || !v.IsRunHere || !v.Zdo.GetBool(K_HandsFree, false)) return;
+            v.Zdo.Set(K_HandsFree, false);
+            VisEquipment vis = v.GetComponent<VisEquipment>();
+            if (vis != null) GearLooks.Force(v.m_humanoid, vis);
         }
 
         // ---------- your picks (0.126.0: the Looks window) ----------
@@ -409,6 +424,35 @@ jobs:
             Villager v = vis.GetComponent<Villager>();
             if (v == null || !v.IsValid) return 0;
             return v.Zdo.GetInt(K_Look[slot], 0);
+        }
+
+        // ---------- 0.126.0: hands free ----------
+
+        internal static readonly int K_HandsFree = "vlg_handsfree".GetStableHashCode();
+
+        /// <summary>Jobs that use no weapon or tool at work: at home, out of a fight, their hands show nothing.</summary>
+        private static bool HandsFreeJob(Villager.JobType j)
+        {
+            switch (j)
+            {
+                case Villager.JobType.Woodcutter: case Villager.JobType.Miner: case Villager.JobType.Fisher:
+                case Villager.JobType.Hunter: case Villager.JobType.Guard: case Villager.JobType.Keeper:
+                case Villager.JobType.Gatherer:
+                    return false;
+                default:
+                    return true;
+            }
+        }
+
+        /// <summary>On whoever runs them: at work in a job with no weapon or tool, not fighting, not down.</summary>
+        private static bool WantsHandsFree(Villager v) =>
+            v.CurrentMode == Villager.Mode.Work && HandsFreeJob(v.Job) && !v.InCombat && !v.IsDown;
+
+        /// <summary>True when this villager's hands show nothing (read from the villager, so every game draws the same).</summary>
+        internal static bool HandsFree(VisEquipment vis)
+        {
+            Villager v = vis != null ? vis.GetComponent<Villager>() : null;
+            return v != null && v.IsValid && v.Zdo.GetBool(K_HandsFree, false);
         }
 
         internal static int CapeVariant(VisEquipment vis)

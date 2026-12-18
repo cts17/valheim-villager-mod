@@ -141,10 +141,71 @@ namespace Villagers
                 GameUi.SetTmp(s_gText, t);
                 if (s_gText.gameObject.activeSelf != t.Length > 0) s_gText.gameObject.SetActive(t.Length > 0);
             }
+            FitGameWidth(topic, s_gTopic == null && topic.Length > 0 ? topic + "\n" + body : body);
             LayoutRebuilder.ForceRebuildLayoutImmediate(s_boxRt);
             Vector2 size = s_boxRt.rect.size;
             if (size.x < 1f || size.y < 1f) size = s_boxRt.sizeDelta;
             return size;
+        }
+
+        // 0.126.0: the game's box is a fixed width (310); it now fits the text, up to that width.
+        private static RectTransform s_gBkg, s_gTopicRt, s_gTextRt;
+        private static LayoutElement s_gTopicLe;
+        private static float s_gBkgW0, s_gTopicW0, s_gTextW0;
+
+        private static void RememberWidths()
+        {
+            s_gTextRt = s_gText != null ? s_gText.GetComponent<RectTransform>() : null;
+            s_gTopicRt = s_gTopic != null ? s_gTopic.GetComponent<RectTransform>() : null;
+            s_gBkg = s_gTextRt != null ? s_gTextRt.parent as RectTransform : null;
+            if (s_gBkg == s_boxRt) s_gBkg = null;
+            s_gTopicLe = s_gTopic != null ? s_gTopic.GetComponent<LayoutElement>() : null;
+            s_gBkgW0 = s_gBkg != null ? s_gBkg.sizeDelta.x : 0f;
+            s_gTextW0 = s_gTextRt != null ? s_gTextRt.sizeDelta.x : 0f;
+            s_gTopicW0 = s_gTopicRt != null ? s_gTopicRt.sizeDelta.x : 0f;
+            if (s_gTopicLe != null && s_gTopicLe.preferredWidth > 0f) s_gTopicW0 = s_gTopicLe.preferredWidth;
+            // a width the fitter sets would undo ours
+            if (s_gBkg != null)
+            {
+                ContentSizeFitter f = s_gBkg.GetComponent<ContentSizeFitter>();
+                if (f != null) f.horizontalFit = ContentSizeFitter.FitMode.Unconstrained;
+            }
+            if (s_gTextRt != null)
+            {
+                ContentSizeFitter f = s_gTextRt.GetComponent<ContentSizeFitter>();
+                if (f != null) f.horizontalFit = ContentSizeFitter.FitMode.Unconstrained;
+            }
+        }
+
+        /// <summary>The widest line a TextMeshPro text would draw, unwrapped (0 when it can't tell).</summary>
+        private static float PreferredWidth(Component tmp, string s)
+        {
+            if (tmp == null || string.IsNullOrEmpty(s)) return 0f;
+            try
+            {
+                System.Reflection.MethodInfo m = tmp.GetType().GetMethod("GetPreferredValues", new[] { typeof(string) });
+                return m != null && m.Invoke(tmp, new object[] { s }) is Vector2 v ? v.x : 0f;
+            }
+            catch { return 0f; }
+        }
+
+        private static void FitGameWidth(string topic, string text)
+        {
+            if (s_gBkg == null || s_gTextRt == null || s_gBkgW0 < 20f || s_gTextW0 < 20f) return;
+            float tw = PreferredWidth(s_gText, text);
+            float hw = s_gTopic != null && topic.Length > 0 ? PreferredWidth(s_gTopic, topic) : 0f;
+            if (tw <= 0f && hw <= 0f) return;
+            float w = Mathf.Clamp(Mathf.Max(tw, hw) + 4f, 40f, s_gTextW0);
+            float pad = s_gBkgW0 - s_gTextW0;
+            s_gBkg.sizeDelta = new Vector2(w + pad, s_gBkg.sizeDelta.y);
+            s_gTextRt.sizeDelta = new Vector2(w, s_gTextRt.sizeDelta.y);
+            if (s_gTopicRt != null)
+            {
+                float th = Mathf.Min(s_gTopicW0 > 0f ? s_gTopicW0 : w, w);
+                s_gTopicRt.sizeDelta = new Vector2(th, s_gTopicRt.sizeDelta.y);
+                if (s_gTopicLe != null && s_gTopicLe.preferredWidth > 0f) s_gTopicLe.preferredWidth = th;
+                if (s_gTopicLe != null && s_gTopicLe.minWidth > th) s_gTopicLe.minWidth = th;
+            }
         }
 
         private static Vector2 FillOurs(string topic, string body)
@@ -159,7 +220,7 @@ namespace Villagers
             float w = 0f;
             if (head) { s_oTopicRt.sizeDelta = new Vector2(MaxW, 10f); w = Mathf.Max(w, s_oTopic.preferredWidth + 2f); }
             if (body.Length > 0) { s_oTextRt.sizeDelta = new Vector2(MaxW, 10f); w = Mathf.Max(w, s_oText.preferredWidth + 2f); }
-            w = Mathf.Clamp(w, 40f, MaxW);
+            w = Mathf.Clamp(w, 16f, MaxW);
             float y = PadY;
             if (head)
             {
@@ -249,6 +310,7 @@ namespace Villagers
             s_gText = GameUi.TmpNamed(s_box.transform, "Text");
             if (s_gText == s_gTopic) s_gTopic = null;
             if (s_gText == null) { UnityEngine.Object.Destroy(s_box); s_box = null; return false; }
+            RememberWidths();
             Plugin.Log.LogInfo($"Villagers: hover labels use the game's tooltip box ({s_box.transform.childCount} parts, heading {(s_gTopic != null ? "found" : "missing")})");
             return true;
         }

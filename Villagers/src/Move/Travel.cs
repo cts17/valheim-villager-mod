@@ -101,7 +101,7 @@ namespace Villagers
                 if (Vector3.Distance(v.transform.position, pos) < 6f) continue;
                 v.m_pose.Release(false);
                 v.StopMoving();
-                v.TeleportTo(Villager.SpotBehind(pos, forward));
+                v.TeleportTo(Villager.SpotInFront(pos, forward, Villager.FollowerSlot(v.Zdo.m_uid, playerId))); // 0.126.0: in front, not behind in the doorway
                 n++;
             }
             if (Net.IsServer)

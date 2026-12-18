@@ -334,6 +334,7 @@ namespace Villagers
             if (pick != Target) { m_burstLeft = 0; m_hasGoal = false; if (pick != m_shootFrom) m_shootFrom = null; }
             Target = pick;
             Why = reason;
+            if (pick != null) Looks.FightStarts(V); // 0.126.0: hands free no more
 
             float hp = V.m_humanoid.GetMaxHealth() > 0f ? V.m_humanoid.GetHealth() / V.m_humanoid.GetMaxHealth() : 1f;
             float low = Specialisations.RetreatAt(V, Traits.RetreatAt(V)); // 0.59.0: confident and nervous (normally 25%); 0.124.0: Berserker 10%

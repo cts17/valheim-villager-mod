@@ -507,6 +507,33 @@ namespace Villagers
             return to;
         }
 
+        /// <summary>
+        /// 0.126.0: where a follower lands after a portal or a dungeon door: in front of you, within sight, on the floor.
+        /// Each follower has its own place in a short row across your path (the middle, then left and right of it, a step
+        /// further out each time), tried from 2.5 m out down to 1 m, so none lands in a wall or behind you in a doorway.
+        /// </summary>
+        internal static Vector3 SpotInFront(Vector3 pos, Vector3 forward, int slot)
+        {
+            forward.y = 0f;
+            forward = forward.sqrMagnitude > 0.01f ? forward.normalized : Vector3.forward;
+            Vector3 right = Vector3.Cross(Vector3.up, forward);
+            slot = Mathf.Max(0, slot);
+            float side = slot == 0 ? 0f : ((slot + 1) / 2) * 0.9f * (slot % 2 == 1 ? -1f : 1f);
+            Vector3 eye = pos + Vector3.up * 1f;
+            foreach (float s in new[] { side, side * 0.5f, 0f })
+                foreach (float d in new[] { 2.5f, 1.8f, 1.2f })
+                {
+                    Vector3 at = pos + forward * d + right * s;
+                    // in sight of you at waist height, and room to stand
+                    if (Physics.Linecast(eye, at + Vector3.up * 1f, Mover.SolidMask, QueryTriggerInteraction.Ignore)) continue;
+                    if (!Physics.Raycast(at + Vector3.up * 1.2f, Vector3.down, out RaycastHit hit, 3f, Mover.SolidMask, QueryTriggerInteraction.Ignore)) continue;
+                    Vector3 feet = hit.point;
+                    if (Physics.CheckCapsule(feet + Vector3.up * 0.6f, feet + Vector3.up * 1.6f, 0.35f, Mover.SolidMask, QueryTriggerInteraction.Ignore)) continue;
+                    return feet + Vector3.up * 0.2f;
+                }
+            return pos + forward * 1f + Vector3.up * 0.3f; // nothing better: a step in front of you
+        }
+
         internal void TeleportTo(Vector3 to)
         {
             transform.position = to;
@@ -546,7 +573,7 @@ namespace Villagers
 
         /// <summary>0.15.0, server only: moves one follower that nobody has loaded here (it came through a portal with its leader).</summary>
         internal static bool MoveUnloadedFollower(ZDOID id, long playerId, Vector3 pos, Vector3 forward) =>
-            MoveUnloadedFollower(id, playerId, SpotBehind(pos, forward)); // through a portal: behind, out of the way
+            MoveUnloadedFollower(id, playerId, SpotInFront(pos, forward, FollowerSlot(id, playerId))); // 0.126.0: in front of you
 
         /// <summary>0.111.0: the same, to a spot already picked (the catch-up's landing spot).</summary>
         internal static bool MoveUnloadedFollower(ZDOID id, long playerId, Vector3 to)

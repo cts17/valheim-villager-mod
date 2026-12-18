@@ -38,6 +38,13 @@ namespace Villagers
             return Looks.Shown(vis, slot); // 0.126.0: your pick, else the job's look, else the real piece
         }
 
+        // 0.126.0: hands free (Looks.HandsFree): nothing in either hand
+        [HarmonyPatch(typeof(VisEquipment), nameof(VisEquipment.SetRightItem))]
+        private static class RightPatch { private static void Prefix(VisEquipment __instance, ref int __0) { if (Looks.HandsFree(__instance)) __0 = 0; } }
+
+        [HarmonyPatch(typeof(VisEquipment), nameof(VisEquipment.SetLeftItem))]
+        private static class LeftPatch { private static void Prefix(VisEquipment __instance, ref int __0) { if (Looks.HandsFree(__instance)) __0 = 0; } }
+
         [HarmonyPatch(typeof(VisEquipment), nameof(VisEquipment.SetHelmetItem))]
         private static class HelmetPatch { private static void Prefix(VisEquipment __instance, ref int __0) { int s = Shown(__instance, 0); if (s != 0) __0 = s == Looks.NoneHash ? 0 : s; } }
 

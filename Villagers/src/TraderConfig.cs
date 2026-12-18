@@ -557,8 +557,10 @@ ages:                     # the boss each item's age opens with. A trader never 
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             IEnumerable<BiomeStock> biomes = c.Biomes.Values.Where(b => b.Id == id);
             foreach (BiomeStock b in biomes)
-                foreach (VillagerConfig.StockLine l in b.Sells)
+                // 0.126.0: no retired items (every recipe switched off); modded items traced to this biome join the list
+                foreach (VillagerConfig.StockLine l in b.Sells.Concat(TraderModded.AutoLines(b.Id)))
                 {
+                    if (TraderModded.IsRetired(l.Prefab)) continue;
                     if (!seen.Add(l.Prefab)) continue;
                     VillagerConfig.StockLine x = l;
                     x.GlobalKey = ItemAge.Later(l.GlobalKey, b.Unlock);

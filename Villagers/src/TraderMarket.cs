@@ -124,6 +124,12 @@ namespace Villagers
                 if (price > 0)
                     line = new VillagerConfig.StockLine { Prefab = prefab, Price = price, Stack = VillagerConfig.MarketDefaultDemand.Value, GlobalKey = "" };
             }
+            if (line == null)
+            {
+                // 0.126.0: a modded item, at half what a trader would sell it for
+                float mp = TraderModded.ModdedPrice(prefab);
+                if (mp > 0f) line = new VillagerConfig.StockLine { Prefab = prefab, Price = Mathf.Max(1, Mathf.RoundToInt(mp * 0.5f)), Stack = VillagerConfig.MarketDefaultDemand.Value, GlobalKey = "" };
+            }
             if (line != null) { VillagerConfig.StockLine l = line.Value; l.Stack = Limit; line = l; } // 0.61.2: one limit for every item
             return line;
         }
