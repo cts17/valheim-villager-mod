@@ -15,7 +15,7 @@ namespace Villagers
     /// those objects to the player's game as it always does between players, and this game lets the settlement go.
     ///
     /// The server lists stones and villagers from its saved objects (it has all of them), so nothing needs to be loaded first.
-    /// A stone can be left out with villager_keeploaded off (saved on the stone as K_Off).
+    /// A stone can be left out with vlg_keeploaded off (saved on the stone as K_Off).
     /// </summary>
     internal static class KeepLoaded
     {
@@ -31,7 +31,7 @@ namespace Villagers
         private static float s_timer;
         private static bool s_inPoke;
 
-        /// <summary>For villager_debug and the command (server only).</summary>
+        /// <summary>For vlg_debug and the command (server only).</summary>
         public static int Settlements, Workers, Claimed, Skipped;
         public static int Zones => s_zoneList.Count;
 
@@ -285,7 +285,7 @@ namespace Villagers
             return nv != null && nv.IsValid() && nv.GetZDO().GetBool(K_Off, false);
         }
 
-        /// <summary>For villager_debug.</summary>
+        /// <summary>For vlg_debug.</summary>
         public static string Describe()
         {
             if (!Net.IsServer) return "decided by the server";
@@ -296,11 +296,11 @@ namespace Villagers
         }
     }
 
-    /// <summary>0.74.0: villager_keeploaded [on|off] for the settlement you stand in.</summary>
+    /// <summary>0.74.0: vlg_keeploaded [on|off] for the settlement you stand in.</summary>
     internal class KeepLoadedCommand : Jotunn.Entities.ConsoleCommand
     {
-        public override string Name => "villager_keeploaded";
-        public override string Help => "Whether the settlement you stand in keeps running while nobody is near (on a server with KeepLoadedServer on). Usage: villager_keeploaded [on|off]";
+        public override string Name => "vlg_keeploaded";
+        public override string Help => "Whether the settlement you stand in keeps running while nobody is near (on a server with KeepLoadedServer on). Usage: vlg_keeploaded [on|off]";
 
         public override void Run(string[] args)
         {

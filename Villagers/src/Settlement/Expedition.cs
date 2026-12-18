@@ -1129,7 +1129,7 @@ namespace Villagers
             if (rb.isKinematic != away) rb.isKinematic = away;
         }
 
-        // ---------- villager_debug ----------
+        // ---------- vlg_debug ----------
 
         internal static string Describe()
         {

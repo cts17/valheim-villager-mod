@@ -17,7 +17,7 @@ namespace Villagers
     /// is pulled back onto it every frame (without changing what's saved, so it goes back if the other mod goes).
     ///
     /// Dragging starts anywhere on the panel that doesn't take a drag itself: a scroll list scrolls and a slider slides as
-    /// before. Reset: villager_panels_reset in the console, or ResetPanelPositions in the config.
+    /// before. Reset: vlg_panels_reset in the console, or ResetPanelPositions in the config.
     /// </summary>
     internal class PanelMover : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDragHandler
     {
@@ -175,10 +175,10 @@ namespace Villagers
         }
     }
 
-    /// <summary>0.117.0: villager_panels_reset puts every Villagers panel back where the mod puts it.</summary>
+    /// <summary>0.117.0: vlg_panels_reset puts every Villagers panel back where the mod puts it.</summary>
     internal class ResetPanelsCommand : ConsoleCommand
     {
-        public override string Name => "villager_panels_reset";
+        public override string Name => "vlg_panels_reset";
         public override string Help => "Puts every Villagers panel you've dragged back in its usual place.";
 
         public override void Run(string[] args)

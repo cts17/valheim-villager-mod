@@ -114,7 +114,7 @@ namespace Villagers
             Plugin.Log.LogInfo($"Villagers: {v.VName} took the {Name(p)} path ({CombatRole.Name(r)}, level {SlotLevel(slot)} pick)");
         }
 
-        /// <summary>villager_spec: forget every pick of this role (for testing; on the game that runs them).</summary>
+        /// <summary>vlg_spec: forget every pick of this role (for testing; on the game that runs them).</summary>
         internal static void Clear(Villager v, CombatRole.Role r)
         {
             if (v != null && v.IsRunHere) v.Zdo.Set(s_keys[(int)r], 0);

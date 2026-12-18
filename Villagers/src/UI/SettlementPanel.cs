@@ -207,7 +207,7 @@ namespace Villagers
             m_title.color = UiKit.Orange;
             // 0.118.0: the console commands as buttons, for those who'd rather not type them.
             UiKit.IconBtn(t, "Hammer|Wishbone", "Tools", W - Pad - 48f, 24f, 48f, 44f, () => { Close(); CommandsWindow.Toggle(); },
-                "Console commands as buttons: villager_perf, villager_debug, villager_panels_reset and the rest");
+                "Console commands as buttons: vlg_perf, vlg_debug, vlg_panels_reset and the rest");
             for (int i = 0; i < Tabs.Length; i++)
             {
                 int tab = i;
@@ -662,7 +662,7 @@ namespace Villagers
             }, "Forget routes\nThe villagers here work out their ways again");
 
             // 0.114.0: this stone's range (the radius of its area), and whether it keeps running while nobody is near
-            // (that was only villager_keeploaded, which still works).
+            // (that was only vlg_keeploaded, which still works).
             Text rCap = UiKit.Label(b, "Range", rightX, 140f, 70f, 26f, UiKit.SizeSmall);
             rCap.color = UiKit.Dim;
             Text rVal = UiKit.Label(b, "", rightX + rightW - 64f, 140f, 64f, 26f, UiKit.SizeSmall, TextAnchor.UpperRight);

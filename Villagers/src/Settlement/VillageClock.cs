@@ -8,7 +8,7 @@ namespace Villagers
     /// <summary>
     /// 0.104.0: the settlement-wide work the plugin does every frame, in one list instead of a row of calls in
     /// Plugin.Update. Each task is run in its own try/catch (one that throws no longer stops the ones after it), its time
-    /// is added up for villager_perf, and the ones marked deferrable (strangers moving in, the saga, emotes, chatter,
+    /// is added up for vlg_perf, and the ones marked deferrable (strangers moving in, the saga, emotes, chatter,
     /// omens, walking through tames) wait for the next frame when this frame's tasks have already used their share.
     /// A deferrable task is never kept waiting more than MaxLate frames in a row. Each task still keeps its own timers:
     /// the clock only decides in which frame it is asked.
@@ -78,7 +78,7 @@ namespace Villagers
             if (t0 != 0L) t.Ticks += Stopwatch.GetTimestamp() - t0;
         }
 
-        /// <summary>For villager_perf: the tasks that took time or waited, longest first.</summary>
+        /// <summary>For vlg_perf: the tasks that took time or waited, longest first.</summary>
         public static string Report(int frames)
         {
             if (s_tasks.Count == 0 || frames <= 0) return "";
@@ -94,7 +94,7 @@ namespace Villagers
             return lines.Count == 0 ? "" : "Frame tasks: " + string.Join(", ", lines);
         }
 
-        /// <summary>Measuring starts again (villager_perf).</summary>
+        /// <summary>Measuring starts again (vlg_perf).</summary>
         public static void ResetCounts()
         {
             foreach (ClockTask t in s_tasks) { t.Ticks = 0L; t.Deferred = 0; }

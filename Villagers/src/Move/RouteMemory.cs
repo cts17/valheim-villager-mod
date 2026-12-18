@@ -14,7 +14,7 @@ namespace Villagers
     /// and no new search every 2 s; it works backwards too. A remembered route is checked for a clear line between its
     /// corners before each use (doors don't count as blocking), and dropped when something now stands in the way or a
     /// villager gets stuck on it. Places where villagers get stuck again and again are counted as trouble spots, which
-    /// the settlement panel and villager_debug list, so you can see where to clear a path.
+    /// the settlement panel and vlg_debug list, so you can see where to clear a path.
     /// The routes are kept on the settlement banner (written by the game that runs the banner, every minute when changed),
     /// so they last between sessions.
     /// </summary>
@@ -59,7 +59,7 @@ namespace Villagers
             s_books.Clear();
         }
 
-        /// <summary>For villager_debug: trips that used a remembered route, routes saved, routes dropped.</summary>
+        /// <summary>For vlg_debug: trips that used a remembered route, routes saved, routes dropped.</summary>
         public static int Hits, Saved, Dropped;
         /// <summary>0.16.0: trips that used a road between settlements, detours round trouble spots.</summary>
         public static int RoadHits, Detours;
@@ -298,7 +298,7 @@ namespace Villagers
             if (n + 1 >= VillagerConfig.TroubleCount.Value) book.Dirty = true;
         }
 
-        /// <summary>Clears what a settlement remembers (the panel's button and villager_routes clear).</summary>
+        /// <summary>Clears what a settlement remembers (the panel's button and vlg_routes clear).</summary>
         public static void Clear(SettlementBanner b)
         {
             Book book = BookOf(b);

@@ -272,7 +272,7 @@ namespace Villagers
                 m_minNext = Time.time + 2f;
                 m_dirty = false;
             }
-            long t0 = PerfMeter.Begin(); // 0.102.0: villager_perf times each refresh (0.109.2: each slice of one)
+            long t0 = PerfMeter.Begin(); // 0.102.0: vlg_perf times each refresh (0.109.2: each slice of one)
             try
             {
                 if (m_pos < 0) BeginRefresh();
@@ -287,7 +287,7 @@ namespace Villagers
 
         public bool Refreshing => m_pos >= 0;
 
-        private int m_measured; // 0.102.0: pieces measured for size in the last refresh (for villager_perf)
+        private int m_measured; // 0.102.0: pieces measured for size in the last refresh (for vlg_perf)
         private readonly HashSet<ZDOID> m_nowIds = new HashSet<ZDOID>();
         private readonly List<ZDOID> m_goneIds = new List<ZDOID>();
 

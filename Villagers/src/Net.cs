@@ -182,7 +182,7 @@ namespace Villagers
         private static readonly Dictionary<ZDOID, Dictionary<string, ZDOID>> s_found = new Dictionary<ZDOID, Dictionary<string, ZDOID>>();
         private static readonly List<ZDO> s_temp = new List<ZDO>();
         private static readonly HashSet<ZoneSystem.SectorIndex> s_visited = new HashSet<ZoneSystem.SectorIndex>();
-        public static int Relinked, Missed; // for villager_debug
+        public static int Relinked, Missed; // for vlg_debug
 
         private static Keys KeysOf(string key)
         {
@@ -243,7 +243,7 @@ namespace Villagers
         private static readonly Dictionary<LinkKey, Cached> s_cache = new Dictionary<LinkKey, Cached>(s_cmp);
         private static readonly Dictionary<LinkKey, Tried> s_tried = new Dictionary<LinkKey, Tried>(s_cmp);
         private static readonly float[] s_backoff = { 3f, 15f, 60f, 300f };
-        public static int CacheHits; // for villager_debug
+        public static int CacheHits; // for vlg_debug
 
         public static ZDOID Get(ZDO z, string key)
         {

@@ -32,7 +32,7 @@ namespace Villagers
         private static readonly Dictionary<ZDOID, float> s_pausedUntil = new Dictionary<ZDOID, float>();
         // 0.17.1: the server's reasons stay in its memory. Writing them into the villager's ZDO (which a PC usually owns)
         // sent an update every second for every villager near a player, and two games writing the same ZDO can lose
-        // each other's changes. PCs ask for a reason when villager_debug wants it.
+        // each other's changes. PCs ask for a reason when vlg_debug wants it.
         private static readonly Dictionary<ZDOID, string> s_why = new Dictionary<ZDOID, string>();
         private static readonly Dictionary<ZDOID, KeyValuePair<float, string>> s_answers = new Dictionary<ZDOID, KeyValuePair<float, string>>();
         private static readonly Dictionary<ZDOID, float> s_asked = new Dictionary<ZDOID, float>();
@@ -264,7 +264,7 @@ namespace Villagers
             s_why[z.m_uid] = why;
         }
 
-        // ---------- 0.17.1: the reason, for villager_debug ----------
+        // ---------- 0.17.1: the reason, for vlg_debug ----------
 
         /// <summary>
         /// The server's reason for who runs this villager. On the server it's read straight away; on a PC the first call
@@ -301,7 +301,7 @@ namespace Villagers
             string name = z != null ? z.GetString("vlg_name", "a villager") : "a villager";
             string line = $"{name} is run by {Net.RunnerLabel(z != null ? z.GetOwner() : 0L)} because {why}";
             global::Console.instance?.Print(line);
-            Plugin.Log.LogInfo("[villager_debug] " + line);
+            Plugin.Log.LogInfo("[vlg_debug] " + line);
         }
 
         /// <summary>0.17.1: leaving a world.</summary>

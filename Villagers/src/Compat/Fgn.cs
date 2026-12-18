@@ -153,7 +153,7 @@ namespace Villagers
 
         public static int Areas => s_areas.Count;
 
-        /// <summary>One area's state from FGN, for villager_debug.</summary>
+        /// <summary>One area's state from FGN, for vlg_debug.</summary>
         public static string SampleState()
         {
             foreach (string id in s_areas.Keys) return $"{id}: {State(id)}";

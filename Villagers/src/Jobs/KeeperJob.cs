@@ -33,7 +33,7 @@ namespace Villagers
         public KeeperJob(Villager v) : base(v) { }
         public override Villager.JobType Type => Villager.JobType.Keeper;
 
-        public static int Fed;   // for villager_debug
+        public static int Fed;   // for vlg_debug
 
         private Character m_animal;
         private ItemDrop m_food;        // the food prefab chosen for m_animal
@@ -273,7 +273,7 @@ namespace Villagers
             return true;
         }
 
-        public static int Butchered; // for villager_debug
+        public static int Butchered; // for vlg_debug
 
         /// <summary>For choosing between jobs: the share of the settlement's tamed animals that are hungry (0 to 1).</summary>
         internal static float HungryShare(Vector3 center, float radius)

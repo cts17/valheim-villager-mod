@@ -479,7 +479,7 @@ namespace Villagers
                 "How much of this PC's time villagers may use. Balanced: as before. High (strong PCs): followers decide four times a second, " +
                 "fights are decided two to three times as often, villagers far from you still fight with their own combat when an enemy is near, " +
                 "paths to a moving goal are planned every second, and workers go straight on to their next task. Low (weak PCs, busy servers): " +
-                "about half as often as Balanced. The console command villager_perf measures what it costs.");
+                "about half as often as Balanced. The console command vlg_perf measures what it costs.");
             SimpleLooksBeyond = cfg.Bind("01 - General", "SimpleLooksBeyond", 50f,
                 "Villagers further than this (m) from you look simpler on this PC: capes stop moving in the wind, and while " +
                 "out of sight their bodies aren't posed. What they do is the same. 0 turns it off.");
@@ -854,7 +854,7 @@ namespace Villagers
             PanelPositions = cfg.Bind(c16, "PanelPositions", "",
                 "(This game only) where you've dragged the Villagers panels, as Name=x,y offsets from their usual place. Written for you when you drag one; empty = every panel in its usual place.");
             ResetPanelPositions = cfg.Bind(c16, "ResetPanelPositions", false,
-                "(This game only) turn on to put every dragged panel back in its usual place (it turns itself off again). The console command villager_panels_reset does the same.");
+                "(This game only) turn on to put every dragged panel back in its usual place (it turns itself off again). The console command vlg_panels_reset does the same.");
             ResetPanelPositions.SettingChanged += (_, __) => { if (ResetPanelPositions.Value) { ResetPanelPositions.Value = false; PanelMover.ResetAll(); } };
             if (ResetPanelPositions.Value) { ResetPanelPositions.Value = false; PanelPositions.Value = ""; }
             UiPrebuild = cfg.Bind(c16, "PrebuildWindows", true,
@@ -1082,11 +1082,11 @@ namespace Villagers
             DebugLog = cfg.Bind("12 - Debug", "DetailedLog", false, "Writes what each working villager scans for, targets and gives up on to the BepInEx log (LogOutput.log). Turn on when something doesn't work and send the log.");
 
             FightLog = cfg.Bind("12 - Debug", "FightLog", true,
-                "After each fight your villagers take part in, a block in the BepInEx log and one row per villager in BepInEx/VillagersFightLog.csv: damage dealt and taken, attacks and hits, kills, blocks and parries, rolls, backing off and knock-outs, with the settings that matter. For comparing how well they fight. villager_fightlog shows the totals.");
+                "After each fight your villagers take part in, a block in the BepInEx log and one row per villager in BepInEx/VillagersFightLog.csv: damage dealt and taken, attacks and hits, kills, blocks and parries, rolls, backing off and knock-outs, with the settings that matter. For comparing how well they fight. vlg_fightlog shows the totals.");
             JobLog = cfg.Bind("12 - Debug", "JobLog", false,
                 "One line in the BepInEx log each time a working villager starts waiting (with the reason), works again, gives up on something or gets stuck. Much shorter than DetailedLog: turn this on first when a job misbehaves.");
             StuckWatchSeconds = cfg.Bind("12 - Debug", "StuckWatchSeconds", 12f,
-                "A working villager trying to walk somewhere that hasn't moved 1 m or done any work for this long is noted as stuck (panel Job view, villager_jobs, and the log with JobLog on). 0 turns the watcher off.");
+                "A working villager trying to walk somewhere that hasn't moved 1 m or done any work for this long is noted as stuck (panel Job view, vlg_jobs, and the log with JobLog on). 0 turns the watcher off.");
 
             VillagerPanel = cfg.Bind("03 - Panels", "VillagerPanel", true, "The big villager panel (the More button beside a villager's pack).");
             RecallKey = cfg.Bind("02 - Keys", "RecallKey", new KeyboardShortcut(KeyCode.G, KeyCode.LeftShift), "Calls your following villagers to you.");

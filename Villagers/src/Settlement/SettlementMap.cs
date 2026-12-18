@@ -90,7 +90,7 @@ namespace Villagers
         private float m_nextBuild;
 
         public int Builds { get; private set; }
-        /// <summary>0.96.2: maps finished on this PC, and how long the last one took (for villager_perf).</summary>
+        /// <summary>0.96.2: maps finished on this PC, and how long the last one took (for vlg_perf).</summary>
         public static int AllBuilds;
         public static float LastAnySeconds;
         public int Routes, Misses;
@@ -1274,7 +1274,7 @@ namespace Villagers
         private const int MaxQueued = 24, MaxAskPerFrame = 4;
         public static int SearchesAsked, SearchesAnswered, WorkerErrors;
         private static long s_workerTicks;
-        /// <summary>0.100.8: milliseconds the worker thread has spent searching (off the game's frame), for villager_perf.</summary>
+        /// <summary>0.100.8: milliseconds the worker thread has spent searching (off the game's frame), for vlg_perf.</summary>
         public static double WorkerMs => Interlocked.Read(ref s_workerTicks) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
 
         /// <summary>
@@ -1558,7 +1558,7 @@ namespace Villagers
             }
         }
 
-        // ---------- for villager_debug and the next versions ----------
+        // ---------- for vlg_debug and the next versions ----------
 
         public string Text
         {
@@ -1577,7 +1577,7 @@ namespace Villagers
             }
         }
 
-        /// <summary>0.49.0: the links within range of a point, as lines, for villager_map.</summary>
+        /// <summary>0.49.0: the links within range of a point, as lines, for vlg_map.</summary>
         public void Lines(Vector3 near, float range, List<Vector3> a, List<Vector3> b, List<Color> col, Color level, Color stairs, Color ladder, Color drop)
         {
             Data d = m_ready;

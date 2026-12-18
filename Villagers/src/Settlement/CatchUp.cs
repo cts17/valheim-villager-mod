@@ -15,7 +15,7 @@ namespace Villagers
     ///   - stokers top the settlement's fires and smelters' fuel back up from the chests;
     ///   - every worker eats CatchUpMealsPerDay food a day from the chests;
     ///   - workers found outside the settlement (stuck somewhere odd) are moved back to the banner.
-    /// The banner's hover and villager_debug show what happened. Only villagers run on the banner's game can be moved.
+    /// The banner's hover and vlg_debug show what happened. Only villagers run on the banner's game can be moved.
     /// </summary>
     internal static class CatchUp
     {

@@ -12,7 +12,7 @@
 - Pack as its own object (VLG_VillagerPack), linked both ways, follows the villager, handed to the opener only while open, taken back on close.
   Wanderers keep the built-in pack until hired; 0.2.1 villagers move their things over on first load.
 - Death record and respawn on the server (spirit marker object), with 0.2.1 character-file records moved over.
-- villager_debug: this PC willing, runner and why, runner changes, pack state.
+- vlg_debug: this PC willing, runner and why, runner changes, pack state.
 
 - 0.4.0 (phase 2, written before phase 1 was tested): brain with layers (safety, combat, orders, needs, work, idle), thinks 2/s or every 2 s far
   from players; one mover with path budget (2 searches a frame, 3 s reuse), fire avoidance (torches excluded), stuck check (jump, sidestep, step back),
@@ -62,7 +62,7 @@
 
 - 0.12.0 (phase 10, the design's route memory): each settlement remembers routes walked well (12 m+, inside it, both ways round, up to 40),
   reuses them with no path search, checks them for a clear line first (doors excepted) and drops them when blocked or stuck on; trouble spots
-  (stuck 5+ times in a 4 m square) listed in the panel; kept on the banner; villager_routes. Left for later (done in 0.16.0): routes between settlements,
+  (stuck 5+ times in a 4 m square) listed in the panel; kept on the banner; vlg_routes. Left for later (done in 0.16.0): routes between settlements,
   steering around trouble spots.
 
 All 10 phases are written. 0.12.0 built and ran; the panel and wheel worked but looked rough.
@@ -97,7 +97,7 @@ All 10 phases are written. 0.12.0 built and ran; the panel and wheel worked but 
 - 0.20.0 (Cody asked for levels 1 to 20, each worth 5 skill levels, 2026-12-12): Character.GetSkillFactor / GetRandomSkillFactor /
   GetSkillLevel answer from the level for villagers (player-style rolls, so low levels hit weaker than the old creature rolls; Levels
   and LevelsInWork switch it off). Experience: 1 a hit landed (sent to the runner if the hit lands elsewhere) and 1 a unit of work;
-  50 x L per level. Shown in hover, panel, wheel, villager_debug; kept through respawn; villager_level for admins.
+  50 x L per level. Shown in hover, panel, wheel, vlg_debug; kept through respawn; vlg_level for admins.
 
 - 0.21.0 (Cody picked these from the list, 2026-12-12): the villager list (O, or the panel) and map pins for every hired villager
   and every fallen one, from the server's own villager and spirit scans (VLG_RosterAsk / VLG_RosterList every 10 s); pins not saved.
@@ -255,7 +255,7 @@ All 10 phases are written. 0.12.0 built and ran; the panel and wheel worked but 
 
 - **0.41.0 (job group 1, reasons and test tools; Cody 14:10 "All four"):** Jobs/JobReport.cs: Blocked/Working/Problem
   per villager (last 8), Watch (stuck watcher: Mover.Walking, <1 m and no Progress for StuckWatchSeconds, logs once,
-  RouteMemory.Stuck), Describe/Line, VLG_JobAsk/VLG_JobInfo RPCs, JobsCommand villager_jobs. VillagerJob: Idle -> Blocked,
+  RouteMemory.Stuck), Describe/Line, VLG_JobAsk/VLG_JobInfo RPCs, JobsCommand vlg_jobs. VillagerJob: Idle -> Blocked,
   Run -> Working + Watch, give-up and GoTo give-up -> Problem, "no chest with room" -> Problem, BestToolTier, Clean.
   Reasons: StokerJob.StokeWhy, CookJob m_why/m_mealWhy, BrewerJob m_baseWhy, BlacksmithJob SmithWhy, CraftUtil.ShortText
   and StationText, Woodcutter/Miner tool tiers. Panel: Work done / Job now buttons. Config JobLog, StuckWatchSeconds.
@@ -292,7 +292,7 @@ All 10 phases are written. 0.12.0 built and ran; the panel and wheel worked but 
   straight walk needs the same floor; corners count as reached only on their floor (3 s grace for one straight above),
   skip-ahead only on the same floor; CheckShort marks a path whose end is on another floor (ShortRoute, ShortBy,
   ShortRoutes) and calls LastResort after ShortRouteSeconds at its end; GoTo's give-up reason names it. LandingNear puts a
-  teleport on the goal's floor (24 candidates, ground raycast from goal+1.6, capsule room, no wall between). villager_debug
+  teleport on the goal's floor (24 candidates, ground raycast from goal+1.6, capsule room, no wall between). vlg_debug
   counts short ways.
 
 - **0.46.0 (movement group 2, settlement map):** Settlement/SettlementMap.cs: built on first ask (Settlement.Map), stale
@@ -301,24 +301,24 @@ All 10 phases are written. 0.12.0 built and ran; the panel and wheel worked but 
   y >= 0.64, above water, not doors, head room by capsule), stop at the ground. Links to 8 neighbours: rise <= 0.45, or
   <= 1.05 with the surface halfway about halfway up; no wall at 0.6 and 1.4 m (doors pass). Ladders by reflection (Ladder,
   m_targetPos) for 0.47.0. Route: nearest spots on each floor, A* (25,000 steps, own heap), corners joined on one level.
-  Mover.TryMap on NoPath or a short way; kept until stuck, then the game's for 15 s. villager_debug shows Map.Text and
+  Mover.TryMap on NoPath or a short way; kept until stuck, then the game's for 15 s. vlg_debug shows Map.Text and
   MapRoutes.
 
 - **0.47.0 (movement group 3, ladders):** SettlementMap.LinkLadders: foot and top (Ladder.m_targetPos) to the nearest free
   spot (within 2 m, level), linked both ways, LadderLink pair -> ladder, A* cost +2 so stairs win. Route returns ladderAt
   per corner; Simplify keeps both ends. Mover.ClimbIfThere teleports from the foot corner to the other end like a player's
-  ladder; a destroyed ladder drops the map's way for 15 s and marks the map stale. villager_debug counts climbs.
+  ladder; a destroyed ladder drops the map's way for 15 s and marks the map stale. vlg_debug counts climbs.
 
 - **0.48.0 (movement group 4, ledges and drops):** Mover.DropAhead (ground 0.9 m ahead; wall = 0; nothing = 12). LedgeOk
   every 0.2 s while on the ground: a drop over 1.05 m is allowed only when the next corner is lower and the drop is within
   SafeDrop; otherwise stop, back off 0.4 s, new path, RouteMemory.Stuck. Unstick never sidesteps or steps back over a ledge;
   detours end at one. SettlementMap one-way drop links (1.05 to SafeDrop, DropOpen: clear at the top level and down the
   fall), A* +1. LineUpForDoor: door within 1.4 m ahead that the way crosses: walk to 1.1 m in front, then 1.1 m behind,
-  6 s limit. villager_debug counts.
+  6 s limit. vlg_debug counts.
 
-- **0.49.0 (movement group 5, test tools):** Move/MoveTests.cs: villager_goto (hovered or nearest own villager, camera
+- **0.49.0 (movement group 5, test tools):** Move/MoveTests.cs: vlg_goto (hovered or nearest own villager, camera
   raycast 60 m, Villager.TestGoal, TestWalkLayer after Tomb and before Orders, 60 s, result on screen and in the log);
-  villager_path (Mover.CopyWay: remaining corners, ladder flags, source; one line mesh, every 0.5 s); villager_map
+  vlg_path (Mover.CopyWay: remaining corners, ladder flags, source; one line mesh, every 0.5 s); vlg_map
   (SettlementMap.Lines within 12 m, colours by level, stairs, ladder, drop). Sprites/Default shader as Patrol uses.
 
 - **0.50.0 (windows 1, layering):** UiKit.Root makes VLG_WindowLayer under Jötunn's CustomGUIFront: nested Canvas with
@@ -526,11 +526,11 @@ Not played yet; compile-checked against stand-ins for the game's DLLs only. In a
 ## Test steps for 0.122.0 (levels that feel like player skills)
 
 Not played yet; checked for syntax only, not compiled against the game's DLLs. In a test world with `devcommands`
-(`villager_level 10` sets the level of the villager nearest you):
+(`vlg_level 10` sets the level of the villager nearest you):
 
-1. **Level-up message.** With a level 1 villager near, run `villager_level 5`. The message at the top left reads
+1. **Level-up message.** With a level 1 villager near, run `vlg_level 5`. The message at the top left reads
    "... reached level 5: Guard up (blocks give back stamina)" plus their job's perk if it has one. Back to 1, then
-   `villager_level 20` lists every perk passed. A level-up earned by working shows the same.
+   `vlg_level 20` lists every perk passed. A level-up earned by working shows the same.
 2. **Stamina and eitr.** Compare a level 1 and a level 20 melee follower in a long fight: the level 20 one should run
    out of stamina about half as often. A level 20 Mage casts about a third more often before running dry.
 3. **Guard up and Riposte.** A level 15 Tank with a shield against a Greydwarf: stamina ticks up on blocks, and the
@@ -575,11 +575,11 @@ effect: it gives you the mead's whole healing at once, so your own mead cooldown
 Not played yet; checked for syntax only, not compiled against the game's DLLs. In a test world with `devcommands`,
 with a follower whose role is set by hand (not Auto):
 
-1. **The picker.** `villager_level 6`: Paths (the helmet in their settings, party and work tabs) is not lit, and the
-   window shows the four paths of their role with "Opens at level 7". `villager_level 7`: the level-up message names
+1. **The picker.** `vlg_level 6`: Paths (the helmet in their settings, party and work tabs) is not lit, and the
+   window shows the four paths of their role with "Opens at level 7". `vlg_level 7`: the level-up message names
    a path to choose, Paths is lit, Choose then Confirm picks one; it shows "Chosen (level 7)" and the others "Opens at
    level 14". At 14, pick a second; the rest then read "Not chosen". Picks stay after a relog. On Auto, Paths says to
-   choose a role first. `villager_spec` lists the picks; `villager_spec clear` forgets them.
+   choose a role first. `vlg_spec` lists the picks; `vlg_spec clear` forgets them.
 2. **Melee.** Berserker: stays in the fight below 25% health and hits visibly harder when low. Duelist: parries more,
    and the hit after a parry staggers. Skirmisher: rolls more. Brawler: uses the secondary attack among 2 or more
    Greydwarfs.

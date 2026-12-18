@@ -547,7 +547,7 @@ next raid roll comes before the next dusk, you get a warning with the chance. It
 or more on average draws strangers. Each such day there's an even chance one walks in and waits by the settlement
 stone. Hover over them: **E** lets them stay, free, and **Shift+E** sends them away. With no answer in two days they
 move on. Newcomers take the job the settlement has fewest of. At most one a day, and none once a settlement has 12
-villagers. Stand in a settlement and type `villager_debug` to see what it's still missing.
+villagers. Stand in a settlement and type `vlg_debug` to see what it's still missing.
 
 **Saga and bynames.** Each settlement keeps a **saga** on the Saga tab of its panel: raids held off, villagers who fell
 (and to what), quests finished, levels reached, newcomers, bynames earned and bosses slain, with the day each happened.
@@ -560,7 +560,7 @@ Sower, the Smith, the Herdsman and so on).
 Every Villagers panel can be dragged by its background (the windows, a villager's window, the followers' cards and
 the companion wheel's list), and it stays where you put it. Use this when
 another mod (Extended Player Inventory, Quick Slots) pushes one aside. A panel that would end up off the screen is
-pulled back onto it. To put them all back, type `villager_panels_reset` in the console, or turn on
+pulled back onto it. To put them all back, type `vlg_panels_reset` in the console, or turn on
 `ResetPanelPositions` in the config. The followers' cards can be dragged while your inventory is open, when the mouse
 shows.
 
@@ -725,7 +725,7 @@ game's controls.
 
 **PerformanceMode** is set on each PC. **Balanced** suits most PCs. **High** makes followers react faster, lets
 villagers far from you fight with their full combat, and has workers waste less time between tasks. **Low** does about
-half as much as Balanced, for weak PCs and busy servers. To see what villagers cost your PC, type `villager_perf` in
+half as much as Balanced, for weak PCs and busy servers. To see what villagers cost your PC, type `vlg_perf` in
 the console (F5): it measures for 30 seconds and writes a table to the log.
 
 ---
@@ -737,18 +737,18 @@ button for each command below and shows what it printed (`ConsoleCommandsKey` op
 
 | Command | What it does |
 |---|---|
-| `villager_list` | All your villagers |
-| `villager_debug` | Everything about the villagers within 15 m, and what a settlement still needs for newcomers |
-| `villager_jobs` | One line per working villager: their job, and what they're doing or waiting for |
-| `villager_perf 30` | Measures how much time villagers take on your PC, then writes a table to the log |
-| `villager_fightlog` | Totals from the fight log since the game started (`on`, `off`, `clear`). After each fight your villagers take part in, the log gets a block for it and `BepInEx/VillagersFightLog.csv` a row per villager: damage dealt and taken, hits, kills, blocks and parries, rolls, backing off and knock-outs (`FightLog` in the config) |
-| `villager_path` / `villager_map` | Draws where villagers are walking / the settlement's walking map |
-| `villager_routes` | Shows the routes the settlement you stand in remembers (`villager_routes clear` forgets them) |
-| `villager_goto` | Sends the villager you look at to the spot under your crosshair |
-| `villager_keeploaded on/off` | Keeps the settlement you stand in running while you're away, or not |
-| `villager_spawn 3` | Spawns three wanderers next to you (host or admin) |
-| `villager_level 10` | Sets the nearest villager's level (host or admin) |
-| `villager_spec` | Shows the nearest villager's paths; `villager_spec clear` forgets them (host or admin, for testing) |
+| `vlg_list` | All your villagers |
+| `vlg_debug` | Everything about the villagers within 15 m, and what a settlement still needs for newcomers |
+| `vlg_jobs` | One line per working villager: their job, and what they're doing or waiting for |
+| `vlg_perf 30` | Measures how much time villagers take on your PC, then writes a table to the log |
+| `vlg_fightlog` | Totals from the fight log since the game started (`on`, `off`, `clear`). After each fight your villagers take part in, the log gets a block for it and `BepInEx/VillagersFightLog.csv` a row per villager: damage dealt and taken, hits, kills, blocks and parries, rolls, backing off and knock-outs (`FightLog` in the config) |
+| `vlg_path` / `vlg_map` | Draws where villagers are walking / the settlement's walking map |
+| `vlg_routes` | Shows the routes the settlement you stand in remembers (`vlg_routes clear` forgets them) |
+| `vlg_goto` | Sends the villager you look at to the spot under your crosshair |
+| `vlg_keeploaded on/off` | Keeps the settlement you stand in running while you're away, or not |
+| `vlg_spawn 3` | Spawns three wanderers next to you (host or admin) |
+| `vlg_level 10` | Sets the nearest villager's level (host or admin) |
+| `vlg_spec` | Shows the nearest villager's paths; `vlg_spec clear` forgets them (host or admin, for testing) |
 
 ---
 

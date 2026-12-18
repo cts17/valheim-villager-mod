@@ -85,7 +85,7 @@ namespace Villagers
         public int DoorLineups { get; private set; }
         public int RememberedTrips { get; private set; }
 
-        /// <summary>What the mover is doing, for villager_debug.</summary>
+        /// <summary>What the mover is doing, for vlg_debug.</summary>
         // 0.101.0: the walking states written every tick are kept as numbers and put into words only when read.
         private string m_state = "idle";
         private int m_stateKind; // 0 m_state, 1 the way ends on another floor, 2 following a way
@@ -583,7 +583,7 @@ namespace Villagers
         private const float MaxStep = 1.05f;
 
         /// <summary>
-        /// 0.49.0: for villager_path: the corners still ahead (and which of them end a ladder), the goal, and where the way
+        /// 0.49.0: for vlg_path: the corners still ahead (and which of them end a ladder), the goal, and where the way
         /// came from: "game", "remembered", "map" or "straight". False when not walking.
         /// </summary>
         public bool CopyWay(List<Vector3> pts, List<bool> ladder, out Vector3 goal, out string source)

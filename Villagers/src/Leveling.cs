@@ -136,7 +136,7 @@ namespace Villagers
             if (Pending(v) > 0f && (!s_flushAt.TryGetValue(id, out float at) || Time.time >= at)) Flush(v);
         }
 
-        /// <summary>Sets a level outright (villager_level; on the game that runs the villager).</summary>
+        /// <summary>Sets a level outright (vlg_level; on the game that runs the villager).</summary>
         public static void Set(Villager v, int level)
         {
             if (v == null || !v.IsRunHere) return;

@@ -98,7 +98,7 @@ namespace Villagers
                 local.Message(MessageHud.MessageType.Center, "Raid alarm! The villagers are taking cover");
         }
 
-        /// <summary>For villager_debug.</summary>
+        /// <summary>For vlg_debug.</summary>
         public static string Describe(Vector3 center, float radius) => On(center, radius, out Vector3 t) ? $"ON (trouble near {t:F0})" : "off";
     }
 }

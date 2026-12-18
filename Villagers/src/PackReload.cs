@@ -9,7 +9,7 @@ namespace Villagers
     /// The game's container reads all its items again from the saved data whenever anything on its saved record changes
     /// (Container.Load compares the record's revision), and moving the object counts. A pack follows its villager, moved
     /// four times a second, so while they walked it made new copies of everything they carried several times a second.
-    /// What they wore became old copies: they dressed again (274 times a minute in villager_perf), and an archer's bow was
+    /// What they wore became old copies: they dressed again (274 times a minute in vlg_perf), and an archer's bow was
     /// taken off and put on again, which zeroes the game's draw timer (Humanoid.UnequipItem), so the draw never finished
     /// and the archer never shot.
     ///

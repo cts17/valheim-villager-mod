@@ -148,7 +148,7 @@ namespace Villagers
 
         /// <summary>When the current job ran out of things to do (-1 while busy). Read by the scheduler.</summary>
         internal float IdleSince = -1f;
-        /// <summary>0.49.0: where villager_goto sent them (this game only, not saved).</summary>
+        /// <summary>0.49.0: where vlg_goto sent them (this game only, not saved).</summary>
         internal Vector3? TestGoal;
         /// <summary>The last element it was hurt by, and when (for picking a resistance mead). Phase 4.</summary>
         internal HitData.DamageType LastElement;
@@ -416,7 +416,7 @@ namespace Villagers
         // The server decides who runs each villager (see Ownership.cs). A villager keeps everything that matters
         // in its saved data and its pack, so it can change hands at any time; it only has to pick its job target again.
 
-        /// <summary>The server's last reason for who runs this villager, for villager_debug.</summary>
+        /// <summary>The server's last reason for who runs this villager, for vlg_debug.</summary>
         public string RunnerWhy => IsValid ? Ownership.WhyFor(Zdo.m_uid) : "";
         public string RunnerLabel => IsValid ? Net.RunnerLabel(Zdo.GetOwner()) : "nobody";
 

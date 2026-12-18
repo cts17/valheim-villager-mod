@@ -8,7 +8,7 @@ namespace Villagers
     /// <summary>
     /// 0.41.0: what each working villager is doing, what is stopping it, and what went wrong lately.
     /// Kept on the game that runs the villager (the job runs there), and read by:
-    ///   - the villager panel's Job view and the villager_jobs console command, which ask that game for it (VLG_JobAsk / VLG_JobInfo);
+    ///   - the villager panel's Job view and the vlg_jobs console command, which ask that game for it (VLG_JobAsk / VLG_JobInfo);
     ///   - the BepInEx log, when JobLog (or DetailedLog) is on: one line each time the reason changes, a job gives up, or the
     ///     stuck watcher fires.
     /// The stuck watcher: a villager that is trying to walk somewhere, has moved less than 1 m and done no work for
@@ -196,7 +196,7 @@ namespace Villagers
                 s_consoleAsked.Remove(id);
                 string runner = v.m_nview.IsOwner() ? "" : $" (run by {v.RunnerLabel})";
                 if (global::Console.instance) global::Console.instance.Print(line + runner);
-                Plugin.Log.LogInfo("[villager_jobs] " + line + runner);
+                Plugin.Log.LogInfo("[vlg_jobs] " + line + runner);
             }
         }
 
@@ -211,8 +211,8 @@ namespace Villagers
     /// <summary>0.41.0: every loaded villager's job, step, reason and last problem, asked from the game that runs each one.</summary>
     internal class JobsCommand : Jotunn.Entities.ConsoleCommand
     {
-        public override string Name => "villager_jobs";
-        public override string Help => "Lists every working villager loaded near you: job, what they're doing, why they're waiting, last problem. villager_jobs all includes followers and waiting villagers.";
+        public override string Name => "vlg_jobs";
+        public override string Help => "Lists every working villager loaded near you: job, what they're doing, why they're waiting, last problem. vlg_jobs all includes followers and waiting villagers.";
 
         public override void Run(string[] args)
         {

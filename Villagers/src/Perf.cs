@@ -95,7 +95,7 @@ namespace Villagers
     }
 
     /// <summary>
-    /// 0.63.0: villager_perf. Times the villager systems on this PC for a while, then writes a table to the log and console:
+    /// 0.63.0: vlg_perf. Times the villager systems on this PC for a while, then writes a table to the log and console:
     /// time per frame on average and in the worst frame, and how often each ran. Costs nothing while it isn't measuring.
     /// </summary>
     internal static class PerfMeter
@@ -316,7 +316,7 @@ namespace Villagers
 
     internal class PerfCommand : Jotunn.Entities.ConsoleCommand
     {
-        public override string Name => "villager_perf";
+        public override string Name => "vlg_perf";
         public override string Help => "Measures how much time villagers take on this PC for N seconds (default 30), then writes a table to the log and console.";
 
         public override void Run(string[] args)

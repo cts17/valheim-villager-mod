@@ -162,7 +162,7 @@ namespace Villagers
                 HiringConfig.ServerTick(); // 0.23.0: the same for the hiring file
             }
             Ownership.ClientTick();
-            PerfMeter.Tick(); // 0.63.0: villager_perf
+            PerfMeter.Tick(); // 0.63.0: vlg_perf
             long mapT = PerfMeter.Begin();
             VillageClock.Tick();     // 0.104.0: the settlement-wide frame tasks (AddClockTasks)
             PerfMeter.End(PerfMeter.Slot.Map, mapT);
@@ -181,7 +181,7 @@ namespace Villagers
             Looks.Tick(); // 0.126.0
             HiringConfig.Tick(); // 0.23.0: and for its hiring file
             Patrol.DrawTick();
-            MoveTests.Tick(p); // 0.49.0: villager_path and villager_map
+            MoveTests.Tick(p); // 0.49.0: vlg_path and vlg_map
             Roster.Tick(p); // 0.21.0: the villager list and its map pins
             VillagerFrame.Tick(); // 0.120.2: the villager's own window, with the pack grid moved into it
             GearView.Tick(p); // 0.31.0: what a villager wears and their quick slots, beside their pack

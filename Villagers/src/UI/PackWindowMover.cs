@@ -11,7 +11,7 @@ namespace Villagers
     /// moves, so this sits on that window: while a villager's pack is open, drag the window by its frame or title (not
     /// by a slot, so moving items works as before) and it stays there for the next pack you open. Chests still open in
     /// their usual place: the window goes back when a chest is open, and comes out again for a pack. Kept with the other
-    /// panels (PanelPositions), and villager_panels_reset puts it back too.
+    /// panels (PanelPositions), and vlg_panels_reset puts it back too.
     /// </summary>
     internal class PackWindowMover : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDragHandler
     {

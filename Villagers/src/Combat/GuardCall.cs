@@ -27,7 +27,7 @@ namespace Villagers
 
         private static readonly List<Call> s_calls = new List<Call>();
         private static readonly Dictionary<ZDOID, float> s_sentAt = new Dictionary<ZDOID, float>();
-        public static int Calls; // for villager_debug
+        public static int Calls; // for vlg_debug
 
         internal static void Register() => ZRoutedRpc.instance.Register<ZDOID, Vector3, Vector3, string>(Rpc, RPC_Call);
 

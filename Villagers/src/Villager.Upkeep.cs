@@ -71,12 +71,12 @@ namespace Villagers
                 int sig = GearSig();
                 bool missing = !m_gearForce && sig == m_gearSig && WornMissing();
                 // 0.124.4: the pack read again from its saved data holds new copies of the same items, so what they wear
-                // looked "gone" and they dressed from scratch several times a second (villager_perf: 274 a minute). Point
+                // looked "gone" and they dressed from scratch several times a second (vlg_perf: 274 a minute). Point
                 // what they wear at its copy instead, which costs next to nothing.
                 if (missing && RepointWorn()) missing = WornMissing();
                 if (m_gearForce || sig != m_gearSig || missing)
                 {
-                    PerfMeter.Redressed(m_gearForce ? 0 : sig != m_gearSig ? 1 : 2); // 0.120.1: why, for villager_perf
+                    PerfMeter.Redressed(m_gearForce ? 0 : sig != m_gearSig ? 1 : 2); // 0.120.1: why, for vlg_perf
                     m_gearForce = false;
                     m_gearSig = sig;
                     ValidateEquipment();

@@ -7,8 +7,8 @@ namespace Villagers
 {
     internal class SpawnVillagerCommand : ConsoleCommand
     {
-        public override string Name => "villager_spawn";
-        public override string Help => "Spawns wandering villagers in front of you (admin). Usage: villager_spawn [count]";
+        public override string Name => "vlg_spawn";
+        public override string Help => "Spawns wandering villagers in front of you (admin). Usage: vlg_spawn [count]";
 
         public override void Run(string[] args)
         {
@@ -33,7 +33,7 @@ namespace Villagers
 
     internal class DebugVillagersCommand : ConsoleCommand
     {
-        public override string Name => "villager_debug";
+        public override string Name => "vlg_debug";
         public override string Help => "Prints what the villagers within 15 m are doing and why, to the console and the log.";
 
         private static string SettlementLine(Villager v)
@@ -56,7 +56,7 @@ namespace Villagers
                 self += Newcomers.Ready(here.transform.position, out string why, out _) ? " Newcomers: this settlement would take a stranger today."
                     : $" Newcomers: not yet ({why}).";
             global::Console.instance.Print(self);
-            Plugin.Log.LogInfo("[villager_debug] " + self);
+            Plugin.Log.LogInfo("[vlg_debug] " + self);
             if (near.Count == 0) { global::Console.instance.Print("No villagers within 15 m."); return; }
             foreach (Villager v in near)
             {
@@ -94,16 +94,16 @@ namespace Villagers
                     $"patrol: {(Patrol.HasRoute(v) ? Patrol.Points(v).Count + " points" : "none")}, shift: {Patrol.ShiftName(Patrol.ShiftOf(v))}; " +
                     $"hunting and fishing (0.19.0, all villagers on this PC): {HunterJob.Kills} kills, {FisherJob.Casts} casts, {FisherJob.Catches} fish; animal keepers put down {KeeperJob.Fed} food; brewers tapped {BrewerJob.Tapped} and filled {BrewerJob.Filled} fermenters";
                 global::Console.instance.Print(line);
-                Plugin.Log.LogInfo("[villager_debug] " + line);
+                Plugin.Log.LogInfo("[vlg_debug] " + line);
             }
         }
     }
 
-    /// <summary>Phase 10: what the settlement you stand in remembers, or "villager_routes clear" to forget it.</summary>
+    /// <summary>Phase 10: what the settlement you stand in remembers, or "vlg_routes clear" to forget it.</summary>
     internal class RoutesCommand : ConsoleCommand
     {
-        public override string Name => "villager_routes";
-        public override string Help => "Shows the routes and trouble spots the settlement you stand in remembers. villager_routes clear forgets them.";
+        public override string Name => "vlg_routes";
+        public override string Help => "Shows the routes and trouble spots the settlement you stand in remembers. vlg_routes clear forgets them.";
 
         public override void Run(string[] args)
         {
@@ -125,8 +125,8 @@ namespace Villagers
     /// <summary>0.20.0: sets the level of the nearest villager (admin), for testing.</summary>
     internal class LevelVillagerCommand : ConsoleCommand
     {
-        public override string Name => "villager_level";
-        public override string Help => "Sets the level (1 to 20) of the villager nearest you, within 15 m (admin). Usage: villager_level 10";
+        public override string Name => "vlg_level";
+        public override string Help => "Sets the level (1 to 20) of the villager you look at, else the nearest within 15 m (admin). Usage: vlg_level 13";
 
         public override void Run(string[] args)
         {
@@ -138,7 +138,8 @@ namespace Villagers
                 return;
             }
             if (args.Length < 1 || !int.TryParse(args[0], out int level)) { global::Console.instance.Print(Help); return; }
-            Villager v = Villager.Instances.Where(x => x && x.IsValid && Vector3.Distance(x.transform.position, p.transform.position) < 15f)
+            // 0.126.0: the villager you look at, else the nearest within 15 m
+            Villager v = Villager.FromHover(p) ?? Villager.Instances.Where(x => x && x.IsValid && Vector3.Distance(x.transform.position, p.transform.position) < 15f)
                 .OrderBy(x => Vector3.Distance(x.transform.position, p.transform.position)).FirstOrDefault();
             if (v == null) { global::Console.instance.Print("No villager within 15 m."); return; }
             level = Mathf.Clamp(level, 1, Leveling.MaxLevel);
@@ -150,8 +151,8 @@ namespace Villagers
     /// <summary>0.124.0: shows or clears the nearest villager's paths (admin; clearing is for testing).</summary>
     internal class SpecVillagerCommand : ConsoleCommand
     {
-        public override string Name => "villager_spec";
-        public override string Help => "Shows the paths of the villager nearest you, within 15 m. villager_spec clear forgets the picks of their role (admin, testing).";
+        public override string Name => "vlg_spec";
+        public override string Help => "Shows the paths of the villager nearest you, within 15 m. vlg_spec clear forgets the picks of their role (admin, testing).";
 
         public override void Run(string[] args)
         {
@@ -180,7 +181,7 @@ namespace Villagers
 
     internal class ListVillagersCommand : ConsoleCommand
     {
-        public override string Name => "villager_list";
+        public override string Name => "vlg_list";
         public override string Help => "Lists the villagers loaded near you.";
 
         public override void Run(string[] args)

@@ -30,7 +30,7 @@ namespace Villagers
             public int Build;         // BuildWatch.Version when it last failed
         }
         private const float FailSeconds = 60f, FailAgainAfter = 5f;
-        public static int Remembered; // impossible trips answered from memory, for villager_debug
+        public static int Remembered; // impossible trips answered from memory, for vlg_debug
         private static long s_spent;  // stopwatch ticks spent on searches this frame
 
         private static readonly Dictionary<string, Entry> s_cache = new Dictionary<string, Entry>();
@@ -46,7 +46,7 @@ namespace Villagers
         }
 
 
-        /// <summary>Searches made and cache hits since start, for villager_debug.</summary>
+        /// <summary>Searches made and cache hits since start, for vlg_debug.</summary>
         public static int Searches, Hits, Waits;
 
         private const float CacheSeconds = 3f;

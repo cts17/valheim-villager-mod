@@ -8,12 +8,12 @@ namespace Villagers
     /// <summary>
     /// 0.49.0: tools for testing movement in the game.
     ///
-    /// - villager_goto: the villager you look at (or the nearest of yours within 15 m) walks to the spot under your
-    ///   crosshair, by the normal mover, for up to 60 s, and says how it went. villager_goto stop ends it.
-    /// - villager_path: draws, for the villagers this game runs within 40 m, the way each is walking: yellow on the game's
+    /// - vlg_goto: the villager you look at (or the nearest of yours within 15 m) walks to the spot under your
+    ///   crosshair, by the normal mover, for up to 60 s, and says how it went. vlg_goto stop ends it.
+    /// - vlg_path: draws, for the villagers this game runs within 40 m, the way each is walking: yellow on the game's
     ///   walking map, cyan on a remembered route, green on the settlement map (magenta across a ladder), with a white post
     ///   at the goal. Again to turn off.
-    /// - villager_map: draws the settlement map around you (12 m): green on a level, yellow up stairs and ramps, magenta
+    /// - vlg_map: draws the settlement map around you (12 m): green on a level, yellow up stairs and ramps, magenta
     ///   ladders, red safe drops. Again to turn off.
     /// Only on the game that runs the villagers (in single player and on the host, that's yours).
     /// </summary>
@@ -137,12 +137,12 @@ namespace Villagers
         internal static void Arrived(Villager v, bool ok, string how)
         {
             string text = $"{v.VName}: {(ok ? "got there" : "didn't get there")} {how}";
-            Plugin.Log.LogInfo("[villager_goto] " + text);
+            Plugin.Log.LogInfo("[vlg_goto] " + text);
             if (Player.m_localPlayer != null) Player.m_localPlayer.Message(MessageHud.MessageType.Center, text);
         }
     }
 
-    /// <summary>0.49.0: the test walk sent by villager_goto. Ahead of orders, needs and work, below fights and safety.</summary>
+    /// <summary>0.49.0: the test walk sent by vlg_goto. Ahead of orders, needs and work, below fights and safety.</summary>
     internal class TestWalkLayer : BrainLayer
     {
         public TestWalkLayer(Villager v) : base(v) { }
@@ -185,8 +185,8 @@ namespace Villagers
 
     internal class GotoCommand : ConsoleCommand
     {
-        public override string Name => "villager_goto";
-        public override string Help => "Test: the villager you look at (or your nearest within 15 m) walks to the spot under your crosshair. villager_goto stop ends it.";
+        public override string Name => "vlg_goto";
+        public override string Help => "Test: the villager you look at (or your nearest within 15 m) walks to the spot under your crosshair. vlg_goto stop ends it.";
 
         public override void Run(string[] args)
         {
@@ -212,13 +212,13 @@ namespace Villagers
                 return;
             }
             v.TestGoal = hit.point;
-            global::Console.instance.Print($"{v.VName} walks to {hit.point:F1}. Watch it with villager_path.");
+            global::Console.instance.Print($"{v.VName} walks to {hit.point:F1}. Watch it with vlg_path.");
         }
     }
 
     internal class PathCommand : ConsoleCommand
     {
-        public override string Name => "villager_path";
+        public override string Name => "vlg_path";
         public override string Help => "Test: draws the way each villager this game runs within 40 m is walking. Again to turn off.";
 
         public override void Run(string[] args)
@@ -232,7 +232,7 @@ namespace Villagers
 
     internal class MapCommand : ConsoleCommand
     {
-        public override string Name => "villager_map";
+        public override string Name => "vlg_map";
         public override string Help => "Test: draws the settlement map within 12 m of you. Again to turn off.";
 
         public override void Run(string[] args)

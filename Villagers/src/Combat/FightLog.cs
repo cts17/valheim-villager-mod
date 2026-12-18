@@ -18,7 +18,7 @@ namespace Villagers
     /// swings they made miss, backing off and being knocked out, and health at the start and end; for you, the damage
     /// you dealt and took, for comparison. At the end of the fight a block goes to the BepInEx log and one row per
     /// villager to BepInEx/VillagersFightLog.csv, with the settings that matter (version, PerformanceMode, SmartCombat).
-    /// villager_fightlog prints the totals since the game started. Costs a few counters per hit; nothing between fights.
+    /// vlg_fightlog prints the totals since the game started. Costs a few counters per hit; nothing between fights.
     /// </summary>
     internal static class FightLog
     {
@@ -456,10 +456,10 @@ namespace Villagers
             return s.IndexOfAny(new[] { ',', '"', '\n' }) >= 0 ? "\"" + s.Replace("\"", "\"\"") + "\"" : s;
         }
 
-        /// <summary>The totals since the game started, one line per villager, for villager_fightlog.</summary>
+        /// <summary>The totals since the game started, one line per villager, for vlg_fightlog.</summary>
         public static string Totals()
         {
-            if (s_count == 0) return "Fight log: no fights yet this game" + (On ? "." : " (it's off: villager_fightlog on).");
+            if (s_count == 0) return "Fight log: no fights yet this game" + (On ? "." : " (it's off: vlg_fightlog on).");
             var sb = new StringBuilder($"Fight log: {s_count} fights this game (each one is in the log; rows in {CsvPath})");
             foreach (Stat t in s_totals.Values)
             {
@@ -485,7 +485,7 @@ namespace Villagers
 
     internal class FightLogCommand : Jotunn.Entities.ConsoleCommand
     {
-        public override string Name => "villager_fightlog";
+        public override string Name => "vlg_fightlog";
         public override string Help => "Fight log totals since the game started; 'on' or 'off' turns the log on or off, 'clear' starts the totals again.";
 
         public override void Run(string[] args)
