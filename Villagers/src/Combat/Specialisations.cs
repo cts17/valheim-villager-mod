@@ -211,7 +211,7 @@ namespace Villagers
             "Every 20 s, goes to a friend below 50 % health and casts a protection staff (needs one).",
             "Pours meads for friends below 70 % health (not 50 %), from 30 m (not 20).",
             "Casts its support staff every 10 s instead of 20.",
-            "Goes to knocked-out friends before anything else.",
+            "Goes to knocked-out friends before anything else, and helps them up in 1 s instead of 2.",
             "Also pours stamina and eitr meads for friends below 30 % of either.",
         };
 

@@ -172,6 +172,7 @@ namespace Villagers
             KnownRecipes.Tick(); // 0.28.0
 
             Player p = Player.m_localPlayer;
+            PlayerHelpUp.Tick(p); // 0.126.0
             if (p == null) return;
             Travel.Tick(p); // 0.15.0: portals and dungeon doors
             FightLog.Tick(); // 0.124.3

@@ -75,14 +75,20 @@ namespace Villagers
             if (m_patient == null) return false;
 
             V.SetStatus(m_patient.IsDown ? $"running to help {m_patient.VName} up" : $"going to tend {m_patient.VName}");
+            if (!m_patient.IsDown) m_upSince = -1f;
             Go g = GoTo(m_patient, m_patient.transform.position, 1.6f, dt, false);
             if (g == Go.GaveUp) { m_patient = null; return true; }
-            if (g != Go.Arrived) return true;
+            if (g != Go.Arrived) { m_upSince = -1f; return true; }
             V.Face(m_patient.transform.position - V.transform.position);
             if (!m_knelt) { m_knelt = true; Emotes.Play(V, "kneel|comehere"); }
             if (m_patient.IsDown)
             {
-                V.SetStatus($"helping {m_patient.VName} up");
+                // 0.126.0: it takes a healer 2 s (a Reviver 1 s), unhit
+                if (m_upSince < 0f || (V.m_combat != null && V.m_combat.LastHitAt > m_upSince)) m_upSince = Time.time;
+                float need = KnockOut.HelpSeconds(V, true);
+                V.SetStatus($"helping {m_patient.VName} up ({Mathf.Max(0f, need - (Time.time - m_upSince)):0.0} s)");
+                if (Time.time - m_upSince < need) return true;
+                m_upSince = -1f;
                 m_patient.m_nview.InvokeRPC("VLG_Revive", V.VName);
                 WorkLog.Add(V, "#revived", 1);
                 Leveling.Work(V, 2f);
@@ -98,6 +104,8 @@ namespace Villagers
             Leveling.Work(V, 0.25f);
             return true;
         }
+
+        private float m_upSince = -1f; // 0.126.0: when it knelt to help a knocked-out patient up
 
         internal const string HealRpc = "VLG_Heal";
 

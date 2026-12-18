@@ -345,7 +345,7 @@ namespace Villagers
                 list.Add(Group(r, RolePage(v), me));
                 list.Add(Act("Wait", $"{v.VName} waits here", Emote(global::Emotes.Sit) ?? Ico(IcoWait), () => { v.RequestMode(p, Villager.Mode.Wait); Say(p, $"{v.VName} waits here"); }));
                 list.Add(Act("Work here", $"{v.VName} works at the settlement they stand in", Emote(global::Emotes.Vibe) ?? Ico(IcoWork), () => v.RequestMode(p, Villager.Mode.Work)));
-                if (v.IsDown) list.Add(Act("Help up", $"Helps {v.VName} back on their feet", Emote(global::Emotes.Kneel) ?? Ico(IcoHelpUp), () => v.RequestRevive(p.GetPlayerName())));
+                if (v.IsDown) list.Add(Act("Help up", $"Helps {v.VName} back on their feet", Emote(global::Emotes.Kneel) ?? Ico(IcoHelpUp), () => PlayerHelpUp.Begin(p, v)));
                 else list.Add(Act("Drink a healing mead", "Drinks one now if they carry one and aren't at full health", Ico(IcoMead), () =>
                 {
                     if (Orders.Send(p, v, Orders.Cmd.DrinkHeal, Vector3.zero, ZDOID.None)) Say(p, $"{v.VName} reaches for a healing mead");

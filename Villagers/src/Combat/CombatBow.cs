@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using HarmonyLib;
 using UnityEngine;
 
@@ -14,7 +15,7 @@ namespace Villagers
     /// - How far to draw: a full draw at range; close in, just enough that the spread still lands; when the enemy is rushing
     ///   in, or stamina is low and the enemy is close, the least draw (`BowMinDraw`).
     /// - Stamina: drawing costs stamina each second (half once fully drawn). A villager that can't afford the draw waits for
-    ///   half its stamina back first; running dry mid-draw lets the arrow go if it's drawn enough, otherwise drops it.
+    ///   stamina for three draws first (0.126.0); running dry mid-draw lets the arrow go if it's drawn enough, otherwise drops it.
     /// - Aim: only lets go when facing the enemy and nothing solid is between its eyes or bow hand and the enemy; aims ahead
     ///   of a moving enemy and high enough for the arrow's drop (0.118.0: from its real speed and gravity, ArrowFlight).
     /// - A clear shot: blocked by a tree or rock, it steps to the side (up to 6 m, over safe ground) to find a clear line.
@@ -120,14 +121,16 @@ namespace Villagers
             if (anim != null && !string.IsNullOrEmpty(state)) anim.SetBool(state, false);
         }
 
-        /// <summary>Like a player, it doesn't start a draw it can't finish: it waits for half its stamina back first.</summary>
+        /// <summary>Like a player, it doesn't start a draw it can't finish: once out of breath it waits for enough for three
+        /// full draws (0.126.0; it was half its stamina, which kept an archer with a big stamina pool out of a fight).</summary>
         private bool TooTiredToDraw(ItemDrop.ItemData w, float dist)
         {
             if (!VillagerConfig.Stamina.Value) return false;
             if (m_bowResting)
             {
-                m_tiredWhy = "waiting for half its stamina back";
-                if (StamShare < 0.5f) return true;
+                float back = Mathf.Min(V.m_food.MaxStamina * 0.5f, DrawDrain(w) * FullDrawSeconds(w) * 3f + 3f);
+                m_tiredWhy = "waiting for stamina for three draws";
+                if (V.m_food.Stamina < back) return true;
                 m_bowResting = false;
             }
             bool far = dist >= VillagerConfig.BowFullDrawRange.Value;
@@ -327,6 +330,55 @@ namespace Villagers
             FightLog.BowStep(V, why);
         }
 
+        // ---------- 0.126.0: no clear line in a crowd ----------
+        private Character m_blockedPick;
+        private float m_blockedSince, m_crowdedUntil;
+
+        /// <summary>
+        /// 0.126.0: its pick has had no clear line for 1.5 s (a friend or a wall in the way): the nearest enemy it can shoot
+        /// from here instead. None, in a dungeon, with friends in the way for 3 s and a melee weapon in its pack: it fights
+        /// with that for 6 s (the weapon choice reads m_crowdedUntil), then tries the bow again.
+        /// </summary>
+        private static readonly float[] s_offs = { 2.5f, -2.5f, 4.5f, -4.5f, 6f, -6f, 8f, -8f };
+        private static readonly float[] s_closer = { 4f, 8f }, s_closerIndoors = { 2f, 4f };
+        private static readonly float[] s_indoorOffs = { 1.2f, -1.2f, 2.5f, -2.5f, 4.5f, -4.5f };
+
+        private Character ArcherLine(Character pick, List<Threats.Entry> near, ref string reason)
+        {
+            if (Time.time < m_crowdedUntil) return pick;
+            Vector3 me = V.transform.position;
+            if (ClearBowLine(me, pick)) { m_blockedPick = null; return pick; }
+            if (pick != m_blockedPick) { m_blockedPick = pick; m_blockedSince = Time.time; }
+            float blocked = Time.time - m_blockedSince;
+            if (blocked < 1.5f) return pick;
+            float range = Mathf.Max(20f, VillagerConfig.BowShootRange.Value);
+            Character best = null;
+            float bestD = range;
+            for (int i = 0; i < near.Count; i++)
+            {
+                Character c = near[i].C;
+                if (c == null || c == pick || c.IsDead() || Harmless(c)) continue;
+                float d = Dist(c);
+                if (d >= bestD || !ClearBowLine(me, c)) continue;
+                best = c; bestD = d;
+            }
+            if (best != null)
+            {
+                if (best != Target) FightLog.BowStep(V, "switched to an enemy it could see");
+                reason = "a clear shot";
+                return best;
+            }
+            if (blocked >= 3f && InDungeon(V.m_humanoid) && FriendInLine(me + Vector3.up * 1.3f, pick.GetCenterPoint(), pick)
+                && CombatRole.BestMelee(V.Pack.GetAllItems()) != null)
+            {
+                m_crowdedUntil = Time.time + 6f;
+                m_blockedPick = null;
+                FightLog.BowStep(V, "friends in every line: melee for a while");
+                if (VLog.On) VLog.Job(V, "combat", "friends in every line in a crowded corridor: its melee weapon for a while");
+            }
+            return pick;
+        }
+
         /// <summary>
         /// No clear line from here: a spot up to 6 m to either side, at about the same distance, with a clear line and safe
         /// ground. Zero when there's none (it then closes in as before). Kept for 2 s once found.
@@ -339,7 +391,9 @@ namespace Villagers
             Vector3 me = V.transform.position;
             Vector3 toT = Flat(Target.transform.position - me);
             Vector3 side = Vector3.Cross(Vector3.up, toT);
-            float[] offs = { 2.5f, -2.5f, 4.5f, -4.5f, 6f, -6f, 8f, -8f };
+            bool indoors = InDungeon(V.m_humanoid); // 0.126.0: a corridor has no room 2.5 m to the side
+            float[] offs = indoors ? s_indoorOffs : s_offs;
+            if (indoors) keepAway = Mathf.Min(keepAway, 3f);
             foreach (float o in offs)
             {
                 Vector3 dir = side * Mathf.Sign(o);
@@ -356,7 +410,7 @@ namespace Villagers
             }
             // 0.124.4: nothing to the side: a few steps closer, while that stays clear of it
             float dist = Geo.FlatLen(Target.transform.position - me);
-            foreach (float len in new[] { 4f, 8f })
+            foreach (float len in indoors ? s_closerIndoors : s_closer)
             {
                 if (dist - len < keepAway + 1f) break;
                 Vector3 dir = toT.normalized;

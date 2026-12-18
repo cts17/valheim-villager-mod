@@ -25,7 +25,7 @@ namespace Villagers
             // Phase 6: anyone can help a knocked-out villager up; finishing a patrol route.
             if (IsDown && CurrentMode != Mode.Wild)
             {
-                RequestRevive(p.GetPlayerName());
+                PlayerHelpUp.Begin(p, this); // 0.126.0: 3 s, unhit
                 return true;
             }
             if (Patrol.IsEditing(this) && IsMine(p))
@@ -650,7 +650,7 @@ namespace Villagers
             if (IsDown)
             {
                 sb.Append($"\n<color=#ff8080>Knocked out: {KnockOut.SecondsLeft(this):0} s left</color>");
-                sb.Append("\n[<color=yellow><b>$KEY_Use</b></color>] Help up");
+                sb.Append("\n[<color=yellow><b>$KEY_Use</b></color>] Help up (stay 3 s, unhit)");
                 return Localization.instance.Localize(sb.ToString());
             }
             // 0.120.1: only their role, what they're doing now and what they want; the rest is in their panel.

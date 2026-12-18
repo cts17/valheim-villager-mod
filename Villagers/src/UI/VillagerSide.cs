@@ -320,7 +320,7 @@ namespace Villagers
             }, "Drink a healing mead now, if they carry one and aren't at full health");
             Button up = UiKit.IconBtn(g, "se:Rested|piece:bed", "Help up", X(3), r2, aw, ah, () =>
             {
-                s_v.RequestRevive(Me.GetPlayerName());
+                PlayerHelpUp.Begin(Me, s_v); // 0.126.0
                 Soon();
             }, "Help them back on their feet");
             s_refreshers.Add(() =>

@@ -61,12 +61,23 @@ namespace Villagers
                 if (on >= 2) add += 4f * (on - 1);
             }
             if (DamageMemory.Recent(c) > 0f) mult *= 0.8f;
+            // 0.126.0: in a dungeon, melee goes for the enemy archers that shoot over their front line (a skeleton archer
+            // behind the swords); one shooting at this villager without a shield, sooner still
+            if (Role == CombatRole.Role.Melee && ShootsBack(c) && InDungeon(V.m_humanoid)) mult *= 0.5f;
+            if (!ranged && c == m_lastAttacker && Time.time - m_lastHitAt < 6f && ShootsBack(c) && !HasShield()) mult *= 0.5f;
             if (Role == CombatRole.Role.Archer)
             {
                 if (ShootsBack(c)) mult *= 0.6f;
                 else if (RunningOff(c)) mult *= 0.7f;
             }
             return mult;
+        }
+
+        /// <summary>0.126.0: a shield in its hand.</summary>
+        private bool HasShield()
+        {
+            ItemDrop.ItemData b = V.m_humanoid.GetCurrentBlocker();
+            return b != null && b.m_shared.m_itemType == ItemDrop.ItemData.ItemType.Shield;
         }
 
         /// <summary>An enemy with a bow, a thrown or spat attack, or a spell.</summary>

@@ -871,7 +871,7 @@ namespace Villagers
             stop.Dim = !hunting;
             page[E] = stop;
             // Knocked out: help them up. Otherwise the same place gives them a healing mead.
-            if (v.IsDown) page[W] = Do("Help up", $"Helps {v.VName} back on their feet", IcoHelpUp, () => v.RequestRevive(p.GetPlayerName()));
+            if (v.IsDown) page[W] = Do("Help up", $"Helps {v.VName} back on their feet", IcoHelpUp, () => PlayerHelpUp.Begin(p, v));
             else page[W] = Do("Drink a healing mead", "Drinks one now if they carry one and aren't at full health", IcoMead, () =>
             {
                 if (Orders.Send(p, v, Orders.Cmd.DrinkHeal, Vector3.zero, ZDOID.None)) Say(p, $"{v.VName} reaches for a healing mead");

@@ -31,6 +31,22 @@ namespace Villagers
         private bool m_hitFlag;
         private Character m_lastAttacker;
         private float m_lastHitAt = -100f;
+        internal float LastHitAt => m_lastHitAt; // 0.126.0: helping a friend up stops when it is hit
+
+        private float m_helpedUpAt = -100f;
+        internal const float RecoverSeconds = 15f;
+
+        /// <summary>0.126.0: called when it is helped up (or gets up by itself).</summary>
+        internal void NoteHelpedUp() => m_helpedUpAt = Time.time;
+
+        /// <summary>0.126.0: helped up in the last 15 s and still under half its health, with you to keep back by.</summary>
+        internal bool Recovering(Character owner)
+        {
+            if (owner == null || Time.time - m_helpedUpAt > RecoverSeconds) return false;
+            float max = V.m_humanoid.GetMaxHealth();
+            if (max <= 0f || V.m_humanoid.GetHealth() / max >= 0.5f) { m_helpedUpAt = -100f; return false; }
+            return true;
+        }
         private bool m_lowHealth;
 
         // stand position, refreshed at most twice a second (a fight path at most twice a second)
@@ -175,6 +191,9 @@ namespace Villagers
             Character owner = OwnerCharacter();
             FilterIndoors(near, owner, mode); // 0.38.0: indoors, only what's already after someone
             bool breakOff = !guard && Orders.BreakingOff(V); // 0.38.0: you said break off
+            // 0.126.0: just helped up: it keeps back with you until it's over half its health or 15 s have passed
+            bool recovering = !guard && !breakOff && Recovering(owner);
+            breakOff |= recovering;
 
             Character pick = null;
             string reason = "";
@@ -308,7 +327,7 @@ namespace Villagers
                 pick = null;
                 reason = "";
             }
-            if (breakOff && pick == null && Target != null && VLog.On) VLog.Job(V, "combat", "breaking off as you said", 3f);
+            if (breakOff && pick == null && Target != null && VLog.On) VLog.Job(V, "combat", recovering ? "keeping back: just helped up" : "breaking off as you said", 3f);
 
             // 0.124.4: a melee villager hits an enemy that's reeling right next to it while it's open (anyone's stagger)
             if (Tactics && !worker && !passive && !breakOff && pick != ordered && Why != "latched onto me")
@@ -320,6 +339,9 @@ namespace Villagers
                     pick = reel; reason = "hitting it while it reels";
                 }
             }
+
+            // 0.126.0: an archer that can't get a clear shot at its pick: one it can see, or its melee weapon in a crowded corridor
+            if (Tactics && Role == CombatRole.Role.Archer && BowOn && !worker && !breakOff && pick != null) pick = ArcherLine(pick, near, ref reason);
 
             // 0.124.4: a creature latched onto this villager, you or a friend (a tick) is pulled off first, whatever else is on;
             // latched onto this villager, the shield comes down (blocking doesn't shake it off).
@@ -747,6 +769,7 @@ namespace Villagers
             switch (Role)
             {
                 case CombatRole.Role.Archer:
+                    if (Time.time < m_crowdedUntil && CombatRole.EquipMelee(V, ThrownSkip)) return; // 0.126.0: friends in every line
                     if (dist < 4f && !Specialisations.KeepsBow(V) && CombatRole.EquipMelee(V, ThrownSkip)) return; // 0.124.0: not a Bowfighter
                     if (CombatRole.EquipRanged(V)) return;
                     break;

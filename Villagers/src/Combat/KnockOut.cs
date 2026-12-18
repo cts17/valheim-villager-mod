@@ -29,6 +29,7 @@ namespace Villagers
             s_down.Clear();
             s_meantToDie.Clear();
             s_finishing = false;
+            PlayerHelpUp.ResetWorld(); // 0.126.0
         }
 
 
@@ -139,7 +140,7 @@ namespace Villagers
             v.SetStatus("knocked out");
             Player local = Player.m_localPlayer;
             if (local != null && Vector3.Distance(local.transform.position, v.transform.position) < 60f)
-                local.Message(MessageHud.MessageType.Center, $"{v.VName} is down! Help them up (E) within {VillagerConfig.DownSeconds.Value:0} s");
+                local.Message(MessageHud.MessageType.Center, $"{v.VName} is down! Help them up (E, 3 s) within {VillagerConfig.DownSeconds.Value:0} s");
         }
 
         /// <summary>Gets a downed villager back up (on the game that runs it).</summary>
@@ -153,9 +154,23 @@ namespace Villagers
             float back = share > 0f ? Mathf.Max(share, VillagerConfig.ReviveHealth.Value) : VillagerConfig.ReviveHealth.Value;
             v.m_humanoid.SetHealth(Mathf.Max(1f, max * Mathf.Clamp01(back)));
             v.m_brain.Reset();
+            v.m_combat?.NoteHelpedUp(); // 0.126.0: keeps back with you for a while
             if (VLog.On) VLog.Job(v, "down", $"helped up by {by}");
             v.SetStatus($"back on their feet (thanks to {by})");
         }
+
+        /// <summary>
+        /// 0.126.0: how long helping a friend up takes, unhit the whole time: 3 s for you or a villager, 2 s for a healer
+        /// (the Healer role or a healer at home), 1 s for a Reviver.
+        /// </summary>
+        public static float HelpSeconds(Villager helper, bool healer = false)
+        {
+            if (helper == null) return PlayerHelpSeconds;
+            if (Specialisations.Has(helper, Specialisations.Path.Reviver)) return 1f;
+            if (healer || (helper.m_combat != null && helper.m_combat.Role == CombatRole.Role.Healer)) return 2f;
+            return PlayerHelpSeconds;
+        }
+        public const float PlayerHelpSeconds = 3f;
 
         /// <summary>Down too long: dies as before.</summary>
         public static void Finish(Villager v)
@@ -184,6 +199,69 @@ namespace Villagers
             }
             else v.m_humanoid.Damage(hit);
         }
+    }
+
+    /// <summary>
+    /// 0.126.0: you helping a knocked-out villager up: kneel beside it (within 2.5 m) for 3 s without being hit. Moving
+    /// away, being hit, or it getting up some other way stops it; you can start again.
+    /// </summary>
+    internal static class PlayerHelpUp
+    {
+        private const float Reach = 2.5f;
+        private static Villager s_v;
+        private static float s_start, s_health, s_noteAt;
+
+        public static bool Helping(Villager v) => s_v != null && s_v == v;
+
+        public static void Begin(Player p, Villager v)
+        {
+            if (p == null || v == null || !v.IsValid || !v.IsDown) return;
+            if (s_v == v) return; // already at it
+            if (Vector3.Distance(p.transform.position, v.transform.position) > Reach)
+            {
+                p.Message(MessageHud.MessageType.Center, $"Get to {v.VName} first to help them up");
+                return;
+            }
+            s_v = v;
+            s_start = Time.time;
+            s_health = p.GetHealth();
+            s_noteAt = 0f;
+            try { p.StartEmote("kneel", false); } catch { }
+        }
+
+        private static void Stop(Player p, string why)
+        {
+            if (p != null && !string.IsNullOrEmpty(why)) p.Message(MessageHud.MessageType.Center, why);
+            try { if (p != null && p.InEmote()) p.StopEmote(); } catch { }
+            s_v = null;
+        }
+
+        public static void Tick(Player p)
+        {
+            if (s_v == null) return;
+            if (p == null || p.IsDead() || !s_v || !s_v.IsValid) { s_v = null; return; }
+            Villager v = s_v;
+            if (!v.IsDown) { Stop(p, null); return; }
+            if (Vector3.Distance(p.transform.position, v.transform.position) > Reach) { Stop(p, $"You stopped helping {v.VName} up"); return; }
+            float hp = p.GetHealth();
+            if (hp < s_health - 0.5f) { Stop(p, $"Hit! Start again to help {v.VName} up"); return; }
+            s_health = Mathf.Max(s_health, hp);
+            float left = KnockOut.PlayerHelpSeconds - (Time.time - s_start);
+            if (left <= 0f)
+            {
+                Stop(p, null);
+                v.RequestRevive(p.GetPlayerName());
+                p.Message(MessageHud.MessageType.Center, $"{v.VName} is back on their feet");
+                return;
+            }
+            if (Time.time >= s_noteAt)
+            {
+                s_noteAt = Time.time + 0.5f;
+                p.Message(MessageHud.MessageType.Center, $"Helping {v.VName} up... {left:0.0} s");
+            }
+        }
+
+        public static void ResetWorld() => s_v = null;
     }
 
     /// <summary>Phase 6: lying on the ground, knocked out. Comes before everything else.</summary>
@@ -217,6 +295,7 @@ namespace Villagers
         private readonly bool m_first; // 0.124.0: the Reviver's copy, before the fight
         private Villager m_friend;
         private float m_with;
+        private float m_since; // 0.126.0: when it started helping (a hit after that starts it over)
 
         public override bool Wants()
         {
@@ -245,9 +324,13 @@ namespace Villagers
             }
             V.StopMoving();
             V.m_ai.LookAt(m_friend.transform.position);
+            if (m_with <= 0f) { m_since = Time.time; Emotes.Play(V, "kneel|comehere"); }
+            // 0.126.0: hit while helping: start again
+            if (V.m_combat != null && V.m_combat.LastHitAt > m_since) { m_with = 0f; m_since = Time.time; V.SetStatus($"hit while helping {m_friend.VName} up"); return false; }
             m_with += dt;
-            V.SetStatus($"helping {m_friend.VName} up");
-            if (m_with >= 3f)
+            float need = KnockOut.HelpSeconds(V);
+            V.SetStatus($"helping {m_friend.VName} up ({Mathf.Max(0f, need - m_with):0.0} s)");
+            if (m_with >= need)
             {
                 m_with = 0f;
                 if (Specialisations.Has(V, Specialisations.Path.Reviver)) m_friend.RequestRevive(V.VName, 0.75f); // 0.124.0
