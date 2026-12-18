@@ -44,7 +44,67 @@ namespace Villagers
 
         // ---------- 0.125.0: what happiness is made of ----------
 
-        private const float Base = 10f, PerNeed = 18f;
+        private const float Base = 10f, NeedsWeight = 72f, Extra = 3f;
+
+        // ---------- 0.125.0: needs, and which ones each settlement tier expects ----------
+
+        public enum Need { Food, Clothing, Bed, Chest, Drink, Pay, Protection, Music, Religion }
+        public static readonly Need[] All = { Need.Food, Need.Clothing, Need.Bed, Need.Chest, Need.Drink, Need.Pay, Need.Protection, Need.Music, Need.Religion };
+        private static readonly string[] Word = { "food", "clothes", "a bed", "a chest", "a drink", "pay", "guards", "music", "a priest" };
+        private static readonly string[] Good = { "fed", "clothed", "a bed of their own", "a chest of their own", "a drink", "paid", "guarded", "music", "a priest and a site" };
+        /// <summary>The tier from which each need is expected: Camp food, clothes, a bed and a chest; Hamlet a drink and pay; Village guards; Town music and religion.</summary>
+        private static readonly int[] From = { Tiers.Camp, Tiers.Camp, Tiers.Camp, Tiers.Camp, Tiers.Hamlet, Tiers.Hamlet, Tiers.Village, Tiers.Town, Tiers.Town };
+
+        public static string NameOf(Need n) => Word[(int)n];
+        public static int TierOf(Need n) => From[(int)n];
+
+        public static List<Need> Expected(Villager v)
+        {
+            int tier = Tiers.Of(v);
+            var l = new List<Need>();
+            foreach (Need n in All) if (From[(int)n] <= tier) l.Add(n);
+            return l;
+        }
+
+        public static bool IsMet(Villager v, Need n)
+        {
+            switch (n)
+            {
+                case Need.Food: return Fed(v);
+                case Need.Clothing: return Clothed(v);
+                case Need.Bed: return HasBed(v);
+                case Need.Chest: return Houses.ChestOf(v) != null;
+                case Need.Drink: return Drank(v);
+                case Need.Pay: return PaidUp(v);
+                case Need.Protection: return Around(v).Guarded;
+                case Need.Music: return Around(v).Music;
+                default: return Around(v).Religion;
+            }
+        }
+
+        /// <summary>Wearing something on body and legs.</summary>
+        public static bool Clothed(Villager v) => v.m_humanoid != null && v.m_humanoid.m_chestItem != null && v.m_humanoid.m_legItem != null;
+
+        private class Place { public float Until; public bool Guarded, Music, Religion; }
+        private static readonly Dictionary<Vector3Int, Place> s_places = new Dictionary<Vector3Int, Place>();
+
+        /// <summary>Guards, a Bard and a Priest (with a Religious site) at work where they live, looked up every 30 s per settlement.</summary>
+        private static Place Around(Villager v)
+        {
+            Vector3 c = v.Center;
+            var key = new Vector3Int(Mathf.RoundToInt(c.x), 0, Mathf.RoundToInt(c.z));
+            if (s_places.TryGetValue(key, out Place p) && Time.time < p.Until) return p;
+            float r = v.Radius;
+            p = new Place
+            {
+                Until = Time.time + 30f,
+                Guarded = Requests.Around(c, r).Any(x => x.CurrentMode == Villager.Mode.Work && x.Job == Villager.JobType.Guard && !x.IsDown),
+                Music = BardJob.Present(c, r),
+                Religion = PriestJob.Present(c, r) && Settlement.For(c, r).SignOf(RoleSign.Role.ReligiousSite) != null,
+            };
+            s_places[key] = p;
+            return p;
+        }
         private static readonly Dictionary<int, KeyValuePair<float, int>> s_comfort = new Dictionary<int, KeyValuePair<float, int>>();
 
         /// <summary>The comfort round the worker's bed (the game's own count, as for a player resting there), looked up once a minute.</summary>
@@ -73,10 +133,15 @@ namespace Villagers
             var l = new List<KeyValuePair<string, float>>();
             void Add(string what, float n) { if (Mathf.Abs(n) >= 0.5f) l.Add(new KeyValuePair<string, float>(what, n)); }
             Add("settled", Base);
-            Add(Fed(v) ? "fed" : "hungry", Fed(v) ? PerNeed : 0f);
-            Add("a drink", Drank(v) ? PerNeed : 0f);
-            Add("a bed of their own", HasBed(v) ? PerNeed : 0f);
-            Add("paid", PaidUp(v) ? PerNeed : 0f);
+            // 0.125.0: the needs this settlement's tier makes them expect share the weight; others met are a small extra
+            List<Need> expected = Expected(v);
+            float each = NeedsWeight / Mathf.Max(1, expected.Count);
+            foreach (Need n in All)
+            {
+                bool met = IsMet(v, n), exp = expected.Contains(n);
+                if (exp) Add(met ? Good[(int)n] : "no " + Word[(int)n], met ? each : 0f);
+                else if (met) Add(Good[(int)n] + " (a bonus)", Extra);
+            }
             int comfort = Comfort(v);
             Add($"comfort {comfort} by their bed", Mathf.Clamp(comfort - 1, 0, 8));
             int kinds = Variety(v);
@@ -92,7 +157,7 @@ namespace Villagers
             return Mathf.Clamp(t + Mood.Sum(v), 0f, 100f);
         }
 
-        internal static void ResetWorld() { s_breakAt.Clear(); s_breakUntil.Clear(); s_lazyAt.Clear(); s_breakWhy.Clear(); s_comfort.Clear(); }
+        internal static void ResetWorld() { s_breakAt.Clear(); s_breakUntil.Clear(); s_lazyAt.Clear(); s_breakWhy.Clear(); s_comfort.Clear(); s_places.Clear(); }
 
         public static bool Fed(Villager v) => !v.m_food.IsHungry;
         /// <summary>
@@ -124,17 +189,11 @@ namespace Villagers
         public static bool HasBed(Villager v) => Houses.BedOf(v) != null;
         public static bool PaidUp(Villager v) => Wages.Wage <= 0 || Wages.Owed(v) <= 0;
 
-        public static int Met(Villager v) => (Fed(v) ? 1 : 0) + (Drank(v) ? 1 : 0) + (HasBed(v) ? 1 : 0) + (PaidUp(v) ? 1 : 0);
+        /// <summary>How many of the needs their settlement's tier expects are met.</summary>
+        public static int Met(Villager v) => Expected(v).Count(n => IsMet(v, n));
 
-        public static string Missing(Villager v)
-        {
-            var m = new List<string>();
-            if (!Fed(v)) m.Add("food");
-            if (!Drank(v)) m.Add("a drink");
-            if (!HasBed(v)) m.Add("a bed");
-            if (!PaidUp(v)) m.Add("pay");
-            return string.Join(", ", m);
-        }
+        /// <summary>The expected needs not met ("food, a chest"), for messages.</summary>
+        public static string Missing(Villager v) => string.Join(", ", Expected(v).Where(n => !IsMet(v, n)).Select(NameOf).ToArray());
 
         public static float Happiness(Villager v) => v.IsValid ? v.Zdo.GetFloat(K_Happy, 60f) : 60f;
 
@@ -242,9 +301,9 @@ namespace Villagers
         public static string Describe(Villager v)
         {
             if (!On) return "";
-            int met = Met(v);
+            int met = Met(v), of = Expected(v).Count;
             string miss = Missing(v);
-            return $"Needs met {met} of 4{(miss.Length > 0 ? $" (no {miss})" : "")}; happiness {Happiness(v):0}";
+            return $"Needs met {met} of {of}{(miss.Length > 0 ? $" (no {miss})" : "")}; happiness {Happiness(v):0}";
         }
     }
 }

@@ -746,6 +746,13 @@ namespace Villagers
                 int t = Tiers.Stored(m_banner);
                 int working = Tiers.Workers(m_banner).Count;
                 title.text = $"{Tiers.Name(t)}, tier {t + 1} of {Tiers.Top + 1}";
+                if (Needs.On) // 0.125.0: what workers expect here, and at the next tier
+                {
+                    string Of(System.Func<int, bool> at) => string.Join(", ", Needs.All.Where(n => at(Needs.TierOf(n))).Select(Needs.NameOf).ToArray());
+                    string tip = $"Workers here expect\n{Of(x => x <= t)}";
+                    if (t < Tiers.Top) tip += $"\n\nAs a {Tiers.Name(t + 1)} they also expect\n{Of(x => x == t + 1)}";
+                    UiKit.Tip(title, tip);
+                }
                 sub.text = $"{working} of {Tiers.WorkerCap(t)} at work, range up to {Tiers.RangeCap(t):0} m"
                     + (t < Tiers.Top ? $". To become a {Tiers.Name(t + 1)}:" : ". The highest tier; each later boss adds workers.");
                 if (t >= Tiers.Top) { left.text = right.text = ""; raise.gameObject.SetActive(false); return; }
