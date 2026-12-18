@@ -19,7 +19,7 @@ namespace Villagers
 
         public static readonly int K_BreakAt = "vlg_break_at".GetStableHashCode();     // 0.38.0: ticks; "break off" from the wheel or G
 
-        public enum Cmd { Gather = 0, Attack = 1, ClearAttack = 2, DrinkHeal = 3, BreakOff = 4, GoTo = 5, Sit = 6, Store = 7, Work = 8, CopyWork = 9, CopyPick = 10 } // 0.52.0: pointing
+        public enum Cmd { Gather = 0, Attack = 1, ClearAttack = 2, DrinkHeal = 3, BreakOff = 4, GoTo = 5, Sit = 6, Store = 7, Work = 8, CopyWork = 9, CopyPick = 10, GetReady = 11 } // 0.52.0: pointing
 
         public const float AttackSeconds = 30f;
 

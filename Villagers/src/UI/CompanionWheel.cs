@@ -654,6 +654,14 @@ namespace Villagers
                     if (sb.Length > 0) sb.Append(", ");
                     sb.Append("<color=").Append(UiKit.HexOrange).Append(">after the ").Append(Localization.instance.Localize(tgt.m_name)).Append("</color>");
                 }
+                string ready = v.ReadyState; // 0.125.0: getting ready
+                if (ready.Length > 0)
+                {
+                    if (sb.Length > 0) sb.Append(", ");
+                    if (ready == "busy") sb.Append("<color=").Append(UiKit.HexYellow).Append(">getting ready</color>");
+                    else if (ready == "ok") sb.Append("<color=").Append(UiKit.HexGreen).Append(">ready</color>");
+                    else sb.Append("<color=").Append(UiKit.HexOrange).Append(">short of ").Append(ready).Append("</color>");
+                }
                 r.Flags.text = sb.Length > 0 ? sb.ToString() : "";
             }
             if (group.Count == 0) m_statusMore.text = "None of your companions are with you.";
@@ -743,7 +751,38 @@ namespace Villagers
                 mimic.Current = Mimic.On;   // 0.108.0: with the name off the slice, "now" shows it's on
                 page[E] = mimic;
             }
+            // 0.125.0: get ready before setting out (in a settlement)
+            bool inSettlement = SettlementBanner.FindCovering(p.transform.position) != null;
+            Slice ready = Sub("Get ready", inSettlement ? "Mend gear, fill quivers, pack meads and food from the settlement" : "Stand inside a settlement stone's area first",
+                IcoReady, () => ShowReady());
+            ready.Dim = !inSettlement;
+            page[W] = ready;
             Show("More orders", page, () => ShowMain(), null, null);
+        }
+
+        private const string IcoReady = "piece:forge|piece:piece_workbench";
+        private static readonly string[] s_readyIcons = { "piece:piece_workbench", "MeadPoisonResist", "MeadFrostResist", "BarleyWine|MeadFireResist" };
+
+        /// <summary>0.125.0: where you're headed, for the resistance meads.</summary>
+        private void ShowReady()
+        {
+            Player p = Player.m_localPlayer;
+            List<Villager> group = Companions(p);
+            var page = new Slice[Slots];
+            int[] at = { N, W, E, S };
+            for (int i = 0; i < 4; i++)
+            {
+                int biome = i;
+                string tip = i == 0 ? "Mend, arrows, healing meads, food" : $"Also resistance meads for {Villager.ReadyNames[i]}";
+                page[at[i]] = Do(Villager.ReadyNames[i], tip, s_readyIcons[i], () =>
+                {
+                    if (SettlementBanner.FindCovering(p.transform.position) == null) { Say(p, "Stand inside a settlement stone's area first"); return; }
+                    Report(p, group.Where(v => v.CurrentMode == Villager.Mode.Follow),
+                        v => Orders.Send(p, v, Orders.Cmd.GetReady, new Vector3(biome, 0f, 0f), ZDOID.None), "get ready");
+                    Hugin.Tip(Hugin.Ready);
+                });
+            }
+            Show("Get ready for", page, () => ShowMore(), null, null);
         }
 
         private void ShowFormation()

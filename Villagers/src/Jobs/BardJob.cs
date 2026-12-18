@@ -50,6 +50,8 @@ namespace Villagers
             // shared look-up only searches every few seconds, so the kinds take turns.
             if (HandleRequests(dt, Kinds[m_turn], Takes[m_turn])) { m_turnAt = Time.time + 7f; return; }
             if (Time.time > m_turnAt) { m_turn = (m_turn + 1) % Kinds.Length; m_turnAt = Time.time + 7f; }
+            if (NewsTick(dt)) return;   // 0.125.0: news to the Tavern
+            if (SupplyTick(dt)) return; // 0.125.0: materials to the crafters, goods back to the Storehouse
 
             if (Routine.TavernSpot(V, out _) == null) { Idle("no errands to run (and no Tavern to wait in)", dt); return; }
             Idle("waiting at the Tavern for errands", dt);
@@ -61,6 +63,151 @@ namespace Villagers
         }
 
         protected override void Delivered(int n) { if (n > 0) WorkLog.Add(V, "#errand", 1); }
+
+        // ---------- 0.125.0: news ----------
+
+        private Supplies.News m_news;
+
+        private bool NewsTick(float dt)
+        {
+            if (!Supplies.On || !V.IsRunHere) return false;
+            if (m_news == null)
+            {
+                m_news = Supplies.Next(V.Center, V.Radius);
+                if (m_news == null) return false;
+                Supplies.Told(m_news); // one Bard tells it
+            }
+            Vector3? spot = Routine.TavernSpot(V, out _);
+            if (spot == null) { m_news = null; return false; }
+            V.SetStatus("bringing news to the Tavern");
+            if (Vector3.Distance(V.transform.position, spot.Value) > 3f) { V.MoveTo(spot.Value, 2.5f, dt); return true; }
+            V.StopMoving();
+            Speech.Say(V, "News! " + m_news.Text + "!");
+            Emotes.Play(V, "cheer|point");
+            Mood.AddAll(V.Center, Mood.News, "news from the Bard", 4f, 1f);
+            Saga.Note(V.Center, $"{V.FullName} brought news to the Tavern: {m_news.Text}");
+            WorkLog.Add(V, "#errand", 1);
+            Progress();
+            m_news = null;
+            return true;
+        }
+
+        // ---------- 0.125.0: supplies ----------
+
+        private static readonly RoleSign.Role[] Makers = { RoleSign.Role.Blacksmith, RoleSign.Role.Tannery, RoleSign.Role.Brewery, RoleSign.Role.Smelter };
+
+        private float m_supplyLook;
+        private Container m_from, m_to;
+        private string m_carry, m_carryWhat;
+        private int m_carryN;
+        private bool m_carrying;
+
+        private void DropSupply() { m_from = null; m_to = null; m_carry = null; m_carrying = false; }
+
+        private bool SupplyTick(float dt)
+        {
+            if (!Supplies.On || !V.IsRunHere || !V.PackReady) return false;
+            if (m_carry == null)
+            {
+                if (Time.time < m_supplyLook) return false;
+                m_supplyLook = Time.time + Perf.Wait(30f);
+                if (!PlanSupply(Here)) return false;
+            }
+            bool Same(ItemDrop.ItemData it) => !it.m_equipped && it.m_shared.m_name == m_carry;
+            if (!m_carrying)
+            {
+                if (!ChestUtil.IsUsableChest(m_from)) { DropSupply(); return false; }
+                V.SetStatus($"fetching {m_carryWhat}");
+                Go g = GoTo(m_from, m_from.transform.position, 2f, dt);
+                if (g == Go.GaveUp) { Ignore(m_from, 120f); DropSupply(); return false; }
+                if (g != Go.Arrived) return true;
+                V.StopMoving();
+                int took = ChestUtil.Take(m_from, V.Pack, Same, m_carryN);
+                if (took <= 0) { DropSupply(); return true; }
+                m_carrying = true;
+                return true;
+            }
+            if (!ChestUtil.IsUsableChest(m_to)) m_to = ChestUtil.FindChestWithRoom(V.Center, V.Radius, V.Pack, Same, V.transform.position);
+            if (m_to == null) { DropSupply(); return false; }
+            V.SetStatus($"carrying {m_carryWhat}");
+            Go g2 = GoTo(m_to, m_to.transform.position, 2f, dt);
+            if (g2 == Go.GaveUp) { Ignore(m_to, 120f); m_to = null; return true; }
+            if (g2 != Go.Arrived) return true;
+            V.StopMoving();
+            int n = ChestUtil.Deposit(m_to, V.Pack, Same);
+            if (n > 0)
+            {
+                WorkLog.Add(V, "#errand", 1);
+                Progress();
+                if (VLog.On) VLog.Job(V, "supply", $"carried {n} {m_carryWhat} to {m_to.m_name}");
+            }
+            if (V.Pack.GetAllItems().Any(Same)) { m_to = null; return true; } // the rest somewhere with room
+            DropSupply();
+            return true;
+        }
+
+        private static bool HasRoomFor(Container c, string shared, List<ItemDrop.ItemData> carrying)
+        {
+            if (!ChestUtil.IsUsableChest(c) || (ChestLabels.On && ChestLabels.Fit(c, carrying) < 0)) return false;
+            Inventory inv = c.GetInventory();
+            return inv.HaveEmptySlot() || inv.GetAllItems().Any(it => it.m_shared.m_name == shared && it.m_stack < it.m_shared.m_maxStackSize);
+        }
+
+        /// <summary>One errand: what a crafter has had to fetch from elsewhere, to its building; else a full building's goods to the Storehouse.</summary>
+        private bool PlanSupply(Settlement s)
+        {
+            Vector3 me = V.transform.position;
+            // 1. Materials in
+            foreach (Supplies.Want w in Supplies.For(V.Center))
+            {
+                List<Container> inside = s.ChestsIn(w.Role).Where(ChestUtil.IsUsableChest).ToList();
+                if (inside.Count == 0) continue;
+                int there = inside.Sum(c => c.GetInventory().CountItems(w.Shared));
+                if (there >= Supplies.Enough) continue;
+                var set = new HashSet<Container>(inside);
+                Container from = s.Chests().Where(c => !set.Contains(c) && ChestUtil.IsUsableChest(c) && !IsIgnored(c)
+                        && c.GetInventory().CountItems(w.Shared) > 0)
+                    .OrderBy(c => (s.BuildingOfChest(c)?.CurrentRole == RoleSign.Role.Storehouse ? 0f : 400f) + (c.transform.position - me).sqrMagnitude)
+                    .FirstOrDefault();
+                if (from == null) continue;
+                ItemDrop.ItemData sample = from.GetInventory().GetAllItems().First(it => it.m_shared.m_name == w.Shared);
+                var carrying = new List<ItemDrop.ItemData> { sample };
+                Container to = inside.FirstOrDefault(c => HasRoomFor(c, w.Shared, carrying));
+                if (to == null) continue;
+                m_from = from; m_to = to; m_carry = w.Shared; m_carrying = false;
+                m_carryN = Mathf.Min(Supplies.Bring, Supplies.Enough * 2 - there);
+                m_carryWhat = $"{Loc.Of(w.Shared)} to the {RoleSign.RoleName(w.Role)}";
+                return true;
+            }
+            // 2. Goods out: a maker's building with every chest full sends its most plentiful thing nobody there needs.
+            List<Container> store = s.ChestsIn(RoleSign.Role.Storehouse);
+            if (store.Count == 0) return false;
+            foreach (RoleSign.Role role in Makers)
+            {
+                List<Container> inside = s.ChestsIn(role).Where(ChestUtil.IsUsableChest).ToList();
+                if (inside.Count == 0 || inside.Any(c => c.GetInventory().HaveEmptySlot())) continue;
+                var counts = new Dictionary<string, int>();
+                var samples = new Dictionary<string, ItemDrop.ItemData>();
+                foreach (Container c in inside)
+                    foreach (ItemDrop.ItemData it in c.GetInventory().GetAllItems())
+                    {
+                        string sh = it.m_shared.m_name;
+                        if (Supplies.Wanted(V.Center, role, sh) || ChestLabels.IsFor(c, it)) continue;
+                        counts.TryGetValue(sh, out int had); counts[sh] = had + it.m_stack; samples[sh] = it;
+                    }
+                if (counts.Count == 0) continue;
+                string pick = counts.OrderByDescending(kv => kv.Value).First().Key;
+                var carrying = new List<ItemDrop.ItemData> { samples[pick] };
+                Container to = store.FirstOrDefault(c => HasRoomFor(c, pick, carrying));
+                if (to == null) continue;
+                m_from = inside.Where(c => c.GetInventory().CountItems(pick) > 0).OrderBy(c => (c.transform.position - me).sqrMagnitude).First();
+                m_to = to; m_carry = pick; m_carrying = false;
+                m_carryN = samples[pick].m_shared.m_maxStackSize;
+                m_carryWhat = $"{Loc.Of(pick)} to the Storehouse";
+                return true;
+            }
+            return false;
+        }
 
         private static readonly string[] Sayings =
         {

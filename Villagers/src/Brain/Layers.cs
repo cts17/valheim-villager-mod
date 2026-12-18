@@ -176,6 +176,7 @@ namespace Villagers
                 return false;
             }
             if (V.CurrentMode == Villager.Mode.Follow && V.DashTick(dt)) return false; // 0.124.4: just caught up: running on your way
+            if (V.CurrentMode == Villager.Mode.Follow && V.ReadyTick(dt)) return false; // 0.125.0: getting ready (the wheel)
             if (V.CurrentMode == Villager.Mode.Follow) V.FollowerRepairTick(); // 0.124.4: mends its gear as you pass a station
             if (V.CurrentMode == Villager.Mode.Follow && V.FollowerArrowTick(dt)) return false; // 0.124.4: arrows from the settlement
             if (V.CurrentMode == Villager.Mode.Follow && V.FollowerLootTick(dt)) return false; // 0.118.0

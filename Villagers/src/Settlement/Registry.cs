@@ -333,6 +333,9 @@ namespace Villagers
         /// <summary>The sign whose building holds this point, or null.</summary>
         public RoleSign BuildingAt(Vector3 pos) => RoleSign.Owning(pos);
 
+        /// <summary>0.125.0: inside this settlement's ring (flat distance).</summary>
+        public bool Contains(Vector3 pos) { Vector3 d = pos - Center; d.y = 0f; return d.magnitude <= Radius; }
+
         /// <summary>
         /// Chests villagers may use. With no role signs in the settlement, every usable chest counts (as before).
         /// A chest in a House never counts (those are homes). Once there are signs for work or storage buildings,
@@ -369,6 +372,7 @@ namespace Villagers
             {
                 if (!ChestUtil.IsUsableChest(c)) continue;
                 if (DiningTable.Is(c)) continue; // 0.124.4: a dining table is set by the cook, never a store
+                if (ChestLabels.On && ChestLabels.IsKept(c)) continue; // 0.125.0: a player's own chest
                 if (IsWarded(c)) continue; // 0.42.0
                 RoleSign b = HasSigns ? BuildingAt(c.transform.position) : null;
                 if (HasSigns)

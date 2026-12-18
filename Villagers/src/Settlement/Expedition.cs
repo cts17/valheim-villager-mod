@@ -610,6 +610,7 @@ namespace Villagers
             string what = got.Count > 0 ? string.Join(", ", got) : "nothing: the camp's deposits were worked out";
             Speech.Say(v, got.Count > 0 ? $"That's the last of it: {what}." : "The camp's dry. Nothing left out there.");
             Saga.Note(v.Center, $"{v.FullName} came back from the work camp with {what}");
+            Supplies.Tell(v.Center, $"{v.VName} is back from the work camp with {what}"); // 0.125.0: the Bard brings it to the Tavern
         }
 
         /// <summary>Back with a different job than miner: the load goes into their pack (what doesn't fit, at their feet).</summary>
@@ -1083,6 +1084,7 @@ namespace Villagers
         public string GetHoverText()
         {
             if (!IsValid) return "Work camp";
+            Hugin.Tip(Hugin.Camp); // 0.125.0
             var sb = new StringBuilder("Work camp");
             ZDO z = m_nview.GetZDO();
             bool closed = z.GetBool(Expedition.K_Closed, false);

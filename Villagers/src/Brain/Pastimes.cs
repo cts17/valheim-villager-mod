@@ -96,7 +96,7 @@ namespace Villagers
             if (!m_cheered && m_spent > 60f && VillagerConfig.PastimeCheer.Value > 0f && V.IsRunHere)
             {
                 m_cheered = true;
-                Needs.RPC_Cheer(V, VillagerConfig.PastimeCheer.Value);
+                Mood.Add(V, Mood.Pastime, "a good evening", VillagerConfig.PastimeCheer.Value, 1f); // 0.125.0: remembered for a day
             }
             return true;
         }

@@ -37,10 +37,62 @@ namespace Villagers
         internal static void RPC_Cheer(Villager v, float amount)
         {
             if (!On || !v.IsRunHere) return;
-            v.Zdo.Set(K_Happy, Mathf.Clamp(Happiness(v) + Mathf.Clamp(amount, -50f, 50f), 0f, 100f));
+            // 0.125.0: remembered for a while instead of a one-off jump
+            if (amount >= 0f) Mood.Add(v, Mood.Quest, "a quest finished", Mathf.Clamp(amount, 0f, 30f), 2f);
+            else Mood.Add(v, Mood.QuestLost, "a quest given up", Mathf.Clamp(amount, -30f, 0f), 1f);
         }
 
-        internal static void ResetWorld() { s_breakAt.Clear(); s_breakUntil.Clear(); s_lazyAt.Clear(); s_breakWhy.Clear(); }
+        // ---------- 0.125.0: what happiness is made of ----------
+
+        private const float Base = 10f, PerNeed = 18f;
+        private static readonly Dictionary<int, KeyValuePair<float, int>> s_comfort = new Dictionary<int, KeyValuePair<float, int>>();
+
+        /// <summary>The comfort round the worker's bed (the game's own count, as for a player resting there), looked up once a minute.</summary>
+        public static int Comfort(Villager v)
+        {
+            Bed bed = Houses.BedOf(v);
+            if (bed == null) return 0;
+            int id = v.GetInstanceID();
+            if (s_comfort.TryGetValue(id, out KeyValuePair<float, int> had) && Time.time < had.Key) return had.Value;
+            int c = 0;
+            try { c = SE_Rested.CalculateComfortLevel(true, bed.transform.position); }
+            catch (System.Exception e) { VLog.Once("comfort", "Villagers: the comfort count failed: " + e.Message); }
+            s_comfort[id] = new KeyValuePair<float, int>(Time.time + 60f, c);
+            return c;
+        }
+
+        /// <summary>Kinds of food the worker has in them now (1 to 3).</summary>
+        public static int Variety(Villager v) => v.m_food != null ? v.m_food.SlotCount : 0;
+
+        /// <summary>
+        /// The lasting parts of happiness: a base, each need met, the comfort round their bed (up to +8), food of more than
+        /// one kind (+3 for two, +6 for three), their traits. Moods (Mood) come on top.
+        /// </summary>
+        public static List<KeyValuePair<string, float>> Parts(Villager v)
+        {
+            var l = new List<KeyValuePair<string, float>>();
+            void Add(string what, float n) { if (Mathf.Abs(n) >= 0.5f) l.Add(new KeyValuePair<string, float>(what, n)); }
+            Add("settled", Base);
+            Add(Fed(v) ? "fed" : "hungry", Fed(v) ? PerNeed : 0f);
+            Add("a drink", Drank(v) ? PerNeed : 0f);
+            Add("a bed of their own", HasBed(v) ? PerNeed : 0f);
+            Add("paid", PaidUp(v) ? PerNeed : 0f);
+            int comfort = Comfort(v);
+            Add($"comfort {comfort} by their bed", Mathf.Clamp(comfort - 1, 0, 8));
+            int kinds = Variety(v);
+            Add($"{kinds} kinds of food", kinds >= 3 ? 6f : kinds == 2 ? 3f : 0f);
+            Add("their nature", Traits.HappyBonus(v));
+            return l;
+        }
+
+        private static float Target(Villager v)
+        {
+            float t = 0f;
+            foreach (KeyValuePair<string, float> kv in Parts(v)) t += kv.Value;
+            return Mathf.Clamp(t + Mood.Sum(v), 0f, 100f);
+        }
+
+        internal static void ResetWorld() { s_breakAt.Clear(); s_breakUntil.Clear(); s_lazyAt.Clear(); s_breakWhy.Clear(); s_comfort.Clear(); }
 
         public static bool Fed(Villager v) => !v.m_food.IsHungry;
         /// <summary>
@@ -133,11 +185,12 @@ namespace Villagers
             if (!On || !v.IsRunHere || v.CurrentMode != Villager.Mode.Work || !v.HasHome) return;
             if (WantsDrink(v)) TryDrink(v); // one a day (0.60.4: none for a teetotaller, two for a heavy drinker)
             float h = Happiness(v);
-            float target = Mathf.Clamp(20f + 20f * Met(v) + Traits.HappyBonus(v), 0f, 100f); // 0.59.0: traits
+            float target = Target(v); // 0.125.0: needs, comfort, food, traits and moods (0.59.0: traits)
             float step = Mathf.Max(0.5f, Mathf.Abs(target - h) * 0.04f);
             if (target < h) step *= Traits.FallFactor(v); // 0.59.0: patient and impatient
             float next = Mathf.MoveTowards(h, target, step);
             if (Mathf.Abs(next - h) > 0.05f) v.Zdo.Set(K_Happy, next);
+            Leaving.Tick(v, next);
         }
 
         private static bool IsDrink(ItemDrop.ItemData it)

@@ -39,6 +39,7 @@ namespace Villagers
         {
             if (HandleStore(dt, IsOutput, false)) return;
             if (HandlePickup(dt, n => m_outputs.Contains(n))) return;
+            if (!Crafting && m_task == null && LayFeast(dt)) return; // 0.125.0
             if (!Crafting && m_task == null && SetTables(dt)) return; // 0.124.4
             if (Crafting && CraftTick(dt, PlanMeal)) return;
 
@@ -121,7 +122,80 @@ namespace Villagers
         private string m_tableFood;
         private float m_tableCheckAt;
 
-        private static bool TableFood(ItemDrop.ItemData it) => !it.m_equipped && ItemUtil.IsFood(it);
+        private static bool TableFood(ItemDrop.ItemData it) => !it.m_equipped && ItemUtil.IsFood(it) && !Feasts.IsFeast(it);
+
+        // ---------- 0.125.0: feasts ----------
+        private Container m_feastTable;
+        private float m_feastCheckAt;
+
+        private SettlementBanner Stone => SettlementBanner.FindCovering(V.Center);
+
+        /// <summary>A feast is due and none is laid: the cook's craft plans make one first.</summary>
+        private bool FeastWanted()
+        {
+            if (!Feasts.On) return false;
+            SettlementBanner b = Stone;
+            return b != null && Feasts.Due(b) && Feasts.Laid(Here) == null && Feasts.TavernTable(Here, V.transform.position) != null;
+        }
+
+        /// <summary>Carrying a feast while one is due: to the Tavern's table with it. Or one waiting in a chest: fetch it. True while busy.</summary>
+        private bool LayFeast(float dt)
+        {
+            if (!Feasts.On) return false;
+            ItemDrop.ItemData item = V.Pack.GetAllItems().FirstOrDefault(Feasts.IsFeast);
+            if (m_feastTable == null)
+            {
+                if (Time.time < m_feastCheckAt) return false;
+                m_feastCheckAt = Time.time + Perf.Wait(15f);
+                if (!FeastWanted()) return false;
+                if (item == null)
+                {
+                    // a feast already made, waiting in a chest
+                    foreach (Container c in Here.Chests())
+                        foreach (ItemDrop.ItemData it in c.GetInventory().GetAllItems())
+                            if (Feasts.IsFeast(it) && !Pickup.Reserved(it)) { m_feastFetch = it.m_shared.m_name; break; }
+                    if (m_feastFetch == null) return false;
+                }
+                m_feastTable = Feasts.TavernTable(Here, V.transform.position);
+                if (m_feastTable == null) return false;
+            }
+            if (item == null)
+            {
+                if (m_feastFetch == null || !FetchFromChests(dt, m_feastFetch, 1)) { m_feastTable = null; m_feastFetch = null; return false; }
+                return true;
+            }
+            m_feastFetch = null;
+            V.SetStatus("laying a feast in the Tavern");
+            Go g = GoTo(m_feastTable, m_feastTable.transform.position, 2f, dt);
+            if (g == Go.GaveUp) { Ignore(m_feastTable, 120f); m_feastTable = null; return false; }
+            if (g != Go.Arrived) return true;
+            V.StopMoving();
+            Feasts.Lay(V, item, m_feastTable);
+            Progress();
+            m_feastTable = null;
+            return true;
+        }
+
+        private string m_feastFetch;
+
+        /// <summary>The best feast the owner knows and the settlement can pay for, made at a station the cook may use.</summary>
+        private CraftPlan PlanFeast(Settlement s, Dictionary<string, int> have)
+        {
+            Recipe best = null;
+            CraftingStation bestSt = null;
+            float bestFood = -1f;
+            foreach (string prefab in Feasts.Items)
+            {
+                Recipe r = CraftUtil.RecipeFor(prefab);
+                if (r == null || !KnownRecipes.Knows(V.OwnerId, r) || !CraftUtil.Affordable(r, have)) continue;
+                CraftingStation st = CraftUtil.StationFor(s, r, V.transform.position, RoleSign.Role.Tavern);
+                if (st == null || !Free(st)) continue;
+                float food = r.m_item.m_itemData.m_shared.m_food;
+                if (food > bestFood) { best = r; bestSt = st; bestFood = food; }
+            }
+            if (best == null) return null;
+            return new CraftPlan { Recipe = best, Station = bestSt, Why = "a feast for the Tavern", Done = it => { m_feastCheckAt = 0f; } };
+        }
 
         /// <summary>
         /// A dining table in the settlement with a free place gets food: what the cook carries, else the food there's most
@@ -229,7 +303,14 @@ namespace Villagers
         /// </summary>
         private CraftPlan PlanMeal()
         {
-            if (!VillagerConfig.CookUsesCauldron.Value || !V.PackReady) return null;
+            if (!V.PackReady) return null;
+            // 0.125.0: a feast first when one is due (none carried or waiting in a chest)
+            if (FeastWanted() && !V.Pack.GetAllItems().Any(Feasts.IsFeast) && !Here.Chests().Any(c => c.GetInventory().GetAllItems().Any(Feasts.IsFeast)))
+            {
+                CraftPlan feast = PlanFeast(Here, CraftUtil.Available(Here, V.Pack));
+                if (feast != null) return feast;
+            }
+            if (!VillagerConfig.CookUsesCauldron.Value) return null;
             Settlement s = Here;
             Dictionary<string, int> keep = MealsToKeep(s, out bool menu);
             m_mealWhy = "";

@@ -48,6 +48,7 @@ namespace Villagers
         public static ConfigEntry<float> LandingHoldSeconds; // 0.53.0
         public static ConfigEntry<bool> AvoidLava;          // 0.53.0
         public static ConfigEntry<bool> NeedsOn, NeedsSkillGain, UnhappyBreaks, StewardGathersCoins; // 0.58.0
+        public static ConfigEntry<bool> UnhappyLeave, Feasts, HuginTips, ChestLabels, BardCarries; public static ConfigEntry<int> UnhappyLeaveDays, FeastEveryDays; // 0.125.0
         public static ConfigEntry<float> StewardTrainXp, StewardTrainSeconds, StewardTrainMinutes; // 0.83.0
         public static ConfigEntry<bool> TraitsOn; public static ConfigEntry<int> TraitsPerVillager; // 0.59.0; renamed 0.60.4
         public static ConfigEntry<bool> QuestBoardOn; public static ConfigEntry<int> QuestBoardMax, QuestsPerDay, QuestCoins; // 0.60.0, 0.60.3
@@ -434,6 +435,20 @@ namespace Villagers
                 "Workers learn from work at 25% of the usual rate with no needs met, up to 125% with all four.");
             UnhappyBreaks = Admin(cfg, "10 - Needs, routine and levels", "UnhappyBreaks", true,
                 "A worker under 35 happiness stops for 30 seconds now and then, more often the unhappier they are. Workers at 75 or more use a fifth less stamina per swing.");
+            // 0.125.0
+            UnhappyLeave = Admin(cfg, "10 - Needs, routine and levels", "UnhappyLeave", true,
+                "A worker who stays under 20 happiness for UnhappyLeaveDays days warns you, and a day after the warning, if nothing is better, stores their things in the settlement's chests and leaves for good.");
+            UnhappyLeaveDays = Admin(cfg, "10 - Needs, routine and levels", "UnhappyLeaveDays", 2,
+                "Days under 20 happiness before a worker warns you that they're thinking of leaving (1 to 10).");
+            Feasts = Admin(cfg, "10 - Needs, routine and levels", "Feasts", true,
+                "Once every FeastEveryDays days, or after a boss falls, the cook makes one of the game's Feasts and sets it on a dining table in the Tavern. Workers eat from it that evening and stay cheered for three days.");
+            FeastEveryDays = Admin(cfg, "10 - Needs, routine and levels", "FeastEveryDays", 7, "Days between feasts (2 to 30).");
+            ChestLabels = Admin(cfg, "04 - Settlement", "ChestLabels", true,
+                "Use an item on a settlement chest to label it for that item (up to 4); workers store labelled items there and nothing else. A chest holding one kind of thing only is treated as that thing's chest. Shift+E on a chest keeps it for you: workers leave it alone.");
+            BardCarries = Admin(cfg, "06 - Work, single jobs", "BardCarries", true,
+                "Between errands, the Bard carries what a crafter went looking for from other chests into that crafter's building (the Tavern, Blacksmith, Brewery, Tannery, Smelter), and brings news of finished quests and work camp trips to the Tavern.");
+            HuginTips = cfg.Bind("01 - General", "HuginTips", true,
+                "The game's raven explains each part of Villagers the first time you meet it (once per character).");
             StewardTrainXp = Admin(cfg, "06 - Work, single jobs", "StewardTrainXp", 2f,
                 "A steward with nothing else to do trains a resident of a lower level; they gain this much experience each second of it (10 at most, 0 turns training off).");
             StewardTrainSeconds = Admin(cfg, "06 - Work, single jobs", "StewardTrainSeconds", 10f, "How long one training session lasts.");

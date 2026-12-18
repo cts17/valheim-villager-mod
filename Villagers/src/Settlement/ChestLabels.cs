@@ -1,0 +1,203 @@
+using System.Collections.Generic;
+using HarmonyLib;
+using UnityEngine;
+
+namespace Villagers
+{
+    /// <summary>
+    /// 0.125.0: chest labels. Use an item on a settlement chest to label it for that item (up to 4, the same gesture as a
+    /// seed on the Field gate; the same item again takes the label off). Workers store labelled items there first and put
+    /// nothing else in it. A chest with no label that holds one kind of thing only counts as that thing's chest: others go
+    /// there last. Shift+E keeps a chest for you: workers neither take from it nor store in it.
+    ///
+    /// Kept on the chest (vlg_labels: prefab names, comma-separated; vlg_mine: the player's id).
+    /// </summary>
+    internal static class ChestLabels
+    {
+        internal static readonly int K_Labels = "vlg_labels".GetStableHashCode();
+        internal static readonly int K_Mine = "vlg_mine".GetStableHashCode();
+        public const int Max = 4;
+
+        public static bool On => VillagerConfig.ChestLabels == null || VillagerConfig.ChestLabels.Value;
+
+        private static ZDO Zdo(Container c) => c != null && c.m_nview != null && c.m_nview.IsValid() ? c.m_nview.GetZDO() : null;
+
+        // Labels read once per text change, not split on every ask.
+        private static readonly Dictionary<string, List<string>> s_split = new Dictionary<string, List<string>>();
+        private static readonly List<string> s_none = new List<string>();
+
+        public static List<string> Labels(Container c)
+        {
+            ZDO z = Zdo(c);
+            string t = z != null ? z.GetString(K_Labels, "") : "";
+            if (t.Length == 0) return s_none;
+            if (!s_split.TryGetValue(t, out List<string> l))
+            {
+                if (s_split.Count > 500) s_split.Clear();
+                l = new List<string>();
+                foreach (string x in t.Split(',')) if (x.Length > 0) l.Add(x);
+                s_split[t] = l;
+            }
+            return l;
+        }
+
+        /// <summary>A player's own chest (Shift+E): workers leave it alone.</summary>
+        public static bool IsKept(Container c)
+        {
+            ZDO z = Zdo(c);
+            return z != null && z.GetLong(K_Mine, 0L) != 0L;
+        }
+
+        /// <summary>The one kind of thing an unlabelled chest holds (its prefab name), or null when it holds none or several.</summary>
+        public static string SoleKind(Container c)
+        {
+            Inventory inv = c != null ? c.GetInventory() : null;
+            if (inv == null || inv.NrOfItems() == 0 || Labels(c).Count > 0) return null;
+            string kind = null;
+            foreach (ItemDrop.ItemData it in inv.GetAllItems())
+            {
+                string n = ItemUtil.PrefabName(it);
+                if (kind == null) kind = n;
+                else if (kind != n) return null;
+            }
+            return kind;
+        }
+
+        /// <summary>This chest is labelled for the item, or holds that item alone.</summary>
+        public static bool IsFor(Container c, ItemDrop.ItemData it)
+        {
+            if (!On || it == null) return false;
+            string n = ItemUtil.PrefabName(it);
+            List<string> l = Labels(c);
+            if (l.Count > 0) return l.Contains(n);
+            return SoleKind(c) == n;
+        }
+
+        /// <summary>
+        /// What a worker may put in this chest, from what they carry: a labelled chest takes only its items; a chest of one
+        /// kind takes only that kind, unless none of what they carry is that kind (then it's the last place left).
+        /// </summary>
+        public static System.Func<ItemDrop.ItemData, bool> Allows(Container c, IEnumerable<ItemDrop.ItemData> carrying)
+        {
+            if (!On) return null;
+            List<string> l = Labels(c);
+            if (l.Count > 0) return it => l.Contains(ItemUtil.PrefabName(it));
+            string sole = SoleKind(c);
+            if (sole == null) return null;
+            foreach (ItemDrop.ItemData it in carrying)
+                if (ItemUtil.PrefabName(it) == sole) return x => ItemUtil.PrefabName(x) == sole;
+            return null;
+        }
+
+        /// <summary>0: labelled or one-kind for something carried; 1: a plain chest; 2: one kind of something else (last); -1: labelled for other things.</summary>
+        public static int Fit(Container c, List<ItemDrop.ItemData> carrying)
+        {
+            if (!On) return 1;
+            List<string> l = Labels(c);
+            if (l.Count > 0)
+            {
+                foreach (ItemDrop.ItemData it in carrying) if (l.Contains(ItemUtil.PrefabName(it))) return 0;
+                return -1;
+            }
+            string sole = SoleKind(c);
+            if (sole == null) return 1;
+            foreach (ItemDrop.ItemData it in carrying) if (ItemUtil.PrefabName(it) == sole) return 0;
+            return 2;
+        }
+
+        /// <summary>A chest in a settlement that a player built (not a dining table, a villager's pack, a ship's hold).</summary>
+        private static bool Labellable(Container c) =>
+            On && ChestUtil.IsUsableChest(c) && !DiningTable.Is(c) && SettlementBanner.FindCovering(c.transform.position) != null;
+
+        internal static bool Toggle(Container c, Player p, ItemDrop.ItemData it)
+        {
+            if (!Labellable(c) || it == null || !ChestUtil.Claim(c)) return false;
+            string n = ItemUtil.PrefabName(it);
+            var l = new List<string>(Labels(c));
+            string name = Loc.Of(it.m_shared.m_name);
+            if (l.Remove(n)) p.Message(MessageHud.MessageType.Center, $"{name}: label off");
+            else
+            {
+                if (l.Count >= Max) { p.Message(MessageHud.MessageType.Center, $"A chest takes {Max} labels at most"); return true; }
+                l.Add(n);
+                p.Message(MessageHud.MessageType.Center, $"Workers store {name} here");
+                Hugin.Tip(Hugin.ChestLabel);
+            }
+            Zdo(c).Set(K_Labels, string.Join(",", l));
+            return true;
+        }
+
+        internal static bool ToggleKept(Container c, Player p)
+        {
+            if (!Labellable(c) || !ChestUtil.Claim(c)) return false;
+            ZDO z = Zdo(c);
+            bool kept = z.GetLong(K_Mine, 0L) != 0L;
+            z.Set(K_Mine, kept ? 0L : p.GetPlayerID());
+            p.Message(MessageHud.MessageType.Center, kept ? "Workers may use this chest again" : "Kept for you: workers leave it alone");
+            return true;
+        }
+
+        internal static string Hover(Container c)
+        {
+            if (!Labellable(c)) return "";
+            var sb = new System.Text.StringBuilder();
+            if (IsKept(c)) sb.Append("\n<color=#ffaa55>Kept for you</color>");
+            else
+            {
+                List<string> l = Labels(c);
+                if (l.Count > 0)
+                {
+                    var names = new List<string>();
+                    foreach (string n in l) names.Add(UiKit.ItemName(n));
+                    sb.Append("\n<color=#ffd966>For ").Append(string.Join(", ", names)).Append("</color>");
+                }
+                else
+                {
+                    string sole = SoleKind(c);
+                    if (sole != null) sb.Append("\n<color=#bbbbbb>For ").Append(UiKit.ItemName(sole)).Append("</color>");
+                }
+            }
+            sb.Append("\n[<color=yellow><b>$KEY_AltPlace + $KEY_Use</b></color>] ").Append(IsKept(c) ? "Share" : "Keep for me");
+            return sb.ToString();
+        }
+    }
+
+    [HarmonyPatch(typeof(Container), nameof(Container.UseItem))]
+    internal static class Container_UseItem_Labels
+    {
+        private static bool Prefix(Container __instance, Humanoid __0, ItemDrop.ItemData __1, ref bool __result)
+        {
+            if (!(__0 is Player p) || p != Player.m_localPlayer || __1 == null) return true;
+            if (!ChestLabels.Toggle(__instance, p, __1)) return true;
+            __result = true;
+            return false;
+        }
+    }
+
+    [HarmonyPatch(typeof(Container), nameof(Container.Interact))]
+    internal static class Container_Interact_Keep
+    {
+        private static bool Prefix(Container __instance, Humanoid __0, bool __1, bool __2, ref bool __result)
+        {
+            if (!__2 || __1 || !(__0 is Player p) || p != Player.m_localPlayer) return true;
+            if (!ChestLabels.ToggleKept(__instance, p)) return true;
+            __result = true;
+            return false;
+        }
+    }
+
+    [HarmonyPatch(typeof(Container), nameof(Container.GetHoverText))]
+    internal static class Container_GetHoverText_Labels
+    {
+        private static void Postfix(Container __instance, ref string __result)
+        {
+            try
+            {
+                string extra = ChestLabels.Hover(__instance);
+                if (extra.Length > 0) __result += Localization.instance.Localize(extra);
+                if (extra.Length > 0) Hugin.Tip(Hugin.Chest);
+            }
+            catch (System.Exception e) { VLog.Once("chest-hover", "Villagers: a chest's label hover failed: " + e.Message); }
+        }
+    }
+}

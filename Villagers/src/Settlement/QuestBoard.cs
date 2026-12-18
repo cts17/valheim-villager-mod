@@ -568,6 +568,7 @@ namespace Villagers
             SettlementBanner banner = Banner;
             Vector3 home = banner != null ? banner.transform.position : transform.position;
             Saga.Note(home, $"{p.GetPlayerName()} finished a quest from the board: {Describe(q)}"); // 0.70.0
+            Supplies.Tell(home, $"{p.GetPlayerName()} finished the quest: {Describe(q)}"); // 0.125.0
             foreach (Villager v in Requests.Around(home, SettlementBanner.RangeAt(home)).Where(v => v.CurrentMode == Villager.Mode.Work))
             {
                 if (VillagerConfig.QuestHappiness.Value > 0f) v.m_nview.InvokeRPC(Needs.CheerRpc, VillagerConfig.QuestHappiness.Value);

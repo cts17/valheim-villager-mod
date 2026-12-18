@@ -380,8 +380,10 @@ namespace Villagers
             const float y0 = Top + 172f;
             UiKit.Heading(t, "Pay and needs", ColC, y0, ColCW); // 0.58.0: needs
             Text pay = UiKit.Label(t, "", ColC, y0 + 32f, ColCW, 72f, UiKit.SizeSmall - 2);
+            HoverHint why = UiKit.Tip(pay, ""); // 0.125.0: what the happiness is made of, on hover
             m_refreshers.Add(() =>
             {
+                if (why != null) why.Text = Needs.On ? "Happiness\n" + Mood.Breakdown(m_v) : "";
                 var sb = new StringBuilder(Wages.HireText(m_v));
                 int wage = Wages.WageOf(m_v); // 0.60.4: thrifty and greedy
                 if (wage <= 0) sb.Append("\nNo daily wage (DailyWage is 0)");
@@ -396,6 +398,7 @@ namespace Villagers
                 {
                     float h = Needs.Happiness(m_v);
                     sb.Append($"\n<color={(h < 35f ? UiKit.HexRed : h < 75f ? UiKit.HexYellow : UiKit.HexGreen)}>{needs}</color>");
+                    if (Leaving.Warned(m_v)) sb.Append($"\n<color={UiKit.HexRed}>Thinking of leaving</color>"); // 0.125.0
                 }
                 pay.text = sb.ToString();
             });

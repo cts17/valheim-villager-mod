@@ -112,6 +112,7 @@ namespace Villagers
                 case Orders.Cmd.BreakOff:
                     BreakOffFight();
                     break;
+                case Orders.Cmd.GetReady: StartReady(Mathf.RoundToInt(pos.x)); break; // 0.125.0
                 // 0.52.0: orders by pointing
                 case Orders.Cmd.GoTo: Pointing.Receive(this, Pointing.Kind.Go, target, pos); break;
                 case Orders.Cmd.Sit: Pointing.Receive(this, Pointing.Kind.Sit, target, pos); break;

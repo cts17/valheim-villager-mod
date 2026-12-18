@@ -222,6 +222,41 @@ namespace Villagers
             Say(lying ? "asleep in bed" : bed != null ? "resting by the bed" : "resting (no bed of their own)", "asleep");
         }
 
+        // 0.125.0: the evening's feast, a portion each
+        private int m_feastDay = -1;
+        private float m_feastLook;
+        private Feast m_feast;
+
+        private bool FeastTick(float dt)
+        {
+            if (!Feasts.On || !V.HasHome || !V.IsRunHere) return false;
+            int day = EnvMan.instance != null ? EnvMan.instance.GetDay() : 0;
+            if (m_feastDay == day) return false;
+            if (m_feast == null || !m_feast.m_nview || !m_feast.m_nview.IsValid() || m_feast.GetStack() <= 0)
+            {
+                m_feast = null;
+                if (Time.time < m_feastLook) return false;
+                m_feastLook = Time.time + 10f;
+                m_feast = Feasts.Laid(Settlement.For(V.Center, V.Radius));
+                if (m_feast == null) return false;
+            }
+            Vector3 at = m_feast.transform.position;
+            if (Vector3.Distance(V.transform.position, at) > 2.2f)
+            {
+                if (V.m_pose.Active) V.m_pose.Release(true);
+                Say("evening: going to the feast", "feast");
+                V.MoveTo(at, 1.8f, dt);
+                return true;
+            }
+            V.StopMoving();
+            V.m_ai.LookAt(at);
+            if (Feasts.Eat(V, m_feast)) Emotes.Play(V, "cheer|thumbsup");
+            m_feastDay = day;
+            m_feast = null;
+            Say("evening: ate at the feast", "feast");
+            return true;
+        }
+
         private void Evening(float dt)
         {
             // 0.71.0: a pastime for the evening (toasts, sparring, stories); a quiet evening at the Tavern otherwise.
@@ -230,6 +265,7 @@ namespace Villagers
             // 0.119.0: the Priest's dusk rite at the Religious site, and the Bard's evening at the Tavern.
             if (V.Job == Villager.JobType.Priest && PriestJob.Rite(V, dt, out string rite)) { Say(rite, "rite"); return; }
             if (V.Job == Villager.JobType.Bard && BardJob.Perform(V, dt, out string playing)) { Say(playing, "playing"); return; }
+            if (FeastTick(dt)) return; // 0.125.0: a feast in the Tavern comes first
             if (m_pastime == null) m_pastime = new Pastimes(V);
             if (m_pastime.Tick(dt)) { Say(m_pastime.Status, "pastime"); return; }
             Vector3? spot = Routine.TavernSpot(V, out string what, out Chair seat);

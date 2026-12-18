@@ -65,6 +65,12 @@ namespace Villagers
             }
             // Prefer a chest that already holds the same kind of item, then the nearest with room.
             // 0.101.0: one plain pass (same order as before: rank, then same kind held, then distance; the first of equals).
+            // 0.125.0: a chest labelled (or holding only) what's carried before any other; one labelled for other things
+            // never; one holding only something else last of all.
+            Container labelled = null;
+            float labelledD = float.MaxValue;
+            Container last = null;
+            float lastD = float.MaxValue;
             Container best = null;
             int bestRank = int.MaxValue;
             bool bestSame = false;
@@ -73,8 +79,14 @@ namespace Villagers
             {
                 Inventory inv = c.GetInventory();
                 bool room = false;
-                foreach (ItemDrop.ItemData it in toStore) if (inv.CanAddItem(it)) { room = true; break; }
+                int fit = ChestLabels.Fit(c, toStore);
+                if (fit < 0) continue;
+                foreach (ItemDrop.ItemData it in toStore)
+                    if ((fit != 0 || ChestLabels.IsFor(c, it)) && inv.CanAddItem(it)) { room = true; break; }
                 if (!room) continue;
+                float dl = Vector3.Distance(near, c.transform.position);
+                if (fit == 0) { if (dl < labelledD) { labelled = c; labelledD = dl; } continue; }
+                if (fit == 2) { if (dl < lastD) { last = c; lastD = dl; } continue; }
                 int rank = Rank(c);
                 if (rank > bestRank) continue;
                 bool same = false;
@@ -87,7 +99,7 @@ namespace Villagers
                 if (!better) continue;
                 best = c; bestRank = rank; bestSame = same; bestD = d;
             }
-            return best;
+            return labelled ?? best ?? last;
         }
 
         private static readonly List<ItemDrop.ItemData> s_toStore = new List<ItemDrop.ItemData>();
@@ -270,9 +282,11 @@ namespace Villagers
             MergeStacks(c); // 0.124.4: first, so a chest of old-size stacks has room
             Inventory chest = c.GetInventory();
             int moved = 0;
-            foreach (ItemDrop.ItemData it in from.GetAllItems().ToList())
+            List<ItemDrop.ItemData> carrying = from.GetAllItems().Where(x => !x.m_equipped && pred(x)).ToList();
+            Func<ItemDrop.ItemData, bool> allows = ChestLabels.Allows(c, carrying); // 0.125.0: labels
+            foreach (ItemDrop.ItemData it in carrying)
             {
-                if (it.m_equipped || !pred(it)) continue;
+                if (allows != null && !allows(it)) continue;
                 if (!chest.CanAddItem(it)) continue;
                 int stack = it.m_stack;
                 from.RemoveItem(it);

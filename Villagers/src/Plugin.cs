@@ -173,6 +173,7 @@ namespace Villagers
             if (p == null) return;
             Travel.Tick(p); // 0.15.0: portals and dungeon doors
             FightLog.Tick(); // 0.124.3
+            Hugin.Tick(); // 0.125.0: the raven's tips
             GameUi.Tick();   // 0.124.4: the real slot colour, read off your inventory
             FollowerCatchUp.Tick(p); // 0.30.0: followers left behind come to you
             TraderConfig.Tick(); // 0.18.0: asks the server for its trader file

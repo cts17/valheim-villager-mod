@@ -81,6 +81,7 @@ namespace Villagers
             Step("animal keeper", KeeperJob.ResetWorld);
             Step("brewer", BrewerJob.ResetWorld);
             Step("needs", Needs.ResetWorld); // 0.58.0
+            Step("supplies", Supplies.ResetWorld); // 0.125.0
             Step("traits", Traits.ResetWorld); // 0.59.0
             Step("quest boards", QuestBoard.ResetWorld); // 0.60.0
             Step("game rules", GameRules.ResetWorld);

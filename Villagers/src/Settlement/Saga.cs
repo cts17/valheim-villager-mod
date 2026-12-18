@@ -137,6 +137,7 @@ namespace Villagers
             float minutes = (Time.time - raid.Start) / 60f;
             if (Time.time - raid.Start < 20f) return; // a passing wolf, not a raid
             var stood = raid.Present.Where(v => v != null && v.IsValid && !v.m_humanoid.IsDead()).ToList();
+            Mood.AddAll(b.transform.position, Mood.Raid, "held off a raid", 5f, 1f); // 0.125.0
             Append(b, $"A raid{(string.IsNullOrEmpty(raid.What) ? "" : " of " + raid.What)} was held off after {Mathf.Max(1f, minutes):0} minute{(minutes < 1.5f ? "" : "s")}" +
                       (stood.Count > 0 ? $"; {stood.Count} villager{(stood.Count == 1 ? "" : "s")} stood through it" : ""));
             foreach (Villager v in stood) v.m_nview.InvokeRPC(Bynames.RaidedRpc);
@@ -178,7 +179,12 @@ namespace Villagers
             if (had == joined) return;
             var before = new HashSet<string>(had.Split(','));
             for (int i = 0; i < BiomeInfo.BossKeys.Length; i++)
-                if (now.Contains(BiomeInfo.BossKeys[i]) && !before.Contains(BiomeInfo.BossKeys[i])) Append(b, $"Word came that {BiomeInfo.BossNames[i]} has been slain");
+                if (now.Contains(BiomeInfo.BossKeys[i]) && !before.Contains(BiomeInfo.BossKeys[i]))
+                {
+                    Append(b, $"Word came that {BiomeInfo.BossNames[i]} has been slain");
+                    Feasts.BossFell(b); // 0.125.0: a feast is due
+                    Mood.AddAll(b.transform.position, "boss", $"{BiomeInfo.BossNames[i]} slain", 8f, 3f);
+                }
             z.Set(K_Bosses, joined);
         }
 

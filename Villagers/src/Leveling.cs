@@ -107,6 +107,7 @@ namespace Villagers
                 LevelUps++;
                 Plugin.Log.LogInfo($"Villagers: {v.VName} reached level {level}");
                 if (v.HasHome && v.CurrentMode == Villager.Mode.Work) Saga.Note(v.HomePos, $"{v.FullName} reached level {level}"); // 0.70.0
+                Mood.Add(v, Mood.Level, $"reached level {level}", 6f, 1f); // 0.125.0
                 Announce(v, before, level);
             }
         }

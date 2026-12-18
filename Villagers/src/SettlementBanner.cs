@@ -89,7 +89,7 @@ namespace Villagers
                 HidePlacementBlock(go);
                 GroundSettler g = GroundSettler.Add(go, "settlement stone", false, 0f, () => VillagerConfig.SettlementStoneLower.Value); // 0.118.0
                 if (g != null) { g.FromPlaced = true; g.SinkKey = "SettlementStoneExtraDepth"; } // 0.120.1: lowered from where it's placed
-                PolishedStone(go); // 0.124.4
+                // 0.124.4: black marble again, as drawn (PolishedStone kept for a later try at another stone)
             }
             else if (stone)
             {
@@ -199,6 +199,7 @@ namespace Villagers
             if (!m_ghost) m_nview.Register<bool>(KeepLoaded.Rpc, (s, off) => KeepLoaded.RPC_SetOff(this, off)); // 0.74.0
             if (!m_ghost) m_nview.Register<float>(RangeRpc, RPC_SetRange); // 0.114.0
             if (!m_ghost) m_nview.Register<int>(Tiers.RaiseRpc, (s, to) => Tiers.RPC_Raise(this, to)); // 0.120.0
+            if (!m_ghost) m_nview.Register<int>(Feasts.Rpc, (s, day) => Feasts.RPC_Laid(this, day)); // 0.125.0
         }
 
         private void OnDestroy()

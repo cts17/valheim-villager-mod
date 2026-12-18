@@ -238,6 +238,8 @@ namespace Villagers
             m_nview.Register<string, string>(GearChoice.Rpc, (s, what, prefab) => GearChoice.RPC_Set(this, what, prefab)); // 0.79.0
             m_nview.Register<int>(Wages.PaidRpc, (s, n) => Wages.RPC_Paid(this, n)); // 0.58.0: the steward pays in person
             m_nview.Register<float>(Needs.CheerRpc, (s, n) => Needs.RPC_Cheer(this, n)); // 0.60.0: a finished quest
+            m_nview.Register<string, string, float, float>(Mood.Rpc, (s, k, l, n, d) => Mood.RPC_Add(this, k, l, n, d)); // 0.125.0
+            m_nview.Register<string>("VLG_TellOwner", (s, t) => Leaving.RPC_TellOwner(this, t)); // 0.125.0
             m_nview.Register(Bynames.RaidedRpc, s => Bynames.RPC_Raided(this));          // 0.70.0: stood through a raid
             m_nview.Register<string>(Emotes.Rpc, (s, e) => Emotes.RPC_Play(this, e));      // 0.71.0
             m_nview.Register<float>(HealerJob.HealRpc, (s, hp) => HealerJob.RPC_Heal(this, hp)); // 0.73.0
@@ -848,6 +850,7 @@ namespace Villagers
             {
                 Character by = m_humanoid.m_lastHit != null ? m_humanoid.m_lastHit.GetAttacker() : null;
                 Saga.Note(HomePos, $"{FullName} fell{(by != null && by != m_humanoid ? " to " + (by is Player pl ? pl.GetPlayerName() : Localization.instance.Localize(by.m_name)) : "")}");
+                Mood.AddAll(HomePos, Mood.Fell, $"{VName} fell", -10f, 2f, this); // 0.125.0
             }
             DeathRecord rec = ToRecord();
             rec.HasTomb = hadGear;

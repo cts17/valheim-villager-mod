@@ -419,7 +419,13 @@ namespace Villagers
                 string shared = missing.m_resItem.m_itemData.m_shared.m_name;
                 bool Same(ItemDrop.ItemData it) => it.m_shared.m_name == shared;
                 Trip t = ChestTrip(dt, ref m_craftChest, Same, $"fetching {Loc.Of(shared)} for {CraftUtil.Name(m_craft.Recipe)}",
-                    c => ChestUtil.Take(c, V.Pack, Same, more));
+                    c =>
+                    {
+                        ItemDrop.ItemData sample = c.GetInventory().GetAllItems().FirstOrDefault(Same);
+                        int took = ChestUtil.Take(c, V.Pack, Same, more);
+                        if (took > 0) Supplies.Fetched(V, c, sample); // 0.125.0: for the Bard
+                        return took;
+                    });
                 if (t == Trip.NoChest)
                 {
                     if (VLog.On) VLog.Job(V, "craft", $"no {shared} in the chests for {CraftUtil.Name(m_craft.Recipe)}; giving up for now");

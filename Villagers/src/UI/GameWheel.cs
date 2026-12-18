@@ -250,6 +250,24 @@ namespace Villagers
                     Say(p, n > 0 ? $"{n} gather around you" : "Nobody to gather");
                 }));
                 list.Add(Act("Call back", $"Everyone following you comes to you, as {VillagerConfig.RecallKey.Value} does", Emote(global::Emotes.Wave) ?? Ico(IcoCallBack), () => Villager.RecallAll(p)));
+                // 0.125.0: get ready before setting out
+                bool here = SettlementBanner.FindCovering(p.transform.position) != null;
+                for (int i = 0; i < 4; i++)
+                {
+                    int biome = i;
+                    list.Add(Act(i == 0 ? "Get ready" : "Get ready: " + Villager.ReadyNames[i],
+                        here ? (i == 0 ? "Mend gear, fill quivers, pack healing meads and food from the settlement" : $"The same, with resistance meads for {Villager.ReadyNames[i]}")
+                             : "Stand inside a settlement stone's area first",
+                        Ico(i == 0 ? "piece:forge|piece:piece_workbench" : i == 1 ? "MeadPoisonResist" : i == 2 ? "MeadFrostResist" : "BarleyWine|MeadFireResist"), () =>
+                    {
+                        if (SettlementBanner.FindCovering(p.transform.position) == null) { Say(p, "Stand inside a settlement stone's area first"); return; }
+                        int n = 0;
+                        foreach (Villager v in group)
+                            if (v.CurrentMode == Villager.Mode.Follow && Orders.Send(p, v, Orders.Cmd.GetReady, new Vector3(biome, 0f, 0f), ZDOID.None)) n++;
+                        Say(p, n > 0 ? $"{n} getting ready" : "Nobody following you to get ready");
+                        Hugin.Tip(Hugin.Ready);
+                    }, dim: !here));
+                }
                 if (VillagerConfig.MimicOrders.Value)
                     list.Add(Act(Mimic.On ? "Stop copying me" : "Do as I do",
                         Mimic.On ? "Your followers stop copying what you do" : "Chop, mine or pick something, and your followers do the same nearby",

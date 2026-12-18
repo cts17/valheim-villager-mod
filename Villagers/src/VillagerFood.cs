@@ -93,6 +93,22 @@ namespace Villagers
             }
         }
 
+        /// <summary>0.125.0: eats this now (a feast's portion): a slot of its own, the weakest one making way when all are full.</summary>
+        public void EatNow(ItemDrop.ItemData food)
+        {
+            if (food == null || food.m_shared.m_food <= 0f) return;
+            List<Slot> slots = Load();
+            string prefab = ItemUtil.PrefabName(food);
+            slots.RemoveAll(s => s.Item == prefab);
+            if (slots.Count >= MaxSlots) slots.Remove(slots.OrderBy(s => s.Health * (s.Time / Mathf.Max(1f, s.Burn))).First());
+            slots.Add(new Slot
+            {
+                Item = prefab, Display = Loc.Of(food.m_shared.m_name), Burn = food.m_shared.m_foodBurnTime, Time = food.m_shared.m_foodBurnTime,
+                Health = food.m_shared.m_food, Regen = food.m_shared.m_foodRegen, Stamina = food.m_shared.m_foodStamina
+            });
+            Save(slots);
+        }
+
         private bool TryEat(List<Slot> slots)
         {
             if (!m_v.PackReady) return false; // the pack is open or not loaded: wait, don't eat from a stand-in
@@ -114,7 +130,7 @@ namespace Villagers
             while (slots.Count < MaxSlots)
             {
                 ItemDrop.ItemData best = inv.GetAllItems()
-                    .Where(it => ItemUtil.IsFood(it) && slots.All(s => s.Item != ItemUtil.PrefabName(it)))
+                    .Where(it => ItemUtil.IsFood(it) && !Feasts.IsFeast(it) && slots.All(s => s.Item != ItemUtil.PrefabName(it)))
                     .OrderByDescending(it => QuickSlots.Has(m_v, it)) // 0.31.0: what you put in a quick slot first
                     .ThenByDescending(it => it.m_shared.m_food)
                     .FirstOrDefault();
@@ -434,7 +450,7 @@ namespace Villagers
 
         public FoodErrand(Villager v) { m_v = v; }
 
-        private bool Wanted(ItemDrop.ItemData it) => ItemUtil.IsFood(it) && !m_v.m_food.HasSlotFor(ItemUtil.PrefabName(it));
+        private bool Wanted(ItemDrop.ItemData it) => ItemUtil.IsFood(it) && !Feasts.IsFeast(it) && !m_v.m_food.HasSlotFor(ItemUtil.PrefabName(it));
 
         public bool Needed()
         {

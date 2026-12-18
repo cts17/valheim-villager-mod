@@ -129,6 +129,7 @@ namespace Villagers
         {
             v.m_humanoid.SetHealth(1f);
             v.Zdo.Set(K_DownAt, Now);
+            Mood.Add(v, Mood.Down, "knocked out", -6f, 1f); // 0.125.0
             Track(v);
             v.m_combat.Reset();
             v.m_brain.Reset();

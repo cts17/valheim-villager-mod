@@ -368,6 +368,7 @@ namespace Villagers
 
             b.NView.InvokeRPC(ZNetView.Everybody, RaiseRpc, next);
             Saga.Note(b.transform.position, $"{p.GetPlayerName()} raised the settlement to a {Name(next)}");
+            if (p == Player.m_localPlayer) Hugin.Tip(Hugin.Tier); // 0.125.0
             p.Message(MessageHud.MessageType.Center, $"The settlement is now a {Name(next)}!");
             foreach (Villager v in Workers(b)) Emotes.Play(v, "cheer|thumbsup|wave");
         }
@@ -378,7 +379,11 @@ namespace Villagers
             if (b == null || b.NView == null || !b.NView.IsValid() || !b.NView.IsOwner()) return;
             ZDO z = b.NView.GetZDO();
             int now = Mathf.Clamp(z.GetInt(K_Tier, Camp), Camp, Top);
-            if (to == now + 1 && to <= Top) z.Set(K_Tier, to);
+            if (to == now + 1 && to <= Top)
+            {
+                z.Set(K_Tier, to);
+                Mood.AddAll(b.transform.position, Mood.Tier, $"the settlement became a {Name(to)}", 8f, 3f); // 0.125.0
+            }
         }
 
         /// <summary>The stone's hover line: "Hamlet, tier 2 of 4", and "Ready to raise" when the checklist is done.</summary>
