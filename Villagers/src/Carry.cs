@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using System.Globalization;
 using System.Text;
 
@@ -18,8 +19,11 @@ namespace Villagers
             for (int i = 0; i < GearLocks.Count; i++) yield return GearLocks.Key((GearLocks.Slot)i);
         }
 
-        private static readonly string[] IntKeys =
+        private static string[] IntKeys =
             { Wages.K_HirePrice, Wages.K_HireDay, Wages.K_Paid, Wages.K_Owed, Stances.K_Stance, Traits.K_Seed }; // 0.60.1: traits
+        // 0.126.0: the looks you picked (the Looks window) are added to IntKeys below
+
+        static Carry() { IntKeys = IntKeys.Concat(Looks.CarriedKeys).ToArray(); }
 
         private static string Clean(string s) => (s ?? "").Replace("^", "").Replace("~", "").Replace("|", "").Replace("\n", " ");
 

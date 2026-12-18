@@ -25,10 +25,10 @@ namespace Villagers
         internal static readonly int K_HasHome = "vlg_hashome".GetStableHashCode();
         internal static readonly int K_Home = "vlg_home".GetStableHashCode();
         private static readonly int K_Model = "vlg_model".GetStableHashCode();
-        private static readonly int K_Hair = "vlg_hair".GetStableHashCode();
-        private static readonly int K_Beard = "vlg_beard".GetStableHashCode();
-        private static readonly int K_Skin = "vlg_skin".GetStableHashCode();
-        private static readonly int K_HairColor = "vlg_haircolor".GetStableHashCode();
+        internal static readonly int K_Hair = "vlg_hair".GetStableHashCode();
+        internal static readonly int K_Beard = "vlg_beard".GetStableHashCode();
+        internal static readonly int K_Skin = "vlg_skin".GetStableHashCode();
+        internal static readonly int K_HairColor = "vlg_haircolor".GetStableHashCode();
         internal static readonly int K_Status = "vlg_status".GetStableHashCode();
         private const string K_Pack = "vlg_pack";          // link to the pack object (phase 1)
         private static readonly int K_CoinsDue = "vlg_coinsdue".GetStableHashCode();  // trade coins waiting while the pack is open
@@ -242,6 +242,7 @@ namespace Villagers
             m_nview.Register<string>("VLG_TellOwner", (s, t) => Leaving.RPC_TellOwner(this, t)); // 0.125.0
             m_nview.Register<long, float>(Bonds.Rpc, (s, other, d) => Bonds.RPC_Bond(this, other, d)); // 0.125.0
             m_nview.Register<string, string>(LookTest.Rpc, (s, slot, item) => LookTest.RPC_Show(this, slot, item)); // 0.126.0
+            m_nview.Register<string, string>(Looks.PickRpc, (s, what, value) => Looks.RPC_Pick(this, what, value)); // 0.126.0: the Looks window
             m_nview.Register(Bynames.RaidedRpc, s => Bynames.RPC_Raided(this));          // 0.70.0: stood through a raid
             m_nview.Register<string>(Emotes.Rpc, (s, e) => Emotes.RPC_Play(this, e));      // 0.71.0
             m_nview.Register<float>(HealerJob.HealRpc, (s, hp) => HealerJob.RPC_Heal(this, hp)); // 0.73.0
@@ -432,7 +433,7 @@ namespace Villagers
 
         // ---------- first spawn and looks ----------
 
-        private static readonly Vector3[] HairColors =
+        internal static readonly Vector3[] HairColors =
         {
             new Vector3(0.95f, 0.80f, 0.50f), // blond
             new Vector3(0.55f, 0.35f, 0.18f), // brown
@@ -473,6 +474,29 @@ namespace Villagers
                 if (Random.Range(0, 100) < b.ArmorChance) ItemUtil.Add(Pack, armor, 1);
             foreach (var kv in b.Extras) ItemUtil.Add(Pack, kv.Key, kv.Value);
             foreach (var kv in b.Food) ItemUtil.Add(Pack, kv.Key, kv.Value);
+        }
+
+        /// <summary>0.126.0: from the Looks window, on whoever runs them: hair, beard, hair colour or skin.</summary>
+        internal void SetLook(string what, string value)
+        {
+            if (!IsRunHere) return;
+            switch (what)
+            {
+                case "hair": Zdo.Set(K_Hair, value ?? ""); break;
+                case "beard": Zdo.Set(K_Beard, value ?? ""); break;
+                case "haircolor": case "skin":
+                {
+                    string[] f = (value ?? "").Split(',');
+                    if (f.Length != 3) return;
+                    var ci = System.Globalization.CultureInfo.InvariantCulture;
+                    if (!float.TryParse(f[0], System.Globalization.NumberStyles.Float, ci, out float r) || !float.TryParse(f[1], System.Globalization.NumberStyles.Float, ci, out float g)
+                        || !float.TryParse(f[2], System.Globalization.NumberStyles.Float, ci, out float b)) return;
+                    Zdo.Set(what == "skin" ? K_Skin : K_HairColor, new Vector3(r, g, b));
+                    break;
+                }
+                default: return;
+            }
+            ApplyLooks();
         }
 
         private void ApplyLooks()

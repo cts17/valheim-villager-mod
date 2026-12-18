@@ -75,6 +75,8 @@ namespace Villagers
             Transform t = transform;
             m_title = UiKit.Title(t, "", Pad, 20f, 760f);
             m_title.color = UiKit.Orange;
+            // 0.126.0: their looks (job look, your picks, hair, colours), in their own window
+            UiKit.IconBtn(t, "HelmetHat5|ArmorTunic4|CapeLinen", "Looks", W - Pad - 56f, 26f, 52f, 48f, () => { Villager v = m_v; LooksWindow.Open(v); }, "Looks: what they show, hair and colours");
             m_refreshers.Add(() =>
             {
                 string traits = Traits.Names(m_v); // 0.59.0: what each does is under Work

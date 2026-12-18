@@ -53,7 +53,7 @@ namespace Villagers
             private static void Prefix(VisEquipment __instance, ref int __0, ref int __1)
             {
                 int s = Shown(__instance, 3);
-                if (s != 0 && s != __0) { __0 = s; __1 = 0; }
+                if (s != 0) { __0 = s; __1 = Looks.CapeVariant(__instance); } // 0.126.0: with its style
             }
         }
 

@@ -235,7 +235,11 @@ jobs:
                 if (v.InCombat) s_fightUntil[v.Zdo.m_uid] = Time.time + Mathf.Max(0f, c.FightHold);
                 if (s_fightUntil.TryGetValue(v.Zdo.m_uid, out float until) && Time.time < until) return;
             }
-            int picked = v.Zdo.GetInt(LookTest.K_Show[slot], 0); // your own pick first
+            // your own picks first (0.126.0: the Looks window): a piece (-1: their real one) and a colour (-1: none)
+            int picked = v.Zdo.GetInt(LookTest.K_Show[slot], 0);
+            int tint = v.Zdo.GetInt(K_PTint[slot], 0);
+            rgb = tint > 0 ? tint : 0;
+            if (picked == -1) return;
             if (picked != 0) { hash = picked; return; }
             if (!c.JobLooks) return;
             if (v.CurrentMode == Villager.Mode.Follow ? c.FollowersReal : v.CurrentMode != Villager.Mode.Work) return;
@@ -251,7 +255,7 @@ jobs:
                 return;
             }
             hash = p.Item.GetStableHashCode();
-            rgb = p.Rgb;
+            rgb = tint > 0 ? tint : tint < 0 ? 0 : p.Rgb;
         }
 
         /// <summary>Every second on whoever runs the villager (with the pack ready): saves what shows, and draws it again if it changed.</summary>
@@ -259,6 +263,14 @@ jobs:
         {
             if (v == null || !v.IsRunHere || vis == null) return;
             bool redraw = false;
+            // the cape's style, for a cape shown over the real one
+            int capeVar = v.Zdo.GetInt(K_Look[3], 0) != 0 || v.Zdo.GetInt(LookTest.K_Show[3], 0) > 0 ? Mathf.Max(0, v.Zdo.GetInt(K_PVarCape, 0) - 1) : 0;
+            if (v.Zdo.GetInt(K_CapeVar, 0) != capeVar)
+            {
+                v.Zdo.Set(K_CapeVar, capeVar);
+                vis.SetShoulderItem(-1, 0, 0);
+                redraw = true;
+            }
             for (int i = 0; i < 4; i++)
             {
                 Want(v, i, out int hash, out int rgb);
@@ -279,6 +291,78 @@ jobs:
             if (redraw) GearLooks.Force(h, vis);
         }
 
+        // ---------- your picks (0.126.0: the Looks window) ----------
+
+        internal static readonly int[] K_PTint =
+        {
+            "vlg_ptint_helmet".GetStableHashCode(), "vlg_ptint_chest".GetStableHashCode(),
+            "vlg_ptint_legs".GetStableHashCode(), "vlg_ptint_cape".GetStableHashCode(),
+        };
+        internal static readonly int K_PVarCape = "vlg_pvar_cape".GetStableHashCode(); // the cape's style + 1 (0: the first)
+        internal static readonly int K_CapeVar = "vlg_look_capevar".GetStableHashCode();
+        /// <summary>The names kept through death (Carry).</summary>
+        internal static readonly string[] CarriedKeys =
+        {
+            "vlg_show_helmet", "vlg_show_chest", "vlg_show_legs", "vlg_show_cape",
+            "vlg_ptint_helmet", "vlg_ptint_chest", "vlg_ptint_legs", "vlg_ptint_cape", "vlg_pvar_cape",
+        };
+        public const string PickRpc = "VLG_LookPick";
+
+        /// <summary>Cloth and leather pieces of one main colour, which take a colour well (the plan's "yes" and "maybe" lists).</summary>
+        private static readonly HashSet<string> Tintable = new HashSet<string>(new[]
+        {
+            "HelmetLeather", "ArmorLeatherChest", "ArmorLeatherLegs", "HelmetTrollLeather", "ArmorTrollLeatherChest", "ArmorTrollLeatherLegs",
+            "CapeTrollHide", "CapeLinen", "ArmorHarvester1", "ArmorHarvester2", "HelmetMage", "ArmorMageChest", "ArmorMageLegs",
+            "HelmetHat1", "HelmetHat2", "HelmetHat4", "HelmetHat5", "HelmetHat6", "HelmetHat7", "HelmetHat9", "HelmetHat10",
+            "CapeDeerHide", "CapeFeather", "HelmetAshlandsMediumHood", "ArmorAshlandsMediumChest", "ArmorAshlandsMediumlegs", "CapeAsksvin",
+            "HelmetMage_Ashlands", "ArmorMageChest_Ashlands", "ArmorMageLegs_Ashlands", "HelmetPadded", "ArmorPaddedCuirass", "ArmorPaddedGreaves",
+        }.Concat(Enumerable.Range(1, 10).Select(i => "ArmorDress" + i)).Concat(Enumerable.Range(1, 10).Select(i => "ArmorTunic" + i)));
+
+        public static bool CanTint(string prefab) => !string.IsNullOrEmpty(prefab) && Tintable.Contains(prefab);
+
+        /// <summary>
+        /// On whoever runs the villager, from the Looks window. what: a slot (value "" the job's look, "real", or an item),
+        /// "tint:slot" ("" the job's colour, "none", or a colour), "capestyle" (a number, "" the first), "hair", "beard"
+        /// (an item, "" none), "haircolor" / "skin" ("r,g,b"), "shield" (the held shield's style).
+        /// </summary>
+        internal static void RPC_Pick(Villager v, string what, string value)
+        {
+            if (v == null || !v.IsRunHere) return;
+            value = value ?? "";
+            ZDO z = v.Zdo;
+            int slot = Array.IndexOf(Slots, what);
+            if (slot >= 0)
+            {
+                int hash = value.Length == 0 ? 0 : value == "real" ? -1 : value.GetStableHashCode();
+                if (hash > 0 && (ObjectDB.instance == null || ObjectDB.instance.GetItemPrefab(value) == null)) return;
+                if (hash == 0 && value.Length > 0) hash = 1; // a name hashing to 0: never
+                z.Set(LookTest.K_Show[slot], hash);
+            }
+            else if (what.StartsWith("tint:"))
+            {
+                int s = Array.IndexOf(Slots, what.Substring(5));
+                if (s < 0) return;
+                z.Set(K_PTint[s], value.Length == 0 ? 0 : value == "none" ? -1 : TryColour(value, out Color col) ? Pack(col) : 0);
+            }
+            else if (what == "capestyle") z.Set(K_PVarCape, int.TryParse(value, out int n) ? n + 1 : 0);
+            else if (what == "hair" || what == "beard" || what == "haircolor" || what == "skin")
+            {
+                v.SetLook(what, value);
+                return;
+            }
+            else if (what == "shield")
+            {
+                ItemDrop.ItemData sh = v.m_humanoid.m_leftItem;
+                if (sh == null || sh.m_shared.m_itemType != ItemDrop.ItemData.ItemType.Shield || !int.TryParse(value, out int sv)) return;
+                sh.m_variant = Mathf.Clamp(sv, 0, Mathf.Max(0, sh.m_shared.m_variants - 1));
+                v.GetComponent<VisEquipment>()?.SetLeftItem(-1, 0, 0);
+                GearLooks.Force(v.m_humanoid, v.GetComponent<VisEquipment>());
+                return;
+            }
+            else return;
+            OwnerTick(v, v.m_humanoid, v.GetComponent<VisEquipment>());
+        }
+
         /// <summary>For the shown-gear patches: the item to show in this slot, or 0 for the real one.</summary>
         internal static int Shown(VisEquipment vis, int slot)
         {
@@ -286,6 +370,12 @@ jobs:
             Villager v = vis.GetComponent<Villager>();
             if (v == null || !v.IsValid) return 0;
             return v.Zdo.GetInt(K_Look[slot], 0);
+        }
+
+        internal static int CapeVariant(VisEquipment vis)
+        {
+            Villager v = vis != null ? vis.GetComponent<Villager>() : null;
+            return v != null && v.IsValid ? v.Zdo.GetInt(K_CapeVar, 0) : 0;
         }
     }
 
