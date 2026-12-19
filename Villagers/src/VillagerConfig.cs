@@ -119,6 +119,7 @@ namespace Villagers
         public static ConfigEntry<bool> PreferPaths, PathSpeed;
         public static ConfigEntry<float> PathCost;
         public static ConfigEntry<bool> DoorLineup;
+        public static ConfigEntry<bool> WayGraph; public static ConfigEntry<float> WayGraphMinDistance, WayGraphLinkRange;
 
         // Job running
         public static ConfigEntry<int> SearchesPerFrame;
@@ -537,6 +538,15 @@ namespace Villagers
                 "With RustyMods' UsefulPaths installed, villagers get the same speed it gives players on paved ground, floors and the rest (its own settings, read every 30 s). UsefulPaths only boosts players itself.");
             DoorLineup = Admin(cfg, "09 - Movement", "DoorLineup", true,
                 "A doorway is a 2 m corridor: a villager going through lines up 1 m in front of it, walks straight through to 1 m behind it, and only then turns, instead of catching the frame or the open door.");
+            WayGraph = Admin(cfg, "09 - Movement", "WayGraph", true,
+                "Villagers keep a graph of the places that matter for getting around buildings: both sides of every door, the foot and top of every stair and ladder, " +
+                "settlement stones and building signs, with the ways between them found a little at a time. Long trips (WayGraphMinDistance) and trips to another floor are planned on it, " +
+                "keeping off doors closed to villagers, locked or warded, and following its ways needs no searching. When it has no way, the walking map and the settlement map work as before. " +
+                "Turning it back on mid-game: stairs and ladders already joined come back after a restart.");
+            WayGraphMinDistance = Admin(cfg, "09 - Movement", "WayGraphMinDistance", 20f,
+                "Trips at least this long (metres, flat) are planned on the way graph first. Trips to another floor always are.");
+            WayGraphLinkRange = Admin(cfg, "09 - Movement", "WayGraphLinkRange", 32f,
+                "How far apart (metres, 8 to 64) two places on the way graph may be and still get a way of their own. Longer finds more ways, but each takes a walking-map search.");
             ShortRouteSeconds = Admin(cfg, "09 - Movement", "ShortRouteSeconds", 8f,
                 "When the only way found ends on another floor than the goal, a villager waits this many seconds at its end before the last resort (a teleport when no player is near) instead of 20.");
 
