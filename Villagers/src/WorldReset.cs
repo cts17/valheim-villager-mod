@@ -43,6 +43,7 @@ namespace Villagers
             Step("routes", RouteMemory.ResetWorld);
             Step("paths", PathBudget.ResetWorld);
             Step("stair links", NavLinks.ResetWorld);
+            Step("way graph", WayGraph.ResetWorld);
             Step("tames", TamePass.ResetWorld);
             Step("newcomers", Newcomers.ResetWorld);
             Step("saga", Saga.ResetWorld);

@@ -68,6 +68,18 @@ namespace Villagers
         // ladders on the map's way: entry i set means corner i to corner i+1 is that ladder.
         private readonly List<Component> m_ladderAt = new List<Component>();
 
+        // following a way from the way graph (doors, stairs, ladders, stones and signs; see WayGraph).
+        private bool m_graphRoute;     // the way being walked is the graph's (kept until stuck, like the map's)
+        private bool m_graphTail;      // it ends at the graph's last point: the rest is searched as usual from there
+        private bool m_graphTried;     // asked the graph this trip
+        private bool m_usedGraph;      // this trip walked a graph way (not remembered as a route: it keeps to door rules)
+        private float m_graphOffUntil; // stuck on a graph way: the walking map's way for a while
+        private float m_graphPlanAt;   // plans at most every 1.5 s (a goal that keeps moving starts a new trip each metre)
+        private readonly WayGraph.Plan m_plan = new WayGraph.Plan();
+        private readonly List<int> m_edgeAt = new List<int>(); // entry i: the graph way that arrives at corner i (-1: none)
+        /// <summary>The way being walked comes from the way graph.</summary>
+        public bool OnGraph => m_graphRoute;
+
         // ledges, drops and doorways.
         private float m_ledgeCheck;
         private bool m_dropping;
@@ -255,6 +267,11 @@ namespace Villagers
             m_ladderAt.Clear();
             m_lineDoor = null;
             m_dropping = false;
+            m_graphRoute = false;
+            m_graphTail = false;
+            m_graphTried = false;
+            m_usedGraph = false;
+            m_edgeAt.Clear();
         }
 
         /// <summary>A trip that went well and needed a path search is remembered for next time.</summary>
@@ -262,6 +279,7 @@ namespace Villagers
         {
             if (!m_hasGoal) return;
             if (m_memRoute != null) { return; }
+            if (m_usedGraph) return; // the graph plans it again next time, with its door rules
             if (!m_searched || m_tripStuck > 1) return;
             if (m_trail.Count >= MaxTrail) return; // too long to have kept every step
             var trail = new List<Vector3>(m_trail);
@@ -309,16 +327,30 @@ namespace Villagers
                 m_nextPath = 0f;
             }
 
+            // the way graph's last point reached: the rest of the way, if it wasn't a straight walk, is searched as usual.
+            if (m_graphRoute && m_graphTail && m_path.Count > 0 && m_corner >= m_path.Count - 1
+                && Geo.FlatLen(m_path[m_path.Count - 1] - me) < 1.5f && SameFloor(m_path[m_path.Count - 1], me))
+                DropGraph(false);
+            // a goal that has moved on a good way since (someone being followed, a fleeing target): plan again.
+            if (m_graphRoute && Geo.FlatLen(goal - m_pathGoal) > 5f && Time.time >= m_pathAt + 2f) DropGraph(false);
+
+            // long trips, and trips to another floor, ask the way graph first (doors, stairs and ladders as points).
+            if (m_path.Count == 0 && !m_graphTried && m_memRoute == null && UseGraph(me, goal))
+            {
+                m_graphTried = true;
+                if (TryGraph(me, goal) < 0) { m_graphTried = false; m_arrived = false; return goal; } // its first stretch waits for a search
+            }
+
             // a new path soon when the goal moved on over a metre (you, an enemy), or
             // when the villager has drifted 6 m off the way (pushed, knocked back, detoured), at most every RepathMoving.
-            if (!m_mapRoute && m_memRoute == null && m_path.Count > 0 && Time.time < m_nextPath && Time.time >= m_pathAt + Perf.RepathMoving
+            if (!m_mapRoute && !m_graphRoute && m_memRoute == null && m_path.Count > 0 && Time.time < m_nextPath && Time.time >= m_pathAt + Perf.RepathMoving
                 && (Geo.FlatLen(goal - m_pathGoal) > 1f || OffPath(me) > 6f))
                 m_nextPath = 0f;
 
             // a settlement-map way searched in the background has come back.
             bool pathsWay = PollMap(goal);
             bool waitMap = false;
-            if (!pathsWay && m_mapTicket == null && (m_path.Count == 0 || Time.time >= m_nextPath) && PathsFirst(me, goal))
+            if (!pathsWay && !m_graphRoute && m_mapTicket == null && (m_path.Count == 0 || Time.time >= m_nextPath) && PathsFirst(me, goal))
             {
                 pathsWay = TryMap(me, goal, true);
                 if (!pathsWay && m_mapTicket != null) waitMap = true; // being searched: wait a frame or two for it
@@ -336,7 +368,7 @@ namespace Villagers
                 m_pathGoal = goal;
                 m_pathFrom = me;
             }
-            else if (m_path.Count == 0 || Time.time >= m_nextPath)
+            else if (!m_graphRoute && (m_path.Count == 0 || Time.time >= m_nextPath))
             {
                 m_searched = true;
                 List<Vector3> fresh = s_route; // reused (PathBudget clears it; m_path takes a copy)
@@ -353,7 +385,7 @@ namespace Villagers
                         NavLinks.MarkLadders(m_path, m_ladderAt); // a ladder on the game's way is climbed
                         m_cornerNearIdx = -1;
                         CheckShort(goal);
-                        if (ShortRoute) TryMap(me, goal);
+                        if (ShortRoute && !GraphLate(me, goal)) TryMap(me, goal); // the graph first: it may know the stairs
                         m_nextPath = Time.time + Perf.Repath;
                         m_pathAt = Time.time;
                         m_pathGoal = goal;
@@ -361,7 +393,7 @@ namespace Villagers
                         break;
                     case PathBudget.Result.NoPath:
                         m_nextPath = Time.time + Perf.Repath;
-                        TryMap(me, goal);
+                        if (!GraphLate(me, goal)) TryMap(me, goal);
                         break;
                     case PathBudget.Result.Wait:
                         // Over the village's limit this frame: keep the old path, or head straight for a frame.
@@ -407,6 +439,100 @@ namespace Villagers
             m_arrived = false;
             if (m_corner >= m_path.Count) m_corner = m_path.Count - 1; // never past the end
             return m_path[m_corner];
+        }
+
+        /// <summary>
+        /// Should this trip ask the way graph first? Long trips (WayGraphMinDistance) and trips to another floor do,
+        /// unless the settlement map is set to come first here: MapFirst, or a same-floor trip in a settlement with paths.
+        /// </summary>
+        private bool UseGraph(Vector3 me, Vector3 goal)
+        {
+            if (Time.time < m_graphOffUntil || !WayGraph.Suits(me, goal)) return false;
+            if (PathsFirst(me, goal) && (VillagerConfig.MapFirst.Value || SameFloor(me, goal))) return false;
+            return true;
+        }
+
+        /// <summary>The walking map found no way, or one that stops on another floor: the graph, if not asked yet. True: following its way.</summary>
+        private bool GraphLate(Vector3 me, Vector3 goal)
+        {
+            if (m_graphTried || Time.time < m_graphOffUntil || !WayGraph.On || me.y > 4000f || goal.y > 4000f) return false;
+            m_graphTried = true;
+            int r = TryGraph(me, goal);
+            if (r < 0) m_graphTried = false; // ask again at the next search
+            return r > 0;
+        }
+
+        /// <summary>
+        /// Plans the trip on the way graph and follows it. 1: following its way. 0: the graph has none. -1: its first
+        /// stretch needs a walking-map search and this frame's searches are used up (try again next frame).
+        /// </summary>
+        private int TryGraph(Vector3 me, Vector3 goal)
+        {
+            if (Time.time < m_graphPlanAt) return 0;
+            m_graphPlanAt = Time.time + 1.5f;
+            if (!WayGraph.Route(me, goal, V, m_plan)) return 0;
+            List<Vector3> lead = null;
+            if (!m_plan.EntryStraight)
+            {
+                // the first stretch, to the graph's first point, on the walking map
+                List<Vector3> fresh = s_route;
+                switch (PathBudget.Get(me, m_plan.Pts[0], VillagerNavMesh.For(m_ai.m_pathAgentType), fresh))
+                {
+                    case PathBudget.Result.Wait: m_graphPlanAt = 0f; return -1;
+                    case PathBudget.Result.NoPath: return 0;
+                }
+                Vector3 end = fresh[fresh.Count - 1];
+                if (Geo.FlatLen(end - m_plan.Pts[0]) > 1.5f || !SameFloor(end, m_plan.Pts[0])) return 0; // can't reach its first point
+                lead = fresh;
+            }
+            m_path.Clear();
+            m_ladderAt.Clear();
+            m_edgeAt.Clear();
+            if (lead != null)
+                for (int i = 0; i < lead.Count; i++)
+                {
+                    if (i == 0 && Geo.FlatLen(lead[0] - me) < 0.5f) continue;            // where it stands
+                    if (i == lead.Count - 1 && Geo.FlatLen(lead[i] - m_plan.Pts[0]) < 0.5f) continue; // the first point follows
+                    m_path.Add(lead[i]);
+                    m_ladderAt.Add(null);
+                    m_edgeAt.Add(-1);
+                }
+            int leadCount = m_path.Count;
+            m_path.AddRange(m_plan.Pts);
+            m_ladderAt.AddRange(m_plan.LadderAt);
+            m_edgeAt.AddRange(m_plan.EdgeAt);
+            for (int i = 0; i < leadCount; i++) m_ladderAt[i] = NavLinks.LadderBetween(m_path[i], m_path[i + 1]); // a ladder on the first stretch
+            bool anyLadder = false;
+            for (int i = 0; i < m_ladderAt.Count; i++) anyLadder |= m_ladderAt[i] != null;
+            if (!anyLadder) m_ladderAt.Clear();
+            m_corner = 0;
+            m_cornerNearIdx = -1;
+            m_graphRoute = true;
+            m_usedGraph = true;
+            m_graphTail = !m_plan.ExitStraight;
+            m_mapRoute = false;
+            m_mapTicket = null; // an answer for the map isn't wanted now
+            m_nextPath = float.MaxValue;
+            m_pathAt = Time.time;
+            m_pathGoal = goal;
+            m_pathFrom = me;
+            ShortRoute = false;
+            ShortBy = 0f;
+            m_shortAt = -1f;
+            return 1;
+        }
+
+        /// <summary>Stops following the graph's way. off: not again for 15 s (the walking map's way meanwhile).</summary>
+        private void DropGraph(bool off)
+        {
+            m_graphRoute = false;
+            m_graphTail = false;
+            m_path.Clear();
+            m_ladderAt.Clear();
+            m_edgeAt.Clear();
+            m_corner = 0;
+            m_nextPath = 0f;
+            if (off) m_graphOffUntil = Time.time + 15f;
         }
 
         /// <summary>
@@ -505,7 +631,8 @@ namespace Villagers
             if (ReferenceEquals(ladder, null)) return false;
             if (ladder == null && !m_mapRoute)
             {
-                // a ladder on the game's way, taken down since: search again.
+                // a ladder on the game's (or the graph's) way, taken down since: search again.
+                if (m_graphRoute) { DropGraph(true); return false; }
                 m_path.Clear();
                 m_ladderAt.Clear();
                 m_nextPath = 0f;
@@ -622,13 +749,26 @@ namespace Villagers
             if (m_path.Count > 0 && m_corner < m_path.Count && (m_path[m_corner] - next).sqrMagnitude < 0.01f)
                 for (int k = m_corner + 1; k < m_path.Count && k <= m_corner + 3; k++) s_ahead.Add(m_path[k]);
 
-            int cnt = Physics.OverlapSphereNonAlloc(me + Vector3.up, 3f, s_lineCols, SolidMask, QueryTriggerInteraction.Ignore);
             s_lineSeen.Clear();
-            for (int i = 0; i < cnt; i++)
+            if (WayGraph.DoorIndexOn && me.y < 4000f)
             {
-                Door door = s_lineCols[i].GetComponentInParent<Door>();
-                if (door == null || s_lineSeen.Contains(door)) continue;
-                s_lineSeen.Add(door);
+                // the door list (built pieces): no physics query, no component lookups
+                WayGraph.DoorsNear(me, 3.5f, s_lineSeen);
+            }
+            else
+            {
+                // dungeons: their doors aren't building pieces
+                int cnt = Physics.OverlapSphereNonAlloc(me + Vector3.up, 3f, s_lineCols, SolidMask, QueryTriggerInteraction.Ignore);
+                for (int i = 0; i < cnt; i++)
+                {
+                    Door d = s_lineCols[i].GetComponentInParent<Door>();
+                    if (d != null && !s_lineSeen.Contains(d)) s_lineSeen.Add(d);
+                }
+            }
+            for (int i = 0; i < s_lineSeen.Count; i++)
+            {
+                Door door = s_lineSeen[i];
+                if (door == null) continue;
                 if (door == m_lineLast && Time.time < m_lineLastUntil) continue;
                 Vector3 n = DoorNormal(door), c = DoorCenter(door);
                 if (!WayCrosses(c, n)) continue;
@@ -670,12 +810,14 @@ namespace Villagers
         /// <summary>The door piece's own position (the bottom middle of the frame) and its facing, flat.</summary>
         private static Vector3 DoorCenter(Door d)
         {
+            if (WayGraph.TryDoor(d, out Vector3 c, out _)) return c;
             Piece p = d.GetComponentInParent<Piece>();
             return (p != null ? p.transform : d.transform).position;
         }
 
         private static Vector3 DoorNormal(Door d)
         {
+            if (WayGraph.TryDoor(d, out _, out Vector3 n)) return n;
             Piece p = d.GetComponentInParent<Piece>();
             Vector3 f = (p != null ? p.transform : d.transform).forward;
             f.y = 0f;
@@ -823,6 +965,13 @@ namespace Villagers
                 m_path.Clear();
             }
             PathBudget.Forget(me, m_goal, VillagerNavMesh.For(m_ai.m_pathAgentType));
+            if (m_graphRoute)
+            {
+                // stuck on a graph way: it counts as longer for a while, and this trip takes the walking map's way.
+                int c = Mathf.Clamp(m_corner, 0, m_edgeAt.Count - 1);
+                WayGraph.Fail(m_edgeAt.Count > 0 ? m_edgeAt[c] : -1);
+                DropGraph(true);
+            }
             if (m_mapRoute)
             {
                 // stuck on the map's way: back to the game's own for a while.

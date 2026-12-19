@@ -691,6 +691,7 @@ Settings players often look for:
 | `ArmorScale` | 1 | Lower it if geared villagers are too hard to kill |
 | `KeepLoadedServer` / `KeepLoadedHost` | on / off | Settlements keep running with nobody near, on a dedicated server / on your own game |
 | `PerformanceMode` | Balanced | How much of your PC's time villagers use: Low, Balanced or High |
+| `WayGraph` | on | Long trips and trips to another floor are planned on a graph of doors, stairs, ladders and settlement stones and signs, keeping off doors closed to villagers |
 | `HuginTips` | on | The raven's first-time explanations |
 
 **Keys** are under `02 - Keys`: `CompanionMenuKey` (Y), `PanelKey` (Shift+Y), `PointKey` (Shift+V), `RecallKey`
@@ -711,6 +712,7 @@ Open the console with F5, or use the tools button at the top of the settlement p
 | `vlg_panels_reset` | Puts every Villagers window back where it started |
 | `vlg_spawn 3` | Spawns three wanderers next to you (host or admin) |
 | `vlg_level 10` | Sets the level of the villager you look at (host or admin) |
+| `vlg_ways 20` | Shows the way graph within 20 m: doors, stairs, ladders, stones and signs, and the ways between them |
 
 ---
 

@@ -86,6 +86,7 @@ namespace Villagers
                 if (VillagerNavMesh.Ready) RefreshTile(pf, pos, VillagerNavMesh.Agent);
                 PathBudget.ForgetNear(pos, RetryNear); // only ways that pass near the change
                 RetryAround(pos);                      // stairs here that failed may link now
+                WayGraph.Changed(pos);                 // the way graph's walks near it are looked at again
             }
             catch (Exception e) { VLog.Once("nav-refresh", "Couldn't refresh the walking map after building: " + e.Message); }
         }
@@ -189,11 +190,13 @@ namespace Villagers
             if (ladder != null)
             {
                 if (ladder.m_targetPos == null) return false;
+                WayGraph.Lift(p, ladder.transform.position, ladder.m_targetPos.position, ladder); // the graph keeps it even if the map can't
                 if (!Snap(ladder.transform.position, 1.5f, out a) || !Snap(ladder.m_targetPos.position, 1.5f, out b)) return false;
             }
             else
             {
                 if (!StairEnds(p, out Vector3 low, out Vector3 high)) return false;
+                WayGraph.Lift(p, low, high, null); // the graph keeps it even if the map can't
                 if (!Snap(low, 1f, out a) || !Snap(high, 1f, out b)) return false;
             }
             if (b.y - a.y < 0.9f) return false;

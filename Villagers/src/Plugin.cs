@@ -25,7 +25,7 @@ namespace Villagers
 
         public const string PluginGUID = "villagers.valheim";
         public const string PluginName = "Villagers";
-        public const string PluginVersion = "1.0.1";
+        public const string PluginVersion = "1.0.2";
 
         internal static Plugin Instance;
         internal static BepInEx.Logging.ManualLogSource Log;
@@ -42,6 +42,7 @@ namespace Villagers
             AddCommand(new ResetPanelsCommand());
             AddCommand(new KeepLoadedCommand());
             AddCommand(new LevelVillagerCommand());
+            AddCommand(new WaysCommand());
 
             _harmony = new Harmony(PluginGUID);
             _harmony.PatchAll(typeof(Plugin).Assembly);
@@ -77,6 +78,7 @@ namespace Villagers
             VillageClock.Add("settlement pieces", Settlement.TickAll); // changed settlements list their pieces again here
             VillageClock.Add("settlement maps", MapTick);              // settlement maps are built a little each frame
             VillageClock.Add("stairs and ladders", LinksTick);         // stairs and ladders in the walking map
+            VillageClock.Add("way graph", WayGraph.Tick, true);       // doors, stairs, ladders and the ways between them
             VillageClock.Add("keep-loaded areas", KeepLoadedTick);     // settlements keep running while nobody is near
             VillageClock.Add("expeditions", ExpeditionTick);           // miners' expeditions to work camps
             VillageClock.Add("tames", TamePass.Tick, true);            // villagers walk through tames
