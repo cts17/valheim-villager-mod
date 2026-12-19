@@ -45,6 +45,7 @@ namespace Villagers
         // spacing: going in for a combo
         private bool m_dipping;
         private float m_dipUntil;
+        private float m_holdSince = -1f; // waiting outside its reach since (no opening yet)
 
         // stamina and finishing
         private bool m_recovering;
@@ -264,11 +265,14 @@ namespace Villagers
             ItemDrop.ItemData blocker = V.m_humanoid.GetCurrentBlocker();
             if (blocker == null || blocker.m_shared.m_timedBlockBonus <= 1f) return; // a tower shield doesn't parry
             if (!SwingTimes.Known(m_watchKey, out float secs)) return;
+            FightLog.GuardStep(V, "timing a parry from what it learned");
             float j = Mathf.Lerp(0.18f, 0.04f, SkillFactor);
             m_parryRoll = true;
             m_parryTimed = true;
             m_timedRaised = false;
-            m_reactAt = Mathf.Max(Time.time, m_swingSeenAt + secs - 0.12f + Random.Range(-j, j * 0.4f));
+            // timed from the swing's own start when this game saw it (SwingWatch learns from there), else from when it was seen
+            float from = SwingWatch.StartedAt(m_watchAttack, out float started) ? started : m_swingSeenAt;
+            m_reactAt = Mathf.Max(Time.time, from + secs - 0.12f + Random.Range(-j, j * 0.4f));
         }
 
         // ---------- reading the swing ----------
@@ -430,6 +434,10 @@ namespace Villagers
                     m_blockCharged = false;
                     ReadSwing(attacker); // the swing itself decides, when they read it
                     TimedParry();        // a swing it knows: the shield goes up just before it lands
+                    LastChoice = m_willDodge ? "chose to roll" : m_willStep ? "chose to step aside" : m_willBlock ? "chose to block" : "chose nothing (the dice)";
+                    FightLog.GuardStep(V, "swings seen");
+                    FightLog.GuardStep(V, LastChoice);
+                    if (!RunHere(attacker)) FightLog.GuardStep(V, "swing from an enemy another game runs (no read, no timing)");
                 }
                 m_watchWasSwinging = true;
 
@@ -709,7 +717,7 @@ namespace Villagers
             bool tankShort = Role == CombatRole.Role.Tank && Heavy(Target) && StamNow < BlockCost * 1.2f;
             if (frac < reserve || tankShort)
             {
-                if (tankShort && !m_recovering) 
+                if (tankShort && !m_recovering) FightLog.GuardStep(V, "stepped back: not enough stamina to block");
                 m_recovering = true;
             }
             else if (frac >= Mathf.Min(1f, reserve + 0.25f) && StamNow >= BlockCost * 2f) m_recovering = false;
@@ -750,7 +758,7 @@ namespace Villagers
         {
             TrackDamage();
             if (StepTick()) return true;
-            if (m_burstLeft > 0 || V.m_humanoid.InAttack()) return false; // committed to the combo
+            if (m_burstLeft > 0 || V.m_humanoid.InAttack()) { m_holdSince = -1f; return false; } // committed to the combo
             if (CanPunish() || CanFinish()) return false;   // go in
             if (LongSpacing(weapon, d, reach)) return true;             // too close for a spear or atgeir
 
@@ -773,9 +781,9 @@ namespace Villagers
             if (GroupTick()) return true;
             if (FlankTick(reach)) return true;
 
-            if (!SpacingTarget()) { m_dipping = false; return false; }
+            if (!SpacingTarget()) { m_dipping = false; m_holdSince = -1f; return false; }
             float danger = Danger(Target);
-            if (reach >= danger + 0.2f) return false; // it outreaches the enemy: hit from outside its reach
+            if (reach >= danger + 0.2f) { m_holdSince = -1f; return false; } // it outreaches the enemy: hit from outside its reach
 
             // once it goes in, it keeps going until it swings, the enemy swings, or the moment has passed.
             if (m_dipping && (Time.time > m_dipUntil || Target.InAttack())) m_dipping = false;
@@ -783,10 +791,16 @@ namespace Villagers
             float readyIn = EnemyReadyIn(Target);
             float getThere = Mathf.Max(0f, d - reach * 0.9f) / 3.5f + 0.35f;
             bool canGo = !VillagerConfig.Stamina.Value || StamNow - SwingCost() >= Reserve;
-            if (canGo && !Target.InAttack() && readyIn > getThere)
+            // no opening for SpacingPatience seconds: go in anyway (waiting forever outside its reach is how this kind of
+            // spacing turned too timid in Offline Companions Reborn's own play tests)
+            if (m_holdSince < 0f) m_holdSince = Time.time;
+            bool waitedEnough = VillagerConfig.SpacingPatience.Value > 0f && Time.time - m_holdSince > VillagerConfig.SpacingPatience.Value;
+            if (canGo && !Target.InAttack() && (readyIn > getThere || waitedEnough))
             {
-                m_dipping = true; // it can't swing back in time: go in for a combo
+                if (readyIn <= getThere) FightLog.GuardStep(V, "went in after waiting for an opening");
+                m_dipping = true; // it can't swing back in time (or it has waited long enough): go in for a combo
                 m_dipUntil = Time.time + getThere + 0.6f;
+                m_holdSince = -1f;
                 return false;
             }
 
@@ -804,8 +818,10 @@ namespace Villagers
         private void NoteLanded(Character attacker)
         {
             if (attacker == null || attacker != m_watching) return;
-            // learned only from the very swing it watched start (not a later one, not a rock thrown meanwhile)
-            if (m_watchKey != null && m_swingLandedAt < m_swingSeenAt && m_watchAttack != null && MeleeAttackOf(attacker) == m_watchAttack)
+            // learned only from the very swing it watched start (not a later one, not a rock thrown meanwhile); swings of
+            // creatures this game runs are learned by SwingWatch from their own hit moment, seen or not
+            if (m_watchKey != null && m_swingLandedAt < m_swingSeenAt && m_watchAttack != null && MeleeAttackOf(attacker) == m_watchAttack
+                && !(SwingWatch.On && RunHere(attacker)))
                 SwingTimes.Learn(m_watchKey, Time.time - m_swingSeenAt);
             m_swingLandedAt = Time.time;
         }

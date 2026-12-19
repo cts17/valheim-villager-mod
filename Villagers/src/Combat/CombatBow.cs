@@ -31,6 +31,13 @@ namespace Villagers
 
         private bool m_drawing;
         private float m_drawWantAt;
+        private Vector3 m_shotAim;
+        private float m_shotAimAt = -10f, m_shotDraw;
+
+        /// <summary>For ArrowAim: where the arrow being let go now was aimed, and how far the bow was drawn.</summary>
+        internal bool HasShotAim => Time.time - m_shotAimAt < 1f; // the arrow leaves at the release's hit moment, a little after
+        internal Vector3 ShotAim => m_shotAim;
+        internal float ShotDraw => m_shotDraw;
         private float m_drawJitter = 1f;
         private bool m_looseNow;
         private bool m_bowResting;
@@ -269,7 +276,8 @@ namespace Villagers
                 try { w.m_shared.m_holdStartEffect.Create(h.transform.position, Quaternion.identity, h.transform); } catch { }
             }
             m_drawWantAt = Time.time;
-            V.m_ai.LookAt(AimPoint(w));
+            Vector3 aim = AimPoint(w);
+            V.m_ai.LookAt(aim);
             if (DrawPct() < ReleaseAt(w, dist)) return true;
             if (!canShoot || !Facing(Target, Pinned ? 17f : 15f) || !ClearBowLine(V.transform.position, Target)) // drawn: hold it
             {
@@ -283,8 +291,12 @@ namespace Villagers
             }
             m_rollSince = -1f;
             float pct = DrawPct();
+            m_shotAim = aim;
+            m_shotAimAt = Time.time;
+            m_shotDraw = pct;
             bool shot = h.StartAttack(Target, false);
             BowCancel();
+            FightLog.BowStep(V, shot ? "shots" : "shots the game refused");
             if (shot)
             {
                 m_lastOwnSwingAt = Time.time;
@@ -328,7 +340,7 @@ namespace Villagers
             }
             if (best != null)
             {
-                if (best != Target) 
+                if (best != Target) FightLog.BowStep(V, "switched to an enemy it could see");
                 reason = "a clear shot";
                 return best;
             }

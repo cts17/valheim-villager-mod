@@ -135,6 +135,7 @@ namespace Villagers
             v.m_combat.Reset();
             v.m_brain.Reset();
             v.StopMoving();
+            CombatDriver.NudgeNear(v.transform.position, 20f, v); // friends nearby decide at once (help them up, pull it off)
             string who = by != null ? Localization.instance.Localize(by.m_name) : "something";
             v.SetStatus("knocked out");
             Player local = Player.m_localPlayer;

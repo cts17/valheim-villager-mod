@@ -25,7 +25,7 @@ namespace Villagers
 
         public const string PluginGUID = "villagers.valheim";
         public const string PluginName = "Villagers";
-        public const string PluginVersion = "1.0.2";
+        public const string PluginVersion = "1.0.3";
 
         internal static Plugin Instance;
         internal static BepInEx.Logging.ManualLogSource Log;
@@ -42,6 +42,9 @@ namespace Villagers
             AddCommand(new ResetPanelsCommand());
             AddCommand(new KeepLoadedCommand());
             AddCommand(new LevelVillagerCommand());
+#if VILLAGERS_TEST
+            AddCommand(new FightLogCommand()); // test builds only
+#endif
 
             _harmony = new Harmony(PluginGUID);
             _harmony.PatchAll(typeof(Plugin).Assembly);
@@ -49,6 +52,9 @@ namespace Villagers
             Safe("piece watch", () => PieceWatch.Patch(_harmony));
             Safe("damage", () => DamagePath.Patch(_harmony));  // one patch on a hit for dodging, focus fire, meads, experience, armor
             Safe("combos", () => ChainPatch.Patch(_harmony));  // villagers carry combos on, like a player holding attack
+            Safe("swing times", () => SwingWatch.Patch(_harmony)); // creatures' swing times learned from every swing near a villager
+            Safe("arrow aim", () => ArrowAim.Patch(_harmony));     // villagers' arrows go where they aimed
+            Safe("fight log", () => FightLog.Patch(_harmony));     // test builds only (VILLAGERS_TEST): counts per fight
             Safe("armor", () => VillagerArmor.Patch(_harmony)); // armor works on villagers
             Safe("leveling", () => Leveling.Patch(_harmony));   // levels drive villagers' skills
             Safe("knock-out", () => KnockOut.Patch(_harmony));
@@ -131,6 +137,12 @@ namespace Villagers
             catch (Exception e) { Log.LogError($"Could not create the respawn marker: {e}"); }
         }
 
+        /// <summary>Quitting the game: what villagers learned about swing times since the last save is kept.</summary>
+        private void OnApplicationQuit()
+        {
+            try { SwingTimes.Save(); } catch { }
+        }
+
         private void Update()
         {
             // The server (or the host of a local world) keeps the death records and brings villagers back.
@@ -150,6 +162,7 @@ namespace Villagers
 
             Player p = Player.m_localPlayer;
             PlayerHelpUp.Tick(p);
+            FightLog.Tick(); // test builds only
             if (p == null) return;
             Travel.Tick(p); // portals and dungeon doors
             Hugin.Tick(); // the raven's tips

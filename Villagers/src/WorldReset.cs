@@ -58,6 +58,10 @@ namespace Villagers
             Step("follower catch-up", FollowerCatchUp.ResetWorld);
             Step("poses", Pose.ResetWorld);
             Step("threats", Threats.ResetWorld);
+            Step("swing times", SwingTimes.Save); // what was learned since the last save
+            Step("swing watch", SwingWatch.ResetWorld);
+            Step("damage elements", DamageWatch.ResetWorld);
+            Step("fight log", FightLog.ResetWorld);
             Step("knock-outs", KnockOut.ResetWorld);
             Step("formation", Formation.ResetWorld);
             Step("raid alarm", RaidAlarm.ResetWorld);

@@ -348,8 +348,29 @@ namespace Villagers
                 if (most <= 0f) return;
                 v.LastElement = best;
                 v.LastElementAt = Time.time;
+                // what this kind of creature hurts with, so the next one can be met with the right mead
+                Character by = __1.GetAttacker();
+                if (by != null && !(by is Player) && by.GetComponent<Villager>() == null && most >= 0.3f * Mathf.Max(1f, d.GetTotalDamage()))
+                {
+                    if (s_elementOf.Count > 200) s_elementOf.Clear();
+                    s_elementOf[Utils.GetPrefabName(by.gameObject)] = best;
+                }
             }
             catch { }
         }
+
+        private static readonly System.Collections.Generic.Dictionary<string, HitData.DamageType> s_elementOf =
+            new System.Collections.Generic.Dictionary<string, HitData.DamageType>();
+
+        /// <summary>The element this kind of creature has hurt a villager with this game (fire, frost, poison...), if any.</summary>
+        internal static bool ElementOf(Character c, out HitData.DamageType type)
+        {
+            type = HitData.DamageType.Fire;
+            if (c == null || s_elementOf.Count == 0) return false;
+            try { return s_elementOf.TryGetValue(Utils.GetPrefabName(c.gameObject), out type); }
+            catch { return false; }
+        }
+
+        internal static void ResetWorld() => s_elementOf.Clear();
     }
 }

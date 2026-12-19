@@ -137,7 +137,8 @@ as that role's kit. Switching them to a role with a kit puts the old role's piec
 fetches the new ones. Anything no chest holds shows as missing.
 
 **Food and meads.** Villagers eat the foods in their pack and drink meads when they need them: healing when hurt,
-and resistance meads against whatever element is hurting them.
+resistance meads against whatever element is hurting them (or that the creature they're fighting hurt them with
+before), stamina meads when they run short, and eitr meads for mages in a fight.
 
 ### Knocked out, death and raising
 
@@ -176,7 +177,9 @@ it too. A badly hurt companion backs off for a few seconds to drink a healing me
 in. That happens at most once a minute; in between they fight on, however hurt.
 
 They also:
-- read a swing coming and choose to block, parry, roll or step aside, and learn how long each creature's swings take;
+- notice an enemy the moment it comes near or turns on you or them, and go for what you hit straight away;
+- read a swing coming and choose to block, parry, roll or step aside, and learn how long each creature's swings take
+  from every swing they see;
 - raise a shield against arrows and spells, or roll out of their way;
 - jump on an enemy that is staggering, and pull off anything latched onto you or a friend;
 - take up the weapon a creature is weak to, if they carry one;

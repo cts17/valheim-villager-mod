@@ -201,6 +201,8 @@ namespace Villagers
         public static ConfigEntry<int> ComboHits;
         public static ConfigEntry<float> ParryChance, ParryChanceMax, StepOutChance, StaminaReserve, BlockReaction;
         public static ConfigEntry<bool> CombatSpacing;
+        public static ConfigEntry<float> SpacingPatience;
+        public static ConfigEntry<bool> BowAimFix;
         public static ConfigEntry<bool> WeaponAwareCombat, SpearThrow, AutoRole;
         public static ConfigEntry<bool> GroupClear, Flanking;
         public static ConfigEntry<int> GroupSize;
@@ -653,6 +655,8 @@ namespace Villagers
             BlockReaction = Admin(cfg, c13, "BlockReaction", 0.2f, "About how long a villager takes to react to a swing, in seconds (varies a little each time).");
             CombatSpacing = Admin(cfg, c13, "CombatSpacing", true,
                 "One on one, a villager waits just outside the enemy's reach and goes in when it can't swing back in time.");
+            SpacingPatience = Admin(cfg, c13, "SpacingPatience", 2.5f,
+                "With CombatSpacing, how many seconds a villager waits outside an enemy's reach for an opening before it goes in anyway. 0 = waits as long as it takes.");
             // weapon-aware fighting.
             WeaponAwareCombat = Admin(cfg, c13, "WeaponAwareCombat", true,
                 "Villagers fight to their weapon: real reach for spears and atgeirs (up to 3.5 m) with spacing to match, wider swings for sweeping weapons, secondary attacks where they help (mace and sword openers, atgeir spins in a crowd, knife lunges, a power hit on a staggered enemy), and a weapon that suits their role. Off = every weapon fights the same.");
@@ -672,6 +676,8 @@ namespace Villagers
             ArcherArrows = Admin(cfg, c13, "ArcherArrows", 60, "Arrows (or bolts) a villager with a bow tries to carry. Below half, it asks the Tanner or Blacksmith for more, and at its settlement it fetches them from the chests.");
             BowShootRange = Admin(cfg, c13, "BowShootRange", 35f, "How far away archers start shooting. Within it, with a clear line, they stand and shoot instead of walking in to RangedDistance first.");
             BowLead = Admin(cfg, c13, "BowLead", true, "Archers aim ahead of a moving enemy and a little high for a long shot.");
+            BowAimFix = Admin(cfg, c13, "BowAimFix", true,
+                "If the game sends a villager's arrow somewhere other than where it aimed (by more than the bow's own spread), the arrow is turned to where it aimed, with the same spread.");
             ArrowsLikeBetterArchery = Admin(cfg, c13, "ArrowsLikeBetterArchery", true,
                 "With the BetterArchery mod loaded, villagers' arrows fly with its arrow speed, gravity and accuracy (BetterArchery only changes players' arrows). Archers always aim from the arrow's real speed and drop either way.");
             RetreatSeconds = Admin(cfg, c13, "RetreatSeconds", 8f,

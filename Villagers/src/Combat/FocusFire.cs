@@ -33,7 +33,11 @@ namespace Villagers
                     if (hurt.IsRunHere) hurt.m_combat.OnHit(attacker);
                     return;
                 }
+                // you were hit by a creature: your companions decide at once (it's after you)
+                if (__instance is Player you && !(attacker is Player) && attacker.GetComponent<Villager>() == null)
+                    CombatDriver.NudgeCompanions(you.GetPlayerID(), you.transform.position, attacker);
                 if (!(attacker is Player p) || __instance is Player) return;
+                CombatDriver.NudgeCompanions(p.GetPlayerID(), p.transform.position, __instance); // you hit it: they go for it at once
                 ZNetView nv = __instance.GetComponent<ZNetView>();
                 if (nv == null || !nv.IsValid() || !nv.IsOwner()) return;
                 nv.GetZDO().Set(K_By, p.GetPlayerID());

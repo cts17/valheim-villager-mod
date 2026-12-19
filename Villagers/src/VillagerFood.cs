@@ -307,8 +307,9 @@ namespace Villagers
 
         /// <summary>
         /// Every 2 s: drinks the mead that fits what is going on, reading what each mead does from the mead itself.
-        /// Healing when hurt, a resistance mead against the element it was just hurt by, stamina when nearly out,
-        /// and an attack mead in a fight. Never two of one kind at once.
+        /// Healing when hurt, a resistance mead against the element it was just hurt by (or, in a fight, the element its
+        /// enemy's kind hurt a villager with before), an attack mead in a fight, stamina when nearly out (at work or in a
+        /// fight), and eitr for a mage in a fight. Never two of one kind at once.
         /// </summary>
         private float m_forceHealUntil;
 
@@ -328,10 +329,16 @@ namespace Villagers
 
             bool hurt = h.GetHealth() / h.GetMaxHealth() <= VillagerConfig.MeadHealthThreshold.Value
                 || (Time.time < m_forceHealUntil && h.GetHealth() < h.GetMaxHealth());
-            bool tired = StaminaOn && MaxStamina > 0f && Stamina / MaxStamina < 0.25f && m_v.CurrentMode == Villager.Mode.Work;
+            bool inFight = m_v.InCombat;
+            bool tired = StaminaOn && MaxStamina > 0f && Stamina / MaxStamina < 0.25f && (m_v.CurrentMode == Villager.Mode.Work || inFight);
             bool burning = UnityEngine.Time.time - m_v.LastElementAt < 8f;
-            bool fighting = m_v.InCombat && VillagerConfig.FightMeads.Value;
-            if (!hurt && !tired && !burning && !fighting) return;
+            bool fighting = inFight && VillagerConfig.FightMeads.Value;
+            // a mage short of eitr in a fight
+            bool lowEitr = inFight && MaxEitr > 0f && Eitr / MaxEitr < 0.25f && m_v.m_combat != null && m_v.m_combat.Role == CombatRole.Role.Mage;
+            // in a fight with a kind of creature that hurt a villager with an element before: its resistance, before the hit
+            HitData.DamageType coming = HitData.DamageType.Fire;
+            bool expecting = fighting && !burning && m_v.m_combat != null && DamageWatch.ElementOf(m_v.m_combat.Target, out coming);
+            if (!hurt && !tired && !burning && !fighting && !lowEitr) return;
 
             SEMan seman = h.GetSEMan();
             ItemDrop.ItemData pick = null;
@@ -347,8 +354,10 @@ namespace Villagers
                 int score = 0; string w = "";
                 if (hurt && Heals(se)) { score = 4; w = "hurt"; }
                 else if (burning && Resists(se, m_v.LastElement)) { score = 3; w = $"taking {m_v.LastElement} damage"; }
+                else if (expecting && Resists(se, coming)) { score = 3; w = $"expecting {coming} damage"; }
                 else if (fighting && BoostsAttack(se)) { score = 2; w = "fighting"; }
                 else if (tired && RestoresStamina(se)) { score = 1; w = "out of stamina"; }
+                else if (lowEitr && Restores(se, true) > 0f) { score = 1; w = "out of eitr"; }
                 if (score == 0) continue;
                 score = score * 2 + (QuickSlots.Has(m_v, it) ? 1 : 0); // a quick-slot mead first, among those of the same use
                 if (score > pickScore) { pick = it; pickSe = se; pickScore = score; why = w; }
@@ -356,7 +365,9 @@ namespace Villagers
             if (pick == null) return;
 
             seman.AddStatusEffect(pickSe, true);
-            if (pickScore / 2 == 1) m_stamina = Mathf.Min(MaxStamina, Stamina + Field(pickSe, "m_staminaUpFront", 0f));
+            if (why == "out of stamina") m_stamina = Mathf.Min(MaxStamina, Stamina + Field(pickSe, "m_staminaUpFront", 0f));
+            else if (why == "out of eitr") AddEitr(Field(pickSe, "m_eitrUpFront", 0f));
+            FightLog.GuardStep(m_v, "drank a mead: " + why);
             m_v.Pack.RemoveOneItem(pick);
         }
 

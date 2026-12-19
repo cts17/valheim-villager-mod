@@ -1,0 +1,91 @@
+using System;
+using System.Reflection;
+using HarmonyLib;
+using UnityEngine;
+
+namespace Villagers
+{
+    /// <summary>
+    /// A villager's bow shot goes where the villager aimed: ahead of a moving enemy and high enough for the drop
+    /// (CombatDriver.AimPoint). The villager turns to that point before letting go, but whether the game fires along that
+    /// look or straight at the enemy's middle (which would undo the lead) wasn't known. So each villager arrow is checked as
+    /// it's set off: if its direction is further from the aim than the bow's own spread allows, it is turned to the aim, with
+    /// a spread of the same size as the game's (BowAimFix). The fight log counts how far off the game's direction was, so a
+    /// test shows which way the game does it.
+    /// </summary>
+    internal static class ArrowAim
+    {
+        private static FieldInfo s_accMin;
+
+        // the shot being fired now (between FireProjectileBurst's start and end)
+        [ThreadStatic] private static Villager s_shooter;
+        [ThreadStatic] private static float s_cone;
+
+        public static void Patch(Harmony h)
+        {
+            MethodInfo burst = AccessTools.Method(typeof(Attack), "FireProjectileBurst");
+            MethodInfo setup = AccessTools.Method(typeof(Projectile), nameof(Projectile.Setup));
+            if (burst == null || setup == null)
+            {
+                Plugin.Log.LogWarning("Attack.FireProjectileBurst or Projectile.Setup not found; villagers' arrows aren't checked against their aim");
+                return;
+            }
+            s_accMin = AccessTools.Field(typeof(Attack), "m_projectileAccuracyMin");
+            // after ArrowFlight's prefix, so BetterArchery's accuracy (when it's matched) is what's read
+            h.Patch(burst, prefix: new HarmonyMethod(typeof(ArrowAim), nameof(BurstPrefix)) { priority = Priority.Last },
+                finalizer: new HarmonyMethod(typeof(ArrowAim), nameof(BurstFinalizer)));
+            h.Patch(setup, prefix: new HarmonyMethod(typeof(ArrowAim), nameof(SetupPrefix)));
+        }
+
+        private static void BurstPrefix(Attack __instance, out bool __state)
+        {
+            __state = false;
+            try
+            {
+                if (__instance == null || !__instance.m_bowDraw || __instance.m_character == null || __instance.m_character.IsPlayer()) return;
+                Villager v = __instance.m_character.GetComponent<Villager>();
+                if (v == null || v.m_combat == null || !v.m_combat.HasShotAim) return;
+                float acc = Mathf.Max(0f, __instance.m_projectileAccuracy);
+                float accMin = s_accMin != null && s_accMin.GetValue(__instance) is float m ? m : acc * 2f;
+                s_cone = Mathf.Lerp(accMin, acc, Mathf.Pow(Mathf.Clamp01(v.m_combat.ShotDraw), 0.5f));
+                s_shooter = v;
+                __state = true;
+            }
+            catch { }
+        }
+
+        private static Exception BurstFinalizer(bool __state, Exception __exception)
+        {
+            if (__state) s_shooter = null;
+            return __exception;
+        }
+
+        // Positional: __0 the owner, __1 the velocity.
+        private static void SetupPrefix(Projectile __instance, Character __0, ref Vector3 __1)
+        {
+            Villager v = s_shooter;
+            if (v == null || __0 == null || __0 != v.m_humanoid || __instance == null) return;
+            try
+            {
+                float speed = __1.magnitude;
+                if (speed < 0.1f) return;
+                Vector3 want = v.m_combat.ShotAim - __instance.transform.position;
+                if (want.sqrMagnitude < 1f) return;
+                want.Normalize();
+                Vector3 got = __1 / speed;
+                float off = Vector3.Angle(want, got);
+                bool fix = VillagerConfig.BowAimFix.Value && off > s_cone * 1.5f + 2f; // further off than the spread allows
+                FightLog.ArrowAimed(v, off, s_cone, fix);
+                if (!fix) return;
+                // the same kind of spread the game gives: up to the cone each way, up-down and left-right
+                Vector3 side = Vector3.Cross(want, Vector3.up);
+                if (side.sqrMagnitude < 0.001f) side = Vector3.right;
+                side.Normalize();
+                Vector3 dir = Quaternion.AngleAxis(UnityEngine.Random.Range(-s_cone, s_cone), side) * want;
+                dir = Quaternion.AngleAxis(UnityEngine.Random.Range(-s_cone, s_cone), Vector3.up) * dir;
+                __1 = dir.normalized * speed;
+            }
+            catch { }
+        }
+    }
+}

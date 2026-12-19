@@ -4,9 +4,14 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// One shared list of hostile creatures near villagers, rebuilt twice a second on each game, instead of
+    /// One shared list of hostile creatures near villagers, rebuilt every 0.3 s on each game, instead of
     /// every villager searching for enemies itself. Each entry remembers whom that creature is after, so a villager can
     /// tell "the troll is after me" from "the troll is after Cody".
+    ///
+    /// Each rebuild also marks what is new: a creature that wasn't on the list last time, or one that has just gone after
+    /// someone (or after someone else). Villagers out of a fight look at those marks to decide at once instead of at their
+    /// next timed decision (CombatDriver.CheckNews). The time each creature first went after anyone is kept, for the
+    /// fight log's reaction times.
     /// </summary>
     internal static class Threats
     {
@@ -15,7 +20,22 @@ namespace Villagers
             public Character C;
             public Character Target;   // whom it is after, if anyone
             public Vector3 Pos;
+            public bool News;          // new on the list, or after someone new, since the last rebuild
         }
+
+        /// <summary>Goes up by one each rebuild, so a villager can tell whether it has looked at this list yet.</summary>
+        public static int Gen { get; private set; }
+
+        /// <summary>This rebuild's list, as it is (for a quick look; Near filters by distance).</summary>
+        public static List<Entry> All { get { Refresh(); return s_all; } }
+
+        // whom each creature was after at the last rebuild, and when it first went after anyone
+        private static Dictionary<Character, Character> s_was = new Dictionary<Character, Character>();
+        private static Dictionary<Character, Character> s_now = new Dictionary<Character, Character>();
+        private static readonly Dictionary<Character, float> s_alertAt = new Dictionary<Character, float>();
+
+        /// <summary>When this creature first went after anyone since it came near a villager (-1: not known).</summary>
+        public static float AlertAt(Character c) => c != null && s_alertAt.TryGetValue(c, out float t) ? t : -1f;
 
         private static readonly List<Entry> s_all = new List<Entry>();
         private static readonly List<Entry> s_result = new List<Entry>();
@@ -27,12 +47,15 @@ namespace Villagers
             s_all.Clear();
             s_result.Clear();
             s_next = 0f;
+            s_was.Clear();
+            s_now.Clear();
+            s_alertAt.Clear();
         }
 
 
         public static int Count => s_all.Count;
 
-        /// <summary>Rebuilds the list when it is older than half a second. Cheap to call often.</summary>
+        /// <summary>Rebuilds the list when it is older than Perf.ThreatRefresh (0.3 s on Balanced). Cheap to call often.</summary>
         public static void Refresh()
         {
             if (Time.time < s_next) return;
@@ -44,7 +67,27 @@ namespace Villagers
 
         private static void Rebuild()
         {
+            Gen++;
             s_all.Clear();
+            Dictionary<Character, Character> swap = s_was; s_was = s_now; s_now = swap; // s_was: the last rebuild's
+            s_now.Clear();
+            try { Fill(); }
+            finally
+            {
+                // a creature gone from the list forgets when it went after anyone, so coming back is news again
+                if (s_alertAt.Count > 0)
+                {
+                    s_gone.Clear();
+                    foreach (Character c in s_alertAt.Keys) if (c == null || !s_now.ContainsKey(c)) s_gone.Add(c);
+                    foreach (Character c in s_gone) s_alertAt.Remove(c);
+                }
+            }
+        }
+
+        private static readonly List<Character> s_gone = new List<Character>();
+
+        private static void Fill()
+        {
             if (Villager.Instances.Count == 0) return;
 
             // Only creatures near a villager this game runs matter.
@@ -72,7 +115,16 @@ namespace Villagers
                 if (!near) continue;
                 if (!SafeIsEnemy(probe.m_humanoid, c)) continue;
                 BaseAI ai = c.GetBaseAI();
-                s_all.Add(new Entry { C = c, Pos = p, Target = ai != null ? ai.GetTargetCreature() : null });
+                Character target = ai != null ? ai.GetTargetCreature() : null;
+                bool listed = s_was.TryGetValue(c, out Character before);
+                Entry e = new Entry();
+                e.C = c;
+                e.Pos = p;
+                e.Target = target;
+                e.News = !listed || (target != null && target != before);
+                s_all.Add(e);
+                s_now[c] = target;
+                if (target != null && !s_alertAt.ContainsKey(c)) s_alertAt[c] = Time.time;
             }
         }
 

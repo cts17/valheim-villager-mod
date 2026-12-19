@@ -82,6 +82,10 @@ namespace Villagers
             c.Pos = pos;
             c.Home = home;
             c.Until = Time.time + Lasts;
+            // guards this game runs decide at once, instead of at their next timed decision
+            foreach (Villager v in Villager.Instances)
+                if (v != null && v.IsRunHere && v.CurrentMode == Villager.Mode.Work && v.Job == Villager.JobType.Guard && v.m_combat != null)
+                    v.m_combat.Nudge();
         }
 
         /// <summary>For a guard on duty: the nearest call at its settlement, and where the caller is now.</summary>

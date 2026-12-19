@@ -7,8 +7,12 @@ namespace Villagers
     /// <summary>
     /// Player-like fighting, instead of the game's monster AI.
     ///
-    /// Decisions (whom to fight, where to stand, whether to back off) are made every 0.5 to 1.5 s, or at once when the
-    /// villager is hit, its target dies or its health drops low, and at most a few per frame across all villagers.
+    /// Decisions (whom to fight, where to stand, whether to back off) are made every 0.5 to 1.5 s (0.3 to 0.6 s in a fight,
+    /// half that for companions), and at once when: the villager is hit, its target dies or its health drops low; an enemy
+    /// comes near that wasn't there before or goes after someone new (Threats' news); its own enemy turns on it or away;
+    /// you hit something or are hit; a worker calls the guards; a friend nearby is knocked out. Out of a fight with no
+    /// enemy anywhere near, the timed decision is skipped (a full one still comes every few seconds). At most a few
+    /// decisions per frame across villagers other than companions.
     /// Reactions run every frame but only while an enemy that is after this villager is swinging within reach: the villager
     /// raises its shield after a short, varied reaction time, and now and then misses the moment.
     /// Attacks come in bursts of 1 to 3 swings with a pause after, so they don't swing like a machine.
@@ -111,12 +115,101 @@ namespace Villagers
         /// <summary>Something that can't wait for the next decision.</summary>
         public bool WantsThinkNow =>
             m_hitFlag
+            || CheckNews()
             || (Target != null && (Target.IsDead() || !Target))
+            || (Target != null && Now == Stance.Fight && TargetOnMe() != m_targetWasOnMe) // it turned on this villager, or away
             || (!m_lowHealth && Target != null && Time.time >= m_nextRetreatAt && VillagerConfig.RetreatSeconds.Value > 0f && V.m_humanoid.GetMaxHealth() > 0f
                 && V.m_humanoid.GetHealth() / V.m_humanoid.GetMaxHealth() < Traits.RetreatAt(V));
 
-        /// <summary>An order came in; decide again at once.</summary>
+        /// <summary>An order came in (or you hit something, a guard was called...); decide again at once.</summary>
         public void Nudge() => m_hitFlag = true;
+
+        /// <summary>
+        /// You hit something, or something hit you: your companions this game runs within 40 m decide at once, unless
+        /// they're already on it.
+        /// </summary>
+        internal static void NudgeCompanions(long playerId, Vector3 at, Character about)
+        {
+            if (playerId == 0L) return;
+            foreach (Villager v in Villager.Instances)
+            {
+                if (v == null || !v.IsRunHere || v.OwnerId != playerId || v.CurrentMode != Villager.Mode.Follow || v.m_combat == null) continue;
+                if (v.m_combat.Target == about || (v.transform.position - at).sqrMagnitude > 40f * 40f) continue;
+                v.m_combat.Nudge();
+            }
+        }
+
+        /// <summary>Every villager this game runs within r of a point, that isn't down, decides at once.</summary>
+        internal static void NudgeNear(Vector3 at, float r, Villager except)
+        {
+            foreach (Villager v in Villager.Instances)
+            {
+                if (v == null || v == except || !v.IsRunHere || v.IsDown || v.CurrentMode == Villager.Mode.Wild || v.m_combat == null) continue;
+                if ((v.transform.position - at).sqrMagnitude <= r * r) v.m_combat.Nudge();
+            }
+        }
+
+        // ---------- news: deciding at once when something changes ----------
+
+        private int m_newsGen = -1;
+        private bool m_news;
+        private bool m_targetWasOnMe;
+        private HashSet<Character> m_inSight = new HashSet<Character>(), m_inSightNext = new HashSet<Character>();
+        private float m_fullDecideAt;
+
+        /// <summary>
+        /// Out of a fight, once per rebuild of the shared enemy list: an enemy within its notice range that wasn't there at
+        /// the last look, or that has just gone after someone, is news, and the villager decides at once instead of at its
+        /// next timed decision. Cheap: it only looks when the list was rebuilt.
+        /// </summary>
+        private bool CheckNews()
+        {
+            if (m_news) return true;
+            if (Engaged || !V.IsRunHere || V.CurrentMode == Villager.Mode.Wild || V.IsDown) return false;
+            if (V.CurrentMode != Villager.Mode.Follow && V.m_brain != null && V.m_brain.Far && V.Job != Villager.JobType.Guard) return false; // the game's AI fights there
+            List<Threats.Entry> all = Threats.All; // rebuilds it when due
+            if (Threats.Gen == m_newsGen) return false;
+            m_newsGen = Threats.Gen;
+            float r = NoticeRange();
+            Vector3 me = V.transform.position;
+            m_inSightNext.Clear();
+            bool news = false;
+            for (int i = 0; i < all.Count; i++)
+            {
+                Threats.Entry e = all[i];
+                if (e.C == null || e.C.IsDead() || (e.Pos - me).sqrMagnitude > r * r) continue;
+                m_inSightNext.Add(e.C);
+                if (e.News || !m_inSight.Contains(e.C)) news = true;
+            }
+            HashSet<Character> swap = m_inSight; m_inSight = m_inSightNext; m_inSightNext = swap;
+            m_news = news;
+            return news;
+        }
+
+        /// <summary>How far off an enemy is worth deciding about at once: what this villager would go after from here.</summary>
+        private float NoticeRange()
+        {
+            Villager.Mode mode = V.CurrentMode;
+            if (mode == Villager.Mode.Work && V.Job != Villager.JobType.Guard) return Mathf.Max(15f, Mathf.Max(VillagerConfig.DangerRange.Value, VillagerConfig.CorneredRange.Value)); // one after them counts within 15 m
+            float range = mode == Villager.Mode.Work ? VillagerConfig.GuardEngageRange.Value : VillagerConfig.FollowerEngageRange.Value * 1.5f;
+            if (mode == Villager.Mode.Follow) range = Mathf.Max(range, VillagerConfig.WheelAttackRange.Value); // what's after you, from further
+            return range;
+        }
+
+        /// <summary>
+        /// Out of a fight, no enemy within 50 m (the shared list only holds those within 40 m of a villager), no attack
+        /// order, no alarm or call for the guards, and not a healer: the timed decision would find nothing, so it's skipped.
+        /// A full decision still comes every 3 s, so a change of gear or role is seen.
+        /// </summary>
+        private bool Quiet()
+        {
+            if (Target != null || Now != Stance.None || m_hitFlag || Time.time >= m_fullDecideAt) return false;
+            if (Role == CombatRole.Role.Healer || Orders.AttackTarget(V) != null || Orders.BreakingOff(V)) return false;
+            if (Threats.Near(V.transform.position, 50f).Count > 0) return false;
+            if (RaidAlarm.On(V.Center, V.Radius)) return false;
+            if (V.CurrentMode == Villager.Mode.Work && V.Job == Villager.JobType.Guard && GuardCall.For(V, out _, out _)) return false;
+            return true;
+        }
 
         /// <summary>Called from the damage watch when this villager is hit by someone.</summary>
         public void OnHit(Character attacker)
@@ -140,12 +233,21 @@ namespace Villagers
         {
             if (!m_hitFlag && Time.time < m_nextDecide && !WantsThinkNow) return Engaged;
             // your companions don't wait their turn behind the other villagers' decisions
-            if (!Companion && !CombatBudget.Take()) return Engaged; // keep the last decision until there is room this frame
+            bool quiet = Quiet(); // nothing anywhere near: skip the decision (no budget used either)
+            if (!quiet && !Companion && !CombatBudget.Take()) return Engaged; // keep the last decision until there is room this frame
             m_hitFlag = false;
+            m_news = false;
             m_nextDecide = Time.time + Keen * (Target != null
                 ? Random.Range(Perf.CombatEngagedMin, Perf.CombatEngagedMax)   // in a fight, more often
                 : Random.Range(Perf.CombatDecideMin, Perf.CombatDecideMax));
+            if (quiet) { FightLog.Skipped(V); return Engaged; }
+            m_fullDecideAt = Time.time + 3f;
+            Character before = Target;
+            long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
             Decide();
+            FightLog.Decided(V, System.Diagnostics.Stopwatch.GetTimestamp() - t0);
+            m_targetWasOnMe = TargetOnMe();
+            if (before == null && Target != null) FightLog.Reaction(V, Target, Threats.AlertAt(Target)); // from when it went after anyone
             return Engaged;
         }
 
@@ -326,8 +428,9 @@ namespace Villagers
                 Character reel = StaggeredNear(near);
                 if (reel != null && reel != pick)
                 {
-                    if (reel != Target) 
-                    pick = reel; reason = "hitting it while it reels";
+                    if (reel != Target) FightLog.GuardStep(V, "jumped on a staggered enemy");
+                    pick = reel;
+                    reason = "hitting it while it reels";
                 }
             }
 
@@ -656,7 +759,7 @@ namespace Villagers
             if (what == null) { m_escaping = false; return false; }
             Vector3 to = DangerZones.WayOut(me, c);
             if (to == Vector3.zero) { m_escaping = false; return false; } // nowhere clear: fight on
-            if (!m_escaping) 
+            if (!m_escaping) FightLog.GuardStep(V, "stepped out of " + what);
             m_escaping = true;
             SetBlock(false);
             V.SetStatus($"getting out of the {what}");
@@ -1084,6 +1187,7 @@ namespace Villagers
 
             SetBlock(false);
             if (!V.m_humanoid.StartAttack(Target, second)) { if (chain) EndCombo(); return; }
+            if (chain) FightLog.GuardStep(V, "chained a combo swing");
             m_lastOwnSwingAt = Time.time;
             if (second)
             {
@@ -1140,11 +1244,18 @@ namespace Villagers
         {
             if (m_blocking == on) return;
             m_blocking = on;
+            if (on) GuardUpAt = Time.time;
             Humanoid h = V.m_humanoid;
             h.m_blocking = on; // fields set directly
             if (on) h.m_blockTimer = 0f;
             if (h.m_zanim != null) h.m_zanim.SetBool("blocking", on);
         }
+
+        /// <summary>When the guard last went up (for the fight log's check of the game's parry timer).</summary>
+        internal float GuardUpAt { get; private set; } = -10f;
+
+        /// <summary>How it chose to meet the last swing at it (for the fight log's "why did that hit get through").</summary>
+        internal string LastChoice { get; private set; } = "no swing seen";
 
         // ---------- dodging ----------
 
@@ -1183,6 +1294,7 @@ namespace Villagers
             m_dodgeSafeUntil = Time.time + 0.45f;
             V.Face(dir); // and the look direction, or the game turns them back mid-roll
             if (V.m_humanoid.m_zanim != null) V.m_humanoid.m_zanim.SetTrigger("dodge");
+            FightLog.Rolled(V);
             Specialisations.NoteDodge(V); // Skirmisher
         }
 
@@ -1539,6 +1651,7 @@ namespace Villagers
             m_throwAt = null;
             m_recovering = false;
             m_hitFlag = false;
+            m_news = false;
             m_lowHealth = false; // a retreat starts only in a fight, and is timed
             Target = null;
             Now = Stance.None;
