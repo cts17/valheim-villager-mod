@@ -712,7 +712,6 @@ Open the console with F5, or use the tools button at the top of the settlement p
 | `vlg_panels_reset` | Puts every Villagers window back where it started |
 | `vlg_spawn 3` | Spawns three wanderers next to you (host or admin) |
 | `vlg_level 10` | Sets the level of the villager you look at (host or admin) |
-| `vlg_ways 20` | Shows the way graph within 20 m: doors, stairs, ladders, stones and signs, and the ways between them |
 
 ---
 

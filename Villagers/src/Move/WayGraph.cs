@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using HarmonyLib;
 using UnityEngine;
-using UnityEngine.AI;
 
 namespace Villagers
 {
@@ -106,27 +105,17 @@ namespace Villagers
         private static readonly Dictionary<int, Component> s_liftOwner = new Dictionary<int, Component>();
         private static readonly Dictionary<int, int> s_spots = new Dictionary<int, int>();             // stone or sign -> node
         private static readonly Dictionary<int, Component> s_spotOwner = new Dictionary<int, Component>();
-        private static readonly List<Piece> s_newDoors = new List<Piece>();
+        private static readonly List<Door> s_newDoors = new List<Door>();
         private static readonly Queue<int> s_queue = new Queue<int>();
         private static int s_nodeCount, s_edgeCount;
 
-        // what it has done, for vlg_ways.
-        public static int Planned, Used, Failed, NoWay, Linked, LinkTries;
-
         public static bool On => VillagerConfig.WayGraph != null && VillagerConfig.WayGraph.Value;
-        /// <summary>The door list is kept (whether or not the graph is on) and stands in for physics queries near doors.</summary>
-        public static bool DoorIndexOn => true;
-        public static int NodeCount => s_nodeCount;
-        public static int EdgeCount => s_edgeCount;
-        public static int DoorCount => s_doors.Count;
-        public static int QueueCount => s_queue.Count;
 
         internal static void ResetWorld()
         {
             ResetGraph();
             s_doors.Clear(); s_doorCells.Clear(); s_newDoors.Clear();
             s_sweepAt = 0f;
-            Planned = Used = Failed = NoWay = Linked = LinkTries = 0;
         }
 
         /// <summary>The points and ways only (the door list stays): the graph was turned off.</summary>
@@ -148,13 +137,10 @@ namespace Villagers
 
         // ---------- doors ----------
 
-        [HarmonyPatch(typeof(Piece), "Awake")]
+        [HarmonyPatch(typeof(Door), "Awake")]
         private static class SeenDoor
         {
-            private static void Postfix(Piece __instance)
-            {
-                if (__instance.GetComponent<Door>() != null) s_newDoors.Add(__instance); // looked at next tick (ghosts are left out then)
-            }
+            private static void Postfix(Door __instance) => s_newDoors.Add(__instance); // looked at next tick (ghosts are left out then)
         }
 
         /// <summary>The door's frame middle and facing, from the list (no component lookups). False if not listed.</summary>
@@ -196,14 +182,15 @@ namespace Villagers
             int ghost = Piece.s_ghostLayer;
             for (int i = 0; i < s_newDoors.Count; i++)
             {
-                Piece p = s_newDoors[i];
-                if (p == null || p.gameObject.layer == ghost || p.m_nview == null || !p.m_nview.IsValid()) continue;
-                Door d = p.GetComponent<Door>();
-                if (d == null) continue;
+                Door d = s_newDoors[i];
+                if (d == null || d.m_nview == null || !d.m_nview.IsValid()) continue;
+                Piece p = d.GetComponentInParent<Piece>();
+                Transform t = p != null ? p.transform : d.transform;
+                if (t.gameObject.layer == ghost) continue;
                 int id = d.GetInstanceID();
                 if (s_doors.ContainsKey(id)) continue;
-                Vector3 f = p.transform.forward; f.y = 0f;
-                var rec = new DoorRec { Door = d, C = p.transform.position, N = f.sqrMagnitude > 0.0001f ? f.normalized : Vector3.forward };
+                Vector3 f = t.forward; f.y = 0f;
+                var rec = new DoorRec { Door = d, C = t.position, N = f.sqrMagnitude > 0.0001f ? f.normalized : Vector3.forward };
                 rec.Cell = KeyOf(rec.C);
                 s_doors[id] = rec;
                 if (!s_doorCells.TryGetValue(rec.Cell, out List<DoorRec> l)) s_doorCells[rec.Cell] = l = new List<DoorRec>();
@@ -469,7 +456,6 @@ namespace Villagers
         /// <summary>Someone got stuck on this way: it counts four times as long for a while, and is dropped after three times.</summary>
         internal static void Fail(int edgeId)
         {
-            Failed++;
             if (edgeId < 0 || edgeId >= s_edges.Count) return;
             Edge e = s_edges[edgeId];
             if (e == null) return;
@@ -645,14 +631,12 @@ namespace Villagers
         /// <summary>1: a way was made. 0: none. -1: it needs a walking-map search and this frame has had its one.</summary>
         private static int TryLink(Node a, Node b, float dist, ref int searches)
         {
-            LinkTries++;
             // two sides of different doors, or two ends of different climbs, side by side: the straight walk is enough
             if (dist <= WalkRange && FloorWalk(a.Pos, b.Pos))
             {
                 Edge e = AddEdge(a.Id, b.Id, EdgeKind.Walk, Vector3.Distance(a.Pos, b.Pos));
                 e.Corners.Add(b.Pos);
                 e.Through = DoorsCrossed(a.Pos, e.Corners);
-                Linked++;
                 return 1;
             }
             if (searches > 0 || Time.time < s_searchAt) return -1;
@@ -675,7 +659,6 @@ namespace Villagers
             for (int i = 1; i < s_path.Count; i++) w.Corners.Add(s_path[i]);
             if (w.Corners.Count == 0 || (w.Corners[w.Corners.Count - 1] - b.Pos).sqrMagnitude > 0.01f) w.Corners.Add(b.Pos);
             w.Through = DoorsCrossed(a.Pos, w.Corners);
-            Linked++;
             return 1;
         }
 
@@ -775,7 +758,6 @@ namespace Villagers
         private static readonly List<float> s_entryCost = new List<float>(), s_exitCost = new List<float>();
         private static readonly List<bool> s_entryStraight = new List<bool>(), s_exitStraight = new List<bool>();
         private static readonly List<int> s_chain = new List<int>();
-        private const int StartId = -2, GoalId = -3;
 
         private static float MinDistance => VillagerConfig.WayGraphMinDistance != null ? VillagerConfig.WayGraphMinDistance.Value : 20f;
 
@@ -797,11 +779,10 @@ namespace Villagers
             if (!On || s_nodeCount < 2) return false;
             try
             {
-                Planned++;
                 Ends(from, s_entry, s_entryCost, s_entryStraight, true);
                 Ends(to, s_exit, s_exitCost, s_exitStraight, false);
-                if (s_entry.Count == 0 || s_exit.Count == 0) { NoWay++; return false; }
-                if (!Search(to, v, out int last)) { NoWay++; return false; }
+                if (s_entry.Count == 0 || s_exit.Count == 0) return false;
+                if (!Search(to, v, out int last)) return false;
 
                 // the chain of nodes, start to goal
                 s_chain.Clear();
@@ -809,11 +790,11 @@ namespace Villagers
                 s_chain.Reverse();
                 int ways = 0;
                 for (int i = 1; i < s_chain.Count; i++) if (s_via[s_chain[i]] >= 0) ways++;
-                if (ways == 0) { NoWay++; return false; } // start, one point, goal: nothing the graph adds
+                if (ways == 0) return false; // start, one point, goal: nothing the graph adds
 
                 float direct = Vector3.Distance(from, to);
                 float cost = s_g[last] + ExitCost(last);
-                if (cost > direct * 3f + 20f) { NoWay++; return false; }
+                if (cost > direct * 3f + 20f) return false;
 
                 int first = s_chain[0];
                 plan.Pts.Add(s_nodes[first].Pos);
@@ -841,7 +822,6 @@ namespace Villagers
                 if (plan.ExitStraight && Geo.FlatLen(to - plan.Pts[plan.Pts.Count - 1]) > 0.3f) AddPt(plan, to, -1);
                 plan.Cost = cost;
                 plan.Ways = ways;
-                Used++;
                 return true;
             }
             catch (Exception e)
@@ -1009,40 +989,6 @@ namespace Villagers
             if (d.m_keyItem != null) return false;                         // locked: stays yours
             if (v != null && Wards.Blocks(d.transform.position, v.OwnerId)) return false;
             return true;
-        }
-
-        /// <summary>The nodes near p, nearest first, for vlg_ways.</summary>
-        internal static void Describe(Vector3 p, float r, System.Text.StringBuilder sb, int max)
-        {
-            int cells = Mathf.CeilToInt(r / Cell);
-            int cx = Mathf.FloorToInt(p.x / Cell), cz = Mathf.FloorToInt(p.z / Cell);
-            var near = new List<KeyValuePair<float, Node>>();
-            for (int x = cx - cells; x <= cx + cells; x++)
-                for (int z = cz - cells; z <= cz + cells; z++)
-                {
-                    if (!s_cells.TryGetValue(Key(x, z), out List<int> l)) continue;
-                    foreach (int id in l)
-                    {
-                        Node o = s_nodes[id];
-                        if (o == null) continue;
-                        float d = Vector3.Distance(o.Pos, p);
-                        if (d <= r) near.Add(new KeyValuePair<float, Node>(d, o));
-                    }
-                }
-            near.Sort((a, b) => a.Key.CompareTo(b.Key));
-            for (int i = 0; i < near.Count && i < max; i++)
-            {
-                Node o = near[i].Value;
-                int walks = 0, bad = 0;
-                foreach (int eid in o.Edges)
-                {
-                    Edge e = s_edges[eid];
-                    if (e == null) continue;
-                    if (e.Kind == EdgeKind.Walk) walks++;
-                    if (Time.time < e.BadUntil) bad++;
-                }
-                sb.Append($"  {o.Kind} {near[i].Key:0.0} m away, {o.Pos.y - p.y:+0.0;-0.0} m up: {walks} walks, {o.Edges.Count - walks} door/climb" + (bad > 0 ? $", {bad} marked bad" : "") + "\n");
-            }
         }
 
         private sealed class MinHeap

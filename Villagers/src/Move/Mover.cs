@@ -77,8 +77,6 @@ namespace Villagers
         private float m_graphPlanAt;   // plans at most every 1.5 s (a goal that keeps moving starts a new trip each metre)
         private readonly WayGraph.Plan m_plan = new WayGraph.Plan();
         private readonly List<int> m_edgeAt = new List<int>(); // entry i: the graph way that arrives at corner i (-1: none)
-        /// <summary>The way being walked comes from the way graph.</summary>
-        public bool OnGraph => m_graphRoute;
 
         // ledges, drops and doorways.
         private float m_ledgeCheck;
@@ -481,6 +479,7 @@ namespace Villagers
                     case PathBudget.Result.Wait: m_graphPlanAt = 0f; return -1;
                     case PathBudget.Result.NoPath: return 0;
                 }
+                if (fresh.Count == 0) return 0;
                 Vector3 end = fresh[fresh.Count - 1];
                 if (Geo.FlatLen(end - m_plan.Pts[0]) > 1.5f || !SameFloor(end, m_plan.Pts[0])) return 0; // can't reach its first point
                 lead = fresh;
@@ -708,7 +707,6 @@ namespace Villagers
         /// </summary>
         private const float DoorHalf = 1f;       // the corridor's length on each side of the door
         private const float DoorHalfWidth = 1.3f; // how far from a door's middle a way still goes through it
-        private static readonly Collider[] s_lineCols = new Collider[64];
         private static readonly List<Door> s_lineSeen = new List<Door>();
         private static readonly List<Vector3> s_ahead = new List<Vector3>();
         private float m_lineScanAt;
@@ -749,22 +747,7 @@ namespace Villagers
             if (m_path.Count > 0 && m_corner < m_path.Count && (m_path[m_corner] - next).sqrMagnitude < 0.01f)
                 for (int k = m_corner + 1; k < m_path.Count && k <= m_corner + 3; k++) s_ahead.Add(m_path[k]);
 
-            s_lineSeen.Clear();
-            if (WayGraph.DoorIndexOn && me.y < 4000f)
-            {
-                // the door list (built pieces): no physics query, no component lookups
-                WayGraph.DoorsNear(me, 3.5f, s_lineSeen);
-            }
-            else
-            {
-                // dungeons: their doors aren't building pieces
-                int cnt = Physics.OverlapSphereNonAlloc(me + Vector3.up, 3f, s_lineCols, SolidMask, QueryTriggerInteraction.Ignore);
-                for (int i = 0; i < cnt; i++)
-                {
-                    Door d = s_lineCols[i].GetComponentInParent<Door>();
-                    if (d != null && !s_lineSeen.Contains(d)) s_lineSeen.Add(d);
-                }
-            }
+            WayGraph.DoorsNear(me, 3.5f, s_lineSeen); // the door list: no physics query, no component lookups
             for (int i = 0; i < s_lineSeen.Count; i++)
             {
                 Door door = s_lineSeen[i];

@@ -42,7 +42,6 @@ namespace Villagers
             AddCommand(new ResetPanelsCommand());
             AddCommand(new KeepLoadedCommand());
             AddCommand(new LevelVillagerCommand());
-            AddCommand(new WaysCommand());
 
             _harmony = new Harmony(PluginGUID);
             _harmony.PatchAll(typeof(Plugin).Assembly);
