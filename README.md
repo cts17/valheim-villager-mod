@@ -642,6 +642,10 @@ they actually wear. Job looks are set in `villagers.looks.yaml`.
 - Your villagers take orders only from you. Anyone can look at them and use the settlement panel.
 - Villagers are run by whichever nearby player's game is best placed, or by the server, and move between them as you
   all move about. A player who'd rather their PC didn't run villagers can set `RunVillagersOnThisPC = false`.
+- Companions stand up for other players too, after you and your own villagers: they go after what's attacking another
+  player or a villager another player hired, healers give them meads, tanks pull enemies off them, and anything latched
+  onto them is pulled off. Companions of different players see whom the others are fighting, so they spread out round
+  an enemy together.
 - On a dedicated server, the server's settings and its trader, hiring and looks files are used for everyone.
 
 ---

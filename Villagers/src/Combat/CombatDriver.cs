@@ -247,6 +247,7 @@ namespace Villagers
             Decide();
             FightLog.Decided(V, System.Diagnostics.Stopwatch.GetTimestamp() - t0);
             m_targetWasOnMe = TargetOnMe();
+            ShareTarget(); // for villagers run on other games
             if (before == null && Target != null) FightLog.Reaction(V, Target, Threats.AlertAt(Target)); // from when it went after anyone
             return Engaged;
         }
@@ -354,6 +355,11 @@ namespace Villagers
                 {
                     pick = Closest(near, range, 1, null);
                     if (pick != null) reason = "helping a friend";
+                }
+                if (pick == null) // then another player, or a villager another player hired
+                {
+                    pick = Closest(near, range, 4, null);
+                    if (pick != null) reason = "helping another player's party";
                 }
                 if (pick == null && !holdBack)
                 {
@@ -548,7 +554,7 @@ namespace Villagers
         private readonly List<Threats.Entry> m_near = new List<Threats.Entry>();
 
         /// <summary>The nearest within range, without LINQ. kind 0: after who; 1: after one of your villagers or you;
-        /// 2: any; 3: after who, strictly nearer than range.</summary>
+        /// 2: any; 3: after who, strictly nearer than range; 4: after a friend (another player, or a villager they hired).</summary>
         private Character Closest(List<Threats.Entry> near, float range, int kind, Character who)
         {
             Character best = null;
@@ -558,11 +564,12 @@ namespace Villagers
                 Threats.Entry e = near[i];
                 if ((kind == 0 || kind == 3) && e.Target != who) continue;
                 if (kind == 1 && !IsAlly(e.Target)) continue;
+                if (kind == 4 && !IsFriend(e.Target)) continue;
                 float d = Dist(e.C);
                 // the party planner: crowding, who's been hurting whom, an archer's own picks
                 if (Tactics) { d = d * PickWeight(e.C, out float add) + add; }
                 // helping a friend: the more hurt the friend, the sooner (a friend at 20 % counts as 0.6 x as far)
-                if (kind == 1 && e.Target != null && e.Target.GetMaxHealth() > 0f)
+                if ((kind == 1 || kind == 4) && e.Target != null && e.Target.GetMaxHealth() > 0f)
                     d *= 0.4f + Mathf.Clamp01(e.Target.GetHealth() / e.Target.GetMaxHealth());
                 if (kind == 3 ? d >= range : d > range) continue;
                 // the nearest enemy: an animal that never fights back (a deer) counts as 20 m further away, and
@@ -677,8 +684,10 @@ namespace Villagers
             {
                 Character v = e.Target;
                 if (v == null || v == V.m_humanoid || v.IsDead() || Dist(e.C) > range) continue;
-                if (v != owner && !IsAlly(v)) continue;
+                bool friend = v != owner && !IsAlly(v);
+                if (friend && !IsFriend(v)) continue;
                 float hp = v.GetMaxHealth() > 0f ? v.GetHealth() / v.GetMaxHealth() : 1f;
+                if (friend) hp += 0.1f; // you and yours first
                 if (hp >= bestHp) continue;
                 bestHp = hp;
                 best = e.C;
@@ -694,11 +703,12 @@ namespace Villagers
         private Vector3 SpreadDir(Vector3 baseDir)
         {
             if (!Tactics || Target == null || baseDir.sqrMagnitude < 0.01f) return baseDir;
-            int slot = 0, myId = V.GetInstanceID();
-            foreach (Villager o in Villager.Instances)
+            int slot = 0;
+            ZDOID enemy = IdOf(Target);
+            foreach (Villager o in Villager.Instances) // also villagers another game runs (a friend's), from their saved data
             {
-                if (o == null || o == V || o.m_combat == null || o.m_combat.Target != Target || o.m_combat.Role == CombatRole.Role.Tank) continue;
-                if (o.GetInstanceID() < myId) slot++;
+                if (o == null || o == V || !FightingIt(o, enemy, out CombatRole.Role r) || r == CombatRole.Role.Tank) continue;
+                if (Before(o)) slot++;
             }
             bool boss = Target.IsBoss();
             float[] angles = boss ? s_bossAngles : s_angles; // wider round a boss, so one sweep or slam catches fewer
@@ -728,6 +738,7 @@ namespace Villagers
 
         private static readonly float[] s_angles = { 0f, 55f, -55f, 110f, -110f };
         private static readonly float[] s_bossAngles = { 0f, 70f, -70f, 140f, -140f };
+        private static readonly float[] s_rangedAngles = { 0f, 35f, -35f, 70f, -70f };
 
         /// <summary>
         /// An archer or mage against a boss: each takes its own angle (0, +35, -35, +70, -70 degrees round it), so
@@ -736,16 +747,15 @@ namespace Villagers
         private Vector3 RangedSpread(Vector3 baseDir)
         {
             if (Target == null || !Target.IsBoss() || baseDir.sqrMagnitude < 0.01f) return baseDir;
-            int slot = 0, myId = V.GetInstanceID();
+            int slot = 0;
+            ZDOID enemy = IdOf(Target);
             foreach (Villager o in Villager.Instances)
             {
-                if (o == null || o == V || o.m_combat == null || o.m_combat.Target != Target) continue;
-                CombatRole.Role r = o.m_combat.Role;
+                if (o == null || o == V || !FightingIt(o, enemy, out CombatRole.Role r)) continue;
                 if (r != CombatRole.Role.Archer && r != CombatRole.Role.Mage) continue;
-                if (o.GetInstanceID() < myId) slot++;
+                if (Before(o)) slot++;
             }
-            float[] a = { 0f, 35f, -35f, 70f, -70f };
-            return (Quaternion.Euler(0f, a[slot % a.Length], 0f) * baseDir.normalized).normalized;
+            return (Quaternion.Euler(0f, s_rangedAngles[slot % s_rangedAngles.Length], 0f) * baseDir.normalized).normalized;
         }
 
         /// <summary>Standing in poison, fire or lava: out to the nearest clear spot. True while it's getting out.</summary>
@@ -797,7 +807,7 @@ namespace Villagers
                 Character victim = on.GetComponent<Character>();
                 if (victim == null) continue;
                 if (victim == V.m_humanoid) { onMe = true; return h; }
-                if (victim != owner && !(victim is Player) && !IsAlly(victim)) continue;
+                if (victim != owner && !(victim is Player) && !IsAlly(victim) && !IsFriend(victim)) continue;
                 float d = Dist(h);
                 if (d < bestD) { bestD = d; best = h; }
             }
@@ -1364,6 +1374,20 @@ namespace Villagers
                 float hp = o.m_humanoid.GetHealth() / Mathf.Max(1f, o.m_humanoid.GetMaxHealth());
                 if (hp < bestHp) { bestHp = hp; best = o.m_humanoid; }
             }
+            // then friends: other players and the villagers they hired (counted 10 points healthier, so you and yours come first)
+            foreach (Player p in Player.GetAllPlayers())
+            {
+                if (p == null || p == owner || !IsFriend(p) || Dist(p) > reach || GivenLately(p)) continue;
+                float hp = p.GetHealth() / Mathf.Max(1f, p.GetMaxHealth()) + 0.1f;
+                if (hp < bestHp) { bestHp = hp; best = p; }
+            }
+            foreach (Villager o in Villager.Instances)
+            {
+                if (o == null || !o.IsValid || o.IsDown || o.m_humanoid.IsDead() || !IsFriend(o.m_humanoid)) continue;
+                if (Dist(o.m_humanoid) > reach || GivenLately(o.m_humanoid)) continue;
+                float hp = o.m_humanoid.GetHealth() / Mathf.Max(1f, o.m_humanoid.GetMaxHealth()) + 0.1f;
+                if (hp < bestHp) { bestHp = hp; best = o.m_humanoid; }
+            }
             m_healTarget = best;
             return best != null || FindRestoreTarget();
         }
@@ -1655,6 +1679,7 @@ namespace Villagers
             m_lowHealth = false; // a retreat starts only in a fight, and is timed
             Target = null;
             Now = Stance.None;
+            ShareTarget(); // no fight now, for the other games too
             m_hasGoal = false;
             m_healTarget = null;
             m_shieldFor = null;

@@ -55,9 +55,9 @@ namespace Villagers
             if (!ranged && Role != CombatRole.Role.Tank)
             {
                 int on = 0;
-                foreach (Villager o in Villager.Instances)
-                    if (o != null && o != V && o.m_combat != null && o.m_combat.Target == c && o.m_combat.Role != CombatRole.Role.Archer
-                        && o.m_combat.Role != CombatRole.Role.Mage) on++;
+                ZDOID enemy = IdOf(c);
+                foreach (Villager o in Villager.Instances) // also a friend's villagers, run on their game (CombatCoop)
+                    if (o != null && o != V && FightingIt(o, enemy, out CombatRole.Role r) && r != CombatRole.Role.Archer && r != CombatRole.Role.Mage) on++;
                 if (on >= 2) add += 4f * (on - 1);
             }
             if (DamageMemory.Recent(c) > 0f) mult *= 0.8f;

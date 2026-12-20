@@ -15,8 +15,6 @@ namespace Villagers
     /// </summary>
     internal static class ArrowAim
     {
-        private static FieldInfo s_accMin;
-
         // the shot being fired now (between FireProjectileBurst's start and end)
         [ThreadStatic] private static Villager s_shooter;
         [ThreadStatic] private static float s_cone;
@@ -30,7 +28,6 @@ namespace Villagers
                 Plugin.Log.LogWarning("Attack.FireProjectileBurst or Projectile.Setup not found; villagers' arrows aren't checked against their aim");
                 return;
             }
-            s_accMin = AccessTools.Field(typeof(Attack), "m_projectileAccuracyMin");
             // after ArrowFlight's prefix, so BetterArchery's accuracy (when it's matched) is what's read
             h.Patch(burst, prefix: new HarmonyMethod(typeof(ArrowAim), nameof(BurstPrefix)) { priority = Priority.Last },
                 finalizer: new HarmonyMethod(typeof(ArrowAim), nameof(BurstFinalizer)));
@@ -45,8 +42,10 @@ namespace Villagers
                 if (__instance == null || !__instance.m_bowDraw || __instance.m_character == null || __instance.m_character.IsPlayer()) return;
                 Villager v = __instance.m_character.GetComponent<Villager>();
                 if (v == null || v.m_combat == null || !v.m_combat.HasShotAim) return;
-                float acc = Mathf.Max(0f, __instance.m_projectileAccuracy);
-                float accMin = s_accMin != null && s_accMin.GetValue(__instance) is float m ? m : acc * 2f;
+                // the bow's and the arrow's spread together, as the game adds them (and as CombatBow's draw choice reads them)
+                Attack ammo = v.m_humanoid.GetAmmoItem()?.m_shared?.m_attack;
+                float acc = Mathf.Max(0f, __instance.m_projectileAccuracy + (ammo != null ? ammo.m_projectileAccuracy : 0f));
+                float accMin = Mathf.Max(acc, __instance.m_projectileAccuracyMin + (ammo != null ? ammo.m_projectileAccuracyMin : 0f));
                 s_cone = Mathf.Lerp(accMin, acc, Mathf.Pow(Mathf.Clamp01(v.m_combat.ShotDraw), 0.5f));
                 s_shooter = v;
                 __state = true;
