@@ -40,6 +40,7 @@ namespace Villagers
             Net.RegisterRpcs();
             Respawner.RegisterRpc();
             ZRoutedRpc.instance.Register<long, UnityEngine.Vector3, UnityEngine.Vector3>(Villager.RecallRpc, Villager.RPC_Recall);
+            SendHome.Register(); // companions sent home from the wheel
             Travel.Register(); // followers come through portals and dungeon doors
             FollowerCatchUp.Register(); // a follower left behind comes to you
             TraderConfig.Register(); // the server's trader file

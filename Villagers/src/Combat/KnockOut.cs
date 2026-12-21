@@ -153,10 +153,17 @@ namespace Villagers
             float max = v.m_humanoid.GetMaxHealth();
             float back = share > 0f ? Mathf.Max(share, VillagerConfig.ReviveHealth.Value) : VillagerConfig.ReviveHealth.Value;
             v.m_humanoid.SetHealth(Mathf.Max(1f, max * Mathf.Clamp01(back)));
+            v.RaisedAt = Time.time;
             v.m_brain.Reset();
             v.m_combat?.NoteHelpedUp(); // keeps back with you for a while
             v.SetStatus($"back on their feet (thanks to {by})");
         }
+
+        /// <summary>
+        /// Helped up a moment ago (HelpUpWaitSeconds): it doesn't run to help others up yet. Whatever knocked it out is
+        /// often still standing over the rest of them.
+        /// </summary>
+        public static bool JustRaised(Villager v) => v != null && Time.time - v.RaisedAt < VillagerConfig.HelpUpWaitSeconds.Value;
 
         /// <summary>
         /// How long helping a friend up takes, unhit the whole time: 3 s for you or a villager, 2 s for a healer
@@ -337,6 +344,7 @@ namespace Villagers
             m_friend = null;
             if (!KnockOut.Enabled || V.CurrentMode == Villager.Mode.Wild || V.IsDown) return false;
             if (m_first && !Specialisations.Has(V, Specialisations.Path.Reviver)) return false;
+            if (KnockOut.JustRaised(V)) return false; // back on its feet a moment ago: not straight back to the danger
             float best = 20f;
             foreach (Villager o in Villager.Instances)
             {

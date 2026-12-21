@@ -16,6 +16,7 @@ namespace Villagers
     {
         internal static readonly int K_Uid = "vlg_uid".GetStableHashCode();           // on villagers and their packs
         internal static readonly int K_TombUid = "vlg_tombuid".GetStableHashCode();   // on a villager's tombstone
+        private static readonly int K_TombVillager = "vlg_tombvlg".GetStableHashCode(); // on a villager's tombstone: 1
         private static readonly int K_Pending = "vlg_tomb".GetStableHashCode();       // on the villager: 1 = a tombstone to get back
         private static readonly int K_Pos = "vlg_tombpos".GetStableHashCode();
         private static readonly int K_Retry = "vlg_tombretry".GetStableHashCode();    // game time (s) before trying again after giving up
@@ -34,9 +35,20 @@ namespace Villagers
 
         internal static void Tag(GameObject tomb, long uid)
         {
-            if (tomb == null || uid == 0L) return;
+            if (tomb == null) return;
             ZNetView nv = tomb.GetComponent<ZNetView>();
-            if (nv != null && nv.IsValid()) nv.GetZDO().Set(K_TombUid, uid);
+            if (nv == null || !nv.IsValid()) return;
+            nv.GetZDO().Set(K_TombVillager, 1);
+            if (uid != 0L) nv.GetZDO().Set(K_TombUid, uid);
+        }
+
+        /// <summary>A villager's tombstone (it carries your player id as its owner, so the game would treat it as yours).</summary>
+        internal static bool IsVillagers(TombStone t)
+        {
+            ZNetView nv = t != null ? t.GetComponent<ZNetView>() : null;
+            if (nv == null || !nv.IsValid()) return false;
+            ZDO z = nv.GetZDO();
+            return z.GetInt(K_TombVillager, 0) == 1 || z.GetLong(K_TombUid, 0L) != 0L;
         }
 
         internal static void Remember(ZDO z, Vector3 pos)
@@ -146,6 +158,16 @@ namespace Villagers
             v.Zdo.Set(K_Retry, (long)Now + 300L);
             Net.Tell(v.OwnerId, $"{v.VName} couldn't reach their tombstone and will try again later");
         }
+    }
+
+    /// <summary>
+    /// Emptying a villager's tombstone gives no one Corpse Run. The game gives it to the player whose id the tombstone
+    /// carries, and a villager's carries yours, so it would be yours whoever emptied it.
+    /// </summary>
+    [HarmonyLib.HarmonyPatch(typeof(TombStone), "GiveBoost")]
+    internal static class NoBoostFromVillagerTomb
+    {
+        private static bool Prefix(TombStone __instance) => !TombReclaim.IsVillagers(__instance);
     }
 
     /// <summary>Walking back to the tombstone and taking their things (see TombReclaim).</summary>

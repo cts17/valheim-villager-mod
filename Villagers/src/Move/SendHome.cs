@@ -1,0 +1,123 @@
+using System.Collections.Generic;
+using System.Text;
+using UnityEngine;
+
+namespace Villagers
+{
+    /// <summary>
+    /// Sending companions home from anywhere: they go straight to their settlement and take up their work there.
+    ///
+    /// Your game asks the server, which knows every settlement stone, loaded or not. A companion goes to the settlement it
+    /// worked at last; one that never had a home, or whose stone is gone, goes to your nearest. Whoever runs the companion
+    /// then moves it, pack and all. The portal rule holds here too: one carrying something a portal won't take stays with
+    /// you (FollowersObeyPortalRules).
+    /// </summary>
+    internal static class SendHome
+    {
+        private const string AskRpc = "VLG_HomeAsk", GoRpc = "VLG_HomeGo";
+
+        public static void Register()
+        {
+            ZRoutedRpc.instance.Register<long, string, Vector3>(AskRpc, RPC_Ask);
+            ZRoutedRpc.instance.Register<long, long, Vector3>(GoRpc, RPC_Go);
+        }
+
+        /// <summary>The wheel's "Send home".</summary>
+        public static void Ask(Player p, IEnumerable<Villager> who)
+        {
+            if (p == null || ZRoutedRpc.instance == null) return;
+            bool rules = VillagerConfig.FollowersObeyPortalRules.Value && !Travel.PortalsTakeEverything();
+            var ids = new StringBuilder();
+            var stay = new List<string>();
+            int n = 0;
+            foreach (Villager v in new List<Villager>(who))
+            {
+                if (v == null || !v.IsValid || !v.IsMine(p) || v.CurrentMode == Villager.Mode.Wild || v.CurrentMode == Villager.Mode.Work) continue;
+                if (v.IsDown) { stay.Add($"{v.VName} is knocked out"); continue; }
+                if (v.PackOpen) { stay.Add($"{v.VName}'s pack is open"); continue; }
+                string blocked = rules ? Travel.BlockedItem(v) : null;
+                if (blocked != null) { stay.Add($"{v.VName} carries {blocked}, which can't go through a portal"); continue; }
+                ZDOID id = v.Zdo.m_uid;
+                if (ids.Length > 0) ids.Append(';');
+                ids.Append(id.UserID).Append(',').Append(id.ID);
+                n++;
+            }
+            if (stay.Count > 0) p.Message(MessageHud.MessageType.TopLeft, "Staying with you: " + string.Join("; ", stay));
+            if (n == 0)
+            {
+                if (stay.Count == 0) p.Message(MessageHud.MessageType.Center, "Nobody with you to send home");
+                return;
+            }
+            ZRoutedRpc.instance.InvokeRoutedRPC(Net.ServerUid, AskRpc, p.GetPlayerID(), ids.ToString(), p.transform.position);
+        }
+
+        private static void RPC_Ask(long sender, long playerId, string ids, Vector3 from)
+        {
+            if (!Net.IsServer || ZDOMan.instance == null) return;
+            List<ZDO> stones = ZdoScan.All(SettlementBanner.PrefabName);
+            var gone = new List<string>();
+            int lost = 0;
+            foreach (ZDOID id in Travel.Parse(ids))
+            {
+                ZDO z = ZDOMan.instance.GetZDO(id);
+                if (z == null || z.GetLong(Villager.K_Owner, 0L) != playerId) continue;
+                int mode = z.GetInt(Villager.K_Mode, 0);
+                if (mode != (int)Villager.Mode.Follow && mode != (int)Villager.Mode.Wait) continue;
+                if (!HomeFor(z, playerId, from, stones, out Vector3 home)) { lost++; continue; }
+                long runner = z.GetOwner();
+                if (runner != 0L && runner != Net.MyUid && ZNet.instance.GetPeer(runner) != null)
+                    ZRoutedRpc.instance.InvokeRoutedRPC(runner, GoRpc, id.UserID, (long)id.ID, home);
+                else Go(id, home);
+                gone.Add(z.GetString(Villager.K_Name, "Villager"));
+            }
+            if (gone.Count > 0) Net.Tell(playerId, string.Join(", ", gone) + (gone.Count == 1 ? " goes home" : " go home"), true);
+            if (lost > 0) Net.Tell(playerId, "No settlement to send them to: place a settlement stone first", true);
+        }
+
+        /// <summary>The settlement it worked at last while its stone stands, else your nearest (you placed it, or yours work there).</summary>
+        private static bool HomeFor(ZDO z, long playerId, Vector3 from, List<ZDO> stones, out Vector3 home)
+        {
+            home = Vector3.zero;
+            if (z.GetBool(Villager.K_HasHome, false))
+            {
+                Vector3 was = z.GetVec3(Villager.K_Home, Vector3.zero);
+                foreach (ZDO s in stones)
+                    if (s != null && s.IsValid() && Vector3.Distance(s.GetPosition(), was) < 3f) { home = s.GetPosition(); return true; }
+            }
+            float best = float.MaxValue;
+            foreach (ZDO s in stones)
+            {
+                if (s == null || !s.IsValid()) continue;
+                Vector3 at = s.GetPosition();
+                float d = Geo.FlatDist(at, from);
+                if (d >= best || (s.GetLong(ZDOVars.s_creator, 0L) != playerId && !YoursWorkAt(at, playerId))) continue;
+                best = d;
+                home = at;
+            }
+            return best < float.MaxValue;
+        }
+
+        private static bool YoursWorkAt(Vector3 stone, long playerId)
+        {
+            List<ZDO> all = Ownership.AllVillagers;
+            if (all == null) return false;
+            foreach (ZDO v in all)
+                if (v != null && v.IsValid() && v.GetLong(Villager.K_Owner, 0L) == playerId && v.GetBool(Villager.K_HasHome, false)
+                    && Vector3.Distance(v.GetVec3(Villager.K_Home, Vector3.zero), stone) < 3f) return true;
+            return false;
+        }
+
+        private static void RPC_Go(long sender, long user, long id, Vector3 home) => Go(new ZDOID(user, (uint)id), home);
+
+        private static void Go(ZDOID id, Vector3 home)
+        {
+            Villager v = Net.Find<Villager>(id);
+            if (v != null && v.IsValid)
+            {
+                if (!v.IsRunHere) v.NView.ClaimOwnership(); // loaded here, and nobody runs it
+                v.GoHomeHere(home);
+            }
+            else Villager.GoHomeUnloaded(ZDOMan.instance?.GetZDO(id), home);
+        }
+    }
+}

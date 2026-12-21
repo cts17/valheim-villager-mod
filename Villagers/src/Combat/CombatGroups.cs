@@ -112,6 +112,8 @@ namespace Villagers
             if (on.Count > 1 || (on.Count == 1 && on[0] != t)) { m_flankSince = -1f; return false; }
 
             Vector3 me = V.transform.position;
+            // closing in comes first: it only works round once it's at striking distance, never as a detour on the way
+            if (Vector3.Distance(me, t.transform.position) > reach + 1f) { m_flankSince = -1f; return false; }
             Vector3 from = Flat(me - t.transform.position);
             Vector3 fwd = Flat(t.transform.forward);
             float angle = Vector3.Angle(fwd, from); // 0 = in front of it, 180 = right behind
@@ -121,7 +123,7 @@ namespace Villagers
             {
                 m_flankSince = Time.time;
             }
-            if (Time.time - m_flankSince > 4f)
+            if (Time.time - m_flankSince > 2f) // a short step round, not a walk
             {
                 m_flankSince = -1f;
                 m_flankBlockedUntil = Time.time + 6f;

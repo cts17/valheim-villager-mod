@@ -12,8 +12,10 @@ namespace Villagers
     /// - Indoors (inside a dungeon, or under a roof): only enemies that are already after someone (you, a villager, another
     ///   player) are picked, so a sleeping draugr in the next room stays asleep. What you told them to attack, and whatever
     ///   hits them, still count.
-    /// - In a dungeon, a following villager only goes after enemies within `DefendRange` of you, so it doesn't run off down a
-    ///   corridor into the next room.
+    /// - In a dungeon a following villager is bolder: whatever is after you or one of yours is fought however far it is from
+    ///   you, and one that's awake but hasn't noticed anyone yet is attacked too, within `DefendRange` of you and in sight.
+    ///   Sleeping ones are still left alone, and so is everything idle while you sneak. In there it goes straight in: no
+    ///   waiting for openings, no working round behind, no stepping back after a combo unless it's tired.
     /// </summary>
     internal partial class CombatDriver
     {
@@ -48,21 +50,31 @@ namespace Villagers
             return m_underRoof;
         }
 
-        /// <summary>Indoors: drops enemies that aren't after anyone, and in a dungeon those too far from the owner.</summary>
+        /// <summary>Fighting in a dungeon as a companion: straight in, no footwork.</summary>
+        private bool Bold => Companion && VillagerConfig.IndoorFights.Value && DungeonWays.Inside(V.transform.position);
+
+        /// <summary>Awake, not after anyone, and close enough to the owner (who isn't sneaking) to be attacked first.</summary>
+        private static bool FairGame(Character c, Character owner, float range)
+        {
+            if (owner == null || Harmless(c) || owner.IsCrouching()) return false;
+            BaseAI ai = c.GetBaseAI();
+            if (ai == null || ai.IsSleeping()) return false;
+            return Vector3.Distance(c.transform.position, owner.transform.position) <= range;
+        }
+
+        /// <summary>Indoors: drops enemies that aren't after anyone, except in a dungeon those a companion may attack first.</summary>
         private void FilterIndoors(List<Threats.Entry> near, Character owner, Villager.Mode mode)
         {
             if (!VillagerConfig.IndoorFights.Value || near.Count == 0) return;
             bool dungeon = InDungeon(V.m_humanoid) || InDungeon(owner);
             if (!dungeon && !UnderRoof()) return;
-            float defend = Mathf.Max(3f, VillagerConfig.DefendRange.Value);
-            bool leash = dungeon && owner != null && mode == Villager.Mode.Follow;
+            float defend = VillagerConfig.DefendRange.Value;
+            bool first = dungeon && mode == Villager.Mode.Follow; // a companion may start the fight
             for (int i = near.Count - 1; i >= 0; i--)
             {
                 Threats.Entry e = near[i];
                 if (e.C == m_lastAttacker && Time.time - m_lastHitAt < 5f) continue; // it's hitting them
-                if (e.Target == null) { near.RemoveAt(i); continue; }              // not after anyone: leave it be
-                if (leash && Vector3.Distance(e.C.transform.position, owner.transform.position) > defend
-                    && e.Target != V.m_humanoid) near.RemoveAt(i);
+                if (e.Target == null && !(first && FairGame(e.C, owner, defend))) near.RemoveAt(i); // not after anyone: leave it be
             }
         }
     }

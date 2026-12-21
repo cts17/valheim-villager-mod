@@ -44,6 +44,8 @@ namespace Villagers
             Step("paths", PathBudget.ResetWorld);
             Step("stair links", NavLinks.ResetWorld);
             Step("way graph", WayGraph.ResetWorld);
+            Step("dungeon floors", DungeonFloor.ResetWorld);
+            Step("dungeon ways", DungeonWays.ResetWorld);
             Step("tames", TamePass.ResetWorld);
             Step("newcomers", Newcomers.ResetWorld);
             Step("saga", Saga.ResetWorld);

@@ -89,7 +89,7 @@ clash with other mods. You can change them in the config under `02 - Keys`.
 | **E** | a trader | Their shop (your own trader, when the shop is shut: their window) |
 | **Y** (hold, or tap and click) | anywhere | The **companion wheel**: orders for everyone with you |
 | **Shift+V** | look at something | **Point**: attack it, sit there, store in it, chop it… |
-| **Shift+G** | anywhere | Call your companions to you, and out of a fight |
+| **Shift+G** | anywhere | **Summon** your companions to your side at once, wherever they are |
 | **Shift+Y** | in a settlement | The **settlement panel** (or **E** on the settlement stone) |
 | **Shift+O** | anywhere | A list of all your villagers, wherever they are |
 | **E** | a quest board | Read the board |
@@ -149,7 +149,8 @@ finishes them.
 **Helping them up** takes you 3 seconds kneeling beside them: press **E** within 2.5 m and a ring round the crosshair
 fills. Stepping away or being hit stops it, and you start again. Other villagers take 3 seconds too, a healer 2
 seconds, and a Reviver 1 second. They get up with a quarter of their health. For the next 15 seconds, or until they're
-back over half health, they stay back by you rather than rush into the fight again.
+back over half health, they stay back by you rather than rush into the fight again, and for 30 seconds
+(`HelpUpWaitSeconds`) they don't help anyone else up, so they don't run straight back to what knocked them out.
 
 If nobody helps them up, they die and drop a tombstone. A villager who has died **waits to be raised**. Open the
 settlement panel at the stone (the **Villagers** tab lists the fallen in red) and press **Raise**. It costs half of
@@ -157,7 +158,8 @@ what hiring someone from their biome costs, paid from the coins you carry. A Pri
 at the next dusk rite. A companion with no settlement can be raised at any settlement stone.
 
 Once raised, they come back at their stone (or next to you), then walk to their tombstone and take their things
-back. They keep their level, jobs, traits, paths, wages, looks and work log. With **PaidRaising** off they come back
+back. Emptying a villager's tombstone, whoever does it, doesn't give you Corpse Run. They keep their level, jobs,
+traits, paths, wages, looks and work log. With **PaidRaising** off they come back
 by themselves after about 10 minutes.
 
 ---
@@ -213,8 +215,10 @@ They also:
 - A companion with a spear and another weapon throws the spear at an enemy it can't reach, then fights on with the
   other weapon and picks the spear up afterwards.
 
-**In dungeons**, a companion only goes after enemies within 10 m of you (`DefendRange`) and leaves sleeping ones
-alone, so it doesn't wake the next room.
+**In dungeons**, companions fight harder. They go for anything that's after you or one of yours, open doors to get to
+it, and go straight in instead of waiting for an opening. They also attack enemies that haven't noticed you yet, within
+10 m of you (`DefendRange`). They leave sleeping ones alone, and start nothing while you sneak. Doors they open in a
+dungeon stay open.
 
 ### The companion wheel (Y)
 
@@ -228,13 +232,17 @@ feel. The number keys **1** to **8** pick the slice in that place.
  Break off  7    (middle)    3  Attack my target
          6                 4
   Work here        5         Formation >
-              Wait here
+  (Send home)  Wait here
 ```
 
 - **The middle** goes back a page or closes the wheel. Right-click and Backspace go back too.
 - **Look at one of your villagers** as you open it, and their name shows in the middle: click it for orders just
   for them.
-- **More >** holds Gather around me, Call back, **Get ready** and **Do as I do**.
+- **Send home** takes the place of Work here when you're out adventuring. Everyone with you goes straight back to the
+  settlement they last worked at and works there, however far it is. Anyone who never had a home goes to your nearest
+  settlement. One carrying something a portal refuses stays with you, and you're told why. It's also on the page for a
+  single villager, and under More >.
+- **More >** holds Gather around me, **Summon to me**, **Send home**, **Get ready** and **Do as I do**.
   - **Get ready:** in a settlement, companions mend their gear at its stations, fill their quivers, and pack healing
     meads, the resistance mead for the biome you name, and food from the chests. Then they come back to you. Their
     card shows "ready", or what they couldn't find.
@@ -256,12 +264,16 @@ Look at something within 40 m and press **Shift+V**:
 | the ground | everyone walks there and waits |
 | one of your villagers | the next order goes to them alone |
 
-**Shift+G** calls everyone you sent off back to following you.
+**Shift+G** summons everyone following you, and everyone you sent off by pointing: they appear at your side at once,
+however far or stuck they are, also while you're running. If there's a fight, they carry on with it from there. To get
+them out of one, use **Break off** on the wheel.
 
 ### Travelling together
 
 - **Portals and dungeon doors:** companions come through with you and land in front of you, in sight and with room
   to stand. They can't carry anything a portal refuses.
+- **Into a dungeon:** they skip the entrance and go straight to the main floor, where they wait for you to come down.
+  When you leave, they come along from there.
 - **Ships:** companions take a seat. When enemies come within 40 m, they go to battle stations: archers and mages
   take a clear spot on deck and shoot, waiting for the deck to steady; the tank takes the bow. They sit again after
   five quiet seconds.
@@ -699,6 +711,8 @@ Settings players often look for:
 | `KeepLoadedServer` / `KeepLoadedHost` | on / off | Settlements keep running with nobody near, on a dedicated server / on your own game |
 | `PerformanceMode` | Balanced | How much of your PC's time villagers use: Low, Balanced or High |
 | `WayGraph` | on | Long trips and trips to another floor are planned on a graph of doors, stairs, ladders and settlement stones and signs, keeping off doors closed to villagers |
+| `DungeonWays` | on | In crypts and caves, villagers can find their way along the ground you and they have walked there, where their walking map has no way |
+| `DungeonMainFloor` | on | In a dungeon, companions go straight past the entrance to the main floor |
 | `HuginTips` | on | The raven's first-time explanations |
 
 **Keys** are under `02 - Keys`: `CompanionMenuKey` (Y), `PanelKey` (Shift+Y), `PointKey` (Shift+V), `RecallKey`

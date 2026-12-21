@@ -729,6 +729,7 @@ namespace Villagers
             if (Target == null || Role == CombatRole.Role.Tank) return;
             bool spacing = SpacingTarget();
             bool tired = VillagerConfig.Stamina.Value && StamNow < Reserve * 1.5f;
+            if (Bold && !tired) return; // stays on it
             bool group = AttackersNear().Count > 1;
             if (spacing || tired || (group && Random.value < 0.5f) || Random.value < 0.25f)
             {
@@ -778,6 +779,7 @@ namespace Villagers
             }
 
             // groups and flanking
+            if (Bold) { m_dipping = false; m_holdSince = -1f; return false; } // a dungeon companion goes straight in
             if (GroupTick()) return true;
             if (FlankTick(reach)) return true;
 
@@ -795,9 +797,11 @@ namespace Villagers
             // spacing turned too timid in Offline Companions Reborn's own play tests)
             if (m_holdSince < 0f) m_holdSince = Time.time;
             bool waitedEnough = VillagerConfig.SpacingPatience.Value > 0f && Time.time - m_holdSince > VillagerConfig.SpacingPatience.Value;
-            if (canGo && !Target.InAttack() && (readyIn > getThere || waitedEnough))
+            // with the stamina for it, it goes in at once; it only holds off while the enemy is mid-swing (its guard and
+            // dodges deal with that swing), and at most SpacingPatience seconds even then
+            if (canGo && (!Target.InAttack() || readyIn > getThere || waitedEnough))
             {
-                if (readyIn <= getThere) FightLog.GuardStep(V, "went in after waiting for an opening");
+                if (Target.InAttack() && readyIn <= getThere) FightLog.GuardStep(V, "went in after waiting for an opening");
                 m_dipping = true; // it can't swing back in time (or it has waited long enough): go in for a combo
                 m_dipUntil = Time.time + getThere + 0.6f;
                 m_holdSince = -1f;

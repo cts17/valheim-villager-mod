@@ -382,12 +382,16 @@ namespace Villagers
         public const string RecallRpc = "VLG_Recall";
 
         /// <summary>
-        /// The call key. Your PC only sends the request; whoever runs each follower moves it,
-        /// and the server also moves followers in areas nobody has loaded.
+        /// The call key: everyone following you comes to your side at once, however near or stuck they are, and fights on
+        /// from there. Your PC only sends the request; whoever runs each follower moves it, and the server also moves
+        /// followers in areas nobody has loaded.
         /// </summary>
         public static void RecallAll(Player p)
         {
-            p.Message(MessageHud.MessageType.TopLeft, "Calling your followers");
+            int n = 0;
+            foreach (Villager v in Instances)
+                if (v && v.IsValid && v.OwnerId == p.GetPlayerID() && v.CurrentMode == Mode.Follow) n++;
+            p.Message(MessageHud.MessageType.TopLeft, n == 1 ? "Your companion comes to you" : "Your companions come to you");
             ZRoutedRpc.instance.InvokeRoutedRPC(ZRoutedRpc.Everybody, RecallRpc,
                 p.GetPlayerID(), p.transform.position, p.transform.forward);
         }
@@ -405,9 +409,14 @@ namespace Villagers
                     v.SetModeHere(Mode.Follow);
                 }
                 if (v.OwnerId != playerId || v.CurrentMode != Mode.Follow) continue;
-                if (VillagerConfig.BreakOffSeconds.Value > 0f && v.m_combat != null && v.m_combat.Target != null) v.BreakOffFight();
-                if (Vector3.Distance(v.transform.position, pos) < 12f) continue;
-                v.TeleportTo(SlotSpot(pos, forward, FollowerSlot(v.Zdo.m_uid, playerId))); // each to its own slot
+                if (v.IsDown || !v.PackReady) continue;
+                v.CalledAt = Time.time;
+                if (Vector3.Distance(v.transform.position, pos) < 3f) continue; // beside you already
+                v.Zdo.Set(Orders.K_AttackAt, 0L); // no longer after what you pointed at over there
+                v.m_pose.Release(false);
+                v.StopMoving();
+                v.TeleportTo(SpotInFront(pos, forward, FollowerSlot(v.Zdo.m_uid, playerId))); // in sight, never through a wall
+                v.m_combat?.Nudge();
                 CatchUpSprint.Start(v);
                 v.StartDash(playerId);
                 n++;
@@ -502,6 +511,19 @@ namespace Villagers
             Vector3 right = Vector3.Cross(Vector3.up, forward);
             slot = Mathf.Max(0, slot);
             float side = slot == 0 ? 0f : ((slot + 1) / 2) * 0.9f * (slot % 2 == 1 ? -1f : 1f);
+            // in front of you; facing a wall, the nearest open side instead
+            foreach (float turn in s_landTurns)
+            {
+                Quaternion q = Quaternion.Euler(0f, turn, 0f);
+                if (OpenSpot(pos, q * forward, q * right, side, out Vector3 spot)) return spot;
+            }
+            return pos + Vector3.up * 0.3f; // no room anywhere: where you stand, never in a wall
+        }
+
+        private static readonly float[] s_landTurns = { 0f, 45f, -45f, 90f, -90f, 135f, -135f, 180f };
+
+        private static bool OpenSpot(Vector3 pos, Vector3 forward, Vector3 right, float side, out Vector3 spot)
+        {
             Vector3 eye = pos + Vector3.up * 1f;
             foreach (float s in new[] { side, side * 0.5f, 0f })
                 foreach (float d in new[] { 2.5f, 1.8f, 1.2f })
@@ -512,9 +534,11 @@ namespace Villagers
                     if (!Physics.Raycast(at + Vector3.up * 1.2f, Vector3.down, out RaycastHit hit, 3f, Mover.SolidMask, QueryTriggerInteraction.Ignore)) continue;
                     Vector3 feet = hit.point;
                     if (Physics.CheckCapsule(feet + Vector3.up * 0.6f, feet + Vector3.up * 1.6f, 0.35f, Mover.SolidMask, QueryTriggerInteraction.Ignore)) continue;
-                    return feet + Vector3.up * 0.2f;
+                    spot = feet + Vector3.up * 0.2f;
+                    return true;
                 }
-            return pos + forward * 1f + Vector3.up * 0.3f; // nothing better: a step in front of you
+            spot = Vector3.zero;
+            return false;
         }
 
         internal void TeleportTo(Vector3 to)
@@ -535,12 +559,43 @@ namespace Villagers
             {
                 if (z == null || ZNetScene.instance.FindInstance(z.m_uid) != null) continue;
                 if (z.GetLong(K_Owner, 0L) != playerId || z.GetInt(K_Mode, 0) != (int)Mode.Follow) continue;
-                MoveZdo(z, SlotSpot(pos, forward, FollowerSlot(z.m_uid, playerId)));
+                if (z.GetLong(KnockOut.K_DownAt, 0L) != 0L) continue;
+                MoveZdo(z, SpotInFront(pos, forward, FollowerSlot(z.m_uid, playerId)));
                 CatchUpSprint.Mark(z);
                 n++;
             }
             return n;
         }
+
+        /// <summary>Sent home (SendHome), on the game that runs it: works at that settlement from now on, and is there.</summary>
+        internal void GoHomeHere(Vector3 home)
+        {
+            if (!m_nview.IsOwner() || IsDown || PackOpen) return;
+            m_pose.Release(false);
+            StopMoving();
+            m_combat?.Reset();
+            RPC_SetMode(0L, (int)Mode.Work, home);
+            bool near = ZNetScene.instance != null && ZNetScene.instance.IsAreaReady(home);
+            Vector3 to = near ? Mover.LandingNear(home, home + Random.insideUnitSphere * 3f) : HomeSpot(home);
+            TeleportTo(to);
+            if (near) return;
+            // nobody is there: this game drops it in a moment, so where it is goes into the save data now
+            Zdo.SetPosition(to);
+            ZDO pack = ZDOMan.instance.GetZDO(ZdoLinks.Get(Zdo, K_Pack));
+            if (pack != null) { pack.SetOwner(Net.MyUid); pack.SetPosition(to + Vector3.up); }
+        }
+
+        /// <summary>The same for one nobody has loaded.</summary>
+        internal static void GoHomeUnloaded(ZDO z, Vector3 home)
+        {
+            if (z == null || !z.IsValid() || z.GetLong(KnockOut.K_DownAt, 0L) != 0L) return;
+            MoveZdo(z, HomeSpot(home));
+            z.Set(K_HasHome, true);
+            z.Set(K_Home, home);
+            z.Set(K_Mode, (int)Mode.Work);
+        }
+
+        private static Vector3 HomeSpot(Vector3 home) => home + new Vector3(Random.Range(-2f, 2f), 0.5f, Random.Range(-2f, 2f));
 
         private static void MoveZdo(ZDO z, Vector3 to)
         {

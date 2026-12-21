@@ -44,6 +44,7 @@ namespace Villagers
                 if (v.CurrentMode != Villager.Mode.Work && v.CurrentMode != Villager.Mode.Wait) continue;
                 if (Vector3.Distance(v.HomePos, V.HomePos) >= 1f || Vector3.Distance(v.transform.position, V.Center) >= V.Radius + 5f) continue;
                 if (!Hurt(v) || (!v.IsDown && v.InCombat)) continue;
+                if (v.IsDown && KnockOut.JustRaised(V)) continue; // back on its own feet a moment ago
                 float pct = v.m_humanoid.GetHealthPercentage();
                 if (best == null || (v.IsDown && !bestDown) || (v.IsDown == bestDown && pct < bestPct))
                 {

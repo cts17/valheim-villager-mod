@@ -40,6 +40,7 @@ namespace Villagers
             public readonly Dictionary<string, int> Bow = new Dictionary<string, int>();
             public readonly Dictionary<string, int> Guard = new Dictionary<string, int>();
             public readonly Dictionary<string, float> Doing = new Dictionary<string, float>();
+            public readonly HashSet<Character> ReactedTo = new HashSet<Character>(); // a reaction is the first take-on of each enemy
 
             public void Add(Stat o)
             {
@@ -77,6 +78,8 @@ namespace Villagers
         private static readonly float s_since = Time.realtimeSinceStartup;
 
         private static bool On => true;
+        /// <summary>The fight log is counting (test builds).</summary>
+        internal static bool Active => On;
 
         // ---------- hooks ----------
 
@@ -276,6 +279,7 @@ namespace Villagers
             if (secs > 10f) return; // it was after someone far away long before: not a reaction
             if (s_now == null) Begin();
             Stat s = Get(v);
+            if (enemy != null && !s.ReactedTo.Add(enemy)) return; // took it on again after backing off: not a reaction
             s.Reactions++;
             s.ReactSum += secs;
             s.ReactWorst = Mathf.Max(s.ReactWorst, secs);
@@ -596,6 +600,7 @@ namespace Villagers
         public static void ResetWorld() { }
         public static void BowStep(Villager v, string what) { }
         public static void GuardStep(Villager v, string what) { }
+        internal static bool Active => false;
         public static void Rolled(Villager v) { }
         public static void RollMissed(Villager v) { }
         public static void Decided(Villager v, long ticks) { }

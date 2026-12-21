@@ -170,7 +170,7 @@ namespace Villagers
             Vector3 v = Target.GetVelocity(); v.y = 0f;
             if (v.sqrMagnitude < 1.5f * 1.5f) return stand;
             Vector3 ahead = stand + v * Mathf.Clamp(d / 6f, 0f, 1.2f);
-            if (!SafeGround(ahead)) return stand;
+            if (!SafeGround(ahead) || (Bold && !Mover.Clear(stand, ahead))) return stand; // not into a wall
             return ahead;
         }
 
@@ -183,7 +183,8 @@ namespace Villagers
         /// <summary>
         /// Melee: of 12 spots round the enemy at striking distance, the best: safe ground and no danger zone (or not at all),
         /// then near where it wants to stand (its own angle, off a big swinger's front), close to where it is, not within
-        /// a second enemy's reach, not on top of a friend, with room to roll either side. Kept 0.5 s.
+        /// a second enemy's reach, not on top of a friend, with room to roll either side. Only spots the enemy could step
+        /// to in a straight line count: in a crypt corridor most of the ring is in or behind the walls. Kept 0.5 s.
         /// </summary>
         private Vector3 ScoredMeleeSpot(Vector3 t, Vector3 want, float r)
         {
@@ -197,6 +198,7 @@ namespace Villagers
                 Vector3 dir = Quaternion.Euler(0f, a, 0f) * Vector3.forward;
                 Vector3 spot = t + dir * r;
                 if (!SafeGround(spot) || DangerZones.At(spot, 0.3f, out _, out _) != null) continue;
+                if (!Mover.Clear(t, spot)) continue; // in or behind a wall
                 float score = 4f * Vector3.Dot(dir, want) - 0.3f * Geo.FlatLen(spot - me);
                 foreach (Threats.Entry e in m_near)
                     if (e.C != null && e.C != Target && !e.C.IsDead() && !Harmless(e.C) && Geo.FlatLen(e.C.transform.position - spot) < 3.5f) score -= 4f;

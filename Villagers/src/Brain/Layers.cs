@@ -176,6 +176,12 @@ namespace Villagers
                 else if (V.CurrentMode == Villager.Mode.Work) V.SetStatus("coming, I was called");
                 return false;
             }
+            if (V.CurrentMode == Villager.Mode.Follow && DungeonFloor.Waits(V))
+            {
+                V.StopMoving();
+                V.SetStatus("waiting for you on the main floor");
+                return false;
+            }
             if (V.CurrentMode == Villager.Mode.Follow && V.DashTick()) return false; // just caught up: running on your way
             if (V.KitTick(dt)) return false; // a new role's gear kit, from the chests
             if (V.CurrentMode == Villager.Mode.Follow && V.ReadyTick(dt)) return false; // getting ready (the wheel)

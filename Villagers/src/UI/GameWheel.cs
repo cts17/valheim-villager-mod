@@ -218,6 +218,10 @@ namespace Villagers
                         Report(p, group, v => { v.RequestMode(p, Villager.Mode.Work, true); return true; }, "start work here");
                     }, dim: !inSettlement));
 
+                list.Add(Act("Send home", HomeTip, Ico(IcoHome), () => SendHome.Ask(p, group)));
+
+                list.Add(Act("Summon to me", $"Everyone following you is brought to your side at once, as {VillagerConfig.RecallKey.Value} does", Emote(global::Emotes.Wave) ?? Ico(IcoCallBack), () => Villager.RecallAll(p)));
+
                 list.Add(Act("Break off", $"Everyone with you stops fighting and comes back to you for {VillagerConfig.BreakOffSeconds.Value:0} s, unless something hits them up close",
                     Emote(global::Emotes.NoNoNo) ?? Ico(IcoBreakOff), () =>
                         Report(p, group, v => Orders.Send(p, v, Orders.Cmd.BreakOff, Vector3.zero, ZDOID.None), "break off")));
@@ -247,7 +251,6 @@ namespace Villagers
                     }
                     Say(p, n > 0 ? $"{n} gather around you" : "Nobody to gather");
                 }));
-                list.Add(Act("Call back", $"Everyone following you comes to you, as {VillagerConfig.RecallKey.Value} does", Emote(global::Emotes.Wave) ?? Ico(IcoCallBack), () => Villager.RecallAll(p)));
                 // get ready before setting out
                 bool here = SettlementBanner.FindCovering(p.transform.position) != null;
                 for (int i = 0; i < 4; i++)
@@ -343,6 +346,7 @@ namespace Villagers
                 list.Add(Group(r, RolePage(v), me));
                 list.Add(Act("Wait", $"{v.VName} waits here", Emote(global::Emotes.Sit) ?? Ico(IcoWait), () => { v.RequestMode(p, Villager.Mode.Wait); Say(p, $"{v.VName} waits here"); }));
                 list.Add(Act("Work here", $"{v.VName} works at the settlement they stand in", Emote(global::Emotes.Vibe) ?? Ico(IcoWork), () => v.RequestMode(p, Villager.Mode.Work)));
+                list.Add(Act("Send home", $"{v.VName} goes straight back to their settlement and works there", Ico(IcoHome), () => SendHome.Ask(p, new[] { v })));
                 if (v.IsDown) list.Add(Act("Help up", $"Helps {v.VName} back on their feet", Emote(global::Emotes.Kneel) ?? Ico(IcoHelpUp), () => PlayerHelpUp.Begin(p, v)));
                 else list.Add(Act("Drink a healing mead", "Drinks one now if they carry one and aren't at full health", Ico(IcoMead), () =>
                 {

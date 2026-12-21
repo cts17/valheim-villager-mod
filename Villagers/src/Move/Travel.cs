@@ -55,6 +55,7 @@ namespace Villagers
             bool rules = portal && VillagerConfig.FollowersObeyPortalRules.Value && !PortalsTakeEverything();
             long me = p.GetPlayerID();
             float range = VillagerConfig.FollowThroughRange.Value;
+            if (DungeonWays.Inside(p.transform.position)) range = Mathf.Max(range, 60f); // out of a dungeon: they wait on its main floor
             var ids = new StringBuilder();
             foreach (Villager v in Villager.Instances.ToList())
             {
@@ -83,8 +84,10 @@ namespace Villagers
             if (s_pending.Length == 0 || ZRoutedRpc.instance == null) return;
             string ids = s_pending;
             s_pending = "";
-            ZRoutedRpc.instance.InvokeRoutedRPC(ZRoutedRpc.Everybody, ThroughRpc, s_pendingPlayer, ids,
-                p.transform.position, p.transform.forward);
+            Vector3 pos = p.transform.position, forward = p.transform.forward;
+            // into a dungeon: straight to its main floor, past the entrance room
+            if (DungeonFloor.Landing(pos, out Vector3 floor, out Vector3 on)) { pos = floor; forward = on; }
+            ZRoutedRpc.instance.InvokeRoutedRPC(ZRoutedRpc.Everybody, ThroughRpc, s_pendingPlayer, ids, pos, forward);
         }
 
         private static void RPC_Through(long sender, long playerId, string ids, Vector3 pos, Vector3 forward)
@@ -109,7 +112,7 @@ namespace Villagers
         }
 
         /// <summary>The first thing in the villager's pack or hands that a portal won't take, or null.</summary>
-        private static string BlockedItem(Villager v)
+        internal static string BlockedItem(Villager v)
         {
             foreach (Inventory inv in new[] { v.Pack, v.m_humanoid != null ? v.m_humanoid.GetInventory() : null })
             {
@@ -122,12 +125,12 @@ namespace Villagers
         }
 
         /// <summary>The world setting that lets everything through portals.</summary>
-        private static bool PortalsTakeEverything()
+        internal static bool PortalsTakeEverything()
         {
             return ZoneSystem.instance != null && ZoneSystem.instance.GetGlobalKey(GlobalKeys.TeleportAll);
         }
 
-        private static HashSet<ZDOID> Parse(string ids)
+        internal static HashSet<ZDOID> Parse(string ids)
         {
             var set = new HashSet<ZDOID>();
             if (string.IsNullOrEmpty(ids)) return set;

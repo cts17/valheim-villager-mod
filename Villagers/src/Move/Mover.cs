@@ -147,7 +147,18 @@ namespace Villagers
             Vector3 me = V.transform.position;
             Vector3 goal = Lava.SafeGoal(FireZones.SafeGoal(pos, me), me); // lava too
 
-            if (!m_hasGoal || (goal - m_goal).sqrMagnitude > 1f) NewGoal(goal, me);
+            if (!m_hasGoal || (goal - m_goal).sqrMagnitude > 1f)
+            {
+                // a fight's goal moves with the enemy: the same trip goes on, so its way and its stuck check are kept
+                // (started over each metre, a villager wedged on a corner never noticed it was stuck)
+                if (Hurry && m_hasGoal && (goal - m_goal).sqrMagnitude < 16f && !m_graphRoute && !m_mapRoute && m_mapTicket == null && m_memRoute == null)
+                {
+                    m_goal = goal;
+                    m_bestDist = Geo.FlatLen(goal - me);
+                    m_progressAt = Time.time;
+                }
+                else NewGoal(goal, me);
+            }
 
             float dist = Geo.FlatLen(goal - me);
             if (dist <= reach && SameFloor(me, goal)) // not when it is one floor up or down
@@ -165,7 +176,10 @@ namespace Villagers
             if (!m_hasGoal) return false; // teleported this frame
             if (m_trail.Count < MaxTrail && Geo.FlatLen(me - m_trail[m_trail.Count - 1]) > 2.5f) m_trail.Add(me);
 
-            bool run = dist > 12f && V.m_food.CanRun(dt); // running uses stamina
+            // running uses stamina; in a fight (Hurry) it runs to the enemy from 3 m, keeping a third of its stamina for swings
+            bool run = Hurry
+                ? dist > 3f && (dist > 12f || V.m_food.Stamina > V.m_food.MaxStamina * 0.35f) && V.m_food.CanRun(dt)
+                : dist > 12f && V.m_food.CanRun(dt);
             if (Time.time < m_detourUntil)
             {
                 if (VillagerConfig.LedgeCheck.Value && DropAhead(me, m_detourDir, 0.8f) > MaxStep) m_detourUntil = 0f;
@@ -177,7 +191,8 @@ namespace Villagers
             }
 
             Vector3 next = NextPoint(me, goal, dist);
-            if (VillagerConfig.DoorLineup.Value) next = LineUpForDoor(me, next);
+            // dungeon doors aren't building pieces: where their frame's middle is isn't known, so no lining up for them
+            if (VillagerConfig.DoorLineup.Value && !DungeonWays.Inside(me)) next = LineUpForDoor(me, next);
             Vector3 dir = next - me;
             dir.y = 0f;
             if (dir.sqrMagnitude < 0.0001f) return false;
@@ -232,6 +247,63 @@ namespace Villagers
 
         /// <summary>Set by a fight for one MoveTo: doors on the way stay shut (they still close behind).</summary>
         public bool NoNewDoors;
+        /// <summary>Set by a fight for one MoveTo: it runs for anything over 3 m away, not only over 12 m.</summary>
+        public bool Hurry;
+
+        // in a dungeon: following a way along walked ground (see DungeonWays)
+        private bool m_dungeonRoute;
+        private float m_dungeonOffUntil; // not asked before this (stuck on its way, or it had none a moment ago)
+        private static readonly List<Vector3> s_dungeonPath = new List<Vector3>();
+
+        private bool m_dungeonMesh;            // following a walking map's way in a dungeon
+        private float m_dungeonMeshOffUntil;   // stuck on one: the walked ground first
+        private float m_dungeonPlanAt;
+
+        /// <summary>
+        /// A way through a dungeon that goes all the way, into s_dungeonPath: the villagers' walking map, else the ground
+        /// you and they have walked, else the game's own map (its monsters keep that one built). The game also hands out
+        /// ways that stop part-way, at a wall; those only count when nothing better is found (the usual search after this).
+        /// </summary>
+        private bool DungeonPlan(Vector3 me, Vector3 goal, out bool walked)
+        {
+            walked = false;
+            Pathfinding.AgentType agent = VillagerNavMesh.For(m_ai.m_pathAgentType);
+            if (Time.time >= m_dungeonMeshOffUntil)
+            {
+                PathBudget.Result r = PathBudget.Get(me, goal, agent, s_dungeonPath);
+                if (r == PathBudget.Result.Wait) return false; // over this frame's limit: asked again next frame
+                if (r == PathBudget.Result.Found && Whole(s_dungeonPath, goal)) return Planned("the villagers' map");
+                if (r == PathBudget.Result.Found && Hurry) FightLog.GuardStep(V, "dungeon way: the villagers' map stops short");
+                if (r == PathBudget.Result.NoPath && Hurry) FightLog.GuardStep(V, "dungeon way: none on the villagers' map");
+            }
+            if (Time.time >= m_dungeonOffUntil && DungeonWays.Route(me, goal, s_dungeonPath))
+            {
+                walked = true;
+                return Planned("walked ground");
+            }
+            if (agent != m_ai.m_pathAgentType || agent == VillagerNavMesh.Agent)
+            {
+                PathBudget.Result r = PathBudget.Get(me, goal, Pathfinding.AgentType.Humanoid, s_dungeonPath);
+                if (r == PathBudget.Result.Found && Whole(s_dungeonPath, goal)) return Planned("the game's map");
+            }
+            m_dungeonPlanAt = Time.time + 0.4f; // not every frame
+            if (Hurry) FightLog.GuardStep(V, "dungeon way: none all the way");
+            return false;
+        }
+
+        private bool Planned(string how)
+        {
+            if (Hurry) FightLog.GuardStep(V, "dungeon way: " + how);
+            return true;
+        }
+
+        /// <summary>Does this way end at the goal (within 2 m, on its floor)?</summary>
+        private static bool Whole(List<Vector3> path, Vector3 goal)
+        {
+            if (path.Count == 0) return false;
+            Vector3 end = path[path.Count - 1];
+            return Geo.FlatLen(end - goal) <= 2f && Mathf.Abs(end.y - goal.y) < 1.5f;
+        }
 
         private void NewGoal(Vector3 goal, Vector3 me)
         {
@@ -270,6 +342,8 @@ namespace Villagers
             m_graphTried = false;
             m_usedGraph = false;
             m_edgeAt.Clear();
+            m_dungeonRoute = false;
+            m_dungeonMesh = false;
         }
 
         /// <summary>A trip that went well and needed a path search is remembered for next time.</summary>
@@ -291,7 +365,8 @@ namespace Villagers
         private Vector3 NextPoint(Vector3 me, Vector3 goal, float dist)
         {
             // Close and nothing in the way: walk straight, no search at all.
-            if (dist < 8f && SameFloor(me, goal) && Clear(me, goal)) // never straight at a goal on another floor
+            bool inside = DungeonWays.Inside(me);
+            if (dist < 8f && SameFloor(me, goal) && (inside ? ClearWide(me, goal) : Clear(me, goal))) // never straight at a goal on another floor
             {
                 m_arrived = false;
                 return goal;
@@ -345,6 +420,27 @@ namespace Villagers
                 && (Geo.FlatLen(goal - m_pathGoal) > 1f || OffPath(me) > 6f))
                 m_nextPath = 0f;
 
+            // in a dungeon: the first of the walking maps and the walked ground with a way all the way there (DungeonPlan).
+            if (inside && !m_graphRoute && (m_path.Count == 0 || Time.time >= m_nextPath) && Time.time >= m_dungeonPlanAt
+                && DungeonPlan(me, goal, out bool walked))
+            {
+                m_path.Clear();
+                m_path.AddRange(s_dungeonPath);
+                m_ladderAt.Clear();
+                m_corner = 0;
+                m_cornerNearIdx = -1;
+                m_mapRoute = false;
+                m_dungeonRoute = walked;
+                m_dungeonMesh = !walked;
+                m_searched = false; // not one to remember as a route
+                ShortRoute = false;
+                ShortBy = 0f;
+                m_nextPath = Time.time + 1f; // the goal often moves in here (an enemy, you): planned again each second
+                m_pathAt = Time.time;
+                m_pathGoal = goal;
+                m_pathFrom = me;
+            }
+
             // a settlement-map way searched in the background has come back.
             bool pathsWay = PollMap(goal);
             bool waitMap = false;
@@ -369,6 +465,8 @@ namespace Villagers
             else if (!m_graphRoute && (m_path.Count == 0 || Time.time >= m_nextPath))
             {
                 m_searched = true;
+                m_dungeonRoute = false;
+                m_dungeonMesh = false;
                 List<Vector3> fresh = s_route; // reused (PathBudget clears it; m_path takes a copy)
                 switch (PathBudget.Get(me, goal, VillagerNavMesh.For(m_ai.m_pathAgentType), fresh))
                 {
@@ -420,7 +518,7 @@ namespace Villagers
             }
             // Skip ahead when a later corner is in plain sight (smoother, fewer zigzags), but only on this floor.
             if (m_corner < m_path.Count - 1 && Geo.FlatLen(m_path[m_corner + 1] - me) < 6f && Mathf.Abs(m_path[m_corner + 1].y - me.y) < 1.2f
-                && Clear(me, m_path[m_corner + 1])) m_corner++;
+                && (inside ? ClearWide(me, m_path[m_corner + 1]) : Clear(me, m_path[m_corner + 1]))) m_corner++;
             if (ShortRoute && m_corner >= m_path.Count - 1 && Geo.FlatLen(m_path[m_path.Count - 1] - me) < 1.5f)
             {
                 // at the end of a way that stops on another floor: walking on won't help.
@@ -891,6 +989,15 @@ namespace Villagers
             return true;
         }
 
+        /// <summary>Clear, with room for a body and not only a line: in a dungeon a thin line passes corners a villager catches on.</summary>
+        internal static bool ClearWide(Vector3 a, Vector3 b)
+        {
+            if (!Clear(a, b)) return false;
+            Vector3 d = b - a;
+            float len = d.magnitude;
+            return len < 0.5f || !Physics.SphereCast(a + Vector3.up * 0.95f, 0.3f, d / len, out _, len, SolidMask, QueryTriggerInteraction.Ignore);
+        }
+
         // ---------- stuck check and last resort ----------
 
         private void CheckProgress(float dt, Vector3 me, float dist)
@@ -948,6 +1055,22 @@ namespace Villagers
                 m_path.Clear();
             }
             PathBudget.Forget(me, m_goal, VillagerNavMesh.For(m_ai.m_pathAgentType));
+            if (m_dungeonRoute)
+            {
+                // stuck on walked ground (a door shut since, someone in the way): the game's walking map for a few seconds.
+                m_dungeonRoute = false;
+                m_dungeonOffUntil = Time.time + 4f;
+                m_path.Clear();
+            }
+            else if (m_dungeonMesh)
+            {
+                // stuck on the walking map's way: the walked ground first for a few seconds.
+                m_dungeonMesh = false;
+                m_dungeonMeshOffUntil = Time.time + 4f;
+                m_path.Clear();
+            }
+            m_dungeonPlanAt = 0f;
+            if (Hurry && FightLog.Active) FightLog.GuardStep(V, "stuck on the way: " + StuckOn(me));
             if (m_graphRoute)
             {
                 // stuck on a graph way: it counts as longer for a while, and this trip takes the walking map's way.
@@ -1003,6 +1126,31 @@ namespace Villagers
                 return;
             }
             m_detourUntil = Time.time + 0.8f;
+        }
+
+        private static readonly RaycastHit[] s_stuckHits = new RaycastHit[8];
+
+        /// <summary>Test builds: what's in the way it's trying to walk.</summary>
+        private string StuckOn(Vector3 me)
+        {
+            Vector3 to = (m_path.Count > 0 ? m_path[Mathf.Clamp(m_corner, 0, m_path.Count - 1)] : m_goal) - me;
+            to.y = 0f;
+            if (to.sqrMagnitude < 0.04f) return "it's there";
+            to.Normalize();
+            foreach (float h in new[] { 0.9f, 0.35f })
+            {
+                int n = Physics.SphereCastNonAlloc(me + Vector3.up * h, 0.25f, to, s_stuckHits, 0.8f, SolidMask | LayerMask.GetMask("character", "character_net"), QueryTriggerInteraction.Ignore);
+                for (int i = 0; i < n; i++)
+                {
+                    Collider c = s_stuckHits[i].collider;
+                    if (c == null || c.transform.IsChildOf(V.transform)) continue;
+                    Character who = c.GetComponentInParent<Character>();
+                    if (who != null) return who is Player ? "you" : who.GetComponent<Villager>() != null ? "a friend" : "a creature";
+                    if (c.GetComponentInParent<Door>() != null) return "a door";
+                    return (h < 0.5f ? "low " : "") + c.name;
+                }
+            }
+            return Vector3.Angle(V.transform.forward, to) > 10f ? "not facing its way" : "nothing seen";
         }
 
         private void LastResort(Vector3 me)
@@ -1103,6 +1251,7 @@ namespace Villagers
             m_closeCheck -= dt;
             if (m_closeCheck > 0f || m_opened.Count == 0) return;
             m_closeCheck = 0.5f;
+            if (DungeonWays.Inside(me)) { m_opened.Clear(); return; } // left open in a dungeon: the others are coming through
             s_toClose.Clear();
             foreach (var kv in m_opened)
             {

@@ -83,6 +83,8 @@ namespace Villagers
             VillageClock.Add("settlement pieces", Settlement.TickAll); // changed settlements list their pieces again here
             VillageClock.Add("settlement maps", MapTick);              // settlement maps are built a little each frame
             VillageClock.Add("stairs and ladders", LinksTick);         // stairs and ladders in the walking map
+            VillageClock.Add("dungeon ways", DungeonWays.Tick);
+            VillageClock.Add("dungeon floors", DungeonFloor.Tick);         // footsteps inside dungeons, to find the way there
             VillageClock.Add("way graph", WayGraph.Tick, true);       // doors, stairs, ladders and the ways between them
             VillageClock.Add("keep-loaded areas", KeepLoadedTick);     // settlements keep running while nobody is near
             VillageClock.Add("expeditions", ExpeditionTick);           // miners' expeditions to work camps
@@ -198,11 +200,22 @@ namespace Villagers
             // the jobs, role, shift, route and bed keys moved into the villager's panel (E on them). Esc stops
             // setting a patrol route (that was the route key again).
             // Esc is now handled before the game's menu sees it (EscCloses).
-            if (VillagerConfig.RecallKey.Value.IsDown())
+            if (Pressed(VillagerConfig.RecallKey.Value))
                 Villager.RecallAll(p);
             // the console commands as buttons (no key unless you set one).
             if (!ChatOrConsole() && !Menu.IsVisible() && VillagerConfig.ConsolePanelKey.Value.MainKey != KeyCode.None
                 && VillagerConfig.ConsolePanelKey.Value.IsDown()) CommandsWindow.Toggle();
+        }
+
+        /// <summary>
+        /// The key went down with its modifiers held, whatever else is held too. (KeyboardShortcut.IsDown says no while any
+        /// other key is down, so a call for help did nothing while you were running.)
+        /// </summary>
+        private static bool Pressed(BepInEx.Configuration.KeyboardShortcut k)
+        {
+            if (k.MainKey == KeyCode.None || !UnityInput.Current.GetKeyDown(k.MainKey)) return false;
+            foreach (KeyCode m in k.Modifiers) if (!UnityInput.Current.GetKey(m)) return false;
+            return true;
         }
 
         private static bool ChatOrConsole()

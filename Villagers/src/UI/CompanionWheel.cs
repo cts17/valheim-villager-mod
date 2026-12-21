@@ -696,8 +696,7 @@ namespace Villagers
                 if (SettlementBanner.FindCovering(p.transform.position) == null) { Say(p, "Stand inside a settlement stone's area first"); return; }
                 Report(p, group, v => { v.RequestMode(p, Villager.Mode.Work, true); return true; }, "start work here");
             });
-            work.Dim = !inSettlement;
-            page[SW] = work;
+            page[SW] = inSettlement ? work : Do("Send home", HomeTip, IcoHome, () => SendHome.Ask(p, group)); // out adventuring
 
             string targetName = m_target != null ? Localization.instance.Localize(m_target.m_name) : "";
             Slice attack = Do("Attack my target", m_target != null ? $"Everyone with you goes after the {targetName} you're looking at" : "Look at a creature before you open the wheel (nothing in your sights now)", IcoAttack, () =>
@@ -715,7 +714,7 @@ namespace Villagers
             // stances (Normal, Aggressive, Defensive, Passive).
             page[NE] = Sub("Stance", "Now: " + StanceSummary(group), StanceIcon(group), () => ShowStance(group, null));
             page[SE] = Sub("Formation", $"Now: {Formation.Choices[group.Count > 0 ? Orders.Form(group[0]) : 0]}", IcoFormation, () => ShowFormation());
-            page[NW] = Sub("More", "Gather around me, call back" + (VillagerConfig.MimicOrders.Value ? ", do as I do" : ""), IcoMore, () => ShowMore());
+            page[NW] = Sub("More", "Gather around me, summon, send home" + (VillagerConfig.MimicOrders.Value ? ", do as I do" : ""), IcoMore, () => ShowMore());
 
             Action hub = null;
             string hubTip = "";
@@ -745,7 +744,8 @@ namespace Villagers
                 }
                 Say(p, n > 0 ? $"{n} gather around you" : "Nobody to gather");
             });
-            page[S] = Do("Call back", $"Everyone following you comes to you, as {VillagerConfig.RecallKey.Value} does", IcoCallBack, () => Villager.RecallAll(p));
+            page[S] = Do("Summon to me", $"Everyone following you is brought to your side at once, as {VillagerConfig.RecallKey.Value} does", IcoCallBack, () => Villager.RecallAll(p));
+            page[SW] = Do("Send home", HomeTip, IcoHome, () => SendHome.Ask(p, group));
             // "Do as I do"
             if (VillagerConfig.MimicOrders.Value)
             {
@@ -764,6 +764,8 @@ namespace Villagers
             Show("More orders", page, () => ShowMain(), null, null);
         }
 
+        private const string IcoHome = "piece:bed|piece:piece_bed02";
+        private const string HomeTip = "Everyone with you goes straight back to their settlement and works there, however far it is";
         private const string IcoReady = "piece:forge|piece:piece_workbench";
         private static readonly string[] s_readyIcons = { "piece:piece_workbench", "MeadPoisonResist", "MeadFrostResist", "BarleyWine|MeadFireResist" };
 
@@ -857,7 +859,9 @@ namespace Villagers
             var page = new Slice[Slots];
             page[N] = Do("Follow", $"{v.VName} follows you", IcoFollow, () => { v.RequestMode(p, Villager.Mode.Follow); Say(p, $"{v.VName} follows you"); });
             page[S] = Do("Wait", $"{v.VName} waits here", IcoWait, () => { v.RequestMode(p, Villager.Mode.Wait); Say(p, $"{v.VName} waits here"); });
-            page[SW] = Do("Work here", $"{v.VName} works at the settlement they stand in", IcoWork, () => v.RequestMode(p, Villager.Mode.Work));
+            page[SW] = SettlementBanner.FindCovering(v.transform.position) != null
+                ? Do("Work here", $"{v.VName} works at the settlement they stand in", IcoWork, () => v.RequestMode(p, Villager.Mode.Work))
+                : Do("Send home", $"{v.VName} goes straight back to their settlement and works there", IcoHome, () => SendHome.Ask(p, new[] { v }));
             page[NE] = Sub("Stance", $"Now: {Stances.Name(Stances.Of(v))}", Stances.Icons[(int)Stances.Of(v)], () => ShowStance(null, v));
             page[SE] = Sub("Role", $"Now: {CombatRole.Label(v)}", RoleIcon(CombatRole.Chosen(v)), () => ShowRoles(v));
             page[NW] = Do("Open pack", $"Look in {v.VName}'s pack", IcoPack, () => { Close(); v.OpenPackFor(p); });

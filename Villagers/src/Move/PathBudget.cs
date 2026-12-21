@@ -54,7 +54,8 @@ namespace Villagers
             float now = Time.time;
 
             bool had = s_cache.TryGetValue(key, out Entry e);
-            if (had && now - e.Time < CacheSeconds)
+            bool dungeon = from.y > FollowerCatchUp.InteriorHeight; // its map may still be building: a failure is only kept a moment
+            if (had && now - e.Time < (dungeon && !e.Ok ? 0.5f : CacheSeconds))
             {
                 if (!e.Ok) return Result.NoPath;
                 into.AddRange(e.Path);
@@ -83,7 +84,7 @@ namespace Villagers
             {
                 bool before = had && !e.Ok && e.FirstFail > 0f && e.Build == BuildWatch.Version;
                 fresh.FirstFail = before ? e.FirstFail : now;
-                fresh.Long = before && now - e.FirstFail >= FailAgainAfter;
+                fresh.Long = !dungeon && before && now - e.FirstFail >= FailAgainAfter;
             }
             s_cache[key] = fresh;
             Sweep(now);

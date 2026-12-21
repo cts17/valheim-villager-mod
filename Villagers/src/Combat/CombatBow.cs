@@ -312,7 +312,7 @@ namespace Villagers
 
         /// <summary>
         /// Its pick has had no clear line for 1.5 s (a friend or a wall in the way): the nearest enemy it can shoot
-        /// from here instead. None, in a dungeon, with friends in the way for 3 s and a melee weapon in its pack: it fights
+        /// from here instead. None, in a dungeon, with friends in the way and a melee weapon in its pack: it fights
         /// with that for 6 s (the weapon choice reads m_crowdedUntil), then tries the bow again.
         /// </summary>
         private static readonly float[] s_offs = { 2.5f, -2.5f, 4.5f, -4.5f, 6f, -6f, 8f, -8f };
@@ -344,7 +344,7 @@ namespace Villagers
                 reason = "a clear shot";
                 return best;
             }
-            if (blocked >= 3f && InDungeon(V.m_humanoid) && FriendInLine(me + Vector3.up * 1.3f, pick.GetCenterPoint(), pick)
+            if (blocked >= 1.5f && InDungeon(V.m_humanoid) && FriendInLine(me + Vector3.up * 1.3f, pick.GetCenterPoint(), pick)
                 && CombatRole.BestMelee(V.Pack.GetAllItems()) != null)
             {
                 m_crowdedUntil = Time.time + 6f;

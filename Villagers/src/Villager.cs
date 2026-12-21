@@ -191,6 +191,8 @@ namespace Villagers
         private float m_radius = 60f, m_radiusAt;
         public bool InCombat => m_ai.GetTargetCreature() != null || m_ai.IsAlerted() || (m_combat != null && m_combat.Target != null);
         public bool IsDown => KnockOut.IsDown(this);   // knocked out
+        internal float CalledAt = -1000f, MovedOnAt = -1000f; // you called it to you; it was moved on to a dungeon's main floor
+        internal float RaisedAt = -1000f;              // when it was last helped up (or got up), this game's clock
 
         public bool IsMine(Player p) => p != null && IsValid && OwnerId == p.GetPlayerID();
 

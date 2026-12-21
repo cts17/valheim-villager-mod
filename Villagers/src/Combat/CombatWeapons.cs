@@ -42,7 +42,7 @@ namespace Villagers
         {
             ItemDrop.ItemData w = V.m_humanoid.GetCurrentWeapon();
             if (!Aware || Target == null || !WeaponKind.Long(WeaponKind.Of(w))) return false;
-            return StartStep(Target, false, V.Reach() * 0.85f + Target.GetRadius());
+            return StartStep(Target, false, V.Reach() * 0.85f + BodyRadius(Target));
         }
 
         // ---------- the secondary attack ----------

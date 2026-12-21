@@ -119,7 +119,7 @@ namespace Villagers
         public static ConfigEntry<bool> PreferPaths, PathSpeed;
         public static ConfigEntry<float> PathCost;
         public static ConfigEntry<bool> DoorLineup;
-        public static ConfigEntry<bool> WayGraph; public static ConfigEntry<float> WayGraphMinDistance, WayGraphLinkRange;
+        public static ConfigEntry<bool> WayGraph, DungeonWays, DungeonMainFloor; public static ConfigEntry<float> WayGraphMinDistance, WayGraphLinkRange;
 
         // Job running
         public static ConfigEntry<int> SearchesPerFrame;
@@ -226,7 +226,7 @@ namespace Villagers
         public static ConfigEntry<bool> FocusFire;
         public static ConfigEntry<bool> KnockOut;
         public static ConfigEntry<float> DownSeconds;
-        public static ConfigEntry<float> ReviveHealth;
+        public static ConfigEntry<float> ReviveHealth, HelpUpWaitSeconds;
         public static ConfigEntry<bool> Formations;
         public static ConfigEntry<bool> RaidAlarm;
         public static ConfigEntry<int> RaidEnemyCount;
@@ -545,6 +545,9 @@ namespace Villagers
                 "settlement stones and building signs, with the ways between them found a little at a time. Long trips (WayGraphMinDistance) and trips to another floor are planned on it, " +
                 "keeping off doors closed to villagers, locked or warded, and following its ways needs no searching. When it has no way, the walking map and the settlement map work as before. " +
                 "Turning it back on mid-game: stairs and ladders already joined come back after a restart.");
+            DungeonWays = Admin(cfg, "09 - Movement", "DungeonWays", true,
+                "In dungeons (crypts, caves), villagers find their way along the ground you and they have walked there, kept while anyone is inside. " +
+                "The game's own walking map often has no way through a dungeon, and a villager with no way walks into the wall.");
             WayGraphMinDistance = Admin(cfg, "09 - Movement", "WayGraphMinDistance", 20f,
                 "Trips at least this long (metres, flat) are planned on the way graph first. Trips to another floor always are.");
             WayGraphLinkRange = Admin(cfg, "09 - Movement", "WayGraphLinkRange", 32f,
@@ -687,10 +690,10 @@ namespace Villagers
             FollowerDisengageDistance = Admin(cfg, c13, "FollowerDisengageDistance", 15f,
                 "When you run away from a fight and get this far from a follower (or twice this, however you're moving), it leaves the fight and follows you, unless it's about to finish off what it's fighting or you pointed at it. 0 = off.");
             BreakOffSeconds = Admin(cfg, c13, "BreakOffSeconds", 10f,
-                "After the wheel's Break off, or calling followers back (RecallKey), they leave the fight and come back for this long, unless something hits them up close. 0 turns it off for the recall key.");
+                "After the wheel's Break off, they leave the fight and come back to you for this long, unless something hits them up close.");
             IndoorFights = Admin(cfg, c13, "IndoorFights", true,
-                "Inside a dungeon or under a roof, villagers only go after enemies that are already after someone, and in a dungeon they stay within DefendRange of you.");
-            DefendRange = Admin(cfg, c13, "DefendRange", 10f, "In a dungeon, how far from you a following villager goes after an enemy.");
+                "Under a roof, villagers only go after enemies that are already after someone. In a dungeon companions fight harder: they go for anything after you or yours, attack what's awake within DefendRange of you, and go straight in.");
+            DefendRange = Admin(cfg, c13, "DefendRange", 10f, "In a dungeon, how far from you an enemy that hasn't noticed anyone yet may be for a companion to attack it first (awake, in sight, and you're not sneaking). 0 = they wait until it's after someone.");
             Flanking = Admin(cfg, c13, "Flanking", true,
                 "When an enemy is busy with you or someone else, melee villagers work round to its back before attacking (4 seconds at most).");
             ArmorWorks = Admin(cfg, c13, "ArmorWorks", true,
@@ -709,6 +712,8 @@ namespace Villagers
             KnockOut = Admin(cfg, c13, "KnockOut", true, "Hired villagers are knocked out instead of killed, and can be helped up.");
             DownSeconds = Admin(cfg, c13, "DownSeconds", 90f, "How long a knocked-out villager can lie there before it dies.");
             ReviveHealth = Admin(cfg, c13, "ReviveHealth", 0.25f, "The share of their health a villager gets back when helped up.");
+            HelpUpWaitSeconds = Admin(cfg, c13, "HelpUpWaitSeconds", 30f,
+                "A villager just helped up waits this many seconds before it helps anyone else up, instead of going straight back to whatever knocked them all out.");
             Formations = Admin(cfg, c13, "Formations", true, "Followers walk in a column on paths, a wedge in the open, and stand in a ring when you stop.");
             RaidAlarm = Admin(cfg, c13, "RaidAlarm", true, "A raid, or a crowd of enemies in the settlement, sends workers indoors and guards to the trouble.");
             RaidEnemyCount = Admin(cfg, c13, "RaidEnemyCount", 4, "With CrowdAlarm on: how many enemies inside the settlement sound the raid alarm.");
@@ -895,6 +900,8 @@ namespace Villagers
             const string c19 = "08 - Followers, orders and travel";
             FollowThroughPortals = Admin(cfg, c19, "FollowThroughPortals", true,
                 "Your followers come with you through portals and dungeon doors.");
+            DungeonMainFloor = Admin(cfg, c19, "DungeonMainFloor", true,
+                "In a dungeon, companions go straight to the first room behind the entrance and wait for you there, instead of landing in the entrance room. Calling them (RecallKey) still brings them to your side.");
             FollowThroughRange = Admin(cfg, c19, "FollowThroughRange", 25f,
                 "Followers within this many metres of you when you step through come along.");
             FollowersObeyPortalRules = Admin(cfg, c19, "FollowersObeyPortalRules", true,
@@ -1105,7 +1112,7 @@ namespace Villagers
                 "A working villager trying to walk somewhere that hasn't moved 1 m or done any work for this long is noted as stuck (the villager panel's Job view). 0 turns the watcher off.");
 
             VillagerPanel = cfg.Bind("03 - Panels", "VillagerPanel", true, "The big villager panel (the More button beside a villager's pack).");
-            RecallKey = cfg.Bind("02 - Keys", "RecallKey", new KeyboardShortcut(KeyCode.G, KeyCode.LeftShift), "Calls your following villagers to you.");
+            RecallKey = cfg.Bind("02 - Keys", "RecallKey", new KeyboardShortcut(KeyCode.G, KeyCode.LeftShift), "Summons everyone following you to your side at once, wherever they are.");
             // the rest of our keys, so every one can be set here. E and Shift+E on a villager, sign or board are the
             // game's own Use key (and Shift), set in the game's controls.
             WheelBackKey = cfg.Bind("02 - Keys", "CompanionMenuBackKey", new KeyboardShortcut(KeyCode.Backspace),
