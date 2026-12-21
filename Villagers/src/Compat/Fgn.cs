@@ -18,16 +18,24 @@ namespace Villagers
     ///  - villagers and their packs are left out of FGN's server simulation (ExcludeFromServerSimulation), as FGN does for
     ///    its own companions, so Villagers' rules decide which game runs a villager and the two mods don't take turns;
     ///  - each kept settlement and each worker out beyond it is handed to FGN as a keep-alive area (AddKeepAlive, pinned
-    ///    and exempt), and KeepLoaded's own loading stands down, so only one mod decides what the server loads.
+    ///    and exempt), and KeepLoaded's own loading stands down for it, so only one mod decides what the server loads there.
     ///    The area's position comes from the saved object each time FGN asks; it's null once we no longer keep it.
     /// Every call is wrapped: if FGN's API changes, we log it once and KeepLoaded loads settlements itself again.
+    ///
+    /// FGN's keep-alive can refuse an area (its frame and memory guards). A settlement whose area is refused is loaded
+    /// by KeepLoaded itself instead, so it keeps running either way (see Refused).
+    ///
+    /// On a dedicated server FGN's Server-Side Simulation unloads objects in small slices, but only when no other mod
+    /// patches ZNetScene.RemoveObjects. KeepLoaded does, so it registers a removal keep (FgnApi version 7): FGN then
+    /// asks it which instances to keep and its sliced unloading stays on.
     /// </summary>
     internal static class Fgn
     {
         private const string ApiType = "FiresGhettoNetworkMod.Api.FgnApi";
         private static bool s_checked, s_broken, s_excluded;
         private static Type s_api;
-        private static MethodInfo s_simActive, s_add, s_remove, s_exclude;
+        private static MethodInfo s_simActive, s_add, s_remove, s_exclude, s_state, s_removalKeep;
+        private static bool s_keepRegistered;
         private static float s_simCheckAt;
         private static bool s_sim;
 
@@ -58,6 +66,10 @@ namespace Villagers
                         Plugin.Log.LogWarning("Villagers: FGN found, but its keep-alive API isn't as expected; settlements are kept running by Villagers itself");
                         return null;
                     }
+                    // optional: without these, an area counts as accepted and FGN's own removal runs as it decides
+                    s_state = t.GetMethod("GetKeepAliveState", BindingFlags.Public | BindingFlags.Static, null, new[] { typeof(string) }, null);
+                    s_removalKeep = t.GetMethod("RegisterServerRemovalKeep", BindingFlags.Public | BindingFlags.Static, null,
+                        new[] { typeof(string), typeof(Func<int>), typeof(Func<ZDO, bool>) }, null);
                     s_api = t;
                     Plugin.Log.LogInfo($"Villagers: FGN found (API {v}); kept settlements go through its keep-alive while its server-side simulation is on");
                 }
@@ -98,6 +110,37 @@ namespace Villagers
             {
                 s_exclude.Invoke(null, new object[] { Plugin.PluginGUID, new[] { VillagerPrefab.PrefabName, VillagerPack.PrefabName } });
                 Plugin.Log.LogInfo("Villagers: villagers and their packs are left out of FGN's server simulation");
+            }
+            catch (Exception e) { Broke(e); }
+        }
+
+        /// <summary>
+        /// True when FGN won't keep this area now (its frame or memory guard said no). Read each plan (every 2 s);
+        /// "unknown" (not looked at yet) and "covered" (a player is there) are not refusals.
+        /// </summary>
+        public static bool Refused(string id)
+        {
+            if (!Present || s_state == null || !s_areas.ContainsKey(id)) return false;
+            try
+            {
+                string state = s_state.Invoke(null, new object[] { id }) as string;
+                return state != null && state.StartsWith("refused", StringComparison.Ordinal);
+            }
+            catch (Exception e) { Broke(e); return false; }
+        }
+
+        /// <summary>
+        /// Once per game, on a dedicated server: tells FGN which instances KeepLoaded keeps, so FGN's sliced unloading
+        /// leaves them and needn't fall back to the game's whole unload pass because KeepLoaded patches it.
+        /// </summary>
+        public static void RegisterRemovalKeep(Func<int> refresh, Func<ZDO, bool> isKept)
+        {
+            if (s_keepRegistered || !Present || s_removalKeep == null) return;
+            s_keepRegistered = true;
+            try
+            {
+                object ok = s_removalKeep.Invoke(null, new object[] { Plugin.PluginGUID, refresh, isKept });
+                if (ok is bool b && b) Plugin.Log.LogInfo("Villagers: FGN's server unloading asks Villagers which kept settlement objects to leave loaded");
             }
             catch (Exception e) { Broke(e); }
         }

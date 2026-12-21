@@ -488,7 +488,8 @@ worker who meets an enemy outside a raid shouts for the guards and runs to the n
 ### While you're away
 
 On a dedicated server, settlements keep running while nobody is near: villagers work, eat and sleep around the clock
-(up to 4 settlements, `KeepLoadedMax`). Raids only start near players, so nothing attacks an empty settlement.
+(up to 4 settlements, `KeepLoadedMax`). Raids only start near players, so nothing attacks an empty settlement. The
+server needs only Villagers for this, no networking mod.
 
 In single player, or on a world you host, a settlement runs only while you're nearby, unless you turn on
 `KeepLoadedHost` (it costs frame rate). When you come back, it catches up on up to 3 days of work and tells you what
@@ -677,7 +678,10 @@ they actually wear. Job looks are set in `villagers.looks.yaml`.
 - **Oris Networking** (or **Fire's Ghetto Networking**, which it forks): villagers stay out of its server ownership and
   creature balancing, so only Villagers decides which game runs them. With its Server-Side Simulation on, kept
   settlements go through its keep-alive, and the server runs villagers near players when no willing PC is close
-  (`ServerRunsVillagers = Auto`). With it off, it's networking only and Villagers loads kept settlements itself.
+  (`ServerRunsVillagers = Auto`). If its frame or memory guard refuses a settlement, Villagers loads that one itself.
+  With Server-Side Simulation off, it's networking only and Villagers loads kept settlements itself.
+- **Valheim Community Patch:** the server turns off its Zone Diff Removal for the session once it keeps a settlement
+  loaded itself, since that fix could unload it (`KeepLoadedVcp`).
 - **Configuration Manager:** change any setting in the game (F1).
 
 Weapons, armor and food from other mods are used like the game's own: villagers sort them by their item data.

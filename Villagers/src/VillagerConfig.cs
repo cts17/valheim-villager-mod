@@ -80,6 +80,7 @@ namespace Villagers
         public static ConfigEntry<float> ExpeditionCryptIron; public static ConfigEntry<int> ExpeditionCryptGuards;
         public static ConfigEntry<bool> KeepLoadedServer, KeepLoadedHost, KeepLoadedWorkers; public static ConfigEntry<int> KeepLoadedMax, KeepLoadedZones;
         public static ConfigEntry<bool> KeepLoadedViaFgn;
+        public static ConfigEntry<bool> KeepLoadedVcp;
         public static ConfigEntry<bool> Chatter, Greetings, NeedTags; public static ConfigEntry<float> ChatterSeconds, GreetMinutes;
         public static ConfigEntry<bool> Pastimes; public static ConfigEntry<float> PastimeCheer;
         public static ConfigEntry<bool> Saga, Bynames; public static ConfigEntry<int> SagaMax, BynameRaids; public static ConfigEntry<float> BynameHours;
@@ -1034,7 +1035,11 @@ namespace Villagers
             KeepLoadedWorkers = Admin(cfg, c35, "KeepLoadedWorkers", true,
                 "A worker out beyond those zones (at a far forest or mine marker) keeps the zones round it loaded too, so it isn't left frozen at the edge.");
             KeepLoadedViaFgn = Admin(cfg, c35, "KeepLoadedViaFgn", true,
-                "With Oris Networking's (or Fire's Ghetto Networking's) Server-Side Simulation on, kept settlements are handed to its keep-alive instead of loaded by Villagers (it then decides how much round each is loaded; KeepLoadedZones is not used). Leave this on while Server-Side Simulation is on: its server loading replaces the game's, which Villagers' own loading adds to.");
+                "With Oris Networking's (or Fire's Ghetto Networking's) Server-Side Simulation on, kept settlements are handed to its keep-alive instead of loaded by Villagers (it then decides how much round each is loaded; KeepLoadedZones is not used). A settlement whose area it refuses (its frame or memory guard) is loaded by Villagers itself instead.");
+            KeepLoadedVcp = cfg.Bind(c35, "KeepLoadedVcp", true,
+                "With Valheim Community Patch installed, the game that keeps settlements running turns off that mod's Zone Diff Removal for the session " +
+                "the first time it loads a settlement itself: that fix picks what to unload round the game's own position, and could unload a kept settlement.");
+
             const string c36 = "06 - Work, single jobs";
             Expeditions = Admin(cfg, c36, "Expeditions", true, "Miners go on expeditions to your open work camps and come back with ore.");
             ExpeditionMinutes = Admin(cfg, c36, "ExpeditionMinutes", 30f, "How long a miner is away on one expedition (real minutes; time skipped by sleeping counts).");
