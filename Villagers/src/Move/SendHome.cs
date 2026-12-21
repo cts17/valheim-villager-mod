@@ -114,7 +114,7 @@ namespace Villagers
             Villager v = Net.Find<Villager>(id);
             if (v != null && v.IsValid)
             {
-                if (!v.IsRunHere) v.NView.ClaimOwnership(); // loaded here, and nobody runs it
+                if (!v.IsRunHere) v.m_nview.ClaimOwnership(); // loaded here, and nobody runs it
                 v.GoHomeHere(home);
             }
             else Villager.GoHomeUnloaded(ZDOMan.instance?.GetZDO(id), home);

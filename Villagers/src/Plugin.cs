@@ -83,8 +83,8 @@ namespace Villagers
             VillageClock.Add("settlement pieces", Settlement.TickAll); // changed settlements list their pieces again here
             VillageClock.Add("settlement maps", MapTick);              // settlement maps are built a little each frame
             VillageClock.Add("stairs and ladders", LinksTick);         // stairs and ladders in the walking map
-            VillageClock.Add("dungeon ways", DungeonWays.Tick);
-            VillageClock.Add("dungeon floors", DungeonFloor.Tick);         // footsteps inside dungeons, to find the way there
+            VillageClock.Add("dungeon ways", DungeonWays.Tick);         // footsteps inside dungeons, to find the way there
+            VillageClock.Add("dungeon floors", DungeonFloor.Tick);     // followers in a dungeon's entrance go on to its main floor
             VillageClock.Add("way graph", WayGraph.Tick, true);       // doors, stairs, ladders and the ways between them
             VillageClock.Add("keep-loaded areas", KeepLoadedTick);     // settlements keep running while nobody is near
             VillageClock.Add("expeditions", ExpeditionTick);           // miners' expeditions to work camps

@@ -512,17 +512,21 @@ namespace Villagers
             slot = Mathf.Max(0, slot);
             float side = slot == 0 ? 0f : ((slot + 1) / 2) * 0.9f * (slot % 2 == 1 ? -1f : 1f);
             // in front of you; facing a wall, the nearest open side instead
+            bool ground = false;
             foreach (float turn in s_landTurns)
             {
                 Quaternion q = Quaternion.Euler(0f, turn, 0f);
-                if (OpenSpot(pos, q * forward, q * right, side, out Vector3 spot)) return spot;
+                if (OpenSpot(pos, q * forward, q * right, side, ref ground, out Vector3 spot)) return spot;
             }
+            // no floor found at all: nothing is loaded round you on this game (the server moving followers nobody has
+            // loaded), so each keeps its own place in the row and the game that loads them settles them on the ground
+            if (!ground) return pos + forward * 1.5f + right * side + Vector3.up * 0.3f;
             return pos + Vector3.up * 0.3f; // no room anywhere: where you stand, never in a wall
         }
 
         private static readonly float[] s_landTurns = { 0f, 45f, -45f, 90f, -90f, 135f, -135f, 180f };
 
-        private static bool OpenSpot(Vector3 pos, Vector3 forward, Vector3 right, float side, out Vector3 spot)
+        private static bool OpenSpot(Vector3 pos, Vector3 forward, Vector3 right, float side, ref bool ground, out Vector3 spot)
         {
             Vector3 eye = pos + Vector3.up * 1f;
             foreach (float s in new[] { side, side * 0.5f, 0f })
@@ -530,9 +534,12 @@ namespace Villagers
                 {
                     Vector3 at = pos + forward * d + right * s;
                     // in sight of you at waist height, and room to stand
-                    if (Physics.Linecast(eye, at + Vector3.up * 1f, Mover.SolidMask, QueryTriggerInteraction.Ignore)) continue;
+                    if (Physics.Linecast(eye, at + Vector3.up * 1f, Mover.SolidMask, QueryTriggerInteraction.Ignore)) { ground = true; continue; } // a wall: loaded here
                     if (!Physics.Raycast(at + Vector3.up * 1.2f, Vector3.down, out RaycastHit hit, 3f, Mover.SolidMask, QueryTriggerInteraction.Ignore)) continue;
                     Vector3 feet = hit.point;
+                    ground = true;
+                    // about your own height: not down off a ledge or up on a shelf (a stair's step or two is fine)
+                    if (Mathf.Abs(feet.y - pos.y) > 1.2f) continue;
                     if (Physics.CheckCapsule(feet + Vector3.up * 0.6f, feet + Vector3.up * 1.6f, 0.35f, Mover.SolidMask, QueryTriggerInteraction.Ignore)) continue;
                     spot = feet + Vector3.up * 0.2f;
                     return true;
@@ -578,11 +585,16 @@ namespace Villagers
             bool near = ZNetScene.instance != null && ZNetScene.instance.IsAreaReady(home);
             Vector3 to = near ? Mover.LandingNear(home, home + Random.insideUnitSphere * 3f) : HomeSpot(home);
             TeleportTo(to);
-            if (near) return;
             // nobody is there: this game drops it in a moment, so where it is goes into the save data now
-            Zdo.SetPosition(to);
+            if (!near) Zdo.SetPosition(to);
+            // its pack goes too, also when another game ran it (TeleportTo only moves a pack run here)
             ZDO pack = ZDOMan.instance.GetZDO(ZdoLinks.Get(Zdo, K_Pack));
-            if (pack != null) { pack.SetOwner(Net.MyUid); pack.SetPosition(to + Vector3.up); }
+            if (pack != null && (!near || !pack.IsOwner()))
+            {
+                pack.SetOwner(Net.MyUid);
+                pack.SetPosition(to + Vector3.up);
+                if (m_packObj != null && m_packObj.IsValid) m_packObj.transform.position = to + Vector3.up;
+            }
         }
 
         /// <summary>The same for one nobody has loaded.</summary>

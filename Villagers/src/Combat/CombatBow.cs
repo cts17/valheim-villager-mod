@@ -277,7 +277,9 @@ namespace Villagers
             }
             m_drawWantAt = Time.time;
             Vector3 aim = AimPoint(w);
-            V.m_ai.LookAt(aim);
+            // walking somewhere this frame (Steer), it faces its way: turned to the aim it would stand still (Face).
+            // It shoots once it stops and faces the enemy (the Facing check below).
+            if (m_walkFrame != Time.frameCount) V.m_ai.LookAt(aim);
             if (DrawPct() < ReleaseAt(w, dist)) return true;
             if (!canShoot || !Facing(Target, Pinned ? 17f : 15f) || !ClearBowLine(V.transform.position, Target)) // drawn: hold it
             {

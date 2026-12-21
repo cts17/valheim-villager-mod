@@ -30,10 +30,13 @@ namespace Villagers
 
         private static bool On => VillagerConfig.DungeonMainFloor.Value;
 
-        /// <summary>The dungeons loaded here, looked up at most every 3 s and only while someone's inside one.</summary>
+        /// <summary>
+        /// The dungeons loaded here, looked up at most every 3 s and only while someone's inside one. While none is
+        /// found, every half second: just through the door, its rooms may still be loading.
+        /// </summary>
         private static List<Info> All()
         {
-            if (Time.time - s_lookedAt < 3f) return s_dungeons;
+            if (Time.time - s_lookedAt < (s_dungeons.Count > 0 ? 3f : 0.5f)) return s_dungeons;
             s_lookedAt = Time.time;
             s_dungeons.Clear();
             try
