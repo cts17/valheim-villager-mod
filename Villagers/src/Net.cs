@@ -67,6 +67,41 @@ namespace Villagers
             }
         }
 
+        /// <summary>
+        /// The player id (Player.GetPlayerID) of the game that sent a message, when this game can tell: the server
+        /// always can; a PC can when the sender's character is loaded here. 0 when it can't tell.
+        /// </summary>
+        public static long PlayerIdOf(long sender)
+        {
+            if (sender == MyUid) return Player.m_localPlayer != null ? Player.m_localPlayer.GetPlayerID() : 0L;
+            if (ZNet.instance == null) return 0L;
+            ZNetPeer peer = ZNet.instance.GetPeer(sender); // the server knows every game's player id
+            if (peer != null && peer.m_playerID != 0L) return peer.m_playerID;
+            ZDOID character = peer != null ? peer.m_characterID : ZDOID.None;
+            if (character.IsNone())
+                foreach (ZNet.PlayerInfo info in ZNet.instance.GetPlayerList())
+                    if (info.m_characterID.UserID == sender) { character = info.m_characterID; break; }
+            ZDO z = !character.IsNone() && ZDOMan.instance != null ? ZDOMan.instance.GetZDO(character) : null;
+            return z != null ? z.GetLong("playerID", 0L) : 0L;
+        }
+
+        /// <summary>The server: whether the game that sent a message is the host's or an admin's.</summary>
+        public static bool SenderIsAdmin(long sender)
+        {
+            if (!IsServer) return false;
+            if (sender == MyUid) return true; // the host of a local world
+            ZNetPeer peer = ZNet.instance.GetPeer(sender);
+            return peer != null && peer.m_socket != null && ZNet.instance.IsAdmin(peer.m_socket.GetHostName());
+        }
+
+        /// <summary>A message about this player's villagers really comes from that player (or from this game, or the server); unknown counts as yes.</summary>
+        public static bool SentBy(long sender, long playerId)
+        {
+            if (sender == MyUid || sender == ServerUid) return true;
+            long who = PlayerIdOf(sender);
+            return who == 0L || who == playerId;
+        }
+
         /// <summary>The player name of a game id (session id), from the player list every game has.</summary>
         public static string PeerName(long uid)
         {

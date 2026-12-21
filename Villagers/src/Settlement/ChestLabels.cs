@@ -110,7 +110,7 @@ namespace Villagers
 
         internal static bool Toggle(Container c, Player p, ItemDrop.ItemData it)
         {
-            if (!Labellable(c) || it == null || !ChestUtil.Claim(c)) return false;
+            if (!Labellable(c) || it == null || !ChestUtil.Claim(c, wait: false)) return false; // your own click: at once
             string n = ItemUtil.PrefabName(it);
             var l = new List<string>(Labels(c));
             string name = Loc.Of(it.m_shared.m_name);
@@ -128,7 +128,7 @@ namespace Villagers
 
         internal static bool ToggleKept(Container c, Player p)
         {
-            if (!Labellable(c) || !ChestUtil.Claim(c)) return false;
+            if (!Labellable(c) || !ChestUtil.Claim(c, wait: false)) return false; // your own click: at once
             ZDO z = Zdo(c);
             bool kept = z.GetLong(K_Mine, 0L) != 0L;
             z.Set(K_Mine, kept ? 0L : p.GetPlayerID());

@@ -227,9 +227,12 @@ namespace Villagers
             int left = e.Amount - Delivered(v);
             if (left <= 0) { p.Message(MessageHud.MessageType.Center, $"{v.VName} has all they asked for"); return true; }
             Inventory inv = p.GetInventory();
-            int n = Mathf.Min(left, inv.CountItems(item.m_shared.m_name));
+            var stacks = ItemUtil.SameLoose(inv, item); // loose ones of this quality: never worn or better ones
+            int have = 0;
+            foreach (ItemDrop.ItemData it in stacks) have += it.m_stack;
+            int n = Mathf.Min(left, have);
             if (n <= 0) return true;
-            inv.RemoveItem(item.m_shared.m_name, n);
+            n = ItemUtil.RemoveFrom(inv, stacks, n);
             v.m_nview.InvokeRPC("VLG_QuestGive", n);
             p.Message(MessageHud.MessageType.Center, n >= left
                 ? $"{v.VName} has everything: {HiringConfig.Current.QuestDiscount}% off hiring them"

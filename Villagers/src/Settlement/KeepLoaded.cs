@@ -267,10 +267,16 @@ namespace Villagers
 
         // ---------- the switch on each stone ----------
 
-        public static void RPC_SetOff(SettlementBanner b, bool off)
+        public static void RPC_SetOff(SettlementBanner b, long sender, bool off)
         {
             ZNetView nv = b.NView;
             if (nv == null || !nv.IsValid() || !nv.IsOwner()) return;
+            // like the stone's other settings, anyone may switch it, but not past a ward that keeps them out
+            if (Wards.Blocks(b.transform.position, Net.PlayerIdOf(sender)))
+            {
+                Plugin.Log.LogInfo($"Villagers: {Net.PeerName(sender)} can't switch a settlement inside a ward they aren't on");
+                return;
+            }
             nv.GetZDO().Set(K_Off, off);
         }
 

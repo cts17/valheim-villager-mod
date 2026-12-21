@@ -31,6 +31,8 @@ namespace Villagers
 
         private bool m_drawing;
         private float m_drawWantAt;
+        private float m_drawnWalking = -1f; // when it was fully drawn while walking (-1: not)
+        private const float DrawnWalkingTurn = 1f;
         private Vector3 m_shotAim;
         private float m_shotAimAt = -10f, m_shotDraw;
 
@@ -114,6 +116,7 @@ namespace Villagers
             if (!m_drawing) return;
             m_drawing = false;
             m_looseNow = false;
+            m_drawnWalking = -1f;
             Humanoid h = V.m_humanoid;
             if (h == null) return;
             if (s_drawTime != null) s_drawTime(h) = 0f;
@@ -278,8 +281,13 @@ namespace Villagers
             m_drawWantAt = Time.time;
             Vector3 aim = AimPoint(w);
             // walking somewhere this frame (Steer), it faces its way: turned to the aim it would stand still (Face).
-            // It shoots once it stops and faces the enemy (the Facing check below).
-            if (m_walkFrame != Time.frameCount) V.m_ai.LookAt(aim);
+            // It shoots once it stops and faces the enemy (the Facing check below). Fully drawn and still walking a
+            // second on (backing away from something that keeps up, a Ranger's step), it turns anyway: a moment's
+            // stop to shoot, then on its way again.
+            bool walking = m_walkFrame == Time.frameCount;
+            if (!walking || DrawPct() < ReleaseAt(w, dist)) m_drawnWalking = -1f;
+            else if (m_drawnWalking < 0f) m_drawnWalking = Time.time;
+            if (!walking || (m_drawnWalking >= 0f && Time.time - m_drawnWalking >= DrawnWalkingTurn)) V.m_ai.LookAt(aim);
             if (DrawPct() < ReleaseAt(w, dist)) return true;
             if (!canShoot || !Facing(Target, Pinned ? 17f : 15f) || !ClearBowLine(V.transform.position, Target)) // drawn: hold it
             {

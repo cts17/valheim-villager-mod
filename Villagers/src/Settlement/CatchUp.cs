@@ -221,7 +221,7 @@ namespace Villagers
             foreach (Container c in chests)
             {
                 if (left <= 0) break;
-                if (!ChestUtil.Claim(c)) continue;
+                if (!ChestUtil.Claim(c, wait: false)) continue;
                 Inventory inv = c.GetInventory();
                 while (left > 0)
                 {
@@ -242,7 +242,7 @@ namespace Villagers
                 if (took >= max) break;
                 Inventory inv = c.GetInventory();
                 List<ItemDrop.ItemData> items = inv.GetAllItems().Where(pred).ToList();
-                if (items.Count == 0 || !ChestUtil.Claim(c)) continue;
+                if (items.Count == 0 || !ChestUtil.Claim(c, wait: false)) continue;
                 foreach (ItemDrop.ItemData it in items)
                 {
                     int n = Mathf.Min(it.m_stack, max - took);
@@ -269,7 +269,7 @@ namespace Villagers
                 string prefab = f.m_fuelItem.gameObject.name;
                 for (int i = 0; i < need; i++)
                 {
-                    if (!ChestUtil.TakeOne(chests, prefab)) break;
+                    if (!ChestUtil.TakeOne(chests, prefab, wait: false)) break;
                     nv.InvokeRPC("RPC_AddFuel");
                     added++;
                 }

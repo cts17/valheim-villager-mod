@@ -139,7 +139,7 @@ namespace Villagers
             }
             if (!m_ghost) All.Add(this);
             if (!m_ghost) m_nview.Register<string>(Saga.Rpc, (s, text) => Saga.RPC_Note(this, text));
-            if (!m_ghost) m_nview.Register<bool>(KeepLoaded.Rpc, (s, off) => KeepLoaded.RPC_SetOff(this, off));
+            if (!m_ghost) m_nview.Register<bool>(KeepLoaded.Rpc, (s, off) => KeepLoaded.RPC_SetOff(this, s, off));
             if (!m_ghost) m_nview.Register<float>(RangeRpc, RPC_SetRange);
             if (!m_ghost) m_nview.Register<int>(Tiers.RaiseRpc, (s, to) => Tiers.RPC_Raise(this, to));
             if (!m_ghost) m_nview.Register<int>(Feasts.Rpc, (s, day) => Feasts.RPC_Laid(this, day));

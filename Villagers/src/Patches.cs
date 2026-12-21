@@ -54,6 +54,7 @@ namespace Villagers
             Omens.Register();
             Expedition.Register();
             GuardCall.Register(); // workers in danger call the guards
+            LevelAsk.Register(); // vlg_level, checked by the server
         }
     }
 

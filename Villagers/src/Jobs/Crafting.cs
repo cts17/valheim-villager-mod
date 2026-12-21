@@ -464,7 +464,7 @@ namespace Villagers
             ItemDrop.ItemData made = CraftUtil.Make(m_craft.Recipe, V.VName);
             bool doubled = lucky && stacks;
             if (doubled) made.m_stack = Mathf.Min(made.m_shared.m_maxStackSize, made.m_stack * 2);
-            if (!V.Pack.AddItem(made))
+            if (!ItemUtil.AddWhole(V.Pack, made))
             {
                 // Pack full: drop it at the station rather than lose it.
                 ItemDrop.DropItem(made, made.m_stack, st.transform.position + Vector3.up, Quaternion.identity);

@@ -22,21 +22,27 @@ namespace Villagers
 
         private static readonly List<Info> s_dungeons = new List<Info>();
         private static float s_lookedAt = -100f;
+        private static int s_emptyLooks; // searches in a row that found none (a dungeon this can't read stops the quick ones)
+        private const int QuickLooks = 8; // 4 s of half-second searches, then every 3 s again
 
         /// <summary>A companion you called to you stays with you this long, also in the entrance room.</summary>
         private const float CalledSeconds = 60f;
 
-        internal static void ResetWorld() { s_dungeons.Clear(); s_lookedAt = -100f; s_tickAt = 0f; }
+        internal static void ResetWorld() { s_dungeons.Clear(); s_lookedAt = -100f; s_tickAt = 0f; s_emptyLooks = 0; }
+
+        /// <summary>Someone just came through a dungeon door: search quickly again while its rooms load.</summary>
+        internal static void LookSoon() { s_emptyLooks = 0; s_lookedAt = -100f; }
 
         private static bool On => VillagerConfig.DungeonMainFloor.Value;
 
         /// <summary>
         /// The dungeons loaded here, looked up at most every 3 s and only while someone's inside one. While none is
-        /// found, every half second: just through the door, its rooms may still be loading.
+        /// found, every half second for a few seconds (just through the door, its rooms may still be loading), then every 3 s
+        /// again, so a dungeon this can't read isn't searched twice a second for the whole visit.
         /// </summary>
         private static List<Info> All()
         {
-            if (Time.time - s_lookedAt < (s_dungeons.Count > 0 ? 3f : 0.5f)) return s_dungeons;
+            if (Time.time - s_lookedAt < (s_dungeons.Count > 0 || s_emptyLooks >= QuickLooks ? 3f : 0.5f)) return s_dungeons;
             s_lookedAt = Time.time;
             s_dungeons.Clear();
             try
@@ -48,6 +54,7 @@ namespace Villagers
                 }
             }
             catch (System.Exception e) { VLog.Once("dungeon-floor", "Couldn't look at the dungeon's rooms: " + e.Message); }
+            s_emptyLooks = s_dungeons.Count > 0 ? 0 : s_emptyLooks + 1;
             return s_dungeons;
         }
 

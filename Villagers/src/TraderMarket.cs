@@ -72,7 +72,9 @@ namespace Villagers
             }
 
             Inventory inv = p.GetInventory();
-            int carried = inv.GetAllItems().Where(it => !it.m_equipped && it.m_shared.m_name == item.m_shared.m_name).Sum(it => it.m_stack);
+            // only loose ones of this very quality: those are counted, priced and taken (never worn or better ones)
+            List<ItemDrop.ItemData> stacks = ItemUtil.SameLoose(inv, item);
+            int carried = stacks.Sum(it => it.m_stack);
             if (carried <= 0) return;
 
             Dictionary<string, Entry> market = Load(p);
@@ -92,7 +94,7 @@ namespace Villagers
             if (s_offer != null && s_offer.VillagerId == id && s_offer.Prefab == prefab && Time.time < s_offer.Until)
             {
                 s_offer = null;
-                inv.RemoveItem(item.m_shared.m_name, units);
+                units = ItemUtil.RemoveFrom(inv, stacks, units);
                 if (coins > 0) GiveCoins(p, coins);
                 SetChange(p, left);
                 market[prefab] = new Entry { Used = used + units, At = Now };
@@ -181,7 +183,7 @@ namespace Villagers
                 if (!seen.Add(prefab)) continue;
                 VillagerConfig.StockLine? line = BuyLine(it);
                 if (line == null || !Progression.Has(line.Value.GlobalKey)) continue;
-                int carried = inv.GetAllItems().Where(x => !x.m_equipped && x.m_shared.m_name == it.m_shared.m_name).Sum(x => x.m_stack);
+                int carried = ItemUtil.SameLoose(inv, it).Sum(x => x.m_stack); // what Sell would take
                 if (carried <= 0) continue;
                 float used = UsedNow(market, prefab, line.Value.Stack);
                 float change = Change(p);
@@ -216,7 +218,8 @@ namespace Villagers
             VillagerConfig.StockLine? line = BuyLine(item);
             if (line == null || !Progression.Has(line.Value.GlobalKey)) { message = $"{v.VName} doesn't buy {itemName}"; return false; }
 
-            int carried = inv.GetAllItems().Where(it => !it.m_equipped && it.m_shared.m_name == item.m_shared.m_name).Sum(it => it.m_stack);
+            List<ItemDrop.ItemData> stacks = ItemUtil.SameLoose(inv, item); // loose ones of this quality only
+            int carried = stacks.Sum(it => it.m_stack);
             Dictionary<string, Entry> market = Load(p);
             float used = UsedNow(market, prefab, line.Value.Stack);
             float change = Change(p);
@@ -228,7 +231,7 @@ namespace Villagers
                 return false;
             }
 
-            inv.RemoveItem(item.m_shared.m_name, units);
+            ItemUtil.RemoveFrom(inv, stacks, units);
             if (coins > 0) GiveCoins(p, coins);
             SetChange(p, left); // part of a coin is kept for next time, so selling one at a time pays the same as all at once
             market[prefab] = new Entry { Used = used + units, At = Now };
@@ -249,7 +252,7 @@ namespace Villagers
             if (item == null) return 0;
             VillagerConfig.StockLine? line = BuyLine(item);
             if (line == null || !Progression.Has(line.Value.GlobalKey)) return 0;
-            int carried = inv.GetAllItems().Where(it => !it.m_equipped && it.m_shared.m_name == item.m_shared.m_name).Sum(it => it.m_stack);
+            int carried = ItemUtil.SameLoose(inv, item).Sum(it => it.m_stack); // what Sell would take
             float used = UsedNow(Load(p), prefab, line.Value.Stack);
             return QuoteLine(line.Value, used, Mathf.Min(count, carried), Change(p), out coins);
         }
@@ -309,19 +312,10 @@ namespace Villagers
         /// <summary>Puts 'count' of an item into the player's inventory, in full stacks; what doesn't fit is dropped at their feet.</summary>
         public static void Give(Player p, string prefabName, int count)
         {
-            GameObject prefab = ObjectDB.instance.GetItemPrefab(prefabName);
-            ItemDrop drop = prefab ? prefab.GetComponent<ItemDrop>() : null;
-            if (drop == null) return;
-            Inventory inv = p.GetInventory();
-            while (count > 0)
-            {
-                ItemDrop.ItemData data = drop.m_itemData.Clone();
-                data.m_dropPrefab = prefab;
-                data.m_stack = Mathf.Min(count, Mathf.Max(1, data.m_shared.m_maxStackSize));
-                count -= data.m_stack;
-                if (!inv.AddItem(data))
-                    ItemDrop.DropItem(data, data.m_stack, p.transform.position + p.transform.forward + Vector3.up, Quaternion.identity);
-            }
+            if (p == null || count <= 0) return;
+            // counted in and out (AddOrDrop): the game's AddItem can take part of a stack and still say no, and
+            // dropping the whole stack then made copies
+            ItemUtil.AddOrDrop(p.GetInventory(), prefabName, count, p.transform.position + p.transform.forward);
         }
 
         // ---------- saved record: "prefab=used@time" lines ----------

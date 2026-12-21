@@ -306,7 +306,7 @@ namespace Villagers
                 mark?.Invoke(part);
                 if (to.IsRunHere)
                 {
-                    if (!to.PackReady || !to.Pack.AddItem(part))
+                    if (!to.PackReady || !ItemUtil.AddWhole(to.Pack, part))
                         ItemDrop.DropItem(part, n, to.transform.position + Vector3.up, Quaternion.identity);
                 }
                 else to.RequestGive(part); // the game that runs them puts it in their pack

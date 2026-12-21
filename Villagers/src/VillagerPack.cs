@@ -20,7 +20,7 @@ namespace Villagers
         private const string K_Villager = "vlg_villager";
         private static readonly int K_Name = "vlg_name".GetStableHashCode();
         private static readonly int K_OwnerId = "vlg_ownerid".GetStableHashCode();
-        private static readonly int K_Open = "vlg_open".GetStableHashCode();
+        internal static readonly int K_Open = "vlg_open".GetStableHashCode();
 
         private ZNetView m_nview;
         private Container m_container;

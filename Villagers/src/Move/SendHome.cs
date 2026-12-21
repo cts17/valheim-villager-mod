@@ -54,6 +54,7 @@ namespace Villagers
         private static void RPC_Ask(long sender, long playerId, string ids, Vector3 from)
         {
             if (!Net.IsServer || ZDOMan.instance == null) return;
+            if (!Net.SentBy(sender, playerId)) return; // only you send your own companions home
             List<ZDO> stones = ZdoScan.All(SettlementBanner.PrefabName);
             var gone = new List<string>();
             int lost = 0;

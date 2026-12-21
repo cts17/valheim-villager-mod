@@ -144,7 +144,7 @@ namespace Villagers
             for (int n = 0; n < lines.Length; n++)
             {
                 string raw = lines[n].Replace("\t", "  ");
-                int hash = raw.IndexOf('#');
+                int hash = CommentAt(raw);
                 if (hash >= 0) raw = raw.Substring(0, hash);
                 if (raw.Trim().Length == 0) continue;
                 int indent = raw.Length - raw.TrimStart(' ').Length;
@@ -158,6 +158,25 @@ namespace Villagers
                 try { take(indent, Unquote(body.Substring(0, colon)), Unquote(body.Substring(colon + 1)), n + 1); }
                 catch (Exception e) { VLog.Once($"{tag}-line-{n}", $"{where}, line {n + 1}: {e.Message}"); }
             }
+        }
+
+        /// <summary>
+        /// Where a comment starts, or -1: a '#' at the start or after a space, but not a #rrggbb colour (the looks
+        /// file's colours are written that way, and were cut off as comments).
+        /// </summary>
+        private static int CommentAt(string s)
+        {
+            for (int i = 0; i < s.Length; i++)
+            {
+                if (s[i] != '#') continue;
+                if (i > 0 && !char.IsWhiteSpace(s[i - 1])) continue; // inside a word
+                int n = 0;
+                while (i + 1 + n < s.Length && Uri.IsHexDigit(s[i + 1 + n])) n++;
+                int end = i + 1 + n;
+                if (n == 6 && (end == s.Length || char.IsWhiteSpace(s[end]))) continue; // #rrggbb
+                return i;
+            }
+            return -1;
         }
 
         public static string Unquote(string s)

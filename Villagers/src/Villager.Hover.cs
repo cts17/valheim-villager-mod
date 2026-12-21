@@ -126,7 +126,7 @@ namespace Villagers
             }
             inv.RemoveItem("$item_coins", cost);
             Hire(p);
-            m_nview.InvokeRPC(Wages.HiredRpc, cost, "coins");
+            HirePending.Add(this, p, cost, "coins"); // the price is noted once they're yours, else the coins come back
         }
 
         private void TryHireWithFood(Player p, ItemDrop.ItemData food)
@@ -144,9 +144,13 @@ namespace Villagers
                 p.Message(MessageHud.MessageType.Center, $"{VName} wants {need} of that food.");
                 return;
             }
-            inv.RemoveItem(name, need);
+            var stacks = ItemUtil.SameLoose(inv, food);
+            int loose = 0;
+            foreach (ItemDrop.ItemData it in stacks) loose += it.m_stack;
+            if (loose < need) { p.Message(MessageHud.MessageType.Center, $"{VName} wants {need} of that food."); return; }
+            ItemUtil.RemoveFrom(inv, stacks, need);
             Hire(p);
-            m_nview.InvokeRPC(Wages.HiredRpc, need, ItemUtil.PrefabName(food));
+            HirePending.Add(this, p, need, ItemUtil.PrefabName(food)); // noted once they're yours, else the food comes back
         }
 
         private void Hire(Player p)
@@ -233,7 +237,13 @@ namespace Villagers
 
         private void RPC_TradeIncome(long sender, int coins)
         {
-            if (!m_nview.IsOwner() || coins <= 0) return;
+            if (coins <= 0) return;
+            if (!m_nview.IsOwner())
+            {
+                // it changed hands while the coins were on their way: they land at its feet, not nowhere
+                ItemUtil.AddOrDrop(null, "Coins", coins, transform.position);
+                return;
+            }
             WorkLog.Add(this, "#coins", coins);
             if (!PackReady) { Zdo.Set(K_CoinsDue, Zdo.GetInt(K_CoinsDue, 0) + coins); return; }
             ItemUtil.AddOrDrop(Pack, "Coins", coins, transform.position);
@@ -263,7 +273,6 @@ namespace Villagers
 
         private void RPC_Give(long sender, ZPackage pkg)
         {
-            if (!m_nview.IsOwner()) return;
             string prefab = pkg.ReadString();
             int stack = pkg.ReadInt(), quality = pkg.ReadInt();
             float durability = pkg.ReadSingle();
@@ -283,7 +292,8 @@ namespace Villagers
             it.m_crafterID = crafterId;
             it.m_crafterName = crafter;
             if (recycle) Armory.MarkRecycle(it);
-            if (!PackReady || !Pack.AddItem(it))
+            // not ours any more (it changed hands while the item was on its way): at its feet, not nowhere
+            if (!m_nview.IsOwner() || !PackReady || !ItemUtil.AddWhole(Pack, it))
                 ItemDrop.DropItem(it, it.m_stack, transform.position + Vector3.up, Quaternion.identity);
         }
 
@@ -398,6 +408,7 @@ namespace Villagers
 
         internal static void RPC_Recall(long sender, long playerId, Vector3 pos, Vector3 forward)
         {
+            if (!Net.SentBy(sender, playerId)) return; // only you call your own followers
             int n = 0;
             foreach (Villager v in Instances.ToList())
             {
@@ -564,7 +575,7 @@ namespace Villagers
             int n = 0;
             foreach (ZDO z in ZdoScan.All(VillagerPrefab.PrefabName))
             {
-                if (z == null || ZNetScene.instance.FindInstance(z.m_uid) != null) continue;
+                if (z == null || ZNetScene.instance.FindInstance(z.m_uid) != null || RunElsewhere(z)) continue;
                 if (z.GetLong(K_Owner, 0L) != playerId || z.GetInt(K_Mode, 0) != (int)Mode.Follow) continue;
                 if (z.GetLong(KnockOut.K_DownAt, 0L) != 0L) continue;
                 MoveZdo(z, SpotInFront(pos, forward, FollowerSlot(z.m_uid, playerId)));
@@ -609,16 +620,30 @@ namespace Villagers
 
         private static Vector3 HomeSpot(Vector3 home) => home + new Vector3(Random.Range(-2f, 2f), 0.5f, Random.Range(-2f, 2f));
 
+        /// <summary>
+        /// Another player's game runs this villager (it isn't loaded here, but someone has it: on a dedicated server
+        /// nothing is loaded). That game moves it itself on the same message; moving it here too took it off them.
+        /// </summary>
+        private static bool RunElsewhere(ZDO z)
+        {
+            long owner = z.GetOwner();
+            return owner != 0L && owner != Net.MyUid && ZNet.instance != null && ZNet.instance.GetPeer(owner) != null;
+        }
+
         private static void MoveZdo(ZDO z, Vector3 to)
         {
             z.SetOwner(Net.MyUid);
             z.SetPosition(to);
             ZDO pack = ZDOMan.instance.GetZDO(ZdoLinks.Get(z, K_Pack));
-            if (pack != null)
+            if (pack == null) return;
+            if (pack.GetInt(VillagerPack.K_Open, 0) == 1)
             {
-                pack.SetOwner(Net.MyUid);
-                pack.SetPosition(to + Vector3.up);
+                // someone has it open: theirs until they close it (it follows its villager after that)
+                long opener = pack.GetOwner();
+                if (opener == Net.MyUid || (ZNet.instance != null && ZNet.instance.GetPeer(opener) != null)) return;
             }
+            pack.SetOwner(Net.MyUid);
+            pack.SetPosition(to + Vector3.up);
         }
 
         /// <summary>Server only: moves one follower that nobody has loaded here (it came through a portal with its leader).</summary>
@@ -630,7 +655,7 @@ namespace Villagers
         {
             if (ZNetScene.instance == null || ZDOMan.instance == null || ZNetScene.instance.FindInstance(id) != null) return false;
             ZDO z = ZDOMan.instance.GetZDO(id);
-            if (z == null || z.GetLong(K_Owner, 0L) != playerId || z.GetInt(K_Mode, 0) != (int)Mode.Follow) return false;
+            if (z == null || RunElsewhere(z) || z.GetLong(K_Owner, 0L) != playerId || z.GetInt(K_Mode, 0) != (int)Mode.Follow) return false;
             MoveZdo(z, to);
             return true;
         }

@@ -170,6 +170,7 @@ namespace Villagers
             Hugin.Tick(); // the raven's tips
             GameUi.Tick();   // the real slot colour, read off your inventory
             FollowerCatchUp.Tick(p); // followers left behind come to you
+            HirePending.Tick(p); // hires paid here: noted once taken on, else paid back
             TraderConfig.Tick(); // asks the server for its trader file
             Looks.Tick();
             HiringConfig.Tick(); // and for its hiring file

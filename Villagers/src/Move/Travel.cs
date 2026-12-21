@@ -86,12 +86,14 @@ namespace Villagers
             s_pending = "";
             Vector3 pos = p.transform.position, forward = p.transform.forward;
             // into a dungeon: straight to its main floor, past the entrance room
+            if (DungeonWays.Inside(pos)) DungeonFloor.LookSoon(); // its rooms may still be loading
             if (DungeonFloor.Landing(pos, out Vector3 floor, out Vector3 on)) { pos = floor; forward = on; }
             ZRoutedRpc.instance.InvokeRoutedRPC(ZRoutedRpc.Everybody, ThroughRpc, s_pendingPlayer, ids, pos, forward);
         }
 
         private static void RPC_Through(long sender, long playerId, string ids, Vector3 pos, Vector3 forward)
         {
+            if (!Net.SentBy(sender, playerId)) return; // only your own game moves your followers
             HashSet<ZDOID> set = Parse(ids);
             if (set.Count == 0) return;
             int n = 0;
@@ -114,7 +116,10 @@ namespace Villagers
         /// <summary>The first thing in the villager's pack or hands that a portal won't take, or null.</summary>
         internal static string BlockedItem(Villager v)
         {
-            foreach (Inventory inv in new[] { v.Pack, v.m_humanoid != null ? v.m_humanoid.GetInventory() : null })
+            // the pack's real things (v.Pack is an empty stand-in while another game runs the pack or it's open)
+            Inventory pack = v.PackToRead;
+            if (pack == null) return "a pack that isn't here yet"; // can't see what's in it: it waits, to be safe
+            foreach (Inventory inv in new[] { pack, v.m_humanoid != null ? v.m_humanoid.GetInventory() : null })
             {
                 if (inv == null) continue;
                 foreach (ItemDrop.ItemData item in inv.GetAllItems())

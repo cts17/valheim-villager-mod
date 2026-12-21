@@ -174,6 +174,12 @@ namespace Villagers
             }
         }
         public bool PackOpen => m_packObj != null && m_packObj.IsOpen;
+
+        /// <summary>
+        /// The pack's real things for looking at only, also while another game runs the pack or it's open (Pack is
+        /// an empty stand-in then). Null when the pack isn't loaded here at all.
+        /// </summary>
+        internal Inventory PackToRead => !HasPackLink ? m_legacyPack.GetInventory() : (m_packObj != null && m_packObj.IsValid ? m_packObj.Inventory : null);
         public Vector3 Center => HasHome ? HomePos : transform.position;
         // their settlement's own range (each stone has one now), looked up at most once a second.
         public float Radius
@@ -271,7 +277,7 @@ namespace Villagers
             m_nview.Register(JobReport.AskRpc, sender => JobReport.RPC_Ask(this, sender));
             m_nview.Register<string>(Speech.SayRpc, (sender, text) => Speech.RPC_Say(this, text));
             m_nview.Register<string>(JobReport.InfoRpc, (sender, text) => JobReport.RPC_Info(this, text));
-            m_nview.Register<int>("VLG_SetLevel", (sender, level) => Leveling.Set(this, level));
+            m_nview.Register<int>(LevelAsk.SetRpc, (sender, level) => LevelAsk.RPC_Set(this, sender, level)); // from the server only
             m_humanoid.m_onDeath += OnDeath;
         }
 

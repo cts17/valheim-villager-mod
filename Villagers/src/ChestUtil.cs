@@ -104,11 +104,69 @@ namespace Villagers
 
         private static readonly List<ItemDrop.ItemData> s_toStore = new List<ItemDrop.ItemData>();
 
-        internal static bool Claim(Container c)
+        // ---------- taking a chest over ----------
+        //
+        // A game may only change a chest's inventory while it owns the chest. Taking one over (ClaimOwnership) is
+        // instant here, but another game running villagers could take it over in the same moment; both then changed
+        // it, the chest kept one version, and what the other took was doubled. Now a game that has just taken a chest
+        // over waits ClaimSettle seconds before changing it; if another game took it meanwhile, it gives way for a
+        // moment (YieldSeconds, a little random so two don't keep swapping it). Villagers walking to a chest take it
+        // over a few metres out (Prepare), so the wait is over by the time they arrive.
+
+        private const float ClaimSettle = 1f, YieldSeconds = 2f;
+        private static readonly Dictionary<ZDOID, float> s_claimedAt = new Dictionary<ZDOID, float>();
+        private static readonly Dictionary<ZDOID, float> s_yieldUntil = new Dictionary<ZDOID, float>();
+
+        /// <summary>
+        /// True when this game may change the chest now. wait false: take it over and use it at once (one-off moves
+        /// from your own game: a purchase, the catch-up, someone leaving), as before.
+        /// </summary>
+        internal static bool Claim(Container c, bool wait = true)
         {
             if (!IsUsableChest(c)) return false;
-            if (!c.m_nview.IsOwner()) c.m_nview.ClaimOwnership();
-            return c.m_nview.IsOwner();
+            ZDOID id = c.m_nview.GetZDO().m_uid;
+            if (c.m_nview.IsOwner())
+            {
+                if (!wait || !s_claimedAt.TryGetValue(id, out float at)) return true;
+                if (Time.time - at < ClaimSettle) return false; // just taken over: not yet
+                s_claimedAt.Remove(id);
+                return true;
+            }
+            if (!TakeOver(c, id)) return false;
+            return !wait;
+        }
+
+        /// <summary>A villager on its way to this chest: take it over now, so it's settled on arrival.</summary>
+        internal static void Prepare(Container c)
+        {
+            if (c == null || c.m_nview == null || !c.m_nview.IsValid() || c.m_nview.IsOwner() || !IsUsableChest(c)) return;
+            TakeOver(c, c.m_nview.GetZDO().m_uid);
+        }
+
+        private static bool TakeOver(Container c, ZDOID id)
+        {
+            float now = Time.time;
+            if (s_yieldUntil.TryGetValue(id, out float until))
+            {
+                if (now < until) return false;
+                s_yieldUntil.Remove(id);
+            }
+            if (s_claimedAt.Remove(id))
+            {
+                // taken over by us a moment ago and lost again: another game wants it too. Let it go first.
+                s_yieldUntil[id] = now + YieldSeconds + UnityEngine.Random.Range(0f, 1f);
+                return false;
+            }
+            c.m_nview.ClaimOwnership();
+            if (!c.m_nview.IsOwner()) return false;
+            s_claimedAt[id] = now;
+            if (s_claimedAt.Count > 512) // the odd one never used again
+            {
+                var old = new List<ZDOID>();
+                foreach (var kv in s_claimedAt) if (now - kv.Value > 60f) old.Add(kv.Key);
+                foreach (ZDOID k in old) s_claimedAt.Remove(k);
+            }
+            return true;
         }
 
         // ---------- chests open on another PC ----------
@@ -161,6 +219,8 @@ namespace Villagers
         internal static void ResetWorld()
         {
             s_handedAt.Clear();
+            s_claimedAt.Clear();
+            s_yieldUntil.Clear();
         }
 
         /// <summary>
@@ -195,9 +255,9 @@ namespace Villagers
         }
 
         /// <summary>Moves up to max items that match pred from the chest into the inventory.</summary>
-        public static int Take(Container c, Inventory into, Func<ItemDrop.ItemData, bool> pred, int max)
+        public static int Take(Container c, Inventory into, Func<ItemDrop.ItemData, bool> pred, int max, bool wait = true)
         {
-            if (!Claim(c)) return 0;
+            if (!Claim(c, wait)) return 0;
             MergeStacks(c);
             Inventory chest = c.GetInventory();
             int moved = 0;
@@ -236,12 +296,12 @@ namespace Villagers
         }
 
         /// <summary>Takes one of an item (by prefab name) out of the first of these chests that has one.</summary>
-        public static bool TakeOne(IEnumerable<Container> chests, string prefab)
+        public static bool TakeOne(IEnumerable<Container> chests, string prefab, bool wait = true)
         {
             foreach (Container c in chests)
             {
                 ItemDrop.ItemData it = c.GetInventory().GetAllItems().FirstOrDefault(i => !Pickup.Reserved(i) && ItemUtil.PrefabName(i) == prefab);
-                if (it == null || !Claim(c)) continue;
+                if (it == null || !Claim(c, wait)) continue;
                 c.GetInventory().RemoveItem(it, 1);
                 return true;
             }
@@ -249,16 +309,16 @@ namespace Villagers
         }
 
         /// <summary>Puts up to amount new items into a chest, a stack at a time; returns how many went in.</summary>
-        public static int Put(Container c, string prefab, int amount)
+        public static int Put(Container c, string prefab, int amount, bool wait = true)
         {
-            if (amount <= 0 || !Claim(c)) return 0;
+            if (amount <= 0 || !Claim(c, wait)) return 0;
             return ItemUtil.AddCount(c.GetInventory(), prefab, amount);
         }
 
         /// <summary>Moves every unequipped item that matches pred into the chest, as far as it fits.</summary>
-        public static int Deposit(Container c, Inventory from, Func<ItemDrop.ItemData, bool> pred, Action<string, int> stored = null)
+        public static int Deposit(Container c, Inventory from, Func<ItemDrop.ItemData, bool> pred, Action<string, int> stored = null, bool wait = true)
         {
-            if (!Claim(c)) return 0;
+            if (!Claim(c, wait)) return 0;
             MergeStacks(c); // first, so a chest of old-size stacks has room
             Inventory chest = c.GetInventory();
             int moved = 0;
@@ -269,9 +329,17 @@ namespace Villagers
                 if (allows != null && !allows(it)) continue;
                 if (!chest.CanAddItem(it)) continue;
                 int stack = it.m_stack;
+                int before = chest.CountItems(it.m_shared.m_name, it.m_quality);
                 from.RemoveItem(it);
                 if (chest.AddItem(it)) { moved += stack; stored?.Invoke(ItemUtil.PrefabName(it), stack); } // the work log
-                else from.AddItem(it); // put it back if the chest refused after all
+                else
+                {
+                    // the chest refused after all, maybe with part of the stack already in: only the rest goes back
+                    int went = Mathf.Clamp(chest.CountItems(it.m_shared.m_name, it.m_quality) - before, 0, stack);
+                    if (went > 0) { moved += went; stored?.Invoke(ItemUtil.PrefabName(it), went); }
+                    it.m_stack = stack - went;
+                    ItemUtil.AddWholeOrDrop(from, it, c.transform.position + Vector3.up);
+                }
             }
             return moved;
         }
@@ -651,6 +719,7 @@ namespace Villagers
             Vector3 me = v.transform.position;
             Vector3 d = c.transform.position - me;
             float flat = new Vector2(d.x, d.z).magnitude;
+            if (flat < 8f) ChestUtil.Prepare(c); // taken over on the way, so it's settled on arrival
             if (InReach(me, c)) { v.StopMoving(); return true; }
             if (!looked && flat < 15f) { looked = true; spot = SpotBy(c, me); }
             if (spot.HasValue)

@@ -318,7 +318,7 @@ namespace Villagers
             if (line.From == Source.Storehouse)
             {
                 Settlement s = Settlement.For(v.Center, v.Radius);
-                if (!ChestUtil.TakeOne(s.ChestsIn(RoleSign.Role.Storehouse), line.Prefab))
+                if (!ChestUtil.TakeOne(s.ChestsIn(RoleSign.Role.Storehouse), line.Prefab, wait: false))
                 {
                     message = $"{v.VName} couldn't get that out of the Storehouse (is a chest open?)";
                     return false;
@@ -333,18 +333,43 @@ namespace Villagers
         }
 
         /// <summary>After a purchase in the game's shop window: book it, pay the right place, and refresh the list.</summary>
-        public static void Bought(Villager v, Trader trader, Trader.TradeItem item, Player buyer)
+        public static bool Bought(Villager v, Trader trader, Trader.TradeItem item, Player buyer)
         {
             if (!s_sales.TryGetValue(item, out ShopLine line))
                 line = new ShopLine { From = Source.Stock, Key = item.m_prefab.gameObject.name, Prefab = item.m_prefab.gameObject.name, Drop = item.m_prefab };
             if (line.From == Source.Storehouse)
             {
                 Settlement s = Settlement.For(v.Center, v.Radius);
-                if (!ChestUtil.TakeOne(s.ChestsIn(RoleSign.Role.Storehouse), line.Prefab))
-                    Plugin.Log.LogWarning($"[Villagers] sold {line.Prefab} from the Storehouse but couldn't take it out of a chest (in use?)");
+                if (!ChestUtil.TakeOne(s.ChestsIn(RoleSign.Role.Storehouse), line.Prefab, wait: false))
+                {
+                    // The game's window has already handed it over and taken the coins. Without the chest's copy that
+                    // made one from nothing: take it back and return the coins.
+                    if (!UndoPurchase(buyer, item))
+                        Plugin.Log.LogWarning($"[Villagers] sold {line.Prefab} from the Storehouse but couldn't take it out of a chest, nor back from the buyer");
+                    buyer?.Message(MessageHud.MessageType.Center, $"{v.VName} couldn't get that out of the Storehouse (is a chest open?). Your coins are back");
+                    trader.m_items = BuildStock(v, buyer, out _);
+                    return false;
+                }
             }
             Booked(v, line, item.m_price, buyer);
             trader.m_items = BuildStock(v, buyer, out _);
+            return true;
+        }
+
+        /// <summary>Takes a purchase back out of the buyer's inventory and refunds it. False when it isn't there any more.</summary>
+        private static bool UndoPurchase(Player buyer, Trader.TradeItem item)
+        {
+            if (buyer == null || item == null || item.m_prefab == null) return false;
+            Inventory inv = buyer.GetInventory();
+            ItemDrop.ItemData like = item.m_prefab.m_itemData;
+            int stack = Mathf.Max(1, item.m_stack);
+            var stacks = ItemUtil.SameLoose(inv, like);
+            int have = 0;
+            foreach (ItemDrop.ItemData it in stacks) have += it.m_stack;
+            if (have < stack) return false;
+            ItemUtil.RemoveFrom(inv, stacks, stack);
+            if (item.m_price > 0) TraderMarket.Give(buyer, "Coins", item.m_price);
+            return true;
         }
 
         /// <summary>Books a sale and pays the treasury (Storehouse goods) or the owner (another player's purchase).</summary>
@@ -358,7 +383,7 @@ namespace Villagers
             {
                 Settlement s = Settlement.For(v.Center, v.Radius);
                 Container treasury = Treasury(s);
-                int stored = treasury != null ? ChestUtil.Put(treasury, "Coins", price) : 0; // what really went in
+                int stored = treasury != null ? ChestUtil.Put(treasury, "Coins", price, wait: false) : 0; // what really went in
                 if (stored < price)
                     v.SendTradeIncome(price - stored); // no treasury chest, or it's full: the trader carries the rest as before
             }
@@ -447,10 +472,9 @@ namespace Villagers
             if (v == null) return true;
 
             Player buyer = Player.m_localPlayer;
-            if (buyer != null) buyer.Message(MessageHud.MessageType.TopLeft, $"{v.VName}: Thank you!");
-
             var item = __args != null && __args.Length > 0 ? __args[0] as Trader.TradeItem : null;
-            if (item != null) TraderShop.Bought(v, __instance, item, buyer);
+            bool sold = item == null || TraderShop.Bought(v, __instance, item, buyer);
+            if (sold && buyer != null) buyer.Message(MessageHud.MessageType.TopLeft, $"{v.VName}: Thank you!");
             return false; // skip the vanilla animation and voice line, which need parts a villager doesn't have
         }
     }

@@ -52,8 +52,48 @@ namespace Villagers
                 .OrderBy(x => Vector3.Distance(x.transform.position, p.transform.position)).FirstOrDefault();
             if (v == null) { global::Console.instance.Print("No villager within 15 m."); return; }
             level = Mathf.Clamp(level, 1, Leveling.MaxLevel);
-            v.m_nview.InvokeRPC("VLG_SetLevel", level);
+            LevelAsk.Send(v, level); // through the server, which checks you're an admin
             global::Console.instance.Print($"{v.VName} is now level {level} (skill {Mathf.Min(100f, level * VillagerConfig.SkillPerLevel.Value):0}).");
+        }
+    }
+
+    /// <summary>
+    /// Vlg_level goes through the server: it checks the asker is an admin (or the host) and passes the new level on to
+    /// the game that runs the villager, which takes it only from the server. The admin check on the asker's own game
+    /// alone could be skipped by a changed game.
+    /// </summary>
+    internal static class LevelAsk
+    {
+        private const string AskRpc = "VLG_LevelAsk";
+        internal const string SetRpc = "VLG_SetLevel";
+
+        public static void Register() => ZRoutedRpc.instance.Register<ZDOID, int>(AskRpc, RPC_Ask);
+
+        public static void Send(Villager v, int level)
+        {
+            if (v != null && v.IsValid && ZRoutedRpc.instance != null)
+                ZRoutedRpc.instance.InvokeRoutedRPC(Net.ServerUid, AskRpc, v.Zdo.m_uid, level);
+        }
+
+        private static void RPC_Ask(long sender, ZDOID id, int level)
+        {
+            if (!Net.IsServer || ZDOMan.instance == null) return;
+            if (!Net.SenderIsAdmin(sender))
+            {
+                Plugin.Log.LogWarning($"Villagers: {Net.PeerName(sender)} asked to set a villager's level but isn't an admin");
+                return;
+            }
+            ZDO z = ZDOMan.instance.GetZDO(id);
+            if (z == null) return;
+            long runner = z.GetOwner();
+            ZRoutedRpc.instance.InvokeRoutedRPC(runner != 0L ? runner : Net.MyUid, id, SetRpc, level);
+        }
+
+        /// <summary>On the game that runs the villager: only the server's word counts.</summary>
+        public static void RPC_Set(Villager v, long sender, int level)
+        {
+            if (sender != Net.ServerUid && !(Net.IsServer && sender == Net.MyUid)) return;
+            Leveling.Set(v, level);
         }
     }
 }

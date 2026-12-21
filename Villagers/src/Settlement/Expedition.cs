@@ -179,7 +179,7 @@ namespace Villagers
         /// <summary>A guard told to go along: moves out to the camp with the miner (on the game that runs the guard).</summary>
         internal static void RPC_Escort(Villager g, Vector3 camp, long backAt, Vector3 board)
         {
-            if (!g.IsRunHere || State(g) != Home) return;
+            if (!g.IsRunHere || State(g) != Home || !g.PackReady) return; // its pack goes too: not while it's open
             g.Zdo.Set(K_Escort, true);
             g.Zdo.Set(K_DockAt, board);
             Speech.Say(g, "I'll watch your back down there.");
@@ -320,9 +320,12 @@ namespace Villagers
 
         /// <summary>Still there, free and near where the miner boards it.</summary>
         public static bool StillOk(Ride r) =>
-            r != null && Free(r.Vehicle) && Vector3.Distance(r.Vehicle.transform.position, r.Board) < (r.Sea ? 40f : 4f)
-            && !(r.Sea && r.Vehicle.GetComponent<Ship>() is Ship s && !s.CanBeRemoved())
-            && !(!r.Sea && r.Vehicle.GetComponent<Vagon>() is Vagon c && c.InUse());
+            r != null && Free(r.Vehicle) && Vector3.Distance(r.Vehicle.transform.position, r.Board) < (r.Sea ? 40f : 4f) && !InUse(r);
+
+        /// <summary>A player aboard the ship, or someone pulling the cart: it can't vanish to the camp under them.</summary>
+        private static bool InUse(Ride r) =>
+            (r.Sea && r.Vehicle.GetComponent<Ship>() is Ship s && !s.CanBeRemoved())
+            || (!r.Sea && r.Vehicle.GetComponent<Vagon>() is Vagon c && c.InUse());
 
         // ---------- setting off ----------
         // Before vanishing to the camp, they're seen to go: a boat sails out about 30 m from the dock with the miner aboard
@@ -457,7 +460,9 @@ namespace Villagers
 
         public static bool Depart(Villager v, Camp camp, int tier, Ride ride, List<Villager> escorts, bool launched = false)
         {
-            if (!v.IsRunHere || !(launched ? ride != null && ride.Vehicle != null && ride.Vehicle.IsValid() : StillOk(ride))) return false;
+            if (!v.IsRunHere || !(launched ? ride != null && ride.Vehicle != null && ride.Vehicle.IsValid() && !InUse(ride) : StillOk(ride))) return false;
+            // the pack goes along: not while someone has it open, or another game runs it
+            if (!v.PackReady) return false;
             ZDO z = v.Zdo;
             int kind = KindOfJob(v.Job);
             bool crypt = escorts != null && kind == KindOre;

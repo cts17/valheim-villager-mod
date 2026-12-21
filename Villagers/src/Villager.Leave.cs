@@ -99,7 +99,7 @@ namespace Villagers
                 {
                     Container c = ChestUtil.FindChestWithRoom(Center, Radius, pack, it => true, transform.position);
                     if (c == null) break;
-                    int n = ChestUtil.Deposit(c, pack, it => true);
+                    int n = ChestUtil.Deposit(c, pack, it => true, wait: false);
                     if (n <= 0) break;
                     stored += n;
                 }

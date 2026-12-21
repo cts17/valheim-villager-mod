@@ -20,6 +20,52 @@ namespace Villagers
             return it != null && it.m_shared.m_itemType == ItemDrop.ItemData.ItemType.Consumable && it.m_shared.m_food > 0f;
         }
 
+        /// <summary>
+        /// Puts the whole stack in, or none of it. The game's AddItem tops up part-full stacks first and can say no with
+        /// part of the stack already in (the item's own count unchanged), so dropping or putting back the item after a
+        /// false made copies. Asking CanAddItem first means AddItem either takes it all or isn't called.
+        /// </summary>
+        public static bool AddWhole(Inventory inv, ItemDrop.ItemData it)
+        {
+            if (inv == null || it == null || it.m_stack <= 0 || !inv.CanAddItem(it)) return false;
+            return inv.AddItem(it);
+        }
+
+        /// <summary>The whole stack into the inventory, else all of it on the ground at 'at'.</summary>
+        public static void AddWholeOrDrop(Inventory inv, ItemDrop.ItemData it, Vector3 at)
+        {
+            if (it == null || it.m_stack <= 0) return;
+            if (!AddWhole(inv, it)) ItemDrop.DropItem(it, it.m_stack, at, Quaternion.identity);
+        }
+
+        /// <summary>
+        /// The unequipped stacks of the same item and quality as 'like', for handing over or selling exactly what was
+        /// counted (the game's RemoveItem by name takes any quality, worn ones too).
+        /// </summary>
+        public static System.Collections.Generic.List<ItemDrop.ItemData> SameLoose(Inventory inv, ItemDrop.ItemData like)
+        {
+            var list = new System.Collections.Generic.List<ItemDrop.ItemData>();
+            if (inv == null || like == null) return list;
+            foreach (ItemDrop.ItemData it in inv.GetAllItems())
+                if (!it.m_equipped && it.m_shared.m_name == like.m_shared.m_name && it.m_quality == like.m_quality) list.Add(it);
+            return list;
+        }
+
+        /// <summary>Removes up to n of these stacks' items (from SameLoose); returns how many came out.</summary>
+        public static int RemoveFrom(Inventory inv, System.Collections.Generic.List<ItemDrop.ItemData> stacks, int n)
+        {
+            int left = n;
+            foreach (ItemDrop.ItemData it in stacks)
+            {
+                if (left <= 0) break;
+                int take = Mathf.Min(left, it.m_stack);
+                if (take <= 0) continue;
+                inv.RemoveItem(it, take);
+                left -= take;
+            }
+            return n - left;
+        }
+
         /// <summary>Adds amount new items, a stack at a time. True only when all of them went in.</summary>
         public static bool Add(Inventory inv, string prefabName, int amount) => AddCount(inv, prefabName, amount) >= Mathf.Max(1, amount);
 
@@ -59,7 +105,7 @@ namespace Villagers
         public static void AddOrDrop(Inventory inv, string prefabName, int amount, Vector3 at)
         {
             if (amount <= 0) return;
-            int rest = amount - AddCount(inv, prefabName, amount);
+            int rest = inv != null ? amount - AddCount(inv, prefabName, amount) : amount; // no inventory: all on the ground
             if (rest <= 0) return;
             GameObject prefab = ObjectDB.instance ? ObjectDB.instance.GetItemPrefab(prefabName) : null;
             ItemDrop drop = prefab ? prefab.GetComponent<ItemDrop>() : null;

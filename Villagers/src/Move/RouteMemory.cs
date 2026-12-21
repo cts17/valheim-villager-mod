@@ -263,12 +263,16 @@ namespace Villagers
                 return;
             }
 
-            book.Routes.Add(new Route { From = from, To = goal, Pts = pts, LastUsed = Time.time, Road = road });
+            // walked once already (this trip), so it doesn't start below every route that was used once
+            var added = new Route { From = from, To = goal, Pts = pts, Uses = 1, LastUsed = Time.time, Road = road };
+            book.Routes.Add(added);
             int max = road ? Mathf.Max(1, VillagerConfig.MaxRoads.Value) : Mathf.Max(1, VillagerConfig.MaxRoutes.Value);
             while (book.Routes.Count(r => r.Road == road) > max)
             {
-                // Make room: the least used, then the longest unused.
-                Route worst = book.Routes.Where(r => r.Road == road).OrderBy(r => r.Uses).ThenBy(r => r.LastUsed).First();
+                // Make room: the least used, then the longest unused; never the one just learned (it was always the
+                // least used, so a full book never learned anything new).
+                Route worst = book.Routes.Where(r => r.Road == road && r != added).OrderBy(r => r.Uses).ThenBy(r => r.LastUsed).FirstOrDefault();
+                if (worst == null) break;
                 book.Routes.Remove(worst);
             }
             book.Dirty = true;
