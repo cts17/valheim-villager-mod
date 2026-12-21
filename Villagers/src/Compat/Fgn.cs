@@ -7,8 +7,11 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// Fire's Ghetto Networking (FGN), as a soft dependency. Nothing here is needed: without FGN, settlements are
-    /// kept running by KeepLoaded's own loading.
+    /// Fire's Ghetto Networking (FGN), or Oris Networking (its fork, which keeps FGN's API under the same type name and
+    /// version), as a soft dependency. Nothing here is needed: without either, settlements are kept running by
+    /// KeepLoaded's own loading. "FGN" below means whichever of the two is installed (Oris refuses to load next to FGN).
+    /// SimActive also decides Net.ServerCanRun's Auto: with Server-Side Simulation on, the server builds the world
+    /// round its players and can run the villagers there.
     ///
     /// Only FGN's public API (FgnApi, version 10 or newer) is called, by reflection: no reference to its DLL and nothing of
     /// its code. We read only the API's method names and parameter types. When FGN's server-side simulation is on:

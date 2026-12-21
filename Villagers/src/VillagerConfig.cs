@@ -476,8 +476,10 @@ namespace Villagers
                 "Farmers plant a square at each stop that grows with their level: levels 1 to 3 one at a time, 4 to 7 two by two, 8 to 11 three by three, and so on, up to this size (1 to 7).");
 
             ServerCanRun = Admin(cfg, "11 - Server", "ServerRunsVillagers", ServerRunMode.Auto,
-                "Whether a dedicated server runs villagers itself when no willing PC is near. Auto: yes when Serverbound is installed on it. " +
-                "On: yes. Off: no, the game picks a nearby PC (use this if the server has no mod that runs creatures). A local world always can.");
+                "Whether a dedicated server runs villagers near players itself when no willing PC is near. Auto: yes while Oris Networking's " +
+                "(or Fire's Ghetto Networking's) Server-Side Simulation is on, since only then does the server build the world round its players. " +
+                "On: yes, for a server with another mod that builds the world round players. Off: no, the game picks a nearby PC. " +
+                "Either way the server only takes a villager it has built. Kept settlements (KeepLoadedServer) are run by the server regardless. A local world always can.");
             ClaimRange = Admin(cfg, "11 - Server", "ClaimRange", 40f,
                 "A willing PC takes over a villager when its player comes this close (metres), if nobody nearer already runs it.");
             KeepRange = Admin(cfg, "11 - Server", "KeepRange", 64f,
@@ -1032,7 +1034,7 @@ namespace Villagers
             KeepLoadedWorkers = Admin(cfg, c35, "KeepLoadedWorkers", true,
                 "A worker out beyond those zones (at a far forest or mine marker) keeps the zones round it loaded too, so it isn't left frozen at the edge.");
             KeepLoadedViaFgn = Admin(cfg, c35, "KeepLoadedViaFgn", true,
-                "With Fire's Ghetto Networking's server-side simulation on, kept settlements are handed to its keep-alive instead of loaded by Villagers (FGN then decides how much round each is loaded; KeepLoadedZones is not used).");
+                "With Oris Networking's (or Fire's Ghetto Networking's) Server-Side Simulation on, kept settlements are handed to its keep-alive instead of loaded by Villagers (it then decides how much round each is loaded; KeepLoadedZones is not used). Leave this on while Server-Side Simulation is on: its server loading replaces the game's, which Villagers' own loading adds to.");
             const string c36 = "06 - Work, single jobs";
             Expeditions = Admin(cfg, c36, "Expeditions", true, "Miners go on expeditions to your open work camps and come back with ore.");
             ExpeditionMinutes = Admin(cfg, c36, "ExpeditionMinutes", 30f, "How long a miner is away on one expedition (real minutes; time skipped by sleeping counts).");

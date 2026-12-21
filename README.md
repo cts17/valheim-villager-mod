@@ -654,6 +654,8 @@ they actually wear. Job looks are set in `villagers.looks.yaml`.
 - Your villagers take orders only from you. Anyone can look at them and use the settlement panel.
 - Villagers are run by whichever nearby player's game is best placed, or by the server, and move between them as you
   all move about. A player who'd rather their PC didn't run villagers can set `RunVillagersOnThisPC = false`.
+- A dedicated server runs the settlements nobody is near (`KeepLoadedServer`). It runs villagers near players only when
+  it builds the world round them, as Oris Networking's Server-Side Simulation does; otherwise the players' games do.
 - Companions stand up for other players too, after you and your own villagers: they go after what's attacking another
   player or a villager another player hired, healers give them meads, tanks pull enemies off them, and anything latched
   onto them is pulled off. Companions of different players see whom the others are fighting, so they spread out round
@@ -672,7 +674,10 @@ they actually wear. Job looks are set in `villagers.looks.yaml`.
 - **Seasons:** farmers switch to their second job for the winter, and no farmer plants a crop winter would kill.
 - **Azumatt's Recycle_N_Reclaim:** the blacksmith recycles old armory pieces at that mod's rates.
 - **RustyMods' Useful Paths:** villagers get the same speed on paths that it gives players.
-- **Fire's Ghetto Networking:** kept settlements are handed to its keep-alive so the two mods don't fight over them.
+- **Oris Networking** (or **Fire's Ghetto Networking**, which it forks): villagers stay out of its server ownership and
+  creature balancing, so only Villagers decides which game runs them. With its Server-Side Simulation on, kept
+  settlements go through its keep-alive, and the server runs villagers near players when no willing PC is close
+  (`ServerRunsVillagers = Auto`). With it off, it's networking only and Villagers loads kept settlements itself.
 - **Configuration Manager:** change any setting in the game (F1).
 
 Weapons, armor and food from other mods are used like the game's own: villagers sort them by their item data.

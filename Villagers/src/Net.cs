@@ -1,6 +1,4 @@
 using System.Collections.Generic;
-using System.Linq;
-using BepInEx.Bootstrap;
 using UnityEngine;
 
 namespace Villagers
@@ -12,8 +10,6 @@ namespace Villagers
     internal static class Net
     {
         public const string NewsRpc = "VLG_News";
-
-        private static bool? s_serverbound;
 
         public static bool IsServer => ZNet.instance != null && ZNet.instance.IsServer();
 
@@ -31,26 +27,13 @@ namespace Villagers
         /// <summary>The server's id as this game sees it (its own id when this game is the server).</summary>
         public static long ServerUid => ZRoutedRpc.instance != null ? ZRoutedRpc.instance.GetServerPeerID() : 0L;
 
-        /// <summary>True when Serverbound (or a mod with that name) is loaded in this game.</summary>
-        public static bool ServerboundLoaded
-        {
-            get
-            {
-                if (s_serverbound == null)
-                {
-                    s_serverbound = Chainloader.PluginInfos.Values.Any(i =>
-                        i?.Metadata != null &&
-                        ((i.Metadata.GUID ?? "").ToLowerInvariant().Contains("serverbound") ||
-                         (i.Metadata.Name ?? "").ToLowerInvariant().Contains("serverbound")));
-                }
-                return s_serverbound.Value;
-            }
-        }
-
         /// <summary>
         /// True on the server when it can run villagers itself: always on a local world (the host plays there),
-        /// and on a dedicated server when Serverbound is there (config ServerRunsVillagers can force On or Off).
-        /// A dedicated server without such a mod doesn't run creatures at all.
+        /// and on a dedicated server when it builds the world round its players, which it does with Oris Networking's or
+        /// Fire's Ghetto Networking's Server-Side Simulation on (config ServerRunsVillagers can force On or Off).
+        /// Without that, a dedicated server builds nothing round players, so it can't run the villagers near them
+        /// (it still runs kept settlements, which KeepLoaded loads for it). Ownership also checks, villager by villager,
+        /// that the server has built it.
         /// </summary>
         public static bool ServerCanRun
         {
@@ -62,7 +45,7 @@ namespace Villagers
                 {
                     case VillagerConfig.ServerRunMode.On: return true;
                     case VillagerConfig.ServerRunMode.Off: return false;
-                    default: return ServerboundLoaded;
+                    default: return Fgn.SimActive;
                 }
             }
         }

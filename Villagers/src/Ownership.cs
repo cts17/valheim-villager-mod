@@ -9,7 +9,7 @@ namespace Villagers
     /// The server decides, once a second, for every villager that has a player near it:
     /// 1. A willing PC that already runs it keeps it while its player is within KeepRange (no flip-flopping at the edge).
     /// 2. Otherwise the nearest willing PC within ClaimRange gets it.
-    /// 3. Otherwise the server runs it, if it can (local world, or a dedicated server with Serverbound).
+    /// 3. Otherwise the server runs it, if it can (local world, or a dedicated server that has built it: see Net.ServerCanRun).
     /// 4. Otherwise the game's own rule applies (some nearby PC, willing or not).
     /// A villager isn't handed on again within MinHoldSeconds of its last hand-off, and one that changes hands
     /// 6 times in a minute is left where it is for 5 minutes (with a warning in the log), so we never fight
@@ -135,8 +135,12 @@ namespace Villagers
             long server = Net.MyUid;
             // on a hosted or single-player world, only where this game has the villager loaded (round its player, or
             // a settlement kept running). Elsewhere the game gives it straight back to nobody, and it went round and round.
+            // A dedicated server only once it has built the villager: owning one it hasn't would leave it frozen, and a
+            // networking mod's own safety net (Oris / FGN hand a server-owned creature with no instance to the nearby player)
+            // would hand it straight back.
             bool serverCan = Net.ServerCanRun && (ZNet.instance.IsDedicated()
-                || ZNetScene.InActiveArea(pos, ZNet.instance.GetReferencePosition()) || KeepLoaded.Covers(pos));
+                ? ZNetScene.instance != null && ZNetScene.instance.FindInstance(z) != null
+                : ZNetScene.InActiveArea(pos, ZNet.instance.GetReferencePosition()) || KeepLoaded.Covers(pos));
             float now = Time.time;
 
             if (s_pausedUntil.TryGetValue(z.m_uid, out float until) && now < until)
