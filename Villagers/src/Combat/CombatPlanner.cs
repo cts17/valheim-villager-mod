@@ -61,6 +61,7 @@ namespace Villagers
                 if (on >= 2) add += 4f * (on - 1);
             }
             if (DamageMemory.Recent(c) > 0f) mult *= 0.8f;
+            mult *= StaggerWeight(c, ranged); // reeling: double damage, so everyone leans to it
             // in a dungeon, melee goes for the enemy archers that shoot over their front line (a skeleton archer
             // behind the swords); one shooting at this villager without a shield, sooner still
             if (Role == CombatRole.Role.Melee && ShootsBack(c) && InDungeon(V.m_humanoid)) mult *= 0.5f;
@@ -178,6 +179,10 @@ namespace Villagers
         private Vector3 m_spot, m_spotTargetPos;
         private float m_spotAt;
         private Character m_spotFor;
+        // the bow's own, kept apart: an archer that drew its sword reused a spot 12 m out and walked off
+        private Vector3 m_bowSpot, m_bowSpotTargetPos;
+        private float m_bowSpotAt;
+        private Character m_bowSpotFor;
         private static readonly float[] s_ring = { 0f, 30f, 60f, 90f, 120f, 150f, 180f, 210f, 240f, 270f, 300f, 330f };
 
         /// <summary>
@@ -220,8 +225,8 @@ namespace Villagers
         /// </summary>
         private Vector3 ScoredBowSpot(Vector3 t, float far)
         {
-            if (m_spotFor == Target && Time.time - m_spotAt < 1f && Geo.FlatLen(t - m_spotTargetPos) < 3f) return m_spot;
-            m_spotFor = Target; m_spotAt = Time.time; m_spotTargetPos = t;
+            if (m_bowSpotFor == Target && Time.time - m_bowSpotAt < 1f && Geo.FlatLen(t - m_bowSpotTargetPos) < 3f) return m_bowSpot;
+            m_bowSpotFor = Target; m_bowSpotAt = Time.time; m_bowSpotTargetPos = t;
             Vector3 me = V.transform.position;
             Vector3 from = Flat(me - t);
             if (from.sqrMagnitude < 0.01f) from = Vector3.forward;
@@ -240,7 +245,7 @@ namespace Villagers
                 if (ClearBowLine(spot, Target)) score += 6f;
                 if (score > best) { best = score; bestSpot = spot; }
             }
-            m_spot = bestSpot;
+            m_bowSpot = bestSpot;
             return bestSpot;
         }
     }

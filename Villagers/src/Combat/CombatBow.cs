@@ -40,6 +40,27 @@ namespace Villagers
         internal bool HasShotAim => Time.time - m_shotAimAt < 1f; // the arrow leaves at the release's hit moment, a little after
         internal Vector3 ShotAim => m_shotAim;
         internal float ShotDraw => m_shotDraw;
+        /// <summary>The weapon the aimed shot is from (only its shot is turned to the aim).</summary>
+        internal ItemDrop.ItemData ShotWeapon => m_shotWeapon;
+        private ItemDrop.ItemData m_shotWeapon;
+
+        /// <summary>
+        /// A crossbow bolt or a staff's shot: aimed ahead of a moving enemy and up for its drop, like an arrow
+        /// (ArrowAim turns the shot to it). Called just before the shot.
+        /// </summary>
+        private void AimShot(ItemDrop.ItemData w)
+        {
+            if (Target == null || w?.m_shared?.m_attack == null) return;
+            Vector3 aim = AimPoint(w);
+            m_shotAim = aim;
+            m_shotAimAt = Time.time;
+            m_shotDraw = 1f;
+            m_shotWeapon = w;
+        }
+
+        /// <summary>The ammo this weapon fires (arrows, bolts), or null for a staff.</summary>
+        private ItemDrop.ItemData AmmoOf(ItemDrop.ItemData w) =>
+            string.IsNullOrEmpty(w?.m_shared?.m_ammoType) ? null : V.m_humanoid.GetAmmoItem();
         private float m_drawJitter = 1f;
         private bool m_looseNow;
         private bool m_bowResting;
@@ -189,9 +210,10 @@ namespace Villagers
             if (!VillagerConfig.BowLead.Value) return at;
             Vector3 eye = V.m_humanoid.GetEyePoint();
             float dist = Vector3.Distance(eye, at);
-            float pct = Mathf.Max(DrawPct(), ReleaseAt(w, dist));
-            float speed = ArrowFlight.Speed(w, pct);
-            float g = ArrowFlight.Gravity(w, V.m_humanoid.GetAmmoItem());
+            bool draws = NeedsDraw(w);
+            float speed = draws ? ArrowFlight.Speed(w, Mathf.Max(DrawPct(), ReleaseAt(w, dist))) : ArrowFlight.ShotSpeed(w, AmmoOf(w));
+            if (speed < 1f) return at; // nothing flies: straight at it
+            float g = ArrowFlight.Gravity(w, AmmoOf(w));
             Vector3 vel = Target.GetVelocity();
             vel.y = 0f;
             Vector3 aim = at;
@@ -304,6 +326,7 @@ namespace Villagers
             m_shotAim = aim;
             m_shotAimAt = Time.time;
             m_shotDraw = pct;
+            m_shotWeapon = w;
             bool shot = h.StartAttack(Target, false);
             BowCancel();
             FightLog.BowStep(V, shot ? "shots" : "shots the game refused");

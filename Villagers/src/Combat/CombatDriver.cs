@@ -220,6 +220,8 @@ namespace Villagers
             m_lastHitAt = Time.time;
             NoteLanded(attacker);
             m_hitFlag = true;
+            // a tank that takes a hit on its shield keeps that one on itself
+            if (Role == CombatRole.Role.Tank && m_blocking && V.CurrentMode != Villager.Mode.Wild) TauntEnemy(attacker);
         }
 
         // ---------- deciding ----------
@@ -272,6 +274,8 @@ namespace Villagers
             if (stance == Stances.Stance.Aggressive) range = Mathf.Max(range, VillagerConfig.AggressiveEngageRange.Value);
             bool holdBack = stance == Stances.Stance.Defensive;   // block and don't chase
             bool passive = stance == Stances.Stance.Passive;
+            // "Start fights themselves" off: nothing that isn't after anyone yet, until you strike (your target counts)
+            bool waitForYou = !worker && Stances.Applies(V) && Orders.IsOff(V, Orders.K_WaitForYou);
             if (mode == Villager.Mode.Follow && !holdBack) range *= 1.5f; // companions go further for a fight (30 m normally)
             range *= Traits.SightFactor(V); // sharp-eyed, short-sighted
             range = range * Specialisations.SightFactor(V) + Specialisations.EngageBonus(V); // Sharpshooter, Vanguard
@@ -363,7 +367,7 @@ namespace Villagers
                     pick = Closest(near, range, 4, null);
                     if (pick != null) reason = "helping another player's party";
                 }
-                if (pick == null && !holdBack)
+                if (pick == null && !holdBack && !waitForYou)
                 {
                     pick = Closest(near, range, 2, null);
                     if (pick != null) reason = "nearest enemy";
@@ -373,7 +377,8 @@ namespace Villagers
                 if (pick != null && Target != null && pick != Target && Target && !Target.IsDead() && Why != null && Why.Length > 0
                     && near.Exists(e => e.C == Target) && Dist(Target) <= range && Dist(Target) <= Dist(pick) + 3f
                     && !AttackerOverIdle(near, pick) // never a deer over a troll that's after someone
-                    && !(Harmless(Target) && !Harmless(pick))) // nor over any fighter
+                    && !(Harmless(Target) && !Harmless(pick)) // nor over any fighter
+                    && !(pick.IsStaggering() && !Target.IsStaggering())) // a reeling one takes double damage: on to it
                 {
                     pick = Target;
                     reason = Why;
@@ -388,8 +393,11 @@ namespace Villagers
                 pick = Target;
                 reason = Why;
             }
-            else if (pick != null && pick != ordered && !worker)
+            else if (pick != null && pick != ordered && !worker && reason != "your target" && reason != "after me"
+                     && reason != "protecting " + V.OwnerName && reason != "helping a friend" && reason != "protecting a friend")
             {
+                // a Stormcaller goes for the thick of them, but not over what you're fighting, what's after you or a
+                // friend, or what's after itself
                 Character dense = Specialisations.Densest(V, near, range);
                 if (dense != null) { pick = dense; reason = "the thick of them"; }
             }
@@ -489,7 +497,7 @@ namespace Villagers
                 if (m_keepOut) Now = Stance.Retreat;
                 else if (m_lowHealth && (Role != CombatRole.Role.Tank || Heavy(Target))) Now = Stance.Retreat; // a tank too, against a troll
                 else if (!Tactics && Role != CombatRole.Role.Archer && Role != CombatRole.Role.Mage && VillagerConfig.Stamina.Value
-                         && V.m_food.Stamina < VillagerConfig.SwingStamina.Value * 2f) Now = Stance.HoldBack; // MeleeTick handles it
+                         && V.m_food.Stamina < SwingCost() * 2f) Now = Stance.HoldBack; // MeleeTick handles it
                 else if (holdBack && pick != ordered && Role != CombatRole.Role.Archer && Role != CombatRole.Role.Mage
                          && Dist(Target) > 4f) Now = Stance.HoldBack;   // let it come to them
                 else Now = Stance.Fight;
@@ -996,7 +1004,8 @@ namespace Villagers
             if (V.PackReady && OutOfAmmo(weapon)) weapon = V.m_humanoid.GetCurrentWeapon(); // melee (or fists) instead
             bool ranged = CombatRole.IsRanged(weapon) || (CombatRole.IsStaff(weapon) && Role == CombatRole.Role.Mage);
 
-            if (Role == CombatRole.Role.Healer && m_healTarget != null && d > 4f) { HealTick(dt); return false; }
+            // a healer goes to a hurt friend when its own enemy isn't on top of it, and anyway when the friend is about to fall
+            if (Role == CombatRole.Role.Healer && m_healTarget != null && (d > 4f || Dying(m_healTarget))) { HealTick(dt); return false; }
             if (Role == CombatRole.Role.Mage && Now == Stance.Fight && ShieldTick(dt)) return false; // Spellguard
 
             if (Now == Stance.Retreat)
@@ -1009,7 +1018,13 @@ namespace Villagers
                 if (safe == Vector3.zero) { V.StopMoving(); Face(Target); return false; } // nowhere safe: stand and guard
                 Vector3 goal = me + safe * 8f;
                 Character owner = OwnerCharacter();
-                if (owner != null && V.CurrentMode == Villager.Mode.Follow) goal = Vector3.Lerp(goal, owner.transform.position, 0.5f);
+                // back toward you, but only when you're clear of the enemy and on its far side from it: a hurt companion
+                // no longer walks back into the fight you're in
+                if (owner != null && V.CurrentMode == Villager.Mode.Follow)
+                {
+                    Vector3 op = owner.transform.position;
+                    if (Geo.FlatLen(op - t) > 6f && Vector3.Dot(Flat(op - t), safe) > 0.3f) goal = Vector3.Lerp(goal, op, 0.5f);
+                }
                 Steer(goal, 1f, dt);
                 return false;
             }
@@ -1044,6 +1059,7 @@ namespace Villagers
                 Face(Target);
                 V.SetStatus($"shooting at {Name(Target)} from here (can't get to it)");
                 if (BowOn && NeedsDraw(weapon)) { BowTick(weapon, d, d <= 40f); return false; }
+                if (ReloadTick(weapon, dt)) return false; // a crossbow: loaded first
                 if (d <= 40f && ClearShot(Target)) TrySwing(weapon, 10f);
                 return false;
             }
@@ -1063,24 +1079,26 @@ namespace Villagers
                     far = Mathf.Max(far, 16f);
                 }
                 bool bow = BowOn && NeedsDraw(weapon);
-                bool clear = bow ? ClearBowLine(me, Target) : ClearShot(Target);
+                bool xbow = NeedsReload(weapon); // a crossbow reaches as far as a bow
+                bool clear = bow || xbow ? ClearBowLine(me, Target) : ClearShot(Target);
                 // drawn with nothing to shoot at stops it walking: let the string go and move
                 if (!bow || !m_drawing || clear) m_drawnBlindSince = -1f;
                 else if (m_drawnBlindSince < 0f) m_drawnBlindSince = Time.time;
                 else if (Time.time - m_drawnBlindSince > 0.7f) BowCancel();
-                float shootRange = bow ? Mathf.Max(far + 8f, VillagerConfig.BowShootRange.Value) : far + 8f; // a bow reaches further than 20 m
-                Vector3 spot = bow && !clear && d <= shootRange ? ClearShotSpot(backOff) : Vector3.zero; // step aside for a clear line; At any bow range
+                float shootRange = bow || xbow ? Mathf.Max(far + 8f, VillagerConfig.BowShootRange.Value) : far + 8f; // a bow reaches further than 20 m
+                Vector3 spot = (bow || xbow) && !clear && d <= shootRange ? ClearShotSpot(backOff) : Vector3.zero; // step aside for a clear line; At any bow range
                 if (Specialisations.Stepping(V, out Vector3 aside)) Steer(aside, 0.5f, dt); // a Ranger's step after a shot
                 else if (d < backOff) Steer(t + RangedSpread(Flat(me - t)) * far, 1f, dt);
                 else if (spot != Vector3.zero) Steer(spot, 0.6f, dt);
-                else if (bow && clear && d <= shootRange) V.StopMoving(); // in reach with a clear line: stand and shoot
+                else if ((bow || xbow) && clear && d <= shootRange) V.StopMoving(); // in reach with a clear line: stand and shoot
                 else if (Bold && !clear) Steer(t, 2f, dt); // no line in a dungeon: toward it, until there is one
                 else if (d > far + slack || !clear) Steer(RangedStand(t, far, bow), 2f, dt);
                 else V.StopMoving();
                 if (!bow || !m_drawing) Face(Target);
                 V.SetStatus($"{(CombatRole.IsStaff(weapon) ? "casting at" : m_drawing ? "drawing on" : "shooting at")} {Name(Target)} ({Why})");
                 if (bow) { BowTick(weapon, d, d <= shootRange && clear); return false; } // draws like a player; BowShootRange
-                if (d <= far + 8f && clear)
+                if (xbow && ReloadTick(weapon, dt)) return false; // loading the crossbow (it may walk meanwhile)
+                if (d <= shootRange && clear)
                 {
                     TrySwing(weapon, 10f);
                     if (m_lastOwnSwingAt == Time.time) Specialisations.NoteShot(V, Target); // Ranger
@@ -1236,6 +1254,7 @@ namespace Villagers
             {
                 V.SetStatus($"shooting at {Name(Target)} from the deck");
                 if (BowOn && NeedsDraw(weapon)) { BowTick(weapon, d, d <= range); return false; }
+                if (ReloadTick(weapon, Time.deltaTime)) return false;
                 if (d <= range && ClearShot(Target)) TrySwing(weapon, 10f);
                 return false;
             }
@@ -1260,7 +1279,7 @@ namespace Villagers
             if (melee && !chain && WallInTheWay(weapon)) { Held("wall in the arc"); return; } // stepping to where the swing won't hit your walls
 
             float eitr = CombatRole.EitrCost(weapon) * LevelPerks.EitrUse(V) * Specialisations.EitrFactor(V, Target); // levels; Paths
-            float stam = (melee ? VillagerConfig.SwingStamina.Value : VillagerConfig.SwingStamina.Value * 0.5f) * LevelPerks.StaminaUse(V)
+            float stam = AttackStamina(weapon, melee) * LevelPerks.StaminaUse(V) // the weapon's own cost (WeaponStamina)
                          * Specialisations.SwingStamina(V); // Skirmisher after a roll
             if (VillagerConfig.Stamina.Value && V.m_food.Stamina < stam) { Held("stamina"); if (m_burstLeft > 0) EndCombo(); return; }
             if (eitr > 0f && V.m_food.Eitr < eitr) { EquipForFight(Dist(Target)); return; }
@@ -1289,6 +1308,7 @@ namespace Villagers
             if (second) stam *= WeaponKind.SecondaryCostFactor(weapon);
 
             SetBlock(false);
+            if (!melee && !NeedsDraw(weapon)) AimShot(weapon); // a bolt or a spell: ahead of it and up for the drop
             if (!V.m_humanoid.StartAttack(Target, second)) { Held("the game refused the swing"); if (chain) EndCombo(); return; }
             if (chain) FightLog.GuardStep(V, "chained a combo swing");
             m_lastOwnSwingAt = Time.time;
@@ -1323,7 +1343,7 @@ namespace Villagers
             try
             {
                 BaseAI ai = Target.GetBaseAI();
-                return ai == null || ai.GetTargetCreature() == V.m_humanoid;
+                return ai == null || EnemyTargets.TargetOf(Target) == V.m_humanoid; // also when another game runs it
             }
             catch { return true; }
         }
@@ -1403,26 +1423,33 @@ namespace Villagers
 
         // ---------- roles ----------
 
-        /// <summary>Tanks pull the attention of whatever they fight, every few seconds (only when this game runs that enemy).</summary>
+        /// <summary>How long a taunt keeps an enemy on the tank (the game would pick its nearest enemy again every 2 s).</summary>
+        internal const float TauntHold = 5f;
+
+        /// <summary>Tanks pull the attention of whatever they fight, every 4 s, and it holds 5 s (EnemyTargets).</summary>
         private void Taunt()
         {
             if (Time.time < m_tauntAt || Target == null) return;
-            m_tauntAt = Time.time + 6f;
-            if (Dist(Target) > 8f) return;
-            ZNetView nv = Target.GetComponent<ZNetView>();
-            BaseAI ai = Target.GetBaseAI();
-            if (nv == null || !nv.IsValid() || ai == null) return;
+            if (TauntEnemy(Target)) m_tauntAt = Time.time + 4f; // out of reach: tried again as soon as it's close
+        }
+
+        /// <summary>Turns this enemy on the tank, on whichever game runs it. False when it's too far.</summary>
+        private bool TauntEnemy(Character enemy)
+        {
+            if (enemy == null || enemy.IsDead() || Dist(enemy) > 8f) return false;
+            ZNetView nv = enemy.GetComponent<ZNetView>();
+            if (nv == null || !nv.IsValid() || !(enemy.GetBaseAI() is MonsterAI mai)) return false;
             if (!nv.IsOwner())
             {
                 // another game runs this enemy. Ask that game to turn it on this tank.
-                if (ZRoutedRpc.instance == null) return;
+                if (ZRoutedRpc.instance == null) return false;
                 ZDOID e = nv.GetZDO().m_uid;
                 ZDOID me = V.Zdo.m_uid;
                 ZRoutedRpc.instance.InvokeRoutedRPC(nv.GetZDO().GetOwner(), TauntRpc, e.UserID, (long)e.ID, me.UserID, (long)me.ID);
-                return;
+                return true;
             }
-            if (ai.GetTargetCreature() == V.m_humanoid) return;
-            if (ai is MonsterAI mai) mai.m_targetCreature = V.m_humanoid; // directly; the field is MonsterAI's
+            EnemyTargets.Hold(mai, V.m_humanoid, TauntHold);
+            return true;
         }
 
         public const string TauntRpc = "VLG_Taunt";
@@ -1439,9 +1466,7 @@ namespace Villagers
             Character tank = to.GetComponent<Character>();
             if (nv == null || !nv.IsValid() || !nv.IsOwner() || enemy == null || tank == null || enemy.IsDead() || enemy.IsTamed()) return;
             if (Vector3.Distance(enemy.transform.position, tank.transform.position) > 10f) return;
-            BaseAI ai = enemy.GetBaseAI();
-            if (ai == null || ai.GetTargetCreature() == tank) return;
-            if (ai is MonsterAI mai) mai.m_targetCreature = tank; // the field is MonsterAI's
+            if (enemy.GetBaseAI() is MonsterAI mai) EnemyTargets.Hold(mai, tank, TauntHold); // and it holds
         }
 
         /// <summary>A hurt friend nearby: you, or another of your villagers (also when another game runs you or them).</summary>
@@ -1484,6 +1509,9 @@ namespace Villagers
             m_healTarget = best;
             return best != null || FindRestoreTarget();
         }
+
+        /// <summary>Below a quarter of its health: the healer goes now, whatever it's fighting.</summary>
+        private static bool Dying(Character c) => c != null && c.GetMaxHealth() > 0f && c.GetHealth() / c.GetMaxHealth() < 0.25f;
 
         private int m_healKind; // 0 health, 1 stamina, 2 eitr (an Apothecary's)
         private static readonly Dictionary<ZDOID, float> s_restoreUntil = new Dictionary<ZDOID, float>();
@@ -1749,6 +1777,7 @@ namespace Villagers
         public void Leave()
         {
             BowCancel();
+            StopReload(); // a crossbow half loaded stays unloaded
             SetBlock(false);
             m_stepping = false;
             m_burstLeft = 0;
@@ -1761,6 +1790,7 @@ namespace Villagers
         public void Reset()
         {
             BowCancel();
+            StopReload();
             m_bowResting = false;
             SetBlock(false);
             m_stepping = false;

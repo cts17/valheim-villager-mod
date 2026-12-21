@@ -43,6 +43,7 @@ namespace Villagers
         public const string K_NoMeads = "vlg_nomeads";      // they don't drink meads on their own
         public const string K_NoThrow = "vlg_nothrow";      // they don't throw their spear
         public const string K_NoCatchUp = "vlg_nocatchup";  // they aren't brought to you when left far behind
+        public const string K_WaitForYou = "vlg_waitforyou"; // they start no fight: they wait for your first hit (or an attack)
 
         /// <summary>True when one of the panel's switches above is turned off for this villager.</summary>
         public static bool IsOff(Villager v, string key) => v != null && v.IsValid && v.Zdo.GetInt(key, 0) != 0;
@@ -61,7 +62,7 @@ namespace Villagers
         /// <summary>The standing orders the wheel and the panel may set (a trader's biome, the stance).</summary>
         internal static bool Settable(string key) =>
             key == K_Form || key == TraderBiomes.K_Biome || key == Stances.K_Stance
-            || key == K_NoMeads || key == K_NoThrow || key == K_NoCatchUp;
+            || key == K_NoMeads || key == K_NoThrow || key == K_NoCatchUp || key == K_WaitForYou;
 
         public const float GatherSeconds = 20f;
 

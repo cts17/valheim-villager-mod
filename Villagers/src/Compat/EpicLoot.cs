@@ -17,6 +17,9 @@ namespace Villagers
     /// Epic Loot is read only through its public static class EpicLoot.API, found by reflection once and called through a
     /// typed delegate, so a call boxes and allocates nothing. Nothing of its code is copied. Without Epic Loot every
     /// helper returns its plain value.
+    ///
+    /// EpicLootEffects makes the enchantments that matter in a fight work on villagers too (damage, resistances, block,
+    /// life steal, health, regen, speed); this class only reads the numbers for it (Effect, Flat, ResistCap).
     /// </summary>
     internal static class EpicLoot
     {
@@ -37,10 +40,13 @@ namespace Villagers
 
         private delegate float TotalFn(Player player, ItemDrop.ItemData item, string effectType, float scale);
         private delegate bool ItemTestFn(ItemDrop.ItemData item);
+        private delegate string DefinitionFn(string effectType);
 
         private static bool s_read;
         private static TotalFn s_total;           // API.GetTotalActiveMagicEffectValue(Player, ItemData, string, float)
         private static ItemTestFn s_unidentified; // API.IsUnidentified(ItemData), when there is one
+        private static DefinitionFn s_definition; // API.GetMagicItemEffectDefinition(string), an effect's settings as JSON
+        private static readonly System.Collections.Generic.Dictionary<string, float> s_caps = new System.Collections.Generic.Dictionary<string, float>();
 
         private static void Read()
         {
@@ -64,6 +70,11 @@ namespace Villagers
                     new Type[] { typeof(ItemDrop.ItemData) }, null);
                 if (unid != null && unid.ReturnType == typeof(bool))
                     s_unidentified = (ItemTestFn)Delegate.CreateDelegate(typeof(ItemTestFn), unid, false);
+
+                MethodInfo def = api.GetMethod("GetMagicItemEffectDefinition", BindingFlags.Public | BindingFlags.Static, null,
+                    new Type[] { typeof(string) }, null);
+                if (def != null && def.ReturnType == typeof(string))
+                    s_definition = (DefinitionFn)Delegate.CreateDelegate(typeof(DefinitionFn), def, false);
 
                 Plugin.Log.LogInfo($"Villagers: Epic Loot {info.Metadata.Version} found; villagers count the enchantments that work on them (armor, durability, indestructible)");
             }
@@ -92,17 +103,61 @@ namespace Villagers
         }
 
         /// <summary>The item's own total for one effect as a fraction (8% gives 0.08). 0 when it has none.</summary>
-        private static float Frac(ItemDrop.ItemData it, string effect)
+        private static float Frac(ItemDrop.ItemData it, string effect) => Total(it, effect, 0.01f);
+
+        private static float Total(ItemDrop.ItemData it, string effect, float scale)
         {
             TotalFn fn = s_total;
             if (fn == null) return 0f;
-            try { return fn(null, it, effect, 0.01f); }
+            try { return fn(null, it, effect, scale); }
             catch (Exception e)
             {
                 s_total = null; // stop asking for the rest of the session
                 Plugin.Log.LogWarning($"Villagers: reading Epic Loot's enchantments failed ({e.Message}); villagers stop counting them");
                 return 0f;
             }
+        }
+
+        /// <summary>True when Epic Loot is installed and linked (its API answers).</summary>
+        public static bool Available { get { Read(); return s_total != null; } }
+
+        /// <summary>True when the item carries Epic Loot magic that works (linked, and identified).</summary>
+        public static bool HasMagic(ItemDrop.ItemData it) => Linked(it) && !Unidentified(it);
+
+        /// <summary>A percentage effect on this item as a fraction (+8% gives 0.08); 0 without it.</summary>
+        public static float Effect(ItemDrop.ItemData it, string effect) => HasMagic(it) ? Frac(it, effect) : 0f;
+
+        /// <summary>A flat effect on this item (+20 health gives 20); 0 without it.</summary>
+        public static float Flat(ItemDrop.ItemData it, string effect) => HasMagic(it) ? Total(it, effect, 1f) : 0f;
+
+        /// <summary>
+        /// The most a resistance effect may reach, as Epic Loot sets it: the effect's own MaxResistance (in its effect
+        /// settings, 25% by default), else its group's (physical or elemental), else no cap. Read once per effect.
+        /// </summary>
+        public static float ResistCap(string effect, string group)
+        {
+            if (s_caps.TryGetValue(effect, out float cap)) return cap;
+            cap = ReadCap(effect);
+            if (cap < 0f && group != null) cap = ReadCap(group);
+            if (cap < 0f) cap = 1f;
+            s_caps[effect] = cap;
+            return cap;
+        }
+
+        private static float ReadCap(string effect)
+        {
+            Read();
+            DefinitionFn fn = s_definition;
+            if (fn == null) return -1f;
+            try
+            {
+                string json = fn(effect);
+                if (string.IsNullOrEmpty(json)) return -1f;
+                var m = System.Text.RegularExpressions.Regex.Match(json, "\"MaxResistance\"\\s*:\\s*\"?([0-9]+(?:\\.[0-9]+)?)");
+                if (!m.Success) return -1f;
+                return Mathf.Clamp01(float.Parse(m.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture) / 100f);
+            }
+            catch { return -1f; }
         }
 
         private static bool Unidentified(ItemDrop.ItemData it)

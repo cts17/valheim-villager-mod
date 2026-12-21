@@ -241,7 +241,7 @@ namespace Villagers
         // ---------- parries timed from learned swings ----------
         private string m_watchKey;
         private Attack m_watchAttack;
-        private bool m_parryTimed, m_timedRaised;
+        private bool m_timedRaised; // the guard was brought up (or afresh) for this swing: once per swing
 
         /// <summary>The melee attack a creature is making now (not a projectile), or null.</summary>
         private static Attack MeleeAttackOf(Character c)
@@ -268,7 +268,6 @@ namespace Villagers
             FightLog.GuardStep(V, "timing a parry from what it learned");
             float j = Mathf.Lerp(0.18f, 0.04f, SkillFactor);
             m_parryRoll = true;
-            m_parryTimed = true;
             m_timedRaised = false;
             // timed from the swing's own start when this game saw it (SwingWatch learns from there), else from when it was seen
             float from = SwingWatch.StartedAt(m_watchAttack, out float started) ? started : m_swingSeenAt;
@@ -423,7 +422,7 @@ namespace Villagers
                     m_watchKey = SwingTimes.KeyOf(attacker); // to learn how long it takes to land
                     m_watchAttack = MeleeAttackOf(attacker);
                     if (m_watchAttack == null) m_watchKey = null; // thrown, spat or cast: not timed
-                    m_parryTimed = false;
+                    m_timedRaised = false;
                     float react = Tactics ? Mathf.Max(0.05f, VillagerConfig.BlockReaction.Value) * Random.Range(0.75f, 1.5f) : Random.Range(0.1f, 0.35f);
                     m_reactAt = Time.time + react * (Companion ? 0.7f : 1f); // companions get their shield up sooner
                     m_willDodge = CanDodge() && Random.value < VillagerConfig.DodgeChance.Value * Traits.DodgeFactor(V)
@@ -471,17 +470,19 @@ namespace Villagers
                         }
                         else
                         {
-                            SetBlock(true);
+                            SetBlock(true); // the game's parry window (0.25 s) starts now
+                            m_timedRaised = true;
                             if (Tactics && !m_parryRoll) SetBlockTimer(0.3f); // the shield was "up" already: a plain block
                             if (!m_blockCharged && VillagerConfig.Stamina.Value) V.m_food.UseStamina(VillagerConfig.SwingStamina.Value * 0.5f * Specialisations.BlockStamina(V)); // Bulwark
                             m_blockCharged = true;
                         }
                     }
-                    else if (m_blocking && Tactics && m_parryRoll && !m_parryTimed) SetBlockTimer(0f); // a parry: the block goes up just in time
-                    else if (m_blocking && Tactics && m_parryTimed && !m_timedRaised)
+                    else if (m_blocking && Tactics && m_parryRoll && !m_timedRaised)
                     {
-                        // a timed parry with the guard already up: the shield is brought up afresh at the moment
-                        // it chose (the game's parry window runs from when the guard went up), once
+                        // the guard was already up when this swing came: the shield is brought up afresh once, at the
+                        // moment it reacts (or the moment it timed from a learned swing). It parries only when the swing
+                        // lands within the game's window from then, as for a player; it used to be reset every frame,
+                        // so every hit on a raised guard was a parry.
                         SetBlockTimer(0f);
                         m_timedRaised = true;
                     }
@@ -623,7 +624,23 @@ namespace Villagers
         private float SwingCost()
         {
             if (!VillagerConfig.Stamina.Value) return 0f;
-            return VillagerConfig.SwingStamina.Value;
+            ItemDrop.ItemData w = V.m_humanoid.GetCurrentWeapon();
+            return AttackStamina(w, !CombatRole.IsRanged(w) && !CombatRole.IsStaff(w));
+        }
+
+        /// <summary>
+        /// What one swing or shot of this weapon costs: the weapon's own cost, as for a player (a third less at top
+        /// skill), with WeaponStamina on; else SwingStamina (half for a shot). Before levels and paths.
+        /// </summary>
+        internal float AttackStamina(ItemDrop.ItemData w, bool melee)
+        {
+            float flat = melee ? VillagerConfig.SwingStamina.Value : VillagerConfig.SwingStamina.Value * 0.5f;
+            if (!VillagerConfig.WeaponStamina.Value) return flat;
+            float own = w?.m_shared?.m_attack != null ? w.m_shared.m_attack.m_attackStamina : 0f;
+            if (own <= 0f) return w == null || w.m_shared?.m_attack == null ? flat : 0f; // fists: as before; a free weapon: free
+            float skill = 0f;
+            try { skill = V.m_humanoid.GetSkillFactor(w.m_shared.m_skillType); } catch { }
+            return own * (1f - 0.33f * Mathf.Clamp01(skill));
         }
 
         /// <summary>Each frame: how much one of its hits takes off this target (resistances and all).</summary>

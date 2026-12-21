@@ -71,6 +71,19 @@ namespace Villagers
             return Mathf.Lerp(Mathf.Max(5f, a.m_projectileVelMin), Mathf.Max(5f, max), Mathf.Clamp01(drawPct));
         }
 
+        /// <summary>
+        /// A shot with no draw (a crossbow bolt, a staff's fireball): the game launches it at the weapon's speed plus its
+        /// ammo's, whatever the skill. 0 when it has no projectile to aim.
+        /// </summary>
+        internal static float ShotSpeed(ItemDrop.ItemData w, ItemDrop.ItemData ammo)
+        {
+            Attack a = w?.m_shared?.m_attack;
+            if (a == null) return 0f;
+            Attack am = ammo?.m_shared?.m_attack;
+            bool projectile = a.m_attackProjectile != null || (am != null && am.m_attackProjectile != null);
+            return projectile ? a.m_projectileVel + (am != null ? am.m_projectileVel : 0f) : 0f;
+        }
+
         /// <summary>The arrow's gravity: its projectile's own, or BetterArchery's for a bow arrow.</summary>
         internal static float Gravity(ItemDrop.ItemData w, ItemDrop.ItemData ammo)
         {

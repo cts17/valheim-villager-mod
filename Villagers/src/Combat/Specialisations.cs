@@ -470,6 +470,8 @@ namespace Villagers
         // ---------- Mage ----------
 
         /// <summary>Stormcaller: of the enemies within range, the one with the most others within 6 m (3 or more), or null.</summary>
+        private static bool Fighter(Character c) => c is Humanoid && !(c.GetBaseAI() is AnimalAI);
+
         public static Character Densest(Villager v, List<Threats.Entry> near, float range)
         {
             if (!Has(v, Path.Stormcaller)) return null;
@@ -479,8 +481,15 @@ namespace Villagers
             for (int i = 0; i < near.Count; i++)
             {
                 Character c = near[i].C;
-                if (c == null || c.IsDead() || Vector3.Distance(me, c.transform.position) > range) continue;
-                int n = Threats.CountNear(c.transform.position, 6f);
+                if (c == null || c.IsDead() || !Fighter(c) || Vector3.Distance(me, c.transform.position) > range) continue;
+                // fighters within 6 m of it (a herd of boars or deer isn't a crowd worth a storm)
+                int n = 0;
+                Vector3 at = c.transform.position;
+                for (int j = 0; j < near.Count; j++)
+                {
+                    Character o = near[j].C;
+                    if (o != null && !o.IsDead() && Fighter(o) && (o.transform.position - at).sqrMagnitude <= 36f) n++;
+                }
                 if (n > bestN) { bestN = n; best = c; }
             }
             return best;
@@ -577,8 +586,7 @@ namespace Villagers
                     if (ranged && d <= 8f && Has(v, Path.Bowfighter)) f *= 1.5f;
                     if (Has(v, Path.Ranger))
                     {
-                        BaseAI ai = target.GetBaseAI();
-                        Character after = ai != null ? ai.GetTargetCreature() : null;
+                        Character after = EnemyTargets.TargetOf(target); // also when another game runs it
                         if (after != null && after != a) f *= 1.4f;
                     }
                     break;

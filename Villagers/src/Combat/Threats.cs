@@ -115,7 +115,7 @@ namespace Villagers
                 if (!near) continue;
                 if (!SafeIsEnemy(probe.m_humanoid, c)) continue;
                 BaseAI ai = c.GetBaseAI();
-                Character target = ai != null ? ai.GetTargetCreature() : null;
+                Character target = ai != null ? EnemyTargets.TargetOf(c) : null; // also when another game runs it
                 bool listed = s_was.TryGetValue(c, out Character before);
                 Entry e = new Entry();
                 e.C = c;

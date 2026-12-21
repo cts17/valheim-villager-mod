@@ -52,6 +52,9 @@ namespace Villagers
             Safe("piece watch", () => PieceWatch.Patch(_harmony));
             Safe("damage", () => DamagePath.Patch(_harmony));  // one patch on a hit for dodging, focus fire, meads, experience, armor
             Safe("combos", () => ChainPatch.Patch(_harmony));  // villagers carry combos on, like a player holding attack
+            Safe("crossbows", () => CrossbowPatch.Patch(_harmony)); // villagers load and fire crossbows
+            Safe("enemy targets", () => EnemyTargets.Patch(_harmony)); // taunts hold; monsters' targets shared between games
+            Safe("focus nudge", () => FocusFire.Patch(_harmony)); // your hit: companions react at once, whoever runs the creature
             Safe("swing times", () => SwingWatch.Patch(_harmony)); // creatures' swing times learned from every swing near a villager
             Safe("arrow aim", () => ArrowAim.Patch(_harmony));     // villagers' arrows go where they aimed
             Safe("fight log", () => FightLog.Patch(_harmony));     // test builds only (VILLAGERS_TEST): counts per fight

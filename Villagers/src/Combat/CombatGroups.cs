@@ -106,7 +106,7 @@ namespace Villagers
             if (!VillagerConfig.Flanking.Value || t == null || Role == CombatRole.Role.Tank || t.IsStaggering()
                 || Time.time < m_flankBlockedUntil) { m_flankSince = -1f; return false; }
             BaseAI ai = t.GetBaseAI();
-            Character busyWith = ai != null ? ai.GetTargetCreature() : null;
+            Character busyWith = ai != null ? EnemyTargets.TargetOf(t) : null; // also when another game runs it
             if (busyWith == null || busyWith == V.m_humanoid) { m_flankSince = -1f; return false; }
             List<Character> on = AttackersNear();
             if (on.Count > 1 || (on.Count == 1 && on[0] != t)) { m_flankSince = -1f; return false; }

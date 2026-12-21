@@ -86,6 +86,7 @@ namespace Villagers
             float floor = Cornered() ? 0f : Reserve * 0.5f;
             if (VillagerConfig.Stamina.Value && StamNow - cost < floor) return false;
             if (Specialisations.Crowded(V)) return true; // a Brawler swings wide with 2 or more enemies within 3 m
+            if (TipOver(w)) return true; // its stagger meter is nearly full: the heavy blow makes it reel
             switch (use)
             {
                 case WeaponKind.Second.Opener:
@@ -117,7 +118,7 @@ namespace Villagers
             if (!Aware || Target == null || WeaponKind.SecondaryUse(w) != WeaponKind.Second.Lunge) return false;
             if (d <= reach || d > reach + 2.5f || Target.InAttack() || V.m_humanoid.InAttack() || m_burstLeft > 0) return false;
             if (Time.time < m_nextSwing || Time.time - m_secondAt < 3f || !Facing(Target, 15f)) return false;
-            float cost = VillagerConfig.SwingStamina.Value * WeaponKind.SecondaryCostFactor(w);
+            float cost = AttackStamina(w, true) * WeaponKind.SecondaryCostFactor(w); // the weapon's own cost (WeaponStamina)
             if (VillagerConfig.Stamina.Value && StamNow - cost < Reserve) return false;
             if (!Mover.Clear(V.transform.position, Target.transform.position)) return false;
             SetBlock(false);
@@ -168,7 +169,7 @@ namespace Villagers
             Face(Target);
             V.SetStatus($"throwing their spear at {Name(Target)}");
             if (V.m_humanoid.InAttack() || !Facing(Target, 8f)) return true;
-            float cost = VillagerConfig.SwingStamina.Value * WeaponKind.SecondaryCostFactor(w);
+            float cost = AttackStamina(w, true) * WeaponKind.SecondaryCostFactor(w); // the weapon's own cost (WeaponStamina)
             if (VillagerConfig.Stamina.Value && StamNow < cost) { m_throwAt = null; return false; }
             SetBlock(false);
             if (!V.m_humanoid.StartAttack(Target, true)) { m_throwAt = null; return false; }

@@ -200,6 +200,7 @@ namespace Villagers
         public static ConfigEntry<float> DodgeChance;
         public static ConfigEntry<bool> MeleeTactics;
         public static ConfigEntry<int> ComboHits;
+        public static ConfigEntry<bool> WeaponStamina;
         public static ConfigEntry<float> ParryChance, ParryChanceMax, StepOutChance, StaminaReserve, BlockReaction;
         public static ConfigEntry<bool> CombatSpacing;
         public static ConfigEntry<float> SpacingPatience;
@@ -652,6 +653,8 @@ namespace Villagers
             MeleeTactics = Admin(cfg, c13, "MeleeTactics", true,
                 "Villagers fight in combos on an opening, step out of swings, keep their distance and keep stamina for blocking.");
             ComboHits = Admin(cfg, c13, "ComboHits", 3, "The most swings in one combo (the weapon's own combo is the limit too). 1 = no combos.");
+            WeaponStamina = Admin(cfg, c13, "WeaponStamina", true,
+                "In a fight, each swing or shot costs what the weapon costs you (a sledge more than a knife, less with skill). Off: every swing costs SwingStamina, half for a shot.");
             ParryChance = Admin(cfg, c13, "ParryChance", 0.25f, "How often a block is timed as a parry, at the lowest level (0 to 1).");
             ParryChanceMax = Admin(cfg, c13, "ParryChanceMax", 0.65f, "How often a block is timed as a parry at the highest level (0 to 1).");
             StepOutChance = Admin(cfg, c13, "StepOutChance", 0.35f,

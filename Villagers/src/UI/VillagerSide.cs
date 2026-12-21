@@ -282,7 +282,7 @@ namespace Villagers
         private static float PartyRole => Y(1);
         private static float PartyActions => Y(3);
 
-        private static float BuildHeightParty() => 4f * Step - G;
+        private static float BuildHeightParty() => 5f * Step - G;
 
         private static void BuildParty(Transform g)
         {
@@ -341,6 +341,8 @@ namespace Villagers
                 "Off: they keep their spear in hand instead of throwing it at enemies out of reach");
             SwitchIcon(g, X(3), PartyActions, aw, ah, "TrophyDeer|HardAntler", Orders.K_NoCatchUp, "Catch up when left behind",
                 "Off: they aren't brought to you when you get far ahead of them");
+            SwitchIcon(g, X(0), Y(4), aw, ah, "KnifeFlint|KnifeCopper", Orders.K_WaitForYou, "Start fights themselves",
+                "Off: they wait for your first hit, so you get your sneak attack. They still fight anything that attacks you, them or a friend, and what you point at");
         }
 
         /// <summary>Paths: opens the paths of their role; lit while a pick is open.</summary>

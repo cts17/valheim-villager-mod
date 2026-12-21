@@ -1,4 +1,6 @@
 using System;
+using System.Reflection;
+using HarmonyLib;
 
 namespace Villagers
 {
@@ -10,6 +12,28 @@ namespace Villagers
     /// </summary>
     internal static class FocusFire
     {
+        /// <summary>
+        /// Your hit, on your own game: your companions go for it at once. The damage hook below only runs on the game
+        /// that runs the creature, so when another game ran it they waited for their next decision.
+        /// </summary>
+        public static void Patch(Harmony h)
+        {
+            MethodInfo m = AccessTools.Method(typeof(Character), "Damage", new[] { typeof(HitData) });
+            if (m == null) { Plugin.Log.LogWarning("Character.Damage not found; companions react to your hits a moment later"); return; }
+            h.Patch(m, prefix: new HarmonyMethod(typeof(FocusFire), nameof(DamagePrefix)));
+        }
+
+        private static void DamagePrefix(Character __instance, HitData __0)
+        {
+            try
+            {
+                if (__instance == null || __0 == null || __instance is Player) return;
+                if (!(__0.GetAttacker() is Player p) || p != Player.m_localPlayer) return;
+                CombatDriver.NudgeCompanions(p.GetPlayerID(), p.transform.position, __instance);
+            }
+            catch { }
+        }
+
         private static readonly int K_By = "vlg_focus_pid".GetStableHashCode();
         private static readonly int K_At = "vlg_focus_at".GetStableHashCode();
         private static readonly long Window = TimeSpan.FromSeconds(10).Ticks;

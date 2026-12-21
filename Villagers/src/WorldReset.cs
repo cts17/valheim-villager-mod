@@ -54,6 +54,7 @@ namespace Villagers
             Step("chatter", Chatter.ResetWorld);
             Step("omens", Omens.ResetWorld);
             Step("nearby", Nearby.ResetWorld);
+            Step("enemy targets", EnemyTargets.ResetWorld);
             Step("fires", FireZones.ResetWorld);
             Step("ships", ShipSeats.ResetWorld);
             Step("travel", Travel.ResetWorld);

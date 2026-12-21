@@ -99,6 +99,21 @@ namespace Villagers
                 || it == h.m_helmetItem || it == h.m_shoulderItem || it == h.m_utilityItem || it == h.m_ammoItem);
         }
 
+        /// <summary>How many places EquippedAt reads: the game's eight slots, then our trinket, ring and belt cells.</summary>
+        internal int EquippedSlots => 8 + m_extra.Length;
+
+        /// <summary>What the villager has on in one place (null for nothing); each item once. Read by EpicLootEffects.</summary>
+        internal ItemDrop.ItemData EquippedAt(int i)
+        {
+            if (i < 8)
+            {
+                ItemDrop.ItemData it = Worn(i);
+                return i == 1 && it != null && it == m_humanoid.m_rightItem ? null : it; // a two-handed weapon is in one hand only
+            }
+            ItemDrop.ItemData extra = m_extra[i - 8];
+            return extra != null && !InGameSlot(extra) ? extra : null;
+        }
+
         private bool ExtraMissing(Inventory inv)
         {
             for (int i = 0; i < m_extra.Length; i++)

@@ -39,14 +39,18 @@ namespace Villagers
             __state = false;
             try
             {
-                if (__instance == null || !__instance.m_bowDraw || __instance.m_character == null || __instance.m_character.IsPlayer()) return;
+                if (__instance == null || __instance.m_character == null || __instance.m_character.IsPlayer()) return;
                 Villager v = __instance.m_character.GetComponent<Villager>();
                 if (v == null || v.m_combat == null || !v.m_combat.HasShotAim) return;
-                // the bow's and the arrow's spread together, as the game adds them (and as CombatBow's draw choice reads them)
-                Attack ammo = v.m_humanoid.GetAmmoItem()?.m_shared?.m_attack;
+                // bows, and now crossbows and staffs: only the shot it aimed (not a shield or summon cast just after)
+                if (__instance.m_weapon == null || __instance.m_weapon != v.m_combat.ShotWeapon) return;
+                // the weapon's and the ammo's spread together, as the game adds them (and as CombatBow's draw choice reads them)
+                Attack ammo = string.IsNullOrEmpty(__instance.m_weapon.m_shared.m_ammoType) ? null : v.m_humanoid.GetAmmoItem()?.m_shared?.m_attack;
                 float acc = Mathf.Max(0f, __instance.m_projectileAccuracy + (ammo != null ? ammo.m_projectileAccuracy : 0f));
                 float accMin = Mathf.Max(acc, __instance.m_projectileAccuracyMin + (ammo != null ? ammo.m_projectileAccuracyMin : 0f));
-                s_cone = Mathf.Lerp(accMin, acc, Mathf.Pow(Mathf.Clamp01(v.m_combat.ShotDraw), 0.5f));
+                if (__instance.m_bowDraw) s_cone = Mathf.Lerp(accMin, acc, Mathf.Pow(Mathf.Clamp01(v.m_combat.ShotDraw), 0.5f));
+                else if (__instance.m_skillAccuracy) s_cone = Mathf.Lerp(accMin, acc, v.m_humanoid.GetSkillFactor(__instance.m_weapon.m_shared.m_skillType));
+                else s_cone = acc;
                 s_shooter = v;
                 __state = true;
             }
