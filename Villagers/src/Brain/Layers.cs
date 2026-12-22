@@ -192,7 +192,8 @@ namespace Villagers
             if (V.CurrentMode == Villager.Mode.Follow && V.m_combat.RecoverClearTick(dt)) return false; // just helped up: clear of the fight
             if (V.CurrentMode == Villager.Mode.Follow && Formation.Tick(V, dt)) return false;
             if (V.CurrentMode == Villager.Mode.Work && V.Job == Villager.JobType.Guard && Patrol.HasRoute(V) && V.m_patrol.Tick(dt)) return false;
-            if (V.CurrentMode == Villager.Mode.Work && V.Job == Villager.JobType.Guard && !Patrol.HasRoute(V) && V.m_patrol.TickAuto(dt)) return false;
+            // no route, or none of its lights are there any more (the panel says so)
+            if (V.CurrentMode == Villager.Mode.Work && V.Job == Villager.JobType.Guard && V.m_patrol.TickAuto(dt)) return false;
             if (V.CurrentMode == Villager.Mode.Work && V.Job == Villager.JobType.Guard)
                 V.SetStatus(Patrol.HasRoute(V) ? "guarding (every patrol point is missing)" : "guarding the settlement");
             return true;

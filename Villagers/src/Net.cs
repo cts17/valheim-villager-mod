@@ -344,6 +344,16 @@ namespace Villagers
             int prefab = uidPrefab != 0 ? uidPrefab : z.GetInt(k.Prefab, 0);
             if (prefab == 0 || (uidPrefab != 0 && uid == 0L)) return ZDOID.None;
             Vector3 centre = uidPrefab != 0 ? z.GetPosition() : z.GetVec3(k.Pos, z.GetPosition());
+            return uidPrefab != 0 ? Nearest(prefab, centre, uid, z) : FindAt(prefab, centre, z);
+        }
+
+        /// <summary>The object of this kind standing at this place (within a metre), or none known to this game.</summary>
+        internal static ZDOID FindAt(int prefab, Vector3 at, ZDO not = null) => Nearest(prefab, at, 0L, not);
+
+        /// <summary>With a lasting id, the one that carries it in the zones round centre; without, the one within a metre of it.</summary>
+        private static ZDOID Nearest(int prefab, Vector3 centre, long uid, ZDO not)
+        {
+            if (ZDOMan.instance == null) return ZDOID.None;
             Vector2s sector = ZoneSystem.GetZone(centre);
             s_temp.Clear();
             s_visited.Clear();
@@ -354,10 +364,10 @@ namespace Villagers
             float bestD = float.MaxValue;
             foreach (ZDO t in s_temp)
             {
-                if (t == null || t == z || t.GetPrefab() != prefab) continue;
-                if (uidPrefab != 0 && t.GetLong(K_Uid, 0L) != uid) continue;
+                if (t == null || t == not || t.GetPrefab() != prefab) continue;
+                if (uid != 0L && t.GetLong(K_Uid, 0L) != uid) continue;
                 float d = (t.GetPosition() - centre).sqrMagnitude;
-                if (uidPrefab == 0 && d >= 1f) continue;
+                if (uid == 0L && d >= 1f) continue;
                 if (d < bestD) { bestD = d; best = t; }
             }
             return best != null ? best.m_uid : ZDOID.None;

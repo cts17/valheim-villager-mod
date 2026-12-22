@@ -23,7 +23,7 @@ namespace Villagers
     /// hands them in, and abandons taken ones for half the cheer they'd have given.
     /// Each player's quests and progress are kept on their own character (Player.m_customData, saved with it), one entry per
     /// board, so players never share or overwrite each other's quests. Only that player's game reads or writes them; the
-    /// board itself stores nothing but its face text.
+    /// board itself stores nothing but its face text and a lasting id those entries go by.
     /// While a Steward works in the settlement, each worker above level 10 asks for a quest from the biome the
     /// player is working towards, once a game day (StewardQuests).
     /// Two kinds, in two tabs. An official quest (the daily ones) pays the player coins by its biome and size
@@ -35,7 +35,10 @@ namespace Villagers
     public class QuestBoard : MonoBehaviour, Hoverable, Interactable
     {
         public const string PrefabName = "VLG_QuestBoard";
-        private const string K_Player = "vlg_qb_";   // on the player's custom data, + board id: the player's quests here
+        private const string K_Player = "vlg_board_"; // on the player's custom data, + the board's lasting id: the player's quests here
+        // before 1.1.0, + the board's id in the game, which is new each time the world is loaded: nothing could find them again
+        private const string K_PlayerOld = "vlg_qb_";
+        private static readonly int K_Uid = "vlg_board_uid".GetStableHashCode();
 
         public static readonly List<QuestBoard> All = new List<QuestBoard>();
 
@@ -191,7 +194,7 @@ namespace Villagers
             PieceManager.Instance.AddPiece(new CustomPiece(go, false, config));
         }
 
-        internal static void ResetWorld() { QuestWindow.Close(); }
+        internal static void ResetWorld() { QuestWindow.Close(); s_tidied = null; }
 
         private bool IsValid => m_nview != null && m_nview.IsValid();
         private ZDO Zdo => m_nview.GetZDO();
@@ -215,6 +218,7 @@ namespace Villagers
         {
             if (!IsValid || !m_nview.IsOwner() || Time.time < m_nextTick || !VillagerConfig.QuestBoardOn.Value) return;
             m_nextTick = Time.time + 5f;
+            if (Uid == 0L) Zdo.Set(K_Uid, ((long)UnityEngine.Random.Range(1, int.MaxValue) << 31) ^ UnityEngine.Random.Range(1, int.MaxValue));
             Face(Banner == null ? "Quest board\nPut me inside a settlement" : "Quest board\nHunts and trophies");
         }
 
@@ -228,9 +232,19 @@ namespace Villagers
         // ---------- the player's own quests at this board ----------
         // Kept as "d|<game day of the last refresh>;h|Greydwarf|10|<kills then>|1;t|TrophyBoar|2|<handed over>|0;..."
 
-        private string Key
+        /// <summary>The board's lasting id, made once by whoever has the board; 0 until then.</summary>
+        private long Uid => Zdo.GetLong(K_Uid, 0L);
+
+        private string Key => K_Player + Uid;
+
+        private static Player s_tidied;
+
+        /// <summary>Once per character: takes out quests kept the old way, which no board can find any more.</summary>
+        private static void Tidy(Player p)
         {
-            get { ZDOID id = Zdo.m_uid; return $"{K_Player}{id.UserID}_{id.ID}"; }
+            if (s_tidied == p || p.m_customData == null) return;
+            s_tidied = p;
+            foreach (string k in p.m_customData.Keys.Where(k => k.StartsWith(K_PlayerOld, StringComparison.Ordinal)).ToList()) p.m_customData.Remove(k);
         }
 
         private static long Today
@@ -278,6 +292,7 @@ namespace Villagers
         /// <summary>The player's quests here, with the new ones due since their last look added.</summary>
         private List<Quest> Mine(Player p)
         {
+            Tidy(p);
             List<Quest> list = Load(p, out long day);
             long today = Today;
             bool asked = Asked(p, list, today); // quests the settlement's workers ask for
@@ -453,7 +468,8 @@ namespace Villagers
         internal bool Usable(out string why)
         {
             why = !IsValid ? "The board is gone" : !VillagerConfig.QuestBoardOn.Value ? "Quest boards are off (QuestBoardOn)"
-                : Banner == null ? "Put the quest board inside a settlement (near its settlement stone) to get quests" : "";
+                : Banner == null ? "Put the quest board inside a settlement (near its settlement stone) to get quests"
+                : Uid == 0L ? "The first notices are going up. Try again in a moment" : "";
             return why.Length == 0;
         }
 

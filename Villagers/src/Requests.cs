@@ -101,8 +101,16 @@ namespace Villagers
             s_onIt.Clear();
         }
 
-        internal static string KeyOf(Villager v, RequestKind k) =>
-            v != null && v.IsValid ? $"{v.Zdo.m_uid.UserID}:{v.Zdo.m_uid.ID}/{(int)k}" : "";
+        /// <summary>
+        /// The villager's lasting id, so the order you set holds when the world is loaded again (the game gives every object a
+        /// new id then). For the moment before one just hired has it, the game's own id.
+        /// </summary>
+        internal static string KeyOf(Villager v, RequestKind k)
+        {
+            if (v == null || !v.IsValid) return "";
+            long uid = v.Zdo.GetLong(TombReclaim.K_Uid, 0L);
+            return uid != 0L ? $"{uid}/{(int)k}" : $"{v.Zdo.m_uid.UserID}:{v.Zdo.m_uid.ID}/{(int)k}";
+        }
 
         internal static string ItemName(string prefab)
         {
@@ -329,7 +337,8 @@ namespace Villagers
         {
             if (b == null || b.NView == null || !b.NView.IsValid()) return;
             b.NView.ClaimOwnership();
-            b.NView.GetZDO().Set(K_Pins, string.Join(";", pins.Where(p => p.Length > 0).Distinct().Take(60)));
+            // with a ":" they're from before 1.1.0, kept by the game's own ids: nobody has those any more
+            b.NView.GetZDO().Set(K_Pins, string.Join(";", pins.Where(p => p.Length > 0 && p.IndexOf(':') < 0).Distinct().Take(60)));
         }
 
         /// <summary>

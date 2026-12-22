@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Reflection;
 using HarmonyLib;
@@ -34,28 +35,93 @@ namespace Villagers
 
         // ---------- the saved route ----------
 
-        private static readonly Dictionary<string, List<ZDOID>> s_parsed = new Dictionary<string, List<ZDOID>>();
+        // "user:id:prefab:x:y:z" for each light, with ; between. The game gives every object a new id each time the world
+        // is loaded, so the id alone only finds a light until then: after that the light is found by what it is and where
+        // it stands. Before 1.1.0 only "user:id" was saved; those routes can't be read any more once the world has been
+        // loaded again, and have to be set once more.
+
+        /// <summary>One light of a route, as saved.</summary>
+        internal struct Light
+        {
+            public ZDOID Id;
+            public int Prefab;  // 0: saved before 1.1.0, only the id
+            public Vector3 Pos;
+
+            public bool Is(ZDO z) => z != null && (Prefab == 0 ? z.m_uid == Id : z.GetPrefab() == Prefab && (z.GetPosition() - Pos).sqrMagnitude < 1f);
+        }
+
+        private class Placed
+        {
+            public ZDOID Id;
+            public float Next;
+        }
+
+        private static readonly Dictionary<string, List<Light>> s_parsed = new Dictionary<string, List<Light>>();
+        private static readonly Dictionary<Light, Placed> s_placed = new Dictionary<Light, Placed>();
 
         public static string RouteText(Villager v) => v.IsValid ? v.Zdo.GetString(K_Route, "") : "";
 
-        public static List<ZDOID> Points(Villager v) => Parse(RouteText(v));
+        public static List<Light> Points(Villager v) => Parse(RouteText(v));
 
-        public static List<ZDOID> Parse(string s)
+        public static List<Light> Parse(string s)
         {
-            if (string.IsNullOrEmpty(s)) return new List<ZDOID>();
-            if (s_parsed.TryGetValue(s, out List<ZDOID> cached)) return cached;
-            var list = new List<ZDOID>();
+            if (string.IsNullOrEmpty(s)) return new List<Light>();
+            if (s_parsed.TryGetValue(s, out List<Light> cached)) return cached;
+            var list = new List<Light>();
             foreach (string part in s.Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries))
             {
                 string[] f = part.Split(':');
-                if (f.Length == 2 && long.TryParse(f[0], out long user) && uint.TryParse(f[1], out uint id)) list.Add(new ZDOID(user, id));
+                if (f.Length < 2 || !long.TryParse(f[0], out long user) || !uint.TryParse(f[1], out uint id)) continue;
+                var l = new Light { Id = new ZDOID(user, id) };
+                if (f.Length >= 6 && int.TryParse(f[2], out int prefab) && Num(f[3], out float x) && Num(f[4], out float y) && Num(f[5], out float z))
+                {
+                    l.Prefab = prefab;
+                    l.Pos = new Vector3(x, y, z);
+                }
+                list.Add(l);
             }
             if (s_parsed.Count > 200) s_parsed.Clear();
             s_parsed[s] = list;
             return list;
         }
 
-        public static string Format(List<ZDOID> ids) => string.Join(";", ids.Select(z => $"{z.UserID}:{z.ID}"));
+        private static bool Num(string s, out float f) => float.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out f);
+
+        public static string Format(List<ZDOID> ids)
+        {
+            var parts = new List<string>();
+            foreach (ZDOID id in ids)
+            {
+                ZDO z = ZDOMan.instance != null ? ZDOMan.instance.GetZDO(id) : null;
+                if (z == null) continue; // removed while you were setting the route
+                Vector3 at = z.GetPosition();
+                parts.Add(string.Format(CultureInfo.InvariantCulture, "{0}:{1}:{2}:{3:0.##}:{4:0.##}:{5:0.##}", id.UserID, id.ID, z.GetPrefab(), at.x, at.y, at.z));
+            }
+            return string.Join(";", parts);
+        }
+
+        /// <summary>The light itself, or null when it's gone (or this game hasn't been told of it).</summary>
+        internal static ZDO Find(Light l)
+        {
+            if (ZDOMan.instance == null) return null;
+            ZDO z = ZDOMan.instance.GetZDO(l.Id);
+            if (l.Is(z)) return z;
+            if (l.Prefab == 0) return null;
+            if (s_placed.TryGetValue(l, out Placed was))
+            {
+                z = ZDOMan.instance.GetZDO(was.Id);
+                if (l.Is(z)) return z;
+                if (Time.time < was.Next) return null;
+            }
+            else
+            {
+                if (s_placed.Count > 500) s_placed.Clear();
+                s_placed[l] = was = new Placed();
+            }
+            was.Next = Time.time + 10f; // not there: look again in a while
+            was.Id = ZdoLinks.FindAt(l.Prefab, l.Pos);
+            return was.Id.IsNone() ? null : ZDOMan.instance.GetZDO(was.Id);
+        }
 
         public static bool HasRoute(Villager v) => RouteText(v).Length > 0;
 
@@ -73,14 +139,14 @@ namespace Villagers
         public static string ShiftName(Shift s) => s == Shift.Day ? "day" : s == Shift.Night ? "night" : "all day";
 
         /// <summary>Where the route's points are now. Missing points (the light was removed) are skipped and counted.</summary>
-        public static List<Vector3> Resolve(List<ZDOID> ids, out int missing)
+        public static List<Vector3> Resolve(List<Light> lights, out int missing)
         {
             missing = 0;
             var pts = new List<Vector3>();
             if (ZDOMan.instance == null) return pts;
-            foreach (ZDOID id in ids)
+            foreach (Light l in lights)
             {
-                ZDO z = ZDOMan.instance.GetZDO(id);
+                ZDO z = Find(l);
                 if (z == null) { missing++; continue; }
                 pts.Add(z.GetPosition());
             }
@@ -205,7 +271,7 @@ namespace Villagers
             if (s_new.Count == 0) p.Message(MessageHud.MessageType.Center, $"{v.VName}'s patrol route is cleared");
             else
             {
-                List<Vector3> pts = Resolve(s_new, out _);
+                List<Vector3> pts = Resolve(Parse(route), out _);
                 Curve(pts, out _, out bool loop);
                 p.Message(MessageHud.MessageType.Center, $"{v.VName} will patrol {s_new.Count} point{(s_new.Count == 1 ? "" : "s")} ({(loop ? "in a loop" : "there and back")})");
             }
@@ -245,7 +311,7 @@ namespace Villagers
             foreach (Villager v in Villager.Instances)
             {
                 if (v == null || !v.IsValid || !HasRoute(v)) continue;
-                int i = Points(v).IndexOf(id);
+                int i = Points(v).FindIndex(l => l.Is(nv.GetZDO()));
                 if (i >= 0) lines.Add($"Patrol point {i + 1}: {v.VName}");
             }
             if (s_editing != null)
@@ -271,6 +337,7 @@ namespace Villagers
             foreach (Drawn d in s_drawn.Values) if (d.Line != null) UnityEngine.Object.Destroy(d.Line.gameObject);
             s_drawn.Clear();
             s_parsed.Clear();
+            s_placed.Clear();
             s_editing = null;
             s_new.Clear();
             s_drawCheck = 0f;
@@ -585,13 +652,12 @@ namespace Villagers
         private void TopUp(int stop)
         {
             if (!VillagerConfig.GuardFuelTopUp.Value || ZNetScene.instance == null) return;
-            List<ZDOID> ids = Patrol.Parse(m_builtFrom);
-            // stop counts only the points that still exist; find the matching id.
+            // stop counts only the points that still exist; find the matching light.
             int seen = -1;
             ZDO zdo = null;
-            foreach (ZDOID id in ids)
+            foreach (Patrol.Light l in Patrol.Parse(m_builtFrom))
             {
-                ZDO z = ZDOMan.instance.GetZDO(id);
+                ZDO z = Patrol.Find(l);
                 if (z == null) continue;
                 if (++seen == stop) { zdo = z; break; }
             }
