@@ -16,6 +16,7 @@ namespace Villagers
             Step("smithy calls", SmithyCall.ResetWorld);
             Step("projectiles", ProjectileWatch.ResetWorld);
             Step("damage memory", DamageMemory.ResetWorld);
+            Step("epic loot", EpicLootEffects.ResetWorld);
             Step("work log", WorkLog.ResetWorld);
             Step("steward training", StewardJob.ResetWorld);
             Step("bard music", BardMusic.ResetWorld);

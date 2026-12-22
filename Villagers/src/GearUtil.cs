@@ -7,13 +7,14 @@ namespace Villagers
         // ---------- one score per kind of item, shared by every gear pick ----------
 
         /// <summary>A weapon's damage, with a small tie-breaker for Epic Loot durability or indestructible.</summary>
-        public static float WeaponScore(ItemDrop.ItemData it) => it.GetDamage().GetTotalDamage() * EpicLoot.WearFactor(it);
+        public static float WeaponScore(ItemDrop.ItemData it) =>
+            (EpicLootEffects.On ? EpicLootEffects.Damage(it, it.GetDamage(), false) : it.GetDamage()).GetTotalDamage() * EpicLoot.WearFactor(it);
 
         /// <summary>An armor piece's armor (GetArmor already counts Epic Loot's armor %), with the same tie-breaker.</summary>
         public static float ArmorScore(ItemDrop.ItemData it) => it.GetArmor() * EpicLoot.WearFactor(it);
 
         /// <summary>A shield's block power at its quality, with the same tie-breaker.</summary>
-        public static float ShieldScore(ItemDrop.ItemData it) => it.GetBaseBlockPower() * EpicLoot.WearFactor(it);
+        public static float ShieldScore(ItemDrop.ItemData it) => it.GetBaseBlockPower() * EpicLootEffects.BlockFactor(it) * EpicLoot.WearFactor(it);
 
         private static bool Usable(ItemDrop.ItemData it) => !it.m_shared.m_useDurability || it.m_durability > 0f;
 

@@ -207,6 +207,7 @@ namespace Villagers
                     if (v.PathSpeed > 0.01f) f /= v.PathSpeed;
                     // sprinting after catching up (1 when not); A follower is 30% faster anyway
                     f /= Mathf.Max(CatchUpSprint.Factor(v), FollowerPace(v));
+                    f /= EpicLootEffects.SpeedFactor(v); // Epic Loot's Modify Movement Speed
                     run = LevelPerks.RunFactor(v);
                 }
                 if (f <= 0.01f || (Mathf.Abs(f - 1f) < 0.001f && Mathf.Abs(run - 1f) < 0.001f)) return;

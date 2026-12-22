@@ -178,11 +178,13 @@ namespace Villagers
         /// <summary>
         /// What the item's own armor enchantment multiplies its armor by (1 without one). Epic Loot adds the same
         /// to ItemData.GetArmor for anyone; villagers' damage reduction adds up the pieces itself, so it asks here.
+        /// Scaled by EpicLootStrength while EpicLootEffects is on.
         /// </summary>
         public static float ArmorFactor(ItemDrop.ItemData it)
         {
             if (!Linked(it)) return 1f;
-            return Mathf.Max(0f, 1f + Frac(it, E_ModifyArmor));
+            float s = EpicLootEffects.On ? EpicLootEffects.Strength : 1f;
+            return Mathf.Max(0f, 1f + Frac(it, E_ModifyArmor) * s);
         }
 
         /// <summary>

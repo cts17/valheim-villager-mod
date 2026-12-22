@@ -211,6 +211,8 @@ namespace Villagers
         public static ConfigEntry<bool> FightOnlyWhatTheySee;
         public static ConfigEntry<bool> BowDraw, BowLead;
         public static ConfigEntry<bool> ArrowsLikeBetterArchery;
+        public static ConfigEntry<bool> EpicLootEffects;
+        public static ConfigEntry<float> EpicLootStrength;
         public static ConfigEntry<float> BreakOffSeconds, DefendRange;
         public static ConfigEntry<float> RetreatSeconds, RetreatCooldown;
         public static ConfigEntry<float> SettlementStoneLower; // key SettlementStoneExtraDepth
@@ -689,6 +691,12 @@ namespace Villagers
                 "If the game sends a villager's arrow somewhere other than where it aimed (by more than the bow's own spread), the arrow is turned to where it aimed, with the same spread.");
             ArrowsLikeBetterArchery = Admin(cfg, c13, "ArrowsLikeBetterArchery", true,
                 "With the BetterArchery mod loaded, villagers' arrows fly with its arrow speed, gravity and accuracy (BetterArchery only changes players' arrows). Archers always aim from the arrow's real speed and drop either way.");
+            EpicLootEffects = Admin(cfg, c13, "EpicLootEffects", true,
+                "With Epic Loot installed, its fighting enchantments work on villagers' gear (Epic Loot itself only applies them to players): " +
+                "added and modified weapon damage, resistances, block power and parry, life steal and life gain on hit, increased health, " +
+                "health regen and movement speed, with Epic Loot's own numbers and resistance caps. Off: only armor %, durability and Indestructible count.");
+            EpicLootStrength = Admin(cfg, c13, "EpicLootStrength", 1f,
+                "Scales every Epic Loot effect on villagers: 1 = as on a player, 0.5 = half, 0 = none (0 to 3).");
             RetreatSeconds = Admin(cfg, c13, "RetreatSeconds", 8f,
                 "How long a badly hurt villager backs off from a fight (to drink a healing mead if they have one) before going back in. 0 = never back off.");
             RetreatCooldown = Admin(cfg, c13, "RetreatCooldown", 60f,

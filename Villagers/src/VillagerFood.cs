@@ -62,7 +62,8 @@ namespace Villagers
             changed |= TryEat(slots);
 
             Humanoid h = m_v.m_humanoid;
-            float max = (VillagerConfig.BaseHealth.Value + slots.Sum(s => s.Health) * VillagerConfig.FoodHealthMultiplier.Value)
+            float max = (VillagerConfig.BaseHealth.Value + slots.Sum(s => s.Health) * VillagerConfig.FoodHealthMultiplier.Value
+                         + EpicLootEffects.Health(m_v)) // Epic Loot's Increase Health, as on a player's base health
                         * Traits.HealthFactor(m_v); // tough and frail
             if (Mathf.Abs(h.GetMaxHealth() - max) > 0.5f) h.SetMaxHealth(max);
 
@@ -70,7 +71,7 @@ namespace Villagers
             if (m_regenTimer >= 10f)
             {
                 m_regenTimer = 0f;
-                float regen = slots.Sum(s => s.Regen) * VillagerConfig.RegenMultiplier.Value;
+                float regen = EpicLootEffects.Regen(m_v, slots.Sum(s => s.Regen) * VillagerConfig.RegenMultiplier.Value); // Epic Loot's regen
                 if (Rested) regen *= 1.25f;
                 if (regen > 0f && h.GetHealth() < max && !m_v.IsDown) h.Heal(regen, true); // no healing while knocked out
             }

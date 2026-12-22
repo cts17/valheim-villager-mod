@@ -668,7 +668,12 @@ they actually wear. Job looks are set in `villagers.looks.yaml`.
 ## Works with other mods
 
 - **Wacky's Database** and other mods that change recipes: trader prices follow the recipes as they are in the game.
-- **Epic Loot:** villagers count only the enchantments that do something for them, such as armor %.
+- **Epic Loot:** its fighting enchantments work on villagers' gear, with Epic Loot's own numbers (Epic Loot itself only
+  applies them to players): added and modified weapon damage, resistances (with Epic Loot's caps), block power and
+  parry, life steal and life gain on hit, increased health, health regen and movement speed, besides armor %,
+  durability and Indestructible. Villagers pick weapons and shields counting them. Player-only enchantments (eitr,
+  adrenaline, stamina costs, carry weight, the legendary powers) do nothing on a villager. `EpicLootEffects` turns
+  this off and `EpicLootStrength` scales it.
 - **Azumatt's Extended Player Inventory:** decides which villager slot a ring, belt or trinket goes in, and adds
   quick slots.
 - **Better Archery:** companions' arrows get the same speed, drop and accuracy as yours.

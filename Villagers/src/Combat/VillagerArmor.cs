@@ -72,7 +72,7 @@ namespace Villagers
             try
             {
                 if (__instance == null || __1 == null || __instance is Player) return;
-                if (!VillagerConfig.PlayerDamageRules.Value && !VillagerConfig.ArmorWorks.Value) return;
+                if (!VillagerConfig.PlayerDamageRules.Value && !VillagerConfig.ArmorWorks.Value && !EpicLootEffects.On) return;
                 if (v == null || !v.IsRunHere) return;
 
                 if (VillagerConfig.PlayerDamageRules.Value) __1.m_backstabBonus = 1f;
@@ -113,6 +113,8 @@ namespace Villagers
             float before = hit.GetTotalDamage();
 
             if (VillagerConfig.PlayerDamageRules.Value && s_wasStaggering) hit.ApplyModifier(0.5f);
+
+            EpicLootEffects.Resist(v, hit); // Epic Loot's resistances, before armor as for a player
 
             float armor = 0f;
             if (VillagerConfig.ArmorWorks.Value)
