@@ -49,8 +49,22 @@ namespace Villagers
             if (s_isLava == null) Plugin.Log.LogInfo("No lava test found in this game version; villagers won't avoid lava.");
         }
 
-        /// <summary>True when this spot is lava.</summary>
-        public static bool At(Vector3 pos)
+        /// <summary>True when this spot is lava, and not a bridge or floor above it.</summary>
+        public static bool At(Vector3 pos) => Ground(pos) && !FloorOver(pos);
+
+        /// <summary>
+        /// A piece to stand on at about this height (1.5 m either way), over 1 m above the lava: a bridge, a platform. Being
+        /// high above it isn't enough: a step off the bridge, or off a ledge, is lava. Asked only where the ground is lava.
+        /// </summary>
+        private static bool FloorOver(Vector3 pos)
+        {
+            if (!ZoneSystem.instance.GetGroundHeight(pos, out float ground)) return false;
+            return Physics.Raycast(pos + Vector3.up * 1.5f, Vector3.down, out RaycastHit hit, 3f, Mover.SolidMask, QueryTriggerInteraction.Ignore)
+                   && hit.point.y > ground + 1f;
+        }
+
+        /// <summary>The ground here is lava, whatever stands over it (kept per square, so by x and z only).</summary>
+        private static bool Ground(Vector3 pos)
         {
             if (!VillagerConfig.AvoidLava.Value || ZoneSystem.instance == null || WorldGenerator.instance == null) return false;
             if (!s_looked) Look();
