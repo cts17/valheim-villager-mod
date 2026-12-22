@@ -176,7 +176,7 @@ namespace Villagers
         /// </summary>
         internal void RequestParty(Player p)
         {
-            if (!IsMine(p) || CurrentMode == Mode.Wild) return;
+            if (!IsMine(p) || CurrentMode == Mode.Wild || Expedition.Refuse(this, p)) return;
             if (CurrentMode == Mode.Follow)
             {
                 bool work = SettlementBanner.FindCovering(transform.position) != null
@@ -219,7 +219,7 @@ namespace Villagers
 
         private void RPC_SetMode(long sender, int mode, Vector3 home)
         {
-            if (!m_nview.IsOwner()) return;
+            if (!m_nview.IsOwner() || Expedition.IsAway(this)) return; // out at a camp: not before they're back
             Pointing.Forget(this); // a new mode ends a pointing order
             Zdo.Set(K_Mode, mode);
             if ((Mode)mode == Mode.Work)
@@ -636,7 +636,7 @@ namespace Villagers
         /// <summary>Sent home (SendHome), on the game that runs it: works at that settlement from now on, and is there.</summary>
         internal void GoHomeHere(Vector3 home)
         {
-            if (!m_nview.IsOwner() || IsDown || PackOpen) return;
+            if (!m_nview.IsOwner() || IsDown || PackOpen || Expedition.IsAway(this)) return;
             m_pose.Release(false);
             StopMoving();
             m_combat?.Reset();
@@ -660,6 +660,7 @@ namespace Villagers
         internal static void GoHomeUnloaded(ZDO z, Vector3 home)
         {
             if (z == null || !z.IsValid() || z.GetLong(KnockOut.K_DownAt, 0L) != 0L) return;
+            if (z.GetInt(Expedition.K_State, Expedition.Home) == Expedition.Away) return; // comes back with their boat
             MoveZdo(z, HomeSpot(home));
             z.Set(K_HasHome, true);
             z.Set(K_Home, home);

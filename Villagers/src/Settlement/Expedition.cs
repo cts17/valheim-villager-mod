@@ -37,6 +37,8 @@ namespace Villagers
         internal static readonly int K_VehAway = "vlg_veh_away".GetStableHashCode();  // on the vehicle: out at a camp
         internal static readonly int K_VehHome = "vlg_veh_home".GetStableHashCode();
         internal static readonly int K_VehRot = "vlg_veh_rot".GetStableHashCode();
+        // on the vehicle, from 1.1.0: when this trip ends. It comes home then even when nobody is left to bring it.
+        internal static readonly int K_VehBack = "vlg_veh_back".GetStableHashCode();
         internal static readonly int K_PackAway = "vlg_away".GetStableHashCode();
         internal static readonly int K_Escort = "vlg_exp_escort".GetStableHashCode(); // a guard along on a crypt run
         internal static readonly int K_CryptTrip = "vlg_exp_crypt".GetStableHashCode();
@@ -47,6 +49,7 @@ namespace Villagers
         // camp and when it comes back, so the rest of the crew go too. On a miner away: whether the trip was by sea.
         private static readonly int K_CrewU = "vlg_crew_u".GetStableHashCode(), K_CrewI = "vlg_crew_i".GetStableHashCode();
         internal static readonly int K_AboardAt = "vlg_crew_at".GetStableHashCode();
+        private static readonly int K_CrewFor = "vlg_crew_for".GetStableHashCode(); // the camp they want to go to: a crew shares one
         internal static readonly int K_CrewCamp = "vlg_crew_camp".GetStableHashCode();
         internal static readonly int K_CrewBack = "vlg_crew_back".GetStableHashCode();
         internal static readonly int K_BySea = "vlg_exp_sea".GetStableHashCode();
@@ -63,6 +66,17 @@ namespace Villagers
 
         public static int State(Villager v) => v != null && v.IsValid ? v.Zdo.GetInt(K_State, Home) : Home;
         public static bool IsAway(Villager v) => State(v) == Away;
+
+        /// <summary>Out at a camp, they can't be called along or sent elsewhere: half the trip is on their boat. Says when they're due.</summary>
+        internal static bool Refuse(Villager v, Player p)
+        {
+            if (!IsAway(v)) return false;
+            float left = MinutesLeft(v.Zdo);
+            p?.Message(MessageHud.MessageType.Center, left > 0f
+                ? $"{v.VName} is working at the camp, and back in about {Mathf.CeilToInt(left)} min"
+                : $"{v.VName} is packing up at the camp, and sails home once you leave");
+            return true;
+        }
 
         private static float MinutesLeft(ZDO z) =>
             Mathf.Max(0f, (z.GetLong(K_BackAt, 0L) - Orders.Now) / (float)TimeSpan.TicksPerMinute);
@@ -203,6 +217,8 @@ namespace Villagers
             s_campList.Clear();
             s_campListed = false;
             s_sendAt = 0f;
+            s_launches.Clear();
+            foreach (ZdoScan s in s_vehScans) s.Reset();
         }
 
         public static void RegisterPieces()
@@ -287,8 +303,11 @@ namespace Villagers
             return (s_carts?.GetValue(null) as List<Vagon>) ?? Enumerable.Empty<Vagon>();
         }
 
-        /// <summary>A free karve or longship moored at one of the settlement's Docks, else a free cart in the settlement; or null.</summary>
-        public static Ride FindRide(Villager v)
+        /// <summary>
+        /// A free karve or longship moored at one of the settlement's Docks, else a free cart in the settlement; or null. Not a
+        /// ship whose crew is off to another camp, and for a crypt run (alone) not one with a crew at all.
+        /// </summary>
+        public static Ride FindRide(Villager v, Camp camp, bool alone)
         {
             bool ships = Tiers.Of(v) >= Tiers.Homestead; // ships from the Dock open at Village; carts at Hamlet
             if (ships)
@@ -298,7 +317,10 @@ namespace Villagers
                     if (!(u is Ship ship) || !ship || !ship.CanBeRemoved()) continue; // nobody aboard
                     ZNetView nv = ship.GetComponent<ZNetView>();
                     if (!Free(nv) || Array.IndexOf(s_ships, nv.GetZDO().GetPrefab()) < 0) continue;
-                    if (CrewShip(v) != nv.GetZDO().m_uid && Crew(nv.GetZDO().m_uid).Count >= Seats(nv)) continue; // a full crew
+                    List<Villager> others = Crew(nv.GetZDO().m_uid);
+                    others.Remove(v);
+                    if (others.Count >= Seats(nv)) continue; // a full crew
+                    if (others.Count > 0 && (alone || others.Any(o => !WantsCamp(o, camp.Pos)))) continue;
                     if (Vector3.Distance(ship.transform.position, sign.transform.position) > sign.Reach + 15f) continue;
                     FishSpots.Spot edge = DockSigns.Spots(sign).OrderBy(e => Vector3.Distance(e.Stand, ship.transform.position)).FirstOrDefault();
                     return new Ride
@@ -338,15 +360,28 @@ namespace Villagers
             public Ride Ride;
             public Vector3 Dir, Start, WalkTo;
             public Vector3 Deck;   // the boat's deck, in the boat's own space
+            public Quaternion StartRot;
             public float Speed, Began;
-            public bool Done;
+            public float SeenAt;   // when the captain's job last asked after it
+            public bool Done;      // far enough out: the job departs
+            public bool Taken;     // the job has seen that, and departs
+            public bool Aborted;   // called off: the vehicle is back where it stood
             public readonly List<Villager> Crew = new List<Villager>(); // the rest of a ship's crew, riding on deck
+
+            /// <summary>For the captain's job, every run: true while still under way.</summary>
+            public bool Watch()
+            {
+                SeenAt = Time.time;
+                if (!Done && !Aborted) return true;
+                Taken = true;
+                return false;
+            }
         }
 
         /// <summary>This miner is riding out on deck in someone else's launch.</summary>
         public static bool RidingOut(Villager v)
         {
-            for (int i = 0; i < s_launches.Count; i++) if (!s_launches[i].Done && s_launches[i].Crew.Contains(v)) return true;
+            for (int i = 0; i < s_launches.Count; i++) if (!s_launches[i].Taken && s_launches[i].Crew.Contains(v)) return true;
             return false;
         }
 
@@ -360,7 +395,7 @@ namespace Villagers
             Rigidbody rb = nv.GetComponent<Rigidbody>();
             if (rb != null) { rb.linearVelocity = Vector3.zero; rb.angularVelocity = Vector3.zero; rb.isKinematic = true; }
             Transform t = nv.transform;
-            var l = new Launch { V = v, Ride = ride, Start = t.position, Began = Time.time };
+            var l = new Launch { V = v, Ride = ride, Start = t.position, StartRot = t.rotation, Began = Time.time, SeenAt = Time.time };
             Vector3 dir;
             if (ride.Sea)
             {
@@ -391,10 +426,71 @@ namespace Villagers
             {
                 Launch l = s_launches[i];
                 ZNetView nv = l.Ride != null ? l.Ride.Vehicle : null;
-                if (l.Done || l.V == null || !l.V.IsRunHere || nv == null || !nv.IsValid()) { l.Done = true; s_launches.RemoveAt(i); continue; }
-                try { if (l.Ride.Sea ? Sail(l, nv) : Pull(l, nv)) { l.Done = true; s_launches.RemoveAt(i); } }
-                catch (Exception e) { VLog.Once("launch", "Villagers: setting off went wrong, they leave at once: " + e.Message); l.Done = true; s_launches.RemoveAt(i); }
+                if (l.Taken || nv == null || !nv.IsValid()) { l.Done = true; s_launches.RemoveAt(i); continue; }
+                // only the captain's job sends them off at the end. Called into a party, given another job, down, or run by
+                // another game now: nobody would, and the boat lay out there with its crew in the water.
+                if (l.V == null || !l.V.IsRunHere || l.V.CurrentMode != Villager.Mode.Work || l.V.IsDown || Time.time - l.SeenAt > 12f)
+                {
+                    s_launches.RemoveAt(i);
+                    try { CallOff(l, nv); }
+                    catch (Exception e) { VLog.Once("launch-off", "Villagers: couldn't put a vehicle back where it stood: " + e.Message); }
+                    continue;
+                }
+                if (l.Done) continue; // out there: the job departs on its next run
+                try { if (l.Ride.Sea ? Sail(l, nv) : Pull(l, nv)) l.Done = true; }
+                catch (Exception e) { VLog.Once("launch", "Villagers: setting off went wrong, they leave at once: " + e.Message); l.Done = true; }
             }
+        }
+
+        /// <summary>For the captain's job, when they couldn't go after all (someone has their pack open, say).</summary>
+        public static void CallOff(Launch l)
+        {
+            ZNetView nv = l?.Ride != null ? l.Ride.Vehicle : null;
+            if (nv != null && nv.IsValid() && !nv.GetZDO().GetBool(K_VehAway, false)) CallOff(l, nv);
+        }
+
+        /// <summary>Setting off is called off: the vehicle back where it stood, and everyone aboard back ashore and off the crew.</summary>
+        private static void CallOff(Launch l, ZNetView nv)
+        {
+            l.Aborted = true;
+            nv.ClaimOwnership();
+            nv.transform.position = l.Start;
+            nv.transform.rotation = l.StartRot;
+            nv.GetZDO().SetPosition(l.Start);
+            nv.GetZDO().SetRotation(l.StartRot);
+            Rigidbody rb = nv.GetComponent<Rigidbody>();
+            if (rb != null) { rb.isKinematic = false; rb.linearVelocity = Vector3.zero; rb.angularVelocity = Vector3.zero; }
+            var aboard = new List<Villager>(l.Crew);
+            if (l.V != null) aboard.Add(l.V);
+            foreach (Villager c in aboard)
+            {
+                if (c == null || !c.IsRunHere) continue;
+                LeaveCrew(c);
+                if (l.Ride.Sea) c.TeleportTo(l.Ride.Board + Vector3.up * 0.3f);
+            }
+        }
+
+        /// <summary>A vehicle that's setting off, on this game: moved by the launch, not by the waves.</summary>
+        private static bool Launching(ZNetView nv)
+        {
+            for (int i = 0; i < s_launches.Count; i++) if (s_launches[i].Ride != null && s_launches[i].Ride.Vehicle == nv) return true;
+            return false;
+        }
+
+        /// <summary>
+        /// Somewhere of its own by the camp for each vehicle. They were all parked on one spot, and after a restart, when
+        /// links are found again by what stands where, two ships there were taken for one: the other never came home.
+        /// </summary>
+        private static Vector3 ParkAt(Vector3 camp, int prefab)
+        {
+            Vector3 at = camp;
+            for (int i = 0; i < 12; i++)
+            {
+                float a = UnityEngine.Random.value * Mathf.PI * 2f, r = UnityEngine.Random.Range(6f, 14f);
+                at = camp + new Vector3(Mathf.Cos(a) * r, 0.5f, Mathf.Sin(a) * r);
+                if (ZdoLinks.FindAt(prefab, at).IsNone()) break;
+            }
+            return at;
         }
 
         /// <summary>True when they're far enough out.</summary>
@@ -488,7 +584,8 @@ namespace Villagers
             vz.Set(K_VehAway, true);
             vz.Set(K_CrewCamp, ride.Sea && !crypt ? camp.Pos : Vector3.zero); // the rest of the crew follow
             vz.Set(K_CrewBack, ride.Sea && !crypt ? backAt : 0L);
-            Vector3 park = camp.Pos + new Vector3(5f, 0.5f, 5f);
+            vz.Set(K_VehBack, backAt); // every trip, carts and crypt runs too
+            Vector3 park = ParkAt(camp.Pos, vz.GetPrefab());
             Rigidbody rb = nv.GetComponent<Rigidbody>();
             if (rb != null) { rb.linearVelocity = Vector3.zero; rb.angularVelocity = Vector3.zero; rb.isKinematic = true; }
             nv.transform.position = park;
@@ -518,12 +615,20 @@ namespace Villagers
             return u == 0L && i == 0L ? ZDOID.None : new ZDOID(u, (uint)i);
         }
 
-        /// <summary>Joins the ship's crew (walking to it), or notes they're at the Dock.</summary>
-        public static void JoinCrew(Villager v, ZNetView ship, bool atDock)
+        /// <summary>Goes to this camp, or hasn't said where yet.</summary>
+        private static bool WantsCamp(Villager v, Vector3 camp)
         {
-            if (v == null || !v.IsRunHere || ship == null || !ship.IsValid()) return;
+            Vector3 want = v.Zdo.GetVec3(K_CrewFor, Vector3.zero);
+            return want == Vector3.zero || (want - camp).sqrMagnitude < 4f;
+        }
+
+        /// <summary>Joins the ship's crew for this camp (walking to it), or notes they're at the Dock.</summary>
+        public static void JoinCrew(Villager v, ZNetView ship, Camp camp, bool atDock)
+        {
+            if (v == null || !v.IsRunHere || ship == null || !ship.IsValid() || camp == null) return;
             ZDO z = v.Zdo;
             ZDOID id = ship.GetZDO().m_uid;
+            if (z.GetVec3(K_CrewFor, Vector3.zero) != camp.Pos) z.Set(K_CrewFor, camp.Pos);
             if (CrewShip(v) != id)
             {
                 z.Set(K_CrewU, id.UserID);
@@ -543,6 +648,7 @@ namespace Villagers
             v.Zdo.Set(K_CrewU, 0L);
             v.Zdo.Set(K_CrewI, 0L);
             v.Zdo.Set(K_AboardAt, 0L);
+            v.Zdo.Set(K_CrewFor, Vector3.zero);
         }
 
         /// <summary>Miners at home crewing this ship (loaded on this game), captain first.</summary>
@@ -557,10 +663,10 @@ namespace Villagers
         }
 
         /// <summary>
-        /// How many the ship waits for: a full crew, or every miner of this owner at this settlement who could go now if
-        /// that's fewer (at home, at work as a miner, with a camp to go to, and not short of a pickaxe lately).
+        /// How many the ship waits for: a full crew, or every miner of this owner at this settlement who could go to this
+        /// camp now if that's fewer (at home, at work as a miner, and not short of a pickaxe lately).
         /// </summary>
-        public static int CrewWanted(Villager v, ZNetView ship)
+        public static int CrewWanted(Villager v, ZNetView ship, Camp camp)
         {
             int could = 0;
             long noPickSince = Orders.Now - 2L * TimeSpan.TicksPerMinute;
@@ -569,23 +675,35 @@ namespace Villagers
                 if (!w || !w.IsValid || w.OwnerId != v.OwnerId || w.CurrentMode != Villager.Mode.Work || State(w) != Home) continue;
                 if (!w.HasHome || Vector3.Distance(w.HomePos, v.HomePos) > 3f) continue;
                 ZDOID other = CrewShip(w);
-                if (other == ship.GetZDO().m_uid) { could++; continue; } // already crewing it, whatever their job
+                if (other == ship.GetZDO().m_uid) { if (WantsCamp(w, camp.Pos)) could++; continue; } // already crewing it, whatever their job
                 if (w.ActiveJob != Villager.JobType.Miner) continue;
-                if (w.Zdo.GetLong(K_NoPick, 0L) > noPickSince || !AnyCampFor(w)) continue;
+                if (w.Zdo.GetLong(K_NoPick, 0L) > noPickSince) continue;
+                Camp theirs = CampFor(w, 7, false); // the nearest with ore for them
+                if (theirs == null || (theirs.Pos - camp.Pos).sqrMagnitude > 4f) continue;
                 if (!other.IsNone() && other != ship.GetZDO().m_uid) continue; // crewing another ship
                 could++;
             }
             return Mathf.Clamp(could, 1, Seats(ship));
         }
 
-        /// <summary>At the Dock: everyone the ship waits for is here.</summary>
-        public static bool CrewReady(Villager v, ZNetView ship, out List<Villager> crew, out int wanted)
+        private const float CrewWaitMinutes = 3f;
+
+        /// <summary>
+        /// At the Dock: everyone the ship waits for is here, or whoever is has waited long enough. crew: those at the Dock
+        /// for this camp, the captain first.
+        /// </summary>
+        public static bool CrewReady(Villager v, ZNetView ship, Camp camp, out List<Villager> crew, out int wanted)
         {
-            crew = Crew(ship.GetZDO().m_uid);
-            wanted = CrewWanted(v, ship);
-            int there = 0;
-            foreach (Villager c in crew) if (c.Zdo.GetLong(K_AboardAt, 0L) > 0L) there++;
-            return there >= wanted && crew.Count > 0 && crew[0] == v;
+            crew = Crew(ship.GetZDO().m_uid).Where(c => c.Zdo.GetLong(K_AboardAt, 0L) > 0L && WantsCamp(c, camp.Pos)).ToList();
+            wanted = CrewWanted(v, ship, camp);
+            if (crew.Count == 0) return false;
+            if (crew.Count < wanted)
+            {
+                long first = crew.Min(c => c.Zdo.GetLong(K_AboardAt, 0L));
+                if (Orders.Now - first < (long)(CrewWaitMinutes * TimeSpan.TicksPerMinute)) return false;
+                wanted = crew.Count;
+            }
+            return crew[0] == v;
         }
 
         /// <summary>The ship this miner crews has sailed: they go to its camp too. On the game that runs the miner.</summary>
@@ -597,14 +715,24 @@ namespace Villagers
             if (ship == null || !ship.GetBool(K_VehAway, false)) return false;
             Vector3 camp = ship.GetVec3(K_CrewCamp, Vector3.zero);
             long backAt = ship.GetLong(K_CrewBack, 0L);
-            if (camp == Vector3.zero || backAt <= Orders.Now) { LeaveCrew(v); return false; }
+            Camp c = CampAt(camp);
+            int kind = KindOfJob(v.Job);
+            bool aboard = v.Zdo.GetLong(K_AboardAt, 0L) > 0L; // else it sailed without them
+            if (!aboard || camp == Vector3.zero || backAt <= Orders.Now || c == null || !c.Open || c.Creator != v.OwnerId || !KindOn(kind) || c.Amount(kind, tier) <= 0)
+            {
+                // nothing for them there: they stay home (and off the deck, if they had sailed out on it)
+                LeaveCrew(v);
+                Vector3 dock = v.Zdo.GetVec3(K_DockAt, Vector3.zero);
+                if (aboard && dock != Vector3.zero && Vector3.Distance(dock, v.transform.position) is float d && d > 12f && d < 60f) v.TeleportTo(dock + Vector3.up * 0.3f);
+                return false;
+            }
             ZDO z = v.Zdo;
             z.Set(K_Tier, tier);
             z.Set(K_Load, "");
             z.Set(K_Haul, "");
             z.Set(K_CryptTrip, false);
             z.Set(K_BySea, true);
-            z.Set(K_Kind, KindOfJob(v.Job));
+            z.Set(K_Kind, kind);
             z.Set(K_Weak, false);
             ZdoLinks.Set(z, K_VehicleLink, id);
             LeaveCrew(v);
@@ -738,6 +866,7 @@ namespace Villagers
                 s_returnAt = Time.time + 2f;
                 ReturnDue();
             }
+            VehiclesDue();
             if (Time.time >= s_sendAt)
             {
                 s_sendAt = Time.time + 10f;
@@ -846,6 +975,62 @@ namespace Villagers
             }
         }
 
+        // the ships and carts of the world, read one kind after another, a little each frame, once a minute or so
+        private static readonly ZdoScan[] s_vehScans =
+            { new ZdoScan("Karve", 60f), new ZdoScan("VikingShip", 60f), new ZdoScan("VikingShip_Ashlands", 60f), new ZdoScan("Cart", 60f) };
+        private static float s_vehAt;
+
+        /// <summary>
+        /// Brings home a vehicle whose trip is over with nobody left to bring it: its worker died out there, or it was taken for
+        /// another ship. It used to stay at the camp for good, held still, so you couldn't sail it home either.
+        /// </summary>
+        private static void VehiclesDue()
+        {
+            foreach (ZdoScan s in s_vehScans) s.Step();
+            if (Time.time < s_vehAt) return;
+            s_vehAt = Time.time + 20f;
+            List<ZDO> villagers = Ownership.AllVillagers;
+            if (villagers == null) return;
+            HashSet<ZDOID> theirs = null;
+            long now = Orders.Now;
+            foreach (ZdoScan s in s_vehScans)
+            {
+                if (!s.Ready) continue;
+                foreach (ZDO veh in s.Last)
+                {
+                    if (veh == null || !veh.IsValid() || !veh.GetBool(K_VehAway, false)) continue;
+                    // one parked before 1.1.0 has no time of its own (0): it's due once no worker away is linked to it
+                    long back = Math.Max(veh.GetLong(K_VehBack, 0L), veh.GetLong(K_CrewBack, 0L));
+                    if (back + TimeSpan.TicksPerMinute > now) continue; // its workers first
+                    if (theirs == null)
+                    {
+                        theirs = new HashSet<ZDOID>();
+                        foreach (ZDO v in villagers)
+                            if (v != null && v.IsValid() && v.GetInt(K_State, Home) == Away) theirs.Add(ZdoLinks.Get(v, K_VehicleLink));
+                    }
+                    if (theirs.Contains(veh.m_uid) || Net.RunsThere(veh) || Aboard(veh)) continue; // comes home with them, or once the player there leaves
+                    BringHome(veh, veh.GetPosition());
+                    Plugin.Log.LogInfo("Villagers: a vehicle left at a work camp came home without its workers");
+                }
+            }
+        }
+
+        /// <summary>Loaded in this game with a player on it.</summary>
+        private static bool Aboard(ZDO veh) => Net.Find<Ship>(veh.m_uid) is Ship s && s && !s.CanBeRemoved();
+
+        /// <summary>A vehicle back where it stood before its trip.</summary>
+        private static void BringHome(ZDO veh, Vector3 otherwise)
+        {
+            veh.SetOwner(Net.MyUid);
+            veh.SetPosition(veh.GetVec3(K_VehHome, otherwise));
+            veh.SetRotation(Quaternion.Euler(veh.GetVec3(K_VehRot, Vector3.zero)));
+            veh.Set(K_VehAway, false);
+            veh.Set(K_VehBack, 0L);
+            veh.Set(K_CrewCamp, Vector3.zero);
+            veh.Set(K_CrewBack, 0L);
+            veh.SetOwner(0L);
+        }
+
         private static void Return(ZDO v)
         {
             Vector3 campPos = v.GetVec3(K_Camp, Vector3.zero);
@@ -914,15 +1099,14 @@ namespace Villagers
             ZDO veh = escort ? null : ZDOMan.instance.GetZDO(ZdoLinks.Get(v, K_VehicleLink));
             if (veh != null)
             {
-                veh.SetOwner(Net.MyUid);
-                veh.SetPosition(veh.GetVec3(K_VehHome, to));
-                veh.SetRotation(Quaternion.Euler(veh.GetVec3(K_VehRot, Vector3.zero)));
-                veh.Set(K_VehAway, false);
-                veh.Set(K_CrewCamp, Vector3.zero);
-                veh.Set(K_CrewBack, 0L);
-                veh.SetOwner(0L);
+                bool out_ = veh.GetBool(K_VehAway, false);
+                long trip = veh.GetLong(K_VehBack, 0L);
+                // the rest of its crew may have brought it home already, and it may be out again: only this trip's vehicle is moved
+                bool ours = out_ && (trip == 0L || trip == v.GetLong(K_BackAt, 0L));
+                if (ours) BringHome(veh, to);
                 if (!v.IsOwner()) v.SetOwner(Net.MyUid);
-                ZdoLinks.Set(v, K_VehicleLink, veh.m_uid); // now where it stands at home
+                if (ours || !out_) ZdoLinks.Set(v, K_VehicleLink, veh.m_uid); // now where it stands at home
+                else ZdoLinks.Clear(v, K_VehicleLink); // gone again: the load is waiting at the dock
             }
 
             v.SetOwner(Net.MyUid);
@@ -1115,7 +1299,7 @@ namespace Villagers
 
         private static void Hold(ZNetView nv)
         {
-            if (nv == null || !nv.IsValid()) return;
+            if (nv == null || !nv.IsValid() || Launching(nv)) return;
             Rigidbody rb = nv.GetComponent<Rigidbody>();
             if (rb == null) return;
             bool away = nv.GetZDO().GetBool(K_VehAway, false);

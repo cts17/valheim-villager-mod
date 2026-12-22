@@ -99,7 +99,7 @@ namespace Villagers
             // setting off: sailing out or pulling the cart away, then gone.
             if (m_launch != null && m_camp != null && m_ride != null)
             {
-                if (!m_launch.Done)
+                if (m_launch.Watch())
                 {
                     V.SetStatus(m_ride.Sea ? $"sailing out in the {m_ride.Name}" : "off with the cart");
                     if (!m_ride.Sea) V.MoveTo(m_launch.WalkTo, 1.5f, dt);
@@ -107,13 +107,14 @@ namespace Villagers
                 }
                 Expedition.Launch done = m_launch;
                 m_launch = null;
+                if (done.Aborted) { m_camp = null; m_ride = null; m_campCheck = 0f; return true; }
                 List<Villager> along = null;
                 if (m_camp.Crypt)
                 {
                     List<Villager> guards = Expedition.Escorts(V);
                     if (guards.Count >= Expedition.GuardsNeeded) along = guards.Take(Expedition.GuardsNeeded).ToList();
                 }
-                if (!Expedition.Depart(V, m_camp, Mathf.Max(0, BestToolTier(it => it.m_shared.m_damages.m_pickaxe > 0f)), done.Ride, along, true)) m_campCheck = 0f;
+                if (!Expedition.Depart(V, m_camp, Mathf.Max(0, BestToolTier(it => it.m_shared.m_damages.m_pickaxe > 0f)), done.Ride, along, true)) { Expedition.CallOff(done); m_campCheck = 0f; }
                 m_camp = null; // kept through the launch (they were cleared at its start, so leaving waited for the next camp check)
                 m_ride = null;
                 return true;
@@ -129,7 +130,7 @@ namespace Villagers
                     m_camp = Expedition.CampFor(V, Mathf.Max(0, m_campTier), GuardsReady());
                     if (m_camp == null) V.Zdo.Set(Expedition.K_NoPick, Orders.Now); // can't go now, so no ship waits for them
                 }
-                if (m_camp != null && !Expedition.StillOk(m_ride)) m_ride = Expedition.FindRide(V);
+                if (m_camp != null && !Expedition.StillOk(m_ride)) m_ride = Expedition.FindRide(V, m_camp, m_camp.Crypt);
                 if (m_camp != null && m_ride == null)
                 {
                     m_noRide = "a work camp is waiting, but there's no karve or longship at a Dock and no cart to get there";
@@ -151,7 +152,7 @@ namespace Villagers
             int tier = BestToolTier(it => it.m_shared.m_damages.m_pickaxe > 0f);
             if (tier != m_campTier) { m_campTier = tier; m_camp = Expedition.CampFor(V, Mathf.Max(0, tier), GuardsReady()); if (m_camp == null) return false; }
             bool crew = m_ride.Sea && !m_camp.Crypt; // a ship takes a crew; crypt runs keep to one miner and their guards
-            if (crew) Expedition.JoinCrew(V, m_ride.Vehicle, false);
+            if (crew) Expedition.JoinCrew(V, m_ride.Vehicle, m_camp, false);
             V.SetStatus($"off to the work camp by {m_ride.Name}");
             Go g = GoTo(m_ride.Key, m_ride.Board, 2.5f, dt);
             if (g == Go.GaveUp) { m_campCheck = Time.time + 30f; m_camp = null; m_ride = null; Expedition.LeaveCrew(V); return false; }
@@ -160,10 +161,10 @@ namespace Villagers
             if (crew)
             {
                 // wait at the Dock for everyone who can go, up to a full crew; the captain sails.
-                Expedition.JoinCrew(V, m_ride.Vehicle, true);
-                if (!Expedition.CrewReady(V, m_ride.Vehicle, out crewAboard, out int wanted))
+                Expedition.JoinCrew(V, m_ride.Vehicle, m_camp, true);
+                if (!Expedition.CrewReady(V, m_ride.Vehicle, m_camp, out crewAboard, out int wanted))
                 {
-                    int there = crewAboard.Count(c => c.Zdo.GetLong(Expedition.K_AboardAt, 0L) > 0L);
+                    int there = crewAboard.Count;
                     V.SetStatus(there >= wanted ? $"aboard the {m_ride.Name}; {crewAboard[0].VName} will sail"
                         : $"waiting at the Dock for a full crew ({there} of {wanted}) for the {m_ride.Name}");
                     V.StopMoving();

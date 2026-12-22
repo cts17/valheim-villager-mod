@@ -72,7 +72,7 @@ namespace Villagers
             }
             if (m_tripLaunch != null && m_tripCamp != null && m_tripRide != null)
             {
-                if (!m_tripLaunch.Done)
+                if (m_tripLaunch.Watch())
                 {
                     V.SetStatus(m_tripRide.Sea ? $"sailing out in the {m_tripRide.Name}" : "off with the cart");
                     if (!m_tripRide.Sea) V.MoveTo(m_tripLaunch.WalkTo, 1.5f, dt);
@@ -80,10 +80,11 @@ namespace Villagers
                 }
                 Expedition.Launch done = m_tripLaunch;
                 m_tripLaunch = null;
+                if (done.Aborted) { m_tripCamp = null; m_tripRide = null; m_tripCheck = 0f; return true; }
                 List<Villager> along = null;
                 if (TripKind == Expedition.KindGame && m_tripTier > 3 && m_tripCamp.Amount(Expedition.KindGame, 3) <= 0)
                     along = Expedition.Escorts(V).Take(Expedition.GuardsNeeded).ToList();
-                if (!Expedition.Depart(V, m_tripCamp, Mathf.Max(0, m_tripTier), done.Ride, along, true)) m_tripCheck = 0f;
+                if (!Expedition.Depart(V, m_tripCamp, Mathf.Max(0, m_tripTier), done.Ride, along, true)) { Expedition.CallOff(done); m_tripCheck = 0f; }
                 m_tripCamp = null;
                 m_tripRide = null;
                 return true;
@@ -100,7 +101,7 @@ namespace Villagers
                     if (TripKind != Expedition.KindWood || m_tripTier >= 0)
                         m_tripCamp = Expedition.CampFor(V, TripKind, Mathf.Max(0, m_tripTier));
                 }
-                if (m_tripCamp != null && !Expedition.StillOk(m_tripRide)) m_tripRide = Expedition.FindRide(V);
+                if (m_tripCamp != null && !Expedition.StillOk(m_tripRide)) m_tripRide = Expedition.FindRide(V, m_tripCamp, false);
                 if (m_tripCamp != null && m_tripRide == null)
                 {
                     m_tripNoRide = "a work camp is waiting, but there's no karve or longship at a Dock and no cart to get there";
@@ -117,7 +118,7 @@ namespace Villagers
                 if (axe == ToolState.None) { m_tripCamp = null; m_tripCheck = Time.time + 60f; Expedition.LeaveCrew(V); return false; }
             }
             bool crew = m_tripRide.Sea;
-            if (crew) Expedition.JoinCrew(V, m_tripRide.Vehicle, false);
+            if (crew) Expedition.JoinCrew(V, m_tripRide.Vehicle, m_tripCamp, false);
             V.SetStatus($"off to the work camp by {m_tripRide.Name}");
             Go g = GoTo(m_tripRide.Key, m_tripRide.Board, 2.5f, dt);
             if (g == Go.GaveUp) { m_tripCheck = Time.time + 30f; m_tripCamp = null; m_tripRide = null; Expedition.LeaveCrew(V); return false; }
@@ -125,10 +126,10 @@ namespace Villagers
             List<Villager> crewAboard = null;
             if (crew)
             {
-                Expedition.JoinCrew(V, m_tripRide.Vehicle, true);
-                if (!Expedition.CrewReady(V, m_tripRide.Vehicle, out crewAboard, out int wanted))
+                Expedition.JoinCrew(V, m_tripRide.Vehicle, m_tripCamp, true);
+                if (!Expedition.CrewReady(V, m_tripRide.Vehicle, m_tripCamp, out crewAboard, out int wanted))
                 {
-                    int there = crewAboard.Count(c => c.Zdo.GetLong(Expedition.K_AboardAt, 0L) > 0L);
+                    int there = crewAboard.Count;
                     V.SetStatus(there >= wanted ? $"aboard the {m_tripRide.Name}; {crewAboard[0].VName} will sail"
                         : $"waiting at the Dock for a full crew ({there} of {wanted}) for the {m_tripRide.Name}");
                     V.StopMoving();
@@ -136,7 +137,7 @@ namespace Villagers
                 }
             }
             if (TripKind == Expedition.KindGame && m_tripCamp.Amount(Expedition.KindGame, 3) <= 0 && !HuntEscortReady())
-            { m_tripCamp = null; m_tripCheck = Time.time + 30f; return false; } // the ground needs guards, and they aren't free
+            { m_tripCamp = null; m_tripCheck = Time.time + 30f; Expedition.LeaveCrew(V); return false; } // the ground needs guards, and they aren't free
             if (!Expedition.StillOk(m_tripRide)) { m_tripCheck = 0f; return true; }
             m_tripLaunch = Expedition.StartLaunch(V, m_tripRide, m_tripCamp.Pos);
             if (crewAboard != null) foreach (Villager c in crewAboard) if (c != V && c.IsRunHere) m_tripLaunch.Crew.Add(c);

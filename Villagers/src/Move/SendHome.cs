@@ -33,6 +33,7 @@ namespace Villagers
             foreach (Villager v in new List<Villager>(who))
             {
                 if (v == null || !v.IsValid || !v.IsMine(p) || v.CurrentMode == Villager.Mode.Wild || v.CurrentMode == Villager.Mode.Work) continue;
+                if (Expedition.IsAway(v)) { stay.Add($"{v.VName} is out at a work camp"); continue; }
                 if (v.IsDown) { stay.Add($"{v.VName} is knocked out"); continue; }
                 if (v.PackOpen) { stay.Add($"{v.VName}'s pack is open"); continue; }
                 string blocked = rules ? Travel.BlockedItem(v) : null;

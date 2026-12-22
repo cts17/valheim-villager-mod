@@ -126,7 +126,7 @@ namespace Villagers
         /// <summary>Changes the mode on the game that runs the villager (a pointing order, or G after one).</summary>
         internal void SetModeHere(Mode next)
         {
-            if (!m_nview.IsOwner() || next == Mode.Wild || next == Mode.Work) return;
+            if (!m_nview.IsOwner() || next == Mode.Wild || next == Mode.Work || Expedition.IsAway(this)) return;
             Zdo.Set(K_Mode, (int)next);
             m_job = null;
             ApplyModeToAI();
@@ -169,7 +169,7 @@ namespace Villagers
         /// <summary>Picks one mode outright (the panel and the wheel; Shift+E still steps through them).</summary>
         internal void RequestMode(Player p, Mode next, bool quiet = false)
         {
-            if (!IsMine(p) || CurrentMode == Mode.Wild || next == Mode.Wild) return;
+            if (!IsMine(p) || CurrentMode == Mode.Wild || next == Mode.Wild || Expedition.Refuse(this, p)) return;
             if (next == CurrentMode)
             {
                 // follow me, to one already following: out of the Tavern and with you round the settlement
