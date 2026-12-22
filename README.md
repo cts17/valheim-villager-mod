@@ -503,8 +503,9 @@ worker who meets an enemy outside a raid shouts for the guards and runs to the n
 ### While you're away
 
 On a dedicated server, settlements keep running while nobody is near: villagers work, eat and sleep around the clock
-(up to 4 settlements, `KeepLoadedMax`). Raids only start near players, so nothing attacks an empty settlement. The
-server needs only Villagers for this, no networking mod.
+(up to 4 settlements, `KeepLoadedMax`). Raids only start near players, so nothing attacks an empty settlement. With
+nobody online at all they rest, because the world's clock stands still then. The server needs only Villagers for this,
+no networking mod.
 
 In single player, or on a world you host, a settlement runs only while you're nearby, unless you turn on
 `KeepLoadedHost` (it costs frame rate). When you come back, it catches up on up to 3 days of work and tells you what

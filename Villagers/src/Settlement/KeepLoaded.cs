@@ -43,6 +43,8 @@ namespace Villagers
         private static readonly Dictionary<ZDOID, float> s_playerSeen = new Dictionary<ZDOID, float>();
         private static float s_timer;
         private static bool s_inPoke;
+        private static float s_onlineAt = -100f; // when this game last saw a player in the world
+        private const float EmptyHold = 30f;
 
         private static int Settlements; // kept running this pass, up to KeepLoadedMax
 
@@ -89,6 +91,7 @@ namespace Villagers
             s_viaFgn = false;
             Fgn.ResetWorld();
             Settlements = 0;
+            s_onlineAt = -100f;
         }
 
         // ---------- every frame (Plugin.Update) ----------
@@ -162,7 +165,9 @@ namespace Villagers
                 s_refusedAt[id] = now;
                 return true;
             }
-            return held;
+            // "covered": it counts a player two zones off as there and loads nothing, though the settlement's far side is
+            // loaded by nobody. Plan has already left out the ones a player's game really runs.
+            return held || Fgn.Covered(id);
         }
 
         private static void Plan()
@@ -171,6 +176,10 @@ namespace Villagers
             s_zoneList.Clear();
             Settlements = 0;
             List<Vector3> players = PlayerPoints();
+            // The world's clock stands still while nobody is online. Workers would go on at a stopped noon, unpaid and with no
+            // night, using up a settlement's stock, or sleep until someone joins. It goes on when a player joins.
+            if (players.Count > 0) s_onlineAt = Time.time;
+            else if (Time.time - s_onlineAt > EmptyHold) { s_own.Clear(); s_ownList.Clear(); return; }
             List<ZDO> villagers = Ownership.AllVillagers;
             int r = Mathf.Clamp(VillagerConfig.KeepLoadedZones.Value, 0, 3);
 
@@ -202,7 +211,11 @@ namespace Villagers
                 if (s_playerSeen.TryGetValue(s.Key.m_uid, out float seen) && Time.time - seen < 30f) continue;
                 if (Settlements >= max) { continue; }
                 Settlements++;
-                AddZones(ZoneSystem.GetZone(at), r, LoadOurselves("vlg_stone_" + s.Key.m_uid, s.Key.m_uid, at));
+                // as far as its range reaches, wherever in its zone the stone stands: chests and buildings past the edge weren't counted
+                float range = s.Key.GetFloat(SettlementBanner.K_Range, 0f);
+                if (range <= 0f) range = SettlementBanner.DefaultRange;
+                int reach = Mathf.Clamp(Mathf.Max(r, Mathf.CeilToInt(range / 64f)), 0, 3);
+                AddZones(ZoneSystem.GetZone(at), reach, LoadOurselves("vlg_stone_" + s.Key.m_uid, s.Key.m_uid, at));
                 if (!VillagerConfig.KeepLoadedWorkers.Value) continue;
                 // Workers out beyond the stone's zones (a forest or mine marker far off) keep their own zones loaded,
                 // so they aren't left frozen where the loaded area ends.

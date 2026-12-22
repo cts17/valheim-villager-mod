@@ -116,15 +116,20 @@ namespace Villagers
 
         /// <summary>
         /// True when FGN won't keep this area now (its frame or memory guard said no). Read each plan (every 2 s);
-        /// "unknown" (not looked at yet) and "covered" (a player is there) are not refusals.
+        /// "unknown" (not looked at yet) and "covered" (a player is there: see Covered) are not refusals.
         /// </summary>
-        public static bool Refused(string id)
+        public static bool Refused(string id) => StateIs(id, "refused");
+
+        /// <summary>True when FGN doesn't load this area because a player is near it by its own measure, wider than the game's.</summary>
+        public static bool Covered(string id) => StateIs(id, "covered");
+
+        private static bool StateIs(string id, string start)
         {
             if (!Present || s_state == null || !s_areas.ContainsKey(id)) return false;
             try
             {
                 string state = s_state.Invoke(null, new object[] { id }) as string;
-                return state != null && state.StartsWith("refused", StringComparison.Ordinal);
+                return state != null && state.StartsWith(start, StringComparison.Ordinal);
             }
             catch (Exception e) { Broke(e); return false; }
         }
