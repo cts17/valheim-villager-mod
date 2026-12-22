@@ -227,6 +227,7 @@ namespace Villagers
                 Zdo.Set(K_HasHome, true);
                 Zdo.Set(K_Home, home);
             }
+            if ((Mode)mode != Mode.Follow) CancelReady(); // another order: no longer getting ready to go with you
             LeaveJob();
             ApplyModeToAI();
         }

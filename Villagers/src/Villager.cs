@@ -386,7 +386,7 @@ namespace Villagers
             bool owner = m_nview.IsOwner();
             if (!owner)
             {
-                if (m_wasOwner) { m_wasOwner = false; m_food.ForgetCache(); m_pose.Release(false); m_combat.Reset(); }
+                if (m_wasOwner) { m_wasOwner = false; LoseReady(); m_food.ForgetCache(); m_pose.Release(false); m_combat.Reset(); }
                 return;
             }
             if (!m_wasOwner)

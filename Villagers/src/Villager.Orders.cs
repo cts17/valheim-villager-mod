@@ -128,6 +128,7 @@ namespace Villagers
         {
             if (!m_nview.IsOwner() || next == Mode.Wild || next == Mode.Work || Expedition.IsAway(this)) return;
             Zdo.Set(K_Mode, (int)next);
+            if (next != Mode.Follow) CancelReady();
             LeaveJob();
             ApplyModeToAI();
         }

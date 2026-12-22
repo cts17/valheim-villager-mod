@@ -24,6 +24,7 @@ namespace Villagers
 
         private class ReadyNeed { public string Label; public System.Func<ItemDrop.ItemData, bool> Is; public int Want; }
 
+        private const float ReadySeconds = 120f;
         private float m_readyUntil;
         private ReadyFor m_readyFor;
         private bool m_readyMended;
@@ -44,8 +45,9 @@ namespace Villagers
             {
                 if (!IsValid) return "";
                 string s = Zdo.GetString(K_Ready, "");
-                if (s.Length == 0 || s == "busy") return s;
-                return Orders.SecondsSince(Zdo.GetLong(K_ReadyAt, 0L)) < 120f ? s : "";
+                if (s.Length == 0) return s;
+                // "busy" too: an errand takes ReadySeconds at most, so an older one was cut short by a change of game
+                return Orders.SecondsSince(Zdo.GetLong(K_ReadyAt, 0L)) < ReadySeconds + (s == "busy" ? 5f : 0f) ? s : "";
             }
         }
 
@@ -75,10 +77,7 @@ namespace Villagers
         internal void CancelReady()
         {
             if (m_readyUntil <= 0f) return;
-            m_readyUntil = 0f;
-            m_readyNeed = null;
-            m_readyChest = null;
-            m_readyStation = null;
+            LoseReady();
             if (IsValid) SetReady("");
         }
 
@@ -87,7 +86,7 @@ namespace Villagers
             m_readyAt = at;
             m_readyQuiet = quiet;
             m_readyFor = (ReadyFor)Mathf.Clamp(forBiome, 0, 3);
-            m_readyUntil = Time.time + 120f;
+            m_readyUntil = Time.time + ReadySeconds;
             m_readyMended = false;
             m_readyShort.Clear();
             m_readyTried.Clear();
@@ -125,12 +124,13 @@ namespace Villagers
         internal bool ReadyTick(float dt)
         {
             if (m_readyUntil <= 0f) return false;
-            if (!IsRunHere || !PackReady || IsDown || CurrentMode != Mode.Follow || m_readyAt == null || Time.time > m_readyUntil
-                || (m_combat != null && m_combat.Target != null))
-            {
-                FinishReady(Time.time > m_readyUntil ? "ran out of time" : null);
-                return false;
-            }
+            if (!IsRunHere || CurrentMode != Mode.Follow) { LoseReady(); return false; }
+            string stopped = IsDown ? "they were knocked out"
+                : m_combat != null && m_combat.Target != null ? "a fight started"
+                : !PackReady ? "someone opened their pack"
+                : m_readyAt == null ? "the settlement is out of reach"
+                : Time.time > m_readyUntil ? "it took too long" : null;
+            if (stopped != null) { FinishReady(stopped); return false; }
             Vector3 c = m_readyAt.transform.position;
             float r = m_readyAt.Range;
 
@@ -191,17 +191,28 @@ namespace Villagers
             return true;
         }
 
-        private void FinishReady(string why)
+        /// <summary>Another game runs it now, and doesn't know of the errand: given up here, without a word.</summary>
+        internal void LoseReady()
         {
             m_readyUntil = 0f;
             m_readyNeed = null;
             m_readyChest = null;
             m_readyStation = null;
-            if (why != null) m_readyShort.Add(why);
-            string state = m_readyShort.Count == 0 ? "ok" : string.Join(", ", m_readyShort.Distinct());
-            SetReady(state);
-            if (!(m_readyQuiet && state == "ok"))
-                Net.Tell(OwnerId, state == "ok" ? $"{VName} is ready" : $"{VName} is ready, short of {state}");
+        }
+
+        /// <param name="stopped">Why it stopped before it was through, or null when it has looked for everything.</param>
+        private void FinishReady(string stopped)
+        {
+            LoseReady();
+            string lacks = string.Join(", ", m_readyShort.Distinct());
+            // the card reads "short of ...": of time too, when it was cut short
+            SetReady(stopped != null ? (lacks.Length > 0 ? lacks + ", time" : "time") : lacks.Length > 0 ? lacks : "ok");
+            if (stopped != null)
+            {
+                if (!m_readyQuiet) Net.Tell(OwnerId, $"{VName} didn't finish getting ready: {stopped}" + (lacks.Length > 0 ? $". Short of {lacks} so far" : ""));
+            }
+            else if (lacks.Length > 0) Net.Tell(OwnerId, $"{VName} is ready, short of {lacks}");
+            else if (!m_readyQuiet) Net.Tell(OwnerId, $"{VName} is ready");
         }
     }
 }
