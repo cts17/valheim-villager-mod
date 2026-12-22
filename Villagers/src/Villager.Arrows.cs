@@ -50,11 +50,7 @@ namespace Villagers
             if (m_toldNoArrows) return;
             m_toldNoArrows = true;
             string what = AmmoLabel(bow?.m_shared?.m_ammoType);
-            ItemDrop.ItemData melee = PackReady ? CombatRole.BestMelee(Pack.GetAllItems()) : null;
-            string with = melee != null ? Loc.Of(melee.m_shared.m_name) : "their fists";
-            Player local = Player.m_localPlayer;
-            if (local != null && IsMine(local) && Vector3.Distance(local.transform.position, transform.position) < 80f)
-                local.Message(MessageHud.MessageType.Center, $"{VName} is out of {what}! Fighting with {with}");
+            TellOwnerNear($"{VName} is out of {what}! Fighting with {MeleeInPack()}");
         }
 
         /// <summary>Has ammo again: the next run out is told again.</summary>

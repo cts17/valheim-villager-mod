@@ -323,6 +323,7 @@ namespace Villagers
         private void Decide()
         {
             Role = CombatRole.Effective(V);
+            if (Target != null) V.NoteMeadsInFight();
             Character owner = OwnerCharacter();
             Gather(owner, out bool guard);
             TargetPick p = TargetRules.Decide(m_sit, this);
@@ -1385,6 +1386,7 @@ namespace Villagers
             Remember(me, VillagerConfig.HealerMeadSeconds.Value * Specialisations.MeadWait(V));
             FightLog.GuardStep(V, $"poured a healing mead into itself (+{hp:0})");
             if (!Specialisations.KeepsMead(V)) V.Pack.RemoveOneItem(mead); // Apothecary
+            V.NoteMeadUsed();
         }
 
         /// <summary>Below a quarter of its health: the healer goes now, whatever it's fighting.</summary>
@@ -1492,6 +1494,7 @@ namespace Villagers
             FightLog.GuardStep(V, $"poured a healing mead into {FriendName(who)} (+{hp:0})");
             Remember(who, VillagerConfig.HealerMeadSeconds.Value * Specialisations.MeadWait(V)); // Medic 45 s
             if (!Specialisations.KeepsMead(V)) V.Pack.RemoveOneItem(mead);                         // Apothecary
+            V.NoteMeadUsed();
             string what = Localization.instance.Localize(mead.m_shared.m_name);
             V.SetStatus($"gave {Name(who)} {what}");
             if (who is Player p)

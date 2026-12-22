@@ -402,6 +402,7 @@ namespace Villagers
             else if (why == "out of eitr") AddEitr(Field(pickSe, "m_eitrUpFront", 0f));
             FightLog.GuardStep(m_v, "drank a mead: " + why);
             m_v.Pack.RemoveOneItem(pick);
+            if (Heals(pickSe)) m_v.NoteMeadUsed();
         }
 
         /// <summary>What they've eaten and how long each lasts, for the villager panel.</summary>
