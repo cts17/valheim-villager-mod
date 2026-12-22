@@ -51,6 +51,7 @@ namespace Villagers
         internal Boarding m_boarding;    // running and jumping aboard the leader's ship
         internal CombatDriver m_combat;  // player-like fighting
         internal PatrolWalker m_patrol;  // guard patrol routes
+        internal int m_bedLost;          // looks in a row that found no use for its bed (Houses)
 
         private VillagerJob m_job;
         internal FoodErrand m_foodErrand;

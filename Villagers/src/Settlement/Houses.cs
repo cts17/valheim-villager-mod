@@ -135,8 +135,11 @@ namespace Villagers
                 // gone from the world while the villager is at its settlement means it was broken.
                 if (bed != null)
                 {
+                    // another villager has it, or a player claimed it: at once
                     Villager holder = OwnerOfBed(bedId);
-                    bool lost = !IsBedFor(v, bed) || (holder != null && holder != v);
+                    bool lost = PlayerOwned(bed) || (holder != null && holder != v);
+                    // no sign or roof for it: they may only be loading in, so it takes two looks in a row with all of it here
+                    if (!lost) lost = StillLost(v, !IsBedFor(v, bed), bed.transform.position);
                     if (lost)
                     {
                         ClearHome(v);
@@ -144,10 +147,14 @@ namespace Villagers
                         bedId = ZDOID.None;
                     }
                 }
-                else if (ZDOMan.instance != null && Vector3.Distance(v.transform.position, v.Center) < v.Radius && ZDOMan.instance.GetZDO(bedId) == null)
+                else if (ZDOMan.instance != null)
                 {
-                    ClearHome(v);
-                    bedId = ZDOID.None;
+                    bool gone = Vector3.Distance(v.transform.position, v.Center) < v.Radius && ZDOMan.instance.GetZDO(bedId) == null;
+                    if (StillLost(v, gone, ZdoLinks.PlaceOf(v.Zdo, K_Bed, out Vector3 at) ? at : v.Center))
+                    {
+                        ClearHome(v);
+                        bedId = ZDOID.None;
+                    }
                 }
             }
 
@@ -170,6 +177,14 @@ namespace Villagers
             }
 
             if (bed != null && ChestOf(v) == null) PairChest(v, bed);
+        }
+
+        /// <summary>The bed can't be used: true the second time in a row it's seen with the whole building's reach loaded.</summary>
+        private static bool StillLost(Villager v, bool lost, Vector3 bedAt)
+        {
+            if (!lost) { v.m_bedLost = 0; return false; }
+            if (!Net.AreaLoaded(bedAt, RoleSign.MaxSpread)) return false; // the sign can be this far off
+            return ++v.m_bedLost >= 2;
         }
 
         public static Bed FindFreeBed(Villager v, bool workOnly = false)
@@ -208,6 +223,7 @@ namespace Villagers
             ZdoLinks.Set(v.Zdo, K_Bed, IdOf(bed));
             ZdoLinks.Clear(v.Zdo, K_Chest);
             v.Zdo.Set(K_BedAt, Now());
+            v.m_bedLost = 0;
             PairChest(v, bed);
         }
 
@@ -216,6 +232,7 @@ namespace Villagers
             if (!v.IsRunHere) return;
             ZdoLinks.Clear(v.Zdo, K_Bed);
             ZdoLinks.Clear(v.Zdo, K_Chest);
+            v.m_bedLost = 0;
         }
 
         /// <summary>The nearest chest in the bed's building that no other villager has.</summary>

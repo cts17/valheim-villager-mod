@@ -1172,6 +1172,11 @@ namespace Villagers
         {
             if (!m_noticed && IsValid) { m_noticed = true; Expedition.Notice(m_nview); } // placed or loaded
             if (m_scans >= 2 || !IsValid || !m_nview.IsOwner() || Time.time < m_scanAt) return;
+            if (!Net.AreaLoaded(transform.position, Mathf.Max(5f, VillagerConfig.ExpeditionCampRadius.Value)))
+            {
+                m_scanAt = Time.time + 3f; // a tree or deposit not loaded yet was forgotten, and came back full later
+                return;
+            }
             m_scans++;
             m_scanAt = Time.time + 20f;
             try { Scan(); }

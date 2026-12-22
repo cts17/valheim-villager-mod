@@ -63,6 +63,77 @@ namespace Villagers
                 && ZDOMan.instance.IsInPeerActiveArea(z.GetPosition(), owner);
         }
 
+        // ---------- is a place really all here? ----------
+
+        private sealed class ZoneState
+        {
+            public float CheckedAt = -100f, Since;
+            public int Count;
+            public bool Loaded;
+        }
+
+        private static readonly Dictionary<Vector2s, ZoneState> s_zoneState = new Dictionary<Vector2s, ZoneState>();
+        private static readonly List<ZDO> s_inZone = new List<ZDO>();
+        private static readonly HashSet<ZoneSystem.SectorIndex> s_zoneVisited = new HashSet<ZoneSystem.SectorIndex>();
+
+        /// <summary>
+        /// Everything within this far of a place is loaded in this game: ask it before deciding that something is gone for
+        /// good, or saving what's there. The game makes a place's objects over many frames, and on a player's PC the server
+        /// has to send them first, so a sign, a roof or a tree can be missing for a few seconds. (The game's own
+        /// IsAreaReady only looks at the objects it has been told about.) Ask again in a few seconds when it says no: a zone
+        /// only counts once it has been whole for two seconds.
+        /// </summary>
+        public static bool AreaLoaded(Vector3 at, float radius)
+        {
+            if (ZoneSystem.instance == null || ZDOMan.instance == null || ZNetScene.instance == null) return false;
+            Vector2s a = ZoneSystem.GetZone(at - new Vector3(radius, 0f, radius)), b = ZoneSystem.GetZone(at + new Vector3(radius, 0f, radius));
+            bool all = true;
+            for (int x = a.x; x <= b.x; x++)
+                for (int y = a.y; y <= b.y; y++)
+                    if (!ZoneWhole(new Vector2s(x, y))) all = false; // every zone is looked at, so they settle together
+            return all;
+        }
+
+        private static bool ZoneWhole(Vector2s zone)
+        {
+            float now = Time.time;
+            if (!s_zoneState.TryGetValue(zone, out ZoneState z))
+            {
+                if (s_zoneState.Count > 400) s_zoneState.Clear();
+                s_zoneState[zone] = z = new ZoneState { Since = now };
+            }
+            if (now - z.CheckedAt < 1f) return z.Loaded;
+            z.CheckedAt = now;
+            if (!ZoneSystem.instance.IsZoneLoaded(zone)) return NotYet(z, now, 0);
+            s_inZone.Clear();
+            s_zoneVisited.Clear();
+            ZDOMan.instance.FindObjects(zone, s_inZone, s_zoneVisited);
+            int count = s_inZone.Count;
+            bool made = count > 0; // each zone the game has made holds at least its own marker
+            for (int i = 0; i < count && made; i++)
+            {
+                ZDO o = s_inZone[i];
+                // what a removed mod left behind is never made
+                if (o != null && o.IsValid() && !o.Created && ZNetScene.instance.GetPrefab(o.GetPrefab()) != null) made = false;
+            }
+            s_inZone.Clear();
+            // more still coming in (a few new ones are only drops, or someone building)
+            if (!made || count > z.Count + Mathf.Max(5, z.Count / 50)) return NotYet(z, now, count);
+            z.Count = count;
+            if (!z.Loaded && now - z.Since >= 2f) z.Loaded = true;
+            return z.Loaded;
+        }
+
+        private static bool NotYet(ZoneState z, float now, int count)
+        {
+            z.Count = count;
+            z.Since = now;
+            return z.Loaded = false;
+        }
+
+        /// <summary>Leaving a world.</summary>
+        internal static void ResetWorld() => s_zoneState.Clear();
+
         /// <summary>
         /// The player id (Player.GetPlayerID) of the game that sent a message, when this game can tell: the server
         /// always can; a PC can when the sender's character is loaded here. 0 when it can't tell.
@@ -391,6 +462,14 @@ namespace Villagers
                 z.Set(k.Prefab, t.GetPrefab());
                 z.Set(k.Pos, t.GetPosition());
             }
+        }
+
+        /// <summary>Where the linked object stood when the link was made; false when that wasn't kept.</summary>
+        public static bool PlaceOf(ZDO z, string key, out Vector3 at)
+        {
+            Keys k = KeysOf(key);
+            at = z.GetVec3(k.Pos, Vector3.zero);
+            return z.GetInt(k.Prefab, 0) != 0;
         }
 
         public static void Clear(ZDO z, string key)

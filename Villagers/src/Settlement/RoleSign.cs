@@ -138,7 +138,8 @@ namespace Villagers
             try { Cover.GetCoverForPoint(pos + Vector3.up * 0.5f, out float _, out roof); }
             catch (System.Exception e) { VLog.Once("roof", "The roof check failed, so every piece counts as under a roof: " + e.Message); roof = true; }
             if (s_roof.Count > 4000) s_roof.Clear();
-            s_roof[key] = new KeyValuePair<float, bool>(Time.time + 30f, roof);
+            // the roof may only not have loaded yet: asked again soon
+            s_roof[key] = new KeyValuePair<float, bool>(Time.time + (roof || Net.AreaLoaded(pos, 5f) ? 30f : 3f), roof);
             return roof;
         }
 
@@ -168,6 +169,8 @@ namespace Villagers
         private static readonly Collider[] s_touch = new Collider[128];
 
         public float SpreadLimit => s_spread[ReachIndex];
+        /// <summary>The furthest any building spreads from its sign.</summary>
+        internal static float MaxSpread => s_spread[s_spread.Length - 1];
 
         private static long CellKey(int x, int z) => ((long)x << 32) ^ (uint)z;
 
@@ -201,6 +204,7 @@ namespace Villagers
         private int m_traced;             // pieces found when traced
         private float m_retraceAt;        // something was built next to it: trace again then
         private bool m_localTried;        // nothing saved and this game can't save: traced here once
+        private float m_partWait;         // traced while part of it wasn't loaded: how long until the next try
 
         public bool Drawn { get { EnsureBuilding(); return m_kind == 'd'; } }
         /// <summary>Changes whenever the kept outline does (for the Zones map).</summary>
@@ -216,6 +220,8 @@ namespace Villagers
             if (m_trace != null) { Trace(); return; } // a trace under way goes on (the old outline is used meanwhile)
             ZDO z = Zdo;
             bool due = m_retraceAt > 0f && Time.time >= m_retraceAt;
+            // Traced from half a building, a short outline used to be saved over the good one, for every game.
+            if (due && !AllHere && z.GetString(K_Outline, "").Length > 0) { due = false; m_retraceAt = Time.time + 5f; }
             if (!due && ReferenceEquals(z, m_ensuredZdo) && z.DataRevision == m_ensuredRev) return;
             m_ensuredZdo = null;
             string saved = z.GetString(K_Outline, "");
@@ -235,6 +241,9 @@ namespace Villagers
             Trace();
         }
 
+        /// <summary>Everything a trace could reach is loaded.</summary>
+        private bool AllHere => Net.AreaLoaded(transform.position, SpreadLimit);
+
         private void Trace()
         {
             bool done;
@@ -245,13 +254,22 @@ namespace Villagers
                 m_trace = null; m_members.Clear(); m_cells.Clear(); done = true;
             }
             if (!done) return; // more next frame
+            bool whole = AllHere;
+            string saved = Zdo.GetString(K_Outline, "");
+            if (whole) m_partWait = 0f;
+            else
+            {
+                m_partWait = Mathf.Clamp(m_partWait * 2f, 5f, 60f);
+                m_retraceAt = Time.time + m_partWait;
+                if (saved.Length > 0) { ReadOutline(saved); return; } // the kept one stands
+            }
             m_traced = m_members.Count;
             m_kind = m_cells.Count > 0 ? 't' : '\0';
             m_insideStale = true;
-            if (m_cells.Count > 0 && m_nview.IsOwner())
+            if (whole && m_cells.Count > 0 && m_nview.IsOwner())
             {
                 string text = OutlineText('t');
-                Zdo.Set(K_Outline, text);
+                if (text != saved) Zdo.Set(K_Outline, text);
                 m_parsed = text;
                 m_localTried = false;
             }

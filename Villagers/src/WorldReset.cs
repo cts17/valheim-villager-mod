@@ -102,6 +102,7 @@ namespace Villagers
             Step("piece grid", PieceGrid.ResetWorld);
             Step("guard calls", GuardCall.ResetWorld);
             Step("object links", ZdoLinks.ResetWorld);
+            Step("loaded places", Net.ResetWorld);
             Step("hires", HirePending.ResetWorld);
             Step("log", VLog.ResetWorld);
         }
