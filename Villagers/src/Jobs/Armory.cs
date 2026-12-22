@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Reflection;
 using BepInEx.Bootstrap;
 using BepInEx.Configuration;
+using HarmonyLib;
 using UnityEngine;
 
 namespace Villagers
@@ -31,6 +32,40 @@ namespace Villagers
         public static void Unmark(ItemDrop.ItemData it)
         {
             if (it?.m_customData != null) it.m_customData.Remove(RecycleKey);
+        }
+
+        /// <summary>
+        /// Something other than this mod's own marks is kept on the item: an enchantment (Epic Loot), a gem, a name. It's
+        /// worth more than its armor says, so it's never recycled.
+        /// </summary>
+        public static bool Special(ItemDrop.ItemData it)
+        {
+            if (it?.m_customData == null) return false;
+            foreach (KeyValuePair<string, string> kv in it.m_customData)
+                if (!kv.Key.StartsWith("vlg_", StringComparison.Ordinal) && !string.IsNullOrEmpty(kv.Value) && kv.Value != "null") return true;
+            return false;
+        }
+
+        /// <summary>
+        /// A piece you take is yours to keep: the mark comes off as it reaches your inventory. Left on, the smith broke it
+        /// down as soon as you stored it in any of the settlement's chests.
+        /// </summary>
+        public static void Patch(Harmony h)
+        {
+            try
+            {
+                MethodBase changed = AccessTools.Method(typeof(Inventory), "Changed");
+                if (changed == null) throw new Exception("not found");
+                h.Patch(changed, postfix: new HarmonyMethod(typeof(Armory), nameof(ChangedPostfix)));
+            }
+            catch (Exception e) { Plugin.Log.LogWarning($"Villagers: old armor you take from the armory may still be recycled once you store it ({e.Message})"); }
+        }
+
+        private static void ChangedPostfix(Inventory __instance)
+        {
+            Player p = Player.m_localPlayer;
+            if (p == null || p.GetInventory() != __instance) return;
+            foreach (ItemDrop.ItemData it in __instance.GetAllItems()) if (ToRecycle(it)) Unmark(it);
         }
 
         private static readonly ItemDrop.ItemData.ItemType[] s_slots =
@@ -114,7 +149,7 @@ namespace Villagers
                 foreach (ItemDrop.ItemData it in items) if (it.m_equipped && it.m_shared.m_itemType == slot) { worn = it; break; }
                 if (worn == null) continue;
                 foreach (ItemDrop.ItemData it in items)
-                    if (!it.m_equipped && it.m_shared.m_itemType == slot && GearUtil.ArmorScore(it) < GearUtil.ArmorScore(worn) - 0.01f) spare.Add(it);
+                    if (!it.m_equipped && it.m_shared.m_itemType == slot && GearUtil.ArmorScore(it) < GearUtil.ArmorScore(worn) - 0.01f && !Special(it)) spare.Add(it);
             }
             if (spare.Count == 0) return;
             foreach (ItemDrop.ItemData it in spare) MarkRecycle(it);
@@ -199,6 +234,7 @@ namespace Villagers
             recipe = null;
             why = "";
             if (!Present) { why = "Recycle_N_Reclaim isn't installed"; return null; }
+            if (Armory.Special(it)) { why = "it's enchanted, or carries something else of its own"; return null; }
             string prefab = ItemUtil.PrefabName(it);
             recipe = CraftUtil.RecipeFor(prefab);
             if (recipe == null) { why = "no recipe makes it"; return null; }

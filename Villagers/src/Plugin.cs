@@ -65,6 +65,7 @@ namespace Villagers
             Safe("leveling", () => Leveling.Patch(_harmony));   // levels drive villagers' skills
             Safe("knock-out", () => KnockOut.Patch(_harmony));
             Safe("gear slots", () => GearSlots.Patch(_harmony)); // worn gear in gear cells, not the pack grid
+            Safe("recycle marks", () => Armory.Patch(_harmony)); // an old piece you take back is no longer recycled
             AddClockTasks();
             try { CatchUpSprint.RegisterEffect(); } // the "Catching up" status effect
             catch (Exception e) { Log.LogWarning($"Could not add the Catching up status effect (followers still sprint): {e.Message}"); }
