@@ -35,6 +35,13 @@ namespace Villagers
             s_pending.Add(new Hire { Id = v.Zdo.m_uid, Player = p.GetPlayerID(), Name = v.VName, Price = price, What = what ?? "coins", At = Time.time });
         }
 
+        /// <summary>Already paid for, and not answered yet: a second press would take the payment twice.</summary>
+        internal static bool Has(ZDOID id)
+        {
+            foreach (Hire h in s_pending) if (h.Id == id) return true;
+            return false;
+        }
+
         /// <summary>From Plugin.Update, with your player.</summary>
         internal static void Tick(Player p)
         {

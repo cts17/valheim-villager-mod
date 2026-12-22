@@ -110,6 +110,7 @@ namespace Villagers
 
         private void TryHireWithCoins(Player p)
         {
+            if (HirePending.Has(Zdo.m_uid)) return; // just paid: they're on their way to joining you
             int cost = Errands.Cost(this, p); // by biome, less once their errand is done
             if (!CanLeadMore(p))
             {
@@ -131,6 +132,7 @@ namespace Villagers
 
         private void TryHireWithFood(Player p, ItemDrop.ItemData food)
         {
+            if (HirePending.Has(Zdo.m_uid)) return;
             int need = VillagerConfig.HireFoodAmount.Value;
             if (!CanLeadMore(p))
             {
