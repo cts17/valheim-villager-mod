@@ -293,6 +293,19 @@ namespace Villagers
                 return;
             }
 
+            // the game's own "is there room" counts every square of the grid, gear cells too: with the pack rows full it still
+            // said yes, and only part of a stack went in while the rest was dropped or kept as well (copies).
+            foreach (Type what in new[] { typeof(ItemDrop.ItemData), typeof(GameObject) })
+            {
+                MethodBase can = AccessTools.Method(typeof(Inventory), "CanAddItem", new[] { what, typeof(int) });
+                try
+                {
+                    if (can == null) throw new Exception("not found");
+                    h.Patch(can, postfix: new HarmonyMethod(typeof(GearSlots), what == typeof(GameObject) ? nameof(CanAddPrefabPostfix) : nameof(CanAddItemPostfix)));
+                }
+                catch (Exception e) { Plugin.Log.LogWarning($"Gear slots: a full pack may still say it has room for a {what.Name} ({e.Message})"); }
+            }
+
             // a pack saved when it was 8 by 6 loads at that size, so nothing it held is left out; FileGear then
             // puts what's outside the grid back in the pack (or at their feet when it's full). The pack is 8 by 6
             // again, so this now only matters if the size changes once more.
@@ -315,6 +328,33 @@ namespace Villagers
                     finalizer: new HarmonyMethod(typeof(GearSlots), nameof(MoveAllFinalizer)));
             }
             catch (Exception e) { Plugin.Log.LogWarning("Gear slots: Take all may also take villagers' worn gear (" + e.Message + ")"); }
+        }
+
+        private static void CanAddItemPostfix(Inventory __instance, ItemDrop.ItemData __0, int __1, ref bool __result)
+        {
+            if (__result && Is(__instance)) __result = HasRoom(__instance, __0, __1);
+        }
+
+        private static void CanAddPrefabPostfix(Inventory __instance, GameObject __0, int __1, ref bool __result)
+        {
+            if (!__result || !Is(__instance)) return;
+            ItemDrop d = __0 != null ? __0.GetComponent<ItemDrop>() : null;
+            if (d != null) __result = HasRoom(__instance, d.m_itemData, __1);
+        }
+
+        /// <summary>Room for the whole stack: in the free squares of the pack rows, and on top of stacks AddItem would top up.</summary>
+        private static bool HasRoom(Inventory inv, ItemDrop.ItemData it, int stack)
+        {
+            if (it == null) return false;
+            if (stack <= 0) stack = it.m_stack;
+            int max = Mathf.Max(1, it.m_shared.m_maxStackSize);
+            int room = EmptySlots(inv) * max;
+            if (room >= stack) return true;
+            if (max > 1)
+                foreach (ItemDrop.ItemData o in inv.GetAllItems())
+                    if (o.m_shared.m_name == it.m_shared.m_name && o.m_quality == it.m_quality && o.m_worldLevel == it.m_worldLevel && o.m_stack < max)
+                        room += max - o.m_stack;
+            return room >= stack;
         }
 
         private const int OldWidth = 8, OldHeight = 6;
