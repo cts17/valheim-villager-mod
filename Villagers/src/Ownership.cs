@@ -201,8 +201,10 @@ namespace Villagers
                 return;
             }
 
-            // 3. The server.
-            if (serverCan)
+            // 3. The server: a dedicated one only where no player's game has the place loaded. With a networking mod's
+            // Server-Side Simulation on, villagers are left out of it, so it gives them straight back to a player who
+            // covers them: the two traded them every ten seconds, and each trade made the worker start over.
+            if (serverCan && !(ZNet.instance.IsDedicated() && PlayerCovers(pos, runners)))
             {
                 if (owner != server) Hand(z, server);
                 FollowPack(z);
@@ -211,6 +213,14 @@ namespace Villagers
 
             // 4. The game's own rule.
             FollowPack(z);
+        }
+
+        /// <summary>Whether any player's game has this place loaded, near or not, willing or not.</summary>
+        private static bool PlayerCovers(Vector3 pos, List<Runner> runners)
+        {
+            foreach (Runner r in runners)
+                if (r.Uid != Net.MyUid && ZDOMan.instance.IsInPeerActiveArea(pos, r.Uid)) return true;
+            return false;
         }
 
         private static void Hand(ZDO z, long uid)
