@@ -268,6 +268,16 @@ namespace Villagers
             pkg.Write(it.m_crafterID);
             pkg.Write(it.m_crafterName ?? "");
             pkg.Write(Armory.ToRecycle(it));
+            // from 1.1.0: what other mods keep on an item (Epic Loot's enchantment, for one) and its world level.
+            // Last, so a game without this reads the rest as before.
+            pkg.Write(it.m_worldLevel);
+            pkg.Write(it.m_customData != null ? it.m_customData.Count : 0);
+            if (it.m_customData != null)
+                foreach (KeyValuePair<string, string> kv in it.m_customData)
+                {
+                    pkg.Write(kv.Key ?? "");
+                    pkg.Write(kv.Value ?? "");
+                }
             m_nview.InvokeRPC("VLG_Give", pkg);
         }
 
@@ -280,6 +290,18 @@ namespace Villagers
             long crafterId = pkg.ReadLong();
             string crafter = pkg.ReadString();
             bool recycle = pkg.GetPos() < pkg.Size() && pkg.ReadBool();
+            int worldLevel = -1;
+            Dictionary<string, string> custom = null;
+            if (pkg.GetPos() < pkg.Size())
+            {
+                worldLevel = pkg.ReadInt();
+                custom = new Dictionary<string, string>();
+                for (int n = pkg.ReadInt(); n > 0 && pkg.GetPos() < pkg.Size(); n--)
+                {
+                    string key = pkg.ReadString();
+                    custom[key] = pkg.ReadString();
+                }
+            }
             GameObject go = ObjectDB.instance != null ? ObjectDB.instance.GetItemPrefab(prefab) : null;
             ItemDrop drop = go ? go.GetComponent<ItemDrop>() : null;
             if (drop == null) return;
@@ -291,6 +313,8 @@ namespace Villagers
             it.m_variant = variant;
             it.m_crafterID = crafterId;
             it.m_crafterName = crafter;
+            if (worldLevel >= 0) it.m_worldLevel = worldLevel;
+            if (custom != null) it.m_customData = custom;
             if (recycle) Armory.MarkRecycle(it);
             // not ours any more (it changed hands while the item was on its way): at its feet, not nowhere
             if (!m_nview.IsOwner() || !PackReady || !ItemUtil.AddWhole(Pack, it))
