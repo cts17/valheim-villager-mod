@@ -211,6 +211,7 @@ namespace Villagers
             if (!Tactics) return false;
             Projectile p = ProjectileWatch.Incoming(V.m_humanoid, 0.8f, out float eta);
             if (p == null) return false;
+            Character shooter = ProjectileWatch.ShooterOf(p, out bool blockable, out bool dodgeable);
             if (p != m_projSeen)
             {
                 m_projSeen = p;
@@ -219,14 +220,14 @@ namespace Villagers
                 m_projReactAt = Time.time + react;
                 ItemDrop.ItemData blocker = V.m_humanoid.GetCurrentBlocker();
                 bool shield = blocker != null && blocker.m_shared.m_itemType == ItemDrop.ItemData.ItemType.Shield;
-                m_projBlock = noticed && p.m_blockable && shield && !m_drawing;
-                m_projRoll = noticed && !m_projBlock && p.m_dodgeable && p.m_owner != null && CanDodge() && eta > react + 0.1f;
+                m_projBlock = noticed && blockable && shield && !m_drawing;
+                m_projRoll = noticed && !m_projBlock && dodgeable && shooter != null && CanDodge() && eta > react + 0.1f;
             }
             if (Time.time < m_projReactAt || V.m_humanoid.InAttack()) return false;
-            if (m_projRoll && Time.time >= m_dodgeUntil && p.m_owner != null)
+            if (m_projRoll && Time.time >= m_dodgeUntil && shooter != null)
             {
                 m_projRoll = false;
-                StartDodge(p.m_owner);
+                StartDodge(shooter);
                 return false;
             }
             if (!m_projBlock) return false;

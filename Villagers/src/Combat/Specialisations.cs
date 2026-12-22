@@ -249,6 +249,7 @@ namespace Villagers
         {
             s_parryAt.Clear();
             s_staggerNext.Clear();
+            s_spotAsked.Clear();
             s_dodgeAt.Clear();
             s_gotUp.Clear();
             s_stepTo.Clear();
@@ -451,11 +452,40 @@ namespace Villagers
         {
             if (target == null || target.IsPlayer() || !Has(v, Path.Spotter)) return;
             ZNetView nv = target.GetComponent<ZNetView>();
-            if (nv == null || !nv.IsValid() || !nv.IsOwner()) return;
+            if (nv == null || !nv.IsValid()) return;
+            if (nv.IsOwner()) { MarkSpotted(target, nv, v.OwnerId); return; }
+            // another game runs it: that game is asked to mark it, every 3 s (the mark holds 10)
+            if (ZRoutedRpc.instance == null) return;
+            ZDOID e = nv.GetZDO().m_uid;
+            int id = v.GetInstanceID();
+            if (s_spotAsked.TryGetValue(id, out KeyValuePair<ZDOID, float> was) && was.Key == e && Time.time < was.Value) return;
+            Keep(s_spotAsked);
+            s_spotAsked[id] = new KeyValuePair<ZDOID, float>(e, Time.time + 3f);
+            ZRoutedRpc.instance.InvokeRoutedRPC(nv.GetZDO().GetOwner(), SpotRpc, e.UserID, (long)e.ID, v.Zdo.m_uid.UserID, (long)v.Zdo.m_uid.ID);
+        }
+
+        private static readonly Dictionary<int, KeyValuePair<ZDOID, float>> s_spotAsked = new Dictionary<int, KeyValuePair<ZDOID, float>>();
+        public const string SpotRpc = "VLG_Spot";
+
+        /// <summary>On the game that runs the enemy: a Spotter on another game marks it.</summary>
+        internal static void RPC_Spot(long sender, long enemyUser, long enemyId, long spotterUser, long spotterId)
+        {
+            if (ZNetScene.instance == null) return;
+            GameObject eo = ZNetScene.instance.FindInstance(new ZDOID(enemyUser, (uint)enemyId));
+            GameObject so = ZNetScene.instance.FindInstance(new ZDOID(spotterUser, (uint)spotterId));
+            Character enemy = eo != null ? eo.GetComponent<Character>() : null;
+            Villager v = so != null ? so.GetComponent<Villager>() : null;
+            if (enemy == null || v == null || !v.IsValid || enemy.IsDead() || enemy.IsPlayer() || !Has(v, Path.Spotter)) return;
+            ZNetView nv = eo.GetComponent<ZNetView>();
+            if (nv != null && nv.IsValid() && nv.IsOwner()) MarkSpotted(enemy, nv, v.OwnerId);
+        }
+
+        private static void MarkSpotted(Character target, ZNetView nv, long ownerId)
+        {
             ZDO z = nv.GetZDO();
-            z.Set(K_SpotBy, v.OwnerId);
+            z.Set(K_SpotBy, ownerId);
             z.Set(K_SpotAt, Now);
-            FocusFire.Mark(target, v.OwnerId);
+            FocusFire.Mark(target, ownerId);
         }
 
         private static bool SpottedFor(Character target, long ownerId)
@@ -518,24 +548,31 @@ namespace Villagers
         // ---------- the hit (DamagePath) ----------
 
         /// <summary>
-        /// A hit on a creature (not a villager or a player), on the game that runs it. The attacker's paths that depend
-        /// on where the target stands, and the Spotter's mark for anyone of that group.
+        /// A hit on a creature (not a villager or a player), on the game that runs it: the Spotter's mark, for anyone of
+        /// that group. The attacker's own paths were added to the hit already, where it was made (OnVillagerStrike).
         /// </summary>
         internal static void OnCreatureHit(Character target, HitData hit)
         {
             if (!On || target == null || hit == null || target.IsPlayer() || hit.GetTotalDamage() <= 0f) return;
             Character a = hit.GetAttacker();
             if (a == null) return;
-            if (a is Player p)
-            {
-                if (SpottedFor(target, p.GetPlayerID())) hit.ApplyModifier(1.2f);
-                return;
-            }
+            long owner = a is Player p ? p.GetPlayerID() : a.GetComponent<Villager>() is Villager v && v.IsValid ? v.OwnerId : 0L;
+            if (SpottedFor(target, owner)) hit.ApplyModifier(1.2f);
+        }
+
+        /// <summary>
+        /// A villager's hit on a creature, on the game where it's made (FocusFire's patch on Character.Damage), before it's
+        /// sent to the game that runs the creature: the attacker's paths. Worked out over there, a Brawler's and a
+        /// Stormcaller's enemies weren't counted, and a Berserker's heal and a Duelist's stagger were skipped, so these
+        /// paths did nothing beside a friend whose game ran the enemy.
+        /// </summary>
+        internal static void OnVillagerStrike(Character target, HitData hit, Character a)
+        {
+            if (!On || target == null || hit == null || a == null || target.IsPlayer() || hit.GetTotalDamage() <= 0f) return;
             Villager v = a.GetComponent<Villager>();
-            if (v == null || !v.IsValid) return;
+            if (v == null || !v.IsValid || target.GetComponent<Villager>() != null) return;
+            if (!ActiveRole(v, out CombatRole.Role r)) return;
             float f = 1f;
-            if (SpottedFor(target, v.OwnerId)) f *= 1.2f;
-            if (!ActiveRole(v, out CombatRole.Role r)) { if (f != 1f) hit.ApplyModifier(f); return; }
             float d = Vector3.Distance(v.transform.position, target.transform.position);
             bool ranged = hit.m_skill == Skills.SkillType.Bows || hit.m_skill == Skills.SkillType.Crossbows;
             bool magic = hit.m_skill == Skills.SkillType.ElementalMagic;

@@ -58,6 +58,7 @@ namespace Villagers
             Safe("focus nudge", () => FocusFire.Patch(_harmony)); // your hit: companions react at once, whoever runs the creature
             Safe("swing times", () => SwingWatch.Patch(_harmony)); // creatures' swing times learned from every swing near a villager
             Safe("arrow aim", () => ArrowAim.Patch(_harmony));     // villagers' arrows go where they aimed
+            Safe("arrow watch", () => ProjectileWatch.Patch(_harmony)); // enemies' arrows fired on another game are seen here too
             Safe("epic loot", () => EpicLootEffects.Patch(_harmony)); // Epic Loot's fighting enchantments work on villagers
             Safe("missing pieces", () => MissingPieces.Patch(_harmony)); // MissingPieces' drawers take chest labels
             Safe("fight log", () => FightLog.Patch(_harmony));     // test builds only (VILLAGERS_TEST): counts per fight

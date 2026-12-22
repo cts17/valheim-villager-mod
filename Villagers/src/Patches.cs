@@ -49,6 +49,7 @@ namespace Villagers
             HiringConfig.Register(); // the server's hiring file
             Errands.Register();      // kill counts for errands
             ZRoutedRpc.instance.Register<long, long, long, long>(CombatDriver.TauntRpc, CombatDriver.RPC_Taunt);
+            ZRoutedRpc.instance.Register<long, long, long, long>(Specialisations.SpotRpc, Specialisations.RPC_Spot);
             Ownership.RegisterRpcs();
             Roster.Register(); // the villager list
             Omens.Register();

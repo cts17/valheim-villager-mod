@@ -19,7 +19,7 @@ namespace Villagers
         public static void Patch(Harmony h)
         {
             MethodInfo m = AccessTools.Method(typeof(Character), "Damage", new[] { typeof(HitData) });
-            if (m == null) { Plugin.Log.LogWarning("Character.Damage not found; companions react to your hits a moment later"); return; }
+            if (m == null) { Plugin.Log.LogWarning("Character.Damage not found; companions react to your hits a moment later, and paths' damage bonuses don't work"); return; }
             h.Patch(m, prefix: new HarmonyMethod(typeof(FocusFire), nameof(DamagePrefix)));
         }
 
@@ -28,7 +28,10 @@ namespace Villagers
             try
             {
                 if (__instance == null || __0 == null || __instance is Player) return;
-                if (!(__0.GetAttacker() is Player p) || p != Player.m_localPlayer) return;
+                Character by = __0.GetAttacker();
+                if (by == null) return;
+                if (!(by is Player p)) { Specialisations.OnVillagerStrike(__instance, __0, by); return; } // a villager's paths
+                if (p != Player.m_localPlayer) return;
                 CombatDriver.NudgeCompanions(p.GetPlayerID(), p.transform.position, __instance);
             }
             catch { }

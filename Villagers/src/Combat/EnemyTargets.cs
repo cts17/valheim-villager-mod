@@ -23,7 +23,6 @@ namespace Villagers
 
         private class Taunt { public Character Tank; public float Until; }
         private static readonly Dictionary<MonsterAI, Taunt> s_taunts = new Dictionary<MonsterAI, Taunt>();
-        private static readonly Dictionary<MonsterAI, Character> s_published = new Dictionary<MonsterAI, Character>();
 
         public static void Patch(Harmony h)
         {
@@ -35,7 +34,6 @@ namespace Villagers
         internal static void ResetWorld()
         {
             s_taunts.Clear();
-            s_published.Clear();
         }
 
         /// <summary>On the game that runs the monster: it stays on this tank for this long (unless the tank falls or leaves).</summary>
@@ -67,17 +65,16 @@ namespace Villagers
             catch { }
         }
 
-        /// <summary>Writes the monster's target into its saved data when it changes (only the owning game gets here).</summary>
+        /// <summary>
+        /// Writes the monster's target into its saved data when that says something else (only the owning game gets here). It
+        /// compares with the saved data itself: another game may have run the monster in between and written its own.
+        /// </summary>
         private static void Publish(MonsterAI ai)
         {
             Character tgt = ai.m_targetCreature;
-            if (tgt != null && !tgt) tgt = null;
-            if (s_published.TryGetValue(ai, out Character was) && was == tgt) return;
             ZNetView nv = ai.m_nview;
             if (nv == null || !nv.IsValid() || !nv.IsOwner()) return;
-            if (s_published.Count > 500) Prune();
-            s_published[ai] = tgt;
-            ZNetView tv = tgt != null ? tgt.GetComponent<ZNetView>() : null;
+            ZNetView tv = tgt != null ? tgt.m_nview : null;
             ZDOID id = tv != null && tv.IsValid() ? tv.GetZDO().m_uid : ZDOID.None;
             ZDO z = nv.GetZDO();
             if (z.GetLong(K_User, 0L) == id.UserID && z.GetInt(K_Id, 0) == (int)id.ID) return;
@@ -88,9 +85,6 @@ namespace Villagers
         private static void Prune()
         {
             var dead = new List<MonsterAI>();
-            foreach (MonsterAI k in s_published.Keys) if (k == null) dead.Add(k);
-            foreach (MonsterAI k in dead) s_published.Remove(k);
-            dead.Clear();
             foreach (KeyValuePair<MonsterAI, Taunt> kv in s_taunts) if (kv.Key == null || Time.time > kv.Value.Until) dead.Add(kv.Key);
             foreach (MonsterAI k in dead) s_taunts.Remove(k);
         }
