@@ -28,6 +28,7 @@ namespace Villagers
         private static bool Tactics => VillagerConfig.MeleeTactics.Value;
 
         private float m_lastOwnSwingAt = -10f;
+        private const float ComboGap = 1f; // longer than this since its last swing: no longer in the middle of a combo
         private float m_swingSeenAt = -10f;
         private float m_swingLandedAt = -100f;
         private bool m_parryRoll;
@@ -411,7 +412,9 @@ namespace Villagers
             if (WatchProjectiles()) return; // an arrow or spell on its way comes first
             Character attacker = SwingAtMe();
             if (attacker == null && Specialisations.Has(V, Specialisations.Path.Protector)) attacker = SwingAtFriend(6f);
-            bool committed = V.m_humanoid.InAttack() || (Tactics && m_burstLeft > 0);
+            // mid-swing, or between two swings of a combo. A combo whose last swing was a while ago (the enemy was pushed or
+            // walked out of reach) doesn't count: it ran after it with its shield down.
+            bool committed = V.m_humanoid.InAttack() || (Tactics && m_burstLeft > 0 && Time.time - m_lastOwnSwingAt < ComboGap);
 
             if (attacker != null)
             {
@@ -777,6 +780,8 @@ namespace Villagers
         {
             TrackDamage();
             if (StepTick()) return true;
+            // the enemy got out of reach in the middle of a combo: that combo is over (a new one starts when it's back in reach)
+            if (m_burstLeft > 0 && d > reach && !V.m_humanoid.InAttack() && Time.time - m_lastOwnSwingAt >= ComboGap) m_burstLeft = 0;
             if (m_burstLeft > 0 || V.m_humanoid.InAttack()) { m_holdSince = -1f; return false; } // committed to the combo
             if (CanPunish() || CanFinish()) return false;   // go in
             if (LongSpacing(weapon, d, reach)) return true;             // too close for a spear or atgeir
