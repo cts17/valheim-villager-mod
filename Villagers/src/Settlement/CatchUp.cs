@@ -241,9 +241,8 @@ namespace Villagers
             {
                 if (took >= max) break;
                 Inventory inv = c.GetInventory();
-                List<ItemDrop.ItemData> items = inv.GetAllItems().Where(pred).ToList();
-                if (items.Count == 0 || !ChestUtil.Claim(c, wait: false)) continue;
-                foreach (ItemDrop.ItemData it in items)
+                if (!inv.GetAllItems().Any(pred) || !ChestUtil.Claim(c, wait: false)) continue;
+                foreach (ItemDrop.ItemData it in inv.GetAllItems().Where(pred).ToList()) // looked up once it's ours: taking it over reads it again
                 {
                     int n = Mathf.Min(it.m_stack, max - took);
                     if (n <= 0) break;

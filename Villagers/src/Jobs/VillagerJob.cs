@@ -192,6 +192,7 @@ namespace Villagers
 
             Vector3 d = pos - V.transform.position;
             float flat = new Vector2(d.x, d.z).magnitude;
+            if (flat < 8f && key is Container near) ChestUtil.Prepare(near); // taken over on the way, so it's settled on arrival
             bool atSpot = false;
             if (m_goSpot.HasValue)
             {
@@ -208,6 +209,7 @@ namespace Villagers
             {
                 V.StopMoving();
                 m_goSince = Time.time;
+                if (key is Container at && !ChestUtil.Settled(at)) return Go.Moving; // it was closer than that: a second's wait
                 return Go.Arrived;
             }
             // no closer for a while: stand somewhere else around it (once per trip).

@@ -110,8 +110,8 @@ namespace Villagers
             {
                 if (got >= want) break;
                 Inventory inv = c.GetInventory();
-                int have = inv.CountItems("$item_coins");
-                if (have <= 0 || !ChestUtil.Claim(c)) continue;
+                if (inv.CountItems("$item_coins") <= 0 || !ChestUtil.Claim(c)) continue;
+                int have = inv.CountItems("$item_coins"); // counted once it's ours: another game may just have taken some
                 int take = Mathf.Min(have, want - got);
                 inv.RemoveItem("$item_coins", take);
                 got += take;

@@ -283,8 +283,10 @@ namespace Villagers
                 chests.AddRange(s.Chests().Where(c => !chests.Contains(c)));
                 foreach (Container c in chests)
                 {
-                    ItemDrop.ItemData there = c.GetInventory().GetAllItems().Where(IsDrink).OrderBy(DrinkRank).FirstOrDefault();
-                    if (there == null || !ChestUtil.Claim(c)) continue;
+                    ItemDrop.ItemData Drink() => c.GetInventory().GetAllItems().Where(IsDrink).OrderBy(DrinkRank).FirstOrDefault();
+                    if (Drink() == null || !ChestUtil.Claim(c)) continue;
+                    ItemDrop.ItemData there = Drink();
+                    if (there == null) continue; // another game had just taken it
                     string name = there.m_shared.m_name;
                     c.GetInventory().RemoveItem(name, 1);
                     Finish(v, there.m_shared.m_consumeStatusEffect);

@@ -119,7 +119,8 @@ namespace Villagers
 
         /// <summary>
         /// True when this game may change the chest now. wait false: take it over and use it at once (one-off moves
-        /// from your own game: a purchase, the catch-up, someone leaving), as before.
+        /// from your own game: the catch-up, someone leaving). Taking a chest over reads its contents again, so look for
+        /// an item in it after this, not before.
         /// </summary>
         internal static bool Claim(Container c, bool wait = true)
         {
@@ -127,13 +128,29 @@ namespace Villagers
             ZDOID id = c.m_nview.GetZDO().m_uid;
             if (c.m_nview.IsOwner())
             {
-                if (!wait || !s_claimedAt.TryGetValue(id, out float at)) return true;
-                if (Time.time - at < ClaimSettle) return false; // just taken over: not yet
-                s_claimedAt.Remove(id);
+                if (!s_claimedAt.TryGetValue(id, out float at)) return true;
+                if (wait && Time.time - at < ClaimSettle) return false; // just taken over: not yet
+                if (wait) s_claimedAt.Remove(id);
+                c.Load(); // what the other game last put in or took out
                 return true;
             }
             if (!TakeOver(c, id)) return false;
-            return !wait;
+            if (wait) return false;
+            // the game reads a chest's saved contents about once a second. Changed before that, the old list was saved
+            // over whatever the other game had just put in or taken out.
+            c.Load();
+            return true;
+        }
+
+        /// <summary>
+        /// For a villager standing at the chest: false for the second after this game took it over, when it may not be
+        /// changed yet. True as well when it can't be used, or when another game wants it: the caller finds that out itself.
+        /// </summary>
+        internal static bool Settled(Container c)
+        {
+            if (!IsUsableChest(c)) return true;
+            if (!c.m_nview.IsOwner()) Prepare(c);
+            return !c.m_nview.IsOwner() || !s_claimedAt.TryGetValue(c.m_nview.GetZDO().m_uid, out float at) || Time.time - at >= ClaimSettle;
         }
 
         /// <summary>A villager on its way to this chest: take it over now, so it's settled on arrival.</summary>
@@ -300,8 +317,10 @@ namespace Villagers
         {
             foreach (Container c in chests)
             {
-                ItemDrop.ItemData it = c.GetInventory().GetAllItems().FirstOrDefault(i => !Pickup.Reserved(i) && ItemUtil.PrefabName(i) == prefab);
-                if (it == null || !Claim(c, wait)) continue;
+                ItemDrop.ItemData First() => c.GetInventory().GetAllItems().FirstOrDefault(i => !Pickup.Reserved(i) && ItemUtil.PrefabName(i) == prefab);
+                if (First() == null || !Claim(c, wait)) continue;
+                ItemDrop.ItemData it = First();
+                if (it == null) continue; // another game had just taken it
                 c.GetInventory().RemoveItem(it, 1);
                 return true;
             }
@@ -720,12 +739,12 @@ namespace Villagers
             Vector3 d = c.transform.position - me;
             float flat = new Vector2(d.x, d.z).magnitude;
             if (flat < 8f) ChestUtil.Prepare(c); // taken over on the way, so it's settled on arrival
-            if (InReach(me, c)) { v.StopMoving(); return true; }
+            if (InReach(me, c)) { v.StopMoving(); return ChestUtil.Settled(c); }
             if (!looked && flat < 15f) { looked = true; spot = SpotBy(c, me); }
             if (spot.HasValue)
             {
                 Vector3 ds = spot.Value - me;
-                if (new Vector2(ds.x, ds.z).magnitude <= 0.6f && flat <= 2.8f) return true;
+                if (new Vector2(ds.x, ds.z).magnitude <= 0.6f && flat <= 2.8f) return ChestUtil.Settled(c);
                 v.MoveTo(spot.Value, 0.4f, dt);
             }
             else v.MoveTo(c.transform.position, 1.8f, dt);

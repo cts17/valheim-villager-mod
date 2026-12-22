@@ -83,6 +83,7 @@ namespace Villagers
             Go g = GoTo(m_toolChest, m_toolChest.transform.position, 2f, dt);
             if (g == Go.GaveUp) { m_toolChest = null; return ToolState.None; }
             if (g != Go.Arrived) return ToolState.Fetching;
+            if (!ChestUtil.Claim(m_toolChest)) return ToolState.Fetching; // another game is using it: a moment
 
             ItemDrop.ItemData best = m_toolChest.GetInventory().GetAllItems().Where(Fits).OrderByDescending(score).FirstOrDefault();
             if (best != null)
@@ -126,9 +127,12 @@ namespace Villagers
             if (g == Go.GaveUp) { m_returnChest = null; return false; }
             if (g != Go.Arrived) return true;
             if (item.m_equipped) V.m_humanoid.UnequipItem(item, false);
-            ChestUtil.Deposit(m_returnChest, V.Pack, it => it == item);
-            loans.RemoveAt(0);
-            SaveLoans(loans);
+            // crossed off only once it's really in: it stays borrowed when the chest was full or busy after all
+            if (ChestUtil.Deposit(m_returnChest, V.Pack, it => it == item) > 0)
+            {
+                loans.RemoveAt(0);
+                SaveLoans(loans);
+            }
             m_returnChest = null;
             return true;
         }

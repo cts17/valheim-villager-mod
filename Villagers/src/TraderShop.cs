@@ -318,9 +318,10 @@ namespace Villagers
             if (line.From == Source.Storehouse)
             {
                 Settlement s = Settlement.For(v.Center, v.Radius);
-                if (!ChestUtil.TakeOne(s.ChestsIn(RoleSign.Role.Storehouse), line.Prefab, wait: false))
+                // not from a chest another game was using a moment ago: this takes it over, so a second try goes through
+                if (!ChestUtil.TakeOne(s.ChestsIn(RoleSign.Role.Storehouse), line.Prefab))
                 {
-                    message = $"{v.VName} couldn't get that out of the Storehouse (is a chest open?)";
+                    message = $"{v.VName} couldn't get that out of the Storehouse just now. Try again in a moment (and close its chests)";
                     return false;
                 }
             }
@@ -340,13 +341,13 @@ namespace Villagers
             if (line.From == Source.Storehouse)
             {
                 Settlement s = Settlement.For(v.Center, v.Radius);
-                if (!ChestUtil.TakeOne(s.ChestsIn(RoleSign.Role.Storehouse), line.Prefab, wait: false))
+                if (!ChestUtil.TakeOne(s.ChestsIn(RoleSign.Role.Storehouse), line.Prefab))
                 {
                     // The game's window has already handed it over and taken the coins. Without the chest's copy that
                     // made one from nothing: take it back and return the coins.
                     if (!UndoPurchase(buyer, item))
                         Plugin.Log.LogWarning($"[Villagers] sold {line.Prefab} from the Storehouse but couldn't take it out of a chest, nor back from the buyer");
-                    buyer?.Message(MessageHud.MessageType.Center, $"{v.VName} couldn't get that out of the Storehouse (is a chest open?). Your coins are back");
+                    buyer?.Message(MessageHud.MessageType.Center, $"{v.VName} couldn't get that out of the Storehouse just now, so your coins are back. Try again in a moment (and close its chests)");
                     trader.m_items = BuildStock(v, buyer, out _);
                     return false;
                 }
