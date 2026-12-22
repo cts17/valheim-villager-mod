@@ -115,7 +115,7 @@ namespace Villagers
                 for (int dir = 0; dir < 2; dir++)
                 {
                     Vector3 end = dir == 0 ? r.To : r.From;
-                    if (Geo.FlatLen(end - goal) > 3f) continue;
+                    if (Geo.FlatLen(end - goal) > 3f || !Mover.SameFloor(end, goal)) continue; // not the room below it
                     List<Vector3> pts = dir == 0 ? r.Pts : Reversed(r.Pts);
                     // Join where we stand: the nearest corner within 4 m, in the first three quarters of the route.
                     int join = -1;
@@ -252,7 +252,7 @@ namespace Villagers
             foreach (Route r in book.Routes)
             {
                 if (r.Road != road) continue;
-                bool same = (Geo.FlatLen(r.From - from) < 3f && Geo.FlatLen(r.To - goal) < 3f) || (Geo.FlatLen(r.From - goal) < 3f && Geo.FlatLen(r.To - from) < 3f);
+                bool same = (Same(r.From, from) && Same(r.To, goal)) || (Same(r.From, goal) && Same(r.To, from));
                 if (!same) continue;
                 if (Length(pts, 0) < Length(r.Pts, 0) - 2f)
                 {
@@ -277,6 +277,9 @@ namespace Villagers
             }
             book.Dirty = true;
         }
+
+        /// <summary>One end of a route: within 3 m, on the same floor.</summary>
+        private static bool Same(Vector3 a, Vector3 b) => Geo.FlatLen(a - b) < 3f && Mover.SameFloor(a, b);
 
         /// <summary>The stuck check fired here.</summary>
         public static void Stuck(Vector3 pos)
