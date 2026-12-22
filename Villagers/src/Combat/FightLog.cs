@@ -11,7 +11,7 @@ namespace Villagers
 {
 #if VILLAGERS_TEST
     /// <summary>
-    /// TEST BUILDS ONLY (the VILLAGERS_TEST symbol in Villagers.csproj; take it out before a release and these calls do
+    /// TEST BUILDS ONLY (built with -p:FightLog=true, which sets the VILLAGERS_TEST symbol; in a release these calls do
     /// nothing). The fight log, to measure how your villagers fight.
     ///
     /// A fight starts when one of your villagers run on this PC (following you, or within 40 m of you) takes on an enemy,

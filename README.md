@@ -46,6 +46,17 @@ Villagers and both come with it. To install by hand, put `Villagers.dll` in `Bep
 In multiplayer, everyone who joins needs Villagers too, and so does a dedicated server. The first two numbers of the
 version must match: 1.0.0 and 1.0.2 play together, 1.0 and 1.1 don't. The game tells you when you try to join.
 
+**Updating from 1.0 to 1.1.** Your worlds and villagers load as they are. Update everyone and the server together, and
+call everyone home from the work camps first. A few things were saved in a way that didn't survive a restart. They do
+now, but they have to be set once more:
+
+- **Quest boards:** quests you had taken start afresh.
+- **Guards' patrol routes:** set them again (until then a guard walks the outskirts, as with no route).
+- **Requests you moved to the top:** move them again.
+- **MapCellSize:** if you had changed this setting, it's now `MapGridSize`, 0.33 by default.
+
+Go back to 1.0 only with a copy of the world from before.
+
 Don't use Villagers alongside other companion or villager mods (Vikings for Hire, Offline Companions and the like).
 They change the same parts of the game.
 
@@ -143,6 +154,7 @@ before), stamina meads when they run short, and eitr meads for mages in a fight.
 ### Knocked out, death and raising
 
 A villager whose health reaches zero is **knocked out** first. They lie down for up to 90 seconds (`DownSeconds`).
+Sleeping, or leaving the area, doesn't use up their time.
 While they're down, enemies lose interest in them, but a second hit from a creature after the first few seconds
 finishes them.
 
@@ -160,8 +172,9 @@ what hiring someone from their biome costs, paid from the coins you carry. A Pri
 at the next dusk rite. A companion with no settlement can be raised at any settlement stone.
 
 Once raised, they come back at their stone (or next to you), then walk to their tombstone and take their things
-back. Emptying a villager's tombstone, whoever does it, doesn't give you Corpse Run. They keep their level, jobs,
-traits, paths, wages, looks and work log. With **PaidRaising** off they come back
+back. Emptying a villager's tombstone, whoever does it, doesn't give you Corpse Run. They keep their level and
+experience, jobs, fighting role, patrol, order switches, byname, traits, paths, wages, looks, work log, friends and
+rivals. With **PaidRaising** off they come back
 by themselves after about 10 minutes.
 
 ---
@@ -437,7 +450,8 @@ Metal is rarely near home, so workers go out for it.
 2. **Give them a way there:** a **cart** inside the settlement (from Outpost), or a **karve or longship** moored at your
    **Dock** (from Homestead). A cart takes one worker; a karve two, a longship four.
 3. **They go.** Miners go whenever a camp has ore their pickaxe can break. Woodcutters, gatherers and hunters go when
-   there's nothing to do at home. Trips take 30 minutes, even while nobody is near.
+   there's nothing to do at home. A ship waits up to 3 minutes for the rest of its crew. Trips take 30 minutes, even
+   while nobody is near, and until they're back a worker can't be called or given another order.
 4. **They come back** with about 41 ore by cart or 77 by ship per miner (more at higher levels) and carry it to the
    chests. Ore deposits and trees are used up, so a camp runs dry in the end. Plants and animals come back over time.
 
@@ -671,8 +685,8 @@ they actually wear. Job looks are set in `villagers.looks.yaml`.
 - Your villagers take orders only from you. Anyone can look at them and use the settlement panel.
 - Villagers are run by whichever nearby player's game is best placed, or by the server, and move between them as you
   all move about. A player who'd rather their PC didn't run villagers can set `RunVillagersOnThisPC = false`.
-- A dedicated server runs the settlements nobody is near (`KeepLoadedServer`). It runs villagers near players only when
-  it builds the world round them, as Oris Networking's Server-Side Simulation does; otherwise the players' games do.
+- A dedicated server runs the settlements nobody is near (`KeepLoadedServer`). Villagers near a player are run by the
+  players' games.
 - Companions stand up for other players too, after you and your own villagers: they go after what's attacking another
   player or a villager another player hired, healers give them meads, tanks pull enemies off them, and anything latched
   onto them is pulled off. Companions of different players see whom the others are fighting, so they spread out round
@@ -698,8 +712,8 @@ they actually wear. Job looks are set in `villagers.looks.yaml`.
 - **RustyMods' Useful Paths:** villagers get the same speed on paths that it gives players.
 - **Oris Networking** (or **Fire's Ghetto Networking**, which it forks): villagers stay out of its server ownership and
   creature balancing, so only Villagers decides which game runs them. With its Server-Side Simulation on, kept
-  settlements go through its keep-alive, and the server runs villagers near players when no willing PC is close
-  (`ServerRunsVillagers = Auto`). If its frame or memory guard refuses a settlement, Villagers loads that one itself.
+  settlements go through its keep-alive. If its frame or memory guard refuses a settlement, or it leaves one to a player
+  who isn't close enough to load all of it, Villagers loads that one itself.
   With Server-Side Simulation off, it's networking only and Villagers loads kept settlements itself.
 - **Valheim Community Patch:** the server turns off its Zone Diff Removal for the session once it keeps a settlement
   loaded itself, since that fix could unload it (`KeepLoadedVcp`).

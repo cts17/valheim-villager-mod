@@ -483,7 +483,7 @@ namespace Villagers
                 "Whether a dedicated server runs villagers near players itself when no willing PC is near. Auto: yes while Oris Networking's " +
                 "(or Fire's Ghetto Networking's) Server-Side Simulation is on, since only then does the server build the world round its players. " +
                 "On: yes, for a server with another mod that builds the world round players. Off: no, the game picks a nearby PC. " +
-                "Either way the server only takes a villager it has built. Kept settlements (KeepLoadedServer) are run by the server regardless. A local world always can.");
+                "Either way the server only takes a villager it has built, and one that no player's game has loaded. Kept settlements (KeepLoadedServer) are run by the server regardless. A local world always can.");
             ClaimRange = Admin(cfg, "11 - Server", "ClaimRange", 40f,
                 "A willing PC takes over a villager when its player comes this close (metres), if nobody nearer already runs it.");
             KeepRange = Admin(cfg, "11 - Server", "KeepRange", 64f,
