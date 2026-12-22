@@ -32,6 +32,7 @@ namespace Villagers
             Step("pointing", Pointing.ResetWorld);
             Step("doors", Doors.ResetWorld);
             Step("lava", Lava.ResetWorld);
+            Step("dyed clothes", Tints.ResetWorld);
             Step("mimic", Mimic.ResetWorld);
             Step("junk list", VillagerJob.ResetLimits);
             Step("idle speech", VillagerJob.ResetIdle);

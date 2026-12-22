@@ -472,7 +472,28 @@ jobs:
         internal class State : MonoBehaviour
         {
             public readonly int[] Had = new int[4];
+            public readonly Slot[] Slots = { new Slot(), new Slot(), new Slot(), new Slot() };
             public float Next;
+        }
+
+        /// <summary>One slot's meshes, as last looked through.</summary>
+        internal class Slot
+        {
+            public bool Done;                 // every texture on them has its colour
+            public long Drawn;                // what the game had drawn then (see DrawnNow)
+            public float LookAgain;
+            public readonly List<DyedTexture> Uses = new List<DyedTexture>();
+            public void Forget() { Done = false; Uses.Clear(); }
+        }
+
+        /// <summary>A recoloured copy of a texture. The pixels are worked out on another thread; Tex is null until then.</summary>
+        internal class DyedTexture
+        {
+            public Texture2D Copy, Tex;
+            public Color32[] Px;
+            public volatile bool Worked, Failed;
+            public float UsedAt;
+            public bool Gone; // dropped: whoever shows it is drawn again
         }
 
         [HarmonyPatch(typeof(VisEquipment), "CustomUpdate")]
@@ -480,14 +501,18 @@ jobs:
         {
             private static void Postfix(VisEquipment __instance)
             {
-                if (__instance.m_nview == null) return;
+                if (__instance.m_nview == null || (ZNet.instance != null && ZNet.instance.IsDedicated())) return; // nobody looks at a dedicated server
                 ZDO z = __instance.m_nview.GetZDO();
                 if (z == null || __instance.GetComponent<Villager>() == null) return;
                 State s = __instance.GetComponent<State>();
                 if (s == null) s = __instance.gameObject.AddComponent<State>();
                 if (Time.time < s.Next) return;
                 s.Next = Time.time + 0.5f;
-                try { Apply(__instance, z, s); }
+                try
+                {
+                    if (!Apply(__instance, z, s)) s.Next = Time.time + 0.1f; // a colour is still being worked out
+                    Sweep();
+                }
                 catch (Exception e) { VLog.Once("tints", "Villagers: couldn't colour a villager's clothes: " + e.Message); }
             }
         }
@@ -498,62 +523,135 @@ jobs:
             s_hash[slot]?.SetValue(vis, -1);
         }
 
-        private static void Apply(VisEquipment vis, ZDO z, State s)
+        /// <summary>
+        /// Lays the colours on. The meshes are looked through only when a colour or what's drawn changes (and every 15 s, in
+        /// case something else changed them). False while a colour is still being worked out.
+        /// </summary>
+        private static bool Apply(VisEquipment vis, ZDO z, State s)
         {
+            bool all = true;
             for (int i = 0; i < 4; i++)
             {
                 int rgb = z.GetInt(Looks.K_Tint[i], 0);
+                Slot slot = s.Slots[i];
                 if (rgb != s.Had[i])
                 {
+                    slot.Forget();
                     if (s.Had[i] != 0) { Redraw(vis, i); s.Had[i] = rgb; continue; } // drawn plain first, coloured next time
                     s.Had[i] = rgb;
                 }
                 if (rgb == 0) continue;
-                Color col = Looks.Unpack(rgb);
-                if (i == 1 || i == 2)
+                bool gone = false;
+                foreach (DyedTexture t in slot.Uses) { t.UsedAt = Time.time; gone |= t.Gone; }
+                if (gone) { slot.Forget(); Redraw(vis, i); continue; } // from its own textures again first
+                if (slot.Done && slot.Drawn == DrawnNow(vis, i) && Time.time < slot.LookAgain) continue;
+                slot.Forget();
+                slot.Done = DyeSlot(vis, i, Looks.Unpack(rgb), slot);
+                slot.Drawn = DrawnNow(vis, i);
+                slot.LookAgain = Time.time + 15f;
+                all &= slot.Done;
+            }
+            return all;
+        }
+
+        /// <summary>Changes when the game draws a slot again: the item, the first thing it made for it, and the body's texture.</summary>
+        private static long DrawnNow(VisEquipment vis, int i)
+        {
+            GameObject first = i == 0 ? vis.m_helmetItemInstance : null;
+            ICollection<GameObject> made = i == 1 ? (ICollection<GameObject>)vis.m_chestItemInstances : i == 2 ? vis.m_legItemInstances : i == 3 ? vis.m_shoulderItemInstances : null;
+            if (made != null) foreach (GameObject go in made) { first = go; break; }
+            long sign = first != null ? first.GetInstanceID() : 0;
+            if (made != null) sign = sign * 31 + made.Count;
+            if ((i == 1 || i == 2) && vis.m_bodyModel != null)
+            {
+                Material m = vis.m_bodyModel.sharedMaterial;
+                string prop = BodyTexture(i);
+                Texture tex = m != null && m.HasProperty(prop) ? m.GetTexture(prop) : null;
+                // our own copy counts as nothing new: it's there because we put it there
+                if (tex != null && !s_ours.ContainsKey(tex.GetInstanceID())) sign = sign * 31 + tex.GetInstanceID();
+            }
+            return sign;
+        }
+
+        private static string BodyTexture(int slot) => slot == 1 ? "_ChestTex" : "_LegsTex";
+
+        /// <summary>Every texture shown in a slot gets its colour. False while one is still being worked out.</summary>
+        private static bool DyeSlot(VisEquipment vis, int i, Color col, Slot slot)
+        {
+            bool all = true;
+            if ((i == 1 || i == 2) && vis.m_bodyModel != null)
+            {
+                Material m = vis.m_bodyModel.material;
+                if (m.HasProperty(BodyTexture(i))) all &= Dye(m, BodyTexture(i), col, slot);
+            }
+            var meshes = new List<GameObject>();
+            if (i == 0 && vis.m_helmetItemInstance != null) meshes.Add(vis.m_helmetItemInstance);
+            if (i == 1 && vis.m_chestItemInstances != null) meshes.AddRange(vis.m_chestItemInstances);
+            if (i == 2 && vis.m_legItemInstances != null) meshes.AddRange(vis.m_legItemInstances);
+            if (i == 3 && vis.m_shoulderItemInstances != null) meshes.AddRange(vis.m_shoulderItemInstances);
+            foreach (GameObject go in meshes)
+            {
+                if (go == null) continue;
+                foreach (Renderer r in go.GetComponentsInChildren<Renderer>(true))
                 {
-                    SkinnedMeshRenderer body = vis.m_bodyModel;
-                    string prop = i == 1 ? "_ChestTex" : "_LegsTex";
-                    if (body != null)
-                    {
-                        Material m = body.material;
-                        if (m.HasProperty(prop)) Dye(m, prop, col);
-                    }
-                }
-                var meshes = new List<GameObject>();
-                if (i == 0 && vis.m_helmetItemInstance != null) meshes.Add(vis.m_helmetItemInstance);
-                if (i == 1 && vis.m_chestItemInstances != null) meshes.AddRange(vis.m_chestItemInstances);
-                if (i == 2 && vis.m_legItemInstances != null) meshes.AddRange(vis.m_legItemInstances);
-                if (i == 3 && vis.m_shoulderItemInstances != null) meshes.AddRange(vis.m_shoulderItemInstances);
-                foreach (GameObject go in meshes)
-                {
-                    if (go == null) continue;
-                    foreach (Renderer r in go.GetComponentsInChildren<Renderer>(true))
-                    {
-                        if (r is ParticleSystemRenderer) continue;
-                        foreach (Material m in r.materials)
-                            if (m != null && m.HasProperty("_MainTex")) Dye(m, "_MainTex", col);
-                    }
+                    if (r is ParticleSystemRenderer) continue;
+                    foreach (Material m in r.materials)
+                        if (m != null && m.HasProperty("_MainTex")) all &= Dye(m, "_MainTex", col, slot);
                 }
             }
+            return all;
         }
 
-        private static readonly Dictionary<string, Texture2D> s_cache = new Dictionary<string, Texture2D>();
-        private static readonly HashSet<int> s_ours = new HashSet<int>();
+        // ---------- the recoloured copies: kept while someone shows them ----------
 
-        private static void Dye(Material m, string prop, Color col)
+        private const float KeepUnused = 120f; // seconds
+        private static readonly Dictionary<string, DyedTexture> s_cache = new Dictionary<string, DyedTexture>();
+        private static readonly Dictionary<int, DyedTexture> s_ours = new Dictionary<int, DyedTexture>(); // by their texture's id
+        private static float s_sweepAt;
+        private static int s_workFrame = -1;
+
+        /// <summary>One texture on one material. False while its copy is still being worked out.</summary>
+        private static bool Dye(Material m, string prop, Color col, Slot slot)
         {
             Texture tex = m.GetTexture(prop);
-            if (tex == null || s_ours.Contains(tex.GetInstanceID())) return;
-            Texture2D dyed = Dyed(tex, col);
-            if (dyed != null) m.SetTexture(prop, dyed);
+            if (tex == null) return true;
+            if (!s_ours.TryGetValue(tex.GetInstanceID(), out DyedTexture dyed))
+            {
+                dyed = Dyed(tex, col);
+                if (dyed == null) return false;
+                if (dyed.Failed) return true;
+                if (dyed.Tex == null) return false;
+                m.SetTexture(prop, dyed.Tex);
+            }
+            dyed.UsedAt = Time.time;
+            if (!slot.Uses.Contains(dyed)) slot.Uses.Add(dyed);
+            return true;
         }
 
-        /// <summary>A recoloured copy of a texture, its main colour only. Kept and reused.</summary>
-        private static Texture2D Dyed(Texture src, Color col)
+        /// <summary>
+        /// A recoloured copy of a texture, its main colour only; reused. Reading a texture back and handing the copy to the
+        /// graphics card is done for one texture a frame, the pixels (4 million in a big one) on another thread: it all came
+        /// in one frame, a hitch the first time each colour was seen. Null: not started yet.
+        /// </summary>
+        private static DyedTexture Dyed(Texture src, Color col)
         {
             string key = src.GetInstanceID() + ":" + ColorUtility.ToHtmlStringRGB(col);
-            if (s_cache.TryGetValue(key, out Texture2D had) && had != null) return had;
+            if (s_cache.TryGetValue(key, out DyedTexture had))
+            {
+                had.UsedAt = Time.time;
+                if (had.Tex == null && had.Worked && !had.Failed && s_workFrame != Time.frameCount)
+                {
+                    s_workFrame = Time.frameCount;
+                    had.Copy.SetPixels32(had.Px);
+                    had.Copy.Apply(true, true); // and out of main memory: only the graphics card needs it now
+                    had.Px = null;
+                    had.Tex = had.Copy;
+                    s_ours[had.Tex.GetInstanceID()] = had;
+                }
+                return had;
+            }
+            if (s_workFrame == Time.frameCount) return null;
+            s_workFrame = Time.frameCount;
             int w = src.width, h = src.height;
             RenderTexture rt = RenderTexture.GetTemporary(w, h, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Default);
             RenderTexture prev = RenderTexture.active;
@@ -563,8 +661,50 @@ jobs:
             copy.ReadPixels(new Rect(0, 0, w, h), 0, 0);
             RenderTexture.active = prev;
             RenderTexture.ReleaseTemporary(rt);
-            Color32[] px = copy.GetPixels32();
+            var made = new DyedTexture { Copy = copy, Px = copy.GetPixels32(), UsedAt = Time.time };
+            s_cache[key] = made;
+            Color32[] px = made.Px;
+            System.Threading.ThreadPool.QueueUserWorkItem(_ =>
+            {
+                try { Recolour(px, col); }
+                catch (Exception) { made.Failed = true; } // it keeps its own colour
+                made.Worked = true;
+            });
+            return made;
+        }
 
+        /// <summary>Every 10 s: copies nobody has shown for two minutes are let go of.</summary>
+        private static void Sweep()
+        {
+            if (Time.time < s_sweepAt) return;
+            s_sweepAt = Time.time + 10f;
+            List<string> old = null;
+            foreach (KeyValuePair<string, DyedTexture> kv in s_cache)
+                if (kv.Value.Worked && Time.time - kv.Value.UsedAt > KeepUnused) (old = old ?? new List<string>()).Add(kv.Key);
+            if (old == null) return;
+            foreach (string key in old) { Drop(s_cache[key]); s_cache.Remove(key); }
+        }
+
+        private static void Drop(DyedTexture t)
+        {
+            t.Gone = true;
+            if (t.Tex != null) s_ours.Remove(t.Tex.GetInstanceID());
+            if (t.Copy != null) UnityEngine.Object.Destroy(t.Copy);
+            t.Copy = t.Tex = null;
+        }
+
+        /// <summary>Leaving a world (see WorldReset).</summary>
+        internal static void ResetWorld()
+        {
+            foreach (DyedTexture t in s_cache.Values) Drop(t);
+            s_cache.Clear();
+            s_ours.Clear();
+            s_sweepAt = 0f;
+        }
+
+        /// <summary>On another thread: plain numbers only, nothing of the game's.</summary>
+        private static void Recolour(Color32[] px, Color col)
+        {
             // the piece's main colour: the hue most of its coloured, visible pixels have
             var bins = new float[36];
             double vSum = 0, sSum = 0, n = 0;
@@ -599,11 +739,6 @@ jobs:
                 r.a = o.a;
                 px[i] = r;
             }
-            copy.SetPixels32(px);
-            copy.Apply(true);
-            s_cache[key] = copy;
-            s_ours.Add(copy.GetInstanceID());
-            return copy;
         }
     }
 }
