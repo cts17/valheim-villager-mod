@@ -571,8 +571,24 @@ namespace Villagers
             Rigidbody body = GetComponent<Rigidbody>();
             if (body) body.position = to;
             if (m_packObj != null && m_packObj.OwnedHere) m_packObj.transform.position = to + Vector3.up;
+            else BringPack(to);
             ApplyModeToAI();
             HoldUntilLanded(VillagerConfig.LandingHoldSeconds.Value);
+        }
+
+        /// <summary>
+        /// Teleported far while another game still has the pack (just after a hand-over): it comes along anyway, unless a
+        /// player has it open. Left behind, the villager got a new empty one and the old one became a tombstone.
+        /// </summary>
+        private void BringPack(Vector3 to)
+        {
+            if (!IsValid || !m_nview.IsOwner() || !HasPackLink || ZDOMan.instance == null) return;
+            ZDO pack = ZDOMan.instance.GetZDO(ZdoLinks.Get(Zdo, K_Pack));
+            if (pack == null || VillagerPack.HeldOpen(pack) || Vector3.Distance(pack.GetPosition(), to) < 20f) return; // near: it follows by itself
+            pack.SetOwner(Net.MyUid);
+            pack.Set(VillagerPack.K_Open, 0);
+            pack.SetPosition(to + Vector3.up);
+            if (m_packObj != null && m_packObj.IsValid) m_packObj.transform.position = to + Vector3.up;
         }
 
         /// <summary>Server only: followers whose area isn't loaded are moved in the save data, pack and all.</summary>
@@ -634,13 +650,9 @@ namespace Villagers
             Pose.StandInSave(z); // its copy at the far end is made standing, not seated as it was left
             ZDO pack = ZDOMan.instance.GetZDO(ZdoLinks.Get(z, K_Pack));
             if (pack == null) return;
-            if (pack.GetInt(VillagerPack.K_Open, 0) == 1)
-            {
-                // someone has it open: theirs until they close it (it follows its villager after that)
-                long opener = pack.GetOwner();
-                if (opener == Net.MyUid || (ZNet.instance != null && ZNet.instance.GetPeer(opener) != null)) return;
-            }
+            if (VillagerPack.HeldOpen(pack)) return; // someone has it open: theirs until they close it (it follows its villager after that)
             pack.SetOwner(Net.MyUid);
+            pack.Set(VillagerPack.K_Open, 0);
             pack.SetPosition(to + Vector3.up);
         }
 

@@ -59,9 +59,10 @@ namespace Villagers
 
         private static void TickInner()
         {
+            // only while the pack is ours: once another game has it, what you move in this window isn't saved
             InventoryGui gui = InventoryGui.instance;
             bool open = On && gui != null && gui.m_container != null && gui.m_containerGrid != null && f_container != null
-                        && InventoryGui.IsVisible() && f_container.GetValue(gui) is Container c && c != null && c.GetComponent<VillagerPack>() != null;
+                        && InventoryGui.IsVisible() && f_container.GetValue(gui) is Container c && c != null && c.GetComponent<VillagerPack>() is VillagerPack vp && vp != null && vp.OwnedHere;
             if (!open)
             {
                 // once per kind of container, why it didn't get the villager window (for the log).

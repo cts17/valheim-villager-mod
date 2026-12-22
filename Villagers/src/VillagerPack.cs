@@ -32,6 +32,18 @@ namespace Villagers
         public bool IsValid => m_nview != null && m_nview.IsValid() && m_container != null;
         public bool OwnedHere => IsValid && m_nview.IsOwner();
         public bool IsOpen => IsValid && m_nview.GetZDO().GetInt(K_Open, 0) == 1;
+        /// <summary>
+        /// A pack marked open, with a player still there who could have it open. A dedicated server never opens one: a mark
+        /// on a pack it owns was left behind when that player's game stopped.
+        /// </summary>
+        internal static bool HeldOpen(ZDO pack)
+        {
+            if (pack == null || pack.GetInt(K_Open, 0) != 1 || ZNet.instance == null) return false;
+            long owner = pack.GetOwner();
+            if (owner == 0L) return false;
+            return owner == Net.MyUid ? !ZNet.instance.IsDedicated() : ChestUtil.InGame(owner);
+        }
+
         public long Owner => IsValid ? m_nview.GetZDO().GetOwner() : 0L;
         public ZDOID ZdoId => m_nview.GetZDO().m_uid;
         public ZDOID VillagerId => ZdoLinks.Get(m_nview.GetZDO(), K_Villager);
@@ -119,6 +131,10 @@ namespace Villagers
             float dt = Time.deltaTime;
 
             if (!m_nview.IsOwner()) return;
+
+            // Marked open, but it isn't open here and only its owner can have it open: left behind by a game that stopped
+            // while someone looked in it (also in a saved world). Its villager waited for it for good.
+            if (IsOpen && !m_container.IsInUse()) m_nview.GetZDO().Set(K_Open, 0);
 
             // The pack belongs with whoever runs its villager. Once nobody has it open, pass it on after a second.
             // (The server also does this, and frees a pack whose opener left the game.)

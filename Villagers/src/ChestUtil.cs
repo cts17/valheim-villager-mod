@@ -198,7 +198,7 @@ namespace Villagers
             return InGame(owner); // the opener left without closing it: the mark is stale
         }
 
-        private static bool InGame(long uid)
+        internal static bool InGame(long uid)
         {
             if (ZNet.instance == null) return false;
             if (ZNet.instance.IsServer() && ZNet.instance.GetPeer(uid) != null) return true;

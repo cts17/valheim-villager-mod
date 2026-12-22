@@ -28,6 +28,7 @@ namespace Villagers
         private static readonly Dictionary<ZDOID, float> s_lastHand = new Dictionary<ZDOID, float>();
         private static readonly Dictionary<ZDOID, List<float>> s_hands = new Dictionary<ZDOID, List<float>>();
         private static readonly Dictionary<ZDOID, float> s_pausedUntil = new Dictionary<ZDOID, float>();
+        private static readonly Dictionary<ZDOID, PackHeld> s_packHeld = new Dictionary<ZDOID, PackHeld>();
         private static readonly ZdoScan s_scan = new ZdoScan(VillagerPrefab.PrefabName);
         private static float s_timer;
 
@@ -36,6 +37,15 @@ namespace Villagers
 
         private static bool? s_sent;
         private static float s_sendTimer;
+
+        /// <summary>How long a pack may sit with a player who doesn't run its villager, before the server takes it back.</summary>
+        private const float PackGrace = 3f;
+
+        private struct PackHeld
+        {
+            public long Owner;
+            public float Since;
+        }
 
         private struct Runner
         {
@@ -220,7 +230,11 @@ namespace Villagers
             s_lastHand[z.m_uid] = now;
         }
 
-        /// <summary>The pack goes wherever the villager is run, unless someone has it open.</summary>
+        /// <summary>
+        /// The pack goes wherever the villager is run, unless someone has it open. A player who opens it owns it a moment
+        /// before their game's word that it's open arrives here, so a pack in a player's hands gets a few seconds first:
+        /// taken back in between, what they moved in the open window was doubled or lost.
+        /// </summary>
         private static void FollowPack(ZDO villager)
         {
             ZDO pack = ZDOMan.instance.GetZDO(ZdoLinks.Get(villager, K_Pack));
@@ -230,12 +244,24 @@ namespace Villagers
 
             if (pack.GetInt(K_PackOpen, 0) == 1)
             {
-                // Open, but whoever opened it has left the game: it's free again.
-                bool openerGone = pOwner == 0L || (pOwner != Net.MyUid && ZNet.instance.GetPeer(pOwner) == null);
-                if (!openerGone) return;
-                pack.Set(K_PackOpen, 0);
+                if (VillagerPack.HeldOpen(pack)) { s_packHeld.Remove(pack.m_uid); return; }
+                pack.Set(K_PackOpen, 0); // whoever opened it has left the game: it's free again
             }
-            if (vOwner != 0L && pOwner != vOwner) pack.SetOwner(vOwner);
+            if (vOwner == 0L || pOwner == vOwner) { s_packHeld.Remove(pack.m_uid); return; }
+
+            bool withPlayer = pOwner != 0L && (pOwner == Net.MyUid ? !ZNet.instance.IsDedicated() : ZNet.instance.GetPeer(pOwner) != null);
+            if (withPlayer)
+            {
+                float now = Time.time;
+                if (!s_packHeld.TryGetValue(pack.m_uid, out PackHeld held) || held.Owner != pOwner)
+                {
+                    s_packHeld[pack.m_uid] = new PackHeld { Owner = pOwner, Since = now };
+                    return;
+                }
+                if (now - held.Since < PackGrace) return;
+            }
+            s_packHeld.Remove(pack.m_uid);
+            pack.SetOwner(vOwner);
         }
 
         /// <summary>Leaving a world.</summary>
@@ -245,6 +271,7 @@ namespace Villagers
             s_lastHand.Clear();
             s_hands.Clear();
             s_pausedUntil.Clear();
+            s_packHeld.Clear();
             s_scan.Reset();
             s_timer = 0f;
             s_sent = null;
