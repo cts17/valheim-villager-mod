@@ -76,10 +76,13 @@ namespace Villagers
             Hint();
 
             Player p = Player.m_localPlayer;
-            m_keep = VillagerConfig.ParseTargets(m_sign.TargetsText);
+            ReadList();
             LoadEntries(p);
             Rebuild(true);
         }
+
+        /// <summary>The sign's list as it is now: another player may have changed it since the window opened.</summary>
+        private void ReadList() => m_keep = VillagerConfig.ParseTargets(m_sign.TargetsText);
 
         protected override bool StillWanted(Player p) => m_sign != null && m_sign.IsValid && m_sign.CurrentRole == m_role;
 
@@ -88,7 +91,11 @@ namespace Villagers
         protected override void Tick(Player p)
         {
             if (Time.time < m_refreshAt || ZInput.GetMouseButton(0)) return;
-            Rebuild(false); // stock and what's short change as the settlement works
+            // stock, what's short and the list itself change as the settlement works; drawn again only when something shown did
+            int before = m_sig;
+            ReadList();
+            Look(p);
+            if (m_sig != before) Draw(false);
         }
 
         private void LoadEntries(Player p)
@@ -102,7 +109,13 @@ namespace Villagers
             }
         }
 
-        private Settlement Place() => Settlement.For(m_sign.transform.position, SettlementBanner.RangeAt(m_sign.transform.position));
+        /// <summary>The settlement the sign stands in, as its workers see it (round the stone, not round the sign).</summary>
+        private Settlement Place()
+        {
+            Vector3 at = m_sign.transform.position;
+            SettlementBanner b = SettlementBanner.FindCovering(at);
+            return b != null ? Settlement.For(b.transform.position, b.Range) : Settlement.For(at, SettlementBanner.RangeAt(at));
+        }
 
         private Text m_titleText;
 
@@ -136,15 +149,25 @@ namespace Villagers
 
         // ---------- the list ----------
 
+        /// <summary>One item as the list shows it now.</summary>
+        private struct Row { public KeepEntry E; public bool On; public int Now; public string Status; public Color Col; }
+        private readonly List<Row> m_rows = new List<Row>();
+        private int m_sig; // changes with anything the rows show
+
         private void Rebuild(bool resetScroll)
         {
-            m_refreshAt = Time.time + 3f;
             Player p = Player.m_localPlayer;
             if (p == null || m_list == null) return;
-            for (int i = 0; i < m_filters.Count; i++) UiKit.SetTabSelected(m_filters[i], i == m_filter);
-            float y0 = m_list.anchoredPosition.y;
-            for (int i = m_list.childCount - 1; i >= 0; i--) Destroy(m_list.GetChild(i).gameObject);
+            Look(p);
+            Draw(resetScroll);
+        }
 
+        /// <summary>What the list shows now: the rows that pass the filter, with their amounts and what stands in the way.</summary>
+        private void Look(Player p)
+        {
+            m_refreshAt = Time.time + 3f;
+            m_rows.Clear();
+            m_sig = m_keep.Count;
             Settlement s = Place();
             bool armory = RoleSign.IsArmory(m_role);
             if (m_role == RoleSign.Role.Market) LoadEntries(p); // what's in the chests changes
@@ -152,6 +175,29 @@ namespace Villagers
             Dictionary<string, int> stock = armory ? KeepLists.ArmoryStock(s) : all;
             Dictionary<string, int> have = CraftUtil.Available(s, p.GetInventory());
             Vector3 near = m_sign.transform.position;
+            foreach (KeepEntry e in m_entries)
+            {
+                bool on = m_keep.TryGetValue(e.Prefab, out int amount);
+                string status = KeepLists.Status(e, s, m_role, near, have, all, out Color col);
+                if (m_filter == 1 && !on) continue;
+                if (m_filter == 2 && col != UiKit.Green) continue;
+                stock.TryGetValue(e.Prefab, out int now);
+                m_rows.Add(new Row { E = e, On = on, Now = now, Status = status, Col = col });
+                unchecked
+                {
+                    m_sig = m_sig * 31 + e.Prefab.GetHashCode();
+                    m_sig = m_sig * 31 + (on ? amount + 1 : 0);
+                    m_sig = m_sig * 31 + now;
+                    m_sig = m_sig * 31 + (status ?? "").GetHashCode();
+                }
+            }
+        }
+
+        private void Draw(bool resetScroll)
+        {
+            for (int i = 0; i < m_filters.Count; i++) UiKit.SetTabSelected(m_filters[i], i == m_filter);
+            float y0 = m_list.anchoredPosition.y;
+            for (int i = m_list.childCount - 1; i >= 0; i--) Destroy(m_list.GetChild(i).gameObject);
 
             float w = ListW - 22f, y = 0f;
             int cols = Mathf.Max(1, Mathf.FloorToInt((w + CellGap) / (Cell + CellGap)));
@@ -161,12 +207,9 @@ namespace Villagers
             Color pickedCol = UiKit.Dim;
             string pickedStatus = "";
             int pickedNow = 0;
-            foreach (KeepEntry e in m_entries)
+            foreach (Row row in m_rows)
             {
-                bool on = m_keep.ContainsKey(e.Prefab);
-                string status = KeepLists.Status(e, s, m_role, near, have, all, out Color col);
-                if (m_filter == 1 && !on) continue;
-                if (m_filter == 2 && col != UiKit.Green) continue;
+                KeepEntry e = row.E;
                 if (e.Group != group)
                 {
                     if (group != null && col0 > 0) y += Cell + CellGap;
@@ -175,10 +218,9 @@ namespace Villagers
                     y += HeadH;
                     col0 = 0;
                 }
-                stock.TryGetValue(e.Prefab, out int now);
                 if (m_pick == null) m_pick = e.Prefab;
-                Slot(m_list, col0 * (Cell + CellGap) + 2f, y + 2f, e, on, now, status, col);
-                if (e.Prefab == m_pick) { picked = e; pickedCol = col; pickedStatus = status; pickedNow = now; }
+                Slot(m_list, col0 * (Cell + CellGap) + 2f, y + 2f, e, row.On, row.Now, row.Status, row.Col);
+                if (e.Prefab == m_pick) { picked = e; pickedCol = row.Col; pickedStatus = row.Status; pickedNow = row.Now; }
                 if (++col0 >= cols) { col0 = 0; y += Cell + CellGap; }
                 shown++;
             }
@@ -232,6 +274,7 @@ namespace Villagers
             }
             Button b = UiKit.IconBtn(r, first ?? "ArmorLeatherChest", all ? "-" : "+", w - 44f, 0f, 40f, 32f, () =>
             {
+                ReadList();
                 foreach (KeepEntry e in m_entries)
                 {
                     if (e.Group != name) continue;
@@ -260,7 +303,7 @@ namespace Villagers
             string prefab = e.Prefab;
             slot.OnClick(b =>
             {
-                if (b == UnityEngine.EventSystems.PointerEventData.InputButton.Right) { Toggle(prefab); return; }
+                if (b == UnityEngine.EventSystems.PointerEventData.InputButton.Right) { Keep(prefab, !on); return; }
                 if (b == UnityEngine.EventSystems.PointerEventData.InputButton.Left) { m_pick = prefab; Rebuild(false); }
             });
         }
@@ -304,21 +347,25 @@ namespace Villagers
                 Button plus = UiKit.Btn(t, "+", x0 + bw + aw + 16f, y, bw, 40f, () => Change(prefab, UiKit.Shift ? 5 * step : step), UiKit.SizeHeading);
                 UiKit.Hint(plus, market ? $"Keep more back\nShift: {5 * step} at a time" : $"Keep more\nShift: {5 * step} at a time");
             }
-            UiKit.Btn(t, on ? "Remove" : "Keep", (PaneW - 160f) / 2f, ListH - 66f, 160f, 46f, () => Toggle(prefab), UiKit.SizeHeading);
+            UiKit.Btn(t, on ? "Remove" : "Keep", (PaneW - 160f) / 2f, ListH - 66f, 160f, 46f, () => Keep(prefab, !on), UiKit.SizeHeading);
         }
 
         // ---------- changes ----------
 
-        private void Toggle(string prefab)
+        // Each click makes its one change to the list as the sign has it now, so two players at the same list don't undo each other.
+
+        private void Keep(string prefab, bool keep)
         {
-            if (m_keep.ContainsKey(prefab)) m_keep.Remove(prefab);
-            else m_keep[prefab] = KeepLists.DefaultAmount(m_role);
+            ReadList();
+            if (!keep) m_keep.Remove(prefab);
+            else if (!m_keep.ContainsKey(prefab)) m_keep[prefab] = KeepLists.DefaultAmount(m_role);
             Save();
         }
 
         private void Change(string prefab, int by)
         {
-            if (!m_keep.TryGetValue(prefab, out int n)) return;
+            ReadList();
+            if (!m_keep.TryGetValue(prefab, out int n)) { Rebuild(false); return; } // someone took it off the list
             n = Mathf.Clamp(n + by, KeepLists.MinAmount(m_role), 999);
             m_keep[prefab] = n;
             Save();
@@ -329,7 +376,7 @@ namespace Villagers
             if (!m_sign.SetList(m_keep))
             {
                 Say("You can't change that here (a ward keeps you out)");
-                m_keep = VillagerConfig.ParseTargets(m_sign.TargetsText);
+                ReadList();
             }
             Rebuild(false);
         }
