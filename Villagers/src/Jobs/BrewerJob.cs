@@ -207,7 +207,7 @@ namespace Villagers
             m_baseWhy = "";
             if (empty == null) return null;
             Settlement s = Settlement.For(V.Center, V.Radius);
-            Dictionary<string, int> have = CraftUtil.Available(s, V.Pack);
+            Dictionary<string, int> have = AllInReach();
             Dictionary<string, int> stock = s.Stock();
             bool breweryOnly = s.HasRole(RoleSign.Role.Brewery);
             List<VillagerRequest> asked = Requests.Ranked(V.Center, V.Radius, RequestKind.Mead);

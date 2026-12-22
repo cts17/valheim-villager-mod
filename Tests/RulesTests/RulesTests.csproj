@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!--
-    Tests for the mod's pure fight rules (Villagers/src/Combat/Rules). No game, no Unity, no NuGet packages:
+    Tests for the mod's pure rules (the Rules folders in Villagers/src: whom to fight, when to back off, walks). No game, no Unity, no NuGet packages:
       dotnet run (project Tests/RulesTests)
     Exit code 0 when every test passes.
   -->
@@ -15,7 +15,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <Compile Include="../../Villagers/src/Combat/Rules/*.cs" Link="Rules/%(Filename)%(Extension)" />
+    <Compile Include="../../Villagers/src/**/Rules/*.cs" Link="Rules/%(Filename)%(Extension)" />
   </ItemGroup>
 
 </Project>

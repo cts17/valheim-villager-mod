@@ -129,7 +129,7 @@ namespace Villagers
                 m_carrying = true;
                 return true;
             }
-            if (!ChestUtil.IsUsableChest(m_to)) m_to = ChestUtil.FindChestWithRoom(V.Center, V.Radius, V.Pack, Same, V.transform.position);
+            if (!ChestUtil.IsUsableChest(m_to)) m_to = ChestUtil.FindChestWithRoom(V.Center, V.Radius, V.Pack, Same, V.transform.position, skip: IsIgnored);
             if (m_to == null) { DropSupply(); return false; }
             V.SetStatus($"carrying {m_carryWhat}");
             Go g2 = GoTo(m_to, m_to.transform.position, 2f, dt);
@@ -174,7 +174,7 @@ namespace Villagers
                 if (from == null) continue;
                 ItemDrop.ItemData sample = from.GetInventory().GetAllItems().First(it => it.m_shared.m_name == w.Shared);
                 var carrying = new List<ItemDrop.ItemData> { sample };
-                Container to = inside.FirstOrDefault(c => HasRoomFor(c, w.Shared, carrying));
+                Container to = inside.FirstOrDefault(c => !IsIgnored(c) && HasRoomFor(c, w.Shared, carrying));
                 if (to == null) continue;
                 m_from = from; m_to = to; m_carry = w.Shared; m_carrying = false;
                 m_carryN = Mathf.Min(Supplies.Bring, Supplies.Enough * 2 - there);
@@ -200,9 +200,11 @@ namespace Villagers
                 if (counts.Count == 0) continue;
                 string pick = counts.OrderByDescending(kv => kv.Value).First().Key;
                 var carrying = new List<ItemDrop.ItemData> { samples[pick] };
-                Container to = store.FirstOrDefault(c => HasRoomFor(c, pick, carrying));
+                Container to = store.FirstOrDefault(c => !IsIgnored(c) && HasRoomFor(c, pick, carrying));
                 if (to == null) continue;
-                m_from = inside.Where(c => c.GetInventory().CountItems(pick) > 0).OrderBy(c => (c.transform.position - me).sqrMagnitude).First();
+                Container full = inside.Where(c => !IsIgnored(c) && c.GetInventory().CountItems(pick) > 0).OrderBy(c => (c.transform.position - me).sqrMagnitude).FirstOrDefault();
+                if (full == null) continue;
+                m_from = full;
                 m_to = to; m_carry = pick; m_carrying = false;
                 m_carryN = samples[pick].m_shared.m_maxStackSize;
                 m_carryWhat = $"{Loc.Of(pick)} to the Storehouse";

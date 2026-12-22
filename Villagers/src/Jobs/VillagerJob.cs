@@ -60,7 +60,7 @@ namespace Villagers
         }
 
         /// <summary>Where the job is heading, for the report's distance (the current target, else where it last walked to).</summary>
-        protected virtual Vector3? WatchPos => m_target ? m_target.transform.position : (m_goId != 0 ? m_goPos : (Vector3?)null);
+        protected virtual Vector3? WatchPos => m_target ? m_target.transform.position : (m_trip.On ? m_goPos : (Vector3?)null);
 
         /// <summary>Called when the villager switches to another job or stops working.</summary>
         public virtual void Leave()
@@ -156,7 +156,35 @@ namespace Villagers
 
         protected void Ignore(UnityEngine.Object o, float seconds)
         {
-            if (o) m_ignored[o.GetInstanceID()] = Time.time + seconds;
+            if (!o) return;
+            m_ignored[o.GetInstanceID()] = Time.time + seconds;
+            if (o is Container) m_chestIgnored = Mathf.Max(m_chestIgnored, Time.time + seconds);
+        }
+
+        private float m_chestIgnored = -1f; // some chest is left alone until then
+
+        /// <summary>How many of an item ($name) there are in the pack and in the settlement's chests, but for chests it couldn't get to.</summary>
+        protected int InReach(string shared)
+        {
+            int n = CraftUtil.InChests(Here, shared);
+            if (n > 0 && Time.time < m_chestIgnored)
+                foreach (Container c in Here.Chests())
+                    if (IsIgnored(c)) n -= c.GetInventory().CountItems(shared);
+            return V.Pack.CountItems(shared) + Mathf.Max(0, n);
+        }
+
+        /// <summary>The same for everything at once, without what's set aside for someone (what a craft may use).</summary>
+        protected Dictionary<string, int> AllInReach()
+        {
+            Dictionary<string, int> have = CraftUtil.Available(Here, V.Pack);
+            if (Time.time >= m_chestIgnored) return have;
+            foreach (Container c in Here.Chests())
+            {
+                if (!IsIgnored(c)) continue;
+                foreach (ItemDrop.ItemData it in c.GetInventory().GetAllItems())
+                    if (!Pickup.Reserved(it) && have.TryGetValue(it.m_shared.m_name, out int n)) have[it.m_shared.m_name] = Mathf.Max(0, n - it.m_stack);
+            }
+            return have;
         }
 
         protected bool IsIgnored(UnityEngine.Object o)
@@ -167,8 +195,7 @@ namespace Villagers
         // ---------- walking ----------
 
         protected enum Go { Moving, Arrived, GaveUp }
-        private int m_goId;
-        private float m_goSince;
+        private TripClock m_trip;
         private Vector3 m_goPos;
 
         /// <summary>The highest tool tier among unbroken pack items that match, or -1 when there are none.</summary>
@@ -183,16 +210,16 @@ namespace Villagers
         /// <summary>An object's name without the game's "(Clone)".</summary>
         protected static string Clean(string name) => string.IsNullOrEmpty(name) ? "something" : name.Replace("(Clone)", "").Trim();
 
+        /// <summary>
+        /// Walks to something (or, with no key, to a place) until within reach. Given up after 25 s without coming closer, and
+        /// then left alone for 2 minutes. Each spot of a field is a trip of its own, with its own time and its own side to stand.
+        /// </summary>
         protected Go GoTo(UnityEngine.Object key, Vector3 pos, float reach, float dt, bool spots = true)
         {
-            int id = key ? key.GetInstanceID() : 0;
-            if (id != m_goId) { m_goId = id; m_goSince = Time.time; }
-            m_goPos = pos;
-
-            if (id != m_goSpotFor) { m_goSpotFor = id; m_goSpot = null; m_goBest = float.MaxValue; m_goBestAt = Time.time; }
-
             Vector3 d = pos - V.transform.position;
             float flat = new Vector2(d.x, d.z).magnitude;
+            if (TripRules.Begin(ref m_trip, key ? key.GetInstanceID() : 0, !key || key is AreaMarker, pos.x, pos.y, pos.z, flat, Time.time)) m_goSpot = null;
+            m_goPos = pos;
             if (flat < 8f && key is Container near) ChestUtil.Prepare(near); // taken over on the way, so it's settled on arrival
             bool atSpot = false;
             if (m_goSpot.HasValue)
@@ -209,18 +236,18 @@ namespace Villagers
                 || (key is Container chestKey && ChestWalk.InReach(V.transform.position, chestKey)))
             {
                 V.StopMoving();
-                m_goSince = Time.time;
+                TripRules.Arrived(ref m_trip, Time.time);
                 if (key is Container at && !ChestUtil.Settled(at)) return Go.Moving; // it was closer than that: a second's wait
                 return Go.Arrived;
             }
             // no closer for a while: stand somewhere else around it (once per trip).
-            if (flat < m_goBest - 0.5f) { m_goBest = flat; m_goBestAt = Time.time; }
+            if (TripRules.Closer(ref m_trip, flat, Time.time)) m_lastProgress = Time.time; // a long walk that's going well isn't being stuck
             // a chest gets its spot at once (they're mostly against walls or among other pieces).
             bool chest = key is Container && flat < 12f;
             if (spots && !m_goSpot.HasValue && VillagerConfig.StandSpotTries.Value > 0
-                && (chest || walledOff || (Time.time - m_goBestAt > VillagerConfig.StandSpotAfter.Value && flat < 6f)))
+                && (chest || walledOff || (Time.time - m_trip.BestAt > VillagerConfig.StandSpotAfter.Value && flat < 6f)))
             {
-                m_goBestAt = Time.time;
+                m_trip.BestAt = Time.time;
                 m_goSpot = FindStandSpot(key as Component, pos, Mathf.Max(reach, 1.2f));
                 if (!m_goSpot.HasValue) m_goSpot = pos + Vector3.up * 1000f; // none found: don't look again this trip
             }
@@ -228,21 +255,21 @@ namespace Villagers
             {
                 JobReport.Problem(V, $"couldn't get to {(key ? Clean(key.name) : "a spot")}: a door closed to villagers is in the way (left alone for 2 minutes)", true);
                 Ignore(key, 120f);
-                m_goId = 0;
+                m_trip.On = false;
                 V.StopMoving();
                 return Go.GaveUp;
             }
-            if (Time.time - m_goSince > 25f)
+            if (TripRules.Overdue(m_trip, Time.time))
             {
                 Mover mv = V.m_mover;
                 string why = walledOff
                     ? $"couldn't use {(key ? Clean(key.name) : "it")}: a wall or another piece is between it and every spot to stand by it (left alone for 2 minutes)"
                     : mv != null && mv.ShortRoute
                     ? $"couldn't get to {(key ? Clean(key.name) : "a spot")}: the only way found ends {Mathf.Abs(mv.ShortBy):0.0} m {(mv.ShortBy > 0f ? "below" : "above")} it, so no stairs or ramp they can use reach its floor (left alone for 2 minutes)"
-                    : $"couldn't get to {(key ? Clean(key.name) : "a spot")}: still {flat:0.0} m away and {d.y:0.0} m up after 25 s (left alone for 2 minutes)";
+                    : $"couldn't get to {(key ? Clean(key.name) : "a spot")}: still {flat:0.0} m away and {d.y:0.0} m up after {Time.time - m_trip.Since:0} s (left alone for 2 minutes)";
                 JobReport.Problem(V, why, true);
                 Ignore(key, 120f);
-                m_goId = 0;
+                m_trip.On = false;
                 V.StopMoving();
                 return Go.GaveUp;
             }
@@ -251,10 +278,7 @@ namespace Villagers
             return Go.Moving;
         }
 
-        private int m_goSpotFor;
         private Vector3? m_goSpot;
-        private float m_goBest;
-        private float m_goBestAt;
 
         // ---------- picking up drops ----------
 
@@ -347,7 +371,16 @@ namespace Villagers
 
             if (m_storeChest == null || !ChestUtil.IsUsableChest(m_storeChest))
             {
-                m_storeChest = ChestUtil.FindChestWithRoom(V.Center, V.Radius, V.Pack, pred, V.transform.position, StoreIn);
+                m_storeChest = ChestUtil.FindChestWithRoom(V.Center, V.Radius, V.Pack, pred, V.transform.position, StoreIn, IsIgnored);
+                if (m_storeChest == null && Time.time < m_chestIgnored
+                    && ChestUtil.FindChestWithRoom(V.Center, V.Radius, V.Pack, pred, V.transform.position, StoreIn) != null)
+                {
+                    // there is room, but only where they couldn't get to: nothing is junk for that
+                    V.SetStatus("can't get to a chest with room");
+                    m_storing = false;
+                    m_noChestUntil = Time.time + 20f;
+                    return false;
+                }
                 if (m_storeChest == null)
                 {
                     // every chest full: drop the junk and go on with the rest
@@ -554,7 +587,7 @@ namespace Villagers
         {
             if (chest == null || !ChestUtil.IsUsableChest(chest))
             {
-                chest = ChestUtil.FindChestWith(V.Center, V.Radius, wanted, V.transform.position);
+                chest = ChestUtil.FindChestWith(V.Center, V.Radius, wanted, V.transform.position, IsIgnored);
                 if (chest == null) return Trip.NoChest;
             }
             V.SetStatus(status);
@@ -813,10 +846,7 @@ namespace Villagers
             return best;
         }
 
-        private int Available(string sharedName)
-        {
-            return V.Pack.CountItems(sharedName) + CraftUtil.InChests(Settlement.For(V.Center, V.Radius), sharedName);
-        }
+        private int Available(string sharedName) => InReach(sharedName);
 
         private static Vector3Int Cell(Vector3 p) => new Vector3Int(Mathf.RoundToInt(p.x * 2f), 0, Mathf.RoundToInt(p.z * 2f));
         private void MarkBad(Vector3 p) => m_badSpots[Cell(p)] = Time.time + 600f;

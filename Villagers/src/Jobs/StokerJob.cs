@@ -204,9 +204,7 @@ namespace Villagers
         private Task Plan()
         {
             List<Container> chests = ChestUtil.ChestsAround(V.Center, V.Radius);
-            Settlement settlement = Settlement.For(V.Center, V.Radius);
-            int Available(string sharedName) =>
-                V.Pack.CountItems(sharedName) + CraftUtil.InChests(settlement, sharedName); // counted once per chest change
+            int Available(string sharedName) => InReach(sharedName);
 
             // from the settlement's shared work lists
             List<Smelter> smelters = Scan.Of<Smelter>(V.Center, V.Radius);

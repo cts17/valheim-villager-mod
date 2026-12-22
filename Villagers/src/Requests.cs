@@ -432,7 +432,7 @@ namespace Villagers
                     if (!r.From || r.From == V || IsIgnored(r.From)) continue;
                     if (kind == RequestKind.Gear && Pickup.Waiting(r.From)) continue; // it's in the pickup chest already
                     if (V.Pack.GetAllItems().Any(r.Matches)) { m_req = r; m_reqChest = null; break; }
-                    Container c = ChestUtil.FindChestWith(V.Center, V.Radius, r.Matches, V.transform.position);
+                    Container c = ChestUtil.FindChestWith(V.Center, V.Radius, r.Matches, V.transform.position, IsIgnored);
                     if (c != null) { m_req = r; m_reqChest = c; break; }
                 }
                 if (m_req == null) return false;

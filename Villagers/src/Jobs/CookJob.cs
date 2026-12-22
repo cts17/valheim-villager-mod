@@ -304,7 +304,7 @@ namespace Villagers
             // a feast first when one is due (none carried or waiting in a chest)
             if (FeastWanted() && !V.Pack.GetAllItems().Any(Feasts.IsFeast) && !Here.Chests().Any(c => c.GetInventory().GetAllItems().Any(Feasts.IsFeast)))
             {
-                CraftPlan feast = PlanFeast(Here, CraftUtil.Available(Here, V.Pack));
+                CraftPlan feast = PlanFeast(Here, AllInReach());
                 if (feast != null) return feast;
             }
             if (!VillagerConfig.CookUsesCauldron.Value) return null;
@@ -312,7 +312,7 @@ namespace Villagers
             Dictionary<string, int> keep = MealsToKeep(s, out bool menu);
             m_mealWhy = "";
             Dictionary<string, int> stock = s.Stock();
-            Dictionary<string, int> have = CraftUtil.Available(s, V.Pack);
+            Dictionary<string, int> have = AllInReach();
             int Stock(string prefab) { stock.TryGetValue(prefab, out int x); return x; }
             string L(string n) => Loc.Of(n);
             var wants = new List<Want>();
@@ -413,9 +413,7 @@ namespace Villagers
             }
 
             List<Container> chests = ChestUtil.ChestsAround(V.Center, V.Radius);
-            Settlement settlement = Settlement.For(V.Center, V.Radius);
-            int Available(string sharedName) =>
-                V.Pack.CountItems(sharedName) + CraftUtil.InChests(settlement, sharedName); // counted once per chest change
+            int Available(string sharedName) => InReach(sharedName);
 
             var ordered = stations.OrderBy(x => Vector3.Distance(V.transform.position, x.transform.position)).ToList();
 

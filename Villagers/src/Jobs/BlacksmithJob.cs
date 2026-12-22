@@ -319,7 +319,7 @@ namespace Villagers
         {
             if (!V.PackReady) return null;
             Settlement s = Settlement.For(V.Center, V.Radius);
-            Dictionary<string, int> have = CraftUtil.Available(s, V.Pack);
+            Dictionary<string, int> have = AllInReach();
             SmithWhy = "";
             // villagers' requests first, then the armory list.
             return PlanRequested(s, have) ?? PlanOrder(s, have) ?? PlanGear(s, have) ?? PlanUpgrade(s, have);

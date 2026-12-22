@@ -35,7 +35,9 @@ namespace Villagers
             return Settlement.For(center, radius).Chests();
         }
 
-        public static Container FindChestWith(Vector3 center, float radius, Func<ItemDrop.ItemData, bool> pred, Vector3 from)
+        /// <param name="skip">Chests to leave out: ones this villager couldn't get to a moment ago.</param>
+        public static Container FindChestWith(Vector3 center, float radius, Func<ItemDrop.ItemData, bool> pred, Vector3 from,
+            Func<Container, bool> skip = null)
         {
             // plain loops (no LINQ garbage): the nearest chest holding a free one.
             Container best = null;
@@ -43,7 +45,7 @@ namespace Villagers
             foreach (Container c in ChestsAround(center, radius))
             {
                 float d = (c.transform.position - from).sqrMagnitude;
-                if (d >= bestD) continue;
+                if (d >= bestD || (skip != null && skip(c))) continue;
                 foreach (ItemDrop.ItemData it in c.GetInventory().GetAllItems())
                     if (!Pickup.Reserved(it) && pred(it)) { best = c; bestD = d; break; }
             }
@@ -51,7 +53,7 @@ namespace Villagers
         }
 
         public static Container FindChestWithRoom(Vector3 center, float radius, Inventory from, Func<ItemDrop.ItemData, bool> pred, Vector3 near,
-            RoleSign.Role[] prefer = null)
+            RoleSign.Role[] prefer = null, Func<Container, bool> skip = null)
         {
             List<ItemDrop.ItemData> toStore = s_toStore;
             toStore.Clear();
@@ -82,6 +84,7 @@ namespace Villagers
             float bestD = float.MaxValue;
             foreach (Container c in chests)
             {
+                if (skip != null && skip(c)) continue;
                 Inventory inv = c.GetInventory();
                 bool room = false;
                 int fit = ChestLabels.Fit(c, toStore);

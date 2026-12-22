@@ -70,7 +70,7 @@ namespace Villagers
                 m_toolChest = null;
                 if (Time.time < m_toolSearchAt) return ToolState.None;
                 m_toolSearchAt = Time.time + 10f;
-                m_toolChest = ChestUtil.FindChestWith(V.Center, V.Radius, Fits, V.transform.position);
+                m_toolChest = ChestUtil.FindChestWith(V.Center, V.Radius, Fits, V.transform.position, IsIgnored);
                 if (m_toolChest == null) return ToolState.None;
             }
             if (GearSlots.EmptySlots(V.Pack) <= 0)
@@ -117,7 +117,7 @@ namespace Villagers
 
             if (m_returnChest == null || !ChestUtil.IsUsableChest(m_returnChest))
             {
-                List<Container> chests = Here.Chests();
+                List<Container> chests = Here.Chests().Where(c => !IsIgnored(c)).ToList();
                 m_returnChest = chests.Where(c => Vector3.Distance(c.transform.position, loan.From) < 0.5f && c.GetInventory().CanAddItem(item)).FirstOrDefault()
                     ?? chests.Where(c => c.GetInventory().CanAddItem(item)).OrderBy(c => Vector3.Distance(c.transform.position, V.transform.position)).FirstOrDefault();
                 if (m_returnChest == null) return false; // nowhere to put it: keep it for now

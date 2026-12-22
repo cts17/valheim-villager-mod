@@ -100,7 +100,7 @@ namespace Villagers
 
             bool Loose(ItemDrop.ItemData it) => loose.Contains(it);
             if (!ChestUtil.IsUsableChest(m_goodsChest))
-                m_goodsChest = ChestUtil.FindChestWithRoom(V.Center, V.Radius, V.Pack, Loose, V.transform.position);
+                m_goodsChest = ChestUtil.FindChestWithRoom(V.Center, V.Radius, V.Pack, Loose, V.transform.position, skip: IsIgnored);
             if (m_goodsChest == null)
             {
                 JobReport.Problem(V, $"no chest with room to put {Loc.Of(loose.First().m_shared.m_name)} back (tries again in 20 s)");
