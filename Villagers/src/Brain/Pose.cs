@@ -200,6 +200,9 @@ namespace Villagers
             return true;
         }
 
+        /// <summary>Stays as it is a while longer: whoever holds the pose is paused for a talk (Social).</summary>
+        public void Keep() { if (Active) m_heldAt = Time.time; }
+
         /// <summary>Called every frame by the villager (LateUpdate) on the game that runs it.</summary>
         public void LateTick()
         {

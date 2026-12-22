@@ -5,180 +5,353 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// Villagers talk.
+    /// Villagers talk, on the game that runs them. Each looks round about every two seconds and may:
     ///
-    /// - In pairs: two residents of a settlement within 4 m of each other, neither fighting, down or asleep, now and then
-    ///   (each at most every ChatterSeconds) talk about something from the last two days of the settlement's saga: a
-    ///   death, a raid, a slain boss, a newcomer, a byname or a level. One says a line, the other answers. Decided on the
-    ///   game that runs the first of them.
-    /// - Greetings: a working or waiting villager greets a player who comes within 6 m by name, with a wave, at most every
-    ///   GreetMinutes for each player ("Welcome home" for their own villagers at home).
-    /// - Needs over their heads: "Hungry" and "No bed" float over a resident who lacks them, on each game near enough,
-    ///   taking turns with whatever they're saying.
+    /// - greet a player who comes within 6 m by name, turning to them with a wave, and call after one who leaves;
+    /// - talk with one or two others near them (each at most every ChatterSeconds): about the settlement's saga, the weather, their work, each
+    ///   other. With time on their hands they stop and face each other; at work side by side they talk over it; passing by, a word.
+    ///   Rivals only snipe. Companions out with you talk on the road;
+    /// - say something to themselves, about how they are or what they're doing;
+    /// - shift about while standing: stretch, flex, count, shiver, by their traits, mood and the weather;
+    /// - remark on what changes: morning, the end of work, the weather, a new biome, dusk, a boss, you badly hurt.
+    ///
+    /// Only one talk or remark at a time within earshot, and only with a player near enough to hear. What there is to say
+    /// is in LineBook, picked by the facts of the moment and not repeated soon; reactions to events are in Reactions.
+    /// "Hungry" and "No bed" float over a resident who lacks them, on each game near enough, taking turns with what they say.
     /// Our own code; the idea of villagers who gossip about what happened is common to colony games.
     /// </summary>
     internal static class Chatter
     {
-        private static readonly Dictionary<ZDOID, float> s_nextTalk = new Dictionary<ZDOID, float>();
-        private static readonly Dictionary<long, float> s_greeted = new Dictionary<long, float>();
-        private static readonly Dictionary<long, float> s_playerGreetedAt = new Dictionary<long, float>(); // one greeting at a time
-        private static readonly Dictionary<ZDOID, string> s_lastTopic = new Dictionary<ZDOID, string>();
-        private struct Reply { public Villager V; public string Text; public float At; }
-        private static readonly List<Reply> s_replies = new List<Reply>();
-        private static float s_talkAt, s_tagAt;
+        private class Seen { public float NextHail, NearSince = -1f, LastNear = -1f; }
+        private static readonly Dictionary<long, Seen> s_seen = new Dictionary<long, Seen>();  // by villager and player
+        private static readonly Dictionary<long, float> s_hailedAt = new Dictionary<long, float>(); // by player: one greeting at a time
+        private static readonly Dictionary<string, float> s_once = new Dictionary<string, float>(); // things said once a while for a whole party
+        private static float s_lookAt, s_tagAt;
+        private static string s_sky;          // null: not known yet
+        private static int s_skyLeft;         // remarks left about the change
+        private static float s_skyUntil;
 
-        internal static void ResetWorld() { s_nextTalk.Clear(); s_greeted.Clear(); s_playerGreetedAt.Clear(); s_lastTopic.Clear(); s_replies.Clear(); Speech.LastSaid.Clear(); }
+        internal static void ResetWorld()
+        {
+            s_seen.Clear(); s_hailedAt.Clear(); s_once.Clear();
+            s_sky = null; s_skyLeft = 0;
+            Speech.ResetWorld(); Talks.ResetWorld(); Reactions.ResetWorld();
+        }
+
+        /// <summary>The Liveliness setting: 2 is twice as much small talk.</summary>
+        internal static float Liveliness => Mathf.Clamp(VillagerConfig.Liveliness.Value, 0.1f, 5f);
 
         internal static void Tick()
         {
-            for (int i = s_replies.Count - 1; i >= 0; i--)
-            {
-                if (Time.time < s_replies[i].At) continue;
-                Reply r = s_replies[i];
-                s_replies.RemoveAt(i);
-                if (r.V != null && r.V.IsValid && !r.V.IsDown) Speech.Say(r.V, r.Text);
-            }
+            Talks.Tick();
             if (Time.time >= s_tagAt) { s_tagAt = Time.time + 3f; NeedTags(); }
-            if (Time.time < s_talkAt) return;
-            s_talkAt = Time.time + 2f;
-            if (!VillagerConfig.Chatter.Value && !VillagerConfig.Greetings.Value) return;
-            foreach (Villager v in Villager.Instances)
+            if (Time.time < s_lookAt) return;
+            s_lookAt = Time.time + 0.25f;
+            Reactions.WatchPlayers();
+            WatchSky();
+            for (int i = 0; i < Villager.Instances.Count; i++)
             {
-                if (v == null || !v.IsValid || !v.IsRunHere || v.CurrentMode == Villager.Mode.Wild || v.IsDown || v.InCombat) continue;
-                if (Routine.PhaseOf(v) == Routine.Phase.Sleep && v.CurrentMode == Villager.Mode.Work) continue;
-                try
-                {
-                    if (VillagerConfig.Greetings.Value) Greet(v);
-                    if (VillagerConfig.Chatter.Value) Talk(v);
-                }
+                Villager v = Villager.Instances[i];
+                if (v == null || !v.IsValid || !v.IsRunHere || Time.time < v.m_social.NextLook) continue;
+                v.m_social.NextLook = Time.time + Random.Range(1.6f, 2.4f);
+                try { Look(v); }
                 catch (System.Exception e) { VLog.Once("chatter", "A villager couldn't chat: " + e.Message); }
             }
         }
 
-        // ---------- greetings ----------
-
-        private static readonly string[] Hails = { "Hail, {0}!", "Good to see you, {0}.", "{0}! Well met.", "Ah, {0}. Fair winds?", "Look who it is: {0}!" };
-        private static readonly string[] Homes = { "Welcome home, {0}!", "Back safe, {0}? Good.", "{0}! The fire's warm, if you want it." };
-
-        private static void Greet(Villager v)
+        private static void Look(Villager v)
         {
-            if (v.CurrentMode != Villager.Mode.Work && v.CurrentMode != Villager.Mode.Wait) return;
-            foreach (Player p in Player.GetAllPlayers())
+            Social me = v.m_social;
+            if (!Social.Usable(v)) { me.FightFrom = -1f; me.StoodSince = -1f; return; }
+            bool heard = Social.Heard(v.transform.position);
+            bool wild = v.CurrentMode == Villager.Mode.Wild;
+            if (!wild) Fights(v, heard);
+            if (heard && v.CurrentMode == Villager.Mode.Follow) Road(v);
+            if (v.InCombat) return;
+            if (!wild) Hours(v, heard);
+            if (Social.Occupied(v) || Talks.Talking(v)) return;
+            if (v.HasHome && v.CurrentMode == Villager.Mode.Work && RaidAlarm.On(v.Center, v.Radius)) return;
+            if (heard)
             {
-                if (p == null || p.IsDead() || Vector3.Distance(p.transform.position, v.transform.position) > 6f) continue;
-                long key = ((long)v.Zdo.m_uid.ID << 32) ^ p.GetPlayerID();
-                if (s_greeted.TryGetValue(key, out float next) && Time.time < next) continue;
-                if (s_playerGreetedAt.TryGetValue(p.GetPlayerID(), out float lastHi) && Time.time - lastHi < 20f) continue; // a crowd doesn't all speak at once
-                s_playerGreetedAt[p.GetPlayerID()] = Time.time;
-                s_greeted[key] = Time.time + Mathf.Max(1f, VillagerConfig.GreetMinutes.Value) * 60f;
-                if (s_greeted.Count > 5000) s_greeted.Clear();
-                bool home = v.IsMine(p) && v.HasHome && Vector3.Distance(p.transform.position, v.HomePos) < v.Radius;
-                string[] lines = home ? Homes : Hails;
-                Speech.Say(v, string.Format(lines[Random.Range(0, lines.Length)], p.GetPlayerName()));
-                Emotes.Play(v, "wave|thumbsup");
+                if (VillagerConfig.Greetings.Value && Hello(v)) return;
+                if (VillagerConfig.Reactions.Value && s_skyLeft > 0 && Time.time < s_skyUntil && Reactions.Remark(v, "weather", null, null, s_sky)) { s_skyLeft--; return; }
+            }
+            if (wild) return;
+            if (VillagerConfig.Chatter.Value && Talk(v, heard)) return;
+            if (!heard) return;
+            if (VillagerConfig.Chatter.Value && Mutter(v)) return;
+            if (VillagerConfig.Fidgets.Value) Fidget(v);
+        }
+
+        /// <summary>True once every so many seconds for this key.</summary>
+        private static bool Once(string key, float seconds)
+        {
+            if (s_once.TryGetValue(key, out float next) && Time.time < next) return false;
+            if (s_once.Count > 500) s_once.Clear();
+            s_once[key] = Time.time + seconds;
+            return true;
+        }
+
+        // ---------- what changes ----------
+
+        private static void WatchSky()
+        {
+            string now = Social.Sky();
+            if (now == s_sky) return;
+            string was = s_sky;
+            s_sky = now;
+            // clearing up is only news after bad weather
+            bool news = was != null && now.Length > 0 && (now != "clear" || was == "rain" || was == "storm" || was == "snow");
+            s_skyLeft = news && Once("sky:" + now, 180f) ? 2 : 0;
+            s_skyUntil = Time.time + 45f;
+        }
+
+        private static void Fights(Villager v, bool heard)
+        {
+            Social me = v.m_social;
+            if (v.InCombat)
+            {
+                if (me.FightFrom < 0f) me.FightFrom = Time.time;
+                me.FoughtAt = Time.time;
+                me.StoodSince = -1f;
                 return;
             }
+            if (me.FightFrom < 0f || Time.time - me.FoughtAt < 2.5f) return;
+            bool fight = me.FoughtAt - me.FightFrom >= 5f; // not just a look at something passing
+            me.FightFrom = -1f;
+            if (fight && heard) Reactions.FightOver(v);
         }
 
-        // ---------- talk in pairs ----------
-
-        private static void Talk(Villager v)
+        /// <summary>Getting up, and the end of the working day.</summary>
+        private static void Hours(Villager v, bool heard)
         {
-            if (v.CurrentMode != Villager.Mode.Work || !v.HasHome) return;
-            ZDOID me = v.Zdo.m_uid;
-            if (s_nextTalk.TryGetValue(me, out float next) && Time.time < next) return;
-            Villager other = Villager.Instances.Where(o => o && o != v && o.IsValid && o.CurrentMode == Villager.Mode.Work && o.HasHome
-                    && Vector3.Distance(o.HomePos, v.HomePos) < 1f && !o.IsDown && !o.InCombat
-                    && Vector3.Distance(o.transform.position, v.transform.position) < 4f
-                    && !(Routine.PhaseOf(o) == Routine.Phase.Sleep)
-                    && !(s_nextTalk.TryGetValue(o.Zdo.m_uid, out float on) && Time.time < on))
-                .OrderBy(o => Vector3.Distance(o.transform.position, v.transform.position)).FirstOrDefault();
-            if (other == null) return;
-            float gap = Mathf.Max(30f, VillagerConfig.ChatterSeconds.Value);
-            s_nextTalk[me] = Time.time + gap * Random.Range(0.8f, 1.3f);
-            s_nextTalk[other.Zdo.m_uid] = Time.time + gap * Random.Range(0.8f, 1.3f);
-            if (RaidAlarm.On(v.Center, v.Radius)) return;
+            Social me = v.m_social;
+            if (v.CurrentMode != Villager.Mode.Work || !Routine.Enabled || v.Job == Villager.JobType.Guard) { me.Phase = -1; return; }
+            var now = Routine.PhaseOf(v);
+            int was = me.Phase;
+            me.Phase = (int)now;
+            if (was < 0 || was == (int)now || !heard || !VillagerConfig.Reactions.Value) return;
+            if (was == (int)Routine.Phase.Sleep && now == Routine.Phase.Work && Random.value < 0.6f)
+                Talks.Later(Random.Range(2f, 5f), () => { Social.Gesture(v, "relax"); Reactions.Remark(v, "wake"); });
+            else if (was == (int)Routine.Phase.Work && now == Routine.Phase.Evening && Random.value < 0.5f)
+                Reactions.Remark(v, "dayend");
+        }
 
-            SettlementBanner b = SettlementBanner.FindAtHome(v.HomePos);
-            if (b == null) return;
-            List<Saga.Entry> news = Saga.Recent(b, 2);
-            s_lastTopic.TryGetValue(me, out string last);
-            List<Saga.Entry> fresh = news.Where(e => e.Text != last).ToList();
-            if (fresh.Count == 0) return; // nothing new to talk about
-            Saga.Entry topic = fresh[Mathf.Min(fresh.Count - 1, Random.Range(Mathf.Max(0, fresh.Count - 3), fresh.Count))];
-            if (!Lines(topic.Text, v, other, out string say, out string answer)) return;
-            s_lastTopic[me] = topic.Text;
-            s_lastTopic[other.Zdo.m_uid] = topic.Text;
-            Speech.Say(v, say);
+        /// <summary>Out with you: a new biome, nightfall, a boss, and you badly hurt.</summary>
+        private static void Road(Villager v)
+        {
+            Social me = v.m_social;
+            string biome = Social.BiomeAt(v.transform.position);
+            string from = me.Biome;
+            me.Biome = biome;
+            float day = Routine.DayFraction();
+            bool night = day >= 0.76f || day < 0.22f, fell = night && me.NightKnown && !me.Night;
+            me.Night = night;
+            me.NightKnown = true;
+            if (!VillagerConfig.CompanionBanter.Value) return;
+
+            Player p = v.FindOwnerPlayer();
+            if (p == null || p.IsDead() || Vector3.Distance(p.transform.position, v.transform.position) > 30f) return;
+            string who = v.OwnerId.ToString();
+            Vector3 at = v.transform.position;
+            if (v.InCombat && p.GetHealthPercentage() < 0.3f && Once("hurt:" + who, 60f)) { Reactions.Remark(v, "ownerhurt", null, null, null, true); return; }
+            List<Nearby.Entry> all = Nearby.All;
+            for (int i = 0; i < all.Count; i++)
+            {
+                Character c = all[i].C;
+                if (all[i].Player || all[i].Villager || c == null || (all[i].Pos - at).sqrMagnitude > 2025f || !c.IsBoss() || c.IsDead()) continue;
+                if (Once("boss:" + who, 300f)) Reactions.Remark(v, "boss", null, null, null, true);
+                return;
+            }
+            if (v.InCombat) return;
+            if (from != null && from != biome && Once("biome:" + who + biome, 600f)) { Reactions.Remark(v, "biome", null, null, "biome:" + biome); return; }
+            if (fell && !Character.InInterior(at) && Once("dusk:" + who, 600f)) Reactions.Remark(v, "dusk");
+        }
+
+        // ---------- hello and goodbye ----------
+
+        private static bool Hello(Villager v)
+        {
+            if (v.CurrentMode == Villager.Mode.Follow) return false;
+            foreach (Player p in Player.GetAllPlayers())
+            {
+                if (p == null || p.IsDead()) continue;
+                float d = Vector3.Distance(p.transform.position, v.transform.position);
+                if (d > 25f) continue;
+                long pid = p.GetPlayerID(), key = ((long)v.Zdo.m_uid.ID << 32) ^ pid;
+                if (!s_seen.TryGetValue(key, out Seen seen))
+                {
+                    if (d > 6f) continue;
+                    if (s_seen.Count > 5000) s_seen.Clear();
+                    s_seen[key] = seen = new Seen();
+                }
+                bool away = seen.LastNear >= 0f && Time.time - seen.LastNear > 1200f;
+                if (d <= 7f)
+                {
+                    if (seen.NearSince < 0f) seen.NearSince = Time.time;
+                    seen.LastNear = Time.time;
+                }
+                else if (d > 10f && seen.NearSince >= 0f)
+                {
+                    bool stayed = Time.time - seen.NearSince > 20f;
+                    seen.NearSince = -1f;
+                    if (stayed && Random.value < 0.35f && Leaving(p, v) && Once("bye:" + pid, 90f) && Speak(v, p, "bye", away)) return true;
+                    continue;
+                }
+                if (d > 6f) continue;
+                bool quiet = Speech.Quiet(v.transform.position);
+                if (Time.time >= seen.NextHail && quiet && !(s_hailedAt.TryGetValue(pid, out float last) && Time.time - last < 20f)) // a crowd doesn't all speak at once
+                {
+                    if (!Speak(v, p, "greet", away)) continue;
+                    seen.NextHail = Time.time + Mathf.Max(1f, VillagerConfig.GreetMinutes.Value) * 60f;
+                    s_hailedAt[pid] = Time.time;
+                    return true;
+                }
+                // greeted already: a glance as you go by
+                if (d < 5f && Time.time >= v.m_social.NextGlance && Social.Free(v) && Social.Standing(v))
+                {
+                    v.m_social.NextGlance = Time.time + Random.Range(25f, 60f);
+                    v.m_social.Hold(Random.Range(1.2f, 2.5f), p.transform);
+                    return false;
+                }
+            }
+            return false;
+        }
+
+        private static bool Leaving(Player p, Villager v)
+        {
+            Vector3 vel = p.GetVelocity();
+            vel.y = 0f;
+            return vel.magnitude > 1f && Vector3.Dot(vel, p.transform.position - v.transform.position) > 0f;
+        }
+
+        private static bool Speak(Villager v, Player p, string category, bool away)
+        {
+            var extra = new List<string>();
+            if (v.IsMine(p)) extra.Add("owner");
+            if (away) extra.Add("longaway");
+            if (p.GetHealthPercentage() < 0.35f) extra.Add("p:hurt");
+            bool wild = v.CurrentMode == Villager.Mode.Wild;
+            if (wild && category != "greet") return false;
+            HashSet<string> f = Social.Facts(v);
+            foreach (string e in extra) f.Add(e);
+            if (!Reactions.Remark(v, category, wild ? null : new Dictionary<string, string> { ["p"] = p.GetPlayerName() }, extra.ToArray(), wild ? "wild" : null)) return false;
+            if (Social.Free(v) || (Social.Still(v) && Time.time >= v.HurryUntil)) v.m_social.Hold(3f, p.transform);
+            Talks.Later(0.4f, () => Social.Gesture(v, category == "bye" ? "wave" : EmoteRules.Greeting(f, Talks.Rng)));
+            return true;
+        }
+
+        // ---------- talk ----------
+
+        private static bool Together(Villager v, Villager o) =>
+            v.CurrentMode == Villager.Mode.Follow ? o.CurrentMode == Villager.Mode.Follow && o.OwnerId == v.OwnerId
+            : o.CurrentMode == Villager.Mode.Work && o.HasHome && Vector3.Distance(o.HomePos, v.HomePos) < 1f;
+
+        private static bool CanChat(Villager o) =>
+            Social.Usable(o) && !o.InCombat && !Social.Occupied(o) && !Talks.Talking(o) && !o.m_social.Held;
+
+        private static bool Talk(Villager v, bool heard)
+        {
+            bool road = v.CurrentMode == Villager.Mode.Follow;
+            if (road ? !VillagerConfig.CompanionBanter.Value : v.CurrentMode != Villager.Mode.Work || !v.HasHome) return false;
+            Social me = v.m_social;
+            if (Time.time < me.NextTalk || me.Held) return false;
+            Vector3 at = v.transform.position;
+            float reach = road ? 8f : 5f;
+            List<Villager> near = Villager.Instances.Where(o => o != null && o != v && o.IsValid && Together(v, o) && CanChat(o)
+                    && Vector3.Distance(o.transform.position, at) < reach && Mathf.Abs(o.transform.position.y - at.y) < 2f && Time.time >= o.m_social.NextTalk)
+                .OrderBy(o => Vector3.Distance(o.transform.position, at) - (Bonds.IsFriend(v, o) ? 2f : 0f)).Take(2).ToList();
+            if (near.Count == 0) return false;
+            Villager other = near[0];
+            float gap = Mathf.Max(30f, VillagerConfig.ChatterSeconds.Value) / Liveliness;
+            void Wait(Villager x) => x.m_social.NextTalk = Time.time + gap * Random.Range(0.8f, 1.3f);
+            if (!heard) // nobody to hear it, but it brings them closer (or not) all the same
+            {
+                Wait(v); Wait(other);
+                Bonds.Shared(v, other, Bonds.Event.Talk);
+                return true;
+            }
+            if (!Speech.Quiet(at)) return false;
+
+            HashSet<string> f = Social.Facts(v);
+            bool time = Social.Free(v) && Social.Free(other);
+            Social.About(other, "b:", f);
+            if (v.Job == other.Job) f.Add("samejob");
+            bool rival = Bonds.IsRival(v, other);
+            if (rival) f.Add("rival"); else if (Bonds.IsFriend(v, other)) f.Add("friend");
+            var names = new Dictionary<string, string> { ["a"] = v.VName, ["b"] = other.VName };
+            if (road) names["p"] = v.OwnerName;
+            var cast = new List<Villager> { v, other };
+
+            if (!road && !time && !(Social.Still(v) && Social.Still(other))) // on their way somewhere: a word in passing
+            {
+                if (Time.time < me.NextPassing || Time.time < other.m_social.NextPassing) return false;
+                me.NextPassing = other.m_social.NextPassing = Time.time + Random.Range(60f, 150f) / Liveliness;
+                if (Random.value > 0.5f) return false;
+                return Talks.Start(Talks.Pick("passing", f, 2, rival ? "rival" : null), cast, names, false) > 0f;
+            }
+
+            if (near.Count > 1 && (!time || Social.Free(near[1]))) { cast.Add(near[1]); names["c"] = near[1].VName; }
+            Exchange x = null;
+            string topic = null;
+            if (rival) x = Talks.Pick("talk", f, cast.Count, "rival");
+            else if (!road && Random.value < 0.5f) x = News(v, other, f, names, cast.Count, out topic);
+            if (x == null) x = Talks.Pick("talk", f, cast.Count, rival ? "rival" : road ? "road" : "home");
+            if (Talks.Start(x, cast, names, time) <= 0f) { Wait(v); return false; }
+            for (int i = 0; i < x.People; i++) Wait(cast[i]);
+            if (topic != null) { me.LastTopic = topic; other.m_social.LastTopic = topic; }
             Bonds.Shared(v, other, Bonds.Event.Talk);
-            s_replies.Add(new Reply { V = other, Text = answer, At = Time.time + 3.5f });
+            return true;
         }
 
-        /// <summary>A line about a saga entry and an answer to it.</summary>
-        private static bool Lines(string e, Villager a, Villager b, out string say, out string answer)
+        /// <summary>A talk about the last two days of the settlement's saga.</summary>
+        private static Exchange News(Villager v, Villager other, HashSet<string> f, Dictionary<string, string> names, int people, out string topic)
         {
-            say = answer = null;
-            int i;
-            string boss = Saga.BossOf(e);
-            if (boss != null)
+            topic = null;
+            SettlementBanner b = SettlementBanner.FindAtHome(v.HomePos);
+            if (b == null) return null;
+            string last = v.m_social.LastTopic, last2 = other.m_social.LastTopic;
+            List<Saga.Entry> fresh = Saga.Recent(b, 2).Where(e => e.Text != last && e.Text != last2).ToList();
+            if (fresh.Count == 0) return null;
+            topic = fresh[Random.Range(Mathf.Max(0, fresh.Count - 4), fresh.Count)].Text;
+            string about = LineBook.News(topic, v.FullName, other.FullName, names, Saga.BossOf(topic));
+            Exchange x = null;
+            if (about != null)
             {
-                say = Pick($"They say {boss} is dead!", $"Did you hear? {boss} has fallen!", $"{boss}, slain. I'll believe it when I see the trophy.");
-                answer = Pick("Then the world's a little safer. Skål to that.", "About time, too.", "Whoever did it, I owe them a drink.");
+                f.Add(about);
+                x = Talks.Pick("talk", f, people, about);
+                f.Remove(about);
             }
-            else if ((i = e.IndexOf(" fell", System.StringComparison.Ordinal)) > 0)
-            {
-                string who = e.Substring(0, i);
-                if (who == a.FullName || who == a.VName) return false;
-                if (who == b.FullName || who == b.VName)
-                {
-                    say = Pick($"Glad to see you on your feet again, {b.VName}.", $"You gave us a fright back there, {b.VName}.");
-                    answer = Pick("Takes more than that to keep me down.", "Don't remind me. Everything still aches.");
-                }
-                else
-                {
-                    string to = e.Length > i + 9 && e.Substring(i).StartsWith(" fell to ") ? e.Substring(i + 9) : null;
-                    say = to != null ? Pick($"Did you see {who} go down? {to}, of all things.", $"I keep thinking about {who} and that {to}.")
-                                     : Pick($"I still can't believe what happened to {who}.", $"Poor {who}.");
-                    answer = Pick("They'll be back. They always come back. Still hurts, though.", "We'll raise a cup for them tonight.", "Odin keep them.");
-                }
-            }
-            else if (e.StartsWith("A raid"))
-            {
-                say = Pick("That raid... I didn't sleep a wink after.", "I can still hear them at the walls.", "Did you see how many there were?");
-                answer = Pick("We held. That's what matters.", "Next time we'll be readier.", "I counted. Then I stopped counting.");
-            }
-            else if ((i = e.IndexOf(" moved in", System.StringComparison.Ordinal)) > 0)
-            {
-                string who = e.Substring(0, i);
-                if (who == a.VName || who == b.VName) return false;
-                say = Pick($"Have you met {who}? Just moved in.", $"What do you make of {who}, the new one?");
-                answer = Pick("Seems decent. Pulls their weight, I hope.", "Quiet sort. We'll see.", "Shared a meal with them. Good appetite.");
-            }
-            else if ((i = e.IndexOf(" became known as ", System.StringComparison.Ordinal)) > 0)
-            {
-                string who = e.Substring(0, i);
-                int comma = e.IndexOf(',', i);
-                string full = comma > 0 ? e.Substring(i + 17, comma - i - 17) : e.Substring(i + 17);
-                if (who == a.VName) return false;
-                say = who == b.VName ? Pick($"Should I call you {full} now?", $"Well, {full}! Fancy.") : Pick($"Folk are calling {who} \"{full}\" now.", $"Heard what they call {who} these days? {full}.");
-                answer = who == b.VName ? Pick("Only if you buy the mead.", "I didn't ask for it. I don't mind it either.") : Pick("Earned it, too.", "Hah! It suits them.");
-            }
-            else if ((i = e.IndexOf(" reached level ", System.StringComparison.Ordinal)) > 0)
-            {
-                string who = e.Substring(0, i);
-                if (who == a.FullName) return false;
-                say = who == b.FullName ? Pick("You've come along, you know.", "I've seen you working. You're getting good.") : Pick($"{who} has really come along lately.", $"Seen {who} at work lately? Quick as anything.");
-                answer = who == b.FullName ? Pick("Practice makes a Viking.", "Long days do that.") : Pick("Practice makes a Viking.", "Long days do that.");
-            }
-            else if (e.Contains("finished a quest"))
-            {
-                say = Pick("Someone finished one of the board's jobs.", "The quest board's a bit lighter today.");
-                answer = Pick("Good. Maybe they'll put up something for us next.", "Coins in the chest, cheer in the hall.");
-            }
-            return say != null;
+            if (x == null) topic = null;
+            return x;
         }
 
-        private static string Pick(params string[] s) => s[Random.Range(0, s.Length)];
+        // ---------- alone ----------
+
+        /// <summary>A word to themselves: about the job while at it, else about how they are.</summary>
+        private static bool Mutter(Villager v)
+        {
+            Social me = v.m_social;
+            if (Time.time < me.NextRemark || me.Held) return false;
+            bool road = v.CurrentMode == Villager.Mode.Follow;
+            if (road && !VillagerConfig.CompanionBanter.Value) return false;
+            if (!Speech.Quiet(v.transform.position, 14f)) { me.NextRemark = Time.time + Random.Range(6f, 15f); return false; }
+            me.NextRemark = Time.time + Random.Range(80f, 180f) / Liveliness;
+            bool busy = v.CurrentMode == Villager.Mode.Work && (v.Job == Villager.JobType.Guard || !Social.Free(v));
+            return Reactions.Remark(v, road ? "road" : busy ? "work" : "idle");
+        }
+
+        private static void Fidget(Villager v)
+        {
+            Social me = v.m_social;
+            if (!Social.Standing(v)) { me.StoodSince = -1f; return; }
+            if (me.StoodSince < 0f) me.StoodSince = Time.time;
+            if (Time.time < me.NextFidget || Time.time - me.StoodSince < 5f || me.Held || !Social.Free(v)) return;
+            me.NextFidget = Time.time + Random.Range(18f, 45f) / Liveliness;
+            HashSet<string> f = Social.Facts(v);
+            if (Cover.IsUnderRoof(v.transform.position + Vector3.up)) f.Add("indoors");
+            Social.Gesture(v, EmoteRules.Fidget(f, Talks.Rng));
+        }
 
         // ---------- needs over their heads (this game only) ----------
 
@@ -192,7 +365,7 @@ namespace Villagers
             {
                 if (v == null || !v.IsValid || v.CurrentMode != Villager.Mode.Work || v.IsDown) continue;
                 if (Vector3.Distance(p.transform.position, v.transform.position) > range) continue;
-                if (Speech.LastSaid.TryGetValue(v.GetInstanceID(), out float said) && Time.time - said < 6.5f) continue;
+                if (Speech.SaidUntil.TryGetValue(v.GetInstanceID(), out float until) && Time.time < until + 0.5f) continue;
                 bool hungry = v.m_food.IsHungry, bed = Needs.HasBed(v);
                 if (!hungry && bed) continue;
                 string tag = hungry && !bed ? "Hungry · No bed" : hungry ? "Hungry" : "No bed";

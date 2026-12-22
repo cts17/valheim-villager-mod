@@ -31,6 +31,7 @@ namespace Villagers
             if (!s_pending.TryGetValue(id, out var d)) s_pending[id] = d = new Dictionary<string, long>();
             d.TryGetValue(key, out long c);
             d[key] = c + n;
+            Reactions.Worked(v, key);
         }
 
         public static void Stored(Villager v, string prefab, int n) => Add(v, "s:" + prefab, n);
@@ -116,11 +117,14 @@ namespace Villagers
             {
                 try
                 {
-                    if (__instance == null || __instance.m_lastHit == null) return;
+                    if (__instance == null) return;
+                    if (__instance.IsBoss()) Reactions.BossFell(__instance);
+                    if (__instance.m_lastHit == null) return;
                     Character attacker = __instance.m_lastHit.GetAttacker();
                     Villager v = attacker ? attacker.GetComponent<Villager>() : null;
                     if (v == null || v == __instance.GetComponent<Villager>()) return;
                     AddRemote(v, "#kill", 1);
+                    Reactions.Killed(v, __instance);
                 }
                 catch (Exception e) { VLog.Once("worklog-kill", "couldn't count a villager's kill: " + e.Message); }
             }

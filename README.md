@@ -449,7 +449,7 @@ runs out. A crypt run needs 2 guards at work, wearing bronze or better, to go al
 ### Daily life and happiness
 
 Workers start at dawn, stop at dusk, gather at the Tavern in the evening and sleep in their own bed at night. They
-take shelter from heavy rain, and greet you by name when you come near. A worker with nothing to do rests in the
+take shelter from heavy rain, and greet you by name when you come near (more below). A worker with nothing to do rests in the
 Tavern and looks for work again every 30 to 60 seconds. They carry what they've gathered to the chests when their pack
 is full, when they run out of work, or twice a day.
 
@@ -472,8 +472,23 @@ Rivals argue in the Tavern and sleep in other Houses.
 **Moving on.** A worker who stays very unhappy for 2 days tells you they're thinking of leaving, and why. If nothing is
 better a day later, they put everything they carry in the settlement's chests and leave for good (`UnhappyLeave`).
 
-**Evenings.** Each villager picks a pastime by their traits: toasting round the fire, sparring at a training dummy,
-stories (some from the settlement's saga), or a quiet evening at the Tavern.
+**Evenings.** Each villager picks a pastime by their traits: toasting round the fire (the others drink to it), sparring
+at a training dummy or with each other, stories told a line at a time (some from the settlement's saga) while the
+circle laughs and heckles, dancing to the Bard, or a quiet evening at the Tavern.
+
+**Talk.** Villagers near each other talk, two or three at a time, about the latest news of the settlement, the weather,
+their work and each other. What they say depends on their traits, jobs, mood and friendships; rivals only snipe. With
+time on their hands they stop and face each other; at work they talk over it; passing by they swap a word. They also
+mutter to themselves, and stretch, flex, count or shiver while they stand about. Only one voice at a time within
+earshot, and only when you're near enough to hear.
+
+**Reactions.** They turn to you when they greet you, and some call after you when you leave. They remark on a level reached, a
+friend knocked out or helped up, a kill, the end of a fight, a fallen boss, your orders, the weather turning, morning
+and the end of the day. Make an emote at them and they answer it in their own way: wave, toast, dance, or challenge them.
+Companions talk on the road, and speak up at a new biome, nightfall, a boss, or when you're badly hurt.
+
+All of it is under **04 - Settlement** in the settings: `Liveliness` (how much small talk), `ChatterSeconds`, `Chatter`,
+`Greetings`, `Reactions`, `AnswerEmotes`, `CompanionBanter`, `Fidgets` and `SocialPause` (whether they stop to talk).
 
 **Newcomers.** A settlement with a free bed in a House, at least 30 food in its chests and villagers who are 70% happy
 on average draws strangers, at most one a day. One waits by the stone: **E** lets them stay, for free, **Shift+E**

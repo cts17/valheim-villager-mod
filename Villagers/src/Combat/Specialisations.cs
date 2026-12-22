@@ -20,6 +20,9 @@ namespace Villagers
     /// </summary>
     internal static class Specialisations
     {
+        /// <summary>Who helped them up, when nobody did (Holdfast).</summary>
+        internal const string OwnGrit = "their own grit";
+
         public enum Path
         {
             Berserker, Duelist, Skirmisher, Brawler,            // Melee
@@ -378,7 +381,7 @@ namespace Villagers
             if (s_gotUp.Contains(id)) return false;
             if (s_gotUp.Count > 300) s_gotUp.Clear();
             s_gotUp.Add(id);
-            KnockOut.Revive(v, "their own grit", 0.5f);
+            KnockOut.Revive(v, OwnGrit, 0.5f);
             return true;
         }
 

@@ -142,6 +142,7 @@ namespace Villagers
             CombatDriver.NudgeNear(v.transform.position, 20f, v); // friends nearby decide at once (help them up, pull it off)
             string who = by != null ? Localization.instance.Localize(by.m_name) : "something";
             v.SetStatus("knocked out");
+            Reactions.Down(v);
             Player local = Player.m_localPlayer;
             if (local != null && Vector3.Distance(local.transform.position, v.transform.position) < 60f)
                 local.Message(MessageHud.MessageType.Center, $"{v.VName} is down! Help them up (E, 3 s) within {VillagerConfig.DownSeconds.Value:0} s");
@@ -161,6 +162,7 @@ namespace Villagers
             v.m_brain.Reset();
             v.m_combat?.NoteHelpedUp(); // keeps back with you for a while
             v.SetStatus($"back on their feet (thanks to {by})");
+            Reactions.Raised(v, by);
         }
 
         /// <summary>
