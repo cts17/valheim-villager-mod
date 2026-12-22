@@ -95,12 +95,17 @@ namespace Villagers
                 if (it == null) continue;
                 if (s >= Slot.Trinket) { v.WearExtra(ExtraOf(s), it); continue; } // our own slots
                 if (h.IsItemEquiped(it)) continue;
-                if (s == Slot.Shield && h.m_rightItem != null
-                    && (h.m_rightItem.m_shared.m_itemType == ItemDrop.ItemData.ItemType.TwoHandedWeapon
-                        || h.m_rightItem.m_shared.m_itemType == ItemDrop.ItemData.ItemType.TwoHandedWeaponLeft)) continue;
+                if (s == Slot.Shield && (TwoHanded(h.m_rightItem) || TwoHanded(h.m_leftItem))) continue;
                 h.EquipItem(it, false);
             }
         }
+
+        /// <summary>Takes both hands. A bow (and the game's left-handed two-handers) is held in the left hand, where the shield
+        /// would push it out.</summary>
+        private static bool TwoHanded(ItemDrop.ItemData it) =>
+            it != null && (it.m_shared.m_itemType == ItemDrop.ItemData.ItemType.TwoHandedWeapon
+                           || it.m_shared.m_itemType == ItemDrop.ItemData.ItemType.TwoHandedWeaponLeft
+                           || it.m_shared.m_itemType == ItemDrop.ItemData.ItemType.Bow);
 
         public static GearSlots.Extra ExtraOf(Slot s) =>
             s == Slot.Ring ? GearSlots.Extra.Ring : s == Slot.Belt ? GearSlots.Extra.Belt : GearSlots.Extra.Trinket;
