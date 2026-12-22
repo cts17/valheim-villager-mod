@@ -287,6 +287,7 @@ namespace Villagers
                 bool newReason = last.Value != reason;
                 if (since < every && !(newReason && since > Mathf.Min(60f, every))) return;
             }
+            if (!Speech.Quiet(V.transform.position) || Talks.Talking(V)) return; // not over a talk; in a moment
             s_said[id] = new KeyValuePair<float, string>(Time.time, reason);
             Speech.Say(V, Short(reason)); // a few words over their head; the full reason is on their hover
         }

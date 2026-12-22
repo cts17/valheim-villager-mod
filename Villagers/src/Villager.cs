@@ -47,6 +47,7 @@ namespace Villagers
         private VisEquipment m_vis;
         internal VillagerFood m_food;
         internal Pose m_pose;            // lying in bed, sitting on chairs
+        internal Social m_social;        // whom they have stopped for, and what the chatter remembers
         internal readonly FurnitureWalk m_furnWalk = new FurnitureWalk(); // walking up to a bed or chair from its own side
         internal Boarding m_boarding;    // running and jumping aboard the leader's ship
         internal CombatDriver m_combat;  // player-like fighting
@@ -224,6 +225,7 @@ namespace Villagers
             m_legacyPack = GetComponentInChildren<Container>(true);
             m_food = new VillagerFood(this);
             m_pose = new Pose(this);
+            m_social = new Social(this);
             m_boarding = new Boarding(this);
             m_combat = new CombatDriver(this);
             m_patrol = new PatrolWalker(this);
@@ -755,6 +757,14 @@ namespace Villagers
             dir.Normalize();
             transform.rotation = Quaternion.LookRotation(dir);
             m_humanoid.SetLookDir(dir);
+        }
+
+        /// <summary>Turns to look at a spot the way a creature turns, over a moment (Face does it at once).</summary>
+        internal void TurnTo(Vector3 spot)
+        {
+            Vector3 dir = spot - transform.position;
+            dir.y = 0f;
+            if (dir.sqrMagnitude > 0.0001f) m_humanoid.SetLookDir(dir.normalized);
         }
 
         /// <summary>The work itself, called by the brain's work layer.</summary>

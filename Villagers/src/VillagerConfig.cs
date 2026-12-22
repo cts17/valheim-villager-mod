@@ -82,6 +82,7 @@ namespace Villagers
         public static ConfigEntry<bool> KeepLoadedViaFgn;
         public static ConfigEntry<bool> KeepLoadedVcp;
         public static ConfigEntry<bool> Chatter, Greetings, NeedTags; public static ConfigEntry<float> ChatterSeconds, GreetMinutes;
+        public static ConfigEntry<bool> SocialPause, Reactions, AnswerEmotes, CompanionBanter, Fidgets; public static ConfigEntry<float> Liveliness;
         public static ConfigEntry<bool> Pastimes; public static ConfigEntry<float> PastimeCheer;
         public static ConfigEntry<bool> Saga, Bynames; public static ConfigEntry<int> SagaMax, BynameRaids; public static ConfigEntry<float> BynameHours;
         public static ConfigEntry<int> HerderMin, HerderMax, HerderMeatTarget; public static ConfigEntry<string> HerderButcher, HerderDrops;
@@ -1008,10 +1009,16 @@ namespace Villagers
                 "After work, villagers toast at the settlement's fire, spar (at a training dummy or with each other) or tell stories, by their traits. Off: the Tavern only.");
             PastimeCheer = Admin(cfg, c32, "PastimeCheer", 5f, "Happiness an evening's pastime gives (once an evening, after a minute of it).");
             const string c33 = "04 - Settlement";
-            Chatter = Admin(cfg, c33, "Chatter", true, "Residents near each other talk in pairs about the last two days of their settlement's saga (deaths, raids, bosses, newcomers, bynames).");
+            Chatter = Admin(cfg, c33, "Chatter", true, "Residents near each other talk, two or three at a time: about the last two days of their settlement's saga, the weather, their work and each other. They also say things to themselves.");
             ChatterSeconds = Admin(cfg, c33, "ChatterSeconds", 180f, "The least time (seconds) between two talks for one villager.");
-            Greetings = Admin(cfg, c33, "Greetings", true, "Villagers greet players who come near by name, with a wave.");
+            Greetings = Admin(cfg, c33, "Greetings", true, "Villagers greet players who come near by name, with a wave, and sometimes call after one who leaves.");
             GreetMinutes = Admin(cfg, c33, "GreetMinutes", 10f, "The least time (minutes) before a villager greets the same player again.");
+            Liveliness = Admin(cfg, c33, "Liveliness", 1f, "How much small talk there is, from 0.1 to 5: 2 is twice as many talks, remarks and gestures, 0.5 half as many. Reactions to what happens stay the same.");
+            SocialPause = Admin(cfg, c33, "SocialPause", true, "Villagers with time on their hands stop and face each other to talk, and turn to you when they greet you. Fights, orders and hunger come first. Off: they talk without stopping.");
+            Reactions = Admin(cfg, c33, "Reactions", true, "Villagers react to what happens: a level reached, a friend down or helped up, a kill, a fight or a boss over, your orders, the weather turning, getting up and the end of the working day.");
+            AnswerEmotes = Admin(cfg, c33, "AnswerEmotes", true, "Villagers near you answer the emotes you make at them (a wave, a toast, a dance, a challenge...), each in their own way.");
+            CompanionBanter = Admin(cfg, c33, "CompanionBanter", true, "Villagers following you talk on the road and remark on a new biome, nightfall, a boss, or you being badly hurt.");
+            Fidgets = Admin(cfg, c33, "Fidgets", true, "Villagers standing about stretch, flex, count, shiver and so on, by their traits, mood and the weather.");
             NeedTags = cfg.Bind(c33, "NeedTags", true, "\"Hungry\" and \"No bed\" float over residents who lack them, within 12 m of you (this PC only).");
             const string c34 = "06 - Work, single jobs";
             HealerRate = Admin(cfg, c34, "HealerRate", 0.02f, "The share of a patient's health a steward (healer) gives back each second (0.02 = 2%), +5% of that for each healer level.");

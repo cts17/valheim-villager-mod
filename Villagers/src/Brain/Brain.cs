@@ -73,6 +73,13 @@ namespace Villagers
 
             V.m_mover.Idle(dt);
             if (m_active == null) return true;
+            // stopped for someone (a talk, a greeting): the everyday layers and orders that can wait stand still for it
+            if (V.m_social.Held && (m_active is RoutineLayer || m_active is WorkLayer || m_active is IdleLayer
+                                    || (m_active is OrdersLayer && V.m_social.OrdersCanWait())))
+            {
+                V.m_social.Tick();
+                return false;
+            }
             if (!m_active.Throttled) return m_active.Tick(dt);
 
             // the everyday layers run on a timer; in between, the villager walks on to the last goal they were given.
@@ -133,6 +140,7 @@ namespace Villagers
             if (m_active != null) m_active.Leave();
             m_active = null;
             m_nextThink = 0f;
+            V.m_social.Release();
         }
     }
 

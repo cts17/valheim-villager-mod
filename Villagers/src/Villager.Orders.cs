@@ -76,6 +76,7 @@ namespace Villagers
         private void RPC_Command(long sender, int cmd, long uid, long id, Vector3 pos)
         {
             if (!m_nview.IsOwner()) return;
+            m_social.Release();
             switch ((Orders.Cmd)cmd)
             {
                 case Orders.Cmd.Gather:

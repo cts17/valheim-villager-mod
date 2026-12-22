@@ -168,6 +168,7 @@ namespace Villagers
             Zdo.Set(K_OwnerName, playerName);
             Zdo.Set(K_Mode, (int)Mode.Follow);
             ApplyModeToAI();
+            if (sender != 0L) Reactions.Hired(this, playerName); // not a newcomer moving in
         }
 
         /// <summary>
@@ -221,6 +222,8 @@ namespace Villagers
         {
             if (!m_nview.IsOwner() || Expedition.IsAway(this)) return; // out at a camp: not before they're back
             Pointing.Forget(this); // a new mode ends a pointing order
+            m_social.Release();
+            if (sender != 0L && mode != (int)CurrentMode) Reactions.Order(this, (Mode)mode);
             Zdo.Set(K_Mode, mode);
             if ((Mode)mode == Mode.Work)
             {

@@ -31,7 +31,7 @@ namespace Villagers
 
         // ---------- what the villagers see: who is playing (from the song on the Bard, not the sound) ----------
 
-        private static bool IsPlaying(Villager v) =>
+        internal static bool IsPlaying(Villager v) =>
             v && v.IsValid && v.Job == Villager.JobType.Bard && !v.IsDown && v.Zdo.GetString(BardJob.K_Song, "").Length > 0;
 
         /// <summary>The Bard playing for the settlement at this home, or null.</summary>
@@ -187,6 +187,7 @@ namespace Villagers
         {
             if (Time.time < s_next) return;
             s_next = Time.time + 0.5f;
+            BardLyre.Tick(p); // what they play it on
             try
             {
                 float range = Mathf.Max(5f, VillagerConfig.BardRange.Value);
@@ -272,6 +273,7 @@ namespace Villagers
         internal static void ResetWorld()
         {
             foreach (ZDOID id in s_playing.Keys.ToList()) Stop(id);
+            BardLyre.ResetWorld();
             s_audible = false;
         }
 

@@ -158,6 +158,7 @@ namespace Villagers
             string who = by != null ? Localization.instance.Localize(by.m_name) : "something";
             v.SetStatus("knocked out");
             TellDown(v, $"{v.VName} is down! Help them up (E, 3 s) within {VillagerConfig.DownSeconds.Value:0} s");
+            Reactions.Down(v);
         }
 
         /// <summary>To the owner when they're near, whichever game runs the villager; else to the others near, who can help them up too.</summary>
@@ -186,6 +187,7 @@ namespace Villagers
             v.m_brain.Reset();
             v.m_combat?.NoteHelpedUp(); // keeps back with you for a while
             v.SetStatus($"back on their feet (thanks to {by})");
+            Reactions.Raised(v, by);
         }
 
         /// <summary>

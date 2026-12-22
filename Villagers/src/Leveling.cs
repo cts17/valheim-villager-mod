@@ -160,6 +160,7 @@ namespace Villagers
                 if (v.HasHome && v.CurrentMode == Villager.Mode.Work) Saga.Note(v.HomePos, $"{v.FullName} reached level {level}");
                 Mood.Add(v, Mood.Level, $"reached level {level}", 6f, 1f);
                 Announce(v, before, level);
+                Reactions.LevelUp(v);
             }
         }
 
