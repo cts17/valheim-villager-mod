@@ -106,8 +106,7 @@ namespace Villagers
             string news = $"{v.VName} took prestige {Roman(n + 1)}" + (gift.Length > 0 ? $" and {gift}" : "");
             if (v.HasHome) Saga.Note(v.HomePos, news);
             Mood.Add(v, Mood.Level, $"took prestige {Roman(n + 1)}", 10f, 2f);
-            Player local = Player.m_localPlayer;
-            if (local != null && v.OwnerId == local.GetPlayerID()) local.Message(MessageHud.MessageType.Center, news);
+            Net.Tell(v.OwnerId, news, true);
         }
     }
 }

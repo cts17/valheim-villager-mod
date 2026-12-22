@@ -51,14 +51,12 @@ namespace Villagers
             float xp = Next(v, boss);
             v.Zdo.Set(CountKeys[boss], Kills(v, boss) + 1);
             string bossName = BiomeInfo.BossNames[boss];
-            Player local = Player.m_localPlayer;
-            bool mine = local != null && v.OwnerId == local.GetPlayerID();
             if (xp <= 0f)
             {
-                if (mine) local.Message(MessageHud.MessageType.TopLeft, $"{v.VName} learned nothing more from {bossName}");
+                Net.Tell(v.OwnerId, $"{v.VName} learned nothing more from {bossName}");
                 return;
             }
-            if (mine) local.Message(MessageHud.MessageType.TopLeft, $"{v.VName} gained {xp:0} experience from {bossName}");
+            Net.Tell(v.OwnerId, $"{v.VName} gained {xp:0} experience from {bossName}");
             Leveling.Add(v, xp, Leveling.Source.Boss);
         }
 

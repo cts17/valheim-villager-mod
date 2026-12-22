@@ -172,9 +172,7 @@ namespace Villagers
                 string s = Specialisations.Unlocked(v, l); if (s.Length > 0) perks.Add(s);
             }
             string news = perks.Count > 0 ? $"{v.VName} reached level {level}: {string.Join(", ", perks)}" : $"{v.VName} reached level {level}";
-            Player local = Player.m_localPlayer;
-            if (local != null && v.OwnerId == local.GetPlayerID())
-                local.Message(MessageHud.MessageType.TopLeft, news);
+            Net.Tell(v.OwnerId, news); // wherever they are: another player's game or the server may run the villager
         }
 
         /// <summary>From the villager's update: writes experience that has waited 5 s.</summary>

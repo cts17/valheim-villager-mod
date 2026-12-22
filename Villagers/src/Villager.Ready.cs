@@ -200,9 +200,8 @@ namespace Villagers
             if (why != null) m_readyShort.Add(why);
             string state = m_readyShort.Count == 0 ? "ok" : string.Join(", ", m_readyShort.Distinct());
             SetReady(state);
-            Player local = Player.m_localPlayer;
-            if (local != null && IsMine(local) && !(m_readyQuiet && state == "ok"))
-                local.Message(MessageHud.MessageType.TopLeft, state == "ok" ? $"{VName} is ready" : $"{VName} is ready, short of {state}");
+            if (!(m_readyQuiet && state == "ok"))
+                Net.Tell(OwnerId, state == "ok" ? $"{VName} is ready" : $"{VName} is ready, short of {state}");
         }
     }
 }

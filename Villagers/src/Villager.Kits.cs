@@ -149,9 +149,7 @@ namespace Villagers
             Zdo.Set(K_KitShort, shortOf);
             m_packDirty = true;
             m_gearForce = true;
-            Player local = Player.m_localPlayer;
-            if (local != null && IsMine(local) && shortOf.Length > 0)
-                local.Message(MessageHud.MessageType.TopLeft, $"{VName}'s kit is missing {shortOf}");
+            if (shortOf.Length > 0) Net.Tell(OwnerId, $"{VName}'s kit is missing {shortOf}");
         }
     }
 }

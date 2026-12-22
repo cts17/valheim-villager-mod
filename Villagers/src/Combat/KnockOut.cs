@@ -155,10 +155,20 @@ namespace Villagers
             CombatDriver.NudgeNear(v.transform.position, 20f, v); // friends nearby decide at once (help them up, pull it off)
             string who = by != null ? Localization.instance.Localize(by.m_name) : "something";
             v.SetStatus("knocked out");
-            Player local = Player.m_localPlayer;
-            if (local != null && Vector3.Distance(local.transform.position, v.transform.position) < 60f)
-                local.Message(MessageHud.MessageType.Center, $"{v.VName} is down! Help them up (E, 3 s) within {VillagerConfig.DownSeconds.Value:0} s");
+            TellDown(v, $"{v.VName} is down! Help them up (E, 3 s) within {VillagerConfig.DownSeconds.Value:0} s");
         }
+
+        /// <summary>To the owner when they're near, whichever game runs the villager; else to the others near, who can help them up too.</summary>
+        private static void TellDown(Villager v, string text)
+        {
+            s_near.Clear();
+            foreach (Player p in Player.GetAllPlayers())
+                if (p && Vector3.Distance(p.transform.position, v.transform.position) < 60f) s_near.Add(p.GetPlayerID());
+            if (s_near.Contains(v.OwnerId)) Net.Tell(v.OwnerId, text, true);
+            else foreach (long id in s_near) Net.Tell(id, text, true);
+        }
+
+        private static readonly List<long> s_near = new List<long>();
 
         /// <summary>Gets a downed villager back up (on the game that runs it).</summary>
         public static void Revive(Villager v, string by, float share = -1f) // share for a Reviver or Holdfast

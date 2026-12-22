@@ -43,9 +43,7 @@ namespace Villagers
                 // they ask to join and wait by the stone for an answer.
                 Petition.Start(p.V, p.Owner, p.OwnerName, p.Home, p.Job);
                 Speech.Say(p.V, "I heard there was a bed going here. Mind if I stay?");
-                Player local = Player.m_localPlayer;
-                if (local != null && local.GetPlayerID() == p.Owner)
-                    local.Message(MessageHud.MessageType.TopLeft, $"A stranger, {p.V.VName}, is at your settlement stone asking to join");
+                Net.Tell(p.Owner, $"A stranger, {p.V.VName}, is at your settlement stone asking to join");
             }
 
             if (Time.time < s_checkAt) return;
