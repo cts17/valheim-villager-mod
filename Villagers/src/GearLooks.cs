@@ -18,6 +18,7 @@ namespace Villagers
     internal static class GearLooks
     {
         // The game's own fields on VisEquipment and the keys it saves them under. A field this game version lacks is skipped.
+        // Depending on the game version they hold the item's name or that name's number (its hash, which is what's saved).
         private static readonly string[] Fields =
             { "m_leftItem", "m_rightItem", "m_chestItem", "m_legItem", "m_helmetItem", "m_shoulderItem", "m_utilityItem",
               "m_leftBackItem", "m_rightBackItem" };
@@ -38,12 +39,15 @@ namespace Villagers
             {
                 s_fields = new FieldInfo[Fields.Length];
                 s_keys = new int[Keys.Length];
+                int found = 0;
                 for (int i = 0; i < Fields.Length; i++)
                 {
                     FieldInfo f = AccessTools.Field(typeof(VisEquipment), Fields[i]);
-                    s_fields[i] = f != null && f.FieldType == typeof(string) ? f : null;
+                    s_fields[i] = f != null && (f.FieldType == typeof(string) || f.FieldType == typeof(int)) ? f : null;
                     s_keys[i] = Keys[i].GetStableHashCode();
+                    if (s_fields[i] != null) found++;
                 }
+                if (found == 0) VLog.Once("gearlooks-fields", "Villagers' worn gear may show wrong after they change games: none of the game's worn item fields were found");
                 s_setup = AccessTools.Method(typeof(Humanoid), "SetupVisEquipment", new[] { typeof(VisEquipment), typeof(bool) });
                 if (s_setup == null) throw new Exception("Humanoid.SetupVisEquipment not found");
                 return true;
@@ -63,8 +67,8 @@ namespace Villagers
             for (int i = 0; i < s_fields.Length; i++)
             {
                 if (s_fields[i] == null) continue;
-                string name = s_fields[i].GetValue(vis) as string;
-                int want = string.IsNullOrEmpty(name) ? 0 : name.GetStableHashCode();
+                object has = s_fields[i].GetValue(vis);
+                int want = has is int hash ? hash : has is string name && name.Length > 0 ? name.GetStableHashCode() : 0;
                 if (z.GetInt(s_keys[i], 0) != want) return true;
             }
             return false;
@@ -76,8 +80,8 @@ namespace Villagers
             if (h == null || vis == null || !Ready()) return;
             try
             {
-                // A name the game can't match makes it write each slot again, empty ones included.
-                foreach (FieldInfo f in s_fields) if (f != null) f.SetValue(vis, "\u0001vlg");
+                // A name (or its number) the game can't match makes it write each slot again, empty ones included.
+                foreach (FieldInfo f in s_fields) if (f != null) f.SetValue(vis, f.FieldType == typeof(int) ? (object)-1 : "\u0001vlg");
                 s_setup.Invoke(h, new object[] { vis, false });
             }
             catch (Exception e)
