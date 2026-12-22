@@ -502,6 +502,9 @@ namespace Villagers
         private readonly Dictionary<string, int> m_stock = new Dictionary<string, int>();
         private float m_stockAt;
 
+        /// <summary>Something was just taken out (a sale): counted again at the next look, not up to 5 s later.</summary>
+        public void StockChanged() => m_stockAt = 0f;
+
         /// <summary>
         /// How much of each item (by prefab name) the settlement has: in its chests, plus what is on its way
         /// (ore in smelters and kilns counts as the bar it becomes, raw food on a cooking station as the cooked food).

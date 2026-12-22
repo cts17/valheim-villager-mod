@@ -213,6 +213,16 @@ namespace Villagers
             // with a Market list, only the listed goods, from every chest (what the settlement holds), above
             // the larger of the stock target and the amount kept back.
             Dictionary<string, int> market = KeepLists.SignList(s, RoleSign.Role.Market);
+            // What a sale takes is gone from the chests, so the sales book isn't taken off again here (10 spare sold out after 5).
+            var inStore = new Dictionary<string, int>();
+            foreach (Container c in SoldFrom(s))
+                foreach (ItemDrop.ItemData it in c.GetInventory().GetAllItems())
+                {
+                    if (Pickup.Reserved(it)) continue;
+                    string n = ItemUtil.PrefabName(it);
+                    inStore.TryGetValue(n, out int x);
+                    inStore[n] = x + it.m_stack;
+                }
             if (market.Count > 0)
             {
                 foreach (var kv in market)
@@ -220,8 +230,9 @@ namespace Villagers
                     if (!ItemAge.Reached(kv.Key, "")) continue;
                     targets.TryGetValue(kv.Key, out int target);
                     held.TryGetValue(kv.Key, out int all);
+                    inStore.TryGetValue(kv.Key, out int there);
                     string key = "store:" + kv.Key;
-                    int left = all - Mathf.Max(target, kv.Value) - TraderBook.Sold(v, key);
+                    int left = Mathf.Min(there, all - Mathf.Max(target, kv.Value));
                     if (left <= 0) continue;
                     float price = SellPrice(kv.Key);
                     if (price <= 0f) continue;
@@ -231,22 +242,13 @@ namespace Villagers
                 }
                 return;
             }
-            var inStore = new Dictionary<string, int>();
-            foreach (Container c in s.ChestsIn(RoleSign.Role.Storehouse))
-                foreach (ItemDrop.ItemData it in c.GetInventory().GetAllItems())
-                {
-                    string n = ItemUtil.PrefabName(it);
-                    inStore.TryGetValue(n, out int x);
-                    inStore[n] = x + it.m_stack;
-                }
             foreach (var kv in inStore)
             {
                 if (!ItemAge.Reached(kv.Key, "")) continue; // the buyer hasn't reached that age yet
                 targets.TryGetValue(kv.Key, out int keep);
                 held.TryGetValue(kv.Key, out int all);
-                int surplus = Mathf.Min(kv.Value, all - keep);
                 string key = "store:" + kv.Key;
-                int left = surplus - TraderBook.Sold(v, key);
+                int left = Mathf.Min(kv.Value, all - keep);
                 if (left <= 0) continue;
                 float price = SellPrice(kv.Key);
                 if (price <= 0f) continue;
@@ -254,6 +256,23 @@ namespace Villagers
                 if (drop == null) continue;
                 add(drop, 1, price * VillagerConfig.StorehouseMarkup.Value * TraderBook.Markup(v, kv.Key), Source.Storehouse, key, left);
             }
+        }
+
+        /// <summary>
+        /// The chests the settlement's own goods are sold from: with a list on the Market sign, all it may use (as it counts
+        /// them); else the Storehouse's.
+        /// </summary>
+        private static List<Container> SoldFrom(Settlement s) =>
+            KeepLists.SignList(s, RoleSign.Role.Market).Count > 0 ? s.Chests() : s.ChestsIn(RoleSign.Role.Storehouse);
+
+        /// <summary>Takes one of the settlement's goods out of a chest for a buyer, and has what's left counted again at once.</summary>
+        private static bool TakeSold(Villager v, string prefab)
+        {
+            Settlement s = Settlement.For(v.Center, v.Radius);
+            // not from a chest another game was using a moment ago: this takes it over, so a second try goes through
+            if (!ChestUtil.TakeOne(SoldFrom(s), prefab)) return false;
+            s.StockChanged();
+            return true;
         }
 
         /// <summary>What one of an item is worth: its TraderBuys price, else the game's own value.</summary>
@@ -317,11 +336,9 @@ namespace Villagers
 
             if (line.From == Source.Storehouse)
             {
-                Settlement s = Settlement.For(v.Center, v.Radius);
-                // not from a chest another game was using a moment ago: this takes it over, so a second try goes through
-                if (!ChestUtil.TakeOne(s.ChestsIn(RoleSign.Role.Storehouse), line.Prefab))
+                if (!TakeSold(v, line.Prefab))
                 {
-                    message = $"{v.VName} couldn't get that out of the Storehouse just now. Try again in a moment (and close its chests)";
+                    message = $"{v.VName} couldn't get that out of its chest just now. Try again in a moment (and close its chests)";
                     return false;
                 }
             }
@@ -340,14 +357,13 @@ namespace Villagers
                 line = new ShopLine { From = Source.Stock, Key = item.m_prefab.gameObject.name, Prefab = item.m_prefab.gameObject.name, Drop = item.m_prefab };
             if (line.From == Source.Storehouse)
             {
-                Settlement s = Settlement.For(v.Center, v.Radius);
-                if (!ChestUtil.TakeOne(s.ChestsIn(RoleSign.Role.Storehouse), line.Prefab))
+                if (!TakeSold(v, line.Prefab))
                 {
                     // The game's window has already handed it over and taken the coins. Without the chest's copy that
                     // made one from nothing: take it back and return the coins.
                     if (!UndoPurchase(buyer, item))
-                        Plugin.Log.LogWarning($"[Villagers] sold {line.Prefab} from the Storehouse but couldn't take it out of a chest, nor back from the buyer");
-                    buyer?.Message(MessageHud.MessageType.Center, $"{v.VName} couldn't get that out of the Storehouse just now, so your coins are back. Try again in a moment (and close its chests)");
+                        Plugin.Log.LogWarning($"[Villagers] sold {line.Prefab} from the settlement's chests but couldn't take it out of a chest, nor back from the buyer");
+                    buyer?.Message(MessageHud.MessageType.Center, $"{v.VName} couldn't get that out of its chest just now, so your coins are back. Try again in a moment (and close its chests)");
                     trader.m_items = BuildStock(v, buyer, out _);
                     return false;
                 }

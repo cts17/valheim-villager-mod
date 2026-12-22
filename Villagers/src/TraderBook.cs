@@ -50,8 +50,10 @@ namespace Villagers
         private static void Write(Villager v, Dictionary<string, Line> d)
         {
             int today = Today;
-            // Keep only lines that still matter: bought today or this week, or a price still above normal.
-            var rows = d.Where(kv => kv.Value.Day >= today - 8 || StepsNow(kv.Value, today) > 0f)
+            // Keep only lines that still matter: bought today or this week, or a price still above normal. The item of the week
+            // ("week:" keys) counts by the week number, not the day.
+            int week = Week;
+            var rows = d.Where(kv => kv.Key.StartsWith("week:") ? kv.Value.Day >= week : kv.Value.Day >= today - 8 || StepsNow(kv.Value, today) > 0f)
                 .Select(kv => string.Format(CultureInfo.InvariantCulture, "{0}|{1}|{2}|{3}", kv.Key, kv.Value.Sold, kv.Value.Steps, kv.Value.Day));
             v.Zdo.Set(K_Book, string.Join("\n", rows));
         }

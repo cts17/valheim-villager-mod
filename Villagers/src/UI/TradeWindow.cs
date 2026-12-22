@@ -287,7 +287,7 @@ namespace Villagers
                 string name = line.Name + (line.Stack > 1 ? " x" + line.Stack : "");
                 string tag;
                 if (weekly) tag = $"Item of the week, {line.Left} left this week";
-                else if (line.From == TraderShop.Source.Storehouse) tag = $"From the storehouse, {line.Left} spare";
+                else if (line.From == TraderShop.Source.Storehouse) tag = $"From the settlement's chests, {line.Left} spare";
                 else tag = line.Left >= 0 ? $"{line.Left} left today" : "Always in stock";
                 if (m_coinCount < line.Price) tag += $"\nYou need {line.Price} coins";
                 ItemDrop.ItemData data = line.Drop != null ? line.Drop.m_itemData : UiKit.ItemData(line.Prefab);
