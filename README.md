@@ -149,7 +149,9 @@ finishes them.
 **Helping them up** takes you 3 seconds kneeling beside them: press **E** within 2.5 m and a ring round the crosshair
 fills. Stepping away or being hit stops it, and you start again. Other villagers take 3 seconds too, a healer 2
 seconds, and a Reviver 1 second. They get up with a quarter of their health. For the next 15 seconds, or until they're
-back over half health, they stay back by you rather than rush into the fight again, and for 30 seconds
+back over half health, they stay on your side of the fight, well out of the nearest enemy's reach (12 m, 16 m from
+a troll or a boss), rather than rush into it again or stand beside you while you swing. Getting up is a fresh start:
+they may back off from the fight again at once, whenever they last did. For 30 seconds
 (`HelpUpWaitSeconds`) they don't help anyone else up, so they don't run straight back to what knocked them out.
 
 If nobody helps them up, they die and drop a tombstone. A villager who has died **waits to be raised**. Open the
@@ -276,9 +278,18 @@ them out of one, use **Break off** on the wheel.
 
 - **Portals and dungeon doors:** companions come through with you and land in front of you, in sight and with room
   to stand. They can't carry anything a portal refuses.
+- **In a settlement:** after you've been inside a settlement stone's area for a few seconds, companions stop following
+  you round it (`TownVisits`). Each mends its gear at the settlement's stations and packs healing meads, what's in its
+  quick slots, food and arrows from its chests (the same errands as **Get ready**), then sits in the Tavern, or waits by
+  the stone when there's no Tavern. You're only told if someone couldn't find something. When you walk out of the
+  area they come after you at a sprint, and any still far behind are brought to your side. Through a portal, or onto
+  your ship at its dock, they come from anywhere in the settlement. A fight still comes first. **Follow me** on the
+  wheel, or **Shift+G**, keeps them with you until you leave.
 - **Into a dungeon:** they skip the entrance and go straight to the main floor, where they wait for you to come down.
   When you leave, they come along from there.
-- **Ships:** companions take a seat. When enemies come within 40 m, they go to battle stations: archers and mages
+- **Ships:** companions run to your ship, jump aboard and walk to a seat (`BoardOnFoot`). When you go ashore, they
+  get up, walk to the rail on your side and jump down to you. When they can't (the ship is moving, they're stuck, or
+  there's no ground within a jump), they're put in their seat, or ashore behind you, at once. When enemies come within 40 m, they go to battle stations: archers and mages
   take a clear spot on deck and shoot, waiting for the deck to steady; the tank takes the bow. They sit again after
   five quiet seconds.
 - **Keeping up:** companions run a third faster than other villagers and use no stamina running. One who falls far

@@ -262,6 +262,8 @@ namespace Villagers
             bool leaderInside = pos.y > InteriorHeight;
             // you're in a dungeon's entrance room: they wait for you on the main floor (DungeonFloor)
             bool atEntrance = leaderInside && DungeonFloor.InEntrance(pos);
+            // you're in a settlement: your companions in it are on a town visit (or about to be), not left behind
+            SettlementBanner town = VillagerConfig.TownVisits.Value && !leaderInside ? SettlementBanner.FindCovering(pos) : null;
             int landed = 0;
             s_names.Clear();
 
@@ -278,6 +280,7 @@ namespace Villagers
                     || Orders.IsOff(v, Orders.K_NoCatchUp) // switched off in their panel
                     || (vp.y > InteriorHeight) != leaderInside
                     || atEntrance
+                    || Villager.InTownArea(town, vp, 15f)
                     || (v.m_brain != null && v.m_brain.ActiveName == "tombstone")) // not while going to their tombstone
                 { s_track.Remove(id); continue; }
                 CombatDriver cd = v.m_combat;
@@ -312,7 +315,8 @@ namespace Villagers
                         bool down = z.GetLong(KnockOut.K_DownAt, 0L) != 0L;
                         if (z.GetInt(Villager.K_Mode, 0) != (int)Villager.Mode.Follow || down || d > far
                             || z.GetInt(Orders.K_NoCatchUp, 0) != 0
-                            || atEntrance || (zp.y > InteriorHeight) != leaderInside) { s_track.Remove(z.m_uid); continue; }
+                            || atEntrance || (zp.y > InteriorHeight) != leaderInside
+                            || Villager.InTownArea(town, zp, 15f)) { s_track.Remove(z.m_uid); continue; }
                         if (!Due(z.m_uid, d, near, now, false, out _)) continue;
                         Vector3 to = LandAt(z.m_uid, playerId, pos, forward, spot, hasSpot, landed);
                         if (!Villager.MoveUnloadedFollower(z.m_uid, playerId, to)) continue;

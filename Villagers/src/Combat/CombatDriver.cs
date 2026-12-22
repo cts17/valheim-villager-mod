@@ -38,8 +38,56 @@ namespace Villagers
         private float m_helpedUpAt = -100f;
         internal const float RecoverSeconds = 15f;
 
-        /// <summary>Called when it is helped up (or gets up by itself).</summary>
-        internal void NoteHelpedUp() => m_helpedUpAt = Time.time;
+        /// <summary>
+        /// Called when it is helped up (or gets up by itself). A fresh start: a retreat it made before it went down no
+        /// longer stops it backing off again (one at 26 health was kept fighting by the retreat it made at 70).
+        /// </summary>
+        internal void NoteHelpedUp()
+        {
+            m_helpedUpAt = Time.time;
+            m_retreat = default(RetreatState);
+        }
+
+        /// <summary>
+        /// While Recovering (just helped up, under half its health): keeps back by you, but out of the fight's reach.
+        /// Following you was walking it back into what had just put it down (the Elder's stomp and vines, where you
+        /// stand to swing). It stands on your side of the nearest enemy, further off than you, 12 m from it at least (16 m
+        /// from a heavy hitter). False when it isn't recovering or nothing hostile is near (then it follows you as always).
+        /// </summary>
+        internal bool RecoverClearTick(float dt)
+        {
+            Character owner = OwnerCharacter();
+            if (!Recovering(owner)) return false;
+            Vector3 me = V.transform.position, op = owner.transform.position;
+            Character foe = null;
+            float best = float.MaxValue;
+            foreach (Threats.Entry e in Threats.Near(op, 25f))
+            {
+                if (e.C == null || e.C.IsDead() || Harmless(e.C)) continue;
+                float d = (e.C.transform.position - me).sqrMagnitude;
+                if (d < best) { best = d; foe = e.C; }
+            }
+            if (foe == null) return false;
+            Vector3 fp = foe.transform.position;
+            Vector3 away = Flat(op - fp);
+            if (away.sqrMagnitude < 0.25f) away = Flat(me - fp);
+            if (away.sqrMagnitude < 0.25f) away = -Flat(owner.transform.forward);
+            away.Normalize();
+            float keep = Mathf.Max(Heavy(foe) ? 16f : 12f, Geo.FlatLen(op - fp) + 4f);
+            Vector3 spot = fp + away * keep;
+            spot.y = op.y;
+            V.SetStatus($"getting its breath back, clear of {Name(foe)}");
+            if (Geo.FlatLen(spot - me) <= 2f && Geo.FlatLen(me - fp) >= keep - 2f)
+            {
+                V.StopMoving();
+                V.m_ai.LookAt(foe.GetCenterPoint());
+                return true;
+            }
+            V.m_mover.Hurry = true;
+            try { V.MoveTo(spot, 1.5f, dt); }
+            finally { V.m_mover.Hurry = false; }
+            return true;
+        }
 
         /// <summary>Helped up in the last 15 s and still under half its health, with you to keep back by.</summary>
         internal bool Recovering(Character owner)

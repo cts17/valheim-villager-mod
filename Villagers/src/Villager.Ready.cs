@@ -35,6 +35,7 @@ namespace Villagers
         private Vector3? m_readySpot;
         private bool m_readyLooked;
         private SettlementBanner m_readyAt;
+        private bool m_readyQuiet; // on a town visit: no "is ready" message, only what it couldn't find
 
         /// <summary>"busy", "ok", or what it's short of ("" when it hasn't been told to get ready lately).</summary>
         internal string ReadyState
@@ -58,8 +59,33 @@ namespace Villagers
         internal void StartReady(int forBiome)
         {
             if (!IsRunHere || CurrentMode != Mode.Follow) return;
-            m_readyAt = SettlementBanner.FindCovering(transform.position);
-            if (m_readyAt == null) { SetReady("not in a settlement"); return; }
+            SettlementBanner at = SettlementBanner.FindCovering(transform.position);
+            if (at == null) { SetReady("not in a settlement"); return; }
+            BeginReady(at, forBiome, false);
+        }
+
+        /// <summary>A town visit's errands (Villager.Town): the same as the wheel's, in that settlement, without the message.</summary>
+        internal void StartReadyIn(SettlementBanner at)
+        {
+            if (!IsRunHere || CurrentMode != Mode.Follow || at == null) return;
+            BeginReady(at, (int)m_readyFor, true);
+        }
+
+        /// <summary>Stops getting ready (you left town while it was still at it).</summary>
+        internal void CancelReady()
+        {
+            if (m_readyUntil <= 0f) return;
+            m_readyUntil = 0f;
+            m_readyNeed = null;
+            m_readyChest = null;
+            m_readyStation = null;
+            if (IsValid) SetReady("");
+        }
+
+        private void BeginReady(SettlementBanner at, int forBiome, bool quiet)
+        {
+            m_readyAt = at;
+            m_readyQuiet = quiet;
             m_readyFor = (ReadyFor)Mathf.Clamp(forBiome, 0, 3);
             m_readyUntil = Time.time + 120f;
             m_readyMended = false;
@@ -175,7 +201,7 @@ namespace Villagers
             string state = m_readyShort.Count == 0 ? "ok" : string.Join(", ", m_readyShort.Distinct());
             SetReady(state);
             Player local = Player.m_localPlayer;
-            if (local != null && IsMine(local))
+            if (local != null && IsMine(local) && !(m_readyQuiet && state == "ok"))
                 local.Message(MessageHud.MessageType.TopLeft, state == "ok" ? $"{VName} is ready" : $"{VName} is ready, short of {state}");
         }
     }

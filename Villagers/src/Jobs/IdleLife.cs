@@ -58,11 +58,11 @@ namespace Villagers
             string status = reason + " (resting in the Tavern)";
             if (m_chair != null)
             {
-                if (V.m_pose.On != m_chair && Vector3.Distance(V.transform.position, m_chair.transform.position) > 1.4f)
+                if (V.m_pose.On != m_chair)
                 {
-                    V.SetStatus(reason + " (going to the Tavern)");
-                    V.MoveTo(m_chair.transform.position, 1.1f, dt);
-                    return true;
+                    FurnitureWalk.Step step = V.m_furnWalk.Reach(V, m_chair, 1.4f, dt);
+                    if (step == FurnitureWalk.Step.Blocked) { Furniture.Skip(V, m_chair); m_chair = null; m_tavernAt = null; return true; }
+                    if (step == FurnitureWalk.Step.Walking) { V.SetStatus(reason + " (going to the Tavern)"); return true; }
                 }
                 V.StopMoving();
                 if (!V.m_pose.HoldChair(m_chair)) { m_chair = null; m_tavernAt = null; return true; }
@@ -196,7 +196,8 @@ namespace Villagers
             float radius = VillagerConfig.IdleRadius.Value;
             m_chair = Here.PiecesWith<Chair>()
                 .Where(c => c && Vector3.Distance(c.transform.position, m_anchor) <= radius && !Pose.Taken(c, V)
-                    && Seats.OwnerOf(c) == null && c.GetComponentInParent<Ship>() == null && Mover.SameFloor(c.transform.position, m_anchor))
+                    && Seats.OwnerOf(c) == null && c.GetComponentInParent<Ship>() == null && Mover.SameFloor(c.transform.position, m_anchor)
+                    && !Furniture.Skipped(V, c))
                 .OrderBy(c => Vector3.Distance(c.transform.position, V.transform.position))
                 .FirstOrDefault();
             if (m_chair == null) return false;
@@ -208,10 +209,11 @@ namespace Villagers
         private void SitTick(float dt, string reason)
         {
             if (m_chair == null || !m_chair || Time.time >= m_actUntil || Pose.Taken(m_chair, V)) { ReleaseChair(); m_act = IdleAct.None; return; }
-            if (V.m_pose.On != m_chair && Vector3.Distance(V.transform.position, m_chair.transform.position) > 1.4f)
+            if (V.m_pose.On != m_chair)
             {
-                V.MoveTo(m_chair.transform.position, 1.1f, dt);
-                return;
+                FurnitureWalk.Step step = V.m_furnWalk.Reach(V, m_chair, 1.4f, dt);
+                if (step == FurnitureWalk.Step.Blocked) { Furniture.Skip(V, m_chair); m_chair = null; m_act = IdleAct.None; return; }
+                if (step == FurnitureWalk.Step.Walking) return;
             }
             V.StopMoving();
             if (!V.m_pose.HoldChair(m_chair)) { m_chair = null; m_act = IdleAct.None; return; }

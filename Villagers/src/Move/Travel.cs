@@ -56,11 +56,14 @@ namespace Villagers
             long me = p.GetPlayerID();
             float range = VillagerConfig.FollowThroughRange.Value;
             if (DungeonWays.Inside(p.transform.position)) range = Mathf.Max(range, 60f); // out of a dungeon: they wait on its main floor
+            // through a portal out of a settlement: your companions come from anywhere in it (the Tavern, a chest, a forge)
+            SettlementBanner town = portal && VillagerConfig.TownVisits.Value ? SettlementBanner.FindCovering(p.transform.position) : null;
             var ids = new StringBuilder();
             foreach (Villager v in Villager.Instances.ToList())
             {
                 if (v == null || !v.IsValid || v.OwnerId != me || v.CurrentMode != Villager.Mode.Follow || v.IsDown) continue;
-                if (Vector3.Distance(v.transform.position, p.transform.position) > range) continue;
+                if (Vector3.Distance(v.transform.position, p.transform.position) > range
+                    && !Villager.InTownArea(town, v.transform.position, 15f)) continue;
                 if (rules)
                 {
                     string blocked = BlockedItem(v);

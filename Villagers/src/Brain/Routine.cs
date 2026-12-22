@@ -89,11 +89,14 @@ namespace Villagers
         /// <summary>A free chair in the Tavern, else the Tavern sign.</summary>
         public static Vector3? TavernSpot(Villager v, out string what) => TavernSpot(v, out what, out _);
 
-        public static Vector3? TavernSpot(Villager v, out string what, out Chair seat)
+        public static Vector3? TavernSpot(Villager v, out string what, out Chair seat) =>
+            TavernSpot(v, Settlement.For(v.Center, v.Radius), out what, out seat);
+
+        /// <summary>The same in a given settlement (a companion in town with you, whose home may be elsewhere).</summary>
+        public static Vector3? TavernSpot(Villager v, Settlement s, out string what, out Chair seat)
         {
             what = "";
             seat = null;
-            Settlement s = Settlement.For(v.Center, v.Radius);
             RoleSign tavern = null; // the nearest Tavern sign, in one pass
             float tavernD = float.MaxValue;
             for (int i = 0; i < s.Signs.Count; i++)
@@ -116,7 +119,7 @@ namespace Villagers
                 for (int i = 0; i < chairs.Count; i++)
                 {
                     Chair chair = chairs[(start + i) % chairs.Count];
-                    if (Pose.Taken(chair, v) || Seats.OwnerOf(chair) != null) continue;
+                    if (Pose.Taken(chair, v) || Seats.OwnerOf(chair) != null || Furniture.Skipped(v, chair)) continue;
                     float sc = Bonds.SeatScore(v, chair.transform.position); // beside a friend, away from a rival
                     if (sc < pickScore) { pick = chair; pickScore = sc; }
                     if (sc == 0f && pickScore == 0f && pick == chair && !Bonds.On) break;
@@ -210,22 +213,38 @@ namespace Villagers
         {
             if (V.Job == Villager.JobType.Bard) BardJob.StopPlaying(V); // the music stops at bedtime
             Bed bed = Houses.BedOf(V);
-            Vector3 where = bed != null ? bed.transform.position : V.Center;
-            float reach = bed != null ? 1.6f : 5f;
-            if (!(bed != null && V.m_pose.On == bed) && Vector3.Distance(V.transform.position, where) > reach + 0.5f)
+            // a bed they can't get into from its own side (walled in, or only reachable from another floor): rested by
+            bool blocked = bed != null && V.m_pose.On != bed && Furniture.Skipped(V, bed);
+            if (bed != null && !blocked && V.m_pose.On != bed)
+            {
+                FurnitureWalk.Step step = V.m_furnWalk.Reach(V, bed, 1.6f, dt);
+                if (step == FurnitureWalk.Step.Walking)
+                {
+                    if (V.m_pose.Active) V.m_pose.Release(true);
+                    Say("going to bed", "bed");
+                    return;
+                }
+                if (step == FurnitureWalk.Step.Blocked)
+                {
+                    Furniture.Skip(V, bed);
+                    JobReport.Problem(V, "couldn't get into bed: a wall or another piece is in the way from every side they can reach (resting nearby for 2 minutes)");
+                    blocked = true;
+                }
+            }
+            if (bed == null && Vector3.Distance(V.transform.position, V.Center) > 5.5f)
             {
                 if (V.m_pose.Active) V.m_pose.Release(true);
-                Say(bed != null ? "going to bed" : "no bed, going home to rest", "bed");
-                V.MoveTo(where, reach, dt);
+                Say("no bed, going home to rest", "bed");
+                V.MoveTo(V.Center, 5f, dt);
                 return;
             }
             V.StopMoving();
             if (!m_tidied) { m_tidied = true; Houses.TidyAtHome(V); }
             // lie down in the bed (they used to stand beside it).
-            bool lying = bed != null && V.m_pose.HoldBed(bed);
+            bool lying = bed != null && !blocked && V.m_pose.HoldBed(bed);
             if (bed != null && !lying) V.m_ai.LookAt(bed.transform.position);
             m_asleepFor += dt;
-            Say(lying ? "asleep in bed" : bed != null ? "resting by the bed" : "resting (no bed of their own)", "asleep");
+            Say(lying ? "asleep in bed" : blocked ? "resting near the bed (can't get into it)" : bed != null ? "resting by the bed" : "resting (no bed of their own)", "asleep");
         }
 
         // the evening's feast, a portion each
@@ -281,7 +300,18 @@ namespace Villagers
                 V.IdleNearHome(dt);
                 return;
             }
-            if ((seat == null || V.m_pose.On != seat) && Vector3.Distance(V.transform.position, spot.Value) > 2.5f)
+            if (seat != null && V.m_pose.On != seat)
+            {
+                FurnitureWalk.Step step = V.m_furnWalk.Reach(V, seat, 1.8f, dt);
+                if (step == FurnitureWalk.Step.Blocked) { Furniture.Skip(V, seat); return; } // another chair next time
+                if (step == FurnitureWalk.Step.Walking)
+                {
+                    if (V.m_pose.Active) V.m_pose.Release(true);
+                    Say("evening: going to the tavern", "evening");
+                    return;
+                }
+            }
+            else if (seat == null && Vector3.Distance(V.transform.position, spot.Value) > 2.5f)
             {
                 if (V.m_pose.Active) V.m_pose.Release(true);
                 Say("evening: going to the tavern", "evening");

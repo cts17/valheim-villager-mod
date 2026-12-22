@@ -198,7 +198,12 @@ namespace Villagers
                 Vector3 ds = m_goSpot.Value - V.transform.position;
                 atSpot = new Vector2(ds.x, ds.z).magnitude <= 0.6f && Mover.SameFloor(V.transform.position, m_goSpot.Value) && flat <= reach + 1f;
             }
-            if ((flat <= reach && Mover.SameFloor(V.transform.position, pos)) || atSpot // same floor, not one up or down
+            // a workstation, bed or chair is used from its own side: in sight, no wall or floor between
+            bool sameFloor = Mover.SameFloor(V.transform.position, pos);
+            bool sight = !(flat <= reach + 0.5f && sameFloor && key is Component used && Furniture.NeedsSight(key))
+                || Furniture.InSight(V.transform.position, used, pos);
+            bool walledOff = !sight && flat <= reach + 0.5f && sameFloor;
+            if ((flat <= reach && sameFloor && sight) || atSpot // same floor, not one up or down
                 || (key is Container chestKey && ChestWalk.InReach(V.transform.position, chestKey)))
             {
                 V.StopMoving();
@@ -210,7 +215,7 @@ namespace Villagers
             // a chest gets its spot at once (they're mostly against walls or among other pieces).
             bool chest = key is Container && flat < 12f;
             if (spots && !m_goSpot.HasValue && VillagerConfig.StandSpotTries.Value > 0
-                && (chest || (Time.time - m_goBestAt > VillagerConfig.StandSpotAfter.Value && flat < 6f)))
+                && (chest || walledOff || (Time.time - m_goBestAt > VillagerConfig.StandSpotAfter.Value && flat < 6f)))
             {
                 m_goBestAt = Time.time;
                 m_goSpot = FindStandSpot(key as Component, pos, Mathf.Max(reach, 1.2f));
@@ -227,7 +232,9 @@ namespace Villagers
             if (Time.time - m_goSince > 25f)
             {
                 Mover mv = V.m_mover;
-                string why = mv != null && mv.ShortRoute
+                string why = walledOff
+                    ? $"couldn't use {(key ? Clean(key.name) : "it")}: a wall or another piece is between it and every spot to stand by it (left alone for 2 minutes)"
+                    : mv != null && mv.ShortRoute
                     ? $"couldn't get to {(key ? Clean(key.name) : "a spot")}: the only way found ends {Mathf.Abs(mv.ShortBy):0.0} m {(mv.ShortBy > 0f ? "below" : "above")} it, so no stairs or ramp they can use reach its floor (left alone for 2 minutes)"
                     : $"couldn't get to {(key ? Clean(key.name) : "a spot")}: still {flat:0.0} m away and {d.y:0.0} m up after 25 s (left alone for 2 minutes)";
                 JobReport.Problem(V, why, true);

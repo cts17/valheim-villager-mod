@@ -169,7 +169,13 @@ namespace Villagers
         /// <summary>Picks one mode outright (the panel and the wheel; Shift+E still steps through them).</summary>
         internal void RequestMode(Player p, Mode next, bool quiet = false)
         {
-            if (!IsMine(p) || CurrentMode == Mode.Wild || next == Mode.Wild || next == CurrentMode) return;
+            if (!IsMine(p) || CurrentMode == Mode.Wild || next == Mode.Wild) return;
+            if (next == CurrentMode)
+            {
+                // follow me, to one already following: out of the Tavern and with you round the settlement
+                if (next == Mode.Follow && IsValid) m_nview.InvokeRPC(TownOffRpc);
+                return;
+            }
             Vector3 home = Vector3.zero;
             if (next == Mode.Work)
             {

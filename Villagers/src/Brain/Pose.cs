@@ -37,6 +37,8 @@ namespace Villagers
         private string m_anim;
         private Collider[] m_ignored;
         private float m_heldAt;
+        private bool m_furniture;     // a bed or chair on land: getting up looks for a free spot (see Release)
+        private Vector3 m_sitFrom;    // where it stood before lying or sitting down
 
         public Pose(Villager v) { V = v; }
 
@@ -69,6 +71,7 @@ namespace Villagers
 
         private static Vector3 SeatPoint(Component piece)
         {
+            if (piece == null || !piece) return Vector3.zero;
             int id = piece.GetInstanceID();
             if (!s_seatPoints.TryGetValue(id, out Transform t) || (t == null && s_seatPoints.Count > 0))
             {
@@ -87,13 +90,32 @@ namespace Villagers
             if (bed == null) return false;
             if (m_on != bed)
             {
+                if (!FromHere(bed)) return false;
                 Transform point = bed.m_spawnPoint;
                 if (!Begin(bed, point, point == null ? new Vector3(0f, 0.5f, 0f) : Vector3.zero, AnimBed, new Vector3(0f, 0.5f, 0f)))
                     return false;
+                Landed(bed);
             }
             m_heldAt = Time.time;
             return true;
         }
+
+        /// <summary>
+        /// A bed or chair is used only from its own side: close, on its floor and in sight, never through a wall or
+        /// from the floor below. Pieces aboard a ship are left to the ship's own seating.
+        /// </summary>
+        private bool FromHere(Component piece) =>
+            OnShip(piece) || Furniture.UsableFrom(V.transform.position, piece, SeatPoint(piece), 3.5f);
+
+        private static bool OnShip(Component piece) => piece.GetComponentInParent<Ship>() != null;
+
+        // a bed or chair on land: where it stood, so getting up can go back there if nowhere closer is free.
+        private void Landed(Component piece)
+        {
+            m_furniture = !OnShip(piece);
+            m_sitFrom = m_sitFromPending;
+        }
+        private Vector3 m_sitFromPending;
 
         /// <summary>Sit on this chair (call every tick while sitting).</summary>
         public bool HoldChair(Chair chair)
@@ -101,6 +123,7 @@ namespace Villagers
             if (chair == null) return false;
             if (m_on != chair)
             {
+                if (!FromHere(chair)) return false;
                 Transform point = chair.m_attachPoint; // directly
                 string anim = chair.m_attachAnimation;
                 Vector3 detach = chair.m_detachOffset;
@@ -108,6 +131,7 @@ namespace Villagers
                 if (!Begin(chair, point, point == null ? new Vector3(0f, 0.5f, 0f) : Vector3.zero,
                         string.IsNullOrEmpty(anim) ? AnimChair : anim, detach))
                     return false;
+                Landed(chair);
             }
             m_heldAt = Time.time;
             return true;
@@ -154,6 +178,7 @@ namespace Villagers
         {
             if (!V.IsRunHere || Taken(on, V)) return false;
             Release(true);
+            m_sitFromPending = V.transform.position; // after standing up from anything before
 
             m_on = on;
             m_point = point != null ? point : on.transform;
@@ -236,6 +261,7 @@ namespace Villagers
                 if (standUp && m_point != null && m_point && V.IsRunHere)
                 {
                     Vector3 pos = m_point.position + m_point.rotation * m_detach;
+                    if (m_furniture && m_on != null && m_on) pos = GetUpSpot(pos);
                     V.transform.position = pos;
                     if (c.m_body != null) c.m_body.position = pos;
                 }
@@ -248,9 +274,28 @@ namespace Villagers
             }
             m_on = null;
             m_point = null;
+            m_furniture = false;
             m_ignored = null;
             m_anim = null;
             m_face = Vector3.zero;
+        }
+
+        /// <summary>
+        /// Where to stand on getting up from a bed or chair: the piece's own getting-up spot when there is ground under
+        /// it on the same floor, room for a body and no wall between it and the seat; else the free spot round the seat
+        /// nearest to it; else back where the villager stood to sit down; else the piece's own spot as before.
+        /// </summary>
+        private Vector3 GetUpSpot(Vector3 want)
+        {
+            try
+            {
+                Vector3 at = m_point.position;
+                Vector3? foot = Furniture.StandAt(m_on, at, want) ?? Furniture.SpotBy(m_on, at, want);
+                if (foot.HasValue) return foot.Value + Vector3.up * 0.05f;
+                if (Geo.FlatLen(m_sitFrom - at) < 4f && Mover.SameFloor(m_sitFrom, at)) return m_sitFrom;
+            }
+            catch (System.Exception e) { VLog.Once("pose-getup", "Couldn't find a spot to get up to: " + e.Message); }
+            return want;
         }
 
         /// <summary>
@@ -260,10 +305,49 @@ namespace Villagers
         public void ClearStale()
         {
             if (Active) return;
-            ZSyncAnimation z = V.m_humanoid != null ? V.m_humanoid.m_zanim : null;
-            if (z == null) return;
-            z.SetBool(AnimBed, false);
-            z.SetBool(AnimChair, false);
+            StandLocally(V);
+            if (V.IsValid && V.m_nview.IsOwner()) StandInSave(V.Zdo);
+        }
+
+        // the player body's poses that leave a villager on the ground or a seat: lying, sitting, and the sit-up a
+        // player does on spawning ("wakeup"), which a freshly made villager copy would otherwise start in.
+        private static readonly string[] s_downPoses = { AnimBed, AnimChair, "wakeup" };
+        private const int AnimKey = 438569; // the game's ZDO key base for a synced animation flag (ZSyncAnimation)
+
+        /// <summary>
+        /// Standing, in the save data: what every game shows a villager copy it doesn't run, and what a copy made fresh
+        /// (after a portal, or coming back into range) starts in. The game's own setter writes only when its body's flag
+        /// changes, so a flag left on in the save data by a game that no longer runs the villager is never cleared by it.
+        /// </summary>
+        internal static void StandInSave(ZDO z)
+        {
+            if (z == null || !z.IsValid()) return;
+            foreach (string pose in s_downPoses)
+            {
+                int key = AnimKey + Animator.StringToHash(pose);
+                if (z.GetInt(key, -1) != 0) z.Set(key, 0); // a missing flag too: a copy that doesn't run it reads the body's default
+            }
+        }
+
+        /// <summary>Standing on this game's copy of the body.</summary>
+        internal static void StandLocally(Villager v)
+        {
+            Animator a = v != null && v.m_humanoid != null ? v.m_humanoid.m_animator : null;
+            if (a == null || a.runtimeAnimatorController == null) return;
+            foreach (string pose in s_downPoses)
+                if (HasBool(a, pose) && a.GetBool(pose)) a.SetBool(pose, false);
+        }
+
+        private static HashSet<string> s_bools;
+        private static bool HasBool(Animator a, string name)
+        {
+            if (s_bools == null)
+            {
+                s_bools = new HashSet<string>();
+                foreach (AnimatorControllerParameter p in a.parameters)
+                    if (p.type == AnimatorControllerParameterType.Bool) s_bools.Add(p.name);
+            }
+            return s_bools.Contains(name);
         }
     }
 }

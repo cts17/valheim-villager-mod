@@ -148,9 +148,10 @@ namespace Villagers
 
     /// <summary>
     /// Riding the leader's ship. When the leader is on a ship and a follower is within BoardRange, the follower
-    /// gets on and takes a place (a seat, or a spot on the deck), and is pinned there while the ship sails. Followers
-    /// stay aboard while the leader swims or climbs back on, and get off next to the leader once the leader is on land.
-    /// A villager told to wait while aboard stays on the ship.
+    /// gets on and takes a place (a seat, or a spot on the deck), and is pinned there while the ship sails: it runs
+    /// there, jumps aboard and walks to its place (Boarding). Followers stay aboard while the leader swims or climbs back
+    /// on, and once the leader is on land they walk to the rail on the leader's side and jump ashore (put down behind the
+    /// leader at once when they can't). A villager told to wait while aboard stays on the ship.
     /// </summary>
     internal class AboardLayer : BrainLayer
     {
@@ -162,6 +163,7 @@ namespace Villagers
         private ShipSeats.Seat m_seat;
         private int m_index;
         private float m_lastOnShip;
+        private bool m_leaving; // the leader is ashore: getting off on foot
 
         public override bool Wants()
         {
@@ -174,9 +176,11 @@ namespace Villagers
             Ship ship = ShipSeats.LeaderShip(leader);
             if (ship != null)
             {
+                if (m_leaving) { m_leaving = false; V.m_boarding.Stop(); } // the leader is back aboard
                 if (ship != m_ship)
                 {
-                    if (Vector3.Distance(V.transform.position, leader.transform.position) > VillagerConfig.BoardRange.Value) return false;
+                    // one on a town visit gets on from anywhere in the settlement (seated at once if it's too far to run)
+                    if (Vector3.Distance(V.transform.position, leader.transform.position) > VillagerConfig.BoardRange.Value && !V.InTownWith(leader.transform.position)) return false;
                     m_ship = ship;
                     m_seat = null;
                 }
@@ -186,17 +190,61 @@ namespace Villagers
             }
             if (m_ship == null || !m_ship) return false;
             // Off the ship for now: swimming, climbing the ladder, a jump, a teleport.
-            return leader.IsSwimming() || leader.InWater() || leader.IsTeleporting() || Time.time - m_lastOnShip < 2f;
+            if (leader.IsSwimming() || leader.InWater() || leader.IsTeleporting() || Time.time - m_lastOnShip < 2f) return true;
+            // ashore: it gets off on foot and comes after the leader (BoardOnFoot); otherwise the layer lets go and puts it ashore
+            if (m_leaving) return true;
+            if (!VillagerConfig.BoardOnFoot.Value || !(V.m_pose.Active || Pose.ShipUnder(V.transform.position) == m_ship)) return false;
+            m_leaving = true;
+            m_fight.Stop();
+            return true;
         }
 
         public override bool Tick(float dt)
         {
-            if (m_ship == null || !m_ship) return true;
+            if (m_ship == null || !m_ship) { m_leaving = false; V.m_boarding.Stop(); return true; }
+            if (m_leaving && V.CurrentMode != Villager.Mode.Follow) { m_leaving = false; V.m_boarding.Stop(); } // told to wait: stays aboard
+            if (m_leaving)
+            {
+                Player leader = V.FindOwnerPlayer();
+                Boarding.Result off = V.m_boarding.TickOff(m_ship, leader, dt);
+                if (off == Boarding.Result.Going) return false;
+                // ashore on its own feet, or (no ground within a jump, the ship moving off, stuck) put ashore behind you
+                m_leaving = false;
+                V.m_boarding.Stop();
+                if (off == Boarding.Result.GaveUp) PutAshore(true);
+                m_ship = null;
+                m_seat = null;
+                return true;
+            }
+            // battle stations, once aboard (one still on the shore gets on first)
+            if (V.CurrentMode == Villager.Mode.Follow && !V.m_boarding.Busy && m_fight.Tick(m_ship, dt))
+            {
+                V.m_boarding.Stop();
+                return false;
+            }
+            // seated already: kept there
+            if (m_seat != null && m_seat.Point != null && V.m_pose.On == m_seat.On
+                && V.m_pose.HoldSeat(m_seat.On, m_seat.Point, m_seat.Anim, m_seat.Detach, m_ship))
+            {
+                V.m_boarding.Stop();
+                return false;
+            }
+
+            // on the way: runs and jumps aboard, then walks to its seat (off a battle station, only the walk)
+            if (m_seat == null || m_seat.Point == null || Pose.Taken(m_seat.On, V)) m_seat = FreeSeat();
+            if (m_seat != null && VillagerConfig.BoardOnFoot.Value)
+            {
+                if (V.m_pose.Active && V.m_pose.On != m_seat.On && !V.m_boarding.Busy) V.m_pose.Release(false); // standing at the rail
+                if (V.m_boarding.Tick(m_ship, m_seat, dt) == Boarding.Result.Going) return false;
+            }
+
             V.StopMoving();
-            if (V.CurrentMode == Villager.Mode.Follow && m_fight.Tick(m_ship, dt)) return false; // battle stations
             if (m_seat != null && m_seat.Point != null
                 && V.m_pose.HoldSeat(m_seat.On, m_seat.Point, m_seat.Anim, m_seat.Detach, m_ship))
+            {
+                V.SetStatus("aboard");
                 return false;
+            }
 
             m_seat = null;
             List<ShipSeats.Seat> seats = ShipSeats.For(m_ship);
@@ -215,13 +263,36 @@ namespace Villagers
             return true;
         }
 
+        /// <summary>The first free place in this villager's turn (the same order the seats are taken in).</summary>
+        private ShipSeats.Seat FreeSeat()
+        {
+            List<ShipSeats.Seat> seats = ShipSeats.For(m_ship);
+            for (int i = 0; i < seats.Count; i++)
+            {
+                ShipSeats.Seat s = seats[(m_index + i) % seats.Count];
+                if (s.Point != null && !Pose.Taken(s.On, V)) return s;
+            }
+            return null;
+        }
+
         public override void Leave()
         {
             m_fight.Stop();
+            V.m_boarding.Stop();
+            m_leaving = false;
             m_ship = null;
             m_seat = null;
-            if (!V.m_pose.Active) return;
-            V.m_pose.Release(false);
+            PutAshore();
+        }
+
+        /// <summary>
+        /// Off its seat and, once you're on land, put down behind you at once. stillAboard: it already got up to walk
+        /// off and couldn't, so it goes even though it isn't seated any more.
+        /// </summary>
+        private void PutAshore(bool stillAboard = false)
+        {
+            if (!V.m_pose.Active && !stillAboard) return;
+            if (V.m_pose.Active) V.m_pose.Release(false);
             if (V.CurrentMode != Villager.Mode.Follow || V.IsDown) return;
             Player leader = V.FindOwnerPlayer();
             if (leader != null && ShipSeats.LeaderShip(leader) == null)

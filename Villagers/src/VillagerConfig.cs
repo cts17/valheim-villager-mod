@@ -278,7 +278,7 @@ namespace Villagers
         public static ConfigEntry<float> FollowThroughRange;
         public static ConfigEntry<bool> FollowersObeyPortalRules;
         public static ConfigEntry<bool> FollowOnShips;
-        public static ConfigEntry<float> BoardRange; public static ConfigEntry<bool> ShipCombat; public static ConfigEntry<float> ShipShootRange;
+        public static ConfigEntry<float> BoardRange; public static ConfigEntry<bool> BoardOnFoot; public static ConfigEntry<bool> TownVisits; public static ConfigEntry<bool> ShipCombat; public static ConfigEntry<float> ShipShootRange;
         public static ConfigEntry<float> CatchUpMinDays;
         public static ConfigEntry<float> CatchUpMaxDays;
         public static ConfigEntry<string> CatchUpOutput;
@@ -950,6 +950,12 @@ namespace Villagers
                 "Your followers get on your ship and ride in a seat or on the deck, and get off when you're back on land.");
             BoardRange = Admin(cfg, c19, "BoardRange", 12f,
                 "A follower within this many metres of you gets on when you board a ship.");
+            TownVisits = Admin(cfg, c19, "TownVisits", true,
+                "In a settlement, once you've been there a few seconds, your companions stop following you round it: they mend their gear at its stations, " +
+                "restock meads, food and arrows from its chests, then sit in the Tavern until you leave, when they come after you (through a portal too, from anywhere in it). " +
+                "Follow me on the wheel, or the call key, keeps them with you until you leave.");
+            BoardOnFoot = Admin(cfg, c19, "BoardOnFoot", true,
+                "Followers run to your ship, jump aboard and walk to their seats, and when you go ashore they walk to the rail and jump down to you. When they can't (the ship is moving, they're stuck, no ground within a jump), or with this off, they're put in their seats, or ashore behind you, at once.");
             ShipCombat = Admin(cfg, c19, "ShipCombat", true,
                 "Followers on your ship fight from it: archers and mages stand at the rail and shoot, a tank with a shield stands at the bow, the rest stay seated unless something is on the deck.");
             ShipShootRange = Admin(cfg, c19, "ShipShootRange", 40f, "How far from the ship followers shoot at sea creatures (10 to 60 m).");

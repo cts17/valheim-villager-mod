@@ -421,6 +421,7 @@ namespace Villagers
                 }
                 if (v.OwnerId != playerId || v.CurrentMode != Mode.Follow) continue;
                 if (v.IsDown || !v.PackReady) continue;
+                v.TownOff(); // called out of the Tavern: with you round the settlement until you leave
                 v.CalledAt = Time.time;
                 if (Vector3.Distance(v.transform.position, pos) < 3f) continue; // beside you already
                 v.Zdo.Set(Orders.K_AttackAt, 0L); // no longer after what you pointed at over there
@@ -561,6 +562,11 @@ namespace Villagers
 
         internal void TeleportTo(Vector3 to)
         {
+            if (!m_pose.Active) // moved off a seat or bed: standing where it lands, on every game
+            {
+                Pose.StandLocally(this);
+                if (IsValid && m_nview.IsOwner()) Pose.StandInSave(Zdo);
+            }
             transform.position = to;
             Rigidbody body = GetComponent<Rigidbody>();
             if (body) body.position = to;
@@ -634,6 +640,7 @@ namespace Villagers
         {
             z.SetOwner(Net.MyUid);
             z.SetPosition(to);
+            Pose.StandInSave(z); // its copy at the far end is made standing, not seated as it was left
             ZDO pack = ZDOMan.instance.GetZDO(ZdoLinks.Get(z, K_Pack));
             if (pack == null) return;
             if (pack.GetInt(VillagerPack.K_Open, 0) == 1)

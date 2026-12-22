@@ -239,11 +239,13 @@ namespace Villagers
             if (heard || !s_heardAt.ContainsKey(id)) s_heardAt[id] = Time.time;
             if (Time.time - s_heardAt[id] > 60f) { StopPlaying(v); return false; }
 
-            if ((seat == null || v.m_pose.On != seat) && Vector3.Distance(v.transform.position, spot.Value) > 2.5f)
+            FurnitureWalk.Step step = seat == null || v.m_pose.On == seat ? FurnitureWalk.Step.There : v.m_furnWalk.Reach(v, seat, 1.8f, dt);
+            if (step == FurnitureWalk.Step.Blocked) { Furniture.Skip(v, seat); seat = null; } // stands to play; another chair next time
+            if (step == FurnitureWalk.Step.Walking || (seat == null && Vector3.Distance(v.transform.position, spot.Value) > 2.5f))
             {
                 StopPlaying(v);
                 if (v.m_pose.Active) v.m_pose.Release(true);
-                v.MoveTo(spot.Value, 1.8f, dt);
+                if (step != FurnitureWalk.Step.Walking) v.MoveTo(spot.Value, 1.8f, dt);
                 status = "evening: going to the Tavern to play";
                 return true;
             }

@@ -47,6 +47,8 @@ namespace Villagers
         private VisEquipment m_vis;
         internal VillagerFood m_food;
         internal Pose m_pose;            // lying in bed, sitting on chairs
+        internal readonly FurnitureWalk m_furnWalk = new FurnitureWalk(); // walking up to a bed or chair from its own side
+        internal Boarding m_boarding;    // running and jumping aboard the leader's ship
         internal CombatDriver m_combat;  // player-like fighting
         internal PatrolWalker m_patrol;  // guard patrol routes
 
@@ -221,6 +223,7 @@ namespace Villagers
             m_legacyPack = GetComponentInChildren<Container>(true);
             m_food = new VillagerFood(this);
             m_pose = new Pose(this);
+            m_boarding = new Boarding(this);
             m_combat = new CombatDriver(this);
             m_patrol = new PatrolWalker(this);
             m_foodErrand = new FoodErrand(this);
@@ -232,6 +235,7 @@ namespace Villagers
 
             if (m_nview == null || m_nview.GetZDO() == null) return;
             Instances.Add(this);
+            Pose.StandLocally(this); // a fresh copy starts on its feet, not in the player body's spawn sit-up
 
             m_nview.Register<long, string>("VLG_Hire", RPC_Hire);
             m_nview.Register<long, int>("VLG_QuestStart", (s, id, n) => Errands.RPC_Start(this, id, n));
@@ -257,6 +261,7 @@ namespace Villagers
             m_nview.Register<long, long>("VLG_SetSeat", RPC_SetSeat);
             m_nview.Register<string, string>("VLG_TraderSold", RPC_TraderSold);
             m_nview.Register<int>("VLG_SetRole", RPC_SetRole);
+            m_nview.Register(TownOffRpc, s => { if (m_nview.IsOwner() && Net.SentBy(s, OwnerId)) TownOff(); }); // only you call your own out of the Tavern
             m_nview.Register<string>("VLG_SetPatrol", RPC_SetPatrol);
             m_nview.Register<int>("VLG_SetShift", RPC_SetShift);
             m_nview.Register<string>("VLG_Revive", RPC_Revive);
@@ -287,12 +292,14 @@ namespace Villagers
             KnockOut.Forget(this);
             GameRules.Track(m_humanoid, false);
             if (m_pose != null && m_pose.Active) m_pose.Release(false);
+            m_boarding?.Stop();
         }
 
         // keeps a sleeping or seated villager on its bed or chair (only on the game that runs it).
         private void LateUpdate()
         {
             if (m_pose != null && m_pose.Active) m_pose.LateTick();
+            else if (m_boarding != null && m_boarding.Leaping) m_boarding.LateTick();
             else if (m_landHoldUntil > 0f) HoldForGround();
         }
 

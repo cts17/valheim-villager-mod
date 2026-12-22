@@ -184,10 +184,12 @@ namespace Villagers
             }
             if (V.CurrentMode == Villager.Mode.Follow && V.DashTick()) return false; // just caught up: running on your way
             if (V.KitTick(dt)) return false; // a new role's gear kit, from the chests
+            if (V.CurrentMode == Villager.Mode.Follow && V.TownTick(dt)) return false; // in a settlement with you: errands, then the Tavern
             if (V.CurrentMode == Villager.Mode.Follow && V.ReadyTick(dt)) return false; // getting ready (the wheel)
             if (V.CurrentMode == Villager.Mode.Follow) V.FollowerRepairTick(); // mends its gear as you pass a station
             if (V.CurrentMode == Villager.Mode.Follow && V.FollowerArrowTick(dt)) return false; // arrows from the settlement
             if (V.CurrentMode == Villager.Mode.Follow && V.FollowerLootTick(dt)) return false;
+            if (V.CurrentMode == Villager.Mode.Follow && V.m_combat.RecoverClearTick(dt)) return false; // just helped up: clear of the fight
             if (V.CurrentMode == Villager.Mode.Follow && Formation.Tick(V, dt)) return false;
             if (V.CurrentMode == Villager.Mode.Work && V.Job == Villager.JobType.Guard && Patrol.HasRoute(V) && V.m_patrol.Tick(dt)) return false;
             if (V.CurrentMode == Villager.Mode.Work && V.Job == Villager.JobType.Guard && !Patrol.HasRoute(V) && V.m_patrol.TickAuto(dt)) return false;
