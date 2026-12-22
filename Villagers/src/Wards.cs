@@ -32,16 +32,16 @@ namespace Villagers
             return false;
         }
 
-        /// <summary>Whose ward permission a settlement goes by: the builder of the banner at its center, or 0 (no check).</summary>
-        internal static long SettlementOwner(List<Piece> pieces, Vector3 center)
+        /// <summary>The settlement stone at a settlement's center: its builder is whose ward permission the settlement goes by.</summary>
+        internal static Piece StoneAt(List<Piece> pieces, Vector3 center)
         {
             foreach (Piece p in pieces)
             {
                 if (p == null || (p.transform.position - center).sqrMagnitude > 2.25f) continue; // distance first, it's cheap
                 if (p.GetComponent<SettlementBanner>() == null) continue;
-                return p.GetCreator();
+                return p;
             }
-            return 0L;
+            return null;
         }
     }
 }

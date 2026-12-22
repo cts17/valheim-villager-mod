@@ -48,6 +48,8 @@ namespace Villagers
             s_candidates.Clear();
             s_known.Clear();
             s_tries.Clear();
+            s_hooked.Clear();
+            s_noticed.Clear();
             s_at = 0f;
             s_cursor = s_passLeft = 0;
         }
@@ -69,11 +71,45 @@ namespace Villagers
             }
         }
 
+        // The game calls these only where the piece was built and where it is run, which needn't be the game running the
+        // villagers. In a settlement the others learn of it from its piece list (Noticed); outside one, only these.
         [HarmonyPatch(typeof(WearNTear), nameof(WearNTear.OnPlaced))]
-        private static class Placed { private static void Postfix(WearNTear __instance) => Refresh(__instance.transform.position); }
+        private static class Placed { private static void Postfix(WearNTear __instance) => Here(__instance.transform.position); }
 
         [HarmonyPatch(typeof(WearNTear), "Destroy")]
-        private static class Gone { private static void Prefix(WearNTear __instance) => Refresh(__instance.transform.position); }
+        private static class Gone { private static void Prefix(WearNTear __instance) => Here(__instance.transform.position); }
+
+        private const float HookedFor = 8f;
+        private static readonly Dictionary<Vector3Int, float> s_hooked = new Dictionary<Vector3Int, float>(); // seen by the hooks: when
+        private static readonly Queue<Vector3> s_noticed = new Queue<Vector3>();
+
+        private static Vector3Int Spot(Vector3 p) => new Vector3Int(Mathf.RoundToInt(p.x), Mathf.RoundToInt(p.y), Mathf.RoundToInt(p.z));
+
+        private static void Here(Vector3 pos)
+        {
+            if (s_hooked.Count > 500) s_hooked.Clear();
+            s_hooked[Spot(pos)] = Time.time;
+            Refresh(pos);
+        }
+
+        /// <summary>
+        /// A settlement's piece list found a piece built, moved or taken down here, whichever game did it. Done from Tick, a
+        /// few a frame, and left out when the hooks above have just seen it.
+        /// </summary>
+        internal static void Noticed(Vector3 pos)
+        {
+            if (s_hooked.TryGetValue(Spot(pos), out float at) && Time.time - at < HookedFor) return;
+            s_noticed.Enqueue(pos);
+        }
+
+        private static void TakeNoticed()
+        {
+            if (s_noticed.Count == 0) return;
+            s_watch.Reset();
+            s_watch.Start();
+            do Refresh(s_noticed.Dequeue());
+            while (s_noticed.Count > 0 && s_watch.Elapsed.TotalMilliseconds < BudgetMs);
+        }
 
         /// <summary>The walking map's tile here is built again at the next search; old paths through here are forgotten.</summary>
         private static void Refresh(Vector3 pos)
@@ -100,6 +136,7 @@ namespace Villagers
         {
             try
             {
+                TakeNoticed();
                 if (Time.time >= s_at) { s_at = Time.time + 4f; StartPass(); }
                 if (s_passLeft > 0) ScanSome(BudgetMs);
             }

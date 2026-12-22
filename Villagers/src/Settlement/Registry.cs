@@ -8,9 +8,10 @@ namespace Villagers
     /// <summary>
     /// What each settlement holds, kept in one place so every villager doesn't scan for it again.
     /// The building pieces inside a banner's radius are listed once and refreshed when a piece is built or
-    /// removed nearby (or every 30 s anyway). The refresh after a change is done from the plugin's frame tick,
+    /// removed nearby. The refresh after a change is done from the plugin's frame tick,
     /// one settlement per frame, not by whichever villager asks first. Chests, cooking stations, smelters and role signs come from
-    /// that list. Each game keeps its own copy; nothing here is saved or sent.
+    /// that list. Each game keeps its own copy; nothing here is saved or sent. Which of them are behind another player's ward
+    /// is worked out again every 15 s, since only the game of whoever switched the ward is told.
     /// </summary>
     internal class Settlement
     {
@@ -85,13 +86,21 @@ namespace Villagers
         {
             if (s_all.Count == 0) return;
             float now = Time.time;
-            Settlement next = null;
+            Settlement next = null, look = null;
             foreach (Settlement s in s_all.Values)
             {
                 if (s.m_pos >= 0) { next = s; break; } // one under way goes on first
-                if (next == null && s.m_dirty && now >= s.m_minNext && now - s.m_lastUsed <= 60f) next = s;
+                if (now - s.m_lastUsed > 60f) continue;
+                if (next == null && s.m_dirty && now >= s.m_minNext) next = s;
+                if (look == null && now >= s.m_lookAt && s.Refreshes > 0) look = s;
             }
             next?.RefreshIfNeeded();
+            if (look != null && look.m_pos < 0)
+            {
+                look.m_lookAt = now + LookEvery;
+                look.ReadWards();
+                look.NoteZones(now);
+            }
             Sweep();
         }
 
@@ -103,6 +112,39 @@ namespace Villagers
             foreach (Settlement s in s_all.Values)
                 if (Vector3.Distance(s.Center, pos) <= s.Radius + 20f) s.m_dirty = true;
         }
+
+        /// <summary>A ward here was switched on or off: read again which pieces it covers, once its owner's game has done it.</summary>
+        internal static void WardChanged(Vector3 pos)
+        {
+            foreach (Settlement s in s_all.Values)
+                if (Vector3.Distance(s.Center, pos) <= s.Radius + 64f) s.m_lookAt = Mathf.Min(s.m_lookAt, Time.time + 1.5f);
+        }
+
+        /// <summary>Seconds between looks at the wards and at which zones are loaded.</summary>
+        private const float LookEvery = 15f;
+        private float m_lookAt;
+
+        // Since when each zone of the settlement has been loaded here. A piece first seen in one that has been for a while
+        // was built just now (perhaps by another player); in any other it only came in with its area.
+        private const float SettledAfter = 12f;
+        private readonly Dictionary<Vector2s, float> m_zoneSince = new Dictionary<Vector2s, float>();
+
+        private void NoteZones(float now)
+        {
+            if (ZoneSystem.instance == null) return;
+            Vector3 r = new Vector3(Radius, 0f, Radius);
+            Vector2s a = ZoneSystem.GetZone(Center - r), b = ZoneSystem.GetZone(Center + r);
+            for (int x = a.x; x <= b.x; x++)
+                for (int y = a.y; y <= b.y; y++)
+                {
+                    var z = new Vector2s(x, y);
+                    if (!ZoneSystem.instance.IsZoneLoaded(z)) m_zoneSince.Remove(z);
+                    else if (!m_zoneSince.ContainsKey(z)) m_zoneSince[z] = now;
+                }
+        }
+
+        private bool Settled(Vector3 at) =>
+            m_zoneSince.TryGetValue(ZoneSystem.GetZone(at), out float since) && Time.time - since >= SettledAfter;
 
         private static void Sweep()
         {
@@ -185,6 +227,7 @@ namespace Villagers
                 if ((was.At - at).sqrMagnitude < 0.01f) return;
                 Bounds b = BoundsOf(p);
                 m_lastChanges.Add(was.Box); m_lastChanges.Add(b);
+                NavLinks.Noticed(was.At); NavLinks.Noticed(at);
                 was.At = at; was.B = b; was.Measured = true;
                 return;
             }
@@ -196,6 +239,7 @@ namespace Villagers
             Bounds nb = BoundsOf(p);
             m_known[z.m_uid] = new Seen { At = at, B = nb, Measured = true };
             m_lastChanges.Add(nb); // first seen: built now, or its area loaded in for the first time
+            if (Settled(at)) NavLinks.Noticed(at); // built, on this game or another
         }
 
         private void FinishRefresh()
@@ -212,6 +256,7 @@ namespace Villagers
                 if (unloaded) continue;
                 gone.Add(kv.Key);
                 m_lastChanges.Add(kv.Value.Box);
+                NavLinks.Noticed(kv.Value.At);
             }
             foreach (ZDOID id in gone) m_known.Remove(id);
             gone.Clear();
@@ -242,13 +287,23 @@ namespace Villagers
                 if (m_lastChanges.Count > 0) rs.PiecesChanged(m_lastChanges);
             }
 
-            // pieces behind another player's ward are left alone, as a player would have to.
-            Owner = Wards.SettlementOwner(Pieces, Center);
+            m_stone = Wards.StoneAt(Pieces, Center);
+            m_guarded.Clear();
+            foreach (Piece p in Pieces) if ((PieceInfo.Of(p).Kind & PieceKind.Guarded) != 0) m_guarded.Add(p);
+            ReadWards();
+        }
+
+        private Piece m_stone;
+        private readonly List<Piece> m_guarded = new List<Piece>(); // chests, stations and doors: what a ward keeps villagers from
+
+        /// <summary>Pieces behind another player's ward are left alone, as a player would have to.</summary>
+        private void ReadWards()
+        {
+            Owner = m_stone != null ? m_stone.GetCreator() : 0L; // whose ward permission the settlement goes by; 0: no check
             Warded.Clear();
-            if (Owner != 0L)
-                foreach (Piece p in Pieces)
-                    if ((PieceInfo.Of(p).Kind & PieceKind.Guarded) != 0 && Wards.Blocks(p.transform.position, Owner))
-                        Warded.Add(p);
+            if (Owner == 0L) return;
+            foreach (Piece p in m_guarded)
+                if (p != null && Wards.Blocks(p.transform.position, Owner)) Warded.Add(p);
         }
 
         /// <summary>
@@ -279,7 +334,7 @@ namespace Villagers
 
         /// <summary>The banner's builder, whose ward permission the settlement goes by (0 = none found).</summary>
         public long Owner;
-        /// <summary>Chests, stations and doors behind another player's ward, refreshed with the piece list.</summary>
+        /// <summary>Chests, stations and doors behind another player's ward, refreshed with the piece list and every 15 s.</summary>
         public readonly HashSet<Piece> Warded = new HashSet<Piece>();
 
         public bool IsWarded(Component c)
@@ -612,7 +667,7 @@ namespace Villagers
     }
 
     /// <summary>
-    /// Marks settlements stale when a building piece appears or goes, or a ward is switched on or off. Patched by hand, so
+    /// Marks settlements stale when a building piece appears or goes, and has their wards read again when one is switched. Patched by hand, so
     /// a game update that renames these methods only costs the refresh, not the whole mod.
     /// </summary>
     internal static class PieceWatch
@@ -631,7 +686,7 @@ namespace Villagers
 
         private static void WardChanged(PrivateArea __instance)
         {
-            if (__instance != null) Settlement.PieceChanged(__instance.transform.position);
+            if (__instance != null) Settlement.WardChanged(__instance.transform.position);
         }
 
         private static void TryPatch(Harmony h, string method)
