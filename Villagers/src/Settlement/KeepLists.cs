@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 
 namespace Villagers
@@ -299,7 +300,10 @@ namespace Villagers
         {
             var d = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
             List<Container> chests = ArmoryChests(s);
-            if (chests.Count == 0) chests = s.Chests();
+            // the ones someone is looking through count too: what's in them isn't gone
+            foreach (Container c in s.OpenChests())
+                if (c && s.BuildingOfChest(c) is RoleSign b && RoleSign.IsArmory(b.CurrentRole)) chests.Add(c);
+            if (chests.Count == 0) chests = s.Chests().Concat(s.OpenChests()).ToList();
             foreach (Container c in chests)
                 foreach (ItemDrop.ItemData it in c.GetInventory().GetAllItems())
                 {

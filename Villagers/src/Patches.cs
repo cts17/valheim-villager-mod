@@ -55,6 +55,7 @@ namespace Villagers
             Expedition.Register();
             GuardCall.Register(); // workers in danger call the guards
             LevelAsk.Register(); // vlg_level, checked by the server
+            Pickup.Register(); // gear set aside for a villager who's gone
         }
     }
 

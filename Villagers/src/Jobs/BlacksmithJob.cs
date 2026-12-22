@@ -119,6 +119,7 @@ namespace Villagers
         {
             if (Repairs(dt)) return;
             // gear already in a chest is collected by whoever asked for it (RequestErrand).
+            Pickup.FreeMarks(Settlement.For(V.Center, V.Radius)); // set aside for someone who's gone: anyone's again
             if (Recycle(dt)) return; // old pieces handed back
             if (CraftTick(dt, PlanSmith)) return;
             Idle((Settlement.For(V.Center, V.Radius).PiecesWith<CraftingStation>().Count == 0

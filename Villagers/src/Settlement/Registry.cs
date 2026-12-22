@@ -348,6 +348,7 @@ namespace Villagers
             m_chestsUntil = Time.time + 1f;
             m_chestsAs = Refreshes;
             m_chests.Clear();
+            m_openChests.Clear();
             m_chestIn.Clear();
             m_ownChests.Clear();
             if (VillagerConfig.Houses.Value)
@@ -356,7 +357,7 @@ namespace Villagers
             bool workSigns = HasWorkSigns;
             foreach (Container c in AllChests)
             {
-                if (!ChestUtil.IsUsableChest(c)) continue;
+                if (!ChestUtil.IsChest(c)) continue;
                 if (DiningTable.Is(c)) continue; // a dining table is set by the cook, never a store
                 if (ChestLabels.On && ChestLabels.IsKept(c)) continue; // a player's own chest
                 if (IsWarded(c)) continue;
@@ -368,10 +369,22 @@ namespace Villagers
                 }
                 // A chest that is a villager's own is theirs, not the settlement's.
                 if (m_ownChests.Count > 0 && m_ownChests.Contains(Houses.IdOf(c))) continue;
-                m_chests.Add(c);
+                (ChestUtil.IsOpen(c) ? m_openChests : m_chests).Add(c);
                 m_chestIn[c] = b;
             }
             return m_chests;
+        }
+
+        private readonly List<Container> m_openChests = new List<Container>();
+
+        /// <summary>
+        /// The settlement's chests someone has open right now. Only for counting what the settlement has: left out, a look
+        /// through the armory made the smith forge everything in it again. Shared: read it, never change it.
+        /// </summary>
+        public List<Container> OpenChests()
+        {
+            Chests();
+            return m_openChests;
         }
 
         /// <summary>The building a settlement chest is in (null for none, or a chest that isn't one of Chests()).</summary>
@@ -444,9 +457,8 @@ namespace Villagers
             if (Time.time < m_stockAt) return m_stock;
             m_stockAt = Time.time + 5f;
             m_stock.Clear();
-            foreach (Container c in Chests())
-                foreach (ItemDrop.ItemData it in c.GetInventory().GetAllItems())
-                    Add(ItemUtil.PrefabName(it), it.m_stack);
+            foreach (Container c in Chests()) Count(c);
+            foreach (Container c in OpenChests()) Count(c);
 
             foreach (Smelter s in PiecesWith<Smelter>())
             {
@@ -486,6 +498,12 @@ namespace Villagers
                 catch (Exception e) { VLog.Once("stock-cook", "couldn't read a cooking station: " + e.Message); }
             }
             return m_stock;
+        }
+
+        private void Count(Container c)
+        {
+            if (!c || c.GetInventory() == null) return;
+            foreach (ItemDrop.ItemData it in c.GetInventory().GetAllItems()) Add(ItemUtil.PrefabName(it), it.m_stack);
         }
 
         private void Add(string name, int n)

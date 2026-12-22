@@ -67,13 +67,93 @@ namespace Villagers
             return null;
         }
 
-        /// <summary>Every pickup chest of the settlement.</summary>
+        /// <summary>
+        /// Where a villager looks for what was set aside for them: every pickup chest of the settlement, then every other chest
+        /// in the armory buildings. The smith uses another chest while the pickup chest is open, and you may choose a new one.
+        /// </summary>
         public static IEnumerable<Container> AllIn(Settlement s)
         {
+            var seen = new HashSet<Container>();
             foreach (RoleSign sign in s.Signs)
             {
                 Container c = ChestOf(sign);
-                if (c != null) yield return c;
+                if (c != null && seen.Add(c)) yield return c;
+            }
+            foreach (Container c in KeepLists.ArmoryChests(s))
+                if (c && seen.Add(c)) yield return c;
+        }
+
+        // ---------- set aside for someone who's gone ----------
+        // Only the server knows every villager (one may be away with its player, at a camp, or fallen and coming back), so the
+        // smith's game asks it now and then about marks for villagers it doesn't see. Twice "nobody" and the mark comes off:
+        // the gear is the settlement's again.
+
+        private const string AskRpc = "VLG_MarkedAsk", GoneRpc = "VLG_MarkedGone";
+        private static readonly Dictionary<string, int> s_gone = new Dictionary<string, int>();
+        private static float s_goneAt;
+
+        internal static void Register()
+        {
+            ZRoutedRpc.instance.Register<string>(AskRpc, RPC_Ask);
+            ZRoutedRpc.instance.Register<string, string>(GoneRpc, RPC_Gone);
+        }
+
+        /// <summary>From a smith with nothing else to do.</summary>
+        internal static void FreeMarks(Settlement s)
+        {
+            if (Time.time < s_goneAt || ZRoutedRpc.instance == null) return;
+            s_goneAt = Time.time + 60f;
+            HashSet<string> ask = null, here = null;
+            foreach (Container c in AllIn(s))
+            {
+                bool free = false;
+                foreach (ItemDrop.ItemData it in c.GetInventory().GetAllItems())
+                {
+                    string id = ForOf(it);
+                    if (id == null) continue;
+                    if (here == null)
+                    {
+                        here = new HashSet<string>();
+                        foreach (Villager v in Villager.Instances) if (v && v.IsValid) here.Add(v.Zdo.GetLong(TombReclaim.K_Uid, 0L).ToString());
+                    }
+                    if (here.Contains(id)) { s_gone.Remove(id); continue; }
+                    if (s_gone.TryGetValue(id, out int n) && n >= 2) free = true;
+                    else (ask ?? (ask = new HashSet<string>())).Add(id);
+                }
+                if (!free) continue;
+                if (!ChestUtil.Claim(c)) { s_goneAt = Time.time + 3f; continue; } // another game had it: a moment
+                bool changed = false;
+                foreach (ItemDrop.ItemData it in c.GetInventory().GetAllItems())
+                    if (ForOf(it) is string id && s_gone.TryGetValue(id, out int n) && n >= 2) { Unmark(it); changed = true; }
+                if (changed) c.GetInventory().Changed();
+            }
+            if (ask != null) ZRoutedRpc.instance.InvokeRoutedRPC(Net.ServerUid, AskRpc, string.Join(";", ask));
+        }
+
+        private static void RPC_Ask(long sender, string ids)
+        {
+            if (!Net.IsServer) return;
+            List<ZDO> villagers = Ownership.AllVillagers, spirits = Respawner.Spirits;
+            if (villagers == null || spirits == null) return; // still reading the world
+            var living = new HashSet<string>();
+            foreach (ZDO z in villagers) if (z != null) living.Add(z.GetLong(TombReclaim.K_Uid, 0L).ToString());
+            foreach (ZDO z in spirits)
+            {
+                DeathRecord rec = z != null ? DeathRecord.Parse(z.GetString(Respawner.K_Record, "")) : null;
+                if (rec != null) living.Add(rec.Uid.ToString());
+            }
+            ZRoutedRpc.instance.InvokeRoutedRPC(sender, GoneRpc, ids ?? "", string.Join(";", (ids ?? "").Split(';').Where(id => id.Length > 0 && !living.Contains(id))));
+        }
+
+        private static void RPC_Gone(long sender, string asked, string gone)
+        {
+            if (sender != Net.ServerUid && !Net.IsServer) return;
+            var none = new HashSet<string>((gone ?? "").Split(';'));
+            foreach (string id in (asked ?? "").Split(';'))
+            {
+                if (id.Length == 0) continue;
+                if (none.Contains(id)) { s_gone.TryGetValue(id, out int n); s_gone[id] = n + 1; }
+                else s_gone.Remove(id);
             }
         }
 
@@ -84,7 +164,7 @@ namespace Villagers
 
         public static RoleSign Choosing => s_choosing != null && Time.time < s_choosingUntil ? s_choosing : null;
 
-        internal static void ResetWorld() { s_choosing = null; }
+        internal static void ResetWorld() { s_choosing = null; s_gone.Clear(); s_goneAt = 0f; }
 
         /// <summary>From the Buildings tab: the next chest the player presses E on becomes this building's pickup chest.</summary>
         public static void StartChoosing(RoleSign sign, Player p)

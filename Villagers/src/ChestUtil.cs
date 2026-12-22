@@ -8,12 +8,17 @@ namespace Villagers
     /// <summary>Finding, taking from and filling player-built chests inside a settlement.</summary>
     internal static class ChestUtil
     {
-        public static bool IsUsableChest(Container c)
+        /// <summary>A chest villagers may use, and free to use now.</summary>
+        public static bool IsUsableChest(Container c) => IsChest(c) && !IsOpen(c);
+
+        /// <summary>Someone is looking in it, here or on another player's PC: nothing is taken or stored until they close it.</summary>
+        public static bool IsOpen(Container c) => c.IsInUse() || OpenElsewhere(c);
+
+        /// <summary>A chest villagers may use, open just now or not.</summary>
+        public static bool IsChest(Container c)
         {
             if (c == null || c.m_nview == null || !c.m_nview.IsValid() || c.GetInventory() == null) return false;
             if (c.m_privacy == Container.PrivacySetting.Private) return false;
-            if (c.IsInUse()) return false;                                    // open on this PC
-            if (OpenElsewhere(c)) return false;                               // open on another player's PC
             if (c.GetComponent<Piece>() == null) return false;                // only things players built
             if (c.GetComponent<TombStone>() != null) return false;
             if (c.GetComponentInParent<Villager>() != null) return false;

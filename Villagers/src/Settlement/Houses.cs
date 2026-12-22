@@ -176,7 +176,10 @@ namespace Villagers
                 }
             }
 
-            if (bed != null && ChestOf(v) == null) PairChest(v, bed);
+            // a new chest only when it has none or its own is gone, never because someone is just looking in it
+            ZDOID chestId = ChestId(v);
+            if (bed != null && (chestId.IsNone() || (Net.Find<Container>(chestId) == null && Net.AreaLoaded(bed.transform.position, RoleSign.MaxSpread))))
+                PairChest(v, bed);
         }
 
         /// <summary>The bed can't be used: true the second time in a row it's seen with the whole building's reach loaded.</summary>
