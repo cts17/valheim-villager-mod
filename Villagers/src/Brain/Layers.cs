@@ -149,7 +149,7 @@ namespace Villagers
 
         public override bool Wants()
         {
-            if (PackWait) return true;
+            if (PackWait && !(BardJob.Playing(V) && BardJob.OnStage(V))) return true; // a Bard plays on while you look: likely for the next song
             if (V.CurrentMode != Villager.Mode.Wild && Orders.GatherActive(V, out _)) return true; // called over
             if (V.KitBusy) return true; // fetching a role's gear kit
             return V.CurrentMode != Villager.Mode.Work || V.Job == Villager.JobType.Guard;
@@ -214,7 +214,9 @@ namespace Villagers
             if (V.CurrentMode != Villager.Mode.Work || !VillagerConfig.WorkersNeedFood.Value) return false;
             // At night only a villager with nothing at all to eat gets up for food.
             if (Routine.IsSleepTime(V) && !V.m_food.IsHungry) return false;
-            return V.m_foodErrand.Needed();
+            if (BardJob.OnStage(V)) return false; // the music first; they eat after it
+            // between looks in the chests, a villager who isn't hungry gets on with their day (work, or the evening)
+            return V.m_foodErrand.Needed() && (V.m_food.IsHungry || !V.m_foodErrand.Waiting);
         }
 
         public override bool Tick(float dt)
@@ -226,9 +228,7 @@ namespace Villagers
                 V.IdleNearHome(dt);
                 return false;
             }
-            // No chest has food right now, but it isn't hungry yet: keep working.
-            V.WorkTick(dt);
-            return false;
+            return false; // no chest has anything new right now, and it isn't hungry: the layers below take over
         }
 
         public override void Leave() => V.StopMoving();

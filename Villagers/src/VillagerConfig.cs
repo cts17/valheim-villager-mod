@@ -72,7 +72,7 @@ namespace Villagers
         public static ConfigEntry<float> HealerRate, HealerAbove; public static ConfigEntry<bool> HealerOmens;
         public static ConfigEntry<bool> PaidRaising, Gatherings; public static ConfigEntry<float> RaiseCostShare, BlessMinutes, GatherCheer, SiteHealing;
         public static ConfigEntry<int> GatherEvery, BardComfort; public static ConfigEntry<string> BardTracks;
-        public static ConfigEntry<float> BardVolume, BardMusicDuck, BardRange; // this PC
+        public static ConfigEntry<float> BardVolume, BardMusicDuck, BardFullWithin; // this PC
         public static ConfigEntry<bool> Expeditions; public static ConfigEntry<float> ExpeditionMinutes, ExpeditionCampRadius;
         public static ConfigEntry<bool> CampWood, CampGathering, CampGame; public static ConfigEntry<int> CampGameShare;
         public static ConfigEntry<float> CartOre, ShipOre; // in place of ExpeditionOre
@@ -81,7 +81,7 @@ namespace Villagers
         public static ConfigEntry<bool> KeepLoadedServer, KeepLoadedHost, KeepLoadedWorkers; public static ConfigEntry<int> KeepLoadedMax, KeepLoadedZones;
         public static ConfigEntry<bool> KeepLoadedViaFgn;
         public static ConfigEntry<bool> KeepLoadedVcp;
-        public static ConfigEntry<bool> Chatter, Greetings, NeedTags; public static ConfigEntry<float> ChatterSeconds, GreetMinutes;
+        public static ConfigEntry<bool> Chatter, Greetings, NeedTags; public static ConfigEntry<float> ChatterSeconds, ChatterGapAway, ChatterGapSettlement, GreetMinutes;
         public static ConfigEntry<bool> SocialPause, Reactions, AnswerEmotes, CompanionBanter, Fidgets; public static ConfigEntry<float> Liveliness;
         public static ConfigEntry<bool> Pastimes; public static ConfigEntry<float> PastimeCheer;
         public static ConfigEntry<bool> Saga, Bynames; public static ConfigEntry<int> SagaMax, BynameRaids; public static ConfigEntry<float> BynameHours;
@@ -593,7 +593,7 @@ namespace Villagers
             WakeAt = Admin(cfg, "10 - Needs, routine and levels", "WakeAt", 0.25f,
                 "When villagers get up, as a part of the day (0 = midnight, 0.25 = dawn, 0.5 = noon).");
             StopWorkAt = Admin(cfg, "10 - Needs, routine and levels", "StopWorkAt", 0.70f,
-                "When villagers stop work for the evening, as a part of the day.");
+                "When villagers stop work for the evening, as a part of the day. A Bard stops an hour earlier, to have the music on when the others come in.");
             BedAt = Admin(cfg, "10 - Needs, routine and levels", "BedAt", 0.76f,
                 "When villagers go to bed, as a part of the day. Each villager goes a little later than this (up to 0.02).");
             ShelterFromRain = Admin(cfg, "10 - Needs, routine and levels", "ShelterFromRain", true,
@@ -1011,14 +1011,16 @@ namespace Villagers
             const string c33 = "04 - Settlement";
             Chatter = Admin(cfg, c33, "Chatter", true, "Residents near each other talk, two or three at a time: about the last two days of their settlement's saga, the weather, their work and each other. They also say things to themselves.");
             ChatterSeconds = Admin(cfg, c33, "ChatterSeconds", 180f, "The least time (seconds) between two talks for one villager.");
+            ChatterGapAway = Admin(cfg, c33, "ChatterGapAway", 30f, "Out adventuring, the least quiet (seconds) you get between one bit of villager chatter and the next, from the end of the last words. A whole conversation counts as one. Answers to your orders and emotes, calls for help and news that needs you come at once.");
+            ChatterGapSettlement = Admin(cfg, c33, "ChatterGapSettlement", 10f, "The same while you're in a settlement.");
             Greetings = Admin(cfg, c33, "Greetings", true, "Villagers greet players who come near by name, with a wave, and sometimes call after one who leaves.");
             GreetMinutes = Admin(cfg, c33, "GreetMinutes", 10f, "The least time (minutes) before a villager greets the same player again.");
-            Liveliness = Admin(cfg, c33, "Liveliness", 1f, "How much small talk there is, from 0.1 to 5: 2 is twice as many talks, remarks and gestures, 0.5 half as many. Reactions to what happens stay the same.");
+            Liveliness = Admin(cfg, c33, "Liveliness", 1f, "How much small talk there is, from 0.1 to 5: 2 is twice as many talks, remarks and gestures, 0.5 half as many. Never more often than ChatterGapAway and ChatterGapSettlement allow.");
             SocialPause = Admin(cfg, c33, "SocialPause", true, "Villagers with time on their hands stop and face each other to talk, and turn to you when they greet you. Fights, orders and hunger come first. Off: they talk without stopping.");
             Reactions = Admin(cfg, c33, "Reactions", true, "Villagers react to what happens: a level reached, a friend down or helped up, a kill, a fight or a boss over, your orders, the weather turning, getting up and the end of the working day.");
             AnswerEmotes = Admin(cfg, c33, "AnswerEmotes", true, "Villagers near you answer the emotes you make at them (a wave, a toast, a dance, a challenge...), each in their own way.");
             CompanionBanter = Admin(cfg, c33, "CompanionBanter", true, "Villagers following you talk on the road and remark on a new biome, nightfall, a boss, or you being badly hurt.");
-            Fidgets = Admin(cfg, c33, "Fidgets", true, "Villagers standing about stretch, flex, count, shiver and so on, by their traits, mood and the weather.");
+            Fidgets = Admin(cfg, c33, "Fidgets", true, "Villagers standing about flex, count, shrug, shiver and so on, by their traits, mood and the weather.");
             NeedTags = cfg.Bind(c33, "NeedTags", true, "\"Hungry\" and \"No bed\" float over residents who lack them, within 12 m of you (this PC only).");
             const string c34 = "06 - Work, single jobs";
             HealerRate = Admin(cfg, c34, "HealerRate", 0.02f, "The share of a patient's health a steward (healer) gives back each second (0.02 = 2%), +5% of that for each healer level.");
@@ -1028,7 +1030,7 @@ namespace Villagers
             PaidRaising = Admin(cfg, c38, "PaidRaising", true,
                 "Fallen villagers wait at the settlement stone until someone raises them: for coins from the Villagers tab of the stone's panel, or free at a Priest's dusk rite. Off: they come back after RespawnMinutes.");
             RaiseCostShare = Admin(cfg, c38, "RaiseCostShare", 0.5f, "Raising costs this share of what hiring someone from their biome costs (0.5 = half). The player who raises pays, from the coins they carry.");
-            BlessMinutes = Admin(cfg, c38, "BlessMinutes", 20f, "How long a Priest's blessing lasts. While blessed you lose no skills if you die. Once a game day for each player.");
+            BlessMinutes = Admin(cfg, c38, "BlessMinutes", 20f, "How long a Priest's blessing lasts. While blessed you lose no skills if you die. Once a game day for each player, from a Priest who has said that day's morning prayers (at the Religious site, or the settlement stone without one).");
             Gatherings = Admin(cfg, c38, "Gatherings", true, "Every GatherEvery days, for the first hour after waking, the settlement gathers at its Religious site when a Priest works there.");
             GatherEvery = Admin(cfg, c38, "GatherEvery", 3, "Days between gatherings (3 = days 3, 6, 9 and so on).");
             GatherCheer = Admin(cfg, c38, "GatherCheer", 10f, "Happiness each villager gets from a gathering. Players there are blessed for free.");
@@ -1038,7 +1040,7 @@ namespace Villagers
             BardComfort = Admin(cfg, c38, "BardComfort", 2, "Comfort added for anyone within 15 m of a Bard who is playing.");
             BardVolume = cfg.Bind(c38, "BardVolume", 0.8f, "(This PC) how loud the Bard's music is, 0 to 1. It also follows the game's music volume.");
             BardMusicDuck = cfg.Bind(c38, "BardMusicDuck", 0.25f, "(This PC) the game's own music drops to this share while you can hear a Bard (1 = leave it alone).");
-            BardRange = cfg.Bind(c38, "BardRange", 30f, "(This PC) how far away you can hear a Bard, in metres. The music fades out towards this distance.");
+            BardFullWithin = cfg.Bind(c38, "BardFullWithin", 40f, "(This PC) how far a Bard's music carries at full loudness, in metres. Beyond that it slowly fades, to nothing at the edge of the settlement.");
             const string c39 = "04 - Settlement";
             SettlementTiers = Admin(cfg, c39, "SettlementTiers", true,
                 "Settlements grow from Camp to Outpost, Homestead, Hamlet, Settlement, Village and Town. Each tier opens jobs, buildings and more workers. Off: every job and building is open, with no worker limit.");

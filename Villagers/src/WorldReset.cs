@@ -20,7 +20,6 @@ namespace Villagers
             Step("work log", WorkLog.ResetWorld);
             Step("steward training", StewardJob.ResetWorld);
             Step("bard music", BardMusic.ResetWorld);
-            Step("bard audiences", BardJob.ResetWorld);
             Step("blessings", Faith.ResetWorld);
             Step("followers' cards", FollowerHud.Reset);
             Step("job reports", JobReport.ResetWorld);

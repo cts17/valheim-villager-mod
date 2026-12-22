@@ -15,7 +15,8 @@ namespace Villagers
     /// - shift about while standing: stretch, flex, count, shiver, by their traits, mood and the weather;
     /// - remark on what changes: morning, the end of work, the weather, a new biome, dusk, a boss, you badly hurt.
     ///
-    /// Only one talk or remark at a time within earshot, and only with a player near enough to hear. What there is to say
+    /// Only one talk or remark at a time within earshot, with a quiet spell after it for each player who heard it
+    /// (Speech.MayChat), and only with a player near enough to hear. What there is to say
     /// is in LineBook, picked by the facts of the moment and not repeated soon; reactions to events are in Reactions.
     /// "Hungry" and "No bed" float over a resident who lacks them, on each game near enough, taking turns with what they say.
     /// Our own code; the idea of villagers who gossip about what happened is common to colony games.
@@ -132,7 +133,7 @@ namespace Villagers
             me.Phase = (int)now;
             if (was < 0 || was == (int)now || !heard || !VillagerConfig.Reactions.Value) return;
             if (was == (int)Routine.Phase.Sleep && now == Routine.Phase.Work && Random.value < 0.6f)
-                Talks.Later(Random.Range(2f, 5f), () => { Social.Gesture(v, "relax"); Reactions.Remark(v, "wake"); });
+                Talks.Later(Random.Range(2f, 5f), () => Reactions.Remark(v, "wake"));
             else if (was == (int)Routine.Phase.Work && now == Routine.Phase.Evening && Random.value < 0.5f)
                 Reactions.Remark(v, "dayend");
         }
@@ -154,13 +155,13 @@ namespace Villagers
             if (p == null || p.IsDead() || Vector3.Distance(p.transform.position, v.transform.position) > 30f) return;
             string who = v.OwnerId.ToString();
             Vector3 at = v.transform.position;
-            if (v.InCombat && p.GetHealthPercentage() < 0.3f && Once("hurt:" + who, 60f)) { Reactions.Remark(v, "ownerhurt", null, null, null, true); return; }
+            if (v.InCombat && p.GetHealthPercentage() < 0.3f && Once("hurt:" + who, 60f)) { Reactions.Remark(v, "ownerhurt"); return; }
             List<Nearby.Entry> all = Nearby.All;
             for (int i = 0; i < all.Count; i++)
             {
                 Character c = all[i].C;
                 if (all[i].Player || all[i].Villager || c == null || (all[i].Pos - at).sqrMagnitude > 2025f || !c.IsBoss() || c.IsDead()) continue;
-                if (Once("boss:" + who, 300f)) Reactions.Remark(v, "boss", null, null, null, true);
+                if (Once("boss:" + who, 300f)) Reactions.Remark(v, "boss");
                 return;
             }
             if (v.InCombat) return;
@@ -199,7 +200,7 @@ namespace Villagers
                     continue;
                 }
                 if (d > 6f) continue;
-                bool quiet = Speech.Quiet(v.transform.position);
+                bool quiet = Speech.MayChat(v.transform.position);
                 if (Time.time >= seen.NextHail && quiet && !(s_hailedAt.TryGetValue(pid, out float last) && Time.time - last < 20f)) // a crowd doesn't all speak at once
                 {
                     if (!Speak(v, p, "greet", away)) continue;
@@ -271,7 +272,7 @@ namespace Villagers
                 Bonds.Shared(v, other, Bonds.Event.Talk);
                 return true;
             }
-            if (!Speech.Quiet(at)) return false;
+            if (!Speech.MayChat(at)) return false;
 
             HashSet<string> f = Social.Facts(v);
             bool time = Social.Free(v) && Social.Free(other);
@@ -335,7 +336,7 @@ namespace Villagers
             if (Time.time < me.NextRemark || me.Held) return false;
             bool road = v.CurrentMode == Villager.Mode.Follow;
             if (road && !VillagerConfig.CompanionBanter.Value) return false;
-            if (!Speech.Quiet(v.transform.position, 14f)) { me.NextRemark = Time.time + Random.Range(6f, 15f); return false; }
+            if (!Speech.MayChat(v.transform.position, 14f)) { me.NextRemark = Time.time + Random.Range(6f, 15f); return false; }
             me.NextRemark = Time.time + Random.Range(80f, 180f) / Liveliness;
             bool busy = v.CurrentMode == Villager.Mode.Work && (v.Job == Villager.JobType.Guard || !Social.Free(v));
             return Reactions.Remark(v, road ? "road" : busy ? "work" : "idle");

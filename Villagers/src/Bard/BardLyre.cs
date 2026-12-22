@@ -1,7 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
-using Jotunn.Managers;
 using UnityEngine;
 
 namespace Villagers
@@ -81,37 +79,12 @@ namespace Villagers
             return s_mesh;
         }
 
-        /// <summary>Our own small texture on a copy of a wooden game item's material, so the game lights it like its own.</summary>
         private static Material Look()
         {
             if (s_material != null) return s_material;
-            foreach (string item in new[] { "Club", "ShieldWood", "Bow", "Torch" })
-            {
-                GameObject go = PrefabManager.Cache.GetPrefab<GameObject>(item);
-                MeshRenderer r = go != null ? go.GetComponentsInChildren<MeshRenderer>(true)
-                    .FirstOrDefault(x => x.sharedMaterial != null && x.sharedMaterial.HasProperty("_MainTex")) : null;
-                if (r == null) continue;
-                var tex = new Texture2D(LyreShape.TexSize, LyreShape.TexSize, TextureFormat.RGBA32, false)
-                {
-                    name = "vlg_lyre", filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp
-                };
-                tex.SetPixels32(LyreShape.Pixels());
-                tex.Apply();
-                var m = new Material(r.sharedMaterial) { name = "vlg_lyre", mainTexture = tex, mainTextureOffset = Vector2.zero, mainTextureScale = Vector2.one };
-                // the item's own bumps, shine and glow are drawn for its shape, not ours
-                foreach (string map in new[] { "_BumpMap", "_MetallicGlossMap", "_EmissionMap", "_MetalTex" })
-                    if (m.HasProperty(map)) m.SetTexture(map, null);
-                if (m.HasProperty("_Color")) m.SetColor("_Color", Color.white);
-                if (m.HasProperty("_EmissionColor")) m.SetColor("_EmissionColor", Color.black);
-                if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", 0f);
-                if (m.HasProperty("_Glossiness")) m.SetFloat("_Glossiness", 0.15f);
-                m.DisableKeyword("_NORMALMAP");
-                m.DisableKeyword("_METALLICGLOSSMAP");
-                m.DisableKeyword("_EMISSION");
-                return s_material = m;
-            }
-            VLog.Once("bard-lyre-look", "Bard: no wooden item to take a material from, so no lyre is shown");
-            return null;
+            s_material = PaintedMaterial.Make("vlg_lyre", LyreShape.TexSize, LyreShape.Pixels());
+            if (s_material == null) VLog.Once("bard-lyre-look", "Bard: no wooden item to take a material from, so no lyre is shown");
+            return s_material;
         }
     }
 
@@ -121,6 +94,8 @@ namespace Villagers
         private Transform m_upper, m_fore, m_hand, m_middle, m_index, m_little;
 
         public Vector3 Shoulder => m_upper.position;
+        /// <summary>The middle of the closed hand, a little beyond the wrist.</summary>
+        public Vector3 Palm => m_middle ? Vector3.Lerp(m_hand.position, m_middle.position, 0.8f) : m_hand.position;
         public bool Ok => m_upper && m_fore && m_hand;
         public float Length => Vector3.Distance(m_upper.position, m_fore.position) + Vector3.Distance(m_fore.position, m_hand.position);
 

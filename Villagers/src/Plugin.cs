@@ -146,6 +146,8 @@ namespace Villagers
             catch (Exception e) { Log.LogError($"Could not create the dining table: {e}"); }
             try { Expedition.RegisterPieces(); }
             catch (Exception e) { Log.LogError($"Could not create the work camp: {e}"); }
+            try { EirStaffs.Register(); }
+            catch (Exception e) { Log.LogError($"Could not create the healing staffs: {e}"); }
             try { Respawner.RegisterSpiritPrefab(); }
             catch (Exception e) { Log.LogError($"Could not create the respawn marker: {e}"); }
         }

@@ -30,8 +30,8 @@ namespace Villagers
             float f = DayFraction();
             float shift = Traits.DayShift(v); // early riser, night owl
             float wake = VillagerConfig.WakeAt.Value + shift;
-            float dusk = VillagerConfig.StopWorkAt.Value + shift;
-            float bed = Mathf.Min(0.99f, VillagerConfig.BedAt.Value + Spread(v) + shift);
+            float dusk = DayRules.StopWork(VillagerConfig.StopWorkAt.Value, shift, v.Job == Villager.JobType.Bard);
+            float bed = Mathf.Min(0.99f, DayRules.Bed(VillagerConfig.BedAt.Value, shift, v.Job == Villager.JobType.Bard) + Spread(v));
             if (f >= bed || f < wake) return Phase.Sleep;
             if (f >= dusk) return Phase.Evening;
             return Phase.Work;
@@ -44,6 +44,9 @@ namespace Villagers
             uint id = v.Zdo.m_uid.ID;
             return (id % 100) / 100f * 0.02f;
         }
+
+        /// <summary>The hour a Bard has the Tavern to themselves, before the others stop work.</summary>
+        public static bool BeforeTheOthers(Villager bard) => Enabled && DayFraction() < VillagerConfig.StopWorkAt.Value;
 
         public static bool IsSleepTime(Villager v) => PhaseOf(v) == Phase.Sleep;
 
@@ -144,7 +147,7 @@ namespace Villagers
         public override bool Throttled => true;
 
         private static readonly int K_Routine = "vlg_routine".GetStableHashCode();
-        private enum Doing { None, Evening, Sleep, Shelter, Gathering } // gathering
+        private enum Doing { None, Evening, Sleep, Shelter, Gathering, Prayers }
         private Doing m_doing;
         private Pastimes m_pastime;
         private float m_asleepFor;
@@ -178,9 +181,12 @@ namespace Villagers
                 case Routine.Phase.Sleep: m_doing = Doing.Sleep; return true;
                 case Routine.Phase.Evening:
                     if (Tiers.Of(V) < Tiers.Outpost) break; // a Camp has no evenings; they work on until bed
+                    if (V.Job == Villager.JobType.Bard && Routine.BeforeTheOthers(V) && Routine.TavernSpot(V, out _) == null) break; // nowhere to play: works on till dusk
+                    if (!V.m_pose.Active && BardJob.OnStage(V)) V.m_social.Release(); // no stopping to talk on the way to play
                     m_doing = Doing.Evening; return true;
             }
             if (Faith.GatheringNow(V)) { m_doing = Doing.Gathering; return true; } // the first hour of every third day
+            if (V.Job == Villager.JobType.Priest && Faith.PrayersDue(V)) { m_doing = Doing.Prayers; return true; }
             if (Routine.WorksOutdoors(V.ActiveJob) && Routine.HeavyRain() && Routine.Shelter(V) != null)
             {
                 m_doing = Doing.Shelter;
@@ -197,6 +203,7 @@ namespace Villagers
                 case Doing.Evening: Evening(dt); break;
                 case Doing.Shelter: Shelter(dt); break;
                 case Doing.Gathering: Say(Faith.Gather(V, dt), "gathering"); break;
+                case Doing.Prayers: Say(Faith.Pray(V, dt), "prayers"); break;
             }
             return false;
         }

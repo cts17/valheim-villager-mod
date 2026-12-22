@@ -310,10 +310,9 @@ namespace Villagers
         public static string Describe(SettlementBanner b)
         {
             Book book = BookOf(b);
-            if (book == null) return "none";
-            int spots = book.Trouble.Count(kv => kv.Value >= VillagerConfig.TroubleCount.Value);
-            int roads = book.Routes.Count(r => r.Road);
-            return $"{book.Routes.Count - roads} routes and {roads} road{(roads == 1 ? "" : "s")} to other settlements remembered (used {book.Routes.Sum(r => r.Uses)} times), {spots} trouble spot{(spots == 1 ? "" : "s")}";
+            int spots = book == null ? 0 : book.Trouble.Count(kv => kv.Value >= VillagerConfig.TroubleCount.Value);
+            int paths = book == null ? 0 : book.Routes.Count(r => !r.Road);
+            return $"Paths villagers have learned: {paths}\nTrouble spots: {spots}";
         }
 
         /// <summary>Where villagers keep getting stuck, worst first, as "12 m north-east of the banner (stuck 7 times)".</summary>

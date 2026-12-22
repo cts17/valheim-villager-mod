@@ -26,6 +26,8 @@ namespace Villagers.Tests
             RetreatRulesTests.Register(tests);
             TripRulesTests.Register(tests);
             SocialRulesTests.Register(tests);
+            DayRulesTests.Register(tests);
+            MusicRulesTests.Register(tests);
             int failed = 0;
             foreach (KeyValuePair<string, Action> t in tests)
             {

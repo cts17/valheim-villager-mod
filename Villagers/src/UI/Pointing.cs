@@ -542,6 +542,7 @@ namespace Villagers
         {
             if (it == null || it.m_equipped) return false;
             if (ItemUtil.PrefabName(it) == "Coins") return false;
+            if (EirStaffs.TierOf(it) > 0) return false;
             ItemDrop.ItemData.ItemType t = it.m_shared.m_itemType;
             return t == ItemDrop.ItemData.ItemType.Material || t == ItemDrop.ItemData.ItemType.Trophy
                 || t == ItemDrop.ItemData.ItemType.Misc || t == ItemDrop.ItemData.ItemType.Fish;

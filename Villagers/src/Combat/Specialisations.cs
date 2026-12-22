@@ -205,7 +205,7 @@ namespace Villagers
             "Holds its ground instead of backing off.",
             "Fights from 6 m instead of far off.",
             "Every 20 s, goes to a friend below 50 % health and casts a protection staff (needs one).",
-            "Pours meads for friends below 70 % health (not 50 %), from 30 m (not 20).",
+            "Pours meads for friends below 70 % health (not 50 %), from 60 m (not 30).",
             "Casts its support staff every 15 s instead of 20.",
             "Goes to knocked-out friends before anything else, and helps them up in 1 s instead of 2.",
             "Also pours stamina and eitr meads for friends below 30 % of either.",
@@ -537,8 +537,8 @@ namespace Villagers
         /// <summary>Medic: pours meads below this share of health.</summary>
         public static float HealBelow(Villager v, float usual) => Has(v, Path.Medic) ? Mathf.Max(usual, 0.7f) : usual;
 
-        /// <summary>Medic: how far it looks for a hurt friend.</summary>
-        public static float HealRange(Villager v) => Has(v, Path.Medic) ? 30f : 20f;
+        /// <summary>How far a healer notices a hurt friend: 30 m, a Medic 60, and never less than its staff reaches.</summary>
+        public static float HealRange(Villager v) => Mathf.Max(Has(v, Path.Medic) ? 60f : 30f, EirStaffs.Reach(v));
 
         /// <summary>Medic: health added to each mead it pours.</summary>
         public static float MeadBonus(Villager v) => Has(v, Path.Medic) ? 10f : 0f;

@@ -160,7 +160,7 @@ namespace Villagers
             if (Time.time < m_nextAct || !V.IsRunHere) return true;
             m_nextAct = Time.time + Random.Range(18f, 35f);
             Social.Gesture(V, "toast", true);
-            if (Random.value > 0.6f || !Speech.Quiet(V.transform.position)) return true;
+            if (Random.value > 0.6f || !Speech.MayChat(V.transform.position)) return true;
             string to = ToastLine();
             if (to != null) Speech.Say(V, to);
             else if (!Reactions.Remark(V, "toast")) return true;
@@ -288,7 +288,7 @@ namespace Villagers
         /// </summary>
         private float Tell(List<Villager> circle)
         {
-            if (!Social.Heard(V.transform.position) || !Speech.Quiet(V.transform.position)) return 0f;
+            if (!Social.Heard(V.transform.position) || !Speech.MayChat(V.transform.position)) return 0f;
             string past = Random.value < 0.25f ? FromTheSaga() : null;
             if (past != null)
             {

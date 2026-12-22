@@ -544,6 +544,9 @@ namespace Villagers
 
         private float m_drawnBlindSince = -1f; // bow drawn, with no line since
         private float m_blindSince = -1f; // shooting from here, with no line since
+        private const float NoShotSeconds = 8f; // longer than any bow's draw or crossbow's reload
+        private Character m_hereFor;      // shooting at this one from where it stands
+        private float m_hereSince, m_hereAt;
         private bool m_forYou;
         private Character m_ownerSwing;
         private float m_ownerSwingAt;
@@ -650,6 +653,49 @@ namespace Villagers
             return (Quaternion.Euler(0f, s_rangedAngles[slot % s_rangedAngles.Length], 0f) * baseDir.normalized).normalized;
         }
 
+        /// <summary>
+        /// In a boss fight (there's no keeping out of a boss's poison), or while it resists poison, a melee fighter or tank
+        /// goes into it after its enemy and stays while it fights (not while it backs off hurt). Otherwise it keeps out like
+        /// anyone. Archers, mages and healers always keep out, but for a healer, on the same terms, with a friend about to fall.
+        /// </summary>
+        private bool ThroughPoison
+        {
+            get
+            {
+                bool wants = Role == CombatRole.Role.Melee || Role == CombatRole.Role.Tank ? Now == Stance.Fight
+                    : Role == CombatRole.Role.Healer && Now != Stance.Retreat && Dying(m_healTarget);
+                if (!wants) return false;
+                if (Time.time >= m_poisonLookAt)
+                {
+                    m_poisonLookAt = Time.time + 0.5f;
+                    m_poisonOk = BossNear(40f) || ResistsPoison();
+                }
+                return m_poisonOk;
+            }
+        }
+        private float m_poisonLookAt;
+        private bool m_poisonOk;
+
+        private bool BossNear(float range)
+        {
+            Vector3 at = V.transform.position;
+            List<Nearby.Entry> all = Nearby.All;
+            for (int i = 0; i < all.Count; i++)
+            {
+                Character c = all[i].C;
+                if (c != null && !all[i].Player && !all[i].Villager && (all[i].Pos - at).sqrMagnitude <= range * range && c.IsBoss() && !c.IsDead()) return true;
+            }
+            return false;
+        }
+
+        /// <summary>As the game reckons it for a hit: a resistance mead at work, or anything else that gives it.</summary>
+        private bool ResistsPoison()
+        {
+            HitData.DamageModifier m = V.m_humanoid.GetDamageModifiers().GetModifier(HitData.DamageType.Poison);
+            return m == HitData.DamageModifier.Resistant || m == HitData.DamageModifier.VeryResistant
+                || m == HitData.DamageModifier.Immune || m == HitData.DamageModifier.Ignore;
+        }
+
         /// <summary>Standing in poison, fire or lava: out to the nearest clear spot. True while it's getting out.</summary>
         private bool DangerTick(float dt)
         {
@@ -657,9 +703,10 @@ namespace Villagers
             if (!m_escaping && Time.time < m_dangerCheckAt) return false;
             m_dangerCheckAt = Time.time + 0.2f; // five times a second is enough to notice a cloud landing
             Vector3 me = V.transform.position;
-            string what = DangerZones.At(me, 0.3f, out Vector3 c, out float r);
+            bool poisonToo = !ThroughPoison;
+            string what = DangerZones.At(me, 0.3f, out Vector3 c, out float r, poisonToo);
             if (what == null) { m_escaping = false; return false; }
-            Vector3 to = DangerZones.WayOut(me, c);
+            Vector3 to = DangerZones.WayOut(me, c, poisonToo);
             if (to == Vector3.zero) { m_escaping = false; return false; } // nowhere clear: fight on
             if (!m_escaping) FightLog.GuardStep(V, "stepped out of " + what);
             m_escaping = true;
@@ -831,6 +878,20 @@ namespace Villagers
             if (ranged && SightOn && m_shootFrom != Target && OutInDeepWater(Target)) m_shootFrom = Target; // shoot from the shore, don't wade out
             if (ranged && m_shootFrom == Target)
             {
+                // no shot got off for a while (it's under water, behind the bank or too far out): leave it, unless you said attack
+                if (m_hereFor != Target || Time.time - m_hereAt > 1f) { m_hereFor = Target; m_hereSince = Time.time; }
+                m_hereAt = Time.time;
+                if (Target != Orders.AttackTarget(V) && Time.time - Mathf.Max(m_hereSince, m_lastOwnSwingAt) > NoShotSeconds)
+                {
+                    FightLog.GuardStep(V, "let one go for a while: no shot at it from here");
+                    BowCancel();
+                    m_skipUntil[Target] = Time.time + 20f;
+                    m_shootFrom = null;
+                    m_hereFor = null;
+                    Target = null;
+                    m_hitFlag = true; // look for another at once
+                    return false;
+                }
                 // no line from here for a second and a half: standing here is no use, go for it again
                 if (OutInDeepWater(Target) || (BowOn && NeedsDraw(weapon) ? ClearBowLine(me, Target) : ClearShot(Target))) m_blindSince = -1f;
                 else if (m_blindSince < 0f) m_blindSince = Time.time;
@@ -972,8 +1033,8 @@ namespace Villagers
             if (!m_hasGoal || Time.time - m_goalAt > 0.25f || Vector3.Distance(goal, m_goal) > 1.5f)
             {
                 // not into poison, fire or lava to reach the enemy: wait at the edge instead
-                if (!m_escaping && SightOn && DangerZones.At(goal, 0.6f, out _, out _) != null
-                    && DangerZones.At(V.transform.position, 0.3f, out _, out _) == null)
+                if (!m_escaping && SightOn && DangerZones.At(goal, 0.6f, out _, out _, !ThroughPoison) != null
+                    && DangerZones.At(V.transform.position, 0.3f, out _, out _, !ThroughPoison) == null)
                 {
                     V.StopMoving();
                     return;
@@ -1272,7 +1333,7 @@ namespace Villagers
                 return FindRestoreTarget(); // Apothecary
             }
             float threshold = Specialisations.HealBelow(V, VillagerConfig.HealerHelpsBelow.Value); // Medic 70%
-            float reach = Specialisations.HealRange(V);                                              // Medic 30 m
+            float reach = Specialisations.HealRange(V);                                              // 30 m, Medic 60 m
             Character best = null;
             float bestHp = threshold;
             Character owner = OwnerCharacter();
@@ -1377,6 +1438,7 @@ namespace Villagers
             bool eitr = m_healKind == 2;
             ItemDrop.ItemData mead = CombatRole.RestoreMeads(V.Pack.GetAllItems(), eitr).FirstOrDefault();
             if (mead == null) { m_healTarget = null; return; }
+            EirStaffs.Raise(V, Dist(who));
             float amount = CombatRole.MeadRestore(mead, eitr);
             if (who is Player p) { if (eitr) p.AddEitr(amount); else p.AddStamina(amount); }
             else if (who.GetComponent<Villager>() is Villager o && o.IsRunHere && o.m_food != null) { if (eitr) o.m_food.AddEitr(amount); else o.m_food.AddStamina(amount); }
@@ -1393,11 +1455,19 @@ namespace Villagers
             m_healTarget = null;
         }
 
+        /// <summary>Near enough to pour a mead into them: right beside them, or further off (8 m, more with one of Eir's staffs) with nothing solid between.</summary>
+        private bool CanPour(Character who)
+        {
+            float d = Dist(who);
+            return d <= 3f || (d <= EirStaffs.Reach(V)
+                && !Physics.Linecast(V.m_humanoid.GetEyePoint(), who.GetCenterPoint(), Mover.SolidMask, QueryTriggerInteraction.Ignore));
+        }
+
         private void HealTick(float dt)
         {
             Character who = m_healTarget;
             if (who == null || !who || who.IsDead()) { m_healTarget = null; return; }
-            if (Dist(who) > 3f)
+            if (!CanPour(who))
             {
                 V.SetStatus($"going to help {FriendName(who)}");
                 Steer(who.transform.position, 2.5f, dt);
@@ -1414,6 +1484,7 @@ namespace Villagers
             if (m_healKind != 0) { Restore(who); return; } // Apothecary
             ItemDrop.ItemData mead = PickMead(who);
             if (mead == null) { m_healTarget = null; return; }
+            EirStaffs.Raise(V, Dist(who));
             float hp = CombatRole.MeadHealing(mead) + Specialisations.MeadBonus(V); // Medic
             if (who is Player) who.Heal(hp, true);   // the game passes it on to the game that runs them
             else if (who.GetComponent<Villager>() is Villager o && o.IsValid) o.m_nview.InvokeRPC(HealerJob.HealRpc, hp); // as the Steward heals

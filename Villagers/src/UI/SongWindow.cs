@@ -5,7 +5,7 @@ using UnityEngine.UI;
 namespace Villagers
 {
     /// <summary>
-    /// The Bard's song picker, opened from the Bard (Songs) or from the Tavern sign. One row per track in
+    /// The Bard's song picker, opened from the Bard (Songs), the Tavern sign or the settlement stone (its Saga tab). One row per track in
     /// BardTracks: Play now starts it straight away (or first thing when the evening music starts), Queue adds it to
     /// the list played next. The pick and the queue live on the Bard, so everyone sees and hears the same.
     /// </summary>
@@ -17,6 +17,7 @@ namespace Villagers
 
         private Villager m_bard;
         private Vector3 m_from;
+        private float m_reach;
         private Text m_title, m_queue;
         private float m_refreshAt;
         private readonly Dictionary<string, Button> m_buttons = new Dictionary<string, Button>();
@@ -30,8 +31,8 @@ namespace Villagers
             return all;
         }
 
-        /// <summary>Opens the picker for this Bard; from the Tavern sign, for the settlement's Bard there.</summary>
-        public static bool Open(Villager bard, Vector3 from)
+        /// <summary>Opens the picker for this Bard; from the Tavern sign or the stone, for the settlement's Bard there. It stays open within 'reach' of where it was opened.</summary>
+        public static bool Open(Villager bard, Vector3 from, float reach = 30f)
         {
             Player p = Player.m_localPlayer;
             if (p == null) return false;
@@ -43,7 +44,7 @@ namespace Villagers
             List<string> songs = Songs();
             int rows = Mathf.CeilToInt(songs.Count / Cols);
             float h = Top + rows * (BtnH + Gap) + 60f;
-            return Show("VLG_SongWindow", W, h, "song picker", w => { w.m_bard = bard; w.m_from = from; w.m_tracks = songs; }) != null;
+            return Show("VLG_SongWindow", W, h, "song picker", w => { w.m_bard = bard; w.m_from = from; w.m_reach = reach; w.m_tracks = songs; }) != null;
         }
 
         public static bool OpenAtTavern(RoleSign sign)
@@ -53,9 +54,27 @@ namespace Villagers
             return Open(BardJob.BardAt(at), at);
         }
 
-        // From the Bard: while you're near them; from the Tavern sign: while you're near the sign.
+        public static bool OpenAtStone(SettlementBanner stone)
+        {
+            if (stone == null) return false;
+            Vector3 at = stone.transform.position;
+            return Open(BardJob.BardAt(at), at, stone.Range + 30f); // as far as the settlement panel itself
+        }
+
+        /// <summary>"Ulf is playing Evening · next: Home", for the settlement stone.</summary>
+        internal static string Now(Villager bard)
+        {
+            if (bard == null || !bard.IsValid) return "No Bard at work here";
+            string song = bard.Zdo.GetString(BardJob.K_Song, ""), asked = BardJob.Asked(bard);
+            string line = song.Length > 0 ? $"{bard.VName} is playing {BardJob.TrackTitle(song.Split('#')[0])}" : $"{bard.VName} isn't playing now";
+            List<string> queue = BardJob.Queue(bard);
+            string next = asked.Length > 0 ? asked : queue.Count > 0 ? queue[0] : "";
+            return next.Length > 0 ? $"{line} · next: {BardJob.TrackTitle(next)}" : line;
+        }
+
+        // From the Bard: while you're near them; from the Tavern sign or the stone: while you're near that.
         protected override bool StillWanted(Player p) =>
-            m_bard != null && m_bard.IsValid && (Vector3.Distance(p.transform.position, m_from) < 30f || Vector3.Distance(p.transform.position, m_bard.transform.position) < 30f);
+            m_bard != null && m_bard.IsValid && (Vector3.Distance(p.transform.position, m_from) < m_reach || Vector3.Distance(p.transform.position, m_bard.transform.position) < 30f);
 
         protected override void Build()
         {

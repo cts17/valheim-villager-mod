@@ -234,6 +234,9 @@ namespace Villagers
         /// <summary>Days owed before they strike, against WageStrikeDays.</summary>
         public static int StrikeDays(Villager v, int days) => Has(v, T.Greedy) ? Mathf.Max(1, days - 1) : days;
 
+        /// <summary>A night owl whose job is in the evening: plays on later, and is happier for it.</summary>
+        public static bool IsNightBard(Villager v) => v.Job == Villager.JobType.Bard && Has(v, T.NightOwl);
+
         /// <summary>Added to the wake, stop-work and bed times (Routine), in fractions of a day: about an hour.</summary>
         public static float DayShift(Villager v) => Has(v, T.EarlyRiser) ? -0.04f : Has(v, T.NightOwl) ? 0.04f : 0f;
 

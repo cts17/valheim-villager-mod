@@ -125,9 +125,11 @@ namespace Villagers
         /// <summary>Kinds of food the worker has in them now (1 to 3).</summary>
         public static int Variety(Villager v) => v.m_food != null ? v.m_food.SlotCount : 0;
 
+        private const float NightBard = 10f;
+
         /// <summary>
         /// The lasting parts of happiness: a base, each need met, the comfort round their bed (up to +8), food of more than
-        /// one kind (+3 for two, +6 for three), their traits. Moods (Mood) come on top.
+        /// one kind (+3 for two, +6 for three), their traits, a job that suits them. Moods (Mood) come on top.
         /// </summary>
         public static List<KeyValuePair<string, float>> Parts(Villager v)
         {
@@ -148,6 +150,7 @@ namespace Villagers
             int kinds = Variety(v);
             Add($"{kinds} kinds of food", kinds >= 3 ? 6f : kinds == 2 ? 3f : 0f);
             Add("their nature", Traits.HappyBonus(v));
+            if (Traits.IsNightBard(v)) Add("an evening job, for a night owl", NightBard);
             return l;
         }
 

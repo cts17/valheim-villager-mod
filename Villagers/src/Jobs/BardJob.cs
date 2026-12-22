@@ -7,9 +7,9 @@ using Random = UnityEngine.Random;
 namespace Villagers
 {
     /// <summary>
-    /// The Bard. By day they run errands for everyone: a meal, a mead or a piece of gear that someone has asked
+    /// The Bard. Music is the job; by day, while there is none to play, they run errands for everyone: a meal, a mead or a piece of gear that someone has asked
     /// for is fetched from the chests and taken to them (the Cook, Brewer, Blacksmith and Tanner can stay at their work).
-    /// In the evening they take a seat in the Tavern and play the game's own music there, heard by everyone nearby
+    /// An hour before the others stop work they take a seat in the Tavern and play the game's own music there, heard by everyone nearby
     /// (BardMusic does the sound on each PC, from the song written on the Bard).
     /// </summary>
     internal class BardJob : VillagerJob
@@ -58,7 +58,7 @@ namespace Villagers
             if (V.IsRunHere && Time.time > m_waitSay && Players.AnyWithin(V.transform.position, 8f))
             {
                 m_waitSay = Time.time + Random.Range(120f, 240f);
-                if (Random.value < 0.3f) Speech.Say(V, Sayings[Random.Range(0, Sayings.Length)]);
+                if (Random.value < 0.3f) Speech.Chat(V, Sayings[Random.Range(0, Sayings.Length)]);
             }
         }
 
@@ -82,7 +82,7 @@ namespace Villagers
             V.SetStatus("bringing news to the Tavern");
             if (Vector3.Distance(V.transform.position, spot.Value) > 3f) { V.MoveTo(spot.Value, 2.5f, dt); return true; }
             V.StopMoving();
-            Speech.Say(V, "News! " + m_news.Text + "!");
+            Speech.Chat(V, "News! " + m_news.Text + "!");
             Emotes.Play(V, "cheer|point");
             Mood.AddAll(V.Center, Mood.News, "news from the Bard", 4f, 1f);
             Saga.Note(V.Center, $"{V.FullName} brought news to the Tavern: {m_news.Text}");
@@ -222,27 +222,36 @@ namespace Villagers
 
         // ---------- in the evening: music at the Tavern ----------
 
-        private static readonly Dictionary<ZDOID, float> s_heardAt = new Dictionary<ZDOID, float>();
+        /// <summary>
+        /// Time to play: from an hour before the others stop work until the Bard's bedtime. Music is a Bard's work, and the
+        /// day's errands only fill the time till then, so they drop everything for it: deliveries (what they carry waits
+        /// till morning), meals, their tombstone, talks. Only danger, a friend who's down and your own orders come first.
+        /// </summary>
+        public static bool OnStage(Villager v)
+        {
+            if (v.Job != Villager.JobType.Bard || v.CurrentMode != Villager.Mode.Work || !v.HasHome || Routine.PhaseOf(v) != Routine.Phase.Evening) return false;
+            return CanPlay(v) && Tiers.Of(v) >= Tiers.Outpost && Settlement.For(v.Center, v.Radius).SignOf(RoleSign.Role.Tavern) != null;
+        }
+
+        /// <summary>Not in a fight, down or badly hurt, no raid on, and no other Bard leading.</summary>
+        private static bool CanPlay(Villager v)
+        {
+            bool hurt = v.m_humanoid != null && v.m_humanoid.GetHealthPercentage() < 0.5f;
+            return !v.InCombat && !v.IsDown && !hurt && !RaidAlarm.On(v.Center, v.Radius) && IsLeader(v);
+        }
 
         /// <summary>
         /// From the evening routine: the Bard goes to a Tavern seat and plays. False when they can't or shouldn't
-        /// (the raid alarm, a fight, badly hurt, nobody around for a minute, no Tavern, another Bard already leading),
+        /// (the raid alarm, a fight, badly hurt, no Tavern, another Bard already leading),
         /// so the evening goes on as usual.
         /// </summary>
         public static bool Perform(Villager v, float dt, out string status)
         {
             status = "";
             if (!v.IsRunHere || !v.HasHome) return false;
-            bool hurt = v.m_humanoid != null && v.m_humanoid.GetHealthPercentage() < 0.5f;
-            if (v.InCombat || v.IsDown || hurt || RaidAlarm.On(v.Center, v.Radius) || !IsLeader(v)) { StopPlaying(v); return false; }
+            if (!CanPlay(v)) { StopPlaying(v); return false; }
             Vector3? spot = Routine.TavernSpot(v, out string what, out Chair seat);
             if (spot == null) { StopPlaying(v); return false; }
-
-            // Someone to play for: a player, or another villager, within 20 m in the last minute.
-            ZDOID id = v.Zdo.m_uid;
-            bool heard = Players.AnyWithin(spot.Value, 20f) || Requests.Around(v.Center, v.Radius).Any(o => o != v && !o.IsDown && Vector3.Distance(o.transform.position, spot.Value) < 20f);
-            if (heard || !s_heardAt.ContainsKey(id)) s_heardAt[id] = Time.time;
-            if (Time.time - s_heardAt[id] > 60f) { StopPlaying(v); return false; }
 
             FurnitureWalk.Step step = seat == null || v.m_pose.On == seat ? FurnitureWalk.Step.There : v.m_furnWalk.Reach(v, seat, 1.8f, dt);
             if (step == FurnitureWalk.Step.Blocked) { Furniture.Skip(v, seat); seat = null; } // stands to play; another chair next time
@@ -399,6 +408,5 @@ namespace Villagers
             }
         }
 
-        internal static void ResetWorld() => s_heardAt.Clear();
     }
 }

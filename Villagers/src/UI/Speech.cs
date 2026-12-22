@@ -34,6 +34,45 @@ namespace Villagers
         {
             s_voices.RemoveAll(x => Time.time >= x.Until);
             s_voices.Add(new Voice { At = at, Until = Time.time + seconds });
+            Hearing(at, seconds);
+        }
+
+        // ---------- how often each player hears chatter ----------
+
+        private static readonly ChatterClock s_clock = new ChatterClock();
+        private static readonly System.Collections.Generic.Dictionary<long, Vector3> s_players = new System.Collections.Generic.Dictionary<long, Vector3>();
+
+        private static void Hearing(Vector3 at, float seconds)
+        {
+            float range = VillagerConfig.IdleSpeechRange.Value;
+            Players.Where(s_players);
+            foreach (System.Collections.Generic.KeyValuePair<long, Vector3> p in s_players)
+                if ((p.Value - at).sqrMagnitude <= range * range) s_clock.Hears(p.Key, Time.time + seconds);
+        }
+
+        /// <summary>
+        /// Chatter may start here: nobody is talking within earshot, and every player who would hear it has had their
+        /// quiet since the last words (ChatterGapSettlement in a settlement, ChatterGapAway elsewhere). Answers to a
+        /// player, replies within a talk, calls for help and news that needs you don't ask.
+        /// </summary>
+        internal static bool MayChat(Vector3 at, float range = 10f)
+        {
+            if (!Quiet(at, range)) return false;
+            float hear = VillagerConfig.IdleSpeechRange.Value;
+            Players.Where(s_players);
+            foreach (System.Collections.Generic.KeyValuePair<long, Vector3> p in s_players)
+            {
+                if ((p.Value - at).sqrMagnitude > hear * hear) continue;
+                float gap = SettlementBanner.FindCovering(p.Value) != null ? VillagerConfig.ChatterGapSettlement.Value : VillagerConfig.ChatterGapAway.Value;
+                if (!s_clock.May(p.Key, Time.time, gap)) return false;
+            }
+            return true;
+        }
+
+        /// <summary>Says it if chatter may start here, else lets it go.</summary>
+        internal static void Chat(Villager v, string text)
+        {
+            if (v != null && v.IsValid && MayChat(v.transform.position)) Say(v, text);
         }
 
         /// <summary>
@@ -47,7 +86,7 @@ namespace Villagers
             return true;
         }
 
-        internal static void ResetWorld() { s_voices.Clear(); SaidUntil.Clear(); }
+        internal static void ResetWorld() { s_voices.Clear(); s_clock.Clear(); SaidUntil.Clear(); }
 
         /// <summary>Until when each villager's last line shows on this game (so the needs tag waits its turn).</summary>
         internal static readonly System.Collections.Generic.Dictionary<int, float> SaidUntil = new System.Collections.Generic.Dictionary<int, float>();
@@ -55,8 +94,10 @@ namespace Villagers
         /// <summary>The RPC: shows the line here if this game's player is near.</summary>
         internal static void RPC_Say(Villager v, string text)
         {
+            if (v == null) return;
+            Hearing(v.transform.position, LineBook.Seconds(text)); // said by a villager another game runs: it counts here too
             Player p = Player.m_localPlayer;
-            if (v == null || p == null || Chat.instance == null) return;
+            if (p == null || global::Chat.instance == null) return;
             float range = VillagerConfig.IdleSpeechRange.Value;
             if (Vector3.Distance(p.transform.position, v.transform.position) > range) return;
             float seconds = LineBook.Seconds(text); // long enough to read it
@@ -72,11 +113,11 @@ namespace Villagers
                 if (!s_looked)
                 {
                     s_looked = true;
-                    s_npcText = AccessTools.Method(typeof(Chat), "SetNpcText");
+                    s_npcText = AccessTools.Method(typeof(global::Chat), "SetNpcText");
                     if (s_npcText == null) Plugin.Log.LogWarning("Chat.SetNpcText not found; villagers can't say why they're idle");
                 }
                 if (s_npcText == null || s_npcText.GetParameters().Length != 7) return;
-                s_npcText.Invoke(Chat.instance, new object[] { v.gameObject, Vector3.up * 2.1f, range, seconds, "", text, false });
+                s_npcText.Invoke(global::Chat.instance, new object[] { v.gameObject, Vector3.up * 2.1f, range, seconds, "", text, false });
             }
             catch (Exception e) { Plugin.Log.LogWarning($"A villager couldn't speak: {e.Message}"); }
         }

@@ -271,6 +271,7 @@ namespace Villagers.Tests
             {
                 string e = EmoteRules.Fidget(f, r);
                 T.False(e == "wave" || e == "bow" || e == "blowkiss" || e == "point" || e == "comehere", "a fidget looks meant for somebody: " + e);
+                T.False(e == "relax" || e == "rest" || e == "sit", "a fidget on the ground: " + e);
                 return e;
             });
         }
@@ -284,6 +285,19 @@ namespace Villagers.Tests
             T.Eq("challenge", EmoteRules.Answer("challenge", F("a:strong"), r), "the strong take you up on it");
             T.Eq("cower", EmoteRules.Answer("challenge", F("a:nervous"), r), "the nervous don't");
             T.Eq("thumbsup", EmoteRules.Answer("toast", F("a:teetotal"), r), "no drink for a teetotaller");
+        }
+
+        private static void ChatterKeepsItsGap()
+        {
+            var c = new ChatterClock();
+            T.True(c.May(1, 0f, 30f), "nothing heard yet");
+            c.Hears(1, 20f);  // a talk held to its last word
+            c.Hears(1, 5f);   // its first line doesn't shorten it
+            T.True(!c.May(1, 49f, 30f), "still quiet 29 s after the last words");
+            T.True(c.May(1, 50f, 30f), "30 s after them");
+            T.True(!c.May(1, 29f, 10f), "9 s, in a settlement");
+            T.True(c.May(1, 30f, 10f), "10 s, in a settlement");
+            T.True(c.May(2, 21f, 30f), "another player heard nothing");
         }
 
         internal static void Register(List<KeyValuePair<string, Action>> to)
@@ -304,8 +318,9 @@ namespace Villagers.Tests
             Test("lines show long enough to read", ShownLongEnough);
             Test("the saga's lines are read as news", NewsIsRead);
             Test("gestures picked are ones the body has", GesturesAreKnown);
-            Test("fidgets never look like an answer", FidgetsAreNotAnswers);
+            Test("fidgets never look like an answer, nor lie down", FidgetsAreNotAnswers);
             Test("answers fit who they are", EachInTheirOwnWay);
+            Test("chatter keeps its gap for each player", ChatterKeepsItsGap);
         }
     }
 }

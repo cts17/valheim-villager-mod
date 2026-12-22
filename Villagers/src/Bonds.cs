@@ -299,7 +299,7 @@ namespace Villagers
             if (s_argued.TryGetValue(key, out int had) && had == day) return;
             s_argued[key] = day;
             if (Random.value > 0.33f) return;
-            Speech.Say(a, string.Format(Spats[Random.Range(0, Spats.Length)], b.VName));
+            Speech.Chat(a, string.Format(Spats[Random.Range(0, Spats.Length)], b.VName));
             Mood.Add(a, "argued", $"argued with {b.VName}", -3f, 0.5f);
             Mood.Add(b, "argued", $"argued with {a.VName}", -3f, 0.5f);
         }

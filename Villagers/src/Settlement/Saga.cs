@@ -249,7 +249,7 @@ namespace Villagers
             }
             if (name == null) return;
             v.Zdo.Set(K_Byname, name);
-            Speech.Say(v, $"They're calling me {v.VName} {name} now!");
+            Speech.Chat(v, $"They're calling me {v.VName} {name} now!");
             Saga.Note(v.HasHome ? v.HomePos : v.transform.position, $"{v.VName} became known as {v.VName} {name}, {why}");
             Net.Tell(v.OwnerId, $"{v.VName} is now known as {v.VName} {name}");
         }

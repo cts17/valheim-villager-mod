@@ -179,7 +179,7 @@ namespace Villagers
             {
                 m_trainSaid = true;
                 Emotes.Play(V, "point|comehere");
-                Speech.Say(V, Pick($"Watch your footing, {m_pupil.VName}.", "Like this. Again.", "Slower. Now faster.", "Keep your guard up while you work."));
+                Speech.Chat(V, Pick($"Watch your footing, {m_pupil.VName}.", "Like this. Again.", "Slower. Now faster.", "Keep your guard up while you work."));
             }
             V.SetStatus($"training {m_pupil.VName} ({Mathf.CeilToInt(m_trainLeft)} s)");
             if (Time.time >= m_trainTickAt)

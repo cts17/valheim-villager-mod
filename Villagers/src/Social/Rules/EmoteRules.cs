@@ -63,7 +63,8 @@ namespace Villagers
 
         /// <summary>
         /// Something small while standing about, or "" for just standing. Never one that looks like an answer to
-        /// somebody (a wave, a bow, a kiss).
+        /// somebody (a wave, a bow, a kiss), and never one that lies or sits down on the ground (relax, rest, sit): those
+        /// last, and a settlement full of them looks idle.
         /// </summary>
         public static string Fidget(HashSet<string> f, Random rng)
         {
@@ -72,8 +73,6 @@ namespace Villagers
             bool low = f.Contains("a:unhappy") || f.Contains("a:grieving");
             var l = new List<Choice>();
             Add(l, true, "", 6);
-            Add(l, !low, "relax", 2);
-            Add(l, f.Contains("a:lazy") || f.Contains("a:hurt"), "rest", 3);
             Add(l, f.Contains("a:strong") || f.Contains("a:confident"), "flex", 3);
             Add(l, f.Contains("a:thrifty") || f.Contains("a:greedy") || f.Contains("a:job:trader") || f.Contains("a:job:steward"), "count", 4);
             Add(l, f.Contains("a:impatient") || f.Contains("a:grumpy") || low, "shrug", 3);
@@ -97,7 +96,6 @@ namespace Villagers
             Add(l, !hurt && !f.Contains("a:nervous"), "roar", 2);
             Add(l, f.Contains("a:strong") || f.Contains("a:confident"), "flex", 5);
             Add(l, f.Contains("a:nervous"), "cower", 4);
-            Add(l, f.Contains("a:nervous") || f.Contains("a:lazy"), "relax", 2);
             return Roll(l, rng);
         }
 
@@ -134,7 +132,7 @@ namespace Villagers
                 case "laugh": return sour ? "shrug" : "laugh";
                 case "dance": return sour ? "nonono" : shy ? "laugh" : "dance";
                 case "headbang": return sour ? "nonono" : shy ? "laugh" : "headbang";
-                case "vibe": case "relax": case "rest": case "sit": return sour ? "shrug" : did == "sit" ? "relax" : did;
+                case "vibe": case "relax": case "rest": case "sit": return sour ? "shrug" : did;
                 case "flex": return bold ? "flex" : rng.Next(2) == 0 ? "laugh" : "thumbsup";
                 case "challenge": return bold ? "challenge" : shy ? "cower" : "nonono";
                 case "roar": return bold ? "roar" : shy ? "cower" : "cheer";

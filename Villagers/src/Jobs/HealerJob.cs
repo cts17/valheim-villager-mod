@@ -79,7 +79,7 @@ namespace Villagers
         {
             if (m_patient != null && (!m_patient || !m_patient.IsValid || m_patient.m_humanoid.IsDead() || !Hurt(m_patient) || (m_patient.InCombat && !m_patient.IsDown)))
             {
-                if (m_patient && m_patient.IsValid && !Hurt(m_patient)) Speech.Say(V, Pick("There. Good as new.", "Off you go. Be more careful.", "That'll mend."));
+                if (m_patient && m_patient.IsValid && !Hurt(m_patient)) Speech.Chat(V, Pick("There. Good as new.", "Off you go. Be more careful.", "That'll mend."));
                 m_patient = null;
                 if (m_knelt) Emotes.Stop(V); // off its knees (another helped them up, or they're mended)
                 m_knelt = false;

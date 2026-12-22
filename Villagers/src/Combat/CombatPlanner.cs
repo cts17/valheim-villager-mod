@@ -185,7 +185,7 @@ namespace Villagers
             {
                 Vector3 dir = Quaternion.Euler(0f, a, 0f) * Vector3.forward;
                 Vector3 spot = t + dir * r;
-                if (!SafeGround(spot) || DangerZones.At(spot, 0.3f, out _, out _) != null) continue;
+                if (!SafeGround(spot) || DangerZones.At(spot, 0.3f, out _, out _, !ThroughPoison) != null) continue;
                 if (!Mover.Clear(t, spot)) continue; // in or behind a wall
                 float score = 4f * Vector3.Dot(dir, want) - 0.3f * Geo.FlatLen(spot - me);
                 foreach (Threats.Entry e in m_near)

@@ -487,6 +487,9 @@ namespace Villagers
 
         private bool Wanted(ItemDrop.ItemData it) => ItemUtil.IsFood(it) && !Feasts.IsFeast(it) && !m_v.m_food.HasSlotFor(ItemUtil.PrefabName(it));
 
+        /// <summary>Found nothing at the last look, and it isn't time for the next.</summary>
+        public bool Waiting => m_chest == null && Time.time < m_retry;
+
         public bool Needed()
         {
             if (m_v.m_food.SlotCount >= 3 || !m_v.PackReady) return false;

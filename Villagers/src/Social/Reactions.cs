@@ -7,8 +7,8 @@ namespace Villagers
     /// <summary>
     /// What villagers do about things that happen: a level reached, a friend down or helped up, a kill, a fight or a boss over, an
     /// order, being hired, something made or eaten, and the emotes you make at them. Each is called from where it
-    /// happens; the words come from the line book and the gestures from EmoteRules. Remarks that can wait are dropped while
-    /// someone nearby is talking, so a crowd doesn't all speak at once.
+    /// happens; the words come from the line book and the gestures from EmoteRules. Remarks are dropped while someone nearby
+    /// is talking or a player has only just heard chatter (Speech.MayChat); answers to a player and replies aren't.
     /// </summary>
     internal static class Reactions
     {
@@ -16,12 +16,13 @@ namespace Villagers
 
         /// <summary>
         /// One of them says something from this category. extra: more facts. must: only lines that ask for this fact.
-        /// urgent: said even over others. False when nothing was said.
+        /// urgent: a reply, said even over others. answer: to a player's order, said unless someone is talking.
+        /// False when nothing was said.
         /// </summary>
-        public static bool Remark(Villager v, string category, IDictionary<string, string> names = null, string[] extra = null, string must = null, bool urgent = false)
+        public static bool Remark(Villager v, string category, IDictionary<string, string> names = null, string[] extra = null, string must = null, bool urgent = false, bool answer = false)
         {
             if (!Social.Usable(v) || !Social.Heard(v.transform.position)) return false;
-            if (!urgent && (!Speech.Quiet(v.transform.position) || Talks.Talking(v))) return false;
+            if (!urgent && (!(answer ? Speech.Quiet(v.transform.position) : Speech.MayChat(v.transform.position)) || Talks.Talking(v))) return false;
             HashSet<string> f = Social.Facts(v);
             if (extra != null) foreach (string e in extra) f.Add(e);
             Exchange x = Talks.Pick(category, f, 1, must);
@@ -131,11 +132,11 @@ namespace Villagers
             foreach (Villager o in Near(boss.transform.position, 50f, null).ToList())
             {
                 Villager one = o;
-                bool says = n < 2;
-                Talks.Later(1.5f + 0.5f * n + (n == 1 ? 3f : 0f), () =>
+                bool says = n == 0;
+                Talks.Later(1.5f + 0.5f * n, () =>
                 {
                     Social.Gesture(one, Random.value < 0.5f ? "cheer" : "roar", true);
-                    if (says) Remark(one, "bosskill", Name("what", name), null, null, true);
+                    if (says) Remark(one, "bosskill", Name("what", name));
                 });
                 if (++n >= 8) break;
             }
@@ -145,13 +146,13 @@ namespace Villagers
         {
             if (!On) return;
             Villager o = Near(v.transform.position, 18f, v).FirstOrDefault();
-            if (o != null) Remark(o, "allydown", Name("who", v.VName), new[] { Bonds.IsFriend(o, v) ? "friend" : "" }, null, true);
+            if (o != null) Remark(o, "allydown", Name("who", v.VName), new[] { Bonds.IsFriend(o, v) ? "friend" : "" });
         }
 
         public static void Raised(Villager v, string by)
         {
             if (!On || string.IsNullOrEmpty(by) || by == Specialisations.OwnGrit) return; // up by themselves: nobody to thank
-            Talks.Later(1.5f, () => Remark(v, "raised", Name("who", by), null, null, true));
+            Talks.Later(1.5f, () => Remark(v, "raised", Name("who", by)));
         }
 
         /// <summary>Calm again after a fight of some length.</summary>
@@ -176,7 +177,7 @@ namespace Villagers
             Talks.Later(Random.Range(0.2f, 0.6f), () =>
             {
                 if (mode != Villager.Mode.Follow) Social.Gesture(v, "thumbsup");
-                Remark(v, "order", Name("p", v.OwnerName), new[] { "order:" + which }, "order:" + which); // several told at once: one answers
+                Remark(v, "order", Name("p", v.OwnerName), new[] { "order:" + which }, "order:" + which, false, true); // several told at once: one answers
             });
         }
 

@@ -231,6 +231,21 @@ namespace Villagers
             return false;
         }
 
+        /// <summary>Every player this game knows of and where they are, by player id.</summary>
+        public static void Where(Dictionary<long, Vector3> into)
+        {
+            into.Clear();
+            if (ZNet.instance != null && ZDOMan.instance != null)
+                foreach (ZNetPeer peer in ZNet.instance.GetPeers())
+                {
+                    ZDO z = ZDOMan.instance.GetZDO(peer.m_characterID);
+                    long id = z != null ? z.GetLong("playerID", 0L) : 0L;
+                    if (id != 0L) into[id] = z.GetPosition();
+                }
+            foreach (Player p in Player.GetAllPlayers())
+                if (p && p.GetPlayerID() != 0L) into[p.GetPlayerID()] = p.transform.position;
+        }
+
         /// <summary>A plain loop (no iterator or lambda), since the brain asks this often.</summary>
         public static bool AnyWithin(Vector3 point, float range)
         {

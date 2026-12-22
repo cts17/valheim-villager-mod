@@ -10,7 +10,7 @@ namespace Villagers
 {
     /// <summary>
     /// The Bard's music, played on each PC. The Bard's villager carries the song ("track#clip") and when it
-    /// started; every PC within range plays that clip from the game's own soundtrack on a sound source at the Bard, from
+    /// started; every PC that can hear it plays that clip from the game's own soundtrack on a sound source at the Bard, from
     /// the same point in the song, so everyone nearby hears the same thing. The game's own music is turned down while
     /// you can hear a Bard, and a playing Bard adds comfort nearby. Nothing here changes the world: it's sound and looks.
     /// </summary>
@@ -23,11 +23,12 @@ namespace Villagers
             public AudioSource Source;
             public string Song = "";
             public long At;
+            public float Wanted; // the volume it goes to
         }
 
         private static readonly Dictionary<ZDOID, Playing> s_playing = new Dictionary<ZDOID, Playing>();
         private static float s_next;
-        private static bool s_audible;
+        private static float s_heard; // the loudest Bard from here, 0 to 1
 
         // ---------- what the villagers see: who is playing (from the song on the Bard, not the sound) ----------
 
@@ -185,27 +186,28 @@ namespace Villagers
         /// <summary>From Plugin.Update, for the local player: starts, syncs and stops the Bards' music twice a second.</summary>
         public static void Tick(Player p)
         {
+            foreach (Playing pl in s_playing.Values) // evenly, as you walk nearer or away
+                if (pl.Source != null) pl.Source.volume = Mathf.MoveTowards(pl.Source.volume, pl.Wanted, Time.deltaTime);
             if (Time.time < s_next) return;
             s_next = Time.time + 0.5f;
             BardLyre.Tick(p); // what they play it on
             try
             {
-                float range = Mathf.Max(5f, VillagerConfig.BardRange.Value);
                 Vector3 me = p.transform.position;
-                bool audible = false;
+                float heard = 0f;
                 var seen = new HashSet<ZDOID>();
                 for (int i = 0; i < Villager.Instances.Count; i++)
                 {
                     Villager v = Villager.Instances[i];
                     if (!IsPlaying(v)) continue;
-                    float d = Vector3.Distance(v.transform.position, me);
-                    if (d > range + 10f) continue;
+                    float loud = LoudnessAt(v, me);
+                    if (loud <= 0f) continue;
                     seen.Add(v.Zdo.m_uid);
-                    if (d < range) audible = true;
-                    Sync(v, range);
+                    Sync(v, loud);
+                    if (s_playing.TryGetValue(v.Zdo.m_uid, out Playing pl) && pl.Source != null && pl.Source.isPlaying) heard = Mathf.Max(heard, loud);
                 }
                 foreach (ZDOID id in s_playing.Keys.Where(k => !seen.Contains(k)).ToList()) Stop(id);
-                s_audible = audible && s_playing.Values.Any(x => x.Source != null && x.Source.isPlaying);
+                s_heard = heard;
             }
             catch (Exception e)
             {
@@ -214,7 +216,15 @@ namespace Villagers
             }
         }
 
-        private static void Sync(Villager v, float range)
+        private static float LoudnessAt(Villager bard, Vector3 me)
+        {
+            SettlementBanner stone = SettlementBanner.FindAtHome(bard.HomePos);
+            Vector3 middle = stone != null ? stone.transform.position : bard.Center;
+            float toEdge = (stone != null ? stone.Range : bard.Radius) - Geo.FlatLen(me - middle);
+            return MusicRules.Loudness(Vector3.Distance(bard.transform.position, me), Mathf.Max(5f, VillagerConfig.BardFullWithin.Value), toEdge);
+        }
+
+        private static void Sync(Villager v, float loud)
         {
             ZDOID id = v.Zdo.m_uid;
             string song = v.Zdo.GetString(BardJob.K_Song, "");
@@ -229,16 +239,17 @@ namespace Villagers
                 src.loop = false;
                 src.spatialBlend = 1f;
                 src.rolloffMode = AudioRolloffMode.Linear;
-                src.minDistance = 4f;
+                src.minDistance = 5000f; // only the direction is the game's; how loud is ours (LoudnessAt)
+                src.maxDistance = 10000f;
+                src.volume = 0f;
                 src.dopplerLevel = 0f;
                 AudioSource music = GameMusic();
                 if (music != null) src.outputAudioMixerGroup = music.outputAudioMixerGroup; // follows the game's music volume
                 pl = new Playing { Bard = v, Go = go, Source = src };
                 s_playing[id] = pl;
             }
-            pl.Source.maxDistance = range;
             string track = song.Split('#')[0];
-            pl.Source.volume = Mathf.Clamp01(VillagerConfig.BardVolume.Value) * TrackVolume(track);
+            pl.Wanted = Mathf.Clamp01(VillagerConfig.BardVolume.Value) * TrackVolume(track) * loud;
             if (pl.Song == song && pl.At == at) return;
 
             pl.Song = song;
@@ -274,7 +285,7 @@ namespace Villagers
         {
             foreach (ZDOID id in s_playing.Keys.ToList()) Stop(id);
             BardLyre.ResetWorld();
-            s_audible = false;
+            s_heard = 0f;
         }
 
         // ---------- the game's own music, turned down while a Bard plays ----------
@@ -288,8 +299,8 @@ namespace Villagers
             {
                 AudioSource s = GameMusic();
                 if (s == null) return;
-                float duck = Mathf.Clamp01(VillagerConfig.BardMusicDuck.Value);
-                if (s_audible && duck < 0.999f)
+                float duck = Mathf.Lerp(1f, Mathf.Clamp01(VillagerConfig.BardMusicDuck.Value), s_heard); // comes back as the Bard fades
+                if (duck < 0.999f)
                 {
                     // The game sets the volume itself while fading; anything other than what we set last is its own value.
                     if (!s_ducked || Mathf.Abs(s.volume - s_lastSet) > 0.0001f) s_natural = s.volume;

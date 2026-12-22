@@ -12,7 +12,9 @@ namespace Villagers
     /// shrine, the gathering an Offering instead of a Service, and the greeting.
     ///
     ///  - Blessed: E on a Priest at work (or Ask for a blessing in your own Priest's panel), once a game day for each player.
-    ///    For BlessMinutes you lose no skills if you die.
+    ///    For BlessMinutes you lose no skills if you die. Only from a Priest who has said that day's morning prayers (at the
+    ///    Religious site, or the settlement stone when there's none), and
+    ///    a new Priest says their first the morning after being given the job.
     ///  - The gathering: every GatherEvery days, in the first hour after waking, the residents walk to the site instead of
     ///    starting work. Each gains GatherCheer happiness; players standing at the site are blessed for free.
     ///  - At dusk the Priest holds a rite at the site, which raises the settlement's fallen for free (see Respawner).
@@ -135,7 +137,7 @@ namespace Villagers
             if (!Routine.Enabled || !v.HasHome || v.IsDown) return false;
             if (!IsGatheringDay(Pastimes.Today) || !InGatheringHour(Traits.DayShift(v))) return false;
             if (v.InCombat) return false;
-            return SiteSign(v.Center, v.Radius) != null && PriestJob.Present(v.Center, v.Radius);
+            return SiteSign(v.Center, v.Radius) != null && PriestJob.AnyWho(v.Center, v.Radius, MayPray);
         }
 
         private static readonly int K_Gathered = "vlg_gathered".GetStableHashCode(); // the day this villager last had the gathering's cheer
@@ -152,7 +154,7 @@ namespace Villagers
             uint id = v.Zdo.m_uid.ID;
             Vector3 spot = leads ? at + fwd * 1.3f
                 : at + Quaternion.Euler(0f, (id % 9) * 25f - 100f, 0f) * fwd * (3.5f + (id % 3) * 1.2f);
-            if (Vector3.Distance(v.transform.position, spot) > 1.4f)
+            if (!Faith.At(v, spot))
             {
                 if (v.m_pose.Active) v.m_pose.Release(true);
                 v.MoveTo(spot, 0.9f, dt);
@@ -166,6 +168,7 @@ namespace Villagers
                 if (v.Zdo.GetInt(K_Gathered, -1) != today)
                 {
                     v.Zdo.Set(K_Gathered, today);
+                    if (v.Job == Villager.JobType.Priest && MayPray(v)) v.Zdo.Set(K_Prayed, today); // the gathering is the morning prayers
                     if (VillagerConfig.GatherCheer.Value > 0f) Needs.RPC_Cheer(v, VillagerConfig.GatherCheer.Value);
                     if (!leads) Emotes.Play(v, "kneel");
                     if (leads) Saga.Note(v.HomePos, $"{v.FullName} led the {w.Gathering}");
@@ -174,10 +177,107 @@ namespace Villagers
                 if (leads && (!s_nextAct.TryGetValue(key, out float next) || Time.time >= next))
                 {
                     s_nextAct[key] = Time.time + Random.Range(20f, 35f);
-                    Speech.Say(v, w.Sayings[Random.Range(0, w.Sayings.Length)]);
+                    Speech.Chat(v, w.Sayings[Random.Range(0, w.Sayings.Length)]);
                 }
             }
             return leads ? $"leading the {w.Gathering}" : $"at the {w.Gathering}";
+        }
+
+        /// <summary>Standing at this spot, going by the floor: the focal point itself may be a stand or a table higher up.</summary>
+        internal static bool At(Villager v, Vector3 spot)
+        {
+            Vector3 d = v.transform.position - spot;
+            float up = Mathf.Abs(d.y);
+            d.y = 0f;
+            return d.magnitude <= 1.4f && up < 2.5f;
+        }
+
+        // ---------- the morning prayers ----------
+
+        private static readonly int K_Prayed = "vlg_prayed_day".GetStableHashCode();       // the day this Priest last said them
+        private static readonly int K_FirstPrayers = "vlg_first_prayers".GetStableHashCode(); // a new Priest: the first day they can
+        private const float PrayerSeconds = 45f;
+
+        private class Prayer { public float Said, LastTick; public bool Kneeling; public int Day; }
+        private static readonly Dictionary<ZDOID, Prayer> s_prayers = new Dictionary<ZDOID, Prayer>();
+
+        /// <summary>
+        /// On the game that runs the villager, just before their job changes: someone made a Priest during the day has
+        /// missed the morning, so nobody can be made one for a quick blessing and then sent back to their own work.
+        /// </summary>
+        internal static void JobSet(Villager v, int job)
+        {
+            if (job != (int)Villager.JobType.Priest || v.Job == Villager.JobType.Priest) return;
+            v.Zdo.Set(K_FirstPrayers, DayRules.FirstPrayers(Pastimes.Today, Routine.DayFraction(), VillagerConfig.WakeAt.Value + Traits.DayShift(v)));
+        }
+
+        /// <summary>A Priest since before this morning.</summary>
+        public static bool MayPray(Villager v) => v.Zdo.GetInt(K_FirstPrayers, 0) <= Pastimes.Today;
+
+        /// <summary>
+        /// Said today's morning prayers: seen to it, or the hour for them is past. A Priest does it every morning, also
+        /// when nobody is there and the settlement isn't running, so all that counts then is that they were one already.
+        /// </summary>
+        public static bool HasPrayed(Villager v) => MayPray(v) && (v.Zdo.GetInt(K_Prayed, -1) == Pastimes.Today
+            || DayRules.PrayersOver(Routine.DayFraction(), VillagerConfig.WakeAt.Value + Traits.DayShift(v)));
+
+        private static Prayer PrayerOf(Villager v)
+        {
+            ZDOID id = v.Zdo.m_uid;
+            if (!s_prayers.TryGetValue(id, out Prayer p)) s_prayers[id] = p = new Prayer();
+            if (p.Day != Pastimes.Today) { p.Day = Pastimes.Today; p.Said = 0f; p.Kneeling = false; }
+            return p;
+        }
+
+        /// <summary>From the routine: the first thing a Priest does in the day, in the first hour after waking.</summary>
+        public static bool PrayersDue(Villager v)
+        {
+            return v.IsRunHere && v.HasHome && !v.IsDown && !v.InCombat && MayPray(v) && !HasPrayed(v);
+        }
+
+        /// <summary>Walks to the Religious site, or the settlement stone when there is none, and kneels there until the prayers are said. Returns the status to show.</summary>
+        public static string Pray(Villager v, float dt)
+        {
+            RoleSign site = SiteSign(v.Center, v.Radius);
+            Prayer p = PrayerOf(v);
+            if (Time.time - p.LastTick > 3f) p.Kneeling = false; // something came between: kneel again
+            p.LastTick = Time.time;
+            Vector3 at, fwd;
+            if (site != null) at = Focal(site, out fwd);
+            else at = Stone(v, out fwd);
+            Vector3 spot = PriestJob.Spot(v, at, fwd, PriestJob.IsLeader(v));
+            if (!Faith.At(v, spot))
+            {
+                if (v.m_pose.Active) v.m_pose.Release(true);
+                p.Kneeling = false;
+                v.MoveTo(spot, 0.9f, dt);
+                return "going to say the morning prayers";
+            }
+            v.StopMoving();
+            v.Face(at - v.transform.position);
+            if (!p.Kneeling) { p.Kneeling = true; Emotes.Play(v, "kneel", PrayerSeconds - p.Said); }
+            p.Said += dt;
+            if (p.Said < PrayerSeconds) return "saying the morning prayers";
+            v.Zdo.Set(K_Prayed, Pastimes.Today);
+            Emotes.Stop(v);
+            return "said the morning prayers";
+        }
+
+        private static Vector3 Stone(Villager v, out Vector3 forward)
+        {
+            SettlementBanner b = SettlementBanner.FindAtHome(v.HomePos);
+            forward = b != null ? b.transform.forward : Vector3.forward;
+            forward.y = 0f;
+            forward = forward.sqrMagnitude < 0.01f ? Vector3.forward : forward.normalized;
+            return b != null ? b.transform.position : v.HomePos;
+        }
+
+        /// <summary>Why this Priest can't bless anyone yet, or null when they can.</summary>
+        private static string NotYet(Villager priest)
+        {
+            if (HasPrayed(priest)) return null;
+            if (!MayPray(priest)) return $"{priest.VName} is new to this. They can bless you once they've said their first morning prayers, tomorrow.";
+            return $"{priest.VName} hasn't said the morning prayers yet. Come back when they have.";
         }
 
         private static float s_playerCheck;
@@ -191,7 +291,7 @@ namespace Villagers
             SettlementBanner b = SettlementBanner.FindCovering(p.transform.position);
             if (b == null) return;
             RoleSign site = SiteSign(b.transform.position, b.Range);
-            if (site == null || !PriestJob.Present(b.transform.position, b.Range)) return;
+            if (site == null || !PriestJob.AnyWho(b.transform.position, b.Range, HasPrayed)) return;
             Vector3 at = Focal(site, out _);
             if (Vector3.Distance(p.transform.position, at) > 12f && !site.Covers(p.transform.position)) return;
             Words w = Titles(site.Style);
@@ -243,6 +343,12 @@ namespace Villagers
                 p.Message(MessageHud.MessageType.Center, "You've had your blessing today. Come back tomorrow.");
                 return;
             }
+            string notYet = priest != null ? NotYet(priest) : null;
+            if (notYet != null)
+            {
+                p.Message(MessageHud.MessageType.Center, notYet);
+                return;
+            }
             Apply(p);
             if (priest != null)
             {
@@ -271,7 +377,7 @@ namespace Villagers
         }
 
         /// <summary>A world left or joined: the timer belongs to the last character.</summary>
-        internal static void ResetWorld() { s_until = 0f; s_nextAct.Clear(); }
+        internal static void ResetWorld() { s_until = 0f; s_nextAct.Clear(); s_prayers.Clear(); }
     }
 
     /// <summary>While Blessed, dying lowers no skills.</summary>
@@ -309,13 +415,24 @@ namespace Villagers
         public static bool Present(Vector3 center, float radius) =>
             Requests.Around(center, radius).Any(v => v.CurrentMode == Villager.Mode.Work && v.Job == Villager.JobType.Priest && !v.IsDown);
 
-        /// <summary>The Priest with the lowest id leads the gathering and the rite; any others only tend.</summary>
+        /// <summary>True when this settlement has a Priest at work of whom this holds.</summary>
+        public static bool AnyWho(Vector3 center, float radius, System.Func<Villager, bool> holds) =>
+            Requests.Around(center, radius).Any(v => v.CurrentMode == Villager.Mode.Work && v.Job == Villager.JobType.Priest && !v.IsDown && holds(v));
+
+        /// <summary>Where a Priest stands at the site: the leader before its focal point, the others round it.</summary>
+        internal static Vector3 Spot(Villager v, Vector3 at, Vector3 fwd, bool leads) =>
+            leads ? at + fwd * 1.3f : at + Quaternion.Euler(0f, 70f + (v.Zdo.m_uid.ID % 3) * 60f, 0f) * fwd * 2.4f;
+
+        /// <summary>The Priest with the lowest id leads the gathering and the rite (one new today only when there's no other); the others only tend.</summary>
         public static bool IsLeader(Villager v)
         {
             ZDOID me = v.Zdo.m_uid;
+            bool settled = Faith.MayPray(v);
             foreach (Villager o in Requests.Around(v.Center, v.Radius))
             {
                 if (o == v || o.CurrentMode != Villager.Mode.Work || o.Job != Villager.JobType.Priest || o.IsDown) continue;
+                bool other = Faith.MayPray(o);
+                if (other != settled) { if (other) return false; continue; }
                 ZDOID id = o.Zdo.m_uid;
                 if (id.UserID < me.UserID || (id.UserID == me.UserID && id.ID < me.ID)) return false;
             }
@@ -331,8 +448,7 @@ namespace Villagers
 
             Vector3 at = Faith.Focal(site, out Vector3 fwd);
             bool leads = IsLeader(V);
-            uint id = V.Zdo.m_uid.ID;
-            Vector3 spot = leads ? at + fwd * 1.3f : at + Quaternion.Euler(0f, 70f + (id % 3) * 60f, 0f) * fwd * 2.4f;
+            Vector3 spot = Spot(V, at, fwd, leads);
             Go g = GoTo(site, spot, 1.2f, dt, false);
             if (g == Go.GaveUp) { Idle($"can't reach the {w.Site.ToLowerInvariant()}", dt); return; }
             if (g != Go.Arrived) { V.SetStatus($"going to the {w.Site.ToLowerInvariant()}"); return; }
@@ -343,7 +459,7 @@ namespace Villagers
             if (!V.IsRunHere || Time.time < m_actAt) return;
             m_actAt = Time.time + Random.Range(60f, 120f);
             if (Random.value < 0.5f) Emotes.Play(V, "kneel");
-            else if (Players.AnyWithin(V.transform.position, 12f)) Speech.Say(V, w.Sayings[Random.Range(0, w.Sayings.Length)]);
+            else if (Players.AnyWithin(V.transform.position, 12f)) Speech.Chat(V, w.Sayings[Random.Range(0, w.Sayings.Length)]);
         }
 
         /// <summary>A fire, brazier or torch at the site that has gone out: fuel from the chests, then into it.</summary>
@@ -409,20 +525,20 @@ namespace Villagers
 
         /// <summary>
         /// From the evening routine: once each evening the leading Priest walks to the site's focal point and holds the
-        /// rite, which raises the settlement's fallen. True while it's under way (the status says what's happening).
+        /// rite (a new Priest not before their first morning prayers), which raises the settlement's fallen. True while it's under way (the status says what's happening).
         /// </summary>
         public static bool Rite(Villager v, float dt, out string status)
         {
             status = "";
             if (!VillagerConfig.PaidRaising.Value || !v.IsRunHere || !v.HasHome || v.InCombat) return false;
             int today = Pastimes.Today;
-            if (v.Zdo.GetInt(K_RiteDay, -1) == today || !IsLeader(v)) return false;
+            if (v.Zdo.GetInt(K_RiteDay, -1) == today || !Faith.HasPrayed(v) || !IsLeader(v)) return false;
             RoleSign site = Faith.SiteSign(v.Center, v.Radius);
             if (site == null) return false;
             Faith.Words w = Faith.Titles(site.Style);
             Vector3 at = Faith.Focal(site, out Vector3 fwd);
             Vector3 spot = at + fwd * 1.3f;
-            if (Vector3.Distance(v.transform.position, spot) > 1.4f)
+            if (!Faith.At(v, spot))
             {
                 if (v.m_pose.Active) v.m_pose.Release(true);
                 v.MoveTo(spot, 0.9f, dt);

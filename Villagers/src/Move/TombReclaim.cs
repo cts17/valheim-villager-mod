@@ -185,7 +185,7 @@ namespace Villagers
             if (!V.PackReady || V.IsDown || V.m_humanoid.IsDead()) return false;
             if (Orders.GatherActive(V, out _)) return false;
             if (V.CurrentMode == Villager.Mode.Work && Routine.IsSleepTime(V)) return false;
-            return TombReclaim.InReach(V);
+            return TombReclaim.InReach(V) && !BardJob.OnStage(V); // it keeps till the music is over
         }
 
         public override bool Tick(float dt)

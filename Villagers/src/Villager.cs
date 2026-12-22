@@ -256,6 +256,7 @@ namespace Villagers
             m_nview.Register(Bynames.RaidedRpc, s => Bynames.RPC_Raided(this));          // stood through a raid
             m_nview.Register<string>(Emotes.Rpc, (s, e) => Emotes.RPC_Play(this, e));
             m_nview.Register<float>(HealerJob.HealRpc, (s, hp) => HealerJob.RPC_Heal(this, hp));
+            m_nview.Register<int>(EirStaffs.RaiseRpc, (s, tier) => EirStaffs.RPC_Raise(this, tier));
             m_nview.Register<int, int>("VLG_SetExtraJob", RPC_SetExtraJob);
             m_nview.Register<string, bool>(BardJob.SongRpc, (s, track, now) => BardJob.RPC_Song(this, track, now));
             m_nview.Register<int>("VLG_TradeIncome", RPC_TradeIncome);

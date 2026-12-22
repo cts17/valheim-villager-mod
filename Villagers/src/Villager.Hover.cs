@@ -212,6 +212,7 @@ namespace Villagers
             if (!IsValid || !m_nview.IsOwner()) return;
             RPC_Hire(0L, owner, ownerName);
             Wages.Hired(Zdo, 0, "a free bed");
+            Faith.JobSet(this, (int)job);
             Zdo.Set(K_Job, (int)job);
             RPC_SetMode(0L, (int)Mode.Work, home);
         }
@@ -376,6 +377,7 @@ namespace Villagers
         private void RPC_SetJob(long sender, int job)
         {
             if (!m_nview.IsOwner()) return;
+            Faith.JobSet(this, job);
             Zdo.Set(K_Job, job);
             LeaveJob();
             m_scheduler.Reset();

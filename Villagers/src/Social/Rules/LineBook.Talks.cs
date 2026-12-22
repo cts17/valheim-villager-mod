@@ -36,7 +36,7 @@ namespace Villagers
             k.Add(t, "home storm", "A: Thor's in a temper.", "B: He dropped something heavy, that's all.", "A: On whom? {shrug}");
             k.Add(t, "home storm a:nervous", "A: That one was close. Did you count? {cower}", "B: Count what?", "A: Between the flash and the noise. I got to one.", "B: Then stop counting and come away from that tree.");
             k.Add(t, "home snow", "A: Cold enough to freeze a troll's nose.", "B: Have you seen a troll's nose? That'd take a week. {laugh}");
-            k.Add(t, "home clear day", "A: Good day for it.", "B: For what?", "A: Anything. Isn't that the point? {relax}");
+            k.Add(t, "home clear day", "A: Good day for it.", "B: For what?", "A: Anything. Isn't that the point? {shrug}");
             k.Add(t, "home clear night", "A: Look up. Every one of those is somebody's campfire, my father said.", "B: Mine said they were holes in the roof.", "A: Your father was a builder. {laugh}");
             // food, drink and beds
             k.Add(t, "home a:hungry", "A: What I'd give for a bowl of something hot.", "B: The pot's empty?", "A: The pot's so empty it echoes. {despair}");
@@ -63,7 +63,7 @@ namespace Villagers
             k.Add(t, "home a:job:blacksmith", "A: Whoever broke this axe wasn't chopping wood with it.", "B: What were they chopping?", "A: By the dent, I'd say a wall. {despair} {>laugh}");
             k.Add(t, "home b:job:blacksmith", "A: Could you look at my knife, <b>?", "B: I'm looking at it. It's a spoon.", "A: It's been a long year. {shrug} {>laugh}");
             k.Add(t, "home a:job:guard", "A: All quiet on my round.", "B: Good.", "A: Too quiet.", "B: You say that every night, <a>.", "A: And one night I'll be right. {point}");
-            k.Add(t, "home b:job:guard", "A: Do you ever get scared up there, <b>?", "B: Only of falling asleep. {relax}", "A: That's... not as comforting as you think.");
+            k.Add(t, "home b:job:guard", "A: Do you ever get scared up there, <b>?", "B: Only of falling asleep. {laugh}", "A: That's... not as comforting as you think.");
             k.Add(t, "home a:job:hunter", "A: Tracked a stag half the day.", "B: Did you get it?", "A: We came to an understanding. {shrug} {>laugh}");
             k.Add(t, "home a:job:fisher", "A: It was this big, <b>. {comehere}", "B: And where is it?", "A: That's the sad part of the story. {despair} {>laugh}");
             k.Add(t, "home b:job:fisher", "A: Anything biting, <b>?", "B: Midges. {shrug}", "A: Can you fry them?", "B: I've not been that hungry yet. {laugh}");
@@ -79,7 +79,7 @@ namespace Villagers
             k.Add(t, "home a:job:bard", "A: I'm working on a song about you, <b>.", "B: What rhymes with <b>?", "A: Nothing decent. That's the trouble. {laugh}");
             k.Add(t, "home a:job:tanner", "A: Do I smell of hides?", "B: Compared to what?", "A: That bad? {despair}", "B: You could stand downwind of the pigs. As a favour to the pigs. {laugh}");
             // who they are
-            k.Add(t, "home a:lazy b:hardworking", "A: Sit down a moment, <b>. You're making me tired.", "B: Somebody has to do it.", "A: Yes. And look how well you're managing. {relax}");
+            k.Add(t, "home a:lazy b:hardworking", "A: Sit down a moment, <b>. You're making me tired.", "B: Somebody has to do it.", "A: Yes. And look how well you're managing. {thumbsup}");
             k.Add(t, "home a:hardworking", "A: If we start now we'd be done by nightfall.", "B: Done with what?", "A: I'd find something. {thumbsup} {>shrug}");
             k.Add(t, "home a:strong", "A: Go on. Feel that arm. {flex}", "B: I'd rather not.", "A: Like oak, that is.", "B: Like the head, then. {laugh}");
             k.Add(t, "home a:strong b:strong", "A: I carried two logs up from the shore. {flex}", "B: Two? I carried three. {flex}", "A: ...One of mine was wet. {shrug} {>laugh}");
@@ -116,7 +116,7 @@ namespace Villagers
             k.Add(t, "home", "A: Which of us would last longest out in the swamp?", "B: Me.", "C: <b>. The leeches wouldn't dare. {point} {>laugh}");
             k.Add(t, "home", "A: We should build a tower.", "B: What for?", "C: To look down on the people who ask what for. {laugh}", "A: See? <c> understands. {thumbsup}");
             k.Add(t, "home", "A: Right, who moved my hammer?", "B: Not me.", "C: Not me.", "A: It's in my belt, isn't it. {despair} {>laugh}");
-            k.Add(t, "home evening", "A: One more story, then bed.", "B: You said that two stories ago.", "C: Let them talk, <b>. My feet are warm. {relax}");
+            k.Add(t, "home evening", "A: One more story, then bed.", "B: You said that two stories ago.", "C: Let them talk, <b>. My feet are warm.");
             k.Add(t, "home rain", "A: I say it stops by noon.", "B: I say nightfall.", "C: I say you two said the same thing yesterday. {shrug} {>laugh}");
         }
 

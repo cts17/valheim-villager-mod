@@ -898,7 +898,7 @@ namespace Villagers
             Text line = UiKit.Label(r, $"{what}, {Roster.BackIn(e)}", 14f, 34f, 520f, 24f, UiKit.SizeSmall);
             line.color = UiKit.Dim;
             if (!e.Waiting) return;
-            if (e.HasHome && PriestJob.Present(Center, Radius))
+            if (e.HasHome && Faith.SiteSign(Center, Radius) != null && PriestJob.AnyWho(Center, Radius, Faith.MayPray))
                 UiKit.Label(r, $"or free at the {Faith.Titles(Faith.StyleIn(Center, Radius)).Job}'s dusk rite", rowW - 470f, 34f, 260f, 24f, UiKit.SizeSmall - 1).color = UiKit.Dim;
             long su = e.SpiritUser, si = e.SpiritId;
             int cost = e.RaiseCost;

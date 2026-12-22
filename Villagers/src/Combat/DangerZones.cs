@@ -6,7 +6,8 @@ namespace Villagers
     /// <summary>
     /// Ground that hurts. An enemy's lasting damage area (a shaman's or blob's poison cloud, a Surtling's or a
     /// boss's fire, a slam's lingering patch), a burning area, or lava. A villager in a fight steps out of one, and doesn't
-    /// walk into one to reach its enemy. Areas made by you, a tame or a villager are left alone.
+    /// walk into one to reach its enemy; but melee fighters and tanks fight on through
+    /// poison in a boss fight, or when they resist it (CombatDriver.ThroughPoison). Areas made by you, a tame or a villager are left alone.
     /// </summary>
     internal static class DangerZones
     {
@@ -17,8 +18,11 @@ namespace Villagers
             for (int i = 0; i < 8; i++) s_dirs[i] = Quaternion.Euler(0f, i * 45f, 0f) * Vector3.forward;
         }
 
-        /// <summary>What hurts at p (with a margin), or null. center/radius: the area's middle and size (lava: p itself).</summary>
-        public static string At(Vector3 p, float margin, out Vector3 center, out float radius)
+        /// <summary>
+        /// What hurts at p (with a margin), or null. center/radius: the area's middle and size (lava: p itself).
+        /// poisonToo off: poison is left out, for one who fights on through it.
+        /// </summary>
+        public static string At(Vector3 p, float margin, out Vector3 center, out float radius, bool poisonToo = true)
         {
             center = p;
             radius = 0f;
@@ -37,9 +41,11 @@ namespace Villagers
                         Vector3 c = a.transform.position;
                         Vector3 flat = p - c; flat.y = 0f;
                         if (flat.sqrMagnitude > (r + margin) * (r + margin) || Mathf.Abs(p.y - c.y) > r + 2f) continue;
+                        string what = Label(a);
+                        if (!poisonToo && what == "poison") continue;
                         center = c;
                         radius = r;
-                        return Label(a);
+                        return what;
                     }
                 if (EffectArea.IsPointInsideArea(p, EffectArea.Type.Burning, margin) is EffectArea b && b != null)
                 {
@@ -72,7 +78,7 @@ namespace Villagers
         }
 
         /// <summary>A nearby spot clear of every danger, 2.5-5 m away, safe to stand on; zero when none.</summary>
-        public static Vector3 WayOut(Vector3 me, Vector3 center)
+        public static Vector3 WayOut(Vector3 me, Vector3 center, bool poisonToo = true)
         {
             Vector3 away = me - center; away.y = 0f;
             Vector3 first = away.sqrMagnitude > 0.01f ? away.normalized : Vector3.forward;
@@ -83,7 +89,7 @@ namespace Villagers
                     Vector3 to = me + d * len;
                     if (!Mover.Clear(me, to)) continue;
                     if (!Physics.Raycast(to + Vector3.up * 1.5f, Vector3.down, out RaycastHit hit, 4f, Mover.SolidMask, QueryTriggerInteraction.Ignore)) continue;
-                    if (At(hit.point, 0.5f, out _, out _) != null) continue;
+                    if (At(hit.point, 0.5f, out _, out _, poisonToo) != null) continue;
                     return hit.point;
                 }
             return Vector3.zero;
