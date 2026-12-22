@@ -66,7 +66,7 @@ namespace Villagers
                 if (mode != (int)Villager.Mode.Follow && mode != (int)Villager.Mode.Wait) continue;
                 if (!HomeFor(z, playerId, from, stones, out Vector3 home)) { lost++; continue; }
                 long runner = z.GetOwner();
-                if (runner != 0L && runner != Net.MyUid && ZNet.instance.GetPeer(runner) != null)
+                if (Net.RunsThere(z))
                     ZRoutedRpc.instance.InvokeRoutedRPC(runner, GoRpc, id.UserID, (long)id.ID, home);
                 else Go(id, home);
                 gone.Add(z.GetString(Villager.K_Name, "Villager"));

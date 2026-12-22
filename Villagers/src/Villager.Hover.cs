@@ -581,7 +581,7 @@ namespace Villagers
             int n = 0;
             foreach (ZDO z in ZdoScan.All(VillagerPrefab.PrefabName))
             {
-                if (z == null || ZNetScene.instance.FindInstance(z.m_uid) != null || RunElsewhere(z)) continue;
+                if (z == null || ZNetScene.instance.FindInstance(z.m_uid) != null || Net.RunsThere(z)) continue; // the game running it moves it
                 if (z.GetLong(K_Owner, 0L) != playerId || z.GetInt(K_Mode, 0) != (int)Mode.Follow) continue;
                 if (z.GetLong(KnockOut.K_DownAt, 0L) != 0L) continue;
                 MoveZdo(z, SpotInFront(pos, forward, FollowerSlot(z.m_uid, playerId)));
@@ -626,15 +626,6 @@ namespace Villagers
 
         private static Vector3 HomeSpot(Vector3 home) => home + new Vector3(Random.Range(-2f, 2f), 0.5f, Random.Range(-2f, 2f));
 
-        /// <summary>
-        /// Another player's game runs this villager (it isn't loaded here, but someone has it: on a dedicated server
-        /// nothing is loaded). That game moves it itself on the same message; moving it here too took it off them.
-        /// </summary>
-        private static bool RunElsewhere(ZDO z)
-        {
-            long owner = z.GetOwner();
-            return owner != 0L && owner != Net.MyUid && ZNet.instance != null && ZNet.instance.GetPeer(owner) != null;
-        }
 
         private static void MoveZdo(ZDO z, Vector3 to)
         {
@@ -653,7 +644,11 @@ namespace Villagers
             pack.SetPosition(to + Vector3.up);
         }
 
-        /// <summary>Server only: moves one follower that nobody has loaded here (it came through a portal with its leader).</summary>
+        /// <summary>
+        /// Server only: moves one follower that nobody has loaded here (it came through a portal with its leader). When
+        /// another player's game really runs it (on a dedicated server nothing is loaded), that game moves it itself on the
+        /// same message; moving it here too took it off them.
+        /// </summary>
         internal static bool MoveUnloadedFollower(ZDOID id, long playerId, Vector3 pos, Vector3 forward) =>
             MoveUnloadedFollower(id, playerId, SpotInFront(pos, forward, FollowerSlot(id, playerId))); // in front of you
 
@@ -662,7 +657,7 @@ namespace Villagers
         {
             if (ZNetScene.instance == null || ZDOMan.instance == null || ZNetScene.instance.FindInstance(id) != null) return false;
             ZDO z = ZDOMan.instance.GetZDO(id);
-            if (z == null || RunElsewhere(z) || z.GetLong(K_Owner, 0L) != playerId || z.GetInt(K_Mode, 0) != (int)Mode.Follow) return false;
+            if (z == null || Net.RunsThere(z) || z.GetLong(K_Owner, 0L) != playerId || z.GetInt(K_Mode, 0) != (int)Mode.Follow) return false;
             MoveZdo(z, to);
             return true;
         }

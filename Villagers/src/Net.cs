@@ -51,6 +51,19 @@ namespace Villagers
         }
 
         /// <summary>
+        /// Server only: whether another game is really running this object: its owner is connected and has the place loaded.
+        /// Owning it isn't enough. The game leaves an object's owner as it was when that player goes through a distant
+        /// portal, so the owner can be connected and yet have nothing loaded there.
+        /// </summary>
+        public static bool RunsThere(ZDO z)
+        {
+            if (z == null || ZNet.instance == null || ZDOMan.instance == null) return false;
+            long owner = z.GetOwner();
+            return owner != 0L && owner != MyUid && ZNet.instance.GetPeer(owner) != null
+                && ZDOMan.instance.IsInPeerActiveArea(z.GetPosition(), owner);
+        }
+
+        /// <summary>
         /// The player id (Player.GetPlayerID) of the game that sent a message, when this game can tell: the server
         /// always can; a PC can when the sender's character is loaded here. 0 when it can't tell.
         /// </summary>

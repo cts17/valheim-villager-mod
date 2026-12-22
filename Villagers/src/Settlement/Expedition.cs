@@ -840,9 +840,7 @@ namespace Villagers
             foreach (ZDO v in villagers)
             {
                 if (v == null || !v.IsValid() || v.GetInt(K_State, Home) != Away || v.GetLong(K_BackAt, 0L) > now) continue;
-                long owner = v.GetOwner();
-                bool free = owner == 0L || owner == Net.MyUid || ZNet.instance.GetPeer(owner) == null;
-                if (!free) continue; // a player is at the camp with them: once they leave
+                if (Net.RunsThere(v)) continue; // a player is at the camp with them: once they leave
                 try { Return(v); }
                 catch (Exception e) { VLog.Once("exp-return", "Villagers: an expedition couldn't come back: " + e.Message); }
             }
