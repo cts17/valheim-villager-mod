@@ -1022,7 +1022,7 @@ namespace Villagers
             foreach (string row in (s ?? "").Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries))
             {
                 string[] f = row.Split(',');
-                if (f.Length < 11) continue;
+                if (f.Length < 6) continue;
                 try
                 {
                     var v = new Vein
@@ -1036,11 +1036,15 @@ namespace Villagers
                         string[] kv = o.Split('=');
                         if (kv.Length == 2) v.Ore[kv[0]] = float.Parse(kv[1], CI);
                     }
-                    v.Kind = int.Parse(f[6], CI);
-                    v.ReadyAt = double.Parse(f[7], CI);
-                    ParseAmounts(f[8], v.Full);
-                    v.Renew = float.Parse(f[9], CI);
-                    v.Count = int.Parse(f[10], CI);
+                    // before 1.1.0 a deposit of ore was saved without these five, and then never read back
+                    if (f.Length >= 11)
+                    {
+                        v.Kind = int.Parse(f[6], CI);
+                        v.ReadyAt = double.Parse(f[7], CI);
+                        ParseAmounts(f[8], v.Full);
+                        v.Renew = float.Parse(f[9], CI);
+                        v.Count = int.Parse(f[10], CI);
+                    }
                     list.Add(v);
                 }
                 catch (FormatException) { }
@@ -1055,11 +1059,9 @@ namespace Villagers
             {
                 sb.Append(v.Prefab).Append(',').Append(v.Pos.x.ToString("0.##", CI)).Append(',').Append(v.Pos.y.ToString("0.##", CI)).Append(',')
                   .Append(v.Pos.z.ToString("0.##", CI)).Append(',').Append(v.Tier).Append(',')
-                  .Append(string.Join("+", v.Ore.Select(kv => kv.Key + "=" + kv.Value.ToString("0.#", CI))));
-                if (v.Kind != KindOre || v.Renews)
-                    sb.Append(',').Append(v.Kind).Append(',').Append(v.ReadyAt.ToString("0", CI)).Append(',').Append(Amounts(v.Full)).Append(',')
-                      .Append(v.Renew.ToString("0", CI)).Append(',').Append(v.Count);
-                sb.Append(';');
+                  .Append(string.Join("+", v.Ore.Select(kv => kv.Key + "=" + kv.Value.ToString("0.#", CI)))).Append(',')
+                  .Append(v.Kind).Append(',').Append(v.ReadyAt.ToString("0", CI)).Append(',').Append(Amounts(v.Full)).Append(',')
+                  .Append(v.Renew.ToString("0", CI)).Append(',').Append(v.Count).Append(';');
             }
             return sb.ToString();
         }
