@@ -100,9 +100,11 @@ namespace Villagers
 
             List<Runner> runners = Runners();
             if (runners.Count == 0) return;
+            int villager = VillagerPrefab.PrefabName.GetStableHashCode();
             foreach (ZDO z in s_scan.Last)
             {
-                if (z == null) continue;
+                // the game reuses a destroyed object's record for the next new one, so an entry can be something else by now
+                if (z == null || !z.IsValid() || z.GetPrefab() != villager) continue;
                 try { Decide(z, runners); }
                 catch (System.Exception e) { Plugin.Log.LogWarning($"Villagers: couldn't decide who runs a villager: {e.Message}"); }
             }

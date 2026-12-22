@@ -208,7 +208,7 @@ namespace Villagers
             double now = ZNet.instance.GetTimeSeconds();
             foreach (ZDO z in s_spirits.Last)
             {
-                if (z == null || s_done.Contains(z.m_uid) || ZDOMan.instance.GetZDO(z.m_uid) == null) continue;
+                if (!IsSpirit(z) || s_done.Contains(z.m_uid) || ZDOMan.instance.GetZDO(z.m_uid) == null) continue;
                 if (z.GetBool(K_Wait, false) ? !z.GetBool(K_Raised, false) : now < z.GetLong(K_Due, 0L)) continue;
                 DeathRecord rec = DeathRecord.Parse(z.GetString(K_Record, ""));
                 if (rec == null) { Remove(z); continue; }
@@ -312,7 +312,7 @@ namespace Villagers
             float r2 = (radius + 3f) * (radius + 3f);
             foreach (ZDO z in s_spirits.Last)
             {
-                if (z == null || s_done.Contains(z.m_uid) || ZDOMan.instance.GetZDO(z.m_uid) == null) continue;
+                if (!IsSpirit(z) || s_done.Contains(z.m_uid) || ZDOMan.instance.GetZDO(z.m_uid) == null) continue;
                 if (!z.GetBool(K_Wait, false) || z.GetBool(K_Raised, false)) continue;
                 DeathRecord rec = DeathRecord.Parse(z.GetString(K_Record, ""));
                 if (rec == null || !rec.HasHome || (rec.Home - center).sqrMagnitude > r2) continue;
@@ -336,8 +336,15 @@ namespace Villagers
             return false;
         }
 
+        /// <summary>
+        /// Still a villager's spirit. The list is from the last pass over the world, and the game uses a destroyed object's
+        /// record again for the next new one, so an entry can have become an item, a tombstone or a chest since.
+        /// </summary>
+        private static bool IsSpirit(ZDO z) => z != null && z.IsValid() && z.GetPrefab() == SpiritPrefab.GetStableHashCode();
+
         private static void Remove(ZDO z)
         {
+            if (!IsSpirit(z)) return;
             s_done.Add(z.m_uid);
             z.SetOwner(Net.MyUid);
             GameObject inst = ZNetScene.instance.FindInstance(z.m_uid);
