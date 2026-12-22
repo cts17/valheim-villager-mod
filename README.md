@@ -223,7 +223,8 @@ They also:
   so you can still drink your own. It gives the same person another after 60 seconds. It helps the knocked-out up in 2
   seconds.
 
-**Stances:** Normal, Aggressive, Defensive or Passive.
+**Stances:** Normal, Aggressive, Defensive or Passive. A Defensive companion stands its ground with its shield ready
+and fights what comes within reach.
 
 **Weapons.** They fight to the weapon in their hand:
 - Spears and atgeirs keep their full reach and step back to it when an enemy gets too close.
@@ -264,7 +265,7 @@ feel. The number keys **1** to **8** pick the slice in that place.
 - **More >** holds Gather around me, **Summon to me**, **Send home**, **Get ready** and **Do as I do**.
   - **Get ready:** in a settlement, companions mend their gear at its stations, fill their quivers, and pack healing
     meads, the resistance mead for the biome you name, and food from the chests. Then they come back to you. Their
-    card shows "ready", or what they couldn't find.
+    card shows "ready", or what they're short of. If a fight or a knock-out stops them, you're told so.
   - **Do as I do:** your companions copy your chopping, mining and picking on things nearby.
 - **Break off:** everyone stops fighting and comes back to you for 10 seconds, unless something hits them up close.
 - **Stance >** Normal, Aggressive, Defensive or Passive. **Formation >** Auto, Wedge, Column, Ring or Spread out.
@@ -423,7 +424,8 @@ House.
 
 **Chest labels.** Use an item on a settlement chest to label it for that item (up to four labels; the same item again
 takes the label off). Workers store that item there first and put nothing else in it. **Shift+E** on a chest keeps it
-for you: workers neither take from it nor store in it.
+for you: workers neither take from it nor store in it, and only you can share it again. Behind another player's ward you
+can change neither.
 
 ### Fields, pens and forests
 
@@ -469,7 +471,8 @@ is full, when they run out of work, or twice a day.
 
 **Needs.** Food from the chests, clothes and a bed from the start; a chest of their own from Outpost; a daily mead
 and pay from Homestead; guards and music from Hamlet; a priest from Settlement. Needs that are met keep workers
-**happy**, and happy workers work harder and learn faster. Unhappy ones take breaks. Wages are off unless you set
+**happy**, and happy workers work harder. Unhappy ones take breaks. Workers learn from their work at 125% of the usual
+rate with every need met that their settlement's tier asks for, and at 25% with none. Wages are off unless you set
 `DailyWage`.
 
 **Moods.** Workers remember things for a while, and each lifts or lowers their happiness until it fades: a feast,
