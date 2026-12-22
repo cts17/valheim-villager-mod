@@ -37,8 +37,6 @@ namespace Villagers
         public static bool BreakingOff(Villager v) =>
             v != null && v.IsValid && SecondsSince(v.Zdo.GetLong(K_BreakAt, 0L)) < Mathf.Max(0f, VillagerConfig.BreakOffSeconds.Value);
 
-        /// <summary>The Defensive stance: holding back.</summary>
-        public static bool HoldBack(Villager v) => Stances.Of(v) == Stances.Stance.Defensive;
         // switches in a villager's panel (0 or unset = on; 1 = off).
         public const string K_NoMeads = "vlg_nomeads";      // they don't drink meads on their own
         public const string K_NoThrow = "vlg_nothrow";      // they don't throw their spear

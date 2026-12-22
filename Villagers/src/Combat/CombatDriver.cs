@@ -357,7 +357,7 @@ namespace Villagers
             else if (!Tactics && Role != CombatRole.Role.Archer && Role != CombatRole.Role.Mage && VillagerConfig.Stamina.Value
                      && V.m_food.Stamina < SwingCost() * 2f) Now = Stance.HoldBack; // MeleeTick handles it
             else if (m_sit.HoldBack && !ordered && Role != CombatRole.Role.Archer && Role != CombatRole.Role.Mage
-                     && Dist(Target) > 4f) Now = Stance.HoldBack;   // let it come to them
+                     && Dist(Target) > ComeClose(Target)) Now = Stance.HoldBack;   // let it come to them
             else Now = Stance.Fight;
             V.m_ai.m_targetCreature = Target;
             V.m_ai.SetAlerted(true);
@@ -365,6 +365,12 @@ namespace Villagers
             if (Role == CombatRole.Role.Healer) FindHealTarget();
             Specialisations.Spot(V, Target); // a Spotter's target is the group's
         }
+
+        /// <summary>
+        /// Defensive: an enemy this close (middle to middle) has come to it, and it fights: about in reach of its own weapon,
+        /// or of the enemy's swing if that's longer. A flat 4 m left it standing in a troll's reach without hitting back.
+        /// </summary>
+        private float ComeClose(Character c) => Mathf.Max(V.Reach() + BodyRadius(c) + 1f, Danger(c) + 0.5f);
 
         /// <summary>No one to fight: a worker may flee or call the guards, a guard may answer an alarm, a healer tends.</summary>
         private void NoFight(bool guard)
@@ -810,8 +816,9 @@ namespace Villagers
 
             if (Now == Stance.HoldBack)
             {
-                V.SetStatus(Orders.HoldBack(V) ? $"holding back as you said, watching {Name(Target)}" : $"catching their breath, watching {Name(Target)}");
-                if (d < reach + 2f) Steer(t + (me - t).normalized * (reach + 3f), 0.8f, dt);
+                V.SetStatus(m_sit.HoldBack ? $"holding back as you said, watching {Name(Target)}" : $"catching their breath, watching {Name(Target)}");
+                // Defensive stands its ground, facing it with the shield ready; only one getting its breath back gives way
+                if (!m_sit.HoldBack && d < reach + 2f) Steer(t + (me - t).normalized * (reach + 3f), 0.8f, dt);
                 else V.StopMoving();
                 Face(Target);
                 return false;
