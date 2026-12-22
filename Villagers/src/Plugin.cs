@@ -48,8 +48,10 @@ namespace Villagers
 #endif
 
             _harmony = new Harmony(PluginGUID);
-            _harmony.PatchAll(typeof(Plugin).Assembly);
-            // each patch on its own, so one that fails can't stop the rest of the start-up (the clock tasks below).
+            // each patch class on its own, so one that no longer fits the game can't stop the rest of the start-up (messages,
+            // the world reset, damage, and the clock tasks below)
+            foreach (Type t in AccessTools.GetTypesFromAssembly(typeof(Plugin).Assembly))
+                Safe(t.Name, () => _harmony.CreateClassProcessor(t).Patch());
             Safe("piece watch", () => PieceWatch.Patch(_harmony));
             Safe("damage", () => DamagePath.Patch(_harmony));  // one patch on a hit for dodging, focus fire, meads, experience, armor
             Safe("combos", () => ChainPatch.Patch(_harmony));  // villagers carry combos on, like a player holding attack
@@ -153,44 +155,86 @@ namespace Villagers
             try { SwingTimes.Save(); } catch { }
         }
 
+        /// <summary>
+        /// One of the steps below. One that throws is logged once and left out for that frame; the rest go on. (An error in one
+        /// used to stop every step after it, every frame: on a server, the settlements too.) The steps are lambdas that keep
+        /// nothing, so they cost no memory each frame.
+        /// </summary>
+        private static void Step(string what, Action run)
+        {
+            try { run(); }
+            catch (Exception e) { StepFailed(what, e); }
+        }
+
+        private static void Step(string what, Player p, Action<Player> run)
+        {
+            try { run(p); }
+            catch (Exception e) { StepFailed(what, e); }
+        }
+
+        private static void StepFailed(string what, Exception e) =>
+            VLog.Once("step-" + what, $"Villagers: {what} failed this frame (logged once, the rest goes on): {e}");
+
         private void Update()
         {
             // The server (or the host of a local world) keeps the death records and brings villagers back.
             if (Net.IsServer)
             {
-                Respawner.ServerTick();
-                Ownership.ServerTick();
-                TraderConfig.ServerTick(); // notices edits to the trader file and sends them out
-                Looks.ServerTick();
-                HiringConfig.ServerTick(); // the same for the hiring file
+                Step("bringing back the fallen", () => Respawner.ServerTick());
+                Step("deciding who runs whom", () => Ownership.ServerTick());
+                Step("the trader file", () => TraderConfig.ServerTick()); // notices edits to the trader file and sends them out
+                Step("the looks file", () => Looks.ServerTick());
+                Step("the hiring file", () => HiringConfig.ServerTick()); // the same for the hiring file
             }
-            Ownership.ClientTick();
-            VillageClock.Tick();     // the settlement-wide frame tasks (AddClockTasks)
-            UiKit.LayerTick();
-            WindowCache.Tick();
-            KnownRecipes.Tick();
+            Step("telling the server this PC is willing", () => Ownership.ClientTick());
+            Step("the village clock", () => VillageClock.Tick());     // the settlement-wide frame tasks (AddClockTasks)
+            Step("window layers", () => UiKit.LayerTick());
+            Step("window prebuild", () => WindowCache.Tick());
+            Step("known recipes", () => KnownRecipes.Tick());
 
             Player p = Player.m_localPlayer;
-            PlayerHelpUp.Tick(p);
-            FightLog.Tick(); // test builds only
+            Step("help up", p, q => PlayerHelpUp.Tick(q));
+            Step("the fight log", () => FightLog.Tick()); // test builds only
             if (p == null) return;
-            Travel.Tick(p); // portals and dungeon doors
-            Hugin.Tick(); // the raven's tips
-            GameUi.Tick();   // the real slot colour, read off your inventory
-            FollowerCatchUp.Tick(p); // followers left behind come to you
-            HirePending.Tick(p); // hires paid here: noted once taken on, else paid back
-            TraderConfig.Tick(); // asks the server for its trader file
-            Looks.Tick();
-            HiringConfig.Tick(); // and for its hiring file
-            Patrol.DrawTick();
-            Roster.Tick(p); // the villager list and its map pins
-            VillagerFrame.Tick(); // the villager's own window, with the pack grid moved into it
-            GearView.Tick(); // what a villager wears and their quick slots, beside their pack
-            VillagerSide.Tick(p); // their settings, on the other side of the pack
-            VillagerFrame.Layout(); // places the three parts in it
-            FollowerHud.Tick(p); // the followers' cards
-            BardMusic.Tick(p); // the Bards' music near you
-            Faith.PlayerTick(p); // blessed at a gathering
+            Step("portals and dungeon doors", p, q => Travel.Tick(q));
+            Step("the raven's tips", () => Hugin.Tick());
+            Step("slot colours", () => GameUi.Tick());   // the real slot colour, read off your inventory
+            Step("follower catch-up", p, q => FollowerCatchUp.Tick(q)); // followers left behind come to you
+            Step("hires", p, q => HirePending.Tick(q)); // hires paid here: noted once taken on, else paid back
+            Step("asking for the trader file", () => TraderConfig.Tick()); // asks the server for its trader file
+            Step("asking for the looks file", () => Looks.Tick());
+            Step("asking for the hiring file", () => HiringConfig.Tick()); // and for its hiring file
+            Step("patrol lines", () => Patrol.DrawTick());
+            Step("the villager list", p, q => Roster.Tick(q)); // the villager list and its map pins
+            Step("the villager's window", () => VillagerFrame.Tick()); // the villager's own window, with the pack grid moved into it
+            Step("worn gear", () => GearView.Tick()); // what a villager wears and their quick slots, beside their pack
+            Step("the villager's settings", p, q => VillagerSide.Tick(q)); // their settings, on the other side of the pack
+            Step("the villager's window's layout", () => VillagerFrame.Layout()); // places the three parts in it
+            Step("the followers' cards", p, q => FollowerHud.Tick(q));
+            Step("the Bards' music", p, q => BardMusic.Tick(q)); // the Bards' music near you
+            Step("blessings", p, q => Faith.PlayerTick(q)); // blessed at a gathering
+            Step("the window keys", p, q => WindowKeys(q));
+            // the companion wheel (hold the key, let go over a slice).
+            Step("the companion wheel", p, q => CompanionWheel.KeyTick(q, OtherWindowOpen()));
+            if (IsTyping()) return;
+            Step("pointing", p, q => Pointing.KeyTick(q, OtherWindowOpen() || CompanionWheel.IsOpen));
+            Step("mimic", p, q => Mimic.Tick(q));
+
+            // the jobs, role, shift, route and bed keys moved into the villager's panel (E on them). Esc stops
+            // setting a patrol route (that was the route key again).
+            // Esc is now handled before the game's menu sees it (EscCloses).
+            Step("the call key", p, q => { if (Pressed(VillagerConfig.RecallKey.Value)) Villager.RecallAll(q); });
+            // the console commands as buttons (no key unless you set one).
+            Step("the commands window key", () =>
+            {
+                if (!ChatOrConsole() && !Menu.IsVisible() && VillagerConfig.ConsolePanelKey.Value.MainKey != KeyCode.None
+                    && VillagerConfig.ConsolePanelKey.Value.IsDown()) CommandsWindow.Toggle();
+            });
+        }
+
+        /// <summary>The keys of the villager list and the settlement panel.</summary>
+        private static void WindowKeys(Player p)
+        {
             if (!ChatOrConsole() && !SettlementPanel.IsOpen && !VillagerPanel.IsOpen && !CompanionWheel.IsOpen && !TradeWindow.IsOpen && !QuestWindow.IsOpen && !Menu.IsVisible()
                 && VillagerConfig.RosterKey.Value.IsDown()) RosterWindow.Toggle(p);
             // the settlement panel key works while the panel is open (to close it).
@@ -200,20 +244,6 @@ namespace Villagers
                 Villager talk = SettlementPanel.IsOpen ? null : Villager.FromHover(p);
                 if (talk == null || !SettlementPanel.OpenRequests(talk)) SettlementPanel.Toggle(p);
             }
-            // the companion wheel (hold the key, let go over a slice).
-            CompanionWheel.KeyTick(p, OtherWindowOpen());
-            if (IsTyping()) return;
-            Pointing.KeyTick(p, OtherWindowOpen() || CompanionWheel.IsOpen);
-            Mimic.Tick(p);
-
-            // the jobs, role, shift, route and bed keys moved into the villager's panel (E on them). Esc stops
-            // setting a patrol route (that was the route key again).
-            // Esc is now handled before the game's menu sees it (EscCloses).
-            if (Pressed(VillagerConfig.RecallKey.Value))
-                Villager.RecallAll(p);
-            // the console commands as buttons (no key unless you set one).
-            if (!ChatOrConsole() && !Menu.IsVisible() && VillagerConfig.ConsolePanelKey.Value.MainKey != KeyCode.None
-                && VillagerConfig.ConsolePanelKey.Value.IsDown()) CommandsWindow.Toggle();
         }
 
         /// <summary>

@@ -41,10 +41,10 @@ namespace Villagers
         /// <summary>Every frame on your own game (from Plugin.Update).</summary>
         public static void Tick(Player p)
         {
-            bool now = p.IsTeleporting();
-            if (now && !s_wasTeleporting) Started(p);
-            else if (!now && s_wasTeleporting) Arrived(p);
-            s_wasTeleporting = now;
+            bool now = p.IsTeleporting(), was = s_wasTeleporting;
+            s_wasTeleporting = now; // first, so an error below isn't met again every frame
+            if (now && !was) Started(p);
+            else if (!now && was) Arrived(p);
         }
 
         private static void Started(Player p)
