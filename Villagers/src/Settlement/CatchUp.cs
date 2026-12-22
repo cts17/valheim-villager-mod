@@ -7,8 +7,8 @@ namespace Villagers
 {
     /// <summary>
     /// Catch-up while away. A settlement only runs while someone is near enough for the game to load it.
-    /// The game that holds the banner notes the time every 10 s. When the banner loads again after at least
-    /// CatchUpMinDays of game time, it waits 10 s for the villagers to load, then turns the time away into a set amount
+    /// The game that holds the banner notes the time every 10 s, from 10 s after it loads. When the banner loads again after at
+    /// least CatchUpMinDays of game time, it waits those 10 s for the villagers to load, then turns the time away into a set amount
     /// of work per in-game day (CatchUpOutput, at most CatchUpMaxDays):
     ///   - each worker's job adds its daily output to the settlement chests, as far as they have room
     ///     (a job with an input, like the cook, uses that input from the chests and makes no more than it allows);
@@ -22,7 +22,7 @@ namespace Villagers
         internal static readonly int K_LastSeen = "vlg_lastseen".GetStableHashCode();
         internal static readonly int K_Summary = "vlg_catchup".GetStableHashCode();
 
-        private class State { public float LoadedAt; public bool Checked; public long Before; public float StampAt; }
+        private class State { public float LoadedAt; public bool Checked; public float StampAt; }
         private static readonly Dictionary<int, State> s_states = new Dictionary<int, State>();
 
         /// <summary>Leaving a world (see WorldReset).</summary>
@@ -41,20 +41,25 @@ namespace Villagers
             int key = b.GetInstanceID();
             if (!s_states.TryGetValue(key, out State st))
             {
-                st = new State { LoadedAt = Time.time, Before = nv.GetZDO().GetLong(K_LastSeen, 0L) };
+                st = new State { LoadedAt = Time.time };
                 s_states[key] = st;
-                nv.GetZDO().Set(K_LastSeen, Now);
+            }
+            // Nothing is written before the check has run: on a visit shorter than that, the next one still finds the time
+            // since the work was last done.
+            if (!st.Checked)
+            {
+                if (Time.time - st.LoadedAt < 10f) return;
+                st.Checked = true;
+                long before = nv.GetZDO().GetLong(K_LastSeen, 0L); // read now: another game may have done the work meanwhile
+                nv.GetZDO().Set(K_LastSeen, Now); // first, so an error below can't have the same days made up again and again
                 st.StampAt = Time.time + 10f;
+                if (VillagerConfig.CatchUp.Value && before > 0L) Run(b, nv, before);
+                return;
             }
             if (Time.time >= st.StampAt)
             {
                 st.StampAt = Time.time + 10f;
                 nv.GetZDO().Set(K_LastSeen, Now);
-            }
-            if (!st.Checked && Time.time - st.LoadedAt >= 10f)
-            {
-                st.Checked = true;
-                if (VillagerConfig.CatchUp.Value && st.Before > 0L) Run(b, nv, st.Before);
             }
         }
 
