@@ -19,6 +19,7 @@ namespace Villagers
         private BrainLayer m_active;
         private float m_nextThink;
         private int m_idleStreak; // empty looks in a row
+        private const float HeldEvery = 5f; // at most this long between looks in a bed or chair (Pose lets go after 6.5 s)
         private float m_layerDue, m_layerDt; // the everyday layers' timer and the time gathered for their next run
         private bool m_lastVanilla;
         private bool m_sleeping;   // an idle worker waiting for new work
@@ -96,6 +97,7 @@ namespace Villagers
                 // each empty look in a row waits a little longer, up to three times as long; new work on a board
                 // (above) or any work done starts it over.
                 every = Perf.IdleRetry * Mathf.Min(1f + 0.5f * m_idleStreak, 3f);
+                if (V.m_pose.Active) every = Mathf.Min(every, HeldEvery); // or the seat is let go of before the next look
                 if (m_idleStreak < 4) m_idleStreak++;
                 m_idleBoards = Scan.BoardsGrew;
                 m_idleFallen = KnockOut.Fallen;

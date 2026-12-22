@@ -16,7 +16,7 @@ namespace Villagers
     {
         private const string AnimBed = "attach_bed";
         private const string AnimChair = "attach_chair";
-        private const float LetGoAfter = 6.5f; // longer than the slowest work run (an idle worker's 5 s, plus a little)
+        private const float LetGoAfter = 6.5f; // longer than the slowest work run (Brain: HeldEvery while in a pose, plus a little)
 
         // Pieces in use on this game: one villager to a bed or chair.
         private static readonly Dictionary<int, Villager> s_inUse = new Dictionary<int, Villager>();
@@ -30,6 +30,10 @@ namespace Villagers
 
 
         private readonly Villager V;
+        // In a pose, kept apart from m_on: when the bed or chair is destroyed under them, Unity makes m_on read as null, and the
+        // pose has to be let go of all the same (it left them lying in the air, or working while lying down).
+        private bool m_active;
+        private int m_onId; // for s_inUse, when the piece is gone
         private Component m_on;
         private Transform m_point;
         private Vector3 m_lift;       // used when the piece has no attach point of its own
@@ -42,7 +46,7 @@ namespace Villagers
 
         public Pose(Villager v) { V = v; }
 
-        public bool Active => m_on != null;
+        public bool Active => m_active;
         public Component On => m_on;
         public bool LyingDown => Active && m_anim == AnimBed;
 
@@ -180,13 +184,15 @@ namespace Villagers
             Release(true);
             m_sitFromPending = V.transform.position; // after standing up from anything before
 
+            m_active = true;
+            m_onId = on.GetInstanceID();
             m_on = on;
             m_point = point != null ? point : on.transform;
             m_lift = lift;
             m_anim = anim;
             m_detach = detach;
             m_heldAt = Time.time;
-            s_inUse[on.GetInstanceID()] = V;
+            s_inUse[m_onId] = V;
 
             V.StopMoving();
             Character c = V.m_humanoid;
@@ -266,12 +272,13 @@ namespace Villagers
                     if (c.m_body != null) c.m_body.position = pos;
                 }
             }
-            if (m_on != null && s_inUse.TryGetValue(m_on.GetInstanceID(), out Villager v) && v == V) s_inUse.Remove(m_on.GetInstanceID());
+            if (s_inUse.TryGetValue(m_onId, out Villager v) && v == V) s_inUse.Remove(m_onId);
             if (m_groundPoint != null && m_on == m_groundPoint.transform)
             {
                 Object.Destroy(m_groundPoint);
                 m_groundPoint = null;
             }
+            m_active = false;
             m_on = null;
             m_point = null;
             m_furniture = false;
