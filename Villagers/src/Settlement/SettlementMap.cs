@@ -12,7 +12,7 @@ namespace Villagers
     /// The settlement's own map of where a villager can stand and walk, floor by floor.
     ///
     /// The game's walking map (navmesh) often misses second floors: stairs too narrow for it, floors it never joined up.
-    /// So each settlement samples its own area on a grid (MapCellSize): every surface a villager could stand on (ground,
+    /// So each settlement samples its own area on a grid (MapGridSize): every surface a villager could stand on (ground,
     /// floors, stair treads, ramps), with room for their body, links between neighbouring spots they can step between (a
     /// gentle rise on stairs or a ramp, no ledge, no wall; closed doors count as open), and the ladders and doors it found.
     ///
@@ -29,9 +29,9 @@ namespace Villagers
     /// </summary>
     internal class SettlementMap
     {
-        // the grid is MapCellSize (0.1 m by default), read once per game session.
+        // the grid is MapGridSize (0.33 m by default), read once per game session.
         private static float s_cell = -1f;
-        private static float Cell => s_cell > 0f ? s_cell : (s_cell = Mathf.Clamp(VillagerConfig.MapCellSize.Value, 0.1f, 1f));
+        private static float Cell => s_cell > 0f ? s_cell : (s_cell = Mathf.Clamp(VillagerConfig.MapGridSize.Value, 0.1f, 1f));
         // Between neighbouring spots, only on a slope (stairs, ramps): about as much as the spots are apart (45 degrees),
         // and never less than a tread's height on a fine grid.
         private static float MaxRise => Mathf.Max(0.6f, 1.05f * Cell);
@@ -39,6 +39,17 @@ namespace Villagers
         private const float BodyRadius = 0.35f; // room around a spot to stand in
         /// <summary>How many squares make this many metres.</summary>
         private static int Squares(float metres) => Mathf.Max(1, Mathf.CeilToInt(metres / Cell));
+
+        /// <summary>
+        /// Mixes a column's two halves into one hash. .NET's own hash of a long is x XOR z for a key like ours, which put
+        /// hundreds of columns behind each hash: every look at the table walked through them all.
+        /// </summary>
+        private sealed class KeyHash : IEqualityComparer<long>
+        {
+            public bool Equals(long a, long b) => a == b;
+            public int GetHashCode(long k) => unchecked((int)(((ulong)k * 0x9E3779B97F4A7C15UL) >> 32));
+        }
+        private static readonly KeyHash s_keys = new KeyHash();
 
         internal struct Spot
         {
@@ -71,10 +82,10 @@ namespace Villagers
         internal class Data
         {
             public volatile Graph G;
-            public Dictionary<long, ColRange> ByColumn = new Dictionary<long, ColRange>();
+            public Dictionary<long, ColRange> ByColumn = new Dictionary<long, ColRange>(s_keys);
             public readonly List<KeyValuePair<Vector3, Vector3>> Ladders = new List<KeyValuePair<Vector3, Vector3>>();
             public readonly List<Component> LadderParts = new List<Component>();
-            public readonly Dictionary<long, int> LadderLink = new Dictionary<long, int>(); // spot pair -> ladder
+            public readonly Dictionary<long, int> LadderLink = new Dictionary<long, int>(s_keys); // spot pair -> ladder
             public int PathSpots;
             public int PaintVersion;    // PathGround.PaintVersion when the ground's paths were last read
         }
@@ -105,7 +116,7 @@ namespace Villagers
         internal static void ResetWorld()
         {
             foreach (Builder b in s_building) b.Abort();
-            s_building.Clear(); s_kindOf.Clear(); s_cell = -1f;
+            s_building.Clear(); s_reading.Clear(); s_kindOf.Clear(); s_cell = -1f;
             s_epoch++; // searches asked in the old world are dropped
             lock (s_queue) s_queue.Clear();
         }
@@ -130,37 +141,79 @@ namespace Villagers
         }
 
         private float m_pathsAt;
+        private static readonly List<SettlementMap> s_reading = new List<SettlementMap>(); // maps reading their paths again
+        private readonly List<Heightmap> m_readGround = new List<Heightmap>(); // the ground that changed (when known)
+        private bool m_readAll;     // not known which: all of it
+        private Graph m_readGraph;  // the snapshot being read
+        private int m_readI, m_readPaths;
 
         /// <summary>
         /// The ground was painted (or dug) since: read which ground spots are paved again, every few seconds at most.
-        /// Written straight into the snapshot's spots (one flag each; a search reading it meanwhile just sees the
-        /// old or the new flag).
+        /// Only the ground that changed, a little each frame (PathStep): a map can hold a million spots.
         /// </summary>
         private void RefreshPaths()
         {
             Data d = m_ready;
-            Graph g = d?.G;
-            if (g == null || d.PaintVersion == PathGround.PaintVersion || Time.time < m_pathsAt) return;
+            if (d?.G == null || d.PaintVersion == PathGround.PaintVersion || Time.time < m_pathsAt || s_reading.Contains(this)) return;
             m_pathsAt = Time.time + 3f;
             int since = d.PaintVersion;
             d.PaintVersion = PathGround.PaintVersion;
-            if (!PathGround.ChangedNear(S.Center, S.Radius, since)) return; // ground elsewhere
-            int count = 0;
+            m_readGround.Clear();
+            m_readAll = !PathGround.ChangedIn(S.Center, S.Radius, since, m_readGround);
+            if (!m_readAll && m_readGround.Count == 0) return; // ground elsewhere
+            m_readGraph = null;
+            s_reading.Add(this);
+        }
+
+        /// <summary>
+        /// Some more of reading the paths again, within this frame's map time. Written straight into the snapshot's spots (one
+        /// flag each; a search reading it meanwhile just sees the old or the new flag). True when it's done.
+        /// </summary>
+        private bool PathStep()
+        {
+            Data d = m_ready;
+            Graph g = d?.G;
+            if (g == null) return true;
+            if (g != m_readGraph) { m_readGraph = g; m_readI = 0; m_readPaths = 0; } // just started, or a new snapshot came in meanwhile
             Heightmap hm = null;
-            for (int i = 0; i < g.Count; i++)
+            do
             {
-                if (!g.Spots[i].Piece)
+                int end = Mathf.Min(g.Count, m_readI + 256);
+                for (; m_readI < end; m_readI++)
                 {
-                    Vector3 p = Pos(g.Spots[i]);
-                    if (hm == null || !hm.IsPointInside(p)) hm = Heightmap.FindHeightmap(p);
-                    bool path = false;
-                    if (hm != null)
-                        try { Color c = hm.GetPaintMask(p); path = c.b > 0.5f && c.r < 0.5f; } catch { }
-                    g.Spots[i].Path = path;
+                    int i = m_readI;
+                    if (!g.Spots[i].Piece)
+                    {
+                        Vector3 p = Pos(g.Spots[i]);
+                        if (m_readAll || InChanged(p, ref hm))
+                        {
+                            if (hm == null || !hm.IsPointInside(p)) hm = Heightmap.FindHeightmap(p);
+                            bool path = false;
+                            if (hm != null)
+                                try { Color c = hm.GetPaintMask(p); path = c.b > 0.5f && c.r < 0.5f; } catch { }
+                            g.Spots[i].Path = path;
+                        }
+                    }
+                    if (g.Spots[i].Path) m_readPaths++;
                 }
-                if (g.Spots[i].Path) count++;
+                if (m_readI >= g.Count)
+                {
+                    d.PathSpots = m_readPaths;
+                    m_readGraph = null;
+                    return true;
+                }
             }
-            d.PathSpots = count;
+            while (TimeLeft());
+            return false;
+        }
+
+        /// <summary>On ground that changed (hm: the one the last spot was on, as the next one usually is too).</summary>
+        private bool InChanged(Vector3 p, ref Heightmap hm)
+        {
+            if (hm != null && hm.IsPointInside(p)) return true;
+            foreach (Heightmap h in m_readGround)
+                if (h != null && h.IsPointInside(p)) { hm = h; return true; }
+            return false;
         }
 
         /// <summary>
@@ -226,7 +279,7 @@ namespace Villagers
         {
             if (m_changes.Count == 0 || Time.time < m_patchAt || m_mend != null) return; // one mend at a time
             if (!Ready || m_full != null || m_stale) { m_changes.Clear(); m_stale = true; return; }
-            var cols = new HashSet<long>();
+            var cols = new HashSet<long>(s_keys);
             int margin = Squares(2f); // walls and doors change the ways between neighbours too
             int max = MaxPatchColumns;
             foreach (Bounds b in m_changes)
@@ -310,9 +363,16 @@ namespace Villagers
         /// <summary>Called every frame from the plugin: the maps being built or mended get a little more done.</summary>
         internal static void TickAll()
         {
-            if (s_building.Count == 0) return;
+            if (s_building.Count == 0 && s_reading.Count == 0) return;
             s_tickMs = Perf.MapMs;
             s_tickStart = System.Diagnostics.Stopwatch.GetTimestamp();
+            if (s_reading.Count > 0)
+            {
+                bool read;
+                try { read = s_reading[0].PathStep(); }
+                catch (Exception e) { read = true; VLog.Once("map-paths", "Couldn't read a settlement map's paths again: " + e.Message); }
+                if (read) s_reading.RemoveAt(0);
+            }
             bool queued = false;
             for (int i = s_building.Count - 1; i >= 0; i--)
             {
@@ -375,6 +435,8 @@ namespace Villagers
             else if (b == m_mend)
             {
                 m_mend = null;
+                // its copy of the paths may be from before the ground was last read: whatever changed since it began is read again
+                if (m_ready != null) m_ready.PaintVersion = Mathf.Min(m_ready.PaintVersion, b.PaintVersion);
             }
         }
 
@@ -426,7 +488,8 @@ namespace Villagers
             public readonly List<long> Todo = new List<long>();
             public int NextCol;
             public readonly List<Spot> NewSpots = new List<Spot>();
-            public readonly Dictionary<long, ColRange> NewCols = new Dictionary<long, ColRange>();
+            public readonly Dictionary<long, ColRange> NewCols = new Dictionary<long, ColRange>(s_keys);
+            public readonly int PaintVersion = PathGround.PaintVersion; // when it began
             public readonly List<int> LinkFrom = new List<int>();
             public int NextLink;
             public bool Linking, Sync;
@@ -709,7 +772,7 @@ namespace Villagers
                 if (Cols != null)
                 {
                     // The ring round the columns redone: ways from there into them are made again too.
-                    var ring = new HashSet<long>();
+                    var ring = new HashSet<long>(s_keys);
                     foreach (long k in Cols)
                         for (int dx = -1; dx <= 1; dx++)
                             for (int dz = -1; dz <= 1; dz++)
@@ -1104,10 +1167,10 @@ namespace Villagers
                 g.Part = Components(g);
                 // the column table and the counts for the swap, here instead of on the main thread (a whole
                 // build's swap took 179 ms in one frame). Only this map's builder changes its table, and only in Swap.
-                if (Cols == null) cols = new Dictionary<long, ColRange>(NewCols);
+                if (Cols == null) cols = new Dictionary<long, ColRange>(NewCols, s_keys);
                 else
                 {
-                    cols = new Dictionary<long, ColRange>(Into.ByColumn);
+                    cols = new Dictionary<long, ColRange>(Into.ByColumn, s_keys);
                     foreach (long k in Cols) cols.Remove(k);
                     foreach (KeyValuePair<long, ColRange> kv in NewCols) cols[kv.Key] = kv.Value;
                 }

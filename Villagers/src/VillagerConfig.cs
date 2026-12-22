@@ -106,7 +106,7 @@ namespace Villagers
         public static ConfigEntry<float> SameFloorHeight;
         public static ConfigEntry<float> ShortRouteSeconds;
         public static ConfigEntry<bool> SettlementMap;
-        public static ConfigEntry<float> MapCellSize; public static ConfigEntry<bool> MapFirst;
+        public static ConfigEntry<float> MapGridSize; public static ConfigEntry<bool> MapFirst;
         public static ConfigEntry<bool> UiLayer;
         public static ConfigEntry<int> UiSortingOrder;
         public static ConfigEntry<bool> UiBuildOnce, UiPrebuild;
@@ -524,9 +524,10 @@ namespace Villagers
             SameFloorHeight = Admin(cfg, "09 - Movement", "SameFloorHeight", 1.2f,
                 "A villager counts as at its goal only when the height difference is under this (metres), or under 2.5 m with no floor in between. Stops them stopping under a chest one floor up.");
             SettlementMap = Admin(cfg, "09 - Movement", "SettlementMap", true,
-                "Each settlement maps its own floors, stairs, ramps, doors and ladders on a grid (MapCellSize), and villagers use it when the game finds no way, or a way that ends on another floor.");
-            MapCellSize = Admin(cfg, "09 - Movement", "MapCellSize", 0.1f,
-                "The settlement map's grid (metres, 0.1 to 1). Finer finds narrower gaps and stairs but takes longer to build and to search, and uses more memory: the work grows with the square, so 0.1 is about 11 times 0.33. Read when a world is loaded.");
+                "Each settlement maps its own floors, stairs, ramps, doors and ladders on a grid (MapGridSize), and villagers use it when the game finds no way, or a way that ends on another floor.");
+            // called MapCellSize (0.1) before 1.1.0. Under a new name, so existing config files get the new grid too.
+            MapGridSize = Admin(cfg, "09 - Movement", "MapGridSize", 0.33f,
+                "The settlement map's grid (metres, 0.1 to 1). Finer finds narrower gaps and stairs but takes longer to build and to search, and uses more memory: the work grows with the square, so 0.1 is about 11 times 0.33. Read when a world is loaded. Replaces MapCellSize, which is no longer read.");
             MapFirst = Admin(cfg, "09 - Movement", "MapFirst", false,
                 "For trips inside the settlement, villagers follow the settlement map's way first once it's built, and the game's own walking map only when the settlement map has no way. Off: the settlement map is only asked when the game's finds no way (or, with paths, to keep to them).");
             MapMsPerFrame = Admin(cfg, "09 - Movement", "MapMsPerFrame", 1.5f,
