@@ -21,6 +21,7 @@ namespace Villagers
         private T m_current, m_fromServer;
         private DateTime m_fileTime = DateTime.MinValue;
         private float m_nextCheck;
+        private string m_failed; // why the last read failed, or null
         private bool m_asked;
 
         /// <summary>Goes up each time a new copy is read, so caches can tell.</summary>
@@ -61,17 +62,19 @@ namespace Villagers
                 }
                 DateTime t = File.GetLastWriteTimeUtc(path);
                 if (m_current != null && t == m_fileTime) return;
-                m_fileTime = t;
                 T c = m_parse(File.ReadAllText(path), $"the {m_what} file");
                 bool changed = m_current != null;
                 m_current = c;
+                m_fileTime = t; // only once it's read: a file still held by the editor or an upload is tried again in 3 s
+                m_failed = null;
                 Version++;
                 Plugin.Log.LogInfo($"Villagers: read {m_file}: {m_summary(c)}");
                 if (changed && Net.IsServer) SendToAll();
             }
             catch (Exception e)
             {
-                Plugin.Log.LogWarning($"Villagers: couldn't read {m_file}: {e.Message}");
+                if (m_failed != e.Message) Plugin.Log.LogWarning($"Villagers: couldn't read {m_file}, trying again: {e.Message}"); // said once, not every 3 s
+                m_failed = e.Message;
                 if (m_current == null) { m_current = m_parse(m_defaults(), "the built-in defaults"); Version++; }
             }
         }
