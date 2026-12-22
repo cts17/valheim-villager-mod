@@ -170,7 +170,12 @@ namespace Villagers
             || (Target != null && (Target.IsDead() || !Target))
             || (Target != null && Now == Stance.Fight && TargetOnMe() != m_targetWasOnMe) // it turned on this villager, or away
             || (!m_retreat.On && Target != null && Time.time >= m_retreat.NextAt && VillagerConfig.RetreatSeconds.Value > 0f && V.m_humanoid.GetMaxHealth() > 0f
-                && V.m_humanoid.GetHealth() / V.m_humanoid.GetMaxHealth() < Traits.RetreatAt(V));
+                && V.m_humanoid.GetHealth() / V.m_humanoid.GetMaxHealth() < RetreatLine);
+
+        /// <summary>The share of health below which it backs off: normally 25 %; confident and nervous villagers differ, a
+        /// Berserker 10 %. Read by WantsThinkNow and FightStance alike: when the two disagreed, a hurt Berserker made a full
+        /// decision every frame.</summary>
+        private float RetreatLine => Specialisations.RetreatAt(V, Traits.RetreatAt(V));
 
         /// <summary>An order came in (or you hit something, a guard was called...); decide again at once.</summary>
         public void Nudge() => m_hitFlag = true;
@@ -331,7 +336,7 @@ namespace Villagers
         {
             // a retreat lasts RetreatSeconds (less if they heal up), and comes at most once every RetreatCooldown;
             // in between they fight on, however hurt (RetreatRules).
-            float low = Specialisations.RetreatAt(V, Traits.RetreatAt(V)); // confident and nervous (normally 25%); Berserker 10%
+            float low = RetreatLine;
             // its own worst hit lately, or what an enemy close by is known to land through its armor
             float worst = Mathf.Max(WorstHitLately(), RetreatRules.KnownThreat(m_sit, m_cands.IndexOf(Target), VillagerArmor.BodyArmor(V.m_humanoid)));
             RetreatChange change = RetreatRules.Update(ref m_retreat, Time.time, V.m_humanoid.GetHealth(), V.m_humanoid.GetMaxHealth(),
