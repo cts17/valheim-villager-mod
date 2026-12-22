@@ -621,9 +621,11 @@ namespace Villagers
         private static int MoveUnloadedFollowers(long playerId, Vector3 pos, Vector3 forward)
         {
             int n = 0;
-            foreach (ZDO z in ZdoScan.All(VillagerPrefab.PrefabName))
+            int villager = VillagerPrefab.PrefabName.GetStableHashCode();
+            foreach (ZDO z in Ownership.AllVillagers ?? ZdoScan.All(VillagerPrefab.PrefabName)) // the running list; reading the world at once was a hitch
             {
-                if (z == null || ZNetScene.instance.FindInstance(z.m_uid) != null || Net.RunsThere(z)) continue; // the game running it moves it
+                if (z == null || !z.IsValid() || z.GetPrefab() != villager) continue; // gone since that pass
+                if (ZNetScene.instance.FindInstance(z.m_uid) != null || Net.RunsThere(z)) continue; // the game running it moves it
                 if (z.GetLong(K_Owner, 0L) != playerId || z.GetInt(K_Mode, 0) != (int)Mode.Follow) continue;
                 if (z.GetLong(KnockOut.K_DownAt, 0L) != 0L) continue;
                 MoveZdo(z, SpotInFront(pos, forward, FollowerSlot(z.m_uid, playerId)));

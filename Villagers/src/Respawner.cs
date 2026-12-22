@@ -196,8 +196,8 @@ namespace Villagers
         public static void ServerTick()
         {
             if (ZDOMan.instance == null || ZNetScene.instance == null) return;
-            if (s_spirits == null) s_spirits = new ZdoScan(SpiritPrefab);
-            if (s_banners == null) s_banners = new ZdoScan(SettlementBanner.PrefabName);
+            if (s_spirits == null) s_spirits = new ZdoScan(SpiritPrefab, 5f);
+            if (s_banners == null) s_banners = new ZdoScan(SettlementBanner.PrefabName, 5f);
             s_spirits.Step();
             s_banners.Step();
 

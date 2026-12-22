@@ -514,7 +514,10 @@ namespace Villagers
         private readonly float m_rest;
         private float m_restUntil;
 
-        /// <param name="rest">Seconds to wait after a full pass before starting the next (0: straight on).</param>
+        /// <param name="rest">
+        /// Seconds to wait after a full pass before starting the next (0: straight on). In a big world a pass costs a little of
+        /// every frame, so give one. Last is then that much older: check that an entry is still what it was before changing it.
+        /// </param>
         public ZdoScan(string prefab, float rest = 0f) { m_prefab = prefab; m_rest = rest; }
 
         /// <summary>Start over (leaving a world).</summary>

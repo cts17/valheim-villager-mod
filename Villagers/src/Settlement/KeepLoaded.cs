@@ -29,7 +29,7 @@ namespace Villagers
         internal static readonly int K_Off = "vlg_keepoff".GetStableHashCode();
         public const string Rpc = "VLG_KeepOff";
 
-        private static readonly ZdoScan s_banners = new ZdoScan(SettlementBanner.PrefabName);
+        private static readonly ZdoScan s_banners = new ZdoScan(SettlementBanner.PrefabName, 5f);
         // every kept zone (whoever loads it), and those KeepLoaded loads itself (all of them without a networking mod's keep-alive)
         private static readonly HashSet<Vector2s> s_zones = new HashSet<Vector2s>();
         private static readonly List<Vector2s> s_zoneList = new List<Vector2s>();

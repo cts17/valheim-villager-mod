@@ -29,7 +29,7 @@ namespace Villagers
         private static readonly Dictionary<ZDOID, List<float>> s_hands = new Dictionary<ZDOID, List<float>>();
         private static readonly Dictionary<ZDOID, float> s_pausedUntil = new Dictionary<ZDOID, float>();
         private static readonly Dictionary<ZDOID, PackHeld> s_packHeld = new Dictionary<ZDOID, PackHeld>();
-        private static readonly ZdoScan s_scan = new ZdoScan(VillagerPrefab.PrefabName);
+        private static readonly ZdoScan s_scan = new ZdoScan(VillagerPrefab.PrefabName, 2f); // a pause between passes over the world
         private static float s_timer;
 
         /// <summary>Every villager in the world, for the villager list (server; null until the first pass).</summary>
