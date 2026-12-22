@@ -106,8 +106,12 @@ namespace Villagers
         public bool HurtMyFriend;
         /// <summary>It hit a villager within 15 m in the last 8 s (only filled in for a Protective villager).</summary>
         public bool HurtAFriend;
-        /// <summary>You hit it last, within 10 s (focus fire).</summary>
+        /// <summary>You hit it within the last 10 s, or a Spotter marked it for you (focus fire).</summary>
         public bool YourFocus;
+        /// <summary>YourFocus: how long ago, seconds.</summary>
+        public float FocusAge;
+        /// <summary>YourFocus: a Spotter's mark, not your own hit.</summary>
+        public bool Spotted;
         /// <summary>You're swinging at it (or were, within 8 s).</summary>
         public bool YouSwingAtIt;
         /// <summary>Latched onto this villager (a tick).</summary>
@@ -214,6 +218,8 @@ namespace Villagers
         public const float FinishOffMyHp = 0.4f;
         public const float FinishOffSeconds = 5f;
         public const float PeelBelowHp = 0.7f;
+        /// <summary>Your hits this close together (seconds) are one swing.</summary>
+        public const float SameSweep = 0.3f;
 
         public static TargetPick Decide(TargetSituation s, ITargetProbe probe)
         {
@@ -226,7 +232,7 @@ namespace Villagers
             bool fights = !s.Worker && !s.Passive;
             if (p.Index < 0 && fights && !s.BreakOff) Set(ref p, FirstWithin(es, s.Range, F_HurtMyFriend), PickReason.FriendWasHurt);
             if (p.Index < 0 && fights && !s.BreakOff && s.Protective) Set(ref p, FirstWithin(es, s.Range, F_HurtAFriend), PickReason.ProtectingFriend);
-            if (p.Index < 0 && fights && s.FocusFire) Set(ref p, FirstWithin(es, s.YourRange, F_YourFocus), PickReason.YourTarget);
+            if (p.Index < 0 && fights && s.FocusFire) Set(ref p, NewestFocus(s), PickReason.YourTarget);
             if (p.Index < 0 && fights && !s.BreakOff) Set(ref p, FirstWithin(es, s.YourRange, F_YouSwing), PickReason.YourTarget);
             if (p.Index < 0 && fights && !s.BreakOff && s.Tank)
             {
@@ -286,7 +292,7 @@ namespace Villagers
 
         // ---------- the picks ----------
 
-        private const int F_HurtMyFriend = 0, F_HurtAFriend = 1, F_YourFocus = 2, F_YouSwing = 3;
+        private const int F_HurtMyFriend = 0, F_HurtAFriend = 1, F_YouSwing = 2;
 
         /// <summary>The first on the list (not the nearest) with the flag, within range.</summary>
         private static int FirstWithin(List<EnemyFacts> es, float range, int flag)
@@ -295,12 +301,39 @@ namespace Villagers
             {
                 EnemyFacts e = es[i];
                 if (!e.InNear || e.Dist > range) continue;
-                bool on = flag == F_HurtMyFriend ? e.HurtMyFriend : flag == F_HurtAFriend ? e.HurtAFriend
-                    : flag == F_YourFocus ? e.YourFocus : e.YouSwingAtIt;
+                bool on = flag == F_HurtMyFriend ? e.HurtMyFriend : flag == F_HurtAFriend ? e.HurtAFriend : e.YouSwingAtIt;
                 if (on) return i;
             }
             return -1;
         }
+
+        /// <summary>
+        /// The enemy you hit last (each keeps its own mark for 10 s, so several can have one). Your own hits come before a
+        /// Spotter's marks. Of those hit at about the same time (one sweep), the one it's fighting already, else the nearest.
+        /// </summary>
+        public static int NewestFocus(TargetSituation s)
+        {
+            int best = -1;
+            for (int i = 0; i < s.Enemies.Count; i++)
+                if (Marked(s, i) && (best < 0 || NewerFocus(s.Enemies[i], s.Enemies[best]))) best = i;
+            if (best < 0) return -1;
+            EnemyFacts newest = s.Enemies[best];
+            float bestD = float.MaxValue;
+            for (int i = 0; i < s.Enemies.Count; i++)
+            {
+                EnemyFacts e = s.Enemies[i];
+                if (!Marked(s, i) || e.Spotted != newest.Spotted || e.FocusAge > newest.FocusAge + SameSweep) continue;
+                if (i == s.Current) return i;
+                if (e.Dist < bestD) { bestD = e.Dist; best = i; }
+            }
+            return best;
+        }
+
+        private static bool Marked(TargetSituation s, int i) =>
+            s.Enemies[i].InNear && s.Enemies[i].YourFocus && s.Enemies[i].Dist <= s.YourRange;
+
+        private static bool NewerFocus(EnemyFacts a, EnemyFacts b) =>
+            a.Spotted != b.Spotted ? !a.Spotted : a.FocusAge < b.FocusAge;
 
         /// <summary>A tank: the enemy after the most hurt friend (below 70 %): you, or a villager other than this one.
         /// You and yours come before other players' parties.</summary>

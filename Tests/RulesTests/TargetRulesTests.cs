@@ -259,6 +259,39 @@ namespace Villagers.Tests
                 Picks(s, t, PickReason.YourTarget);
             });
 
+            Add_("the enemy you hit last, not the first on the list", () =>
+            {
+                TargetSituation s = Companion();
+                EnemyFacts a = Foe(4f), b = Foe(12f), c = Foe(8f);
+                a.YourFocus = b.YourFocus = c.YourFocus = true;
+                a.FocusAge = 6f;
+                b.FocusAge = 0.5f;
+                c.FocusAge = 0.1f; c.Spotted = true;
+                Add(s, a);
+                int bi = Add(s, b);
+                Add(s, c);
+                Picks(s, bi, PickReason.YourTarget); // the newest of your own; a Spotter's mark comes after them
+                s.Current = 0;
+                s.CurrentReason = PickReason.YourTarget;
+                Picks(s, bi, PickReason.YourTarget); // and it leaves the old one
+            });
+
+            Add_("one sweep over several: stays on its own, else the nearest", () =>
+            {
+                TargetSituation s = Companion();
+                for (int i = 0; i < 3; i++)
+                {
+                    EnemyFacts e = Foe(9f - 2f * i); // 9, 7, 5 m
+                    e.YourFocus = true;
+                    e.FocusAge = 1f + 0.05f * i;
+                    Add(s, e);
+                }
+                Picks(s, 2, PickReason.YourTarget);
+                s.Current = 1;
+                s.CurrentReason = PickReason.YourTarget;
+                Picks(s, 1, PickReason.YourTarget);
+            });
+
             Add_("a friend's attacker, and Protective", () =>
             {
                 TargetSituation s = Companion();

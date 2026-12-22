@@ -140,7 +140,7 @@ namespace Villagers
                 f.HurtMyFriend = Traits.HurtMyFriend(V, c);
                 if (m_sit.Protective) f.HurtAFriend = Traits.HurtAFriend(V, c);
             }
-            if (m_sit.FocusFire && !m_sit.Worker && !m_sit.Passive) f.YourFocus = FocusFire.IsFocusOf(c, V.OwnerId);
+            if (m_sit.FocusFire && !m_sit.Worker && !m_sit.Passive) f.YourFocus = FocusFire.IsFocusOf(c, V.OwnerId, out f.FocusAge, out f.Spotted);
             f.YouSwingAtIt = swing != null && c == swing;
             Latched(c, owner, out f.LatchedOnMe, out f.LatchedOnUs);
             if (inNear && !f.Dead && d <= RetreatRules.ThreatReach) f.KnownHit = SwingTimes.BiggestHit(c);

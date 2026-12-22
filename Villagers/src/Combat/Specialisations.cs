@@ -483,10 +483,14 @@ namespace Villagers
         private static void MarkSpotted(Character target, ZNetView nv, long ownerId)
         {
             ZDO z = nv.GetZDO();
+            long now = Now; // one time for both marks: FocusFire tells a Spotter's from your own by it
             z.Set(K_SpotBy, ownerId);
-            z.Set(K_SpotAt, Now);
-            FocusFire.Mark(target, ownerId);
+            z.Set(K_SpotAt, now);
+            FocusFire.Mark(target, ownerId, now);
         }
+
+        /// <summary>When a Spotter of this player last marked it (0: never), for telling its marks from your own hits.</summary>
+        internal static long SpottedAt(ZDO z, long ownerId) => z.GetLong(K_SpotBy, 0L) == ownerId ? z.GetLong(K_SpotAt, 0L) : 0L;
 
         private static bool SpottedFor(Character target, long ownerId)
         {

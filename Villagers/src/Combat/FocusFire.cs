@@ -74,24 +74,36 @@ namespace Villagers
         }
 
         /// <summary>A Spotter marks its target as if its owner had hit it (on the game that runs the creature).</summary>
-        internal static void Mark(Character c, long playerId)
+        internal static void Mark(Character c, long playerId, long now)
         {
             if (c == null || playerId == 0L || c is Player) return;
+            // your own hit stays on it as it is: renewed with every decision of a Spotter, it would pass for your newest
+            if (IsFocusOf(c, playerId, out _, out bool spotted) && !spotted) return;
             ZNetView nv = c.GetComponent<ZNetView>();
             if (nv == null || !nv.IsValid() || !nv.IsOwner()) return;
             nv.GetZDO().Set(K_By, playerId);
-            nv.GetZDO().Set(K_At, Now);
+            nv.GetZDO().Set(K_At, now);
         }
 
-        /// <summary>True when this player hit this creature in the last 10 seconds.</summary>
-        public static bool IsFocusOf(Character c, long playerId)
+        /// <summary>
+        /// True when this player hit this creature in the last 10 seconds, or a Spotter marked it for them. age: seconds
+        /// since; spotted: it's a Spotter's mark (Specialisations sets its own mark with the very same time).
+        /// </summary>
+        public static bool IsFocusOf(Character c, long playerId, out float age, out bool spotted)
         {
+            age = 0f;
+            spotted = false;
             if (c == null || playerId == 0L) return false;
             ZNetView nv = c.GetComponent<ZNetView>();
             if (nv == null || !nv.IsValid()) return false;
             ZDO z = nv.GetZDO();
             if (z.GetLong(K_By, 0L) != playerId) return false;
-            return Now - z.GetLong(K_At, 0L) < Window;
+            long at = z.GetLong(K_At, 0L);
+            long since = Now - at;
+            if (since >= Window) return false;
+            age = Math.Max(0f, (float)TimeSpan.FromTicks(since).TotalSeconds);
+            spotted = Specialisations.SpottedAt(z, playerId) == at;
+            return true;
         }
     }
 }
