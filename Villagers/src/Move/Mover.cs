@@ -87,6 +87,7 @@ namespace Villagers
         private float m_lineUntil;
 
         private bool m_arrived; // reached the goal and stopped there
+        private bool m_goalMoved; // this trip's goal moved along (you, an enemy) and the trip went on
         public int Teleports { get; private set; }
 
         private static int s_solidMask;
@@ -150,10 +151,12 @@ namespace Villagers
             if (!m_hasGoal || (goal - m_goal).sqrMagnitude > 1f)
             {
                 // a fight's goal moves with the enemy: the same trip goes on, so its way and its stuck check are kept
-                // (started over each metre, a villager wedged on a corner never noticed it was stuck)
-                if (Hurry && m_hasGoal && (goal - m_goal).sqrMagnitude < 16f && !m_graphRoute && !m_mapRoute && m_mapTicket == null && m_memRoute == null)
+                // (started over each metre, a villager wedged on a corner never noticed it was stuck). A follower's goal moves
+                // with you: the same, and its way is planned again every RepathMoving seconds (NextPoint).
+                if ((Hurry || V.CurrentMode == Villager.Mode.Follow) && m_hasGoal && (goal - m_goal).sqrMagnitude < 16f && !m_graphRoute && !m_mapRoute && m_mapTicket == null && m_memRoute == null)
                 {
                     m_goal = goal;
+                    m_goalMoved = true;
                     m_bestDist = Geo.FlatLen(goal - me);
                     m_progressAt = Time.time;
                 }
@@ -309,6 +312,7 @@ namespace Villagers
         {
             m_doors.KeptOutUntil = 0f; // a new trip may not need that door
             m_goal = goal;
+            m_goalMoved = false;
             m_hasGoal = true;
             m_path.Clear();
             m_corner = 0;
@@ -351,6 +355,7 @@ namespace Villagers
         {
             if (!m_hasGoal) return;
             if (m_memRoute != null) { return; }
+            if (m_goalMoved) return; // it went where you or an enemy led it: not the way between two places
             if (m_usedGraph) return; // the graph plans it again next time, with its door rules
             if (!m_searched || m_tripStuck > 1) return;
             if (m_trail.Count >= MaxTrail) return; // too long to have kept every step
