@@ -92,7 +92,8 @@ namespace Villagers
                     break;
                 case Kind.AddRaw:
                 {
-                    int n = Mathf.Min(m_task.Amount, V.Pack.CountItems(m_task.SharedName));
+                    // the slots free now: someone may have filled some on the way, and the station ignores what it has no slot for
+                    int n = Mathf.Min(Mathf.Min(m_task.Amount, V.Pack.CountItems(m_task.SharedName)), FreeSlots(st));
                     for (int i = 0; i < n; i++)
                     {
                         st.m_nview.InvokeRPC("RPC_AddItem", m_task.Prefab, false); // the game now also takes "cheated"
