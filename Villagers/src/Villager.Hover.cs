@@ -199,7 +199,7 @@ namespace Villagers
             if (!m_nview.IsOwner()) return;
             Zdo.Set(slot == 3 ? K_Job3 : K_Job2, job);
             m_scheduler.Reset();
-            m_job = null;
+            LeaveJob();
         }
 
         /// <summary>
@@ -227,7 +227,7 @@ namespace Villagers
                 Zdo.Set(K_HasHome, true);
                 Zdo.Set(K_Home, home);
             }
-            m_job = null;
+            LeaveJob();
             ApplyModeToAI();
         }
 
@@ -373,7 +373,7 @@ namespace Villagers
         {
             if (!m_nview.IsOwner()) return;
             Zdo.Set(K_Job, job);
-            m_job = null;
+            LeaveJob();
             m_scheduler.Reset();
             SetStatus("");
             ApplyModeToAI();

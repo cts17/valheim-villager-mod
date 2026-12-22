@@ -104,6 +104,7 @@ namespace Villagers
             JobReport.Blocked(V, reason);
             if (V.IdleSince < 0f) V.IdleSince = Time.time;
             m_lastProgress = Time.time; // not stuck, but no work done either (see StoreWhenIdle)
+            if (StoreGoods(dt)) return;  // what a job was carrying when it was cut short
             if (ReturnLoans(dt)) return; // borrowed tools go back after a while with nothing to do
             // idle for a while: rest, and look for work again only now and then
             float every = VillagerConfig.IdleCheckSeconds.Value;

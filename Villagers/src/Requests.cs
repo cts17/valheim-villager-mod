@@ -448,7 +448,7 @@ namespace Villagers
             {
                 VillagerRequest req = m_req;
                 Trip t = ChestTrip(dt, ref m_reqChest, req.Matches, $"fetching {req.Label} for {o.VName}",
-                    c => ChestUtil.Take(c, V.Pack, req.Matches, take), 60f);
+                    c => TakeGoods(c, req.Matches, take), 60f);
                 if (t == Trip.NoChest) { DropRequest(); m_reqPlanAt = Time.time + 10f; return false; }
                 if (t == Trip.Unreachable || t == Trip.Nothing) { DropRequest(); return false; }
                 return true;
@@ -472,6 +472,7 @@ namespace Villagers
             if (o.IsRunHere) o.SetStatus($"got {m_req.Label} from {V.VName}");
             Ignore(o, 90f); // their next look at what they need comes within 20 s
             DropRequest();
+            GoodsDone();
             Leveling.Work(V, 0.5f);
             Progress();
             return true;

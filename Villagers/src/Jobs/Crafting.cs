@@ -357,6 +357,8 @@ namespace Villagers
             public CraftingStation Station;
             public string Why = "";
             public Action<ItemDrop.ItemData> Done;
+            /// <summary>It's for someone: Done marks or carries the item itself, so it needs a stack of its own in the pack.</summary>
+            public bool ForSomeone;
             /// <summary>The quality the recipe is worked at (above 1 = an upgrade's cost and station level).</summary>
             public int Quality = 1;
             /// <summary>Set for work that doesn't make a new item (an upgrade): called when the work at the station
@@ -418,7 +420,7 @@ namespace Villagers
                     c =>
                     {
                         ItemDrop.ItemData sample = c.GetInventory().GetAllItems().FirstOrDefault(Same);
-                        int took = ChestUtil.Take(c, V.Pack, Same, more);
+                        int took = TakeGoods(c, Same, more);
                         if (took > 0) Supplies.Fetched(V, c, sample); // for the Bard
                         return took;
                     });
@@ -464,16 +466,29 @@ namespace Villagers
             ItemDrop.ItemData made = CraftUtil.Make(m_craft.Recipe, V.VName);
             bool doubled = lucky && stacks;
             if (doubled) made.m_stack = Mathf.Min(made.m_shared.m_maxStackSize, made.m_stack * 2);
-            if (!ItemUtil.AddWhole(V.Pack, made))
+            int batch = made.m_stack;
+            Action<ItemDrop.ItemData> done = m_craft.Done;
+            bool forSomeone = m_craft.ForSomeone;
+            bool inPack = ItemUtil.AddWhole(V.Pack, made);
+            if (!inPack)
             {
                 // Pack full: drop it at the station rather than lose it.
                 ItemDrop.DropItem(made, made.m_stack, st.transform.position + Vector3.up, Quaternion.identity);
             }
-            WorkLog.Add(V, "c:" + ItemUtil.PrefabName(made), made.m_stack);
+            WorkLog.Add(V, "c:" + ItemUtil.PrefabName(made), batch);
             Leveling.Work(V, 2f);
             Progress();
-            Action<ItemDrop.ItemData> done = m_craft.Done;
+            // something made for someone has to be in the pack, and not merged into a stack of the crafter's own. Without
+            // that nothing got delivered, and the same batch was made again and again until the materials ran out.
+            if (done != null && !(inPack && (!forSomeone || OwnStack(V.Pack, made, batch))))
+            {
+                JobReport.Problem(V, $"no free slot in the pack for the {Loc.Of(made.m_shared.m_name)} just made (makes nothing for 60 s)");
+                DropCraft(60f);
+                GoodsDone();
+                return true;
+            }
             DropCraft(1f);
+            GoodsDone();
             done?.Invoke(made);
             return true;
         }

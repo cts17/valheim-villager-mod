@@ -107,7 +107,9 @@ namespace Villagers
         {
             if (StoreOrders(dt)) return;
             if (m_recycleAt != null) { RecycleTick(dt); return; }
-            if (m_leftover.Count > 0 && m_fitTo == null && !Crafting) m_leftover.Clear(); // all stored
+            // stored, or no chest has room yet: only what's really gone from the pack is crossed off
+            if (m_leftover.Count > 0 && m_fitTo == null && !Crafting && V.PackReady)
+                m_leftover.RemoveWhere(n => !V.Pack.GetAllItems().Any(it => !it.m_equipped && it.m_shared.m_name == n));
             if (m_fitTo != null) { Fit(dt); return; }
             if (m_pickupChest != null) { ToPickup(dt); return; }
             if (m_deliverTo != null) { Deliver(dt); return; }
@@ -202,7 +204,11 @@ namespace Villagers
             var got = new List<string>();
             foreach (Recycler.Yield y in back)
             {
+                GameObject yp = ObjectDB.instance.GetItemPrefab(y.Prefab);
+                string yn = yp ? yp.GetComponent<ItemDrop>().m_itemData.m_shared.m_name : null;
+                int had = yn != null ? V.Pack.CountItems(yn) : 0;
                 int n = ItemUtil.AddCount(V.Pack, y.Prefab, y.Amount);
+                if (n > 0) NoteGoods(yn, had);
                 int lost = y.Amount - n;
                 if (lost > 0)
                 {
@@ -373,7 +379,11 @@ namespace Villagers
                     return new CraftPlan
                     {
                         Recipe = r, Station = st, Why = $"armory: {n} of {kv.Value} {CraftUtil.Name(r)}",
-                        Done = it => m_orders.Add(ItemUtil.PrefabName(it))
+                        Done = it =>
+                        {
+                            m_orders.Add(ItemUtil.PrefabName(it));
+                            NoteGoods(it.m_shared.m_name, V.Pack.CountItems(it.m_shared.m_name) - it.m_stack);
+                        }
                     };
                 }
             }
@@ -449,10 +459,11 @@ namespace Villagers
             s_lastGift[o.Zdo.m_uid] = Time.time;
             return new CraftPlan
             {
-                Recipe = r, Station = st, Why = why,
+                Recipe = r, Station = st, Why = why, ForSomeone = true,
                 Done = it =>
                 {
                     m_deliverTo = o; m_deliverItem = ItemUtil.PrefabName(it); m_deliverSince = Time.time;
+                    if (o != V) NoteGoods(it.m_shared.m_name, V.Pack.CountItems(it.m_shared.m_name) - it.m_stack); // stored if they never get to hand it over
                     // into the building's pickup chest, marked for them, when it has one; else carried to them.
                     Container pick = Pickup.ChestFor(s, st.transform.position);
                     if (pick != null && it != null)
@@ -739,6 +750,7 @@ namespace Villagers
             if (put <= 0) { GiveByHand(item); return; }
             m_pickupChest = null;
             m_deliverTo = null;
+            GoodsDone();
             Progress();
         }
 

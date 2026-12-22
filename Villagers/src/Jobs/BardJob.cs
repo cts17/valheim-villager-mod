@@ -109,6 +109,8 @@ namespace Villagers
             if (!Supplies.On || !V.IsRunHere || !V.PackReady) return false;
             if (m_carry == null)
             {
+                if (StoreGoods(dt)) return true; // an errand that was cut short
+                if (V.Zdo.GetString(K_Goods, "").Length > 0) return false; // no room for it yet: nothing more on top
                 if (Time.time < m_supplyLook) return false;
                 m_supplyLook = Time.time + Perf.Wait(30f);
                 if (!PlanSupply(Here)) return false;
@@ -122,7 +124,7 @@ namespace Villagers
                 if (g == Go.GaveUp) { Ignore(m_from, 120f); DropSupply(); return false; }
                 if (g != Go.Arrived) return true;
                 V.StopMoving();
-                int took = ChestUtil.Take(m_from, V.Pack, Same, m_carryN);
+                int took = TakeGoods(m_from, Same, m_carryN);
                 if (took <= 0) { DropSupply(); return true; }
                 m_carrying = true;
                 return true;
@@ -141,6 +143,7 @@ namespace Villagers
                 Progress();
             }
             if (V.Pack.GetAllItems().Any(Same)) { m_to = null; return true; } // the rest somewhere with room
+            GoodsDone();
             DropSupply();
             return true;
         }
