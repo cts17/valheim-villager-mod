@@ -144,7 +144,11 @@ namespace Villagers
 
         public CombatDriver(Villager v) { V = v; }
 
-        public bool Engaged => Target != null || Now == Stance.Flee || Now == Stance.Alarm;
+        /// <summary>
+        /// The driver wants control: an enemy to fight, somewhere to run, or (a healer) a friend to help with no enemy about.
+        /// </summary>
+        public bool Engaged => Target != null || Now == Stance.Flee || Now == Stance.Alarm || Now == Stance.CallGuards
+                               || (Now == Stance.Fight && m_healTarget != null);
 
         /// <summary>
         /// A fight this follower shouldn't be pulled out of by the catch-up: one you pointed at, or one it's
