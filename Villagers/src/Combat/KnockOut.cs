@@ -16,7 +16,10 @@ namespace Villagers
     /// </summary>
     internal static class KnockOut
     {
-        internal static readonly int K_DownAt = "vlg_down_at".GetStableHashCode();
+        internal static readonly int K_DownAt = "vlg_down_at".GetStableHashCode(); // when they went down (0: they aren't)
+        // Seconds left, counted down by the game that runs them, and only while it does. Measured from K_DownAt they ran out
+        // when everyone slept (the world's clock jumps to morning), or while nobody was near enough to help.
+        private static readonly int K_Left = "vlg_down_left".GetStableHashCode();
         private const float Grace = 3f;
 
         private static MethodInfo s_applyDamage;
@@ -56,13 +59,22 @@ namespace Villagers
 
         public static bool IsDown(Villager v) => v.IsValid && v.Zdo.GetLong(K_DownAt, 0L) != 0L;
 
-        public static float DownFor(Villager v)
-        {
-            if (!IsDown(v)) return 0f;
-            return (float)TimeSpan.FromTicks(Now - v.Zdo.GetLong(K_DownAt, 0L)).TotalSeconds;
-        }
+        public static float DownFor(Villager v) => IsDown(v) ? Mathf.Max(0f, VillagerConfig.DownSeconds.Value - SecondsLeft(v)) : 0f;
 
-        public static float SecondsLeft(Villager v) => Mathf.Max(0f, VillagerConfig.DownSeconds.Value - DownFor(v));
+        /// <summary>The seconds left as last written. Someone who was down before 1.1.0 has none written: their time starts over.</summary>
+        public static float SecondsLeft(Villager v) => v.IsValid ? Mathf.Max(0f, v.Zdo.GetFloat(K_Left, VillagerConfig.DownSeconds.Value)) : 0f;
+
+        /// <summary>
+        /// On the game that runs them, each time the down layer runs. left is that layer's own count (below 0: not started),
+        /// written about once a second, so another game that takes them over carries on from there.
+        /// </summary>
+        internal static void CountDown(Villager v, ref float left, float dt)
+        {
+            float saved = SecondsLeft(v);
+            if (left < 0f || Mathf.Abs(saved - left) > 1.5f) left = saved;
+            left = Mathf.Max(0f, left - dt);
+            if (saved - left >= 1f || (left <= 0f && saved > 0f)) v.Zdo.Set(K_Left, left);
+        }
 
         /// <summary>Keeps the list that the enemy check reads up to date (on every game).</summary>
         public static void Track(Villager v)
@@ -134,6 +146,7 @@ namespace Villagers
         {
             v.m_humanoid.SetHealth(1f);
             v.Zdo.Set(K_DownAt, Now);
+            v.Zdo.Set(K_Left, VillagerConfig.DownSeconds.Value);
             Mood.Add(v, Mood.Down, "knocked out", -6f, 1f);
             Track(v);
             v.m_combat.Reset();
@@ -315,6 +328,8 @@ namespace Villagers
         public DownLayer(Villager v) : base(v) { }
         public override string Name => "knocked out";
 
+        private float m_left = -1f;
+
         public override bool Wants() => V.IsDown;
 
         public override bool Tick(float dt)
@@ -322,13 +337,13 @@ namespace Villagers
             V.StopMoving();
             if (Specialisations.TryGetUp(V)) return false; // Holdfast, once a fight
             V.m_pose.HoldGround();
-            float left = KnockOut.SecondsLeft(V);
-            V.SetStatus($"knocked out ({left:0} s left)");
-            if (left <= 0f) KnockOut.Finish(V);
+            KnockOut.CountDown(V, ref m_left, dt);
+            V.SetStatus($"knocked out ({m_left:0} s left)");
+            if (m_left <= 0f) { m_left = -1f; KnockOut.Finish(V); }
             return false;
         }
 
-        public override void Leave() => V.m_pose.Release(true);
+        public override void Leave() { m_left = -1f; V.m_pose.Release(true); }
     }
 
     /// <summary>A friend is down nearby: go and help them up.</summary>
