@@ -62,23 +62,46 @@ namespace Villagers
             go.AddComponent<Villager>();
 
             var config = new CreatureConfig { Name = "Villager", Faction = Character.Faction.Players };
-            if (VillagerConfig.SpawnEnabled.Value)
+            // always there, also when wanderers are off: SpawnTick switches it and keeps its numbers up to date
+            config.AddSpawnConfig(new SpawnConfig
             {
-                config.AddSpawnConfig(new SpawnConfig
-                {
-                    Name = "VLG_WandererSpawn",
-                    Biome = HiringConfig.SpawnMask(), // from the hiring file (every biome up to the Deep North by default)
-                    SpawnChance = VillagerConfig.SpawnChance.Value,
-                    SpawnInterval = VillagerConfig.SpawnInterval.Value,
-                    SpawnDistance = 50f,
-                    MaxSpawned = 1,
-                    SpawnAtDay = true,
-                    SpawnAtNight = false,
-                    MinAltitude = 1f,
-                    HuntPlayer = false
-                });
+                Name = "VLG_WandererSpawn",
+                WorldSpawnEnabled = VillagerConfig.SpawnEnabled.Value,
+                Biome = HiringConfig.SpawnMask(), // from the hiring file (every biome up to the Deep North by default)
+                SpawnChance = VillagerConfig.SpawnChance.Value,
+                SpawnInterval = VillagerConfig.SpawnInterval.Value,
+                SpawnDistance = 50f,
+                MaxSpawned = 1,
+                SpawnAtDay = true,
+                SpawnAtNight = false,
+                MinAltitude = 1f,
+                HuntPlayer = false
+            });
+            var creature = new CustomCreature(go, false, config);
+            CreatureManager.Instance.AddCreature(creature);
+            s_spawns = creature.Spawns; // the very entries the game's spawners read
+        }
+
+        private static List<SpawnSystem.SpawnData> s_spawns;
+        private static float s_spawnAt;
+
+        /// <summary>
+        /// Every 5 s: the wanderers' spawn entry follows the settings and the hiring file. The game that runs a zone does the
+        /// spawning, usually a player's PC, and the server's settings and file reach it only after it has joined: read once at
+        /// start-up, each PC went by its own.
+        /// </summary>
+        internal static void SpawnTick()
+        {
+            if (s_spawns == null || Time.realtimeSinceStartup < s_spawnAt) return;
+            s_spawnAt = Time.realtimeSinceStartup + 5f;
+            Heightmap.Biome biomes = HiringConfig.SpawnMask();
+            foreach (SpawnSystem.SpawnData s in s_spawns)
+            {
+                s.m_enabled = VillagerConfig.SpawnEnabled.Value && biomes != Heightmap.Biome.None;
+                s.m_biome = biomes;
+                s.m_spawnChance = VillagerConfig.SpawnChance.Value;
+                s.m_spawnInterval = VillagerConfig.SpawnInterval.Value;
             }
-            CreatureManager.Instance.AddCreature(new CustomCreature(go, false, config));
         }
 
         private static void SetupAI(MonsterAI ai)

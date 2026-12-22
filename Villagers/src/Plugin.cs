@@ -187,6 +187,7 @@ namespace Villagers
                 Step("the hiring file", () => HiringConfig.ServerTick()); // the same for the hiring file
             }
             Step("telling the server this PC is willing", () => Ownership.ClientTick());
+            Step("the wanderers' spawns", () => VillagerPrefab.SpawnTick()); // the server's settings, once they're here
             Step("the village clock", () => VillageClock.Tick());     // the settlement-wide frame tasks (AddClockTasks)
             Step("window layers", () => UiKit.LayerTick());
             Step("window prebuild", () => WindowCache.Tick());

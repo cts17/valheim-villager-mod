@@ -76,7 +76,7 @@ namespace Villagers
             return i < 0 ? 0 : i;
         }
 
-        /// <summary>Biomes wanderers spawn in, for the game's spawn list (read once at start).</summary>
+        /// <summary>Biomes wanderers spawn in, for the game's spawn list (VillagerPrefab.SpawnTick).</summary>
         public static Heightmap.Biome SpawnMask()
         {
             HiringConfig c = Current;

@@ -383,9 +383,9 @@ namespace Villagers
                 "With wages on, a worker owed this many days of wages stops working until the chests have the coins. 0 = they never stop.");
             WorkersNeedFood = Admin(cfg, "10 - Needs, routine and levels", "WorkersNeedFood", true, "Workers with no food fetch it from settlement chests, and rest if there is none.");
 
-            SpawnEnabled = Admin(cfg, "01 - General", "SpawnEnabled", true, "Wandering villagers spawn in the world. Needs a restart.");
-            SpawnChance = Admin(cfg, "01 - General", "SpawnChance", 8f, "Percent chance per spawn check. Needs a restart.");
-            SpawnInterval = Admin(cfg, "01 - General", "SpawnInterval", 900f, "Seconds between spawn checks. Needs a restart.");
+            SpawnEnabled = Admin(cfg, "01 - General", "SpawnEnabled", true, "Wandering villagers spawn in the world. Changes count at once, for everyone.");
+            SpawnChance = Admin(cfg, "01 - General", "SpawnChance", 8f, "Percent chance per spawn check.");
+            SpawnInterval = Admin(cfg, "01 - General", "SpawnInterval", 900f, "Seconds between spawn checks.");
 
             // a new name, so configs that still say 30 take the new default of 60.
             SettlementRadius = Admin(cfg, "04 - Settlement", "DefaultSettlementRadius", 60f,
