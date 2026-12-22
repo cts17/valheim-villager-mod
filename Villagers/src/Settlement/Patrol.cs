@@ -27,8 +27,9 @@ namespace Villagers
     /// </summary>
     internal static class Patrol
     {
-        internal static readonly int K_Route = "vlg_patrol".GetStableHashCode();
-        internal static readonly int K_Shift = "vlg_shift".GetStableHashCode();
+        internal const string K_RouteName = "vlg_patrol", K_ShiftName = "vlg_shift"; // by name, for Carry
+        internal static readonly int K_Route = K_RouteName.GetStableHashCode();
+        internal static readonly int K_Shift = K_ShiftName.GetStableHashCode();
         internal static readonly int K_Next = "vlg_patrol_next".GetStableHashCode();
 
         public enum Shift { AllDay = 0, Day = 1, Night = 2 }

@@ -205,7 +205,8 @@ namespace Villagers
     internal static class Bynames
     {
         internal const string RaidedRpc = "VLG_Raided";
-        internal static readonly int K_Byname = "vlg_byname".GetStableHashCode();
+        internal const string K_BynameName = "vlg_byname"; // by name, for Carry
+        internal static readonly int K_Byname = K_BynameName.GetStableHashCode();
         private static readonly int K_Raids = "vlg_raids".GetStableHashCode();
         private static readonly int[] K_JobSec = new int[32];
 

@@ -18,6 +18,7 @@ namespace Villagers
     internal static class Bonds
     {
         internal static readonly int K_Bonds = "vlg_bonds".GetStableHashCode();
+        private static readonly int K_Raised = "vlg_bonds_back".GetStableHashCode(); // just raised: their bonds are still to be asked back
         internal const string Rpc = "VLG_Bond";
         public const float Friend = 40f, Rival = -40f;
         private const int Max = 8;
@@ -334,10 +335,22 @@ namespace Villagers
         }
 
         /// <summary>
-        /// Back after falling (a new body, the same lasting id): their bonds come back from what the others remember of
-        /// them, and their friends are glad.
+        /// Back after falling (a new body, the same lasting id). Their bonds come back a little later (BackTick): the server
+        /// makes the new body, and a dedicated one doesn't have the neighbours loaded.
         /// </summary>
-        public static void Back(Villager v, long uid)
+        public static void Raised(Villager v, long uid) { if (uid != 0L) v.Zdo.Set(K_Raised, true); }
+
+        /// <summary>Each second on the game that runs them: once everything round them is loaded there, their bonds come back.</summary>
+        public static void BackTick(Villager v)
+        {
+            if (!v.IsRunHere || !v.Zdo.GetBool(K_Raised, false)) return;
+            if (On && !Net.AreaLoaded(v.Center, 40f)) return;
+            v.Zdo.Set(K_Raised, false);
+            Back(v, v.Zdo.GetLong(TombReclaim.K_Uid, 0L));
+        }
+
+        /// <summary>Their bonds, from what the others remember of them, and their friends are glad.</summary>
+        private static void Back(Villager v, long uid)
         {
             if (!On || uid == 0L) return;
             var list = new List<Bond>();

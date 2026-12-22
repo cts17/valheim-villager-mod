@@ -18,7 +18,8 @@ namespace Villagers
     {
         public enum Role { Melee = 0, Tank = 1, Archer = 2, Mage = 3, Healer = 4 }
         public const int Count = 5;
-        internal static readonly int K_Role = "vlg_crole".GetStableHashCode();   // "vlg_role" is the building sign's key
+        internal const string K_RoleName = "vlg_crole";   // by name, for Carry ("vlg_role" is the building sign's key)
+        internal static readonly int K_Role = K_RoleName.GetStableHashCode();
 
         /// <summary>The role key's value: -1 = never set or set back to Auto.</summary>
         public const int AutoValue = -1;

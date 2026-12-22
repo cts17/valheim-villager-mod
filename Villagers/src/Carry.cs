@@ -7,7 +7,8 @@ namespace Villagers
 {
     /// <summary>
     /// What a villager keeps when they die and come back: their work log, hire price and wages, the gear you
-    /// picked, their quick slots and stance, and their traits. Packed into one field of the death record ("type~key~value", joined by ^).
+    /// picked, their quick slots and stance, their traits, and (from 1.1.0) their XP, byname, fighting role, patrol and
+    /// order switches. Packed into one field of the death record ("type~key~value", joined by ^).
     /// </summary>
     internal static class Carry
     {
@@ -19,6 +20,8 @@ namespace Villagers
             for (int i = 0; i < GearLocks.Count; i++) yield return GearLocks.Key((GearLocks.Slot)i);
             for (int i = 0; i < CombatRole.Count; i++) yield return Villager.KitKey(i); // gear kits
             yield return Traits.K_Swaps; // traits swapped by a prestige
+            yield return Patrol.K_RouteName;
+            yield return Bynames.K_BynameName;
         }
 
         private static string[] IntKeys =
@@ -29,7 +32,10 @@ namespace Villagers
         static Carry()
         {
             IntKeys = IntKeys.Concat(Looks.CarriedKeys).Concat(Specialisations.KeyNames).Concat(BossXp.CountKeys)
-                .Concat(new[] { Prestige.K_Count }).ToArray();
+                .Concat(new[] { Prestige.K_Count })
+                // what you set for them: their fighting role, a guard's shift, the order switches, a trader's biome
+                .Concat(new[] { CombatRole.K_RoleName, Patrol.K_ShiftName, Orders.K_Form, Orders.K_NoMeads, Orders.K_NoThrow,
+                    Orders.K_NoCatchUp, Orders.K_WaitForYou, TraderBiomes.K_Biome }).ToArray();
         }
 
         private static string Clean(string s) => (s ?? "").Replace("^", "").Replace("~", "").Replace("|", "").Replace("\n", " ");
@@ -52,6 +58,12 @@ namespace Villagers
                 if (sb.Length > 0) sb.Append('^');
                 sb.Append("i~").Append(k).Append('~').Append(v.ToString(CultureInfo.InvariantCulture));
             }
+            int xp = (int)System.Math.Round(z.GetFloat(Leveling.K_Xp, 0f)); // toward their next level
+            if (xp > 0)
+            {
+                if (sb.Length > 0) sb.Append('^');
+                sb.Append("x~xp~").Append(xp.ToString(CultureInfo.InvariantCulture));
+            }
             return sb.ToString();
         }
 
@@ -67,6 +79,8 @@ namespace Villagers
                 if (f[0] == "s" && allowed.Contains(f[1])) z.Set(f[1], f[2]);
                 else if (f[0] == "i" && ints.Contains(f[1]) && int.TryParse(f[2], NumberStyles.Integer, CultureInfo.InvariantCulture, out int n))
                     z.Set(f[1], n);
+                else if (f[0] == "x" && int.TryParse(f[2], NumberStyles.Integer, CultureInfo.InvariantCulture, out int xp) && xp > 0)
+                    z.Set(Leveling.K_Xp, (float)xp);
             }
         }
     }

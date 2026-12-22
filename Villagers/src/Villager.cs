@@ -529,7 +529,7 @@ namespace Villagers
             Zdo.Set(K_Mode, (int)(r.HasHome ? Mode.Work : Mode.Follow));
             // the same id as before, and the tombstone to get back.
             if (r.Uid != 0L) Zdo.Set(TombReclaim.K_Uid, r.Uid);
-            Bonds.Back(this, r.Uid); // friends and rivals remember them
+            Bonds.Raised(this, r.Uid); // friends and rivals remember them
             if (r.HasTomb) TombReclaim.Remember(Zdo, r.TombPos);
             Carry.Unpack(Zdo, r.Extra);
         }
