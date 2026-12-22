@@ -26,6 +26,8 @@ namespace Villagers
         private readonly HealerJob m_care;
         public override Villager.JobType Type => Villager.JobType.Steward;
 
+        protected override bool ChecksSlowly => false; // as for a healer: someone knocked out can't wait a minute
+
         private const string Coins = "$item_coins";
         private Villager m_payee;
         private Container m_strayFrom;
@@ -39,8 +41,14 @@ namespace Villagers
         public static bool Present(Vector3 center, float radius) =>
             Requests.Around(center, radius).Any(v => v.CurrentMode == Villager.Mode.Work && v.Job == Villager.JobType.Steward);
 
+        // Paid a moment ago: with the worker run by another game, what they're owed only goes down once that game has taken the
+        // coins and said so. Until then they aren't paid again (the second payment was simply gone).
+        private const float PaidSettle = 5f;
+        private static readonly Dictionary<ZDOID, float> s_paidAt = new Dictionary<ZDOID, float>();
+        private static bool JustPaid(Villager v) => s_paidAt.TryGetValue(v.Zdo.m_uid, out float at) && Time.time - at < PaidSettle;
+
         private List<Villager> Owed() =>
-            Requests.Around(V.Center, V.Radius).Where(v => v != V && v.CurrentMode == Villager.Mode.Work && Wages.Owed(v) > 0)
+            Requests.Around(V.Center, V.Radius).Where(v => v != V && v.CurrentMode == Villager.Mode.Work && Wages.Owed(v) > 0 && !JustPaid(v))
                     .OrderByDescending(Wages.Owed).ToList();
 
         public override void Tick(float dt)
@@ -73,6 +81,7 @@ namespace Villagers
             int pay = Mathf.Min(want, V.Pack.CountItems(Coins));
             if (pay <= 0) return;
             V.Pack.RemoveItem(Coins, pay);
+            s_paidAt[m_payee.Zdo.m_uid] = Time.time;
             m_payee.GetComponent<ZNetView>().InvokeRPC(Wages.PaidRpc, pay);
             WorkLog.Add(V, "#paid", pay);
             Leveling.Work(V, 1f);
@@ -192,7 +201,7 @@ namespace Villagers
             return true;
         }
 
-        internal static void ResetWorld() => s_trainedAt.Clear();
+        internal static void ResetWorld() { s_trainedAt.Clear(); s_paidAt.Clear(); }
 
         /// <summary>Experience a second this Steward's training gives.</summary>
         internal static float TrainXp(Villager steward) =>

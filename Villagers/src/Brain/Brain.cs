@@ -23,6 +23,7 @@ namespace Villagers
         private bool m_lastVanilla;
         private bool m_sleeping;   // an idle worker waiting for new work
         private int m_idleBoards;  // Scan.BoardsGrew when they went idle
+        private int m_idleFallen;  // and KnockOut.Fallen, for the steward, who tends the knocked-out
 
         public string ActiveName => m_active != null ? m_active.Name : "none";
         /// <summary>No player within 60 m: thinks every 2 s and lets the game's AI fight.</summary>
@@ -75,7 +76,7 @@ namespace Villagers
 
             // the everyday layers run on a timer; in between, the villager walks on to the last goal they were given.
             m_layerDt += dt;
-            if (m_sleeping && Scan.BoardsGrew != m_idleBoards) { m_layerDue = 0f; m_sleeping = false; m_idleStreak = 0; } // new work turned up
+            if (m_sleeping && (Scan.BoardsGrew != m_idleBoards || (KnockOut.Fallen != m_idleFallen && V.ActiveJob == Villager.JobType.Steward))) { m_layerDue = 0f; m_sleeping = false; m_idleStreak = 0; } // new work turned up
             if (Time.time < m_layerDue)
             {
                 V.m_mover.Continue(dt);
@@ -97,6 +98,7 @@ namespace Villagers
                 every = Perf.IdleRetry * Mathf.Min(1f + 0.5f * m_idleStreak, 3f);
                 if (m_idleStreak < 4) m_idleStreak++;
                 m_idleBoards = Scan.BoardsGrew;
+                m_idleFallen = KnockOut.Fallen;
             }
             else every = (Far ? Perf.WorkFar : Perf.WorkNear) * Random.Range(0.9f, 1.1f);
             if (!V.IdleRun) m_idleStreak = 0;

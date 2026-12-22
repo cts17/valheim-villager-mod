@@ -25,6 +25,8 @@ namespace Villagers
         private static MethodInfo s_applyDamage;
         private static bool s_finishing;
         private static readonly HashSet<Character> s_down = new HashSet<Character>();
+        /// <summary>Goes up each time a villager is seen going down, on any game: a resting steward gets up and looks.</summary>
+        public static int Fallen { get; private set; }
         private static readonly HashSet<Character> s_meantToDie = new HashSet<Character>(); // finished on purpose
 
         /// <summary>Leaving a world (see WorldReset).</summary>
@@ -79,7 +81,7 @@ namespace Villagers
         /// <summary>Keeps the list that the enemy check reads up to date (on every game).</summary>
         public static void Track(Villager v)
         {
-            if (v.IsDown) s_down.Add(v.m_humanoid);
+            if (v.IsDown) { if (s_down.Add(v.m_humanoid)) Fallen++; }
             else s_down.Remove(v.m_humanoid);
         }
 
