@@ -999,7 +999,9 @@ namespace Villagers
         /// </summary>
         private void ButtonsFor(Transform parent, Villager v, float rowW, float y)
         {
-            Player p = Player.m_localPlayer;
+            // you, asked for at each click: the page outlives the player it was built for (after you die you're a new one)
+            Player Me() => Player.m_localPlayer;
+            void Tell(string what) => Me()?.Message(MessageHud.MessageType.Center, what);
             const float S = 48f, step = 54f;
             bool guard = v.Job == Villager.JobType.Guard;
             int n = guard ? 6 : 4;
@@ -1010,30 +1012,30 @@ namespace Villagers
             var job = new UiKit.IconButton(parent, null, "Job", X(), y, S, S, () => OpenJobPicker(v, 1), "", UiKit.SizeSmall);
             UiKit.IconBtn(parent, "piece:" + SettlementBanner.PrefabName + "|piece:piece_banner01", "Call", X(), y, S, S, () =>
             {
-                if (Orders.Send(p, v, Orders.Cmd.Gather, AroundBanner(0), ZDOID.None)) p.Message(MessageHud.MessageType.Center, $"{v.VName} is coming to the stone");
-                else p.Message(MessageHud.MessageType.Center, $"{v.VName} works for {v.OwnerName}");
+                if (Orders.Send(Me(), v, Orders.Cmd.Gather, AroundBanner(0), ZDOID.None)) Tell($"{v.VName} is coming to the stone");
+                else Tell($"{v.VName} works for {v.OwnerName}");
                 Soon();
             }, $"Call {v.VName}\nTo the settlement stone for 20 s");
             bool working = v.CurrentMode == Villager.Mode.Work;
             UiKit.IconBtn(parent, working ? VillagerIcons.Wait : VillagerIcons.WorkHere, working ? "Stop work" : "Work here", X(), y, S, S, () =>
             {
-                v.RequestMode(p, v.CurrentMode == Villager.Mode.Work ? Villager.Mode.Wait : Villager.Mode.Work);
+                v.RequestMode(Me(), v.CurrentMode == Villager.Mode.Work ? Villager.Mode.Wait : Villager.Mode.Work);
                 Soon();
             }, working ? $"Stop work\n{v.VName} waits where they stand" : $"Work here\n{v.VName} starts their jobs at this settlement");
             UiKit.IconBtn(parent, VillagerIcons.Bed, "Bed", X(), y, S, S, () =>
             {
                 Close();
-                Houses.StartMove(p, v);
+                Houses.StartMove(Me(), v);
             }, $"Bed\nPick one for {v.VName} (the panel closes and you point at a bed)");
             if (guard)
             {
-                UiKit.IconBtn(parent, "Torch", "Shift", X(), y, S, S, () => { v.RequestNextShift(p); Soon(); },
+                UiKit.IconBtn(parent, "Torch", "Shift", X(), y, S, S, () => { v.RequestNextShift(Me()); Soon(); },
                     $"Guard shift: {Patrol.ShiftName(Patrol.ShiftOf(v)).ToLowerInvariant()}\nClick for the next one");
                 UiKit.IconBtn(parent, "piece:guard_stone|SpearFlint", "Route", X(), y, S, S, () =>
                 {
-                    if (!v.IsMine(p)) { p.Message(MessageHud.MessageType.Center, $"{v.VName} works for {v.OwnerName}"); return; }
+                    if (!v.IsMine(Me())) { Tell($"{v.VName} works for {v.OwnerName}"); return; }
                     Close();
-                    Patrol.StartOrCancel(p, v);
+                    Patrol.StartOrCancel(Me(), v);
                 }, Patrol.HasRoute(v) ? "Patrol route\nWalk a new one, or cancel the one being made" : "Patrol route\nWalk one for them to follow");
             }
 
