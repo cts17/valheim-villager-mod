@@ -14,7 +14,8 @@ namespace Villagers
     /// Happiness (0 to 100) drifts toward 20 + 20 for each need met, so a worker with all four met heads for 100 and one
     /// with none heads for 20. It is what makes them productive: at 75 or more their tool swings cost a fifth less
     /// stamina; under 35 they stop for a 30 s break now and then, more often the unhappier they are, and say what's missing.
-    /// Skill gain from work depends on the needs themselves: 25% of the usual with none met, up to 125% with all four.
+    /// Skill gain from work depends on the needs themselves: 25% of the usual with none met, up to 125% with all
+    /// of those that their settlement's tier expects.
     ///
     /// Runs every 10 s on the game that runs a working villager; kept on the villager (vlg_happy, vlg_drankday).
     /// Idea from Vikings for Hire's needs and morale; our own code. Cody chose meads as the drink.
@@ -197,11 +198,11 @@ namespace Villagers
 
         public static float Happiness(Villager v) => v.IsValid ? v.Zdo.GetFloat(K_Happy, 60f) : 60f;
 
-        /// <summary>Skill gain from work: 0.25 with no needs met, up to 1.25 with all four.</summary>
+        /// <summary>Skill gain from work: 0.25 with no needs met, up to 1.25 with all that their settlement's tier expects.</summary>
         public static float SkillFactor(Villager v)
         {
             if (!On || !VillagerConfig.NeedsSkillGain.Value || v == null || v.CurrentMode != Villager.Mode.Work) return 1f;
-            return 0.25f + 0.25f * Met(v);
+            return 0.25f + Met(v) / (float)Mathf.Max(1, Expected(v).Count);
         }
 
         /// <summary>Tool swings cost a fifth less stamina for a happy worker.</summary>

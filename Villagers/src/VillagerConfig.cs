@@ -430,7 +430,7 @@ namespace Villagers
             NeedsOn = Admin(cfg, "10 - Needs, routine and levels", "NeedsOn", true,
                 "Workers have four needs (food, a mead a day, a bed of their own, and their wages paid) and a happiness from 0 to 100 that follows them. Each worker drinks one mead a day, a Tasty mead first, from their pack or else from a settlement chest (the Tavern's first).");
             NeedsSkillGain = Admin(cfg, "10 - Needs, routine and levels", "NeedsSkillGain", true,
-                "Workers learn from work at 25% of the usual rate with no needs met, up to 125% with all four.");
+                "Workers learn from work at 25% of the usual rate with no needs met, up to 125% with all the needs met that their settlement's tier expects.");
             UnhappyBreaks = Admin(cfg, "10 - Needs, routine and levels", "UnhappyBreaks", true,
                 "A worker under 35 happiness stops for 30 seconds now and then, more often the unhappier they are. Workers at 75 or more use a fifth less stamina per swing.");
             Friendships = Admin(cfg, "10 - Needs, routine and levels", "Friendships", true,
