@@ -25,6 +25,9 @@ namespace Villagers
         private static readonly int K_Food = "vlg_food".GetStableHashCode();
         private static readonly int K_Stamina = "vlg_stam".GetStableHashCode();
         private static readonly int K_RestedUntil = "vlg_rested_until".GetStableHashCode(); // ZNet time in ticks
+        // a companion's share of your Rested bonus (0 = their own rest, from a night in bed)
+        private static readonly int K_RestStamina = "vlg_rest_stam".GetStableHashCode(), K_RestHealth = "vlg_rest_hp".GetStableHashCode(),
+                                    K_RestEitr = "vlg_rest_eitr".GetStableHashCode(), K_RestLearn = "vlg_rest_learn".GetStableHashCode();
         private const int MaxSlots = 3;
 
         private readonly Villager m_v;
@@ -72,7 +75,7 @@ namespace Villagers
             {
                 m_regenTimer = 0f;
                 float regen = EpicLootEffects.Regen(m_v, slots.Sum(s => s.Regen) * VillagerConfig.RegenMultiplier.Value); // Epic Loot's regen
-                if (Rested) regen *= 1.25f;
+                regen *= RestFactor(K_RestHealth, 1.25f);
                 if (regen > 0f && h.GetHealth() < max && !m_v.IsDown) h.Heal(regen, true); // no healing while knocked out
             }
 
@@ -185,7 +188,7 @@ namespace Villagers
             float max = MaxEitr;
             if (max <= 0f) { m_eitr = 0f; return; }
             if (UnityEngine.Time.time - m_lastEitrUse < 1f) return;
-            m_eitr = Mathf.Min(max, Eitr + VillagerConfig.EitrRegen.Value * dt);
+            m_eitr = Mathf.Min(max, Eitr + VillagerConfig.EitrRegen.Value * RestFactor(K_RestEitr, 1f) * dt);
         }
 
         private static float FoodEitr(string prefab)
@@ -255,7 +258,7 @@ namespace Villagers
             if (!StaminaOn) return;
             float max = MaxStamina;
             if (UnityEngine.Time.time - m_lastStaminaUse < 1f) { m_stamina = Mathf.Min(Stamina, max); return; }
-            float rate = VillagerConfig.StaminaRegen.Value * (Rested ? 1.5f : 1f);
+            float rate = VillagerConfig.StaminaRegen.Value * RestFactor(K_RestStamina, 1.5f);
             m_stamina = Mathf.Min(max, Stamina + rate * dt);
         }
 
@@ -267,7 +270,36 @@ namespace Villagers
             if (!m_v.IsRunHere || ZNet.instance == null) return;
             long until = ZNet.instance.GetTime().AddSeconds(VillagerConfig.RestedMinutes.Value * 60f).Ticks;
             m_v.Zdo.Set(K_RestedUntil, until);
+            m_v.Zdo.Set(K_RestStamina, 0f);
+            m_v.Zdo.Set(K_RestHealth, 0f);
+            m_v.Zdo.Set(K_RestEitr, 0f);
+            m_v.Zdo.Set(K_RestLearn, 0f);
         }
+
+        /// <summary>Your own Rested bonus, for the time you have left (SharedRest).</summary>
+        internal void ShareRest(float seconds, float stamina, float health, float eitr, float learn)
+        {
+            if (!m_v.IsRunHere || ZNet.instance == null || seconds <= 0f) return;
+            m_v.Zdo.Set(K_RestedUntil, ZNet.instance.GetTime().AddSeconds(seconds).Ticks);
+            m_v.Zdo.Set(K_RestStamina, Mathf.Clamp(stamina, 0.1f, 10f));
+            m_v.Zdo.Set(K_RestHealth, Mathf.Clamp(health, 0.1f, 10f));
+            m_v.Zdo.Set(K_RestEitr, Mathf.Clamp(eitr, 0.1f, 10f));
+            m_v.Zdo.Set(K_RestLearn, Mathf.Clamp(learn, 0.1f, 10f));
+        }
+
+        /// <summary>While rested: what you shared, or else what their own rest gives. 1 when not rested.</summary>
+        private float RestFactor(int key, float own)
+        {
+            if (!Rested) return 1f;
+            float shared = m_v.Zdo.GetFloat(key, 0f);
+            return shared > 0f ? shared : own;
+        }
+
+        /// <summary>Experience from work and fights, times this (your Rested bonus speeds up learning).</summary>
+        internal float RestLearning => RestFactor(K_RestLearn, 1f);
+
+        private int RestMinutesLeft => ZNet.instance == null ? 0
+            : Mathf.CeilToInt((m_v.Zdo.GetLong(K_RestedUntil, 0L) - ZNet.instance.GetTime().Ticks) / (float)System.TimeSpan.TicksPerMinute);
 
         // ---------- meads by need ----------
 
@@ -392,8 +424,8 @@ namespace Villagers
         /// <summary>Stamina and rest, for the hover text.</summary>
         public string DescribeStamina()
         {
-            string rest = Rested ? ", <color=#88dd88>rested</color>" : "";
-            if (!StaminaOn) return Rested ? "Rested" : "";
+            string rest = Rested ? $", <color=#88dd88>rested ({RestMinutesLeft} min)</color>" : "";
+            if (!StaminaOn) return Rested ? $"Rested ({RestMinutesLeft} min)" : "";
             float st = m_v.IsValid ? m_v.Zdo.GetFloat(K_Stamina, MaxStamina) : 0f;
             return $"{st:0}/{MaxStamina:0} stamina{rest}";
         }

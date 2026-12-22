@@ -361,7 +361,7 @@ namespace Villagers
 
         public static void Bind(ConfigFile cfg)
         {
-            MaxFollowers = Admin(cfg, "01 - General", "MaxFollowers", 3, "How many villagers can follow you at once. Settled workers don't count.");
+            MaxFollowers = Admin(cfg, "01 - General", "MaxFollowers", 4, "How many villagers can follow you at once. Settled workers don't count.");
             HireFoodAmount = Admin(cfg, "01 - General", "HireFoodAmount", 5, "How many of one food you hand over to hire a villager instead of coins. Only when hire_with_food is true in villagers.hiring.yaml.");
 
             BaseHealth = Admin(cfg, "10 - Needs, routine and levels", "BaseHealth", 25f, "Max health with no food eaten.");
@@ -467,8 +467,8 @@ namespace Villagers
             FishMarkerRadius = Admin(cfg, "05 - Work, all jobs", "FishMarkerRadius", 15f,
                 "How far from a fishing marker a fisher looks for a place on the shore to fish from. Markers count within FishRange of the stone.");
             // this PC's own choice (not sent by the server): each PC runs some of the villagers itself.
-            PerformanceMode = cfg.Bind("01 - General", "PerformanceMode", Perf.Mode.Balanced,
-                "How much of this PC's time villagers may use. Balanced: the default. High (strong PCs): followers decide four times a second, " +
+            PerformanceMode = cfg.Bind("01 - General", "PerformanceMode", Perf.Mode.High,
+                "How much of this PC's time villagers may use. High (the default): followers decide four times a second, " +
                 "fights are decided two to three times as often, villagers far from you still fight with their own combat when an enemy is near, " +
                 "paths to a moving goal are planned every second, and workers go straight on to their next task. Low (weak PCs, busy servers): " +
                 "about half as often as Balanced.");
@@ -526,8 +526,8 @@ namespace Villagers
             SettlementMap = Admin(cfg, "09 - Movement", "SettlementMap", true,
                 "Each settlement maps its own floors, stairs, ramps, doors and ladders on a grid (MapGridSize), and villagers use it when the game finds no way, or a way that ends on another floor.");
             // called MapCellSize (0.1) before 1.1.0. Under a new name, so existing config files get the new grid too.
-            MapGridSize = Admin(cfg, "09 - Movement", "MapGridSize", 0.33f,
-                "The settlement map's grid (metres, 0.1 to 1). Finer finds narrower gaps and stairs but takes longer to build and to search, and uses more memory: the work grows with the square, so 0.1 is about 11 times 0.33. Read when a world is loaded. Replaces MapCellSize, which is no longer read.");
+            MapGridSize = Admin(cfg, "09 - Movement", "MapGridSize", 0.2f,
+                "The settlement map's grid (metres, 0.1 to 1). Finer finds narrower gaps and stairs but takes longer to build and to search, and uses more memory: the work grows with the square, so 0.1 is about 4 times 0.2. Read when a world is loaded. Replaces MapCellSize, which is no longer read.");
             MapFirst = Admin(cfg, "09 - Movement", "MapFirst", false,
                 "For trips inside the settlement, villagers follow the settlement map's way first once it's built, and the game's own walking map only when the settlement map has no way. Off: the settlement map is only asked when the game's finds no way (or, with paths, to keep to them).");
             MapMsPerFrame = Admin(cfg, "09 - Movement", "MapMsPerFrame", 1.5f,

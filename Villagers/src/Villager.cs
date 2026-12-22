@@ -263,6 +263,7 @@ namespace Villagers
             m_nview.Register<string, string>("VLG_TraderSold", RPC_TraderSold);
             m_nview.Register<int>("VLG_SetRole", RPC_SetRole);
             m_nview.Register(TownOffRpc, s => { if (m_nview.IsOwner() && Net.SentBy(s, OwnerId)) TownOff(); }); // only you call your own out of the Tavern
+            m_nview.Register<ZPackage>(SharedRest.Rpc, (s, pkg) => SharedRest.RPC_Share(this, s, pkg)); // your Rested bonus
             m_nview.Register<string>("VLG_SetPatrol", RPC_SetPatrol);
             m_nview.Register<int>("VLG_SetShift", RPC_SetShift);
             m_nview.Register<string>("VLG_Revive", RPC_Revive);
@@ -665,6 +666,8 @@ namespace Villagers
         /// <summary>Set by a job run that found nothing to do (the brain then waits a few seconds).</summary>
         internal bool IdleRun;
 
+        internal CampWork m_campWork; // what they're seen doing out at a work camp
+
         internal void StopMoving() => m_mover.Stop();
 
         /// <summary>
@@ -732,7 +735,8 @@ namespace Villagers
         {
             if (!IsValid || !m_nview.IsOwner()) return true;
             if (m_humanoid.IsDead()) return true;
-            if (Expedition.IsAway(this)) { Expedition.AwayTick(this); return false; } // out at the work camp
+            if (Expedition.IsAway(this)) { Expedition.AwayTick(this, dt); return false; } // out at the work camp
+            m_campWork?.Reset();
             if (Expedition.State(this) == Expedition.Back) Expedition.Unload(this); // no longer a miner: into the pack
             bool vanilla = m_brain.Tick(dt);
             if (vanilla) m_mover.VanillaDoors(dt); // the game's AI walks our map through doors: open them for it

@@ -62,6 +62,7 @@ namespace Villagers
             Step("travel", Travel.ResetWorld);
             Step("follower catch-up", FollowerCatchUp.ResetWorld);
             Step("poses", Pose.ResetWorld);
+            Step("shared rest", SharedRest.ResetWorld);
             Step("furniture", Furniture.ResetWorld);
             Step("threats", Threats.ResetWorld);
             Step("swing times", SwingTimes.Save); // what was learned since the last save

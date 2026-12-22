@@ -203,33 +203,33 @@ namespace Villagers
             "Fights from 6 m instead of far off.",
             "Every 20 s, goes to a friend below 50 % health and casts a protection staff (needs one).",
             "Pours meads for friends below 70 % health (not 50 %), from 30 m (not 20).",
-            "Casts its support staff every 10 s instead of 20.",
+            "Casts its support staff every 15 s instead of 20.",
             "Goes to knocked-out friends before anything else, and helps them up in 1 s instead of 2.",
             "Also pours stamina and eitr meads for friends below 30 % of either.",
         };
 
         private static readonly string[] s_buff =
         {
-            "Hits up to 60 % harder as its health falls (all of it at 25 %). Below 25 %, each hit heals 5 % of its health.",
-            "The hit after a parry lands 60 % harder and staggers three times as much.",
-            "For 3 s after a roll: hits land 50 % harder and swings cost half the stamina.",
-            "With 2 or more enemies within 3 m: hits land 30 % harder and stagger twice as much.",
-            "Blocks cost half the stamina, and Guard up (level 5) gives back twice as much.",
-            "Takes 30 % less damage while above half health.",
-            "While it blocks, friends within 6 m take 30 % less damage.",
-            "Takes 50 % less damage below 30 % health. Once a fight, gets back up by itself at 50 % health.",
-            "Hits from over 15 m land 50 % harder.",
-            "Hits land 40 % harder on an enemy that's after someone else.",
-            "Hits from within 8 m land 50 % harder. Rolls twice as often from enemies within 3 m.",
-            "You and your villagers hit its target 20 % harder.",
-            "With 3 or more enemies within 6 m of its target: hits land 40 % harder and casts cost 25 % less eitr.",
-            "Hits on an enemy within 4 m of a friend land 30 % harder and knock it back three times as far.",
-            "Within 6 m of its target: hits land 30 % harder and casts cost half the eitr.",
+            "Hits up to 30 % harder as its health falls (all of it at 25 %). Below 25 %, each hit heals 2.5 % of its health.",
+            "The hit after a parry lands 30 % harder and staggers twice as much.",
+            "For 3 s after a roll: hits land 25 % harder and swings cost 25 % less stamina.",
+            "With 2 or more enemies within 3 m: hits land 15 % harder and stagger 50 % more.",
+            "Blocks cost 25 % less stamina, and Guard up (level 5) gives back 50 % more.",
+            "Takes 15 % less damage while above half health.",
+            "While it blocks, friends within 6 m take 15 % less damage.",
+            "Takes 25 % less damage below 30 % health. Once a fight, gets back up by itself at 25 % health.",
+            "Hits from over 15 m land 25 % harder.",
+            "Hits land 20 % harder on an enemy that's after someone else.",
+            "Hits from within 8 m land 25 % harder. Rolls 50 % more often from enemies within 3 m.",
+            "You and your villagers hit its target 10 % harder.",
+            "With 3 or more enemies within 6 m of its target: hits land 20 % harder and casts cost 12.5 % less eitr.",
+            "Hits on an enemy within 4 m of a friend land 15 % harder and knock it back twice as far.",
+            "Within 6 m of its target: hits land 15 % harder and casts cost 25 % less eitr.",
             "The shield it casts covers the friend it went to.",
-            "Waits 30 s for each friend (not 60). Each mead heals 20 more.",
-            "With Ambush (level 10), every 7.5 s.",
-            "Gets them up at 75 % health instead of 25 %.",
-            "Half the time, a mead it pours isn't used up.",
+            "Waits 45 s for each friend (not 60). Each mead heals 10 more.",
+            "With Ambush (level 10), about every 11 s.",
+            "Gets them up at 50 % health instead of 25 %.",
+            "A quarter of the time, a mead it pours isn't used up.",
         };
 
         public static string Name(Path p) => s_names[(int)p];
@@ -280,7 +280,7 @@ namespace Villagers
         public static float DodgeFactor(Villager v, Character attacker)
         {
             if (Has(v, Path.Skirmisher)) return 2f;
-            if (attacker != null && Has(v, Path.Bowfighter) && Vector3.Distance(v.transform.position, attacker.transform.position) <= 3f) return 2f;
+            if (attacker != null && Has(v, Path.Bowfighter) && Vector3.Distance(v.transform.position, attacker.transform.position) <= 3f) return 1.5f;
             return 1f;
         }
 
@@ -295,8 +295,8 @@ namespace Villagers
         private static bool AfterDodge(Villager v) =>
             s_dodgeAt.TryGetValue(v.GetInstanceID(), out float at) && Time.time - at <= 3f && Has(v, Path.Skirmisher);
 
-        /// <summary>A swing's stamina times this (Skirmisher after a roll: half).</summary>
-        public static float SwingStamina(Villager v) => AfterDodge(v) ? 0.5f : 1f;
+        /// <summary>A swing's stamina times this (Skirmisher after a roll: 0.75).</summary>
+        public static float SwingStamina(Villager v) => AfterDodge(v) ? 0.75f : 1f;
 
         /// <summary>Brawler: two or more enemies within 3 m.</summary>
         public static bool Crowded(Villager v) => Has(v, Path.Brawler) && Threats.CountNear(v.transform.position, 3f) >= 2;
@@ -310,19 +310,19 @@ namespace Villagers
             if (!On || v == null || !v.IsValid) return 1f;
             float f = 1f;
             if (Has(v, Path.Berserker))
-                f *= 1f + 0.6f * Mathf.Clamp01((1f - HealthShare(v.m_humanoid)) / 0.75f);
+                f *= 1f + 0.3f * Mathf.Clamp01((1f - HealthShare(v.m_humanoid)) / 0.75f);
             int id = v.GetInstanceID();
             if (s_parryAt.TryGetValue(id, out float at))
             {
                 s_parryAt.Remove(id);
                 if (Time.time - at <= 2f && Has(v, Path.Duelist))
                 {
-                    f *= 1.6f;
+                    f *= 1.3f;
                     Keep(s_staggerNext);
                     s_staggerNext[id] = Time.time + 1f;
                 }
             }
-            if (AfterDodge(v)) f *= 1.5f;
+            if (AfterDodge(v)) f *= 1.25f;
             return f;
         }
 
@@ -337,10 +337,10 @@ namespace Villagers
         }
 
         /// <summary>Bulwark: a block's stamina times this.</summary>
-        public static float BlockStamina(Villager v) => Has(v, Path.Bulwark) ? 0.5f : 1f;
+        public static float BlockStamina(Villager v) => Has(v, Path.Bulwark) ? 0.75f : 1f;
 
         /// <summary>Bulwark: Guard up's stamina back times this.</summary>
-        public static float GuardUp(Villager v) => Has(v, Path.Bulwark) ? 2f : 1f;
+        public static float GuardUp(Villager v) => Has(v, Path.Bulwark) ? 1.5f : 1f;
 
         /// <summary>Vanguard: metres added to how far it goes to meet enemies.</summary>
         public static float EngageBonus(Villager v) => Has(v, Path.Vanguard) ? 5f : 0f;
@@ -351,8 +351,8 @@ namespace Villagers
             if (!ActiveRole(v, out CombatRole.Role r) || r != CombatRole.Role.Tank) return 1f;
             float hp = HealthShare(v.m_humanoid);
             float f = 1f;
-            if (hp > 0.5f && Has(v, Path.Vanguard)) f *= 0.7f;
-            if (hp < 0.3f && Has(v, Path.Holdfast)) f *= 0.5f;
+            if (hp > 0.5f && Has(v, Path.Vanguard)) f *= 0.85f;
+            if (hp < 0.3f && Has(v, Path.Holdfast)) f *= 0.75f;
             return f;
         }
 
@@ -379,7 +379,7 @@ namespace Villagers
             if (s_gotUp.Contains(id)) return false;
             if (s_gotUp.Count > 300) s_gotUp.Clear();
             s_gotUp.Add(id);
-            KnockOut.Revive(v, "their own grit", 0.5f);
+            KnockOut.Revive(v, "their own grit", 0.25f);
             return true;
         }
 
@@ -503,13 +503,13 @@ namespace Villagers
 
         // ---------- Mage ----------
 
-        /// <summary>A cast's eitr times this: Stormcaller into a crowd (0.75), Battlemage within 6 m (0.5).</summary>
+        /// <summary>A cast's eitr times this: Stormcaller into a crowd (0.875), Battlemage within 6 m (0.75).</summary>
         public static float EitrFactor(Villager v, Character target)
         {
             if (!ActiveRole(v, out CombatRole.Role r) || r != CombatRole.Role.Mage || target == null) return 1f;
             float f = 1f;
-            if (Has(v, Path.Stormcaller) && Threats.CountNear(target.transform.position, 6f) >= 3) f *= 0.75f;
-            if (Has(v, Path.Battlemage) && Vector3.Distance(v.transform.position, target.transform.position) <= 6.5f) f *= 0.5f;
+            if (Has(v, Path.Stormcaller) && Threats.CountNear(target.transform.position, 6f) >= 3) f *= 0.875f;
+            if (Has(v, Path.Battlemage) && Vector3.Distance(v.transform.position, target.transform.position) <= 6.5f) f *= 0.75f;
             return f;
         }
 
@@ -538,16 +538,16 @@ namespace Villagers
         public static float HealRange(Villager v) => Has(v, Path.Medic) ? 30f : 20f;
 
         /// <summary>Medic: health added to each mead it pours.</summary>
-        public static float MeadBonus(Villager v) => Has(v, Path.Medic) ? 20f : 0f;
+        public static float MeadBonus(Villager v) => Has(v, Path.Medic) ? 10f : 0f;
 
-        /// <summary>Medic: its wait for each friend, times this (60 s becomes 30).</summary>
-        public static float MeadWait(Villager v) => Has(v, Path.Medic) ? 0.5f : 1f;
+        /// <summary>Medic: its wait for each friend, times this (60 s becomes 45).</summary>
+        public static float MeadWait(Villager v) => Has(v, Path.Medic) ? 0.75f : 1f;
 
         /// <summary>Warder: the support staff's wait, times this.</summary>
-        public static float SupportWait(Villager v) => Has(v, Path.Warder) ? 0.5f : 1f;
+        public static float SupportWait(Villager v) => Has(v, Path.Warder) ? 0.75f : 1f;
 
-        /// <summary>Apothecary: true when this mead isn't used up (half the time).</summary>
-        public static bool KeepsMead(Villager v) => Has(v, Path.Apothecary) && Random.value < 0.5f;
+        /// <summary>Apothecary: true when this mead isn't used up (a quarter of the time).</summary>
+        public static bool KeepsMead(Villager v) => Has(v, Path.Apothecary) && Random.value < 0.25f;
 
         // ---------- the hit (DamagePath) ----------
 
@@ -561,7 +561,7 @@ namespace Villagers
             Character a = hit.GetAttacker();
             if (a == null) return;
             long owner = a is Player p ? p.GetPlayerID() : a.GetComponent<Villager>() is Villager v && v.IsValid ? v.OwnerId : 0L;
-            if (SpottedFor(target, owner)) hit.ApplyModifier(1.2f);
+            if (SpottedFor(target, owner)) hit.ApplyModifier(1.1f);
         }
 
         /// <summary>
@@ -583,32 +583,32 @@ namespace Villagers
             switch (r)
             {
                 case CombatRole.Role.Melee:
-                    if (Has(v, Path.Brawler) && Threats.CountNear(v.transform.position, 3f) >= 2) { f *= 1.3f; hit.m_staggerMultiplier *= 2f; }
+                    if (Has(v, Path.Brawler) && Threats.CountNear(v.transform.position, 3f) >= 2) { f *= 1.15f; hit.m_staggerMultiplier *= 1.5f; }
                     if (v.IsRunHere)
                     {
                         int id = v.GetInstanceID();
                         if (s_staggerNext.TryGetValue(id, out float until))
                         {
                             s_staggerNext.Remove(id);
-                            if (Time.time <= until) hit.m_staggerMultiplier *= 3f;
+                            if (Time.time <= until) hit.m_staggerMultiplier *= 2f;
                         }
                         if (Has(v, Path.Berserker) && HealthShare(v.m_humanoid) < 0.25f)
-                            v.m_humanoid.Heal(v.m_humanoid.GetMaxHealth() * 0.05f, true);
+                            v.m_humanoid.Heal(v.m_humanoid.GetMaxHealth() * 0.025f, true);
                     }
                     break;
                 case CombatRole.Role.Archer:
-                    if (ranged && d > 15f && Has(v, Path.Sharpshooter)) f *= 1.5f;
-                    if (ranged && d <= 8f && Has(v, Path.Bowfighter)) f *= 1.5f;
+                    if (ranged && d > 15f && Has(v, Path.Sharpshooter)) f *= 1.25f;
+                    if (ranged && d <= 8f && Has(v, Path.Bowfighter)) f *= 1.25f;
                     if (Has(v, Path.Ranger))
                     {
                         Character after = EnemyTargets.TargetOf(target); // also when another game runs it
-                        if (after != null && after != a) f *= 1.4f;
+                        if (after != null && after != a) f *= 1.2f;
                     }
                     break;
                 case CombatRole.Role.Mage:
-                    if (magic && Has(v, Path.Stormcaller) && Threats.CountNear(target.transform.position, 6f) >= 3) f *= 1.4f;
-                    if (magic && d <= 6.5f && Has(v, Path.Battlemage)) f *= 1.3f;
-                    if (Has(v, Path.Frostbinder) && FriendNear(target.transform.position, v, 4f)) { f *= 1.3f; hit.m_pushForce *= 3f; }
+                    if (magic && Has(v, Path.Stormcaller) && Threats.CountNear(target.transform.position, 6f) >= 3) f *= 1.2f;
+                    if (magic && d <= 6.5f && Has(v, Path.Battlemage)) f *= 1.15f;
+                    if (Has(v, Path.Frostbinder) && FriendNear(target.transform.position, v, 4f)) { f *= 1.15f; hit.m_pushForce *= 2f; }
                     break;
             }
             if (f != 1f) hit.ApplyModifier(f);
@@ -630,7 +630,7 @@ namespace Villagers
         {
             if (!On || hurt == null || hit == null || !hurt.IsRunHere) return;
             float f = TakenFactor(hurt);
-            if (Shielded(hurt.m_humanoid, hurt.OwnerId)) f *= 0.7f;
+            if (Shielded(hurt.m_humanoid, hurt.OwnerId)) f *= 0.85f;
             if (f != 1f) hit.ApplyModifier(f);
         }
 
@@ -640,7 +640,7 @@ namespace Villagers
             if (!On || p == null || hit == null) return;
             Character a = hit.GetAttacker();
             if (a == null || a.IsPlayer()) return; // not for one player hitting another
-            if (Shielded(p, p.GetPlayerID())) hit.ApplyModifier(0.7f);
+            if (Shielded(p, p.GetPlayerID())) hit.ApplyModifier(0.85f);
         }
     }
 }

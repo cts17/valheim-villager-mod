@@ -29,7 +29,7 @@ namespace Villagers
     /// </summary>
     internal class SettlementMap
     {
-        // the grid is MapGridSize (0.33 m by default), read once per game session.
+        // the grid is MapGridSize (0.2 m by default), read once per game session.
         private static float s_cell = -1f;
         private static float Cell => s_cell > 0f ? s_cell : (s_cell = Mathf.Clamp(VillagerConfig.MapGridSize.Value, 0.1f, 1f));
         // Between neighbouring spots, only on a slope (stairs, ramps): about as much as the spots are apart (45 degrees),

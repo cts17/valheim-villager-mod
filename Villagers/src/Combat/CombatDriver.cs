@@ -362,7 +362,7 @@ namespace Villagers
             V.m_ai.m_targetCreature = Target;
             V.m_ai.SetAlerted(true);
             EquipForFight(Dist(Target));
-            if (Role == CombatRole.Role.Healer) FindHealTarget();
+            if (Role == CombatRole.Role.Healer) { HealSelf(); FindHealTarget(); }
             Specialisations.Spot(V, Target); // a Spotter's target is the group's
         }
 
@@ -426,6 +426,7 @@ namespace Villagers
                 Why = "raid alarm";
                 return;
             }
+            if (Role == CombatRole.Role.Healer) HealSelf();
             if (Role == CombatRole.Role.Healer && FindHealTarget())
             {
                 Now = Stance.Fight; // tending the hurt counts as being in the fight
@@ -789,8 +790,10 @@ namespace Villagers
             if (V.PackReady && OutOfAmmo(weapon)) weapon = V.m_humanoid.GetCurrentWeapon(); // melee (or fists) instead
             bool ranged = CombatRole.IsRanged(weapon) || (CombatRole.IsStaff(weapon) && Role == CombatRole.Role.Mage);
 
-            // a healer goes to a hurt friend when its own enemy isn't on top of it, and anyway when the friend is about to fall
-            if (Role == CombatRole.Role.Healer && m_healTarget != null && (d > 4f || Dying(m_healTarget))) { HealTick(dt); return false; }
+            // a healer breaks off for a hurt friend unless its own enemy is after it and close, and anyway when the friend
+            // is about to fall. Not while it backs off itself: a healer that's down helps nobody
+            if (Role == CombatRole.Role.Healer && Now != Stance.Retreat && m_healTarget != null
+                && (d - BodyRadius(Target) > 3f || EnemyTargets.TargetOf(Target) != V.m_humanoid || Dying(m_healTarget))) { HealTick(dt); return false; }
             if (Role == CombatRole.Role.Mage && Now == Stance.Fight && ShieldTick(dt)) return false; // Spellguard
 
             if (Now == Stance.Retreat)
@@ -957,6 +960,9 @@ namespace Villagers
             v.y = 0f;
             return v.sqrMagnitude < 0.001f ? Vector3.forward : v.normalized;
         }
+
+        /// <summary>A friend for the status line and the fight log: a villager by their own name.</summary>
+        private static string FriendName(Character c) => c != null && c.GetComponent<Villager>() is Villager o && o.IsValid ? o.VName : Name(c);
 
         private static string Name(Character c) => c != null ? Localization.instance.Localize(c.m_name) : "?";
 
@@ -1260,7 +1266,11 @@ namespace Villagers
         {
             m_healTarget = null;
             m_healKind = 0;
-            if (CombatRole.HealingMeads(V.Pack.GetAllItems()).FirstOrDefault() == null) return FindRestoreTarget(); // Apothecary
+            if (CombatRole.HealingMeads(V.Pack.GetAllItems()).FirstOrDefault() == null)
+            {
+                if (Target != null) FightLog.GuardStep(V, "no healing mead in the pack (decisions)");
+                return FindRestoreTarget(); // Apothecary
+            }
             float threshold = Specialisations.HealBelow(V, VillagerConfig.HealerHelpsBelow.Value); // Medic 70%
             float reach = Specialisations.HealRange(V);                                              // Medic 30 m
             Character best = null;
@@ -1294,6 +1304,26 @@ namespace Villagers
             }
             m_healTarget = best;
             return best != null || FindRestoreTarget();
+        }
+
+        /// <summary>
+        /// A hurt healer pours one of its meads into itself, on the same terms as for a friend (below the same share of
+        /// health, once per HealerMeadSeconds). It takes no walking, so it does it while backing off too. Not with "Drink
+        /// meads on their own" off.
+        /// </summary>
+        private void HealSelf()
+        {
+            Character me = V.m_humanoid;
+            if (V.IsDown || !V.PackReady || Time.time < m_healAt || me.GetMaxHealth() <= 0f || Orders.IsOff(V, Orders.K_NoMeads) || GivenLately(me)) return;
+            if (me.GetHealth() / me.GetMaxHealth() >= Specialisations.HealBelow(V, VillagerConfig.HealerHelpsBelow.Value)) return;
+            ItemDrop.ItemData mead = PickMead(me);
+            if (mead == null) return;
+            m_healAt = Time.time + 2f;
+            float hp = CombatRole.MeadHealing(mead) + Specialisations.MeadBonus(V); // Medic
+            me.Heal(hp, true);
+            Remember(me, VillagerConfig.HealerMeadSeconds.Value * Specialisations.MeadWait(V));
+            FightLog.GuardStep(V, $"poured a healing mead into itself (+{hp:0})");
+            if (!Specialisations.KeepsMead(V)) V.Pack.RemoveOneItem(mead); // Apothecary
         }
 
         /// <summary>Below a quarter of its health: the healer goes now, whatever it's fighting.</summary>
@@ -1369,7 +1399,7 @@ namespace Villagers
             if (who == null || !who || who.IsDead()) { m_healTarget = null; return; }
             if (Dist(who) > 3f)
             {
-                V.SetStatus($"going to help {Name(who)}");
+                V.SetStatus($"going to help {FriendName(who)}");
                 Steer(who.transform.position, 2.5f, dt);
                 return;
             }
@@ -1388,7 +1418,8 @@ namespace Villagers
             if (who is Player) who.Heal(hp, true);   // the game passes it on to the game that runs them
             else if (who.GetComponent<Villager>() is Villager o && o.IsValid) o.m_nview.InvokeRPC(HealerJob.HealRpc, hp); // as the Steward heals
             else who.Heal(hp, true);
-            Remember(who, VillagerConfig.HealerMeadSeconds.Value * Specialisations.MeadWait(V)); // Medic 30 s
+            FightLog.GuardStep(V, $"poured a healing mead into {FriendName(who)} (+{hp:0})");
+            Remember(who, VillagerConfig.HealerMeadSeconds.Value * Specialisations.MeadWait(V)); // Medic 45 s
             if (!Specialisations.KeepsMead(V)) V.Pack.RemoveOneItem(mead);                         // Apothecary
             string what = Localization.instance.Localize(mead.m_shared.m_name);
             V.SetStatus($"gave {Name(who)} {what}");

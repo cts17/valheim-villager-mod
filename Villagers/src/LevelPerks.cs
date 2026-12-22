@@ -152,7 +152,7 @@ namespace Villagers
         private static void OnBlocked(Villager v, bool parry)
         {
             if (!Has(v, 5)) return;
-            v.m_food?.AddStamina((parry ? 6f : 3f) * Specialisations.GuardUp(v)); // Bulwark twice as much
+            v.m_food?.AddStamina((parry ? 6f : 3f) * Specialisations.GuardUp(v)); // Bulwark half as much again
             if (parry && Has(v, 15)) s_riposteUntil[v.GetInstanceID()] = Time.time + 2f;
         }
 

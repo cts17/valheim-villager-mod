@@ -809,11 +809,17 @@ namespace Villagers
         }
 
         /// <summary>From the villager's AI while away (only when a player's game has the camp loaded): they work the camp.</summary>
-        public static void AwayTick(Villager v)
+        public static void AwayTick(Villager v, float dt)
         {
-            v.StopMoving();
             float left = MinutesLeft(v.Zdo);
-            v.SetStatus(left > 0f ? $"working the camp; back in {Mathf.CeilToInt(left)} min" : "packing up at the camp; sails home once you leave");
+            if (left <= 0f)
+            {
+                v.StopMoving();
+                v.SetStatus("packing up at the camp; sails home once you leave");
+                return;
+            }
+            if (v.m_campWork == null) v.m_campWork = new CampWork(v);
+            v.m_campWork.Tick(dt, $"back in {Mathf.CeilToInt(left)} min");
         }
 
         // ---------- the server ----------

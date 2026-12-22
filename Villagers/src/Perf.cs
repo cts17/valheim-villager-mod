@@ -4,7 +4,7 @@ namespace Villagers
 {
     /// <summary>
     /// PerformanceMode. One setting for how much of this PC's time villagers may use, read by each system:
-    ///   Balanced: what earlier versions did (the default);
+    ///   Balanced: what earlier versions did;
     ///   High: quicker decisions, fights and paths, and no waiting between tasks, for strong PCs;
     ///   Low: about half as often as Balanced, for weak PCs and busy servers.
     /// Each PC uses its own setting for the villagers it runs.
@@ -13,7 +13,7 @@ namespace Villagers
     {
         public enum Mode { Low, Balanced, High }
 
-        public static Mode Now => VillagerConfig.PerformanceMode != null ? VillagerConfig.PerformanceMode.Value : Mode.Balanced;
+        public static Mode Now => VillagerConfig.PerformanceMode != null ? VillagerConfig.PerformanceMode.Value : Mode.High;
         public static bool High => Now == Mode.High;
         public static bool Low => Now == Mode.Low;
 

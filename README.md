@@ -1,6 +1,6 @@
 # Villagers
 
-Villagers adds people to Valheim. You meet wandering Vikings out in the world and hire them. Take up to three into a
+Villagers adds people to Valheim. You meet wandering Vikings out in the world and hire them. Take up to four into a
 fight beside you, or settle them in a village of your own where they chop, mine, farm, cook, smith, brew and trade
 while you're away exploring.
 
@@ -53,7 +53,7 @@ now, but they have to be set once more:
 - **Quest boards:** quests you had taken start afresh.
 - **Guards' patrol routes:** set them again (until then a guard walks the outskirts, as with no route).
 - **Requests you moved to the top:** move them again.
-- **MapCellSize:** if you had changed this setting, it's now `MapGridSize`, 0.33 by default.
+- **MapCellSize:** if you had changed this setting, it's now `MapGridSize`, 0.2 by default.
 
 Go back to 1.0 only with a copy of the world from before.
 
@@ -181,7 +181,7 @@ by themselves after about 10 minutes.
 
 ## Companions
 
-Up to three villagers can follow you at once (`MaxFollowers`).
+Up to four villagers can follow you at once (`MaxFollowers`).
 
 **Party cards.** While villagers follow you, a card for each shows at the left of the screen: their role's icon, name
 and level, role and stance, whether they're fighting, backing off or knocked out, and their health and stamina.
@@ -221,7 +221,11 @@ They also:
 - **Healer:** needs healing meads or a support staff. When you or another villager within 20 m drops below half
   health, it walks over and pours one of its meads into you. You get the healing at once, without the mead's cooldown,
   so you can still drink your own. It gives the same person another after 60 seconds. It helps the knocked-out up in 2
-  seconds.
+  seconds. It breaks off its own fight to help, unless the enemy is after it and close, and heals itself the same way.
+  Badly hurt, it backs off first.
+
+**Rested.** When you leave a settlement, the companions following you get your own Rested bonus, for as long as you have
+left (their window shows the minutes). When yours is renewed on the road, by a campfire, so is theirs.
 
 **Stances:** Normal, Aggressive, Defensive or Passive. A Defensive companion stands its ground with its shield ready
 and fights what comes within reach.
@@ -453,7 +457,8 @@ Metal is rarely near home, so workers go out for it.
    **Dock** (from Homestead). A cart takes one worker; a karve two, a longship four.
 3. **They go.** Miners go whenever a camp has ore their pickaxe can break. Woodcutters, gatherers and hunters go when
    there's nothing to do at home. A ship waits up to 3 minutes for the rest of its crew. Trips take 30 minutes, even
-   while nobody is near, and until they're back a worker can't be called or given another order.
+   while nobody is near, and until they're back a worker can't be called or given another order. Visit the camp
+   meanwhile and you'll find them at work on it.
 4. **They come back** with about 41 ore by cart or 77 by ship per miner (more at higher levels) and carry it to the
    chests. Ore deposits and trees are used up, so a camp runs dry in the end. Plants and animals come back over time.
 
@@ -580,10 +585,10 @@ level 14, in **Paths** (the helmet button in their window, lit while a pick is o
 | Role | Paths |
 |---|---|
 | **Melee** | **Berserker** fights on to 10% health and hits harder as health falls. **Duelist** stays on one enemy and parries more. **Skirmisher** rolls twice as often and hits harder after a roll. **Brawler** sweeps wide among two or more enemies |
-| **Tank** | **Bulwark** blocks almost everything for half the stamina. **Vanguard** meets enemies further out and takes less above half health. **Protector** blocks for friends within 6 m. **Holdfast** takes half damage when low and gets up by itself once a fight |
-| **Archer** | **Sharpshooter** shoots from further and harder at range. **Ranger** steps aside after shots. **Bowfighter** keeps the bow up close. **Spotter** marks its target, which everyone hits 20% harder |
+| **Tank** | **Bulwark** blocks almost everything for 25% less stamina. **Vanguard** meets enemies further out and takes less above half health. **Protector** blocks for friends within 6 m. **Holdfast** takes 25% less damage when low and gets up by itself once a fight |
+| **Archer** | **Sharpshooter** shoots from further and harder at range. **Ranger** steps aside after shots. **Bowfighter** keeps the bow up close. **Spotter** marks its target, which everyone hits 10% harder |
 | **Mage** | **Stormcaller** aims at packs. **Frostbinder** holds its ground. **Battlemage** fights from 6 m. **Spellguard** shields a hurt friend every 20 seconds |
-| **Healer** | **Medic** heals from 30 m. **Warder** casts its support staff twice as often. **Reviver** goes to knocked-out friends first and helps them up in 1 second, at 75% health. **Apothecary** gives stamina and eitr meads too, half of them not used up |
+| **Healer** | **Medic** heals from 30 m. **Warder** casts its support staff more often. **Reviver** goes to knocked-out friends first and helps them up in 1 second, at 50% health. **Apothecary** gives stamina and eitr meads too, a quarter of them not used up |
 
 ### Traits
 
@@ -744,7 +749,7 @@ Settings players often look for:
 
 | Setting | Default | Effect |
 |---|---|---|
-| `MaxFollowers` | 3 | Companions at once |
+| `MaxFollowers` | 4 | Companions at once |
 | `SettlementTiers` | on | Settlements grow from Camp to Town. Off: every settlement is a Town with no worker limit |
 | `TierWorkerCaps` / `TierRanges` | 3…21 / 40…150 | Workers and the largest range for each tier, Camp to Town |
 | `PaidRaising` / `RaiseCostShare` | on / 0.5 | The dead wait to be raised at the stone for this share of their hire price |
@@ -756,7 +761,7 @@ Settings players often look for:
 | `RetreatSeconds` / `RetreatCooldown` | 8 / 60 | How long a hurt companion backs off, and how often |
 | `ArmorScale` | 1 | Lower it if geared villagers are too hard to kill |
 | `KeepLoadedServer` / `KeepLoadedHost` | on / off | Settlements keep running with nobody near, on a dedicated server / on your own game |
-| `PerformanceMode` | Balanced | How much of your PC's time villagers use: Low, Balanced or High |
+| `PerformanceMode` | High | How much of your PC's time villagers use: Low, Balanced or High |
 | `WayGraph` | on | Long trips and trips to another floor are planned on a graph of doors, stairs, ladders and settlement stones and signs, keeping off doors closed to villagers |
 | `DungeonWays` | on | In crypts and caves, villagers can find their way along the ground you and they have walked there, where their walking map has no way |
 | `DungeonMainFloor` | on | In a dungeon, companions go straight past the entrance to the main floor |
@@ -765,8 +770,9 @@ Settings players often look for:
 **Keys** are under `02 - Keys`: `CompanionMenuKey` (Y), `PanelKey` (Shift+Y), `PointKey` (Shift+V), `RecallKey`
 (Shift+G), `RosterKey` (Shift+O) and `CloseWindowsKey` (Esc). **E** and **Shift+E** are the game's own Use key.
 
-**PerformanceMode** is set on each PC. **Balanced** suits most. **High** makes companions react faster and workers
-waste less time between tasks. **Low** does about half as much, for weak PCs and busy servers.
+**PerformanceMode** is set on each PC. **High**, the default, makes companions react fastest and workers
+waste the least time between tasks. **Balanced** asks less of your PC. **Low** does about half as much as Balanced, for
+weak PCs and busy servers.
 
 ---
 

@@ -408,7 +408,7 @@ namespace Villagers
             if (m_with >= need)
             {
                 m_with = 0f;
-                if (Specialisations.Has(V, Specialisations.Path.Reviver)) m_friend.RequestRevive(V.VName, 0.75f);
+                if (Specialisations.Has(V, Specialisations.Path.Reviver)) m_friend.RequestRevive(V.VName, 0.5f);
                 else m_friend.RequestRevive(V.VName);
             }
             return false;

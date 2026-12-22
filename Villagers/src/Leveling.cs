@@ -127,6 +127,7 @@ namespace Villagers
             if (from != Source.Boss)
             {
                 xp *= Traits.LearnFactor(v) * Traits.MentorFactor(v); // intelligent; A mentor nearby
+                if ((from == Source.Combat || from == Source.Work) && v.m_food != null) xp *= v.m_food.RestLearning; // your Rested bonus
                 if (from == Source.Combat && IsCompanion(v)) xp *= Mathf.Max(0f, VillagerConfig.CompanionXpFactor.Value);
                 if (from != Source.Quest && level >= SoftCap(v)) xp *= Mathf.Clamp01(VillagerConfig.AboveCapFactor.Value); // past the soft cap
             }
