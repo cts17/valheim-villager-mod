@@ -110,7 +110,9 @@ namespace Villagers
 
         internal static bool Toggle(Container c, Player p, ItemDrop.ItemData it)
         {
-            if (!Labellable(c) || it == null || !ChestUtil.Claim(c, wait: false)) return false; // your own click: at once
+            if (!Labellable(c) || it == null) return false;
+            if (!PrivateArea.CheckAccess(c.transform.position)) return true; // behind a ward that doesn't let you: nothing happens
+            if (!ChestUtil.Claim(c, wait: false)) return false; // your own click: at once
             string n = ItemUtil.PrefabName(it);
             var l = new List<string>(Labels(c));
             string name = Loc.Of(it.m_shared.m_name);
@@ -128,9 +130,17 @@ namespace Villagers
 
         internal static bool ToggleKept(Container c, Player p)
         {
-            if (!Labellable(c) || !ChestUtil.Claim(c, wait: false)) return false; // your own click: at once
+            if (!Labellable(c)) return false;
+            if (!PrivateArea.CheckAccess(c.transform.position)) return true; // as above
+            long keeper = Zdo(c).GetLong(K_Mine, 0L);
+            if (keeper != 0L && keeper != p.GetPlayerID())
+            {
+                p.Message(MessageHud.MessageType.Center, "Another player keeps this chest: only they can share it");
+                return true;
+            }
+            if (!ChestUtil.Claim(c, wait: false)) return false; // your own click: at once
             ZDO z = Zdo(c);
-            bool kept = z.GetLong(K_Mine, 0L) != 0L;
+            bool kept = keeper != 0L;
             z.Set(K_Mine, kept ? 0L : p.GetPlayerID());
             p.Message(MessageHud.MessageType.Center, kept ? "Workers may use this chest again" : "Kept for you: workers leave it alone");
             return true;
@@ -140,7 +150,8 @@ namespace Villagers
         {
             if (!Labellable(c)) return "";
             var sb = new System.Text.StringBuilder();
-            if (IsKept(c)) sb.Append("\n<color=#ffaa55>Kept for you</color>");
+            bool kept = IsKept(c), yours = kept && Player.m_localPlayer != null && Zdo(c).GetLong(K_Mine, 0L) == Player.m_localPlayer.GetPlayerID();
+            if (kept) sb.Append(yours ? "\n<color=#ffaa55>Kept for you</color>" : "\n<color=#ffaa55>Kept for another player</color>");
             else
             {
                 List<string> l = Labels(c);
@@ -156,8 +167,8 @@ namespace Villagers
                     if (sole != null) sb.Append("\n<color=#89cff0>").Append(UiKit.ItemName(sole)).Append("</color>"); // the item alone, baby blue
                 }
             }
-            if (!MissingPieces.IsDrawer(c)) // a drawer's Shift+E edits its sign
-                sb.Append("\n[<color=yellow><b>$KEY_AltPlace + $KEY_Use</b></color>] ").Append(IsKept(c) ? "Share" : "Keep for me");
+            if (!MissingPieces.IsDrawer(c) && (yours || !kept)) // a drawer's Shift+E edits its sign
+                sb.Append("\n[<color=yellow><b>$KEY_AltPlace + $KEY_Use</b></color>] ").Append(kept ? "Share" : "Keep for me");
             return sb.ToString();
         }
     }

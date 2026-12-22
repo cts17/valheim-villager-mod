@@ -321,6 +321,7 @@ namespace Villagers
         public bool Interact(Humanoid user, bool hold, bool alt)
         {
             if (hold || !IsValid || !Plants || Seed.Length == 0) return false;
+            if (!PrivateArea.CheckAccess(transform.position)) return true; // behind a ward that doesn't let you: nothing changes
             SetSeed("");
             user.Message(MessageHud.MessageType.Center, "The worker will plant whatever there are most seeds for");
             return true;
@@ -329,6 +330,7 @@ namespace Villagers
         public bool UseItem(Humanoid user, ItemDrop.ItemData item)
         {
             if (!IsValid || item == null || !Plants) return false;
+            if (!PrivateArea.CheckAccess(transform.position)) return true;
             PlantInfo info = PlantTable.BySeed(ItemUtil.PrefabName(item));
             bool fits = info != null && info.IsTree == (m_kind == Kind.Forest);
             if (!fits)
