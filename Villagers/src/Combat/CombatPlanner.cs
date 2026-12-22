@@ -102,23 +102,6 @@ namespace Villagers
             return Vector3.Dot(v, Flat(c.transform.position - V.transform.position)) > 1.5f;
         }
 
-        // ---------- jumping on a stagger ----------
-
-        /// <summary>A melee villager: the nearest staggered enemy within 4 m, still a fighter, or null.</summary>
-        private Character StaggeredNear(List<Threats.Entry> near)
-        {
-            if (Role == CombatRole.Role.Archer || Role == CombatRole.Role.Mage || Role == CombatRole.Role.Healer) return null;
-            Character best = null;
-            float bestD = 4f;
-            foreach (Threats.Entry e in near)
-            {
-                if (e.C == null || e.C.IsDead() || Harmless(e.C) || !e.C.IsStaggering()) continue;
-                float d = Dist(e.C);
-                if (d < bestD) { bestD = d; best = e.C; }
-            }
-            return best;
-        }
-
         // ---------- something in the way ----------
         private Vector3 m_ubPos, m_ubSpot;
         private float m_ubAt, m_ubUntil;

@@ -22,14 +22,6 @@ namespace Villagers
         private float m_roofCheckedAt = -10f;
         private bool m_underRoof;
 
-        /// <summary>The one enemy a break-off still fights: hitting them in the last 3 s and within 3 m.</summary>
-        private Character BreakOffKeeps()
-        {
-            if (m_lastAttacker == null || !m_lastAttacker || m_lastAttacker.IsDead()) return null;
-            if (Time.time - m_lastHitAt > 3f || Dist(m_lastAttacker) > 3f) return null;
-            return m_lastAttacker;
-        }
-
         private static bool InDungeon(Character c)
         {
             if (c == null) return false;

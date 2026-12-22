@@ -1,0 +1,37 @@
+using System;
+using System.Collections.Generic;
+
+namespace Villagers.Tests
+{
+    /// <summary>A failed check.</summary>
+    internal sealed class Fail : Exception { public Fail(string m) : base(m) { } }
+
+    /// <summary>The checks the tests use.</summary>
+    internal static class T
+    {
+        public static void Eq<X>(X want, X got, string what)
+        {
+            if (!EqualityComparer<X>.Default.Equals(want, got)) throw new Fail($"{what}: wanted {want}, got {got}");
+        }
+        public static void True(bool b, string what) { if (!b) throw new Fail(what + ": wanted true"); }
+        public static void False(bool b, string what) { if (b) throw new Fail(what + ": wanted false"); }
+    }
+
+    internal static class Program
+    {
+        private static int Main(string[] args)
+        {
+            var tests = new List<KeyValuePair<string, Action>>();
+            TargetRulesTests.Register(tests);
+            int failed = 0;
+            foreach (KeyValuePair<string, Action> t in tests)
+            {
+                if (args.Length > 0 && t.Key.IndexOf(args[0], StringComparison.OrdinalIgnoreCase) < 0) continue;
+                try { t.Value(); Console.WriteLine("  ok    " + t.Key); }
+                catch (Exception e) { failed++; Console.WriteLine("  FAIL  " + t.Key + "\n        " + (e is Fail ? e.Message : e.ToString())); }
+            }
+            Console.WriteLine(failed == 0 ? $"{tests.Count} passed" : $"{failed} of {tests.Count} failed");
+            return failed == 0 ? 0 : 1;
+        }
+    }
+}

@@ -352,7 +352,7 @@ namespace Villagers
         private static readonly float[] s_closer = { 4f, 8f }, s_closerIndoors = { 2f, 4f };
         private static readonly float[] s_indoorOffs = { 1.2f, -1.2f, 2.5f, -2.5f, 4.5f, -4.5f };
 
-        private Character ArcherLine(Character pick, List<Threats.Entry> near, ref string reason)
+        private Character ArcherLine(Character pick, List<Threats.Entry> near, ref PickReason reason)
         {
             if (Time.time < m_crowdedUntil) return pick;
             Vector3 me = V.transform.position;
@@ -374,7 +374,7 @@ namespace Villagers
             if (best != null)
             {
                 if (best != Target) FightLog.BowStep(V, "switched to an enemy it could see");
-                reason = "a clear shot";
+                reason = PickReason.ClearShot;
                 return best;
             }
             if (blocked >= 1.5f && InDungeon(V.m_humanoid) && FriendInLine(me + Vector3.up * 1.3f, pick.GetCenterPoint(), pick)

@@ -402,7 +402,7 @@ namespace Villagers
         {
             if (!VillagerConfig.SmartCombat.Value) return;
             // something latched on (a tick): no guard and no rolls, just pull it off
-            if (Why == "latched onto me" && Target != null && !Target.IsDead())
+            if (Reason == PickReason.LatchedOnMe && Target != null && !Target.IsDead())
             {
                 if (m_blocking) SetBlock(false);
                 return;

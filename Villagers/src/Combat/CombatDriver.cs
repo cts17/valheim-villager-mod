@@ -260,256 +260,56 @@ namespace Villagers
         /// <summary>The share of the usual waits a companion waits (decisions, gaps between combos).</summary>
         internal float Keen => Companion ? 0.5f : 1f;
 
+        /// <summary>
+        /// Whom to fight, and how: reads the world (Gather), lets TargetRules pick (Rules/TargetRules.cs), carries out the
+        /// pick (ApplyPick), then sets the stance for the fight, or for no fight.
+        /// </summary>
         private void Decide()
         {
             Role = CombatRole.Effective(V);
-            Vector3 me = V.transform.position;
-            Villager.Mode mode = V.CurrentMode;
-            bool guard = mode == Villager.Mode.Work && V.Job == Villager.JobType.Guard;
-            bool worker = mode == Villager.Mode.Work && !guard;
-
-            float range = guard ? VillagerConfig.GuardEngageRange.Value : VillagerConfig.FollowerEngageRange.Value;
-            // the follower's stance (following or waiting only).
-            Stances.Stance stance = Stances.Active(V);
-            if (stance == Stances.Stance.Aggressive) range = Mathf.Max(range, VillagerConfig.AggressiveEngageRange.Value);
-            bool holdBack = stance == Stances.Stance.Defensive;   // block and don't chase
-            bool passive = stance == Stances.Stance.Passive;
-            // "Start fights themselves" off: nothing that isn't after anyone yet, until you strike (your target counts)
-            bool waitForYou = !worker && Stances.Applies(V) && Orders.IsOff(V, Orders.K_WaitForYou);
-            if (mode == Villager.Mode.Follow && !holdBack) range *= 1.5f; // companions go further for a fight (30 m normally)
-            range *= Traits.SightFactor(V); // sharp-eyed, short-sighted
-            range = range * Specialisations.SightFactor(V) + Specialisations.EngageBonus(V); // Sharpshooter, Vanguard
-            if (holdBack) range = Mathf.Min(range, VillagerConfig.CorneredRange.Value);
-            if (Pinned) range = Mathf.Max(range, VillagerConfig.ShipShootRange.Value); // shooting from a ship
-            // what you're fighting (you hit it, you're swinging at it, or it's after you) is gone after further:
-            // as far as "Attack my target" (WheelAttackRange, 40 m), not just their own engage range
-            float yourRange = !worker && !holdBack && !passive ? Mathf.Max(range, VillagerConfig.WheelAttackRange.Value) : range;
-            List<Threats.Entry> near = m_near; // one list kept per villager, not a new one each decision
-            near.Clear();
-            near.AddRange(Threats.Near(me, Mathf.Max(Mathf.Max(range, 15f), yourRange)));
             Character owner = OwnerCharacter();
-            m_unseenBusy = false;
-            FilterReachable(near, owner); // only what they (or you) can see, or get at
-            string dropped = null; // test builds: why it took on nothing
-            FilterIndoors(near, owner, mode); // indoors, only what's already after someone
-            bool breakOff = !guard && Orders.BreakingOff(V); // you said break off
-            // just helped up: it keeps back with you until it's over half its health or 15 s have passed
-            bool recovering = !guard && !breakOff && Recovering(owner);
-            breakOff |= recovering;
+            Gather(owner, out bool guard);
+            TargetPick p = TargetRules.Decide(m_sit, this);
+            ApplyPick(p, owner);
+            if (Target != null) { Looks.FightStarts(V); FightStance(p.Index == m_sit.Ordered); } // hands free no more
+            else NoFight(guard);
+        }
 
-            Character pick = null;
-            string reason = "";
-
-            // 0. What you told them to attack from the wheel, even if it's not something that attacks.
-            Character ordered = worker ? null : Orders.AttackTarget(V);
-            if (ordered != null && Dist(ordered) <= Mathf.Max(range, VillagerConfig.WheelAttackRange.Value))
-            {
-                pick = ordered;
-                reason = "you said attack";
-            }
-
-            // whatever just hurt a friend
-            if (pick == null && !worker && !passive && !breakOff)
-                foreach (Threats.Entry e in near)
-                    if (Dist(e.C) <= range && Traits.HurtMyFriend(V, e.C)) { pick = e.C; reason = "helping a friend"; break; }
-
-            // 0.5: a Protective villager goes for whatever just hit a villager near them.
-            if (pick == null && !worker && !passive && !breakOff && Traits.Has(V, Traits.T.Protective))
-                foreach (Threats.Entry e in near)
-                    if (Traits.HurtAFriend(V, e.C) && Dist(e.C) <= range) { pick = e.C; reason = "protecting a friend"; break; }
-
-            // 1. Your focus: the thing you hit last, within 10 s.
-            if (pick == null && VillagerConfig.FocusFire.Value && !worker && !passive)
-                foreach (Threats.Entry e in near)
-                    if (FocusFire.IsFocusOf(e.C, V.OwnerId) && Dist(e.C) <= yourRange) { pick = e.C; reason = "your target"; break; }
-            // and what it sees you swinging at, before you've landed a hit
-            if (pick == null && !worker && !passive && !breakOff && owner is Player op)
-            {
-                Character swungAt = OwnerSwingTarget(near, op);
-                if (swungAt != null && Dist(swungAt) <= yourRange) { pick = swungAt; reason = "your target"; }
-            }
-
-            // a tank pulls an enemy off a hurt friend (you or a villager) before minding its own
-            if (pick == null && Role == CombatRole.Role.Tank && !worker && !passive && !breakOff)
-            {
-                Character peel = PeelPick(near, range, owner, out string whose);
-                if (peel != null) { pick = peel; reason = "pulling it off " + whose; if (peel != Target) m_tauntAt = 0f; }
-            }
-
-            // 2. Whoever is after me.
-            if (pick == null)
-            {
-                Character after = null;
-                float best = float.MaxValue;
-                foreach (Threats.Entry e in near)
-                {
-                    bool onMe = e.Target == V.m_humanoid || (e.C == m_lastAttacker && Time.time - m_lastHitAt < 8f);
-                    if (!onMe) continue;
-                    float d = Dist(e.C);
-                    if (d < best) { best = d; after = e.C; }
-                }
-                float limit = worker ? VillagerConfig.CorneredRange.Value : range;
-                if (after != null && best <= limit) { pick = after; reason = worker ? "cornered" : "after me"; }
-            }
-
-            if (!worker && !passive && pick == null)
-            {
-                // 3. Whoever is after you, then after one of your villagers, then the nearest.
-                pick = owner != null ? Closest(near, yourRange, 0, owner) : null; // after you: from further
-                if (pick != null) reason = "protecting " + V.OwnerName;
-                if (pick == null)
-                {
-                    pick = Closest(near, range, 1, null);
-                    if (pick != null) reason = "helping a friend";
-                }
-                if (pick == null) // then another player, or a villager another player hired
-                {
-                    pick = Closest(near, range, 4, null);
-                    if (pick != null) reason = "helping another player's party";
-                }
-                if (pick == null && !holdBack && !waitForYou)
-                {
-                    pick = Closest(near, range, 2, null);
-                    if (pick != null) reason = "nearest enemy";
-                }
-                // stay on the one it's fighting unless the new pick is clearly closer: swapping between two
-                // enemies at about the same distance threw away every combo half-way.
-                if (pick != null && Target != null && pick != Target && Target && !Target.IsDead() && Why != null && Why.Length > 0
-                    && near.Exists(e => e.C == Target) && Dist(Target) <= range && Dist(Target) <= Dist(pick) + 3f
-                    && !AttackerOverIdle(near, pick) // never a deer over a troll that's after someone
-                    && !(Harmless(Target) && !Harmless(pick)) // nor over any fighter
-                    && !(pick.IsStaggering() && !Target.IsStaggering())) // a reeling one takes double damage: on to it
-                {
-                    pick = Target;
-                    reason = Why;
-                }
-            }
-
-            // a Duelist stays on the one it's fighting until it falls; a Stormcaller goes for the thick of them.
-            if (pick != null && pick != ordered && Target != null && Target && !Target.IsDead() && Why != null && Why.Length > 0
-                && Dist(Target) <= range && Specialisations.Has(V, Specialisations.Path.Duelist) && near.Exists(e => e.C == Target)
-                && !AttackerOverIdle(near, pick))
-            {
-                pick = Target;
-                reason = Why;
-            }
-            else if (pick != null && pick != ordered && !worker && reason != "your target" && reason != "after me"
-                     && reason != "protecting " + V.OwnerName && reason != "helping a friend" && reason != "protecting a friend")
-            {
-                // a Stormcaller goes for the thick of them, but not over what you're fighting, what's after you or a
-                // friend, or what's after itself
-                Character dense = Specialisations.Densest(V, near, range);
-                if (dense != null) { pick = dense; reason = "the thick of them"; }
-            }
-
-            // a follower doesn't chase far from you, except what you pointed at or what's right on top of it.
-            m_forYou = pick != null && (pick == ordered || reason == "your target" || reason == "protecting " + V.OwnerName);
-            if (pick != null && pick != ordered && !m_forYou && mode == Villager.Mode.Follow && owner != null && VillagerConfig.FollowerLeash.Value > 0f)
-            {
-                float leash = VillagerConfig.FollowerLeash.Value * (stance == Stances.Stance.Aggressive ? 1.25f : 1f) * 1.25f; // a bit further
-                bool rightOnMe = Dist(pick) <= VillagerConfig.CorneredRange.Value;
-                if (!rightOnMe && Vector3.Distance(pick.transform.position, owner.transform.position) > leash)
-                {
-                    dropped = "too far from you (leash)";
-                    pick = null;
-                    reason = "";
-                }
-            }
-
-            // you're running off: a follower leaves the fight and comes after you, unless it's about to finish it.
-            m_finishingOff = false;
-            bool leaving = mode == Villager.Mode.Follow && owner != null && Leaving(owner, me);
-            if (!leaving) m_leavingSince = -1f;
-            else if (m_leavingSince < 0f) m_leavingSince = Time.time;
-            if (leaving && pick != null && pick != ordered)
-            {
-                if (FinishingOff(pick)) m_finishingOff = true;
-                // going for this one is going your way: it's no further from you than the villager is, or in a
-                // dungeon, close to you (you're running into the fight, not out of it)
-                else if (GoingYourWay(pick, owner, me)) { }
-                else
-                {
-                    dropped = "you're moving off";
-                    pick = null;
-                    reason = "";
-                }
-            }
-            m_orderedFight = pick != null && pick == ordered;
-
-            // breaking off: only what is hitting them right now, up close.
-            if (breakOff && pick != null && pick != BreakOffKeeps())
-            {
-                dropped = recovering ? "just helped up" : "you said break off";
-                pick = null;
-                reason = "";
-            }
-
-            // a melee villager hits an enemy that's reeling right next to it while it's open (anyone's stagger)
-            if (Tactics && !worker && !passive && !breakOff && pick != ordered && Why != "latched onto me")
-            {
-                Character reel = StaggeredNear(near);
-                if (reel != null && reel != pick)
-                {
-                    if (reel != Target) FightLog.GuardStep(V, "jumped on a staggered enemy");
-                    pick = reel;
-                    reason = "hitting it while it reels";
-                }
-            }
-
-            // an archer that can't get a clear shot at its pick: one it can see, or its melee weapon in a crowded corridor
-            if (Tactics && Role == CombatRole.Role.Archer && BowOn && !worker && !breakOff && pick != null) pick = ArcherLine(pick, near, ref reason);
-
-            // a creature latched onto this villager, you or a friend (a tick) is pulled off first, whatever else is on;
-            // latched onto this villager, the shield comes down (blocking doesn't shake it off).
-            Character latched = LatchedOn(near, owner, out bool latchedOnMe);
-            if (latched != null)
-            {
-                pick = latched;
-                reason = latchedOnMe ? "latched onto me" : "latched onto a friend";
-                if (latchedOnMe) SetBlock(false);
-            }
-
-            if (pick == null && FightLog.Active)
-            {
-                if (dropped == null && m_unseenBusy) dropped = "can't see one that's after someone";
-                if (dropped != null) NoTarget(dropped);
-            }
-            if (pick != Target) { m_burstLeft = 0; m_hasGoal = false; if (pick != m_shootFrom) m_shootFrom = null; }
-            Target = pick;
-            Why = reason;
-            if (pick != null) Looks.FightStarts(V); // hands free no more
-
+        /// <summary>In a fight: fight, hold back, or retreat for a while when badly hurt.</summary>
+        private void FightStance(bool ordered)
+        {
             float hp = V.m_humanoid.GetMaxHealth() > 0f ? V.m_humanoid.GetHealth() / V.m_humanoid.GetMaxHealth() : 1f;
             float low = Specialisations.RetreatAt(V, Traits.RetreatAt(V)); // confident and nervous (normally 25%); Berserker 10%
             // a retreat lasts RetreatSeconds (less if they heal up), and comes at most once every RetreatCooldown;
             // in between they fight on, however hurt.
             if (m_lowHealth && (Time.time >= m_retreatUntil || hp > low + 0.15f)) m_lowHealth = false;
-            if (!m_lowHealth && pick != null && hp < low && Time.time >= m_nextRetreatAt && VillagerConfig.RetreatSeconds.Value > 0f)
+            if (!m_lowHealth && hp < low && Time.time >= m_nextRetreatAt && VillagerConfig.RetreatSeconds.Value > 0f)
             {
                 m_lowHealth = true;
                 m_retreatUntil = Time.time + Mathf.Max(0f, VillagerConfig.RetreatSeconds.Value);
                 m_nextRetreatAt = Time.time + Mathf.Max(0f, VillagerConfig.RetreatCooldown.Value);
             }
 
-            if (Target != null)
-            {
-                m_keepOut = passive && pick != ordered; // Passive backs off from what comes at it
-                if (m_keepOut) Now = Stance.Retreat;
-                else if (m_lowHealth && (Role != CombatRole.Role.Tank || Heavy(Target))) Now = Stance.Retreat; // a tank too, against a troll
-                else if (!Tactics && Role != CombatRole.Role.Archer && Role != CombatRole.Role.Mage && VillagerConfig.Stamina.Value
-                         && V.m_food.Stamina < SwingCost() * 2f) Now = Stance.HoldBack; // MeleeTick handles it
-                else if (holdBack && pick != ordered && Role != CombatRole.Role.Archer && Role != CombatRole.Role.Mage
-                         && Dist(Target) > 4f) Now = Stance.HoldBack;   // let it come to them
-                else Now = Stance.Fight;
-                V.m_ai.m_targetCreature = Target;
-                V.m_ai.SetAlerted(true);
-                EquipForFight(Dist(Target));
-                if (Role == CombatRole.Role.Healer) FindHealTarget();
-                Specialisations.Spot(V, Target); // a Spotter's target is the group's
-                return;
-            }
+            m_keepOut = m_sit.Passive && !ordered; // Passive backs off from what comes at it
+            if (m_keepOut) Now = Stance.Retreat;
+            else if (m_lowHealth && (Role != CombatRole.Role.Tank || Heavy(Target))) Now = Stance.Retreat; // a tank too, against a troll
+            else if (!Tactics && Role != CombatRole.Role.Archer && Role != CombatRole.Role.Mage && VillagerConfig.Stamina.Value
+                     && V.m_food.Stamina < SwingCost() * 2f) Now = Stance.HoldBack; // MeleeTick handles it
+            else if (m_sit.HoldBack && !ordered && Role != CombatRole.Role.Archer && Role != CombatRole.Role.Mage
+                     && Dist(Target) > 4f) Now = Stance.HoldBack;   // let it come to them
+            else Now = Stance.Fight;
+            V.m_ai.m_targetCreature = Target;
+            V.m_ai.SetAlerted(true);
+            EquipForFight(Dist(Target));
+            if (Role == CombatRole.Role.Healer) FindHealTarget();
+            Specialisations.Spot(V, Target); // a Spotter's target is the group's
+        }
 
-            // No one to fight.
+        /// <summary>No one to fight: a worker may flee or call the guards, a guard may answer an alarm, a healer tends.</summary>
+        private void NoFight(bool guard)
+        {
+            bool worker = m_sit.Worker;
+            List<EnemyFacts> es = m_sit.Enemies;
             Specialisations.FightOver(V); // Holdfast can get up by itself again next fight
             V.m_ai.m_targetCreature = null;
             V.m_ai.SetAlerted(false);
@@ -519,7 +319,7 @@ namespace Villagers
             // sleeper wakes for any enemy within 30 m before the alarm sounds.
             bool asleep = worker && Routine.IsSleepTime(V);
             bool alarm = RaidAlarm.On(V.Center, V.Radius) && !(asleep && Traits.Has(V, Traits.T.HeavySleeper));
-            bool noise = asleep && Traits.Has(V, Traits.T.LightSleeper) && Closest(near, 30f, 2, null) != null;
+            bool noise = asleep && Traits.Has(V, Traits.T.LightSleeper) && TargetRules.Closest(es, 30f, TargetRules.Want.Any) >= 0;
             // only a raid (or the alarm sounded by hand) sends workers indoors. A worker in danger (an enemy after
             // them, or awake with one close by) calls the guards and runs to the nearest one; everyone else carries on.
             if (worker && alarm)
@@ -528,8 +328,8 @@ namespace Villagers
                 Why = "raid alarm";
                 return;
             }
-            bool afterMe = Closest(near, 15f, 3, V.m_humanoid) != null;
-            bool close = !asleep && Closest(near, Mathf.Max(0f, VillagerConfig.DangerRange.Value), 2, null) != null;
+            bool afterMe = TargetRules.Closest(es, 15f, TargetRules.Want.AfterMeOnly) >= 0;
+            bool close = !asleep && TargetRules.Closest(es, Mathf.Max(0f, VillagerConfig.DangerRange.Value), TargetRules.Want.Any) >= 0;
             if (worker && (afterMe || close || noise))
             {
                 Why = afterMe ? "an enemy is after me" : noise ? "woke at a noise" : "an enemy close by";
@@ -573,37 +373,6 @@ namespace Villagers
         private float m_retreatUntil, m_nextRetreatAt; // one short retreat a minute
 
         private readonly List<Threats.Entry> m_near = new List<Threats.Entry>();
-
-        /// <summary>The nearest within range, without LINQ. kind 0: after who; 1: after one of your villagers or you;
-        /// 2: any; 3: after who, strictly nearer than range; 4: after a friend (another player, or a villager they hired).</summary>
-        private Character Closest(List<Threats.Entry> near, float range, int kind, Character who)
-        {
-            Character best = null;
-            float bestD = float.MaxValue;
-            for (int i = 0; i < near.Count; i++)
-            {
-                Threats.Entry e = near[i];
-                if ((kind == 0 || kind == 3) && e.Target != who) continue;
-                if (kind == 1 && !IsAlly(e.Target)) continue;
-                if (kind == 4 && !IsFriend(e.Target)) continue;
-                float d = Dist(e.C);
-                // the party planner: crowding, who's been hurting whom, an archer's own picks
-                if (Tactics) { d = d * PickWeight(e.C, out float add) + add; }
-                // helping a friend: the more hurt the friend, the sooner (a friend at 20 % counts as 0.6 x as far)
-                if ((kind == 1 || kind == 4) && e.Target != null && e.Target.GetMaxHealth() > 0f)
-                    d *= 0.4f + Mathf.Clamp01(e.Target.GetHealth() / e.Target.GetMaxHealth());
-                if (kind == 3 ? d >= range : d > range) continue;
-                // the nearest enemy: an animal that never fights back (a deer) counts as 20 m further away, and
-                // isn't picked at all while anything that does fight back is about
-                if (kind == 2 && Harmless(e.C))
-                {
-                    if (FighterNear(near)) continue;
-                    d += 20f;
-                }
-                if (d < bestD) { bestD = d; best = e.C; }
-            }
-            return best;
-        }
 
         private float Dist(Character c) => c != null ? Vector3.Distance(c.transform.position, V.transform.position) : float.MaxValue;
 
@@ -671,21 +440,6 @@ namespace Villagers
             return speed > 2.5f && Vector3.Dot(m_ownerVel, away / d) > 2f;
         }
 
-        private bool GoingYourWay(Character pick, Character owner, Vector3 me)
-        {
-            float fromYou = Vector3.Distance(pick.transform.position, owner.transform.position);
-            return fromYou < Vector3.Distance(me, owner.transform.position) * 0.8f || (Bold && fromYou <= 15f);
-        }
-
-        /// <summary>One more blow or two: the enemy is nearly dead and close, the villager isn't, and it hasn't been long.</summary>
-        private bool FinishingOff(Character pick)
-        {
-            if (m_leavingSince >= 0f && Time.time - m_leavingSince > 5f) return false; // you've been gone 5 s: no more
-            if (pick == null || Dist(pick) > 5f) return false;
-            float mine = V.m_humanoid.GetHealthPercentage();
-            return pick.GetHealthPercentage() <= 0.25f && mine >= 0.4f;
-        }
-
         private Character OwnerCharacter()
         {
             foreach (Player p in Player.GetAllPlayers())
@@ -742,28 +496,6 @@ namespace Villagers
         /// <summary>A troll, a boss or anything that big: hits too hard to trade blows with.</summary>
         internal static bool Heavy(Character c) =>
             c != null && (c.IsBoss() || c.GetMaxHealth() >= 400f || c.GetRadius() >= 1f);
-
-        /// <summary>The enemy after the most hurt friend (below 70 %): you, or a villager other than this tank.</summary>
-        private Character PeelPick(List<Threats.Entry> near, float range, Character owner, out string whose)
-        {
-            whose = "";
-            Character best = null;
-            float bestHp = 0.7f;
-            foreach (Threats.Entry e in near)
-            {
-                Character v = e.Target;
-                if (v == null || v == V.m_humanoid || v.IsDead() || Dist(e.C) > range) continue;
-                bool friend = v != owner && !IsAlly(v);
-                if (friend && !IsFriend(v)) continue;
-                float hp = v.GetMaxHealth() > 0f ? v.GetHealth() / v.GetMaxHealth() : 1f;
-                if (friend) hp += 0.1f; // you and yours first
-                if (hp >= bestHp) continue;
-                bestHp = hp;
-                best = e.C;
-                whose = v == owner ? V.OwnerName : v.GetHoverName();
-            }
-            return best;
-        }
 
         /// <summary>
         /// Where round the enemy a non-tank melee villager stands: each villager on the same enemy takes its own angle (0,
@@ -844,43 +576,6 @@ namespace Villagers
             V.SetStatus($"getting out of the {what}");
             Steer(to, 0.4f, dt);
             return true;
-        }
-
-        /// <summary>
-        /// The new pick is after someone (you, a villager, a friend) and what it's fighting now isn't (a deer, a
-        /// boar minding its own business): the attacker wins, whatever the distance.
-        /// </summary>
-        private bool AttackerOverIdle(List<Threats.Entry> near, Character pick)
-        {
-            bool pickAfter = false, nowAfter = false;
-            foreach (Threats.Entry e in near)
-            {
-                if (e.C == pick) pickAfter = e.Target != null;
-                else if (e.C == Target) nowAfter = e.Target != null || (e.C == m_lastAttacker && Time.time - m_lastHitAt < 8f);
-            }
-            return pickAfter && !nowAfter;
-        }
-
-        /// <summary>The nearest enemy latched onto this villager (first), you or a friend, or null.</summary>
-        private Character LatchedOn(List<Threats.Entry> near, Character owner, out bool onMe)
-        {
-            onMe = false;
-            Character best = null;
-            float bestD = float.MaxValue;
-            foreach (Threats.Entry e in near)
-            {
-                if (!(e.C is Humanoid h) || h.IsDead()) continue;
-                Transform on;
-                try { on = h.IsAttached() ? h.m_currentAttack?.m_attachTarget : null; } catch { on = null; }
-                if (on == null) continue;
-                Character victim = on.GetComponent<Character>();
-                if (victim == null) continue;
-                if (victim == V.m_humanoid) { onMe = true; return h; }
-                if (victim != owner && !(victim is Player) && !IsAlly(victim) && !IsFriend(victim)) continue;
-                float d = Dist(h);
-                if (d < bestD) { bestD = d; best = h; }
-            }
-            return best;
         }
 
         private bool IsAlly(Character c)
@@ -1801,6 +1496,7 @@ namespace Villagers
             m_news = false;
             m_lowHealth = false; // a retreat starts only in a fight, and is timed
             Target = null;
+            Reason = PickReason.None;
             Now = Stance.None;
             ShareTarget(); // no fight now, for the other games too
             m_hasGoal = false;
