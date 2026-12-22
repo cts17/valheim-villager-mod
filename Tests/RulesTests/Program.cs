@@ -23,6 +23,7 @@ namespace Villagers.Tests
         {
             var tests = new List<KeyValuePair<string, Action>>();
             TargetRulesTests.Register(tests);
+            RetreatRulesTests.Register(tests);
             int failed = 0;
             foreach (KeyValuePair<string, Action> t in tests)
             {

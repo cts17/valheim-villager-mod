@@ -176,7 +176,11 @@ and level, role and stance, whether they're fighting, backing off or knocked out
 Companions fight like players. They combo, block, parry, roll out of the way, keep just out of reach, flank enemies
 that are busy with you, and step out of fire, poison and other harmful ground. When you hit something, they go for
 it too. A badly hurt companion backs off for a few seconds to drink a healing mead if it carries one, then goes back
-in. That happens at most once a minute; in between they fight on, however hurt.
+in. It also backs off early when one more hit would knock it out: one like the worst it just took, or one the enemy in
+front of it is known to land (villagers remember each monster's biggest hits, so after a few stomps they know the
+Elder's before it lands on them). That happens at most
+once a minute; in between they fight on, however hurt. They leave deer, hares and other animals that never fight back
+alone unless you hit one or point at it.
 
 They also:
 - notice an enemy the moment it comes near or turns on you or them, and go for what you hit straight away;
@@ -281,8 +285,8 @@ them out of one, use **Break off** on the wheel.
   behind or gets stuck comes to a free spot near you and runs to catch up.
 - **Leaving a fight:** when you run off, they drop the fight and follow, unless they're finishing off a nearly dead
   enemy or you pointed them at it.
-- **Picking up:** they pick up what drops near you while nothing needs fighting. Things you dropped yourself stay
-  where they are.
+- **Picking up:** they pick up what drops near you while nothing needs fighting and none of your villagers is in a
+  fight. Things you dropped yourself stay where they are.
 - **Repairs:** near a workbench or forge that can mend their gear, with you close by, they repair it themselves.
 
 ---

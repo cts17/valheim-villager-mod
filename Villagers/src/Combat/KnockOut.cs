@@ -78,9 +78,13 @@ namespace Villagers
         {
             try
             {
-                if (!Enabled || s_finishing || __0 == null) return true;
+                if (s_finishing || __0 == null) return true;
                 Villager v = __instance.GetComponent<Villager>();
-                if (v == null || !v.IsRunHere || v.CurrentMode == Villager.Mode.Wild || __instance.IsDead()) return true;
+                if (v == null || !v.IsRunHere || __instance.IsDead()) return true;
+                // the hit as it lands (after armor and blocks): one more like the worst, and it backs off (RetreatRules)
+                Character by = __0.GetAttacker();
+                if (!v.IsDown && by != null && !(by is Player)) v.m_combat?.NoteHitTaken(__0.GetTotalDamage());
+                if (!Enabled || v.CurrentMode == Villager.Mode.Wild) return true;
 
                 if (v.IsDown)
                 {

@@ -143,6 +143,7 @@ namespace Villagers
             if (m_sit.FocusFire && !m_sit.Worker && !m_sit.Passive) f.YourFocus = FocusFire.IsFocusOf(c, V.OwnerId);
             f.YouSwingAtIt = swing != null && c == swing;
             Latched(c, owner, out f.LatchedOnMe, out f.LatchedOnUs);
+            if (inNear && !f.Dead && d <= RetreatRules.ThreatReach) f.KnownHit = SwingTimes.BiggestHit(c);
             if (m_sit.Stormcaller && inNear && !f.Dead && !f.Harmless) f.Crowd = CrowdAround(c, near);
             m_sit.Enemies.Add(f);
             m_cands.Add(c);

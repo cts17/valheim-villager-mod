@@ -698,7 +698,7 @@ namespace Villagers
             EpicLootStrength = Admin(cfg, c13, "EpicLootStrength", 1f,
                 "Scales every Epic Loot effect on villagers: 1 = as on a player, 0.5 = half, 0 = none (0 to 3).");
             RetreatSeconds = Admin(cfg, c13, "RetreatSeconds", 8f,
-                "How long a badly hurt villager backs off from a fight (to drink a healing mead if they have one) before going back in. 0 = never back off.");
+                "How long a badly hurt villager backs off from a fight (to drink a healing mead if they have one) before going back in. They also back off early when one more hit like the worst they took lately would knock them out. 0 = never back off.");
             RetreatCooldown = Admin(cfg, c13, "RetreatCooldown", 60f,
                 "A villager backs off at most once in this many seconds; between retreats they fight on, however hurt.");
             FollowerDisengageDistance = Admin(cfg, c13, "FollowerDisengageDistance", 15f,

@@ -52,6 +52,10 @@ namespace Villagers
             }
 
             __state = 1;
+            // what this attack can do, before blocks and armor (a roll that dodges it still learns it)
+            Character by = __1.GetAttacker();
+            if (by != null && !(by is Player) && !by.IsTamed() && by.GetComponent<Villager>() == null)
+                SwingTimes.LearnHit(by, __1.GetTotalDamage());
             if (!DodgeGuard.Lands(hurt, __1)) return false;
             Specialisations.OnVillagerHit(hurt, __1); // Vanguard, Holdfast, a Protector nearby
             VillagerArmor.Before(__instance, hurt, __1);

@@ -114,6 +114,9 @@ namespace Villagers
         public bool LatchedOnMe;
         /// <summary>Latched onto you, a player, one of your villagers or a friend.</summary>
         public bool LatchedOnUs;
+        /// <summary>The biggest hit it's known to land on a villager (SwingTimes), before armor, for its stars; 0: not known.
+        /// Only filled in within RetreatRules.ThreatReach.</summary>
+        public float KnownHit;
         /// <summary>Fighters within 6 m of it, itself included (only filled in for a Stormcaller; 0 otherwise).</summary>
         public int Crowd;
 
@@ -205,8 +208,6 @@ namespace Villagers
     {
         /// <summary>How much closer a new enemy must be before it leaves the one it's fighting (metres).</summary>
         public const float SwitchMargin = 3f;
-        /// <summary>A harmless animal counts this much further away when nothing else is about.</summary>
-        public const float HarmlessExtra = 20f;
         public const float StaggerReach = 4f;
         public const float FinishOffReach = 5f;
         public const float FinishOffEnemyHp = 0.25f;
@@ -340,14 +341,14 @@ namespace Villagers
 
         /// <summary>
         /// The nearest as the party planner weighs it. Helping a friend, the more hurt the friend the sooner (one at 20 %
-        /// counts as 0.6 x as far). The nearest of any: a harmless animal counts 20 m further, and isn't picked at all
-        /// while anything that fights back is about. AfterMeOnly: strictly nearer than range.
+        /// counts as 0.6 x as far). The nearest of any leaves harmless animals (a deer, a hare) alone: they never fight
+        /// back, so nobody chases one unless you hit it or point at it (your target, your order), and a deer nearby
+        /// doesn't send a worker running. AfterMeOnly: strictly nearer than range.
         /// </summary>
         public static int Closest(List<EnemyFacts> es, float range, Want want)
         {
             int best = -1;
             float bestD = float.MaxValue;
-            int fighters = -1; // counted when first needed
             for (int i = 0; i < es.Count; i++)
             {
                 EnemyFacts e = es[i];
@@ -358,27 +359,15 @@ namespace Villagers
                     case Want.AfterYourVillager: if (e.After != Victim.YourVillager) continue; break;
                     case Want.AfterOtherParty: if (e.After != Victim.Friend) continue; break;
                     case Want.AfterMeOnly: if (e.After != Victim.Me) continue; break;
+                    case Want.Any: if (e.Harmless) continue; break;
                 }
                 float d = e.Weighted;
                 if ((want == Want.AfterYourVillager || want == Want.AfterOtherParty) && e.VictimHp >= 0f)
                     d *= 0.4f + Math.Max(0f, Math.Min(1f, e.VictimHp));
                 if (want == Want.AfterMeOnly ? d >= range : d > range) continue;
-                if (want == Want.Any && e.Harmless)
-                {
-                    if (fighters < 0) fighters = AnyFighter(es) ? 1 : 0;
-                    if (fighters == 1) continue;
-                    d += HarmlessExtra;
-                }
                 if (d < bestD) { bestD = d; best = i; }
             }
             return best;
-        }
-
-        private static bool AnyFighter(List<EnemyFacts> es)
-        {
-            for (int i = 0; i < es.Count; i++)
-                if (es[i].InNear && !es[i].Dead && !es[i].Harmless) return true;
-            return false;
         }
 
         /// <summary>

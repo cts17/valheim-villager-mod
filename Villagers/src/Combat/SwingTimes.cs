@@ -11,12 +11,19 @@ namespace Villagers
     /// learned from the swings villagers watch (by creature and attack animation), and kept in
     /// BepInEx/VillagersSwingTimes.txt so it isn't learned again every game. A villager that knows a swing raises a
     /// parrying shield just before it lands; the less skilled, the further off its timing.
+    ///
+    /// Each attack also keeps the biggest hit it has thrown at a villager (before blocks and armor, as a no-star
+    /// creature's), so a villager knows what the Elder's stomp can do before it takes one, and works out what it would do
+    /// through its own armor (RetreatRules).
     /// </summary>
     internal static class SwingTimes
     {
-        private class Entry { public float Seconds; public int Count; }
+        private class Entry { public float Seconds; public int Count; public float Biggest; public int Hits; }
 
         private static readonly Dictionary<string, Entry> s_all = new Dictionary<string, Entry>();
+        // per creature (prefab): the biggest hit any of its known attacks lands, as a no-star creature's
+        private static readonly Dictionary<string, float> s_biggestBy = new Dictionary<string, float>();
+        private static bool s_biggestStale = true;
         private static bool s_loaded, s_dirty;
         private static float s_saveAt;
 
@@ -40,6 +47,7 @@ namespace Villagers
             if (string.IsNullOrEmpty(key) || seconds < 0.05f || seconds > 3f) return;
             Load();
             if (!s_all.TryGetValue(key, out Entry e)) { e = new Entry { Seconds = seconds }; s_all[key] = e; }
+            else if (e.Count == 0) e.Seconds = seconds; // known so far only from its hits
             else e.Seconds = Mathf.Lerp(e.Seconds, seconds, e.Count < 5 ? 0.5f : 0.2f);
             e.Count++;
             s_dirty = true;
@@ -57,6 +65,44 @@ namespace Villagers
             return true;
         }
 
+        /// <summary>A creature's attack hit a villager for this much, before blocks, resistances and armor.</summary>
+        public static void LearnHit(Character attacker, float damage)
+        {
+            string key = KeyOf(attacker);
+            if (key == null || damage <= 0f) return;
+            Load();
+            float baseHit = RetreatRules.BaseHit(damage, attacker.GetLevel());
+            if (!s_all.TryGetValue(key, out Entry e)) { e = new Entry(); s_all[key] = e; }
+            e.Hits++;
+            if (baseHit > e.Biggest) { e.Biggest = baseHit; s_biggestStale = true; }
+            else if (e.Hits == RetreatRules.HitsToKnow) s_biggestStale = true;
+            s_dirty = true;
+        }
+
+        /// <summary>The biggest hit this creature has thrown at a villager with any attack seen often enough (before armor,
+        /// scaled to its stars), or 0.</summary>
+        public static float BiggestHit(Character c)
+        {
+            if (c == null) return 0f;
+            Load();
+            if (s_biggestStale) RebuildBiggest();
+            return s_biggestBy.TryGetValue(Utils.GetPrefabName(c.gameObject), out float b)
+                ? b * RetreatRules.LevelFactor(c.GetLevel()) : 0f;
+        }
+
+        private static void RebuildBiggest()
+        {
+            s_biggestStale = false;
+            s_biggestBy.Clear();
+            foreach (KeyValuePair<string, Entry> kv in s_all)
+            {
+                if (kv.Value.Hits < RetreatRules.HitsToKnow || kv.Value.Biggest <= 0f) continue;
+                int slash = kv.Key.IndexOf('/');
+                string prefab = slash < 0 ? kv.Key : kv.Key.Substring(0, slash);
+                if (!s_biggestBy.TryGetValue(prefab, out float had) || kv.Value.Biggest > had) s_biggestBy[prefab] = kv.Value.Biggest;
+            }
+        }
+
         public static int Count { get { Load(); return s_all.Count; } }
 
         private static void Load()
@@ -72,7 +118,11 @@ namespace Villagers
                     if (f.Length < 3) continue;
                     if (!float.TryParse(f[1], NumberStyles.Float, CultureInfo.InvariantCulture, out float s)) continue;
                     if (!int.TryParse(f[2], out int n)) continue;
-                    s_all[f[0]] = new Entry { Seconds = s, Count = n };
+                    Entry e = new Entry { Seconds = s, Count = n };
+                    // biggest hit and hits, when there (files from before have three columns)
+                    if (f.Length >= 5 && float.TryParse(f[3], NumberStyles.Float, CultureInfo.InvariantCulture, out float big)
+                        && int.TryParse(f[4], out int hits)) { e.Biggest = big; e.Hits = hits; }
+                    s_all[f[0]] = e;
                 }
             }
             catch (Exception e) { VLog.Once("swingtimes-load", "Villagers: couldn't read VillagersSwingTimes.txt: " + e.Message); }
@@ -86,9 +136,10 @@ namespace Villagers
             s_saveAt = Time.time + 60f;
             try
             {
-                var lines = new List<string> { "# Villagers: learned attack timings (creature/attack, seconds from seen to landed, times seen)" };
+                var lines = new List<string> { "# Villagers: learned attacks (creature/attack, seconds from seen to landed, times seen, biggest hit on a villager before armor as a no-star creature's, hits)" };
                 foreach (KeyValuePair<string, Entry> kv in s_all)
-                    lines.Add(kv.Key + "\t" + kv.Value.Seconds.ToString("0.000", CultureInfo.InvariantCulture) + "\t" + kv.Value.Count);
+                    lines.Add(kv.Key + "\t" + kv.Value.Seconds.ToString("0.000", CultureInfo.InvariantCulture) + "\t" + kv.Value.Count
+                              + "\t" + kv.Value.Biggest.ToString("0.0", CultureInfo.InvariantCulture) + "\t" + kv.Value.Hits);
                 File.WriteAllLines(FilePath, lines.ToArray());
             }
             catch (Exception e) { VLog.Once("swingtimes-save", "Villagers: couldn't write VillagersSwingTimes.txt: " + e.Message); }

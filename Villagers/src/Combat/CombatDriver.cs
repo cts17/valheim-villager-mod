@@ -49,7 +49,6 @@ namespace Villagers
             if (max <= 0f || V.m_humanoid.GetHealth() / max >= 0.5f) { m_helpedUpAt = -100f; return false; }
             return true;
         }
-        private bool m_lowHealth;
 
         // stand position, refreshed at most twice a second (a fight path at most twice a second)
         private Vector3 m_goal;
@@ -118,7 +117,7 @@ namespace Villagers
             || CheckNews()
             || (Target != null && (Target.IsDead() || !Target))
             || (Target != null && Now == Stance.Fight && TargetOnMe() != m_targetWasOnMe) // it turned on this villager, or away
-            || (!m_lowHealth && Target != null && Time.time >= m_nextRetreatAt && VillagerConfig.RetreatSeconds.Value > 0f && V.m_humanoid.GetMaxHealth() > 0f
+            || (!m_retreat.On && Target != null && Time.time >= m_retreat.NextAt && VillagerConfig.RetreatSeconds.Value > 0f && V.m_humanoid.GetMaxHealth() > 0f
                 && V.m_humanoid.GetHealth() / V.m_humanoid.GetMaxHealth() < Traits.RetreatAt(V));
 
         /// <summary>An order came in (or you hit something, a guard was called...); decide again at once.</summary>
@@ -278,21 +277,26 @@ namespace Villagers
         /// <summary>In a fight: fight, hold back, or retreat for a while when badly hurt.</summary>
         private void FightStance(bool ordered)
         {
-            float hp = V.m_humanoid.GetMaxHealth() > 0f ? V.m_humanoid.GetHealth() / V.m_humanoid.GetMaxHealth() : 1f;
-            float low = Specialisations.RetreatAt(V, Traits.RetreatAt(V)); // confident and nervous (normally 25%); Berserker 10%
             // a retreat lasts RetreatSeconds (less if they heal up), and comes at most once every RetreatCooldown;
-            // in between they fight on, however hurt.
-            if (m_lowHealth && (Time.time >= m_retreatUntil || hp > low + 0.15f)) m_lowHealth = false;
-            if (!m_lowHealth && hp < low && Time.time >= m_nextRetreatAt && VillagerConfig.RetreatSeconds.Value > 0f)
+            // in between they fight on, however hurt (RetreatRules).
+            float low = Specialisations.RetreatAt(V, Traits.RetreatAt(V)); // confident and nervous (normally 25%); Berserker 10%
+            // its own worst hit lately, or what an enemy close by is known to land through its armor
+            float worst = Mathf.Max(WorstHitLately(), RetreatRules.KnownThreat(m_sit, m_cands.IndexOf(Target), VillagerArmor.BodyArmor(V.m_humanoid)));
+            RetreatChange change = RetreatRules.Update(ref m_retreat, Time.time, V.m_humanoid.GetHealth(), V.m_humanoid.GetMaxHealth(),
+                low, worst, VillagerConfig.RetreatSeconds.Value, VillagerConfig.RetreatCooldown.Value);
+            if (FightLog.Active)
             {
-                m_lowHealth = true;
-                m_retreatUntil = Time.time + Mathf.Max(0f, VillagerConfig.RetreatSeconds.Value);
-                m_nextRetreatAt = Time.time + Mathf.Max(0f, VillagerConfig.RetreatCooldown.Value);
+                if (change == RetreatChange.Started)
+                    FightLog.GuardStep(V, m_retreat.Why == RetreatWhy.OneMoreHit
+                        ? "backed off: one more hit like the worst it took or knows of would put it down" : "backed off: badly hurt");
+                else if (change == RetreatChange.WantedTooSoon && !m_retreatWanted)
+                    FightLog.GuardStep(V, "didn't back off: it did less than RetreatCooldown ago");
             }
+            m_retreatWanted = change == RetreatChange.WantedTooSoon;
 
             m_keepOut = m_sit.Passive && !ordered; // Passive backs off from what comes at it
             if (m_keepOut) Now = Stance.Retreat;
-            else if (m_lowHealth && (Role != CombatRole.Role.Tank || Heavy(Target))) Now = Stance.Retreat; // a tank too, against a troll
+            else if (RetreatRules.BacksOff(m_retreat, Role == CombatRole.Role.Tank, Heavy(Target))) Now = Stance.Retreat; // a tank: from a troll, or one hit from down
             else if (!Tactics && Role != CombatRole.Role.Archer && Role != CombatRole.Role.Mage && VillagerConfig.Stamina.Value
                      && V.m_food.Stamina < SwingCost() * 2f) Now = Stance.HoldBack; // MeleeTick handles it
             else if (m_sit.HoldBack && !ordered && Role != CombatRole.Role.Archer && Role != CombatRole.Role.Mage
@@ -370,7 +374,30 @@ namespace Villagers
 
         private bool m_wasEquippedForFight;
         private bool m_keepOut;   // backing off because the stance is Passive, not because it's hurt
-        private float m_retreatUntil, m_nextRetreatAt; // one short retreat a minute
+        private RetreatState m_retreat; // one short retreat a minute
+        private bool m_retreatWanted;   // fight log: "didn't back off" once per stretch
+
+        // the hits it took lately (after armor and blocks): one more like the worst, and it backs off
+        private readonly float[] m_hitAt = new float[8], m_hitDamage = new float[8];
+        private int m_hitNext;
+
+        /// <summary>A creature's hit on this villager, as it lands (KnockOut, after armor and blocks).</summary>
+        internal void NoteHitTaken(float damage)
+        {
+            if (damage <= 0f) return;
+            m_hitAt[m_hitNext] = Time.time;
+            m_hitDamage[m_hitNext] = damage;
+            m_hitNext = (m_hitNext + 1) % m_hitAt.Length;
+        }
+
+        /// <summary>The biggest hit it took in the last RetreatRules.HitMemory seconds (0: none).</summary>
+        private float WorstHitLately()
+        {
+            float worst = 0f;
+            for (int i = 0; i < m_hitAt.Length; i++)
+                if (m_hitDamage[i] > worst && Time.time - m_hitAt[i] <= RetreatRules.HitMemory) worst = m_hitDamage[i];
+            return worst;
+        }
 
         private readonly List<Threats.Entry> m_near = new List<Threats.Entry>();
 
@@ -706,7 +733,7 @@ namespace Villagers
             if (Now == Stance.Retreat)
             {
                 V.SetStatus(m_keepOut ? $"keeping out of the fight with {Name(Target)} (passive)"
-                    : $"backing off from {Name(Target)} (hurt, back in {Mathf.Max(0f, m_retreatUntil - Time.time):0} s)");
+                    : $"backing off from {Name(Target)} ({(m_retreat.Why == RetreatWhy.OneMoreHit ? "one more hit would put it down" : "hurt")}, back in {Mathf.Max(0f, m_retreat.Until - Time.time):0} s)");
                 Vector3 away = (me - t); away.y = 0f;
                 if (away.sqrMagnitude < 0.01f) away = -V.transform.forward;
                 Vector3 safe = SightOn ? SafeAway(t, 3f) : away.normalized; // not off a ledge or into the sea
@@ -1494,7 +1521,7 @@ namespace Villagers
             m_recovering = false;
             m_hitFlag = false;
             m_news = false;
-            m_lowHealth = false; // a retreat starts only in a fight, and is timed
+            m_retreat.Why = RetreatWhy.None; // a retreat starts only in a fight, and is timed
             Target = null;
             Reason = PickReason.None;
             Now = Stance.None;

@@ -214,14 +214,30 @@ namespace Villagers.Tests
                 Picks(s, boar, PickReason.Nearest);
             });
 
-            Add_("a deer alone is picked when nothing else is about", () =>
+            Add_("a deer alone is left alone", () =>
             {
                 TargetSituation s = Companion();
-                EnemyFacts deer = Foe(15f);
+                EnemyFacts deer = Foe(5f);
                 deer.Harmless = true;
                 int d = Add(s, deer);
-                Picks(s, d, PickReason.Nearest); // range is checked before the 20 m it counts extra
-                T.Eq(-1, TargetRules.Closest(s.Enemies, 10f, TargetRules.Want.Any), "out of range");
+                Picks(s, -1, PickReason.None);
+                T.Eq(-1, TargetRules.Closest(s.Enemies, 30f, TargetRules.Want.Any), "a worker doesn't run from it");
+                s.Ordered = d; // you point at it
+                Picks(s, d, PickReason.YouSaidAttack);
+                s.Ordered = -1;
+                deer.YourFocus = true; // you hit it
+                s.Enemies[d] = deer;
+                Picks(s, d, PickReason.YourTarget);
+            });
+
+            Add_("a deer it was on is dropped for nothing", () =>
+            {
+                TargetSituation s = Companion();
+                EnemyFacts deer = Foe(5f);
+                deer.Harmless = true;
+                s.Current = Add(s, deer);
+                s.CurrentReason = PickReason.Nearest;
+                Picks(s, -1, PickReason.None);
             });
 
             Add_("your focus and your swing are your target", () =>
