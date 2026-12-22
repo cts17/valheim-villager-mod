@@ -30,6 +30,8 @@ namespace Villagers
         /// <summary>How many times a swing has to be seen before it counts as known.</summary>
         public const int KnownAfter = 3;
 
+        private const string FormatMark = "(format 2)";
+
         private static string FilePath => Path.Combine(BepInEx.Paths.BepInExRootPath, "VillagersSwingTimes.txt");
 
         /// <summary>The key of the attack a creature is making now, or null.</summary>
@@ -39,7 +41,7 @@ namespace Villagers
             Attack a;
             try { a = h.m_currentAttack; } catch { return null; }
             if (a == null) return null;
-            return Utils.GetPrefabName(c.gameObject) + "/" + (a.m_attackAnimation ?? "");
+            return PrefabOf(c) + "/" + (a.m_attackAnimation ?? "");
         }
 
         public static void Learn(string key, float seconds)
@@ -86,7 +88,7 @@ namespace Villagers
             if (c == null) return 0f;
             Load();
             if (s_biggestStale) RebuildBiggest();
-            return s_biggestBy.TryGetValue(Utils.GetPrefabName(c.gameObject), out float b)
+            return s_biggestBy.TryGetValue(PrefabOf(c), out float b)
                 ? b * RetreatRules.LevelFactor(c.GetLevel()) : 0f;
         }
 
@@ -103,6 +105,30 @@ namespace Villagers
             }
         }
 
+        // each creature's prefab name, worked out once (Utils.GetPrefabName makes a new string each call, and decisions
+        // ask for every enemy close by)
+        private static readonly Dictionary<Character, string> s_prefabOf = new Dictionary<Character, string>();
+
+        private static string PrefabOf(Character c)
+        {
+            if (s_prefabOf.TryGetValue(c, out string name)) return name;
+            if (s_prefabOf.Count > 256) s_prefabOf.Clear(); // creatures come and go: start over now and then
+            name = Utils.GetPrefabName(c.gameObject);
+            s_prefabOf[c] = name;
+            return name;
+        }
+
+        /// <summary>
+        /// The part of a hit that can hurt a character: blunt, slash, pierce, fire, frost, lightning, poison and spirit.
+        /// Not chop or pickaxe (a boss stomp carries thousands of those to flatten trees and rocks, but they never reach
+        /// anyone), and not the game's damage to non-players.
+        /// </summary>
+        public static float CharacterDamage(HitData hit)
+        {
+            HitData.DamageTypes d = hit.m_damage;
+            return d.m_blunt + d.m_slash + d.m_pierce + d.m_fire + d.m_frost + d.m_lightning + d.m_poison + d.m_spirit;
+        }
+
         public static int Count { get { Load(); return s_all.Count; } }
 
         private static void Load()
@@ -112,7 +138,11 @@ namespace Villagers
             try
             {
                 if (!File.Exists(FilePath)) return;
-                foreach (string line in File.ReadAllLines(FilePath))
+                string[] all = File.ReadAllLines(FilePath);
+                // biggest hits count only from a file that measured them without chop and pickaxe damage (format 2); the
+                // first files to carry them counted a boss stomp's tree-flattening damage as a hit on a villager
+                bool hitsGood = all.Length > 0 && all[0].Contains(FormatMark);
+                foreach (string line in all)
                 {
                     string[] f = line.Split('\t');
                     if (f.Length < 3) continue;
@@ -120,7 +150,7 @@ namespace Villagers
                     if (!int.TryParse(f[2], out int n)) continue;
                     Entry e = new Entry { Seconds = s, Count = n };
                     // biggest hit and hits, when there (files from before have three columns)
-                    if (f.Length >= 5 && float.TryParse(f[3], NumberStyles.Float, CultureInfo.InvariantCulture, out float big)
+                    if (hitsGood && f.Length >= 5 && float.TryParse(f[3], NumberStyles.Float, CultureInfo.InvariantCulture, out float big)
                         && int.TryParse(f[4], out int hits)) { e.Biggest = big; e.Hits = hits; }
                     s_all[f[0]] = e;
                 }
@@ -136,7 +166,7 @@ namespace Villagers
             s_saveAt = Time.time + 60f;
             try
             {
-                var lines = new List<string> { "# Villagers: learned attacks (creature/attack, seconds from seen to landed, times seen, biggest hit on a villager before armor as a no-star creature's, hits)" };
+                var lines = new List<string> { "# Villagers: learned attacks " + FormatMark + " (creature/attack, seconds from seen to landed, times seen, biggest hit on a villager before armor as a no-star creature's, hits)" };
                 foreach (KeyValuePair<string, Entry> kv in s_all)
                     lines.Add(kv.Key + "\t" + kv.Value.Seconds.ToString("0.000", CultureInfo.InvariantCulture) + "\t" + kv.Value.Count
                               + "\t" + kv.Value.Biggest.ToString("0.0", CultureInfo.InvariantCulture) + "\t" + kv.Value.Hits);

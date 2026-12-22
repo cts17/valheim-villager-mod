@@ -153,10 +153,11 @@ namespace Villagers
                 else
                 {
                     string sole = SoleKind(c);
-                    if (sole != null) sb.Append("\n<color=#bbbbbb>For ").Append(UiKit.ItemName(sole)).Append("</color>");
+                    if (sole != null) sb.Append("\n<color=#89cff0>").Append(UiKit.ItemName(sole)).Append("</color>"); // the item alone, baby blue
                 }
             }
-            sb.Append("\n[<color=yellow><b>$KEY_AltPlace + $KEY_Use</b></color>] ").Append(IsKept(c) ? "Share" : "Keep for me");
+            if (!MissingPieces.IsDrawer(c)) // a drawer's Shift+E edits its sign
+                sb.Append("\n[<color=yellow><b>$KEY_AltPlace + $KEY_Use</b></color>] ").Append(IsKept(c) ? "Share" : "Keep for me");
             return sb.ToString();
         }
     }
