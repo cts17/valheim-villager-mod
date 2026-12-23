@@ -92,12 +92,16 @@ namespace Villagers
                 if (s == null || !s.IsValid()) continue;
                 Vector3 at = s.GetPosition();
                 float d = Geo.FlatDist(at, from);
-                if (d >= best || (s.GetLong(ZDOVars.s_creator, 0L) != playerId && !YoursWorkAt(at, playerId))) continue;
+                if (d >= best || !IsYours(s, playerId)) continue;
                 best = d;
                 home = at;
             }
             return best < float.MaxValue;
         }
+
+        /// <summary>A settlement stone that's yours: you placed it, or yours work there (server).</summary>
+        internal static bool IsYours(ZDO stone, long playerId) =>
+            stone.GetLong(ZDOVars.s_creator, 0L) == playerId || YoursWorkAt(stone.GetPosition(), playerId);
 
         private static bool YoursWorkAt(Vector3 stone, long playerId)
         {

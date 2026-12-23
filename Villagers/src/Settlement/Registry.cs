@@ -415,10 +415,12 @@ namespace Villagers
                 if (!ChestUtil.IsChest(c)) continue;
                 if (DiningTable.Is(c)) continue; // a dining table is set by the cook, never a store
                 if (ChestLabels.On && ChestLabels.IsKept(c)) continue; // a player's own chest
+                bool guests = ChestLabels.IsGuest(c); // set aside in the Tavern
                 if (IsWarded(c)) continue;
                 RoleSign b = HasSigns ? BuildingAt(c.transform.position) : null;
                 if (HasSigns)
                 {
+                    if (guests && b != null && b.CurrentRole == RoleSign.Role.Tavern) continue;
                     if (b != null && b.CurrentRole == RoleSign.Role.House) continue;
                     if (b == null && workSigns) continue;
                 }

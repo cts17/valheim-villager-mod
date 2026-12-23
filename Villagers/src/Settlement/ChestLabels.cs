@@ -7,14 +7,16 @@ namespace Villagers
     /// Chest labels. Use an item on a settlement chest to label it for that item (up to 4, the same gesture as a
     /// seed on the Field gate; the same item again takes the label off). Workers store labelled items there first and put
     /// nothing else in it. A chest with no label that holds one kind of thing only counts as that thing's chest: others go
-    /// there last. Shift+E keeps a chest for you: workers neither take from it nor store in it.
+    /// there last. Shift+E keeps a chest for you: workers neither take from it nor store in it. In a
+    /// Tavern, Shift+E goes on to set it aside for guests: a chest for a villager who sleeps there (Houses.PairChest).
     ///
-    /// Kept on the chest (vlg_labels: prefab names, comma-separated; vlg_mine: the player's id).
+    /// Kept on the chest (vlg_labels: prefab names, comma-separated; vlg_mine: the player's id; vlg_guests).
     /// </summary>
     internal static class ChestLabels
     {
         internal static readonly int K_Labels = "vlg_labels".GetStableHashCode();
         internal static readonly int K_Mine = "vlg_mine".GetStableHashCode();
+        internal static readonly int K_Guests = "vlg_guests".GetStableHashCode();
         public const int Max = 4;
 
         public static bool On => VillagerConfig.ChestLabels == null || VillagerConfig.ChestLabels.Value;
@@ -45,6 +47,19 @@ namespace Villagers
         {
             ZDO z = Zdo(c);
             return z != null && z.GetLong(K_Mine, 0L) != 0L;
+        }
+
+        /// <summary>Set aside for the villagers who sleep in the Tavern. It only counts in one.</summary>
+        public static bool IsGuest(Container c)
+        {
+            ZDO z = On ? Zdo(c) : null;
+            return z != null && z.GetBool(K_Guests, false);
+        }
+
+        private static bool InTavern(Container c)
+        {
+            RoleSign s = RoleSign.Owning(c.transform.position);
+            return VillagerConfig.Houses.Value && s != null && s.CurrentRole == RoleSign.Role.Tavern;
         }
 
         /// <summary>The one kind of thing an unlabelled chest holds (its prefab name), or null when it holds none or several.</summary>
@@ -141,8 +156,13 @@ namespace Villagers
             if (!ChestUtil.Claim(c, wait: false)) return false; // your own click: at once
             ZDO z = Zdo(c);
             bool kept = keeper != 0L;
-            z.Set(K_Mine, kept ? 0L : p.GetPlayerID());
-            p.Message(MessageHud.MessageType.Center, kept ? "Workers may use this chest again" : "Kept for you: workers leave it alone");
+            // shared, kept for you, and in a Tavern for guests, then shared again
+            bool wasGuests = InTavern(c) && IsGuest(c), guests = kept && InTavern(c);
+            z.Set(K_Mine, kept || wasGuests ? 0L : p.GetPlayerID());
+            bool shared = kept ? !guests : wasGuests;
+            z.Set(K_Guests, guests);
+            p.Message(MessageHud.MessageType.Center, shared ? "Workers may use this chest again"
+                : guests ? "Set aside for a guest: a villager who sleeps here gets it" : "Kept for you: workers leave it alone");
             return true;
         }
 
@@ -150,8 +170,10 @@ namespace Villagers
         {
             if (!Labellable(c)) return "";
             var sb = new System.Text.StringBuilder();
+            bool tavern = InTavern(c), guest = tavern && IsGuest(c);
             bool kept = IsKept(c), yours = kept && Player.m_localPlayer != null && Zdo(c).GetLong(K_Mine, 0L) == Player.m_localPlayer.GetPlayerID();
             if (kept) sb.Append(yours ? "\n<color=#ffaa55>Kept for you</color>" : "\n<color=#ffaa55>Kept for another player</color>");
+            else if (guest) sb.Append("\n<color=#ffaa55>For a guest</color>");
             else
             {
                 List<string> l = Labels(c);
@@ -168,7 +190,7 @@ namespace Villagers
                 }
             }
             if (!MissingPieces.IsDrawer(c) && (yours || !kept)) // a drawer's Shift+E edits its sign
-                sb.Append("\n[<color=yellow><b>$KEY_AltPlace + $KEY_Use</b></color>] ").Append(kept ? "Share" : "Keep for me");
+                sb.Append("\n[<color=yellow><b>$KEY_AltPlace + $KEY_Use</b></color>] ").Append(kept ? (tavern ? "Set aside for guests" : "Share") : guest ? "Share" : "Keep for me");
             return sb.ToString();
         }
     }

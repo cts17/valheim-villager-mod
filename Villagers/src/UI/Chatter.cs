@@ -258,9 +258,9 @@ namespace Villagers
             Social me = v.m_social;
             if (Time.time < me.NextTalk || me.Held) return false;
             Vector3 at = v.transform.position;
-            float reach = road ? 8f : 5f;
+            float reach = road ? Formation.TalkReach : 5f;
             List<Villager> near = Villager.Instances.Where(o => o != null && o != v && o.IsValid && Together(v, o) && CanChat(o)
-                    && Vector3.Distance(o.transform.position, at) < reach && Mathf.Abs(o.transform.position.y - at.y) < 2f && Time.time >= o.m_social.NextTalk)
+                    && Vector3.Distance(o.transform.position, at) < reach && Mathf.Abs(o.transform.position.y - at.y) < (road ? 4f : 2f) && Time.time >= o.m_social.NextTalk)
                 .OrderBy(o => Vector3.Distance(o.transform.position, at) - (Bonds.IsFriend(v, o) ? 2f : 0f)).Take(2).ToList();
             if (near.Count == 0) return false;
             Villager other = near[0];

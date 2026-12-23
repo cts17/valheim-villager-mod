@@ -97,8 +97,9 @@ namespace Villagers
             if (Hud.InRadial()) return true; // the game's own wheel is open: leave it be
 
             Villager aimed = Villager.FromHover(p);
+            Villager wanderer = aimed != null && aimed.OnWandererPage ? aimed : null; // hire them, or send them away
             if (aimed != null && (!aimed.IsMine(p) || aimed.CurrentMode == Villager.Mode.Wild)) aimed = null;
-            if (Companions(p).Count == 0 && aimed == null)
+            if (Companions(p).Count == 0 && aimed == null && wanderer == null)
             {
                 p.Message(MessageHud.MessageType.Center, "None of your companions are with you");
                 return true;
@@ -116,7 +117,7 @@ namespace Villagers
                 r.ResetAllVariables();
                 r.OnInteractionDelay = d => PlayerController.SetTakeInputDelay(d); // a click on a slice doesn't swing your weapon
                 r.ShouldAnimateIn = true;
-                r.Open(MainPage(), null);
+                r.Open(wanderer != null ? WandererPage(wanderer) : MainPage(), null);
             }
             catch (Exception e)
             {
@@ -236,6 +237,24 @@ namespace Villagers
             });
         }
 
+        /// <summary>A wanderer you're looking at: hire them, take on their errand or tell them to leave.</summary>
+        private static VlgRadial WandererPage(Villager v)
+        {
+            Player p = Player.m_localPlayer;
+            return Page($"{v.VName}, a wanderer", Emote(global::Emotes.Wave) ?? Ico(IcoLeave), (r, me, list) =>
+            {
+                if (!v || !v.IsValid) return;
+                if (v.IsDown) list.Add(Act("Help up", $"Helps {v.VName} back on their feet", Emote(global::Emotes.Kneel) ?? Ico(IcoHelpUp), () => PlayerHelpUp.Begin(p, v)));
+                else
+                {
+                    list.Add(Act("Hire", $"{v.VName} joins you for {Errands.Cost(v, p)} coins", Ico(IcoHire), () => v.HireFromWheel(p)));
+                    if (Errands.Of(v).Valid) list.Add(Act("Their errand", ErrandTip(v), Ico(IcoErrand), () => Errands.TakeOn(v, p)));
+                    list.Add(Act("Tell them to leave", LeaveTip(v), Emote(global::Emotes.Wave) ?? Ico(IcoLeave), () => v.AskToLeave(p), dim: v.IsLeaving));
+                }
+                if (Companions(p).Count > 0) list.Add(Group(r, MainPage(), me));
+            });
+        }
+
         private static VlgRadial MorePage(List<Villager> group)
         {
             Player p = Player.m_localPlayer;
@@ -284,7 +303,7 @@ namespace Villagers
             {
                 "Picks for you: single file on paths and indoors, a wedge in the open, a ring when you stop",
                 "Two lines behind you, spreading out", "Single file behind you", "A ring around you",
-                "A wide line just behind you, 3.5 m apart"
+                "A wide line behind you, 3.5 m apart"
             };
             string[] icons = { IcoFormation, "SpearBronze|SpearFlint", "piece:wood_stair|piece:wood_pole", "piece:fire_pit|Torch", "piece:wood_fence|piece:stake_wall" };
             return Page("Formation", Emote(global::Emotes.Flex) ?? Ico(IcoFormation), (r, me, list) =>

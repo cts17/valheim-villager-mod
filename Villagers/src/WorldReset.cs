@@ -27,6 +27,7 @@ namespace Villagers
             Step("paths", PathGround.ResetWorld);
             Step("pickup chests", Pickup.ResetWorld);
             Step("building outlines", RoleSign.ResetCaches);
+            Step("zones map", ZonePicture.ResetWorld);
             Step("window prebuild", WindowCache.Reset);
             Step("pointing", Pointing.ResetWorld);
             Step("doors", Doors.ResetWorld);
@@ -90,6 +91,7 @@ namespace Villagers
             Step("levels", Leveling.ResetWorld);
             Step("paths", Specialisations.ResetWorld);
             Step("villager list", Roster.ResetWorld);
+            Step("your settlements' tiers", YourTiers.ResetWorld);
             Step("animal keeper", KeeperJob.ResetWorld);
             Step("needs", Needs.ResetWorld);
             Step("bonds", Bonds.ResetWorld);

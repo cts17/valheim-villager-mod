@@ -5,7 +5,7 @@ namespace Villagers
 {
     /// <summary>
     /// Settlement tiers: Camp, Outpost, Homestead, Hamlet, Settlement, Village, Town. A settlement starts as a Camp and is
-    /// raised a tier at a time, each after a boss (TierBosses) and a short checklist. Each tier opens jobs and building
+    /// raised a tier at a time, each after a boss (TierBosses) and a short checklist, or by a companion's prestige (PrestigeRaises). Each tier opens jobs and building
     /// roles, more villagers at work, a bigger Range, and some of the settlement's systems (newcomers and evenings at
     /// Outpost; patrol routes, ships, crypt runs and the first trader at Homestead; the Priest, the Bard, a second trader
     /// and better Steward training at Hamlet). A tier never goes down.
@@ -382,6 +382,44 @@ namespace Villagers
             return true;
         }
 
+        // ---------- raising by a companion's prestige ----------
+
+        public static bool ByPrestigeOn => On && Prestige.On && VillagerConfig.PrestigeRaises.Value;
+
+        /// <summary>The highest prestige among this player's villagers who follow them or work at this stone.</summary>
+        public static int BestPrestige(Player p, SettlementBanner b)
+        {
+            int best = 0;
+            if (p == null || b == null) return best;
+            Vector3 at = b.transform.position;
+            foreach (Villager v in Villager.Instances)
+            {
+                if (!v || !v.IsValid || !v.IsMine(p)) continue;
+                if (v.CurrentMode == Villager.Mode.Follow || (v.CurrentMode == Villager.Mode.Work && v.HasHome && Vector3.Distance(v.HomePos, at) < 3f))
+                    best = Mathf.Max(best, Prestige.Count(v));
+            }
+            return best;
+        }
+
+        /// <summary>The one line that stands in for the whole checklist: a companion's prestige, and from Settlement on the boss.</summary>
+        public static Item PrestigeItem(Player p, SettlementBanner b, int next)
+        {
+            int need = PrestigeRules.Needed(next);
+            string text = $"A companion with Prestige {Prestige.Roman(need)}";
+            bool done = ByPrestigeOn && BestPrestige(p, b) >= need;
+            BossFor(next, out string boss, out string key);
+            if (PrestigeRules.BossToo(next) && key.Length > 0)
+            {
+                text += $", {boss} beaten";
+                done &= Progression.Has(key);
+            }
+            return new Item { Text = text, Done = done };
+        }
+
+        /// <summary>Ready for the next tier, by the checklist or by this player's companion.</summary>
+        public static bool ReadyFor(Player p, SettlementBanner b, int next) =>
+            next <= Top && (Ready(b, next) || (ByPrestigeOn && PrestigeItem(p, b, next).Done));
+
         /// <summary>Who may raise it: whoever has a villager working here, or whoever built the stone.</summary>
         public static bool CanRaise(Player p, SettlementBanner b)
         {
@@ -400,7 +438,7 @@ namespace Villagers
             if (!On) { p.Message(MessageHud.MessageType.Center, "Settlement tiers are off (SettlementTiers)"); return; }
             if (next > Top) { p.Message(MessageHud.MessageType.Center, $"This settlement is already a {Name(Top)}"); return; }
             if (!CanRaise(p, b)) { p.Message(MessageHud.MessageType.Center, "Only the stone's builder or someone with villagers working here can raise it"); return; }
-            if (!Ready(b, next)) { p.Message(MessageHud.MessageType.Center, $"Not ready to become a {Name(next)}: see the checklist"); return; }
+            if (!ReadyFor(p, b, next)) { p.Message(MessageHud.MessageType.Center, $"Not ready to become a {Name(next)}: see the checklist"); return; }
 
             b.NView.InvokeRPC(ZNetView.Everybody, RaiseRpc, next);
             Saga.Note(b.transform.position, $"{p.GetPlayerName()} raised the settlement to a {Name(next)}");
@@ -428,7 +466,7 @@ namespace Villagers
             if (!On || b == null) return "";
             int t = Stored(b);
             string line = $"{Name(t)}, tier {t + 1} of {Top + 1}";
-            if (t < Top && Ready(b, t + 1)) line += $"  <color=#88dd88>Ready to raise to {Name(t + 1)}</color>";
+            if (t < Top && ReadyFor(Player.m_localPlayer, b, t + 1)) line += $"  <color=#88dd88>Ready to raise to {Name(t + 1)}</color>";
             return line;
         }
     }

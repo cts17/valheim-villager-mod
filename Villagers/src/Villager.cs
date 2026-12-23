@@ -201,6 +201,7 @@ namespace Villagers
         private float m_radius = 60f, m_radiusAt;
         public bool InCombat => m_ai.GetTargetCreature() != null || m_ai.IsAlerted() || (m_combat != null && m_combat.Target != null);
         public bool IsDown => KnockOut.IsDown(this);   // knocked out
+        internal readonly Formation.Footing Footing = new Formation.Footing(); // where it stands while following you
         internal float CalledAt = -1000f, MovedOnAt = -1000f; // you called it to you; it was moved on to a dungeon's main floor
         internal float RaisedAt = -1000f;              // when it was last helped up (or got up), this game's clock
 
@@ -241,6 +242,7 @@ namespace Villagers
             Pose.StandLocally(this); // a fresh copy starts on its feet, not in the player body's spawn sit-up
 
             m_nview.Register<long, string>("VLG_Hire", RPC_Hire);
+            m_nview.Register(LeaveRpc, RPC_WandererLeave); // a wanderer told to leave
             m_nview.Register<long, int>("VLG_QuestStart", (s, id, n) => Errands.RPC_Start(this, id, n));
             m_nview.Register<int>("VLG_QuestGive", (s, n) => Errands.RPC_Give(this, n));
             m_nview.Register<int, Vector3>("VLG_SetMode", RPC_SetMode);
@@ -248,6 +250,8 @@ namespace Villagers
             m_nview.Register<Vector3, long, Vector3>(Expedition.EscortRpc, (s, camp, back, board) => Expedition.RPC_Escort(this, camp, back, board));
             m_nview.Register<string, string>(GearChoice.Rpc, (s, what, prefab) => GearChoice.RPC_Set(this, what, prefab));
             m_nview.Register<int>(Wages.PaidRpc, (s, n) => Wages.RPC_Paid(this, n)); // the steward pays in person
+            m_nview.Register<int>(Wages.PayRpc, (s, n) => Wages.RPC_Pay(this, s, n)); // you pay from the villager panel
+            m_nview.Register<int, int>(Wages.PayAnswerRpc, (s, took, back) => Wages.RPC_PayAnswer(this, took, back));
             m_nview.Register<float>(Needs.CheerRpc, (s, n) => Needs.RPC_Cheer(this, n)); // a finished quest
             m_nview.Register<string, string, float, float>(Mood.Rpc, (s, k, l, n, d) => Mood.RPC_Add(this, k, l, n, d));
             m_nview.Register<string>("VLG_TellOwner", (s, t) => Leaving.RPC_TellOwner(this, t));
@@ -592,20 +596,20 @@ namespace Villagers
         }
 
         /// <summary>
-        /// A job their settlement's tier has opened (and room for another trader). Says why not. A villager with no
-        /// settlement may take any job; it's checked again when they work.
+        /// A job a settlement has opened for them (JobOpen), and room for another trader in their own. Says why not. It's
+        /// checked again when they work.
         /// </summary>
         internal bool TierAllows(Player p, JobType j)
         {
-            SettlementBanner home = Tiers.HomeOf(this);
-            if (!Tiers.On || home == null) return true;
-            int tier = Tiers.Of(home);
-            if (!Tiers.JobOpen(j, tier))
+            if (!Tiers.On) return true;
+            if (!JobOpen(j, out string why))
             {
-                p?.Message(MessageHud.MessageType.Center, $"{JobName(j)}: {Tiers.OpensAt(Tiers.JobTier(j))}");
+                p?.Message(MessageHud.MessageType.Center, $"{VName} won't take this job yet\n{why}");
                 return false;
             }
-            if (j == JobType.Trader && Job != JobType.Trader)
+            SettlementBanner home = Tiers.HomeOf(this);
+            int tier = Tiers.Of(home);
+            if (j == JobType.Trader && Job != JobType.Trader && home != null && Tiers.JobOpen(j, tier))
             {
                 int traders = 0;
                 foreach (Villager w in Tiers.Workers(home)) if (w != this && w.Job == JobType.Trader) traders++;
@@ -618,6 +622,30 @@ namespace Villagers
                 }
             }
             return true;
+        }
+
+        /// <summary>
+        /// Whether they'd take this job, with what its button says on hover (the reason too when they wouldn't). At work in
+        /// a settlement, that one's tier must have opened it. With you, waiting or never settled, one of your settlements
+        /// must have; with no settlement they take none.
+        /// </summary>
+        internal bool JobOpen(JobType j, out string hint)
+        {
+            hint = JobName(j);
+            if (!Tiers.On) return true;
+            int need = Tiers.JobTier(j);
+            SettlementBanner home = CurrentMode == Mode.Work ? Tiers.HomeOf(this) : null;
+            if (home != null)
+            {
+                if (Tiers.JobOpen(j, Tiers.Of(home))) return true;
+                hint += $": {Tiers.OpensAt(need)}";
+                return false;
+            }
+            int best = YourTiers.Best(Player.m_localPlayer);
+            if (best >= need) return true;
+            hint += best == YourTiers.None && need == Tiers.Camp ? ": needs a settlement. Place a settlement stone first"
+                : $": opens once a settlement of yours is {(need == Tiers.Outpost ? "an" : "a")} {Tiers.Name(need)}";
+            return false;
         }
 
         internal int ExtraJob(int slot)
@@ -711,7 +739,7 @@ namespace Villagers
 
         internal bool TryPickup(ItemDrop drop)
         {
-            if (drop == null || !drop.m_nview || !drop.m_nview.IsValid()) return false;
+            if (!ItemUtil.Loose(drop)) return false;
             if (!drop.CanPickup(false))
             {
                 drop.RequestOwn();

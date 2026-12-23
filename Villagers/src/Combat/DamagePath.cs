@@ -6,7 +6,8 @@ namespace Villagers
 {
     /// <summary>
     /// One patch on Character.RPC_Damage in place of five (from a review of Offline Companions Reborn). It finds the
-    /// villager that was hit once, then runs the old steps in a fixed order:
+    /// villager that was hit once, then runs the old steps in a fixed order (a friend's hit is dropped before any of
+    /// them, see FriendlyFire):
     ///   1. meads (DamageWatch), focus fire (FocusFire) and experience for a villager's hit (Leveling), which only note things;
     ///   2. the roll (DodgeGuard): a villager mid-roll is missed and the hit stops here;
     ///   3. armor and the player's damage rules (VillagerArmor), and no camera shake from the hit's effects (GameRules).
@@ -20,7 +21,7 @@ namespace Villagers
             try
             {
                 MethodInfo rpc = AccessTools.Method(typeof(Character), "RPC_Damage");
-                if (rpc == null) { Plugin.Log.LogWarning("Character.RPC_Damage not found; villagers' armor, rolls, focus fire and experience won't work"); return; }
+                if (rpc == null) { Plugin.Log.LogWarning("Character.RPC_Damage not found; villagers' armor, rolls, focus fire, experience and friendly fire protection won't work"); return; }
                 h.Patch(rpc,
                     prefix: new HarmonyMethod(typeof(DamagePath), nameof(Prefix)),
                     finalizer: new HarmonyMethod(typeof(DamagePath), nameof(Finalizer)));
@@ -33,6 +34,7 @@ namespace Villagers
         {
             __state = 0;
             if (__instance == null || __1 == null) return true;
+            if (FriendlyFire.Stops(__instance, __1)) return false;
             return Steps(__instance, __1, ref __state);
         }
 

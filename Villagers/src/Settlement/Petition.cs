@@ -75,6 +75,7 @@ namespace Villagers
             {
                 Speech.Say(v, "Fair enough. I'll try my luck elsewhere.");
                 Clear(v);
+                v.StartLeaving(); // and off they go
                 return;
             }
             long owner = v.Zdo.GetLong(K_Owner, 0L);

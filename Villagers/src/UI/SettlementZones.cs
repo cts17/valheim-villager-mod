@@ -168,7 +168,7 @@ namespace Villagers
             trigger.triggers.Add(entry);
             mapGo.AddComponent<RectMask2D>();
             Transform map = mapGo.transform;
-            WorldMapUnder(map, view); // the game's own map of the ground, under everything else
+            WorldMapUnder(map, view); // the ground and buildings from above, under everything else
 
             // The settlement's edge.
             Image edge = Dot(map, Round(true), new Color(1f, 0.63f, 0.24f, 0.9f), ToMap(Center), Radius * 2f * m_zoneScale);
@@ -185,7 +185,7 @@ namespace Villagers
                 img.texture = pic;
                 img.raycastTarget = false;
                 bool drawing = s == m_drawSign;
-                img.color = drawing ? new Color(1f, 0.75f, 0.35f, 0.55f) : s.Drawn ? new Color(0.95f, 0.70f, 0.40f, 0.30f) : new Color(0.75f, 0.55f, 0.35f, 0.28f);
+                img.color = drawing ? new Color(1f, 0.75f, 0.35f, 0.35f) : s.Drawn ? new Color(0.95f, 0.70f, 0.40f, 0.30f) : new Color(0.75f, 0.55f, 0.35f, 0.28f);
                 Vector2 wc = ToMap(new Vector3(w.center.x, 0f, w.center.y));
                 UiKit.PlaceCentered(go, wc.x, wc.y, w.width * m_zoneScale, w.height * m_zoneScale);
             }
@@ -365,8 +365,8 @@ namespace Villagers
         }
 
         /// <summary>
-        /// The game's map of the ground (as on the big map, M), cut to the area shown, under the zones map. The
-        /// map's picture covers the whole world: textureSize pixels of pixelSize metres, the world's centre in the middle.
+        /// The place from above, under everything else on the zones map: our own picture, else the game's map (as on
+        /// the big map, M) cut to the area shown. That one covers the whole world: textureSize pixels of pixelSize metres, the world's centre in the middle.
         /// </summary>
         private void WorldMapUnder(Transform map, float view)
         {
@@ -380,14 +380,12 @@ namespace Villagers
                 UiKit.Fill(go);
                 RawImage img = go.AddComponent<RawImage>();
                 img.raycastTarget = false;
-                // a picture of just this patch of ground, made here from the game's map data (its colours,
-                // heights and forests), so it no longer depends on the big map's material, which left the map grey
-                // when the big map hadn't set it up. Where that can't be read, the old way.
-                Texture2D own = Patch(mm, m_zoneCenter, view);
+                // a sharp picture of just this place (see ZonePicture). Where that can't be made, the big map's.
+                Texture2D own = ZonePicture.For(mm, m_zoneCenter, view);
                 if (own != null)
                 {
                     img.texture = own;
-                    img.color = new Color(1f, 1f, 1f, 0.92f);
+                    img.color = Color.white;
                     return;
                 }
                 img.texture = mm.m_mapTexture;
@@ -400,71 +398,6 @@ namespace Villagers
                 img.color = new Color(1f, 1f, 1f, 0.9f);
             }
             catch (System.Exception e) { VLog.Once("zones-worldmap", "Couldn't put the world map under the zones map: " + e.Message); }
-        }
-
-        // the last patch made, kept while the zones map shows the same place
-        private static Texture2D s_patch;
-        private static Vector3 s_patchAt;
-        private static float s_patchView, s_patchMade = -100f;
-        private static bool s_patchShaded;
-        private const int PatchSize = 192;
-
-        /// <summary>
-        /// The ground round a point, view metres each way: the map's biome colours, water where the ground is
-        /// below the sea, hills shaded from the north-west and forests darkened, as the big map draws them. Null when
-        /// the game's map isn't made yet or can't be read.
-        /// </summary>
-        private static Texture2D Patch(Minimap mm, Vector3 center, float view)
-        {
-            bool shaded = VillagerConfig.ZoneMapShaded.Value;
-            if (s_patch != null && Time.unscaledTime - s_patchMade < 60f && s_patchShaded == shaded
-                && Mathf.Abs(s_patchView - view) < 0.5f && Geo.FlatLen(s_patchAt - center) < 0.5f) return s_patch;
-            Texture2D colours = mm.m_mapTexture;
-            if (colours == null || !colours.isReadable) { VLog.Once("zones-patch-unreadable", "The game's map can't be read; the zones map uses the big map's picture"); return null; }
-            Texture2D heights = shaded && mm.m_heightTexture != null && mm.m_heightTexture.isReadable ? mm.m_heightTexture : null;
-            Texture2D forest = shaded && mm.m_forestMaskTexture != null && mm.m_forestMaskTexture.isReadable ? mm.m_forestMaskTexture : null;
-            float span = mm.m_textureSize * mm.m_pixelSize;
-            float water = ZoneSystem.instance != null ? ZoneSystem.instance.m_waterLevel : 30f;
-            float step = 2f * view / PatchSize;
-            var px = new Color[PatchSize * PatchSize];
-            float sum = 0f;
-            for (int y = 0; y < PatchSize; y++)
-                for (int x = 0; x < PatchSize; x++)
-                {
-                    float wx = center.x - view + (x + 0.5f) * step, wz = center.z - view + (y + 0.5f) * step;
-                    float u = wx / span + 0.5f, v = wz / span + 0.5f;
-                    Color c = colours.GetPixelBilinear(u, v);
-                    if (heights != null)
-                    {
-                        float h = heights.GetPixelBilinear(u, v).r;
-                        float d = step / span;
-                        float hx = heights.GetPixelBilinear(u + d, v).r - heights.GetPixelBilinear(u - d, v).r;
-                        float hz = heights.GetPixelBilinear(u, v + d).r - heights.GetPixelBilinear(u, v - d).r;
-                        float light = Mathf.Clamp((hx - hz) / (2f * step) * 0.6f, -0.35f, 0.35f); // lit from the north-west
-                        if (h < water)
-                        {
-                            float deep = Mathf.Clamp01((water - h) / 6f);
-                            c = Color.Lerp(c, new Color(0.20f, 0.36f, 0.52f), 0.55f + 0.4f * deep);
-                        }
-                        else
-                        {
-                            c = new Color(c.r * (1f + light), c.g * (1f + light), c.b * (1f + light));
-                            if (forest != null && forest.GetPixelBilinear(u, v).r > 0.5f) c = Color.Lerp(c, new Color(0.10f, 0.22f, 0.08f), 0.35f);
-                        }
-                    }
-                    c.a = 1f;
-                    px[y * PatchSize + x] = c;
-                    sum += c.r + c.g + c.b;
-                }
-            if (sum <= 0.001f) { VLog.Once("zones-patch-black", "The game's map isn't drawn yet; the zones map uses the big map's picture"); return null; }
-            if (s_patch == null) s_patch = new Texture2D(PatchSize, PatchSize, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
-            s_patch.SetPixels(px);
-            s_patch.Apply();
-            s_patchAt = center;
-            s_patchView = view;
-            s_patchShaded = shaded;
-            s_patchMade = Time.unscaledTime;
-            return s_patch;
         }
 
         /// <summary>A field gate's fenced field, drawn square by square.</summary>

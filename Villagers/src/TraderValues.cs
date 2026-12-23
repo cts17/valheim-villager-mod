@@ -115,7 +115,6 @@ namespace Villagers
 
         private static int Tier(string biomeId)
         {
-            if (biomeId == "ocean") return 2; // with the Swamp
             int t = Array.IndexOf(BiomeInfo.Ids, biomeId);
             return t < 0 ? 0 : t;
         }

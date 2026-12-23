@@ -91,17 +91,20 @@ namespace Villagers
             return best;
         }
 
-        /// <summary>A feast with portions left in this settlement, or null.</summary>
+        /// <summary>A feast the cook laid in this settlement, with portions left, or null. One a player set out is for show.</summary>
         public static Feast Laid(Settlement s)
         {
             foreach (DiningTable t in DiningTable.All)
             {
                 if (!t || !s.Contains(t.transform.position)) continue;
                 Feast f = LaidOn(t);
-                if (f != null) return f;
+                if (f != null && !SetOutByPlayer(f)) return f;
             }
             return null;
         }
+
+        /// <summary>A piece a player places carries their id; the cook's doesn't.</summary>
+        private static bool SetOutByPlayer(Feast f) => f.m_nview.GetZDO().GetLong(ZDOVars.s_creator, 0L) != 0L;
 
         private static readonly Collider[] s_hits = new Collider[32];
 

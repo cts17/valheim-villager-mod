@@ -296,7 +296,7 @@ namespace Villagers
                 m_pickTarget = null;
                 if (Time.time < m_pickScan || !TakeSearch()) return false;
                 m_pickScan = Time.time + Perf.Wait(2f);
-                Func<ItemDrop, bool> ok = d => d.m_nview && d.m_nview.IsValid() && !IsIgnored(d) && !KeeperJob.IsFeed(d) && wanted(ItemUtil.PrefabName(d))
+                Func<ItemDrop, bool> ok = d => ItemUtil.Loose(d) && !IsIgnored(d) && !KeeperJob.IsFeed(d) && wanted(ItemUtil.PrefabName(d))
                     && !Junked(ItemUtil.PrefabName(d)); // leave animal feed alone; And junk dropped because the chests are full
                 m_pickTarget = Scan.Nearest<ItemDrop>(V.Center, V.Radius, V.transform.position, ok, out _);
                 // also around this job's markers outside the settlement (mining markers past its edge)

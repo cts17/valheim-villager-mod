@@ -68,7 +68,7 @@ namespace Villagers
         public const string Made = "made";
         public readonly Dictionary<string, float> Values = new Dictionary<string, float>
         {
-            { "meadows", 1f }, { "blackforest", 2f }, { "swamp", 4f }, { "ocean", 4f }, { "mountain", 7f },
+            { "meadows", 1f }, { "blackforest", 2f }, { "swamp", 4f }, { "mountain", 7f },
             { "plains", 10f }, { "mistlands", 14f }, { "ashlands", 20f }, { "deepnorth", 25f },
         };
         public readonly Dictionary<string, float> Kinds = new Dictionary<string, float>
@@ -350,8 +350,10 @@ biomes:
       MushroomYellow: 10, common
       CarrotSeeds: 5, common
       Carrot: 5, common
+      FishRaw: 5, common
       ArrowFire: 20, made
       ArrowBronze: 20, made
+      Chitin: 10, 40, elder
       CryptKey: 1, 300, elder
 
   Swamp:
@@ -371,6 +373,8 @@ biomes:
       Root: 5, uncommon
       TurnipSeeds: 5, common
       Turnip: 5, common
+      SerpentMeat: 5, uncommon
+      SerpentScale: 5, uncommon
       ArrowIron: 20, made
       ArrowPoison: 20, made
       MeadPoisonResist: 1, made
@@ -466,14 +470,6 @@ biomes:
       Vineberry: 10, common
       MushroomSmokePuff: 5, common
 
-  Ocean:
-    unlock: eikthyr
-    full: elder
-    sells:
-      SerpentScale: 5, uncommon, elder
-      SerpentMeat: 5, uncommon, elder
-      Chitin: 10, common, elder
-
   DeepNorth:
     unlock: fader
     full: never
@@ -486,7 +482,6 @@ values:                   # what one raw item is worth in each biome (times its 
   Meadows: 1
   BlackForest: 2
   Swamp: 4
-  Ocean: 4
   Mountain: 7
   Plains: 10
   Mistlands: 14
@@ -521,7 +516,7 @@ trophies:                 # Trophy: biome, rarity (common, uncommon, rare). Othe
   TrophySkeletonPoison: Swamp, uncommon
   TrophyKvastur: Swamp, uncommon
   TrophyAbomination: Swamp, rare
-  TrophySerpent: Ocean, rare
+  TrophySerpent: Swamp, rare
   TrophyWolf: Mountain, common
   TrophyHatchling: Mountain, common
   TrophyFenring: Mountain, uncommon
@@ -572,8 +567,8 @@ ages:                     # the boss each item's age opens with. A trader never 
         public const string K_BiomePrev = "vlg_tbiome_prev"; // the choice in effect on the day of a change
         public const string K_BiomeDay = "vlg_tbiome_day";   // the day it was last changed
         // one biome each; no "Mixed" (a trader set to it goes back to where they stand)
-        public static readonly string[] Ids = BiomeInfo.Ids.Concat(new[] { "ocean" }).ToArray();
-        public static readonly string[] Names = BiomeInfo.Names.Concat(new[] { "Ocean" }).ToArray();
+        public static readonly string[] Ids = BiomeInfo.Ids;
+        public static readonly string[] Names = BiomeInfo.Names;
 
         private static int Today => EnvMan.instance != null ? EnvMan.instance.GetDay() : 0;
         private static int Clean(int c) => c < 0 || c > Ids.Length ? 0 : c;
@@ -628,12 +623,13 @@ ages:                     # the boss each item's age opens with. A trader never 
             return i >= 0 ? Names[i] : id;
         }
 
-        /// <summary>The biome a settlement stands in.</summary>
+        /// <summary>The biome a settlement stands in. The Ocean has no list of its own: a settlement out there sells the Black Forest's.</summary>
         public static string AutoId(Vector3 pos)
         {
             if (WorldGenerator.instance == null) return "meadows";
             Heightmap.Biome b = WorldGenerator.instance.GetBiome(pos);
             string id = TraderConfig.NormBiome(b.ToString());
+            if (id == "ocean") return "blackforest";
             return Array.IndexOf(Ids, id) >= 0 ? id : "meadows";
         }
 
@@ -692,7 +688,7 @@ ages:                     # the boss each item's age opens with. A trader never 
         /// </summary>
         public static string DefaultFull(string id)
         {
-            string key = BiomeInfo.BossKeyOf(id == "ocean" ? "blackforest" : id);
+            string key = BiomeInfo.BossKeyOf(id);
             return key.Length > 0 ? key : Never; // Deep North, and biomes the game doesn't have
         }
 

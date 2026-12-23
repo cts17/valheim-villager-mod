@@ -52,6 +52,7 @@ namespace Villagers
             ZRoutedRpc.instance.Register<long, long, long, long>(Specialisations.SpotRpc, Specialisations.RPC_Spot);
             Ownership.RegisterRpcs();
             Roster.Register(); // the villager list
+            YourTiers.Register(); // your highest settlement tier, for the jobs villagers will take
             Omens.Register();
             Expedition.Register();
             GuardCall.Register(); // workers in danger call the guards

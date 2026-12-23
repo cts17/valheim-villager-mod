@@ -5,6 +5,13 @@ namespace Villagers
 {
     internal static class ItemUtil
     {
+        /// <summary>
+        /// An item lying loose, for anyone to pick up. Not one a player set out with a serving tray: that's a piece, there
+        /// for show, and villagers leave it alone.
+        /// </summary>
+        public static bool Loose(ItemDrop d) =>
+            d != null && d.m_nview && d.m_nview.IsValid() && !d.IsPiece() && !d.m_nview.GetZDO().GetBool(ZDOVars.s_piece, false);
+
         public static string PrefabName(ItemDrop.ItemData it)
         {
             return it.m_dropPrefab ? it.m_dropPrefab.name : it.m_shared.m_name;

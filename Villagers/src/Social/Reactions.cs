@@ -221,7 +221,7 @@ namespace Villagers
             bool catching = s_catching.Contains(did); // the whole room joins in
             int n = 0;
             foreach (Villager o in Villager.Instances.Where(o => Social.Usable(o) && o.IsRunHere && !o.InCombat && !Social.Occupied(o)
-                             && Vector3.Distance(o.transform.position, me) < 9f)
+                             && Vector3.Distance(o.transform.position, me) < (o.CurrentMode == Villager.Mode.Follow ? Formation.Keep + 6f : 9f))
                          .OrderBy(o => (o.transform.position - me).sqrMagnitude).ToList())
             {
                 Vector3 to = o.transform.position - me;

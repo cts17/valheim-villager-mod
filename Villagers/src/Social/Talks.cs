@@ -107,7 +107,8 @@ namespace Villagers
         private static bool Step(Talk t)
         {
             foreach (Villager v in t.Cast)
-                if (!Social.Usable(v) || v.InCombat || Vector3.Distance(v.transform.position, t.Cast[0].transform.position) > 9f) return false;
+                if (!Social.Usable(v) || v.InCombat || Vector3.Distance(v.transform.position, t.Cast[0].transform.position)
+                    > (v.CurrentMode == Villager.Mode.Follow ? Formation.TalkReach + 1f : 9f)) return false;
             if (Time.time < t.At) return true;
             if (t.Next >= t.Said.Length) return false;
             SpokenLine line = t.X.Lines[t.Next];

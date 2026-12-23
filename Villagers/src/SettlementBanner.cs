@@ -241,7 +241,7 @@ namespace Villagers
             var workers = Workers();
             if (workers.Count == 0)
             {
-                user.Message(MessageHud.MessageType.Center, "Nobody works here yet. Bring a villager inside the area, press Shift+E to let them leave your party, and they start work.");
+                user.Message(MessageHud.MessageType.Center, "Nobody works here yet. Bring a companion inside the area, then choose Work here in their panel (E) or on the companion wheel.");
                 return true;
             }
             var sb = new StringBuilder();

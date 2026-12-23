@@ -68,10 +68,10 @@ namespace Villagers
                 string name = job < 0 ? "None" : Villager.JobName((Villager.JobType)job);
                 Button b = UiKit.Tab(box, name, x, y, bw, bh, () => PickJob(v, slot, job));
                 UiKit.SetTabSelected(b, job == current);
-                if (job >= 0 && !Tiers.JobOpen((Villager.JobType)job, Tiers.Of(v)))
+                if (job >= 0)
                 {
-                    UiKit.Greyed(b, true);
-                    UiKit.Hint(b, Tiers.OpensAt(Tiers.JobTier((Villager.JobType)job)));
+                    if (!v.JobOpen((Villager.JobType)job, out string hint)) UiKit.Greyed(b, true);
+                    if (hint != name) UiKit.Hint(b, hint);
                 }
                 // the icon through ButtonIcon, which moves the name over, instead of spaces in front of it.
                 Sprite icon = job < 0 ? null : VillagerIcons.For((int)Villager.Mode.Work, job, 0);

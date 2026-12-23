@@ -26,7 +26,7 @@ namespace Villagers
 
         public const string PluginGUID = "villagers.valheim";
         public const string PluginName = "Villagers";
-        public const string PluginVersion = "1.1.1";
+        public const string PluginVersion = "1.2.1";
 
         internal static Plugin Instance;
         internal static BepInEx.Logging.ManualLogSource Log;
@@ -210,6 +210,7 @@ namespace Villagers
             Step("asking for the hiring file", () => HiringConfig.Tick()); // and for its hiring file
             Step("patrol lines", () => Patrol.DrawTick());
             Step("the villager list", p, q => Roster.Tick(q)); // the villager list and its map pins
+            Step("your settlements' tiers", p, q => YourTiers.Tick(q)); // which jobs villagers will take
             Step("the villager's window", () => VillagerFrame.Tick()); // the villager's own window, with the pack grid moved into it
             Step("worn gear", () => GearView.Tick()); // what a villager wears and their quick slots, beside their pack
             Step("the villager's settings", p, q => VillagerSide.Tick(q)); // their settings, on the other side of the pack

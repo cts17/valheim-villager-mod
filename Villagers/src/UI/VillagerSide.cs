@@ -446,7 +446,7 @@ namespace Villagers
             {
                 Villager v = s_v;
                 AfterClosing(() => Houses.StartMove(Me, v));
-            }, "Bed: pick one for them (this closes and you press E on a bed in a House)");
+            }, "Bed: pick one for them (this closes and you press E on a bed in a House or the Tavern)");
             var shift = new UiKit.IconButton(g, VillagerIcons.Find("Torch"), "Shift", X(3), y, aw, ah, () => { s_v.RequestNextShift(Me); Soon(); }, "", UiKit.SizeSmall);
             Button route = UiKit.IconBtn(g, "piece:guard_stone|SpearFlint", "Route", X(0), Y(3), aw, ah, () =>
             {
@@ -522,7 +522,6 @@ namespace Villagers
             if (slot == 1) { for (int i = 0; i < Villager.JobCount; i++) if (Villager.Offered(i)) jobs.Add(i); }
             else { jobs.Add(-1); foreach (Villager.JobType j in JobScheduler.Extras) jobs.Add((int)j); }
             int current = slot == 1 ? (int)s_v.Job : s_v.ExtraJob(slot);
-            int tier = Tiers.Of(s_v);
 
             s_picker = new GameObject("VLG_JobPicker" + slot, typeof(RectTransform));
             s_picker.transform.SetParent(s_panel.transform, false);
@@ -555,9 +554,10 @@ namespace Villagers
                 float x = pad + (k % cols) * (cw + gap), yy = pad + (k / cols) * (ch + gap);
                 string name = job < 0 ? "None" : Villager.JobName((Villager.JobType)job);
                 Sprite icon = job < 0 ? null : VillagerIcons.Job((Villager.JobType)job);
-                bool open = job < 0 || Tiers.JobOpen((Villager.JobType)job, tier);
+                string hint = name;
+                bool open = job < 0 || s_v.JobOpen((Villager.JobType)job, out hint);
                 Button b = UiKit.IconTab(box.transform, icon, name, x, yy, cw, ch, () => PickJob(slot, job),
-                    open ? name : $"{name}: {Tiers.OpensAt(Tiers.JobTier((Villager.JobType)job))}");
+                    hint);
                 UiKit.SetTabSelected(b, job == current);
                 if (!open) UiKit.Greyed(b, true);
             }

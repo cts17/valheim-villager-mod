@@ -76,7 +76,7 @@ namespace Villagers
         public static ConfigEntry<bool> Expeditions; public static ConfigEntry<float> ExpeditionMinutes, ExpeditionCampRadius;
         public static ConfigEntry<bool> CampWood, CampGathering, CampGame; public static ConfigEntry<int> CampGameShare;
         public static ConfigEntry<float> CartOre, ShipOre; // in place of ExpeditionOre
-        public static ConfigEntry<bool> SettlementTiers, TierChecklist; public static ConfigEntry<string> TierWorkerCaps, TierRanges, TierBosses; public static ConfigEntry<int> LateBossWorkers;
+        public static ConfigEntry<bool> SettlementTiers, TierChecklist, PrestigeRaises; public static ConfigEntry<string> TierWorkerCaps, TierRanges, TierBosses; public static ConfigEntry<int> LateBossWorkers;
         public static ConfigEntry<float> ExpeditionCryptIron; public static ConfigEntry<int> ExpeditionCryptGuards;
         public static ConfigEntry<bool> KeepLoadedServer, KeepLoadedHost, KeepLoadedWorkers; public static ConfigEntry<int> KeepLoadedMax, KeepLoadedZones;
         public static ConfigEntry<bool> KeepLoadedViaFgn;
@@ -233,6 +233,7 @@ namespace Villagers
         public static ConfigEntry<float> DownSeconds;
         public static ConfigEntry<float> ReviveHealth, HelpUpWaitSeconds;
         public static ConfigEntry<bool> Formations;
+        public static ConfigEntry<float> FollowDistance;
         public static ConfigEntry<bool> RaidAlarm;
         public static ConfigEntry<int> RaidEnemyCount;
         public static ConfigEntry<bool> CrowdAlarm, CallGuards; public static ConfigEntry<float> DangerRange, GuardCallSeconds;
@@ -379,7 +380,7 @@ namespace Villagers
             ReclaimHomeRange = Admin(cfg, "10 - Needs, routine and levels", "ReclaimHomeRange", 200f,
                 "A worker goes for their tombstone when it's within this many metres of their settlement.");
             DailyWage = Admin(cfg, "04 - Settlement", "DailyWage", 0,
-                "Coins each worker at a settlement takes from its chests every game day (a Market chest first). 0 = no wages. The villager panel shows what they've been paid and what's owed.");
+                "Coins each worker at a settlement takes from its chests every game day (a Market chest first). 0 = no wages. The villager panel shows what they've been paid and what's owed, with a button to pay it from your own coins.");
             WageStrikeDays = Admin(cfg, "04 - Settlement", "WageStrikeDays", 2,
                 "With wages on, a worker owed this many days of wages stops working until the chests have the coins. 0 = they never stop.");
             WorkersNeedFood = Admin(cfg, "10 - Needs, routine and levels", "WorkersNeedFood", true, "Workers with no food fetch it from settlement chests, and rest if there is none.");
@@ -446,7 +447,7 @@ namespace Villagers
                 "Once every FeastEveryDays days, or after a boss falls, the cook makes one of the game's Feasts and sets it on a dining table in the Tavern. Workers eat from it that evening and stay cheered for three days.");
             FeastEveryDays = Admin(cfg, "10 - Needs, routine and levels", "FeastEveryDays", 7, "Days between feasts (2 to 30).");
             ChestLabels = Admin(cfg, "04 - Settlement", "ChestLabels", true,
-                "Use an item on a settlement chest to label it for that item (up to 4); workers store labelled items there and nothing else. A chest holding one kind of thing only is treated as that thing's chest. Shift+E on a chest keeps it for you: workers leave it alone.");
+                "Use an item on a settlement chest to label it for that item (up to 4); workers store labelled items there and nothing else. A chest holding one kind of thing only is treated as that thing's chest. Shift+E on a chest keeps it for you: workers leave it alone. In a Tavern, Shift+E again sets it aside for guests: each one goes to a villager who sleeps there.");
             BardCarries = Admin(cfg, "06 - Work, single jobs", "BardCarries", true,
                 "Between errands, the Bard carries what a crafter went looking for from other chests into that crafter's building (the Tavern, Blacksmith, Brewery, Tannery, Smelter), and brings news of finished quests and work camp trips to the Tavern.");
             HuginTips = cfg.Bind("01 - General", "HuginTips", true,
@@ -587,7 +588,7 @@ namespace Villagers
                 "A villager keeps a job at least this long before switching to another of their jobs, unless the job has nothing to do.");
 
             Houses = Admin(cfg, "10 - Needs, routine and levels", "Houses", true,
-                "Working villagers get a bed of their own in a House (guards prefer a Guardhouse) and the nearest free chest in that building.");
+                "Working villagers get a bed of their own in a House (guards prefer a Guardhouse) and the nearest free chest in that building. With no bed there, they take a free one in the Tavern until a House has room.");
             DailyRoutine = Admin(cfg, "10 - Needs, routine and levels", "DailyRoutine", true,
                 "Workers stop at dusk, spend the evening at the Tavern, sleep in their bed and start again at dawn. Off = they work around the clock.");
             WakeAt = Admin(cfg, "10 - Needs, routine and levels", "WakeAt", 0.25f,
@@ -725,12 +726,14 @@ namespace Villagers
                 "It then waits this long before giving that same friend another.");
             SupportStaffSeconds = Admin(cfg, c13, "SupportStaffSeconds", 20f, "How often a healer casts a support staff (shield or summons) while friends fight.");
             FocusFire = Admin(cfg, c13, "FocusFire", true, "When you hit something, your companions nearby go for it first.");
-            KnockOut = Admin(cfg, c13, "KnockOut", true, "Hired villagers are knocked out instead of killed, and can be helped up.");
+            KnockOut = Admin(cfg, c13, "KnockOut", true, "Villagers, wanderers too, are knocked out instead of killed, and can be helped up.");
             DownSeconds = Admin(cfg, c13, "DownSeconds", 90f, "How long a knocked-out villager can lie there before it dies.");
             ReviveHealth = Admin(cfg, c13, "ReviveHealth", 0.25f, "The share of their health a villager gets back when helped up.");
             HelpUpWaitSeconds = Admin(cfg, c13, "HelpUpWaitSeconds", 30f,
                 "A villager just helped up waits this many seconds before it helps anyone else up, instead of going straight back to whatever knocked them all out.");
             Formations = Admin(cfg, c13, "Formations", true, "Followers walk in a column on paths, a wedge in the open, and stand in a ring when you stop.");
+            FollowDistance = Admin(cfg, c13, "FollowDistance", 4f,
+                "How far from you the nearest of your followers keep, in metres (2.5 to 15); the others stand further back. They stay put when you walk up to them.");
             RaidAlarm = Admin(cfg, c13, "RaidAlarm", true, "A raid, or a crowd of enemies in the settlement, sends workers indoors and guards to the trouble.");
             RaidEnemyCount = Admin(cfg, c13, "RaidEnemyCount", 4, "With CrowdAlarm on: how many enemies inside the settlement sound the raid alarm.");
             CrowdAlarm = Admin(cfg, c13, "CrowdAlarm", false,
@@ -819,7 +822,7 @@ namespace Villagers
             PrestigeOn = Admin(cfg, c21, "PrestigeOn", true,
                 "A level 20 villager can prestige: back to PrestigeLevel, keeping one path for good or swapping a trait.");
             PrestigeTiers = Admin(cfg, c21, "PrestigeTiers", "4,5,6,7",
-                "The settlement tier each prestige needs (4 Hamlet, 5 Settlement, 6 Village, 7 Town); as many prestiges as numbers.");
+                "The settlement tier each prestige needs (4 Hamlet, 5 Settlement, 6 Village, 7 Town); as many prestiges as numbers. With PrestigeRaises on, a lower tier is enough (see there).");
             PrestigeLevel = Admin(cfg, c21, "PrestigeLevel", 5, "The level a prestige goes back to.");
             MaxKeptSpecs = Admin(cfg, c21, "MaxKeptSpecs", 2, "Paths a villager can keep for good through prestiges.");
             const string c22 = "03 - Panels";
@@ -834,7 +837,7 @@ namespace Villagers
             PinJobIcons = cfg.Bind(c22, "PinJobIcons", true,
                 "Villager pins on the map show what they do: a worker's job (an axe for a woodcutter...) or a follower's combat role (a sword, a shield...). Off: the PinIcon pin.");
             ZoneMapShaded = cfg.Bind(c22, "ZoneMapShaded", true,
-                "The settlement panel's Zones map is drawn like the big map (hills and forests). Off: plain biome colours, if the shaded one looks wrong.");
+                "The settlement panel's Zones map shows hills and water. Off: flat ground colours, if the shaded one looks wrong. Buildings, trees and paths show either way.");
             RosterSeconds = cfg.Bind(c22, "RosterSeconds", 10f, "How often your game asks the server for your villager list while pins are on or the list is open.");
             RosterKey = cfg.Bind("02 - Keys", "RosterKey", new KeyboardShortcut(KeyCode.O, KeyCode.LeftShift), "Opens or closes the list of every villager you've hired.");
             const string c23 = "06 - Work, single jobs";
@@ -947,7 +950,7 @@ namespace Villagers
             FollowersPickUp = Admin(cfg, c19, "FollowersPickUp", true,
                 "Your followers pick up items lying near them when they aren't fighting and have room in their pack (not things you dropped yourself).");
             FollowerPickupRange = Admin(cfg, c19, "FollowerPickupRange", 10f,
-                "How far from themselves (and from you, plus 5 m) followers go for an item on the ground (3 to 25 m).");
+                "How far from themselves (and from you, plus 5 m) followers go for items on the ground (3 to 25 m). They pick up everything within 4 m of them at once.");
             FollowOnShips = Admin(cfg, c19, "FollowOnShips", true,
                 "Your followers get on your ship and ride in a seat or on the deck, and get off when you're back on land.");
             BoardRange = Admin(cfg, c19, "BoardRange", 12f,
@@ -1050,6 +1053,8 @@ namespace Villagers
                 "The boss that must be beaten to raise a settlement to Outpost, Homestead, Hamlet, Settlement, Village and Town. Names: eikthyr, elder, bonemass, moder, yagluth, queen, fader, none, or a game key such as defeated_gdking.");
             TierChecklist = Admin(cfg, c39, "TierChecklist", true,
                 "Raising a tier also needs its checklist (beds, buildings, villagers at work, happiness). Off: the boss alone is enough.");
+            PrestigeRaises = Admin(cfg, c39, "PrestigeRaises", true,
+                "A companion's prestige can raise a settlement instead of the checklist: Prestige I up to Hamlet, then II, III and IV for Settlement, Village and Town, each with that tier's boss beaten. They must follow you or work there. Each prestige then needs only the settlement tier the one before it reaches.");
             LateBossWorkers = Admin(cfg, c39, "LateBossWorkers", 2, "Extra workers a Town gets for each later boss beaten (Moder, Yagluth, the Queen, Fader).");
             const string c35 = "04 - Settlement";
             KeepLoadedServer = Admin(cfg, c35, "KeepLoadedServer", true,
@@ -1147,7 +1152,7 @@ namespace Villagers
 
             VillagerPanel = cfg.Bind("03 - Panels", "VillagerPanel", true, "The big villager panel (the More button beside a villager's pack).");
             RecallKey = cfg.Bind("02 - Keys", "RecallKey", new KeyboardShortcut(KeyCode.G, KeyCode.LeftShift), "Summons everyone following you to your side at once, wherever they are.");
-            // the rest of our keys, so every one can be set here. E and Shift+E on a villager, sign or board are the
+            // the rest of our keys, so every one can be set here. E on a villager, and E and Shift+E on a sign or board, are the
             // game's own Use key (and Shift), set in the game's controls.
             WheelBackKey = cfg.Bind("02 - Keys", "CompanionMenuBackKey", new KeyboardShortcut(KeyCode.Backspace),
                 "Goes back a page in the companion wheel (right-click does too).");

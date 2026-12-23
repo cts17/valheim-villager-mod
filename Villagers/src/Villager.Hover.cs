@@ -22,8 +22,8 @@ namespace Villagers
             Player p = user as Player;
             if (p == null) return false;
 
-            // anyone can help a knocked-out villager up; finishing a patrol route.
-            if (IsDown && CurrentMode != Mode.Wild)
+            // anyone can help a knocked-out villager up, a wanderer too (before hiring them); finishing a patrol route.
+            if (IsDown)
             {
                 PlayerHelpUp.Begin(p, this); // 3 s, unhit
                 return true;
@@ -64,11 +64,7 @@ namespace Villagers
                 p.Message(MessageHud.MessageType.Center, $"{VName} works for {OwnerName}");
                 return true;
             }
-            if (alt)
-            {
-                RequestParty(p); // Shift+E brings them into your party or lets them go
-                return true;
-            }
+            if (alt) return false; // orders are on the wheel and in their panel, not on Shift+E
             // E opens their panel: the pack, with their gear on one side and their settings on the other
             // (VillagerSide). With no pack to open yet, the big villager panel instead.
             return OpenOwnPanel(p);
@@ -86,7 +82,7 @@ namespace Villagers
         {
             Player p = user as Player;
             if (p == null || item == null || !IsValid) return false;
-            if (CurrentMode == Mode.Wild && Petition.Asking(this)) return false;
+            if (CurrentMode == Mode.Wild && (IsDown || Petition.Asking(this))) return false; // helped up first
             if (CurrentMode == Mode.Wild && Errands.TryGive(this, p, item)) return true; // their errand
             if (CurrentMode == Mode.Wild && ItemUtil.IsFood(item))
             {
@@ -167,32 +163,9 @@ namespace Villagers
             Zdo.Set(K_Owner, playerId);
             Zdo.Set(K_OwnerName, playerName);
             Zdo.Set(K_Mode, (int)Mode.Follow);
+            StayAfterAll();
             ApplyModeToAI();
             if (sender != 0L) Reactions.Hired(this, playerName); // not a newcomer moving in
-        }
-
-        /// <summary>
-        /// Shift+E on your villager. Not in your party: they join it and follow you (up to MaxFollowers). In it:
-        /// they leave it, and work if they stand inside a settlement stone's area, or wait where they are.
-        /// </summary>
-        internal void RequestParty(Player p)
-        {
-            if (!IsMine(p) || CurrentMode == Mode.Wild || Expedition.Refuse(this, p)) return;
-            if (CurrentMode == Mode.Follow)
-            {
-                bool work = SettlementBanner.FindCovering(transform.position) != null
-                    || (HasHome && SettlementBanner.FindAtHome(HomePos) != null && Vector3.Distance(HomePos, transform.position) <= Radius + 5f);
-                RequestMode(p, work ? Mode.Work : Mode.Wait, true);
-                p.Message(MessageHud.MessageType.Center, work ? $"{VName} leaves your party and works at the settlement" : $"{VName} leaves your party and waits here");
-                return;
-            }
-            if (!CanLeadMore(p))
-            {
-                p.Message(MessageHud.MessageType.Center, $"You already lead {VillagerConfig.MaxFollowers.Value} villagers. Shift+E on one of them lets them go.");
-                return;
-            }
-            RequestMode(p, Mode.Follow, true);
-            p.Message(MessageHud.MessageType.Center, $"{VName} joins your party");
         }
 
         private void RPC_SetExtraJob(long sender, int slot, int job)
@@ -345,7 +318,7 @@ namespace Villagers
             if (!m_nview.IsOwner()) return;
             Bed bed = Net.Find<Bed>(new ZDOID(user, (uint)id));
             if (bed == null || !Houses.IsBedFor(this, bed)) return;
-            Houses.SetHome(this, bed);
+            Houses.SetHome(this, bed, true);
         }
 
         /// <summary>The trader's seat, a chair in the Market.</summary>
@@ -488,7 +461,7 @@ namespace Villagers
             dist = 3f + (extra / 2) * 1.5f;
         }
 
-        /// <summary>Slot 0 and 1 also try 8 m and 6 m out; the slots behind you try 3 m and 2.5 m.</summary>
+        /// <summary>Slot 0 and 1 also try 8 m and 6 m out; the slots behind you try 2.5 m.</summary>
         internal static float[] SlotDistances(int slot)
         {
             SlotDir(slot, out _, out float dist);
@@ -747,6 +720,12 @@ namespace Villagers
             if (!IsValid) return "";
             var sb = new StringBuilder();
             sb.Append(FullName); // with their byname
+            if (IsDown)
+            {
+                sb.Append($"\n<color=#ff8080>Knocked out: {KnockOut.SecondsLeft(this):0} s left</color>");
+                sb.Append("\n[<color=yellow><b>$KEY_Use</b></color>] Help up (stay 3 s, unhit)");
+                return Localization.instance.Localize(sb.ToString());
+            }
             if (CurrentMode == Mode.Wild)
             {
                 sb.Append($"\n<color=#bbbbbb>Wandering villager from the {HiringConfig.Names[BiomeTier]}, {Leveling.Label(this, false)}</color>");
@@ -757,15 +736,11 @@ namespace Villagers
                 sb.Append($"\n[<color=yellow><b>$KEY_Use</b></color>] Hire for {cost} coins");
                 if (HiringConfig.Current.HireWithFood) sb.Append($"\nOr use {VillagerConfig.HireFoodAmount.Value} of one food on them");
                 sb.Append(Errands.HoverLines(this, me));
+                if (IsLeaving) sb.Append("\n<color=#bbbbbb>On their way out</color>");
+                else if (VillagerConfig.CompanionWheel.Value) sb.Append($"\n[<color=yellow><b>{VillagerConfig.WheelKey.Value}</b></color>] More, or tell them to leave");
                 return Localization.instance.Localize(sb.ToString());
             }
 
-            if (IsDown)
-            {
-                sb.Append($"\n<color=#ff8080>Knocked out: {KnockOut.SecondsLeft(this):0} s left</color>");
-                sb.Append("\n[<color=yellow><b>$KEY_Use</b></color>] Help up (stay 3 s, unhit)");
-                return Localization.instance.Localize(sb.ToString());
-            }
             // only their role, what they're doing now and what they want; the rest is in their panel.
             string role = CurrentMode == Mode.Work ? JobName(ActiveJob)
                 : VillagerConfig.SmartCombat.Value ? CombatRole.Label(this) : ModeLabel();
@@ -774,15 +749,9 @@ namespace Villagers
             sb.Append($"\n<color=#bbbbbb>{role}:</color> {now}");
             string want = FirstWant();
             if (want.Length > 0) sb.Append($"\n<color=#e8c070>{want}</color>");
-            // two keys on your own villager; everything else is in their panel.
+            // one key on your own villager; everything else is in their panel or on the wheel.
             Player local = Player.m_localPlayer;
-            if (IsMine(local))
-            {
-                sb.Append("\n[<color=yellow><b>$KEY_Use</b></color>] Open their panel");
-                sb.Append(CurrentMode == Mode.Follow
-                    ? "\n[<color=yellow><b>$KEY_AltPlace + $KEY_Use</b></color>] Leave your party"
-                    : "\n[<color=yellow><b>$KEY_AltPlace + $KEY_Use</b></color>] Join your party");
-            }
+            if (IsMine(local)) sb.Append("\n[<color=yellow><b>$KEY_Use</b></color>] Open their panel");
             else
             {
                 if (CurrentMode == Mode.Work && Job == JobType.Trader)

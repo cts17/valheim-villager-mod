@@ -763,6 +763,12 @@ namespace Villagers
                     string line = (items[i].Done ? UiKit.Col(UiKit.HexGreen, "done") : UiKit.Col(UiKit.HexRed, "needed")) + "  " + items[i].Text;
                     (i < 3 ? l : r).AppendLine(line);
                 }
+                if (Tiers.ByPrestigeOn) // instead of all of the above
+                {
+                    Tiers.Item other = Tiers.PrestigeItem(Player.m_localPlayer, m_banner, t + 1);
+                    ready |= other.Done;
+                    r.AppendLine(UiKit.Col(other.Done ? UiKit.HexGreen : UiKit.HexOrange, other.Done ? "or, done" : "or instead") + "  " + other.Text);
+                }
                 left.text = l.ToString().TrimEnd();
                 right.text = r.ToString().TrimEnd();
                 bool may = Tiers.CanRaise(Player.m_localPlayer, m_banner);
@@ -770,7 +776,7 @@ namespace Villagers
                 raise.interactable = ready && may;
                 if (raiseLabel != null) raiseLabel.text = $"Raise to {Tiers.Name(t + 1)}";
                 UiKit.Hint(raise, ready && !may ? "Only the stone's builder or someone with villagers working here can raise it."
-                    : ready ? "Raise the settlement. A tier never goes down." : "Finish the checklist first.");
+                    : ready ? "Raise the settlement. A tier never goes down." : Tiers.ByPrestigeOn ? "Finish the checklist, or bring a companion with the prestige it names (following you or at work here)." : "Finish the checklist first.");
             });
         }
 
@@ -831,7 +837,7 @@ namespace Villagers
                 foreach (RoleSign sign in place.Signs) if (sign && sign.CurrentRole == RoleSign.Role.Tavern && sign.TableCount > 0) { table = true; break; }
                 if (!table) problems.Add("The Tavern wants a dining table: until there's one, hungry workers look through every chest for food");
             }
-            if (o.Homeless > 0) problems.Add($"{o.Homeless} worker{(o.Homeless == 1 ? " has" : "s have")} no bed (put beds in a House)");
+            if (o.Homeless > 0) problems.Add($"{o.Homeless} worker{(o.Homeless == 1 ? " has" : "s have")} no bed (put beds in a House or the Tavern)");
             int full = place.Chests().Count(c => c && c.GetInventory() != null && c.GetInventory().GetEmptySlots() == 0);
             if (full > 0) problems.Add($"{full} chest{(full == 1 ? " is" : "s are")} full");
 
@@ -861,7 +867,7 @@ namespace Villagers
             {
                 UiKit.Inset(m_body, 0f, 0f, BodyW, 90f);
                 UiKit.Tip(UiKit.Label(m_body, "Nobody lives here yet", 20f, 18f, BodyW - 40f, 60f, UiKit.SizeBody),
-                    "Bring a villager from your party inside the stone's area and press Shift+E on them: they leave your party and start work");
+                    "Bring a companion inside the stone's area, then choose Work here in their panel (E) or on the companion wheel");
                 return;
             }
             const float rowH = 76f, gap = 4f;   // one roomy line per villager, details on hover

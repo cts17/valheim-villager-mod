@@ -28,6 +28,10 @@ namespace Villagers.Tests
             SocialRulesTests.Register(tests);
             DayRulesTests.Register(tests);
             MusicRulesTests.Register(tests);
+            PlanRulesTests.Register(tests);
+            FollowRulesTests.Register(tests);
+            PrestigeRulesTests.Register(tests);
+            BedRulesTests.Register(tests);
             int failed = 0;
             foreach (KeyValuePair<string, Action> t in tests)
             {

@@ -177,7 +177,7 @@ namespace Villagers
         {
             if (V.PackNearlyFull()) return false;
             ItemDrop d = Scan.Nearest<ItemDrop>(m_anchor, VillagerConfig.IdleChoreRadius.Value * Traits.SightFactor(V), V.transform.position,
-                (ItemDrop x) => x.m_nview && x.m_nview.IsValid() && !IsIgnored(x) && !KeeperJob.IsFeed(x) && Tidy(ItemUtil.PrefabName(x)), out _);
+                (ItemDrop x) => ItemUtil.Loose(x) && !IsIgnored(x) && !KeeperJob.IsFeed(x) && Tidy(ItemUtil.PrefabName(x)), out _);
             return d != null;
         }
 

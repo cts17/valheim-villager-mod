@@ -8,10 +8,10 @@ using UnityEngine.UI;
 namespace Villagers
 {
     /// <summary>
-    /// Knocked out instead of killed. A hit that would kill a hired villager leaves it on the ground at 1 health
+    /// Knocked out instead of killed. A hit that would kill a villager, yours or a wanderer, leaves it on the ground at 1 health
     /// instead. Monsters lose interest in it, and a friend (another of your villagers within 20 m) or you (press E) can
     /// help it up, at a quarter of its health. Lying there too long (DownSeconds), or being hit by a creature again
-    /// once the first few seconds are over, kills it as before: tombstone, and back at the banner later.
+    /// once the first few seconds are over, kills it as before: tombstone, and back at the banner later (a wanderer is gone for good).
     /// Only the game that runs the villager decides any of this; everyone else reads it from the villager's saved data.
     /// </summary>
     internal static class KnockOut
@@ -94,11 +94,12 @@ namespace Villagers
             {
                 if (s_finishing || __0 == null) return true;
                 Villager v = __instance.GetComponent<Villager>();
+                if (v != null && FriendlyFire.Stops(__instance, __0)) return false; // some Epic Loot effects come straight here
                 if (v == null || !v.IsRunHere || __instance.IsDead()) return true;
                 // the hit as it lands (after armor and blocks): one more like the worst, and it backs off (RetreatRules)
                 Character by = __0.GetAttacker();
                 if (!v.IsDown && by != null && !(by is Player)) v.m_combat?.NoteHitTaken(__0.GetTotalDamage());
-                if (!Enabled || v.CurrentMode == Villager.Mode.Wild) return true;
+                if (!Enabled) return true;
 
                 if (v.IsDown)
                 {
@@ -134,11 +135,11 @@ namespace Villagers
 
         /// <summary>
         /// The game is about to kill a villager whose health reached 0 without a hit we saw (another mod or effect
-        /// set it straight): knocked out instead, as from a hit. False when it should die (finished, down, wild, or off).
+        /// set it straight): knocked out instead, as from a hit. False when it should die (finished, down, or off).
         /// </summary>
         internal static bool CatchDeath(Villager v, HitData lastHit)
         {
-            if (!Enabled || s_finishing || !v.IsRunHere || v.CurrentMode == Villager.Mode.Wild || v.IsDown) return false;
+            if (!Enabled || s_finishing || !v.IsRunHere || v.IsDown) return false;
             if (s_meantToDie.Remove(v.m_humanoid)) return false;
             GoDown(v, lastHit != null ? lastHit.GetAttacker() : null);
             return true;
@@ -157,7 +158,8 @@ namespace Villagers
             CombatDriver.NudgeNear(v.transform.position, 20f, v); // friends nearby decide at once (help them up, pull it off)
             string who = by != null ? Localization.instance.Localize(by.m_name) : "something";
             v.SetStatus("knocked out");
-            TellDown(v, $"{v.VName} is down! Help them up (E, 3 s) within {VillagerConfig.DownSeconds.Value:0} s");
+            string whom = v.CurrentMode == Villager.Mode.Wild ? v.VName + ", a wanderer," : v.VName;
+            TellDown(v, $"{whom} is down! Help them up (E, 3 s) within {VillagerConfig.DownSeconds.Value:0} s");
             Reactions.Down(v);
         }
 

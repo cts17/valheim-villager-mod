@@ -89,7 +89,7 @@ namespace Villagers
 
             Settlement s = Settlement.For(home, r);
             bool bed = s.PiecesWith<Bed>().Any(x => x != null && Houses.IsVillagerBed(x) && Houses.OwnerOfBed(Houses.IdOf(x)) == null);
-            if (!bed) { why = "no free bed in a House"; return false; }
+            if (!bed) { why = "no free bed in a House or the Tavern"; return false; }
 
             int food = 0;
             foreach (Container c in s.Chests())

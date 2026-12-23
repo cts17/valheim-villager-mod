@@ -415,11 +415,12 @@ namespace Villagers
                 if (VillagerConfig.PointPickup.Value && !v.PackNearlyFull())
                 {
                     ItemDrop drop = Scan.Nearest<ItemDrop>(area, VillagerConfig.PointWorkArea.Value, v.transform.position,
-                        d => d.m_nview && d.m_nview.IsValid() && Haul(d.m_itemData), out _);
+                        d => ItemUtil.Loose(d) && Haul(d.m_itemData), out _);
                     if (drop != null)
                     {
                         v.Zdo.Set(K_At, Orders.Now);
                         v.SetStatus("picking up what dropped");
+                        v.PickUpAround(d => Haul(d.m_itemData));
                         if (v.MoveTo(drop.transform.position, 1.3f, dt)) v.TryPickup(drop);
                         return true;
                     }
@@ -474,10 +475,11 @@ namespace Villagers
             if (!string.IsNullOrEmpty(item) && !v.PackNearlyFull())
             {
                 ItemDrop drop = Scan.Nearest<ItemDrop>(at, 4f, v.transform.position,
-                    d => d.m_nview && d.m_nview.IsValid() && ItemUtil.PrefabName(d) == item, out _);
+                    d => ItemUtil.Loose(d) && ItemUtil.PrefabName(d) == item, out _);
                 if (drop != null && Orders.SecondsSince(v.Zdo.GetLong(K_At, 0L)) < 15f)
                 {
                     v.SetStatus("picking up what dropped");
+                    v.PickUpAround(d => ItemUtil.PrefabName(d) == item);
                     if (v.MoveTo(drop.transform.position, 1.3f, dt)) v.TryPickup(drop);
                     return true;
                 }

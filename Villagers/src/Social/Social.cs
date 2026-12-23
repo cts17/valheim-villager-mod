@@ -54,7 +54,7 @@ namespace Villagers
             if (V.CurrentMode != Villager.Mode.Follow) return true;
             Player p = V.FindOwnerPlayer();
             if (p == null || p.IsAttached()) return false;
-            return Vector3.Distance(p.transform.position, V.transform.position) < 8f && Geo.FlatLen(p.GetVelocity()) < 0.5f;
+            return Vector3.Distance(p.transform.position, V.transform.position) < Formation.Keep + 6f && Geo.FlatLen(p.GetVelocity()) < 0.5f;
         }
 
         // ---------- what the chatter remembers ----------

@@ -199,7 +199,7 @@ namespace Villagers
         }
 
         private bool IsLoot(ItemDrop d) =>
-            d.m_nview && d.m_nview.IsValid() && !IsIgnored(d) && !Junked(ItemUtil.PrefabName(d)) && VillagerConfig.HuntSet.Contains(ItemUtil.PrefabName(d));
+            ItemUtil.Loose(d) && !IsIgnored(d) && !Junked(ItemUtil.PrefabName(d)) && VillagerConfig.HuntSet.Contains(ItemUtil.PrefabName(d));
 
         /// <summary>Hunted things lying within StrayRadius of the hunter, in its hunting grounds. True when one was found.</summary>
         private bool FindStrayLoot()

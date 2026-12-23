@@ -11,6 +11,7 @@ namespace Villagers
     /// settlement is owed that many coins and takes them from the settlement's chests (a Market chest first). The coins
     /// are theirs: they leave the chests and aren't put back. What they can't find stays owed; once they're owed
     /// WageStrikeDays days of wages they stop working until they're paid. Followers and waiting villagers earn nothing.
+    /// You can also pay what's owed from your own coins, with the button in the villager panel.
     /// </summary>
     internal static class Wages
     {
@@ -61,6 +62,47 @@ namespace Villagers
             int owed = z.GetInt(K_Owed, 0);
             z.Set(K_Owed, Mathf.Max(0, owed - coins));
             z.Set(K_Paid, z.GetInt(K_Paid, 0) + coins);
+        }
+
+        // ---------- paid by you, from the villager panel ----------
+
+        internal const string PayRpc = "VLG_PayWages";
+        internal const string PayAnswerRpc = "VLG_PayWagesAnswer";
+
+        /// <summary>Your game: pays your villager what they're owed from your own coins, or as much of it as you carry.
+        /// The game that runs them answers with what they took; coins they weren't owed any more come back to you.</summary>
+        public static void PayFromPack(Player p, Villager v)
+        {
+            if (p == null || v == null || !v.IsMine(p)) return;
+            int owed = Owed(v);
+            if (owed <= 0) { p.Message(MessageHud.MessageType.Center, $"{v.VName} isn't owed any wages"); return; }
+            if (!v.m_nview.HasOwner()) return; // no game runs them just now, so nobody could take the coins
+            Inventory inv = p.GetInventory();
+            int pay = Mathf.Min(owed, inv.CountItems("$item_coins"));
+            if (pay <= 0) { p.Message(MessageHud.MessageType.Center, $"You have no coins on you. {v.VName} is owed {owed}"); return; }
+            inv.RemoveItem("$item_coins", pay);
+            v.m_nview.InvokeRPC(PayRpc, pay);
+        }
+
+        /// <summary>On the game that runs the villager. The chests or the steward may have paid them in the meantime, so
+        /// they take only what's still owed.</summary>
+        internal static void RPC_Pay(Villager v, long sender, int coins)
+        {
+            if (coins <= 0 || !v.IsValid) return;
+            int took = v.IsRunHere && Net.SentBy(sender, v.OwnerId) ? Mathf.Min(coins, Owed(v)) : 0;
+            if (took > 0) RPC_Paid(v, took);
+            v.m_nview.InvokeRPC(sender, PayAnswerRpc, took, coins - took);
+        }
+
+        /// <summary>Back on your game.</summary>
+        internal static void RPC_PayAnswer(Villager v, int took, int back)
+        {
+            Player p = Player.m_localPlayer;
+            if (p == null) return;
+            if (back > 0) TraderMarket.Give(p, "Coins", back);
+            p.Message(MessageHud.MessageType.Center, took > 0
+                ? $"You paid {v.VName} {took} coins" + (back > 0 ? $". They weren't owed the other {back}, so you have those back" : "")
+                : $"{v.VName} took no wages. Your {back} coins are back");
         }
 
         public static bool OnStrike(Villager v)

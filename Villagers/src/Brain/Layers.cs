@@ -160,9 +160,11 @@ namespace Villagers
             if (PackWait)
             {
                 V.StopMoving();
+                if (V.CurrentMode == Villager.Mode.Follow) Formation.Stay(V); // and it stays by you when you close it
                 if (V.CurrentMode == Villager.Mode.Work) V.SetStatus(V.PackOpen ? "waiting while you look in my pack" : "waiting for my pack");
                 return false;
             }
+            if (V.LeaveTick(dt)) return false; // a wanderer told to leave
             // an order by pointing (go there, sit there, empty your pack into that chest).
             if (V.CurrentMode == Villager.Mode.Wait && Pointing.Tick(V, dt)) return false;
             // "come here" from the panel or the wheel, for 20 s.

@@ -240,13 +240,12 @@ namespace Villagers
         /// <summary>The owner's biome button says on hover which biome's goods they sell, and any change waiting for tomorrow.</summary>
         /// <summary>
         /// The biome button's icon: the trophy of the boss of the biome they trade, or of the one they'll trade
-        /// from tomorrow when it's been changed. The Ocean shows a serpent's; the Deep North (no boss yet) Fader's.
+        /// from tomorrow when it's been changed. The Deep North (no boss yet) shows Fader's.
         /// </summary>
         private static string BiomeIcon(Villager v)
         {
             int want = TraderBiomes.Wanted(v);
             string id = want == 0 ? TraderBiomes.AutoId(v.Center) : TraderBiomes.Ids[want - 1];
-            if (id == "ocean") return "TrophySerpent|TrophyBonemass";
             int i = System.Array.IndexOf(BiomeInfo.Ids, id);
             if (i < 0) return "TrophyEikthyr";
             return BiomeInfo.BossTrophies[Mathf.Min(i, BiomeInfo.BossTrophies.Length - 1)] + "|TrophyEikthyr";

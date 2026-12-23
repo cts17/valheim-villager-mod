@@ -168,7 +168,7 @@ namespace Villagers
 
         internal bool OpenPackFor(Player p) => IsMine(p) && OpenPack(p);
 
-        /// <summary>Picks one mode outright (the panel and the wheel; Shift+E still steps through them).</summary>
+        /// <summary>Picks one mode outright (the panel and the wheel).</summary>
         internal void RequestMode(Player p, Mode next, bool quiet = false)
         {
             if (!IsMine(p) || CurrentMode == Mode.Wild || next == Mode.Wild || Expedition.Refuse(this, p)) return;

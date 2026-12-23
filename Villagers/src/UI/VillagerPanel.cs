@@ -132,13 +132,12 @@ namespace Villagers
             int shownJob = -1;
             m_refreshers.Add(() =>
             {
-                int tier = Tiers.Of(m_v); // jobs the settlement hasn't opened are greyed
                 for (int i = 0; i < buttons.Count; i++)
                 {
                     UiKit.SetTabSelected(buttons[i], m_v.Job == jobsShown[i]);
-                    bool open = Tiers.JobOpen(jobsShown[i], tier);
+                    bool open = m_v.JobOpen(jobsShown[i], out string hint); // jobs no settlement has opened for them are greyed
                     UiKit.Greyed(buttons[i], !open);
-                    UiKit.Hint(buttons[i], open ? Villager.JobName(jobsShown[i]) : $"{Villager.JobName(jobsShown[i])}: {Tiers.OpensAt(Tiers.JobTier(jobsShown[i]))}");
+                    UiKit.Hint(buttons[i], hint);
                 }
                 if (shownJob != (int)m_v.Job) { shownJob = (int)m_v.Job; heading.text = "Job: " + Villager.JobName(m_v.Job); }
             });
@@ -413,6 +412,24 @@ namespace Villagers
         {
             const float y0 = Top + 172f;
             UiKit.Heading(t, "Pay and needs", ColC, y0, ColCW); // needs
+            // pays their owed wages from your own coins; only there with wages on, or some still owed
+            Button payBtn = UiKit.Btn(t, "Pay", ColC + ColCW - 110f, y0, 110f, 28f, () => { Wages.PayFromPack(Me, m_v); Soon(); }, UiKit.SizeSmall);
+            Text payText = UiKit.ButtonText(payBtn);
+            HoverHint payHint = UiKit.Hint(payBtn, "");
+            m_refreshers.Add(() =>
+            {
+                int owed = Wages.Owed(m_v);
+                bool show = m_v.IsMine(Me) && (Wages.Wage > 0 || owed > 0);
+                if (payBtn.gameObject.activeSelf != show) payBtn.gameObject.SetActive(show);
+                if (!show) return;
+                int have = Me.GetInventory().CountItems("$item_coins");
+                if (payText != null) payText.text = owed > 0 ? $"Pay {(have > 0 ? Mathf.Min(owed, have) : owed)}" : "Pay";
+                UiKit.Greyed(payBtn, owed <= 0 || have <= 0);
+                payHint.Text = owed <= 0 ? "They aren't owed any wages"
+                    : have <= 0 ? $"They're owed {owed} coins. You have none on you"
+                    : have < owed ? $"Pay {have} of the {owed} coins they're owed, all you have on you"
+                    : $"Pay the {owed} coins they're owed from your own pack";
+            });
             Text pay = UiKit.Label(t, "", ColC, y0 + 32f, ColCW, 72f, UiKit.SizeSmall - 2);
             HoverHint why = UiKit.Tip(pay, ""); // what the happiness is made of, on hover
             m_refreshers.Add(() =>

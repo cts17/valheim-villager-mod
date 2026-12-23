@@ -7,7 +7,8 @@ namespace Villagers
     /// Your followers pick up what's lying near them, the way you'd grab loot as you go: when they aren't
     /// fighting, you're close by, and their pack has room for it. They leave alone anything you dropped yourself (the
     /// game marks those as not for picking up), go no further than FollowerPickupRange from themselves (and that plus
-    /// 5 m from you), and give up on an item they can't reach within 8 s, leaving it for a minute.
+    /// 5 m from you), and give up on an item they can't reach within 8 s, leaving it for a minute. They take everything
+    /// within PickUpReach of them at once, also as they walk past, so a pile is one stop and not one for each item.
     /// </summary>
     public partial class Villager
     {
@@ -17,6 +18,33 @@ namespace Villagers
         private readonly Dictionary<ZDOID, float> m_lootSkip = new Dictionary<ZDOID, float>();
 
         private const float LootGiveUpSeconds = 8f;
+        internal const float PickUpReach = 4f;
+        private static readonly Collider[] s_around = new Collider[128];
+        private static readonly HashSet<ItemDrop> s_aroundSeen = new HashSet<ItemDrop>();
+        private static int s_itemMask;
+        private float m_aroundAt;
+
+        /// <summary>
+        /// Picks up everything lying within PickUpReach that passes and fits in the pack, but for what's behind a wall. An
+        /// item another game runs is asked for, and taken the next time. A few times a second at most.
+        /// </summary>
+        internal void PickUpAround(System.Func<ItemDrop, bool> wanted)
+        {
+            if (Time.time < m_aroundAt || !PackReady || PackNearlyFull()) return;
+            m_aroundAt = Time.time + 0.3f;
+            if (s_itemMask == 0) s_itemMask = LayerMask.GetMask("item"); // what the player's own picking up looks at
+            Vector3 me = transform.position;
+            int n = Physics.OverlapSphereNonAlloc(me + Vector3.up, PickUpReach, s_around, s_itemMask, QueryTriggerInteraction.Collide);
+            s_aroundSeen.Clear();
+            for (int i = 0; i < n; i++)
+            {
+                ItemDrop d = s_around[i] ? s_around[i].GetComponentInParent<ItemDrop>() : null;
+                if (!ItemUtil.Loose(d) || d.m_itemData == null || !s_aroundSeen.Add(d) || !wanted(d) || !Pack.CanAddItem(d.m_itemData, -1)) continue;
+                if (Physics.Linecast(me + Vector3.up * 1.2f, d.transform.position + Vector3.up * 0.4f, Mover.SolidMask, QueryTriggerInteraction.Ignore)) continue;
+                TryPickup(d);
+                if (PackNearlyFull()) break;
+            }
+        }
 
         /// <summary>True while it's going for, or picking up, an item.</summary>
         private const float LootCalm = 5f;
@@ -47,7 +75,9 @@ namespace Villagers
             Vector3 op = owner.transform.position;
             if (Vector3.Distance(op, transform.position) > range + 10f) { m_lootTarget = null; return false; }
 
-            if (m_lootTarget != null && (!m_lootTarget.m_nview || !m_lootTarget.m_nview.IsValid()
+            PickUpAround(d => d.m_autoPickup); // not what you dropped yourself
+
+            if (m_lootTarget != null && (!ItemUtil.Loose(m_lootTarget)
                 || Vector3.Distance(op, m_lootTarget.transform.position) > range + 5f))
                 m_lootTarget = null;
 
@@ -58,7 +88,7 @@ namespace Villagers
                 Inventory pack = Pack;
                 float now = Time.time;
                 m_lootTarget = Scan.Nearest<ItemDrop>(transform.position, range, transform.position, d =>
-                    d.m_nview && d.m_nview.IsValid() && d.m_autoPickup && d.m_itemData != null
+                    ItemUtil.Loose(d) && d.m_autoPickup && d.m_itemData != null
                     && !(m_lootSkip.TryGetValue(d.m_nview.GetZDO().m_uid, out float until) && now < until)
                     && Vector3.Distance(op, d.transform.position) <= range + 5f
                     && pack.CanAddItem(d.m_itemData, -1), out _);

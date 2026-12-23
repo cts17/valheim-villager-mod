@@ -8,7 +8,7 @@ namespace Villagers
         // A follower brought to you used to stand still for a moment while its way to you was worked out, and by then
         // you'd gone on and it fell behind again. Now, for the first 3 s, it runs straight the way you're going (your
         // heading, measured from how you move, so it follows your turns), then the usual following takes over.
-        // It stops early when you stop, when it gets ahead of you, or when the ground ahead is blocked or drops away.
+        // It stops early when you stop, when it gets close behind you, or when the ground ahead is blocked or drops away.
 
         private const float DashSeconds = 3f;
         private float m_dashUntil;
@@ -55,7 +55,7 @@ namespace Villagers
 
             Vector3 me = transform.position;
             Vector3 rel = me - lp; rel.y = 0f;
-            if (Vector3.Dot(rel, m_dashDir) > 1.5f) { m_dashUntil = 0f; return false; } // ahead of it: done
+            if (Vector3.Dot(rel, m_dashDir) > -FollowRules.Closest) { m_dashUntil = 0f; return false; } // near enough: takes its place
 
             // Clear and solid ground 2 m ahead, or stop and find the way.
             Vector3 ahead = me + m_dashDir * 2f;
