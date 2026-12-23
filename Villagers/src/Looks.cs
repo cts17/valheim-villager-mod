@@ -281,16 +281,17 @@ jobs:
             if (picked != 0) { hash = picked; return; }
             if (!c.JobLooks) return;
             if (v.CurrentMode == Villager.Mode.Follow ? c.FollowersReal : v.CurrentMode != Villager.Mode.Work) return;
-            if (c.GuardsReal && v.Job == Villager.JobType.Guard) return;
-            if (!c.Jobs.TryGetValue(v.Job, out Look look)) return;
+            Villager.JobType job = v.DutyJob; // the job of their shift, or their trade when they're off
+            if (c.GuardsReal && job == Villager.JobType.Guard) return;
+            if (!c.Jobs.TryGetValue(job, out Look look)) return;
             List<Piece> opts = look.Options[slot];
             if (opts.Count == 0) return;
             long uid = v.Zdo.GetLong(TombReclaim.K_Uid, 0L);
-            Piece p = opts[(int)((ulong)(uid ^ ((long)v.Job * 7919L)) % (ulong)opts.Count)];
+            Piece p = opts[(int)((ulong)(uid ^ ((long)job * 7919L)) % (ulong)opts.Count)];
             if (p.Item == "none") { hash = NoneHash; rgb = 0; return; } // nothing shows there
             if (ObjectDB.instance == null || ObjectDB.instance.GetItemPrefab(p.Item) == null)
             {
-                VLog.Once("looks-item-" + p.Item, $"Villagers: {FileName}: no item called {p.Item} ({v.Job}, {Slots[slot]})");
+                VLog.Once("looks-item-" + p.Item, $"Villagers: {FileName}: no item called {p.Item} ({job}, {Slots[slot]})");
                 return;
             }
             hash = p.Item.GetStableHashCode();
@@ -443,7 +444,7 @@ jobs:
 
         /// <summary>On whoever runs them: at work in a job with no weapon or tool, not fighting, not down.</summary>
         private static bool WantsHandsFree(Villager v) =>
-            v.CurrentMode == Villager.Mode.Work && HandsFreeJob(v.Job) && !v.InCombat && !v.IsDown;
+            v.CurrentMode == Villager.Mode.Work && HandsFreeJob(v.DutyJob) && !v.InCombat && !v.IsDown;
 
         /// <summary>True when this villager's hands show nothing (read from the villager, so every game draws the same).</summary>
         internal static bool HandsFree(VisEquipment vis)

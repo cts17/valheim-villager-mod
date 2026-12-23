@@ -33,6 +33,7 @@ namespace Villagers
         private bool m_hitFlag;
         private Character m_lastAttacker;
         private float m_lastHitAt = -100f;
+        internal bool HitLately => Time.time - m_lastHitAt < 15f;
         internal float LastHitAt => m_lastHitAt; // helping a friend up stops when it is hit
 
         private float m_helpedUpAt = -100f;
@@ -222,7 +223,7 @@ namespace Villagers
         {
             if (m_news) return true;
             if (Engaged || !V.IsRunHere || V.CurrentMode == Villager.Mode.Wild || V.IsDown) return false;
-            if (V.CurrentMode != Villager.Mode.Follow && V.m_brain != null && V.m_brain.Far && V.Job != Villager.JobType.Guard) return false; // the game's AI fights there
+            if (V.CurrentMode != Villager.Mode.Follow && V.m_brain != null && V.m_brain.Far && !V.Guarding) return false; // the game's AI fights there
             List<Threats.Entry> all = Threats.All; // rebuilds it when due
             if (Threats.Gen == m_newsGen) return false;
             m_newsGen = Threats.Gen;
@@ -246,7 +247,7 @@ namespace Villagers
         private float NoticeRange()
         {
             Villager.Mode mode = V.CurrentMode;
-            if (mode == Villager.Mode.Work && V.Job != Villager.JobType.Guard) return Mathf.Max(15f, Mathf.Max(VillagerConfig.DangerRange.Value, VillagerConfig.CorneredRange.Value)); // one after them counts within 15 m
+            if (mode == Villager.Mode.Work && !V.Guarding) return Mathf.Max(15f, Mathf.Max(VillagerConfig.DangerRange.Value, VillagerConfig.CorneredRange.Value)); // one after them counts within 15 m
             float range = mode == Villager.Mode.Work ? VillagerConfig.GuardEngageRange.Value : VillagerConfig.FollowerEngageRange.Value * 1.5f;
             if (mode == Villager.Mode.Follow) range = Mathf.Max(range, VillagerConfig.WheelAttackRange.Value); // what's after you, from further
             return range;
@@ -263,7 +264,7 @@ namespace Villagers
             if (Role == CombatRole.Role.Healer || Orders.AttackTarget(V) != null || Orders.BreakingOff(V)) return false;
             if (Threats.Near(V.transform.position, 50f).Count > 0) return false;
             if (RaidAlarm.On(V.Center, V.Radius)) return false;
-            if (V.CurrentMode == Villager.Mode.Work && V.Job == Villager.JobType.Guard && GuardCall.For(V, out _, out _)) return false;
+            if (V.Guarding && GuardCall.For(V, out _, out _)) return false;
             return true;
         }
 

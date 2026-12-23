@@ -87,7 +87,7 @@ namespace Villagers
         /// </summary>
         private bool ExpeditionTick(float dt)
         {
-            if (!Expedition.On) return false;
+            if (!Expedition.On || V.MainJob != Type) return false; // helping out isn't going off for days
             if (Tiers.Of(V) < Tiers.Outpost) return false; // work camps open at Hamlet
             // crewing someone else's ship: riding out on deck, then off to its camp once it has sailed.
             if (Expedition.RidingOut(V)) { V.SetStatus("sailing out with the crew"); return true; }

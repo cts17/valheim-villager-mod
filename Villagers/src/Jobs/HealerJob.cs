@@ -190,7 +190,7 @@ namespace Villagers
             SettlementBanner b = SettlementBanner.FindAtHome(healer.HomePos);
             if (b != null && Saga.Recent(b, 0).Any(e => e.Text.Contains("warned of a raid"))) return; // another healer did tonight
             // the Priest (Godi) reads the omens where there is one; the steward otherwise.
-            bool priest = healer.Job == Villager.JobType.Priest;
+            bool priest = healer.Holds(Villager.JobType.Priest);
             string who = priest ? Faith.Titles(Faith.StyleIn(healer.Center, healer.Radius)).Job.ToLowerInvariant() : "steward";
             Speech.Say(healer, priest ? "The signs are dark. Trouble comes before tomorrow's dusk. Keep your weapons close tonight."
                                       : "The bones speak of trouble before tomorrow's dusk. Keep your weapons close tonight.");

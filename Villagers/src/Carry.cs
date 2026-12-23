@@ -34,7 +34,8 @@ namespace Villagers
             IntKeys = IntKeys.Concat(Looks.CarriedKeys).Concat(Specialisations.KeyNames).Concat(BossXp.CountKeys)
                 .Concat(new[] { Prestige.K_Count })
                 // what you set for them: their fighting role, a guard's shift, the order switches, a trader's biome
-                .Concat(new[] { CombatRole.K_RoleName, Patrol.K_ShiftName, Orders.K_Form, Orders.K_NoMeads, Orders.K_NoThrow,
+                .Concat(new[] { CombatRole.K_RoleName, Patrol.K_ShiftName, Villager.K_EveningName, Villager.K_NightName, Villager.K_HelpName, Villager.K_DayJobName,
+                    Orders.K_Form, Orders.K_NoMeads, Orders.K_NoThrow,
                     Orders.K_NoCatchUp, Orders.K_WaitForYou, TraderBiomes.K_Biome }).ToArray();
         }
 

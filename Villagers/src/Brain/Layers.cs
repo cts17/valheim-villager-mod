@@ -88,7 +88,7 @@ namespace Villagers
         private bool UseDriver => VillagerConfig.SmartCombat.Value && V.CurrentMode != Villager.Mode.Wild
                                   && (V.CurrentMode == Villager.Mode.Follow
                                       || Players.AnyWithin(V.transform.position, 60f)
-                                      || ((Perf.High || V.Job == Villager.JobType.Guard) && Threats.Near(V.transform.position, Perf.FarFightRange).Count > 0));
+                                      || ((Perf.High || V.Guarding) && Threats.Near(V.transform.position, Perf.FarFightRange).Count > 0));
 
         public override bool Wants()
         {
@@ -102,7 +102,7 @@ namespace Villagers
             V.m_combat.Reset();
             if (V.InCombat) return true;
             // Workers look up from their work for enemies (the game's AI does this itself in other modes).
-            if (V.CurrentMode == Villager.Mode.Work && V.Job != Villager.JobType.Guard)
+            if (V.CurrentMode == Villager.Mode.Work && !V.Guarding)
             {
                 Character enemy = V.m_ai.FindEnemy();
                 if (enemy != null)
@@ -152,7 +152,7 @@ namespace Villagers
             if (PackWait && !(BardJob.Playing(V) && BardJob.OnStage(V))) return true; // a Bard plays on while you look: likely for the next song
             if (V.CurrentMode != Villager.Mode.Wild && Orders.GatherActive(V, out _)) return true; // called over
             if (V.KitBusy) return true; // fetching a role's gear kit
-            return V.CurrentMode != Villager.Mode.Work || V.Job == Villager.JobType.Guard;
+            return V.CurrentMode != Villager.Mode.Work || V.OnDuty(Villager.JobType.Guard); // off duty, a guard has evenings and nights like the rest
         }
 
         public override bool Tick(float dt)
@@ -191,10 +191,12 @@ namespace Villagers
             if (V.CurrentMode == Villager.Mode.Follow && V.FollowerLootTick(dt)) return false;
             if (V.CurrentMode == Villager.Mode.Follow && V.m_combat.RecoverClearTick(dt)) return false; // just helped up: clear of the fight
             if (V.CurrentMode == Villager.Mode.Follow && Formation.Tick(V, dt)) return false;
-            if (V.CurrentMode == Villager.Mode.Work && V.Job == Villager.JobType.Guard && Patrol.HasRoute(V) && V.m_patrol.Tick(dt)) return false;
+            bool watch = V.CurrentMode == Villager.Mode.Work && V.OnDuty(Villager.JobType.Guard);
+            if (watch) V.LayDownWork(); // one who guards only some of the day: their other job waits
+            if (watch && Patrol.HasRoute(V) && V.m_patrol.Tick(dt)) return false;
             // no route, or none of its lights are there any more (the panel says so)
-            if (V.CurrentMode == Villager.Mode.Work && V.Job == Villager.JobType.Guard && V.m_patrol.TickAuto(dt)) return false;
-            if (V.CurrentMode == Villager.Mode.Work && V.Job == Villager.JobType.Guard)
+            if (watch && V.m_patrol.TickAuto(dt)) return false;
+            if (watch)
                 V.SetStatus(Patrol.HasRoute(V) ? "guarding (every patrol point is missing)" : "guarding the settlement");
             return true;
         }
@@ -213,7 +215,7 @@ namespace Villagers
         {
             if (V.CurrentMode != Villager.Mode.Work || !VillagerConfig.WorkersNeedFood.Value) return false;
             // At night only a villager with nothing at all to eat gets up for food.
-            if (Routine.IsSleepTime(V) && !V.m_food.IsHungry) return false;
+            if (Routine.IsSleepTime(V) && (!V.m_food.IsHungry || NightSleep.On)) return false;
             if (BardJob.OnStage(V)) return false; // the music first; they eat after it
             // between looks in the chests, a villager who isn't hungry gets on with their day (work, or the evening)
             return V.m_foodErrand.Needed() && (V.m_food.IsHungry || !V.m_foodErrand.Waiting);

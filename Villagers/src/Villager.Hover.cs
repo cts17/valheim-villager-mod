@@ -48,13 +48,13 @@ namespace Villagers
             // Traders serve anyone else who walks up. Their owner gets their panel instead, which has the shop
             // button. A trader opens the shop for their owner too (the shop has a button for their panel).
             bool mine = IsMine(p);
-            if (!alt && CurrentMode == Mode.Work && Job == JobType.Trader)
+            if (!alt && CurrentMode == Mode.Work && KeepsShop)
             {
                 if (mine && !TraderShop.OpenNow(this, null)) return OpenOwnPanel(p); // shop shut (night, away): their panel
                 TraderShop.Open(this, p);
                 return true;
             }
-            if (!alt && !mine && CurrentMode == Mode.Work && Job == JobType.Priest) // a blessing, once a day
+            if (!alt && !mine && CurrentMode == Mode.Work && Holds(JobType.Priest)) // a blessing, once a day
             {
                 Faith.Bless(p, this);
                 return true;
@@ -94,7 +94,7 @@ namespace Villagers
                 else p.Message(MessageHud.MessageType.Center, $"{VName} wants coins, not food");
                 return true;
             }
-            if (CurrentMode == Mode.Work && Job == JobType.Trader)
+            if (CurrentMode == Mode.Work && KeepsShop)
             {
                 TraderMarket.UseItemOn(this, p, item);
                 return true;
@@ -167,6 +167,7 @@ namespace Villagers
             Zdo.Set(K_Owner, playerId);
             Zdo.Set(K_OwnerName, playerName);
             Zdo.Set(K_Mode, (int)Mode.Follow);
+            StartShifts();
             ApplyModeToAI();
             if (sender != 0L) Reactions.Hired(this, playerName); // not a newcomer moving in
         }
@@ -195,14 +196,6 @@ namespace Villagers
             p.Message(MessageHud.MessageType.Center, $"{VName} joins your party");
         }
 
-        private void RPC_SetExtraJob(long sender, int slot, int job)
-        {
-            if (!m_nview.IsOwner()) return;
-            Zdo.Set(slot == 3 ? K_Job3 : K_Job2, job);
-            m_scheduler.Reset();
-            LeaveJob();
-        }
-
         /// <summary>
         /// A stranger moving into a settlement (on the game that made them, after their first-time setup):
         /// belongs to the owner, works at the settlement stone at 'home', with this job. Nothing to pay.
@@ -212,8 +205,7 @@ namespace Villagers
             if (!IsValid || !m_nview.IsOwner()) return;
             RPC_Hire(0L, owner, ownerName);
             Wages.Hired(Zdo, 0, "a free bed");
-            Faith.JobSet(this, (int)job);
-            Zdo.Set(K_Job, (int)job);
+            SetDayJob((int)job);
             RPC_SetMode(0L, (int)Mode.Work, home);
         }
 
@@ -377,12 +369,7 @@ namespace Villagers
         private void RPC_SetJob(long sender, int job)
         {
             if (!m_nview.IsOwner()) return;
-            Faith.JobSet(this, job);
-            Zdo.Set(K_Job, job);
-            LeaveJob();
-            m_scheduler.Reset();
-            SetStatus("");
-            ApplyModeToAI();
+            SetDayJob(job);
         }
 
         internal void ApplyModeToAI()
@@ -727,12 +714,15 @@ namespace Villagers
             return more > 0 ? $"{first} (and {more} more)" : first;
         }
 
-        /// <summary>True for a worker who fills requests (by their first job), with the kind they fill.</summary>
+        /// <summary>A trader by trade, or one for the evening while it lasts.</summary>
+        private bool KeepsShop => MainJob == JobType.Trader || OnDuty(JobType.Trader);
+
+        /// <summary>True for a worker who fills requests (by the job they're at), with the kind they fill.</summary>
         internal bool FillsRequests(out RequestKind kind)
         {
             kind = RequestKind.Gear;
             if (!IsValid || CurrentMode != Mode.Work) return false;
-            switch (Job)
+            switch (DutyJob)
             {
                 case JobType.Blacksmith:
                 case JobType.Tanner: kind = RequestKind.Gear; return true;
@@ -785,9 +775,9 @@ namespace Villagers
             }
             else
             {
-                if (CurrentMode == Mode.Work && Job == JobType.Trader)
+                if (CurrentMode == Mode.Work && KeepsShop)
                     sb.Append("\n[<color=yellow><b>$KEY_Use</b></color>] Buy\nUse an item on them to sell it");
-                else if (CurrentMode == Mode.Work && Job == JobType.Priest)
+                else if (CurrentMode == Mode.Work && Holds(JobType.Priest))
                     sb.Append("\n[<color=yellow><b>$KEY_Use</b></color>] Ask for a blessing");
                 sb.Append($"\nWorks for {OwnerName}");
             }

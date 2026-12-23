@@ -86,7 +86,7 @@ namespace Villagers
         /// <summary>Wearing something on body and legs.</summary>
         public static bool Clothed(Villager v) => v.m_humanoid != null && v.m_humanoid.m_chestItem != null && v.m_humanoid.m_legItem != null;
 
-        private class Place { public float Until; public bool Guarded, Music, Religion; }
+        private class Place { public float Until; public bool Guarded, Music, Religion, NoWatch; }
         private static readonly Dictionary<Vector3Int, Place> s_places = new Dictionary<Vector3Int, Place>();
 
         /// <summary>Guards, a Bard and a Priest (with a Religious site) at work where they live, looked up every 30 s per settlement.</summary>
@@ -99,7 +99,8 @@ namespace Villagers
             p = new Place
             {
                 Until = Time.time + 30f,
-                Guarded = Requests.Around(c, r).Any(x => x.CurrentMode == Villager.Mode.Work && x.Job == Villager.JobType.Guard && !x.IsDown),
+                Guarded = Requests.Around(c, r).Any(x => x.CurrentMode == Villager.Mode.Work && x.Holds(Villager.JobType.Guard) && !x.IsDown),
+                NoWatch = NightWatch.Missing(c, r),
                 Music = BardJob.Present(c, r),
                 Religion = PriestJob.Present(c, r) && Settlement.For(c, r).SignOf(RoleSign.Role.ReligiousSite) != null,
             };
@@ -151,6 +152,13 @@ namespace Villagers
             Add($"{kinds} kinds of food", kinds >= 3 ? 6f : kinds == 2 ? 3f : 0f);
             Add("their nature", Traits.HappyBonus(v));
             if (Traits.IsNightBard(v)) Add("an evening job, for a night owl", NightBard);
+            else if (v.Shifts.Evening >= 0 && !v.EveningsOff && !v.EveningIsTheirTrade && Routine.Enabled && Tiers.JobOpen((Villager.JobType)v.Shifts.Evening, Tiers.Of(v)))
+            {
+                // an evening's work is an evening without a pastime: those who like the job don't mind
+                if (v.WillEvening(v.Shifts.Evening, out _) == ShiftRules.Will.Keen) Add("an evening job they like", VillagerConfig.PastimeCheer.Value);
+                else Add("no evening off", -VillagerConfig.EveningJobPenalty.Value);
+            }
+            if (Around(v).NoWatch) Add("nobody on the night watch", -NightWatch.Penalty);
             return l;
         }
 
@@ -262,6 +270,8 @@ namespace Villagers
             if (target < h) step *= Traits.FallFactor(v); // patient and impatient
             float next = Mathf.MoveTowards(h, target, step);
             if (Mathf.Abs(next - h) > 0.05f) v.Zdo.Set(K_Happy, next);
+            // too unhappy for a second shift: evenings off till they're better (a Bard plays on, it's their trade)
+            v.SetEveningsOff(v.Shifts.Evening >= 0 && !v.EveningIsTheirTrade && ShiftRules.TakesEveningsOff(v.EveningsOff, next));
             Leaving.Tick(v, next);
             Bonds.Tick(v); // friends and rivals
         }

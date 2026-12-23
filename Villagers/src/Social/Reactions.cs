@@ -117,7 +117,7 @@ namespace Villagers
         public static void Killed(Villager v, Character what)
         {
             if (!On || what == null || what.IsBoss() || what.IsTamed() || what.GetFaction() == Character.Faction.AnimalsVeg) return;
-            if (v.CurrentMode == Villager.Mode.Work && v.Job == Villager.JobType.Hunter) return; // that's their work
+            if (v.CurrentMode == Villager.Mode.Work && v.MainJob == Villager.JobType.Hunter) return; // that's their work
             bool big = what.GetMaxHealth() >= 500f || what.GetLevel() >= 3;
             if (Random.value > (big ? 0.8f : 0.15f)) return;
             Remark(v, big ? "bigkill" : "kill", Name("what", Localization.instance.Localize(what.m_name)));

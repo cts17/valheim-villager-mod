@@ -235,7 +235,7 @@ namespace Villagers
             string ammoNeed = v.AmmoNeed(out int ammoHave);
             if (ammoNeed != null)
                 Add(RequestKind.Gear, ammoNeed, ammoHave == 0 ? "out of them" : $"only {ammoHave} left", ammoHave == 0 ? 260 : 160);
-            if (ammoNeed == null && v.Job != Villager.JobType.Blacksmith && v.Job != Villager.JobType.Tanner) // the crafters make their own
+            if (ammoNeed == null && !v.Holds(Villager.JobType.Blacksmith) && !v.Holds(Villager.JobType.Tanner)) // the crafters make their own
             {
                 if (VillagerConfig.BlacksmithMakesGear.Value)
                 {
@@ -252,6 +252,14 @@ namespace Villagers
                             break;
                         }
                     }
+                }
+                if (list.Count == 0 && VillagerConfig.BlacksmithMakesGear.Value) // for the job they help with, when nothing else is wanted
+                {
+                    int help = v.Shifts.Help;
+                    if (help == ShiftRules.Woodcutter && !items.Any(it => it.m_shared.m_skillType == Skills.SkillType.Axes))
+                        Add(RequestKind.Gear, "tool:axe", "would help chop wood", 105);
+                    else if (help == ShiftRules.Miner && !items.Any(it => it.m_shared.m_skillType == Skills.SkillType.Pickaxes))
+                        Add(RequestKind.Gear, "tool:pickaxe", "would help mine", 105);
                 }
                 if (list.Count == 0)
                 {
@@ -270,17 +278,17 @@ namespace Villagers
             }
 
             // a food or mead you put in their quick slots that they've run out of, by name.
-            string quickFood = v.Job != Villager.JobType.Cook ? QuickSlots.Missing(v, v.Pack, true) : null;
+            string quickFood = !v.Holds(Villager.JobType.Cook) ? QuickSlots.Missing(v, v.Pack, true) : null;
             if (quickFood != null) Add(RequestKind.Food, "item:" + quickFood, "a quick slot is empty", v.m_food.IsHungry ? 300 : 220);
-            string quickMead = v.Job != Villager.JobType.Brewer ? QuickSlots.Missing(v, v.Pack, false) : null;
+            string quickMead = !v.Holds(Villager.JobType.Brewer) ? QuickSlots.Missing(v, v.Pack, false) : null;
             if (quickMead != null) Add(RequestKind.Mead, "item:" + quickMead, "a quick slot is empty", 220);
 
             // Food, from the Cook.
-            if (quickFood == null && v.Job != Villager.JobType.Cook && v.m_food.SlotCount < 2 && !items.Any(ItemUtil.IsFood))
+            if (quickFood == null && !v.Holds(Villager.JobType.Cook) && v.m_food.SlotCount < 2 && !items.Any(ItemUtil.IsFood))
                 Add(RequestKind.Food, "food", v.m_food.IsHungry ? "is hungry" : "has eaten only one meal", v.m_food.IsHungry ? 300 : 200);
 
             // Meads, from the Brewer: fighters want a healing mead; anyone hurt by an element lately wants a mead against it.
-            if (quickMead == null && v.Job != Villager.JobType.Brewer)
+            if (quickMead == null && !v.Holds(Villager.JobType.Brewer))
             {
                 bool fights = jobs.Contains(Villager.JobType.Guard) || jobs.Contains(Villager.JobType.Hunter);
                 if (fights && !items.Any(it => it.m_shared.m_consumeStatusEffect is SE_Stats se && VillagerFood.Heals(se)))

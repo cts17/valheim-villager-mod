@@ -31,7 +31,7 @@ namespace Villagers
         internal static readonly int K_Status = "vlg_status".GetStableHashCode();
         private const string K_Pack = "vlg_pack";          // link to the pack object
         private static readonly int K_CoinsDue = "vlg_coinsdue".GetStableHashCode();  // trade coins waiting while the pack is open
-        internal const string K_Job2 = "vlg_job2";           // second and third jobs, -1 = none
+        internal const string K_Job2 = "vlg_job2";           // second and third jobs from before there were shifts, -1 = none
         internal const string K_Job3 = "vlg_job3";
 
         internal ZNetView m_nview;
@@ -81,7 +81,6 @@ namespace Villagers
         public long OwnerId { get { Fresh(); return m_ownerC; } }
         public string OwnerName => Zdo.GetString(K_OwnerName, "someone");
         public Mode CurrentMode { get { Fresh(); return m_modeC; } }
-        public JobType Job { get { Fresh(); return m_jobC; } }
 
         // owner, mode and job are asked for all the time (often for every villager in a loop); they're read
         // from the saved data again only when that has changed (the game counts every change, here or sent to us).
@@ -91,7 +90,6 @@ namespace Villagers
         private Mode m_modeC;
         private JobType m_jobC;
         private readonly List<JobType> m_jobsC = new List<JobType>(3);
-        private static readonly string[] s_jobKeys = { K_Job2, K_Job3 };
 
         private void Fresh()
         {
@@ -100,14 +98,7 @@ namespace Villagers
             m_ownerC = z.GetLong(K_Owner, 0L);
             m_modeC = (Mode)z.GetInt(K_Mode, 0);
             m_jobC = Choosable(z.GetInt(K_Job, 0));
-            // the job list too, into one list kept for this villager, so asking for it makes nothing new.
-            m_jobsC.Clear();
-            m_jobsC.Add(m_jobC);
-            for (int i = 0; i < s_jobKeys.Length; i++)
-            {
-                int j = z.GetInt(s_jobKeys[i], -1);
-                if (j >= 0 && j < JobCount && !m_jobsC.Contains(Choosable(j))) m_jobsC.Add(Choosable(j)); // folded jobs
-            }
+            ReadShifts(z); // and their day, evening and night (Villager.Shifts.cs)
             m_cacheZdo = z;
             m_cacheRev = z.DataRevision;
         }
@@ -122,29 +113,6 @@ namespace Villagers
 
         /// <summary>The jobs offered in lists and pickers (none of the parts).</summary>
         internal static bool Offered(int j) => j >= 0 && j < JobCount && (int)Choosable(j) == j;
-
-        /// <summary>Main job first, then the second and third jobs if set.
-        /// The same list each time, read again only when the saved data changes; read it, never change it.</summary>
-        public List<JobType> JobList
-        {
-            get
-            {
-                if (!IsValid) return new List<JobType> { Job };
-                Fresh();
-                return m_jobsC;
-            }
-        }
-
-        /// <summary>The job being done right now: the scheduler's pick when there's more than one.</summary>
-        public JobType ActiveJob
-        {
-            get
-            {
-                List<JobType> jobs = JobList;
-                int a = IsValid ? Zdo.GetInt(JobScheduler.K_Active, -1) : -1;
-                return a >= 0 && jobs.Contains((JobType)a) ? (JobType)a : jobs[0];
-            }
-        }
 
         internal bool IsRunHere => IsValid && m_nview.IsOwner();
 
@@ -257,7 +225,7 @@ namespace Villagers
             m_nview.Register<string>(Emotes.Rpc, (s, e) => Emotes.RPC_Play(this, e));
             m_nview.Register<float>(HealerJob.HealRpc, (s, hp) => HealerJob.RPC_Heal(this, hp));
             m_nview.Register<int>(EirStaffs.RaiseRpc, (s, tier) => EirStaffs.RPC_Raise(this, tier));
-            m_nview.Register<int, int>("VLG_SetExtraJob", RPC_SetExtraJob);
+            RegisterShifts();
             m_nview.Register<string, bool>(BardJob.SongRpc, (s, track, now) => BardJob.RPC_Song(this, track, now));
             m_nview.Register<int>("VLG_TradeIncome", RPC_TradeIncome);
             m_nview.Register<Vector3, float>("VLG_RepairBroken", RPC_RepairBroken);
@@ -268,7 +236,6 @@ namespace Villagers
             m_nview.Register(TownOffRpc, s => { if (m_nview.IsOwner() && Net.SentBy(s, OwnerId)) TownOff(); }); // only you call your own out of the Tavern
             m_nview.Register<ZPackage>(SharedRest.Rpc, (s, pkg) => SharedRest.RPC_Share(this, s, pkg)); // your Rested bonus
             m_nview.Register<string>("VLG_SetPatrol", RPC_SetPatrol);
-            m_nview.Register<int>("VLG_SetShift", RPC_SetShift);
             m_nview.Register<string>("VLG_Revive", RPC_Revive);
             m_nview.Register<string, float>("VLG_ReviveAt", RPC_ReviveAt);                                             // a Reviver
             m_nview.Register<int>(Specialisations.PickRpc, (sender, path) => Specialisations.RPC_Pick(this, sender, path));
@@ -556,7 +523,7 @@ namespace Villagers
                 Uid = Zdo.GetLong(TombReclaim.K_Uid, 0L),
                 Extra = Carry.Pack(Zdo),
                 Tier = BiomeTier, // what raising them costs
-                Jobs = $"{(int)Job},{Zdo.GetInt(K_Job2, -1)},{Zdo.GetInt(K_Job3, -1)}"
+                Jobs = $"{(int)MainJob},{Zdo.GetInt(K_Job2, -1)},{Zdo.GetInt(K_Job3, -1)}"
             };
         }
 
@@ -583,14 +550,6 @@ namespace Villagers
             return true;
         }
 
-        internal bool RequestExtraJobTo(Player p, int slot, int job)
-        {
-            if (!IsMine(p) || CurrentMode == Mode.Wild) return false;
-            if (job >= 0 && job < JobCount && !TierAllows(p, (JobType)job)) return false;
-            m_nview.InvokeRPC("VLG_SetExtraJob", slot, job);
-            return true;
-        }
-
         /// <summary>
         /// A job their settlement's tier has opened (and room for another trader). Says why not. A villager with no
         /// settlement may take any job; it's checked again when they work.
@@ -605,10 +564,10 @@ namespace Villagers
                 p?.Message(MessageHud.MessageType.Center, $"{JobName(j)}: {Tiers.OpensAt(Tiers.JobTier(j))}");
                 return false;
             }
-            if (j == JobType.Trader && Job != JobType.Trader)
+            if (j == JobType.Trader && !Holds(JobType.Trader))
             {
                 int traders = 0;
-                foreach (Villager w in Tiers.Workers(home)) if (w != this && w.Job == JobType.Trader) traders++;
+                foreach (Villager w in Tiers.Workers(home)) if (w != this && w.Holds(JobType.Trader)) traders++;
                 int cap = Tiers.TraderCap(tier);
                 if (traders >= cap)
                 {
@@ -618,12 +577,6 @@ namespace Villagers
                 }
             }
             return true;
-        }
-
-        internal int ExtraJob(int slot)
-        {
-            int j = IsValid ? Zdo.GetInt(slot == 3 ? K_Job3 : K_Job2, -1) : -1;
-            return j >= 0 && j < JobCount ? (int)Choosable(j) : j; // folded jobs
         }
 
         /// <summary>Equips the item with the best positive score. False if none scores above zero.</summary>
@@ -791,7 +744,7 @@ namespace Villagers
             }
 
             // past the settlement's worker limit for its tier, they stay home and rest.
-            string tierWhy = Tiers.Blocked(this, Job);
+            string tierWhy = Tiers.Blocked(this, MainJob);
             if (tierWhy.StartsWith("one too many", System.StringComparison.Ordinal))
             {
                 SetStatus(tierWhy + "; raise the settlement for more");
@@ -805,8 +758,10 @@ namespace Villagers
             if (m_requestErrand != null && m_requestErrand.Tick(dt)) return; // what they asked for, from the chests
 
             JobType now = m_scheduler.Choose();
+            // a trip to a work camp is seen through (aboard, or back with a load) before an evening job.
+            if (now != MainJob && Expedition.MidTrip(this)) now = MainJob;
             // a job the settlement's tier hasn't opened yet: their main job instead if that one is open, else rest.
-            if (Tiers.Blocked(this, now).Length > 0 && now != Job && Tiers.Blocked(this, Job).Length == 0) now = Job;
+            if (Tiers.Blocked(this, now).Length > 0 && now != MainJob && Tiers.Blocked(this, MainJob).Length == 0) now = MainJob;
             string locked = Tiers.Blocked(this, now);
             if (locked.Length > 0)
             {
@@ -824,6 +779,9 @@ namespace Villagers
             if (m_job == null) { IdleNearHome(dt); return; }
             m_job.Run(dt);
         }
+
+        /// <summary>On watch now: the job from an earlier shift lets go of what it was at.</summary>
+        internal void LayDownWork() { if (m_job != null) LeaveJob(); }
 
         /// <summary>Stops the job they were doing (a tier limit sent them home).</summary>
         private void LeaveJob()

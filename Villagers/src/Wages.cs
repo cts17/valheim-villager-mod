@@ -36,8 +36,10 @@ namespace Villagers
 
         public static int Wage => Mathf.Max(0, VillagerConfig.DailyWage.Value);
 
-        /// <summary>This villager's daily wage (thrifty and greedy).</summary>
-        public static int WageOf(Villager v) => Wage <= 0 ? 0 : Mathf.Max(1, Mathf.RoundToInt(Wage * Traits.WageFactor(v)));
+        /// <summary>This villager's daily wage (thrifty and greedy). An evening job is half a day more, unless the evening is their trade (a Bard).</summary>
+        public static int WageOf(Villager v) => Wage <= 0 ? 0 : Mathf.Max(1, Mathf.RoundToInt(Wage * Traits.WageFactor(v) * (Late(v) ? 1.5f : 1f)));
+
+        private static bool Late(Villager v) => v.Shifts.Evening >= 0 && !v.EveningsOff && !v.EveningIsTheirTrade;
 
         /// <summary>On the PC that runs the villager, from the hire RPC.</summary>
         public static void Hired(ZDO z, int price, string what)
@@ -88,7 +90,7 @@ namespace Villagers
             }
             int owed = z.GetInt(K_Owed, 0);
             if (owed <= 0) return;
-            if (v.Job != Villager.JobType.Steward && StewardJob.Present(v.Center, v.Radius)) return; // the steward pays
+            if (!v.Holds(Villager.JobType.Steward) && StewardJob.Present(v.Center, v.Radius)) return; // the steward pays
             int got = TakeCoins(v, owed);
             if (got <= 0) return;
             z.Set(K_Owed, owed - got);

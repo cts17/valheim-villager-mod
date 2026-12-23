@@ -150,7 +150,7 @@ namespace Villagers
             if (site == null) return "gathering";
             Words w = Titles(site.Style);
             Vector3 at = Focal(site, out Vector3 fwd);
-            bool leads = v.Job == Villager.JobType.Priest && PriestJob.IsLeader(v);
+            bool leads = v.Holds(Villager.JobType.Priest) && PriestJob.IsLeader(v);
             uint id = v.Zdo.m_uid.ID;
             Vector3 spot = leads ? at + fwd * 1.3f
                 : at + Quaternion.Euler(0f, (id % 9) * 25f - 100f, 0f) * fwd * (3.5f + (id % 3) * 1.2f);
@@ -168,7 +168,7 @@ namespace Villagers
                 if (v.Zdo.GetInt(K_Gathered, -1) != today)
                 {
                     v.Zdo.Set(K_Gathered, today);
-                    if (v.Job == Villager.JobType.Priest && MayPray(v)) v.Zdo.Set(K_Prayed, today); // the gathering is the morning prayers
+                    if (v.Holds(Villager.JobType.Priest) && MayPray(v)) v.Zdo.Set(K_Prayed, today); // the gathering is the morning prayers
                     if (VillagerConfig.GatherCheer.Value > 0f) Needs.RPC_Cheer(v, VillagerConfig.GatherCheer.Value);
                     if (!leads) Emotes.Play(v, "kneel");
                     if (leads) Saga.Note(v.HomePos, $"{v.FullName} led the {w.Gathering}");
@@ -207,7 +207,7 @@ namespace Villagers
         /// </summary>
         internal static void JobSet(Villager v, int job)
         {
-            if (job != (int)Villager.JobType.Priest || v.Job == Villager.JobType.Priest) return;
+            if (job != (int)Villager.JobType.Priest) return;
             v.Zdo.Set(K_FirstPrayers, DayRules.FirstPrayers(Pastimes.Today, Routine.DayFraction(), VillagerConfig.WakeAt.Value + Traits.DayShift(v)));
         }
 
@@ -413,15 +413,19 @@ namespace Villagers
 
         /// <summary>True when this settlement has a Priest at work.</summary>
         public static bool Present(Vector3 center, float radius) =>
-            Requests.Around(center, radius).Any(v => v.CurrentMode == Villager.Mode.Work && v.Job == Villager.JobType.Priest && !v.IsDown);
+            Requests.Around(center, radius).Any(v => v.CurrentMode == Villager.Mode.Work && v.Holds(Villager.JobType.Priest) && !v.IsDown);
 
         /// <summary>True when this settlement has a Priest at work of whom this holds.</summary>
         public static bool AnyWho(Vector3 center, float radius, System.Func<Villager, bool> holds) =>
-            Requests.Around(center, radius).Any(v => v.CurrentMode == Villager.Mode.Work && v.Job == Villager.JobType.Priest && !v.IsDown && holds(v));
+            Requests.Around(center, radius).Any(v => v.CurrentMode == Villager.Mode.Work && v.Holds(Villager.JobType.Priest) && !v.IsDown && holds(v));
 
         /// <summary>Where a Priest stands at the site: the leader before its focal point, the others round it.</summary>
         internal static Vector3 Spot(Villager v, Vector3 at, Vector3 fwd, bool leads) =>
             leads ? at + fwd * 1.3f : at + Quaternion.Euler(0f, 70f + (v.Zdo.m_uid.ID % 3) * 60f, 0f) * fwd * 2.4f;
+
+        /// <summary>A Priest who can see to it now: not at another job this evening, nor in bed after the night watch.</summary>
+        internal static bool Serves(Villager v) => v.Holds(Villager.JobType.Priest)
+            && (v.OnDuty(Villager.JobType.Priest) || v.Phase == Routine.Phase.Evening || v.Part == ShiftRules.Part.Day && v.Phase == Routine.Phase.Work);
 
         /// <summary>The Priest with the lowest id leads the gathering and the rite (one new today only when there's no other); the others only tend.</summary>
         public static bool IsLeader(Villager v)
@@ -430,7 +434,7 @@ namespace Villagers
             bool settled = Faith.MayPray(v);
             foreach (Villager o in Requests.Around(v.Center, v.Radius))
             {
-                if (o == v || o.CurrentMode != Villager.Mode.Work || o.Job != Villager.JobType.Priest || o.IsDown) continue;
+                if (o == v || o.CurrentMode != Villager.Mode.Work || !Serves(o) || o.IsDown) continue;
                 bool other = Faith.MayPray(o);
                 if (other != settled) { if (other) return false; continue; }
                 ZDOID id = o.Zdo.m_uid;
@@ -444,6 +448,11 @@ namespace Villagers
             RoleSign site = Faith.SiteSign(V.Center, V.Radius);
             if (site == null) { Idle("no Religious site: hang a building sign in it and choose Religious site", dt); return; }
             Faith.Words w = Faith.Titles(site.Style);
+            if (V.Part == ShiftRules.Part.Evening) // on duty in the evening: the omens and the dusk rite, as for one with the evening off
+            {
+                Omens.Evening(V);
+                if (Rite(V, dt, out string rite)) { V.SetStatus(rite); Progress(); return; }
+            }
             if (TendFire(site, dt, w)) return;
 
             Vector3 at = Faith.Focal(site, out Vector3 fwd);

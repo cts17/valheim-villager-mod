@@ -158,7 +158,7 @@ namespace Villagers
             unchecked
             {
                 return ((GearSig() * 31 + WornKey()) * 31 + (WantsLight() ? 1 : 0)) * 31
-                    + (HoldingJobTool ? 1 : 0) * 7 + (int)CurrentMode * 3 + (int)Job;
+                    + (HoldingJobTool ? 1 : 0) * 7 + (int)CurrentMode * 3 + (int)DutyJob;
             }
         }
 

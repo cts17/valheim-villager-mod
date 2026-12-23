@@ -26,7 +26,7 @@ namespace Villagers
 
         public const string PluginGUID = "villagers.valheim";
         public const string PluginName = "Villagers";
-        public const string PluginVersion = "1.1.1";
+        public const string PluginVersion = "1.2.0";
 
         internal static Plugin Instance;
         internal static BepInEx.Logging.ManualLogSource Log;
@@ -97,6 +97,7 @@ namespace Villagers
             VillageClock.Add("dungeon floors", DungeonFloor.Tick);     // followers in a dungeon's entrance go on to its main floor
             VillageClock.Add("way graph", WayGraph.Tick, true);       // doors, stairs, ladders and the ways between them
             VillageClock.Add("keep-loaded areas", KeepLoadedTick);     // settlements keep running while nobody is near
+            VillageClock.Add("nights slept through", NightSleep.Tick); // the players sleep: so do the villagers
             VillageClock.Add("expeditions", ExpeditionTick);           // miners' expeditions to work camps
             VillageClock.Add("tames", TamePass.Tick, true);            // villagers walk through tames
             VillageClock.Add("newcomers", Newcomers.Tick, true);       // strangers moving in

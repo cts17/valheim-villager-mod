@@ -134,7 +134,7 @@ namespace Villagers
             int tier = Tiers.Of(SettlementBanner.FindAtHome(home)); // a job the settlement has opened
             Villager.JobType[] open = Starters.Where(j => Tiers.JobOpen(j, tier)).ToArray();
             if (open.Length == 0) open = new[] { Villager.JobType.Woodcutter };
-            Villager.JobType job = open.OrderBy(j => people.Count(v => v.Job == j)).ThenBy(j => System.Array.IndexOf(Starters, j)).First();
+            Villager.JobType job = open.OrderBy(j => people.Count(v => v.Holds(j))).ThenBy(j => System.Array.IndexOf(Starters, j)).First();
             GameObject go = Object.Instantiate(prefab, at, Quaternion.LookRotation(home - at));
             Villager nv = go.GetComponent<Villager>();
             if (nv == null) { ZNetScene.instance.Destroy(go); return false; }

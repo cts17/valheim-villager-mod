@@ -127,12 +127,12 @@ namespace Villagers
         private static void Hours(Villager v, bool heard)
         {
             Social me = v.m_social;
-            if (v.CurrentMode != Villager.Mode.Work || !Routine.Enabled || v.Job == Villager.JobType.Guard) { me.Phase = -1; return; }
+            if (v.CurrentMode != Villager.Mode.Work || !Routine.Enabled) { me.Phase = -1; return; }
             var now = Routine.PhaseOf(v);
             int was = me.Phase;
             me.Phase = (int)now;
             if (was < 0 || was == (int)now || !heard || !VillagerConfig.Reactions.Value) return;
-            if (was == (int)Routine.Phase.Sleep && now == Routine.Phase.Work && Random.value < 0.6f)
+            if (was == (int)Routine.Phase.Sleep && now == Routine.Phase.Work && v.Part == ShiftRules.Part.Day && Random.value < 0.6f)
                 Talks.Later(Random.Range(2f, 5f), () => Reactions.Remark(v, "wake"));
             else if (was == (int)Routine.Phase.Work && now == Routine.Phase.Evening && Random.value < 0.5f)
                 Reactions.Remark(v, "dayend");
@@ -277,7 +277,7 @@ namespace Villagers
             HashSet<string> f = Social.Facts(v);
             bool time = Social.Free(v) && Social.Free(other);
             Social.About(other, "b:", f);
-            if (v.Job == other.Job) f.Add("samejob");
+            if (v.DutyJob == other.DutyJob) f.Add("samejob");
             bool rival = Bonds.IsRival(v, other);
             if (rival) f.Add("rival"); else if (Bonds.IsFriend(v, other)) f.Add("friend");
             var names = new Dictionary<string, string> { ["a"] = v.VName, ["b"] = other.VName };
@@ -338,7 +338,7 @@ namespace Villagers
             if (road && !VillagerConfig.CompanionBanter.Value) return false;
             if (!Speech.MayChat(v.transform.position, 14f)) { me.NextRemark = Time.time + Random.Range(6f, 15f); return false; }
             me.NextRemark = Time.time + Random.Range(80f, 180f) / Liveliness;
-            bool busy = v.CurrentMode == Villager.Mode.Work && (v.Job == Villager.JobType.Guard || !Social.Free(v));
+            bool busy = v.CurrentMode == Villager.Mode.Work && (v.OnDuty(Villager.JobType.Guard) || !Social.Free(v));
             return Reactions.Remark(v, road ? "road" : busy ? "work" : "idle");
         }
 

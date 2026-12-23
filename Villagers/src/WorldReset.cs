@@ -41,6 +41,8 @@ namespace Villagers
             Step("respawner", Respawner.ResetWorld);
             Step("settlements", Settlement.ResetWorld);
             Step("catch-up", CatchUp.ResetWorld);
+            Step("night watch", NightWatch.ResetWorld);
+            Step("night sleep", NightSleep.ResetWorld);
             Step("routes", RouteMemory.ResetWorld);
             Step("paths", PathBudget.ResetWorld);
             Step("stair links", NavLinks.ResetWorld);

@@ -82,7 +82,7 @@ namespace Villagers
         {
             int day = Today;
             if (day != m_day) { m_day = day; m_kind = Pick(V, day); m_spent = 0f; m_cheered = false; m_nextAct = Time.time + Random.Range(3f, 8f); }
-            if (m_kind == Kind.Quiet || !V.HasHome || V.Job == Villager.JobType.Bard) return false;
+            if (m_kind == Kind.Quiet || !V.HasHome || V.OnDuty(Villager.JobType.Bard)) return false;
             bool busy;
             switch (m_kind)
             {

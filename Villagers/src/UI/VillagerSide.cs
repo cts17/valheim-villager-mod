@@ -20,8 +20,8 @@ namespace Villagers
     /// switches (drink meads on their own, throw their spear, catch up when left behind; see Orders) and Drink a healing
     /// mead, Stop attacking and Help up.
     ///
-    /// Working: their job (a grid of job pictures, named on hover), second and third jobs, fighting role, bed, and for a
-    /// guard their shift and patrol route; Open shop on a trader and Requests on a blacksmith,
+    /// Working: their day, evening and night (see ShiftUi), whom they help, fighting role, bed, and for a
+    /// guard their patrol route; Open shop on a trader and Requests on a blacksmith,
     /// cook or brewer.
     ///
     /// Every button sends the same request the panels and the wheel send. A button that needs the world (bed, route) or
@@ -218,7 +218,7 @@ namespace Villagers
             s_refreshers.Add(() =>
             {
                 Villager v = s_v;
-                string what = v.CurrentMode == Villager.Mode.Work ? $"Working as {Villager.JobName(v.Job)}"
+                string what = v.CurrentMode == Villager.Mode.Work ? $"Working as {Villager.JobName(v.ActiveJob)}"
                     : v.CurrentMode == Villager.Mode.Follow ? "In your party, following you" : "In your party, waiting";
                 if (v.IsDown) what = "Knocked out";
                 string status = v.CurrentMode == Villager.Mode.Work ? v.Status : "";
@@ -413,32 +413,23 @@ namespace Villagers
 
         // ---------- working ----------
 
-        // Job, 2nd job and 3rd job are one icon button each, like Follow, Wait and Work; a click opens a small
-        // 4 by 4 picker of the jobs (Esc, a click elsewhere or a pick closes it). No captions: the hover says which job.
-        private static float JobBtnW => S;
-        private static float JobBtnH => S;
+        // Day, Evening and Night are one icon button each, like Follow, Wait and Work; a click on the first two opens a
+        // small picker of the jobs, four across (Esc, a click elsewhere or a pick closes it), and the moon is a switch.
+        // No captions: the hover says which job.
         private static GameObject s_picker;
 
         private static float BuildHeightWork() => 4f * Step - G;
 
         private static void BuildWork(Transform g)
         {
-            for (int slot = 1; slot <= 3; slot++)
+            for (int i = 0; i < ShiftUi.Three.Length; i++)
             {
-                int sl = slot;
-                string which = slot == 1 ? "Job" : slot == 2 ? "2nd job" : "3rd job";
-                float x = X(slot - 1);
-                var b = new UiKit.IconButton(g, null, which, x, 0f, JobBtnW, JobBtnH, null, which, UiKit.SizeSmall);
-                b.B.onClick.AddListener(() => OpenPicker(sl, b.B.transform as RectTransform));
-                s_refreshers.Add(() =>
-                {
-                    int j = sl == 1 ? (int)s_v.Job : s_v.ExtraJob(sl);
-                    b.Set(j < 0 ? null : VillagerIcons.Job((Villager.JobType)j), j < 0 ? "-" : which);
-                    b.Hint.Text = which + ": " + (j < 0 ? "none" : Villager.JobName((Villager.JobType)j));
-                });
+                Villager.Slot sl = ShiftUi.Three[i];
+                ShiftUi.Make(g, () => s_v, sl, X(i), 0f, S, b => OpenPicker(sl, b.B.transform as RectTransform), Soon, out Action refresh);
+                s_refreshers.Add(refresh);
             }
-            // Job, 2nd and 3rd job and what their job does for you on the first row; the roles on the next two
-            // (as in the party); bed, and a guard's shift and route, after Mage and Healer and on the last row.
+            // Day, Evening, Night and what their job does for you on the first row; the roles on the next two
+            // (as in the party); bed and whom they help after Mage and Healer, and a guard's route on the last row.
             RoleRow(g, Y(1));
             float y = Y(2);
             float aw = S, ah = S;
@@ -447,7 +438,8 @@ namespace Villagers
                 Villager v = s_v;
                 AfterClosing(() => Houses.StartMove(Me, v));
             }, "Bed: pick one for them (this closes and you press E on a bed in a House)");
-            var shift = new UiKit.IconButton(g, VillagerIcons.Find("Torch"), "Shift", X(3), y, aw, ah, () => { s_v.RequestNextShift(Me); Soon(); }, "", UiKit.SizeSmall);
+            UiKit.IconButton help = ShiftUi.Make(g, () => s_v, Villager.Slot.Help, X(3), y, S, b => OpenPicker(Villager.Slot.Help, b.B.transform as RectTransform), Soon, out Action helpRefresh);
+            s_refreshers.Add(helpRefresh);
             Button route = UiKit.IconBtn(g, "piece:guard_stone|SpearFlint", "Route", X(0), Y(3), aw, ah, () =>
             {
                 Villager v = s_v;
@@ -455,14 +447,13 @@ namespace Villagers
             }, "Patrol route: this closes, then press E on lights in order and E on the guard to finish (Esc cancels)");
             s_refreshers.Add(() =>
             {
-                bool guard = s_v.Job == Villager.JobType.Guard;
-                if (shift.B.gameObject.activeSelf != guard) shift.B.gameObject.SetActive(guard);
+                bool guard = s_v.Holds(Villager.JobType.Guard), maker = ShiftRules.IsMaker(s_v.Shifts.Day);
+                if (help.B.gameObject.activeSelf != maker) help.B.gameObject.SetActive(maker);
                 if (route.gameObject.activeSelf != guard) route.gameObject.SetActive(guard);
-                if (guard) shift.Hint.Text = $"Guard shift: {Patrol.ShiftName(Patrol.ShiftOf(s_v))}. Click for the next one";
             });
 
             // What their job does for you: the shop, a blessing, the songs, the requests others make of them.
-            // an icon of its own, beside Role and Bed (or Shift and Route for a guard), its name on hover.
+            // an icon of its own, beside the three shifts, its name on hover.
             var serve = new UiKit.IconButton(g, null, "", X(3), 0f, aw, ah, Serve, "", UiKit.SizeSmall);
             s_refreshers.Add(() =>
             {
@@ -485,9 +476,12 @@ namespace Villagers
         private static string ServeLabel(Villager v)
         {
             if (v.CurrentMode != Villager.Mode.Work) return "";
-            if (v.Job == Villager.JobType.Trader) return "Open shop";
-            if (v.Job == Villager.JobType.Priest) return "Ask for a blessing";
-            if (v.Job == Villager.JobType.Bard) return "Songs"; // pick or queue the music
+            // the job they're at first, then what else they hold
+            if (v.OnDuty(Villager.JobType.Trader)) return "Open shop";
+            if (v.OnDuty(Villager.JobType.Bard)) return "Songs"; // pick or queue the music
+            if (v.Holds(Villager.JobType.Priest)) return "Ask for a blessing";
+            if (v.Holds(Villager.JobType.Trader)) return "Open shop";
+            if (v.Holds(Villager.JobType.Bard)) return "Songs";
             if (VillagerConfig.VillagerRequests.Value && v.FillsRequests(out _)) return "Requests";
             return "";
         }
@@ -497,9 +491,10 @@ namespace Villagers
             Villager v = s_v;
             Player p = Me;
             if (v == null || p == null) return;
-            if (v.Job == Villager.JobType.Priest) { Faith.Bless(p, v); return; }
-            if (v.Job == Villager.JobType.Bard) { Vector3 at = v.transform.position; AfterClosing(() => SongWindow.Open(BardJob.BardAt(at) ?? v, at)); return; }
-            if (v.Job == Villager.JobType.Trader) { AfterClosing(() => TraderShop.Open(v, p)); return; }
+            string label = ServeLabel(v);
+            if (label == "Ask for a blessing") { Faith.Bless(p, v); return; }
+            if (label == "Songs") { Vector3 at = v.transform.position; AfterClosing(() => SongWindow.Open(BardJob.BardAt(at) ?? v, at)); return; }
+            if (label == "Open shop") { AfterClosing(() => TraderShop.Open(v, p)); return; }
             AfterClosing(() =>
             {
                 if (!SettlementPanel.OpenRequests(v)) p.Message(MessageHud.MessageType.Center, $"Nobody has asked {v.VName} for anything");
@@ -512,17 +507,14 @@ namespace Villagers
             s_picker = null;
         }
 
-        /// <summary>The job picker under the button clicked: slot 1 every job offered, 2 and 3 None and the jobs that make things.</summary>
-        private static void OpenPicker(int slot, RectTransform from)
+        /// <summary>The job picker under the button clicked: the day's, the evening's or the help's choices, those they can't or won't take greyed.</summary>
+        private static void OpenPicker(Villager.Slot slot, RectTransform from)
         {
             bool again = s_picker != null && s_picker.name == "VLG_JobPicker" + slot;
             ClosePicker();
             if (again || s_v == null || s_panel == null || from == null) return;
-            var jobs = new List<int>();
-            if (slot == 1) { for (int i = 0; i < Villager.JobCount; i++) if (Villager.Offered(i)) jobs.Add(i); }
-            else { jobs.Add(-1); foreach (Villager.JobType j in JobScheduler.Extras) jobs.Add((int)j); }
-            int current = slot == 1 ? (int)s_v.Job : s_v.ExtraJob(slot);
-            int tier = Tiers.Of(s_v);
+            List<int> jobs = ShiftUi.Choices(slot);
+            int current = ShiftUi.JobIn(s_v, slot);
 
             s_picker = new GameObject("VLG_JobPicker" + slot, typeof(RectTransform));
             s_picker.transform.SetParent(s_panel.transform, false);
@@ -553,23 +545,22 @@ namespace Villagers
             {
                 int job = jobs[k];
                 float x = pad + (k % cols) * (cw + gap), yy = pad + (k / cols) * (ch + gap);
-                string name = job < 0 ? "None" : Villager.JobName((Villager.JobType)job);
+                string name = ShiftUi.ChoiceName(slot, job);
                 Sprite icon = job < 0 ? null : VillagerIcons.Job((Villager.JobType)job);
-                bool open = job < 0 || Tiers.JobOpen((Villager.JobType)job, tier);
+                bool open = ShiftUi.Why(s_v, slot, job).Length == 0;
                 Button b = UiKit.IconTab(box.transform, icon, name, x, yy, cw, ch, () => PickJob(slot, job),
-                    open ? name : $"{name}: {Tiers.OpensAt(Tiers.JobTier((Villager.JobType)job))}");
+                    ShiftUi.ChoiceTip(s_v, slot, job));
                 UiKit.SetTabSelected(b, job == current);
                 if (!open) UiKit.Greyed(b, true);
             }
         }
 
-        private static void PickJob(int slot, int job)
+        private static void PickJob(Villager.Slot slot, int job)
         {
             ClosePicker();
             Villager v = s_v;
             if (v == null || Me == null) return;
-            if (slot == 1) v.RequestJob(Me, (Villager.JobType)job);
-            else v.RequestExtraJobTo(Me, slot, job);
+            v.RequestSlot(Me, slot, job);
             Soon();
         }
 

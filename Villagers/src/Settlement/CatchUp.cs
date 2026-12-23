@@ -91,14 +91,26 @@ namespace Villagers
             Dictionary<Villager.JobType, Output> outputs = ParseOutputs(VillagerConfig.CatchUpOutput.Value);
 
             int stokers = 0;
+            // a day's work, and a third of a day's for an evening job that makes things
+            var shifts = new List<KeyValuePair<Villager, KeyValuePair<Villager.JobType, float>>>();
+            void Shift(Villager v, Villager.JobType job, float share) =>
+                shifts.Add(new KeyValuePair<Villager, KeyValuePair<Villager.JobType, float>>(v, new KeyValuePair<Villager.JobType, float>(job, share)));
             foreach (Villager v in workers)
             {
-                if (v.Job == Villager.JobType.Blacksmith) stokers++;
-                if (!outputs.TryGetValue(v.Job, out Output o)) continue;
+                Shift(v, v.MainJob, 1f);
+                int evening = v.Shifts.Evening;
+                if (evening >= 0 && !v.EveningsOff) Shift(v, (Villager.JobType)evening, 1f / 3f);
+            }
+            foreach (KeyValuePair<Villager, KeyValuePair<Villager.JobType, float>> shift in shifts)
+            {
+                Villager v = shift.Key;
+                Villager.JobType job = shift.Value.Key;
+                if (job == Villager.JobType.Blacksmith) stokers++;
+                if (!outputs.TryGetValue(job, out Output o)) continue;
                 string item = o.Item;
                 string input = o.Input;
                 int inputPerDay = o.InputPerDay;
-                if (item == "auto" && v.Job == Villager.JobType.Fisher)
+                if (item == "auto" && job == Villager.JobType.Fisher)
                 {
                     // the fish whose bait the chests hold most of, one bait a fish.
                     FishSpots.Catch fc = FisherJob.BestFromChests(chests);
@@ -109,7 +121,7 @@ namespace Villagers
                 }
                 else if (item == "auto") item = BestCrop(chests);
                 if (string.IsNullOrEmpty(item)) continue;
-                int want = Mathf.RoundToInt(o.PerDay * days * XpScale(v));
+                int want = Mathf.RoundToInt(o.PerDay * days * shift.Value.Value * XpScale(v));
                 if (input != null)
                 {
                     int have = chests.Sum(c => c.GetInventory().GetAllItems().Where(i => ItemUtil.PrefabName(i) == input).Sum(i => i.m_stack));

@@ -184,7 +184,7 @@ namespace Villagers
 
         /// <summary>Guards of this settlement who can go along on a crypt run: at work, at home, in bronze or better.</summary>
         public static List<Villager> Escorts(Villager miner) =>
-            Villager.Instances.Where(g => g && g != miner && g.IsValid && g.Job == Villager.JobType.Guard && g.CurrentMode == Villager.Mode.Work
+            Villager.Instances.Where(g => g && g != miner && g.IsValid && g.OnDuty(Villager.JobType.Guard) && g.CurrentMode == Villager.Mode.Work
                     && g.HasHome && Vector3.Distance(g.HomePos, miner.Center) < 3f && State(g) == Home && !g.InCombat && InBronze(g))
                 .OrderBy(g => Vector3.Distance(g.transform.position, miner.transform.position)).ToList();
 
@@ -378,6 +378,9 @@ namespace Villagers
             }
         }
 
+        /// <summary>On a trip that isn't over: in a ship's crew, riding out, or back with a load to carry in.</summary>
+        public static bool MidTrip(Villager v) => State(v) == Back || !CrewShip(v).IsNone() || RidingOut(v);
+
         /// <summary>This miner is riding out on deck in someone else's launch.</summary>
         public static bool RidingOut(Villager v)
         {
@@ -560,7 +563,7 @@ namespace Villagers
             // the pack goes along: not while someone has it open, or another game runs it
             if (!v.PackReady) return false;
             ZDO z = v.Zdo;
-            int kind = KindOfJob(v.Job);
+            int kind = KindOfJob(v.MainJob);
             bool crypt = escorts != null && kind == KindOre;
             z.Set(K_Kind, kind);
             z.Set(K_Weak, kind == KindGame && Underarmed(v, camp, tier));
@@ -716,7 +719,7 @@ namespace Villagers
             Vector3 camp = ship.GetVec3(K_CrewCamp, Vector3.zero);
             long backAt = ship.GetLong(K_CrewBack, 0L);
             Camp c = CampAt(camp);
-            int kind = KindOfJob(v.Job);
+            int kind = KindOfJob(v.MainJob);
             bool aboard = v.Zdo.GetLong(K_AboardAt, 0L) > 0L; // else it sailed without them
             if (!aboard || camp == Vector3.zero || backAt <= Orders.Now || c == null || !c.Open || c.Creator != v.OwnerId || !KindOn(kind) || c.Amount(kind, tier) <= 0)
             {
@@ -801,7 +804,7 @@ namespace Villagers
         {
             if (!v.IsRunHere || State(v) != Back || !v.PackReady) return;
             // miners, woodcutters, gatherers and hunters carry their load in themselves (CarryIn)
-            Villager.JobType j = v.Job;
+            Villager.JobType j = v.MainJob;
             if (j == Villager.JobType.Miner || ((j == Villager.JobType.Woodcutter || j == Villager.JobType.Gatherer || j == Villager.JobType.Hunter)
                 && v.Zdo.GetInt(K_Kind, KindOre) == KindOfJob(j))) return;
             foreach (KeyValuePair<string, int> kv in LoadLeft(v)) ItemUtil.AddOrDrop(v.Pack, kv.Key, kv.Value, v.transform.position);
