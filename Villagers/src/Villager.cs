@@ -29,7 +29,7 @@ namespace Villagers
         internal static readonly int K_Skin = "vlg_skin".GetStableHashCode();
         internal static readonly int K_HairColor = "vlg_haircolor".GetStableHashCode();
         internal static readonly int K_Status = "vlg_status".GetStableHashCode();
-        private const string K_Pack = "vlg_pack";          // link to the pack object
+        internal const string K_Pack = "vlg_pack";         // link to the pack object
         private static readonly int K_CoinsDue = "vlg_coinsdue".GetStableHashCode();  // trade coins waiting while the pack is open
         internal const string K_Job2 = "vlg_job2";           // second and third jobs from before there were shifts, -1 = none
         internal const string K_Job3 = "vlg_job3";

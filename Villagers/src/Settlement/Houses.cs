@@ -214,7 +214,7 @@ namespace Villagers
                 if (rank > bestRank) continue;
                 float d = Vector3.Distance(b.transform.position, v.transform.position) + (rivals.Contains(home) ? 40f : 0f);
                 if (rank == bestRank && d >= bestD) continue;
-                if (OwnerOfBed(IdOf(b)) != null) continue; // the dearest check last
+                if (OwnerOfBed(IdOf(b)) != null || Party.BedKept(v.Center, IdOf(b))) continue; // the dearest check last
                 best = b; bestRank = rank; bestD = d;
             }
             return best;

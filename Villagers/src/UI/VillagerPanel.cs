@@ -77,8 +77,10 @@ namespace Villagers
             m_title.color = UiKit.Orange;
             // their looks (job look, your picks, hair, colours), in their own window
             UiKit.IconBtn(t, "HelmetHat5|ArmorTunic4|CapeLinen", "Looks", W - Pad - 56f, 26f, 52f, 48f, () => { Villager v = m_v; LooksWindow.Open(v); }, "Looks: what they show, hair and colours");
+            PartyUi.Make(t, () => m_v, W - Pad - 114f, 26f, 48f, Soon, out Action mark); // your companion, or not
+            m_refreshers.Add(mark);
             // Prestige, once they reach level 20
-            Button prestige = UiKit.IconBtn(t, "YmirRemains|TrophyEikthyr", "Prestige", W - Pad - 114f, 26f, 52f, 48f, () => { Villager v = m_v; PrestigeWindow.Open(v); },
+            Button prestige = UiKit.IconBtn(t, "YmirRemains|TrophyEikthyr", "Prestige", W - Pad - 172f, 26f, 52f, 48f, () => { Villager v = m_v; PrestigeWindow.Open(v); },
                 "Prestige: start again from level 5 and keep a path for good, or swap a trait");
             m_refreshers.Add(() =>
             {

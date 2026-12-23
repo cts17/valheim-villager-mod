@@ -223,7 +223,11 @@ namespace Villagers
                 Zdo.Set(K_HasHome, true);
                 Zdo.Set(K_Home, home);
             }
-            if ((Mode)mode != Mode.Follow) CancelReady(); // another order: no longer getting ready to go with you
+            if ((Mode)mode != Mode.Follow)
+            {
+                CancelReady(); // another order: no longer getting ready to go with you
+                Zdo.Set(K_FromWorkAt, 0L);
+            }
             LeaveJob();
             ApplyModeToAI();
         }
@@ -632,23 +636,16 @@ namespace Villagers
         internal void GoHomeHere(Vector3 home)
         {
             if (!m_nview.IsOwner() || IsDown || PackOpen || Expedition.IsAway(this)) return;
-            m_pose.Release(false);
+            SettlementBanner stone = SettlementBanner.FindAtHome(home);
+            bool there = InTownArea(stone, transform.position, 0f); // in it already (at the Tavern, say): to work from where they are
+            m_pose.Release(there);
             StopMoving();
             m_combat?.Reset();
             RPC_SetMode(0L, (int)Mode.Work, home);
+            if (there) return;
             bool near = ZNetScene.instance != null && ZNetScene.instance.IsAreaReady(home);
             Vector3 to = near ? Mover.LandingNear(home, home + Random.insideUnitSphere * 3f) : HomeSpot(home);
-            TeleportTo(to);
-            // nobody is there: this game drops it in a moment, so where it is goes into the save data now
-            if (!near) Zdo.SetPosition(to);
-            // its pack goes too, also when another game ran it (TeleportTo only moves a pack run here)
-            ZDO pack = ZDOMan.instance.GetZDO(ZdoLinks.Get(Zdo, K_Pack));
-            if (pack != null && (!near || !pack.IsOwner()))
-            {
-                pack.SetOwner(Net.MyUid);
-                pack.SetPosition(to + Vector3.up);
-                if (m_packObj != null && m_packObj.IsValid) m_packObj.transform.position = to + Vector3.up;
-            }
+            Land(to);
         }
 
         /// <summary>The same for one nobody has loaded.</summary>
@@ -737,6 +734,7 @@ namespace Villagers
             if (!IsValid) return "";
             var sb = new StringBuilder();
             sb.Append(FullName); // with their byname
+            if (Party.Marked(this) && IsMine(Player.m_localPlayer)) sb.Append(" <color=#ffa13c>(companion)</color>");
             if (CurrentMode == Mode.Wild)
             {
                 sb.Append($"\n<color=#bbbbbb>Wandering villager from the {HiringConfig.Names[BiomeTier]}, {Leveling.Label(this, false)}</color>");

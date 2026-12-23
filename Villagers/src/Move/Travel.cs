@@ -124,11 +124,18 @@ namespace Villagers
             if (pack == null) return "a pack that isn't here yet"; // can't see what's in it: it waits, to be safe
             foreach (Inventory inv in new[] { pack, v.m_humanoid != null ? v.m_humanoid.GetInventory() : null })
             {
-                if (inv == null) continue;
-                foreach (ItemDrop.ItemData item in inv.GetAllItems())
-                    if (item != null && item.m_shared != null && !item.m_shared.m_teleportable)
-                        return Localization.instance.Localize(item.m_shared.m_name);
+                string blocked = BlockedIn(inv);
+                if (blocked != null) return Localization.instance.Localize(blocked);
             }
+            return null;
+        }
+
+        /// <summary>The first thing in it that a portal won't take, by the game's own word for it ("$item_copperore"), or null.</summary>
+        internal static string BlockedIn(Inventory inv)
+        {
+            if (inv == null) return null;
+            foreach (ItemDrop.ItemData item in inv.GetAllItems())
+                if (item != null && item.m_shared != null && !item.m_shared.m_teleportable) return item.m_shared.m_name;
             return null;
         }
 

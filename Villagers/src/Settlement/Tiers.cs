@@ -298,6 +298,7 @@ namespace Villagers
 
             Settlement s = Settlement.For(b.transform.position, b.Range);
             List<Villager> workers = Workers(b);
+            workers.AddRange(Party.Visiting(b)); // companions who live here, home with you: they count too
             int Count(Villager.JobType j) { int n = 0; foreach (Villager w in workers) if (w.Holds(j)) n++; return n; }
             void Need(string text, bool done) => list.Add(new Item { Text = text, Done = done });
             void Happy(int pct)

@@ -973,7 +973,7 @@ namespace Villagers
             Text name = UiKit.Label(r, "", tx, 8f, 380f, 28f, 20);
             name.color = UiKit.Orange;
             HoverHint nameTip = UiKit.Tip(name, "");
-            Text job = UiKit.Label(r, "", tx, 36f, 560f, 22f, UiKit.SizeSmall);
+            Text job = UiKit.Label(r, "", tx, 36f, 490f, 22f, UiKit.SizeSmall);
             var hp = new UiKit.Bar(r, tx, 60f, 180f, 5f, UiKit.HealthColor(1f));
             Image mark = UiKit.Icon(r, null, tx + 196f, 50f, 22f);
             mark.raycastTarget = true;
@@ -1036,11 +1036,14 @@ namespace Villagers
             void Tell(string what) => Me()?.Message(MessageHud.MessageType.Center, what);
             const float S = 48f, step = 54f;
             bool guard = v.Holds(Villager.JobType.Guard);
-            int n = guard ? 7 : 6;
+            int n = guard ? 8 : 7;
             float x0 = rowW - n * step + 6f - 6f;
             int k = 0;
             float X() => x0 + (k++) * step;
 
+            PartyUi.Make(parent, () => v, X(), y, S, Soon, out Action mark); // your companion, or not
+            mark();
+            m_refreshers.Add(mark);
             foreach (Villager.Slot s in ShiftUi.Three)
             {
                 Villager.Slot slot = s;

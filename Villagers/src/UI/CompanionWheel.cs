@@ -161,7 +161,7 @@ namespace Villagers
             Villager aimed = Villager.FromHover(p);
             if (aimed != null && (!aimed.IsMine(p) || aimed.CurrentMode == Villager.Mode.Wild)) aimed = null;
             List<Villager> group = Companions(p);
-            if (group.Count == 0 && aimed == null)
+            if (group.Count == 0 && aimed == null && !Party.Any(p))
             {
                 p.Message(MessageHud.MessageType.Center, "None of your companions are with you");
                 return;
@@ -687,6 +687,7 @@ namespace Villagers
 
             page[N] = Do("Follow me", "Everyone with you follows you, the waiting ones too", IcoFollow, () =>
                 Report(p, group, v => { v.RequestMode(p, Villager.Mode.Follow, true); return true; }, "follow you"));
+            if (group.Count == 0) page[N] = Do("Form my party", FormTip, Party.Icon, () => Party.Form(p)); // nobody to order: call them here
             page[S] = Do("Wait here", "Everyone following you waits where they stand", IcoWait, () =>
                 Report(p, group.Where(v => v.CurrentMode == Villager.Mode.Follow), v => { v.RequestMode(p, Villager.Mode.Wait, true); return true; }, "wait here"));
             bool inSettlement = SettlementBanner.FindCovering(p.transform.position) != null;
@@ -714,7 +715,7 @@ namespace Villagers
             // stances (Normal, Aggressive, Defensive, Passive).
             page[NE] = Sub("Stance", "Now: " + StanceSummary(group), StanceIcon(group), () => ShowStance(group, null));
             page[SE] = Sub("Formation", $"Now: {Formation.Choices[group.Count > 0 ? Orders.Form(group[0]) : 0]}", IcoFormation, () => ShowFormation());
-            page[NW] = Sub("More", "Gather around me, summon, send home" + (VillagerConfig.MimicOrders.Value ? ", do as I do" : ""), IcoMore, () => ShowMore());
+            page[NW] = Sub("More", "Form my party, gather around me, summon, send home" + (VillagerConfig.MimicOrders.Value ? ", do as I do" : ""), IcoMore, () => ShowMore());
 
             Action hub = null;
             string hubTip = "";
@@ -744,6 +745,7 @@ namespace Villagers
                 }
                 Say(p, n > 0 ? $"{n} gather around you" : "Nobody to gather");
             });
+            page[NE] = Do("Form my party", FormTip, Party.Icon, () => Party.Form(p));
             page[S] = Do("Summon to me", $"Everyone following you is brought to your side at once, as {VillagerConfig.RecallKey.Value} does", IcoCallBack, () => Villager.RecallAll(p));
             page[SW] = Do("Send home", HomeTip, IcoHome, () => SendHome.Ask(p, group));
             // "Do as I do"
@@ -764,6 +766,7 @@ namespace Villagers
             Show("More orders", page, () => ShowMain(), null, null);
         }
 
+        private static string FormTip => $"Brings every companion you've marked (the wolf's head on their panel) to you, wherever they are, as {VillagerConfig.FormPartyKey.Value} does";
         private const string IcoHome = "piece:bed|piece:piece_bed02";
         private const string HomeTip = "Everyone with you goes straight back to their settlement and works there, however far it is";
         private const string IcoReady = "piece:forge|piece:piece_workbench";

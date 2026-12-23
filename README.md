@@ -3,7 +3,7 @@
 Valheim is a big, beautiful, but lonely place. Villagers puts some people in it.
 
 - **Hiring:** Meet wandering Vikings in every biome and hire them with coins, or run an errand to halve the price.
-- **Party:** Take up to four companions with you, through portals, into dungeons and aboard your ship.
+- **Party:** Mark up to four companions, call them all to your side with one key, and take them through portals, into dungeons and aboard your ship.
 - **Orders:** Command them from a wheel, or point at an enemy, tree, chest or seat.
 - **Stances and formations:** Choose how readily they fight and how they walk with you.
 - **Smart combat:** They block, parry, dodge, flank and pick the weapon that hurts the enemy most.
@@ -55,6 +55,10 @@ Their gear shapes how they fight, or you can choose for them:
 - **Mages** bring the staffs, as long as someone feeds them eitr food.
 - **Healers** keep everyone standing, pouring meads into whoever needs one. Later on you can craft them **Eir's
   staffs**, three relics that let them reach friends further away.
+
+Got favourites? Click the **wolf's head** on their panel to make them your companions. From then on, Shift+P brings them all
+to your side, whichever settlement they're working in. Once everyone's there, press it again to send them home. In
+between, they go back to their jobs like anyone else.
 
 They come with you through portals, down into crypts, and aboard your ship. To direct them, press Y to use a wheel of orders. When you get home, they
 patch up their gear, restock, and find a seat in the Tavern until you head out again.
@@ -143,7 +147,7 @@ The code here is all its own, but many of the ideas came from others. Thank you 
 
 ## Every mechanic
 
-All 162 mechanics in version 1.2.0, in 17 areas. Everything is on from the start unless its line says otherwise.
+All 163 mechanics in version 1.2.0, in 17 areas. Everything is on from the start unless its line says otherwise.
 
 ### Meeting and hiring
 
@@ -157,6 +161,7 @@ All 162 mechanics in version 1.2.0, in 17 areas. Everything is on from the start
 
 - **Orders wheel:** One key opens a wheel with follow, wait, work here, go home, attack, break off, come to me, gather round, open pack and help up.
 - **Party of four:** Up to four companions follow you at once, and settled workers don't count.
+- **Marked companions:** Mark your favourites once, and Shift+P brings them all from anywhere. Press it again to send them home. One far off with ore stays, as at a portal.
 - **Stances:** Normal, Aggressive, Defensive or Passive sets how readily they fight.
 - **Formations:** They walk in a column, wedge, two lines, single file, ring or wide line, or choose for themselves by the terrain.
 - **Point orders:** Point at a creature, spot, seat, chest, tree or rock and they deal with it.
@@ -178,7 +183,7 @@ All 162 mechanics in version 1.2.0, in 17 areas. Everything is on from the start
 - **Picking up loot:** Companions gather what falls near them, but leave what you dropped.
 - **Mending your group's gear:** Companions repair their gear for free at a bench or forge you pass.
 - **Shared rest:** Companions leave a settlement as rested as you are.
-- **Town visits:** While you're in a settlement, companions mend, restock and sit in the Tavern until you go.
+- **Town visits:** While you're in a settlement, companions mend, restock and sit in the Tavern until you go. Those fresh from work put their ore away first.
 
 ### Fighting
 

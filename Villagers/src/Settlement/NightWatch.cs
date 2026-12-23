@@ -12,7 +12,7 @@ namespace Villagers
     /// </summary>
     internal static class NightWatch
     {
-        private const int Enough = 3; // so few live there that nobody minds
+        internal const int Enough = 3; // so few live there that nobody minds
 
         public static float Penalty => VillagerConfig.NoNightGuardPenalty.Value;
 

@@ -187,6 +187,9 @@ namespace Villagers
             BuildParty(s_party);
             s_work = UiKit.Group(t, 0f, GroupY, W, hWork);
             BuildWork(s_work);
+            // your companion or not: always the bottom right corner, at work or in your party
+            PartyUi.Make(t, () => s_v, X(3), GroupY + Y(4), S, Soon, out Action mark);
+            s_refreshers.Add(mark);
             s_refreshers.Add(() =>
             {
                 bool working = s_v.CurrentMode == Villager.Mode.Work;

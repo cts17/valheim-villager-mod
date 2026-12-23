@@ -84,11 +84,12 @@ namespace Villagers
             SettlementBanner stone = SettlementBanner.FindAtHome(home);
             int tier = Tiers.Of(stone);
             if (tier < Tiers.Outpost) { why = $"a Camp gets no newcomers (they come once it's an {Tiers.Name(Tiers.Outpost)})"; return false; }
-            if (people.Count >= Tiers.WorkerCap(tier)) { why = $"a {Tiers.Name(tier)} has work for {Tiers.WorkerCap(tier)}"; return false; }
+            if (people.Count + Party.PlacesKept(home) >= Tiers.WorkerCap(tier)) { why = $"a {Tiers.Name(tier)} has work for {Tiers.WorkerCap(tier)}"; return false; }
             if (Petition.Pending(home)) { why = "a stranger is already asking to join"; return false; }
 
             Settlement s = Settlement.For(home, r);
-            bool bed = s.PiecesWith<Bed>().Any(x => x != null && Houses.IsVillagerBed(x) && Houses.OwnerOfBed(Houses.IdOf(x)) == null);
+            bool bed = s.PiecesWith<Bed>().Any(x => x != null && Houses.IsVillagerBed(x) && Houses.OwnerOfBed(Houses.IdOf(x)) == null
+                && !Party.BedKept(home, Houses.IdOf(x))); // a companion away with their leader has it
             if (!bed) { why = "no free bed in a House"; return false; }
 
             int food = 0;

@@ -356,12 +356,12 @@ namespace Villagers
         public static ConfigEntry<bool> IdleSpeech;
         public static ConfigEntry<float> IdleSpeechSeconds;
         public static ConfigEntry<float> IdleSpeechRange;
-        public static ConfigEntry<KeyboardShortcut> RecallKey;
+        public static ConfigEntry<KeyboardShortcut> RecallKey, FormPartyKey;
         public static ConfigEntry<KeyboardShortcut> WheelBackKey, CloseWindowsKey, ConsolePanelKey;
 
         public static void Bind(ConfigFile cfg)
         {
-            MaxFollowers = Admin(cfg, "01 - General", "MaxFollowers", 4, "How many villagers can follow you at once. Settled workers don't count.");
+            MaxFollowers = Admin(cfg, "01 - General", "MaxFollowers", 4, "How many villagers can follow you at once, and how many you can mark as companions. Settled workers don't count.");
             HireFoodAmount = Admin(cfg, "01 - General", "HireFoodAmount", 5, "How many of one food you hand over to hire a villager instead of coins. Only when hire_with_food is true in villagers.hiring.yaml.");
 
             BaseHealth = Admin(cfg, "10 - Needs, routine and levels", "BaseHealth", 25f, "Max health with no food eaten.");
@@ -1152,6 +1152,8 @@ namespace Villagers
 
             VillagerPanel = cfg.Bind("03 - Panels", "VillagerPanel", true, "The big villager panel (the More button beside a villager's pack).");
             RecallKey = cfg.Bind("02 - Keys", "RecallKey", new KeyboardShortcut(KeyCode.G, KeyCode.LeftShift), "Summons everyone following you to your side at once, wherever they are.");
+            FormPartyKey = cfg.Bind("02 - Keys", "FormPartyKey", new KeyboardShortcut(KeyCode.P, KeyCode.LeftShift),
+                "Forms your party: brings every villager you've marked as a companion to you, wherever they are. With all of them there, press it twice to send them home.");
             // the rest of our keys, so every one can be set here. E and Shift+E on a villager, sign or board are the
             // game's own Use key (and Shift), set in the game's controls.
             WheelBackKey = cfg.Bind("02 - Keys", "CompanionMenuBackKey", new KeyboardShortcut(KeyCode.Backspace),

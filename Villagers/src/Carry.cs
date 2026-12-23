@@ -36,7 +36,7 @@ namespace Villagers
                 // what you set for them: their fighting role, a guard's shift, the order switches, a trader's biome
                 .Concat(new[] { CombatRole.K_RoleName, Patrol.K_ShiftName, Villager.K_EveningName, Villager.K_NightName, Villager.K_HelpName, Villager.K_DayJobName,
                     Orders.K_Form, Orders.K_NoMeads, Orders.K_NoThrow,
-                    Orders.K_NoCatchUp, Orders.K_WaitForYou, TraderBiomes.K_Biome }).ToArray();
+                    Orders.K_NoCatchUp, Orders.K_WaitForYou, TraderBiomes.K_Biome, Party.K_MarkName }).ToArray();
         }
 
         private static string Clean(string s) => (s ?? "").Replace("^", "").Replace("~", "").Replace("|", "").Replace("\n", " ");
@@ -66,6 +66,25 @@ namespace Villagers
                 sb.Append("x~xp~").Append(xp.ToString(CultureInfo.InvariantCulture));
             }
             return sb.ToString();
+        }
+
+        /// <summary>One number out of a packed record, or the default when it isn't in it.</summary>
+        public static int IntIn(string packed, string key, int none)
+        {
+            string head = "i~" + key + "~";
+            foreach (string part in (packed ?? "").Split('^'))
+                if (part.StartsWith(head, System.StringComparison.Ordinal)
+                    && int.TryParse(part.Substring(head.Length), NumberStyles.Integer, CultureInfo.InvariantCulture, out int n)) return n;
+            return none;
+        }
+
+        /// <summary>The packed record with one number set.</summary>
+        public static string WithInt(string packed, string key, int value)
+        {
+            string head = "i~" + key + "~";
+            var parts = (packed ?? "").Split('^').Where(p => p.Length > 0 && !p.StartsWith(head, System.StringComparison.Ordinal)).ToList();
+            parts.Add(head + value.ToString(CultureInfo.InvariantCulture));
+            return string.Join("^", parts);
         }
 
         public static void Unpack(ZDO z, string s)

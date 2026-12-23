@@ -229,6 +229,7 @@ namespace Villagers
             // setting a patrol route (that was the route key again).
             // Esc is now handled before the game's menu sees it (EscCloses).
             Step("the call key", p, q => { if (Pressed(VillagerConfig.RecallKey.Value)) Villager.RecallAll(q); });
+            Step("the party key", p, q => { if (Pressed(VillagerConfig.FormPartyKey.Value)) Party.Key(q); });
             // the console commands as buttons (no key unless you set one).
             Step("the commands window key", () =>
             {
