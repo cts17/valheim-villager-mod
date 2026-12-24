@@ -106,7 +106,9 @@ namespace Villagers
         }
 
         /// <summary>Shows text over a villager on this game only (the game's floating NPC text: one at a time each).</summary>
-        internal static void Show(Villager v, string text, float seconds, float range)
+        internal static void Show(Villager v, string text, float seconds, float range) => Show(v.gameObject, text, seconds, range);
+
+        internal static void Show(GameObject over, string text, float seconds, float range)
         {
             try
             {
@@ -117,7 +119,7 @@ namespace Villagers
                     if (s_npcText == null) Plugin.Log.LogWarning("Chat.SetNpcText not found; villagers can't say why they're idle");
                 }
                 if (s_npcText == null || s_npcText.GetParameters().Length != 7) return;
-                s_npcText.Invoke(global::Chat.instance, new object[] { v.gameObject, Vector3.up * 2.1f, range, seconds, "", text, false });
+                s_npcText.Invoke(global::Chat.instance, new object[] { over, Vector3.up * 2.1f, range, seconds, "", text, false });
             }
             catch (Exception e) { Plugin.Log.LogWarning($"A villager couldn't speak: {e.Message}"); }
         }

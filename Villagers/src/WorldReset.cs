@@ -73,6 +73,7 @@ namespace Villagers
             Step("damage elements", DamageWatch.ResetWorld);
             Step("fight log", FightLog.ResetWorld);
             Step("knock-outs", KnockOut.ResetWorld);
+            Step("players down", PlayerDown.ResetWorld);
             Step("formation", Formation.ResetWorld);
             Step("raid alarm", RaidAlarm.ResetWorld);
             Step("combat", CombatDriver.ResetWorld);

@@ -1339,7 +1339,7 @@ namespace Villagers
             Character best = null;
             float bestHp = threshold;
             Character owner = OwnerCharacter();
-            if (owner != null && Dist(owner) < reach && !owner.IsDead() && !GivenLately(owner))
+            if (owner != null && Dist(owner) < reach && !owner.IsDead() && !PlayerDown.IsDown(owner as Player) && !GivenLately(owner))
             {
                 float hp = owner.GetHealth() / Mathf.Max(1f, owner.GetMaxHealth());
                 if (hp < bestHp) { bestHp = hp; best = owner; }
@@ -1354,7 +1354,7 @@ namespace Villagers
             // then friends: other players and the villagers they hired (counted 10 points healthier, so you and yours come first)
             foreach (Player p in Player.GetAllPlayers())
             {
-                if (p == null || p == owner || !IsFriend(p) || Dist(p) > reach || GivenLately(p)) continue;
+                if (p == null || p == owner || !IsFriend(p) || PlayerDown.IsDown(p) || Dist(p) > reach || GivenLately(p)) continue;
                 float hp = p.GetHealth() / Mathf.Max(1f, p.GetMaxHealth()) + 0.1f;
                 if (hp < bestHp) { bestHp = hp; best = p; }
             }
@@ -1417,7 +1417,7 @@ namespace Villagers
                 if (eitrMead && eitrMax > 0f && eitr / eitrMax < bestShare) { bestShare = eitr / eitrMax; best = c; kind = 2; }
             }
             Player me = Player.m_localPlayer;
-            if (me != null && me.GetPlayerID() == V.OwnerId) Weigh(me, me.GetStamina(), me.GetMaxStamina(), me.GetEitr(), me.GetMaxEitr());
+            if (me != null && me.GetPlayerID() == V.OwnerId && !PlayerDown.Me) Weigh(me, me.GetStamina(), me.GetMaxStamina(), me.GetEitr(), me.GetMaxEitr());
             foreach (Villager o in Villager.Instances)
             {
                 if (o == null || o == V || !o.IsValid || !o.IsRunHere || o.OwnerId != V.OwnerId || o.IsDown || o.m_food == null) continue;
@@ -1469,7 +1469,7 @@ namespace Villagers
         private void HealTick(float dt)
         {
             Character who = m_healTarget;
-            if (who == null || !who || who.IsDead()) { m_healTarget = null; return; }
+            if (who == null || !who || who.IsDead() || PlayerDown.IsDown(who as Player)) { m_healTarget = null; return; }
             if (!CanPour(who))
             {
                 V.SetStatus($"going to help {FriendName(who)}");

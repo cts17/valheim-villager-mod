@@ -106,6 +106,9 @@ namespace Villagers
                 .OrderBy(z => z.m_uid.UserID).ThenBy(z => z.m_uid.ID).ToList();
         }
 
+        /// <summary>Server: how many follow this player now.</summary>
+        internal static int Following(long playerId) => VillagersOf(playerId).Count(z => z.GetInt(Villager.K_Mode, 0) == (int)Villager.Mode.Follow);
+
         /// <summary>Server: this player's fallen who are marked, by their marker's record.</summary>
         private static List<KeyValuePair<ZDO, DeathRecord>> FallenOf(long playerId)
         {
@@ -192,7 +195,7 @@ namespace Villagers
         /// <summary>Asks the server to bring your marked companions.</summary>
         public static void Form(Player p)
         {
-            if (p == null || p.IsDead() || p.IsTeleporting() || ZRoutedRpc.instance == null || Time.time < s_askedAt + 0.5f) return;
+            if (p == null || p.IsDead() || PlayerDown.IsDown(p) || p.IsTeleporting() || ZRoutedRpc.instance == null || Time.time < s_askedAt + 0.5f) return;
             s_askedAt = Time.time;
             Vector3 pos = p.transform.position, forward = p.transform.forward;
             SettlementBanner town = pos.y < FollowerCatchUp.InteriorHeight ? SettlementBanner.FindCovering(pos) : null;

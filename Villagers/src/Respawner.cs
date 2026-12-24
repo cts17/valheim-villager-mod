@@ -106,12 +106,13 @@ namespace Villagers
     /// marker (a "spirit") holding the villager's record and the time it may come back. Every few seconds the
     /// server looks through the spirits, even in areas nobody has loaded. A villager with a settlement comes
     /// back at its banner once a player is within 80 m of it; one without comes back next to its owner,
-    /// whenever the owner is in the game.
+    /// whenever the owner is in the game. One raised at their own grave (GraveMark) stands up there.
     /// </summary>
     internal static class Respawner
     {
         public const string FallenRpc = "VLG_Fallen";
         public const string RaiseRpc = "VLG_Raise";          // a player pays to raise one of the fallen
+        public const string RaiseHereRpc = "VLG_RaiseHere";  // the same at their tombstone, for more
         public const string RefundRpc = "VLG_RaiseRefund";   // coins back when it couldn't be done
         public const string RiteRpc = "VLG_Rite";            // the Priest's dusk rite raises the settlement's fallen
         public const string SpiritPrefab = "VLG_VillagerSpirit";
@@ -148,6 +149,7 @@ namespace Villagers
             nview.m_persistent = true;
             nview.m_distant = false;
             nview.m_type = ZDO.ObjectType.Default;
+            go.AddComponent<GraveMark>(); // where they can be raised on the spot
             PrefabManager.Instance.AddPrefab(new CustomPrefab(go, false));
         }
 
@@ -155,6 +157,7 @@ namespace Villagers
         {
             ZRoutedRpc.instance.Register<string, Vector3>(FallenRpc, RPC_Fallen);
             ZRoutedRpc.instance.Register<long, long, int>(RaiseRpc, RPC_Raise);
+            ZRoutedRpc.instance.Register<ZPackage>(RaiseHereRpc, RPC_RaiseHere);
             ZRoutedRpc.instance.Register<int, string>(RefundRpc, RPC_Refund);
             ZRoutedRpc.instance.Register<Vector3, float>(RiteRpc, RPC_Rite);
         }
@@ -184,6 +187,7 @@ namespace Villagers
                 z.Set(K_Wait, true);
                 Net.Tell(rec.OwnerId,
                     $"{rec.Name} has fallen. Their gear is in a tombstone where they fell. Raise them at a settlement stone for {Cost(rec)} coins"
+                    + (VillagerConfig.RaiseAtTombstone.Value ? $", or right there for {TombCost(rec)}" : "")
                     + (rec.HasHome ? ", or a Priest raises them free at the next dusk rite." : "."));
                 return;
             }
@@ -219,7 +223,7 @@ namespace Villagers
         private static bool TryBringBack(DeathRecord rec)
         {
             Vector3 pos;
-            if (rec.HasHome && BannerAt(rec.Home))
+            if (HomeStands(rec))
             {
                 if (!Players.AnyWithin(rec.Home, 80f)) return false;
                 pos = rec.Home + new Vector3(Random.Range(-2f, 2f), 0.5f, Random.Range(-2f, 2f));
@@ -231,52 +235,134 @@ namespace Villagers
                 pos = ownerPos + new Vector3(Random.Range(-2.5f, 2.5f), 0.5f, Random.Range(-2.5f, 2.5f));
             }
 
-            GameObject prefab = ZNetScene.instance.GetPrefab(VillagerPrefab.PrefabName);
-            if (prefab == null) return false;
-            GameObject go = Object.Instantiate(prefab, pos, Quaternion.identity);
-            go.GetComponent<Villager>().ApplyRecord(rec);
+            if (!Stand(rec, pos, null)) return false;
             Net.Tell(rec.OwnerId, $"{rec.Name} is back{(rec.HasHome ? " at the settlement" : "")}");
             return true;
         }
 
+        /// <summary>The villager, alive again at this spot. mode: something else than work for one with a settlement, or following for one without.</summary>
+        private static bool Stand(DeathRecord rec, Vector3 pos, Villager.Mode? mode)
+        {
+            GameObject prefab = ZNetScene.instance.GetPrefab(VillagerPrefab.PrefabName);
+            if (prefab == null) return false;
+            Villager v = Object.Instantiate(prefab, pos, Quaternion.identity).GetComponent<Villager>();
+            v.ApplyRecord(rec);
+            if (mode.HasValue) v.Zdo.Set(Villager.K_Mode, (int)mode.Value);
+            return true;
+        }
+
+        /// <summary>They have a settlement, and its stone still stands. With it gone any stone will do, as for one who never had a settlement.</summary>
+        internal static bool HomeStands(DeathRecord rec) => rec.HasHome && (s_banners == null || !s_banners.Ready || BannerAt(rec.Home));
+
         // ---------- raising the fallen ----------
 
         /// <summary>Coins to raise them: a share of what hiring someone from their biome costs.</summary>
-        internal static int Cost(DeathRecord rec)
-        {
-            int tier = rec != null && rec.Tier >= 0 ? rec.Tier : 0;
-            return Mathf.Max(0, Mathf.CeilToInt(HiringConfig.Current.Tier(tier).Cost * Mathf.Clamp01(VillagerConfig.RaiseCostShare.Value)));
-        }
+        internal static int Cost(DeathRecord rec) => RaiseRules.Coins(HireCost(rec), Mathf.Clamp01(VillagerConfig.RaiseCostShare.Value));
+
+        /// <summary>The same where they fell, which costs more.</summary>
+        internal static int TombCost(DeathRecord rec) => RaiseRules.Coins(HireCost(rec), VillagerConfig.TombRaiseCostShare.Value);
+
+        private static int HireCost(DeathRecord rec) => HiringConfig.Current.Tier(rec != null && rec.Tier >= 0 ? rec.Tier : 0).Cost;
 
         /// <summary>Your game: pays and asks the server to raise one of the fallen (the settlement panel's Raise button).</summary>
         internal static void AskRaise(Player p, long spiritUser, long spiritId, int cost, string name)
         {
-            if (p == null || ZRoutedRpc.instance == null) return;
+            if (Paid(p, cost, name)) ZRoutedRpc.instance.InvokeRoutedRPC(Net.ServerUid, RaiseRpc, spiritUser, spiritId, cost);
+        }
+
+        /// <summary>Your game: pays at one of the fallen's own grave (GraveMark). True when the coins are on their way.</summary>
+        internal static bool AskRaiseHere(Player p, ZDOID spirit, DeathRecord rec)
+        {
+            int cost = TombCost(rec);
+            if (!Paid(p, cost, rec.Name)) return false;
+            var pkg = new ZPackage();
+            pkg.Write(spirit.UserID);
+            pkg.Write((long)spirit.ID);
+            pkg.Write(cost);
+            pkg.Write(p.GetPlayerID());
+            pkg.Write(Villager.SpotInFront(p.transform.position, p.transform.forward, 0)); // your game has the ground there
+            ZRoutedRpc.instance.InvokeRoutedRPC(Net.ServerUid, RaiseHereRpc, pkg);
+            Roster.AskSoon();
+            return true;
+        }
+
+        private static bool Paid(Player p, int cost, string name)
+        {
+            if (p == null || ZRoutedRpc.instance == null) return false;
             Inventory inv = p.GetInventory();
             if (inv.CountItems("$item_coins") < cost)
             {
                 p.Message(MessageHud.MessageType.Center, $"Raising {name} costs {cost} coins, carried");
-                return;
+                return false;
             }
             if (cost > 0) inv.RemoveItem("$item_coins", cost);
             p.Message(MessageHud.MessageType.Center, $"You paid {cost} coins to raise {name}");
-            ZRoutedRpc.instance.InvokeRoutedRPC(Net.ServerUid, RaiseRpc, spiritUser, spiritId, cost);
+            return true;
         }
 
         private static void RPC_Raise(long sender, long spiritUser, long spiritId, int paid)
         {
             if (!Net.IsServer || ZDOMan.instance == null) return;
-            ZDO z = ZDOMan.instance.GetZDO(new ZDOID(spiritUser, (uint)spiritId));
-            DeathRecord rec = z != null && !s_done.Contains(z.m_uid) ? DeathRecord.Parse(z.GetString(K_Record, "")) : null;
+            if (!Settled(sender, new ZDOID(spiritUser, (uint)spiritId), paid, false, out ZDO z, out DeathRecord rec)) return;
+            Raise(z, rec, "raised by coin");
+        }
+
+        private static void RPC_RaiseHere(long sender, ZPackage pkg)
+        {
+            if (!Net.IsServer || ZDOMan.instance == null || pkg == null) return;
+            ZDOID id;
+            int paid;
+            long playerId;
+            Vector3 spot;
+            try
+            {
+                id = new ZDOID(pkg.ReadLong(), (uint)pkg.ReadLong());
+                paid = pkg.ReadInt();
+                playerId = pkg.ReadLong();
+                spot = pkg.ReadVector3();
+            }
+            catch { return; } // a malformed message
+            if (!Net.SentBy(sender, playerId) || !Settled(sender, id, paid, true, out ZDO z, out DeathRecord rec)) return;
+
+            bool home = HomeStands(rec);
+            bool owner = playerId == rec.OwnerId || (Players.TryFind(rec.OwnerId, out Vector3 at) && Vector3.Distance(at, spot) <= RaiseRules.OwnerNear);
+            RaiseRules.Stand where = RaiseRules.Where(home && Vector3.Distance(rec.Home, spot) <= RaiseRules.HomeNear, owner,
+                Party.Following(rec.OwnerId) < VillagerConfig.MaxFollowers.Value);
+            if (where == RaiseRules.Stand.AsUsual)
+            {
+                Raise(z, rec, "raised by coin");
+                Net.Tell(playerId, home ? $"{rec.Name} will stand up at their settlement" : $"{rec.Name} will stand up beside {rec.OwnerName}");
+                return;
+            }
+            if (!home) rec.HasHome = false;
+            if (!Stand(rec, spot, where == RaiseRules.Stand.Work ? Villager.Mode.Work : where == RaiseRules.Stand.Follow ? Villager.Mode.Follow : Villager.Mode.Wait))
+            {
+                Refund(sender, paid, $"{rec.Name} couldn't be raised here, so your coins are back");
+                return;
+            }
+            Remove(z);
+            string then = where == RaiseRules.Stand.Work ? " and goes back to work" : where == RaiseRules.Stand.Wait ? " and waits there: your party is full" : "";
+            Net.Tell(rec.OwnerId, $"{rec.Name} stands up again{then}");
+        }
+
+        /// <summary>
+        /// Whether what was paid raises this one. When it doesn't (someone else was first, or the price has changed), the
+        /// coins go back; so does anything over the price.
+        /// </summary>
+        private static bool Settled(long sender, ZDOID id, int paid, bool atTomb, out ZDO z, out DeathRecord rec)
+        {
+            z = ZDOMan.instance.GetZDO(id);
+            rec = RecordOf(z);
             if (rec == null || !z.GetBool(K_Wait, false) || z.GetBool(K_Raised, false))
             {
                 Refund(sender, paid, "They had already been raised, so your coins are back");
-                return;
+                return false;
             }
-            int cost = Cost(rec);
-            if (paid < cost) { Refund(sender, paid, $"Raising {rec.Name} costs {cost} coins, so your coins are back"); return; }
-            Raise(z, rec, "raised by coin");
+            if (atTomb && !VillagerConfig.RaiseAtTombstone.Value) { Refund(sender, paid, "The fallen are only raised at a settlement stone here, so your coins are back"); return false; }
+            int cost = atTomb ? TombCost(rec) : Cost(rec);
+            if (paid < cost) { Refund(sender, paid, $"Raising {rec.Name} costs {cost} coins, so your coins are back"); return false; }
             if (paid > cost) Refund(sender, paid - cost, $"{paid - cost} coins back");
+            return true;
         }
 
         private static void Refund(long to, int amount, string msg)
@@ -324,7 +410,7 @@ namespace Villagers
         {
             z.SetOwner(Net.MyUid);
             z.Set(K_Raised, true);
-            Net.Tell(rec.OwnerId, $"{rec.Name} has been {how}" + (rec.HasHome ? " and will stand up at the settlement stone." : " and will stand up beside you."));
+            Net.Tell(rec.OwnerId, $"{rec.Name} has been {how}" + (HomeStands(rec) ? " and will stand up at the settlement stone." : " and will stand up beside you."));
             if (TryBringBack(rec)) Remove(z);
         }
 

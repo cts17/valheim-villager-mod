@@ -164,6 +164,7 @@ namespace Villagers
         private int m_index;
         private float m_lastOnShip;
         private bool m_leaving; // the leader is ashore: getting off on foot
+        private float m_helped, m_helpFrom; // helping someone aboard up, and since when
 
         public override bool Wants()
         {
@@ -216,6 +217,7 @@ namespace Villagers
                 m_seat = null;
                 return true;
             }
+            if (V.m_pose.Active && HelpAboard(dt)) return false;
             // battle stations, once aboard (one still on the shore gets on first)
             if (V.CurrentMode == Villager.Mode.Follow && !V.m_boarding.Busy && m_fight.Tick(m_ship, dt))
             {
@@ -263,6 +265,29 @@ namespace Villagers
             return true;
         }
 
+        /// <summary>
+        /// A player down on the deck. Nobody walks about aboard, so the companion nearest to them helps from its own place, unhit
+        /// and as long as it would take kneeling.
+        /// </summary>
+        private bool HelpAboard(float dt)
+        {
+            Player down = PlayerDown.ToHelpAboard(V, m_ship);
+            if (down == null)
+            {
+                if (m_helped > 0f) { m_helped = 0f; PlayerDown.Unclaim(V.m_humanoid); }
+                return false;
+            }
+            V.m_pose.Keep();
+            PlayerDown.Claim(V.m_humanoid, down);
+            if (m_helped <= 0f || (V.m_combat != null && V.m_combat.LastHitAt > m_helpFrom)) { m_helped = 0f; m_helpFrom = Time.time; }
+            m_helped += dt;
+            V.SetStatus($"helping {down.GetPlayerName()} up");
+            if (m_helped < KnockOut.HelpSeconds(V)) return true;
+            m_helped = 0f;
+            PlayerDown.AskRevive(down, V.VName, Specialisations.Has(V, Specialisations.Path.Reviver) ? 0.5f : -1f);
+            return true;
+        }
+
         /// <summary>The first free place in this villager's turn (the same order the seats are taken in).</summary>
         private ShipSeats.Seat FreeSeat()
         {
@@ -279,6 +304,7 @@ namespace Villagers
         {
             m_fight.Stop();
             V.m_boarding.Stop();
+            if (m_helped > 0f) { m_helped = 0f; PlayerDown.Unclaim(V.m_humanoid); }
             m_leaving = false;
             m_ship = null;
             m_seat = null;

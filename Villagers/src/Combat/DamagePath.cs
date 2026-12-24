@@ -35,6 +35,7 @@ namespace Villagers
             __state = 0;
             if (__instance == null || __1 == null) return true;
             if (FriendlyFire.Stops(__instance, __1)) return false;
+            if (__instance is Player down && !PlayerDown.Lands(down, __1)) return false; // on the ground: no fire, poison or push either
             return Steps(__instance, __1, ref __state);
         }
 

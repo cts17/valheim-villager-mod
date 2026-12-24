@@ -390,7 +390,7 @@ namespace Villagers
                 .OrderBy(v => v.VName).ToList();
         }
 
-        /// <summary>Your fallen who lived here, and your fallen followers with no settlement (raised at any stone).</summary>
+        /// <summary>Your fallen who lived here, and your fallen with no settlement, or whose stone is gone (raised at any stone).</summary>
         private List<Roster.Entry> Fallen()
         {
             return Roster.List.Where(e => e.Fallen && (!e.HasHome || Vector3.Distance(e.Home, Center) < 3f)).ToList();

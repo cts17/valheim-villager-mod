@@ -70,7 +70,7 @@ namespace Villagers
         public static ConfigEntry<bool> Newcomers; public static ConfigEntry<float> NewcomerChance, NewcomerHappiness;
         public static ConfigEntry<int> NewcomerFood, NewcomerMax;
         public static ConfigEntry<float> HealerRate, HealerAbove; public static ConfigEntry<bool> HealerOmens;
-        public static ConfigEntry<bool> PaidRaising, Gatherings; public static ConfigEntry<float> RaiseCostShare, BlessMinutes, GatherCheer, SiteHealing;
+        public static ConfigEntry<bool> PaidRaising, RaiseAtTombstone, Gatherings; public static ConfigEntry<float> RaiseCostShare, TombRaiseCostShare, BlessMinutes, GatherCheer, SiteHealing;
         public static ConfigEntry<int> GatherEvery, BardComfort; public static ConfigEntry<string> BardTracks;
         public static ConfigEntry<float> BardVolume, BardMusicDuck, BardFullWithin; // this PC
         public static ConfigEntry<bool> Expeditions; public static ConfigEntry<float> ExpeditionMinutes, ExpeditionCampRadius;
@@ -229,7 +229,8 @@ namespace Villagers
         public static ConfigEntry<float> HealerMeadSeconds;
         public static ConfigEntry<bool> FocusFire;
         public static ConfigEntry<bool> KnockOut;
-        public static ConfigEntry<float> DownSeconds;
+        public static ConfigEntry<float> DownSeconds, PlayerDownAgain;
+        public static ConfigEntry<bool> PlayerKnockOut, PlayerDownAlone;
         public static ConfigEntry<float> ReviveHealth, HelpUpWaitSeconds;
         public static ConfigEntry<bool> Formations;
         public static ConfigEntry<float> FollowDistance;
@@ -732,8 +733,14 @@ namespace Villagers
             SupportStaffSeconds = Admin(cfg, c13, "SupportStaffSeconds", 20f, "How often a healer casts a support staff (shield or summons) while friends fight.");
             FocusFire = Admin(cfg, c13, "FocusFire", true, "When you hit something, your companions nearby go for it first.");
             KnockOut = Admin(cfg, c13, "KnockOut", true, "Villagers, wanderers too, are knocked out instead of killed, and can be helped up.");
-            DownSeconds = Admin(cfg, c13, "DownSeconds", 90f, "How long a knocked-out villager can lie there before it dies.");
-            ReviveHealth = Admin(cfg, c13, "ReviveHealth", 0.25f, "The share of their health a villager gets back when helped up.");
+            DownSeconds = Admin(cfg, c13, "DownSeconds", 90f, "How long a knocked-out villager, or a player who is down, can lie there before they die.");
+            PlayerKnockOut = Admin(cfg, c13, "PlayerKnockOut", true,
+                "Players go down instead of dying, for DownSeconds, and another player (E) or a villager can help them up. Off: they die as in the plain game. Turn it off if another mod does the same.");
+            PlayerDownAlone = Admin(cfg, c13, "PlayerDownAlone", false,
+                "Players also go down when nobody could help them: no other player in the world, none of their followers on their feet and no friendly villager near. Off: they die at once then.");
+            PlayerDownAgain = Admin(cfg, c13, "PlayerDownAgain", 300f,
+                "For this many seconds after being helped up, a player is Shaken: the next killing blow kills them. 0 = they can go down every time.");
+            ReviveHealth = Admin(cfg, c13, "ReviveHealth", 0.25f, "The share of their health a villager or a player gets back when helped up.");
             HelpUpWaitSeconds = Admin(cfg, c13, "HelpUpWaitSeconds", 30f,
                 "A villager just helped up waits this many seconds before it helps anyone else up, instead of going straight back to whatever knocked them all out.");
             Formations = Admin(cfg, c13, "Formations", true, "Followers walk in a column on paths, a wedge in the open, and stand in a ring when you stop.");
@@ -1038,6 +1045,10 @@ namespace Villagers
             PaidRaising = Admin(cfg, c38, "PaidRaising", true,
                 "Fallen villagers wait at the settlement stone until someone raises them: for coins from the Villagers tab of the stone's panel, or free at a Priest's dusk rite. Off: they come back after RespawnMinutes.");
             RaiseCostShare = Admin(cfg, c38, "RaiseCostShare", 0.5f, "Raising costs this share of what hiring someone from their biome costs (0.5 = half). The player who raises pays, from the coins they carry.");
+            RaiseAtTombstone = Admin(cfg, c38, "RaiseAtTombstone", true,
+                "With PaidRaising on, the fallen can also be raised where they fell, by any player: Shift+E on their tombstone, or E on the gravestone that marks the spot when there's no tombstone (they had nothing on them, or it's been emptied).");
+            TombRaiseCostShare = Admin(cfg, c38, "TombRaiseCostShare", 0.75f,
+                "Raising them where they fell costs this share of what hiring someone from their biome costs (0.75 = three quarters; RaiseCostShare is the price at a settlement stone).");
             BlessMinutes = Admin(cfg, c38, "BlessMinutes", 20f, "How long a Priest's blessing lasts. While blessed you lose no skills if you die. Once a game day for each player, from a Priest who has said that day's morning prayers (at the Religious site, or the settlement stone without one).");
             Gatherings = Admin(cfg, c38, "Gatherings", true, "Every GatherEvery days, for the first hour after waking, the settlement gathers at its Religious site when a Priest works there.");
             GatherEvery = Admin(cfg, c38, "GatherEvery", 3, "Days between gatherings (3 = days 3, 6, 9 and so on).");

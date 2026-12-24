@@ -20,6 +20,7 @@ namespace Villagers
         private static void Postfix(Character __instance, ref string __result)
         {
             if (__instance.TryGetComponent(out Villager v) && v.IsValid) __result = v.GetHoverText();
+            else if (__instance is Player p && PlayerDown.IsDown(p)) __result = PlayerDown.HoverText(p);
         }
     }
 
@@ -40,6 +41,7 @@ namespace Villagers
             Net.RegisterRpcs();
             Respawner.RegisterRpc();
             ZRoutedRpc.instance.Register<long, UnityEngine.Vector3, UnityEngine.Vector3>(Villager.RecallRpc, Villager.RPC_Recall);
+            PlayerDown.RegisterRpcs(); // players go down, and are helped up
             Party.Register(); // your marked companions form your party
             SendHome.Register(); // companions sent home from the wheel
             Travel.Register(); // followers come through portals and dungeon doors

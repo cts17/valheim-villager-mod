@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 
@@ -22,6 +23,7 @@ namespace Villagers
         private static readonly int K_Retry = "vlg_tombretry".GetStableHashCode();    // game time (s) before trying again after giving up
 
         internal const float GiveUpSeconds = 120f;
+        private const float WaitingRange = 10f;
 
         internal static long EnsureUid(ZDO z)
         {
@@ -51,6 +53,29 @@ namespace Villagers
             return z.GetInt(K_TombVillager, 0) == 1 || z.GetLong(K_TombUid, 0L) != 0L;
         }
 
+        /// <summary>The lasting id of the villager whose tombstone this is, or 0.</summary>
+        internal static long UidOf(TombStone t)
+        {
+            ZNetView nv = t != null ? t.GetComponent<ZNetView>() : null;
+            return nv != null && nv.IsValid() ? nv.GetZDO().GetLong(K_TombUid, 0L) : 0L;
+        }
+
+        private static readonly HashSet<long> s_standing = new HashSet<long>();
+        private static float s_standingAt = -100f;
+
+        /// <summary>This villager's tombstone is loaded on this game. One look round for everyone who asks, at most every 2 s.</summary>
+        internal static bool Stands(long uid)
+        {
+            if (uid == 0L) return false;
+            if (Time.time >= s_standingAt + 2f || Time.time < s_standingAt)
+            {
+                s_standingAt = Time.time;
+                s_standing.Clear();
+                foreach (TombStone t in Object.FindObjectsByType<TombStone>(FindObjectsSortMode.None)) s_standing.Add(UidOf(t));
+            }
+            return s_standing.Contains(uid);
+        }
+
         internal static void Remember(ZDO z, Vector3 pos)
         {
             z.Set(K_Pending, 1);
@@ -76,6 +101,7 @@ namespace Villagers
                 Player owner = v.FindOwnerPlayer();
                 return Geo.FlatDist(owner ? owner.transform.position : v.transform.position, pos) <= VillagerConfig.ReclaimFollowRange.Value;
             }
+            if (v.CurrentMode == Villager.Mode.Wait) return Geo.FlatDist(v.transform.position, pos) <= WaitingRange; // raised beside it
             if (v.CurrentMode == Villager.Mode.Work)
                 return v.HasHome && Geo.FlatDist(v.HomePos, pos) <= VillagerConfig.ReclaimHomeRange.Value;
             return false;
@@ -88,7 +114,7 @@ namespace Villagers
             float d = Geo.FlatDist(v.transform.position, Pos(v));
             if (InReach(v)) return $"\n<color=#bbbbbb>Getting their things back from their tombstone ({d:0} m)</color>";
             if (Now < v.Zdo.GetLong(K_Retry, 0L)) return $"\n<color=#ffcc66>Couldn't reach their tombstone ({d:0} m away); they'll try again later</color>";
-            string how = v.CurrentMode == Villager.Mode.Work
+            string how = v.CurrentMode == Villager.Mode.Work && v.HasHome
                 ? $"more than {VillagerConfig.ReclaimHomeRange.Value:0} m from the settlement; take them there as a follower"
                 : $"take them within {VillagerConfig.ReclaimFollowRange.Value:0} m of it";
             return $"\n<color=#ffcc66>Their tombstone is {d:0} m away ({how})</color>";
@@ -181,7 +207,7 @@ namespace Villagers
 
         public override bool Wants()
         {
-            if (V.CurrentMode != Villager.Mode.Follow && V.CurrentMode != Villager.Mode.Work) return false;
+            if (V.CurrentMode == Villager.Mode.Wild) return false;
             if (!V.PackReady || V.IsDown || V.m_humanoid.IsDead()) return false;
             if (Orders.GatherActive(V, out _)) return false;
             if (V.CurrentMode == Villager.Mode.Work && Routine.IsSleepTime(V)) return false;

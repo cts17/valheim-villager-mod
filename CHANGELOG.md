@@ -1,5 +1,34 @@
 # Changelog
 
+## 1.3.0
+
+Everyone needs this version, including a dedicated server.
+
+### When you fall
+
+- **Players go down before they die.** A killing blow leaves you on the ground for 90 seconds. Another player can kneel beside you for 3 seconds (E) to help you up, and so can a companion. You get up with a quarter of your health. If nobody comes, you die as usual, with your tombstone and everything else as the game does it.
+- **Companions come for you.** The nearest one who isn't under attack breaks off from the fight, and the others keep going. In the last 35 seconds somebody comes no matter what. Aboard a ship, they help from their seat.
+- **Not for ever.** You're shaken for 5 minutes after being helped up: the next killing blow kills you. A creature that hits you on the ground finishes you too.
+- **Alone, nothing changes.** With no other player in the world and no villager who could reach you, you die at once. So do you while swimming, in lava, or off the edge of the world. Hold E to give up early. Logging out doesn't get you out of it.
+- Settings: `PlayerKnockOut` (off for the old way), `PlayerDownAlone`, `PlayerDownAgain`, and `DownSeconds` and `ReviveHealth`, which villagers share.
+
+### Raising the dead
+
+- **Raise a villager where they fell.** Press Shift+E on their tombstone to pay and have them stand up beside you. It costs three quarters of what hiring them did, against half at a settlement stone. Any player can pay. Settings: `RaiseAtTombstone`, `TombRaiseCostShare`.
+- **A grave for everyone.** Villagers who died with nothing on them, or whose tombstone has been emptied, leave a gravestone you can pay at.
+- **Any stone will do.** A villager whose settlement stone is gone can now be raised at any other.
+
+### Your companions
+
+- **Mark your favourites.** Click the wolf's head on a villager's panel to make them your companion. Shift+P brings all of them to you, wherever they are. With everyone there, press it again to send them home. Change the key with `FormPartyKey`.
+
+### Day, evening and night
+
+- **Three shifts.** Each villager has a day job, an evening and a night. Give the willing ones an evening job. These slots replace the second and third jobs, and old saves are carried over.
+- **The night watch.** Guards can stand watch at night and sleep by day. From Homestead on, a settlement with three or more workers and nobody on watch is unhappier.
+- **They sleep when you do.** Sleep through the night and your villagers wake rested with you.
+- Settings: `DayShiftMinutes`, `EveningShiftMinutes`, `ShiftRefusals`, `EveningJobPenalty`, `NoNightGuardPenalty`, `SleepWithYou`. `StopWorkAt`, `BedAt` and `ShortageMargin` are gone.
+
 ## 1.2.1
 
 Everyone needs this version, including a dedicated server.

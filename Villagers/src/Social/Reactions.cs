@@ -149,6 +149,14 @@ namespace Villagers
             if (o != null) Remark(o, "allydown", Name("who", v.VName), new[] { Bonds.IsFriend(o, v) ? "friend" : "" });
         }
 
+        /// <summary>A player is down: the villager nearest to them calls out (on the game that runs it).</summary>
+        public static void PlayerDown(long playerId, string name, Vector3 at)
+        {
+            if (!On) return;
+            Villager o = Near(at, 18f, null).FirstOrDefault();
+            if (o != null && o.IsRunHere) Remark(o, "allydown", Name("who", name), new[] { o.OwnerId == playerId ? "friend" : "" });
+        }
+
         public static void Raised(Villager v, string by)
         {
             if (!On || string.IsNullOrEmpty(by) || by == Specialisations.OwnGrit) return; // up by themselves: nobody to thank

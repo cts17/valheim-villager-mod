@@ -26,7 +26,7 @@ namespace Villagers
 
         public const string PluginGUID = "villagers.valheim";
         public const string PluginName = "Villagers";
-        public const string PluginVersion = "1.2.1";
+        public const string PluginVersion = "1.3.0";
 
         internal static Plugin Instance;
         internal static BepInEx.Logging.ManualLogSource Log;
@@ -67,6 +67,7 @@ namespace Villagers
             Safe("armor", () => VillagerArmor.Patch(_harmony)); // armor works on villagers
             Safe("leveling", () => Leveling.Patch(_harmony));   // levels drive villagers' skills
             Safe("knock-out", () => KnockOut.Patch(_harmony));
+            Safe("players down", () => PlayerDown.Patch(_harmony)); // lying there you can't walk, fight or open your pack
             Safe("gear slots", () => GearSlots.Patch(_harmony)); // worn gear in gear cells, not the pack grid
             Safe("recycle marks", () => Armory.Patch(_harmony)); // an old piece you take back is no longer recycled
             AddClockTasks();
@@ -74,6 +75,8 @@ namespace Villagers
             catch (Exception e) { Log.LogWarning($"Could not add the Catching up status effect (followers still sprint): {e.Message}"); }
             try { Faith.RegisterEffect(); } // the Priest's blessing
             catch (Exception e) { Log.LogWarning($"Could not add the Blessed status effect (blessings still work, without the icon): {e.Message}"); }
+            try { PlayerDown.RegisterEffect(); } // Shaken, after being helped up
+            catch (Exception e) { Log.LogWarning($"Could not add the Shaken status effect (it still counts, without the icon): {e.Message}"); }
             Safe("bard music", () => BardMusic.Patch(_harmony)); // the game's music turned down near a Bard, and comfort
             Log.LogInfo($"{PluginName} {PluginVersion} loaded");
         }
@@ -199,6 +202,7 @@ namespace Villagers
 
             Player p = Player.m_localPlayer;
             Step("help up", p, q => PlayerHelpUp.Tick(q));
+            Step("players down", p, q => PlayerDown.Tick(q)); // on a server too: it runs creatures, who leave them alone
             Step("the fight log", () => FightLog.Tick()); // test builds only
             if (p == null) return;
             Step("portals and dungeon doors", p, q => Travel.Tick(q));
@@ -219,6 +223,12 @@ namespace Villagers
             Step("the followers' cards", p, q => FollowerHud.Tick(q));
             Step("the Bards' music", p, q => BardMusic.Tick(q)); // the Bards' music near you
             Step("blessings", p, q => Faith.PlayerTick(q)); // blessed at a gathering
+            if (PlayerDown.Me)
+            {
+                // on the ground: you can only call your followers to you
+                if (!ChatOrConsole() && !Menu.IsVisible()) Step("the call key", p, q => { if (Pressed(VillagerConfig.RecallKey.Value)) Villager.RecallAll(q); });
+                return;
+            }
             Step("the window keys", p, q => WindowKeys(q));
             // the companion wheel (hold the key, let go over a slice).
             Step("the companion wheel", p, q => CompanionWheel.KeyTick(q, OtherWindowOpen()));

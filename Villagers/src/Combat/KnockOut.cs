@@ -85,6 +85,13 @@ namespace Villagers
             else s_down.Remove(v.m_humanoid);
         }
 
+        /// <summary>A player who is down (PlayerDown), or no longer: creatures leave them alone as they do a villager.</summary>
+        internal static void TrackPlayer(Player p, bool down)
+        {
+            if (down) s_down.Add(p);
+            else s_down.Remove(p);
+        }
+
         public static void Forget(Villager v) { if (v.m_humanoid != null) s_down.Remove(v.m_humanoid); }
 
         // Positional arguments: __0 is the hit.
@@ -92,6 +99,7 @@ namespace Villagers
         {
             try
             {
+                if (__instance is Player hurt) return PlayerDown.Lands(hurt, __0); // burning, poison and falls come straight here
                 if (s_finishing || __0 == null) return true;
                 Villager v = __instance.GetComponent<Villager>();
                 if (v != null && FriendlyFire.Stops(__instance, __0)) return false; // some Epic Loot effects come straight here
@@ -240,16 +248,15 @@ namespace Villagers
     }
 
     /// <summary>
-    /// You helping a knocked-out villager up: kneel beside it (within 2.5 m) for 3 s without being hit. Moving
-    /// away, being hit, or it getting up some other way stops it; you can start again.
+    /// You helping a knocked-out villager, or a player who is down, up: kneel beside them (within 2.5 m) for 3 s without
+    /// being hit. Moving away, being hit, or them getting up some other way stops it; you can start again.
     /// </summary>
     internal static class PlayerHelpUp
     {
         private const float Reach = 2.5f;
         private static Villager s_v;
+        private static Player s_p; // one of the two
         private static float s_start, s_health;
-
-        public static bool Helping(Villager v) => s_v != null && s_v == v;
 
         // a ring round the crosshair that fills as you help them up
         private static GameObject s_ring;
@@ -294,14 +301,25 @@ namespace Villagers
 
         public static void Begin(Player p, Villager v)
         {
-            if (p == null || v == null || !v.IsValid || !v.IsDown) return;
-            if (s_v == v) return; // already at it
-            if (Vector3.Distance(p.transform.position, v.transform.position) > Reach)
+            if (p == null || v == null || !v.IsValid || !v.IsDown || s_v == v) return; // s_v: already at it
+            Start(p, v, null, v.transform.position, v.VName);
+        }
+
+        public static void Begin(Player p, Player down)
+        {
+            if (p == null || p == down || !PlayerDown.IsDown(down) || s_p == down) return;
+            Start(p, null, down, down.transform.position, down.GetPlayerName());
+        }
+
+        private static void Start(Player p, Villager v, Player down, Vector3 at, string name)
+        {
+            if (Vector3.Distance(p.transform.position, at) > Reach)
             {
-                p.Message(MessageHud.MessageType.Center, $"Get to {v.VName} first to help them up");
+                p.Message(MessageHud.MessageType.Center, $"Get to {name} first to help them up");
                 return;
             }
             s_v = v;
+            s_p = down;
             s_start = Time.time;
             s_health = p.GetHealth();
             try { p.StartEmote("kneel", false); } catch { }
@@ -311,31 +329,38 @@ namespace Villagers
         {
             if (p != null && !string.IsNullOrEmpty(why)) p.Message(MessageHud.MessageType.Center, why);
             try { if (p != null && p.InEmote()) p.StopEmote(); } catch { }
+            PlayerDown.Unclaim(p);
             s_v = null;
+            s_p = null;
             HideRing();
         }
 
         public static void Tick(Player p)
         {
-            if (s_v == null) return;
-            if (p == null || p.IsDead() || !s_v || !s_v.IsValid) { s_v = null; HideRing(); return; }
+            if (s_v is null && s_p is null) return;
             Villager v = s_v;
-            if (!v.IsDown) { Stop(p, null); return; }
-            if (Vector3.Distance(p.transform.position, v.transform.position) > Reach) { Stop(p, $"You stopped helping {v.VName} up"); return; }
+            Player o = s_p;
+            bool there = v is null ? (bool)o : v && v.IsValid;
+            if (p == null || p.IsDead() || !there) { Stop(p, null); return; }
+            if (PlayerDown.Me || !(v is null ? PlayerDown.IsDown(o) : v.IsDown)) { Stop(p, null); return; }
+            string name = v is null ? o.GetPlayerName() : v.VName;
+            if (Vector3.Distance(p.transform.position, (v is null ? o.transform : v.transform).position) > Reach) { Stop(p, $"You stopped helping {name} up"); return; }
             float hp = p.GetHealth();
-            if (hp < s_health - 0.5f) { Stop(p, $"Hit! Start again to help {v.VName} up"); return; }
+            if (hp < s_health - 0.5f) { Stop(p, $"Hit! Start again to help {name} up"); return; }
+            if (o) PlayerDown.Claim(p, o);
             s_health = Mathf.Max(s_health, hp);
             float left = KnockOut.PlayerHelpSeconds - (Time.time - s_start);
             if (left <= 0f)
             {
                 Stop(p, null);
-                v.RequestRevive(p.GetPlayerName());
+                if (v is null) PlayerDown.AskRevive(o, p.GetPlayerName());
+                else v.RequestRevive(p.GetPlayerName());
                 return;
             }
-            ShowRing(1f - left / KnockOut.PlayerHelpSeconds, v.VName);
+            ShowRing(1f - left / KnockOut.PlayerHelpSeconds, name);
         }
 
-        public static void ResetWorld() { s_v = null; s_ring = null; }
+        public static void ResetWorld() { s_v = null; s_p = null; s_ring = null; }
     }
 
     /// <summary>Lying on the ground, knocked out. Comes before everything else.</summary>
@@ -362,14 +387,18 @@ namespace Villagers
         public override void Leave() { m_left = -1f; V.m_pose.Release(true); }
     }
 
-    /// <summary>A friend is down nearby: go and help them up.</summary>
+    /// <summary>
+    /// A friend is down nearby: go and help them up. The copy before the fight is a Reviver's for villagers; for a player who
+    /// is down any companion may break off from its fight there (DownRules.Goes says who and when).
+    /// </summary>
     internal class HelpLayer : BrainLayer
     {
         public HelpLayer(Villager v, bool first = false) : base(v) { m_first = first; }
-        public override string Name => m_first ? "help a friend first (Reviver)" : "help a friend";
+        public override string Name => m_first ? "help a friend first" : "help a friend";
 
-        private readonly bool m_first; // the Reviver's copy, before the fight
+        private readonly bool m_first; // the copy before the fight
         private Villager m_friend;
+        private Player m_player;       // a player who is down goes before a villager who is
         private float m_with;
         private bool m_knelt;  // on its knees beside the friend
         private float m_since; // when it started helping (a hit after that starts it over)
@@ -377,7 +406,13 @@ namespace Villagers
         public override bool Wants()
         {
             m_friend = null;
-            if (!KnockOut.Enabled || V.CurrentMode == Villager.Mode.Wild || V.IsDown) return false;
+            Player was = m_player;
+            m_player = null;
+            if (V.CurrentMode == Villager.Mode.Wild || V.IsDown) return false;
+            m_player = PlayerDown.ToHelp(V, was, m_first);
+            if (was != null && m_player == null) PlayerDown.Unclaim(V.m_humanoid);
+            if (m_player != null) { if (m_player != was) m_with = 0f; return true; }
+            if (!KnockOut.Enabled) return false;
             if (m_first && !Specialisations.Has(V, Specialisations.Path.Reviver)) return false;
             if (KnockOut.JustRaised(V)) return false; // back on its feet a moment ago: not straight back to the danger
             float best = 20f;
@@ -392,33 +427,44 @@ namespace Villagers
 
         public override bool Tick(float dt)
         {
-            if (m_friend == null || !m_friend || !m_friend.IsDown) { StandUp(); return false; }
-            if (Vector3.Distance(V.transform.position, m_friend.transform.position) > 1.6f)
+            if (!(m_player ? PlayerDown.IsDown(m_player) : m_friend && m_friend.IsDown)) { StandUp(); return false; }
+            Vector3 at = m_player ? m_player.transform.position : m_friend.transform.position;
+            string name = m_player ? m_player.GetPlayerName() : m_friend.VName;
+            if (m_player) PlayerDown.Claim(V.m_humanoid, m_player);
+            if (Vector3.Distance(V.transform.position, at) > 1.6f)
             {
                 if (m_knelt) { m_knelt = false; Emotes.Stop(V); }
-                V.SetStatus($"running to help {m_friend.VName} up");
-                V.MoveTo(m_friend.transform.position, 1.3f, dt);
+                V.SetStatus($"running to help {name} up");
+                V.MoveTo(at, 1.3f, dt);
                 m_with = 0f;
                 return false;
             }
             V.StopMoving();
-            V.m_ai.LookAt(m_friend.transform.position);
+            V.m_ai.LookAt(at);
             if (m_with <= 0f) { m_since = Time.time; if (!m_knelt) { m_knelt = true; Emotes.Play(V, "kneel|comehere"); } }
             // hit while helping: start again
-            if (V.m_combat != null && V.m_combat.LastHitAt > m_since) { m_with = 0f; m_since = Time.time; V.SetStatus($"hit while helping {m_friend.VName} up"); return false; }
+            if (V.m_combat != null && V.m_combat.LastHitAt > m_since) { m_with = 0f; m_since = Time.time; V.SetStatus($"hit while helping {name} up"); return false; }
             m_with += dt;
             float need = KnockOut.HelpSeconds(V);
-            V.SetStatus($"helping {m_friend.VName} up ({Mathf.Max(0f, need - m_with):0.0} s)");
+            V.SetStatus($"helping {name} up ({Mathf.Max(0f, need - m_with):0.0} s)");
             if (m_with >= need)
             {
                 m_with = 0f;
-                if (Specialisations.Has(V, Specialisations.Path.Reviver)) m_friend.RequestRevive(V.VName, 0.5f);
+                bool half = Specialisations.Has(V, Specialisations.Path.Reviver);
+                if (m_player) PlayerDown.AskRevive(m_player, V.VName, half ? 0.5f : -1f);
+                else if (half) m_friend.RequestRevive(V.VName, 0.5f);
                 else m_friend.RequestRevive(V.VName);
             }
             return false;
         }
 
-        public override void Leave() { StandUp(); V.StopMoving(); }
+        public override void Leave()
+        {
+            StandUp();
+            PlayerDown.Unclaim(V.m_humanoid);
+            m_player = null;
+            V.StopMoving();
+        }
 
         /// <summary>The friend is up (whoever helped) or it gave up: off its knees and back to what it was doing.</summary>
         private void StandUp()

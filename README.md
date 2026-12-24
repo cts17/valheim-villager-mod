@@ -16,7 +16,7 @@ Tavern, then come home from your adventures to a village that got on with things
 - **Roles:** Melee, Tank, Archer, Mage or Healer, each with its own set of gear.
 - **Levels and paths:** They grow to level 20, choose two specialisations along the way, and can prestige.
 - **Gear and food:** They have their own pack, wear the best they have, eat three foods and drink meads.
-- **Knockouts and death:** Help up the fallen within 90 seconds, or bring back the dead at your settlement.
+- **Knockouts and death:** Villagers and players go down for 90 seconds before they die, and can be helped up. Dead villagers can be brought back at your settlement, or where they fell.
 - **Settlements:** Place a stone to claim land, then grow through seven tiers from Camp to Town.
 - **Buildings:** Hang a sign to make a House, Tavern, Blacksmith, Market, Farm, Dock and more.
 - **Jobs:** Workers chop, mine, gather, hunt, farm, fish, herd, cook, brew, smith and tan.
@@ -65,8 +65,13 @@ between, they go back to their jobs like anyone else.
 They come with you through portals, down into crypts, and aboard your ship. To direct them, press Y to use a wheel of orders. When you get home, they
 patch up their gear, restock, and find a seat in the Tavern until you head out again.
 
-If one goes down, you have a little while to get them back on their feet. If you can't, they aren't gone for good. The
-fallen can be raised again at a settlement, either for a price or by the grace of a Priest.
+If one goes down, you have a little while to get them back on their feet. It works the other way round, too. When you would
+have died, you go down instead, and a friend or a companion has 90 seconds to reach you and help you up. Your companions
+won't throw themselves at a troll to do it: the nearest one who's free comes, while the rest keep it busy. For a few minutes
+afterwards you're **shaken**, and the next killing blow is a real one. If nobody could come, you simply die, as always.
+
+A villager you couldn't save isn't gone for good. The fallen can be raised again at a settlement, either for a price or by
+the grace of a Priest. Can't wait? Pay more at their tombstone (Shift+E) to have them stand up right there.
 
 ## A place to call home
 
@@ -210,6 +215,10 @@ The full list, in 17 areas. Everything is on from the start unless its line says
 - **Protecting others:** They defend other players and their villagers, and pull ticks off anyone caught.
 - **No friendly fire:** Villagers can't hurt you or your tame animals, nor can you hurt them.
 - **Knocked out, not dead:** A fallen companion can be helped up for 90 seconds, by you or by another villager.
+- **Players go down too:** A killing blow puts you on the ground for 90 seconds instead, at 1 health. Another player (E, 3 seconds beside you) or a companion can help you up. Creatures leave you alone, but one that hits you again after the first 3 seconds finishes you. Hold E to give up. Can be switched off.
+- **Who comes for you:** The nearest companion who isn't being attacked breaks off to help, and healers and Revivers go first. With 35 seconds left, someone comes whatever they're fighting.
+- **Shaken:** For 5 minutes after being helped up, the next killing blow kills you.
+- **When you die at once:** Swimming, standing in lava, falling off the edge of the world, or having nobody who could help. You can't log out of being down, either.
 - **Helping wanderers up:** Wanderers are knocked out too, so you can save one before you hire them.
 - **Same rules as you:** Armor, fall damage and gear wear work on villagers as they do on players.
 - **Supply warnings:** A companion tells you once when they run out of arrows or meads.
@@ -241,7 +250,8 @@ The full list, in 17 areas. Everything is on from the start unless its line says
 
 ### Death and coming back
 
-- **Raising the fallen:** Dead villagers wait at the settlement stone, where coins bring them back.
+- **Raising the fallen:** Dead villagers wait at the settlement stone, where coins bring them back. One with no settlement, or whose stone is gone, can be raised at any stone.
+- **Raising them on the spot:** Shift+E on a villager's tombstone brings them back right there, for more coins than at a stone. A gravestone marks the place when there's no tombstone. Any player can pay.
 - **Free return:** A Priest can bring someone back at dusk at no cost.
 - **Nothing forgotten:** They return with their level, traits, looks and friendships.
 - **Tombstones:** They leave a tombstone and walk back to fetch their things.
