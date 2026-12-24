@@ -1,10 +1,7 @@
-using System;
-
 namespace Villagers
 {
     /// <summary>
-    /// What raising one of the fallen costs, and where someone raised at their tombstone stands up. No game in here, so the
-    /// tests can run it.
+    /// Where someone raised at their tombstone stands up. No game in here, so the tests can run it.
     /// </summary>
     internal static class RaiseRules
     {
@@ -20,10 +17,6 @@ namespace Villagers
             Work,     // at the grave, and off to work: it's in or beside their settlement
             AsUsual,  // their owner isn't there: at their settlement stone, or beside their owner, as when raised at a stone
         }
-
-        /// <summary>Coins, as a share of what hiring someone from their biome costs.</summary>
-        public static int Coins(int hire, float share) =>
-            Math.Max(0, (int)Math.Ceiling(Math.Max(0, hire) * (double)Math.Max(0f, share) - 0.001));
 
         public static Stand Where(bool homeNear, bool ownerNear, bool room) =>
             homeNear ? Stand.Work : !ownerNear ? Stand.AsUsual : room ? Stand.Follow : Stand.Wait;

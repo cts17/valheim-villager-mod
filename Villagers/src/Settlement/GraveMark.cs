@@ -9,8 +9,8 @@ namespace Villagers
     /// there (Respawner's spirit); this is what makes it something you can walk up to.
     ///
     /// While their tombstone stands, Shift+E on it pays (E still takes their things). Without one, because they had nothing on
-    /// them or it's been emptied, a gravestone of our own shows at the spot, and E on that pays. It costs more than at a
-    /// settlement stone (TombRaiseCostShare). Any player may pay. The server decides, so of two who pay at once the
+    /// them or it's been emptied, a gravestone of our own shows at the spot, and E on that pays. It has a price of its own
+    /// (TombRaiseCost). Any player may pay. The server decides, so of two who pay at once the
     /// second gets their coins back; see Respawner and RaiseRules for where they stand up.
     /// </summary>
     internal class GraveMark : MonoBehaviour, Hoverable, Interactable
@@ -66,7 +66,7 @@ namespace Villagers
             if (rec == null) return "";
             Player p = Player.m_localPlayer;
             string whose = p != null && rec.OwnerId != p.GetPlayerID() ? $", who works for {rec.OwnerName}," : "";
-            return $"\n[<color=yellow><b>{keys}</b></color>] Raise {rec.Name}{whose} here ({Respawner.TombCost(rec)} coins)";
+            return $"\n[<color=yellow><b>{keys}</b></color>] Raise {rec.Name}{whose} here ({Respawner.TombCost} coins)";
         }
 
         /// <summary>Pays, on the game of whoever does.</summary>

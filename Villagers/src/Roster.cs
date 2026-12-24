@@ -129,7 +129,7 @@ namespace Villagers
                     int level = Leveling.Unpack(rec.Job);
                     if (!Respawner.HomeStands(rec)) rec.HasHome = false; // their stone is gone: raised at any other
                     Row(sb, rec.Name, rec.MainJob, (int)(rec.HasHome ? Villager.Mode.Work : Villager.Mode.Follow), Mathf.Max(1, level),
-                        z.GetPosition(), rec.HasHome, rec.Home, true, left, "", 0, z.m_uid, Respawner.Cost(rec), z.m_uid, Party.Marked(rec));
+                        z.GetPosition(), rec.HasHome, rec.Home, true, left, "", 0, z.m_uid, Respawner.Cost, z.m_uid, Party.Marked(rec));
                 }
             }
             return sb.ToString();

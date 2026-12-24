@@ -250,8 +250,8 @@ The full list, in 17 areas. Everything is on from the start unless its line says
 
 ### Death and coming back
 
-- **Raising the fallen:** Dead villagers wait at the settlement stone, where coins bring them back. One with no settlement, or whose stone is gone, can be raised at any stone.
-- **Raising them on the spot:** Shift+E on a villager's tombstone brings them back right there, for more coins than at a stone. A gravestone marks the place when there's no tombstone. Any player can pay.
+- **Raising the fallen:** Dead villagers wait at the settlement stone, where 250 coins bring any of them back, whatever biome they came from. One with no settlement, or whose stone is gone, can be raised at any stone.
+- **Raising them on the spot:** Shift+E on a villager's tombstone brings them back right there, for 375 coins. A gravestone marks the place when there's no tombstone. Any player can pay.
 - **Free return:** A Priest can bring someone back at dusk at no cost.
 - **Nothing forgotten:** They return with their level, traits, looks and friendships.
 - **Tombstones:** They leave a tombstone and walk back to fetch their things.

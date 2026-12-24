@@ -15,7 +15,8 @@ Everyone needs this version, including a dedicated server.
 
 ### Raising the dead
 
-- **Raise a villager where they fell.** Press Shift+E on their tombstone to pay and have them stand up beside you. It costs three quarters of what hiring them did, against half at a settlement stone. Any player can pay. Settings: `RaiseAtTombstone`, `TombRaiseCostShare`.
+- **Raise a villager where they fell.** Press Shift+E on their tombstone to pay and have them stand up beside you. It costs 375 coins, more than at a settlement stone. Any player can pay. Settings: `RaiseAtTombstone`, `TombRaiseCost`.
+- **One price for everyone.** Raising a villager at a settlement stone costs 250 coins, whichever biome they came from. `RaiseCost` replaces `RaiseCostShare`, which no longer does anything.
 - **A grave for everyone.** Villagers who died with nothing on them, or whose tombstone has been emptied, leave a gravestone you can pay at.
 - **Any stone will do.** A villager whose settlement stone is gone can now be raised at any other.
 

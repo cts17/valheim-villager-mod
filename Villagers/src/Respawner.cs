@@ -186,8 +186,8 @@ namespace Villagers
                 // no timer. They wait at the settlement stone to be raised, for coins or at the Priest's dusk rite.
                 z.Set(K_Wait, true);
                 Net.Tell(rec.OwnerId,
-                    $"{rec.Name} has fallen. Their gear is in a tombstone where they fell. Raise them at a settlement stone for {Cost(rec)} coins"
-                    + (VillagerConfig.RaiseAtTombstone.Value ? $", or right there for {TombCost(rec)}" : "")
+                    $"{rec.Name} has fallen. Their gear is in a tombstone where they fell. Raise them at a settlement stone for {Cost} coins"
+                    + (VillagerConfig.RaiseAtTombstone.Value ? $", or right there for {TombCost}" : "")
                     + (rec.HasHome ? ", or a Priest raises them free at the next dusk rite." : "."));
                 return;
             }
@@ -256,13 +256,11 @@ namespace Villagers
 
         // ---------- raising the fallen ----------
 
-        /// <summary>Coins to raise them: a share of what hiring someone from their biome costs.</summary>
-        internal static int Cost(DeathRecord rec) => RaiseRules.Coins(HireCost(rec), Mathf.Clamp01(VillagerConfig.RaiseCostShare.Value));
+        /// <summary>Coins to raise one of the fallen at a settlement stone: the same for everyone, whatever biome they came from.</summary>
+        internal static int Cost => Mathf.Max(0, VillagerConfig.RaiseCost.Value);
 
-        /// <summary>The same where they fell, which costs more.</summary>
-        internal static int TombCost(DeathRecord rec) => RaiseRules.Coins(HireCost(rec), VillagerConfig.TombRaiseCostShare.Value);
-
-        private static int HireCost(DeathRecord rec) => HiringConfig.Current.Tier(rec != null && rec.Tier >= 0 ? rec.Tier : 0).Cost;
+        /// <summary>The same where they fell.</summary>
+        internal static int TombCost => Mathf.Max(0, VillagerConfig.TombRaiseCost.Value);
 
         /// <summary>Your game: pays and asks the server to raise one of the fallen (the settlement panel's Raise button).</summary>
         internal static void AskRaise(Player p, long spiritUser, long spiritId, int cost, string name)
@@ -273,7 +271,7 @@ namespace Villagers
         /// <summary>Your game: pays at one of the fallen's own grave (GraveMark). True when the coins are on their way.</summary>
         internal static bool AskRaiseHere(Player p, ZDOID spirit, DeathRecord rec)
         {
-            int cost = TombCost(rec);
+            int cost = TombCost;
             if (!Paid(p, cost, rec.Name)) return false;
             var pkg = new ZPackage();
             pkg.Write(spirit.UserID);
@@ -359,7 +357,7 @@ namespace Villagers
                 return false;
             }
             if (atTomb && !VillagerConfig.RaiseAtTombstone.Value) { Refund(sender, paid, "The fallen are only raised at a settlement stone here, so your coins are back"); return false; }
-            int cost = atTomb ? TombCost(rec) : Cost(rec);
+            int cost = atTomb ? TombCost : Cost;
             if (paid < cost) { Refund(sender, paid, $"Raising {rec.Name} costs {cost} coins, so your coins are back"); return false; }
             if (paid > cost) Refund(sender, paid - cost, $"{paid - cost} coins back");
             return true;

@@ -496,7 +496,7 @@ namespace Villagers
             Zdo.Set(K_Job, jobs[0]);
             Zdo.Set(K_Job2, jobs[1]);
             Zdo.Set(K_Job3, jobs[2]);
-            if (r.Tier >= 0) Zdo.Set(K_Biome, r.Tier); // so the next raising costs the same
+            if (r.Tier >= 0) Zdo.Set(K_Biome, r.Tier); // still from the same biome
             int level = Leveling.Unpack(r.Job);
             if (level > 0) Zdo.Set(Leveling.K_Level, level);
             Zdo.Set(K_HasHome, r.HasHome);
@@ -526,7 +526,7 @@ namespace Villagers
                 OwnerName = OwnerName,
                 Uid = Zdo.GetLong(TombReclaim.K_Uid, 0L),
                 Extra = Carry.Pack(Zdo),
-                Tier = BiomeTier, // what raising them costs
+                Tier = BiomeTier, // where they came from
                 Jobs = $"{(int)MainJob},{Zdo.GetInt(K_Job2, -1)},{Zdo.GetInt(K_Job3, -1)}"
             };
         }

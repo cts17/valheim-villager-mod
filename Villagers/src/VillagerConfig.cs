@@ -70,7 +70,9 @@ namespace Villagers
         public static ConfigEntry<bool> Newcomers; public static ConfigEntry<float> NewcomerChance, NewcomerHappiness;
         public static ConfigEntry<int> NewcomerFood, NewcomerMax;
         public static ConfigEntry<float> HealerRate, HealerAbove; public static ConfigEntry<bool> HealerOmens;
-        public static ConfigEntry<bool> PaidRaising, RaiseAtTombstone, Gatherings; public static ConfigEntry<float> RaiseCostShare, TombRaiseCostShare, BlessMinutes, GatherCheer, SiteHealing;
+        public static ConfigEntry<bool> PaidRaising, RaiseAtTombstone, Gatherings;
+        public static ConfigEntry<int> RaiseCost, TombRaiseCost;
+        public static ConfigEntry<float> BlessMinutes, GatherCheer, SiteHealing;
         public static ConfigEntry<int> GatherEvery, BardComfort; public static ConfigEntry<string> BardTracks;
         public static ConfigEntry<float> BardVolume, BardMusicDuck, BardFullWithin; // this PC
         public static ConfigEntry<bool> Expeditions; public static ConfigEntry<float> ExpeditionMinutes, ExpeditionCampRadius;
@@ -1042,11 +1044,10 @@ namespace Villagers
             const string c38 = "06 - Work, single jobs";
             PaidRaising = Admin(cfg, c38, "PaidRaising", true,
                 "Fallen villagers wait at the settlement stone until someone raises them: for coins from the Villagers tab of the stone's panel, or free at a Priest's dusk rite. Off: they come back after RespawnMinutes.");
-            RaiseCostShare = Admin(cfg, c38, "RaiseCostShare", 0.5f, "Raising costs this share of what hiring someone from their biome costs (0.5 = half). The player who raises pays, from the coins they carry.");
+            RaiseCost = Admin(cfg, c38, "RaiseCost", 250, "Coins to raise a fallen villager at a settlement stone, whatever biome they came from. The player who raises pays, from the coins they carry.");
             RaiseAtTombstone = Admin(cfg, c38, "RaiseAtTombstone", true,
                 "With PaidRaising on, the fallen can also be raised where they fell, by any player: Shift+E on their tombstone, or E on the gravestone that marks the spot when there's no tombstone (they had nothing on them, or it's been emptied).");
-            TombRaiseCostShare = Admin(cfg, c38, "TombRaiseCostShare", 0.75f,
-                "Raising them where they fell costs this share of what hiring someone from their biome costs (0.75 = three quarters; RaiseCostShare is the price at a settlement stone).");
+            TombRaiseCost = Admin(cfg, c38, "TombRaiseCost", 375, "Coins to raise a fallen villager where they fell, whatever biome they came from.");
             BlessMinutes = Admin(cfg, c38, "BlessMinutes", 20f, "How long a Priest's blessing lasts. While blessed you lose no skills if you die. Once a game day for each player, from a Priest who has said that day's morning prayers (at the Religious site, or the settlement stone without one).");
             Gatherings = Admin(cfg, c38, "Gatherings", true, "Every GatherEvery days, for the first hour after waking, the settlement gathers at its Religious site when a Priest works there.");
             GatherEvery = Admin(cfg, c38, "GatherEvery", 3, "Days between gatherings (3 = days 3, 6, 9 and so on).");
