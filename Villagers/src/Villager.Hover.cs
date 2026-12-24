@@ -25,7 +25,7 @@ namespace Villagers
             // anyone can help a knocked-out villager up, a wanderer too (before hiring them); finishing a patrol route.
             if (IsDown)
             {
-                PlayerHelpUp.Begin(p, this); // 3 s, unhit
+                PlayerHelpUp.Begin(p, this); // while the key is held: 3 s, unhit
                 return true;
             }
             if (Patrol.IsEditing(this) && IsMine(p))
@@ -710,7 +710,7 @@ namespace Villagers
             if (IsDown)
             {
                 sb.Append($"\n<color=#ff8080>Knocked out: {KnockOut.SecondsLeft(this):0} s left</color>");
-                sb.Append("\n[<color=yellow><b>$KEY_Use</b></color>] Help up (stay 3 s, unhit)");
+                sb.Append("\n[<color=yellow><b>Hold $KEY_Use</b></color>] Help up (3 s, unhit)");
                 return Localization.instance.Localize(sb.ToString());
             }
             if (Party.Marked(this) && IsMine(Player.m_localPlayer)) sb.Append(" <color=#ffa13c>(companion)</color>");

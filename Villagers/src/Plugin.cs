@@ -75,8 +75,6 @@ namespace Villagers
             catch (Exception e) { Log.LogWarning($"Could not add the Catching up status effect (followers still sprint): {e.Message}"); }
             try { Faith.RegisterEffect(); } // the Priest's blessing
             catch (Exception e) { Log.LogWarning($"Could not add the Blessed status effect (blessings still work, without the icon): {e.Message}"); }
-            try { PlayerDown.RegisterEffect(); } // Shaken, after being helped up
-            catch (Exception e) { Log.LogWarning($"Could not add the Shaken status effect (it still counts, without the icon): {e.Message}"); }
             Safe("bard music", () => BardMusic.Patch(_harmony)); // the game's music turned down near a Bard, and comfort
             Log.LogInfo($"{PluginName} {PluginVersion} loaded");
         }

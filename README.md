@@ -67,8 +67,9 @@ patch up their gear, restock, and find a seat in the Tavern until you head out a
 
 If one goes down, you have a little while to get them back on their feet. It works the other way round, too. When you would
 have died, you go down instead, and a friend or a companion has 90 seconds to reach you and help you up. Your companions
-won't throw themselves at a troll to do it: the nearest one who's free comes, while the rest keep it busy. For a few minutes
-afterwards you're **shaken**, and the next killing blow is a real one. If nobody could come, you simply die, as always.
+won't throw themselves at a troll to do it: the nearest one who's free comes, while the rest keep it busy. To help
+someone up yourself, hold E beside them for 3 seconds. If you're the one on the ground and would rather not wait, hold E for
+a second to die then and there. If nobody could come, you simply die, as always.
 
 A villager you couldn't save isn't gone for good. The fallen can be raised again at a settlement, either for a price or by
 the grace of a Priest. Can't wait? Pay more at their tombstone (Shift+E) to have them stand up right there.
@@ -214,10 +215,9 @@ The full list, in 17 areas. Everything is on from the start unless its line says
 - **Fair awareness:** They only fight what they can see or reach, so enemies behind walls don't pull them away.
 - **Protecting others:** They defend other players and their villagers, and pull ticks off anyone caught.
 - **No friendly fire:** Villagers can't hurt you or your tame animals, nor can you hurt them.
-- **Knocked out, not dead:** A fallen companion can be helped up for 90 seconds, by you or by another villager.
-- **Players go down too:** A killing blow puts you on the ground for 90 seconds instead, at 1 health. Another player (E, 3 seconds beside you) or a companion can help you up. Creatures leave you alone, but one that hits you again after the first 3 seconds finishes you. Hold E to give up. Can be switched off.
+- **Knocked out, not dead:** A fallen companion can be helped up for 90 seconds, by you (hold E for 3 seconds) or by another villager.
+- **Players go down too:** A killing blow puts you on the ground for 90 seconds instead, at 1 health. Another player (holding E beside you for 3 seconds) or a companion can help you up. Creatures leave you alone, but one that hits you again after the first 3 seconds finishes you. Hold E for 1 second to die at once. There's no limit on how often you can be helped up. Can be switched off.
 - **Who comes for you:** The nearest companion who isn't being attacked breaks off to help, and healers and Revivers go first. With 35 seconds left, someone comes whatever they're fighting.
-- **Shaken:** For 5 minutes after being helped up, the next killing blow kills you.
 - **When you die at once:** Swimming, standing in lava, falling off the edge of the world, or having nobody who could help. You can't log out of being down, either.
 - **Helping wanderers up:** Wanderers are knocked out too, so you can save one before you hire them.
 - **Same rules as you:** Armor, fall damage and gear wear work on villagers as they do on players.

@@ -23,8 +23,8 @@ namespace Villagers
                 s_ring.fillAmount = Mathf.Clamp01(left / Mathf.Max(1f, VillagerConfig.DownSeconds.Value));
                 Set(s_seconds, Mathf.CeilToInt(left).ToString());
                 float quit = PlayerDown.GivingUp;
-                Set(s_giveUp, quit > 0f ? UiKit.Col(UiKit.HexRed, "Giving up" + new string('.', 1 + Mathf.FloorToInt(quit * 5f)))
-                    : Localization.instance.Localize("Hold [<color=yellow><b>$KEY_Use</b></color>] to give up"));
+                Set(s_giveUp, quit > 0f ? UiKit.Col(UiKit.HexRed, "Dying" + new string('.', 1 + Mathf.FloorToInt(quit * 5f)))
+                    : Localization.instance.Localize("Hold [<color=yellow><b>$KEY_Use</b></color>] to die now"));
                 if (Time.time < s_lookAt) return;
                 s_lookAt = Time.time + 0.5f;
                 string who = PlayerDown.HelperOf(p, out bool beside);

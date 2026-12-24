@@ -10,6 +10,8 @@ namespace Villagers
         public const float Grace = 3f;
         /// <summary>With this little time left somebody goes, whatever they're fighting: enough for the run and the 3 s beside you.</summary>
         public const float LastChance = 35f;
+        /// <summary>Down, holding the Use key this long (seconds) dies at once.</summary>
+        public const float GiveUpHold = 1f;
         /// <summary>In deep water or lava this long (seconds) while down: gone.</summary>
         public const float SinkAfter = 2f;
         /// <summary>Your own followers come from this far (metres), other villagers from VillagerRange.</summary>
@@ -22,7 +24,6 @@ namespace Villagers
             public bool Sinking;      // swimming, or in lava
             public bool Helpers;      // somebody who could come
             public bool EvenAlone;    // PlayerDownAlone
-            public bool Shaken;       // helped up a short while ago
         }
 
         /// <summary>
@@ -43,7 +44,7 @@ namespace Villagers
 
         /// <summary>Down for a while (true), or dead at once as in the plain game.</summary>
         public static bool GoesDown(Fall f) =>
-            f.Enabled && !Hopeless(f.Cause) && !f.Sinking && !f.Shaken && (f.Helpers || f.EvenAlone);
+            f.Enabled && !Hopeless(f.Cause) && !f.Sinking && (f.Helpers || f.EvenAlone);
 
         /// <summary>
         /// A hit on a player who is down: true when it finishes them. Only a creature's does, or another player's when both
@@ -81,5 +82,25 @@ namespace Villagers
 
         /// <summary>The order they'd go in, smaller first: the nearest, but a healer or a Reviver from a bit further off.</summary>
         public static float Turn(float distance, bool healer, bool reviver) => distance - (reviver ? 15f : healer ? 8f : 0f);
+    }
+
+    /// <summary>
+    /// A key held on purpose. It counts from a press seen while watching: one held already when the watching began, or while
+    /// typing, does nothing until it's been let go. Letting go starts it over.
+    /// </summary>
+    internal struct HeldKey
+    {
+        private bool m_letGo;
+        public float For { get; private set; }
+
+        /// <summary>Once a frame. True once it has been held long enough.</summary>
+        public bool Tick(bool held, bool blocked, float dt, float need)
+        {
+            if (blocked) { m_letGo = false; For = 0f; return false; }
+            if (!held) { m_letGo = true; For = 0f; return false; }
+            if (!m_letGo) return false;
+            For += dt;
+            return For >= need;
+        }
     }
 }

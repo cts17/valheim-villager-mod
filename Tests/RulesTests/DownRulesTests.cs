@@ -18,7 +18,7 @@ namespace Villagers.Tests
             T.True(!With(f => { f.Enabled = false; return f; }), "switched off");
             T.True(!With(f => { f.Helpers = false; return f; }), "nobody who could help: as in the plain game");
             T.True(With(f => { f.Helpers = false; f.EvenAlone = true; return f; }), "unless you want to lie there anyway");
-            T.True(!With(f => { f.Shaken = true; return f; }), "not again so soon");
+            T.True(DownRules.GoesDown(Fall()) && DownRules.GoesDown(Fall()), "as often as it happens");
             T.True(!With(f => { f.Sinking = true; return f; }), "not in deep water or lava");
             foreach (string c in new[] { "Self", "EdgeOfWorld", "Drowning", "AshlandsOcean" })
                 T.True(!With(f => { f.Cause = c; f.EvenAlone = true; return f; }), c);
@@ -75,9 +75,34 @@ namespace Villagers.Tests
             T.True(DownRules.Turn(10f, false, true) < DownRules.Turn(5f, true, false), "a Reviver before a healer");
         }
 
+        /// <summary>Frames of a tenth of a second: how many until it's been held long enough, or -1.</summary>
+        private static int Hold(ref HeldKey k, bool held, bool typing, int frames)
+        {
+            for (int i = 1; i <= frames; i++) if (k.Tick(held, typing, 0.1f, DownRules.GiveUpHold - 0.001f)) return i;
+            return -1;
+        }
+
+        private static void DieNow()
+        {
+            var k = new HeldKey();
+            T.Eq(-1, Hold(ref k, true, false, 50), "held since before you fell: never");
+            Hold(ref k, false, false, 1);
+            T.Eq(10, Hold(ref k, true, false, 50), "let go and pressed again: a second");
+            k = new HeldKey();
+            Hold(ref k, false, false, 1);
+            T.Eq(-1, Hold(ref k, true, false, 9), "not quite a second");
+            Hold(ref k, false, false, 1);
+            T.Eq(-1, Hold(ref k, true, false, 9), "letting go starts it over");
+            k = new HeldKey();
+            Hold(ref k, false, false, 1);
+            T.Eq(-1, Hold(ref k, true, true, 50), "typing an e in the chat");
+            T.Eq(-1, Hold(ref k, true, false, 50), "and still holding it when the chat closes");
+        }
+
         internal static void Register(List<KeyValuePair<string, Action>> to)
         {
             to.Add(new KeyValuePair<string, Action>("player down: when, and when not", Down));
+            to.Add(new KeyValuePair<string, Action>("player down: holding the key to die now", DieNow));
             to.Add(new KeyValuePair<string, Action>("player down: what finishes you", Finished));
             to.Add(new KeyValuePair<string, Action>("player down: who breaks off from a fight", InAFight));
             to.Add(new KeyValuePair<string, Action>("player down: the last seconds", LastChance));

@@ -6,11 +6,12 @@ Everyone needs this version, including a dedicated server.
 
 ### When you fall
 
-- **Players go down before they die.** A killing blow leaves you on the ground for 90 seconds. Another player can kneel beside you for 3 seconds (E) to help you up, and so can a companion. You get up with a quarter of your health. If nobody comes, you die as usual, with your tombstone and everything else as the game does it.
+- **Players go down before they die.** A killing blow leaves you on the ground for 90 seconds. Another player can hold E beside you for 3 seconds to help you up, and a companion can help you too. You get up with a quarter of your health. If nobody comes, you die as usual, with your tombstone and everything else as the game does it.
 - **Companions come for you.** The nearest one who isn't under attack breaks off from the fight, and the others keep going. In the last 35 seconds somebody comes no matter what. Aboard a ship, they help from their seat.
-- **Not for ever.** You're shaken for 5 minutes after being helped up: the next killing blow kills you. A creature that hits you on the ground finishes you too.
-- **Alone, nothing changes.** With no other player in the world and no villager who could reach you, you die at once. So do you while swimming, in lava, or off the edge of the world. Hold E to give up early. Logging out doesn't get you out of it.
-- Settings: `PlayerKnockOut` (off for the old way), `PlayerDownAlone`, `PlayerDownAgain`, and `DownSeconds` and `ReviveHealth`, which villagers share.
+- **As often as it takes.** There's no limit on how often, or how soon, you can be helped up again. A creature that hits you on the ground finishes you, though.
+- **Hold to help.** Helping a villager up works the same way now: hold E for 3 seconds. Letting go stops it.
+- **Alone, nothing changes.** With no other player in the world and no villager who could reach you, you die at once. So do you while swimming, in lava, or off the edge of the world. Hold E for 1 second to die without waiting. Logging out doesn't get you out of it.
+- Settings: `PlayerKnockOut` (off for the old way), `PlayerDownAlone`, and `DownSeconds` and `ReviveHealth`, which villagers share.
 
 ### Raising the dead
 

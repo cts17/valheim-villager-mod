@@ -284,6 +284,7 @@ namespace Villagers
             V.SetStatus($"helping {down.GetPlayerName()} up");
             if (m_helped < KnockOut.HelpSeconds(V)) return true;
             m_helped = 0f;
+            PlayerDown.Unclaim(V.m_humanoid);
             PlayerDown.AskRevive(down, V.VName, Specialisations.Has(V, Specialisations.Path.Reviver) ? 0.5f : -1f);
             return true;
         }

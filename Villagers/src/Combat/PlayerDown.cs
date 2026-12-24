@@ -16,8 +16,9 @@ namespace Villagers
     /// game's from start to finish: tombstone, skills, stats, respawn, and whatever other mods do with any of them.
     ///
     /// Your own game decides everything about you. The others read it from your character's data: when you went down, and
-    /// the seconds you have left. Whoever helps you up tells your game. What must outlast a logout (being down, and having
-    /// been helped up lately) is kept on the character, so leaving the world is no way out: you come back still down.
+    /// the seconds you have left. Whoever helps you up tells your game. That you're down is kept
+    /// on the character through a logout, so leaving the world is no way out: you come back still down. Nothing limits how
+    /// often, or how soon after the last time, you can go down and be helped up.
     /// </summary>
     internal static class PlayerDown
     {
@@ -27,9 +28,8 @@ namespace Villagers
         private static readonly int K_HelpingAt = "vlg_helping_at".GetStableHashCode(); // when that was last true, so a claim left behind runs out
 
         private const string ReviveRpc = "VLG_PlayerRevive", NewsRpc = "VLG_PlayerDownNews";
-        private const string SaveDown = "vlg_down", SaveShaken = "vlg_shaken"; // Player.m_customData
+        private const string SaveDown = "vlg_down"; // Player.m_customData
         private const string LieAnim = "attach_bed"; // as a knocked-out villager
-        private const float GiveUpHold = 2f;
 
         public static bool Enabled => VillagerConfig.PlayerKnockOut.Value;
 
@@ -87,22 +87,9 @@ namespace Villagers
         }
 
         public static string HoverText(Player p) => Localization.instance.Localize(
-            $"{p.GetPlayerName()}\n<color=#ff8080>Down: {SecondsLeft(p):0} s left</color>\n[<color=yellow><b>$KEY_Use</b></color>] Help up (stay 3 s, unhit)");
+            $"{p.GetPlayerName()}\n<color=#ff8080>Down: {SecondsLeft(p):0} s left</color>\n[<color=yellow><b>Hold $KEY_Use</b></color>] Help up (3 s, unhit)");
 
         // ---------- setting up ----------
-
-        private static StatusEffect s_effect;
-
-        /// <summary>From Plugin.Awake: the Shaken status effect, shown with the others.</summary>
-        public static void RegisterEffect()
-        {
-            s_effect = ScriptableObject.CreateInstance<StatusEffect>();
-            s_effect.name = "VLG_Shaken";
-            s_effect.m_name = "Shaken";
-            s_effect.m_tooltip = "You were helped up a short while ago. While this lasts, a killing blow kills you.";
-            s_effect.m_ttl = 300f;
-            Jotunn.Managers.ItemManager.Instance.AddStatusEffect(new Jotunn.Entities.CustomStatusEffect(s_effect, false));
-        }
 
         public static void RegisterRpcs()
         {
@@ -156,16 +143,18 @@ namespace Villagers
 
         private static Player s_me;
         private static bool s_isDown, s_finishing;
-        private static float s_left, s_saved, s_downAt, s_sinking, s_held, s_safeUntil, s_poseAt;
+        private static float s_left, s_saved, s_downAt, s_sinking, s_safeUntil, s_poseAt;
+        private static HeldKey s_giveUp;
         private static HitData s_blow; // what put you down: the death is still its doing when nobody comes
 
         /// <summary>How far through giving up, 0 to 1.</summary>
-        public static float GivingUp => Mathf.Clamp01(s_held / GiveUpHold);
+        public static float GivingUp => Mathf.Clamp01(s_giveUp.For / DownRules.GiveUpHold);
 
         private static void Forget()
         {
             s_isDown = s_finishing = false;
-            s_left = s_saved = s_sinking = s_held = s_safeUntil = 0f;
+            s_left = s_saved = s_sinking = s_safeUntil = 0f;
+            s_giveUp = default;
             s_blow = null;
         }
 
@@ -190,9 +179,8 @@ namespace Villagers
                 Sinking = p.IsSwimming() || Lava.At(p.transform.position),
                 Helpers = Enabled && AnyHelp(p),
                 EvenAlone = VillagerConfig.PlayerDownAlone.Value,
-                Shaken = ShakenFor(p) > 0f,
             });
-            if (!down) { Save(p, SaveShaken, null); return false; } // dead: a fresh start
+            if (!down) return false;
             GoDown(p, blow, Mathf.Max(5f, VillagerConfig.DownSeconds.Value));
             return true;
         }
@@ -221,7 +209,8 @@ namespace Villagers
             s_finishing = false;
             s_left = s_saved = seconds;
             s_downAt = Time.time;
-            s_sinking = s_held = 0f;
+            s_sinking = 0f;
+            s_giveUp = default; // a key held from before counts only once it's been let go
             s_blow = blow;
             p.SetHealth(1f);
             z.Set(K_Left, seconds);
@@ -314,42 +303,7 @@ namespace Villagers
             float back = Mathf.Max(VillagerConfig.ReviveHealth.Value, Mathf.Min(share, 0.75f)); // a Reviver gives more
             p.SetHealth(Mathf.Max(1f, p.GetMaxHealth() * Mathf.Clamp01(back)));
             s_safeUntil = Time.time + DownRules.Grace;
-            Shake(p);
             p.Message(MessageHud.MessageType.Center, $"{by} helped you up");
-        }
-
-        // ---------- shaken: not twice in a row ----------
-
-        private static void Shake(Player p)
-        {
-            float seconds = Mathf.Max(0f, VillagerConfig.PlayerDownAgain.Value);
-            if (seconds <= 0f) return;
-            // by the clock on the wall: logging out and in, or sleeping the night away, doesn't shorten it
-            Save(p, SaveShaken, DateTime.UtcNow.AddSeconds(seconds).Ticks.ToString(CultureInfo.InvariantCulture));
-            ShowShaken(p, seconds);
-        }
-
-        private static float ShakenFor(Player p)
-        {
-            if (VillagerConfig.PlayerDownAgain.Value <= 0f || p.m_customData == null || !p.m_customData.TryGetValue(SaveShaken, out string s)
-                || !long.TryParse(s, NumberStyles.Integer, CultureInfo.InvariantCulture, out long until)) return 0f;
-            double left = new TimeSpan(until - DateTime.UtcNow.Ticks).TotalSeconds;
-            return left > VillagerConfig.PlayerDownAgain.Value + 5f ? 0f : Mathf.Max(0f, (float)left); // a clock set back: not for ever
-        }
-
-        private static void ShowShaken(Player p, float seconds)
-        {
-            if (s_effect == null) return;
-            try
-            {
-                SEMan seman = p.GetSEMan();
-                if (s_effect.m_icon == null) s_effect.m_icon = VillagerIcons.Find("TrophySkeleton|BoneFragments");
-                s_effect.m_ttl = seconds;
-                StatusEffect have = seman.GetStatusEffect(s_effect.NameHash());
-                if (have != null) { have.m_ttl = seconds; have.ResetTime(); return; }
-                seman.AddStatusEffect(s_effect, true);
-            }
-            catch (Exception e) { VLog.Once("shaken-se", "The Shaken effect couldn't be shown (it still counts): " + e.Message); }
         }
 
         private static void Save(Player p, string key, string value)
@@ -381,12 +335,13 @@ namespace Villagers
             if (p.GetHealth() > 1f) p.SetHealth(1f); // no food, mead or staff heals you on the ground
             if (Time.time >= s_poseAt) Lie(p, true);
             s_sinking = p.IsSwimming() || Lava.At(p.transform.position) ? s_sinking + Time.deltaTime : 0f;
-            // a press that began before you fell (you were at a chest, or fighting on) isn't giving up
-            bool use = Time.time - s_downAt > 1f && !Typing() && (ZInput.GetButton("Use") || ZInput.GetButton("JoyUse"));
-            s_held = use ? s_held + Time.deltaTime : 0f;
-            if (s_left <= 0f || s_sinking >= DownRules.SinkAfter || s_held >= GiveUpHold) { Finish(p); PlayerDownHud.Hide(); return; }
+            bool gaveUp = s_giveUp.Tick(UseHeld, Typing(), Time.deltaTime, DownRules.GiveUpHold);
+            if (s_left <= 0f || s_sinking >= DownRules.SinkAfter || gaveUp) { Finish(p); PlayerDownHud.Hide(); return; }
             PlayerDownHud.Show(p, s_left);
         }
+
+        /// <summary>The game's Use key is held down.</summary>
+        internal static bool UseHeld => ZInput.GetButton("Use") || ZInput.GetButton("JoyUse");
 
         private static bool Typing() => global::Console.IsVisible() || (Chat.instance != null && Chat.instance.HasFocus()) || TextInput.IsVisible() || Menu.IsVisible();
 
@@ -395,8 +350,6 @@ namespace Villagers
         {
             Forget();
             s_me = p;
-            float shaken = ShakenFor(p);
-            if (shaken > 0f) ShowShaken(p, shaken);
             if (p.m_customData == null || !p.m_customData.TryGetValue(SaveDown, out string s)) return;
             // healthy again: they've been playing without the mod since
             if (Enabled && !p.IsDead() && p.GetHealth() <= 5f && float.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out float left))
@@ -420,7 +373,7 @@ namespace Villagers
             if (p == null || p.GetPlayerID() == playerId) { ReactNear(playerId, name, at); return; }
             float d = Vector3.Distance(p.transform.position, at);
             p.Message(d < 100f ? MessageHud.MessageType.Center : MessageHud.MessageType.TopLeft,
-                $"{name} is down{(d < 100f ? "! Help them up (E, 3 s)" : $", {d:0} m away. Help them up")} within {seconds:0} s");
+                $"{name} is down{(d < 100f ? "! Hold E beside them for 3 s to help them up," : $", {d:0} m away. Help them up")} within {seconds:0} s");
             ReactNear(playerId, name, at);
         }
 
@@ -539,7 +492,6 @@ namespace Villagers
             if (p == null) return null;
             float left = SecondsLeft(p);
             bool last = left <= DownRules.LastChance;
-            if (!last && KnockOut.JustRaised(v)) return null;
             Vector3 at = p.transform.position;
             bool fight = fighting && Threats.CountNear(v.transform.position, 30f) > 0;
             bool taken = false, others = false;

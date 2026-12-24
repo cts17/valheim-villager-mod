@@ -229,7 +229,7 @@ namespace Villagers
         public static ConfigEntry<float> HealerMeadSeconds;
         public static ConfigEntry<bool> FocusFire;
         public static ConfigEntry<bool> KnockOut;
-        public static ConfigEntry<float> DownSeconds, PlayerDownAgain;
+        public static ConfigEntry<float> DownSeconds;
         public static ConfigEntry<bool> PlayerKnockOut, PlayerDownAlone;
         public static ConfigEntry<float> ReviveHealth, HelpUpWaitSeconds;
         public static ConfigEntry<bool> Formations;
@@ -735,14 +735,12 @@ namespace Villagers
             KnockOut = Admin(cfg, c13, "KnockOut", true, "Villagers, wanderers too, are knocked out instead of killed, and can be helped up.");
             DownSeconds = Admin(cfg, c13, "DownSeconds", 90f, "How long a knocked-out villager, or a player who is down, can lie there before they die.");
             PlayerKnockOut = Admin(cfg, c13, "PlayerKnockOut", true,
-                "Players go down instead of dying, for DownSeconds, and another player (E) or a villager can help them up. Off: they die as in the plain game. Turn it off if another mod does the same.");
+                "Players go down instead of dying, for DownSeconds, and another player (holding E) or a villager can help them up. Off: they die as in the plain game. Turn it off if another mod does the same.");
             PlayerDownAlone = Admin(cfg, c13, "PlayerDownAlone", false,
                 "Players also go down when nobody could help them: no other player in the world, none of their followers on their feet and no friendly villager near. Off: they die at once then.");
-            PlayerDownAgain = Admin(cfg, c13, "PlayerDownAgain", 300f,
-                "For this many seconds after being helped up, a player is Shaken: the next killing blow kills them. 0 = they can go down every time.");
             ReviveHealth = Admin(cfg, c13, "ReviveHealth", 0.25f, "The share of their health a villager or a player gets back when helped up.");
             HelpUpWaitSeconds = Admin(cfg, c13, "HelpUpWaitSeconds", 30f,
-                "A villager just helped up waits this many seconds before it helps anyone else up, instead of going straight back to whatever knocked them all out.");
+                "A villager just helped up waits this many seconds before it helps anyone else up, instead of going straight back to whatever knocked them all out. A player who is down is helped at once.");
             Formations = Admin(cfg, c13, "Formations", true, "Followers walk in a column on paths, a wedge in the open, and stand in a ring when you stop.");
             FollowDistance = Admin(cfg, c13, "FollowDistance", 4f,
                 "How far from you the nearest of your followers keep, in metres (2.5 to 15); the others stand further back. They stay put when you walk up to them.");

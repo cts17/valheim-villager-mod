@@ -167,7 +167,7 @@ namespace Villagers
             string who = by != null ? Localization.instance.Localize(by.m_name) : "something";
             v.SetStatus("knocked out");
             string whom = v.CurrentMode == Villager.Mode.Wild ? v.VName + ", a wanderer," : v.VName;
-            TellDown(v, $"{whom} is down! Help them up (E, 3 s) within {VillagerConfig.DownSeconds.Value:0} s");
+            TellDown(v, $"{whom} is down! Hold E beside them for 3 s to help them up, within {VillagerConfig.DownSeconds.Value:0} s");
             Reactions.Down(v);
         }
 
@@ -248,8 +248,9 @@ namespace Villagers
     }
 
     /// <summary>
-    /// You helping a knocked-out villager, or a player who is down, up: kneel beside them (within 2.5 m) for 3 s without
-    /// being hit. Moving away, being hit, or them getting up some other way stops it; you can start again.
+    /// You helping a knocked-out villager, or a player who is down, up: hold the Use key beside them (within
+    /// 2.5 m) for 3 s without being hit. Letting go, moving away, being hit, or them getting up some other way stops it; you
+    /// can start again. "Help up" on the wheel or in their panel has no key to hold, so it says how.
     /// </summary>
     internal static class PlayerHelpUp
     {
@@ -318,12 +319,15 @@ namespace Villagers
                 p.Message(MessageHud.MessageType.Center, $"Get to {name} first to help them up");
                 return;
             }
+            if (!PlayerDown.UseHeld) { p.Message(MessageHud.MessageType.Center, HowTo(name)); return; }
             s_v = v;
             s_p = down;
             s_start = Time.time;
             s_health = p.GetHealth();
             try { p.StartEmote("kneel", false); } catch { }
         }
+
+        private static string HowTo(string name) => Localization.instance.Localize($"Hold $KEY_Use beside {name} for {KnockOut.PlayerHelpSeconds:0} s to help them up");
 
         private static void Stop(Player p, string why)
         {
@@ -345,6 +349,7 @@ namespace Villagers
             if (PlayerDown.Me || !(v is null ? PlayerDown.IsDown(o) : v.IsDown)) { Stop(p, null); return; }
             string name = v is null ? o.GetPlayerName() : v.VName;
             if (Vector3.Distance(p.transform.position, (v is null ? o.transform : v.transform).position) > Reach) { Stop(p, $"You stopped helping {name} up"); return; }
+            if (!PlayerDown.UseHeld) { Stop(p, HowTo(name)); return; }
             float hp = p.GetHealth();
             if (hp < s_health - 0.5f) { Stop(p, $"Hit! Start again to help {name} up"); return; }
             if (o) PlayerDown.Claim(p, o);
