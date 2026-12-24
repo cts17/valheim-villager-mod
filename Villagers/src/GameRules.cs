@@ -200,6 +200,7 @@ namespace Villagers
                     if (!__instance.InInterior()) f *= Game.m_enemySpeedSize;
                     if (worldLevel) f *= 1f + Game.m_worldLevel * Game.instance.m_worldLevelEnemyMoveSpeedMultiplier;
                 }
+                bool stroll = false; // a wanderer at ease walks (Approach)
                 float run = 1f; // levels make running (only running) a little faster
                 // UsefulPaths' speed for the ground underfoot (the fields are divided by f, so a boost divides it)
                 if (__instance.TryGetComponent(out Villager v))
@@ -209,13 +210,15 @@ namespace Villagers
                     f /= Mathf.Max(CatchUpSprint.Factor(v), FollowerPace(v));
                     f /= EpicLootEffects.SpeedFactor(v); // Epic Loot's Modify Movement Speed
                     run = LevelPerks.RunFactor(v);
+                    stroll = Approach.Strolls(v);
                 }
-                if (f <= 0.01f || (Mathf.Abs(f - 1f) < 0.001f && Mathf.Abs(run - 1f) < 0.001f)) return;
+                if (f <= 0.01f || (Mathf.Abs(f - 1f) < 0.001f && Mathf.Abs(run - 1f) < 0.001f && !stroll)) return;
                 __state = new Speeds { Walk = __instance.m_walkSpeed, Run = __instance.m_runSpeed, Normal = __instance.m_speed, Crouch = __instance.m_crouchSpeed };
                 __instance.m_walkSpeed /= f;
                 __instance.m_runSpeed = __instance.m_runSpeed / f * run;
                 __instance.m_speed /= f;
                 __instance.m_crouchSpeed /= f;
+                if (stroll) __instance.m_speed = __instance.m_runSpeed = __instance.m_walkSpeed;
             }
 
             private static Exception Finalizer(Character __instance, Speeds __state, Exception __exception)

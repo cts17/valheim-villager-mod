@@ -105,6 +105,7 @@ namespace Villagers
             VillageClock.Add("saga", Saga.Tick, true);                 // raids and bosses for the saga
             VillageClock.Add("emotes", Emotes.Tick, true);
             VillageClock.Add("shared rest", SharedRest.Tick, true);   // companions leave a settlement as rested as you
+            VillageClock.Add("approach", Approach.Tick);               // they stop for a player who walks up to them
             VillageClock.Add("chatter", Chatter.Tick, true);
             VillageClock.Add("omens", Omens.Tick, true);               // the server shares the raid timer
         }

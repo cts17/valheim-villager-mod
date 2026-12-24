@@ -237,7 +237,7 @@ namespace Villagers
             HashSet<string> f = Social.Facts(v);
             foreach (string e in extra) f.Add(e);
             if (!Reactions.Remark(v, category, wild ? null : new Dictionary<string, string> { ["p"] = p.GetPlayerName() }, extra.ToArray(), wild ? "wild" : null)) return false;
-            if (Social.Free(v) || (Social.Still(v) && Time.time >= v.HurryUntil)) v.m_social.Hold(3f, p.transform);
+            if (Social.Free(v) || (Social.Still(v) && !v.m_social.Stopped && Time.time >= v.HurryUntil)) v.m_social.Hold(3f, p.transform);
             Talks.Later(0.4f, () => Social.Gesture(v, category == "bye" ? "wave" : EmoteRules.Greeting(f, Talks.Rng)));
             return true;
         }

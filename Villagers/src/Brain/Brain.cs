@@ -73,9 +73,8 @@ namespace Villagers
 
             V.m_mover.Idle(dt);
             if (m_active == null) return true;
-            // stopped for someone (a talk, a greeting): the everyday layers and orders that can wait stand still for it
-            if (V.m_social.Held && (m_active is RoutineLayer || m_active is WorkLayer || m_active is IdleLayer
-                                    || (m_active is OrdersLayer && V.m_social.OrdersCanWait())))
+            // stopped for someone (a talk, a greeting, you coming up to them): the everyday layers and orders that can wait stand still for it
+            if (V.m_social.Pauses(m_active))
             {
                 V.m_social.Tick();
                 return false;

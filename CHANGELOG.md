@@ -24,6 +24,13 @@ Everyone needs this version, including a dedicated server.
 
 - **Shift+E hires, E is for their errand.** The two have swapped, so E on its own never spends your coins.
 - **Hand things over with E.** When a wanderer wants a trophy you're carrying, E gives it to them. Using it on them from your hotbar still works.
+- **They wait for you.** Villagers you haven't hired stop for 5 seconds when you come within 30 yards, and again when you've walked up to them. They also stroll now, where they used to keep pace with your jog.
+- Settings: `WandererStopSeconds`, `WandererStopRange`.
+
+### In the settlement
+
+- **Villagers stop when you walk up.** They wait 2 seconds and turn to you, and stay while you look at them (up to 10 seconds) or have their shop or panel open. A fight, danger, sleep or an order you've just given comes first. Settings: `StopSeconds`, `StopRange`.
+- **Bear meat and bear hide.** Black Forest traders sell both, and any trader buys them from you.
 
 ### Your companions
 
@@ -35,6 +42,15 @@ Everyone needs this version, including a dedicated server.
 - **The night watch.** Guards can stand watch at night and sleep by day. From Homestead on, a settlement with three or more workers and nobody on watch is unhappier.
 - **They sleep when you do.** Sleep through the night and your villagers wake rested with you.
 - Settings: `DayShiftMinutes`, `EveningShiftMinutes`, `ShiftRefusals`, `EveningJobPenalty`, `NoNightGuardPenalty`, `SleepWithYou`. `StopWorkAt`, `BedAt` and `ShortageMargin` are gone.
+
+### Updating from an older version
+
+Your trader list in `BepInEx/config/villagers.traders.yaml` isn't replaced. To get the bear goods, add these two lines under `TrollHide` in the Black Forest's list, or delete the file to have a fresh one written. On a server, do this on the server.
+
+```
+      BjornHide: 5, uncommon
+      BjornMeat: 5, common
+```
 
 ## 1.2.1
 

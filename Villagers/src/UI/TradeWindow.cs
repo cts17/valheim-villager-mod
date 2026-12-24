@@ -90,6 +90,7 @@ namespace Villagers
         protected override void Tick(Player p)
         {
             Villager v = m_villager;
+            Approach.WindowOpen(v, p); // they stay while you trade
             if (Time.time < m_tick) return;
             m_tick = Time.time + 0.5f;
             SetCoins(p);

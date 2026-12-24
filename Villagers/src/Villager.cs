@@ -212,6 +212,7 @@ namespace Villagers
             m_nview.Register<long, string>("VLG_Hire", RPC_Hire);
             m_nview.Register(LeaveRpc, RPC_WandererLeave); // a wanderer told to leave
             m_nview.Register<long, int>("VLG_QuestStart", (s, id, n) => Errands.RPC_Start(this, id, n));
+            m_nview.Register<long, bool>(Approach.AttendRpc, (s, id, window) => Approach.RPC_Attend(this, id, window)); // a player looks at them
             m_nview.Register<int>("VLG_QuestGive", (s, n) => Errands.RPC_Give(this, n));
             m_nview.Register<int, Vector3>("VLG_SetMode", RPC_SetMode);
             m_nview.Register<int>("VLG_SetJob", RPC_SetJob);

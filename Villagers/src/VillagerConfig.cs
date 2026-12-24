@@ -84,6 +84,7 @@ namespace Villagers
         public static ConfigEntry<bool> KeepLoadedViaFgn;
         public static ConfigEntry<bool> KeepLoadedVcp;
         public static ConfigEntry<bool> Chatter, Greetings, NeedTags; public static ConfigEntry<float> ChatterSeconds, ChatterGapAway, ChatterGapSettlement, GreetMinutes;
+        public static ConfigEntry<float> StopRange, StopSeconds, WandererStopRange, WandererStopSeconds;
         public static ConfigEntry<bool> SocialPause, Reactions, AnswerEmotes, CompanionBanter, Fidgets; public static ConfigEntry<float> Liveliness;
         public static ConfigEntry<bool> Pastimes; public static ConfigEntry<float> PastimeCheer;
         public static ConfigEntry<bool> Saga, Bynames; public static ConfigEntry<int> SagaMax, BynameRaids; public static ConfigEntry<float> BynameHours;
@@ -1032,6 +1033,10 @@ namespace Villagers
             GreetMinutes = Admin(cfg, c33, "GreetMinutes", 10f, "The least time (minutes) before a villager greets the same player again.");
             Liveliness = Admin(cfg, c33, "Liveliness", 1f, "How much small talk there is, from 0.1 to 5: 2 is twice as many talks, remarks and gestures, 0.5 half as many. Never more often than ChatterGapAway and ChatterGapSettlement allow.");
             SocialPause = Admin(cfg, c33, "SocialPause", true, "Villagers with time on their hands stop and face each other to talk, and turn to you when they greet you. Fights, orders and hunger come first. Off: they talk without stopping.");
+            StopSeconds = Admin(cfg, c33, "StopSeconds", 2f, "When you walk up to a villager in town, they stop this long (seconds) and turn to you, so you can talk to them. They stay up to 10 s while you look at them, and as long as their shop or panel is open. Fights, danger, sleep and orders come first. 0: they don't stop.");
+            StopRange = Admin(cfg, c33, "StopRange", 6f, "How near (metres) you walk up to a villager before they stop.");
+            WandererStopSeconds = Admin(cfg, c33, "WandererStopSeconds", 5f, "Villagers who aren't hired yet stop this long (seconds) when you come within WandererStopRange, and again when you've walked up to them (StopRange). They stay up to a minute while you look at them from close by. 0: they don't stop.");
+            WandererStopRange = Admin(cfg, c33, "WandererStopRange", 27.4f, "How near (metres) you come to a villager who isn't hired yet before they stop (27.4 m is 30 yards).");
             Reactions = Admin(cfg, c33, "Reactions", true, "Villagers react to what happens: a level reached, a friend down or helped up, a kill, a fight or a boss over, your orders, the weather turning, getting up and the end of the working day.");
             AnswerEmotes = Admin(cfg, c33, "AnswerEmotes", true, "Villagers near you answer the emotes you make at them (a wave, a toast, a dance, a challenge...), each in their own way.");
             CompanionBanter = Admin(cfg, c33, "CompanionBanter", true, "Villagers following you talk on the road and remark on a new biome, nightfall, a boss, or you being badly hurt.");

@@ -56,6 +56,7 @@ namespace Villagers
             Step("tiers", Tiers.ResetWorld);
             Step("emotes", Emotes.ResetWorld);
             Step("chatter", Chatter.ResetWorld);
+            Step("approach", Approach.ResetWorld);
             Step("omens", Omens.ResetWorld);
             Step("nearby", Nearby.ResetWorld);
             Step("enemy targets", EnemyTargets.ResetWorld);

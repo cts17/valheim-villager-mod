@@ -345,6 +345,8 @@ biomes:
       GreydwarfEye: 10, bulk
       AncientSeed: 1, rare
       TrollHide: 5, uncommon
+      BjornHide: 5, uncommon
+      BjornMeat: 5, common
       Blueberries: 10, bulk
       Thistle: 10, common
       MushroomYellow: 10, common
@@ -547,7 +549,7 @@ trophies:                 # Trophy: biome, rarity (common, uncommon, rare). Othe
   TrophyBonemawSerpent: Ashlands, rare
 
 ages:                     # the boss each item's age opens with. A trader never sells an item before its boss is beaten (gate: bosses).
-  eikthyr: CopperOre, Copper, TinOre, Tin, Bronze, BronzeNails, TrollHide, SurtlingCore, CarrotSeeds, Carrot
+  eikthyr: CopperOre, Copper, TinOre, Tin, Bronze, BronzeNails, TrollHide, BjornHide, BjornMeat, SurtlingCore, CarrotSeeds, Carrot
   elder: IronScrap, IronOre, Iron, IronNails, Chain, ElderBark, Ooze, WitheredBone, TurnipSeeds, Turnip
   bonemass: SilverOre, Silver, WolfPelt, WolfFang, WolfClaw, Obsidian, FreezeGland, Crystal, JuteRed, OnionSeeds, Onion
   moder: BlackMetalScrap, BlackMetal, Barley, BarleyFlour, Flax, LinenThread, LoxPelt, Needle, Tar, DragonTear

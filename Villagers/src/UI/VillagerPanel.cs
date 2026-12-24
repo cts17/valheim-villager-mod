@@ -49,6 +49,7 @@ namespace Villagers
 
         protected override void Tick(Player p)
         {
+            Approach.WindowOpen(m_v, p); // they stay while you look
             if (Time.time < m_refreshAt) return;
             Refresh();
         }

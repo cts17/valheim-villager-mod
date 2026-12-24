@@ -32,6 +32,7 @@ Tavern, then come home from your adventures to a village that got on with things
 - **Feasts and faith:** Weekly feasts, music, blessings and religious gatherings lift everyone's spirits.
 - **Quests and story:** Take daily quests, and watch your settlement's saga and villagers' titles grow.
 - **Looks:** Villagers dress for their jobs, or you choose their clothes, hair and colours.
+- **Easy to talk to:** Villagers stop and turn to you for a moment when you walk up to them.
 - **Multiplayer and mods:** Works in multiplayer and with modded gear and food, and supports mods like Epic Loot.
 
 ## Finding your first friend
@@ -164,6 +165,7 @@ The full list, in 17 areas. Everything is on from the start unless its line says
 - **Wanderer errands:** Each one has a small job for you, like a hunt or a trophy, that halves their price. Press E to take it on or hand over the trophy.
 - **Hiring with food:** Wanderers can take a meal in place of coins. Off by default.
 - **Newcomers:** A happy, well-fed settlement with a free bed draws strangers who ask to join for free, and you say yes or no.
+- **They wait for you:** Wanderers stop for 5 seconds when you come within 30 yards, and again as you walk up.
 - **Turning wanderers away:** Tell a wanderer to leave from the orders wheel.
 
 ### Giving orders
