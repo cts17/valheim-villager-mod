@@ -251,10 +251,10 @@ namespace Villagers
         /// <summary>The keys of the villager list and the settlement panel.</summary>
         private static void WindowKeys(Player p)
         {
-            if (!ChatOrConsole() && !SettlementPanel.IsOpen && !VillagerPanel.IsOpen && !CompanionWheel.IsOpen && !TradeWindow.IsOpen && !QuestWindow.IsOpen && !Menu.IsVisible()
+            if (!ChatOrConsole() && !SettlementPanel.IsOpen && !VillagerPanel.IsOpen && !CompanionWheel.IsOpen && !TradeWindow.IsOpen && !WandererWindow.IsOpen && !QuestWindow.IsOpen && !Menu.IsVisible()
                 && VillagerConfig.RosterKey.Value.IsDown()) RosterWindow.Toggle(p);
             // the settlement panel key works while the panel is open (to close it).
-            if (!ChatOrConsole() && !CompanionWheel.IsOpen && !TradeWindow.IsOpen && !QuestWindow.IsOpen && !VillagerPanel.IsOpen && VillagerConfig.PanelKey.Value.IsDown())
+            if (!ChatOrConsole() && !CompanionWheel.IsOpen && !TradeWindow.IsOpen && !WandererWindow.IsOpen && !QuestWindow.IsOpen && !VillagerPanel.IsOpen && VillagerConfig.PanelKey.Value.IsDown())
             {
                 // on a Blacksmith, Cook or Brewer, the panel opens on what others ask of them.
                 Villager talk = SettlementPanel.IsOpen ? null : Villager.FromHover(p);
@@ -280,7 +280,7 @@ namespace Villagers
 
         private static bool OtherWindowOpen()
         {
-            return SettlementPanel.IsOpen || VillagerPanel.IsOpen || TradeWindow.IsOpen || QuestWindow.IsOpen || RosterWindow.IsOpen || BuildingWindow.IsOpen || KeepListWindow.IsOpen || ChatOrConsole() || Menu.IsVisible() || InventoryGui.IsVisible()
+            return SettlementPanel.IsOpen || VillagerPanel.IsOpen || TradeWindow.IsOpen || QuestWindow.IsOpen || RosterWindow.IsOpen || BuildingWindow.IsOpen || KeepListWindow.IsOpen || WandererWindow.IsOpen || ChatOrConsole() || Menu.IsVisible() || InventoryGui.IsVisible()
                 || Minimap.IsOpen() || StoreGui.IsVisible() || InPlacement();
         }
 
@@ -294,7 +294,7 @@ namespace Villagers
         private static bool IsTyping()
         {
             return SettlementPanel.IsOpen || VillagerPanel.IsOpen || CompanionWheel.IsOpen || TradeWindow.IsOpen || QuestWindow.IsOpen || RosterWindow.IsOpen
-                || BuildingWindow.IsOpen || KeepListWindow.IsOpen
+                || BuildingWindow.IsOpen || KeepListWindow.IsOpen || WandererWindow.IsOpen
                 || global::Console.IsVisible()
                 || (Chat.instance != null && Chat.instance.HasFocus())
                 || TextInput.IsVisible()

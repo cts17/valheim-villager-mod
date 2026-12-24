@@ -22,11 +22,13 @@ Everyone needs this version, including a dedicated server.
 
 ### Wanderers
 
-- **Shift+E hires, E is for their errand.** The two have swapped, so E on its own never spends your coins.
-- **Shift+E also lets a stranger stay.** When someone asks to join your settlement, Shift+E takes them in and E sends them away. It was the other way round before.
-- **Hand things over with E.** When a wanderer wants a trophy you're carrying, E gives it to them. Using it on them from your hotbar still works.
+- **One key, one panel.** Press E on a wanderer to see everything you can do: hire them, accept their quest or send them away. Shift+E, the companion wheel and items from your hotbar no longer do anything to them.
+- **Quests in the panel.** Accept a hunt there. If they want a trophy you're carrying, the same button hands it over.
+- **Visitors from where you're headed.** Strangers who come to your settlement stone are from the two biomes you're working through, as on the quest board. Before your first boss, that's the Meadows.
+- **Offers to join.** A visitor offers to join for a third of their hiring price, to the nearest 50 coins, as long as your Tavern has a free bed for them, with food from your cook ready there. Joining used to be free. Without the bed or the food, you can still hire them at the full price. Their panel says what's missing.
+- **They come more easily.** Strangers visit without a free bed or a full larder now. Your villagers still have to be happy, with room for one more. Visitors who get no answer in two days leave.
 - **They wait for you.** Villagers you haven't hired stop for 5 seconds when you come within 30 yards, and again when you've walked up to them. They also stroll now, where they used to keep pace with your jog.
-- Settings: `WandererStopSeconds`, `WandererStopRange`.
+- Settings: `WandererStopSeconds`, `WandererStopRange`, `NewcomerMeals`. `NewcomerFood` is gone.
 
 ### In the settlement
 

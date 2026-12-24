@@ -24,15 +24,16 @@ namespace Villagers
             public int Price;
             public string What; // "coins", or the food's prefab
             public float At;
+            public bool Joining; // a stranger's offer to join a settlement, whoever its owner is
         }
 
         private static readonly List<Hire> s_pending = new List<Hire>();
 
         /// <summary>Your game: the payment for hiring v was just taken.</summary>
-        internal static void Add(Villager v, Player p, int price, string what)
+        internal static void Add(Villager v, Player p, int price, string what, bool joining = false)
         {
             if (v == null || !v.IsValid || p == null) return;
-            s_pending.Add(new Hire { Id = v.Zdo.m_uid, Player = p.GetPlayerID(), Name = v.VName, Price = price, What = what ?? "coins", At = Time.time });
+            s_pending.Add(new Hire { Id = v.Zdo.m_uid, Player = p.GetPlayerID(), Name = v.VName, Price = price, What = what ?? "coins", At = Time.time, Joining = joining });
         }
 
         /// <summary>Already paid for, and not answered yet: a second press would take the payment twice.</summary>
@@ -59,14 +60,16 @@ namespace Villagers
                 }
                 long owner = z.GetLong(Villager.K_Owner, 0L);
                 bool wild = z.GetInt(Villager.K_Mode, 0) == (int)Villager.Mode.Wild;
-                if (owner == h.Player && !wild)
+                bool mine = h.Joining ? z.GetLong(Petition.K_PaidBy, 0L) == h.Player : owner == h.Player;
+                if (mine && !wild)
                 {
+                    if (h.Joining) { s_pending.RemoveAt(i); continue; } // the price is noted already (JoinAsNewcomer)
                     Villager v = Net.Find<Villager>(h.Id);
                     if (v != null && v.IsValid) v.m_nview.InvokeRPC(Wages.HiredRpc, h.Price, h.What);
                     s_pending.RemoveAt(i);
                     continue;
                 }
-                bool someoneElse = owner != 0L && owner != h.Player && !wild;
+                bool someoneElse = owner != 0L && !mine && !wild;
                 if (!someoneElse && age < HireWait) continue;
                 s_pending.RemoveAt(i);
                 Refund(p, h, someoneElse);

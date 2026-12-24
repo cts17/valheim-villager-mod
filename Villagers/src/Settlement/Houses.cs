@@ -264,6 +264,17 @@ namespace Villagers
             PairChest(v, bed);
         }
 
+        /// <summary>A bed at the inn kept for a stranger who offers to join (Petition). Its chest is found once they live here.</summary>
+        internal static void Keep(Villager v, Bed bed)
+        {
+            if (!v.IsRunHere) return;
+            ZdoLinks.Set(v.Zdo, K_Bed, IdOf(bed));
+            ZdoLinks.Clear(v.Zdo, K_Chest);
+            v.Zdo.Set(K_BedAt, Now());
+            v.Zdo.Set(K_BedPlaced, false);
+            v.m_bedLost = 0;
+        }
+
         public static void ClearHome(Villager v)
         {
             if (!v.IsRunHere) return;

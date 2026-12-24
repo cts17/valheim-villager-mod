@@ -68,7 +68,7 @@ namespace Villagers
         public static ConfigEntry<float> NavMeshHeight;
         public static ConfigEntry<bool> StairLinks, PassThroughTames, PassThroughPeople, NoDigging; // people
         public static ConfigEntry<bool> Newcomers; public static ConfigEntry<float> NewcomerChance, NewcomerHappiness;
-        public static ConfigEntry<int> NewcomerFood, NewcomerMax;
+        public static ConfigEntry<int> NewcomerMeals, NewcomerMax;
         public static ConfigEntry<float> HealerRate, HealerAbove; public static ConfigEntry<bool> HealerOmens;
         public static ConfigEntry<bool> PaidRaising, RaiseAtTombstone, Gatherings;
         public static ConfigEntry<int> RaiseCost, TombRaiseCost;
@@ -1002,16 +1002,16 @@ namespace Villagers
 
             const string c30 = "04 - Settlement";
             Newcomers = Admin(cfg, c30, "Newcomers", true,
-                "A stranger may move into a settlement (once a day at most) when it has a free villager bed, spare food in its chests and happy villagers. " +
-                "They join for free, belong to whoever owns most of the settlement's villagers, and take the job the settlement has fewest of.");
+                "A stranger may come to a settlement's stone (one a day at most) while it has room for one more villager and those who live there are happy. They come from the two biomes you're working through, as on the quest board. " +
+                "While the Tavern has a free bed for them, a cook works there and food is ready, they offer to join for a third of the hiring price, to the nearest 50 coins. Otherwise they can be hired like any wanderer.");
             NewcomerChance = Admin(cfg, c30, "NewcomerChance", 0.5f,
-                "The chance each day (0 to 1) that a stranger moves in while everything is right.");
-            NewcomerFood = Admin(cfg, c30, "NewcomerFood", 30,
-                "Food (any edible item, counted one by one) the settlement's chests must hold for a stranger to move in.");
+                "The chance each day (0 to 1) that a stranger comes by while everything is right.");
+            NewcomerMeals = Admin(cfg, c30, "NewcomerMeals", 3,
+                "Food (any edible item, counted one by one) that must be ready on the Tavern's tables or in its chests before a stranger offers to join.");
             NewcomerHappiness = Admin(cfg, c30, "NewcomerHappiness", 70f,
-                "The average happiness (0 to 100) of the settlement's villagers needed for a stranger to move in.");
+                "The average happiness (0 to 100) of the settlement's villagers needed for a stranger to come by.");
             NewcomerMax = Admin(cfg, c30, "NewcomerMax", 12,
-                "No strangers move into a settlement that already has this many villagers.");
+                "No strangers come to a settlement that already has this many villagers.");
             const string c31 = "04 - Settlement";
             Saga = Admin(cfg, c31, "Saga", true,
                 "Each settlement keeps a saga (the Saga tab of its panel): raids held off, villagers who fell, quests done, levels reached, newcomers, bynames and slain bosses.");

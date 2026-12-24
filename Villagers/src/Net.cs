@@ -231,6 +231,20 @@ namespace Villagers
             return false;
         }
 
+        /// <summary>A player's own object, or null when this game doesn't have it.</summary>
+        public static ZDO ZdoOf(long playerId)
+        {
+            foreach (Player p in Player.GetAllPlayers())
+                if (p && p.GetPlayerID() == playerId && p.m_nview != null && p.m_nview.IsValid()) return p.m_nview.GetZDO();
+            if (ZNet.instance == null || ZDOMan.instance == null) return null;
+            foreach (ZNetPeer peer in ZNet.instance.GetPeers())
+            {
+                ZDO z = ZDOMan.instance.GetZDO(peer.m_characterID);
+                if (z != null && z.GetLong("playerID", 0L) == playerId) return z;
+            }
+            return null;
+        }
+
         /// <summary>Every player this game knows of and where they are, by player id.</summary>
         public static void Where(Dictionary<long, Vector3> into)
         {

@@ -9,11 +9,11 @@ namespace Villagers
     /// <summary>
     /// A wanderer's errand. Each wanderer has one, picked from their biome's list in the hiring file when they
     /// spawn. Doing it takes quest_discount percent (half by default) off their coin cost.
-    ///   fetch Trophy:amount  E on them with it in your pack hands it over (or use it on them); anyone's deliveries count.
+    ///   fetch Trophy:amount  handed over from their panel with it in your pack; anyone's deliveries count.
     ///                      Handed-over trophies are used up. Only trophies: a fetch line for anything else
     ///                      is ignored (errands are kills and trophies only), and a biome left with no usable line uses
     ///                      the built-in list.
-    ///   slay Creature:count  E on them to take it on, then kill that many; only your own kills after you took it on count.
+    ///   slay Creature:count  taken on in their panel, then kill that many; only your own kills after you took it on count.
     /// Kills are counted on your character (saved with it): whoever runs the creature tells the killer's game.
     /// </summary>
     internal static class Errands
@@ -182,23 +182,23 @@ namespace Villagers
             return $"bring {e.Amount} {ItemName(e.Target)}";
         }
 
-        /// <summary>One or two lines for a wanderer's hover.</summary>
-        public static string HoverLines(Villager v, Player p)
+        /// <summary>Their errand as a button in their panel: what it says, a note below it, and whether there's something to do.</summary>
+        public static void ForPanel(Villager v, Player p, out string label, out string note, out bool can)
         {
+            label = note = "";
+            can = false;
             Errand e = Of(v);
-            if (!e.Valid || p == null) return "";
-            HiringConfig c = HiringConfig.Current;
-            string off = $"{c.QuestDiscount}% off";
-            string errand = $"\nErrand for {off}: {Describe(e)}", key = "\n[<color=yellow><b>$KEY_Use</b></color>] ";
-            int carried = Carried(p, e);
+            if (!e.Valid || p == null) return;
+            int carried = Carried(p, e), given = Delivered(v);
+            string off = $"{HiringConfig.Current.QuestDiscount}% off";
+            label = "Quest: " + Describe(e);
             switch (Next(v, p, e, carried))
             {
-                case ErrandRules.Step.Done: return $"\n<color=#80ff80>Errand done ({Describe(e)}): {off}</color>";
-                case ErrandRules.Step.TakeOn: return errand + key + "Take on the errand";
-                case ErrandRules.Step.Hunting: return errand + $" ({MyKills(v, p, e)}/{e.Amount})";
-                case ErrandRules.Step.HandOver:
-                    return errand + $" ({Delivered(v)}/{e.Amount})" + key + $"Hand over {ErrandRules.Hand(e.Amount, Delivered(v), carried)}";
-                default: return errand + $" ({Delivered(v)}/{e.Amount})";
+                case ErrandRules.Step.Done: label = "Quest done"; note = $"{off} their price"; break;
+                case ErrandRules.Step.TakeOn: label = "Accept quest: " + Describe(e); note = $"For {off} their price"; can = true; break;
+                case ErrandRules.Step.Hunting: note = $"{MyKills(v, p, e)} of {e.Amount} so far, for {off}"; break;
+                case ErrandRules.Step.HandOver: label = $"Quest: hand over {ErrandRules.Hand(e.Amount, given, carried)} {ItemName(e.Target)}"; note = $"For {off} their price"; can = true; break;
+                default: note = $"{given} of {e.Amount} so far, for {off}. You have none on you"; break;
             }
         }
 
@@ -226,7 +226,7 @@ namespace Villagers
         }
 
         /// <summary>
-        /// E on a wanderer, or their errand on the wheel: takes on a hunt (records the kill count now), hands over what they
+        /// Their errand in their panel: takes on a hunt (records the kill count now), hands over what they
         /// asked for if you have it, else says how it stands. Never hires.
         /// </summary>
         public static void TakeOn(Villager v, Player p)
@@ -261,8 +261,8 @@ namespace Villagers
 
         private static float s_gave = -10f; // when this player last handed something over
 
-        /// <summary>Using an item on a wanderer, or E with it in your pack: hands it over if it's what their fetch errand wants. True if it was.</summary>
-        public static bool TryGive(Villager v, Player p, ItemDrop.ItemData item)
+        /// <summary>Hands it over if it's what their fetch errand wants. True if it was.</summary>
+        private static bool TryGive(Villager v, Player p, ItemDrop.ItemData item)
         {
             Errand e = Of(v);
             if (!e.Valid || e.Slay || !string.Equals(ItemUtil.PrefabName(item), e.Target, StringComparison.OrdinalIgnoreCase)) return false;

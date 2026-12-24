@@ -247,7 +247,7 @@ namespace Villagers
             m_nview.Register<int, int, int>(Prestige.Rpc, (sender, c, a, b) => Prestige.RPC_Prestige(this, sender, c, a, b));
             m_nview.Register<int, long, long, Vector3>("VLG_Command", RPC_Command);
             m_nview.Register<string, int>("VLG_SetOrder", RPC_SetOrder);
-            m_nview.Register<int>(Petition.Rpc, (s, yes) => Petition.RPC_Answer(this, yes));
+            m_nview.Register<long, int>(Petition.Rpc, (s, payer, paid) => Petition.RPC_Accept(this, payer, paid));
             m_nview.Register<ZPackage>("VLG_Give", RPC_Give); // an item brought by a worker another game runs
             m_nview.Register<int, string>(QuickSlots.Rpc, (sender, slot, prefab) => QuickSlots.RPC_Set(this, sender, slot, prefab));
             // the villager panel's work log, gear choices and hire price
@@ -424,7 +424,9 @@ namespace Villagers
             Zdo.Set(K_HairColor, HairColors[Random.Range(0, HairColors.Length)]);
             Zdo.Set(K_Mode, (int)Mode.Wild);
             // a wanderer belongs to the biome they spawned in: its levels, gear and food (the hiring file).
-            int tier = HiringConfig.TierAt(transform.position);
+            // One who comes to a settlement was given theirs (ComesFrom).
+            int from = Zdo.GetInt(K_From, 0);
+            int tier = from > 0 ? from - 1 : HiringConfig.TierAt(transform.position);
             Zdo.Set(K_Biome, tier);
             BiomeHire b = HiringConfig.Current.Tier(tier);
             Leveling.Init(this, b.LevelMin, b.LevelMax); // by biome from
@@ -433,6 +435,13 @@ namespace Villagers
         }
 
         internal static readonly int K_Biome = "vlg_biome".GetStableHashCode(); // tier of the biome a wanderer spawned in (0 Meadows .. 7 Deep North)
+
+        private static readonly int K_From = "vlg_from".GetStableHashCode(); // tier + 1, set before the first-time setup
+
+        /// <summary>The biome a stranger just made comes from, whatever ground they stand on. Before their Start.</summary>
+        internal void ComesFrom(int tier) => Zdo.Set(K_From, tier + 1);
+
+        internal int m_innMisses; // looks in a row at which the inn couldn't have them (Petition)
 
         /// <summary>The tier of the biome this villager came from (0, Meadows, if not known).</summary>
         internal int BiomeTier => IsValid ? Mathf.Clamp(Zdo.GetInt(K_Biome, 0), 0, HiringConfig.Ids.Length - 1) : 0;

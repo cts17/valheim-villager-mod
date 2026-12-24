@@ -58,7 +58,7 @@ namespace Villagers
         {
             bool any = SettlementPanel.IsOpen || VillagerPanel.IsOpen || TradeWindow.IsOpen || QuestWindow.IsOpen || RosterWindow.IsOpen
                        || BuildingWindow.IsOpen || KeepListWindow.IsOpen || CompanionWheel.IsOpen || CommandsWindow.IsOpen || SongWindow.IsOpen
-                       || SpecWindow.IsOpen || LooksWindow.IsOpen || CampWindow.IsOpen || PrestigeWindow.IsOpen;
+                       || SpecWindow.IsOpen || LooksWindow.IsOpen || CampWindow.IsOpen || PrestigeWindow.IsOpen || WandererWindow.IsOpen;
             if (!any) return false;
             SettlementPanel.Close();
             VillagerPanel.Close();
@@ -74,6 +74,7 @@ namespace Villagers
             LooksWindow.Close();
             CampWindow.Close();
             PrestigeWindow.Close();
+            WandererWindow.Close();
             return true;
         }
     }

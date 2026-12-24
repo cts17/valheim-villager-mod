@@ -3,17 +3,9 @@ using System.Collections.Generic;
 
 namespace Villagers.Tests
 {
-    /// <summary>A wanderer's keys: Shift+E hires, E is for their errand.</summary>
+    /// <summary>How far a wanderer's errand is, for its button in their panel.</summary>
     internal static class ErrandRulesTests
     {
-        private static void Keys()
-        {
-            T.True(ErrandRules.Hires(true), "Shift+E hires");
-            T.False(ErrandRules.Hires(false), "E never does");
-            T.True(ErrandRules.Welcomes(true), "Shift+E lets a stranger stay");
-            T.False(ErrandRules.Welcomes(false), "E sends them away");
-        }
-
         private static void Hunt()
         {
             T.Eq(ErrandRules.Step.None, ErrandRules.Next(false, true, 0, -1, 0, 0), "no errand");
@@ -37,9 +29,8 @@ namespace Villagers.Tests
 
         internal static void Register(List<KeyValuePair<string, Action>> to)
         {
-            to.Add(new KeyValuePair<string, Action>("wanderers: Shift+E hires, E doesn't", Keys));
-            to.Add(new KeyValuePair<string, Action>("wanderers: E on a hunt", Hunt));
-            to.Add(new KeyValuePair<string, Action>("wanderers: E on something to bring", Fetch));
+            to.Add(new KeyValuePair<string, Action>("errands: a hunt", Hunt));
+            to.Add(new KeyValuePair<string, Action>("errands: something to bring", Fetch));
         }
     }
 }

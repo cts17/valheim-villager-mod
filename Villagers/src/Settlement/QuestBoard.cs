@@ -318,7 +318,7 @@ namespace Villagers
         // ---------- progression ----------
 
         /// <summary>The highest boss tier this player has beaten, or -1 for none.</summary>
-        private static int LastBoss(Player p)
+        internal static int LastBoss(Player p)
         {
             int best = -1;
             for (int i = 0; i < BiomeInfo.BossKeys.Length; i++)
@@ -335,12 +335,7 @@ namespace Villagers
         }
 
         /// <summary>The biome tiers this player gets quests from: the last boss's biome and the next.</summary>
-        private static int[] TiersFor(Player p)
-        {
-            int b = LastBoss(p);
-            if (b < 0) return new[] { 0 };
-            return b + 1 < DefaultHunts.Length ? new[] { b, b + 1 } : new[] { b };
-        }
+        private static int[] TiersFor(Player p) => JoinRules.Tiers(LastBoss(p), DefaultHunts.Length);
 
         // ---------- picking quests ----------
 

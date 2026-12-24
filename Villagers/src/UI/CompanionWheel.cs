@@ -65,9 +65,6 @@ namespace Villagers
         private const string IcoMimic = "AxeStone|AxeFlint";
         private const string IcoPack = "piece:piece_chest_wood|piece:piece_chest";
         private const string IcoHelpUp = "se:Rested|piece:bed";
-        private const string IcoHire = "Coins";
-        private const string IcoErrand = "TrophyBoar";
-        private const string IcoLeave = "piece:wood_door";
         private const string IcoMead = "MeadHealthMinor|MeadHealthMedium";
 
         /// <summary>A press shorter than this opens the wheel and leaves it open.</summary>
@@ -162,10 +159,9 @@ namespace Villagers
         private static void Open(Player p)
         {
             Villager aimed = Villager.FromHover(p);
-            Villager wanderer = aimed != null && aimed.OnWandererPage ? aimed : null; // hire them, or send them away
             if (aimed != null && (!aimed.IsMine(p) || aimed.CurrentMode == Villager.Mode.Wild)) aimed = null;
             List<Villager> group = Companions(p);
-            if (group.Count == 0 && aimed == null && wanderer == null && !Party.Any(p))
+            if (group.Count == 0 && aimed == null && !Party.Any(p))
             {
                 p.Message(MessageHud.MessageType.Center, "None of your companions are with you");
                 return;
@@ -183,7 +179,7 @@ namespace Villagers
             try
             {
                 w.m_target = FindTarget();
-                if (wanderer != null) w.ShowWanderer(wanderer); else w.ShowMain();
+                w.ShowMain();
             }
             catch (Exception e)
             {
@@ -887,29 +883,6 @@ namespace Villagers
                 if (Orders.Send(p, v, Orders.Cmd.DrinkHeal, Vector3.zero, ZDOID.None)) Say(p, $"{v.VName} reaches for a healing mead");
             });
             Show(v.VName, page, () => ShowMain(), null, null);
-        }
-
-        private static string LeaveTip(Villager v) => v.IsLeaving ? $"{v.VName} is already leaving" : $"{v.VName} walks off and won't be back";
-
-        private static string ErrandTip(Villager v) => $"{Errands.Describe(Errands.Of(v))}, for {HiringConfig.Current.QuestDiscount}% off their price";
-
-        /// <summary>A wanderer you're looking at: hire them, take on their errand or tell them to leave.</summary>
-        private void ShowWanderer(Villager v)
-        {
-            if (!v || !v.IsValid) { Close(); return; }
-            Player p = Player.m_localPlayer;
-            var page = new Slice[Slots];
-            if (v.IsDown) page[N] = Do("Help up", $"Helps {v.VName} back on their feet", IcoHelpUp, () => PlayerHelpUp.Begin(p, v));
-            else
-            {
-                page[N] = Do("Hire", $"{v.VName} joins you for {Errands.Cost(v, p)} coins", IcoHire, () => v.HireFromWheel(p));
-                if (Errands.Of(v).Valid) page[E] = Do("Their errand", ErrandTip(v), IcoErrand, () => Errands.TakeOn(v, p));
-                Slice leave = Do("Tell them to leave", LeaveTip(v), IcoLeave, () => v.AskToLeave(p));
-                leave.Dim = v.IsLeaving;
-                page[S] = leave;
-            }
-            if (Companions(p).Count > 0) page[W] = Sub("Your companions", "Orders for everyone with you", IcoFollow, () => ShowMain());
-            Show($"{v.VName}, a wanderer", page, null, null, null);
         }
 
         private void ShowRoles(Villager v)

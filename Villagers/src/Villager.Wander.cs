@@ -3,7 +3,7 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// Telling a wanderer to leave, from the wheel (the wheel key while looking at them). They walk away from whoever is
+    /// Telling a wanderer to leave, from their panel (E on them). They walk away from whoever is
     /// near and are gone once no player is within 40 m, the way the game's own creatures leave; one that can't get away
     /// (walled in, or followed) is gone after LeaveWithin seconds. Until then they can still be hired, which keeps them.
     /// It's saved on them, so another game that takes them over carries on.
@@ -17,37 +17,62 @@ namespace Villagers
 
         internal bool IsLeaving => IsValid && CurrentMode == Mode.Wild && Zdo.GetBool(K_Leaving, false);
 
-        /// <summary>A wanderer the wheel has a page for (not one asking to join a settlement: E and Shift+E answer them).</summary>
-        internal bool OnWandererPage => IsValid && CurrentMode == Mode.Wild && !Petition.Asking(this);
+        /// <summary>Not hired: E opens their panel (WandererWindow).</summary>
+        internal bool IsWanderer => IsValid && CurrentMode == Mode.Wild;
 
-        /// <summary>From the wheel: hired as with E.</summary>
-        internal void HireFromWheel(Player p)
+        /// <summary>From their panel, for coins.</summary>
+        internal void HireFromPanel(Player p)
         {
-            if (p == null || !OnWandererPage || IsDown) return;
+            if (p == null || !IsWanderer || IsDown || Petition.Offers(this)) return;
             TryHireWithCoins(p);
         }
 
-        /// <summary>From the wheel, on your game. Anyone may send a wanderer away.</summary>
+        /// <summary>From their panel, for food (hire_with_food).</summary>
+        internal void HireWithFoodFromPanel(Player p)
+        {
+            if (p == null || !IsWanderer || IsDown || Petition.Offers(this) || !HiringConfig.Current.HireWithFood) return;
+            ItemDrop.ItemData food = FoodToHire(p);
+            if (food != null) TryHireWithFood(p, food);
+        }
+
+        /// <summary>The plainest food this player carries enough of to hire them with, or null.</summary>
+        internal ItemDrop.ItemData FoodToHire(Player p)
+        {
+            Inventory inv = p.GetInventory();
+            ItemDrop.ItemData best = null;
+            foreach (ItemDrop.ItemData it in inv.GetAllItems())
+            {
+                if (!ItemUtil.IsFood(it) || (best != null && it.m_shared.m_food >= best.m_shared.m_food)) continue;
+                int n = 0;
+                foreach (ItemDrop.ItemData same in ItemUtil.SameLoose(inv, it)) n += same.m_stack;
+                if (n >= VillagerConfig.HireFoodAmount.Value) best = it;
+            }
+            return best;
+        }
+
+        /// <summary>From their panel, on your game. Anyone may send a wanderer away; a settlement's visitor is up to its people.</summary>
         internal void AskToLeave(Player p)
         {
-            if (p == null || !OnWandererPage) return;
+            if (p == null || !IsWanderer) return;
             if (IsDown) { p.Message(MessageHud.MessageType.Center, $"{VName} is knocked out. Help them up first"); return; }
             if (HirePending.Has(Zdo.m_uid)) { p.Message(MessageHud.MessageType.Center, $"{VName} is just joining you"); return; }
             if (IsLeaving) { p.Message(MessageHud.MessageType.Center, $"{VName} is already leaving"); return; }
+            if (Petition.Visiting(this) && !Petition.MayAnswer(this, p)) { p.Message(MessageHud.MessageType.Center, $"{VName} is visiting {Petition.OwnerName(this)}'s settlement"); return; }
             m_nview.InvokeRPC(LeaveRpc);
             p.Message(MessageHud.MessageType.Center, $"You send {VName} on their way");
         }
 
         private void RPC_WandererLeave(long sender)
         {
-            if (!m_nview.IsOwner() || !OnWandererPage || IsDown || IsLeaving) return;
-            Speech.Say(this, "As you wish. Safe travels.");
+            if (!m_nview.IsOwner() || !IsWanderer || IsDown || IsLeaving) return;
+            Speech.Say(this, Petition.Offers(this) ? "Fair enough. I'll try my luck elsewhere." : "As you wish. Safe travels.");
             StartLeaving();
         }
 
         /// <summary>On the game that runs them.</summary>
         internal void StartLeaving()
         {
+            Petition.Forget(this); // no longer a settlement's visitor
             m_leavingFor = 0f;
             Zdo.Set(K_Leaving, true);
         }

@@ -8,7 +8,8 @@ Tavern, then come home from your adventures to a village that got on with things
 
 ## Summary
 
-- **Hiring:** Meet wandering Vikings in every biome and hire them with coins, or run an errand to halve the price.
+- **Hiring:** Meet wandering Vikings in every biome and hire them with coins, or do them a quest to halve the price.
+- **Newcomers:** Strangers visit a happy settlement, and offer to join for less if the Tavern can put them up.
 - **Party:** Mark up to four companions, call them all to your side with one key, and take them through portals, into dungeons and aboard your ship.
 - **Orders:** Command them from a wheel, or point at an enemy, tree, chest or seat.
 - **Stances and formations:** Choose how readily they fight and how they walk with you.
@@ -38,8 +39,8 @@ Tavern, then come home from your adventures to a village that got on with things
 ## Finding your first friend
 
 Wanderers are rare, but they turn up in every biome. The further from the Meadows you find one, the more experienced
-they are. They cost more, too. Short on coin? Every wanderer has an errand they'd like done: a few creatures killed or
-a trophy. Help them out to have them join you for half the price.
+they are. They cost more, too. Press E to talk to one. Short on coin? Every wanderer has a quest they'd like done: a few
+creatures killed or a trophy. Help them out to have them join you for half the price.
 
 After that they're yours to look after. Hand them a decent weapon, some armor, and good food. They'll take it from
 there. They live on food just as you do, so a hungry villager is a fragile one.
@@ -110,8 +111,9 @@ music into the night. Others tell stories, spar, dance, or stare into the fire. 
 that people are still smiling about days later. In the mornings the **Priest** prays. After that, there's a blessing for
 you if you ask.
 
-Treat people well to see them work harder. Strangers may even turn up asking to stay. Neglect them for too long, though,
-or they'll pack up to leave. They will warn you first. The village remembers all of it in its own **saga**: the raids,
+Treat people well to see them work harder. Strangers may even turn up at your settlement stone. If the Tavern has a free
+bed for them, with something from the cook to go with it, they'll offer to stay for a third of the usual price. Neglect your
+people for too long, though, or they'll pack up to leave. They will warn you first. The village remembers all of it in its own **saga**: the raids,
 the bosses, the fallen, and the names people earned along the way.
 
 ## Growing together
@@ -161,12 +163,12 @@ The full list, in 17 areas. Everything is on from the start unless its line says
 ### Meeting and hiring
 
 - **Wandering Vikings:** Strangers turn up now and then in every biome, and harder biomes bring higher levels, better gear and higher prices.
-- **Hiring with coins:** Press Shift+E on a wanderer to pay their price, and they're yours to take along or settle.
-- **Wanderer errands:** Each one has a small job for you, like a hunt or a trophy, that halves their price. Press E to take it on or hand over the trophy.
+- **Hiring with coins:** Press E on a wanderer to open their panel. Once you pay their price, they're yours to take along or settle.
+- **Wanderer quests:** Each one has a small job for you, like a hunt or a trophy, that halves their price. Accept it in their panel, where you also hand over the trophy.
 - **Hiring with food:** Wanderers can take a meal in place of coins. Off by default.
-- **Newcomers:** A happy, well-fed settlement with a free bed draws strangers who ask to join for free. Shift+E lets them stay, E sends them away.
+- **Newcomers:** A happy settlement with room to grow draws strangers from the two biomes you're working through. With a free bed at the Tavern plus food from your cook, they offer to join for a third of the usual price.
 - **They wait for you:** Wanderers stop for 5 seconds when you come within 30 yards, and again as you walk up.
-- **Turning wanderers away:** Tell a wanderer to leave from the orders wheel.
+- **Turning wanderers away:** Their panel also lets you send them off.
 
 ### Giving orders
 

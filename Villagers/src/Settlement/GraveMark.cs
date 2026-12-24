@@ -131,6 +131,9 @@ namespace Villagers
 
         public string GetHoverName() => Rec != null ? Rec.Name : "";
 
+        // Required by Hoverable in current Valheim: extra height for the hover text.
+        public float GetHoverOffset() => 0f;
+
         public bool Interact(Humanoid user, bool hold, bool alt)
         {
             if (hold || !On || !Waiting) return false;

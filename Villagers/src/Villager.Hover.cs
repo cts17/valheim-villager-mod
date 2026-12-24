@@ -34,17 +34,7 @@ namespace Villagers
                 return true;
             }
 
-            if (CurrentMode == Mode.Wild && Petition.Asking(this)) // asking to join
-            {
-                Petition.Answer(this, p, ErrandRules.Welcomes(alt));
-                return true;
-            }
-            if (CurrentMode == Mode.Wild)
-            {
-                if (ErrandRules.Hires(alt)) TryHireWithCoins(p); // Shift+E: E on its own never spends coins
-                else Errands.TakeOn(this, p);
-                return true;
-            }
+            if (CurrentMode == Mode.Wild) return WandererWindow.Open(this, p); // everything about them is in there
             // Traders serve anyone else who walks up. Their owner gets their panel instead, which has the shop
             // button. A trader opens the shop for their owner too (the shop has a button for their panel).
             bool mine = IsMine(p);
@@ -82,14 +72,6 @@ namespace Villagers
         {
             Player p = user as Player;
             if (p == null || item == null || !IsValid) return false;
-            if (CurrentMode == Mode.Wild && (IsDown || Petition.Asking(this))) return false; // helped up first
-            if (CurrentMode == Mode.Wild && Errands.TryGive(this, p, item)) return true; // their errand
-            if (CurrentMode == Mode.Wild && ItemUtil.IsFood(item))
-            {
-                if (HiringConfig.Current.HireWithFood) TryHireWithFood(p, item);
-                else p.Message(MessageHud.MessageType.Center, $"{VName} wants coins, not food");
-                return true;
-            }
             if (CurrentMode == Mode.Work && KeepsShop)
             {
                 TraderMarket.UseItemOn(this, p, item);
@@ -98,7 +80,7 @@ namespace Villagers
             return false;
         }
 
-        private bool CanLeadMore(Player p)
+        internal bool CanLeadMore(Player p)
         {
             int following = Instances.Count(v => v != this && v.IsValid && v.OwnerId == p.GetPlayerID() && v.CurrentMode == Mode.Follow);
             return following < VillagerConfig.MaxFollowers.Value;
@@ -116,9 +98,7 @@ namespace Villagers
             Inventory inv = p.GetInventory();
             if (inv.CountItems("$item_coins") < cost)
             {
-                p.Message(MessageHud.MessageType.Center, HiringConfig.Current.HireWithFood
-                    ? $"{VName} wants {cost} coins, or {VillagerConfig.HireFoodAmount.Value} of one food."
-                    : $"{VName} wants {cost} coins.");
+                p.Message(MessageHud.MessageType.Center, $"{VName} wants {cost} coins.");
                 return;
             }
             inv.RemoveItem("$item_coins", cost);
@@ -160,6 +140,7 @@ namespace Villagers
         private void RPC_Hire(long sender, long playerId, string playerName)
         {
             if (!m_nview.IsOwner() || CurrentMode != Mode.Wild) return;
+            Petition.Forget(this); // hired while visiting a settlement
             Zdo.Set(K_Owner, playerId);
             Zdo.Set(K_OwnerName, playerName);
             Zdo.Set(K_Mode, (int)Mode.Follow);
@@ -171,13 +152,13 @@ namespace Villagers
 
         /// <summary>
         /// A stranger moving into a settlement (on the game that made them, after their first-time setup):
-        /// belongs to the owner, works at the settlement stone at 'home', with this job. Nothing to pay.
+        /// belongs to the owner, works at the settlement stone at 'home', with this job, for what they were paid to join.
         /// </summary>
-        internal void JoinAsNewcomer(long owner, string ownerName, Vector3 home, JobType job)
+        internal void JoinAsNewcomer(long owner, string ownerName, Vector3 home, JobType job, int price)
         {
             if (!IsValid || !m_nview.IsOwner()) return;
             RPC_Hire(0L, owner, ownerName);
-            Wages.Hired(Zdo, 0, "a free bed");
+            Wages.Hired(Zdo, price, "coins");
             SetDayJob((int)job);
             RPC_SetMode(0L, (int)Mode.Work, home);
         }
@@ -356,7 +337,7 @@ namespace Villagers
             {
                 case Mode.Wild:
                     m_ai.SetFollowTarget(null);
-                    if (Petition.Asking(this)) { m_ai.SetPatrolPoint(Petition.WaitSpot(this)); m_ai.m_randomMoveRange = 3f; }
+                    if (Petition.Visiting(this)) { m_ai.SetPatrolPoint(Petition.WaitSpot(this)); m_ai.m_randomMoveRange = 3f; }
                     else { m_ai.ResetPatrolPoint(); m_ai.m_randomMoveRange = 20f; }
                     break;
                 case Mode.Follow:
@@ -718,14 +699,9 @@ namespace Villagers
             {
                 sb.Append($"\n<color=#bbbbbb>Wandering villager from the {HiringConfig.Names[BiomeTier]}, {Leveling.Label(this, false)}</color>");
                 if (Traits.Of(this).Length > 0) sb.Append($"\n<color=#bbbbbb>{Traits.Names(this)}</color>");
-                if (Petition.Asking(this)) return Localization.instance.Localize(sb.Append(Petition.Hover(this)).ToString());
-                Player me = Player.m_localPlayer;
-                int cost = me != null ? Errands.Cost(this, me) : HiringConfig.Current.Tier(BiomeTier).Cost;
-                sb.Append($"\n[<color=yellow><b>$KEY_AltPlace + $KEY_Use</b></color>] Hire for {cost} coins");
-                if (HiringConfig.Current.HireWithFood) sb.Append($"\nOr use {VillagerConfig.HireFoodAmount.Value} of one food on them");
-                sb.Append(Errands.HoverLines(this, me));
+                if (Petition.Offers(this)) sb.Append($"\n<color=#ffd27f>Offers to join {Petition.OwnerName(this)}'s settlement</color>");
                 if (IsLeaving) sb.Append("\n<color=#bbbbbb>On their way out</color>");
-                else if (VillagerConfig.CompanionWheel.Value) sb.Append($"\n[<color=yellow><b>{VillagerConfig.WheelKey.Value}</b></color>] More, or tell them to leave");
+                sb.Append("\n[<color=yellow><b>$KEY_Use</b></color>] Talk to them");
                 return Localization.instance.Localize(sb.ToString());
             }
 

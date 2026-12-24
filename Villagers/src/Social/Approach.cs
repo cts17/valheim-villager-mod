@@ -126,9 +126,9 @@ namespace Villagers
             }
         }
 
-        /// <summary>Calm and not hired: at a walk, not a jog. Not one asking to join (on the way to your stone) or told to leave.</summary>
+        /// <summary>Calm and not hired: at a walk, not a jog. Not one visiting a settlement (on the way to your stone) or told to leave.</summary>
         internal static bool Strolls(Villager v) =>
-            v.IsValid && v.CurrentMode == Villager.Mode.Wild && !v.IsDown && !v.InCombat && !v.IsLeaving && !Petition.Asking(v);
+            v.IsValid && v.CurrentMode == Villager.Mode.Wild && !v.IsDown && !v.InCombat && !v.IsLeaving && !Petition.Visiting(v);
 
         // ---------- looking at them, or with their window open ----------
 

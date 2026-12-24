@@ -97,9 +97,8 @@ namespace Villagers
             if (Hud.InRadial()) return true; // the game's own wheel is open: leave it be
 
             Villager aimed = Villager.FromHover(p);
-            Villager wanderer = aimed != null && aimed.OnWandererPage ? aimed : null; // hire them, or send them away
             if (aimed != null && (!aimed.IsMine(p) || aimed.CurrentMode == Villager.Mode.Wild)) aimed = null;
-            if (Companions(p).Count == 0 && aimed == null && wanderer == null && !Party.Any(p))
+            if (Companions(p).Count == 0 && aimed == null && !Party.Any(p))
             {
                 p.Message(MessageHud.MessageType.Center, "None of your companions are with you");
                 return true;
@@ -117,7 +116,7 @@ namespace Villagers
                 r.ResetAllVariables();
                 r.OnInteractionDelay = d => PlayerController.SetTakeInputDelay(d); // a click on a slice doesn't swing your weapon
                 r.ShouldAnimateIn = true;
-                r.Open(wanderer != null ? WandererPage(wanderer) : MainPage(), null);
+                r.Open(MainPage(), null);
             }
             catch (Exception e)
             {
@@ -240,23 +239,6 @@ namespace Villagers
             });
         }
 
-        /// <summary>A wanderer you're looking at: hire them, take on their errand or tell them to leave.</summary>
-        private static VlgRadial WandererPage(Villager v)
-        {
-            Player p = Player.m_localPlayer;
-            return Page($"{v.VName}, a wanderer", Emote(global::Emotes.Wave) ?? Ico(IcoLeave), (r, me, list) =>
-            {
-                if (!v || !v.IsValid) return;
-                if (v.IsDown) list.Add(Act("Help up", $"Helps {v.VName} back on their feet", Emote(global::Emotes.Kneel) ?? Ico(IcoHelpUp), () => PlayerHelpUp.Begin(p, v)));
-                else
-                {
-                    list.Add(Act("Hire", $"{v.VName} joins you for {Errands.Cost(v, p)} coins", Ico(IcoHire), () => v.HireFromWheel(p)));
-                    if (Errands.Of(v).Valid) list.Add(Act("Their errand", ErrandTip(v), Ico(IcoErrand), () => Errands.TakeOn(v, p)));
-                    list.Add(Act("Tell them to leave", LeaveTip(v), Emote(global::Emotes.Wave) ?? Ico(IcoLeave), () => v.AskToLeave(p), dim: v.IsLeaving));
-                }
-                if (Companions(p).Count > 0) list.Add(Group(r, MainPage(), me));
-            });
-        }
         private static RadialMenuElement FormSlice(Player p) => Act("Form my party", FormTip, Ico(Party.Icon), () => Party.Form(p));
 
         private static VlgRadial MorePage(List<Villager> group)
