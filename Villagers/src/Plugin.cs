@@ -97,6 +97,7 @@ namespace Villagers
             VillageClock.Add("dungeon floors", DungeonFloor.Tick);     // followers in a dungeon's entrance go on to its main floor
             VillageClock.Add("way graph", WayGraph.Tick, true);       // doors, stairs, ladders and the ways between them
             VillageClock.Add("keep-loaded areas", KeepLoadedTick);     // settlements keep running while nobody is near
+            VillageClock.Add("nights slept through", NightSleep.Tick); // the players sleep: so do the villagers
             VillageClock.Add("expeditions", ExpeditionTick);           // miners' expeditions to work camps
             VillageClock.Add("tames", TamePass.Tick, true);            // villagers walk through tames
             VillageClock.Add("newcomers", Newcomers.Tick, true);       // strangers moving in
@@ -229,6 +230,7 @@ namespace Villagers
             // setting a patrol route (that was the route key again).
             // Esc is now handled before the game's menu sees it (EscCloses).
             Step("the call key", p, q => { if (Pressed(VillagerConfig.RecallKey.Value)) Villager.RecallAll(q); });
+            Step("the party key", p, q => { if (Pressed(VillagerConfig.FormPartyKey.Value)) Party.Key(q); });
             // the console commands as buttons (no key unless you set one).
             Step("the commands window key", () =>
             {

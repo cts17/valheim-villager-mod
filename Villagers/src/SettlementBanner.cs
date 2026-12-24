@@ -156,6 +156,7 @@ namespace Villagers
         {
             if (m_ghost) return;
             CatchUp.Tick(this, m_nview); // notes the time, and catches up after a long time away
+            NightWatch.Tick(this, m_nview); // villagers from before there were shifts
             RouteMemory.SaveTick(this);  // keeps remembered routes on the banner
             if (m_marker == null) return;
             Player p = Player.m_localPlayer;

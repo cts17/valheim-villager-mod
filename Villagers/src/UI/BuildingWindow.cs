@@ -226,7 +226,7 @@ namespace Villagers
             SettlementBanner banner = SettlementBanner.FindCovering(at);
             Vector3 center = banner != null ? banner.transform.position : at;
             float range = banner != null ? banner.Range + 20f : 60f;
-            return Villager.Instances.Where(v => v && v.IsValid && p != null && v.IsMine(p) && v.Job == Villager.JobType.Guard
+            return Villager.Instances.Where(v => v && v.IsValid && p != null && v.IsMine(p) && v.Holds(Villager.JobType.Guard)
                                                  && Vector3.Distance(v.transform.position, center) <= range)
                 .OrderBy(v => v.VName).ToList();
         }

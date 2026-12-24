@@ -6,9 +6,9 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// The daily routine. Workers stop at dusk, eat, spend a little time at the Tavern, and go to bed.
-    /// They get up at dawn and go back to work. Outdoor workers shelter indoors in heavy rain.
-    /// Guards keep their post (the orders layer runs them), unless they work a day or night shift. Meals themselves come from the needs layer: a villager with
+    /// The daily routine: a day at work, an evening off or at a second job, and a night in bed. A guard on the night watch
+    /// has the day for bed instead. Outdoor workers shelter indoors in heavy rain.
+    /// Guards on duty are run by the orders layer. Meals themselves come from the needs layer: a villager with
     /// an empty food slot and nothing to eat goes to its own chest, then the Tavern, then any settlement chest.
     /// </summary>
     internal static class Routine
@@ -23,18 +23,24 @@ namespace Villagers
             catch { return 0.5f; }
         }
 
-        /// <summary>Where in its day this villager is. Each villager goes to bed at a slightly different time.</summary>
-        public static Phase PhaseOf(Villager v)
+        /// <summary>When the evening shift begins, and the night shift, on the game's clock.</summary>
+        public static float EveningAt => DayRules.EveningAt(VillagerConfig.DayShiftMinutes.Value);
+        public static float NightAt => DayRules.NightAt(VillagerConfig.DayShiftMinutes.Value, VillagerConfig.EveningShiftMinutes.Value);
+
+        /// <summary>At work (on any shift), having the evening off or playing music, or in bed.</summary>
+        public static Phase PhaseOf(Villager v) => v.Phase;
+
+        /// <summary>
+        /// Which shift it is for this villager. Early risers and night owls have hours of their own, and each goes to bed at
+        /// a slightly different time.
+        /// </summary>
+        public static ShiftRules.Part PartOf(Villager v, ShiftRules.Slots s)
         {
-            if (!Enabled) return Phase.Work;
-            float f = DayFraction();
-            float shift = Traits.DayShift(v); // early riser, night owl
-            float wake = VillagerConfig.WakeAt.Value + shift;
-            float dusk = DayRules.StopWork(VillagerConfig.StopWorkAt.Value, shift, v.Job == Villager.JobType.Bard);
-            float bed = Mathf.Min(0.99f, DayRules.Bed(VillagerConfig.BedAt.Value, shift, v.Job == Villager.JobType.Bard) + Spread(v));
-            if (f >= bed || f < wake) return Phase.Sleep;
-            if (f >= dusk) return Phase.Evening;
-            return Phase.Work;
+            float shift = Traits.DayShift(v);
+            bool plays = s.Evening == ShiftRules.Bard;
+            return ShiftRules.PartAt(DayFraction(), VillagerConfig.WakeAt.Value + shift,
+                DayRules.StopWork(EveningAt, shift, plays && s.Day == ShiftRules.Bard),
+                Mathf.Min(0.99f, DayRules.Bed(NightAt, shift, plays) + Spread(v)));
         }
 
         // 0 to 0.02 of a day (about 0 to 36 s of a default 30-minute day), from the villager's id.
@@ -46,7 +52,7 @@ namespace Villagers
         }
 
         /// <summary>The hour a Bard has the Tavern to themselves, before the others stop work.</summary>
-        public static bool BeforeTheOthers(Villager bard) => Enabled && DayFraction() < VillagerConfig.StopWorkAt.Value;
+        public static bool BeforeTheOthers(Villager bard) => Enabled && DayFraction() < EveningAt;
 
         public static bool IsSleepTime(Villager v) => PhaseOf(v) == Phase.Sleep;
 
@@ -147,7 +153,7 @@ namespace Villagers
         public override bool Throttled => true;
 
         private static readonly int K_Routine = "vlg_routine".GetStableHashCode();
-        private enum Doing { None, Evening, Sleep, Shelter, Gathering, Prayers }
+        private enum Doing { None, Evening, Sleep, Shelter, Gathering, Prayers, Feast }
         private Doing m_doing;
         private Pastimes m_pastime;
         private float m_asleepFor;
@@ -158,35 +164,17 @@ namespace Villagers
         {
             m_doing = Doing.None;
             if (V.CurrentMode != Villager.Mode.Work) return false;
-            if (V.Job == Villager.JobType.Guard)
-            {
-                // guard shifts. All day = always on duty (as before); day = the usual evening and night;
-                // night = sleeps through the working day and is on duty from the evening to dawn.
-                Patrol.Shift shift = Patrol.ShiftOf(V);
-                Routine.Phase phase = Routine.PhaseOf(V);
-                if (shift == Patrol.Shift.Day)
-                {
-                    if (phase == Routine.Phase.Sleep) { m_doing = Doing.Sleep; return true; }
-                    if (phase == Routine.Phase.Evening) { m_doing = Doing.Evening; return true; }
-                }
-                else if (shift == Patrol.Shift.Night && Routine.Enabled && phase == Routine.Phase.Work)
-                {
-                    m_doing = Doing.Sleep;
-                    return true;
-                }
-                return false;
-            }
             switch (Routine.PhaseOf(V))
             {
                 case Routine.Phase.Sleep: m_doing = Doing.Sleep; return true;
                 case Routine.Phase.Evening:
-                    if (Tiers.Of(V) < Tiers.Outpost) break; // a Camp has no evenings; they work on until bed
-                    if (V.Job == Villager.JobType.Bard && Routine.BeforeTheOthers(V) && Routine.TavernSpot(V, out _) == null) break; // nowhere to play: works on till dusk
+                    if (V.EveningIsTheirTrade && V.OnDuty(Villager.JobType.Bard) && Routine.BeforeTheOthers(V) && Routine.TavernSpot(V, out _) == null) break; // nowhere to play: works on till dusk
                     if (!V.m_pose.Active && BardJob.OnStage(V)) V.m_social.Release(); // no stopping to talk on the way to play
                     m_doing = Doing.Evening; return true;
             }
             if (Faith.GatheringNow(V)) { m_doing = Doing.Gathering; return true; } // the first hour of every third day
-            if (V.Job == Villager.JobType.Priest && Faith.PrayersDue(V)) { m_doing = Doing.Prayers; return true; }
+            if (V.Part == ShiftRules.Part.Day && V.Holds(Villager.JobType.Priest) && Faith.PrayersDue(V)) { m_doing = Doing.Prayers; return true; }
+            if (V.Part == ShiftRules.Part.Evening && FeastWaits()) { m_doing = Doing.Feast; return true; } // their portion, then back to the evening's job
             if (Routine.WorksOutdoors(V.ActiveJob) && Routine.HeavyRain() && Routine.Shelter(V) != null)
             {
                 m_doing = Doing.Shelter;
@@ -202,6 +190,7 @@ namespace Villagers
                 case Doing.Sleep: Sleep(dt); break;
                 case Doing.Evening: Evening(dt); break;
                 case Doing.Shelter: Shelter(dt); break;
+                case Doing.Feast: if (!FeastTick(dt)) m_doing = Doing.None; break;
                 case Doing.Gathering: Say(Faith.Gather(V, dt), "gathering"); break;
                 case Doing.Prayers: Say(Faith.Pray(V, dt), "prayers"); break;
             }
@@ -218,7 +207,7 @@ namespace Villagers
 
         private void Sleep(float dt)
         {
-            if (V.Job == Villager.JobType.Bard) BardJob.StopPlaying(V); // the music stops at bedtime
+            BardJob.StopPlaying(V); // the music stops at bedtime
             Bed bed = Houses.BedOf(V);
             // a bed they can't get into from its own side (walled in, or only reachable from another floor): rested by
             bool blocked = bed != null && V.m_pose.On != bed && Furniture.Skipped(V, bed);
@@ -259,6 +248,19 @@ namespace Villagers
         private float m_feastLook;
         private Feast m_feast;
 
+        /// <summary>A feast is laid in the Tavern and they haven't had their portion (for those who work this evening).</summary>
+        private bool FeastWaits()
+        {
+            if (!Feasts.On || !V.HasHome || !V.IsRunHere || V.InCombat) return false;
+            if (m_feastDay == (EnvMan.instance != null ? EnvMan.instance.GetDay() : 0)) return false;
+            if (m_feast != null && m_feast.m_nview != null && m_feast.m_nview.IsValid() && m_feast.GetStack() > 0) return true;
+            m_feast = null;
+            if (Time.time < m_feastLook) return false;
+            m_feastLook = Time.time + 10f;
+            m_feast = Feasts.Laid(Settlement.For(V.Center, V.Radius));
+            return m_feast != null;
+        }
+
         private bool FeastTick(float dt)
         {
             if (!Feasts.On || !V.HasHome || !V.IsRunHere) return false;
@@ -293,10 +295,10 @@ namespace Villagers
         {
             // a pastime for the evening (toasts, sparring, stories); a quiet evening at the Tavern otherwise.
             // a warning of tomorrow's raid (the steward's, or the Priest's where there is one at work).
-            if (V.Job == Villager.JobType.Priest || (V.Job == Villager.JobType.Steward && !PriestJob.Present(V.Center, V.Radius))) Omens.Evening(V);
+            if (V.Holds(Villager.JobType.Priest) || (V.Holds(Villager.JobType.Steward) && !PriestJob.Present(V.Center, V.Radius))) Omens.Evening(V);
             // the Priest's dusk rite at the Religious site, and the Bard's evening at the Tavern.
-            if (V.Job == Villager.JobType.Priest && PriestJob.Rite(V, dt, out string rite)) { Say(rite, "rite"); return; }
-            if (V.Job == Villager.JobType.Bard && BardJob.Perform(V, dt, out string playing)) { Say(playing, "playing"); return; }
+            if (V.Holds(Villager.JobType.Priest) && PriestJob.Rite(V, dt, out string rite)) { Say(rite, "rite"); return; }
+            if (V.OnDuty(Villager.JobType.Bard) && BardJob.Perform(V, dt, out string playing)) { Say(playing, "playing"); return; }
             if (FeastTick(dt)) return; // a feast in the Tavern comes first
             if (m_pastime == null) m_pastime = new Pastimes(V);
             if (m_pastime.Tick(dt)) { Say(m_pastime.Status, "pastime"); return; }
@@ -351,14 +353,11 @@ namespace Villagers
             V.m_pose.Release(true);
             V.StopMoving();
             if (m_asleepFor >= VillagerConfig.RestedAfterSleep.Value)
-            {
-                V.m_food.MakeRested();
-                if (V.IsRunHere && Traits.Has(V, Traits.T.HeavySleeper)) Needs.RPC_Cheer(V, 10f); // wakes happy
-            }
+                V.WakeRested();
             m_asleepFor = 0f;
             m_tidied = false;
             m_pastime?.Reset();
-            if (V.Job == Villager.JobType.Bard) BardJob.StopPlaying(V);
+            BardJob.StopPlaying(V);
             m_said = "";
             if (V.IsRunHere) V.Zdo.Set(K_Routine, "");
         }

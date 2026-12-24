@@ -41,20 +41,6 @@ namespace Villagers
             Zdo.Set(Patrol.K_Next, 0);
         }
 
-        internal void RequestNextShift(Player p)
-        {
-            if (!IsMine(p)) { p.Message(MessageHud.MessageType.Center, $"{VName} works for {OwnerName}"); return; }
-            int next = ((int)Patrol.ShiftOf(this) + 1) % 3;
-            m_nview.InvokeRPC("VLG_SetShift", next);
-            p.Message(MessageHud.MessageType.Center, $"{VName}: {Patrol.ShiftName((Patrol.Shift)next)} shift");
-        }
-
-        private void RPC_SetShift(long sender, int shift)
-        {
-            if (!m_nview.IsOwner()) return;
-            Zdo.Set(Patrol.K_Shift, Mathf.Clamp(shift, 0, 2));
-        }
-
         internal void RequestRevive(string by) => m_nview.InvokeRPC("VLG_Revive", by ?? "someone");
         /// <summary>A Reviver's help: back up with this share of their health.</summary>
         internal void RequestRevive(string by, float share) => m_nview.InvokeRPC("VLG_ReviveAt", by ?? "someone", share);

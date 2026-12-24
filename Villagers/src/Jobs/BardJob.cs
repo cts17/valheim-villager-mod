@@ -34,7 +34,7 @@ namespace Villagers
 
         /// <summary>True when this settlement has a Bard at work.</summary>
         public static bool Present(Vector3 center, float radius) =>
-            Requests.Around(center, radius).Any(v => v.CurrentMode == Villager.Mode.Work && v.Job == Villager.JobType.Bard && !v.IsDown);
+            Requests.Around(center, radius).Any(v => v.CurrentMode == Villager.Mode.Work && v.Holds(Villager.JobType.Bard) && !v.IsDown);
 
         // ---------- by day: errands ----------
 
@@ -229,7 +229,7 @@ namespace Villagers
         /// </summary>
         public static bool OnStage(Villager v)
         {
-            if (v.Job != Villager.JobType.Bard || v.CurrentMode != Villager.Mode.Work || !v.HasHome || Routine.PhaseOf(v) != Routine.Phase.Evening) return false;
+            if (!v.OnDuty(Villager.JobType.Bard) || v.CurrentMode != Villager.Mode.Work || !v.HasHome || Routine.PhaseOf(v) != Routine.Phase.Evening) return false;
             return CanPlay(v) && Tiers.Of(v) >= Tiers.Outpost && Settlement.For(v.Center, v.Radius).SignOf(RoleSign.Role.Tavern) != null;
         }
 
@@ -356,7 +356,7 @@ namespace Villagers
             Villager best = null;
             foreach (Villager v in Villager.Instances)
             {
-                if (!v || !v.IsValid || v.Job != Villager.JobType.Bard || v.CurrentMode != Villager.Mode.Work || v.IsDown) continue;
+                if (!v || !v.IsValid || !v.Holds(Villager.JobType.Bard) || v.CurrentMode != Villager.Mode.Work || v.IsDown) continue;
                 if (Vector3.Distance(v.Center, pos) > v.Radius + 5f) continue;
                 if (IsLeader(v)) return v;
                 if (best == null) best = v;
@@ -379,13 +379,16 @@ namespace Villagers
             if (v.Zdo.GetString(K_Song, "").Length > 0) v.Zdo.Set(K_Song, "");
         }
 
+        /// <summary>Has the evening for music (a Bard by day alone only runs errands).</summary>
+        private static bool Plays(Villager v) => v.Holds(Villager.JobType.Bard) && v.Shifts.Evening == ShiftRules.Bard;
+
         /// <summary>The Bard with the lowest id plays; any other Bards in the settlement listen.</summary>
         public static bool IsLeader(Villager v)
         {
             ZDOID me = v.Zdo.m_uid;
             foreach (Villager o in Requests.Around(v.Center, v.Radius))
             {
-                if (o == v || o.CurrentMode != Villager.Mode.Work || o.Job != Villager.JobType.Bard || o.IsDown) continue;
+                if (o == v || o.CurrentMode != Villager.Mode.Work || !Plays(o) || o.IsDown) continue;
                 ZDOID id = o.Zdo.m_uid;
                 if (id.UserID < me.UserID || (id.UserID == me.UserID && id.ID < me.ID)) return false;
             }

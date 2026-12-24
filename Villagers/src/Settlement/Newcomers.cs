@@ -84,11 +84,12 @@ namespace Villagers
             SettlementBanner stone = SettlementBanner.FindAtHome(home);
             int tier = Tiers.Of(stone);
             if (tier < Tiers.Outpost) { why = $"a Camp gets no newcomers (they come once it's an {Tiers.Name(Tiers.Outpost)})"; return false; }
-            if (people.Count >= Tiers.WorkerCap(tier)) { why = $"a {Tiers.Name(tier)} has work for {Tiers.WorkerCap(tier)}"; return false; }
+            if (people.Count + Party.PlacesKept(home) >= Tiers.WorkerCap(tier)) { why = $"a {Tiers.Name(tier)} has work for {Tiers.WorkerCap(tier)}"; return false; }
             if (Petition.Pending(home)) { why = "a stranger is already asking to join"; return false; }
 
             Settlement s = Settlement.For(home, r);
-            bool bed = s.PiecesWith<Bed>().Any(x => x != null && Houses.IsVillagerBed(x) && Houses.OwnerOfBed(Houses.IdOf(x)) == null);
+            bool bed = s.PiecesWith<Bed>().Any(x => x != null && Houses.IsVillagerBed(x) && Houses.OwnerOfBed(Houses.IdOf(x)) == null
+                && !Party.BedKept(home, Houses.IdOf(x))); // a companion away with their leader has it
             if (!bed) { why = "no free bed in a House or the Tavern"; return false; }
 
             int food = 0;
@@ -134,7 +135,7 @@ namespace Villagers
             int tier = Tiers.Of(SettlementBanner.FindAtHome(home)); // a job the settlement has opened
             Villager.JobType[] open = Starters.Where(j => Tiers.JobOpen(j, tier)).ToArray();
             if (open.Length == 0) open = new[] { Villager.JobType.Woodcutter };
-            Villager.JobType job = open.OrderBy(j => people.Count(v => v.Job == j)).ThenBy(j => System.Array.IndexOf(Starters, j)).First();
+            Villager.JobType job = open.OrderBy(j => people.Count(v => v.Holds(j))).ThenBy(j => System.Array.IndexOf(Starters, j)).First();
             GameObject go = Object.Instantiate(prefab, at, Quaternion.LookRotation(home - at));
             Villager nv = go.GetComponent<Villager>();
             if (nv == null) { ZNetScene.instance.Destroy(go); return false; }

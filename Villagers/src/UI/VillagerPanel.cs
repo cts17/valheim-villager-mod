@@ -11,7 +11,7 @@ namespace Villagers
     /// One villager's panel. Opened with More in the settings column beside their pack (E on them), or
     /// from their picture in the settlement panel and the roster (the key it had is gone).
     ///
-    /// Left: their job (pick one outright), second and third jobs, follow, wait or work, stance and fighting role.
+    /// Left: their job (pick one outright), their evening, night and whom they help, follow, wait or work, stance and fighting role.
     /// Middle: their gear, slot by slot: Auto (they pick the best, as before) or an item you choose (GearLocks), and their pack.
     /// Right: the food they've eaten and how long it lasts, their quick slots, their pay (hire price, wages) and what they've
     /// done since you hired them (WorkLog). Every button sends the same requests as the keys, the wheel and the
@@ -77,8 +77,10 @@ namespace Villagers
             m_title.color = UiKit.Orange;
             // their looks (job look, your picks, hair, colours), in their own window
             UiKit.IconBtn(t, "HelmetHat5|ArmorTunic4|CapeLinen", "Looks", W - Pad - 56f, 26f, 52f, 48f, () => { Villager v = m_v; LooksWindow.Open(v); }, "Looks: what they show, hair and colours");
+            PartyUi.Make(t, () => m_v, W - Pad - 114f, 26f, 48f, Soon, out Action mark); // your companion, or not
+            m_refreshers.Add(mark);
             // Prestige, once they reach level 20
-            Button prestige = UiKit.IconBtn(t, "YmirRemains|TrophyEikthyr", "Prestige", W - Pad - 114f, 26f, 52f, 48f, () => { Villager v = m_v; PrestigeWindow.Open(v); },
+            Button prestige = UiKit.IconBtn(t, "YmirRemains|TrophyEikthyr", "Prestige", W - Pad - 172f, 26f, 52f, 48f, () => { Villager v = m_v; PrestigeWindow.Open(v); },
                 "Prestige: start again from level 5 and keep a path for good, or swap a trait");
             m_refreshers.Add(() =>
             {
@@ -91,7 +93,7 @@ namespace Villagers
                 // the name alone in the title letters (the level and traits were small Norse letters no one could
                 // read); those are on the name's hover.
                 if (m_title.text != m_v.FullName) m_title.text = m_v.FullName;
-                string what = m_v.CurrentMode == Villager.Mode.Work ? $"Working as {Villager.JobName(m_v.Job)}"
+                string what = m_v.CurrentMode == Villager.Mode.Work ? $"Working as {Villager.JobName(m_v.ActiveJob)}"
                     : m_v.CurrentMode == Villager.Mode.Follow ? "Following you" : "Waiting";
                 string status = m_v.Status;
                 // what they're doing and their health are on the name's hover.
@@ -111,9 +113,9 @@ namespace Villagers
 
         private void BuildJobs(Transform t)
         {
-            Text heading = UiKit.Heading(t, "Job", ColA, Top, ColAW);
-            // a grid of job pictures, each named on hover; the heading names the current job.
-            // four to a row, square; the second and third jobs are one square each beside the grid.
+            Text heading = UiKit.Heading(t, "Day job", ColA, Top, ColAW);
+            // a grid of job pictures for the day, each named on hover; the heading names the current one.
+            // four to a row, square; the evening, the night and whom they help are one square each beside the grid.
             const int cols = 4;
             const float bw = 58f, bh = 58f, gx = 6f, gy = 6f;
             var buttons = new List<Button>();
@@ -129,52 +131,59 @@ namespace Villagers
                 buttons.Add(b);
                 jobsShown.Add(job);
             }
-            int shownJob = -1;
+            string shownJob = "";
             m_refreshers.Add(() =>
             {
                 for (int i = 0; i < buttons.Count; i++)
                 {
-                    UiKit.SetTabSelected(buttons[i], m_v.Job == jobsShown[i]);
+                    UiKit.SetTabSelected(buttons[i], m_v.Shifts.Day == (int)jobsShown[i]);
                     bool open = m_v.JobOpen(jobsShown[i], out string hint); // jobs no settlement has opened for them are greyed
                     UiKit.Greyed(buttons[i], !open);
                     UiKit.Hint(buttons[i], hint);
                 }
-                if (shownJob != (int)m_v.Job) { shownJob = (int)m_v.Job; heading.text = "Job: " + Villager.JobName(m_v.Job); }
+                string head = m_v.Shifts.Day < 0 ? "By day: in bed" : "Day job: " + m_v.SlotText(Villager.Slot.Day);
+                if (shownJob != head) { shownJob = head; heading.text = head; }
             });
 
             float ex = ColA + cols * (bw + gx) + 12f;
-            ExtraBox(t, 2, "2nd job", ex, Top + 34f, bw);
-            ExtraBox(t, 3, "3rd job", ex, Top + 34f + bh + gy, bw);
-            // the note on second jobs is on the main job's heading's hover.
-            UiKit.Tip(heading, "Second and third jobs only count with a main job that makes things");
+            SlotBox(t, Villager.Slot.Evening, ex, Top + 34f, bw);
+            SlotBox(t, Villager.Slot.Night, ex, Top + 34f + (bh + gy), bw);
+            SlotBox(t, Villager.Slot.Help, ex, Top + 34f + 2f * (bh + gy), bw);
+            UiKit.Tip(heading, "By day they do this job\nBeside it: their evening, their night, and whom they help when their own job has nothing for them");
         }
 
-        /// <summary>A second or third job as one square: click for the next job that makes things, Shift-click
-        /// for none.</summary>
-        private void ExtraBox(Transform t, int slot, string label, float x, float y, float size)
+        /// <summary>The evening, the night or the help as one square: click for the next choice they'd take, Shift-click for
+        /// none. The moon switches between bed and the night watch.</summary>
+        private void SlotBox(Transform t, Villager.Slot slot, float x, float y, float size)
         {
-            var b = new UiKit.IconButton(t, null, label, x, y, size, size,
-                () => { if (UiKit.Shift) { m_v.RequestExtraJobTo(Me, slot, -1); Soon(); } else StepExtra(slot, 1); }, label, UiKit.SizeSmall);
-            int shown = -2;
+            UiKit.IconButton made = ShiftUi.Make(t, () => m_v, slot, x, y, size, b =>
+            {
+                if (UiKit.Shift) m_v.RequestSlot(Me, slot, ShiftRules.None);
+                else m_v.RequestSlot(Me, slot, NextChoice(slot));
+                Soon();
+            }, Soon, out System.Action refresh);
             m_refreshers.Add(() =>
             {
-                int j = m_v.ExtraJob(slot);
-                if (j == shown) return;
-                shown = j;
-                b.Set(j < 0 ? null : VillagerIcons.Job((Villager.JobType)j), j < 0 ? label : "");
-                b.Hint.Text = $"{(slot == 2 ? "Second" : "Third")} job: {(j < 0 ? "none" : Villager.JobName((Villager.JobType)j))}\nClick for the next one, Shift-click for none\nOnly counts with a main job that makes things";
+                refresh();
+                if (slot == Villager.Slot.Evening) made.Hint.Text += "\nEach click goes to the next one, Shift-click for the evening off";
+                if (slot != Villager.Slot.Help) return;
+                bool maker = ShiftRules.IsMaker(m_v.Shifts.Day);
+                if (made.B.gameObject.activeSelf != maker) made.B.gameObject.SetActive(maker);
+                made.Hint.Text += "\nEach click goes to the next one, Shift-click for nobody";
             });
         }
 
-        private void StepExtra(int slot, int dir)
+        /// <summary>The next choice for a slot after the one it has, passing over what isn't open or they won't do.</summary>
+        private int NextChoice(Villager.Slot slot)
         {
-            var opts = new List<int> { -1 };
-            opts.AddRange(JobScheduler.Extras.Select(j => (int)j));
-            int i = opts.IndexOf(m_v.ExtraJob(slot));
-            if (i < 0) i = 0;
-            int next = opts[(i + dir + opts.Count) % opts.Count];
-            m_v.RequestExtraJobTo(Me, slot, next);
-            Soon();
+            List<int> all = ShiftUi.Choices(slot);
+            int at = Mathf.Max(0, all.IndexOf(ShiftUi.JobIn(m_v, slot)));
+            for (int k = 1; k <= all.Count; k++)
+            {
+                int job = all[(at + k) % all.Count];
+                if (ShiftUi.Why(m_v, slot, job).Length == 0) return job;
+            }
+            return ShiftRules.None;
         }
 
         private void BuildOrders(Transform t)

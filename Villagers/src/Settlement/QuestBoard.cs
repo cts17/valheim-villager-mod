@@ -363,7 +363,7 @@ namespace Villagers
             if (banner == null) return false;
             Vector3 home = banner.transform.position;
             List<Villager> workers = Requests.Around(home, SettlementBanner.RangeAt(home)).Where(v => v.IsValid && v.CurrentMode == Villager.Mode.Work).ToList();
-            if (!workers.Any(v => v.Job == Villager.JobType.Steward)) return false;
+            if (!workers.Any(v => v.Holds(Villager.JobType.Steward))) return false;
             string key = Key + "_asked";
             var days = new Dictionary<string, long>();
             if (p.m_customData.TryGetValue(key, out string s))

@@ -39,7 +39,7 @@ namespace Villagers
 
         /// <summary>True when this settlement has a steward at work (workers then wait to be paid).</summary>
         public static bool Present(Vector3 center, float radius) =>
-            Requests.Around(center, radius).Any(v => v.CurrentMode == Villager.Mode.Work && v.Job == Villager.JobType.Steward);
+            Requests.Around(center, radius).Any(v => v.CurrentMode == Villager.Mode.Work && v.Holds(Villager.JobType.Steward));
 
         // Paid a moment ago: with the worker run by another game, what they're owed only goes down once that game has taken the
         // coins and said so. Until then they aren't paid again (the second payment was simply gone).
@@ -53,6 +53,7 @@ namespace Villagers
 
         public override void Tick(float dt)
         {
+            if (V.Part == ShiftRules.Part.Evening && !PriestJob.Present(V.Center, V.Radius)) Omens.Evening(V);
             if (m_care.Tend(dt)) return;
             m_care.Mend();
             if (Wages.Wage <= 0) { if (!m_fix.Fix(dt)) Upkeep(dt, null); return; } // buildings after care

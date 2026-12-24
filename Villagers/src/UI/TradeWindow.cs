@@ -81,7 +81,7 @@ namespace Villagers
         protected override bool StillWanted(Player p)
         {
             Villager v = m_villager;
-            return v != null && v.IsValid && v.CurrentMode == Villager.Mode.Work && v.Job == Villager.JobType.Trader
+            return v != null && v.IsValid && v.CurrentMode == Villager.Mode.Work && v.Holds(Villager.JobType.Trader)
                 && Vector3.Distance(p.transform.position, v.transform.position) <= 8f;
         }
 

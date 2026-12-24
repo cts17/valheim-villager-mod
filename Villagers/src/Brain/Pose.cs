@@ -104,6 +104,23 @@ namespace Villagers
             return true;
         }
 
+        /// <summary>Straight into this bed from anywhere, with nobody awake to see it (the night being slept through).</summary>
+        public bool LieIn(Bed bed)
+        {
+            if (bed == null) return false;
+            if (m_on != bed)
+            {
+                Transform point = bed.m_spawnPoint;
+                if (!Begin(bed, point, point == null ? new Vector3(0f, 0.5f, 0f) : Vector3.zero, AnimBed, new Vector3(0f, 0.5f, 0f))) return false;
+                Landed(bed);
+            }
+            m_heldAt = Time.time;
+            return true;
+        }
+
+        /// <summary>Where someone in this bed lies.</summary>
+        public static Vector3 PlaceIn(Bed bed) => SeatPoint(bed);
+
         /// <summary>
         /// A bed or chair is used only from its own side: close, on its floor and in sight, never through a wall or
         /// from the floor below. Pieces aboard a ship are left to the ship's own seating.

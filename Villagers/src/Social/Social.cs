@@ -100,7 +100,7 @@ namespace Villagers
             if (v.InCombat || Occupied(v) || Time.time < v.HurryUntil || v.m_humanoid.InAttack()) return false;
             if (v.CurrentMode == Villager.Mode.Wait || v.CurrentMode == Villager.Mode.Follow) return v.m_social.OrdersCanWait();
             if (v.CurrentMode != Villager.Mode.Work) return false;
-            if (v.Job == Villager.JobType.Guard) return v.m_social.OrdersCanWait();
+            if (v.OnDuty(Villager.JobType.Guard)) return v.m_social.OrdersCanWait();
             string status = v.Status ?? "";
             if (Routine.PhaseOf(v) == Routine.Phase.Evening) return !Sparring(status);
             return v.IdleSince >= 0f || status.StartsWith("taking ", System.StringComparison.Ordinal);
@@ -160,7 +160,7 @@ namespace Villagers
             if (v.CurrentMode == Villager.Mode.Wild) return;
             if (v.IsRunHere && v.m_food.IsHungry) f.Add(who + "hungry");
             if (v.CurrentMode != Villager.Mode.Work) return;
-            Villager.JobType j = v.Job == Villager.JobType.Spare ? Villager.JobType.Steward : v.Job;
+            Villager.JobType j = v.DutyJob;
             f.Add(who + "job:" + j.ToString().ToLowerInvariant());
             if (!Needs.On) return;
             if (!Needs.HasBed(v)) f.Add(who + "nobed");

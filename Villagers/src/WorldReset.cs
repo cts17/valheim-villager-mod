@@ -42,6 +42,8 @@ namespace Villagers
             Step("respawner", Respawner.ResetWorld);
             Step("settlements", Settlement.ResetWorld);
             Step("catch-up", CatchUp.ResetWorld);
+            Step("night watch", NightWatch.ResetWorld);
+            Step("night sleep", NightSleep.ResetWorld);
             Step("routes", RouteMemory.ResetWorld);
             Step("paths", PathBudget.ResetWorld);
             Step("stair links", NavLinks.ResetWorld);
@@ -60,6 +62,7 @@ namespace Villagers
             Step("fires", FireZones.ResetWorld);
             Step("ships", ShipSeats.ResetWorld);
             Step("travel", Travel.ResetWorld);
+            Step("your party", Party.ResetWorld);
             Step("follower catch-up", FollowerCatchUp.ResetWorld);
             Step("poses", Pose.ResetWorld);
             Step("shared rest", SharedRest.ResetWorld);

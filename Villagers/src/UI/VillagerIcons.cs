@@ -64,7 +64,7 @@ namespace Villagers
         public static Sprite For(int mode, int job, int role) => Find(ItemFor(mode, job, role));
 
         public static Sprite For(Villager v) =>
-            v == null ? null : For((int)v.CurrentMode, (int)v.Job, (int)CombatRole.Chosen(v));
+            v == null ? null : For((int)v.CurrentMode, (int)v.DutyJob, (int)CombatRole.Chosen(v));
 
         // ---------- more icons for the panels ----------
 
@@ -234,7 +234,7 @@ namespace Villagers
                 s = kind == "heal" ? Item("MeadHealthMinor") : Item("Mead" + kind + "Resist") ?? Item("MeadHealthMinor");
             }
             else if (w.Length > 0) s = Item(w);
-            return s ?? (q.From != null ? Job(q.From.Job) : null);
+            return s ?? (q.From != null ? Job(q.From.MainJob) : null);
         }
     }
 }

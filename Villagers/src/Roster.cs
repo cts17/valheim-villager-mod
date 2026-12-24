@@ -33,6 +33,8 @@ namespace Villagers
             public string Status = "";
             public long SpiritUser, SpiritId;    // the fallen's marker, for the Raise button
             public int RaiseCost;
+            public ZDOID Id;                     // the villager, or the fallen's marker
+            public bool Companion;               // marked (Party)
             public bool Waiting => Fallen && BackInSeconds < 0;
         }
 
@@ -79,6 +81,9 @@ namespace Villagers
             ZRoutedRpc.instance.InvokeRoutedRPC(Net.ServerUid, AskRpc, p.GetPlayerID());
         }
 
+        /// <summary>Asks again in a moment (something on the list was just changed).</summary>
+        public static void AskSoon() => s_askAt = Mathf.Min(s_askAt, Time.time + 0.6f);
+
         private static void RPC_List(long sender, string data)
         {
             if (sender != Net.ServerUid && !Net.IsServer) return;
@@ -108,7 +113,7 @@ namespace Villagers
                 Row(sb, z.GetString(Villager.K_Name, "Villager"), z.GetInt(Villager.K_Job, 0), mode,
                     Mathf.Max(1, z.GetInt(Leveling.K_Level, VillagerConfig.StartLevel.Value)), z.GetPosition(),
                     z.GetBool(Villager.K_HasHome, false), z.GetVec3(Villager.K_Home, Vector3.zero), false, 0, z.GetString(Villager.K_Status, ""),
-                    z.GetInt(CombatRole.K_Role, 0), ZDOID.None, 0);
+                    z.GetInt(CombatRole.K_Role, 0), ZDOID.None, 0, z.m_uid, Party.Marked(z));
             }
             List<ZDO> spirits = Respawner.Spirits;
             if (spirits != null && ZNet.instance != null)
@@ -123,19 +128,20 @@ namespace Villagers
                     if (z.GetBool(Respawner.K_Wait, false)) left = z.GetBool(Respawner.K_Raised, false) ? 0 : -1;
                     int level = Leveling.Unpack(rec.Job);
                     Row(sb, rec.Name, rec.MainJob, (int)(rec.HasHome ? Villager.Mode.Work : Villager.Mode.Follow), Mathf.Max(1, level),
-                        z.GetPosition(), rec.HasHome, rec.Home, true, left, "", 0, z.m_uid, Respawner.Cost(rec));
+                        z.GetPosition(), rec.HasHome, rec.Home, true, left, "", 0, z.m_uid, Respawner.Cost(rec), z.m_uid, Party.Marked(rec));
                 }
             }
             return sb.ToString();
         }
 
         private static void Row(StringBuilder sb, string name, int job, int mode, int level, Vector3 pos, bool hasHome, Vector3 home,
-            bool fallen, int backIn, string status, int role, ZDOID spirit, int cost)
+            bool fallen, int backIn, string status, int role, ZDOID spirit, int cost, ZDOID id, bool companion)
         {
             sb.Append(Clean(name)).Append('|').Append(job.ToString(CI)).Append('|').Append(mode.ToString(CI)).Append('|')
               .Append(level.ToString(CI)).Append('|').Append(V(pos)).Append('|').Append(hasHome ? "1" : "0").Append('|').Append(V(home))
               .Append('|').Append(fallen ? "1" : "0").Append('|').Append(backIn.ToString(CI)).Append('|').Append(Clean(status)).Append('|').Append(role.ToString(CI))
-              .Append('|').Append(spirit.UserID.ToString(CI)).Append('|').Append(((long)spirit.ID).ToString(CI)).Append('|').Append(cost.ToString(CI)).Append('\n');
+              .Append('|').Append(spirit.UserID.ToString(CI)).Append('|').Append(((long)spirit.ID).ToString(CI)).Append('|').Append(cost.ToString(CI))
+              .Append('|').Append(id.UserID.ToString(CI)).Append('|').Append(((long)id.ID).ToString(CI)).Append('|').Append(companion ? "1" : "0").Append('\n');
         }
 
         private static List<Entry> Parse(string data)
@@ -144,7 +150,7 @@ namespace Villagers
             foreach (string line in (data ?? "").Split('\n'))
             {
                 string[] f = line.Split('|');
-                if (f.Length < 14) continue;
+                if (f.Length < 17) continue;
                 try
                 {
                     list.Add(new Entry
@@ -163,6 +169,8 @@ namespace Villagers
                         SpiritUser = long.Parse(f[11], CI),
                         SpiritId = long.Parse(f[12], CI),
                         RaiseCost = int.Parse(f[13], CI),
+                        Id = new ZDOID(long.Parse(f[14], CI), (uint)long.Parse(f[15], CI)),
+                        Companion = f[16] == "1",
                     });
                 }
                 catch { }
@@ -344,6 +352,7 @@ namespace Villagers
                 name.color = e.Fallen ? UiKit.Red : UiKit.Orange;
                 Text where = UiKit.Label(r, Roster.Where(e, p.transform.position), 380f, 20f, 260f, 24f, UiKit.SizeSmall);
                 where.color = UiKit.Beige;
+                PartyUi.Make(r, e, rowW - 168f, 8f, 48f); // your companion, or not
                 Vector3 pos = e.Pos;
                 // a map-table picture, named on hover.
                 UiKit.IconBtn(r, "piece:piece_cartographytable|Wishbone", "Map", rowW - 58f, 12f, 46f, 38f, () => { Close(); Roster.ShowOnMap(pos); }, "Show where they are on the map");

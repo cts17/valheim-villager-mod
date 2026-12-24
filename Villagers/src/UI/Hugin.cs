@@ -11,7 +11,7 @@ namespace Villagers
         public const string Wanderer = "vlg_wanderer", Follower = "vlg_follower", Stone = "vlg_stone", Sign = "vlg_sign",
             FieldGate = "vlg_fieldgate", Camp = "vlg_camp", Tier = "vlg_tier", Table = "vlg_table", Chest = "vlg_chest",
             ChestLabel = "vlg_chestlabel", Board = "vlg_board", Feast = "vlg_feast", Leaving = "vlg_leaving", Ready = "vlg_ready",
-            ShipFight = "vlg_shipfight", CampKinds = "vlg_campkinds", Friends = "vlg_friends";
+            ShipFight = "vlg_shipfight", CampKinds = "vlg_campkinds", Friends = "vlg_friends", Shifts = "vlg_shifts", Party = "vlg_party";
 
         private class T { public string Key, Topic, Text; }
 
@@ -51,6 +51,10 @@ namespace Villagers
                 "A work camp sends out more than miners: woodcutters for its trees, gatherers for what grows back, hunters for its game. Use an item on the camp to keep it to that kind." },
             new T { Key = Friends, Topic = "Friends", Text =
                 "Workers who work, spar and drink together become friends: they sit together and come to each other's aid. Some never get along." },
+            new T { Key = Party, Topic = "Your own companions", Text =
+                "You've marked a companion with the wolf's head. One key (Shift and P) brings all you've marked to your side, from any settlement. With everyone there, press it again and they go home to their work." },
+            new T { Key = Shifts, Topic = "Day, evening and night", Text =
+                "Each villager has a day job, an evening, and a night. Give those who are willing a job for the evening. The moon puts one on the night watch: they sleep by day, and the others rest easier. When you sleep the night through, so do they." },
         };
 
         private static bool s_added;

@@ -9,7 +9,7 @@ Tavern, then come home from your adventures to a village that got on with things
 ## Summary
 
 - **Hiring:** Meet wandering Vikings in every biome and hire them with coins, or run an errand to halve the price.
-- **Party:** Take up to four companions with you, through portals, into dungeons and aboard your ship.
+- **Party:** Mark up to four companions, call them all to your side with one key, and take them through portals, into dungeons and aboard your ship.
 - **Orders:** Command them from a wheel, or point at an enemy, tree, chest or seat.
 - **Stances and formations:** Choose how readily they fight and how they walk with you.
 - **Smart combat:** They block, parry, dodge, flank and pick the weapon that hurts the enemy most.
@@ -20,12 +20,13 @@ Tavern, then come home from your adventures to a village that got on with things
 - **Settlements:** Place a stone to claim land, then grow through seven tiers from Camp to Town.
 - **Buildings:** Hang a sign to make a House, Tavern, Blacksmith, Market, Farm, Dock and more.
 - **Jobs:** Workers chop, mine, gather, hunt, farm, fish, herd, cook, brew, smith and tan.
+- **Shifts:** Everyone has a day, an evening and a night, with a second job for those who want one and a guard on the night watch.
 - **Town roles:** Traders, Guards, Stewards, Priests and Bards keep the place running.
 - **Shared storage:** Workers use your chests, with labels, private chests and stock targets you set.
 - **Trading:** Market stock changes daily, and prices move as you buy and sell.
 - **Work camps:** Send crews by cart or ship to bring back ore, wood, goods or game.
 - **Raids:** An alarm sends workers to cover and guards to the fight.
-- **Daily life:** Villagers work by day, meet at the Tavern in the evening and sleep in their own beds.
+- **Daily life:** Villagers work by day, meet at the Tavern in the evening and sleep when you do.
 - **Needs and happiness:** Good food, comfort and company lift their mood, and the unhappy may leave.
 - **Personalities:** Each has three of 32 traits, and they make friends and rivals.
 - **Feasts and faith:** Weekly feasts, music, blessings and religious gatherings lift everyone's spirits.
@@ -57,6 +58,10 @@ Their gear shapes how they fight, or you can choose for them:
 - **Healers** keep everyone standing, pouring meads into whoever needs one. Later on you can craft them **Eir's
   staffs**, three relics that let them reach friends further away.
 
+Got favourites? Click the **wolf's head** on their panel to make them your companions. From then on, Shift+P brings them all
+to your side, whichever settlement they're working in. Once everyone's there, press it again to send them home. In
+between, they go back to their jobs like anyone else.
+
 They come with you through portals, down into crypts, and aboard your ship. To direct them, press Y to use a wheel of orders. When you get home, they
 patch up their gear, restock, and find a seat in the Tavern until you head out again.
 
@@ -87,7 +92,13 @@ Everyone has three personality traits, so you'll get to know the early riser, th
 mostly wants to be left alone. Some become friends, whereas others never get along. They gossip about the weather, the last raid,
 and each other. They notice when you walk up. If you wave, toast, or dance at them, they'll answer in their own way.
 
-Work winds down at dusk as the Tavern fills up. The **Bard** gets there early, takes out a lyre, and plays Valheim's own
+A villager's day has three parts: day, evening and night. Give everyone a day job. In the evening, let them rest, or hand
+someone a second job: minding the town's books, tending the brews, standing guard. Not everyone will say yes. The lazy
+want their evenings, and the nervous won't stand guard. At night they sleep, all but the one or two you put on the **night
+watch**, who sleep by day. A settlement with nobody on watch sleeps badly, and it shows in people's moods. When you sleep
+the night through, so do they: everyone is in bed, and up rested in the morning.
+
+Work winds down before dusk as the Tavern fills up. The **Bard** gets there early, takes out a lyre, and plays Valheim's own
 music into the night. Others tell stories, spar, dance, or stare into the fire. Every so often the cook lays on a feast
 that people are still smiling about days later. In the mornings the **Priest** prays. After that, there's a blessing for
 you if you ask.
@@ -153,6 +164,7 @@ The full list, in 17 areas. Everything is on from the start unless its line says
 
 - **Orders wheel:** One key opens a wheel with follow, wait, work here, go home, attack, break off, come to me, gather round, open pack and help up.
 - **Party of four:** Up to four companions follow you at once, and settled workers don't count.
+- **Marked companions:** Mark your favourites once, and Shift+P brings them all from anywhere. Press it again to send them home. One far off with ore stays, as at a portal.
 - **Stances:** Normal, Aggressive, Defensive or Passive sets how readily they fight.
 - **Formations:** They walk in a column, wedge, two lines, single file, ring or wide line, or choose for themselves by the terrain.
 - **Point orders:** Point at a creature, spot, seat, chest, tree or rock and they deal with it.
@@ -174,7 +186,7 @@ The full list, in 17 areas. Everything is on from the start unless its line says
 - **Picking up loot:** Companions gather what falls near them, but leave what you dropped.
 - **Mending your group's gear:** Companions repair their gear for free at a bench or forge you pass.
 - **Shared rest:** Companions leave a settlement as rested as you are.
-- **Town visits:** While you're in a settlement, companions mend, restock and sit in the Tavern until you go.
+- **Town visits:** While you're in a settlement, companions mend, restock and sit in the Tavern until you go. Those fresh from work put their ore away first.
 
 ### Fighting
 
@@ -252,7 +264,7 @@ The full list, in 17 areas. Everything is on from the start unless its line says
 - **Chest labels:** Use an item on a chest to say what belongs there, up to four kinds.
 - **Private chests:** Mark a chest as yours and villagers leave it alone.
 - **Guest chests:** Set aside a Tavern chest for a villager who sleeps there.
-- **Stock targets:** Say how much of something you want kept, and workers cover the shortest supply first.
+- **Stock targets:** Say how much of something you want kept. The panel shows what's short, and a trader sells only what's left over.
 - **Stock limits:** Workers stop gathering once there's plenty, 500 of each by default.
 - **Junk clearing:** Extra stone and resin are dropped when every chest is full.
 - **Gear and supply requests:** Villagers ask for the gear, food and meads they need, in an order you set.
@@ -261,8 +273,12 @@ The full list, in 17 areas. Everything is on from the start unless its line says
 
 ### Jobs
 
-- **Up to three jobs each:** Workers switch between their jobs according to what's needed.
 - **Jobs open with your settlement:** Villagers take up a job once one of your settlements has reached the right tier.
+- **Three shifts:** Day lasts 16 minutes, evening 7 and night 7. Everyone sleeps through one of them.
+- **Evening jobs:** Eight jobs can be worked in the evening: Bard, Steward, Guard, Priest, Cook, Trader, Brewer and Herder. An evening job costs half a day's wage more.
+- **Night watch:** Only guards work at night, and they sleep by day. From Homestead on, three or more workers with nobody on the night watch are all unhappier.
+- **Who's willing:** Traits decide. Some villagers refuse an evening job or the night watch, some are keen, and the rest miss their evening off a little. The unhappy take their evenings back.
+- **Helping out:** A worker whose own job has nothing to do helps with another by day, one you can choose.
 - **Woodcutter:** Fells trees and replants in marked forests.
 - **Miner:** Digs ore and stone, near home or at a work camp.
 - **Gatherer:** Picks up berries, mushrooms and other wild goods, and breaks loose rocks.
@@ -274,8 +290,8 @@ The full list, in 17 areas. Everything is on from the start unless its line says
 - **Brewer:** Brews meads and taps the barrels.
 - **Blacksmith:** Smelts ore, makes, upgrades, mends and recycles gear, and keeps fires fuelled.
 - **Tanner:** Makes and mends leather gear and other workbench items.
-- **Trader:** Runs your Market stall by day, from a seat you can choose.
-- **Guard:** Patrols by day, by night or both, tops up lights and answers calls for help.
+- **Trader:** Runs your Market stall by day, in the evening or both, from a seat you can choose.
+- **Guard:** Patrols by day, in the evening or at night, tops up lights and answers calls for help.
 - **Steward:** Heals residents, collects coins, pays wages, mends buildings and trains people.
 - **Priest:** Tends the Religious site, gives blessings and leads rites. Called a Godi at a shrine.
 - **Bard:** Plays music in the evening, and by day brings supplies and news to people.
@@ -308,6 +324,7 @@ The full list, in 17 areas. Everything is on from the start unless its line says
 ### Daily life
 
 - **Daily routine:** Villagers work by day, meet at the Tavern in the evening and sleep in their own beds.
+- **Sleeping when you do:** When you sleep through the night, everyone who sleeps at night is in bed too, wakes rested and starts the day.
 - **Sheltering from rain:** Workers go inside in heavy rain.
 - **Beds and chests:** Each villager claims a bed and a chest, or you choose for them. Without a House, they stay at the Tavern.
 - **Needs:** As the settlement grows they want food, clothes, a bed, a chest, a mead, pay, guards, music and a priest.

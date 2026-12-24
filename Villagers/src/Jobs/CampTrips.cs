@@ -49,7 +49,7 @@ namespace Villagers
             bool first = true;
             foreach (Villager o in Requests.Around(V.Center, V.Radius))
             {
-                if (o == null || !o.IsValid || o.CurrentMode != Villager.Mode.Work || o.Job != V.Job || o.IsDown) continue;
+                if (o == null || !o.IsValid || o.CurrentMode != Villager.Mode.Work || o.MainJob != V.MainJob || o.IsDown) continue;
                 same++;
                 if (o == V) continue;
                 ZDOID u = o.Zdo.m_uid;
@@ -61,7 +61,7 @@ namespace Villagers
         /// <summary>The trip, from the job's tick. True while busy with it (going, crewing, carrying in).</summary>
         protected bool CampTrip(float dt, Func<ItemDrop.ItemData, bool> stored)
         {
-            if (!Expedition.On || !Expedition.KindOn(TripKind)) return false;
+            if (!Expedition.On || !Expedition.KindOn(TripKind) || V.MainJob != Type) return false; // helping out isn't going off for days
             if (Expedition.State(V) == Expedition.Back) return TripCarryIn(dt, stored);
             if (Tiers.Of(V) < Tiers.Outpost) return false;
             if (Expedition.RidingOut(V)) { V.SetStatus("sailing out with the crew"); return true; }

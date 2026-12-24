@@ -9,7 +9,7 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// Guard patrol routes and shifts.
+    /// Guard patrol routes.
     ///
     /// A route is up to 12 light sources (standing torches, braziers, sconces, fires: anything with the game's Fireplace).
     /// Press Route in your guard's panel, press E on each light in order (numbers float above them
@@ -22,17 +22,15 @@ namespace Villagers
     /// from their pack or the settlement's chests (Storehouse first). The route is drawn on the ground for you while
     /// you hold the hammer.
     ///
-    /// Shifts (Shift+L on the guard): all day (always on duty), day (sleeps at night with the others)
-    /// or night (sleeps by day, ideally in a Guardhouse bed, and walks the route through the evening and night).
+    /// A guard walks it on their own shifts: by day, in the evening or at night (see ShiftRules).
     /// </summary>
     internal static class Patrol
     {
         internal const string K_RouteName = "vlg_patrol", K_ShiftName = "vlg_shift"; // by name, for Carry
         internal static readonly int K_Route = K_RouteName.GetStableHashCode();
+        /// <summary>A guard's shift from before there were day, evening and night slots; only read now (ShiftRules.Read).</summary>
         internal static readonly int K_Shift = K_ShiftName.GetStableHashCode();
         internal static readonly int K_Next = "vlg_patrol_next".GetStableHashCode();
-
-        public enum Shift { AllDay = 0, Day = 1, Night = 2 }
 
         // ---------- the saved route ----------
 
@@ -126,19 +124,6 @@ namespace Villagers
 
         public static bool HasRoute(Villager v) => RouteText(v).Length > 0;
 
-        public static Shift ShiftOf(Villager v)
-        {
-            if (!v.IsValid) return Shift.AllDay;
-            int s = v.Zdo.GetInt(K_Shift, -1);
-            if (s >= 0) return (Shift)Mathf.Clamp(s, 0, 2);
-            // not set by you: a guard keeps the shift of a guard friend who has one set
-            foreach (Villager f in Bonds.Friends(v))
-                if (f.Job == Villager.JobType.Guard && f.IsValid && f.Zdo.GetInt(K_Shift, -1) >= 0) return (Shift)Mathf.Clamp(f.Zdo.GetInt(K_Shift, 0), 0, 2);
-            return Shift.AllDay;
-        }
-
-        public static string ShiftName(Shift s) => s == Shift.Day ? "day" : s == Shift.Night ? "night" : "all day";
-
         /// <summary>Where the route's points are now. Missing points (the light was removed) are skipped and counted.</summary>
         public static List<Vector3> Resolve(List<Light> lights, out int missing)
         {
@@ -224,7 +209,7 @@ namespace Villagers
             }
             if (v == null) return;
             if (!v.IsMine(p)) { p.Message(MessageHud.MessageType.Center, $"{v.VName} works for {v.OwnerName}"); return; }
-            if (v.Job != Villager.JobType.Guard)
+            if (!v.Holds(Villager.JobType.Guard))
             {
                 p.Message(MessageHud.MessageType.Center, $"{v.VName} isn't a guard. Make them a Guard first (in their panel)");
                 return;
@@ -473,7 +458,7 @@ namespace Villagers
             {
                 // Back after a fight or a break, or just starting: the nearest point (several guards: spread out by rank).
                 List<Villager> guards = Villager.Instances.Where(o => o != null && o.IsValid && o.CurrentMode == Villager.Mode.Work
-                    && o.Job == Villager.JobType.Guard && !Patrol.HasRoute(o) && Vector3.Distance(o.Center, V.Center) < 1f)
+                    && o.OnDuty(Villager.JobType.Guard) && !Patrol.HasRoute(o) && Vector3.Distance(o.Center, V.Center) < 1f)
                     .OrderBy(o => o.Zdo.m_uid.ID).ToList();
                 int rank = Mathf.Max(0, guards.IndexOf(V));
                 m_autoI = m_autoI < 0 && guards.Count > 1 ? rank * m_auto.Count / guards.Count : NearestAuto(V.transform.position);

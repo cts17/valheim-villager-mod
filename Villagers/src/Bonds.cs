@@ -274,7 +274,7 @@ namespace Villagers
                     s_side[key] = t;
                 }
                 if (v.InCombat && o.InCombat && d < 15f) Shared(v, o, Event.Fight);
-                bool evening = Routine.PhaseOf(v) == Routine.Phase.Evening && Routine.PhaseOf(o) == Routine.Phase.Evening;
+                bool evening = v.Part == ShiftRules.Part.Evening && o.Part == ShiftRules.Part.Evening && Tiers.Of(v) >= Tiers.Outpost; // off, or both at a job for the evening
                 if (evening && d < 5f) Shared(v, o, Event.Fire);
                 if (evening && d < 8f && IsRival(v, o)) Argue(v, o);
                 if (myHouse != null && Houses.BedOf(o) is Bed ob && Houses.BedBuildingAt(ob.transform.position) == myHouse) Shared(v, o, Event.House);

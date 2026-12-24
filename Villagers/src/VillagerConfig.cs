@@ -129,15 +129,14 @@ namespace Villagers
         public static ConfigEntry<float> ClaimSeconds;
         public static ConfigEntry<string> StockTargets;
         public static ConfigEntry<string> JobProducts;
-        public static ConfigEntry<float> ShortageMargin;
         public static ConfigEntry<float> JobHoldSeconds;
 
         // homes, routine, stamina
         public static ConfigEntry<bool> Houses;
         public static ConfigEntry<bool> DailyRoutine;
         public static ConfigEntry<float> WakeAt;
-        public static ConfigEntry<float> StopWorkAt;
-        public static ConfigEntry<float> BedAt;
+        public static ConfigEntry<float> DayShiftMinutes, EveningShiftMinutes, NoNightGuardPenalty, EveningJobPenalty;
+        public static ConfigEntry<bool> ShiftRefusals, SleepWithYou;
         public static ConfigEntry<bool> ShelterFromRain;
         public static ConfigEntry<float> RestedAfterSleep;
         public static ConfigEntry<float> RestedMinutes;
@@ -358,12 +357,12 @@ namespace Villagers
         public static ConfigEntry<bool> IdleSpeech;
         public static ConfigEntry<float> IdleSpeechSeconds;
         public static ConfigEntry<float> IdleSpeechRange;
-        public static ConfigEntry<KeyboardShortcut> RecallKey;
+        public static ConfigEntry<KeyboardShortcut> RecallKey, FormPartyKey;
         public static ConfigEntry<KeyboardShortcut> WheelBackKey, CloseWindowsKey, ConsolePanelKey;
 
         public static void Bind(ConfigFile cfg)
         {
-            MaxFollowers = Admin(cfg, "01 - General", "MaxFollowers", 4, "How many villagers can follow you at once. Settled workers don't count.");
+            MaxFollowers = Admin(cfg, "01 - General", "MaxFollowers", 4, "How many villagers can follow you at once, and how many you can mark as companions. Settled workers don't count.");
             HireFoodAmount = Admin(cfg, "01 - General", "HireFoodAmount", 5, "How many of one food you hand over to hire a villager instead of coins. Only when hire_with_food is true in villagers.hiring.yaml.");
 
             BaseHealth = Admin(cfg, "10 - Needs, routine and levels", "BaseHealth", 25f, "Max health with no food eaten.");
@@ -572,7 +571,7 @@ namespace Villagers
                 "How long a villager's claim on a tree, rock, bush or station lasts without being renewed. Other villagers leave claimed targets alone.");
             StockTargets = Admin(cfg, "05 - Work, all jobs", "StockTargets",
                 "Wood:100, Stone:50, Coal:50, CopperOre:20, TinOre:20, Copper:20, Tin:20, Bronze:20, Iron:25, Raspberry:20, Blueberries:20, Mushroom:20, CookedMeat:20, Carrot:20, Turnip:20, AnyMeat:20, AnyFish:15",
-                "How much of each item a settlement wants, as Item:amount. Villagers with more than one job do the job whose products are furthest below target. " +
+                "How much of each item a settlement wants, as Item:amount. The settlement panel shows what's short of it, and traders keep this much back. " +
                 "AnyMeat and AnyFish count everything a hunter or fisher brings in. " +
                 "A Storehouse sign can set its own list, which then replaces this one for its settlement.");
             JobProducts = Admin(cfg, "05 - Work, all jobs", "JobProducts",
@@ -581,22 +580,28 @@ namespace Villagers
                 "Stoker: Coal Copper Tin Bronze Iron Silver BlackMetal; Farmer: Carrot Turnip Onion Barley Flax; " +
                 "Cook: CookedMeat CookedDeerMeat CookedLoxMeat SerpentMeatCooked CookedWolfMeat CookedChickenMeat CookedHareMeat QueensJam CarrotSoup Sausages TurnipStew; " +
                 HunterProducts + "; " + FisherProducts + "; " + KeeperProducts + "; " + BrewerProducts,
-                "Which items each job makes, for choosing between a villager's jobs. Job: items separated by spaces; jobs separated by semicolons.");
-            ShortageMargin = Admin(cfg, "05 - Work, all jobs", "ShortageMargin", 0.15f,
-                "A villager only switches to a later job on their list when its shortage is this much bigger (0 to 1) than the earlier job's. Stops flip-flopping.");
+                "Which items each job makes. A trader's settlement counts them as its own. Job: items separated by spaces; jobs separated by semicolons.");
             JobHoldSeconds = Admin(cfg, "05 - Work, all jobs", "JobHoldSeconds", 30f,
-                "A villager keeps a job at least this long before switching to another of their jobs, unless the job has nothing to do.");
+                "A villager helping with another job keeps at it at least this long before going back to their own, unless there's nothing to help with.");
 
             Houses = Admin(cfg, "10 - Needs, routine and levels", "Houses", true,
                 "Working villagers get a bed of their own in a House (guards prefer a Guardhouse) and the nearest free chest in that building. With no bed there, they take a free one in the Tavern until a House has room.");
             DailyRoutine = Admin(cfg, "10 - Needs, routine and levels", "DailyRoutine", true,
-                "Workers stop at dusk, spend the evening at the Tavern, sleep in their bed and start again at dawn. Off = they work around the clock.");
+                "Workers do their day job from dawn, have the evening off or an evening job, and sleep at night; a guard on the night watch sleeps by day. Off = nobody sleeps or takes an evening off.");
             WakeAt = Admin(cfg, "10 - Needs, routine and levels", "WakeAt", 0.25f,
                 "When villagers get up, as a part of the day (0 = midnight, 0.25 = dawn, 0.5 = noon).");
-            StopWorkAt = Admin(cfg, "10 - Needs, routine and levels", "StopWorkAt", 0.70f,
-                "When villagers stop work for the evening, as a part of the day. A Bard stops an hour earlier, to have the music on when the others come in.");
-            BedAt = Admin(cfg, "10 - Needs, routine and levels", "BedAt", 0.76f,
-                "When villagers go to bed, as a part of the day. Each villager goes a little later than this (up to 0.02).");
+            DayShiftMinutes = Admin(cfg, "10 - Needs, routine and levels", "DayShiftMinutes", 16f,
+                "How long the day shift lasts, in minutes from dawn, for the game's 30-minute day (a longer day stretches it). A Bard by trade stops an hour of the day earlier, to have the music on when the others come in.");
+            EveningShiftMinutes = Admin(cfg, "10 - Needs, routine and levels", "EveningShiftMinutes", 7f,
+                "How long the evening shift lasts, in minutes after the day shift. What's left until dawn is the night shift: 7 minutes with the usual 16 and 7. Each villager goes to bed a little later than its end.");
+            ShiftRefusals = Admin(cfg, "10 - Needs, routine and levels", "ShiftRefusals", true,
+                "Villagers refuse some evening jobs and the night watch by their traits: a loner won't play for a crowd, a nervous one won't stand guard. Off = anyone takes any shift.");
+            EveningJobPenalty = Admin(cfg, "10 - Needs, routine and levels", "EveningJobPenalty", 5f,
+                "How much happiness (0 to 100) an evening job costs a villager who isn't keen on it. Keen ones lose nothing. Below 50 happiness villagers take their evenings off until they're back at 60.");
+            NoNightGuardPenalty = Admin(cfg, "10 - Needs, routine and levels", "NoNightGuardPenalty", 20f,
+                "How much happiness (0 to 100) every worker loses in a settlement with nobody on the night watch. Counts from Homestead, where guards open, and from 3 workers. 0 = off.");
+            SleepWithYou = Admin(cfg, "10 - Needs, routine and levels", "SleepWithYou", true,
+                "When the players sleep through the night, villagers who sleep at night are in their beds at once, and wake rested to start the day. The night watch stays up.");
             ShelterFromRain = Admin(cfg, "10 - Needs, routine and levels", "ShelterFromRain", true,
                 "Woodcutters, miners, gatherers and farmers go indoors in rain and thunderstorms (not light rain or mist).");
             RestedAfterSleep = Admin(cfg, "10 - Needs, routine and levels", "RestedAfterSleep", 30f,
@@ -1119,7 +1124,7 @@ namespace Villagers
             CookCookedLimit = Admin(cfg, c28, "CookCookedLimit", 100,
                 "The cook stops cooking a raw food once the chests hold this many of what it cooks into. 0 = no limit.");
             FarmersRestInWinter = Admin(cfg, c28, "FarmersRestInWinter", true,
-                "With the Seasons mod, in its winter farmers who have a second or third job do that instead, and no farmer plants a crop that winter kills (Seasons' own list of crops that survive is used).");
+                "With the Seasons mod, in its winter farmers do the job they help with instead, and no farmer plants a crop that winter kills (Seasons' own list of crops that survive is used).");
             FarmerSeedReserve = Admin(cfg, c28, "FarmerSeedReserve", 5,
                 "Farmers keep this many of each seed for replanting what they harvest, and only plant new field spots with the rest.");
 
@@ -1152,6 +1157,8 @@ namespace Villagers
 
             VillagerPanel = cfg.Bind("03 - Panels", "VillagerPanel", true, "The big villager panel (the More button beside a villager's pack).");
             RecallKey = cfg.Bind("02 - Keys", "RecallKey", new KeyboardShortcut(KeyCode.G, KeyCode.LeftShift), "Summons everyone following you to your side at once, wherever they are.");
+            FormPartyKey = cfg.Bind("02 - Keys", "FormPartyKey", new KeyboardShortcut(KeyCode.P, KeyCode.LeftShift),
+                "Forms your party: brings every villager you've marked as a companion to you, wherever they are. With all of them there, press it twice to send them home.");
             // the rest of our keys, so every one can be set here. E on a villager, and E and Shift+E on a sign or board, are the
             // game's own Use key (and Shift), set in the game's controls.
             WheelBackKey = cfg.Bind("02 - Keys", "CompanionMenuBackKey", new KeyboardShortcut(KeyCode.Backspace),

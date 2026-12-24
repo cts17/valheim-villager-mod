@@ -41,7 +41,7 @@ namespace Villagers
         private static bool SameHome(Villager a, Vector3 home) => a.HasHome && Vector3.Distance(a.HomePos, home) < 3f;
 
         private static bool OnDuty(Villager g) =>
-            g != null && g.IsValid && g.CurrentMode == Villager.Mode.Work && g.Job == Villager.JobType.Guard
+            g != null && g.IsValid && g.Guarding
             && !g.IsDown && !g.m_humanoid.IsDead();
 
         /// <summary>The nearest guard on duty at this worker's settlement, among the villagers loaded here.</summary>
@@ -84,7 +84,7 @@ namespace Villagers
             c.Until = Time.time + Lasts;
             // guards this game runs decide at once, instead of at their next timed decision
             foreach (Villager v in Villager.Instances)
-                if (v != null && v.IsRunHere && v.CurrentMode == Villager.Mode.Work && v.Job == Villager.JobType.Guard && v.m_combat != null)
+                if (v != null && v.IsRunHere && v.Guarding && v.m_combat != null)
                     v.m_combat.Nudge();
         }
 

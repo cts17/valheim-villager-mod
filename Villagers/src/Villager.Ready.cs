@@ -93,6 +93,8 @@ namespace Villagers
             m_readyChest = null;
             m_readyStation = null;
             m_readyNeed = null;
+            m_stowChest = null;
+            m_stowTried = 0;
             SetReady("busy");
         }
 
@@ -133,6 +135,8 @@ namespace Villagers
             if (stopped != null) { FinishReady(stopped); return false; }
             Vector3 c = m_readyAt.transform.position;
             float r = m_readyAt.Range;
+
+            if (StowTick(c, r, dt)) return true; // straight from work: ore and the like into the chests first
 
             // 1. Mend: the nearest station in the settlement that can mend something worn.
             if (!m_readyMended)
@@ -198,6 +202,7 @@ namespace Villagers
             m_readyNeed = null;
             m_readyChest = null;
             m_readyStation = null;
+            m_stowChest = null;
         }
 
         /// <param name="stopped">Why it stopped before it was through, or null when it has looked for everything.</param>

@@ -23,10 +23,10 @@ namespace Villagers
         public static void Fetched(Villager v, Container from, ItemDrop.ItemData sample)
         {
             if (!On || v == null || from == null || sample == null) return;
-            JobInfo info = JobInfo.Of(v.Job);
+            JobInfo info = JobInfo.Of(v.DutyJob);
             if (info == null || info.WorkRole == null) return;
             RoleSign.Role role = info.WorkRole.Value;
-            if (role == RoleSign.Role.Storehouse || role == RoleSign.Role.Tavern && v.Job == Villager.JobType.Bard) return;
+            if (role == RoleSign.Role.Storehouse || role == RoleSign.Role.Tavern && v.DutyJob == Villager.JobType.Bard) return;
             Settlement s = Settlement.For(v.Center, v.Radius);
             RoleSign b = s.BuildingOfChest(from);
             if (b != null && b.CurrentRole == role) return; // already in their own building

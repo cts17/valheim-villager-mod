@@ -325,7 +325,7 @@ namespace Villagers
             {
                 case 1:
                     foreach (Villager v in People())
-                        sb.Append(v.Zdo.m_uid.ID).Append(':').Append(v.VName).Append(':').Append((int)v.CurrentMode).Append(':').Append((int)v.Job).Append(';');
+                        sb.Append(v.Zdo.m_uid.ID).Append(':').Append(v.VName).Append(':').Append((int)v.CurrentMode).Append(':').Append(v.Holds(Villager.JobType.Guard) ? 'g' : 'w').Append(';');
                     foreach (Roster.Entry e in Fallen())
                         sb.Append('F').Append(e.SpiritId).Append(':').Append(e.Name).Append(':').Append(e.Waiting ? 'w' : 't').Append(';');
                     break;
@@ -358,7 +358,7 @@ namespace Villagers
                     sb.Append(VillagerConfig.VillagerRequests.Value).Append(m_reqFilter).Append(':').Append(m_talker ? m_talker.GetInstanceID() : 0).Append('|');
                     if (!VillagerConfig.VillagerRequests.Value) break;
                     foreach (Villager v in People())
-                        if (v.CurrentMode == Villager.Mode.Work) sb.Append(v.VName).Append((int)v.Job).Append(',');
+                        if (v.CurrentMode == Villager.Mode.Work) sb.Append(v.VName).Append((int)v.DutyJob).Append(',');
                     foreach (RequestKind k in s_kinds)
                     {
                         if (m_reqFilter >= 0 && (int)k != m_reqFilter) continue;
@@ -465,7 +465,7 @@ namespace Villagers
                 string worker = VillagerRequest.WorkerName(k);
                 Villager.JobType job = k == RequestKind.Gear ? Villager.JobType.Blacksmith : k == RequestKind.Food ? Villager.JobType.Cook : Villager.JobType.Brewer;
                 List<string> workers = people.Where(v => v.CurrentMode == Villager.Mode.Work
-                    && (v.Job == job || (job == Villager.JobType.Blacksmith && v.Job == Villager.JobType.Tanner))).Select(v => v.VName).ToList();
+                    && (v.Holds(job) || (job == Villager.JobType.Blacksmith && v.Holds(Villager.JobType.Tanner)))).Select(v => v.VName).ToList();
                 UiKit.Heading(content, $"For the {worker}", 0f, y, 360f);
                 Text who = UiKit.Label(content, workers.Count > 0 ? string.Join(", ", workers) + (workers.Count == 1 ? " works as one" : " work as one")
                     : UiKit.Col(UiKit.HexYellow, $"Nobody here works as a {worker.ToLowerInvariant()}"), 360f, y + 4f, rowW - 360f, 26f, UiKit.SizeSmall, TextAnchor.UpperRight);
@@ -547,7 +547,7 @@ namespace Villagers
         private string TalkLine(Villager w, RequestKind k)
         {
             List<VillagerRequest> list = Requests.Ranked(Center, Radius, k);
-            string me = $"{w.VName} ({(k == RequestKind.Gear ? Villager.JobName(w.Job) : VillagerRequest.WorkerName(k)).ToLowerInvariant()}): ";
+            string me = $"{w.VName} ({(k == RequestKind.Gear ? Villager.JobName(w.DutyJob) : VillagerRequest.WorkerName(k)).ToLowerInvariant()}): ";
             if (list.Count == 0) return me + "\"Nobody has asked me for anything.\"";
             VillagerRequest first = list[0];
             string more = list.Count == 1 ? "That's the only one." : $"{list.Count - 1} more after that.";
@@ -821,12 +821,16 @@ namespace Villagers
                 }
                 if (v.m_pose != null && v.m_pose.LyingDown) o.Asleep++;
                 if (v.CurrentMode == Villager.Mode.Work && Houses.BedOf(v) == null) o.Homeless++;
-                if (v.Job == Villager.JobType.Guard && Patrol.HasRoute(v))
+                if (v.CurrentMode == Villager.Mode.Work && v.EveningsOff && v.Shifts.Evening >= 0) problems.Add(UiKit.Col(UiKit.HexYellow, $"{v.VName} is too unhappy to work evenings"));
+                if (v.Holds(Villager.JobType.Guard) && Patrol.HasRoute(v))
                 {
                     Patrol.Resolve(Patrol.Points(v), out int missing);
                     if (missing > 0) problems.Add($"{v.VName}'s patrol route has {missing} missing point{(missing == 1 ? "" : "s")}");
                 }
             }
+
+            if (NightWatch.Missing(Center, Radius))
+                problems.Add(UiKit.Col(UiKit.HexRed, $"Nobody is on the night watch: everyone here is unhappier for it ({-NightWatch.Penalty:0}). Click the moon beside a villager on the Villagers tab"));
 
             Settlement place = Place;
             if (!place.HasRole(RoleSign.Role.Storehouse)) problems.Add("No Storehouse sign: workers store in any chest and use the config's stock targets");
@@ -871,8 +875,11 @@ namespace Villagers
                 return;
             }
             const float rowH = 76f, gap = 4f;   // one roomy line per villager, details on hover
-            const float listH = BodyH - 10f;
-            RectTransform content = UiKit.ScrollArea(m_body, 0f, 0f, BodyW, listH, out m_scroll);
+            const float headH = 36f;
+            const float listH = BodyH - 10f - headH;
+            BuildShiftCounts(m_body);
+            Hugin.Tip(Hugin.Shifts);
+            RectTransform content = UiKit.ScrollArea(m_body, 0f, headH, BodyW, listH, out m_scroll);
             float rowW = BodyW - 18f;
             int row = 0;
             foreach (Villager v in people)
@@ -891,6 +898,31 @@ namespace Villagers
                 y += fallenH + gap;
             }
             UiKit.SetContentHeight(content, y);
+        }
+
+        /// <summary>Over the list: how many work by day, in the evening and at night, with who does what on hover.</summary>
+        private void BuildShiftCounts(Transform t)
+        {
+            float x = 6f;
+            foreach (Villager.Slot s in ShiftUi.Three)
+            {
+                Villager.Slot slot = s;
+                Image mark = UiKit.Icon(t, ShiftUi.Mark(slot), x, 3f, 26f);
+                mark.raycastTarget = false;
+                Text n = UiKit.Label(t, "", x + 32f, 5f, 230f, 26f, UiKit.SizeSmall + 1);
+                HoverHint tip = UiKit.Tip(n, "");
+                m_refreshers.Add(() =>
+                {
+                    List<Villager> people = People();
+                    int count = ShiftUi.Count(people, slot);
+                    bool wanted = slot == Villager.Slot.Night && count == 0 && NightWatch.Missing(Center, Radius);
+                    string words = slot == Villager.Slot.Day ? "by day" : slot == Villager.Slot.Evening ? "in the evening" : "on the night watch";
+                    string line = wanted ? UiKit.Col(UiKit.HexRed, $"Nobody {words}") : $"{count} {words}";
+                    if (n.text != line) n.text = line;
+                    tip.Set(ShiftUi.Name(slot), ShiftUi.Who(people, slot) + (wanted ? $"\nEveryone here is unhappier without a night guard ({-NightWatch.Penalty:0})\nClick the moon beside a villager" : ""));
+                });
+                x += 270f;
+            }
         }
 
         /// <summary>One of the fallen: who, what they did, and Raise (paid by you, from your coins) or when they're back.</summary>
@@ -933,8 +965,8 @@ namespace Villagers
         /// A villager's row, kept to what reads at a glance: their portrait (click: their panel), the name in
         /// orange, job and level under it, a thin health bar and one mark for what needs you (knocked out, hungry, idle,
         /// called). Everything else (all their jobs, their role, what they're doing, their food) is on the name's hover;
-        /// the rest of their settings are on their panel. On the right: Job, Call, Work here or Stop work, Bed, and a
-        /// guard's Shift and Route, as slots.
+        /// the rest of their settings are on their panel. On the right: Day, Evening, Night, Call, Work here or Stop work,
+        /// Bed, and a guard's Route, as slots.
         /// </summary>
         private void BuildRow(Transform r, Villager v, float rowW, float rowH)
         {
@@ -947,7 +979,7 @@ namespace Villagers
             Text name = UiKit.Label(r, "", tx, 8f, 380f, 28f, 20);
             name.color = UiKit.Orange;
             HoverHint nameTip = UiKit.Tip(name, "");
-            Text job = UiKit.Label(r, "", tx, 36f, 380f, 22f, UiKit.SizeSmall);
+            Text job = UiKit.Label(r, "", tx, 36f, 490f, 22f, UiKit.SizeSmall);
             var hp = new UiKit.Bar(r, tx, 60f, 180f, 5f, UiKit.HealthColor(1f));
             Image mark = UiKit.Icon(r, null, tx + 196f, 50f, 22f);
             mark.raycastTarget = true;
@@ -965,7 +997,7 @@ namespace Villagers
                 if (name.text != v.FullName) name.text = v.FullName;
                 faceBtn.Set(VillagerIcons.For(v), "Open");
                 string level = Leveling.On ? Leveling.Label(v, false) : "";
-                job.text = Villager.JobName(v.Job) + (level.Length > 0 ? "   " + UiKit.Col(UiKit.HexDim, level) : "")
+                job.text = v.ShiftText(false) + (level.Length > 0 ? "   " + UiKit.Col(UiKit.HexDim, level) : "")
                            + (v.CurrentMode != Villager.Mode.Work ? "   " + UiKit.Col(UiKit.HexDim, ModeName(v)) : "");
                 float max = v.m_humanoid.GetMaxHealth();
                 float frac = max > 0f ? v.m_humanoid.GetHealth() / max : 0f;
@@ -1000,8 +1032,8 @@ namespace Villagers
         private static string StripTags(string s) => System.Text.RegularExpressions.Regex.Replace(s ?? "", "<[^>]+>", "");
 
         /// <summary>
-        /// The row's buttons, right-aligned slots: Job (the picker), Call, Work here or Stop work, Bed, and a
-        /// guard's Shift and Route. 2nd and 3rd jobs and the fighting role are on the villager's panel.
+        /// The row's buttons, right-aligned slots: Day and Evening (the picker), Night (a switch), Call, Work here or Stop
+        /// work, Bed, and a guard's Route. Whom they help and the fighting role are on the villager's panel.
         /// </summary>
         private void ButtonsFor(Transform parent, Villager v, float rowW, float y)
         {
@@ -1009,13 +1041,22 @@ namespace Villagers
             Player Me() => Player.m_localPlayer;
             void Tell(string what) => Me()?.Message(MessageHud.MessageType.Center, what);
             const float S = 48f, step = 54f;
-            bool guard = v.Job == Villager.JobType.Guard;
-            int n = guard ? 6 : 4;
+            bool guard = v.Holds(Villager.JobType.Guard);
+            int n = guard ? 8 : 7;
             float x0 = rowW - n * step + 6f - 6f;
             int k = 0;
             float X() => x0 + (k++) * step;
 
-            var job = new UiKit.IconButton(parent, null, "Job", X(), y, S, S, () => OpenJobPicker(v, 1), "", UiKit.SizeSmall);
+            PartyUi.Make(parent, () => v, X(), y, S, Soon, out Action mark); // your companion, or not
+            mark();
+            m_refreshers.Add(mark);
+            foreach (Villager.Slot s in ShiftUi.Three)
+            {
+                Villager.Slot slot = s;
+                ShiftUi.Make(parent, () => v, slot, X(), y, S, b => OpenJobPicker(v, slot), Soon, out Action refresh);
+                refresh();
+                m_refreshers.Add(refresh);
+            }
             UiKit.IconBtn(parent, "piece:" + SettlementBanner.PrefabName + "|piece:piece_banner01", "Call", X(), y, S, S, () =>
             {
                 if (Orders.Send(Me(), v, Orders.Cmd.Gather, AroundBanner(0), ZDOID.None)) Tell($"{v.VName} is coming to the stone");
@@ -1035,8 +1076,6 @@ namespace Villagers
             }, $"Bed\nPick one for {v.VName} (the panel closes and you point at a bed)");
             if (guard)
             {
-                UiKit.IconBtn(parent, "Torch", "Shift", X(), y, S, S, () => { v.RequestNextShift(Me()); Soon(); },
-                    $"Guard shift: {Patrol.ShiftName(Patrol.ShiftOf(v)).ToLowerInvariant()}\nClick for the next one");
                 UiKit.IconBtn(parent, "piece:guard_stone|SpearFlint", "Route", X(), y, S, S, () =>
                 {
                     if (!v.IsMine(Me())) { Tell($"{v.VName} works for {v.OwnerName}"); return; }
@@ -1044,36 +1083,18 @@ namespace Villagers
                     Patrol.StartOrCancel(Me(), v);
                 }, Patrol.HasRoute(v) ? "Patrol route\nWalk a new one, or cancel the one being made" : "Patrol route\nWalk one for them to follow");
             }
-
-            int shown = -2;
-            Action follow = () =>
-            {
-                if (!v || !v.IsValid) return;
-                int j = (int)v.Job;
-                if (shown == j) return;
-                shown = j;
-                string jn = Villager.JobName(v.Job);
-                job.Set(VillagerIcons.Job(v.Job), jn);
-                List<Villager.JobType> list = v.JobList;
-                job.Hint.Set($"Job: {jn}", (list.Count > 1 ? "Also " + string.Join(", ", list.Skip(1).Select(Villager.JobName)) + "\n" : "")
-                    + "Click to pick another. 2nd and 3rd jobs and their fighting role are on their panel");
-            };
-            follow();
-            m_refreshers.Add(follow);
         }
 
         private static string JobText(Villager v)
         {
-            List<Villager.JobType> jobs = v.JobList;
-            string jobText = Villager.JobName(jobs[0]);
-            if (jobs.Count > 1) jobText += " (also " + string.Join(", ", jobs.Skip(1).Select(Villager.JobName)) + ")";
+            string jobText = v.ShiftText();
             if (v.CurrentMode != Villager.Mode.Work) jobText += ", " + ModeName(v);
-            else if (jobs.Count > 1) jobText += ", now " + Villager.JobName(v.ActiveJob);
+            else jobText += v.Phase == Routine.Phase.Sleep ? ", in bed now" : v.Phase == Routine.Phase.Evening && !v.OnDuty(Villager.JobType.Bard) ? ", off for the evening" : ", now " + Villager.JobName(v.ActiveJob);
 
             string extra = CombatRole.Label(v);
             if (Leveling.On) extra = Leveling.Label(v, false) + ", " + extra;
-            if (v.Job == Villager.JobType.Guard)
-                extra += $", {Patrol.ShiftName(Patrol.ShiftOf(v))} shift" + (Patrol.HasRoute(v) ? $", route of {Patrol.Points(v).Count}" : ", no route");
+            if (v.Holds(Villager.JobType.Guard))
+                extra += (Patrol.HasRoute(v) ? $", route of {Patrol.Points(v).Count}" : ", no route");
             return jobText + "   " + UiKit.Col(UiKit.HexDim, extra);
         }
 

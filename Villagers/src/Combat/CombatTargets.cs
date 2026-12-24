@@ -31,7 +31,7 @@ namespace Villagers
 
             Vector3 me = V.transform.position;
             Villager.Mode mode = V.CurrentMode;
-            guard = mode == Villager.Mode.Work && V.Job == Villager.JobType.Guard;
+            guard = V.Guarding; // on watch, or woken by the alarm
             bool worker = mode == Villager.Mode.Work && !guard;
             bool follow = mode == Villager.Mode.Follow;
 

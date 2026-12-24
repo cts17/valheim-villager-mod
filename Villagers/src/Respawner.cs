@@ -342,6 +342,31 @@ namespace Villagers
         /// </summary>
         private static bool IsSpirit(ZDO z) => z != null && z.IsValid() && z.GetPrefab() == SpiritPrefab.GetStableHashCode();
 
+        /// <summary>Server: the fallen still waiting, with their records.</summary>
+        internal static IEnumerable<KeyValuePair<ZDO, DeathRecord>> Waiting()
+        {
+            List<ZDO> all = Spirits;
+            if (all == null) yield break;
+            foreach (ZDO z in all)
+            {
+                DeathRecord rec = RecordOf(z);
+                if (rec != null) yield return new KeyValuePair<ZDO, DeathRecord>(z, rec);
+            }
+        }
+
+        /// <summary>The record of one of the fallen, or null when this isn't one (any more).</summary>
+        internal static DeathRecord RecordOf(ZDO z) =>
+            IsSpirit(z) && !s_done.Contains(z.m_uid) ? DeathRecord.Parse(z.GetString(K_Record, "")) : null;
+
+        /// <summary>Server: changes what one of the fallen will come back with.</summary>
+        internal static void SetExtra(ZDO z, DeathRecord rec, string extra)
+        {
+            if (!IsSpirit(z)) return;
+            rec.Extra = extra;
+            z.SetOwner(Net.MyUid);
+            z.Set(K_Record, rec.Serialize());
+        }
+
         private static void Remove(ZDO z)
         {
             if (!IsSpirit(z)) return;

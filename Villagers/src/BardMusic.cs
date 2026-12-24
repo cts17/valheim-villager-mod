@@ -33,7 +33,7 @@ namespace Villagers
         // ---------- what the villagers see: who is playing (from the song on the Bard, not the sound) ----------
 
         internal static bool IsPlaying(Villager v) =>
-            v && v.IsValid && v.Job == Villager.JobType.Bard && !v.IsDown && v.Zdo.GetString(BardJob.K_Song, "").Length > 0;
+            v && v.IsValid && v.Holds(Villager.JobType.Bard) && !v.IsDown && v.Zdo.GetString(BardJob.K_Song, "").Length > 0;
 
         /// <summary>The Bard playing for the settlement at this home, or null.</summary>
         public static Villager PlayingFor(Vector3 home) =>

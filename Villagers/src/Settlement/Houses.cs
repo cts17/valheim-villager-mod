@@ -115,12 +115,12 @@ namespace Villagers
             RoleSign s = BedBuildingAt(b.transform.position);
             if (s == null) return false;
             if (IsHomeRole(s.CurrentRole) || s.CurrentRole == RoleSign.Role.Tavern) return true;
-            return v != null && WorkRole(v.Job) == s.CurrentRole;
+            return v != null && WorkRole(v.MainJob) == s.CurrentRole;
         }
 
         private static bool InWorkBuilding(Villager v, Bed b)
         {
-            RoleSign.Role? r = WorkRole(v.Job);
+            RoleSign.Role? r = WorkRole(v.MainJob);
             RoleSign s = b != null ? BedBuildingAt(b.transform.position) : null;
             return r.HasValue && s != null && s.CurrentRole == r.Value;
         }
@@ -171,7 +171,7 @@ namespace Villagers
             }
 
             // a free bed in the building where it works comes first, even for a villager already housed.
-            if (bed != null && !InWorkBuilding(v, bed) && WorkRole(v.Job).HasValue)
+            if (bed != null && !InWorkBuilding(v, bed) && WorkRole(v.MainJob).HasValue)
             {
                 Bed better = FindFreeBed(v, true);
                 if (better != null)
@@ -211,14 +211,14 @@ namespace Villagers
             return ++v.m_bedLost >= 2;
         }
 
-        private static bool WorksInTavern(Villager v) => WorkRole(v.Job) == RoleSign.Role.Tavern;
+        private static bool WorksInTavern(Villager v) => WorkRole(v.MainJob) == RoleSign.Role.Tavern;
 
         /// <summary>The bed they'd rather have (BedRules). workOnly: only where they work; movingOut: for a guest leaving the Tavern.</summary>
         public static Bed FindFreeBed(Villager v, bool workOnly = false, bool movingOut = false)
         {
             Settlement s = Settlement.For(v.Center, v.Radius);
-            bool guard = v.Job == Villager.JobType.Guard;
-            RoleSign.Role? work = WorkRole(v.Job);
+            bool guard = v.MainJob == Villager.JobType.Guard;
+            RoleSign.Role? work = WorkRole(v.MainJob);
             // one plain pass, each bed's building looked up once.
             // By BedRules' order, then the nearest.
             Bed best = null;
@@ -238,6 +238,7 @@ namespace Villagers
                 if (movingOut && !BedRules.MovesOut(rank)) continue;
                 float d = Vector3.Distance(b.transform.position, v.transform.position) + (rivals.Contains(home) ? 40f : 0f);
                 if (rank == bestRank && d >= bestD) continue;
+                if (Party.BedKept(v.Center, IdOf(b))) continue; // a companion away with their leader has it
                 Villager holder = OwnerOfBed(IdOf(b)); // the dearest check last
                 if (holder != null)
                 {
@@ -400,7 +401,7 @@ namespace Villagers
             if (!v.IsMine(p) || v.CurrentMode == Villager.Mode.Wild) return;
             s_moving = v;
             s_movingUntil = Time.time + 30f;
-            p.Message(MessageHud.MessageType.Center, v.Job == Villager.JobType.Trader
+            p.Message(MessageHud.MessageType.Center, v.Holds(Villager.JobType.Trader)
                 ? $"Press E on a chair in the Market for {v.VName}'s seat, or on a bed in a House or the Tavern"
                 : $"Press E on a bed in a House, the Tavern or where they work, to give it to {v.VName}");
         }
@@ -452,7 +453,7 @@ namespace Villagers
         {
             ZDOID id = Houses.IdOf(c);
             if (id.IsNone()) return null;
-            return Villager.Instances.FirstOrDefault(v => v && v.IsValid && v.Job == Villager.JobType.Trader && ZdoLinks.Get(v.Zdo, Villager.K_Seat) == id);
+            return Villager.Instances.FirstOrDefault(v => v && v.IsValid && v.Holds(Villager.JobType.Trader) && ZdoLinks.Get(v.Zdo, Villager.K_Seat) == id);
         }
 
         /// <summary>From the chair's Interact. True when the press set a seat.</summary>
@@ -462,9 +463,9 @@ namespace Villagers
             if (v == null || !(who is Player p) || p != Player.m_localPlayer) return false;
             Houses.ClearMoving();
             if (!v || !v.IsValid) return true;
-            if (v.Job != Villager.JobType.Trader)
+            if (!v.Holds(Villager.JobType.Trader))
             {
-                p.Message(MessageHud.MessageType.Center, $"Only a trader takes a seat. {v.VName} is a {Villager.JobName(v.Job)}.");
+                p.Message(MessageHud.MessageType.Center, $"Only a trader takes a seat. {v.VName} is a {Villager.JobName(v.MainJob)}.");
                 return true;
             }
             if (!InMarket(chair))
@@ -473,7 +474,7 @@ namespace Villagers
                 return true;
             }
             v.RequestSeat(Houses.IdOf(chair));
-            p.Message(MessageHud.MessageType.Center, $"{v.VName} will trade from this seat from morning to dusk");
+            p.Message(MessageHud.MessageType.Center, $"{v.VName} will trade from this seat while the shop is open");
             return true;
         }
     }
@@ -498,7 +499,7 @@ namespace Villagers
             Villager o = Seats.OwnerOf(__instance);
             if (o != null) __result += $"\n<color=#bbbbbb>{o.VName}'s trading seat</color>";
             Villager moving = Houses.Moving;
-            if (moving != null && moving.Job == Villager.JobType.Trader && Seats.InMarket(__instance))
+            if (moving != null && moving.Holds(Villager.JobType.Trader) && Seats.InMarket(__instance))
                 __result += $"\n[<color=yellow><b>{Localization.instance.Localize("$KEY_Use")}</b></color>] Make this {moving.VName}'s seat";
         }
     }

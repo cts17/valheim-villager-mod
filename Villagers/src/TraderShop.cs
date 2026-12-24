@@ -53,15 +53,16 @@ namespace Villagers
         }
 
         /// <summary>
-        /// A trader trades only at their stall in the Market, during the working day. At evening and night the
-        /// shop is shut until morning; away from the stall (walking there, storing coins) they send you to it.
+        /// A trader trades only at their stall in the Market, during their shift as a trader. Outside it the
+        /// shop is shut; away from the stall (walking there, storing coins) they send you to it.
         /// </summary>
         public static bool OpenNow(Villager v, Player p)
         {
             if (v == null) return false;
-            if (Routine.PhaseOf(v) != Routine.Phase.Work)
+            if (!v.OnDuty(Villager.JobType.Trader))
             {
-                p?.Message(MessageHud.MessageType.Center, $"{v.VName} has closed the shop for the day. Come back in the morning");
+                p?.Message(MessageHud.MessageType.Center, v.Shifts.Day == ShiftRules.Trader ? $"{v.VName} has closed the shop for the day. Come back in the morning"
+                    : $"{v.VName} keeps shop in the evening. Come back then");
                 return false;
             }
             // anywhere at the Market will do, not only the exact spot by the stall

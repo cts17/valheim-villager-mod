@@ -99,7 +99,7 @@ namespace Villagers
             Villager aimed = Villager.FromHover(p);
             Villager wanderer = aimed != null && aimed.OnWandererPage ? aimed : null; // hire them, or send them away
             if (aimed != null && (!aimed.IsMine(p) || aimed.CurrentMode == Villager.Mode.Wild)) aimed = null;
-            if (Companions(p).Count == 0 && aimed == null && wanderer == null)
+            if (Companions(p).Count == 0 && aimed == null && wanderer == null && !Party.Any(p))
             {
                 p.Message(MessageHud.MessageType.Center, "None of your companions are with you");
                 return true;
@@ -188,6 +188,7 @@ namespace Villagers
             string title = group.Count == 1 ? "1 companion with you" : $"{group.Count} companions with you";
             return Page(title, Emote(global::Emotes.ComeHere), (r, me, list) =>
             {
+                if (group.Count == 0) list.Add(FormSlice(p)); // nobody to order: call them first
                 // first, at the top of the wheel
                 Character target = s_wheelTarget;
                 string targetName = target != null ? Localization.instance.Localize(target.m_name) : "";
@@ -218,6 +219,8 @@ namespace Villagers
                         if (SettlementBanner.FindCovering(p.transform.position) == null) { Say(p, "Stand inside a settlement stone's area first"); return; }
                         Report(p, group, v => { v.RequestMode(p, Villager.Mode.Work, true); return true; }, "start work here");
                     }, dim: !inSettlement));
+
+                if (group.Count > 0) list.Add(FormSlice(p));
 
                 list.Add(Act("Send home", HomeTip, Ico(IcoHome), () => SendHome.Ask(p, group)));
 
@@ -254,6 +257,7 @@ namespace Villagers
                 if (Companions(p).Count > 0) list.Add(Group(r, MainPage(), me));
             });
         }
+        private static RadialMenuElement FormSlice(Player p) => Act("Form my party", FormTip, Ico(Party.Icon), () => Party.Form(p));
 
         private static VlgRadial MorePage(List<Villager> group)
         {
@@ -371,6 +375,10 @@ namespace Villagers
                 {
                     if (Orders.Send(p, v, Orders.Cmd.DrinkHeal, Vector3.zero, ZDOID.None)) Say(p, $"{v.VName} reaches for a healing mead");
                 }));
+                bool marked = Party.Marked(v); // your companion, or not
+                list.Add(Act(marked ? "Unmark as companion" : "Make companion",
+                    marked ? $"{VillagerConfig.FormPartyKey.Value} no longer brings {v.VName} to you" : $"{VillagerConfig.FormPartyKey.Value} then brings {v.VName} to you from anywhere",
+                    Ico(Party.Icon), () => Party.Toggle(v), now: marked));
                 list.Add(Act("Open pack", $"Look in {v.VName}'s pack", Ico(IcoPack), () => v.OpenPackFor(p)));
             });
         }

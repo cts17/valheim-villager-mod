@@ -32,6 +32,8 @@ namespace Villagers.Tests
             FollowRulesTests.Register(tests);
             PrestigeRulesTests.Register(tests);
             BedRulesTests.Register(tests);
+            ShiftRulesTests.Register(tests);
+            PartyRulesTests.Register(tests);
             int failed = 0;
             foreach (KeyValuePair<string, Action> t in tests)
             {

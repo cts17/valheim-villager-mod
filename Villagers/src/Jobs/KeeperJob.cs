@@ -269,22 +269,6 @@ namespace Villagers
         }
 
 
-        /// <summary>For choosing between jobs: the share of the settlement's tamed animals that are hungry (0 to 1).</summary>
-        internal static float HungryShare(Vector3 center, float radius)
-        {
-            int all = 0, hungry = 0;
-            List<Nearby.Entry> chars = Nearby.All;
-            for (int i = 0; i < chars.Count; i++)
-            {
-                Character c = chars[i].C;
-                if (c == null || chars[i].Player || chars[i].Villager || c.IsDead() || !c.IsTamed()) continue;
-                if (Vector3.Distance(chars[i].Pos, center) > radius) continue;
-                all++;
-                if (Hungry(c)) hungry++;
-            }
-            return all == 0 ? 0f : hungry / (float)all;
-        }
-
         private static bool Hungry(Character c)
         {
             Tameable t = c ? c.GetComponent<Tameable>() : null;

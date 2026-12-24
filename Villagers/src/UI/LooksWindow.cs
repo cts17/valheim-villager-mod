@@ -386,9 +386,9 @@ namespace Villagers
                 if (!used) continue;
                 if (i == 0)
                 {
-                    s.SetItem(VillagerIcons.Job(m_v.Job), "", "", -1f, Color.white);
+                    s.SetItem(VillagerIcons.Job(m_v.DutyJob), "", "", -1f, Color.white);
                     s.Select(pickNow == 0);
-                    s.Tip("Job look", $"What a {Villager.JobName(m_v.Job).ToLowerInvariant()} wears (villagers.looks.yaml), over their real gear");
+                    s.Tip("Job look", $"What a {Villager.JobName(m_v.DutyJob).ToLowerInvariant()} wears (villagers.looks.yaml), over their real gear");
                     continue;
                 }
                 if (i == 1)
