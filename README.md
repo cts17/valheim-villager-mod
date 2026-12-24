@@ -164,7 +164,7 @@ The full list, in 17 areas. Everything is on from the start unless its line says
 - **Hiring with coins:** Press Shift+E on a wanderer to pay their price, and they're yours to take along or settle.
 - **Wanderer errands:** Each one has a small job for you, like a hunt or a trophy, that halves their price. Press E to take it on or hand over the trophy.
 - **Hiring with food:** Wanderers can take a meal in place of coins. Off by default.
-- **Newcomers:** A happy, well-fed settlement with a free bed draws strangers who ask to join for free, and you say yes or no.
+- **Newcomers:** A happy, well-fed settlement with a free bed draws strangers who ask to join for free. Shift+E lets them stay, E sends them away.
 - **They wait for you:** Wanderers stop for 5 seconds when you come within 30 yards, and again as you walk up.
 - **Turning wanderers away:** Tell a wanderer to leave from the orders wheel.
 

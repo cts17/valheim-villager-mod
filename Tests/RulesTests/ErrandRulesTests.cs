@@ -10,6 +10,8 @@ namespace Villagers.Tests
         {
             T.True(ErrandRules.Hires(true), "Shift+E hires");
             T.False(ErrandRules.Hires(false), "E never does");
+            T.True(ErrandRules.Welcomes(true), "Shift+E lets a stranger stay");
+            T.False(ErrandRules.Welcomes(false), "E sends them away");
         }
 
         private static void Hunt()

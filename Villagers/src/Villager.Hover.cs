@@ -36,7 +36,7 @@ namespace Villagers
 
             if (CurrentMode == Mode.Wild && Petition.Asking(this)) // asking to join
             {
-                Petition.Answer(this, p, !alt);
+                Petition.Answer(this, p, ErrandRules.Welcomes(alt));
                 return true;
             }
             if (CurrentMode == Mode.Wild)

@@ -4,8 +4,8 @@ namespace Villagers
 {
     /// <summary>
     /// A newcomer asks to join instead of moving straight in. They wait by the settlement stone, still a stranger,
-    /// for up to two days. The settlement's owner (or anyone the ward there lets in) presses E to let them stay, and they
-    /// join as before (free, in a free bed, with the job the settlement has fewest of); Shift+E sends them away, and they're
+    /// for up to two days. The settlement's owner (or anyone the ward there lets in) presses Shift+E to let them stay, and they
+    /// join as before (free, in a free bed, with the job the settlement has fewest of); E sends them away, and they're
     /// an ordinary wandering stranger after that. Nobody else can hire them while they ask.
     /// </summary>
     internal static class Petition
@@ -55,7 +55,7 @@ namespace Villagers
         public static bool MayAnswer(Villager v, Player p) =>
             p != null && (p.GetPlayerID() == v.Zdo.GetLong(K_Owner, 0L) || PrivateArea.CheckAccess(Home(v), 0f, false, false));
 
-        /// <summary>From E (yes) or Shift+E (no) on them.</summary>
+        /// <summary>From Shift+E (yes) or E (no) on them, the same way round as hiring (ErrandRules).</summary>
         public static void Answer(Villager v, Player p, bool yes)
         {
             if (!MayAnswer(v, p))
@@ -114,8 +114,8 @@ namespace Villagers
         {
             string s = $"\n<color=#ffd27f>Asking to join {OwnerName(v)}'s settlement as a {Villager.JobName(Job(v)).ToLowerInvariant()}</color>";
             if (MayAnswer(v, Player.m_localPlayer))
-                s += "\n[<color=yellow><b>$KEY_Use</b></color>] Let them stay (free)"
-                   + "\n[<color=yellow><b>$KEY_AltPlace + $KEY_Use</b></color>] Send them away";
+                s += "\n[<color=yellow><b>$KEY_AltPlace + $KEY_Use</b></color>] Let them stay (free)"
+                   + "\n[<color=yellow><b>$KEY_Use</b></color>] Send them away";
             return s;
         }
     }

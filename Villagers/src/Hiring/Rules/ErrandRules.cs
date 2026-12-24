@@ -1,8 +1,9 @@
 namespace Villagers
 {
     /// <summary>
-    /// The keys on a wanderer: Shift+E hires, E is for their errand and never pays for anything. What E does goes by how far
-    /// the errand is, and the hover text asks here too, so the two can't disagree. No game in here, so the tests can run it.
+    /// The keys on a wanderer: Shift+E takes them in (hired, or let into your settlement when they ask to join). On one for
+    /// hire, E is for their errand and never pays for anything. What E does goes by how far the errand is, and the hover
+    /// text asks here too, so the two can't disagree. No game in here, so the tests can run it.
     /// </summary>
     internal static class ErrandRules
     {
@@ -18,6 +19,9 @@ namespace Villagers
 
         /// <summary>True when the key hires them; false when it's for their errand.</summary>
         public static bool Hires(bool shift) => shift;
+
+        /// <summary>On a stranger asking to join a settlement: true lets them stay, false sends them away.</summary>
+        public static bool Welcomes(bool shift) => shift;
 
         /// <summary>kills: yours since you took it on, or -1 when you haven't. given: handed over so far, by anyone.</summary>
         public static Step Next(bool any, bool slay, int amount, int kills, int given, int carried)

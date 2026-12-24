@@ -23,6 +23,7 @@ Everyone needs this version, including a dedicated server.
 ### Wanderers
 
 - **Shift+E hires, E is for their errand.** The two have swapped, so E on its own never spends your coins.
+- **Shift+E also lets a stranger stay.** When someone asks to join your settlement, Shift+E takes them in and E sends them away. It was the other way round before.
 - **Hand things over with E.** When a wanderer wants a trophy you're carrying, E gives it to them. Using it on them from your hotbar still works.
 - **They wait for you.** Villagers you haven't hired stop for 5 seconds when you come within 30 yards, and again when you've walked up to them. They also stroll now, where they used to keep pace with your jog.
 - Settings: `WandererStopSeconds`, `WandererStopRange`.
