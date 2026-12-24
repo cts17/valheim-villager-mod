@@ -20,6 +20,11 @@ Everyone needs this version, including a dedicated server.
 - **A grave for everyone.** Villagers who died with nothing on them, or whose tombstone has been emptied, leave a gravestone you can pay at.
 - **Any stone will do.** A villager whose settlement stone is gone can now be raised at any other.
 
+### Wanderers
+
+- **Shift+E hires, E is for their errand.** The two have swapped, so E on its own never spends your coins.
+- **Hand things over with E.** When a wanderer wants a trophy you're carrying, E gives it to them. Using it on them from your hotbar still works.
+
 ### Your companions
 
 - **Mark your favourites.** Click the wolf's head on a villager's panel to make them your companion. Shift+P brings all of them to you, wherever they are. With everyone there, press it again to send them home. Change the key with `FormPartyKey`.

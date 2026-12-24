@@ -18,7 +18,7 @@ namespace Villagers
         private static readonly T[] s_tips =
         {
             new T { Key = Wanderer, Topic = "Wanderers", Text =
-                "A villager, looking for work. Talk to them to hire them. Once hired they follow you, fight at your side, and work at any settlement you mark with a settlement stone." },
+                "A villager, looking for work. Press Shift+E on them to hire them, or E for an errand that lowers their price. Once hired they follow you, fight at your side, and work at any settlement you mark with a settlement stone." },
             new T { Key = Follower, Topic = "Companions", Text =
                 "Hold the companion key (Y) for orders: follow, wait, attack what you look at, stances and formations. Press E on a companion for their gear and paths." },
             new T { Key = Stone, Topic = "The settlement stone", Text =

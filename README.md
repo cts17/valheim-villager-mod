@@ -160,8 +160,8 @@ The full list, in 17 areas. Everything is on from the start unless its line says
 ### Meeting and hiring
 
 - **Wandering Vikings:** Strangers turn up now and then in every biome, and harder biomes bring higher levels, better gear and higher prices.
-- **Hiring with coins:** Pay a wanderer's price and they're yours to take along or settle.
-- **Wanderer errands:** Each one has a small job for you, like a hunt or a trophy, that halves their price.
+- **Hiring with coins:** Press Shift+E on a wanderer to pay their price, and they're yours to take along or settle.
+- **Wanderer errands:** Each one has a small job for you, like a hunt or a trophy, that halves their price. Press E to take it on or hand over the trophy.
 - **Hiring with food:** Wanderers can take a meal in place of coins. Off by default.
 - **Newcomers:** A happy, well-fed settlement with a free bed draws strangers who ask to join for free, and you say yes or no.
 - **Turning wanderers away:** Tell a wanderer to leave from the orders wheel.

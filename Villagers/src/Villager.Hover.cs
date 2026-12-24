@@ -41,7 +41,7 @@ namespace Villagers
             }
             if (CurrentMode == Mode.Wild)
             {
-                if (!alt) TryHireWithCoins(p);
+                if (ErrandRules.Hires(alt)) TryHireWithCoins(p); // Shift+E: E on its own never spends coins
                 else Errands.TakeOn(this, p);
                 return true;
             }
@@ -721,7 +721,7 @@ namespace Villagers
                 if (Petition.Asking(this)) return Localization.instance.Localize(sb.Append(Petition.Hover(this)).ToString());
                 Player me = Player.m_localPlayer;
                 int cost = me != null ? Errands.Cost(this, me) : HiringConfig.Current.Tier(BiomeTier).Cost;
-                sb.Append($"\n[<color=yellow><b>$KEY_Use</b></color>] Hire for {cost} coins");
+                sb.Append($"\n[<color=yellow><b>$KEY_AltPlace + $KEY_Use</b></color>] Hire for {cost} coins");
                 if (HiringConfig.Current.HireWithFood) sb.Append($"\nOr use {VillagerConfig.HireFoodAmount.Value} of one food on them");
                 sb.Append(Errands.HoverLines(this, me));
                 if (IsLeaving) sb.Append("\n<color=#bbbbbb>On their way out</color>");

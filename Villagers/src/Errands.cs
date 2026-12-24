@@ -9,11 +9,11 @@ namespace Villagers
     /// <summary>
     /// A wanderer's errand. Each wanderer has one, picked from their biome's list in the hiring file when they
     /// spawn. Doing it takes quest_discount percent (half by default) off their coin cost.
-    ///   fetch Trophy:amount  use the trophy on them (with it on your hotbar) to hand it over; anyone's deliveries count.
+    ///   fetch Trophy:amount  E on them with it in your pack hands it over (or use it on them); anyone's deliveries count.
     ///                      Handed-over trophies are used up. Only trophies: a fetch line for anything else
     ///                      is ignored (errands are kills and trophies only), and a biome left with no usable line uses
     ///                      the built-in list.
-    ///   slay Creature:count  Shift+E on them to take it on, then kill that many; only your own kills after you took it on count.
+    ///   slay Creature:count  E on them to take it on, then kill that many; only your own kills after you took it on count.
     /// Kills are counted on your character (saved with it): whoever runs the creature tells the killer's game.
     /// </summary>
     internal static class Errands
@@ -189,26 +189,66 @@ namespace Villagers
             if (!e.Valid || p == null) return "";
             HiringConfig c = HiringConfig.Current;
             string off = $"{c.QuestDiscount}% off";
-            if (Done(v, p)) return $"\n<color=#80ff80>Errand done ({Describe(e)}): {off}</color>";
-            if (e.Slay)
+            string errand = $"\nErrand for {off}: {Describe(e)}", key = "\n[<color=yellow><b>$KEY_Use</b></color>] ";
+            int carried = Carried(p, e);
+            switch (Next(v, p, e, carried))
             {
-                int k = MyKills(v, p, e);
-                return k < 0
-                    ? $"\nErrand for {off}: {Describe(e)}\n[<color=yellow><b>$KEY_AltPlace + $KEY_Use</b></color>] Take on the errand"
-                    : $"\nErrand for {off}: {Describe(e)} ({k}/{e.Amount})";
+                case ErrandRules.Step.Done: return $"\n<color=#80ff80>Errand done ({Describe(e)}): {off}</color>";
+                case ErrandRules.Step.TakeOn: return errand + key + "Take on the errand";
+                case ErrandRules.Step.Hunting: return errand + $" ({MyKills(v, p, e)}/{e.Amount})";
+                case ErrandRules.Step.HandOver:
+                    return errand + $" ({Delivered(v)}/{e.Amount})" + key + $"Hand over {ErrandRules.Hand(e.Amount, Delivered(v), carried)}";
+                default: return errand + $" ({Delivered(v)}/{e.Amount})";
             }
-            return $"\nErrand for {off}: {Describe(e)} ({Delivered(v)}/{e.Amount}). Use them on {(e.Amount > 1 ? "them" : "it")} from your hotbar";
         }
 
         // ---------- taking it on, handing over ----------
 
-        /// <summary>Shift+E on a wanderer: takes on a slay errand (records the kill count now).</summary>
+        private static ErrandRules.Step Next(Villager v, Player p, Errand e, int carried) =>
+            ErrandRules.Next(e.Valid, e.Slay, e.Amount, e.Valid && e.Slay ? MyKills(v, p, e) : -1, Delivered(v), carried);
+
+        /// <summary>One of what a fetch errand wants from this player's pack, or null.</summary>
+        private static ItemDrop.ItemData Wanted(Player p, Errand e)
+        {
+            Inventory inv = p.GetInventory();
+            if (inv == null || !e.Valid || e.Slay) return null;
+            foreach (ItemDrop.ItemData it in inv.GetAllItems())
+                if (!it.m_equipped && string.Equals(ItemUtil.PrefabName(it), e.Target, StringComparison.OrdinalIgnoreCase)) return it;
+            return null;
+        }
+
+        private static int Carried(Player p, Errand e)
+        {
+            ItemDrop.ItemData one = Wanted(p, e);
+            int n = 0;
+            if (one != null) foreach (ItemDrop.ItemData it in ItemUtil.SameLoose(p.GetInventory(), one)) n += it.m_stack;
+            return n;
+        }
+
+        /// <summary>
+        /// E on a wanderer, or their errand on the wheel: takes on a hunt (records the kill count now), hands over what they
+        /// asked for if you have it, else says how it stands. Never hires.
+        /// </summary>
         public static void TakeOn(Villager v, Player p)
         {
             Errand e = Of(v);
             if (!e.Valid) { p.Message(MessageHud.MessageType.Center, $"{v.VName} has no errand for you"); return; }
-            if (!e.Slay) { p.Message(MessageHud.MessageType.Center, $"{v.VName} wants you to {Describe(e)}: use them on {v.VName} from your hotbar"); return; }
-            if (MyKills(v, p, e) >= 0) { p.Message(MessageHud.MessageType.Center, $"You're already on it: {Describe(e)}"); return; }
+            if (HirePending.Has(v.Zdo.m_uid)) { p.Message(MessageHud.MessageType.Center, $"{v.VName} is just joining you"); return; }
+            switch (Next(v, p, e, Carried(p, e)))
+            {
+                case ErrandRules.Step.Done:
+                    p.Message(MessageHud.MessageType.Center, $"Errand done: {v.VName} will join you for {Cost(v, p)} coins");
+                    return;
+                case ErrandRules.Step.Hunting:
+                    p.Message(MessageHud.MessageType.Center, $"You're on it: {Describe(e)} ({MyKills(v, p, e)}/{e.Amount})");
+                    return;
+                case ErrandRules.Step.HandOver:
+                    TryGive(v, p, Wanted(p, e));
+                    return;
+                case ErrandRules.Step.Bring:
+                    p.Message(MessageHud.MessageType.Center, $"{v.VName} wants you to {Describe(e)} ({Delivered(v)}/{e.Amount})");
+                    return;
+            }
             v.m_nview.InvokeRPC("VLG_QuestStart", p.GetPlayerID(), KillCount(p, e.Target));
             p.Message(MessageHud.MessageType.Center, $"{v.VName}: \"{Describe(e)}, and I'll come for {HiringConfig.Current.QuestDiscount}% less.\"");
         }
@@ -219,19 +259,23 @@ namespace Villagers
             v.Zdo.Set(K_StartPrefix + playerId, count + 1);
         }
 
-        /// <summary>Using an item on a wanderer: hands it over if it's what their fetch errand wants. True if it was.</summary>
+        private static float s_gave = -10f; // when this player last handed something over
+
+        /// <summary>Using an item on a wanderer, or E with it in your pack: hands it over if it's what their fetch errand wants. True if it was.</summary>
         public static bool TryGive(Villager v, Player p, ItemDrop.ItemData item)
         {
             Errand e = Of(v);
             if (!e.Valid || e.Slay || !string.Equals(ItemUtil.PrefabName(item), e.Target, StringComparison.OrdinalIgnoreCase)) return false;
+            if (Time.time - s_gave < 1f) return true; // pressed twice: the first may not have been counted yet
             int left = e.Amount - Delivered(v);
             if (left <= 0) { p.Message(MessageHud.MessageType.Center, $"{v.VName} has all they asked for"); return true; }
             Inventory inv = p.GetInventory();
             var stacks = ItemUtil.SameLoose(inv, item); // loose ones of this quality: never worn or better ones
             int have = 0;
             foreach (ItemDrop.ItemData it in stacks) have += it.m_stack;
-            int n = Mathf.Min(left, have);
+            int n = ErrandRules.Hand(e.Amount, Delivered(v), have);
             if (n <= 0) return true;
+            s_gave = Time.time;
             n = ItemUtil.RemoveFrom(inv, stacks, n);
             v.m_nview.InvokeRPC("VLG_QuestGive", n);
             p.Message(MessageHud.MessageType.Center, n >= left
