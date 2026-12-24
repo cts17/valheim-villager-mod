@@ -10,7 +10,8 @@ namespace Villagers
     /// The hire price and day are noted when you hire them. With DailyWage above 0, each new game day a worker at a
     /// settlement is owed that many coins and takes them from the settlement's chests (a Market chest first). The coins
     /// are theirs: they leave the chests and aren't put back. What they can't find stays owed; once they're owed
-    /// WageStrikeDays days of wages they stop working until they're paid. Followers and waiting villagers earn nothing.
+    /// WageStrikeDays days of wages they stop working until they're paid (a Steward who hasn't got to them by then isn't
+    /// waited for: they take it themselves). Followers and waiting villagers earn nothing.
     /// You can also pay what's owed from your own coins, with the button in the villager panel.
     /// </summary>
     internal static class Wages
@@ -132,7 +133,7 @@ namespace Villagers
             }
             int owed = z.GetInt(K_Owed, 0);
             if (owed <= 0) return;
-            if (!v.Holds(Villager.JobType.Steward) && StewardJob.Present(v.Center, v.Radius)) return; // the steward pays
+            if (!PayRules.TakesOwn(v.Holds(Villager.JobType.Steward), StewardJob.Present(v.Center, v.Radius), OnStrike(v))) return; // the steward pays
             int got = TakeCoins(v, owed);
             if (got <= 0) return;
             z.Set(K_Owed, owed - got);
@@ -143,6 +144,7 @@ namespace Villagers
         {
             Settlement s = Settlement.For(v.Center, v.Radius);
             List<Container> chests = s.Chests();
+            IEnumerable<Container> others = s.OtherPayChests(); // the last resort
             int Rank(Container c)
             {
                 if (!s.HasSigns) return 1;
@@ -150,7 +152,7 @@ namespace Villagers
                 return b != null && b.CurrentRole == RoleSign.Role.Market ? 0 : b != null && b.CurrentRole == RoleSign.Role.Storehouse ? 1 : 2;
             }
             int got = 0;
-            foreach (Container c in chests.OrderBy(Rank))
+            foreach (Container c in chests.OrderBy(Rank).Concat(others).ToList())
             {
                 if (got >= want) break;
                 Inventory inv = c.GetInventory();

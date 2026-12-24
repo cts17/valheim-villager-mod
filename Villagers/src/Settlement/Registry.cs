@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using HarmonyLib;
 using UnityEngine;
 
@@ -442,6 +443,40 @@ namespace Villagers
         {
             Chests();
             return m_openChests;
+        }
+
+        /// <summary>
+        /// Coins are wages wherever they lie: also in a House, in a villager's own chest or outside the signed buildings, where
+        /// workers take nothing else. Not in a chest a player keeps, nor behind another player's ward.
+        /// </summary>
+        private bool PaysFrom(Container c) =>
+            ChestUtil.IsChest(c) && !DiningTable.Is(c) && !(ChestLabels.On && ChestLabels.IsKept(c)) && !IsWarded(c);
+
+        /// <summary>The chests wages may come from that aren't among Chests(), free to use now.</summary>
+        public IEnumerable<Container> OtherPayChests()
+        {
+            List<Container> usual = Chests();
+            return AllChests.Where(c => c && PaysFrom(c) && !ChestUtil.IsOpen(c) && !usual.Contains(c));
+        }
+
+        private string m_coinsAre = "";
+        private float m_coinsAreAt = -1f;
+
+        /// <summary>For someone waiting for their wages: why the coins there are can't be used ("" when they can).</summary>
+        public string WhereCoinsAre()
+        {
+            if (Time.time < m_coinsAreAt) return m_coinsAre;
+            m_coinsAreAt = Time.time + 5f;
+            m_coinsAre = "; there are no coins in the settlement's chests";
+            foreach (Container c in AllChests)
+            {
+                if (!c || c.GetInventory() == null || c.GetInventory().CountItems("$item_coins") <= 0) continue;
+                if (PaysFrom(c) && !ChestUtil.IsOpen(c)) return m_coinsAre = "";
+                m_coinsAre = PaysFrom(c) ? "; someone has the chest with the coins open"
+                    : IsWarded(c) ? "; the coins are behind a ward"
+                    : "; the coins are in a chest a player keeps";
+            }
+            return m_coinsAre;
         }
 
         /// <summary>The building a settlement chest is in (null for none, or a chest that isn't one of Chests()).</summary>

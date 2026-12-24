@@ -38,6 +38,8 @@ namespace Villagers.Tests
             RaiseRulesTests.Register(tests);
             ErrandRulesTests.Register(tests);
             JoinRulesTests.Register(tests);
+            PayRulesTests.Register(tests);
+            QuestRulesTests.Register(tests);
             ApproachRulesTests.Register(tests);
             int failed = 0;
             foreach (KeyValuePair<string, Action> t in tests)

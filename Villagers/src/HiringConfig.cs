@@ -197,7 +197,7 @@ namespace Villagers
             "slay Goblin:6; slay Deathsquito:4; fetch TrophyLox:1; fetch TrophyGoblin:1",
             "slay Seeker:5; slay Tick:6; fetch TrophySeeker:1; fetch TrophyTick:1",
             "slay Charred:6; slay Asksvin:4; fetch TrophyAsksvin:1; fetch TrophyCharredMelee:1",
-            "slay Charred:6; slay Asksvin:4; fetch TrophyAsksvin:1; fetch TrophyCharredMelee:1",
+            "slay Elaking:5; slay Greydwarf_Frozen:8; fetch TrophyElaking:1; fetch TrophyMoose:1",
         };
 
         /// <summary>The built-in errand lines of a biome tier (used when the hiring file's have none that can be used).</summary>

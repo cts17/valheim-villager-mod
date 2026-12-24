@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.3.1
+
+Everyone needs this version, including a dedicated server.
+
+- **Wages come from any chest.** Workers find their pay in a House's chests too, or in one outside your signed buildings. Before, they went on strike beside it. A chest you keep for yourself with Shift+E is still left alone.
+- **No waiting for the Steward.** Workers who have stopped over their wages take the coins themselves when the Steward hasn't come round to pay them.
+- **They say what's wrong.** A villager on strike tells you if there are no coins in the settlement's chests, or why they can't use the ones there.
+- **Quests pay by the creature.** Coins go by its health, its strongest hit and how rare it is, so a troll is worth far more than a greydwarf. Changes from other mods count. Quests pay better overall. Villagers' requests teach by the same measure. The board shows each quest's reward. One quest pays 1,000 coins at most. Settings: `QuestCoinMultiplier`, `QuestCoinCap`, `QuestRarity`. `QuestCoinsByBiome` is gone.
+- **Elite quests.** One quest in three is for a dangerous creature, such as a troll, a bear or a creature with two stars. It pays half as much again. Setting: `QuestEliteBonus`.
+- **New trader prices.** Goods from the early biomes are worth more, while those from the Ashlands are worth a little less. Hides fetch as much as their biome's ore. Traders set to the Deep North sell moose and seal hides. If you've played before, delete `villagers.traders.yaml` to get the new prices.
+- **Trophies are priced by their creature.** Traders pay more for a mighty creature's trophy, or one that seldom drops. A trophy quest pays that price plus the coins for a kill, so it always beats selling. You can set your own price for any trophy in `villagers.traders.yaml`. Setting: `TrophyDropBoost`.
+- **Longer hunts.** Hunts for ordinary creatures ask for twice the kills, for half as much pay again.
+- **Star hunts.** Every biome has hunts for creatures with two stars or more. Any number above that counts too, for the same pay. With Creature Level and Loot Control, the pay goes by how strong that mod makes them.
+- **The Deep North has its own quests.** Hunt elakings, moose, jotuns and frost trolls there.
+- **More to hunt.** The board now asks for bears, brutes, shamans, berserkers, cultists, seeker soldiers and others.
+
 ## 1.3.0
 
 Everyone needs this version, including a dedicated server.

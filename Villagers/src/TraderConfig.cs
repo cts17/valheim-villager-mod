@@ -64,18 +64,18 @@ namespace Villagers
         public float SellLimitDays = 10f;  // days for that to recover fully (replaces recoveryDays)
         // prices worked out from values (TraderValues)
         public float SellMarkup = 1f, BuyShare = 0.3f, CraftMarkup = 1.33f, MeadFloor = 8f;
-        public float TrophyCommon = 5f, TrophyUncommon = 15f, TrophyRare = 40f;
+        public float TrophyShare = 0.5f, TrophyMinimum = 5f;
         public const string Made = "made";
         public readonly Dictionary<string, float> Values = new Dictionary<string, float>
         {
-            { "meadows", 1f }, { "blackforest", 2f }, { "swamp", 4f }, { "mountain", 7f },
-            { "plains", 10f }, { "mistlands", 14f }, { "ashlands", 20f }, { "deepnorth", 25f },
+            { "meadows", 2f }, { "blackforest", 4f }, { "swamp", 7f }, { "mountain", 10f },
+            { "plains", 12f }, { "mistlands", 14f }, { "ashlands", 16f }, { "deepnorth", 18f },
         };
         public readonly Dictionary<string, float> Kinds = new Dictionary<string, float>
         {
-            { "bulk", 0.5f }, { "common", 1f }, { "uncommon", 3f }, { "ore", 4f }, { "rare", 15f },
+            { "bulk", 0.5f }, { "common", 1f }, { "uncommon", 3f }, { "hide", 4f }, { "ore", 4f }, { "rare", 15f },
         };
-        public class TrophyLine { public string Biome; public string Rarity; }
+        public class TrophyLine { public string Biome = ""; public int Price; }
         public readonly Dictionary<string, TrophyLine> Trophies = new Dictionary<string, TrophyLine>(StringComparer.OrdinalIgnoreCase);
 
         public readonly Dictionary<string, BiomeStock> Biomes = new Dictionary<string, BiomeStock>();
@@ -146,10 +146,10 @@ namespace Villagers
                 Kinds[key.ToLowerInvariant()] = Mathf.Max(0f, Float(value, 1f));
                 return;
             }
-            if (path.Length == 1 && path[0] == "trophies") // Trophy: biome, rarity
+            if (path.Length == 1 && path[0] == "trophies") // Trophy: biome, or a fixed price
             {
-                string[] t = value.Split(',').Select(x => x.Trim()).ToArray();
-                Trophies[key] = new TrophyLine { Biome = NormBiome(t[0]), Rarity = t.Length > 1 ? t[1].ToLowerInvariant() : "common" };
+                string first = value.Split(',')[0].Trim(); // files from before 1.3.1 have a rarity after the biome
+                Trophies[key] = int.TryParse(first, out int coins) ? new TrophyLine { Price = Mathf.Max(1, coins) } : new TrophyLine { Biome = NormBiome(first) };
                 return;
             }
             if (path.Length == 1 && path[0] == "buys")
@@ -229,9 +229,9 @@ namespace Villagers
                 case "buyshare": BuyShare = Float(v, BuyShare); break;
                 case "craftmarkup": CraftMarkup = Float(v, CraftMarkup); break;
                 case "meadfloor": MeadFloor = Float(v, MeadFloor); break;
-                case "trophycommon": TrophyCommon = Float(v, TrophyCommon); break;
-                case "trophyuncommon": TrophyUncommon = Float(v, TrophyUncommon); break;
-                case "trophyrare": TrophyRare = Float(v, TrophyRare); break;
+                case "trophyshare": TrophyShare = Mathf.Max(0f, Float(v, TrophyShare)); break;
+                case "trophyminimum": TrophyMinimum = Mathf.Max(0f, Float(v, TrophyMinimum)); break;
+                case "trophycommon": case "trophyuncommon": case "trophyrare": break; // files from before 1.3.1
                 default: VLog.Once($"traders-line-{line}", $"{where}, line {line}: unknown setting '{key}'"); break;
             }
         }
@@ -288,10 +288,10 @@ settings:
   craftMarkup: 1.33       # something made is worth what goes in times this
   meadFloor: 8            # a mead is worth at least its biome's value times this
   buysValuables: true     # traders also buy anything with a value in the game (gems, amber...) at that value, and trophies
-  trophyCommon: 5         # a trophy listed under trophies: is worth its biome's value times this (common),
-  trophyUncommon: 15      #   this (uncommon)
-  trophyRare: 40          #   or this (rare)
-  trophyPrice: 10         # what a trader pays for a trophy that isn't listed
+  trophyShare: 0.5        # a trophy is worth this share of what a quest pays for one kill of its creature, and up to
+                          #   2.5 times that when it seldom drops
+  trophyMinimum: 5        # but at least its biome's value times this
+  trophyPrice: 10         # what a trader pays for a boss's trophy, or one that no creature drops
   sellLimit: 500          # each item you sell to a trader lowers its price, to nothing after this many
   sellLimitDays: 10       # in-game days for a price sold all the way down to come back, steadily (500 over 10 days: 50 a day)
 
@@ -306,7 +306,7 @@ biomes:
       Resin: 10, common
       Feathers: 10, common
       LeatherScraps: 10, common
-      DeerHide: 5, uncommon
+      DeerHide: 5, hide
       RawMeat: 5, common
       DeerMeat: 5, common
       NeckTail: 5, common
@@ -344,8 +344,8 @@ biomes:
       BoneFragments: 10, bulk
       GreydwarfEye: 10, bulk
       AncientSeed: 1, rare
-      TrollHide: 5, uncommon
-      BjornHide: 5, uncommon
+      TrollHide: 5, hide
+      BjornHide: 5, hide
       BjornMeat: 5, common
       Blueberries: 10, bulk
       Thistle: 10, common
@@ -389,7 +389,7 @@ biomes:
     sells:
       SilverOre: 5, ore
       Silver: 5, made
-      WolfPelt: 5, uncommon
+      WolfPelt: 5, hide
       WolfFang: 5, common
       WolfClaw: 5, uncommon
       WolfMeat: 5, common
@@ -414,7 +414,7 @@ biomes:
       BarleyFlour: 10, made
       Flax: 10, bulk
       LinenThread: 10, made
-      LoxPelt: 5, uncommon
+      LoxPelt: 5, hide
       LoxMeat: 5, common
       Needle: 10, bulk
       Tar: 10, common
@@ -433,11 +433,11 @@ biomes:
       Softtissue: 10, common
       BlackMarble: 20, bulk
       BlackCore: 2, rare
-      Carapace: 5, common
+      Carapace: 5, uncommon
       Mandible: 5, uncommon
       Bilebag: 5, uncommon
       RoyalJelly: 5, common
-      ScaleHide: 5, common
+      ScaleHide: 5, hide
       Wisp: 5, common
       GiantBloodSack: 5, common
       MushroomJotunPuffs: 5, common
@@ -456,7 +456,7 @@ biomes:
       FlametalNew: 5, made
       Blackwood: 20, bulk
       Grausten: 20, bulk
-      AskHide: 5, uncommon
+      AskHide: 5, hide
       AsksvinMeat: 5, common
       VoltureMeat: 5, common
       CharredBone: 10, bulk
@@ -476,77 +476,87 @@ biomes:
     unlock: fader
     full: never
     sells:
-      # The game has little here yet. Add lines when there is.
+      MooseHide: 5, hide
+      SealHide: 5, hide
 
 buys:                     # Item: price[, demand[, boss]]: a fixed price a trader pays for one, in place of buyShare of its value.
 
 values:                   # what one raw item is worth in each biome (times its kind)
-  Meadows: 1
-  BlackForest: 2
-  Swamp: 4
-  Mountain: 7
-  Plains: 10
+  Meadows: 2
+  BlackForest: 4
+  Swamp: 7
+  Mountain: 10
+  Plains: 12
   Mistlands: 14
-  Ashlands: 20
-  DeepNorth: 25
+  Ashlands: 16
+  DeepNorth: 18
 
 kinds:                    # times the biome's value
   bulk: 0.5
   common: 1
   uncommon: 3
+  hide: 4
   ore: 4
   rare: 15
 
-trophies:                 # Trophy: biome, rarity (common, uncommon, rare). Others sell for trophyPrice.
-  TrophyBoar: Meadows, common
-  TrophyDeer: Meadows, common
-  TrophyNeck: Meadows, common
-  TrophyGreydwarf: BlackForest, common
-  TrophySkeleton: BlackForest, common
-  TrophyGreydwarfBrute: BlackForest, uncommon
-  TrophyGreydwarfShaman: BlackForest, uncommon
-  TrophyBjorn: BlackForest, uncommon
-  TrophyFrostTroll: BlackForest, rare
-  TrophyGhost: BlackForest, rare
-  TrophyDraugr: Swamp, common
-  TrophyDraugrFem: Swamp, common
-  TrophyBlob: Swamp, common
-  TrophyLeech: Swamp, common
-  TrophySurtling: Swamp, common
-  TrophyDraugrElite: Swamp, uncommon
-  TrophyWraith: Swamp, uncommon
-  TrophySkeletonPoison: Swamp, uncommon
-  TrophyKvastur: Swamp, uncommon
-  TrophyAbomination: Swamp, rare
-  TrophySerpent: Swamp, rare
-  TrophyWolf: Mountain, common
-  TrophyHatchling: Mountain, common
-  TrophyFenring: Mountain, uncommon
-  TrophyCultist: Mountain, uncommon
-  TrophyUlv: Mountain, uncommon
-  TrophySGolem: Mountain, rare
-  TrophyDeathsquito: Plains, common
-  TrophyGoblin: Plains, common
-  TrophyGoblinBrute: Plains, uncommon
-  TrophyGoblinShaman: Plains, uncommon
-  TrophyLox: Plains, uncommon
-  TrophyGrowth: Plains, uncommon
-  TrophyBjornUndead: Plains, rare
-  TrophySeeker: Mistlands, common
-  TrophyTick: Mistlands, common
-  TrophyHare: Mistlands, common
-  TrophySeekerBrute: Mistlands, uncommon
-  TrophyDvergr: Mistlands, uncommon
-  TrophyGjall: Mistlands, rare
-  TrophyCharredMelee: Ashlands, common
-  TrophyCharredArcher: Ashlands, common
-  TrophyAsksvin: Ashlands, common
-  TrophyVolture: Ashlands, common
-  TrophyBlob_Lava: Ashlands, common
-  TrophyCharredMage: Ashlands, uncommon
-  TrophyMorgen: Ashlands, rare
-  TrophyFallenValkyrie: Ashlands, rare
-  TrophyBonemawSerpent: Ashlands, rare
+trophies:                 # Trophy: its biome, for the least it sells for. A number instead is a fixed price in coins.
+  TrophyBoar: Meadows
+  TrophyDeer: Meadows
+  TrophyNeck: Meadows
+  TrophyGreydwarf: BlackForest
+  TrophySkeleton: BlackForest
+  TrophyGreydwarfBrute: BlackForest
+  TrophyGreydwarfShaman: BlackForest
+  TrophyBjorn: BlackForest
+  TrophyFrostTroll: BlackForest
+  TrophyGhost: BlackForest
+  TrophyDraugr: Swamp
+  TrophyDraugrFem: Swamp
+  TrophyBlob: Swamp
+  TrophyLeech: Swamp
+  TrophySurtling: Swamp
+  TrophyDraugrElite: Swamp
+  TrophyWraith: Swamp
+  TrophySkeletonPoison: Swamp
+  TrophyKvastur: Swamp
+  TrophyAbomination: Swamp
+  TrophySerpent: Swamp
+  TrophyWolf: Mountain
+  TrophyHatchling: Mountain
+  TrophyFenring: Mountain
+  TrophyCultist: Mountain
+  TrophyUlv: Mountain
+  TrophySGolem: Mountain
+  TrophyDeathsquito: Plains
+  TrophyGoblin: Plains
+  TrophyGoblinBrute: Plains
+  TrophyGoblinShaman: Plains
+  TrophyLox: Plains
+  TrophyGrowth: Plains
+  TrophyBjornUndead: Plains
+  TrophySeeker: Mistlands
+  TrophyTick: Mistlands
+  TrophyHare: Mistlands
+  TrophySeekerBrute: Mistlands
+  TrophyDvergr: Mistlands
+  TrophyGjall: Mistlands
+  TrophyCharredMelee: Ashlands
+  TrophyCharredArcher: Ashlands
+  TrophyAsksvin: Ashlands
+  TrophyVolture: Ashlands
+  TrophyBlob_Lava: Ashlands
+  TrophyCharredMage: Ashlands
+  TrophyMorgen: Ashlands
+  TrophyFallenValkyrie: Ashlands
+  TrophyBonemawSerpent: Ashlands
+  TrophyElaking: DeepNorth
+  TrophyMoose: DeepNorth
+  TrophyJotunWarrior: DeepNorth
+  TrophyJotunWitch: DeepNorth
+  TrophyMole: DeepNorth
+  TrophyBarka: DeepNorth
+  TrophyBlob_Morkhalla: DeepNorth
+  TrophySeal: DeepNorth
 
 ages:                     # the boss each item's age opens with. A trader never sells an item before its boss is beaten (gate: bosses).
   eikthyr: CopperOre, Copper, TinOre, Tin, Bronze, BronzeNails, TrollHide, BjornHide, BjornMeat, SurtlingCore, CarrotSeeds, Carrot

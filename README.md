@@ -316,7 +316,7 @@ The full list, in 17 areas. Everything is on from the start unless its line says
 - **Biome goods:** Each trader deals in one biome's goods, unlocked by the bosses you've beaten.
 - **Daily stock:** Goods change every day, with one item of the week at 25% off.
 - **Moving prices:** Prices rise as you buy and fall as you sell, then settle back over time.
-- **Selling to the trader:** Traders buy materials, valuables and trophies.
+- **Selling to the trader:** Traders buy materials, valuables and trophies. The mightier the creature, the more its trophy fetches.
 - **Selling your surplus:** Other players can buy your spare stock, and the coins go to your treasury.
 
 ### Work camps and trips
@@ -359,7 +359,8 @@ The full list, in 17 areas. Everything is on from the start unless its line says
 
 ### Quests and story
 
-- **Quest board:** Each player gets three new hunts or trophy quests a day, paid in coins.
+- **Quest board:** Each player gets three new hunts or trophy quests a day, paid in coins. The tougher or rarer the creature, the better the pay.
+- **Elite quests:** One quest in three is for something dangerous, like a troll, a bear or a creature with two stars. It pays a bonus.
 - **Villager requests:** Experienced villagers post quests of their own once you have a Steward.
 - **Settlement saga:** A running history records your settlement's big moments.
 - **Bynames:** Villagers earn titles such as "the Unbroken" for surviving three raids.

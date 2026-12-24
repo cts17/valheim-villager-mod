@@ -177,13 +177,13 @@ namespace Villagers
             GameSlot slot = GameSlot.Make(r, 8f, 10f, 64f);
             Sprite icon = string.IsNullOrEmpty(n.Icon) ? null : UiKit.ItemIcon(n.Icon);
             slot.SetItem(icon, "", "", -1f, Color.white);
-            string kindTip = $"{n.Biome} {(n.Hunt ? "hunt" : "trophies")}\nReward: {n.Reward}";
+            string kindTip = $"{n.Biome} {(n.Elite ? "elite " : "")}{(n.Hunt ? "hunt" : "trophies")}\nReward: {n.Reward}";
             slot.Tip(n.Title, n.Taken && !n.Hunt ? $"{kindTip}\nYou carry {n.Carried}" : kindTip);
 
             const float tx = 84f;
             float btnW = n.Taken ? 112f : 96f;
             float textW = w - tx - btnW - 18f;
-            Text name = UiKit.Label(r, n.Title, tx, 8f, textW, 28f, UiKit.SizeBody);
+            Text name = UiKit.Label(r, n.Elite ? UiKit.Col(UiKit.HexYellow, "Elite: ") + n.Title : n.Title, tx, 8f, textW, 28f, UiKit.SizeBody);
             name.color = n.Ready ? UiKit.Orange : UiKit.Beige;
             name.resizeTextForBestFit = true;
             name.resizeTextMinSize = 12;
@@ -192,6 +192,7 @@ namespace Villagers
             string id = n.Id;
             if (!n.Taken)
             {
+                UiKit.Label(r, n.Pay, tx, 42f, textW, 26f, UiKit.SizeSmall).color = UiKit.Dim;
                 UiKit.Btn(r, "Take", w - btnW - 10f, (RowH - 40f) / 2f, btnW, 40f, () => Act(m_board.Take, id));
                 return;
             }

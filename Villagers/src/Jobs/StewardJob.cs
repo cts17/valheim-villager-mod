@@ -37,9 +37,10 @@ namespace Villagers
             : m_fix.HasWork ? "fixing buildings" : m_pupil != null ? "training " + m_pupil.VName : "the treasury";
         protected override RoleSign.Role[] StoreIn => new[] { RoleSign.Role.Market };
 
-        /// <summary>True when this settlement has a steward at work (workers then wait to be paid).</summary>
+        /// <summary>True when this settlement has a steward who may work there (workers then wait to be paid).</summary>
         public static bool Present(Vector3 center, float radius) =>
-            Requests.Around(center, radius).Any(v => v.CurrentMode == Villager.Mode.Work && v.Holds(Villager.JobType.Steward));
+            Requests.Around(center, radius).Any(v => v.CurrentMode == Villager.Mode.Work && v.Holds(Villager.JobType.Steward)
+                && Tiers.Blocked(v, Villager.JobType.Steward).Length == 0);
 
         // Paid a moment ago: with the worker run by another game, what they're owed only goes down once that game has taken the
         // coins and said so. Until then they aren't paid again (the second payment was simply gone).
@@ -98,7 +99,7 @@ namespace Villagers
             if (m_treasury == null || !ChestUtil.IsUsableChest(m_treasury) || m_treasury.GetInventory().CountItems(Coins) <= 0)
             {
                 Settlement s = Here;
-                m_treasury = s.ChestsIn(RoleSign.Role.Market).Concat(s.ChestsIn(RoleSign.Role.Storehouse)).Concat(s.Chests())
+                m_treasury = s.ChestsIn(RoleSign.Role.Market).Concat(s.ChestsIn(RoleSign.Role.Storehouse)).Concat(s.Chests()).Concat(s.OtherPayChests())
                               .FirstOrDefault(c => !IsIgnored(c) && c.GetInventory().CountItems(Coins) > 0);
                 if (m_treasury == null) return false;
             }

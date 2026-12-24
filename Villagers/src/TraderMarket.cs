@@ -13,7 +13,7 @@ namespace Villagers
     /// uses up one unit of demand, and the price of the next unit is base x (1 - used / demand), so after
     /// 'demand' units it's worth nothing. Used demand recovers in a straight line over MarketRecoveryDays.
     /// The record is kept per player and per world, in the character file.
-    /// Items not on TraderBuys sell at the game's own value, and trophies at TrophyPrice.
+    /// Items not on TraderBuys sell at the game's own value, and trophies by CreatureWorth.
     /// </summary>
     internal static class TraderMarket
     {
@@ -111,7 +111,7 @@ namespace Villagers
 
         /// <summary>
         /// What a trader pays for an item: its TraderBuys line, else the game's own value for anything that has one
-        /// (gems, amber, necklaces...) and TrophyPrice for trophies, with the default demand. Null when they don't buy it.
+        /// (gems, amber, necklaces...) and CreatureWorth's price for trophies, with the default demand. Null when they don't buy it.
         /// </summary>
         private static VillagerConfig.StockLine? BuyLine(ItemDrop.ItemData item)
         {
@@ -124,13 +124,13 @@ namespace Villagers
             if (line != null) { VillagerConfig.StockLine l0 = line.Value; l0.Each = l0.Price; line = l0; }
             else
             {
-                // buyShare of what it's worth (TraderValues), for what traders deal in; trophies by biome and
-                // rarity; valuables (anything else with a value in the game) at that value.
+                // buyShare of what it's worth (TraderValues), for what traders deal in; trophies by the
+                // creature that drops them (CreatureWorth); valuables (anything else with a value in the game) at that value.
                 ItemDrop.ItemData.SharedData sh = item.m_shared;
                 float each = 0f;
                 if (sh.m_itemType == ItemDrop.ItemData.ItemType.Trophy)
                 {
-                    if (VillagerConfig.TraderBuysValuables.Value) each = TraderValues.TrophyPrice(prefab);
+                    if (VillagerConfig.TraderBuysValuables.Value) each = CreatureWorth.Trophy(prefab);
                 }
                 else
                 {

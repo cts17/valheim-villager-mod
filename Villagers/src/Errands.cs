@@ -101,11 +101,12 @@ namespace Villagers
         private static readonly Dictionary<string, List<GameObject>> s_creatures = new Dictionary<string, List<GameObject>>(StringComparer.OrdinalIgnoreCase);
         private static readonly Dictionary<string, string> s_trophy = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
-        internal static void ResetWorld() { s_creatures.Clear(); s_trophy.Clear(); }
+        internal static void ResetWorld() { s_creatures.Clear(); s_trophy.Clear(); s_dropper.Clear(); }
 
         /// <summary>The game's creatures whose name starts with prefix (the way kills are counted).</summary>
         public static List<GameObject> Creatures(string prefix)
         {
+            prefix = QuestRules.Bare(prefix); // "Boar*": boars, of which only starred ones count
             if (string.IsNullOrEmpty(prefix)) return new List<GameObject>();
             if (s_creatures.TryGetValue(prefix, out List<GameObject> got)) return got;
             var list = new List<GameObject>();
@@ -120,6 +121,7 @@ namespace Villagers
         /// <summary>The trophy a creature drops (the creature named exactly first), or null.</summary>
         public static string TrophyOf(string prefix)
         {
+            prefix = QuestRules.Bare(prefix);
             if (string.IsNullOrEmpty(prefix)) return null;
             if (s_trophy.TryGetValue(prefix, out string got)) return got;
             if (ZNetScene.instance == null || ObjectDB.instance == null) return null;
@@ -135,6 +137,92 @@ namespace Villagers
             s_trophy[prefix] = found;
             return found;
         }
+
+        private static readonly Dictionary<string, KeyValuePair<string, float>> s_dropper = new Dictionary<string, KeyValuePair<string, float>>(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>The creature a trophy comes from (the shortest name of those that drop it) and how often it drops, or null.</summary>
+        public static string DropperOf(string trophy, out float chance)
+        {
+            chance = 0f;
+            if (string.IsNullOrEmpty(trophy) || ZNetScene.instance == null) return null;
+            if (!s_dropper.TryGetValue(trophy, out KeyValuePair<string, float> got))
+            {
+                got = new KeyValuePair<string, float>(null, 0f);
+                foreach (GameObject go in ZNetScene.instance.m_prefabs)
+                {
+                    if (go == null || got.Key != null && go.name.Length >= got.Key.Length || go.GetComponent<Character>() == null) continue;
+                    CharacterDrop cd = go.GetComponent<CharacterDrop>();
+                    if (cd == null) continue;
+                    foreach (CharacterDrop.Drop d in cd.m_drops)
+                        if (d.m_prefab != null && d.m_prefab.name.Equals(trophy, StringComparison.OrdinalIgnoreCase))
+                        { got = new KeyValuePair<string, float>(go.name, d.m_chance); break; }
+                }
+                s_dropper[trophy] = got;
+            }
+            chance = got.Value;
+            return got.Key;
+        }
+
+        /// <summary>
+        /// A creature's health and strongest hit in this game, other mods' changes included; 0 when there's no such creature. A name
+        /// that only starts others' (Charred) goes by the middle one of them by health.
+        /// </summary>
+        public static void Strength(string prefix, out float health, out float hit)
+        {
+            health = hit = 0f;
+            string name = QuestRules.Bare(prefix);
+            List<GameObject> all = Creatures(name);
+            if (all.Count == 0) return;
+            GameObject go = all.FirstOrDefault(g => g.name.Equals(name, StringComparison.OrdinalIgnoreCase));
+            if (go == null) go = all.OrderBy(g => g.GetComponent<Character>().m_health).ElementAt(all.Count / 2);
+            health = go.GetComponent<Character>().m_health;
+            Humanoid h = go.GetComponent<Humanoid>();
+            if (h == null) return;
+            foreach (GameObject item in Attacks(h)) hit = Mathf.Max(hit, HitOf(item));
+        }
+
+        public static bool IsBoss(string prefab)
+        {
+            GameObject go = ZNetScene.instance ? ZNetScene.instance.GetPrefab(prefab) : null;
+            Character c = go ? go.GetComponent<Character>() : null;
+            return c && c.m_boss;
+        }
+
+        private static IEnumerable<GameObject> Attacks(Humanoid h)
+        {
+            var list = new List<GameObject>();
+            if (h.m_defaultItems != null) list.AddRange(h.m_defaultItems);
+            if (h.m_randomWeapon != null) list.AddRange(h.m_randomWeapon);
+            if (h.m_randomSets != null)
+                foreach (Humanoid.ItemSet s in h.m_randomSets) if (s?.m_items != null) list.AddRange(s.m_items);
+            if (h.m_randomItems != null)
+                foreach (Humanoid.RandomItem r in h.m_randomItems) if (r != null) list.Add(r.m_prefab);
+            return list;
+        }
+
+        /// <summary>One attack's damage to a player, with the cloud or blast it makes. Heals and the like count as 0.</summary>
+        private static float HitOf(GameObject item)
+        {
+            ItemDrop d = item != null ? item.GetComponent<ItemDrop>() : null;
+            if (d == null) return 0f;
+            ItemDrop.ItemData.SharedData s = d.m_itemData.m_shared;
+            if (s.m_aiTargetType != ItemDrop.ItemData.AiTarget.Enemy || s.m_attack == null) return 0f;
+            float sum = Hurts(s.m_damages) * Mathf.Max(0.1f, s.m_attack.m_damageMultiplier);
+            GameObject shot = s.m_attack.m_attackProjectile;
+            if (shot == null) return sum;
+            Projectile pr = shot.GetComponent<Projectile>();
+            return sum + BlastOf(shot) + (pr != null ? BlastOf(pr.m_spawnOnHit) : 0f);
+        }
+
+        private static float BlastOf(GameObject go)
+        {
+            Aoe a = go != null ? go.GetComponentInChildren<Aoe>(true) : null;
+            return a != null && a.m_hitCharacters ? Hurts(a.m_damage) : 0f;
+        }
+
+        /// <summary>Chopping and mining only hurt trees and rocks; spirit only the undead.</summary>
+        private static float Hurts(HitData.DamageTypes d) =>
+            d.m_damage + d.m_blunt + d.m_slash + d.m_pierce + d.m_fire + d.m_frost + d.m_lightning + d.m_poison;
 
         public static ItemDrop.ItemData.SharedData ItemShared(string prefab)
         {
@@ -178,7 +266,7 @@ namespace Villagers
 
         public static string Describe(Errand e)
         {
-            if (e.Slay) return $"kill {e.Amount} {CreatureName(e.Target)}";
+            if (e.Slay) return $"kill {e.Amount} {CreatureName(e.Target, e.Amount)}";
             return $"bring {e.Amount} {ItemName(e.Target)}";
         }
 
@@ -304,7 +392,7 @@ namespace Villagers
             if (p == null || p.m_customData == null) return 0;
             foreach (var kv in p.m_customData)
                 if (kv.Key.StartsWith(CountPrefix, StringComparison.Ordinal)
-                    && kv.Key.Substring(CountPrefix.Length).StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
+                    && QuestRules.Counts(prefix, kv.Key.Substring(CountPrefix.Length))
                     && int.TryParse(kv.Value, out int c)) n += c;
             return n;
         }
@@ -331,7 +419,8 @@ namespace Villagers
                     if (!(__instance.m_lastHit.GetAttacker() is Player killer)) return;
                     ZNetView nv = killer.GetComponent<ZNetView>();
                     if (nv == null || !nv.IsValid()) return;
-                    ZRoutedRpc.instance.InvokeRoutedRPC(nv.GetZDO().GetOwner(), KillRpc, Utils.GetPrefabName(__instance.gameObject));
+                    ZRoutedRpc.instance.InvokeRoutedRPC(nv.GetZDO().GetOwner(), KillRpc,
+                        Utils.GetPrefabName(__instance.gameObject) + new string(QuestRules.Star, Mathf.Clamp(__instance.GetLevel() - 1, 0, 9))); // two stars: "Boar**" (QuestRules.Counts)
                 }
                 catch (Exception ex) { VLog.Once("errand-kill", "couldn't count a kill: " + ex.Message); }
             }
@@ -346,12 +435,15 @@ namespace Villagers
             return d ? Localization.instance.Localize(d.m_itemData.m_shared.m_name) : prefab;
         }
 
-        internal static string CreatureName(string prefix)
+        internal static string CreatureName(string prefix, int count)
         {
+            int stars = QuestRules.Stars(prefix);
+            string star = stars == 1 ? "starred " : "", least = stars > 1 ? $" with {stars} or more stars" : "";
+            prefix = QuestRules.Bare(prefix);
             GameObject go = ZNetScene.instance ? ZNetScene.instance.GetPrefab(prefix) : null;
             Character c = go ? go.GetComponent<Character>() : null;
             string name = c ? Localization.instance.Localize(c.m_name) : prefix;
-            return name.EndsWith("s") ? name : name + "s";
+            return star + (count == 1 || name.EndsWith("s") ? name : name + "s") + least;
         }
     }
 }

@@ -51,8 +51,8 @@ namespace Villagers
         public static ConfigEntry<bool> UnhappyLeave, Feasts, HuginTips, ChestLabels, BardCarries; public static ConfigEntry<int> UnhappyLeaveDays, FeastEveryDays;
         public static ConfigEntry<float> StewardTrainXp, StewardTrainSeconds, StewardTrainMinutes;
         public static ConfigEntry<bool> TraitsOn; public static ConfigEntry<int> TraitsPerVillager;
-        public static ConfigEntry<bool> QuestBoardOn; public static ConfigEntry<int> QuestBoardMax, QuestsPerDay; public static ConfigEntry<string> QuestCoinsByBiome;
-        public static ConfigEntry<float> QuestHappiness, QuestAskerHappiness; public static ConfigEntry<string> QuestXpByBiome; public static ConfigEntry<bool> StewardQuests;
+        public static ConfigEntry<bool> QuestBoardOn; public static ConfigEntry<int> QuestBoardMax, QuestsPerDay; public static ConfigEntry<string> QuestRarity;
+        public static ConfigEntry<float> QuestHappiness, QuestAskerHappiness, QuestEliteBonus, QuestCoinMultiplier, TrophyDropBoost; public static ConfigEntry<int> QuestCoinCap; public static ConfigEntry<string> QuestXpByBiome; public static ConfigEntry<bool> StewardQuests;
 
         // Jobs
         public static readonly TraderValue<bool> TraderPaysOwner = new TraderValue<bool>(c => c.PaysOwner); // villagers.traders.yaml
@@ -420,12 +420,18 @@ namespace Villagers
             if (Mathf.Approximately(QuestHappiness.Value, 10f)) QuestHappiness.Value = 4f; // official quests cheer a little
             // by the quest's biome, Meadows to Deep North (QuestXp, one number for all, is gone)
             QuestXpByBiome = Admin(cfg, "04 - Settlement", "QuestXpByBiome", "100,200,300,500,800,1200,2000,4000",
-                "Experience every worker in the settlement gains when a quest is finished, by the quest's biome: Meadows, Black Forest, Swamp, Mountain, Plains, Mistlands, Ashlands, Deep North. It isn't cut by the soft cap.");
+                "Experience the villager who asked for a quest gains when it's finished, by its biome (Meadows, Black Forest, Swamp, Mountain, Plains, Mistlands, Ashlands, Deep North), for a hunt of 5 ordinary creatures. Tougher or rarer creatures and bigger hunts give more, from half to three times this. It isn't cut by the soft cap.");
             StewardQuests = Admin(cfg, "04 - Settlement", "StewardQuests", true,
                 "While a Steward is at work, each worker above level 10 asks for a quest on the settlement's boards once a game day, from the biome you're working towards (the one after your last boss).");
-            // official quests pay coins from the world by biome (QuestCoins, from the settlement's chests, is gone)
-            QuestCoinsByBiome = Admin(cfg, "04 - Settlement", "QuestCoinsByBiome", "10,25,50,80,120,180,260,400",
-                "Coins an official quest pays, by its biome (Meadows to Deep North), for a hunt of 5 or 2 trophies; bigger and smaller quests pay in proportion, rounded to 5.");
+            QuestCoinMultiplier = Admin(cfg, "04 - Settlement", "QuestCoinMultiplier", 1f,
+                "Multiplies the coins official quests pay. At 1, each kill pays a fifth of the creature's health plus its strongest hit, times its rarity (QuestRarity), and three quarters of that in hunts for ordinary creatures, rounded to 5 for the whole quest. 0 pays none.");
+            QuestCoinCap = Admin(cfg, "04 - Settlement", "QuestCoinCap", 1000, "The most coins one official quest pays. 0 is no limit.");
+            TrophyDropBoost = Admin(cfg, "04 - Settlement", "TrophyDropBoost", 0f,
+                "How many times likelier than in the plain game trophies drop here, on average, which makes them cheaper. 0 works it out: 2 with Creature Level and Loot Control, since stars bring more trophies, else 1.");
+            QuestRarity = Admin(cfg, "04 - Settlement", "QuestRarity", QuestRules.DefaultRarity,
+                "How much more quests pay for creatures that are hard to find, and traders for their trophies, as Creature:multiplier, by their names in the game's files. * is any starred creature. Ones not listed count as 1. Works for creatures from other mods.");
+            QuestEliteBonus = Admin(cfg, "04 - Settlement", "QuestEliteBonus", 1.5f,
+                "Elite quests (dangerous creatures, or ones with 2 stars or more, about one in three on offer) pay this many times what their creature is worth. 1 is no bonus.");
             QuestAskerHappiness = Admin(cfg, "04 - Settlement", "QuestAskerHappiness", 20f,
                 "Happiness the worker who asked for a quest gains when it's finished (needs NeedsOn). Abandoning it takes half of it away.");
             TraitsOn = Admin(cfg, "10 - Needs, routine and levels", "TraitsOn", true,

@@ -771,7 +771,7 @@ namespace Villagers
             }
             if (Wages.OnStrike(this))
             {
-                SetStatus($"not working until I'm paid ({Wages.Owed(this)} coins owed)");
+                SetStatus($"not working until I'm paid ({Wages.Owed(this)} coins owed{Settlement.For(Center, Radius).WhereCoinsAre()})");
                 IdleNearHome(dt);
                 return;
             }

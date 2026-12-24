@@ -12,7 +12,7 @@ namespace Villagers
     /// mods' items and other mods' changes to recipes (Wacky's Database and the like) count.
     ///
     /// Raw items get their value from the trader file: the biome they're listed under (values:) times their kind
-    /// (kinds: bulk, common, uncommon, ore, rare). A line with a price keeps that price. Everything made (at a workbench
+    /// (kinds: bulk, common, uncommon, hide, ore, rare). A line with a price keeps that price. Everything made (at a workbench
     /// or forge, a smelter, kiln, windmill, spinning wheel or eitr refinery, a cooking station, or a fermenter) is worth
     /// what goes in times craftMarkup, divided by how many come out; with several ways to make it, the cheapest. A
     /// smelter's fuel counts as an input. A fermented item is worth at least its biome's value times meadFloor. Its biome
@@ -75,18 +75,6 @@ namespace Villagers
         {
             Refresh();
             return s_auto.TryGetValue(biomeId ?? "", out List<VillagerConfig.StockLine> l) ? l : new List<VillagerConfig.StockLine>();
-        }
-
-        /// <summary>What a trader pays for a trophy: its listed biome and rarity, else the flat trophyPrice.</summary>
-        public static float TrophyPrice(string prefab)
-        {
-            TraderConfig c = TraderConfig.Current;
-            if (prefab != null && c.Trophies.TryGetValue(prefab, out TraderConfig.TrophyLine t))
-            {
-                float f = t.Rarity == "rare" ? c.TrophyRare : t.Rarity == "uncommon" ? c.TrophyUncommon : c.TrophyCommon;
-                return Mathf.Max(1f, Mathf.Round(BiomeValue(c, t.Biome) * f));
-            }
-            return c.TrophyPrice;
         }
 
         public static bool IsModded(string prefab)

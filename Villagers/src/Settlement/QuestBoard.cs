@@ -26,10 +26,11 @@ namespace Villagers
     /// board itself stores nothing but its face text and a lasting id those entries go by.
     /// While a Steward works in the settlement, each worker above level 10 asks for a quest from the biome the
     /// player is working towards, once a game day (StewardQuests).
-    /// Two kinds, in two tabs. An official quest (the daily ones) pays the player coins by its biome and size
-    /// (QuestCoinsByBiome, from the world like a trader's) and cheers every worker up a little (QuestHappiness). A
-    /// villager's request cheers up the worker who asked (QuestAskerHappiness) and teaches them by its biome (QuestXpByBiome).
-    /// The creatures come from a built-in list per biome plus the hiring file's slay lines (and its trophy fetch lines);
+    /// Two kinds, in two tabs. An official quest (the daily ones) pays the player coins by its size, and by its creature's
+    /// health, strongest hit and rarity (QuestRules; QuestCoinMultiplier, from the world like a trader's) and cheers every worker up a little (QuestHappiness). A
+    /// villager's request cheers up the worker who asked (QuestAskerHappiness) and teaches them in the same way (QuestXpByBiome).
+    /// Every third quest offered is elite: a dangerous creature, or one with two stars or more, with QuestEliteBonus on top.
+    /// The creatures come from a built-in list per biome (QuestRules.Hunts) plus the hiring file's slay lines (and its trophy fetch lines);
     /// a creature or trophy this game doesn't have is skipped. Idea from Vikings for Hire's quest board; our own code.
     /// </summary>
     public class QuestBoard : MonoBehaviour, Hoverable, Interactable
@@ -59,19 +60,6 @@ namespace Villagers
             public string By;      // the worker who asked for it (a Steward's settlement), or empty
             public bool Live => !string.IsNullOrEmpty(Target) && Amount > 0;
         }
-
-        /// <summary>Creatures a board posts by biome tier (0 Meadows .. 7 Deep North), "prefix:kills".</summary>
-        private static readonly string[] DefaultHunts =
-        {
-            "Boar:6, Deer:5, Neck:6, Greyling:8",
-            "Greydwarf:10, Troll:1, Skeleton:8, Ghost:2",
-            "Draugr:8, Blob:6, Leech:5, Wraith:2, Abomination:1, Surtling:4",
-            "Wolf:6, Hatchling:4, StoneGolem:1, Fenring:2, Ulv:3, Bat:6",
-            "Goblin:8, Deathsquito:5, Lox:2, BlobTar:4",
-            "Seeker:5, Tick:6, Gjall:1, Hare:4",
-            "Charred:8, Morgen:1, Asksvin:4, Volture:4, FallenValkyrie:1",
-            "Charred:8, Morgen:1, Asksvin:4, Volture:4, FallenValkyrie:1",
-        };
 
         /// <summary>
         /// A few sheets of paper on both faces of the board's wood wall, as if notices were up for the taking.
@@ -307,7 +295,7 @@ namespace Villagers
                     if (old < 0) break;
                     list.RemoveAt(old);
                 }
-                Quest n = Pick(p, list, TiersFor(p));
+                Quest n = Pick(p, list, TiersFor(p), QuestRules.EliteTurn(today, PerDay, add, k));
                 if (!n.Live) break;
                 list.Add(n);
             }
@@ -335,7 +323,7 @@ namespace Villagers
         }
 
         /// <summary>The biome tiers this player gets quests from: the last boss's biome and the next.</summary>
-        private static int[] TiersFor(Player p) => JoinRules.Tiers(LastBoss(p), DefaultHunts.Length);
+        private static int[] TiersFor(Player p) => JoinRules.Tiers(LastBoss(p), QuestRules.Hunts.Length);
 
         // ---------- picking quests ----------
 
@@ -344,7 +332,7 @@ namespace Villagers
         private static string Clean(string s) => (s ?? "").Replace("|", "").Replace(";", "").Replace("=", "").Replace(",", "");
 
         /// <summary>The biome this player is working towards: the one after their last boss (the Meadows with none).</summary>
-        private static int Progressing(Player p) => Mathf.Clamp(LastBoss(p) + 1, 0, DefaultHunts.Length - 1);
+        private static int Progressing(Player p) => Mathf.Clamp(LastBoss(p) + 1, 0, QuestRules.Hunts.Length - 1);
 
         /// <summary>
         /// While a Steward works in this board's settlement, each worker above level 10 asks for one quest a game day, from
@@ -373,7 +361,7 @@ namespace Villagers
                 string name = Clean(v.VName);
                 if (list.Any(q => q.By == name)) continue;
                 if (days.TryGetValue(name, out long d) && d >= today) continue;
-                Quest n = Pick(p, list, new[] { Progressing(p) });
+                Quest n = Pick(p, list, new[] { Progressing(p) }, UnityEngine.Random.value < 1f / 3f);
                 if (!n.Live) break;
                 n.By = name;
                 list.Add(n);
@@ -384,47 +372,45 @@ namespace Villagers
             return added;
         }
 
-        /// <summary>What a finished quest teaches each worker, by its biome (QuestXpByBiome).</summary>
-        internal static float XpFor(int tier)
-        {
-            string[] parts = (VillagerConfig.QuestXpByBiome.Value ?? "").Split(',');
-            float[] fallback = { 100f, 200f, 300f, 500f, 800f, 1200f, 2000f, 4000f };
-            int i = Mathf.Clamp(tier, 0, fallback.Length - 1);
-            if (i < parts.Length && float.TryParse(parts[i].Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out float x)) return Mathf.Max(0f, x);
-            if (parts.Length > 0 && float.TryParse(parts[parts.Length - 1].Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out float last)) return Mathf.Max(0f, last);
-            return fallback[i];
-        }
-
-        private Quest Pick(Player p, List<Quest> have, int[] tiers)
+        private Quest Pick(Player p, List<Quest> have, int[] tiers, bool elite)
         {
             var taken = new HashSet<string>(have.Select(q => q.Target), StringComparer.OrdinalIgnoreCase);
             var hunts = new List<Quest>();
             var trophies = new List<Quest>();
             foreach (int tier in tiers)
             {
-                IEnumerable<Errands.Errand> lines = DefaultHunts[tier].Split(',').Select(x => Errands.ParseLine("slay " + x.Trim()))
+                IEnumerable<Errands.Errand> lines = QuestRules.Hunts[tier].Split(',').Select(x => Errands.ParseLine("slay " + x.Trim()))
                     .Concat(Errands.Lines(tier));
                 foreach (Errands.Errand e in lines)
                 {
                     if (!Errands.Usable(e)) continue;
                     if (e.Slay)
                     {
-                        if (!taken.Contains(e.Target) && hunts.All(h => !h.Target.Equals(e.Target, StringComparison.OrdinalIgnoreCase)))
+                        if (!have.Any(h => QuestRules.Same(h.Target, e.Target)) && !hunts.Any(h => QuestRules.Same(h.Target, e.Target)))
                             hunts.Add(new Quest { Kind = Kind.Hunt, Target = e.Target, Amount = e.Amount, Tier = tier });
+                        if (QuestRules.Starred(e.Target)) continue; // a trophy doesn't show whether it had a star
                         string t = Errands.TrophyOf(e.Target);
                         if (t != null && !taken.Contains(t) && trophies.All(x => x.Target != t))
-                            trophies.Add(new Quest { Kind = Kind.Trophy, Target = t, Amount = Mathf.Clamp(Mathf.CeilToInt(e.Amount / 4f), 1, 3), Tier = tier });
+                            trophies.Add(new Quest { Kind = Kind.Trophy, Target = t, Amount = QuestRules.Trophies(e.Amount, CreatureWorth.Elite(e.Target, tier)), Tier = tier });
                     }
                     else if (!taken.Contains(e.Target) && trophies.All(x => x.Target != e.Target))
                         trophies.Add(new Quest { Kind = Kind.Trophy, Target = e.Target, Amount = Mathf.Clamp(e.Amount, 1, 3), Tier = tier });
                 }
             }
+            // the other sort when there are none of this one left to offer
+            if (hunts.Concat(trophies).Any(q => IsElite(q) == elite))
+            {
+                hunts.RemoveAll(q => IsElite(q) != elite);
+                trophies.RemoveAll(q => IsElite(q) != elite);
+            }
             bool trophy = trophies.Count > 0 && (hunts.Count == 0 || UnityEngine.Random.value < 0.5f);
             List<Quest> from = trophy ? trophies : hunts;
             if (from.Count == 0) return new Quest();
-            Quest q = from[UnityEngine.Random.Range(0, from.Count)];
-            if (q.Kind == Kind.Hunt) q.Count = Errands.KillCount(p, q.Target);
-            return q;
+            Quest picked = from[UnityEngine.Random.Range(0, from.Count)];
+            if (picked.Kind == Kind.Hunt && QuestRules.Starred(picked.Target))
+                picked.Amount = QuestRules.KillsToCap(picked.Amount, KillOf(picked), VillagerConfig.QuestCoinMultiplier.Value, VillagerConfig.QuestCoinCap.Value);
+            if (picked.Kind == Kind.Hunt) picked.Count = Errands.KillCount(p, picked.Target);
+            return picked;
         }
 
         // ---------- what the window shows ----------
@@ -434,7 +420,7 @@ namespace Villagers
 
         private static string Describe(Quest q) =>
             (string.IsNullOrEmpty(q.By) ? "" : q.By + " asks: ")
-            + (q.Kind == Kind.Hunt ? $"Kill {q.Amount} {Errands.CreatureName(q.Target)}"
+            + (q.Kind == Kind.Hunt ? $"Kill {q.Amount} {Errands.CreatureName(q.Target, q.Amount)}"
             : $"Bring {q.Amount} {Errands.ItemName(q.Target)}");
 
         private static string Where(Quest q) => BiomeInfo.Names[Mathf.Clamp(q.Tier, 0, BiomeInfo.Names.Length - 1)];
@@ -446,6 +432,8 @@ namespace Villagers
         {
             public string Id, Title, Biome, Icon;
             public string Reward;  // what finishing it gives, for the row's hover
+            public string Pay;     // the same in short, on the row
+            public bool Elite;
             public bool Hunt, Taken;
             public bool Villager;  // a worker's request (the Villagers tab), else official
             public int Done, Amount, Carried; // Carried: a trophy quest's trophies in the player's pack
@@ -476,7 +464,8 @@ namespace Villagers
                 notes.Add(new Note
                 {
                     Id = IdOf(q), Title = Describe(q), Biome = Where(q), Hunt = q.Kind == Kind.Hunt, Taken = q.Taken,
-                    Villager = !string.IsNullOrEmpty(q.By), Reward = RewardOf(q),
+                    Villager = !string.IsNullOrEmpty(q.By), Reward = RewardOf(q), Elite = IsElite(q),
+                    Pay = string.IsNullOrEmpty(q.By) ? $"{CoinsFor(q)} coins" : $"{XpFor(q):0} experience",
                     Icon = q.Kind == Kind.Hunt ? Errands.TrophyOf(q.Target) : q.Target,
                     Done = Done(q, p), Amount = q.Amount, Carried = q.Kind == Kind.Trophy ? Trophies(p, q.Target).Sum(it => it.m_stack) : 0,
                 });
@@ -573,27 +562,46 @@ namespace Villagers
         public bool UseItem(Humanoid user, ItemDrop.ItemData item) => false;
 
         internal static string RewardText() =>
-            "an official quest pays coins by its biome and size and cheers the settlement up a little; " +
-            "a villager's request cheers that villager up and teaches them (100 experience for the Meadows up to 4,000 for the Deep North)";
+            "an official quest pays coins and cheers the settlement up a little; a villager's request cheers that villager up and teaches them. " +
+            "Tougher, harder-hitting and rarer creatures give more, as do bigger hunts. About one quest in three is elite: a dangerous creature or one with 2 stars or more, for a bonus on top";
 
         // ---------- rewards ----------
 
-        /// <summary>An official quest's coins: QuestCoinsByBiome is a hunt of 5 kills or 2 trophies; more or fewer scale it. Rounded to 5.</summary>
-        private static int CoinsFor(Quest q)
+        /// <summary>The creature a quest is about: a trophy's is the one that drops it.</summary>
+        private static string CreatureOf(Quest q) => (q.Kind == Kind.Hunt ? q.Target : Errands.DropperOf(q.Target, out _)) ?? "";
+
+        private static bool IsElite(Quest q) => CreatureWorth.Elite(CreatureOf(q), q.Tier);
+
+        /// <summary>What one kill of the quest's creature is worth, rarity and the elite bonus included.</summary>
+        private static float KillOf(Quest q)
         {
-            string[] parts = (VillagerConfig.QuestCoinsByBiome.Value ?? "").Split(',');
-            int[] fallback = { 10, 25, 50, 80, 120, 180, 260, 400 };
-            int i = Mathf.Clamp(q.Tier, 0, fallback.Length - 1);
-            float b = fallback[i];
-            if (i < parts.Length && float.TryParse(parts[i].Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out float x)) b = x;
-            float size = q.Kind == Kind.Hunt ? q.Amount / 5f : q.Amount / 2f;
-            return Mathf.Max(0, Mathf.RoundToInt(b * Mathf.Clamp(size, 0.4f, 3f) / 5f) * 5);
+            string creature = CreatureOf(q);
+            return QuestRules.Total(1f, CreatureWorth.Of(creature, q.Tier), CreatureWorth.Rarity(creature), IsElite(q), VillagerConfig.QuestEliteBonus.Value);
         }
+
+        /// <summary>What the whole quest is worth, which its coins and experience go by. A trophy adds what a trader would pay for it.</summary>
+        private static float TotalOf(Quest q) => q.Kind == Kind.Hunt
+            ? QuestRules.HuntTotal(q.Amount, KillOf(q), IsElite(q))
+            : QuestRules.TrophyTotal(q.Amount, KillOf(q), CreatureWorth.Trophy(q.Target));
+
+        private static readonly float[] DefaultXp = { 100f, 200f, 300f, 500f, 800f, 1200f, 2000f, 4000f };
+
+        /// <summary>A biome's number in a setting's comma list; the built-in one where the list has none.</summary>
+        private static float ByBiome(string setting, float[] fallback, int tier)
+        {
+            string[] parts = (setting ?? "").Split(',');
+            int i = Mathf.Clamp(tier, 0, fallback.Length - 1);
+            return i < parts.Length && float.TryParse(parts[i].Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out float x) ? Mathf.Max(0f, x) : fallback[i];
+        }
+
+        private static int CoinsFor(Quest q) => QuestRules.Coins(TotalOf(q), VillagerConfig.QuestCoinMultiplier.Value, VillagerConfig.QuestCoinCap.Value);
+        private static float XpFor(Quest q) =>
+            QuestRules.Xp(ByBiome(VillagerConfig.QuestXpByBiome.Value, DefaultXp, q.Tier), QuestRules.Size(TotalOf(q), CreatureWorth.Ordinary(q.Tier)));
 
         private static string RewardOf(Quest q) =>
             string.IsNullOrEmpty(q.By)
                 ? $"{CoinsFor(q)} coins, and the settlement cheers up a little"
-                : $"{q.By} cheers up and learns {XpFor(q.Tier):0} experience";
+                : $"{q.By} cheers up and learns {XpFor(q):0} experience";
 
         /// <summary>The worker who asked for this quest, if they're about the settlement.</summary>
         private static Villager Asker(Vector3 home, string name) =>
@@ -674,7 +682,7 @@ namespace Villagers
             {
                 // a villager's request: cheer and experience for the one who asked
                 Villager asker = Asker(home, q.By);
-                float xp = XpFor(q.Tier);
+                float xp = XpFor(q);
                 if (asker != null)
                 {
                     if (AskerMood > 0f) asker.m_nview.InvokeRPC(Needs.CheerRpc, AskerMood);
