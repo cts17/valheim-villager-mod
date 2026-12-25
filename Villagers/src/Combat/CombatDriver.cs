@@ -329,12 +329,12 @@ namespace Villagers
             Gather(owner, out bool guard);
             TargetPick p = TargetRules.Decide(m_sit, this);
             ApplyPick(p, owner);
-            if (Target != null) { Looks.FightStarts(V); FightStance(p.Index == m_sit.Ordered); } // hands free no more
+            if (Target != null) { Looks.FightStarts(V); FightStance(p.Index == m_sit.Ordered, TargetRules.LetsItCome(m_sit, p)); } // hands free no more
             else NoFight(guard);
         }
 
         /// <summary>In a fight: fight, hold back, or retreat for a while when badly hurt.</summary>
-        private void FightStance(bool ordered)
+        private void FightStance(bool ordered, bool letsItCome)
         {
             // a retreat lasts RetreatSeconds (less if they heal up), and comes at most once every RetreatCooldown;
             // in between they fight on, however hurt (RetreatRules).
@@ -358,7 +358,7 @@ namespace Villagers
             else if (RetreatRules.BacksOff(m_retreat, Role == CombatRole.Role.Tank, Heavy(Target))) Now = Stance.Retreat; // a tank: from a troll, or one hit from down
             else if (!Tactics && Role != CombatRole.Role.Archer && Role != CombatRole.Role.Mage && VillagerConfig.Stamina.Value
                      && V.m_food.Stamina < SwingCost() * 2f) Now = Stance.HoldBack; // MeleeTick handles it
-            else if (m_sit.HoldBack && !ordered && Role != CombatRole.Role.Archer && Role != CombatRole.Role.Mage
+            else if (letsItCome && Role != CombatRole.Role.Archer && Role != CombatRole.Role.Mage
                      && Dist(Target) > ComeClose(Target)) Now = Stance.HoldBack;   // let it come to them
             else Now = Stance.Fight;
             V.m_ai.m_targetCreature = Target;

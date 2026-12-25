@@ -646,7 +646,7 @@ namespace Villagers
                 sb.Length = 0;
                 if (v.IsDown) sb.Append("<color=").Append(UiKit.HexRed).Append(">knocked out, ").Append(Mathf.RoundToInt(KnockOut.SecondsLeft(v))).Append(" s</color>");
                 Stances.Stance st = Stances.Of(v);
-                if (st != Stances.Stance.Normal) { if (sb.Length > 0) sb.Append(", "); sb.Append(Stances.Name(st).ToLowerInvariant()); }
+                if (st != Stances.Default) { if (sb.Length > 0) sb.Append(", "); sb.Append(Stances.Name(st).ToLowerInvariant()); }
                 Character tgt = Orders.AttackTarget(v);
                 if (tgt != null)
                 {
@@ -821,13 +821,13 @@ namespace Villagers
 
         private static string StanceSummary(List<Villager> group)
         {
-            if (group.Count == 0) return Stances.Name(Stances.Stance.Normal);
+            if (group.Count == 0) return Stances.Name(Stances.Default);
             Stances.Stance first = Stances.Of(group[0]);
             return group.All(v => Stances.Of(v) == first) ? Stances.Name(first) : "mixed";
         }
 
         private static string StanceIcon(List<Villager> group) =>
-            Stances.Icons[group.Count > 0 ? (int)Stances.Of(group[0]) : 0];
+            Stances.Icons[group.Count > 0 ? (int)Stances.Of(group[0]) : (int)Stances.Default];
 
         /// <summary>The stance page, for everyone with you or (one set) for one villager. The four
         /// stances straight up, right, down and left.</summary>

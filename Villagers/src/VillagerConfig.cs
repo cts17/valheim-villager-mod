@@ -16,7 +16,7 @@ namespace Villagers
         public static ConfigEntry<float> BaseHealth;
         public static ConfigEntry<float> FoodHealthMultiplier;
         public static ConfigEntry<float> FoodDurationMultiplier;
-        public static ConfigEntry<float> RegenMultiplier;
+        public static ConfigEntry<float> RegenMultiplier, CalmRegen;
         public static ConfigEntry<float> MeadHealthThreshold;
         public static ConfigEntry<float> MaxCarryWeight;
         public static ConfigEntry<float> RespawnMinutes;
@@ -58,6 +58,7 @@ namespace Villagers
         public static readonly TraderValue<bool> TraderPaysOwner = new TraderValue<bool>(c => c.PaysOwner); // villagers.traders.yaml
         public static readonly TraderValue<int> MarketDefaultDemand = new TraderValue<int>(c => c.DefaultDemand); // villagers.traders.yaml
         public static readonly TraderValue<float> MarketRecoveryDays = new TraderValue<float>(c => c.SellLimitDays); // villagers.traders.yaml; SellLimitDays
+        public static readonly TraderValue<int> MarketSellGrace = new TraderValue<int>(c => c.SellGrace);
         public static readonly TraderValue<int> MarketSellLimit = new TraderValue<int>(c => c.SellLimit);
         public static ConfigEntry<int> FarmerSeedFetch;
         public static ConfigEntry<float> FieldGateMaxSize;
@@ -233,8 +234,8 @@ namespace Villagers
         public static ConfigEntry<bool> FocusFire;
         public static ConfigEntry<bool> KnockOut;
         public static ConfigEntry<float> DownSeconds;
-        public static ConfigEntry<bool> PlayerKnockOut, PlayerDownAlone;
-        public static ConfigEntry<float> ReviveHealth, HelpUpWaitSeconds;
+        public static ConfigEntry<bool> PlayerKnockOut, PlayerDownAlone, DownBeacon;
+        public static ConfigEntry<float> ReviveHealth, HelpUpWaitSeconds, SafeSeconds;
         public static ConfigEntry<bool> Formations;
         public static ConfigEntry<float> FollowDistance;
         public static ConfigEntry<bool> RaidAlarm;
@@ -373,6 +374,7 @@ namespace Villagers
             FoodHealthMultiplier = Admin(cfg, "10 - Needs, routine and levels", "FoodHealthMultiplier", 1f, "Multiplies the health each food gives.");
             FoodDurationMultiplier = Admin(cfg, "10 - Needs, routine and levels", "FoodDurationMultiplier", 1f, "Multiplies how long food lasts. 2 = twice as long.");
             RegenMultiplier = Admin(cfg, "10 - Needs, routine and levels", "RegenMultiplier", 1f, "Multiplies healing from food (applied every 10 seconds).");
+            CalmRegen = Admin(cfg, "10 - Needs, routine and levels", "CalmRegen", 0.1f, "The share of their max health a villager gets back for every 10 seconds out of combat (0.1 = 10%), on top of what food, rest and Epic Loot give. 0: none.");
             MeadHealthThreshold = Admin(cfg, "10 - Needs, routine and levels", "MeadHealthThreshold", 0.4f, "Drink a healing mead below this share of max health (0 to 1).");
             MaxCarryWeight = Admin(cfg, "10 - Needs, routine and levels", "MaxCarryWeight", 300f, "Workers go store their haul once the pack is this heavy.");
             RespawnMinutes = Admin(cfg, "10 - Needs, routine and levels", "RespawnMinutes", 10f, "Minutes before a dead villager comes back.");
@@ -742,12 +744,14 @@ namespace Villagers
             SupportStaffSeconds = Admin(cfg, c13, "SupportStaffSeconds", 20f, "How often a healer casts a support staff (shield or summons) while friends fight.");
             FocusFire = Admin(cfg, c13, "FocusFire", true, "When you hit something, your companions nearby go for it first.");
             KnockOut = Admin(cfg, c13, "KnockOut", true, "Villagers, wanderers too, are knocked out instead of killed, and can be helped up.");
-            DownSeconds = Admin(cfg, c13, "DownSeconds", 90f, "How long a knocked-out villager, or a player who is down, can lie there before they die.");
+            DownSeconds = Admin(cfg, c13, "DownSeconds", 120f, "How long a knocked-out villager, or a player who is down, can lie there before they die.");
+            DownBeacon = cfg.Bind(c13, "DownBeacon", true, "A beam of light stands over a knocked-out villager, or a player who is down, so you can find them and help them up. Only for what you see yourself.");
             PlayerKnockOut = Admin(cfg, c13, "PlayerKnockOut", true,
                 "Players go down instead of dying, for DownSeconds, and another player (holding E) or a villager can help them up. Off: they die as in the plain game. Turn it off if another mod does the same.");
             PlayerDownAlone = Admin(cfg, c13, "PlayerDownAlone", false,
                 "Players also go down when nobody could help them: no other player in the world, none of their followers on their feet and no friendly villager near. Off: they die at once then.");
             ReviveHealth = Admin(cfg, c13, "ReviveHealth", 0.25f, "The share of their health a villager or a player gets back when helped up.");
+            SafeSeconds = Admin(cfg, c13, "SafeSeconds", 5f, "Nothing can hurt a villager for this many seconds after they're helped up or raised from the dead. 0: no such time.");
             HelpUpWaitSeconds = Admin(cfg, c13, "HelpUpWaitSeconds", 30f,
                 "A villager just helped up waits this many seconds before it helps anyone else up, instead of going straight back to whatever knocked them all out. A player who is down is helped at once.");
             Formations = Admin(cfg, c13, "Formations", true, "Followers walk in a column on paths, a wedge in the open, and stand in a ring when you stop.");

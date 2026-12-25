@@ -20,6 +20,7 @@ namespace Villagers
         // Seconds left, counted down by the game that runs them, and only while it does. Measured from K_DownAt they ran out
         // when everyone slept (the world's clock jumps to morning), or while nobody was near enough to help.
         private static readonly int K_Left = "vlg_down_left".GetStableHashCode();
+        private static readonly int K_SafeUntil = "vlg_safe_until".GetStableHashCode(); // world time (ticks): nothing hurts them before it
         private const float Grace = 3f;
 
         private static MethodInfo s_applyDamage;
@@ -58,6 +59,17 @@ namespace Villagers
         }
 
         private static long Now => ZNet.instance != null ? ZNet.instance.GetTime().Ticks : 0L;
+
+        /// <summary>Helped up or raised just now: nothing hurts them for SafeSeconds. In their saved data, so it holds whichever game runs them.</summary>
+        internal static void MakeSafe(Villager v)
+        {
+            if (VillagerConfig.SafeSeconds.Value > 0f) v.Zdo.Set(K_SafeUntil, Now + (long)(VillagerConfig.SafeSeconds.Value * TimeSpan.TicksPerSecond));
+        }
+
+        internal static bool IsSafe(Villager v) => v.IsValid && Now < v.Zdo.GetLong(K_SafeUntil, 0L);
+
+        /// <summary>This hit does nothing: they're only just back on their feet. (One without damage passes: a staff's shield comes as one.)</summary>
+        internal static bool Spares(Villager v, HitData hit) => hit.m_damage.GetTotalDamage() > 0f && IsSafe(v);
 
         public static bool IsDown(Villager v) => v.IsValid && v.Zdo.GetLong(K_DownAt, 0L) != 0L;
 
@@ -104,6 +116,7 @@ namespace Villagers
                 Villager v = __instance.GetComponent<Villager>();
                 if (v != null && FriendlyFire.Stops(__instance, __0)) return false; // some Epic Loot effects come straight here
                 if (v == null || !v.IsRunHere || __instance.IsDead()) return true;
+                if (Spares(v, __0)) return false; // fire and poison from before come straight here
                 // the hit as it lands (after armor and blocks): one more like the worst, and it backs off (RetreatRules)
                 Character by = __0.GetAttacker();
                 if (!v.IsDown && by != null && !(by is Player)) v.m_combat?.NoteHitTaken(__0.GetTotalDamage());
@@ -149,7 +162,8 @@ namespace Villagers
         {
             if (!Enabled || s_finishing || !v.IsRunHere || v.IsDown) return false;
             if (s_meantToDie.Remove(v.m_humanoid)) return false;
-            GoDown(v, lastHit != null ? lastHit.GetAttacker() : null);
+            if (IsSafe(v)) v.m_humanoid.SetHealth(1f);
+            else GoDown(v, lastHit != null ? lastHit.GetAttacker() : null);
             return true;
         }
 
@@ -194,6 +208,7 @@ namespace Villagers
             float back = share > 0f ? Mathf.Max(share, VillagerConfig.ReviveHealth.Value) : VillagerConfig.ReviveHealth.Value;
             v.m_humanoid.SetHealth(Mathf.Max(1f, max * Mathf.Clamp01(back)));
             v.RaisedAt = Time.time;
+            MakeSafe(v);
             v.m_brain.Reset();
             v.m_combat?.NoteHelpedUp(); // keeps back with you for a while
             v.SetStatus($"back on their feet (thanks to {by})");

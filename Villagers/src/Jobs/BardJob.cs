@@ -124,7 +124,7 @@ namespace Villagers
                 if (g == Go.GaveUp) { Ignore(m_from, 120f); DropSupply(); return false; }
                 if (g != Go.Arrived) return true;
                 V.StopMoving();
-                int took = TakeGoods(m_from, Same, m_carryN);
+                int took = TakeGoods(m_from, Same, m_carryN, moving: true); // to another chest here: nothing is used
                 if (took <= 0) { DropSupply(); return true; }
                 m_carrying = true;
                 return true;

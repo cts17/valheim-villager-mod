@@ -125,7 +125,7 @@ namespace Villagers
             Dictionary<string, int> list = KeepLists.SignList(s, RoleSign.Role.Brewery); // the Brewery's meads
             foreach (Fermenter.ItemConversion c in f.m_conversion)
             {
-                if (!Brews(c, list, stock, asked)) continue;
+                if (!Brews(s, c, list, stock, asked)) continue;
                 stock.TryGetValue(c.m_from.gameObject.name, out int bases);
                 bases += V.Pack.CountItems(c.m_from.m_itemData.m_shared.m_name);
                 if (inStock && bases <= 0) continue;
@@ -140,9 +140,16 @@ namespace Villagers
         /// Whether this fermenter conversion may be brewed. A mead a villager asks for always may. With a Brewery
         /// list, only listed meads below their amount; without one, the config's BrewSet as before.
         /// </summary>
-        private static bool Brews(Fermenter.ItemConversion c, Dictionary<string, int> list, Dictionary<string, int> stock, List<VillagerRequest> asked)
+        private bool Brews(Settlement s, Fermenter.ItemConversion c, Dictionary<string, int> list, Dictionary<string, int> stock, List<VillagerRequest> asked)
         {
             if (!c.m_from || !c.m_to) return false;
+            string mead = c.m_to.gameObject.name;
+            int max = StockControl.Max(s, mead); // the Stock tab's maximum, with what's fermenting
+            if (max >= 0)
+            {
+                stock.TryGetValue(mead, out int held);
+                if (StockRules.Full(held + Fermenting(c), max)) return false;
+            }
             if (asked.Any(q => Wants(q, c.m_to))) return true;
             if (list.Count > 0)
             {
@@ -151,6 +158,15 @@ namespace Villagers
                 return have < want;
             }
             return VillagerConfig.BrewSet.Count == 0 || VillagerConfig.BrewSet.Contains(c.m_from.gameObject.name);
+        }
+
+        /// <summary>How many meads of this kind the fermenters here are making or hold ready.</summary>
+        private int Fermenting(Fermenter.ItemConversion c)
+        {
+            int n = 0, hash = c.m_from.gameObject.name.GetStableHashCode();
+            foreach (Fermenter f in Fermenters())
+                if (f.GetStatus() != Fermenter.Status.Empty && f.GetContent() == hash) n += c.m_producedItems;
+            return n;
         }
 
         /// <summary>True when the mead this makes fills the request (Matches skips equipped items, so a fresh copy).</summary>
@@ -213,15 +229,15 @@ namespace Villagers
             List<VillagerRequest> asked = Requests.Ranked(V.Center, V.Radius, RequestKind.Mead);
             Dictionary<string, int> list = KeepLists.SignList(s, RoleSign.Role.Brewery);
             foreach (Fermenter.ItemConversion c in empty.m_conversion
-                .Where(x => Brews(x, list, stock, asked))
+                .Where(x => Brews(s, x, list, stock, asked))
                 .OrderBy(x => asked.Any(q => Wants(q, x.m_to)) ? 0 : 1)
                 .ThenBy(x => { stock.TryGetValue(x.m_to.gameObject.name, out int n); return n; }))
             {
                 Recipe r = CraftUtil.RecipeFor(c.m_from.gameObject.name);
-                if (r == null) continue;
+                if (r == null || StockControl.AtMax(s, c.m_from.gameObject.name)) continue;
                 if (!CraftUtil.Affordable(r, have))
                 {
-                    if (m_baseWhy.Length == 0) m_baseWhy = $"an empty fermenter, no base in the chests, and {CraftUtil.Name(r)} is short of {CraftUtil.ShortText(r, have)}";
+                    if (m_baseWhy.Length == 0) m_baseWhy = $"an empty fermenter, no base in the chests, and {CraftUtil.Name(r)} is short of {CraftUtil.ShortText(r, have, s: s)}";
                     continue;
                 }
                 CraftingStation st = breweryOnly

@@ -39,7 +39,7 @@ namespace Villagers
             // the follower's stance (following or waiting only).
             Stances.Stance stance = Stances.Active(V);
             if (stance == Stances.Stance.Aggressive) range = Mathf.Max(range, VillagerConfig.AggressiveEngageRange.Value);
-            bool holdBack = stance == Stances.Stance.Defensive;   // block and don't chase
+            bool holdBack = stance == Stances.Stance.Defensive;   // block and don't chase, except what you attack
             bool passive = stance == Stances.Stance.Passive;
             // "Start fights themselves" off: nothing that isn't after anyone yet, until you strike (your target counts)
             bool waitForYou = !worker && Stances.Applies(V) && Orders.IsOff(V, Orders.K_WaitForYou);
@@ -50,7 +50,7 @@ namespace Villagers
             if (Pinned) range = Mathf.Max(range, VillagerConfig.ShipShootRange.Value); // shooting from a ship
             // what you're fighting (you hit it, you're swinging at it, or it's after you) is gone after further:
             // as far as "Attack my target" (WheelAttackRange, 40 m), not just their own engage range
-            float yourRange = !worker && !holdBack && !passive ? Mathf.Max(range, VillagerConfig.WheelAttackRange.Value) : range;
+            float yourRange = !worker && !passive ? Mathf.Max(range, VillagerConfig.WheelAttackRange.Value) : range;
 
             List<Threats.Entry> near = m_near; // one list kept per villager, not a new one each decision
             near.Clear();

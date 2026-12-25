@@ -9,9 +9,9 @@ namespace Villagers
     /// Selling to a villager trader: use an item on a working trader to get an offer for all of that item you carry,
     /// and use it again within a few seconds to accept.
     ///
-    /// Prices fall as you sell. Each item has a base price and a demand (TraderBuys). Every unit you sell
-    /// uses up one unit of demand, and the price of the next unit is base x (1 - used / demand), so after
-    /// 'demand' units it's worth nothing. Used demand recovers in a straight line over MarketRecoveryDays.
+    /// Prices fall as you sell. Every unit you sell uses up one unit of demand. The first sellGrace (100) go at the full
+    /// price; after that each fetches less, down to nothing at sellLimit (500; MarketRules). Used demand recovers in a
+    /// straight line over MarketRecoveryDays.
     /// The record is kept per player and per world, in the character file.
     /// Items not on TraderBuys sell at the game's own value, and trophies by CreatureWorth.
     /// </summary>
@@ -151,6 +151,9 @@ namespace Villagers
         /// <summary>What one is worth to the trader, a fraction of a coin included.</summary>
         private static float Each(VillagerConfig.StockLine l) => l.Each > 0f ? l.Each : l.Price;
 
+        /// <summary>Sales of one item that don't lower its price yet (sellGrace, 100).</summary>
+        private static int Grace => Mathf.Max(0, VillagerConfig.MarketSellGrace.Value);
+
         /// <summary>Sales of one item (sellLimit, 500) that take its price to nothing; they recover steadily over sellLimitDays (10).</summary>
         private static int Limit => Mathf.Max(1, VillagerConfig.MarketSellLimit.Value);
 
@@ -200,7 +203,7 @@ namespace Villagers
                     OneCoins = one,
                     FiveCoins = five,
                     AllUnits = units,
-                    Dropped = used > 0.01f,
+                    Dropped = MarketRules.Share(used, Grace, line.Value.Stack) < 1f,
                     Lot = lot
                 });
             }
@@ -268,11 +271,11 @@ namespace Villagers
         private static int Quote(float price, int demand, float used, int count, float change, int lot, out int coins, out float left)
         {
             double total = 0, atLot = 0;
-            int units = 0, lotUnits = 0;
+            int units = 0, lotUnits = 0, grace = Grace;
             lot = Mathf.Max(1, lot);
             for (int i = 0; i < count; i++)
             {
-                float value = 1f - (used + i) / demand;
+                float value = MarketRules.Share(used + i, grace, demand);
                 if (value <= 0f) break;
                 total += price * value;
                 units++;

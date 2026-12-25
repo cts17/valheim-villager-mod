@@ -122,12 +122,14 @@ namespace Villagers
                 else if (item == "auto") item = BestCrop(chests);
                 if (string.IsNullOrEmpty(item)) continue;
                 int want = Mathf.RoundToInt(o.PerDay * days * shift.Value.Value * XpScale(v));
+                if (StockControl.Max(s, item) >= 0) { s.StockChanged(); want = Mathf.Min(want, StockControl.Room(s, item)); } // the Stock tab's maximum
                 if (input != null)
                 {
                     int have = chests.Sum(c => c.GetInventory().GetAllItems().Where(i => ItemUtil.PrefabName(i) == input).Sum(i => i.m_stack));
+                    have = Mathf.Min(have, StockControl.SpareOf(s, input));
                     want = Mathf.Min(want, have * o.PerDay / Mathf.Max(1, inputPerDay));
                     int needIn = Mathf.CeilToInt(want * inputPerDay / (float)Mathf.Max(1, o.PerDay));
-                    int took = Remove(chests, i => ItemUtil.PrefabName(i) == input, needIn);
+                    int took = Remove(s, chests, i => ItemUtil.PrefabName(i) == input, needIn);
                     if (took > 0) Add(used, input, took);
                 }
                 int put = Store(chests, item, want);
@@ -139,7 +141,7 @@ namespace Villagers
             int meals = 0;
             int perVillager = Mathf.RoundToInt(VillagerConfig.CatchUpMealsPerDay.Value * days);
             if (VillagerConfig.WorkersNeedFood.Value && perVillager > 0)
-                meals = Remove(chests, i => i.m_shared.m_food > 0f && i.m_shared.m_itemType == ItemDrop.ItemData.ItemType.Consumable, perVillager * workers.Count);
+                meals = Remove(s, chests, i => i.m_shared.m_food > 0f && i.m_shared.m_itemType == ItemDrop.ItemData.ItemType.Consumable, perVillager * workers.Count);
 
             int moved = 0;
             foreach (Villager v in workers)
@@ -251,7 +253,7 @@ namespace Villagers
         }
 
         /// <summary>Takes up to max items matching pred out of the chests. Returns how many.</summary>
-        private static int Remove(List<Container> chests, Func<ItemDrop.ItemData, bool> pred, int max)
+        private static int Remove(Settlement s, List<Container> chests, Func<ItemDrop.ItemData, bool> pred, int max)
         {
             int took = 0;
             foreach (Container c in chests)
@@ -263,6 +265,8 @@ namespace Villagers
                 {
                     int n = Mathf.Min(it.m_stack, max - took);
                     if (n <= 0) break;
+                    n = Mathf.Min(n, StockControl.Spare(s, it.m_shared.m_name)); // the Stock tab's minimum stays
+                    if (n <= 0) continue;
                     inv.RemoveItem(it, n);
                     took += n;
                 }

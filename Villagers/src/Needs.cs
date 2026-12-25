@@ -297,7 +297,7 @@ namespace Villagers
                 chests.AddRange(s.Chests().Where(c => !chests.Contains(c)));
                 foreach (Container c in chests)
                 {
-                    ItemDrop.ItemData Drink() => c.GetInventory().GetAllItems().Where(IsDrink).OrderBy(DrinkRank).FirstOrDefault();
+                    ItemDrop.ItemData Drink() => c.GetInventory().GetAllItems().Where(i => IsDrink(i) && StockControl.MayUse(s, i)).OrderBy(DrinkRank).FirstOrDefault();
                     if (Drink() == null || !ChestUtil.Claim(c)) continue;
                     ItemDrop.ItemData there = Drink();
                     if (there == null) continue; // another game had just taken it

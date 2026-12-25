@@ -52,6 +52,13 @@ namespace Villagers
             return prefab != null && s_info.TryGetValue(prefab, out Info i) && i.Value > 0f ? i.Value : 0f;
         }
 
+        /// <summary>The biome an item belongs to, as an index into BiomeInfo (-1: it can't be worked out).</summary>
+        public static int TierOf(string prefab)
+        {
+            Refresh();
+            return prefab != null && s_info.TryGetValue(prefab, out Info i) ? i.Tier : -1;
+        }
+
         /// <summary>What a trader asks for 'stack' of an item: value x sellMarkup, rounded to 5 from 10 up (0: unknown).</summary>
         public static int SellPrice(string prefab, int stack)
         {

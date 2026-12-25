@@ -233,7 +233,7 @@ namespace Villagers
                     held.TryGetValue(kv.Key, out int all);
                     inStore.TryGetValue(kv.Key, out int there);
                     string key = "store:" + kv.Key;
-                    int left = Mathf.Min(there, all - Mathf.Max(target, kv.Value));
+                    int left = Mathf.Min(Mathf.Min(there, all - Mathf.Max(target, kv.Value)), StockControl.SpareOf(s, kv.Key)); // nor below the Stock tab's minimum
                     if (left <= 0) continue;
                     float price = SellPrice(kv.Key);
                     if (price <= 0f) continue;
@@ -249,7 +249,7 @@ namespace Villagers
                 targets.TryGetValue(kv.Key, out int keep);
                 held.TryGetValue(kv.Key, out int all);
                 string key = "store:" + kv.Key;
-                int left = Mathf.Min(kv.Value, all - keep);
+                int left = Mathf.Min(Mathf.Min(kv.Value, all - keep), StockControl.SpareOf(s, kv.Key));
                 if (left <= 0) continue;
                 float price = SellPrice(kv.Key);
                 if (price <= 0f) continue;

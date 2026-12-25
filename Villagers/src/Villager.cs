@@ -68,6 +68,8 @@ namespace Villagers
         private float m_logTimer;
         private bool m_packDirty;
         private bool m_wasOwner;
+        private bool m_tombNow;          // raised at their tombstone: their things aren't in their pack yet
+        private float m_tombMissing, m_tombLook;
 
         // ---------- basic properties ----------
 
@@ -333,7 +335,16 @@ namespace Villagers
                 ApplyModeToAI();
                 m_pose.ClearStale(); // saved mid-sleep: the routine lays them down again if it's still night
                 m_wasOwner = true;
+                CheckRaised();
             }
+        }
+
+        /// <summary>This game starts running them: raised at their tombstone a moment ago, they still have to get their things.</summary>
+        private void CheckRaised()
+        {
+            m_tombNow = Zdo.GetInt(TombReclaim.K_AtOnce, 0) == 1;
+            m_tombMissing = m_tombLook = 0f;
+            if (m_tombNow) m_packCheck = 0f; // makes or finds their pack this very frame
         }
 
         private void Update()
@@ -376,6 +387,7 @@ namespace Villagers
                 EquipBest();
                 ApplyModeToAI();
                 m_looksDirty = true; // this PC may hold stale names for their worn gear
+                CheckRaised();
             }
             if (m_humanoid.IsDead()) return;
             TrackFall();
@@ -385,6 +397,11 @@ namespace Villagers
             {
                 m_packCheck = 1f;
                 UpdatePack();
+            }
+            if (m_tombNow && (m_tombLook -= Time.deltaTime) <= 0f)
+            {
+                m_tombLook = 0.25f;
+                m_tombNow = !TombReclaim.TakeAtOnce(this, ref m_tombMissing, 0.25f);
             }
 
             m_slowTick += Time.deltaTime;

@@ -9,8 +9,8 @@ namespace Villagers
 {
     /// <summary>
     /// The settlement control panel. E on the settlement banner, or the panel key (Y) inside the settlement.
-    /// Five tabs: Overview (alarms and problems), Villagers (one row each, with buttons), Stock (targets against the
-    /// chests), Buildings (each sign, its beds and residents), Requests (what villagers ask the Blacksmith,
+    /// Five tabs: Overview (alarms and problems), Villagers (one row each, with buttons), Stock (what villagers
+    /// leave in the chests and make up to, item by item, in SettlementStock.cs), Buildings (each sign, its beds and residents), Requests (what villagers ask the Blacksmith,
     /// Cook and Brewer for, in the order they get served). Everything shown is read from what the villagers and
     /// buildings already keep; every button sends the same requests as the keys do, so the same rules apply
     /// (only the owner can change a villager).
@@ -187,7 +187,7 @@ namespace Villagers
                 if (m_pages[m_tab] != null && shape != m_pageShape[m_tab]) { ShowTab(); return; }
             }
             if (Time.time < m_refreshAt) return;
-            m_refreshAt = Time.time + 1f;
+            m_refreshAt = Time.time + (Time.time < m_stockSoon ? 0.1f : 1f);
             foreach (Action a in m_refreshers)
             {
                 try { a(); }
@@ -329,25 +329,7 @@ namespace Villagers
                     foreach (Roster.Entry e in Fallen())
                         sb.Append('F').Append(e.SpiritId).Append(':').Append(e.Name).Append(':').Append(e.Waiting ? 'w' : 't').Append(';');
                     break;
-                case 2:
-                {
-                    Settlement place = Place;
-                    Dictionary<string, int> targets = place.Targets(out _);
-                    Dictionary<string, int> stock = place.Stock();
-                    // Shortages first: an item moving between short, half way and full changes the order.
-                    foreach (KeyValuePair<string, int> kv in targets.OrderBy(kv => kv.Key))
-                    {
-                        stock.TryGetValue(kv.Key, out int have);
-                        float frac = kv.Value > 0 ? have / (float)kv.Value : 1f;
-                        sb.Append(kv.Key).Append(frac >= 1f ? '+' : frac >= 0.5f ? '~' : '-').Append(';');
-                    }
-                    foreach (RoleSign.Role role in new[] { RoleSign.Role.Storehouse, RoleSign.Role.Tavern, RoleSign.Role.Blacksmith, RoleSign.Role.Tannery })
-                    {
-                        RoleSign s = place.Signs.FirstOrDefault(x => x && x.CurrentRole == role);
-                        sb.Append(s != null ? s.GetInstanceID() : 0).Append(',');
-                    }
-                    break;
-                }
+                case 2: sb.Append(StockShape()); break;
                 case 3:
                     foreach (RoleSign s in Place.Signs)
                         if (s) sb.Append(s.GetInstanceID()).Append(':').Append((int)s.CurrentRole).Append(';');
@@ -1110,133 +1092,6 @@ namespace Villagers
             Player me = Player.m_localPlayer;
             if (me != null && !v.IsMine(me)) flags.Add($"works for {v.OwnerName}");
             return string.Join(", ", flags);
-        }
-
-        // ---------- Stock ----------
-
-        private void BuildStock()
-        {
-            Transform b = m_body;
-            const float leftW = 620f, rightX = 644f, rightW = BodyW - 644f;
-            Settlement place = Place;
-
-            // Targets, shortages first, each with its icon and a bar.
-            Dictionary<string, int> targets = place.Targets(out string from);
-            Text head = UiKit.Heading(b, "", 0f, 0f, leftW);
-            m_refreshers.Add(() =>
-            {
-                place.Targets(out string f);
-                head.text = "Stock targets  " + UiKit.Col(UiKit.HexDim, $"<size={UiKit.SizeSmall}>from {f}</size>");
-            });
-            if (targets.Count == 0)
-            {
-                UiKit.Inset(b, 0f, 36f, leftW, 70f);
-                UiKit.Tip(UiKit.Label(b, "None set", 16f, 50f, leftW - 32f, 50f), "Put up a Storehouse sign and edit its stock targets, or set them in the config");
-            }
-            else
-            {
-                Dictionary<string, int> stock0 = place.Stock();
-                List<string> order = targets.Keys.OrderBy(k =>
-                {
-                    stock0.TryGetValue(k, out int have);
-                    return targets[k] > 0 ? have / (float)targets[k] : 1f;
-                }).ToList();
-                RectTransform content = UiKit.ScrollArea(b, 0f, 36f, leftW, BodyH - 36f, out m_scroll);
-                float cellW = (leftW - 18f - 8f) / 2f;
-                const float cellH = 60f, cg = 8f;
-                for (int i = 0; i < order.Count; i++)
-                {
-                    string key = order[i];
-                    Transform c = UiKit.Group(content, (i % 2) * (cellW + cg), (i / 2) * (cellH + cg), cellW, cellH);
-                    UiKit.Inset(c, 0f, 0f, cellW, cellH, 0.38f);
-                    Sprite icon = UiKit.ItemIcon(key);
-                    UiKit.Icon(c, icon, 8f, 8f, 44f);
-                    float tx = icon != null ? 60f : 12f;
-                    UiKit.Label(c, UiKit.ItemName(key), tx, 6f, cellW - tx - 8f, 24f, UiKit.SizeSmall + 1);
-                    Text count = UiKit.Label(c, "", tx, 32f, 90f, 22f, UiKit.SizeSmall - 1);
-                    var bar = new UiKit.Bar(c, tx + 92f, 38f, cellW - tx - 104f, 11f, UiKit.Green);
-                    m_refreshers.Add(() =>
-                    {
-                        Dictionary<string, int> stock = place.Stock();
-                        stock.TryGetValue(key, out int have);
-                        targets.TryGetValue(key, out int want);
-                        float frac = want > 0 ? have / (float)want : 1f;
-                        Color col = frac >= 1f ? UiKit.Green : frac >= 0.5f ? UiKit.Yellow : UiKit.Red;
-                        count.text = $"{have} / {want}";
-                        count.color = col;
-                        bar.Set(frac, col);
-                    });
-                }
-                UiKit.SetContentHeight(content, ((order.Count + 1) / 2) * (cellH + cg));
-            }
-
-            // What the chests hold most of.
-            UiKit.Heading(b, "Most in the chests", rightX, 0f, rightW);
-            const int slots = 8;
-            const float slotH = 30f;
-            var slotIcons = new Image[slots];
-            var slotNames = new Text[slots];
-            var slotCounts = new Text[slots];
-            UiKit.Inset(b, rightX, 34f, rightW, slots * slotH + 12f, 0.3f);
-            for (int i = 0; i < slots; i++)
-            {
-                float y = 40f + i * slotH;
-                slotIcons[i] = UiKit.Icon(b, null, rightX + 8f, y, 26f);
-                slotNames[i] = UiKit.Label(b, "", rightX + 42f, y + 3f, rightW - 140f, 24f, UiKit.SizeSmall + 1);
-                slotCounts[i] = UiKit.Label(b, "", rightX + rightW - 100f, y + 3f, 90f, 24f, UiKit.SizeSmall + 1, TextAnchor.UpperRight);
-                slotCounts[i].color = UiKit.Orange;
-            }
-            m_refreshers.Add(() =>
-            {
-                Dictionary<string, int> stock = place.Stock();
-                Dictionary<string, int> tg = place.Targets(out _);
-                List<KeyValuePair<string, int>> top = stock.Where(kv => !tg.ContainsKey(kv.Key)).OrderByDescending(kv => kv.Value).Take(slots).ToList();
-                for (int i = 0; i < slots; i++)
-                {
-                    bool on = i < top.Count;
-                    Sprite s = on ? UiKit.ItemIcon(top[i].Key) : null;
-                    slotIcons[i].sprite = s;
-                    slotIcons[i].gameObject.SetActive(s != null);
-                    slotNames[i].text = on ? UiKit.ItemName(top[i].Key) : (i == 0 ? UiKit.Col(UiKit.HexDim, "The chests are empty") : "");
-                    slotCounts[i].text = on ? top[i].Value.ToString() : "";
-                }
-            });
-
-            // Made while away.
-            float ay = 34f + slots * slotH + 22f;
-            UiKit.Heading(b, "Made per day while you're away", rightX, ay, rightW, UiKit.SizeBody + 1);
-            Text made = UiKit.Label(b, "", rightX, ay + 30f, rightW, 64f, UiKit.SizeSmall - 1);
-            made.color = UiKit.Dim;
-            m_refreshers.Add(() => made.text = VillagerConfig.CatchUp.Value ? VillagerConfig.CatchUpOutput.Value : "Catch-up is off");
-
-            // the buildings' lists, one icon each; greyed when no such building has a sign yet.
-            RoleSign.Role[] roles = { RoleSign.Role.Storehouse, RoleSign.Role.Tavern, RoleSign.Role.Brewery, RoleSign.Role.Market, RoleSign.Role.Blacksmith, RoleSign.Role.Tannery };
-            const float bw = 64f, bh = 54f;
-            float gap = (rightW - roles.Length * bw) / (roles.Length - 1);
-            float y0 = BodyH - bh - 24f;
-            UiKit.Heading(b, "Building lists", rightX, y0 - 34f, rightW, UiKit.SizeBody + 1);
-            for (int i = 0; i < roles.Length; i++)
-            {
-                RoleSign.Role role = roles[i];
-                RoleSign sign = place.Signs.FirstOrDefault(x => x && x.CurrentRole == role);
-                float x0 = rightX + i * (bw + gap);
-                string what = RoleSign.ListAction(role);
-                string hint = sign != null ? "Open the " + what.ToLowerInvariant() : $"{what}: put up a {RoleSign.RoleName(role)} sign first";
-                var ib = new UiKit.IconButton(b, VillagerIcons.Find(BuildingWindow.MenuIcon(role)), RoleSign.RoleName(role), x0, y0, bw, bh, () =>
-                {
-                    RoleSign sg = Place.Signs.FirstOrDefault(x => x && x.CurrentRole == role);
-                    if (sg == null)
-                    {
-                        Player.m_localPlayer?.Message(MessageHud.MessageType.Center, $"Put up a {RoleSign.RoleName(role)} sign first");
-                        return;
-                    }
-                    Close();
-                    if (!sg.EditList()) Player.m_localPlayer?.Message(MessageHud.MessageType.Center, "You can't change that sign here (a ward keeps you out)");
-                }, hint, UiKit.SizeSmall - 2);
-                ib.Dim(sign == null);
-                Text cap = UiKit.Label(b, RoleSign.RoleName(role), x0 - 8f, y0 + bh + 2f, bw + 16f, 20f, UiKit.SizeSmall - 3, TextAnchor.UpperCenter);
-                cap.color = sign != null ? UiKit.Beige : UiKit.Dim;
-            }
         }
 
         // ---------- Buildings ----------

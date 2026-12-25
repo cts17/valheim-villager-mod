@@ -11,6 +11,7 @@ namespace Villagers
     [BepInDependency(Jotunn.Main.ModGuid)]
     [BepInDependency("randyknapp.mods.epicloot", BepInDependency.DependencyFlags.SoftDependency)] // load after Epic Loot when it's there
     [BepInDependency("com.Bento.MissingPieces", BepInDependency.DependencyFlags.SoftDependency)] // its drawers take chest labels
+    [BepInDependency("Azumatt.WardIsLove", BepInDependency.DependencyFlags.SoftDependency)] // its wards ask about a villager's owner
     [NetworkCompatibility(CompatibilityLevel.EveryoneMustHaveMod, VersionStrictness.Minor)]
     public class Plugin : BaseUnityPlugin
     {
@@ -26,7 +27,7 @@ namespace Villagers
 
         public const string PluginGUID = "villagers.valheim";
         public const string PluginName = "Villagers";
-        public const string PluginVersion = "1.3.1";
+        public const string PluginVersion = "1.4.0";
 
         internal static Plugin Instance;
         internal static BepInEx.Logging.ManualLogSource Log;
@@ -53,6 +54,7 @@ namespace Villagers
             foreach (Type t in AccessTools.GetTypesFromAssembly(typeof(Plugin).Assembly))
                 Safe(t.Name, () => _harmony.CreateClassProcessor(t).Patch());
             Safe("piece watch", () => PieceWatch.Patch(_harmony));
+            Safe("whole stacks", () => StackGuard.Patch(_harmony)); // a chest read here keeps stacks bigger than this game knows
             Safe("damage", () => DamagePath.Patch(_harmony));  // one patch on a hit for dodging, focus fire, meads, experience, armor
             Safe("combos", () => ChainPatch.Patch(_harmony));  // villagers carry combos on, like a player holding attack
             Safe("crossbows", () => CrossbowPatch.Patch(_harmony)); // villagers load and fire crossbows
@@ -63,6 +65,7 @@ namespace Villagers
             Safe("arrow watch", () => ProjectileWatch.Patch(_harmony)); // enemies' arrows fired on another game are seen here too
             Safe("epic loot", () => EpicLootEffects.Patch(_harmony)); // Epic Loot's fighting enchantments work on villagers
             Safe("missing pieces", () => MissingPieces.Patch(_harmony)); // MissingPieces' drawers take chest labels
+            Safe("wards", () => WardIsLove.Patch(_harmony)); // WardIsLove asks about a villager's owner, not the player at this PC
             Safe("fight log", () => FightLog.Patch(_harmony));     // test builds only (VILLAGERS_TEST): counts per fight
             Safe("armor", () => VillagerArmor.Patch(_harmony)); // armor works on villagers
             Safe("leveling", () => Leveling.Patch(_harmony));   // levels drive villagers' skills
@@ -91,6 +94,7 @@ namespace Villagers
 
         private static void AddClockTasks()
         {
+            VillageClock.Add("item stack sizes", CllcItems.Tick);      // a dedicated server gets CLLC's stack sizes too
             VillageClock.Add("settlement pieces", Settlement.TickAll); // changed settlements list their pieces again here
             VillageClock.Add("settlement maps", MapTick);              // settlement maps are built a little each frame
             VillageClock.Add("stairs and ladders", LinksTick);         // stairs and ladders in the walking map
@@ -212,6 +216,7 @@ namespace Villagers
             Step("asking for the trader file", () => TraderConfig.Tick()); // asks the server for its trader file
             Step("asking for the looks file", () => Looks.Tick());
             Step("asking for the hiring file", () => HiringConfig.Tick()); // and for its hiring file
+            Step("beams over the fallen", () => DownBeacon.Tick());
             Step("patrol lines", () => Patrol.DrawTick());
             Step("the villager list", p, q => Roster.Tick(q)); // the villager list and its map pins
             Step("your settlements' tiers", p, q => YourTiers.Tick(q)); // which jobs villagers will take

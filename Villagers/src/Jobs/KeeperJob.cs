@@ -307,6 +307,7 @@ namespace Villagers
             {
                 if (d == null) continue;
                 stock.TryGetValue(d.gameObject.name, out int have);
+                have = Mathf.Min(have, StockControl.Spare(Here, d.m_itemData.m_shared.m_name)); // the Stock tab's minimum stays
                 if (have > most) { most = have; best = d; }
             }
             return best;

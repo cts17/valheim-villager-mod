@@ -86,9 +86,9 @@ namespace Villagers
                 PlantInfo info = PlantTable.ByGrown(Utils.GetPrefabName(m_harvest.gameObject));
                 Vector3 pos = m_harvest.transform.position;
                 Quaternion rot = m_harvest.transform.rotation;
-                if (m_harvest.Interact(V.m_humanoid, false, false) && info != null)
+                if (WardIsLove.Pick(V, m_harvest, out bool stopped) && info != null)
                     m_replant.Add(new Replant { Pos = pos, Rot = rot, Info = info, NotBefore = Time.time + 2f });
-                Ignore(m_harvest, 10f);
+                Ignore(m_harvest, stopped ? 120f : 10f);
                 m_harvest = null;
                 Progress();
                 if (Perf.NextTaskAtOnce) m_scanAt = 0f; // High: straight on to the next ripe crop
@@ -103,6 +103,7 @@ namespace Villagers
             Replant r = m_replant.FirstOrDefault(x => Time.time >= x.NotBefore);
             if (r == null) return false;
             if (Seasons.Kills(r.Info)) { m_replant.Remove(r); return false; } // winter would kill it
+            if (EnoughGrown(r.Info)) { m_replant.Remove(r); return false; } // the Stock tab's maximum
 
             if (V.Pack.CountItems(r.Info.SeedShared) <= 0)
             {

@@ -42,12 +42,14 @@ namespace Villagers
             // plain loops (no LINQ garbage): the nearest chest holding a free one.
             Container best = null;
             float bestD = float.MaxValue;
-            foreach (Container c in ChestsAround(center, radius))
+            Settlement s = Settlement.For(center, radius);
+            bool limits = StockControl.Minimums(s).Count > 0; // the Stock tab's minimums: what's kept back isn't there to find
+            foreach (Container c in s.Chests())
             {
                 float d = (c.transform.position - from).sqrMagnitude;
                 if (d >= bestD || (skip != null && skip(c))) continue;
                 foreach (ItemDrop.ItemData it in c.GetInventory().GetAllItems())
-                    if (!Pickup.Reserved(it) && pred(it)) { best = c; bestD = d; break; }
+                    if (!Pickup.Reserved(it) && pred(it) && (!limits || StockControl.MayUse(s, it))) { best = c; bestD = d; break; }
             }
             return best;
         }
@@ -258,6 +260,7 @@ namespace Villagers
             Inventory inv = c != null ? c.GetInventory() : null;
             if (inv == null) return;
             List<ItemDrop.ItemData> items = inv.GetAllItems();
+            foreach (ItemDrop.ItemData it in items) ItemUtil.CurrentStackSize(it);
             bool changed = false;
             for (int i = 0; i < items.Count; i++)
             {
@@ -279,11 +282,15 @@ namespace Villagers
             if (changed) inv.Changed();
         }
 
-        /// <summary>Moves up to max items that match pred from the chest into the inventory.</summary>
-        public static int Take(Container c, Inventory into, Func<ItemDrop.ItemData, bool> pred, int max, bool wait = true)
+        /// <summary>
+        /// Moves up to max items that match pred from the chest into the inventory, never more than the Stock tab's
+        /// minimum leaves to use. moving: they only go to another of the settlement's chests, so the minimum doesn't count.
+        /// </summary>
+        public static int Take(Container c, Inventory into, Func<ItemDrop.ItemData, bool> pred, int max, bool wait = true, bool moving = false)
         {
             if (!Claim(c, wait)) return 0;
             MergeStacks(c);
+            Settlement limits = moving ? null : StockControl.Guarding(c);
             Inventory chest = c.GetInventory();
             int moved = 0;
             foreach (ItemDrop.ItemData it in chest.GetAllItems().ToList())
@@ -291,6 +298,8 @@ namespace Villagers
                 if (moved >= max) break;
                 if (Pickup.Reserved(it) || !pred(it)) continue; // set aside for someone
                 int amount = Mathf.Min(it.m_stack, max - moved);
+                if (limits != null) amount = Mathf.Min(amount, StockControl.Spare(limits, it.m_shared.m_name));
+                if (amount <= 0) continue;
                 ItemDrop.ItemData copy = it.Clone();
                 copy.m_stack = amount;
                 if (!into.CanAddItem(copy)) continue;
@@ -329,6 +338,8 @@ namespace Villagers
                 if (First() == null || !Claim(c, wait)) continue;
                 ItemDrop.ItemData it = First();
                 if (it == null) continue; // another game had just taken it
+                Settlement limits = StockControl.Guarding(c);
+                if (limits != null && !StockControl.MayUse(limits, it)) return false; // all kept back, whichever chest it's in
                 c.GetInventory().RemoveItem(it, 1);
                 return true;
             }
@@ -354,6 +365,7 @@ namespace Villagers
             foreach (ItemDrop.ItemData it in carrying)
             {
                 if (allows != null && !allows(it)) continue;
+                ItemUtil.CurrentStackSize(it);
                 if (!chest.CanAddItem(it)) continue;
                 int stack = it.m_stack;
                 int before = chest.CountItems(it.m_shared.m_name, it.m_quality);

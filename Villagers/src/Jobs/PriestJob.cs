@@ -493,7 +493,7 @@ namespace Villagers
             {
                 if (FetchSiteFuel(dt, fuel, need)) return true;
                 Ignore(m_fire, 120f);
-                JobReport.Problem(V, $"the {Loc.Of(m_fire.m_name)} at the {w.Site.ToLowerInvariant()} is out, and no chest has {Loc.Of(fuel)}", false);
+                JobReport.Problem(V, $"the {Loc.Of(m_fire.m_name)} at the {w.Site.ToLowerInvariant()} is out: {NoneOf(fuel)}", false);
                 m_fire = null;
                 return false;
             }
@@ -515,7 +515,7 @@ namespace Villagers
         {
             bool Same(ItemDrop.ItemData it) => it.m_shared.m_name == fuel;
             if (m_fuelChest == null || !ChestUtil.IsUsableChest(m_fuelChest))
-                m_fuelChest = Here.ChestsIn(RoleSign.Role.ReligiousSite).FirstOrDefault(c => !IsIgnored(c) && c.GetInventory().CountItems(fuel) > 0);
+                m_fuelChest = Here.ChestsIn(RoleSign.Role.ReligiousSite).FirstOrDefault(c => !IsIgnored(c) && c.GetInventory().CountItems(fuel) > 0 && StockControl.Spare(Here, fuel) > 0);
             if (m_fuelChest == null) return FetchFromChests(dt, fuel, need);
             V.SetStatus($"fetching {Loc.Of(fuel)} for the fire");
             Go g = GoTo(m_fuelChest, m_fuelChest.transform.position, 2f, dt);

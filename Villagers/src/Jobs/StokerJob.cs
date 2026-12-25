@@ -170,6 +170,7 @@ namespace Villagers
                 if (n > 0) V.Pack.RemoveItem(l.SharedName, n);
             }
             if (m_task.Station is Smelter s && s.m_emptyOreSwitch != null) nview.InvokeRPC("RPC_EmptyProcessed");
+            Here.StockChanged(); // what's smelting counts towards the maximum
             m_task = null;
             Progress();
             Claims.Release(V);
@@ -242,27 +243,35 @@ namespace Villagers
                     string name = s.m_fuelItem.m_itemData.m_shared.m_name;
                     int have = Available(name);
                     if (have > 0) task.Loads.Add(new Load { Prefab = s.m_fuelItem.gameObject.name, SharedName = name, Amount = Mathf.Min(fuelNeed, have) });
-                    else if (fuelLow) why.Add($"no {L(name)} in the chests for the {L(s.m_name)} ({s.GetFuel():0} of {s.m_maxFuel} in it)");
+                    else if (fuelLow) why.Add($"{NoneOf(name)} for the {L(s.m_name)} ({s.GetFuel():0} of {s.m_maxFuel} in it)");
                 }
                 if (oreRoom > 0)
                 {
                     var inputs = new List<string>();
                     int room = oreRoom;
+                    string enough = "";
+                    var coming = new Dictionary<string, int>(); // what this load makes, towards the Stock tab's maximums
                     foreach (Smelter.ItemConversion conv in s.m_conversion)
                     {
                         if (room <= 0) break;
                         if (!conv.m_from || !Allowed(s, conv)) continue;
                         string name = conv.m_from.m_itemData.m_shared.m_name;
                         if (task.Carries(name)) continue;
+                        string makes = conv.m_to ? conv.m_to.gameObject.name : "";
+                        coming.TryGetValue(makes, out int onWay);
+                        int more = StockControl.Room(here, makes);
+                        if (more <= onWay) { enough = conv.m_to ? L(conv.m_to.m_itemData.m_shared.m_name) : ""; continue; }
                         int have = Available(name);
                         if (have > 0)
                         {
-                            int take = Mathf.Min(room, have);
+                            int take = Mathf.Min(Mathf.Min(room, have), more - onWay);
+                            coming[makes] = onWay + take;
                             task.Loads.Add(new Load { Prefab = conv.m_from.gameObject.name, SharedName = name, Amount = take, IsOre = true });
                             room -= take;
                         }
                         else if (inputs.Count < 4) inputs.Add(L(name));
                     }
+                    if (oreLow && room == oreRoom && inputs.Count == 0 && enough.Length > 0) why.Add($"the chests hold the most {enough} the Stock tab allows");
                     if (oreLow && room == oreRoom && inputs.Count > 0) why.Add($"no {string.Join(" or ", inputs)} in the chests for the {L(s.m_name)}");
                 }
                 // Worth a trip only if it fills what ran out (fuel alone for a station out of ore isn't: with nothing to
@@ -289,7 +298,7 @@ namespace Villagers
                             task.Loads.Add(new Load { Prefab = f.m_fuelItem.gameObject.name, SharedName = name, Amount = Mathf.Min(need, Available(name)) });
                             return Begin(task);
                         }
-                        why.Add($"no {L(name)} in the chests for the {L(f.m_name)}");
+                        why.Add($"{NoneOf(name)} for the {L(f.m_name)}");
                     }
                 }
             }

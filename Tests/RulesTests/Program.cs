@@ -40,6 +40,8 @@ namespace Villagers.Tests
             JoinRulesTests.Register(tests);
             PayRulesTests.Register(tests);
             QuestRulesTests.Register(tests);
+            MarketRulesTests.Register(tests);
+            StockRulesTests.Register(tests);
             ApproachRulesTests.Register(tests);
             int failed = 0;
             foreach (KeyValuePair<string, Action> t in tests)

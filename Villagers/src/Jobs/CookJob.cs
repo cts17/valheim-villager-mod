@@ -188,7 +188,7 @@ namespace Villagers
             foreach (string prefab in Feasts.Items)
             {
                 Recipe r = CraftUtil.RecipeFor(prefab);
-                if (r == null || !KnownRecipes.Knows(V.OwnerId, r) || !CraftUtil.Affordable(r, have)) continue;
+                if (r == null || !KnownRecipes.Knows(V.OwnerId, r) || !CraftUtil.Affordable(r, have) || StockControl.AtMax(s, prefab)) continue;
                 CraftingStation st = CraftUtil.StationFor(s, r, V.transform.position, RoleSign.Role.Tavern);
                 if (st == null || !Free(st)) continue;
                 float food = r.m_item.m_itemData.m_shared.m_food;
@@ -248,7 +248,7 @@ namespace Villagers
             var count = new Dictionary<string, int>();
             foreach (Container c in Here.Chests())
                 foreach (ItemDrop.ItemData it in c.GetInventory().GetAllItems())
-                    if (ItemUtil.IsFood(it) && !Pickup.Reserved(it))
+                    if (ItemUtil.IsFood(it) && !Pickup.Reserved(it) && StockControl.MayUse(Here, it))
                         count[it.m_shared.m_name] = (count.TryGetValue(it.m_shared.m_name, out int n) ? n : 0) + it.m_stack;
             var onTable = new HashSet<string>();
             foreach (ItemDrop.ItemData it in table.GetInventory().GetAllItems()) onTable.Add(it.m_shared.m_name);
@@ -320,7 +320,7 @@ namespace Villagers
             var seen = new HashSet<string>();
 
             foreach (var kv in keep)
-                if (seen.Add(kv.Key)) wants.Add(new Want { Prefab = kv.Key, Target = kv.Value, Now = Stock(kv.Key), For = "kept" });
+                if (seen.Add(kv.Key)) wants.Add(new Want { Prefab = kv.Key, Target = StockRules.Goal(kv.Value, StockControl.Max(s, kv.Key)), Now = Stock(kv.Key), For = "kept" });
 
             if (VillagerConfig.CookPrepTarget.Value > 0)
             {
@@ -335,7 +335,8 @@ namespace Villagers
                         Recipe r = CraftUtil.RecipeFor(from);
                         if (r == null) continue; // raw meat and fish come from hunters and fishers
                         if (menu && !keep.ContainsKey(to)) continue; // only for what's on the menu
-                        int target = keep.TryGetValue(to, out int k) ? k : VillagerConfig.CookPrepTarget.Value;
+                        int target = StockRules.Goal(keep.TryGetValue(to, out int k) ? k : VillagerConfig.CookPrepTarget.Value, StockControl.Max(s, to));
+                        if (StockControl.AtMax(s, from)) target = 0;
                         int now = Stock(to) + Stock(from) + V.Pack.CountItems(conv.m_from.m_itemData.m_shared.m_name);
                         seen.Add(from);
                         wants.Add(new Want { Prefab = from, Target = target, Now = now, Prep = true, For = $"for the {L(cs.m_name)}" });
@@ -353,7 +354,8 @@ namespace Villagers
                         ItemDrop.ItemData.SharedData sh = r.m_item.m_itemData.m_shared;
                         if (sh.m_food <= 0f && sh.m_foodStamina <= 0f && sh.m_foodEitr <= 0f) continue; // mead bases and the like
                         seen.Add(prefab);
-                        wants.Add(new Want { Prefab = prefab, Target = VillagerConfig.CookOtherFoods.Value, Now = Stock(prefab), For = "other food" });
+                        int max = StockControl.Max(s, prefab); // set on the Stock tab: made up to that instead
+                        wants.Add(new Want { Prefab = prefab, Target = max >= 0 ? max : VillagerConfig.CookOtherFoods.Value, Now = Stock(prefab), For = "other food" });
                     }
             }
 
@@ -365,7 +367,7 @@ namespace Villagers
                 if (w.For != "kept" && !KnownRecipes.Knows(V.OwnerId, r)) continue; // only what the owner has learned
                 if (!CraftUtil.Affordable(r, have))
                 {
-                    if (m_mealWhy.Length == 0 && w.For != "other food") m_mealWhy = $"{CraftUtil.Name(r)} ({w.Now} of {w.Target}) is short of {CraftUtil.ShortText(r, have)}";
+                    if (m_mealWhy.Length == 0 && w.For != "other food") m_mealWhy = $"{CraftUtil.Name(r)} ({w.Now} of {w.Target}) is short of {CraftUtil.ShortText(r, have, s: s)}";
                     continue;
                 }
                 CraftingStation st = CraftUtil.StationFor(s, r, V.transform.position, RoleSign.Role.Tavern);
@@ -438,7 +440,7 @@ namespace Villagers
                     string fuelName = s.m_fuelItem.m_itemData.m_shared.m_name;
                     if (Refuel.Dead(fuel) && need >= 1 && Available(fuelName) > 0) // only once it's out
                         return new Task { Station = s, Kind = Kind.AddFuel, SharedName = fuelName, Amount = Mathf.Min(need, Available(fuelName)) };
-                    if (fuel <= 0f) { why.Add($"no {L(fuelName)} in the chests for the {L(s.m_name)}"); continue; } // an oven with no fuel can't take food
+                    if (fuel <= 0f) { why.Add($"{NoneOf(fuelName)} for the {L(s.m_name)}"); continue; } // an oven with no fuel can't take food
                 }
                 if (s.m_requireFire && !s.IsFireLit()) { why.Add($"no lit fire under the {L(s.m_name)}"); continue; }
 
@@ -459,17 +461,19 @@ namespace Villagers
                         if (!conv.m_to || !keepNow.TryGetValue(conv.m_to.gameObject.name, out int onMenu)) continue;
                         limit = onMenu;
                     }
-                    if (limit > 0 && cooked >= limit) { limited.Add(conv.m_to ? L(conv.m_to.m_itemData.m_shared.m_name) : L(raw)); continue; }
+                    int max = conv.m_to ? StockControl.Max(here, conv.m_to.gameObject.name) : StockRule.NoMax;
+                    if (max >= 0 && !menu) limit = 0; // the Stock tab's maximum replaces the config's; a menu's amount still counts
+                    if (StockRules.Full(cooked, max) || limit > 0 && cooked >= limit) { limited.Add(conv.m_to ? L(conv.m_to.m_itemData.m_shared.m_name) : L(raw)); continue; }
                     int inPack = V.Pack.CountItems(raw);
-                    int spare = inPack + Mathf.Max(0, Available(raw) - inPack - VillagerConfig.CookRawReserve.Value);
+                    int spare = inPack + Mathf.Max(0, Available(raw) - inPack - StockRules.ExtraReserve(VillagerConfig.CookRawReserve.Value, StockControl.MinOf(here, raw)));
                     if (spare > 0)
-                        return new Task { Station = s, Kind = Kind.AddRaw, Prefab = conv.m_from.gameObject.name, SharedName = raw, Amount = Mathf.Min(free, spare) };
+                        return new Task { Station = s, Kind = Kind.AddRaw, Prefab = conv.m_from.gameObject.name, SharedName = raw, Amount = Mathf.Min(Mathf.Min(free, spare), StockRules.Room(cooked, max)) };
                     if (Available(raw) > 0) { reserved.Add(L(raw)); continue; }
                     if (raws.Count < 3) raws.Add(L(raw));
                 }
                 if (raws.Count > 0) why.Add($"nothing raw for the {L(s.m_name)} in the chests ({string.Join(", ", raws)}{(s.m_conversion.Count > 3 ? "..." : "")})");
             }
-            if (limited.Count > 0) why.Insert(0, $"the chests hold {VillagerConfig.CookCookedLimit.Value} or more {string.Join(", ", limited.Distinct().Take(3))} (cooked food limit)");
+            if (limited.Count > 0) why.Insert(0, $"the chests hold enough {string.Join(", ", limited.Distinct().Take(3))} (cooked food limit)");
             if (reserved.Count > 0) why.Insert(0, $"only the reserve of {VillagerConfig.CookRawReserve.Value} raw {string.Join(", ", reserved.Distinct().Take(3))} is left");
             m_why = cooking ? "food is cooking" : why.Count > 0 ? why[0] + (why.Count > 1 ? $" (and {why.Count - 1} more)" : "") : "";
             return null;

@@ -22,6 +22,21 @@ namespace Villagers
             return Utils.GetPrefabName(drop.gameObject);
         }
 
+        /// <summary>
+        /// Raises an item's stack size to what the game's item list says now. Each item can carry its own copy of its stack
+        /// size, and one made or spawned from another copy of the item than the one mods change (or before they
+        /// changed it) keeps the old size: a stack like that takes no more than 50 where others take 200. Only ever raised:
+        /// a mod may give single items more than the list does.
+        /// </summary>
+        public static void CurrentStackSize(ItemDrop.ItemData it)
+        {
+            if (it == null || it.m_shared == null || it.m_shared.m_maxStackSize <= 1 || !it.m_dropPrefab || ObjectDB.instance == null) return;
+            GameObject prefab = ObjectDB.instance.GetItemPrefab(it.m_dropPrefab.name);
+            ItemDrop listed = prefab ? prefab.GetComponent<ItemDrop>() : null;
+            if (listed != null && listed.m_itemData.m_shared.m_maxStackSize > it.m_shared.m_maxStackSize)
+                it.m_shared.m_maxStackSize = listed.m_itemData.m_shared.m_maxStackSize;
+        }
+
         public static bool IsFood(ItemDrop.ItemData it)
         {
             return it != null && it.m_shared.m_itemType == ItemDrop.ItemData.ItemType.Consumable && it.m_shared.m_food > 0f;

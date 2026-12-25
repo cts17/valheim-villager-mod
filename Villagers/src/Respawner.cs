@@ -247,7 +247,12 @@ namespace Villagers
             if (prefab == null) return false;
             Villager v = Object.Instantiate(prefab, pos, Quaternion.identity).GetComponent<Villager>();
             v.ApplyRecord(rec);
-            if (mode.HasValue) v.Zdo.Set(Villager.K_Mode, (int)mode.Value);
+            KnockOut.MakeSafe(v);
+            if (mode.HasValue) // at their grave
+            {
+                v.Zdo.Set(Villager.K_Mode, (int)mode.Value);
+                if (rec.HasTomb) v.Zdo.Set(TombReclaim.K_AtOnce, 1); // with their things
+            }
             return true;
         }
 

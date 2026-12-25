@@ -79,7 +79,7 @@ namespace Villagers
                 float bd = float.MaxValue;
                 foreach (Container c in s.ChestsIn(RoleFor(r.Kind)))
                 {
-                    if (!ChestUtil.IsUsableChest(c) || !c.GetInventory().GetAllItems().Any(it => !Pickup.Reserved(it) && r.Matches(it))) continue;
+                    if (!ChestUtil.IsUsableChest(c) || !c.GetInventory().GetAllItems().Any(it => !Pickup.Reserved(it) && r.Matches(it) && StockControl.MayUse(s, it))) continue;
                     float d = Vector3.Distance(c.transform.position, me);
                     if (d < bd) { bd = d; best = c; }
                 }

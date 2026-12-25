@@ -223,6 +223,8 @@ namespace Villagers
         public static Dictionary<string, int> Available(Settlement s, Inventory pack)
         {
             var have = new Dictionary<string, int>(Counts(s).Free);
+            foreach (string kept in StockControl.Minimums(s).Keys) // the Stock tab's minimums aren't there to use
+                if (have.TryGetValue(kept, out int free)) have[kept] = Mathf.Min(free, StockControl.Spare(s, kept));
             foreach (ItemDrop.ItemData it in pack.GetAllItems())
             {
                 if (it.m_equipped) continue;
@@ -312,8 +314,13 @@ namespace Villagers
         /// <summary>The finished item, quality 1, at full durability, with the maker's name on it.</summary>
         public static ItemDrop.ItemData Make(Recipe r, string maker)
         {
-            ItemDrop.ItemData it = r.m_item.m_itemData.Clone();
-            it.m_dropPrefab = r.m_item.gameObject;
+            // the item as the game's item list has it, looked up by name as when a player crafts. A recipe can point at
+            // another copy of it, which other mods' stack sizes never reach.
+            GameObject listed = ObjectDB.instance != null ? ObjectDB.instance.GetItemPrefab(r.m_item.gameObject.name) : null;
+            ItemDrop item = listed ? listed.GetComponent<ItemDrop>() : null;
+            if (item == null) item = r.m_item;
+            ItemDrop.ItemData it = item.m_itemData.Clone();
+            it.m_dropPrefab = item.gameObject;
             it.m_quality = 1;
             it.m_stack = Mathf.Max(1, r.m_amount);
             it.m_durability = it.GetMaxDurability();
@@ -322,7 +329,7 @@ namespace Villagers
         }
 
         /// <summary>What a recipe is short of, as "Honey 0/3, Barley 2/4" (up to three), or "" when it has everything.</summary>
-        public static string ShortText(Recipe r, Dictionary<string, int> have, int times = 1, int quality = 1)
+        public static string ShortText(Recipe r, Dictionary<string, int> have, int times = 1, int quality = 1, Settlement s = null)
         {
             var parts = new List<string>();
             foreach (Piece.Requirement req in r.m_resources)
@@ -332,7 +339,7 @@ namespace Villagers
                 if (need <= 0) continue;
                 string n = req.m_resItem.m_itemData.m_shared.m_name;
                 have.TryGetValue(n, out int x);
-                if (x < need && parts.Count < 3) parts.Add($"{Loc.Of(n)} {x}/{need}");
+                if (x < need && parts.Count < 3) parts.Add($"{Loc.Of(n)} {x}/{need}" + (s != null && StockControl.MinOf(s, n) > 0 && InChests(s, n) > 0 ? " (the rest is kept in stock)" : ""));
             }
             return string.Join(", ", parts);
         }

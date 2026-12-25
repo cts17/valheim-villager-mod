@@ -467,7 +467,8 @@ namespace Villagers
                 if (!v.MoveTo(spot, 1.8f, dt)) { v.SetStatus("going to pick that"); return true; }
                 v.StopMoving();
                 if (pk.m_itemPrefab != null) v.Zdo.Set(K_Item, pk.m_itemPrefab.name);
-                pk.Interact(v.m_humanoid, false, false);
+                WardIsLove.Pick(v, pk, out bool stopped);
+                if (stopped) { Done(v, "couldn't pick that"); return false; }
                 v.Zdo.Set(K_There, true);
                 v.Zdo.Set(K_At, Orders.Now);
                 return true;

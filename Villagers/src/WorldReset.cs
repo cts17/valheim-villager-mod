@@ -13,6 +13,7 @@ namespace Villagers
         {
             Step("window input block", UiKit.ResetBlocks);
             Step("chests", ChestUtil.ResetWorld);
+            Step("stock rules", StockControl.ResetWorld);
             Step("smithy calls", SmithyCall.ResetWorld);
             Step("projectiles", ProjectileWatch.ResetWorld);
             Step("damage memory", DamageMemory.ResetWorld);
@@ -74,6 +75,7 @@ namespace Villagers
             Step("damage elements", DamageWatch.ResetWorld);
             Step("fight log", FightLog.ResetWorld);
             Step("knock-outs", KnockOut.ResetWorld);
+            Step("beams over the fallen", DownBeacon.ResetWorld);
             Step("players down", PlayerDown.ResetWorld);
             Step("formation", Formation.ResetWorld);
             Step("raid alarm", RaidAlarm.ResetWorld);

@@ -14,8 +14,8 @@ namespace Villagers
     /// </summary>
     internal abstract partial class VillagerJob
     {
-        /// <summary>The most of this item the settlement keeps: StockLimits' amount for it, else StockLimit. 0 = no limit.</summary>
-        internal static int LimitFor(string prefab)
+        /// <summary>The most of this item a settlement keeps by the config: StockLimits' amount for it, else StockLimit. 0 = no limit.</summary>
+        internal static int ConfigLimit(string prefab)
         {
             if (VillagerConfig.StockLimitMap.TryGetValue(prefab, out int n)) return n;
             return Mathf.Max(0, VillagerConfig.StockLimit.Value);
@@ -23,9 +23,18 @@ namespace Villagers
 
         protected int Stocked(string prefab) { Here.Stock().TryGetValue(prefab, out int n); return n; }
 
+        /// <summary>The limit that counts here: the maximum set on the settlement's Stock tab, else the config's.</summary>
+        private int LimitFor(string prefab)
+        {
+            int max = StockControl.Max(Here, prefab);
+            return max >= 0 ? max : ConfigLimit(prefab);
+        }
+
         protected bool AtLimit(string prefab)
         {
-            int l = LimitFor(prefab);
+            int max = StockControl.Max(Here, prefab);
+            if (max >= 0) return StockRules.Full(Stocked(prefab), max); // 0 here means none at all
+            int l = ConfigLimit(prefab);
             return l > 0 && Stocked(prefab) >= l;
         }
 
@@ -58,7 +67,7 @@ namespace Villagers
         }
 
         /// <summary>True when the settlement already keeps enough of everything this target gives.</summary>
-        protected bool TargetAtLimit(Component c) => VillagerConfig.StockLimit.Value > 0 || VillagerConfig.StockLimitMap.Count > 0
+        protected bool TargetAtLimit(Component c) => VillagerConfig.StockLimit.Value > 0 || VillagerConfig.StockLimitMap.Count > 0 || StockControl.Rules(Here).Count > 0
             ? AllAtLimit(DropsOf(c)) : false;
 
         /// <summary>The last target a scan passed over because of the stock limit, for the idle reason.</summary>

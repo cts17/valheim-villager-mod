@@ -311,7 +311,7 @@ namespace Villagers
             unchecked
             {
                 return (CraftUtil.ChestStampOf(s) * 31 + V.Pack.NrOfItems()) * 31
-                    + Requests.Ranked(V.Center, V.Radius, RequestKind.Gear).Count * 7 + (PartnerHere ? 3 : 1);
+                    + Requests.Ranked(V.Center, V.Radius, RequestKind.Gear).Count * 7 + (PartnerHere ? 3 : 1) + StockControl.StampOf(s) * 13L;
             }
         }
 
@@ -322,24 +322,25 @@ namespace Villagers
             Dictionary<string, int> have = AllInReach();
             SmithWhy = "";
             // villagers' requests first, then the armory list.
-            return PlanRequested(s, have) ?? PlanOrder(s, have) ?? PlanGear(s, have) ?? PlanUpgrade(s, have);
+            return PlanRequested(s, have) ?? PlanOrder(s, have) ?? PlanStock(s, have) ?? PlanGear(s, have) ?? PlanUpgrade(s, have);
         }
 
         /// <summary>Why the first unmet order can't be made, e.g. "order Bronze: Copper 4/2, Tin 0/1".</summary>
         private string SmithWhy = "";
 
         /// <summary>Making this leaves at least ArmoryReserve of every material in the chests.</summary>
-        private static bool KeepsReserve(Recipe r, Dictionary<string, int> have, out string shortOf)
+        private static bool KeepsReserve(Settlement s, Recipe r, Dictionary<string, int> have, out string shortOf)
         {
             shortOf = "";
             int keep = Mathf.Max(0, VillagerConfig.ArmoryReserve.Value);
             if (keep == 0) return true;
+            // 'have' is without what the Stock tab keeps back: only the part of the reserve that doesn't cover is asked for
             foreach (Piece.Requirement req in r.m_resources)
             {
                 if (!CraftUtil.Paid(req)) continue;
                 int need = req.GetAmount(1);
                 have.TryGetValue(req.m_resItem.m_itemData.m_shared.m_name, out int x);
-                if (need > 0 && x - need < keep) { shortOf = Loc.Of(req.m_resItem.m_itemData.m_shared.m_name); return false; }
+                if (need > 0 && x - need < StockRules.ExtraReserve(keep, StockControl.MinOf(s, req.m_resItem.m_itemData.m_shared.m_name))) { shortOf = Loc.Of(req.m_resItem.m_itemData.m_shared.m_name); return false; }
             }
             return true;
         }
@@ -359,13 +360,13 @@ namespace Villagers
                         VLog.Once("order-" + kv.Key, $"Blacksmith order '{kv.Key}': the game has no recipe that makes it at a station");
                         continue;
                     }
-                    if (!Mine(r)) continue; // the other crafter's station
+                    if (!Mine(r) || StockControl.AtMax(s, kv.Key)) continue; // the other crafter's station, or enough of it
                     if (!CraftUtil.Affordable(r, have))
                     {
-                        if (SmithWhy.Length == 0) SmithWhy = $"armory {CraftUtil.Name(r)} ({n} of {kv.Value} kept) is short of {CraftUtil.ShortText(r, have)}";
+                        if (SmithWhy.Length == 0) SmithWhy = $"armory {CraftUtil.Name(r)} ({n} of {kv.Value} kept) is short of {CraftUtil.ShortText(r, have, s: s)}";
                         continue;
                     }
-                    if (!KeepsReserve(r, have, out string low))
+                    if (!KeepsReserve(s, r, have, out string low))
                     {
                         if (SmithWhy.Length == 0) SmithWhy = $"armory {CraftUtil.Name(r)} ({n} of {kv.Value} kept) waits: {low} is below the reserve of {VillagerConfig.ArmoryReserve.Value}";
                         continue;
@@ -388,6 +389,53 @@ namespace Villagers
                 }
             }
             return null;
+        }
+
+        /// <summary>
+        /// Materials and ammo with a maximum on the Stock tab (bronze, nails, arrows): made up to it, the one furthest below
+        /// first. There's no other list to ask for them on. Food and mead bases are the cook's and the brewer's.
+        /// </summary>
+        private CraftPlan PlanStock(Settlement s, Dictionary<string, int> have)
+        {
+            Recipe best = null;
+            CraftingStation at = null;
+            float least = 1f;
+            int bestNow = 0, bestMax = 0;
+            bool counted = false;
+            foreach (KeyValuePair<string, StockRule> kv in StockControl.Rules(s))
+            {
+                if (kv.Value.Max <= 0) continue;
+                Recipe r = CraftUtil.RecipeFor(kv.Key);
+                if (r == null || VillagerConfig.CookStationSet.Contains(r.m_craftingStation.m_name) || !CraftUtil.Makes(r) || !Mine(r)
+                    || !KnownRecipes.Knows(V.OwnerId, r)) continue;
+                if (!counted) { s.StockChanged(); counted = true; } // the last one made counts already
+                s.Stock().TryGetValue(kv.Key, out int now);
+                if (StockRules.Full(now, kv.Value.Max)) continue;
+                if (!CraftUtil.Affordable(r, have))
+                {
+                    if (SmithWhy.Length == 0) SmithWhy = $"{CraftUtil.Name(r)} ({now} of {kv.Value.Max} in stock) is short of {CraftUtil.ShortText(r, have, s: s)}";
+                    continue;
+                }
+                CraftingStation st = CraftUtil.StationFor(s, r, V.transform.position, s_where);
+                if (st == null || !Free(st))
+                {
+                    if (SmithWhy.Length == 0) SmithWhy = st == null ? $"{CraftUtil.Name(r)} needs {CraftUtil.StationText(r)}" : $"{CraftUtil.Name(r)}: the station is in use";
+                    continue;
+                }
+                float share = now / (float)kv.Value.Max;
+                if (best != null && share >= least) continue;
+                best = r; at = st; least = share; bestNow = now; bestMax = kv.Value.Max;
+            }
+            if (best == null) return null;
+            return new CraftPlan
+            {
+                Recipe = best, Station = at, Why = $"stock: {bestNow} of {bestMax} {CraftUtil.Name(best)}",
+                Done = it =>
+                {
+                    m_orders.Add(ItemUtil.PrefabName(it));
+                    NoteGoods(it.m_shared.m_name, V.Pack.CountItems(it.m_shared.m_name) - it.m_stack);
+                }
+            };
         }
 
         private static readonly ItemDrop.ItemData.ItemType[] s_armor =
@@ -538,13 +586,13 @@ namespace Villagers
                     if (CraftUtil.Affordable(chosen, have) && CraftUtil.StationFor(s, chosen, V.transform.position, s_where) != null) pick = chosen;
                     else if (SmithWhy.Length == 0)
                         SmithWhy = $"{o.VName}'s {CraftUtil.Name(chosen)} waits for " +
-                                   (CraftUtil.Affordable(chosen, have) ? CraftUtil.StationText(chosen) : CraftUtil.ShortText(chosen, have));
+                                   (CraftUtil.Affordable(chosen, have) ? CraftUtil.StationText(chosen) : CraftUtil.ShortText(chosen, have, s: s));
                     if (pick == null) continue; // wait for that one rather than make another
                 }
                 else if (q.What.StartsWith("ammo:")) // the best arrows (or bolts) their owner knows and the chests pay for
                 {
                     string type = q.What.Substring(5);
-                    pick = known.Where(x => Villager.IsAmmoFor(x.m_item.m_itemData, type) && Mine(x))
+                    pick = known.Where(x => Villager.IsAmmoFor(x.m_item.m_itemData, type) && Mine(x) && !StockControl.AtMax(s, CraftUtil.Prefab(x.m_item)))
                         .OrderByDescending(x => x.m_item.m_itemData.m_shared.m_damages.GetTotalDamage())
                         .FirstOrDefault(x => CraftUtil.StationFor(s, x, V.transform.position, s_where) != null);
                 }

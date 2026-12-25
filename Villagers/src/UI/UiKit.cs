@@ -197,6 +197,9 @@ namespace Villagers
         /// reflection so a change to its signature costs the shortcut, not the build.</summary>
         public static bool Shift => Key(KeyCode.LeftShift) || Key(KeyCode.RightShift);
 
+        /// <summary>Ctrl is held.</summary>
+        public static bool Ctrl => Key(KeyCode.LeftControl) || Key(KeyCode.RightControl);
+
         private static System.Reflection.MethodInfo s_getKey;
         private static bool s_getKeyLooked;
 

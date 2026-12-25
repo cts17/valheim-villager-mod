@@ -60,6 +60,7 @@ namespace Villagers
         public int TrophyPrice = 10;
         public int DefaultDemand = 50;
         public float RecoveryDays = 3f;
+        public int SellGrace = 100;        // sales of one item at the full price, before it starts to fall
         public int SellLimit = 500;        // sales of one item that take its price to nothing (replaces each line's demand)
         public float SellLimitDays = 10f;  // days for that to recover fully (replaces recoveryDays)
         // prices worked out from values (TraderValues)
@@ -223,6 +224,7 @@ namespace Villagers
                 case "trophyprice": TrophyPrice = Int(v, TrophyPrice); break;
                 case "defaultdemand": DefaultDemand = Int(v, DefaultDemand); break;
                 case "recoverydays": RecoveryDays = Float(v, RecoveryDays); break;
+                case "sellgrace": SellGrace = Int(v, SellGrace); break;
                 case "selllimit": SellLimit = Int(v, SellLimit); break;
                 case "selllimitdays": SellLimitDays = Float(v, SellLimitDays); break;
                 case "sellmarkup": SellMarkup = Float(v, SellMarkup); break;
@@ -292,7 +294,8 @@ settings:
                           #   2.5 times that when it seldom drops
   trophyMinimum: 5        # but at least its biome's value times this
   trophyPrice: 10         # what a trader pays for a boss's trophy, or one that no creature drops
-  sellLimit: 500          # each item you sell to a trader lowers its price, to nothing after this many
+  sellGrace: 100          # this many of an item sell at the full price before it starts to fall
+  sellLimit: 500          # after that each one you sell lowers the price, to nothing once you've sold this many in all
   sellLimitDays: 10       # in-game days for a price sold all the way down to come back, steadily (500 over 10 days: 50 a day)
 
 biomes:

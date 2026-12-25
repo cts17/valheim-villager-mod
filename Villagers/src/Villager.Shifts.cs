@@ -291,11 +291,14 @@ namespace Villagers
             ApplyModeToAI();
         }
 
+        /// <summary>The day job of a new hire until you give them another: open in any settlement, a Camp too.</summary>
+        private const JobType FirstJob = JobType.Gatherer;
+
         /// <summary>From the hire: shifts of their own from the first day, so nobody takes them for one from before.</summary>
         private void StartShifts()
         {
             if (Zdo.GetInt(K_Evening, ShiftRules.Unset) != ShiftRules.Unset) return;
-            ApplyShifts(ShiftRules.SetNight(ShiftRules.SetEvening(ShiftRules.SetDay(Shifts, (int)MainJob), ShiftRules.None), false, ShiftRules.None));
+            ApplyShifts(ShiftRules.SetNight(ShiftRules.SetEvening(ShiftRules.SetDay(Shifts, (int)FirstJob), ShiftRules.None), false, ShiftRules.None));
         }
 
         /// <summary>After a night in bed: rested, and a heavy sleeper wakes happy. On the game that runs them.</summary>

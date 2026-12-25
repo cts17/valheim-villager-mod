@@ -14,6 +14,7 @@ namespace Villagers
         public Plant Plant;
         public string SeedPrefab;   // e.g. CarrotSeeds, Barley, PineCone
         public string SeedShared;   // the seed's $name, for counting in inventories
+        public string Yield = "";   // what's picked from it, e.g. Carrot ("" for a tree)
         public bool IsTree;         // grows into a tree rather than a crop to pick
         public float Spacing;
         public string Label => Localization.instance.Localize(Sapling.GetComponent<Piece>()?.m_name ?? Sapling.name);
@@ -90,7 +91,7 @@ namespace Villagers
                     if (!grown) continue;
                     s_byGrown[grown.name] = info;
                     Pickable pick = grown.GetComponent<Pickable>();
-                    if (pick && pick.m_itemPrefab) Produce.Add(pick.m_itemPrefab.name);
+                    if (pick && pick.m_itemPrefab) { Produce.Add(pick.m_itemPrefab.name); if (info.Yield.Length == 0) info.Yield = pick.m_itemPrefab.name; }
                     if (pick && pick.m_extraDrops != null)
                         foreach (DropTable.DropData d in pick.m_extraDrops.m_drops)
                             if (d.m_item) Produce.Add(d.m_item.name);

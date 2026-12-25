@@ -33,6 +33,7 @@ namespace Villagers
         private readonly Villager m_v;
         private List<Slot> m_slots;
         private float m_regenTimer;
+        private float m_calm;            // seconds out of combat since the last of its healing
         private float m_meadTimer;
         private float m_saveTimer;
         private float m_stamina = -1f;   // -1 = not read from the ZDO yet
@@ -77,6 +78,15 @@ namespace Villagers
                 float regen = EpicLootEffects.Regen(m_v, slots.Sum(s => s.Regen) * VillagerConfig.RegenMultiplier.Value); // Epic Loot's regen
                 regen *= RestFactor(K_RestHealth, 1.25f);
                 if (regen > 0f && h.GetHealth() < max && !m_v.IsDown) h.Heal(regen, true); // no healing while knocked out
+            }
+
+            // out of combat: a share of their health for every 10 seconds of it, whatever food, rest and gear give besides
+            if (m_v.InCombat || m_v.IsDown) m_calm = 0f;
+            else if ((m_calm += dt) >= 10f)
+            {
+                m_calm = 0f;
+                float calm = max * Mathf.Clamp01(VillagerConfig.CalmRegen.Value);
+                if (calm > 0f && h.GetHealth() < max) h.Heal(calm, true);
             }
 
             RegenStamina(dt);
@@ -512,7 +522,7 @@ namespace Villagers
             if (own != null && own.GetInventory().GetAllItems().Any(Wanted)) return own;
             Settlement s = Settlement.For(m_v.Center, m_v.Radius);
             Container tavern = s.ChestsIn(RoleSign.Role.Tavern)
-                .Where(c => c.GetInventory().GetAllItems().Any(Wanted))
+                .Where(c => c.GetInventory().GetAllItems().Any(it => Wanted(it) && StockControl.MayUse(s, it)))
                 .OrderBy(c => Vector3.Distance(c.transform.position, m_v.transform.position))
                 .FirstOrDefault();
             if (tavern != null) return tavern;

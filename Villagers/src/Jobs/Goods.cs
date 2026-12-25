@@ -51,12 +51,12 @@ namespace Villagers
         }
 
         /// <summary>ChestUtil.Take for something that isn't for the villager themself: noted, so it's never left in the pack.</summary>
-        protected int TakeGoods(Container c, Func<ItemDrop.ItemData, bool> pred, int n)
+        protected int TakeGoods(Container c, Func<ItemDrop.ItemData, bool> pred, int n, bool moving = false)
         {
             var had = new Dictionary<string, int>();
             foreach (ItemDrop.ItemData it in c.GetInventory().GetAllItems())
                 if (pred(it)) had[it.m_shared.m_name] = V.Pack.CountItems(it.m_shared.m_name);
-            int took = ChestUtil.Take(c, V.Pack, pred, n);
+            int took = ChestUtil.Take(c, V.Pack, pred, n, moving: moving);
             if (took > 0)
                 foreach (KeyValuePair<string, int> kv in had)
                     if (V.Pack.CountItems(kv.Key) > kv.Value) NoteGoods(kv.Key, kv.Value);

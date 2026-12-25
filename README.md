@@ -17,13 +17,13 @@ Tavern, then come home from your adventures to a village that got on with things
 - **Roles:** Melee, Tank, Archer, Mage or Healer, each with its own set of gear.
 - **Levels and paths:** They grow to level 20, choose two specialisations along the way, and can prestige.
 - **Gear and food:** They have their own pack, wear the best they have, eat three foods and drink meads.
-- **Knockouts and death:** Villagers and players go down for 90 seconds before they die, and can be helped up. Dead villagers can be brought back at your settlement, or where they fell.
+- **Knockouts and death:** Villagers and players go down for 2 minutes before they die, and can be helped up. Dead villagers can be brought back at your settlement, or where they fell.
 - **Settlements:** Place a stone to claim land, then grow through seven tiers from Camp to Town.
 - **Buildings:** Hang a sign to make a House, Tavern, Blacksmith, Market, Farm, Dock and more.
 - **Jobs:** Workers chop, mine, gather, hunt, farm, fish, herd, cook, brew, smith and tan.
 - **Shifts:** Everyone has a day, an evening and a night, with a second job for those who want one and a guard on the night watch.
 - **Town roles:** Traders, Guards, Stewards, Priests and Bards keep the place running.
-- **Shared storage:** Workers use your chests, with labels, private chests and stock targets you set.
+- **Shared storage:** Workers use your chests, with labels, private chests and stock amounts you set.
 - **Trading:** Market stock changes daily, and prices move as you buy and sell.
 - **Work camps:** Send crews by cart or ship to bring back ore, wood, goods or game.
 - **Raids:** An alarm sends workers to cover and guards to the fight.
@@ -68,13 +68,14 @@ They come with you through portals, down into crypts, and aboard your ship. To d
 patch up their gear, restock, and find a seat in the Tavern until you head out again.
 
 If one goes down, you have a little while to get them back on their feet. It works the other way round, too. When you would
-have died, you go down instead, and a friend or a companion has 90 seconds to reach you and help you up. Your companions
+have died, you go down instead, and a friend or a companion has 2 minutes to reach you and help you up. Your companions
 won't throw themselves at a troll to do it: the nearest one who's free comes, while the rest keep it busy. To help
 someone up yourself, hold E beside them for 3 seconds. If you're the one on the ground and would rather not wait, hold E for
 a second to die then and there. If nobody could come, you simply die, as always.
 
 A villager you couldn't save isn't gone for good. The fallen can be raised again at a settlement, either for a price or by
-the grace of a Priest. Can't wait? Pay more at their tombstone (Shift+E) to have them stand up right there.
+the grace of a Priest. Can't wait? Pay more at their tombstone (Shift+E) to have them stand up right there, dressed, fed,
+and carrying everything they had.
 
 ## A place to call home
 
@@ -175,7 +176,7 @@ The full list, in 17 areas. Everything is on from the start unless its line says
 - **Orders wheel:** One key opens a wheel with follow, wait, work here, go home, attack, break off, come to me, gather round, open pack and help up.
 - **Party of four:** Up to four companions follow you at once, and settled workers don't count.
 - **Marked companions:** Mark your favourites once, and Shift+P brings them all from anywhere. Press it again to send them home. One far off with ore stays, as at a portal.
-- **Stances:** Normal, Aggressive, Defensive or Passive sets how readily they fight.
+- **Stances:** Normal, Aggressive, Defensive or Passive sets how readily they fight. New hires start as Defensive: they attack what you attack, otherwise they let enemies come to them.
 - **Formations:** They walk in a column, wedge, two lines, single file, ring or wide line, or choose for themselves by the terrain.
 - **Point orders:** Point at a creature, spot, seat, chest, tree or rock and they deal with it.
 - **Closed doors:** Point at a door to keep villagers from using it.
@@ -219,8 +220,9 @@ The full list, in 17 areas. Everything is on from the start unless its line says
 - **Fair awareness:** They only fight what they can see or reach, so enemies behind walls don't pull them away.
 - **Protecting others:** They defend other players and their villagers, and pull ticks off anyone caught.
 - **No friendly fire:** Villagers can't hurt you or your tame animals, nor can you hurt them.
-- **Knocked out, not dead:** A fallen companion can be helped up for 90 seconds, by you (hold E for 3 seconds) or by another villager.
-- **Players go down too:** A killing blow puts you on the ground for 90 seconds instead, at 1 health. Another player (holding E beside you for 3 seconds) or a companion can help you up. Creatures leave you alone, but one that hits you again after the first 3 seconds finishes you. Hold E for 1 second to die at once. There's no limit on how often you can be helped up. Can be switched off.
+- **Knocked out, not dead:** A fallen companion can be helped up for 2 minutes, by you (hold E for 3 seconds) or by another villager. A beam of light marks the spot for anyone who's down.
+- **A moment to recover:** Nothing can hurt a villager for 5 seconds after they've been helped up or raised.
+- **Players go down too:** A killing blow puts you on the ground for 2 minutes instead, at 1 health. Another player (holding E beside you for 3 seconds) or a companion can help you up. Creatures leave you alone, but one that hits you again after the first 3 seconds finishes you. Hold E for 1 second to die at once. There's no limit on how often you can be helped up. Can be switched off.
 - **Who comes for you:** The nearest companion who isn't being attacked breaks off to help, and healers and Revivers go first. With 35 seconds left, someone comes whatever they're fighting.
 - **When you die at once:** Swimming, standing in lava, falling off the edge of the world, or having nobody who could help. You can't log out of being down, either.
 - **Helping wanderers up:** Wanderers are knocked out too, so you can save one before you hire them.
@@ -249,13 +251,14 @@ The full list, in 17 areas. Everything is on from the start unless its line says
 - **Quick slots:** Four slots hold the foods and meads they should reach for first.
 - **Food:** They eat three foods for health, stamina and eitr, as players do.
 - **Meads when needed:** They drink for healing, stamina, eitr, or protection from whatever is hurting them.
+- **Healing on their own:** Out of combat, they get back a tenth of their health every 10 seconds, on top of what food, rest and enchanted gear give.
 - **Rested bonus:** A night in bed gives them quicker health and stamina.
 - **Asking for arrows:** Archers ask for more when they run low.
 
 ### Death and coming back
 
 - **Raising the fallen:** Dead villagers wait at the settlement stone, where 250 coins bring any of them back, whatever biome they came from. One with no settlement, or whose stone is gone, can be raised at any stone.
-- **Raising them on the spot:** Shift+E on a villager's tombstone brings them back right there, for 375 coins. A gravestone marks the place when there's no tombstone. Any player can pay.
+- **Raising them on the spot:** Shift+E on a villager's tombstone brings them back right there, for 375 coins. They get up with everything that was in it, wearing their gear, and eat their food at once. A gravestone marks the place when there's no tombstone. Any player can pay.
 - **Free return:** A Priest can bring someone back at dusk at no cost.
 - **Nothing forgotten:** They return with their level, traits, looks and friendships.
 - **Tombstones:** They leave a tombstone and walk back to fetch their things.
@@ -278,8 +281,12 @@ The full list, in 17 areas. Everything is on from the start unless its line says
 - **Chest labels:** Use an item on a chest to say what belongs there, up to four kinds.
 - **Private chests:** Mark a chest as yours and villagers leave it alone.
 - **Guest chests:** Set aside a Tavern chest for a villager who sleeps there.
-- **Stock targets:** Say how much of something you want kept. The panel shows what's short, and a trader sells only what's left over.
+- **Stock targets:** Say how much of something you want kept. The Stock tab shows a target when you hover over its item. A trader sells only what's left over.
 - **Stock limits:** Workers stop gathering once there's plenty, 500 of each by default.
+- **Keep at least:** On the panel's Stock tab, set how many of an item villagers must leave in the chests.
+- **Make up to:** Set how many of an item they make or gather before they stop. Smiths make bronze, nails or arrows up to that amount.
+- **Never make this:** Click the X beside an item on the Stock tab to stop villagers making or gathering it, such as Queen's Jam.
+- **Sorting the Stock tab:** See your items by biome or by type. Click + or - to change an amount by 1, with Shift for 10, Ctrl for 100.
 - **Junk clearing:** Extra stone and resin are dropped when every chest is full.
 - **Gear and supply requests:** Villagers ask for the gear, food and meads they need, in an order you set.
 - **Building lists:** Tick what the Tavern cooks, the Brewery brews, the armory keeps and the Market sells.
@@ -295,7 +302,7 @@ The full list, in 17 areas. Everything is on from the start unless its line says
 - **Helping out:** A worker whose own job has nothing to do helps with another by day, one you can choose.
 - **Woodcutter:** Fells trees and replants in marked forests.
 - **Miner:** Digs ore and stone, near home or at a work camp.
-- **Gatherer:** Picks up berries, mushrooms and other wild goods, and breaks loose rocks.
+- **Gatherer:** Picks up berries, mushrooms and other wild goods, and breaks loose rocks. New hires start with this job.
 - **Hunter:** Hunts game for meat, hides and other drops.
 - **Farmer:** Prepares ground, plants, harvests and replants fenced fields.
 - **Fisher:** Catches fish with a rod and the right bait for the biome.
@@ -315,7 +322,7 @@ The full list, in 17 areas. Everything is on from the start unless its line says
 
 - **Biome goods:** Each trader deals in one biome's goods, unlocked by the bosses you've beaten.
 - **Daily stock:** Goods change every day, with one item of the week at 25% off.
-- **Moving prices:** Prices rise as you buy and fall as you sell, then settle back over time.
+- **Moving prices:** Prices rise as you buy, then settle back over time. The first 100 of anything you sell fetch the full price. After that, it falls.
 - **Selling to the trader:** Traders buy materials, valuables and trophies. The mightier the creature, the more its trophy fetches.
 - **Selling your surplus:** Other players can buy your spare stock, and the coins go to your treasury.
 
@@ -378,7 +385,7 @@ The full list, in 17 areas. Everything is on from the start unless its line says
 
 - **Multiplayer:** Everyone needs the mod, and villagers take orders only from their owner.
 - **Work while you're away:** Settlements keep running on a dedicated server while someone is online. Elsewhere they catch up on up to three days when you return.
-- **Wards:** Villagers respect other players' warded areas.
+- **Wards:** Villagers respect other players' warded areas. Inside a WardIsLove ward, they only pick plants if it lets their owner.
 - **Winter:** With the Seasons mod, farmers hold off planting crops that winter would kill.
 - **Other mods' items:** Modded weapons, armor and food work, and traders can sell modded goods.
 - **Built-in support:** Works with Epic Loot, Better Archery, Recycle_N_Reclaim, Useful Paths and several others.

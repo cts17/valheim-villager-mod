@@ -8,6 +8,7 @@ namespace Villagers
     /// One patch on Character.RPC_Damage in place of five (from a review of Offline Companions Reborn). It finds the
     /// villager that was hit once, then runs the old steps in a fixed order (a friend's hit is dropped before any of
     /// them, see FriendlyFire):
+    ///   0. a villager helped up or raised a moment ago isn't hurt at all (KnockOut.Spares);
     ///   1. meads (DamageWatch), focus fire (FocusFire) and experience for a villager's hit (Leveling), which only note things;
     ///   2. the roll (DodgeGuard): a villager mid-roll is missed and the hit stops here;
     ///   3. armor and the player's damage rules (VillagerArmor), and no camera shake from the hit's effects (GameRules).
@@ -42,6 +43,7 @@ namespace Villagers
         private static bool Steps(Character __instance, HitData __1, ref int __state)
         {
             Villager hurt = __instance is Player ? null : __instance.GetComponent<Villager>();
+            if (hurt != null && KnockOut.Spares(hurt, __1)) return false; // no fire, poison, stagger or push either
 
             if (hurt != null) DamageWatch.OnDamage(hurt, __1);
             if (hurt != null) Traits.NoteHit(hurt, __1.GetAttacker()); // protective villagers

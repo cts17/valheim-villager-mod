@@ -333,7 +333,7 @@ namespace Villagers
                 if (bases > 0) { colour = UiKit.Green; return $"can brew ({bases} {e.RawName} in the chests)"; }
                 Recipe r = CraftUtil.RecipeFor(e.RawPrefab ?? "");
                 if (r == null) { colour = UiKit.Yellow; return $"no {e.RawName} in the chests"; }
-                if (!CraftUtil.Affordable(r, have)) { colour = UiKit.Yellow; return $"{e.RawName} is short of " + CraftUtil.ShortText(r, have); }
+                if (!CraftUtil.Affordable(r, have)) { colour = UiKit.Yellow; return $"{e.RawName} is short of " + CraftUtil.ShortText(r, have, s: s); }
                 colour = UiKit.Green;
                 return $"the brewer makes the {e.RawName} first";
             }
@@ -347,7 +347,7 @@ namespace Villagers
                 if (!CraftUtil.Affordable(e.Recipe, have))
                 {
                     colour = UiKit.Yellow;
-                    return "short of " + CraftUtil.ShortText(e.Recipe, have);
+                    return "short of " + CraftUtil.ShortText(e.Recipe, have, s: s);
                 }
                 colour = UiKit.Green;
                 return "can make";

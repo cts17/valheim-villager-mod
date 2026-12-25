@@ -320,7 +320,7 @@ namespace Villagers
         {
             Player p = Player.m_localPlayer;
             List<Villager> who = one != null ? new List<Villager> { one } : group;
-            int curIdx = who.Count > 0 ? (int)Stances.Of(who[0]) : 0;
+            int curIdx = who.Count > 0 ? (int)Stances.Of(who[0]) : (int)Stances.Default;
             return Page(one != null ? $"{one.VName}'s stance" : "Stance", StanceSprite(curIdx), (r, me, list) =>
             {
                 for (int i = 0; i < Stances.Count; i++)

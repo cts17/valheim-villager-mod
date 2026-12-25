@@ -1,5 +1,33 @@
 # Changelog
 
+## 1.4.0
+
+Everyone needs this version, including a dedicated server.
+
+- **Big stacks are safe in chests.** With a mod that raises stack sizes, a stack of 200 could shrink to 50 when a villager used the chest, and the other 150 were gone. It happened where the game running the villager, often the dedicated server, didn't know the bigger size. Stacks now stay whole there. Items already lost can't be brought back, except from a backup of your world.
+- **Never make this.** Click the X beside an item on the Stock tab and villagers won't make or gather any, such as Queen's Jam. Foods you know how to make are listed before the first one is cooked.
+- **A new Stock tab.** The settlement panel lists everything you've discovered or know how to make, sorted by biome like the traders, or by type: ores, building materials, animal drops, pickables, crops, food, meads, arrows. The hammer shows only the items you've set.
+- **Keep at least.** Set how many of an item villagers leave in the chests. They won't craft with those, burn them, eat them or sell them. They can still move them from one chest to another.
+- **Make up to.** Set how many of an item villagers make or gather before they stop. Smiths now make materials like bronze, nails or arrows up to that amount by themselves. Cooks still follow the Tavern's list if it has one, as brewers do the Brewery's.
+- **Quick to change.** Click + or - beside an item to change it by 1. Hold Shift for 10, Ctrl for 100.
+- **Gathering inside WardIsLove wards.** On a dedicated server, gatherers and farmers got stuck on the first plant inside one of its wards. They now pick there if the ward lets their owner. A plant they can't pick no longer holds them up.
+- **Stacks as big as yours.** On a dedicated server, villagers stack items to the sizes set in Creature Level and Loot Control's `ItemConfig` files. Before, the server never got those sizes, so its villagers stopped at the game's own 50. Smaller stacks in a chest are put together the next time a villager uses it.
+- **Crafted goods too.** What a cook or a smith makes now follows the same stack sizes as what you make yourself, even when another mod adds the recipe. This helps in single player as well.
+- **New hires are Gatherers.** They start as a Gatherer instead of a Guard, so they're useful in your first camp. Villagers you already have keep their jobs.
+- **Defensive from the start.** New hires now begin with the Defensive stance, as do villagers whose stance you never changed. They leave alone what isn't bothering anyone.
+- **They attack your target.** Defensive companions now go after whatever you hit or swing at, up to 40 m away. Before, they waited for it to come to them. Anything else they still meet with their shield up.
+
+## 1.3.2
+
+Update everyone, including a dedicated server, to get all of it.
+
+- **A light over the fallen.** A beam of golden light stands over anyone who's down, villager or player, so you can find them in time to help them up. It rises above the trees. Wanderers get one too. Setting: `DownBeacon`.
+- **Two minutes to help.** Villagers and players stay down for 2 minutes before they die, up from 90 seconds. If you've played before, set `DownSeconds` to 120 yourself: your settings file keeps the old 90.
+- **Villagers heal out of combat.** They get back a tenth of their health for every 10 seconds of peace, on top of what food, rest and Epic Loot gear give. Setting: `CalmRegen`.
+- **A moment to recover.** Nothing can hurt a villager for 5 seconds after they've been helped up or raised from the dead. Setting: `SafeSeconds`.
+- **Back on their feet with their things.** A villager raised at their tombstone stands up with everything that was in it, puts on their gear and eats their food at once. Before, they had to go and fetch it first.
+- **The first hundred sell at full price.** A trader's price for an item only starts to fall once you've sold 100 of it. They still take 500 before they've had enough, with room for 50 more each day. Setting: `sellGrace` in `villagers.traders.yaml`.
+
 ## 1.3.1
 
 Everyone needs this version, including a dedicated server.

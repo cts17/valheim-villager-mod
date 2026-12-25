@@ -242,7 +242,7 @@ namespace Villagers
             if (p.Index < 0) AfterMeRule(s, ref p);
             if (p.Index < 0 && fights)
             {
-                if (s.OwnerHere) Set(ref p, Closest(es, s.YourRange, Want.AfterYou), PickReason.ProtectingYou);
+                if (s.OwnerHere) Set(ref p, Closest(es, s.HoldBack ? s.Range : s.YourRange, Want.AfterYou), PickReason.ProtectingYou);
                 if (p.Index < 0) Set(ref p, Closest(es, s.Range, Want.AfterYourVillager), PickReason.AfterYourVillager);
                 if (p.Index < 0) Set(ref p, Closest(es, s.Range, Want.AfterOtherParty), PickReason.AfterOtherParty);
                 if (p.Index < 0 && !s.HoldBack && !s.WaitForYou) Set(ref p, Closest(es, s.Range, Want.Any), PickReason.Nearest);
@@ -330,7 +330,16 @@ namespace Villagers
         }
 
         private static bool Marked(TargetSituation s, int i) =>
-            s.Enemies[i].InNear && s.Enemies[i].YourFocus && s.Enemies[i].Dist <= s.YourRange;
+            s.Enemies[i].InNear && s.Enemies[i].YourFocus
+            && s.Enemies[i].Dist <= (s.HoldBack && s.Enemies[i].Spotted ? s.Range : s.YourRange); // Defensive goes far only for your own hits
+
+        /// <summary>Defensive: it lets this pick come to it. What you ordered, hit or swing at it goes for instead.</summary>
+        public static bool LetsItCome(TargetSituation s, TargetPick p)
+        {
+            if (!s.HoldBack || p.Index < 0 || p.Index == s.Ordered) return false;
+            EnemyFacts e = s.Enemies[p.Index];
+            return p.Reason != PickReason.YourTarget || (e.YourFocus && e.Spotted && !e.YouSwingAtIt);
+        }
 
         private static bool NewerFocus(EnemyFacts a, EnemyFacts b) =>
             a.Spotted != b.Spotted ? !a.Spotted : a.FocusAge < b.FocusAge;

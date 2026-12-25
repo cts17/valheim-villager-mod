@@ -412,6 +412,35 @@ namespace Villagers.Tests
                 Picks(s, onYours, PickReason.AfterYourVillager);
             });
 
+            Add_("hold back: goes for what you attack, lets the rest come", () =>
+            {
+                TargetSituation s = Companion();
+                s.HoldBack = true;
+                s.Range = 6f;
+                Add(s, Foe(20f, Victim.You));
+                Picks(s, -1, PickReason.None); // after you, but far from it
+                EnemyFacts hit = Foe(35f);
+                hit.YourFocus = hit.Spotted = true;
+                int yours = Add(s, hit);
+                Picks(s, -1, PickReason.None); // only a Spotter's mark
+                hit.Spotted = false;
+                s.Enemies[yours] = hit;
+                Picks(s, yours, PickReason.YourTarget);
+                T.False(TargetRules.LetsItCome(s, Decide(s)), "goes for what you hit");
+                hit.YourFocus = false;
+                hit.YouSwingAtIt = true;
+                s.Enemies[yours] = hit;
+                Picks(s, yours, PickReason.YourTarget);
+                T.False(TargetRules.LetsItCome(s, Decide(s)), "goes for what you swing at");
+                hit.YouSwingAtIt = false;
+                s.Enemies[yours] = hit;
+                int me = Add(s, Foe(5f, Victim.Me));
+                Picks(s, me, PickReason.AfterMe);
+                T.True(TargetRules.LetsItCome(s, Decide(s)), "lets its own attacker come");
+                s.HoldBack = false;
+                T.False(TargetRules.LetsItCome(s, Decide(s)), "only when defensive");
+            });
+
             Add_("a Duelist stays on its fight", () =>
             {
                 TargetSituation s = Companion();

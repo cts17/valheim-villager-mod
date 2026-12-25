@@ -155,8 +155,8 @@ namespace Villagers
             if (g == Go.GaveUp) { m_pick = null; return; }
             if (g == Go.Arrived)
             {
-                bool ok = m_pick.Interact(V.m_humanoid, false, false);
-                Ignore(m_pick, 10f); // give the drop a moment to appear before looking again
+                WardIsLove.Pick(V, m_pick, out bool stopped);
+                Ignore(m_pick, stopped ? 120f : 10f); // give the drop a moment to appear before looking again
                 m_pick = null;
                 m_scan = Time.time + 0.5f; // look for the next one soon, after the drop is picked up
             }

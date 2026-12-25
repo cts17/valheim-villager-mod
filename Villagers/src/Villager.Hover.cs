@@ -144,6 +144,7 @@ namespace Villagers
             Zdo.Set(K_Owner, playerId);
             Zdo.Set(K_OwnerName, playerName);
             Zdo.Set(K_Mode, (int)Mode.Follow);
+            Zdo.Set(Stances.K_Stance, (int)Stances.Default); // also when an earlier employer had set another
             StayAfterAll();
             StartShifts();
             ApplyModeToAI();

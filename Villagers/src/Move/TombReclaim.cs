@@ -12,6 +12,7 @@ namespace Villagers
     /// A follower goes when the tombstone is within ReclaimFollowRange of you; a worker goes when it's within
     /// ReclaimHomeRange of their settlement (not at night). Further away, the hover says how far, so you can take them.
     /// Anything that doesn't fit in their pack stays in the tombstone, and you can still loot it yourself.
+    /// One raised at their tombstone (GraveMark) doesn't walk: they stand up with their things, dressed and fed (TakeAtOnce).
     /// </summary>
     internal static class TombReclaim
     {
@@ -21,6 +22,8 @@ namespace Villagers
         private static readonly int K_Pending = "vlg_tomb".GetStableHashCode();       // on the villager: 1 = a tombstone to get back
         private static readonly int K_Pos = "vlg_tombpos".GetStableHashCode();
         private static readonly int K_Retry = "vlg_tombretry".GetStableHashCode();    // game time (s) before trying again after giving up
+
+        internal static readonly int K_AtOnce = "vlg_tombnow".GetStableHashCode();  // on the villager: 1 = raised at it, takes their things where they stand
 
         internal const float GiveUpSeconds = 120f;
         private const float WaitingRange = 10f;
@@ -155,20 +158,54 @@ namespace Villagers
 
             Inventory from = c.GetInventory();
             Inventory pack = v.Pack;
-            int moved = 0, left = 0;
-            foreach (ItemDrop.ItemData it in from.GetAllItems().ToList())
+            int left = Move(from, pack);
+            v.EquipBest(); // what they wear leaves the pack rows for its gear cells
+            if (left > 0) // room now for what they were carrying besides
             {
-                ItemDrop.ItemData copy = it.Clone();
-                copy.m_equipped = false;
-                if (pack.CanAddItem(copy) && pack.AddItem(copy)) { from.RemoveItem(it); moved++; }
-                else left++;
+                left = Move(from, pack);
+                v.EquipBest();
             }
+            v.m_food.Tick(0f); // eats now, and the health it gives counts at once
             Clear(v);
-            v.EquipBest();
             v.SetStatus("");
             Net.Tell(v.OwnerId, left == 0
                 ? $"{v.VName} got their things back from their tombstone"
                 : $"{v.VName} took back what fit in their pack; {left} stack{(left == 1 ? " is" : "s are")} still in their tombstone");
+            return true;
+        }
+
+        /// <summary>Moves what fits, gear first. Returns how many stacks didn't.</summary>
+        private static int Move(Inventory from, Inventory pack)
+        {
+            int left = 0;
+            foreach (ItemDrop.ItemData it in from.GetAllItems().OrderByDescending(i => i.IsEquipable()).ToList())
+            {
+                ItemDrop.ItemData copy = it.Clone();
+                copy.m_equipped = false;
+                if (pack.CanAddItem(copy) && pack.AddItem(copy)) from.RemoveItem(it);
+                else left++;
+            }
+            return left;
+        }
+
+        /// <summary>
+        /// Raised at their tombstone: takes their things from it where they stand. True when there's nothing more to do
+        /// here; false to ask again in a moment (it isn't loaded on this game yet, or someone has it open).
+        /// </summary>
+        internal static bool TakeAtOnce(Villager v, ref float missing, float dt)
+        {
+            if (v.m_humanoid.IsDead() || !Pending(v)) { v.Zdo.Set(K_AtOnce, 0); return true; }
+            if (!v.HasPackLink || !v.PackReady || v.IsDown) return false;
+            TombStone t = Find(v, Pos(v), 25f);
+            if (t == null)
+            {
+                missing += dt;
+                if (missing < 10f) return false;
+                v.Zdo.Set(K_AtOnce, 0); // emptied, most likely: they look for it on foot, as after any death
+                return true;
+            }
+            if (!Take(v, t)) return false;
+            v.Zdo.Set(K_AtOnce, 0);
             return true;
         }
 

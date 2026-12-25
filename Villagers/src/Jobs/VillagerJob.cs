@@ -170,8 +170,13 @@ namespace Villagers
             if (n > 0 && Time.time < m_chestIgnored)
                 foreach (Container c in Here.Chests())
                     if (IsIgnored(c)) n -= c.GetInventory().CountItems(shared);
+            if (n > 0) n = Mathf.Min(n, StockControl.Spare(Here, shared)); // the Stock tab's minimum stays
             return V.Pack.CountItems(shared) + Mathf.Max(0, n);
         }
+
+        /// <summary>For idle reasons: there's none of an item ($name) to use, or only what the Stock tab keeps back.</summary>
+        protected string NoneOf(string shared) => StockControl.HeldBack(Here, shared)
+            ? $"only the {StockControl.MinOf(Here, shared)} {Loc.Of(shared)} the Stock tab keeps back" : $"no {Loc.Of(shared)} in the chests";
 
         /// <summary>The same for everything at once, without what's set aside for someone (what a craft may use).</summary>
         protected Dictionary<string, int> AllInReach()
@@ -830,21 +835,28 @@ namespace Villagers
             {
                 PlantInfo info = PlantTable.BySeed(chosen);
                 if (Seasons.Kills(info)) return null; // winter would kill it
-                int keep = trees ? 0 : Mathf.Max(0, VillagerConfig.FarmerSeedReserve.Value);
-                return info != null && Available(info.SeedShared) > keep ? info : null;
+                if (info == null || EnoughGrown(info)) return null;
+                return Available(info.SeedShared) > SeedReserve(info, trees) ? info : null;
             }
-            int reserve = trees ? 0 : Mathf.Max(0, VillagerConfig.FarmerSeedReserve.Value); // seeds kept for replanting
             // The plant with the most seeds to spare (a plain loop; the first best is kept).
             PlantInfo best = null;
-            int bestN = reserve;
+            int bestN = 0;
             foreach (PlantInfo i in PlantTable.All)
             {
-                if (i.IsTree != trees || !PlantTable.GrowsIn(i, marker.transform.position) || Seasons.Kills(i)) continue;
+                if (i.IsTree != trees || !PlantTable.GrowsIn(i, marker.transform.position) || Seasons.Kills(i) || EnoughGrown(i)) continue;
                 int n = Available(i.SeedShared);
+                if (n <= SeedReserve(i, trees)) continue;
                 if (n > bestN) { bestN = n; best = i; }
             }
             return best;
         }
+
+        /// <summary>Seeds kept for replanting, on top of the Stock tab's minimum.</summary>
+        private int SeedReserve(PlantInfo i, bool tree) =>
+            tree ? 0 : StockRules.ExtraReserve(VillagerConfig.FarmerSeedReserve.Value, StockControl.MinOf(Here, i.SeedShared));
+
+        /// <summary>The settlement holds the maximum set on its Stock tab of what this grows into: no more of it is planted.</summary>
+        protected bool EnoughGrown(PlantInfo i) => i.Yield.Length > 0 && StockControl.AtMax(Here, i.Yield);
 
         private int Available(string sharedName) => InReach(sharedName);
 

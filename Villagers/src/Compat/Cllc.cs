@@ -11,7 +11,7 @@ namespace Villagers
     /// </summary>
     internal static class Cllc
     {
-        private const string Guid = "org.bepinex.plugins.creaturelevelcontrol";
+        internal const string Guid = "org.bepinex.plugins.creaturelevelcontrol";
         private static float s_next, s_health = 1f, s_hit = 0.5f;
 
         public static bool On => Chainloader.PluginInfos.ContainsKey(Guid);
