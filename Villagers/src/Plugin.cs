@@ -27,7 +27,7 @@ namespace Villagers
 
         public const string PluginGUID = "villagers.valheim";
         public const string PluginName = "Villagers";
-        public const string PluginVersion = "1.4.0";
+        public const string PluginVersion = "1.3.3";
 
         internal static Plugin Instance;
         internal static BepInEx.Logging.ManualLogSource Log;
