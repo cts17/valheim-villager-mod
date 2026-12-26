@@ -13,8 +13,8 @@ namespace Villagers
         public string ItemName = "";
         public bool Drakkar;        // no cart and no other ship goes there
 
-        /// <summary>The earliest biome whose armor will do for the guards.</summary>
-        public int ArmorTier => Biome - CampRules.ArmorBehind;
+        /// <summary>The earliest biome whose armor will do for the guards: the trip's own, so nobody skips ahead of their gear.</summary>
+        public int ArmorTier => Biome;
     }
 
     /// <summary>
@@ -23,9 +23,6 @@ namespace Villagers
     /// </summary>
     internal static class CampRules
     {
-        /// <summary>The guards' armor is from this many biomes before the trip's, or any later one. 0 would ask for the biome's own.</summary>
-        public const int ArmorBehind = 1;
-
         private static readonly CampNeed[] s_needs =
         {
             new CampNeed { Biome = 2, Place = "Swamp", Item = "CryptKey", ItemName = "a swamp key" },
@@ -101,6 +98,7 @@ namespace Villagers
                 case 4: return "padded, lox or later armor";
                 case 5: return "carapace, eitr-weave or later armor";
                 case 6: return "ask, flametal or later armor";
+                case 7: return "Deep North armor";
                 default: return "any armor";
             }
         }
@@ -112,6 +110,37 @@ namespace Villagers
 
         /// <summary>What hunters never bring home from a camp: players fight for black metal themselves.</summary>
         public static bool NeverHunted(string prefab) => prefab == "BlackMetalScrap" || prefab == "BlackMetal";
+
+        // ---------- ore you've found yourself ----------
+
+        /// <summary>
+        /// Miners bring this only once the camp's builder has picked some up: you get to a metal yourself first. Building stone
+        /// needs no such thing.
+        /// </summary>
+        public static bool FindFirst(string ore) => !Filler(ore);
+
+        /// <summary>The bar an ore or scrap smelts into, which counts as having held it ("" when it has none, or isn't the game's).</summary>
+        public static string BarOf(string ore)
+        {
+            switch (ore)
+            {
+                case "CopperOre": case "CopperScrap": return "Copper";
+                case "TinOre": return "Tin";
+                case "BronzeScrap": return "Bronze";
+                case "IronOre": case "IronScrap": return "Iron";
+                case "SilverOre": return "Silver";
+                case "FlametalOreNew": return "FlametalNew";
+                case "FlametalOre": return "Flametal";
+                default: return "";
+            }
+        }
+
+        /// <summary>For idle lines and the camp's window: a camp with nothing else to send miners for.</summary>
+        public static string WaitsForFind(List<string> names) => $"a work camp is waiting for you to pick up {Join(names)} yourself first";
+
+        /// <summary>For the camp's window: what its miners leave alone for now.</summary>
+        public static string LeftForFind(List<string> names, bool you) =>
+            $"Miners leave {Join(names)} until {(you ? "you've" : "whoever built this camp has")} picked some up";
 
         // ---------- fishing ----------
 

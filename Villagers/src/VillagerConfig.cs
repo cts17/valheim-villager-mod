@@ -1118,7 +1118,7 @@ namespace Villagers
             CampFish = Admin(cfg, c36, "CampFish", true, "Work camps count the fish in the water around them (FishTable), and fishers go on trips for it with a rod and bait.");
             CampFishShare = Admin(cfg, c36, "CampFishShare", 15, "How many of each kind of fish a camp's water gives a day. Each takes bait: one for every cast, and FishChance of them land a fish.");
             ExpeditionCryptIron = Admin(cfg, c36, "ExpeditionCryptIron", 200f, "Scrap iron one miner brings back from a work camp by a sunken crypt (no deposits are removed).");
-            ExpeditionCryptGuards = Admin(cfg, c36, "ExpeditionCryptGuards", 2, "Guards who must go along on any work camp trip to the Swamp (crypts too) or a later biome. They need a chest and legs from the biome before the trip's or a later one.");
+            ExpeditionCryptGuards = Admin(cfg, c36, "ExpeditionCryptGuards", 2, "Guards who must go along on any work camp trip to the Swamp (crypts too) or a later biome. They need a chest and legs from the trip's own biome or a later one.");
 
             const string c28 = "05 - Work, all jobs";
             RespectWards = Admin(cfg, c28, "RespectWards", true,

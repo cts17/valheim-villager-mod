@@ -333,10 +333,11 @@ The full list, in 17 areas. Everything is on from the start unless its line says
 - **Choosing the haul:** Pick what each camp's crew brings home.
 - **Running dry:** Ore and trees at a camp run out, while plants, game and fish come back. Big deposits shrink as miners work them.
 - **Under attack:** While you're at a camp, its guards fight what comes near and its workers defend themselves.
-- **Guards from the Swamp on:** Any trip to the Swamp or a later biome takes two guards. Each wears a chest and legs from the biome before, or a later one, light or heavy. A ship's whole crew shares the same two.
+- **Guards from the Swamp on:** Any trip to the Swamp or a later biome takes two guards. Each wears a chest and legs from that biome, or a later one, light or heavy. A ship's whole crew shares the same two.
 - **Fishing trips:** Build a camp near water. A fisher takes a rod and the right bait from your chests, and brings home the bait they didn't use.
 - **Crypt runs:** Miners fetch scrap iron from Swamp crypts with two well-armed guards and a swamp key.
 - **The right tool for the biome:** Leave a swamp key, a wishbone or a wisplight in a settlement chest. A miner takes it along for the Swamp, Mountains or Mistlands and brings it back. Only a drakkar sails to the Ashlands.
+- **Found by you first:** Miners fetch an ore only once you've picked some up yourself, or its bar. Building stone needs no such thing.
 - **Metal first:** Silver, copper and iron scrap, soft tissue and flametal ore come first. Black marble, grausten and obsidian fill the space left.
 - **What's missing:** The camp's window lists what its trips take, and what yours is waiting for.
 

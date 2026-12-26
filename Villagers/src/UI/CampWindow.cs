@@ -246,7 +246,8 @@ namespace Villagers
             ZDO z = m_camp.View.GetZDO();
             bool closed = z.GetBool(Expedition.K_Closed, false);
             bool mine = m_camp.MayChange(Player.m_localPlayer);
-            HashSet<string> skip = Expedition.Skipped(z);
+            HashSet<string> skip = Expedition.Skipped(z), notYet = Expedition.NotYet(z);
+            bool Find(Found f) => f.Kind == Expedition.KindOre && notYet.Contains(f.Prefab); // its builder hasn't picked any up yet
             double now = ZNet.instance != null ? ZNet.instance.GetTimeSeconds() : 0.0;
 
             m_title.text = closed ? $"Work camp  <color={UiKit.HexRed}>closed</color>" : "Work camp";
@@ -267,7 +268,7 @@ namespace Villagers
                 bool cfg = Expedition.KindOn(k);
                 m_kinds[k].Dim(!on || !cfg);
                 UiKit.SetTabSelected(m_kinds[k].B, on && cfg);
-                float ready = m_found.Where(f => f.Kind == k && !skip.Contains(f.Prefab)).Sum(f => f.Ready);
+                float ready = m_found.Where(f => f.Kind == k && !skip.Contains(f.Prefab) && !Find(f)).Sum(f => f.Ready);
                 int items = m_found.Count(f => f.Kind == k);
                 m_kindCounts[k].text = items == 0 ? $"<color={UiKit.HexDim}>none</color>" : $"{ready:0}\n<color={UiKit.HexDim}>ready</color>";
                 m_kinds[k].Hint.Text = $"{Expedition.KindWorkers[k]}: {(cfg ? on ? "come here" : "kept away" : "trips are off in the settings")}"
@@ -280,11 +281,12 @@ namespace Villagers
                 GameSlot s = m_slots[i];
                 bool left = skip.Contains(f.Prefab);
                 s.SetItem(UiKit.ItemIcon(f.Prefab), f.Ready >= 1f ? Mathf.FloorToInt(f.Ready).ToString() : "0", "", -1f, Color.white);
-                s.Dim(left || !Allows(f.Kind));
+                s.Dim(left || Find(f) || !Allows(f.Kind));
                 string grows = f.NextAt > now ? $"\n{(f.Kind == Expedition.KindFish ? "More fish" : "More grows back")} in {Mathf.Max(1f, (float)(f.NextAt - now) / 60f):0} min" : "";
                 string full = f.Full > f.Ready + 0.5f ? $" of {f.Full:0}" : "";
                 string from = f.From.Count > 0 ? "\nFrom " + string.Join(", ", f.From.Take(4)) + (f.From.Count > 4 ? "..." : "") : "";
-                string state = left ? $"\n<color={UiKit.HexRed}>Left where it is</color>" : !Allows(f.Kind) ? $"\n<color={UiKit.HexDim}>{Expedition.KindWorkers[f.Kind]} are kept away</color>" : "";
+                string state = left ? $"\n<color={UiKit.HexRed}>Left where it is</color>" : !Allows(f.Kind) ? $"\n<color={UiKit.HexDim}>{Expedition.KindWorkers[f.Kind]} are kept away</color>"
+                    : Find(f) ? $"\n<color={UiKit.HexRed}>{(mine ? "Pick some up yourself first" : "Whoever built this camp has to pick some up first")}</color>" : "";
                 s.Tip(UiKit.ItemName(f.Prefab), $"About {f.Ready:0}{full} ready ({Expedition.KindNames[f.Kind]}){grows}{from}{state}"
                     + (mine ? $"\nClick to {(left ? "bring it again" : "leave it")}" : ""));
             }

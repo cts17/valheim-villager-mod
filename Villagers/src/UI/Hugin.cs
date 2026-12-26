@@ -28,7 +28,7 @@ namespace Villagers
             new T { Key = FieldGate, Topic = "The field gate", Text =
                 "A fenced field for the farmer. Use a seed on the gate to choose the crop, and the farmer plants, harvests and replants inside the fence." },
             new T { Key = Camp, Topic = "The work camp", Text =
-                "A camp out in the wild. Send workers here and they mine or gather the area for days, then come home with what they found. From the Swamp on, a trip takes guards along, and for some places the tool or ship you'd bring there yourself. The camp says which." },
+                "A camp out in the wild. Send workers here and they mine or gather the area for days, then come home with what they found. Miners fetch only ore you've picked up yourself before. From the Swamp on, a trip takes guards in that place's armor, and sometimes the tool or ship you'd bring there yourself. The camp says which." },
             new T { Key = Tier, Topic = "A bigger settlement", Text =
                 "Your settlement has grown. Each tier opens more jobs, more workers and a wider ring. The settlement panel lists what the next one needs." },
             new T { Key = Table, Topic = "The dining table", Text =

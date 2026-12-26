@@ -116,6 +116,7 @@ namespace Villagers
             public float NextBack = -1f;
             public bool Crypt;
             public int Kinds; // the kinds it's kept to (bits; 0: all)
+            public List<string> NotYet = new List<string>(); // ore here that its builder hasn't picked up yet: not counted below
             public string Waiting = ""; // what a worker of the camp's builder is short of for the trip
             // what's ready now of each kind, by the tool (or ground) tier it needs
             private readonly int[][] m_all = new int[KindCount][];
@@ -213,6 +214,7 @@ namespace Villagers
                     if (c.Held(kind, b, tier) > 0 && Can(v, c, b, kind, false, more, ref waits, ref waitsAt)) best = new Trek { Camp = c, Biome = b };
                 if (best == null && c.Free(kind, tier) > 0 && Can(v, c, 0, kind, false, more, ref waits, ref waitsAt)) best = new Trek { Camp = c };
                 if (best != null) return best;
+                if (kind == KindOre && waitsAt == null && c.NotYet.Count > 0) { waits = CampRules.WaitsForFind(c.NotYet.Select(Name).ToList()); waitsAt = c; }
             }
             return null;
         }
@@ -290,7 +292,7 @@ namespace Villagers
             z.Set(K_WaitAt, Orders.Now);
         }
 
-        public static bool AnyCampFor(Villager v) => On && v != null && s_camps.Any(c => c.Open && c.Creator == v.OwnerId && c.Allows(KindOre) && (c.Crypt || c.Amount(KindOre, 7) > 0));
+        public static bool AnyCampFor(Villager v) => On && v != null && s_camps.Any(c => c.Open && c.Creator == v.OwnerId && c.Allows(KindOre) && (c.Crypt || c.NotYet.Count > 0 || c.Amount(KindOre, 7) > 0));
 
         public static bool AnyCampFor(Villager v, int kind) => On && v != null && KindOn(kind) && s_camps.Any(c => c.Open && c.Creator == v.OwnerId && c.Amount(kind, 7) > 0);
 
@@ -301,8 +303,8 @@ namespace Villagers
         // ---------- the guards who go along ----------
 
         // each biome's own heavy set, to measure armor from other mods by
-        private static readonly string[] s_chests = { "", "ArmorBronzeChest", "ArmorIronChest", "ArmorWolfChest", "ArmorPaddedCuirass", "ArmorCarapaceChest", "ArmorFlametalChest" };
-        private static readonly string[] s_legs = { "", "ArmorBronzeLegs", "ArmorIronLegs", "ArmorWolfLegs", "ArmorPaddedGreaves", "ArmorCarapaceLegs", "ArmorFlametalLegs" };
+        private static readonly string[] s_chests = { "", "ArmorBronzeChest", "ArmorIronChest", "ArmorWolfChest", "ArmorPaddedCuirass", "ArmorCarapaceChest", "ArmorFlametalChest", "ArmorDeepNorthHeavyChest" };
+        private static readonly string[] s_legs = { "", "ArmorBronzeLegs", "ArmorIronLegs", "ArmorWolfLegs", "ArmorPaddedGreaves", "ArmorCarapaceLegs", "ArmorFlametalLegs", "ArmorDeepNorthHeavyLegs" };
 
         private static float ArmorOf(string prefab)
         {
@@ -356,6 +358,7 @@ namespace Villagers
         {
             ZRoutedRpc.instance.Register<string>(CampsRpc, RPC_Camps);
             ZRoutedRpc.instance.Register<ZDOID>(CampNoticeRpc, RPC_CampNotice);
+            ZRoutedRpc.instance.Register<long, string>(NotYetRpc, RPC_NotYet);
         }
 
         internal static void ResetWorld()
@@ -364,6 +367,9 @@ namespace Villagers
             s_campScan.Reset();
             s_campList.Clear();
             s_campListed = false;
+            s_notYet.Clear();
+            s_notYetSent = null;
+            s_notYetAt = 0f;
             s_sendAt = 0f;
             s_launches.Clear();
             s_needAt.Clear();
@@ -733,6 +739,7 @@ namespace Villagers
             z.Set(K_CryptTrip, crypt);
             z.Set(K_Trek, mark);
             z.Set(K_Bait, kind == KindFish ? TakeBait(v, camp, mark) : "");
+            z.Set(K_TripNotYet, string.Join(",", camp.NotYet));
             NoteWaiting(v, null, "");
             z.Set(K_DockAt, ride.Board);
             z.Set(K_BySea, ride.Sea); // ShipOre or CartOre
@@ -901,6 +908,7 @@ namespace Villagers
             z.Set(K_CryptTrip, false);
             z.Set(K_Trek, mark);
             z.Set(K_Bait, kind == KindFish ? TakeBait(v, c, mark) : "");
+            z.Set(K_TripNotYet, string.Join(",", c.NotYet));
             NoteWaiting(v, null, "");
             z.Set(K_BySea, true);
             z.Set(K_Kind, kind);
@@ -1099,6 +1107,66 @@ namespace Villagers
             }
         }
 
+        // ---------- ore you've found yourself ----------
+
+        // What a player has ever picked up is kept with their character, so only their own game can tell. It sends the server the
+        // ores they haven't, and the server writes them on the camps they built, for when they're away. A camp with none
+        // written (its builder hasn't played since 1.3.4) sends miners for everything, as before.
+        private const string NotYetRpc = "VLG_CampNotYet";
+        internal static readonly int K_NotYet = "vlg_camp_notyet".GetStableHashCode(); // on a camp: those ores (a,b,c)
+        private static readonly int K_TripNotYet = "vlg_exp_notyet".GetStableHashCode(); // on a miner away: those they were told to leave as they set off
+        private static readonly Dictionary<long, string> s_notYet = new Dictionary<long, string>(); // on the server, by player
+        private static string s_notYetSent;
+        private static float s_notYetAt, s_notYetAgain;
+
+        internal static string Name(string prefab) => UiKit.ItemName(prefab);
+
+        private static HashSet<string> NotYetAt(ZDO z, int key) =>
+            new HashSet<string>(z.GetString(key, "").Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries));
+
+        /// <summary>The ores this camp's builder hasn't picked up yet.</summary>
+        internal static HashSet<string> NotYet(ZDO camp) => NotYetAt(camp, K_NotYet);
+
+        /// <summary>On your own game: tells the server when you've found something new, and once a minute anyway.</summary>
+        private static void SendNotYet()
+        {
+            Player p = Player.m_localPlayer;
+            if (p == null) { s_notYetSent = null; return; }
+            if (Time.time < s_notYetAt || ZRoutedRpc.instance == null || ObjectDB.instance == null) return;
+            s_notYetAt = Time.time + 5f;
+            bool Held(string prefab)
+            {
+                GameObject go = prefab.Length > 0 ? ObjectDB.instance.GetItemPrefab(prefab) : null;
+                ItemDrop d = go ? go.GetComponent<ItemDrop>() : null;
+                return d != null && p.IsMaterialKnown(d.m_itemData.m_shared.m_name);
+            }
+            string text = string.Join(",", VillagerConfig.MineSet.Where(IsOre).Union(new[] { "IronScrap" }) // a crypt's iron, whatever miners are set to pick up
+                .Where(o => CampRules.FindFirst(o) && ObjectDB.instance.GetItemPrefab(o) && !Held(o) && !Held(CampRules.BarOf(o))).OrderBy(o => o, StringComparer.Ordinal));
+            if (text == s_notYetSent && Time.time < s_notYetAgain) return;
+            s_notYetSent = text;
+            s_notYetAgain = Time.time + 60f;
+            ZRoutedRpc.instance.InvokeRoutedRPC(ZRoutedRpc.instance.GetServerPeerID(), NotYetRpc, p.GetPlayerID(), text);
+        }
+
+        private static void RPC_NotYet(long sender, long player, string ores)
+        {
+            if (!Net.IsServer || player == 0L) return;
+            ores = ores ?? "";
+            if (s_notYet.TryGetValue(player, out string had) && had == ores) return;
+            s_notYet[player] = ores;
+            s_sendAt = Mathf.Min(s_sendAt, Time.time + 1f);
+        }
+
+        /// <summary>On the server: what the builder's game last said, onto the camp.</summary>
+        private static void WriteNotYet(ZDO camp)
+        {
+            if (!s_notYet.TryGetValue(camp.GetLong(ZDOVars.s_creator, 0L), out string ores) || camp.GetString(K_NotYet, "") == ores) return;
+            long owner = camp.GetOwner();
+            camp.SetOwner(Net.MyUid);
+            camp.Set(K_NotYet, ores);
+            camp.SetOwner(owner); // back to the game that has it loaded, if one does
+        }
+
         private static string CampsText()
         {
             List<ZDO> villagers = Ownership.AllVillagers ?? new List<ZDO>();
@@ -1107,6 +1175,9 @@ namespace Villagers
             foreach (ZDO c in s_campList)
             {
                 if (c == null || !c.IsValid()) continue;
+                WriteNotYet(c);
+                HashSet<string> notYet = NotYet(c);
+                var lacking = new SortedSet<string>(StringComparer.Ordinal); // of those, what's here
                 Vector3 p = c.GetPosition();
                 var byTier = new int[8];
                 var wood = new int[8];
@@ -1127,6 +1198,7 @@ namespace Villagers
                         if (skip.Contains(kv.Key)) continue; // left where it is
                         int n = Mathf.FloorToInt(kv.Value);
                         int t = Mathf.Clamp(vein.Tier, 0, 7);
+                        if (vein.Kind == KindOre && notYet.Contains(kv.Key)) { if (n > 0) lacking.Add(kv.Key); continue; }
                         if (vein.Kind == KindFish)
                         {
                             if (!fish.TryGetValue(needs, out Dictionary<string, int> here)) fish[needs] = here = new Dictionary<string, int>();
@@ -1148,6 +1220,8 @@ namespace Villagers
                         ores[kv.Key] = had + n;
                     }
                 }
+                bool crypt = c.GetBool(K_Crypt, false) && !skip.Contains("IronScrap");
+                if (crypt && notYet.Contains("IronScrap")) { crypt = false; lacking.Add("IronScrap"); }
                 int miners = 0;
                 float next = -1f;
                 string waiting = "";
@@ -1167,12 +1241,13 @@ namespace Villagers
                   .Append(c.GetLong(ZDOVars.s_creator, 0L)).Append('|').Append(c.GetBool(K_Closed, false) ? 0 : 1).Append('|')
                   .Append(string.Join(",", byTier)).Append('|')
                   .Append(string.Join("+", ores.Where(kv => kv.Value > 0).Select(kv => kv.Key + "=" + kv.Value))).Append('|')
-                  .Append(miners).Append('|').Append(next.ToString("0.#", CI)).Append('|').Append(c.GetBool(K_Crypt, false) && !skip.Contains("IronScrap") ? 1 : 0)
+                  .Append(miners).Append('|').Append(next.ToString("0.#", CI)).Append('|').Append(crypt ? 1 : 0)
                   .Append('|').Append(string.Join(",", wood)).Append('|').Append(gather).Append('|').Append(string.Join(",", game))
                   .Append('|').Append(c.GetInt(K_Kinds, 0))
                   .Append('|').Append(string.Join("/", held.Select(kv => kv.Key + ":" + string.Join(",", kv.Value)))) // ore's slots are its biomes
                   .Append('|').Append(waiting)
                   .Append('|').Append(string.Join("/", fish.Select(kv => kv.Key + ":" + string.Join("+", kv.Value.Select(x => x.Key + "=" + x.Value)))))
+                  .Append('|').Append(string.Join(",", lacking))
                   .Append(';');
             }
             return sb.ToString();
@@ -1232,6 +1307,7 @@ namespace Villagers
                                 c.AddHeld(KindFish, needs, 0, n);
                             }
                         }
+                    if (f.Length > 15) c.NotYet.AddRange(f[15].Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries));
                     list.Add(c);
                 }
                 catch (FormatException) { }
@@ -1341,6 +1417,12 @@ namespace Villagers
                 double now = ZNet.instance.GetTimeSeconds();
                 List<Vein> veins = ParseVeins(camp.GetString(K_Veins, ""));
                 HashSet<string> skip = Skipped(camp);
+                if (kind == KindOre) // and what they set off without leave to bring, unless the builder has found it since
+                {
+                    HashSet<string> told = NotYetAt(v, K_TripNotYet);
+                    told.IntersectWith(NotYet(camp));
+                    skip.UnionWith(told);
+                }
                 int mark = v.GetInt(K_Trek, 0); // what it had guards for (0: a trip from before 1.3.4, for anything)
                 // metal first, whichever deposit it's in, and then the stone that fills up the rest
                 var worked = new HashSet<Vein>();
@@ -1543,7 +1625,17 @@ namespace Villagers
                 ore.TryGetValue(b, out bool had);
                 ore[b] = had || v.Kind == KindOre;
             }
-            return ore.Select(kv => CampRules.Takes(CampRules.Of(kv.Key), GuardsNeeded, kv.Value)).Where(x => x.Length > 0).ToList();
+            List<string> lines = ore.Select(kv => CampRules.Takes(CampRules.Of(kv.Key), GuardsNeeded, kv.Value)).Where(x => x.Length > 0).ToList();
+            HashSet<string> notYet = NotYet(camp);
+            if (notYet.Count > 0 && Serves(KindOre))
+            {
+                IEnumerable<string> here = veins.Where(v => v.Kind == KindOre).SelectMany(v => v.Ore.Where(kv => kv.Value >= 1f).Select(kv => kv.Key));
+                if (camp.GetBool(K_Crypt, false)) here = here.Concat(new[] { "IronScrap" });
+                List<string> left = here.Where(o => notYet.Contains(o) && !skip.Contains(o)).Distinct().Select(Name).ToList();
+                Player me = Player.m_localPlayer;
+                if (left.Count > 0) lines.Add(CampRules.LeftForFind(left, me != null && me.GetPlayerID() == camp.GetLong(ZDOVars.s_creator, 0L)));
+            }
+            return lines;
         }
 
         // ---------- veins (a camp's deposits) ----------
@@ -1699,6 +1791,7 @@ namespace Villagers
         {
             if (Time.time < s_clientAt) return;
             s_clientAt = Time.time + 1f;
+            SendNotYet();
             foreach (IMonoUpdater u in Ship.Instances)
                 if (u is Ship ship && ship) Hold(ship.GetComponent<ZNetView>());
             foreach (Vagon cart in Carts())

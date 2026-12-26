@@ -25,16 +25,20 @@ namespace Villagers.Tests
                 foreach (int b in new[] { 2, 3, 4, 5, 6, 7 }) T.Eq(b == 6, CampRules.Of(b).Drakkar, "drakkar " + b);
             });
 
-            Add("any set from the biome before, light or heavy, or a later one", () =>
+            Add("any set from the biome itself, light or heavy, or a later one", () =>
             {
-                foreach (string a in new[] { "ArmorTrollLeatherChest", "ArmorBronzeLegs", "ArmorBerserkerChest", "ArmorRootChest", "ArmorCarapaceLegs" }) T.True(Wears(2, a), "Swamp in " + a);
-                T.False(Wears(2, "ArmorLeatherChest"), "Swamp in leather");
-                foreach (string a in new[] { "ArmorRootChest", "ArmorIronLegs", "ArmorFenringChest" }) T.True(Wears(3, a), "Mountain in " + a);
-                foreach (string a in new[] { "ArmorTrollLeatherChest", "ArmorBronzeChest" }) T.False(Wears(3, a), "Mountain in " + a);
-                foreach (string a in new[] { "ArmorPaddedCuirass", "ArmorLoxLegs", "ArmorBerserkerUndeadChest", "ArmorMageChest" }) T.True(Wears(5, a), "Mistlands in " + a);
-                T.False(Wears(5, "ArmorWolfChest"), "Mistlands in wolf");
-                foreach (string a in new[] { "ArmorCarapaceChest", "ArmorMageLegs", "ArmorAshlandsMediumlegs", "ArmorDeepNorthHeavylegs" }) T.True(Wears(6, a), "Ashlands in " + a);
-                T.False(Wears(6, "ArmorPaddedCuirass"), "Ashlands in padded");
+                foreach (string a in new[] { "ArmorRootChest", "ArmorIronLegs", "ArmorWolfChest", "ArmorCarapaceLegs" }) T.True(Wears(2, a), "Swamp in " + a);
+                foreach (string a in new[] { "ArmorLeatherChest", "ArmorTrollLeatherChest", "ArmorBronzeLegs", "ArmorBerserkerChest" }) T.False(Wears(2, a), "Swamp in " + a);
+                foreach (string a in new[] { "ArmorFenringChest", "ArmorWolfLegs", "ArmorPaddedCuirass" }) T.True(Wears(3, a), "Mountain in " + a);
+                foreach (string a in new[] { "ArmorRootChest", "ArmorIronLegs" }) T.False(Wears(3, a), "Mountain in " + a);
+                foreach (string a in new[] { "ArmorPaddedCuirass", "ArmorLoxLegs", "ArmorBerserkerUndeadChest", "ArmorMageChest" }) T.True(Wears(4, a), "Plains in " + a);
+                T.False(Wears(4, "ArmorWolfChest"), "Plains in wolf");
+                foreach (string a in new[] { "ArmorCarapaceLegs", "ArmorMageChest", "ArmorFlametalChest" }) T.True(Wears(5, a), "Mistlands in " + a);
+                T.False(Wears(5, "ArmorPaddedCuirass"), "Mistlands in padded");
+                foreach (string a in new[] { "ArmorFlametalChest", "ArmorMageLegs_Ashlands", "ArmorAshlandsMediumlegs", "ArmorDeepNorthHeavylegs" }) T.True(Wears(6, a), "Ashlands in " + a);
+                T.False(Wears(6, "ArmorCarapaceChest"), "Ashlands in carapace");
+                T.True(Wears(7, "ArmorDeepNorthMediumChest"), "Deep North in its own"); T.False(Wears(7, "ArmorFlametalChest"), "Deep North in flametal");
+                for (int b = 2; b < 8; b++) T.True(CampRules.ArmorText(CampRules.Of(b).ArmorTier) != "any armor", "a name for " + b);
             });
 
             Add("armor from another mod: by its recipe, or by how much it protects", () =>
@@ -50,9 +54,9 @@ namespace Villagers.Tests
             {
                 T.Eq("", CampRules.Missing(CampRules.Of(3), true, 2, 3, 2, true, true), "all there");
                 T.Eq("the Mountain work camp is waiting for a wishbone in a settlement chest", CampRules.Missing(CampRules.Of(3), true, 2, 3, 2, false, true), "item");
-                T.Eq("the Mountain work camp is waiting for 2 guards in root, iron or later armor (only 1 of the 3 on duty wears it) and a wishbone in a settlement chest",
+                T.Eq("the Mountain work camp is waiting for 2 guards in fenris, wolf or later armor (only 1 of the 3 on duty wears it) and a wishbone in a settlement chest",
                     CampRules.Missing(CampRules.Of(3), true, 2, 3, 1, false, true), "armor and item");
-                T.Eq("the Swamp work camp is waiting for 2 guards in troll, bronze or later armor (none is on duty and free to go)",
+                T.Eq("the Swamp work camp is waiting for 2 guards in root, iron or later armor (none is on duty and free to go)",
                     CampRules.Missing(CampRules.Of(2), true, 2, 0, 0, true, true), "no guards");
                 T.Eq("the Ashlands work camp is waiting for a drakkar at a Dock (no cart or other ship goes there)",
                     CampRules.Missing(CampRules.Of(6), true, 2, 2, 2, true, false), "ship");
@@ -61,11 +65,20 @@ namespace Villagers.Tests
 
             Add("what it takes, in words", () =>
             {
-                T.Eq("Mistlands trips take 2 guards in padded, lox or later armor; miners also a wisplight from a chest", CampRules.Takes(CampRules.Of(5), 2, true), "Mistlands");
-                T.Eq("Mistlands trips take 2 guards in padded, lox or later armor", CampRules.Takes(CampRules.Of(5), 2, false), "no ore there");
+                T.Eq("Mistlands trips take 2 guards in carapace, eitr-weave or later armor; miners also a wisplight from a chest", CampRules.Takes(CampRules.Of(5), 2, true), "Mistlands");
+                T.Eq("Mistlands trips take 2 guards in carapace, eitr-weave or later armor", CampRules.Takes(CampRules.Of(5), 2, false), "no ore there");
                 T.Eq("Mountain trips take a wishbone from a chest for the miners", CampRules.Takes(CampRules.Of(3), 0, true), "Mountain, no guards");
                 T.Eq("", CampRules.Takes(CampRules.Of(4), 0, false), "Plains, no guards");
                 T.Eq("Ashlands trips take a drakkar (no other way)", CampRules.Takes(CampRules.Of(6), 0, true), "Ashlands, no guards");
+            });
+
+            Add("ore its builder picks up first, and never building stone", () =>
+            {
+                foreach (string o in new[] { "CopperOre", "TinOre", "IronScrap", "SilverOre", "CopperScrap", "Softtissue", "FlametalOreNew", "SomeModOre" }) T.True(CampRules.FindFirst(o), o);
+                foreach (string o in new[] { "BlackMarble", "Grausten", "Obsidian" }) T.False(CampRules.FindFirst(o), o);
+                T.Eq("Iron", CampRules.BarOf("IronScrap"), "iron"); T.Eq("FlametalNew", CampRules.BarOf("FlametalOreNew"), "flametal"); T.Eq("", CampRules.BarOf("Softtissue"), "no bar");
+                T.Eq("a work camp is waiting for you to pick up Copper ore and Tin ore yourself first", CampRules.WaitsForFind(new List<string> { "Copper ore", "Tin ore" }), "idle line");
+                T.Eq("Miners leave Silver ore until you've picked some up", CampRules.LeftForFind(new List<string> { "Silver ore" }, true), "window");
             });
 
             Add("what a trip has guards for", () =>
