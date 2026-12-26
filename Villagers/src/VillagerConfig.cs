@@ -77,7 +77,7 @@ namespace Villagers
         public static ConfigEntry<int> GatherEvery, BardComfort; public static ConfigEntry<string> BardTracks;
         public static ConfigEntry<float> BardVolume, BardMusicDuck, BardFullWithin; // this PC
         public static ConfigEntry<bool> Expeditions; public static ConfigEntry<float> ExpeditionMinutes, ExpeditionCampRadius;
-        public static ConfigEntry<bool> CampWood, CampGathering, CampGame; public static ConfigEntry<int> CampGameShare;
+        public static ConfigEntry<bool> CampWood, CampGathering, CampGame, CampFish; public static ConfigEntry<int> CampGameShare, CampFishShare;
         public static ConfigEntry<float> CartOre, ShipOre; // in place of ExpeditionOre
         public static ConfigEntry<bool> SettlementTiers, TierChecklist, PrestigeRaises; public static ConfigEntry<string> TierWorkerCaps, TierRanges, TierBosses; public static ConfigEntry<int> LateBossWorkers;
         public static ConfigEntry<float> ExpeditionCryptIron; public static ConfigEntry<int> ExpeditionCryptGuards;
@@ -1113,10 +1113,12 @@ namespace Villagers
             ExpeditionCampRadius = Admin(cfg, c36, "ExpeditionCampRadius", 40f, "How far around a work camp its deposits count.");
             CampWood = Admin(cfg, c36, "CampWood", true, "Work camps count their trees, and woodcutters go on trips for them (trees are used up, as ore is).");
             CampGathering = Admin(cfg, c36, "CampGathering", true, "Work camps count what grows back around them (berries, mushrooms, thistle, tar...), and gatherers go on trips for it.");
-            CampGame = Admin(cfg, c36, "CampGame", true, "Work camps count the animals seen around them, and hunters go on trips for meat and hides. Plains and later ground needs guards along.");
+            CampGame = Admin(cfg, c36, "CampGame", true, "Work camps count the animals seen around them, and hunters go on trips for meat and hides.");
             CampGameShare = Admin(cfg, c36, "CampGameShare", 3, "How many animals of each kind a camp's hunting ground gives a day.");
+            CampFish = Admin(cfg, c36, "CampFish", true, "Work camps count the fish in the water around them (FishTable), and fishers go on trips for it with a rod and bait.");
+            CampFishShare = Admin(cfg, c36, "CampFishShare", 15, "How many of each kind of fish a camp's water gives a day. Each takes bait: one for every cast, and FishChance of them land a fish.");
             ExpeditionCryptIron = Admin(cfg, c36, "ExpeditionCryptIron", 200f, "Scrap iron one miner brings back from a work camp by a sunken crypt (no deposits are removed).");
-            ExpeditionCryptGuards = Admin(cfg, c36, "ExpeditionCryptGuards", 2, "Guards who must go along when miners fetch ore from the Swamp (crypts too), the Mountains, the Mistlands or the Ashlands, or when hunters go to the Plains or later. Miners' guards need a chest and legs from the biome before the trip's or a later one.");
+            ExpeditionCryptGuards = Admin(cfg, c36, "ExpeditionCryptGuards", 2, "Guards who must go along on any work camp trip to the Swamp (crypts too) or a later biome. They need a chest and legs from the biome before the trip's or a later one.");
 
             const string c28 = "05 - Work, all jobs";
             RespectWards = Admin(cfg, c28, "RespectWards", true,

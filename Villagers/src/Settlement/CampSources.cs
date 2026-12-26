@@ -6,8 +6,8 @@ namespace Villagers
 {
     /// <summary>
     /// What a work camp finds besides ore. Trees for woodcutters (used up, like ore), plants that grow back for
-    /// gatherers (each refills on its own respawn time), and animals for hunters (a share a day of each kind, up to the
-    /// most seen at once). Each is one Expedition.Vein with its Kind; what a source already gave keeps from scan to scan.
+    /// gatherers (each refills on its own respawn time), animals for hunters (a share a day of each kind, up to the
+    /// most seen at once), and fish for fishers (a share a day of each kind its water has, by FishTable). Each is one Expedition.Vein with its Kind; what a source already gave keeps from scan to scan.
     /// </summary>
     internal static class CampSources
     {
@@ -15,13 +15,14 @@ namespace Villagers
 
         private static string Key(int prefab, Vector3 p) => $"{prefab}:{Mathf.RoundToInt(p.x)}:{Mathf.RoundToInt(p.z)}";
 
-        /// <summary>Wood, gathering and game around the camp, the nearest 40 of each.</summary>
+        /// <summary>Wood, gathering, game and fish around the camp, the nearest 40 of each.</summary>
         public static List<Expedition.Vein> Scan(Vector3 c, float r, Dictionary<string, Expedition.Vein> old)
         {
             var all = new List<Expedition.Vein>();
             if (VillagerConfig.CampWood.Value) all.AddRange(Wood(c, r, old));
             if (VillagerConfig.CampGathering.Value) all.AddRange(Gathering(c, r, old));
             if (VillagerConfig.CampGame.Value) all.AddRange(Game(c, r, old));
+            if (VillagerConfig.CampFish.Value) all.AddRange(Fish(c, r, old));
             return all;
         }
 
@@ -111,6 +112,57 @@ namespace Villagers
                 list.Add(v);
             }
             return list.OrderBy(v => Vector3.Distance(v.Pos, c)).Take(Most).ToList();
+        }
+
+        // ---------- fish ----------
+
+        /// <summary>
+        /// Walks out from the camp in 16 directions to the first water deep enough to fish, as home fishers look for a spot.
+        /// Each kind of fish that water gives is one source, standing at the nearest such shore.
+        /// </summary>
+        private static List<Expedition.Vein> Fish(Vector3 c, float r, Dictionary<string, Expedition.Vein> old)
+        {
+            var list = new List<Expedition.Vein>();
+            if (ZoneSystem.instance == null || WorldGenerator.instance == null) return list;
+            float water = ZoneSystem.instance.m_waterLevel;
+            float day = EnvMan.instance != null && EnvMan.instance.m_dayLengthSec > 0 ? EnvMan.instance.m_dayLengthSec : 1800f;
+            int share = Mathf.Max(1, VillagerConfig.CampFishShare.Value);
+            var best = new Dictionary<string, KeyValuePair<float, Vector3>>(); // "fish|the guarded biome": how far, and where to stand
+            for (int dir = 0; dir < 16; dir++)
+            {
+                float a = dir * Mathf.PI * 2f / 16f;
+                Vector3 step = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)), land = c;
+                bool dry = c.y >= water + 0.3f;
+                for (float d = 2f; d <= r; d += 2f)
+                {
+                    Vector3 p = c + step * d;
+                    if (!ZoneSystem.instance.GetGroundHeight(p, out float h)) continue;
+                    if (h >= water + 0.3f) { p.y = h; land = p; dry = true; continue; }
+                    if (h >= water - 0.8f || !dry) continue;
+                    p.y = water;
+                    FishSpots.Catch k = FishSpots.CatchFor(TraderConfig.NormBiome(WorldGenerator.instance.GetBiome(p).ToString()));
+                    if (k == null || k.Fish.Length == 0 || k.BaitShared.Length == 0) break;
+                    string key = k.Fish + "|" + Expedition.NeedAt(land);
+                    if (!best.TryGetValue(key, out KeyValuePair<float, Vector3> had) || d < had.Key) best[key] = new KeyValuePair<float, Vector3>(d, land);
+                    break;
+                }
+            }
+            foreach (KeyValuePair<string, KeyValuePair<float, Vector3>> kv in best)
+            {
+                string fish = kv.Key.Split('|')[0];
+                int prefab = fish.GetStableHashCode(), needs = Expedition.NeedAt(kv.Value.Value);
+                var full = new Dictionary<string, float> { [fish] = share };
+                var v = new Expedition.Vein
+                {
+                    Kind = Expedition.KindFish, Prefab = prefab, Pos = kv.Value.Value, Tier = 0,
+                    Ore = new Dictionary<string, float>(full), Full = full, Renew = day,
+                };
+                // the same water as before, wherever on the shore they stood: what was caught there still counts
+                Expedition.Vein was = old.Values.FirstOrDefault(x => x.Kind == Expedition.KindFish && x.Prefab == prefab && Expedition.NeedAt(x.Pos) == needs);
+                if (was != null) { v.ReadyAt = was.ReadyAt; v.Ore = new Dictionary<string, float>(was.Ore); }
+                list.Add(v);
+            }
+            return list;
         }
 
         // ---------- game ----------

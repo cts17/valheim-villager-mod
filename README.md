@@ -305,7 +305,7 @@ The full list, in 17 areas. Everything is on from the start unless its line says
 - **Gatherer:** Picks up berries, mushrooms and other wild goods, and breaks loose rocks. New hires start with this job.
 - **Hunter:** Hunts game for meat, hides and other drops.
 - **Farmer:** Prepares ground, plants, harvests and replants fenced fields.
-- **Fisher:** Catches fish with a rod and the right bait for the biome.
+- **Fisher:** Catches fish with a rod and the right bait for the biome, near home or at a work camp.
 - **Herder:** Feeds and breeds tame animals, collects and hatches eggs, and butchers only the surplus.
 - **Cook:** Makes meals, sets the dining table and lays out feasts.
 - **Brewer:** Brews meads and taps the barrels.
@@ -328,15 +328,15 @@ The full list, in 17 areas. Everything is on from the start unless its line says
 
 ### Work camps and trips
 
-- **Work camps:** Build a camp far from home and workers bring back ore, wood, gathered goods or game.
+- **Work camps:** Build a camp far from home and workers bring back ore, wood, gathered goods, game or fish.
 - **By cart or ship:** Crews need a cart, or a ship at your Dock, and their trip takes real time.
 - **Choosing the haul:** Pick what each camp's crew brings home.
-- **Running dry:** Ore and trees at a camp run out, while plants and game grow back.
-- **Guarded hunts:** The hardest hunting grounds need guards to go along.
+- **Running dry:** Ore and trees at a camp run out, while plants, game and fish come back.
+- **Guards from the Swamp on:** Any trip to the Swamp or a later biome takes two guards. Each wears a chest and legs from the biome before, or a later one, light or heavy. A ship's whole crew shares the same two.
+- **Fishing trips:** Build a camp near water. A fisher takes a rod and the right bait from your chests, and brings home the bait they didn't use.
 - **Crypt runs:** Miners fetch scrap iron from Swamp crypts with two well-armed guards and a swamp key.
-- **Ore from harder biomes:** Trips for ore in the Swamp, Mountains, Mistlands and Ashlands take two guards. Each wears a chest and legs from the biome before, or a later one, light or heavy.
 - **The right tool for the biome:** Leave a swamp key, a wishbone or a wisplight in a settlement chest. A miner takes it along for the Swamp, Mountains or Mistlands and brings it back. Only a drakkar sails to the Ashlands.
-- **What they bring:** Silver, copper and iron scrap, soft tissue and flametal ore come first. Black marble, grausten and obsidian fill the space left.
+- **Metal first:** Silver, copper and iron scrap, soft tissue and flametal ore come first. Black marble, grausten and obsidian fill the space left.
 - **What's missing:** The camp's window lists what its trips take, and what yours is waiting for.
 
 ### Keeping people safe

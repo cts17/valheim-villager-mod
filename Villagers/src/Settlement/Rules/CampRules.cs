@@ -4,12 +4,12 @@ using System.Collections.Generic;
 
 namespace Villagers
 {
-    /// <summary>What a miners' trip for one biome's ore asks for.</summary>
+    /// <summary>What a trip to one biome asks for.</summary>
     internal sealed class CampNeed
     {
         public int Biome;           // 0 Meadows .. 7 Deep North, as BiomeInfo counts them
         public string Place = "";   // "Swamp"
-        public string Item = "";    // the prefab one of the miners carries along ("" for none); it isn't used up
+        public string Item = "";    // for its ore: the prefab one of the miners carries along ("" for none); it isn't used up
         public string ItemName = "";
         public bool Drakkar;        // no cart and no other ship goes there
 
@@ -18,8 +18,8 @@ namespace Villagers
     }
 
     /// <summary>
-    /// Work camp trips past the Black Forest: the guards' armor, the item to bring and the ship, by the biome the ore
-    /// lies in; which armor counts as which biome's; and what a full load leaves behind first.
+    /// Work camp trips past the Black Forest: the guards' armor, the item to bring and the ship, by the biome the work
+    /// is in; which armor counts as which biome's; what a full load leaves behind first; and the bait a fisher uses.
     /// </summary>
     internal static class CampRules
     {
@@ -30,16 +30,33 @@ namespace Villagers
         {
             new CampNeed { Biome = 2, Place = "Swamp", Item = "CryptKey", ItemName = "a swamp key" },
             new CampNeed { Biome = 3, Place = "Mountain", Item = "Wishbone", ItemName = "a wishbone" },
+            new CampNeed { Biome = 4, Place = "Plains" },
             new CampNeed { Biome = 5, Place = "Mistlands", Item = "Demister", ItemName = "a wisplight" },
             new CampNeed { Biome = 6, Place = "Ashlands", Drakkar = true },
+            new CampNeed { Biome = 7, Place = "Deep North" },
         };
 
-        /// <summary>What ore in this biome asks for, or null when a miner can fetch it alone.</summary>
+        /// <summary>What work in this biome asks for, or null when a worker can go alone. The item is for ore only.</summary>
         public static CampNeed Of(int biome)
         {
             foreach (CampNeed n in s_needs) if (n.Biome == biome) return n;
             return null;
         }
+
+        // ---------- what a trip has guards for ----------
+
+        /// <summary>A trip's mark, as it's saved: the biome it has guards for (0: none), and whether the miners have its item along.</summary>
+        public static int Mark(int biome, bool item) => biome + 1 + (item ? 0 : 16);
+
+        /// <summary>The biome of a mark (0: no guards along). Below 0: a trip from before there were marks.</summary>
+        public static int BiomeOf(int mark) => mark <= 0 ? -1 : (mark & 15) - 1;
+
+        /// <summary>
+        /// Whether a trip with this mark may bring back something from a biome that needs guards (0: it doesn't). Guards for one
+        /// biome will do for the easier ones, but ore takes its own biome's item. A trip from before there were marks may bring anything.
+        /// </summary>
+        public static bool Covers(int mark, bool ore, int needs) =>
+            mark <= 0 || needs <= 0 || (ore ? mark < 16 && needs == BiomeOf(mark) : needs <= BiomeOf(mark));
 
         // ---------- armor ----------
 
@@ -83,7 +100,7 @@ namespace Villagers
                 case 3: return "fenris, wolf or later armor";
                 case 4: return "padded, lox or later armor";
                 case 5: return "carapace, eitr-weave or later armor";
-                case 6: return "Ashlands or later armor";
+                case 6: return "ask, flametal or later armor";
                 default: return "any armor";
             }
         }
@@ -96,25 +113,45 @@ namespace Villagers
         /// <summary>What hunters never bring home from a camp: players fight for black metal themselves.</summary>
         public static bool NeverHunted(string prefab) => prefab == "BlackMetalScrap" || prefab == "BlackMetal";
 
+        // ---------- fishing ----------
+
+        /// <summary>Fewer baits than this aren't worth a trip (unless the camp has fewer fish than that).</summary>
+        public const int LeastBait = 5;
+
+        private static float Sure(float chance) => Math.Max(0.05f, Math.Min(1f, chance));
+
+        /// <summary>The bait it takes to land this many fish, with this chance a cast.</summary>
+        public static int BaitFor(int fish, float chance) => fish <= 0 ? 0 : (int)Math.Ceiling(fish / Sure(chance) - 0.001f);
+
+        /// <summary>How many fish this much bait lands of what's there, and the bait that took.</summary>
+        public static int Catch(float ready, int bait, float chance, out int used)
+        {
+            int fish = (int)Math.Floor(Math.Min(ready, bait * Sure(chance)) + 0.001f);
+            if (fish < 0) fish = 0;
+            used = Math.Min(bait, BaitFor(fish, chance));
+            return fish;
+        }
+
         // ---------- in words ----------
 
         private static string Guards(int n, int armorTier) => $"{n} guard{(n == 1 ? "" : "s")} in {ArmorText(armorTier)}";
 
         private const string DrakkarText = "a drakkar at a Dock (no cart or other ship goes there)";
 
-        /// <summary>For the camp's window: everything a trip there takes.</summary>
-        public static string Takes(CampNeed n, int guards)
+        /// <summary>For the camp's window: everything a trip there takes ("" for nothing). ore: miners go there too.</summary>
+        public static string Takes(CampNeed n, int guards, bool ore)
         {
             var l = new List<string>();
             if (guards > 0) l.Add(Guards(guards, n.ArmorTier));
-            if (n.Item.Length > 0) l.Add(n.ItemName + " from a chest");
             if (n.Drakkar) l.Add("a drakkar (no other way)");
-            return $"{n.Place} ore takes {Join(l)}";
+            string item = ore && n.Item.Length > 0 ? n.ItemName + " from a chest" : "";
+            if (l.Count == 0) return item.Length > 0 ? $"{n.Place} trips take {item} for the miners" : "";
+            return $"{n.Place} trips take {Join(l)}{(item.Length > 0 ? "; miners also " + item : "")}";
         }
 
         /// <summary>
         /// What's still missing for a trip, or "" when nothing is. free: guards at home on duty; ready: those of them in
-        /// good enough armor.
+        /// good enough armor; item: it's here, or this isn't for ore.
         /// </summary>
         public static string Missing(CampNeed n, bool homestead, int guards, int free, int ready, bool item, bool ship)
         {

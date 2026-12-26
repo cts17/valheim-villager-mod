@@ -11,9 +11,9 @@ namespace Villagers.Tests
             void Add(string name, Action a) => tests.Add(new KeyValuePair<string, Action>("camp: " + name, a));
             bool Wears(int biome, string chest) => CampRules.WillDo(CampRules.Of(biome).ArmorTier, CampRules.ArmorTierOf(chest), -1, false);
 
-            Add("the Meadows, Black Forest, Plains and Deep North take no guards", () =>
+            Add("the Meadows and Black Forest take no guards, and every later biome does", () =>
             {
-                foreach (int b in new[] { 0, 1, 4, 7 }) T.True(CampRules.Of(b) == null, "biome " + b);
+                for (int b = 0; b < 8; b++) T.Eq(b >= 2, CampRules.Of(b) != null, "biome " + b);
             });
 
             Add("each biome's own item, and only the Ashlands' drakkar", () =>
@@ -21,8 +21,8 @@ namespace Villagers.Tests
                 T.Eq("CryptKey", CampRules.Of(2).Item, "Swamp");
                 T.Eq("Wishbone", CampRules.Of(3).Item, "Mountain");
                 T.Eq("Demister", CampRules.Of(5).Item, "Mistlands");
-                T.Eq("", CampRules.Of(6).Item, "Ashlands");
-                foreach (int b in new[] { 2, 3, 5, 6 }) T.Eq(b == 6, CampRules.Of(b).Drakkar, "drakkar " + b);
+                foreach (int b in new[] { 4, 6, 7 }) T.Eq("", CampRules.Of(b).Item, "no item " + b);
+                foreach (int b in new[] { 2, 3, 4, 5, 6, 7 }) T.Eq(b == 6, CampRules.Of(b).Drakkar, "drakkar " + b);
             });
 
             Add("any set from the biome before, light or heavy, or a later one", () =>
@@ -61,8 +61,35 @@ namespace Villagers.Tests
 
             Add("what it takes, in words", () =>
             {
-                T.Eq("Mistlands ore takes 2 guards in padded, lox or later armor and a wisplight from a chest", CampRules.Takes(CampRules.Of(5), 2), "Mistlands");
-                T.Eq("Ashlands ore takes a drakkar (no other way)", CampRules.Takes(CampRules.Of(6), 0), "Ashlands, no guards");
+                T.Eq("Mistlands trips take 2 guards in padded, lox or later armor; miners also a wisplight from a chest", CampRules.Takes(CampRules.Of(5), 2, true), "Mistlands");
+                T.Eq("Mistlands trips take 2 guards in padded, lox or later armor", CampRules.Takes(CampRules.Of(5), 2, false), "no ore there");
+                T.Eq("Mountain trips take a wishbone from a chest for the miners", CampRules.Takes(CampRules.Of(3), 0, true), "Mountain, no guards");
+                T.Eq("", CampRules.Takes(CampRules.Of(4), 0, false), "Plains, no guards");
+                T.Eq("Ashlands trips take a drakkar (no other way)", CampRules.Takes(CampRules.Of(6), 0, true), "Ashlands, no guards");
+            });
+
+            Add("what a trip has guards for", () =>
+            {
+                int alone = CampRules.Mark(0, true), mountain = CampRules.Mark(3, true), without = CampRules.Mark(3, false);
+                T.Eq(3, CampRules.BiomeOf(mountain), "biome"); T.Eq(3, CampRules.BiomeOf(without), "biome without the item"); T.Eq(0, CampRules.BiomeOf(alone), "alone");
+                T.True(CampRules.Covers(alone, true, 0), "ore that needs no guards"); T.False(CampRules.Covers(alone, false, 2), "Swamp wood alone");
+                T.True(CampRules.Covers(mountain, true, 3), "silver"); T.False(CampRules.Covers(mountain, true, 2), "Swamp ore without its key");
+                T.False(CampRules.Covers(without, true, 3), "silver without the wishbone"); T.True(CampRules.Covers(without, false, 3), "Mountain wood without it");
+                T.True(CampRules.Covers(mountain, false, 2), "Swamp game with Mountain guards"); T.False(CampRules.Covers(mountain, false, 4), "Plains game with them");
+            });
+
+            Add("a trip from before the update brings back anything", () =>
+            {
+                for (int b = 0; b < 8; b++) { T.True(CampRules.Covers(0, true, b), "ore " + b); T.True(CampRules.Covers(0, false, b), "other " + b); }
+            });
+
+            Add("fish: a bait a cast, and what isn't used is left", () =>
+            {
+                T.Eq(25, CampRules.BaitFor(15, 0.6f), "bait for 15");
+                T.Eq(15, CampRules.Catch(15f, 25, 0.6f, out int used), "all of them"); T.Eq(25, used, "used");
+                T.Eq(6, CampRules.Catch(15f, 10, 0.6f, out used), "short of bait"); T.Eq(10, used, "all of it used");
+                T.Eq(3, CampRules.Catch(3f, 25, 0.6f, out used), "few fish"); T.Eq(5, used, "the rest comes home");
+                T.Eq(0, CampRules.Catch(15f, 0, 0.6f, out used), "no bait"); T.Eq(0, used, "none used");
             });
 
             Add("metal before stone, and no black metal from hunters", () =>

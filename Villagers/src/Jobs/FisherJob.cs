@@ -9,7 +9,8 @@ namespace Villagers
     /// Fishes from a spot on the shore within FishRange of the banner. The fisher needs a fishing rod and the
     /// bait the water there takes (FishTable: the biome of the water decides the fish and the bait), fetched from the
     /// settlement's chests. Standing at the water with the rod, each cast takes FishSeconds and one bait, and lands a fish
-    /// with FishChance. (The game's own reeling can't be played by a villager, so the catch is rolled.)
+    /// with FishChance. (The game's own reeling can't be played by a villager, so the catch is rolled.) With nothing to
+    /// fish for at home, or with another fisher there, they go on work camp trips (CampTrips).
     /// </summary>
     internal class FisherJob : VillagerJob
     {
@@ -29,11 +30,14 @@ namespace Villagers
             base.Leave();
         }
 
+        private string AndTrip(string idle) => TripNote.Length > 0 ? idle + "; " + TripNote : idle;
+
         private List<AreaMarker> m_markers = new List<AreaMarker>();
         private float m_markerCheck;
 
         public override void Tick(float dt)
         {
+            if (CampTrip(dt, IsFish)) { m_castStart = -1f; return; } // work camp trips
             if (HandleStore(dt, IsFish, false)) return;
 
             // with fishing markers, only the shore around them.
@@ -64,7 +68,8 @@ namespace Villagers
             {
                 if (searching) { V.SetStatus("looking for water"); V.IdleNearHome(dt); return; }
                 if (StoreWhenIdle(dt, IsFish)) return;
-                Idle(m_markers.Count > 0 ? "no water by the fishing markers" : $"no water within {VillagerConfig.FishRange.Value:0} m of the stone", dt);
+                NothingAtHome();
+                Idle(AndTrip(m_markers.Count > 0 ? "no water by the fishing markers" : $"no water within {VillagerConfig.FishRange.Value:0} m of the stone"), dt);
                 return;
             }
 
@@ -85,7 +90,8 @@ namespace Villagers
             if (AtLimit(c.Fish))
             {
                 if (StoreWhenIdle(dt, IsFish)) return;
-                Idle($"the chests hold {LimitText(c.Fish)} or more (stock limit)", dt);
+                NothingAtHome();
+                Idle(AndTrip($"the chests hold {LimitText(c.Fish)} or more (stock limit)"), dt);
                 return;
             }
             if (V.Pack.CountItems(c.BaitShared) <= 0)
@@ -93,7 +99,8 @@ namespace Villagers
                 m_castStart = -1f;
                 if (FetchFromChests(dt, c.BaitShared, Mathf.Max(1, VillagerConfig.FishBaitFetch.Value))) return;
                 if (StoreWhenIdle(dt, IsFish)) return;
-                Idle($"needs {Loc.Of(c.BaitShared)} in their pack or a chest", dt);
+                NothingAtHome();
+                Idle(AndTrip($"needs {Loc.Of(c.BaitShared)} in their pack or a chest"), dt);
                 return;
             }
 

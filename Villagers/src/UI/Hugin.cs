@@ -28,7 +28,7 @@ namespace Villagers
             new T { Key = FieldGate, Topic = "The field gate", Text =
                 "A fenced field for the farmer. Use a seed on the gate to choose the crop, and the farmer plants, harvests and replants inside the fence." },
             new T { Key = Camp, Topic = "The work camp", Text =
-                "A camp out in the wild. Send workers here and they mine or gather the area for days, then come home with what they found. Ore in the Swamp, the Mountains, the Mistlands and the Ashlands takes guards along, and the tool or ship you'd bring there yourself. The camp says which." },
+                "A camp out in the wild. Send workers here and they mine or gather the area for days, then come home with what they found. From the Swamp on, a trip takes guards along, and for some places the tool or ship you'd bring there yourself. The camp says which." },
             new T { Key = Tier, Topic = "A bigger settlement", Text =
                 "Your settlement has grown. Each tier opens more jobs, more workers and a wider ring. The settlement panel lists what the next one needs." },
             new T { Key = Table, Topic = "The dining table", Text =
@@ -48,7 +48,7 @@ namespace Villagers
             new T { Key = ShipFight, Topic = "Fighting at sea", Text =
                 "Archers and mages aboard stand at the rail and shoot what comes at the ship; a tank with a shield takes the bow. The rest stay seated unless something lands on the deck." },
             new T { Key = CampKinds, Topic = "What a camp can give", Text =
-                "A work camp sends out more than miners: woodcutters for its trees, gatherers for what grows back, hunters for its game. Use an item on the camp to keep it to that kind." },
+                "A work camp sends out more than miners: woodcutters for its trees, gatherers for what grows back, hunters for its game, fishers for its water. Use an item on the camp to keep it to that kind." },
             new T { Key = Friends, Topic = "Friends", Text =
                 "Workers who work, spar and drink together become friends: they sit together and come to each other's aid. Some never get along." },
             new T { Key = Party, Topic = "Your own companions", Text =

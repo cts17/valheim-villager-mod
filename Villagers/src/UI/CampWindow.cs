@@ -8,16 +8,16 @@ namespace Villagers
     /// <summary>
     /// A work camp's own window, opened with E on the camp, as a building sign's is:
     ///  - open or closed, and "Look again" (count what's around it now);
-    ///  - the four kinds of work (ore, wood, gathering, game), lit for each kind it serves; click to turn one off or on;
+    ///  - the five kinds of work (ore, wood, gathering, game, fish), lit for each kind it serves; click to turn one off or on;
     ///  - everything found around it, an item slot each with how much is ready: click one to leave it where it is
     ///    (greyed) or bring it again. Hover for where it comes from and when it grows back;
-    ///  - what miners' trips here take (guards, armor, an item, a drakkar), and what your settlement is still short of.
+    ///  - what trips here take (guards, armor, an item, a drakkar), and what your settlement is still short of.
     /// Anyone may look; only whoever built the camp may change it.
     /// </summary>
     internal class CampWindow : UiWindow<CampWindow>
     {
         private const float W = 820f, Pad = 30f, Slot = 56f, Gap = 8f, NeedH = 24f, WaitH = 44f;
-        private static readonly string[] KindIcons = { "CopperOre", "Wood", "Raspberry", "RawMeat" };
+        private static readonly string[] KindIcons = { "CopperOre", "Wood", "Raspberry", "RawMeat", "Fish1" };
         private const int PerRow = 11;
 
         private class Found
@@ -38,7 +38,7 @@ namespace Villagers
         private List<Found> m_found = new List<Found>();
         private string m_builtFor = "";
         private float m_refreshAt;
-        private List<string> m_needs = new List<string>(); // a line for each biome whose ore takes guards
+        private List<string> m_needs = new List<string>(); // a line for each biome that takes guards
         private Text m_waiting;
 
         public static bool Open(WorkCamp camp)
@@ -54,8 +54,7 @@ namespace Villagers
         private static List<string> NeedsOf(WorkCamp camp)
         {
             ZDO z = camp.View.GetZDO();
-            return Expedition.NeedsOf(z, Expedition.ParseVeins(z.GetString(Expedition.K_Veins, "")))
-                .Select(b => CampRules.Takes(CampRules.Of(b), Expedition.GuardsNeeded)).ToList();
+            return Expedition.NeedsOf(z, Expedition.ParseVeins(z.GetString(Expedition.K_Veins, "")));
         }
 
         private static float NeedsHeight(List<string> needs) => needs.Count == 0 ? 0f : needs.Count * NeedH + WaitH + 8f;
@@ -73,7 +72,7 @@ namespace Villagers
             {
                 v.Refill(now);
                 Dictionary<string, float> full = v.Full ?? v.Ore;
-                string src = SourceName(v.Prefab);
+                string src = v.Kind == Expedition.KindFish ? "the water here" : SourceName(v.Prefab);
                 foreach (string item in v.Ore.Keys.Union(full.Keys))
                 {
                     string key = v.Kind + ":" + item;
@@ -127,7 +126,7 @@ namespace Villagers
                 Close();
                 Open(c);
             }, UiKit.SizeSmall);
-            UiKit.Hint(again, "Count the ore, trees, plants and animals around the camp now");
+            UiKit.Hint(again, "Count the ore, trees, plants, animals and fish around the camp now");
             m_open = UiKit.Btn(t, "", W - Pad - 140f, 30f, 140f, 40f, () =>
             {
                 if (!Mine()) return;
@@ -139,21 +138,21 @@ namespace Villagers
 
             // The kinds of work it serves.
             float y = 112f;
-            UiKit.Label(t, "Work", Pad, y + 14f, 90f, 28f, UiKit.SizeBody).color = UiKit.Dim;
-            for (int k = 0; k < 4; k++)
+            UiKit.Label(t, "Work", Pad, y + 14f, 70f, 28f, UiKit.SizeBody).color = UiKit.Dim;
+            for (int k = 0; k < Expedition.KindCount; k++)
             {
                 int kind = k;
-                float x = Pad + 90f + k * 150f;
+                float x = Pad + 70f + k * 138f;
                 var ib = new UiKit.IconButton(t, UiKit.ItemIcon(KindIcons[k]), Expedition.KindNames[k], x, y, 56f, 56f, () => ToggleKind(kind), "", UiKit.SizeSmall);
                 m_kinds.Add(ib);
-                Text n = UiKit.Label(t, "", x + 62f, y + 4f, 84f, 50f, UiKit.SizeSmall);
+                Text n = UiKit.Label(t, "", x + 62f, y + 4f, 74f, 50f, UiKit.SizeSmall);
                 m_kindCounts.Add(n);
             }
             y += 56f + 16f;
             UiKit.Divider(t, Pad, y, W - 2f * Pad);
             y += 12f;
 
-            // What miners' trips here take, and what's missing.
+            // What trips here take, and what's missing.
             m_waiting = null;
             if (m_needs.Count > 0)
             {
@@ -173,7 +172,7 @@ namespace Villagers
             hint.color = UiKit.Dim;
             hint.alignment = TextAnchor.MiddleRight;
             y += 32f;
-            m_empty = UiKit.Label(t, "Nothing counted yet: no ore, trees, plants that grow back or animals within "
+            m_empty = UiKit.Label(t, "Nothing counted yet: no ore, trees, plants that grow back, animals or fishing water within "
                 + VillagerConfig.ExpeditionCampRadius.Value.ToString("0") + " m", Pad, y + 8f, W - 2f * Pad, 40f, UiKit.SizeSmall);
             m_empty.color = UiKit.Dim;
             m_empty.gameObject.SetActive(m_found.Count == 0);
@@ -204,14 +203,14 @@ namespace Villagers
         private void ToggleKind(int kind)
         {
             if (!Mine()) return;
-            int mask = Kinds == 0 ? 15 : Kinds;
+            int mask = Kinds == 0 ? Expedition.AllKinds : Kinds;
             mask ^= 1 << kind;
             if (mask == 0)
             {
                 Player.m_localPlayer?.Message(MessageHud.MessageType.Center, "A camp serves one kind of work at least: close it instead");
                 return;
             }
-            m_camp.Change(z => z.Set(Expedition.K_Kinds, mask == 15 ? 0 : mask));
+            m_camp.Change(z => z.Set(Expedition.K_Kinds, mask == Expedition.AllKinds ? 0 : mask));
             Refresh();
         }
 
@@ -258,11 +257,11 @@ namespace Villagers
                 ? $"{camp.Miners} worker{(camp.Miners == 1 ? "" : "s")} here, the next back in {Mathf.Max(0f, camp.NextBack):0} min"
                 : "Nobody here now";
             if (m_waiting != null)
-                m_waiting.text = closed || !Allows(Expedition.KindOre) || camp == null || camp.Waiting.Length == 0 ? ""
+                m_waiting.text = closed || camp == null || camp.Waiting.Length == 0 ? ""
                     : char.ToUpperInvariant(camp.Waiting[0]) + camp.Waiting.Substring(1);
             m_facts.text = $"{CampSources.BiomeName(m_camp.transform.position)}   {away}";
 
-            for (int k = 0; k < 4; k++)
+            for (int k = 0; k < Expedition.KindCount; k++)
             {
                 bool on = Allows(k);
                 bool cfg = Expedition.KindOn(k);
@@ -282,7 +281,7 @@ namespace Villagers
                 bool left = skip.Contains(f.Prefab);
                 s.SetItem(UiKit.ItemIcon(f.Prefab), f.Ready >= 1f ? Mathf.FloorToInt(f.Ready).ToString() : "0", "", -1f, Color.white);
                 s.Dim(left || !Allows(f.Kind));
-                string grows = f.NextAt > now ? $"\nMore grows back in {Mathf.Max(1f, (float)(f.NextAt - now) / 60f):0} min" : "";
+                string grows = f.NextAt > now ? $"\n{(f.Kind == Expedition.KindFish ? "More fish" : "More grows back")} in {Mathf.Max(1f, (float)(f.NextAt - now) / 60f):0} min" : "";
                 string full = f.Full > f.Ready + 0.5f ? $" of {f.Full:0}" : "";
                 string from = f.From.Count > 0 ? "\nFrom " + string.Join(", ", f.From.Take(4)) + (f.From.Count > 4 ? "..." : "") : "";
                 string state = left ? $"\n<color={UiKit.HexRed}>Left where it is</color>" : !Allows(f.Kind) ? $"\n<color={UiKit.HexDim}>{Expedition.KindWorkers[f.Kind]} are kept away</color>" : "";

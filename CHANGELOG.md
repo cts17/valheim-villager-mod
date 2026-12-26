@@ -4,14 +4,15 @@
 
 Everyone needs this version, including a dedicated server.
 
-- **Work camps in the harder biomes.** Miners' trips for ore in the Mountains, Mistlands and Ashlands now take two guards along, as crypt runs do. Surface iron in the Swamp does too. Ore elsewhere needs no guards, as before.
-- **Any good armor will do.** The guards need a chest and legs from the biome before the trip's, or a later one. Light sets count as well as heavy ones: troll or bronze for the Swamp, root or iron for the Mountains, padded or lox for the Mistlands, carapace or eitr-weave for the Ashlands. Armor from other mods counts by its recipe or its strength.
-- **Bring the right tool.** A trip to the Swamp takes a swamp key, the Mountains a wishbone, and the Mistlands a wisplight. Put one in a settlement chest. A miner takes it along and puts it back when there's nothing left to do. One is enough for a whole ship's crew. Crypt runs need the key now too.
-- **The drakkar for the Ashlands.** Miners go there in a drakkar at your Dock, and no other ship or cart.
-- **Soft tissue and flametal.** Miners bring both home. If you've changed `MineItems`, add `Softtissue` and `FlametalOreNew` to it yourself. Visit an old camp, or press Look again there, so it counts them.
+- **Guards for everyone.** Every work camp trip to the Swamp or a later biome now takes two guards along, as crypt runs do. That goes for miners, woodcutters, gatherers, hunters and fishers. One pair is enough for a whole ship's crew. The Meadows and the Black Forest need no guards.
+- **Any good armor will do.** The guards need a chest and legs from the biome before the trip's, or a later one. Light sets count as well as heavy ones: troll or bronze for the Swamp, root or iron for the Mountains, fenris or wolf for the Plains, padded or lox for the Mistlands, carapace or eitr-weave for the Ashlands. Armor from other mods counts by its recipe or its strength.
+- **Bring the right tool.** A miner's trip to the Swamp takes a swamp key, the Mountains a wishbone, and the Mistlands a wisplight. Put one in a settlement chest. A miner takes it along and puts it back when there's nothing left to do. One is enough for a whole ship's crew. Crypt runs need the key now too.
+- **The drakkar for the Ashlands.** Workers go there in a drakkar at your Dock, and no other ship or cart.
+- **Fishers go on trips.** A camp near water now counts its fish, 15 of each kind a day. A fisher with nothing to catch at home, or with another fisher there, takes a rod and bait from your chests and goes. Fish cost the same bait as at home, and unused bait comes back. Settings: `CampFish`, `CampFishShare`. A camp you keep to certain kinds of work stays that way: click fish in its window to add it.
+- **Soft tissue and flametal.** Miners bring both home. If you've changed `MineItems`, add `Softtissue` and `FlametalOreNew` to it yourself. Visit an old camp, or press Look again there, so it counts them and its fish.
 - **Metal first.** Miners load ore, scrap and soft tissue first, then fill up with black marble, grausten or obsidian. What you've told a camp to leave still stays.
 - **No black metal from hunters.** Hunters at a camp in the Plains no longer bring it home. That fight is yours.
-- **They say what's missing.** The camp's window lists what its trips take. It also shows what your miners are waiting for, such as armor for a guard, a wishbone or a ship. Idle miners and hunters say it as well.
+- **They say what's missing.** The camp's window lists what its trips take. It also shows what your workers are waiting for, such as armor for a guard, a wishbone or a ship. Idle workers say it as well.
 - **A better pickaxe from the chests.** A miner whose own pickaxe is too weak for a camp's ore takes a better one from a settlement chest.
 
 ## 1.3.3

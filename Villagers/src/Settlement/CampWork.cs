@@ -31,7 +31,7 @@ namespace Villagers
             if (z.GetBool(Expedition.K_Escort, false)) { Watch(camp, left, dt); return; }
             if (z.GetBool(Expedition.K_CryptTrip, false)) { Rest($"sorting the crypt's iron at the camp; {left}"); return; }
 
-            if (!m_have || (kind != Expedition.KindGame && !m_source) || Time.time > m_until)
+            if (!m_have || (!Open(kind) && !m_source) || Time.time > m_until)
             {
                 m_strikeAt = -1f;
                 if (Time.time < m_pickAt) { Rest($"working the camp; {left}"); return; }
@@ -55,9 +55,16 @@ namespace Villagers
             V.SetStatus($"{Doing(kind)}; {left}");
             Vector3 to = at - V.transform.position;
             to.y = 0f;
+            if (kind == Expedition.KindFish) { to = at - camp; to.y = 0f; } // out over the water
             if (to.sqrMagnitude > 0.01f) V.Face(to);
 
             if (kind == Expedition.KindOre || kind == Expedition.KindWood) Swing(kind, m_col.ClosestPointOnBounds(feet + Vector3.up * 1.1f));
+            else if (kind == Expedition.KindFish)
+            {
+                if (Time.time < m_nextAt || !V.PackReady) return;
+                m_nextAt = Time.time + 5f;
+                V.EquipTool(it => ItemUtil.PrefabName(it) == "FishingRod" ? 1f : 0f);
+            }
             else if (Time.time >= m_nextAt)
             {
                 m_nextAt = Time.time + Random.Range(5f, 8f); // a held emote lets go by itself after 3.5 s
@@ -68,9 +75,12 @@ namespace Villagers
         /// <summary>Called when the villager is no longer away, so the next trip starts over.</summary>
         public void Reset() { m_have = false; m_source = null; m_col = null; m_strikeAt = -1f; m_pickAt = 0f; }
 
+        /// <summary>Game and fish have no thing standing there to work on, only a place.</summary>
+        private static bool Open(int kind) => kind == Expedition.KindGame || kind == Expedition.KindFish;
+
         private static string Doing(int kind) =>
             kind == Expedition.KindWood ? "felling timber at the camp" : kind == Expedition.KindGather ? "gathering at the camp"
-            : kind == Expedition.KindGame ? "tracking game at the camp" : "mining at the camp";
+            : kind == Expedition.KindGame ? "tracking game at the camp" : kind == Expedition.KindFish ? "fishing at the camp" : "mining at the camp";
 
         private void Rest(string status)
         {
@@ -118,7 +128,7 @@ namespace Villagers
                 if (Villager.Instances.Any(o => o != null && o != V && o.m_campWork != null && o.m_campWork.m_have
                                                 && (o.m_campWork.m_pos - vein.Pos).sqrMagnitude < 1f)) continue;
                 if (Expedition.Sinks(vein.Prefab)) continue; // out in the lava: they stay by the camp
-                if (kind != Expedition.KindGame && !Find(vein)) continue;
+                if (!Open(kind) && !Find(vein)) continue;
                 m_pos = vein.Pos;
                 m_last = vein.Pos;
                 m_have = true;

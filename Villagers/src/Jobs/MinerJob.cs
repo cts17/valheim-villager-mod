@@ -115,8 +115,8 @@ namespace Villagers
                 m_launch = null;
                 if (done.Aborted) { m_camp = null; m_ride = null; m_campCheck = 0f; return true; }
                 int now = PickInPack();
-                if (!SetFor(done.Ride, now, out int trek, out List<Villager> along)
-                    || !Expedition.Depart(V, m_camp, now, done.Ride, along, trek, m_crypt && trek > 0, true)) { Expedition.CallOff(done); m_campCheck = 0f; }
+                if (!SetFor(done.Ride, now, out int mark, out List<Villager> along)
+                    || !Expedition.Depart(V, m_camp, now, done.Ride, along, mark, m_crypt && CampRules.Covers(mark, true, 2), true)) { Expedition.CallOff(done); m_campCheck = 0f; }
                 m_camp = null; // kept through the launch (they were cleared at its start, so leaving waited for the next camp check)
                 m_ride = null;
                 return true;
@@ -145,7 +145,7 @@ namespace Villagers
             if (m_camp == null) { Expedition.LeaveCrew(V); return false; }
             if (!Expedition.StillOk(m_ride)) { m_ride = null; m_campCheck = 0f; Expedition.LeaveCrew(V); return false; }
             if (HandleStore(dt, IsMined, true)) return true;
-            int least = m_crypt ? 0 : m_camp.LeastTier(m_trek); // one that breaks what they go for: a chest may have a better one
+            int least = m_crypt ? 0 : m_camp.LeastTier(Expedition.KindOre, m_trek); // one that breaks what they go for: a chest may have a better one
             ToolState pick = EnsureTool(dt, it => it.m_shared.m_toolTier >= least ? PickScore(it) : 0f, "a pickaxe");
             if (pick == ToolState.Fetching) return true;
             // what the biome asks for: one for the whole ship's crew will do
@@ -255,7 +255,7 @@ namespace Villagers
         /// <summary>Picks the camp and what to go for with this pickaxe. False when there's nowhere to go; m_noRide then says what a camp waits for.</summary>
         private bool Plan(int tier)
         {
-            Expedition.Trek t = Expedition.PlanTrek(V, tier, out m_waits, out m_waitsAt);
+            Expedition.Trek t = Expedition.PlanTrek(V, Expedition.KindOre, tier, null, out m_waits, out m_waitsAt);
             m_camp = t?.Camp;
             m_trek = t?.Biome ?? 0;
             m_crypt = t != null && t.Crypt;
@@ -268,11 +268,11 @@ namespace Villagers
             return true;
         }
 
-        /// <summary>Whether the trip can go as things stand: what it's for (trek) and the guards along (null when it takes none).</summary>
-        private bool SetFor(Expedition.Ride ride, int tier, out int trek, out List<Villager> guards)
+        /// <summary>Whether the trip can go as things stand: what it has guards for (mark) and those guards (null when it takes none).</summary>
+        private bool SetFor(Expedition.Ride ride, int tier, out int mark, out List<Villager> guards)
         {
-            trek = Expedition.TrekNow(V, ride, m_camp, out guards);
-            return trek > 0 || m_camp.FreeOre(tier) > 0;
+            mark = Expedition.TrekNow(V, ride, m_camp, out guards);
+            return (m_crypt && CampRules.Covers(mark, true, 2)) || m_camp.On(Expedition.KindOre, tier, mark) > 0;
         }
 
         private static bool StillThere(UnityEngine.Component c)
