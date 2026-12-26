@@ -142,6 +142,7 @@ namespace Villagers
             get
             {
                 if (CurrentMode != Mode.Work) return false;
+                if (Expedition.IsAway(this)) return Zdo.GetBool(Expedition.K_Escort, false); // out at a camp: day and night, and nobody else
                 if (OnDuty(JobType.Guard)) return true;
                 if (!Holds(JobType.Guard)) return false;
                 if (m_combat != null && m_combat.HitLately) return true;

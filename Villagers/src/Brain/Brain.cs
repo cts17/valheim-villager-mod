@@ -41,6 +41,7 @@ namespace Villagers
                 new HelpLayer(v, true), // a Reviver helps a knocked-out friend up before fighting
                 new CombatLayer(v),
                 new HelpLayer(v),     // helping a knocked-out friend up
+                new CampLayer(v),     // out at a work camp: nothing below this
                 new TombLayer(v),     // getting their things back from their tombstone
                 new OrdersLayer(v),
                 new NeedsLayer(v),
@@ -56,7 +57,9 @@ namespace Villagers
         /// <summary>Called from the AI update patch on whoever runs the villager. True = let the game's AI run this frame.</summary>
         public bool Tick(float dt)
         {
+            bool away = Expedition.IsAway(V);
             if (Time.time >= m_nextThink || m_active == null || m_active.Urgent()
+                || (away ? !m_active.AtCamp : m_active is CampLayer) // just gone out to a camp, or back from one
                 || (VillagerConfig.SmartCombat.Value && V.m_combat.WantsThinkNow) || V.IsDown != (m_active is DownLayer))
             {
                 bool far = !Players.AnyWithin(V.transform.position, 60f);
@@ -118,8 +121,10 @@ namespace Villagers
         private void Think()
         {
             BrainLayer chosen = null;
+            bool away = Expedition.IsAway(V);
             foreach (BrainLayer layer in m_layers)
             {
+                if (away && !layer.AtCamp) continue;
                 if (layer.Wants()) { chosen = layer; break; }
             }
             if (chosen != m_active)
@@ -159,6 +164,9 @@ namespace Villagers
 
         /// <summary>Runs on the brain's work timer rather than every frame (the everyday layers).</summary>
         public virtual bool Throttled => false;
+
+        /// <summary>Also runs out at a work camp. The rest (orders, food, home and sleep, work) is for when they're back.</summary>
+        public virtual bool AtCamp => false;
 
         /// <summary>Something that can't wait for the next decision (checked every frame, keep it cheap).</summary>
         public virtual bool Urgent() => false;

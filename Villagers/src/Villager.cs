@@ -747,9 +747,11 @@ namespace Villagers
         {
             if (!IsValid || !m_nview.IsOwner()) return true;
             if (m_humanoid.IsDead()) return true;
-            if (Expedition.IsAway(this)) { Expedition.AwayTick(this, dt); return false; } // out at the work camp
-            m_campWork?.Reset();
-            if (Expedition.State(this) == Expedition.Back) Expedition.Unload(this); // no longer a miner: into the pack
+            if (!Expedition.IsAway(this)) // out at a work camp, the brain runs only its layers for there (AtCamp)
+            {
+                m_campWork?.Reset();
+                if (Expedition.State(this) == Expedition.Back) Expedition.Unload(this); // no longer a miner: into the pack
+            }
             bool vanilla = m_brain.Tick(dt);
             if (vanilla) m_mover.VanillaDoors(dt); // the game's AI walks our map through doors: open them for it
             else m_ai.m_timeSinceHurt += dt;       // the game's AI keeps this only while it runs

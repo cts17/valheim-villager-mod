@@ -171,12 +171,13 @@ namespace Villagers
         /// <summary>A pack whose villager is gone turns into a tombstone (if it holds anything) after 15 seconds.</summary>
         private void CheckOrphan()
         {
-            if (IsOpen || m_nview.GetZDO().GetBool(Expedition.K_PackAway, false)) { m_orphanStrikes = 0; return; } // away with its miner
+            if (IsOpen) { m_orphanStrikes = 0; return; }
+            bool away = m_nview.GetZDO().GetBool(Expedition.K_PackAway, false); // out at a camp with them, where they may load after it: a minute
             ZDOID vid = VillagerId;
             bool gone = vid.IsNone() || ZDOMan.instance.GetZDO(vid) == null;
             if (gone && RelinkByUid()) gone = false; // its villager may be loaded with a new id (world reloaded)
             m_orphanStrikes = gone ? m_orphanStrikes + 1 : 0;
-            if (m_orphanStrikes < 3) return;
+            if (m_orphanStrikes < (away ? 12 : 3)) return;
             TurnIntoTombstone();
         }
 

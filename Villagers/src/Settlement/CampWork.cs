@@ -147,7 +147,7 @@ namespace Villagers
             foreach (Collider c in Physics.OverlapSphere(vein.Pos, 4f, ~0, QueryTriggerInteraction.Collide))
             {
                 ZNetView nv = c.GetComponentInParent<ZNetView>();
-                if (nv == null || !nv.IsValid() || nv.GetZDO().GetPrefab() != vein.Prefab) continue;
+                if (nv == null || !nv.IsValid() || !CampRocks.Same(vein.Prefab, nv.GetZDO().GetPrefab())) continue;
                 if ((nv.transform.position - vein.Pos).sqrMagnitude > 1f) continue;
                 m_source = nv;
                 m_col = c;

@@ -331,7 +331,8 @@ The full list, in 17 areas. Everything is on from the start unless its line says
 - **Work camps:** Build a camp far from home and workers bring back ore, wood, gathered goods, game or fish.
 - **By cart or ship:** Crews need a cart, or a ship at your Dock, and their trip takes real time.
 - **Choosing the haul:** Pick what each camp's crew brings home.
-- **Running dry:** Ore and trees at a camp run out, while plants, game and fish come back.
+- **Running dry:** Ore and trees at a camp run out, while plants, game and fish come back. Big deposits shrink as miners work them.
+- **Under attack:** While you're at a camp, its guards fight what comes near and its workers defend themselves.
 - **Guards from the Swamp on:** Any trip to the Swamp or a later biome takes two guards. Each wears a chest and legs from the biome before, or a later one, light or heavy. A ship's whole crew shares the same two.
 - **Fishing trips:** Build a camp near water. A fisher takes a rod and the right bait from your chests, and brings home the bait they didn't use.
 - **Crypt runs:** Miners fetch scrap iron from Swamp crypts with two well-armed guards and a swamp key.

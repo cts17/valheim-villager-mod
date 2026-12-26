@@ -55,6 +55,8 @@ namespace Villagers
             List<Threats.Entry> near = m_near; // one list kept per villager, not a new one each decision
             near.Clear();
             near.AddRange(Threats.Near(me, Mathf.Max(Mathf.Max(range, 15f), yourRange)));
+            bool away = Expedition.IsAway(V);
+            if (away) near.RemoveAll(e => e.C == null || Expedition.PastCamp(V, e.C.transform.position)); // no chasing off from a work camp
             m_unseenBusy = false;
             FilterReachable(near, owner); // only what they (or you) can see, or get at
             FilterIndoors(near, owner, mode); // indoors, only what's already after someone
@@ -84,7 +86,8 @@ namespace Villagers
             s.Range = range;
             s.YourRange = yourRange;
             s.OrderRange = Mathf.Max(range, VillagerConfig.WheelAttackRange.Value);
-            s.CorneredRange = VillagerConfig.CorneredRange.Value;
+            // out at a work camp there's no home to run to: a worker takes on whatever comes after them
+            s.CorneredRange = worker && away ? Mathf.Max(15f, VillagerConfig.CorneredRange.Value) : VillagerConfig.CorneredRange.Value;
             // a companion's leash, a bit further than the option says (and further again when Aggressive)
             s.Leash = follow && owner != null && VillagerConfig.FollowerLeash.Value > 0f
                 ? VillagerConfig.FollowerLeash.Value * (stance == Stances.Stance.Aggressive ? 1.25f : 1f) * 1.25f

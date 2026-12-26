@@ -67,6 +67,7 @@ namespace Villagers
         internal static readonly int K_NoPick = "vlg_exp_nopick".GetStableHashCode(); // when they last couldn't go (no pickaxe, or none for the camp's ore)
 
         internal static readonly int K_Veins = "vlg_camp_veins".GetStableHashCode();
+        internal static readonly int K_Rocks = "vlg_camp_rocks".GetStableHashCode(); // it has looked since deposits shrink (CampRocks)
         internal static readonly int K_Closed = "vlg_camp_closed".GetStableHashCode();
 
         private static readonly CultureInfo CI = CultureInfo.InvariantCulture;
@@ -77,6 +78,18 @@ namespace Villagers
 
         public static int State(Villager v) => v != null && v.IsValid ? v.Zdo.GetInt(K_State, Home) : Home;
         public static bool IsAway(Villager v) => State(v) == Away;
+
+        /// <summary>Where they belong just now: the camp while they're out at one, else home.</summary>
+        internal static Vector3 Base(Villager v) => IsAway(v) ? v.Zdo.GetVec3(K_Camp, v.transform.position) : v.Center;
+
+        /// <summary>Out at a camp, and this spot is further from it than they go in a fight: a little past the sources they work.</summary>
+        internal static bool PastCamp(Villager v, Vector3 at)
+        {
+            if (!IsAway(v)) return false;
+            Vector3 d = at - Base(v);
+            float reach = Mathf.Max(20f, VillagerConfig.ExpeditionCampRadius.Value) + 10f;
+            return d.x * d.x + d.z * d.z > reach * reach;
+        }
 
         /// <summary>Out at a camp, they can't be called along or sent elsewhere: half the trip is on their boat. Says when they're due.</summary>
         internal static bool Refuse(Villager v, Player p)
@@ -1059,7 +1072,6 @@ namespace Villagers
             s_campList.Add(z);
         }
         private static float s_sendAt, s_returnAt;
-        private static readonly List<ZDO> s_temp = new List<ZDO>();
         private static readonly HashSet<ZoneSystem.SectorIndex> s_visited = new HashSet<ZoneSystem.SectorIndex>();
 
         internal static void Tick()
@@ -1108,7 +1120,7 @@ namespace Villagers
                 foreach (Vein vein in ParseVeins(c.GetString(K_Veins, "")))
                 {
                     vein.Refill(now); // what has grown back counts
-                    if (Sunk(vein)) continue;
+                    if (Gone(vein)) continue;
                     int needs = NeedOf(vein);
                     foreach (KeyValuePair<string, float> kv in vein.Ore)
                     {
@@ -1236,10 +1248,17 @@ namespace Villagers
             foreach (ZDO v in villagers)
             {
                 if (v == null || !v.IsValid() || v.GetInt(K_State, Home) != Away || v.GetLong(K_BackAt, 0L) > now) continue;
-                if (Net.RunsThere(v)) continue; // a player is at the camp with them: once they leave
+                if (Net.RunsThere(v) || InTrouble(v)) continue; // a player is at the camp with them: once they leave
                 try { Return(v); }
                 catch (Exception e) { VLog.Once("exp-return", "Villagers: an expedition couldn't come back: " + e.Message); }
             }
+        }
+
+        /// <summary>Run by this game (single player, or the host's) and in a fight or knocked out: not in the middle of that.</summary>
+        private static bool InTrouble(ZDO z)
+        {
+            Villager v = Net.Find<Villager>(z.m_uid);
+            return v != null && v.IsRunHere && (v.IsDown || (v.m_combat != null && v.m_combat.Engaged));
         }
 
         // the ships and carts of the world, read one kind after another, a little each frame, once a minute or so
@@ -1325,6 +1344,7 @@ namespace Villagers
                 int mark = v.GetInt(K_Trek, 0); // what it had guards for (0: a trip from before 1.3.4, for anything)
                 // metal first, whichever deposit it's in, and then the stone that fills up the rest
                 var worked = new HashSet<Vein>();
+                var took = new Dictionary<Vein, float>(); // ore: how much, for the rock itself (CampRocks)
                 for (int pass = 0; pass < 2 && want > 0f; pass++)
                     foreach (Vein vein in veins)
                     {
@@ -1332,7 +1352,7 @@ namespace Villagers
                         if (vein.Kind != kind || vein.Done) continue;
                         vein.Refill(now);
                         if (vein.Tier > tier) continue;
-                        if (Sunk(vein)) { vein.Done = true; continue; }
+                        if (Gone(vein)) { vein.Done = true; continue; }
                         if (!CampRules.Covers(mark, kind == KindOre, NeedOf(vein))) continue;
                         worked.Add(vein);
                         foreach (string ore in vein.Ore.Keys.ToList())
@@ -1349,6 +1369,7 @@ namespace Villagers
                             }
                             if (take <= 0f) continue;
                             vein.Ore[ore] -= take;
+                            if (kind == KindOre) { took.TryGetValue(vein, out float t); took[vein] = t + take; }
                             want -= take;
                             load.TryGetValue(ore, out int had);
                             load[ore] = had + Mathf.RoundToInt(take);
@@ -1356,7 +1377,11 @@ namespace Villagers
                     }
                 foreach (Vein vein in worked)
                 {
-                    if (!vein.Ore.Values.All(x => x < 1f)) continue;
+                    if (!vein.Ore.Values.All(x => x < 1f))
+                    {
+                        if (took.TryGetValue(vein, out float t)) CampRocks.Took(FindDeposit(vein), t); // it shrinks by that much
+                        continue;
+                    }
                     if (vein.Renews) { if (vein.ReadyAt <= 0.0) vein.ReadyAt = now + vein.Renew; } // grows back
                     else { vein.Done = true; RemoveDeposit(vein); } // ore, and trees
                 }
@@ -1393,6 +1418,12 @@ namespace Villagers
             }
 
             v.SetOwner(Net.MyUid);
+            if (v.GetLong(KnockOut.K_DownAt, 0L) != 0L) // knocked out there when the player left: the others got them on their feet
+            {
+                v.Set(KnockOut.K_DownAt, 0L);
+                float max = v.GetFloat(ZDOVars.s_maxHealth, 0f);
+                if (max > 0f) v.Set(ZDOVars.s_health, Mathf.Max(1f, max * Mathf.Clamp01(VillagerConfig.ReviveHealth.Value)));
+            }
             v.Set(K_Escort, false);
             v.Set(K_CryptTrip, false);
             v.Set(K_Trek, 0);
@@ -1422,29 +1453,47 @@ namespace Villagers
 
         private static void RemoveDeposit(Vein vein)
         {
-            ZDO z = FindDeposit(vein, Sinks(vein.Prefab));
+            ZDO z = FindDeposit(vein);
             if (z == null) return;
             z.SetOwner(Net.MyUid);
             ZDOMan.instance.DestroyZDO(z);
         }
 
-        /// <summary>The deposit in the world. bobs: it moves up and down where it stands, so its height doesn't count.</summary>
-        private static ZDO FindDeposit(Vein vein, bool bobs)
+        /// <summary>
+        /// The deposit in the world, also once its first hit has turned it into the rock it breaks into. It may have settled as the
+        /// ground under it was dug away, and a spire bobs up and down, so its height hardly counts.
+        /// </summary>
+        private static ZDO FindDeposit(Vein vein)
         {
-            Vector2s sector = ZoneSystem.GetZone(vein.Pos);
-            s_temp.Clear();
+            float reach = Sinks(vein.Prefab) ? 4f : 1f, best = float.MaxValue;
+            ZDO found = null;
+            foreach (ZDO z in AllNear(ZoneSystem.GetZone(vein.Pos)))
+            {
+                if (z == null || !z.IsValid()) continue;
+                int prefab = z.GetPrefab();
+                if (prefab != vein.Prefab && !(vein.Kind == KindOre && CampRocks.Same(vein.Prefab, prefab))) continue;
+                Vector3 d = z.GetPosition() - vein.Pos;
+                if (d.x * d.x + d.z * d.z > reach || Mathf.Abs(d.y) > 25f || d.sqrMagnitude >= best) continue;
+                best = d.sqrMagnitude;
+                found = z;
+            }
+            return found;
+        }
+
+        // everything in a zone and those around it, read once a frame however many deposits are looked up there
+        private static readonly Dictionary<Vector2s, List<ZDO>> s_nearZones = new Dictionary<Vector2s, List<ZDO>>();
+        private static int s_nearFrame = -1;
+
+        private static List<ZDO> AllNear(Vector2s zone)
+        {
+            if (s_nearFrame != Time.frameCount) { s_nearFrame = Time.frameCount; s_nearZones.Clear(); }
+            if (s_nearZones.TryGetValue(zone, out List<ZDO> list)) return list;
+            list = new List<ZDO>();
             s_visited.Clear();
             for (int dx = -1; dx <= 1; dx++)
                 for (int dy = -1; dy <= 1; dy++)
-                    ZDOMan.instance.FindObjects(new Vector2s(sector.x + dx, sector.y + dy), s_temp, s_visited);
-            foreach (ZDO z in s_temp)
-            {
-                if (z == null || !z.IsValid() || z.GetPrefab() != vein.Prefab) continue;
-                Vector3 d = z.GetPosition() - vein.Pos;
-                if (bobs) { d.y = 0f; d *= 0.5f; }
-                if (d.sqrMagnitude <= 1f) return z;
-            }
-            return null;
+                    ZDOMan.instance.FindObjects(new Vector2s(zone.x + dx, zone.y + dy), list, s_visited);
+            return s_nearZones[zone] = list;
         }
 
         private static readonly Dictionary<int, bool> s_sinks = new Dictionary<int, bool>();
@@ -1458,8 +1507,8 @@ namespace Villagers
             return s_sinks[prefab] = go.GetComponentInChildren<Leviathan>(true) != null;
         }
 
-        /// <summary>On the server: a spire the camp counted that has gone under since (players mined it, say).</summary>
-        private static bool Sunk(Vein vein) => vein.Kind == KindOre && Sinks(vein.Prefab) && FindDeposit(vein, true) == null;
+        /// <summary>On the server: a deposit the camp counted that isn't there any more (players mined it out, or a spire went under).</summary>
+        private static bool Gone(Vein vein) => vein.Kind == KindOre && FindDeposit(vein) == null;
 
         /// <summary>The biome of this spot when work there takes guards (CampRules), else 0. The sea takes none.</summary>
         internal static int NeedAt(Vector3 pos)
@@ -1677,6 +1726,9 @@ namespace Villagers
         private Piece m_piece;
         private float m_scanAt;
         private int m_scans;
+        private float m_rocksAt;      // the next look at the rocks counted, and whether any was mined since
+        private string m_rocksFor;    // the list the rocks here were last checked against
+        private readonly List<KeyValuePair<Component, int>> m_rocks = new List<KeyValuePair<Component, int>>(); // and their pieces
         private bool m_noticed;
 
         internal bool IsValid => m_nview != null && m_nview.IsValid();
@@ -1714,6 +1766,7 @@ namespace Villagers
         private void Update()
         {
             if (!m_noticed && IsValid) { m_noticed = true; Expedition.Notice(m_nview); } // placed or loaded
+            if (IsValid && Time.time >= m_rocksAt) RocksTick();
             if (m_scans >= 2 || !IsValid || !m_nview.IsOwner() || Time.time < m_scanAt) return;
             if (!Net.AreaLoaded(transform.position, Mathf.Max(5f, VillagerConfig.ExpeditionCampRadius.Value)))
             {
@@ -1726,7 +1779,40 @@ namespace Villagers
             catch (Exception e) { VLog.Once("camp-scan", "Villagers: the work camp couldn't look at its deposits: " + e.Message); }
         }
 
-        /// <summary>The deposits within ExpeditionCampRadius, how much ore each holds; a deposit already worked keeps what's left.</summary>
+        /// <summary>
+        /// Every 15 s while it's loaded: a trip that came home may have left something to take off the rocks here, and what
+        /// players mine comes off the camp's list.
+        /// </summary>
+        private void RocksTick()
+        {
+            m_rocksAt = Time.time + 15f;
+            try
+            {
+                string list = m_nview.GetZDO().GetString(Expedition.K_Veins, "");
+                if (list != m_rocksFor)
+                {
+                    m_rocksFor = list;
+                    foreach (Component rock in RocksWithin(Mathf.Max(5f, VillagerConfig.ExpeditionCampRadius.Value))) CampRocks.Watch(rock.GetComponentInParent<ZNetView>());
+                }
+                if (m_scans < 1 || !m_nview.IsOwner() || !m_rocks.Any(r => !r.Key || CampRocks.Alive(r.Key, out _) != r.Value)) return;
+                if (Net.AreaLoaded(transform.position, Mathf.Max(5f, VillagerConfig.ExpeditionCampRadius.Value))) Scan();
+            }
+            catch (Exception e) { VLog.Once("camp-rocks", "Villagers: the work camp couldn't look at its rocks: " + e.Message); }
+        }
+
+        /// <summary>Everything within r that can be mined: rocks in pieces, and whole ones.</summary>
+        private List<Component> RocksWithin(float r)
+        {
+            Vector3 c = transform.position;
+            var all = new List<Component>();
+            foreach (MineRock5 m in FindObjectsByType<MineRock5>(FindObjectsSortMode.None)) if (m && Vector3.Distance(m.transform.position, c) <= r) all.Add(m);
+            foreach (MineRock m in FindObjectsByType<MineRock>(FindObjectsSortMode.None)) if (m && Vector3.Distance(m.transform.position, c) <= r) all.Add(m);
+            foreach (Destructible d in FindObjectsByType<Destructible>(FindObjectsSortMode.None))
+                if (d && d.m_destructibleType != DestructibleType.Tree && d.GetComponent<Piece>() == null && Vector3.Distance(d.transform.position, c) <= r) all.Add(d);
+            return all;
+        }
+
+        /// <summary>The deposits within ExpeditionCampRadius, how much ore each holds; a deposit already worked, by miners or players, has what's left.</summary>
         private void Scan()
         {
             float r = Mathf.Max(5f, VillagerConfig.ExpeditionCampRadius.Value);
@@ -1735,36 +1821,39 @@ namespace Villagers
                 .GroupBy(v => VeinKey(v.Prefab, v.Pos)).ToDictionary(g => g.Key, g => g.First());
             var veins = new List<Expedition.Vein>();
 
-            void Add(Component d, int tier, DropTable t, float times)
+            // the first look since deposits shrink: what miners took before still has to come off the rocks
+            bool first = !m_nview.GetZDO().GetBool(Expedition.K_Rocks, false);
+            m_rocks.Clear();
+            foreach (Component d in RocksWithin(r))
             {
                 ZNetView nv = d.GetComponentInParent<ZNetView>(); // a flametal spire's rock may sit under it
-                if (nv == null || !nv.IsValid() || Vector3.Distance(d.transform.position, c) > r) return;
-                var ore = new Dictionary<string, float>();
-                Expedition.AddDrops(t, times, ore);
-                if (ore.Count == 0 || ore.Values.Sum() < 1f) return;
-                var vein = new Expedition.Vein { Prefab = nv.GetZDO().GetPrefab(), Pos = nv.transform.position, Tier = tier, Ore = ore };
-                if (old.TryGetValue(VeinKey(vein.Prefab, vein.Pos), out Expedition.Vein was))
-                    foreach (string k in vein.Ore.Keys.ToList())
-                        if (was.Ore.TryGetValue(k, out float left)) vein.Ore[k] = Mathf.Min(vein.Ore[k], left);
-                veins.Add(vein);
+                if (nv == null || !nv.IsValid()) continue;
+                int prefab = nv.GetZDO().GetPrefab(), tier;
+                if (d is MineRock5 m5) tier = m5.m_minToolTier;
+                else if (d is MineRock m1) tier = m1.m_minToolTier;
+                else
+                {
+                    // an untouched deposit (copper, tin, silver...) is a whole rock that turns into the minable one on the
+                    // first hit and drops no ore itself: Full counts what the rock it turns into holds.
+                    var whole = (Destructible)d;
+                    GameObject next = whole.m_spawnWhenDestroyed;
+                    MineRock5 n5 = next ? next.GetComponent<MineRock5>() : null;
+                    MineRock n1 = next && n5 == null ? next.GetComponent<MineRock>() : null;
+                    tier = Mathf.Max(whole.m_minToolTier, n5 != null ? n5.m_minToolTier : n1 != null ? n1.m_minToolTier : 0);
+                }
+                Dictionary<string, float> full = CampRocks.Full(prefab);
+                if (full.Count == 0 || full.Values.Sum() < 1f) continue;
+                m_rocks.Add(new KeyValuePair<Component, int>(d, CampRocks.Alive(d, out _)));
+                Vector3 at = nv.transform.position;
+                if (!old.TryGetValue(VeinKey(prefab, at), out Expedition.Vein was)) // or as it was listed before its first hit
+                    was = old.Values.FirstOrDefault(v => v.Kind == Expedition.KindOre && CampRocks.Same(v.Prefab, prefab)
+                                                         && (v.Pos.x - at.x) * (v.Pos.x - at.x) + (v.Pos.z - at.z) * (v.Pos.z - at.z) <= 1f);
+                Dictionary<string, float> ore = CampRules.Left(full, was?.Ore, CampRocks.Share(d, nv), out float unpaid);
+                if (first && unpaid > 0f) CampRocks.TookBefore(nv, unpaid);
+                if (ore.Values.Sum() < 1f) continue;
+                veins.Add(new Expedition.Vein { Prefab = prefab, Pos = at, Tier = tier, Ore = ore });
             }
-            foreach (MineRock5 m in FindObjectsByType<MineRock5>(FindObjectsSortMode.None))
-                if (m && Vector3.Distance(m.transform.position, c) <= r) Add(m, m.m_minToolTier, m.m_dropItems, Mathf.Max(1, m.GetComponentsInChildren<Collider>().Length));
-            foreach (MineRock m in FindObjectsByType<MineRock>(FindObjectsSortMode.None))
-                if (m && Vector3.Distance(m.transform.position, c) <= r) Add(m, m.m_minToolTier, m.m_dropItems, Mathf.Max(1, HitParts(m)));
-            foreach (Destructible d in FindObjectsByType<Destructible>(FindObjectsSortMode.None))
-            {
-                if (!d || d.m_destructibleType == DestructibleType.Tree || d.GetComponent<Piece>() != null || Vector3.Distance(d.transform.position, c) > r) continue;
-                DropOnDestroyed drop = d.GetComponent<DropOnDestroyed>();
-                // an untouched deposit (copper, tin, silver...) is a whole rock that turns into the minable one on
-                // the first hit and drops no ore itself: count what the rock it turns into holds.
-                GameObject next = d.m_spawnWhenDestroyed;
-                MineRock5 m5 = next ? next.GetComponent<MineRock5>() : null;
-                MineRock m1 = next && m5 == null ? next.GetComponent<MineRock>() : null;
-                if (m5 != null) Add(d, Mathf.Max(d.m_minToolTier, m5.m_minToolTier), m5.m_dropItems, Mathf.Max(1, next.GetComponentsInChildren<Collider>(true).Length));
-                else if (m1 != null) Add(d, Mathf.Max(d.m_minToolTier, m1.m_minToolTier), m1.m_dropItems, Mathf.Max(1, next.GetComponentsInChildren<Collider>(true).Length));
-                else if (drop != null) Add(d, d.m_minToolTier, drop.m_dropWhenDestroyed, 1f);
-            }
+            if (first) m_nview.GetZDO().Set(Expedition.K_Rocks, true);
             // the nearest 40, those with metal before those with only stone (cliffs of grausten would leave no room for it)
             veins = veins.OrderBy(v => v.Ore.Keys.All(CampRules.Filler)).ThenBy(v => Vector3.Distance(v.Pos, c)).Take(40).ToList();
             // trees, what grows back, and game
@@ -1785,15 +1874,6 @@ namespace Villagers
             string text = Expedition.VeinsText(veins);
             if (text != m_nview.GetZDO().GetString(Expedition.K_Veins, "")) m_nview.GetZDO().Set(Expedition.K_Veins, text);
             Expedition.Notice(m_nview); // what it found reaches the server's list now
-        }
-
-        private static readonly System.Reflection.FieldInfo s_areaRoot = HarmonyLib.AccessTools.Field(typeof(MineRock), "m_areaRoot");
-
-        /// <summary>The pieces a rock breaks into: only those under its own root when it has one (a spire's creature is no ore).</summary>
-        private static int HitParts(MineRock m)
-        {
-            GameObject root = s_areaRoot?.GetValue(m) as GameObject;
-            return (root ? root : m.gameObject).GetComponentsInChildren<Collider>().Length;
         }
 
         private static string VeinKey(int prefab, Vector3 p) => $"{prefab}:{Mathf.RoundToInt(p.x)}:{Mathf.RoundToInt(p.z)}";

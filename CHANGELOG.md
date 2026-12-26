@@ -12,6 +12,8 @@ Everyone needs this version, including a dedicated server.
 - **Soft tissue and flametal.** Miners bring both home. If you've changed `MineItems`, add `Softtissue` and `FlametalOreNew` to it yourself. Visit an old camp, or press Look again there, so it counts them and its fish.
 - **Metal first.** Miners load ore, scrap and soft tissue first, then fill up with black marble, grausten or obsidian. What you've told a camp to leave still stays.
 - **No black metal from hunters.** Hunters at a camp in the Plains no longer bring it home. That fight is yours.
+- **Deposits shrink as miners work them.** A half-used rock near a camp now looks half mined, and gives only what's left if you mine it yourself. Before, it kept all its ore until the last trip took the whole rock. The highest pieces go first, and nothing drops from them. What you mine by hand comes off the camp's count too. Trees and small deposits like tin and obsidian stay whole until they're used up.
+- **Camps defend themselves.** Everyone at a work camp stood still when something attacked. Now guards fight what comes near, and workers fight what comes after them. They stay close to the camp and go back to work afterwards. One who's knocked out there can be helped up as at home. Nothing attacks a camp while no player is near.
 - **They say what's missing.** The camp's window lists what its trips take. It also shows what your workers are waiting for, such as armor for a guard, a wishbone or a ship. Idle workers say it as well.
 - **A better pickaxe from the chests.** A miner whose own pickaxe is too weak for a camp's ore takes a better one from a settlement chest.
 

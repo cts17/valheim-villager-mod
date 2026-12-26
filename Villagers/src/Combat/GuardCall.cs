@@ -38,7 +38,10 @@ namespace Villagers
 
         private static float Lasts => Mathf.Max(5f, VillagerConfig.GuardCallSeconds.Value);
 
-        private static bool SameHome(Villager a, Vector3 home) => a.HasHome && Vector3.Distance(a.HomePos, home) < 3f;
+        /// <summary>Where they'd call from and be called to: their settlement, or the work camp they're out at.</summary>
+        private static Vector3 Post(Villager v) => Expedition.IsAway(v) ? Expedition.Base(v) : v.HomePos;
+
+        private static bool SameHome(Villager a, Vector3 home) => a.HasHome && Vector3.Distance(Post(a), home) < 3f;
 
         private static bool OnDuty(Villager g) =>
             g != null && g.IsValid && g.Guarding
@@ -52,7 +55,7 @@ namespace Villagers
             float bestD = float.MaxValue;
             foreach (Villager g in Villager.Instances)
             {
-                if (g == v || !OnDuty(g) || !SameHome(g, v.HomePos)) continue;
+                if (g == v || !OnDuty(g) || !SameHome(g, Post(v))) continue;
                 float d = Vector3.Distance(g.transform.position, v.transform.position);
                 if (d < bestD) { bestD = d; best = g; }
             }
@@ -71,7 +74,7 @@ namespace Villagers
             {
                 Speech.Say(v, Pick("Guards! Guards!", "Help! Over here!", "To me, guards!", "Something's after me! Guards!"));
             }
-            ZRoutedRpc.instance.InvokeRoutedRPC(ZRoutedRpc.Everybody, Rpc, id, v.transform.position, v.HomePos, v.VName);
+            ZRoutedRpc.instance.InvokeRoutedRPC(ZRoutedRpc.Everybody, Rpc, id, v.transform.position, Post(v), v.VName);
         }
 
         private static void RPC_Call(long sender, ZDOID caller, Vector3 pos, Vector3 home, string name)

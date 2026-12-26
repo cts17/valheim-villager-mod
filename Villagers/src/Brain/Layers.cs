@@ -10,6 +10,7 @@ namespace Villagers
     {
         public SafetyLayer(Villager v) : base(v) { m_water = new WaterExit(v); }
         public override string Name => "safety";
+        public override bool AtCamp => true;
 
         private readonly WaterExit m_water;
 
@@ -65,7 +66,7 @@ namespace Villagers
                 V.m_mover.MoveTo(Lava.SafeGoal(me, me), 0.3f, dt);
                 return false;
             }
-            Vector3 toward = V.CurrentMode == Villager.Mode.Follow && V.m_ai.GetFollowTarget() ? V.m_ai.GetFollowTarget().transform.position : V.Center;
+            Vector3 toward = V.CurrentMode == Villager.Mode.Follow && V.m_ai.GetFollowTarget() ? V.m_ai.GetFollowTarget().transform.position : Expedition.Base(V);
             m_water.Tick(dt, toward);
             return false;
         }
@@ -80,13 +81,14 @@ namespace Villagers
     {
         public CombatLayer(Villager v) : base(v) { }
         public override string Name => "combat";
+        public override bool AtCamp => true;
 
         private bool m_vanilla;
 
         // followers always fight with it, however far from a player (a follower sent off or left behind fought
         // with the game's simple AI before); guards do too while an enemy is near, in any PerformanceMode.
         private bool UseDriver => VillagerConfig.SmartCombat.Value && V.CurrentMode != Villager.Mode.Wild
-                                  && (V.CurrentMode == Villager.Mode.Follow
+                                  && (V.CurrentMode == Villager.Mode.Follow || Expedition.IsAway(V)
                                       || Players.AnyWithin(V.transform.position, 60f)
                                       || ((Perf.High || V.Guarding) && Threats.Near(V.transform.position, Perf.FarFightRange).Count > 0));
 
@@ -100,6 +102,12 @@ namespace Villagers
             }
             m_vanilla = true;
             V.m_combat.Reset();
+            if (Expedition.PastCamp(V, V.transform.position)) // the game's AI would chase it all the way
+            {
+                V.m_ai.m_targetCreature = null;
+                V.m_ai.SetAlerted(false);
+                return false;
+            }
             if (V.InCombat) return true;
             // Workers look up from their work for enemies (the game's AI does this itself in other modes).
             if (V.CurrentMode == Villager.Mode.Work && !V.Guarding)
@@ -133,6 +141,23 @@ namespace Villagers
                 V.m_ai.SetAlerted(false);
             }
         }
+    }
+
+    /// <summary>Out at a work camp, with a player's game running them there: they work the camp (CampWork), or keep watch.</summary>
+    internal class CampLayer : BrainLayer
+    {
+        public CampLayer(Villager v) : base(v) { }
+        public override string Name => "work camp";
+        public override bool AtCamp => true;
+        public override bool Wants() => Expedition.IsAway(V);
+
+        public override bool Tick(float dt)
+        {
+            if (Expedition.IsAway(V)) Expedition.AwayTick(V, dt);
+            return false;
+        }
+
+        public override void Leave() => V.StopMoving();
     }
 
     /// <summary>

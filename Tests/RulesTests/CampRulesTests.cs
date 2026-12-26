@@ -92,6 +92,35 @@ namespace Villagers.Tests
                 T.Eq(0, CampRules.Catch(15f, 0, 0.6f, out used), "no bait"); T.Eq(0, used, "none used");
             });
 
+            Add("rocks shrink by whole pieces, and the rest stays owed", () =>
+            {
+                T.Eq(4, CampRules.Break(0.25f, 16, 16, out float rest), "a quarter of 16"); T.True(rest < 0.001f, "nothing left over");
+                T.Eq(0, CampRules.Break(0.05f, 16, 16, out rest), "less than a piece"); T.True(rest == 0.05f, "kept for the next trip");
+                T.Eq(1, CampRules.Break(0.1f, 16, 16, out rest), "one piece"); T.True(rest > 0.03f && rest < 0.04f, "and a bit owed");
+                T.Eq(3, CampRules.Break(0.5f, 16, 3, out rest), "no more than there are"); T.True(rest == 0f, "used up");
+                // the share a camp can take is the same before and after the pieces come off
+                CampRules.Break(0.1f, 16, 12, out rest);
+                T.True(Math.Abs(CampRules.Share(12, 16, 0.1f) - CampRules.Share(11, 16, rest)) < 0.001f, "the same share");
+                T.True(CampRules.Share(2, 16, 0.5f) == 0f, "never below nothing");
+            });
+
+            Add("what a rock holds: the camp's list and its pieces, never subtracted twice", () =>
+            {
+                var full = new Dictionary<string, float> { ["CopperOre"] = 100f };
+                Dictionary<string, float> Known(float n) => new Dictionary<string, float> { ["CopperOre"] = n };
+                float Left(float? known, float share, out float unpaid) => CampRules.Left(full, known == null ? null : Known(known.Value), share, out unpaid)["CopperOre"];
+                T.True(Left(null, 1f, out float u) == 100f && u == 0f, "a new rock");
+                T.True(Left(null, 0.4f, out u) == 40f && u == 0f, "a new one, part mined by a player");
+                T.True(Left(70f, 0.7f, out u) == 70f && u == 0f, "a trip took 30, and it's owed or off");
+                T.True(Math.Abs(Left(70f, 0.5f, out u) - 50f) < 0.01f && u == 0f, "and a player 20 more");
+                T.True(Left(60f, 1f, out u) == 60f && Math.Abs(u - 0.4f) < 0.001f, "worked before rocks shrank: 40 to come off");
+                T.True(Left(99f, 1f, out u) == 99f && u == 0f, "rounding is no debt");
+                // two metals: what's gone of one doesn't eat into the other
+                var both = new Dictionary<string, float> { ["IronScrap"] = 20f, ["CopperScrap"] = 20f };
+                Dictionary<string, float> two = CampRules.Left(both, new Dictionary<string, float> { ["IronScrap"] = 0f, ["CopperScrap"] = 20f }, 0.5f, out u);
+                T.True(two["IronScrap"] == 0f && two["CopperScrap"] == 20f && u == 0f, "iron gone, copper whole");
+            });
+
             Add("metal before stone, and no black metal from hunters", () =>
             {
                 foreach (string s in new[] { "BlackMarble", "Grausten", "Obsidian" }) T.True(CampRules.Filler(s), s);

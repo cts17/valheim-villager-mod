@@ -388,6 +388,7 @@ namespace Villagers
     {
         public DownLayer(Villager v) : base(v) { }
         public override string Name => "knocked out";
+        public override bool AtCamp => true;
 
         private float m_left = -1f;
 
@@ -415,6 +416,7 @@ namespace Villagers
     {
         public HelpLayer(Villager v, bool first = false) : base(v) { m_first = first; }
         public override string Name => m_first ? "help a friend first" : "help a friend";
+        public override bool AtCamp => true;
 
         private readonly bool m_first; // the copy before the fight
         private Villager m_friend;

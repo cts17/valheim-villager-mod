@@ -132,6 +132,53 @@ namespace Villagers
             return fish;
         }
 
+        // ---------- rocks that shrink ----------
+
+        /// <summary>The share of an unworked rock a camp can still take: the pieces it has, less what's still to come off it.</summary>
+        public static float Share(int alive, int of, float owed)
+        {
+            float s = (of > 0 ? (float)alive / of : 0f) - Math.Max(0f, owed);
+            return s < 0f ? 0f : s > 1f ? 1f : s;
+        }
+
+        /// <summary>
+        /// How many whole pieces to take off for what's owed (a share of the unworked rock), and what's still owed after. All
+        /// that are left: the rock is used up.
+        /// </summary>
+        public static int Break(float owed, int of, int alive, out float rest)
+        {
+            int n = (int)Math.Floor(owed * of + 0.01f);
+            rest = owed;
+            if (n <= 0) return 0;
+            rest = n >= alive ? 0f : Math.Max(0f, owed - (float)n / of);
+            return Math.Min(n, alive);
+        }
+
+        /// <summary>
+        /// What a camp's list says a rock holds now. full: unworked; share: of that, still there (Share); known: what the list
+        /// said before (null: it's new). Never more than either says. unpaid: the share the list says was taken and the rock
+        /// doesn't show, from before rocks shrank (0: none, or too little to tell from rounding).
+        /// </summary>
+        public static Dictionary<string, float> Left(Dictionary<string, float> full, Dictionary<string, float> known, float share, out float unpaid)
+        {
+            unpaid = 0f;
+            var left = new Dictionary<string, float>();
+            float total = 0f, sum = 0f;
+            foreach (KeyValuePair<string, float> kv in full)
+            {
+                float n = kv.Value;
+                if (known != null && known.TryGetValue(kv.Key, out float was)) n = Math.Min(n, was);
+                left[kv.Key] = n;
+                total += kv.Value;
+                sum += n;
+            }
+            float have = total * share;
+            if (sum > have)
+                foreach (string k in new List<string>(left.Keys)) left[k] *= have / sum;
+            else if (total > 0f && have - sum > Math.Max(2f, total * 0.05f)) unpaid = (have - sum) / total;
+            return left;
+        }
+
         // ---------- in words ----------
 
         private static string Guards(int n, int armorTier) => $"{n} guard{(n == 1 ? "" : "s")} in {ArmorText(armorTier)}";

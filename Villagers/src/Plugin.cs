@@ -55,6 +55,7 @@ namespace Villagers
                 Safe(t.Name, () => _harmony.CreateClassProcessor(t).Patch());
             Safe("piece watch", () => PieceWatch.Patch(_harmony));
             Safe("whole stacks", () => StackGuard.Patch(_harmony)); // a chest read here keeps stacks bigger than this game knows
+            Safe("camp rocks", () => CampRocks.Patch(_harmony)); // half-used deposits at work camps shrink as they load
             Safe("damage", () => DamagePath.Patch(_harmony));  // one patch on a hit for dodging, focus fire, meads, experience, armor
             Safe("combos", () => ChainPatch.Patch(_harmony));  // villagers carry combos on, like a player holding attack
             Safe("crossbows", () => CrossbowPatch.Patch(_harmony)); // villagers load and fire crossbows

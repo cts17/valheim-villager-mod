@@ -263,7 +263,7 @@ namespace Villagers
             if (Target != null || Now != Stance.None || m_hitFlag || Time.time >= m_fullDecideAt) return false;
             if (Role == CombatRole.Role.Healer || Orders.AttackTarget(V) != null || Orders.BreakingOff(V)) return false;
             if (Threats.Near(V.transform.position, 50f).Count > 0) return false;
-            if (RaidAlarm.On(V.Center, V.Radius)) return false;
+            if (HomeAlarm(out _)) return false;
             if (V.Guarding && GuardCall.For(V, out _, out _)) return false;
             return true;
         }
@@ -386,8 +386,8 @@ namespace Villagers
 
             // asleep, a heavy sleeper sleeps through the alarm (only an enemy after them wakes them), and a light
             // sleeper wakes for any enemy within 30 m before the alarm sounds.
-            bool asleep = worker && Routine.IsSleepTime(V);
-            bool alarm = RaidAlarm.On(V.Center, V.Radius) && !(asleep && Traits.Has(V, Traits.T.HeavySleeper));
+            bool asleep = worker && !Expedition.IsAway(V) && Routine.IsSleepTime(V);
+            bool alarm = HomeAlarm(out _) && !(asleep && Traits.Has(V, Traits.T.HeavySleeper));
             bool noise = asleep && Traits.Has(V, Traits.T.LightSleeper) && TargetRules.Closest(es, 30f, TargetRules.Want.Any) >= 0;
             // only a raid (or the alarm sounded by hand) sends workers indoors. A worker in danger (an enemy after
             // them, or awake with one close by) calls the guards and runs to the nearest one; everyone else carries on.
@@ -420,7 +420,7 @@ namespace Villagers
                 Why = $"{who} called the guards";
                 return;
             }
-            if (guard && RaidAlarm.On(V.Center, V.Radius, out Vector3 trouble))
+            if (guard && HomeAlarm(out Vector3 trouble))
             {
                 Now = Stance.Alarm;
                 Vector3? point = Patrol.NearestPoint(V, trouble);
@@ -436,6 +436,13 @@ namespace Villagers
             }
             Now = Stance.None;
             if (m_wasEquippedForFight) { m_wasEquippedForFight = false; EquipForRole(V); }
+        }
+
+        /// <summary>The raid alarm at home. Out at a work camp it's not for them.</summary>
+        private bool HomeAlarm(out Vector3 trouble)
+        {
+            trouble = Vector3.zero;
+            return !Expedition.IsAway(V) && RaidAlarm.On(V.Center, V.Radius, out trouble);
         }
 
         private bool m_wasEquippedForFight;
@@ -970,7 +977,7 @@ namespace Villagers
                 // Stand between the enemy and the one it would hurt.
                 Character owner = OwnerCharacter();
                 if (owner != null && Vector3.Distance(owner.transform.position, t) < 20f) from = owner.transform.position;
-                else from = V.Center;
+                else from = Expedition.Base(V);
                 Taunt();
             }
             Vector3 side = Role == CombatRole.Role.Tank ? Flat(from - t) : SpreadDir(Flat(from - t)); // spread out, off a big swinger's front
@@ -1626,16 +1633,17 @@ namespace Villagers
 
         private void FleeTick(float dt)
         {
-            Vector3? shelter = Routine.Shelter(V);
-            Vector3 goal = shelter ?? V.Center;
+            bool away = Expedition.IsAway(V); // out at a camp: to its fire, there's no roof
+            Vector3? shelter = away ? null : Routine.Shelter(V);
+            Vector3 goal = shelter ?? Expedition.Base(V);
             if (Vector3.Distance(V.transform.position, goal) > 2.5f)
             {
-                V.SetStatus($"running for shelter ({Why})");
+                V.SetStatus($"{(away ? "running back to the camp" : "running for shelter")} ({Why})");
                 Steer(goal, 2f, dt);
                 return;
             }
             V.StopMoving();
-            V.SetStatus($"hiding indoors ({Why})");
+            V.SetStatus($"{(away ? "keeping close to the camp" : "hiding indoors")} ({Why})");
         }
 
         private void AlarmTick(float dt)
