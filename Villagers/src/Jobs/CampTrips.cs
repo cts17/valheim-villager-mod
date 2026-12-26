@@ -39,7 +39,7 @@ namespace Villagers
             }
         }
 
-        private bool HuntEscortReady() => Tiers.Of(V) >= Tiers.Homestead && Expedition.Escorts(V).Count >= Expedition.GuardsNeeded;
+        private bool HuntEscortReady() => Tiers.Of(V) >= Tiers.Homestead && Expedition.Escorts(V, Expedition.HuntArmor).Count >= Expedition.GuardsNeeded;
 
         /// <summary>One of two or more of this job in the settlement, and not the first of them (who keeps home going).</summary>
         private bool SpareHand()
@@ -83,8 +83,9 @@ namespace Villagers
                 if (done.Aborted) { m_tripCamp = null; m_tripRide = null; m_tripCheck = 0f; return true; }
                 List<Villager> along = null;
                 if (TripKind == Expedition.KindGame && m_tripTier > 3 && m_tripCamp.Amount(Expedition.KindGame, 3) <= 0)
-                    along = Expedition.Escorts(V).Take(Expedition.GuardsNeeded).ToList();
-                if (!Expedition.Depart(V, m_tripCamp, Mathf.Max(0, m_tripTier), done.Ride, along, true)) { Expedition.CallOff(done); m_tripCheck = 0f; }
+                    along = Expedition.Escorts(V, Expedition.HuntArmor).Take(Expedition.GuardsNeeded).ToList();
+                int trek = Expedition.TrekNow(V, done.Ride, m_tripCamp, out List<Villager> guards); // miners in the crew bring guards of their own
+                if (!Expedition.Depart(V, m_tripCamp, Mathf.Max(0, m_tripTier), done.Ride, guards ?? along, trek, false, true)) { Expedition.CallOff(done); m_tripCheck = 0f; }
                 m_tripCamp = null;
                 m_tripRide = null;
                 return true;
@@ -100,6 +101,8 @@ namespace Villagers
                     m_tripTier = TripToolTier();
                     if (TripKind != Expedition.KindWood || m_tripTier >= 0)
                         m_tripCamp = Expedition.CampFor(V, TripKind, Mathf.Max(0, m_tripTier));
+                    if (m_tripCamp == null && TripKind == Expedition.KindGame && m_tripTier <= 3 && Expedition.CampFor(V, TripKind, 7) != null)
+                        m_tripNoRide = $"the hunting at a work camp takes {Expedition.GuardsNeeded} guards in {CampRules.ArmorText(Expedition.HuntArmor)} who are free to go";
                 }
                 if (m_tripCamp != null && !Expedition.StillOk(m_tripRide)) m_tripRide = Expedition.FindRide(V, m_tripCamp, false);
                 if (m_tripCamp != null && m_tripRide == null)

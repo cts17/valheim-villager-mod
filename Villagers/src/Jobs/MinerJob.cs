@@ -71,6 +71,11 @@ namespace Villagers
         private float m_campCheck;
         private Expedition.Camp m_camp;
         private int m_campTier;
+        private int m_trek;    // the guarded biome this trip is for (0: ore that takes no guards)
+        private bool m_crypt;  // a crypt run
+        private string m_waits = "";          // what a camp is short of for its trip, and that camp
+        private Expedition.Camp m_waitsAt;
+        private float m_noBorrowUntil;        // the better pickaxe in a chest couldn't be had: make do with their own until then
 
         private static float PickScore(ItemDrop.ItemData it) =>
             it.m_shared.m_damages.m_pickaxe > 0f ? it.m_shared.m_damages.m_pickaxe + 100f * it.m_shared.m_toolTier : 0f;
@@ -83,7 +88,8 @@ namespace Villagers
 
         /// <summary>
         /// With an open work camp of their owner's and a way there (a karve or longship at the Dock, or a cart): stores what
-        /// they carry, takes a pickaxe, walks to the vehicle and goes.
+        /// they carry, takes a pickaxe, walks to the vehicle and goes. In the Swamp and from the Mountains on, a trip also takes
+        /// guards in good armor and the biome's own item or ship (CampRules).
         /// </summary>
         private bool ExpeditionTick(float dt)
         {
@@ -91,7 +97,7 @@ namespace Villagers
             if (Tiers.Of(V) < Tiers.Outpost) return false; // work camps open at Hamlet
             // crewing someone else's ship: riding out on deck, then off to its camp once it has sailed.
             if (Expedition.RidingOut(V)) { V.SetStatus("sailing out with the crew"); return true; }
-            if (!Expedition.CrewShip(V).IsNone() && Expedition.FollowCrew(V, Mathf.Max(0, BestToolTier(it => it.m_shared.m_damages.m_pickaxe > 0f))))
+            if (!Expedition.CrewShip(V).IsNone() && Expedition.FollowCrew(V, PickInPack()))
             {
                 m_camp = null; m_ride = null; m_launch = null;
                 return true;
@@ -108,13 +114,9 @@ namespace Villagers
                 Expedition.Launch done = m_launch;
                 m_launch = null;
                 if (done.Aborted) { m_camp = null; m_ride = null; m_campCheck = 0f; return true; }
-                List<Villager> along = null;
-                if (m_camp.Crypt)
-                {
-                    List<Villager> guards = Expedition.Escorts(V);
-                    if (guards.Count >= Expedition.GuardsNeeded) along = guards.Take(Expedition.GuardsNeeded).ToList();
-                }
-                if (!Expedition.Depart(V, m_camp, Mathf.Max(0, BestToolTier(it => it.m_shared.m_damages.m_pickaxe > 0f)), done.Ride, along, true)) { Expedition.CallOff(done); m_campCheck = 0f; }
+                int now = PickInPack();
+                if (!SetFor(done.Ride, now, out int trek, out List<Villager> along)
+                    || !Expedition.Depart(V, m_camp, now, done.Ride, along, trek, m_crypt && trek > 0, true)) { Expedition.CallOff(done); m_campCheck = 0f; }
                 m_camp = null; // kept through the launch (they were cleared at its start, so leaving waited for the next camp check)
                 m_ride = null;
                 return true;
@@ -126,22 +128,40 @@ namespace Villagers
                 m_noRide = "";
                 if (Expedition.AnyCampFor(V))
                 {
-                    m_campTier = BestToolTier(it => it.m_shared.m_damages.m_pickaxe > 0f);
-                    m_camp = Expedition.CampFor(V, Mathf.Max(0, m_campTier), GuardsReady());
-                    if (m_camp == null) V.Zdo.Set(Expedition.K_NoPick, Orders.Now); // can't go now, so no ship waits for them
+                    m_campTier = PickInReach();
+                    if (!Plan(m_campTier)) V.Zdo.Set(Expedition.K_NoPick, Orders.Now); // can't go now, so no ship waits for them
                 }
-                if (m_camp != null && !Expedition.StillOk(m_ride)) m_ride = Expedition.FindRide(V, m_camp, m_camp.Crypt);
+                else { m_waits = ""; m_waitsAt = null; }
+                if (m_camp != null && (!Expedition.StillOk(m_ride) || !Expedition.Fits(m_ride, m_trek)))
+                    m_ride = Expedition.FindRide(V, m_camp, m_crypt, CampRules.Of(m_trek)?.Drakkar == true);
                 if (m_camp != null && m_ride == null)
                 {
                     m_noRide = "a work camp is waiting, but there's no karve or longship at a Dock and no cart to get there";
+                    if (m_waits.Length == 0) { m_waits = m_noRide; m_waitsAt = m_camp; }
                     m_camp = null;
                 }
+                Expedition.NoteWaiting(V, m_waitsAt, m_waits); // the camp's window shows it
             }
             if (m_camp == null) { Expedition.LeaveCrew(V); return false; }
             if (!Expedition.StillOk(m_ride)) { m_ride = null; m_campCheck = 0f; Expedition.LeaveCrew(V); return false; }
             if (HandleStore(dt, IsMined, true)) return true;
-            ToolState pick = EnsureTool(dt, PickScore, "a pickaxe");
+            int least = m_crypt ? 0 : m_camp.LeastTier(m_trek); // one that breaks what they go for: a chest may have a better one
+            ToolState pick = EnsureTool(dt, it => it.m_shared.m_toolTier >= least ? PickScore(it) : 0f, "a pickaxe");
             if (pick == ToolState.Fetching) return true;
+            // what the biome asks for: one for the whole ship's crew will do
+            string bring = CampRules.Of(m_trek)?.Item ?? "";
+            if (pick == ToolState.Have && bring.Length > 0 && !(m_ride.Sea && !m_crypt && Expedition.CrewHas(V, m_ride.Vehicle, m_camp, bring)))
+            {
+                pick = EnsureCarried(dt, bring);
+                if (pick == ToolState.Fetching) return true;
+            }
+            if (pick == ToolState.None && least > PickInPack())
+            {
+                m_noBorrowUntil = Time.time + 300f;
+                m_camp = null; m_campCheck = 0f; // another camp may do for the pickaxe they have
+                Expedition.LeaveCrew(V);
+                return false;
+            }
             if (pick == ToolState.None)
             {
                 m_camp = null; m_campCheck = Time.time + 60f;
@@ -149,9 +169,14 @@ namespace Villagers
                 Expedition.LeaveCrew(V);
                 return false;
             }
-            int tier = BestToolTier(it => it.m_shared.m_damages.m_pickaxe > 0f);
-            if (tier != m_campTier) { m_campTier = tier; m_camp = Expedition.CampFor(V, Mathf.Max(0, tier), GuardsReady()); if (m_camp == null) return false; }
-            bool crew = m_ride.Sea && !m_camp.Crypt; // a ship takes a crew; crypt runs keep to one miner and their guards
+            int tier = PickInPack();
+            if (tier != m_campTier)
+            {
+                m_campTier = tier;
+                if (!Plan(tier)) return false;
+                if (!Expedition.Fits(m_ride, m_trek)) { m_ride = null; m_campCheck = 0f; return false; }
+            }
+            bool crew = m_ride.Sea && !m_crypt; // a ship takes a crew; crypt runs keep to one miner and their guards
             if (crew) Expedition.JoinCrew(V, m_ride.Vehicle, m_camp, false);
             V.SetStatus($"off to the work camp by {m_ride.Name}");
             Go g = GoTo(m_ride.Key, m_ride.Board, 2.5f, dt);
@@ -171,15 +196,11 @@ namespace Villagers
                     return true;
                 }
             }
-            List<Villager> escorts = null;
-            if (m_camp.Crypt) // a crypt run takes its guards; without enough, the deposits there if any
-            {
-                List<Villager> guards = Expedition.Escorts(V);
-                if (guards.Count >= Expedition.GuardsNeeded) escorts = guards.Take(Expedition.GuardsNeeded).ToList();
-                else if (m_camp.OreFor(Mathf.Max(0, tier)) <= 0) { m_camp = null; m_campCheck = Time.time + 30f; return false; }
-            }
             if (!Expedition.StillOk(m_ride)) { m_campCheck = 0f; return true; }
+            // the guards may be busy by now, or whoever had the wishbone gone
+            if (!SetFor(m_ride, tier, out _, out List<Villager> escorts)) { m_camp = null; m_campCheck = Time.time + 30f; Expedition.LeaveCrew(V); return false; }
             m_launch = Expedition.StartLaunch(V, m_ride, m_camp.Pos); // seen to go first
+            m_launch.Guards = escorts;
             if (crewAboard != null) foreach (Villager c in crewAboard) if (c != V && c.IsRunHere) m_launch.Crew.Add(c);
             return true;
         }
@@ -214,8 +235,45 @@ namespace Villagers
             return true;
         }
 
-        // crypt runs (with their guards) open at Village.
-        private bool GuardsReady() => Tiers.Of(V) >= Tiers.Homestead && Expedition.Escorts(V).Count >= Expedition.GuardsNeeded;
+        private int PickInPack() => Mathf.Max(0, BestToolTier(it => it.m_shared.m_damages.m_pickaxe > 0f));
+
+        /// <summary>The tier of the best pickaxe in the pack or, when they may borrow, in the settlement's chests.</summary>
+        private int PickInReach()
+        {
+            int best = PickInPack();
+            if (!VillagerConfig.ToolsFromChests.Value || Time.time < m_noBorrowUntil) return best;
+            foreach (Container c in Here.Chests())
+            {
+                if (IsIgnored(c)) continue;
+                foreach (ItemDrop.ItemData it in c.GetInventory().GetAllItems())
+                    if (it.m_shared.m_damages.m_pickaxe > 0f && !Pickup.Reserved(it) && StockControl.MayUse(Here, it) && !(it.m_shared.m_useDurability && it.m_durability <= 0f))
+                        best = Mathf.Max(best, it.m_shared.m_toolTier);
+            }
+            return best;
+        }
+
+        /// <summary>Picks the camp and what to go for with this pickaxe. False when there's nowhere to go; m_noRide then says what a camp waits for.</summary>
+        private bool Plan(int tier)
+        {
+            Expedition.Trek t = Expedition.PlanTrek(V, tier, out m_waits, out m_waitsAt);
+            m_camp = t?.Camp;
+            m_trek = t?.Biome ?? 0;
+            m_crypt = t != null && t.Crypt;
+            Expedition.Means(V, m_trek);
+            if (m_camp == null)
+            {
+                m_noRide = m_waits.Length > 0 ? m_waits : "a work camp's ore needs a better pickaxe than any here";
+                return false;
+            }
+            return true;
+        }
+
+        /// <summary>Whether the trip can go as things stand: what it's for (trek) and the guards along (null when it takes none).</summary>
+        private bool SetFor(Expedition.Ride ride, int tier, out int trek, out List<Villager> guards)
+        {
+            trek = Expedition.TrekNow(V, ride, m_camp, out guards);
+            return trek > 0 || m_camp.FreeOre(tier) > 0;
+        }
 
         private static bool StillThere(UnityEngine.Component c)
         {

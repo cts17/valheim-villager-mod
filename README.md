@@ -333,7 +333,11 @@ The full list, in 17 areas. Everything is on from the start unless its line says
 - **Choosing the haul:** Pick what each camp's crew brings home.
 - **Running dry:** Ore and trees at a camp run out, while plants and game grow back.
 - **Guarded hunts:** The hardest hunting grounds need guards to go along.
-- **Crypt runs:** Miners fetch scrap iron from Swamp crypts with two well-armed guards.
+- **Crypt runs:** Miners fetch scrap iron from Swamp crypts with two well-armed guards and a swamp key.
+- **Ore from harder biomes:** Trips for ore in the Swamp, Mountains, Mistlands and Ashlands take two guards. Each wears a chest and legs from the biome before, or a later one, light or heavy.
+- **The right tool for the biome:** Leave a swamp key, a wishbone or a wisplight in a settlement chest. A miner takes it along for the Swamp, Mountains or Mistlands and brings it back. Only a drakkar sails to the Ashlands.
+- **What they bring:** Silver, copper and iron scrap, soft tissue and flametal ore come first. Black marble, grausten and obsidian fill the space left.
+- **What's missing:** The camp's window lists what its trips take, and what yours is waiting for.
 
 ### Keeping people safe
 

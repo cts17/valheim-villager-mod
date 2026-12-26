@@ -59,6 +59,15 @@ namespace Villagers
             return WornIn(cell);
         }
 
+        /// <summary>This item is in their pack, worn or not, whichever game runs them.</summary>
+        internal bool HasInPack(string prefab)
+        {
+            Inventory inv = PackToRead;
+            if (inv == null) return false;
+            foreach (ItemDrop.ItemData it in inv.GetAllItems()) if (ItemUtil.PrefabName(it) == prefab) return true;
+            return false;
+        }
+
         /// <summary>Puts an item in (or, with null, takes it out of) one of our own slots.</summary>
         internal void WearExtra(GearSlots.Extra e, ItemDrop.ItemData it)
         {

@@ -404,7 +404,10 @@ namespace Villagers
                 "(This game only, looks only) how much further below where it's placed (where the build preview showed it) the settlement stone is set, in metres (0 to 5). Its range ring stays on the ground.");
             AvoidBuildingsDistance = Admin(cfg, "05 - Work, all jobs", "AvoidBuildingsDistance", 8f, "Woodcutters skip standing trees this close to a building piece.");
             WoodItems = Admin(cfg, "05 - Work, all jobs", "WoodItems", "Wood, FineWood, RoundLog, ElderBark, YggdrasilWood, Blackwood, Resin, BeechSeeds, PineCone, FirCone, BirchSeeds, Acorn", "What woodcutters pick up and store.");
-            MineItems = Admin(cfg, "05 - Work, all jobs", "MineItems", "Stone, Flint, CopperOre, TinOre, IronScrap, SilverOre, Obsidian, BlackMarble, CopperScrap, Grausten", "What miners pick up and store.");
+            const string oldMine = "Stone, Flint, CopperOre, TinOre, IronScrap, SilverOre, Obsidian, BlackMarble, CopperScrap, Grausten";
+            MineItems = Admin(cfg, "05 - Work, all jobs", "MineItems", oldMine + ", Softtissue, FlametalOreNew", "What miners pick up and store, and what work camps count as ore.");
+            // a file that still has the list from before 1.3.4 gets the new one; a list you've changed is left as it is
+            if (ToSet(MineItems.Value).SetEquals(ToSet(oldMine))) MineItems.Value = (string)MineItems.DefaultValue;
             MineTargets = Admin(cfg, "05 - Work, all jobs", "MineTargets", "rock, copper, tin, silver, obsidian, marble, grausten", "Name parts of rocks and ore deposits miners will break.");
             GatherItems = Admin(cfg, "05 - Work, all jobs", "GatherItems", "Raspberry, Blueberries, Cloudberry, Mushroom, MushroomYellow, MushroomBlue, Thistle, Dandelion, Flint, Stone, Wood, Feathers", "What gatherers pick up and store.");
             GatherExclude = Admin(cfg, "05 - Work, all jobs", "GatherExclude", "Barley, Flax, Carrot, Turnip, Onion, Seed, Magecap, Jotun, Vineberry, Fiddlehead", "Gatherers leave pickables whose name contains any of these (your crops).");
@@ -1113,7 +1116,7 @@ namespace Villagers
             CampGame = Admin(cfg, c36, "CampGame", true, "Work camps count the animals seen around them, and hunters go on trips for meat and hides. Plains and later ground needs guards along.");
             CampGameShare = Admin(cfg, c36, "CampGameShare", 3, "How many animals of each kind a camp's hunting ground gives a day.");
             ExpeditionCryptIron = Admin(cfg, c36, "ExpeditionCryptIron", 200f, "Scrap iron one miner brings back from a work camp by a sunken crypt (no deposits are removed).");
-            ExpeditionCryptGuards = Admin(cfg, c36, "ExpeditionCryptGuards", 2, "Guards in bronze armor or better (chest and legs) who must go along on a crypt run.");
+            ExpeditionCryptGuards = Admin(cfg, c36, "ExpeditionCryptGuards", 2, "Guards who must go along when miners fetch ore from the Swamp (crypts too), the Mountains, the Mistlands or the Ashlands, or when hunters go to the Plains or later. Miners' guards need a chest and legs from the biome before the trip's or a later one.");
 
             const string c28 = "05 - Work, all jobs";
             RespectWards = Admin(cfg, c28, "RespectWards", true,

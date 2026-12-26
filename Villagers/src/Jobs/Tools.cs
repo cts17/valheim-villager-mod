@@ -102,6 +102,46 @@ namespace Villagers
             return V.EquipTool(score) ? ToolState.Have : ToolState.Fetching;
         }
 
+        private Container m_bringChest;
+
+        /// <summary>
+        /// Something to bring along on a trip (a wishbone, say), kept in the pack and not held. When it isn't there, it's
+        /// borrowed from a settlement chest the way a tool is, and goes back the same way. None = there's none to be had.
+        /// </summary>
+        protected ToolState EnsureCarried(float dt, string prefab)
+        {
+            if (V.HasInPack(prefab)) { m_bringChest = null; return ToolState.Have; }
+            if (!VillagerConfig.ToolsFromChests.Value) return ToolState.None;
+            bool Is(ItemDrop.ItemData it) => ItemUtil.PrefabName(it) == prefab;
+            if (m_bringChest == null || !ChestUtil.IsUsableChest(m_bringChest) || !m_bringChest.GetInventory().GetAllItems().Any(Is))
+            {
+                m_bringChest = ChestUtil.FindChestWith(V.Center, V.Radius, Is, V.transform.position, IsIgnored);
+                if (m_bringChest == null) return ToolState.None;
+            }
+            string name = UiKit.ItemName(prefab);
+            if (GearSlots.EmptySlots(V.Pack) <= 0)
+            {
+                JobReport.Problem(V, $"a chest has the {name} for the trip, but the pack has no free slot to carry it");
+                m_bringChest = null;
+                return ToolState.None;
+            }
+            V.SetStatus($"fetching the {name} for the trip from a chest");
+            Go g = GoTo(m_bringChest, m_bringChest.transform.position, 2f, dt);
+            if (g == Go.GaveUp) { m_bringChest = null; return ToolState.None; }
+            if (g != Go.Arrived) return ToolState.Fetching;
+            if (!ChestUtil.Claim(m_bringChest)) return ToolState.Fetching; // another game is using it: a moment
+            if (ChestUtil.Take(m_bringChest, V.Pack, Is, 1) > 0)
+            {
+                List<Loan> loans = Loans();
+                loans.Add(new Loan { Prefab = prefab, From = m_bringChest.transform.position });
+                SaveLoans(loans);
+                Progress();
+                JobReport.Problem(V, $"took the {name} from a chest for a trip (goes back when there's nothing to do)");
+            }
+            m_bringChest = null;
+            return V.HasInPack(prefab) ? ToolState.Have : ToolState.None;
+        }
+
         /// <summary>
         /// Called while idling: after ToolReturnSeconds with nothing to do, takes each borrowed tool back. True while busy.
         /// A borrowed tool that's no longer in the pack (broken and dropped, given away) is just forgotten.

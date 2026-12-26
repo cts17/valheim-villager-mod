@@ -1,0 +1,135 @@
+// Pure rules: no UnityEngine, no game types (the rules tests compile this file on its own).
+using System;
+using System.Collections.Generic;
+
+namespace Villagers
+{
+    /// <summary>What a miners' trip for one biome's ore asks for.</summary>
+    internal sealed class CampNeed
+    {
+        public int Biome;           // 0 Meadows .. 7 Deep North, as BiomeInfo counts them
+        public string Place = "";   // "Swamp"
+        public string Item = "";    // the prefab one of the miners carries along ("" for none); it isn't used up
+        public string ItemName = "";
+        public bool Drakkar;        // no cart and no other ship goes there
+
+        /// <summary>The earliest biome whose armor will do for the guards.</summary>
+        public int ArmorTier => Biome - CampRules.ArmorBehind;
+    }
+
+    /// <summary>
+    /// Work camp trips past the Black Forest: the guards' armor, the item to bring and the ship, by the biome the ore
+    /// lies in; which armor counts as which biome's; and what a full load leaves behind first.
+    /// </summary>
+    internal static class CampRules
+    {
+        /// <summary>The guards' armor is from this many biomes before the trip's, or any later one. 0 would ask for the biome's own.</summary>
+        public const int ArmorBehind = 1;
+
+        private static readonly CampNeed[] s_needs =
+        {
+            new CampNeed { Biome = 2, Place = "Swamp", Item = "CryptKey", ItemName = "a swamp key" },
+            new CampNeed { Biome = 3, Place = "Mountain", Item = "Wishbone", ItemName = "a wishbone" },
+            new CampNeed { Biome = 5, Place = "Mistlands", Item = "Demister", ItemName = "a wisplight" },
+            new CampNeed { Biome = 6, Place = "Ashlands", Drakkar = true },
+        };
+
+        /// <summary>What ore in this biome asks for, or null when a miner can fetch it alone.</summary>
+        public static CampNeed Of(int biome)
+        {
+            foreach (CampNeed n in s_needs) if (n.Biome == biome) return n;
+            return null;
+        }
+
+        // ---------- armor ----------
+
+        // The game's own chest and leg pieces, by the biome they're made from (as of 1.0). Other mods' armor isn't here: it
+        // goes by its recipe, or by how much it protects.
+        private static readonly Dictionary<string, int> s_armor = Armor(
+            "ArmorRagsChest ArmorRagsLegs ArmorLeatherChest ArmorLeatherLegs",
+            "ArmorBronzeChest ArmorBronzeLegs ArmorTrollLeatherChest ArmorTrollLeatherLegs ArmorBerserkerChest ArmorBerserkerLegs",
+            "ArmorIronChest ArmorIronLegs ArmorRootChest ArmorRootLegs",
+            "ArmorWolfChest ArmorWolfLegs ArmorFenringChest ArmorFenringLegs",
+            "ArmorPaddedCuirass ArmorPaddedGreaves ArmorLoxChest ArmorLoxLegs ArmorBerserkerUndeadChest ArmorBerserkerUndeadLegs",
+            "ArmorCarapaceChest ArmorCarapaceLegs ArmorMageChest ArmorMageLegs",
+            "ArmorFlametalChest ArmorFlametalLegs ArmorAshlandsMediumChest ArmorAshlandsMediumLegs ArmorMageChest_Ashlands ArmorMageLegs_Ashlands",
+            "ArmorDeepNorthHeavyChest ArmorDeepNorthHeavyLegs ArmorDeepNorthMediumChest ArmorDeepNorthMediumLegs ArmorDeepNorthMageChest ArmorDeepNorthMageLegs");
+
+        private static Dictionary<string, int> Armor(params string[] byBiome)
+        {
+            var d = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            for (int t = 0; t < byBiome.Length; t++)
+                foreach (string p in byBiome[t].Split(' ')) d[p] = t;
+            return d;
+        }
+
+        /// <summary>The biome one of the game's own chest or leg pieces belongs to, or -1 when it isn't one of them.</summary>
+        public static int ArmorTierOf(string prefab) => prefab != null && s_armor.TryGetValue(prefab, out int t) ? t : -1;
+
+        /// <summary>
+        /// Whether a piece will do. listed: ArmorTierOf. recipe: the latest biome in its recipe (-1: unknown). enough: it
+        /// protects at least as well as the biome's own heavy armor. The last two count only for armor from other mods.
+        /// </summary>
+        public static bool WillDo(int need, int listed, int recipe, bool enough) =>
+            need <= 0 || (listed >= 0 ? listed >= need : recipe >= need || enough);
+
+        /// <summary>For the windows and idle lines: "troll, bronze or later armor".</summary>
+        public static string ArmorText(int tier)
+        {
+            switch (tier)
+            {
+                case 1: return "troll, bronze or later armor";
+                case 2: return "root, iron or later armor";
+                case 3: return "fenris, wolf or later armor";
+                case 4: return "padded, lox or later armor";
+                case 5: return "carapace, eitr-weave or later armor";
+                case 6: return "Ashlands or later armor";
+                default: return "any armor";
+            }
+        }
+
+        // ---------- the load ----------
+
+        /// <summary>Building stone and the like, which only fills the room the metal leaves.</summary>
+        public static bool Filler(string prefab) => prefab == "BlackMarble" || prefab == "Grausten" || prefab == "Obsidian";
+
+        /// <summary>What hunters never bring home from a camp: players fight for black metal themselves.</summary>
+        public static bool NeverHunted(string prefab) => prefab == "BlackMetalScrap" || prefab == "BlackMetal";
+
+        // ---------- in words ----------
+
+        private static string Guards(int n, int armorTier) => $"{n} guard{(n == 1 ? "" : "s")} in {ArmorText(armorTier)}";
+
+        private const string DrakkarText = "a drakkar at a Dock (no cart or other ship goes there)";
+
+        /// <summary>For the camp's window: everything a trip there takes.</summary>
+        public static string Takes(CampNeed n, int guards)
+        {
+            var l = new List<string>();
+            if (guards > 0) l.Add(Guards(guards, n.ArmorTier));
+            if (n.Item.Length > 0) l.Add(n.ItemName + " from a chest");
+            if (n.Drakkar) l.Add("a drakkar (no other way)");
+            return $"{n.Place} ore takes {Join(l)}";
+        }
+
+        /// <summary>
+        /// What's still missing for a trip, or "" when nothing is. free: guards at home on duty; ready: those of them in
+        /// good enough armor.
+        /// </summary>
+        public static string Missing(CampNeed n, bool homestead, int guards, int free, int ready, bool item, bool ship)
+        {
+            var l = new List<string>();
+            if (!homestead) l.Add("a settlement that has grown to a Homestead");
+            if (ready < guards)
+                l.Add(Guards(guards, n.ArmorTier) + (free < guards
+                    ? $" ({(free == 0 ? "none is" : free == 1 ? "only 1 is" : $"only {free} are")} on duty and free to go)"
+                    : $" ({(ready == 0 ? "none" : "only " + ready)} of the {free} on duty {(ready > 1 ? "wear" : "wears")} it)"));
+            if (n.Item.Length > 0 && !item) l.Add(n.ItemName + " in a settlement chest");
+            if (n.Drakkar && !ship) l.Add(DrakkarText);
+            return l.Count == 0 ? "" : $"the {n.Place} work camp is waiting for {Join(l)}";
+        }
+
+        private static string Join(List<string> l) =>
+            l.Count == 0 ? "nothing special" : l.Count == 1 ? l[0] : string.Join(", ", l.GetRange(0, l.Count - 1)) + " and " + l[l.Count - 1];
+    }
+}

@@ -169,7 +169,7 @@ namespace Villagers
                 var each = new Dictionary<string, float>();
                 foreach (CharacterDrop.Drop d in drop.m_drops)
                 {
-                    if (d.m_prefab == null || d.m_chance <= 0f) continue;
+                    if (d.m_prefab == null || d.m_chance <= 0f || CampRules.NeverHunted(d.m_prefab.name)) continue;
                     each.TryGetValue(d.m_prefab.name, out float had);
                     each[d.m_prefab.name] = had + Mathf.Clamp01(d.m_chance) * (Mathf.Max(0, d.m_amountMin) + Mathf.Max(0, d.m_amountMax)) / 2f;
                 }

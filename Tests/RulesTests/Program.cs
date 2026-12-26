@@ -43,6 +43,7 @@ namespace Villagers.Tests
             MarketRulesTests.Register(tests);
             StockRulesTests.Register(tests);
             ApproachRulesTests.Register(tests);
+            CampRulesTests.Register(tests);
             int failed = 0;
             foreach (KeyValuePair<string, Action> t in tests)
             {

@@ -117,6 +117,7 @@ namespace Villagers
             {
                 if (Villager.Instances.Any(o => o != null && o != V && o.m_campWork != null && o.m_campWork.m_have
                                                 && (o.m_campWork.m_pos - vein.Pos).sqrMagnitude < 1f)) continue;
+                if (Expedition.Sinks(vein.Prefab)) continue; // out in the lava: they stay by the camp
                 if (kind != Expedition.KindGame && !Find(vein)) continue;
                 m_pos = vein.Pos;
                 m_last = vein.Pos;

@@ -148,7 +148,7 @@ namespace Villagers
         {
             if (StoreWhenIdle(dt, IsHunted)) return;
             NothingAtHome();
-            Idle(NothingLeft($"no animals to hunt within {VillagerConfig.HuntRange.Value:0} m"), dt);
+            Idle(NothingLeft($"no animals to hunt within {VillagerConfig.HuntRange.Value:0} m" + (TripNote.Length > 0 ? "; " + TripNote : "")), dt);
         }
 
         private bool PreyOk(Character c)
