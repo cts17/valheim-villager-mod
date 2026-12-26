@@ -22,7 +22,7 @@ namespace Villagers
             new T { Key = Follower, Topic = "Companions", Text =
                 "Hold the companion key (Y) for orders: follow, wait, attack what you look at, stances and formations. Press E on a companion for their gear and paths." },
             new T { Key = Stone, Topic = "The settlement stone", Text =
-                "This stone marks a settlement. Companions told to work inside its ring take up a job, use its stations, store in its chests and sleep in its beds. Use it to open the settlement panel." },
+                "This stone marks a settlement. Companions told to work inside its ring take up a job, use its stations, store in its chests and sleep in its beds. Use it to open the settlement panel. Crafters wait for you: on its Stock tab, turn on what they should make, or all their default crafts at once." },
             new T { Key = Sign, Topic = "Building signs", Text =
                 "A sign says what a building is for: a House, a Tavern, a Blacksmith, a Storehouse. Workers use the stations, chests and beds inside it for that job." },
             new T { Key = FieldGate, Topic = "The field gate", Text =

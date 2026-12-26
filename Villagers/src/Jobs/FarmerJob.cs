@@ -1,11 +1,11 @@
 using System.Collections.Generic;
-using System.Linq;
 using UnityEngine;
 
 namespace Villagers
 {
     /// <summary>
-    /// Harvests ripe crops inside the settlement and replants each spot with the right seed.
+    /// Harvests ripe crops inside the settlement a whole field at a time, then replants each spot with the right seed,
+    /// a square at a stop (GridSize).
     /// Inside fenced fields (field gates) it also cultivates the ground and plants new crops on its own,
     /// using seeds from its pack or the settlement chests. Stores the harvest.
     /// </summary>
@@ -19,7 +19,8 @@ namespace Villagers
         private static bool IsProduce(string prefab) => PlantTable.Produce.Contains(prefab);
         private static bool IsProduce(ItemDrop.ItemData it) => IsProduce(ItemUtil.PrefabName(it));
 
-        private class Replant
+        /// <summary>A picked spot waiting for its new seed. The villager holds the list, so a spell at another job doesn't lose it.</summary>
+        internal class Replant
         {
             public Vector3 Pos;
             public Quaternion Rot;
@@ -27,7 +28,13 @@ namespace Villagers
             public float NotBefore;
         }
 
-        private readonly List<Replant> m_replant = new List<Replant>();
+        private List<Replant> Spots => V.ToReplant;
+        private bool m_sowing;       // the field is picked: every waiting spot is sown before anything else is
+        private Replant m_sowNext;   // the spot being walked to
+        private Vector3 m_sowFrom;   // where the first of a square was sown
+        private PlantInfo m_sowInfo;
+        private int m_sowMore;       // how many more from there
+        private float m_sowAt;
         private Pickable m_harvest;
         private float m_scanAt;
 
@@ -41,8 +48,9 @@ namespace Villagers
 
             if (HandleStore(dt, IsProduce, false)) return;
             if (HandlePickup(dt, IsProduce)) return;
+            if (Spots.Count == 0) m_sowing = false;
+            if (!m_sowing && DoHarvest(dt)) return;
             if (DoReplant(dt)) return;
-            if (DoHarvest(dt)) return;
             if (PlantInAreas(dt, AreaMarker.Kind.Field)) return;
             if (StoreWhenIdle(dt, IsProduce)) return;
 
@@ -65,68 +73,135 @@ namespace Villagers
             return info != null && !info.IsTree;
         }
 
+        /// <summary>Picks what's ripe. Once a field is started, true until all of it is picked.</summary>
         private bool DoHarvest(float dt)
         {
+            bool started = Spots.Count > 0;
             if (!Ripe(m_harvest))
             {
                 m_harvest = null;
-                if (Time.time < m_scanAt || !TakeSearch()) return false;
+                if (Time.time < m_scanAt || !TakeSearch()) return started;
                 m_scanAt = Time.time + Perf.Wait(3f);
-                m_harvest = Scan.NearestOnBoard<Pickable>(V.Center, V.Radius, V.transform.position, "ripe", RipeShared, p => Free(p), out _, false, null, out _);
-                if (m_harvest == null) return false;
+                m_harvest = Scan.NearestOnBoard<Pickable>(V.Center, V.Radius, V.transform.position, "ripe", RipeShared,
+                    p => (!started || InStartedField(p)) && Free(p), out _, false, null, out _);
+                if (m_harvest == null) { m_sowing = started; return false; }
                 Claims.Claim(V, m_harvest);
                 Progress();
             }
 
             V.SetStatus("harvesting");
             Go g = GoTo(m_harvest, m_harvest.transform.position, 1.6f, dt);
-            if (g == Go.GaveUp) { m_harvest = null; return false; }
+            if (g == Go.GaveUp) { m_harvest = null; return started; }
             if (g == Go.Arrived)
             {
                 PlantInfo info = PlantTable.ByGrown(Utils.GetPrefabName(m_harvest.gameObject));
                 Vector3 pos = m_harvest.transform.position;
                 Quaternion rot = m_harvest.transform.rotation;
                 if (WardIsLove.Pick(V, m_harvest, out bool stopped) && info != null)
-                    m_replant.Add(new Replant { Pos = pos, Rot = rot, Info = info, NotBefore = Time.time + 2f });
+                    Spots.Add(new Replant { Pos = pos, Rot = rot, Info = info, NotBefore = Time.time + 2f });
                 Ignore(m_harvest, stopped ? 120f : 10f);
                 m_harvest = null;
                 Progress();
-                if (Perf.NextTaskAtOnce) m_scanAt = 0f; // High: straight on to the next ripe crop
+                m_scanAt = 0f; // straight on to the next ripe crop: a field is picked in one go
             }
             return true;
+        }
+
+        private bool InStartedField(Pickable p)
+        {
+            Vector3 at = p.transform.position;
+            foreach (Replant r in Spots)
+                if (SowRules.PickFirst(at.x - r.Pos.x, at.z - r.Pos.z)) return true;
+            return false;
         }
 
         // ---------- replanting harvested spots ----------
 
         private bool DoReplant(float dt)
         {
-            Replant r = m_replant.FirstOrDefault(x => Time.time >= x.NotBefore);
-            if (r == null) return false;
-            if (Seasons.Kills(r.Info)) { m_replant.Remove(r); return false; } // winter would kill it
-            if (EnoughGrown(r.Info)) { m_replant.Remove(r); return false; } // the Stock tab's maximum
+            if (SowSquare()) return true;
+            if (m_sowNext == null || !Spots.Contains(m_sowNext)) m_sowNext = NextSpot();
+            Replant r = m_sowNext;
+            if (r == null) return Spots.Count > 0; // only just picked: a moment's wait
 
             if (V.Pack.CountItems(r.Info.SeedShared) <= 0)
             {
-                if (!FetchFromChests(dt, r.Info.SeedShared, VillagerConfig.FarmerSeedFetch.Value)) m_replant.Remove(r);
+                if (FetchFromChests(dt, r.Info.SeedShared, VillagerConfig.FarmerSeedFetch.Value)) return true;
+                if (InReach(r.Info.SeedShared) <= 0) Spots.RemoveAll(x => x.Info == r.Info); // no seeds left for any of them
+                else Spots.Remove(r);
                 return true;
             }
 
             V.SetStatus("replanting");
             Go g = GoTo(null, r.Pos, 1.6f, dt);
-            if (g == Go.GaveUp) { m_replant.Remove(r); return false; }
+            if (g == Go.GaveUp) { Spots.Remove(r); return false; }
             if (g != Go.Arrived) return true;
 
-            Vector3 pos = r.Pos;
-            if (PlantTable.HasRoom(pos, r.Info, Mathf.Max(0.3f, r.Info.Plant.m_growRadius * 0.9f)) && PlantTable.Ground(ref pos)
-                && (!r.Info.Plant.m_needCultivatedGround || PlantTable.IsCultivated(pos)))
-            {
-                PlantTable.Place(r.Info, pos, r.Rot, V.OwnerId);
-                Leveling.Work(V, 0.5f);
-                if (!LevelPerks.KeepSeed(V)) V.Pack.RemoveItem(r.Info.SeedShared, 1); // level 15
-                Progress();
-            }
-            m_replant.Remove(r);
+            Sow(r);
+            m_sowFrom = r.Pos;
+            m_sowInfo = r.Info;
+            m_sowMore = SowRules.More(GridSize(V));
             return true;
+        }
+
+        /// <summary>The nearest spot that can be sown. Drops those of a crop that isn't wanted now, or outside this settlement.</summary>
+        private Replant NextSpot()
+        {
+            Spots.RemoveAll(x => Utils.DistanceXZ(x.Pos, V.Center) > V.Radius + 5f); // they've moved since
+            while (true)
+            {
+                Replant r = Nearest(V.transform.position, x => true);
+                if (r == null) return null;
+                // winter would kill it, or the Stock tab's maximum is reached
+                if (!Seasons.Kills(r.Info) && !EnoughGrown(r.Info)) return r;
+                Spots.RemoveAll(x => x.Info == r.Info);
+            }
+        }
+
+        private Replant Nearest(Vector3 from, System.Func<Replant, bool> ok)
+        {
+            Replant best = null;
+            float bestD = float.MaxValue;
+            foreach (Replant x in Spots)
+            {
+                if (Time.time < x.NotBefore || !ok(x)) continue;
+                float d = Utils.DistanceXZ(x.Pos, from);
+                if (d < bestD) { best = x; bestD = d; }
+            }
+            return best;
+        }
+
+        /// <summary>The rest of the square around the first spot, a moment apart and without walking. True while busy.</summary>
+        private bool SowSquare()
+        {
+            if (m_sowMore <= 0) return false;
+            int n = GridSize(V);
+            Replant r = Utils.DistanceXZ(V.transform.position, m_sowFrom) > 2.5f || V.Pack.CountItems(m_sowInfo.SeedShared) <= 0 // called away, or out of seeds
+                ? null
+                : Nearest(m_sowFrom, x => x.Info == m_sowInfo
+                    && SowRules.InSquare(x.Pos.x - m_sowFrom.x, x.Pos.z - m_sowFrom.z, n, m_sowInfo.Spacing));
+            if (r == null) { m_sowMore = 0; return false; }
+            if (Time.time < m_sowAt) return true;
+            V.SetStatus("replanting");
+            Vector3 look = r.Pos - V.transform.position; look.y = 0f;
+            if (look.sqrMagnitude > 0.01f) V.Face(look);
+            Sow(r);
+            m_sowMore--;
+            return true;
+        }
+
+        /// <summary>Puts a new seed in a picked spot, if it still has room, and takes it off the list.</summary>
+        private void Sow(Replant r)
+        {
+            Spots.Remove(r);
+            Vector3 pos = r.Pos;
+            if (!PlantTable.HasRoom(pos, r.Info, Mathf.Max(0.3f, r.Info.Plant.m_growRadius * 0.9f)) || !PlantTable.Ground(ref pos)
+                || (r.Info.Plant.m_needCultivatedGround && !PlantTable.IsCultivated(pos))) return;
+            PlantTable.Place(r.Info, pos, r.Rot, V.OwnerId);
+            Leveling.Work(V, 0.5f);
+            if (!LevelPerks.KeepSeed(V)) V.Pack.RemoveItem(r.Info.SeedShared, 1); // level 15
+            m_sowAt = Time.time + 0.35f;
+            Progress();
         }
     }
 }

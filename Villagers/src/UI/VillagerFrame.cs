@@ -18,7 +18,10 @@ namespace Villagers
     internal static class VillagerFrame
     {
         public const float Gap = 10f, Pad = 18f;
-        private const float TitleH = 50f;          // the name over the whole window
+        private static float TitleH => Leveling.On ? 70f : 50f; // the name over the whole window, and their experience under it
+        private const float NameH = 50f, XpW = 440f;
+        private static UiKit.XpBar s_xp;
+        private static float s_xpAt;
         private static Text s_title;
         private const string Key = "VLG_VillagerWindow";
 
@@ -109,8 +112,11 @@ namespace Villagers
                 if (s_title != null)
                 {
                     RectTransform tr = s_title.rectTransform;
-                    tr.sizeDelta = new Vector2(w, TitleH);
+                    tr.sizeDelta = new Vector2(w, NameH);
                 }
+                if (s_xp == null) { s_xp = new UiKit.XpBar(s_win.transform, 0f, 0f, XpW, 110f); s_xpAt = 0f; }
+                Put(s_xp.Root, (w - XpW) / 2f, 44f);
+                if (Time.unscaledTime >= s_xpAt) { s_xpAt = Time.unscaledTime + 0.5f; s_xp.Show(VillagerSide.Current); }
                 // where the chest window would be (its top-left corner); then wherever you dragged the window.
                 InventoryGui gui = InventoryGui.instance;
                 RectTransform parent = s_rt.parent as RectTransform;
@@ -162,6 +168,7 @@ namespace Villagers
             if (s_win != null) UnityEngine.Object.Destroy(s_win);
             s_win = UiKit.WoodPanel(parent, Key, 0f, 0f, 400f, 300f, false);
             s_title = null;
+            s_xp = null;
             GameUi.DressPanel(s_win); // the chest window's own art
             s_rt = s_win.GetComponent<RectTransform>();
             Image img = s_win.GetComponent<Image>();

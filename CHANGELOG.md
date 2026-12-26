@@ -17,6 +17,17 @@ Everyone needs this version, including a dedicated server.
 - **Camps defend themselves.** Everyone at a work camp stood still when something attacked. Now guards fight what comes near, and workers fight what comes after them. They stay close to the camp and go back to work afterwards. One who's knocked out there can be helped up as at home. Nothing attacks a camp while no player is near.
 - **They say what's missing.** The camp's window lists what its trips take. It also shows what your workers are waiting for, such as armor for a guard, a wishbone or a ship. Idle workers say it as well.
 - **A better pickaxe from the chests.** A miner whose own pickaxe is too weak for a camp's ore takes a better one from a settlement chest.
+- **Belts count.** A villager wearing Megingjord, or other gear that raises carry weight, now carries that much more before storing it. The weight beside their pack shows their real limit. Before, it was always the `MaxCarryWeight` setting, 300 by default.
+- **Harvest first, then plant.** Farmers pick a whole field before they replant it. Before, they went back after every plant or two. They also replant several spots at each stop, more as they level up, just as they do when planting a new field.
+- **Fishers make their own bait.** When the chests have none, a fisher makes a batch at the cauldron from what's stored there, if you know the recipe. They stock up before a work camp trip too. They only do so once that bait is turned on, on the Stock tab or with the default crafts.
+- **Any one will do.** Villagers can now make things from a recipe that takes any one of its ingredients. Cooks turn whichever fish you have most of into Raw Fish, more from a bigger fish. Before, they waited until they had every kind.
+- **See their experience.** A bar under a villager's name shows how far they are to the next level. Hover over it for what's left.
+- **Crafters wait for you.** Cooks, brewers, smiths, tanners and fishers no longer make things by themselves, nor does ore get smelted, until you say so. Give an item an amount on the Stock tab, or put it on a building's list. They still make what a villager asks for.
+- **Default crafts, in one click.** With Default crafts on, everyone works on their usual things, as they did before this version. The switch is on the Stock tab. Anyone who crafts has it in their window too. It counts for the whole settlement.
+- **Your settlements start with it off too.** Click it once in each to carry on as you were. Your building lists keep working without it. So do amounts you've set.
+- **Meads for quick slots.** A brewer now brews the mead a villager's empty quick slot asks for.
+- **Off on the Stock tab.** Crafted items read "off" until you turn them on. Click + to do so. What's gathered, hunted or farmed goes on as it did.
+- **Make up to, for food and meads.** Give a food or mead an amount on the Stock tab, then a cook or brewer makes it up to that, even when it isn't on their building's list.
 
 ## 1.3.3
 

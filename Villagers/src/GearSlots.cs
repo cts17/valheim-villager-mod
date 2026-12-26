@@ -173,6 +173,33 @@ namespace Villagers
             catch { return false; }
         }
 
+        private static readonly List<int> s_carrySeen = new List<int>();
+
+        /// <summary>
+        /// How heavy a villager's pack can get: the MaxCarryWeight setting plus what their worn gear adds (Megingjord).
+        /// Read from the items, not the running effects, so it's right on every player's screen. The same effect on two
+        /// items counts once, as in the game.
+        /// </summary>
+        public static float CarryLimit(Inventory inv)
+        {
+            float start = VillagerConfig.MaxCarryWeight.Value, limit = start;
+            if (inv == null) return limit;
+            s_carrySeen.Clear();
+            List<ItemDrop.ItemData> all = inv.GetAllItems();
+            for (int i = 0; i < all.Count; i++)
+            {
+                StatusEffect se = all[i].m_equipped ? all[i].m_shared.m_equipStatusEffect : null;
+                if (se == null) continue;
+                int hash = se.NameHash();
+                if (s_carrySeen.Contains(hash)) continue;
+                s_carrySeen.Add(hash);
+                float before = limit;
+                try { se.ModifyMaxCarryWeight(start, ref limit); }
+                catch { limit = before; } // another mod's effect that only works on someone wearing it
+            }
+            return limit;
+        }
+
         /// <summary>The word on its own: "JC_Ring_Red", "BeltStrength", "$item_beltstrength", but not "String" or "Earring".</summary>
         internal static bool HasWord(string s, string word)
         {

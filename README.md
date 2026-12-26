@@ -231,7 +231,7 @@ The full list, in 17 areas. Everything is on from the start unless its line says
 
 ### Levels and paths
 
-- **Levels 1 to 20:** Fighting, work and boss kills give experience, and each level improves all their skills.
+- **Levels 1 to 20:** Fighting, work and boss kills give experience, and each level improves all their skills. A bar in their window shows how far along they are.
 - **Boss cap:** Levelling slows down past a point until you beat the next boss.
 - **Steady gains:** Higher levels make swings and spells cheaper, crafting quicker and running faster.
 - **Milestones:** Levels 5, 10, 15 and 20 each add a combat bonus, such as a stronger hit after a parry.
@@ -284,7 +284,8 @@ The full list, in 17 areas. Everything is on from the start unless its line says
 - **Stock targets:** Say how much of something you want kept. The Stock tab shows a target when you hover over its item. A trader sells only what's left over.
 - **Stock limits:** Workers stop gathering once there's plenty, 500 of each by default.
 - **Keep at least:** On the panel's Stock tab, set how many of an item villagers must leave in the chests.
-- **Make up to:** Set how many of an item they make or gather before they stop. Smiths make bronze, nails or arrows up to that amount.
+- **Make up to:** Set how many of an item they make or gather before they stop. Crafted items are off until you give them an amount.
+- **Default crafts:** One switch sets every crafter in a settlement to work on their usual things. Off by default, so they make only what you've added or what villagers ask for.
 - **Never make this:** Click the X beside an item on the Stock tab to stop villagers making or gathering it, such as Queen's Jam.
 - **Sorting the Stock tab:** See your items by biome or by type. Click + or - to change an amount by 1, with Shift for 10, Ctrl for 100.
 - **Junk clearing:** Extra stone and resin are dropped when every chest is full.
@@ -305,7 +306,7 @@ The full list, in 17 areas. Everything is on from the start unless its line says
 - **Gatherer:** Picks up berries, mushrooms and other wild goods, and breaks loose rocks. New hires start with this job.
 - **Hunter:** Hunts game for meat, hides and other drops.
 - **Farmer:** Prepares ground, plants, harvests and replants fenced fields.
-- **Fisher:** Catches fish with a rod and the right bait for the biome, near home or at a work camp.
+- **Fisher:** Catches fish with a rod and the right bait for the biome, near home or at a work camp. Out of bait, they make their own at the cauldron, once you've turned that bait on.
 - **Herder:** Feeds and breeds tame animals, collects and hatches eggs, and butchers only the surplus.
 - **Cook:** Makes meals, sets the dining table and lays out feasts.
 - **Brewer:** Brews meads and taps the barrels.

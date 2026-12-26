@@ -121,6 +121,8 @@ namespace Villagers
                 }
                 else if (item == "auto") item = BestCrop(chests);
                 if (string.IsNullOrEmpty(item)) continue;
+                StockItem kind = StockItems.Of(item);
+                if (kind != null && kind.Crafted && !StockControl.MayMake(s, item)) continue; // not turned on
                 int want = Mathf.RoundToInt(o.PerDay * days * shift.Value.Value * XpScale(v));
                 if (StockControl.Max(s, item) >= 0) { s.StockChanged(); want = Mathf.Min(want, StockControl.Room(s, item)); } // the Stock tab's maximum
                 if (input != null)

@@ -60,8 +60,12 @@ namespace Villagers
             List<Expedition.BaitNeed> plan = Expedition.BaitPlan(c, CampRules.Mark(biome, true));
             if (plan.Count == 0) return "the fish table has no bait for a work camp's water";
             int have = plan.Sum(b => Mathf.Min(b.N, InReach(b.Shared))), least = Mathf.Min(CampRules.LeastBait, plan.Sum(b => b.N));
+            if (plan.Any(b => InReach(b.Shared) < b.N) && MakesCampBait(plan)) return waits + "the bait the fisher is making";
             return have >= least ? "" : $"{waits}{string.Join(" or ", plan.Select(b => Loc.Of(b.Shared)).Distinct())} in a settlement chest ({least} at least)";
         }
+
+        /// <summary>A fisher short of bait for a camp makes it before the trip: true while they are.</summary>
+        protected virtual bool MakesCampBait(List<Expedition.BaitNeed> plan) => false;
 
         /// <summary>The bait for the camp, from the chests into the pack. Have once there's enough to go with and no more to be had.</summary>
         private ToolState EnsureBait(float dt)

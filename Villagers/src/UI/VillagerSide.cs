@@ -455,6 +455,20 @@ namespace Villagers
                 if (route.gameObject.activeSelf != guard) route.gameObject.SetActive(guard);
             });
 
+            // the usual things of a crafter's craft, on or off for the settlement
+            UiKit.IconButton usual = new UiKit.IconButton(g, VillagerIcons.Find("Hammer"), "Default crafts", X(1), Y(3), aw, ah,
+                () => { StockControl.ToggleDefaults(s_v); Soon(); }, "", UiKit.SizeSmall);
+            s_refreshers.Add(() =>
+            {
+                SettlementBanner stone = StockControl.CraftsAt(s_v);
+                if (usual.B.gameObject.activeSelf != (stone != null)) usual.B.gameObject.SetActive(stone != null);
+                if (stone == null) return;
+                bool on = StockControl.Defaults(stone);
+                UiKit.SetTabSelected(usual.B, on);
+                if (usual.Icon != null) usual.Icon.color = on ? Color.white : new Color(1f, 1f, 1f, 0.35f);
+                usual.Hint.Text = StockControl.SwitchTip + $"\nNow {(on ? "on" : "off")}. Click to turn {(on ? "off" : "on")}";
+            });
+
             // What their job does for you: the shop, a blessing, the songs, the requests others make of them.
             // an icon of its own, beside the three shifts, its name on hover.
             var serve = new UiKit.IconButton(g, null, "", X(3), 0f, aw, ah, Serve, "", UiKit.SizeSmall);

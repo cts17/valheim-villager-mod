@@ -859,6 +859,49 @@ namespace Villagers
             public void Show(bool on) { if (Root.activeSelf != on) Root.SetActive(on); }
         }
 
+        /// <summary>
+        /// A villager's experience towards their next level: a bar with the level at its left and the amount at its right.
+        /// Dim while they learn slowly (past what the bosses beaten allow). Place it, then Show a villager as often as you like.
+        /// </summary>
+        public class XpBar
+        {
+            public readonly RectTransform Root;
+            private readonly Bar m_bar;
+            private readonly Text m_level, m_amount;
+            private readonly HoverHint m_tip;
+            private static readonly Color s_slow = new Color(0.55f, 0.45f, 0.30f);
+
+            public XpBar(Transform parent, float x, float y, float w, float side)
+            {
+                Root = (RectTransform)Group(parent, x, y, w, 22f);
+                m_bar = new Bar(Root, side, 5f, w - 2f * side, 12f, Orange);
+                m_level = Label(Root, "", 0f, 0f, side - 8f, 22f, SizeSmall, TextAnchor.MiddleRight);
+                m_amount = Label(Root, "", w - side + 8f, 0f, side - 8f, 22f, SizeSmall - 1, TextAnchor.MiddleLeft);
+                m_amount.color = Dim;
+                Image trough = m_bar.Root.GetComponent<Image>();
+                trough.raycastTarget = true; // for its hover
+                m_tip = Hint(trough, "");
+            }
+
+            public void Show(Villager v)
+            {
+                bool on = Leveling.On && v != null && v.IsValid;
+                if (Root.gameObject.activeSelf != on) Root.gameObject.SetActive(on);
+                if (!on) return;
+                int l = Leveling.Level(v), cap = Leveling.SoftCap(v);
+                bool top = l >= Leveling.MaxLevel, slow = !top && l >= cap;
+                float xp = Leveling.Xp(v), need = Leveling.XpToNext(l);
+                m_bar.Set(top ? 1f : xp / need, slow ? s_slow : Orange);
+                string level = "Level " + l, amount = top ? "highest" : $"{Mathf.FloorToInt(xp)} / {need:0}";
+                if (m_level.text != level) m_level.text = level;
+                if (m_amount.text != amount) m_amount.text = amount;
+                string tip = top ? "Experience\nThey've reached the highest level"
+                    : $"Experience\n{Mathf.CeilToInt(Mathf.Max(0f, need - xp))} more to level {l + 1}\n"
+                        + (slow ? $"Past level {cap}: learns slowly until the next boss falls" : $"Learns in full up to level {cap}");
+                if (m_tip != null && m_tip.Text != tip) m_tip.Text = tip;
+            }
+        }
+
         /// <summary>The game's health red, brighter as it gets low.</summary>
         public static Color HealthColor(float frac) => frac > 0.6f ? new Color(0.78f, 0.16f, 0.12f) : frac > 0.3f ? new Color(0.88f, 0.40f, 0.10f) : new Color(1f, 0.15f, 0.10f);
 

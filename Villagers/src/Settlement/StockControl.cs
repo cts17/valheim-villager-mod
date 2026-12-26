@@ -16,6 +16,7 @@ namespace Villagers
     internal static class StockControl
     {
         private static readonly int K_Rules = "vlg_stock_rules".GetStableHashCode();
+        private static readonly int K_Defaults = "vlg_stock_defaults".GetStableHashCode();
         public const string Rpc = "VLG_StockRule";
 
         private sealed class Book
@@ -69,7 +70,56 @@ namespace Villagers
         public static Dictionary<string, StockRule> Rules(Settlement s) => Of(s).Rules;
 
         /// <summary>Changes whenever a rule does, for plans that wait until something is different.</summary>
-        public static int StampOf(Settlement s) => Of(s).Text.GetHashCode();
+        public static int StampOf(Settlement s) => Of(s).Text.GetHashCode() * 2 + (Defaults(s) ? 1 : 0);
+
+        // ---------- the default crafts ----------
+
+        /// <summary>For idle reasons, when nothing they could make is turned on.</summary>
+        public const string OffWhy = "nothing to make is turned on (see the Stock tab, or turn on their default crafts)";
+
+        /// <summary>The hover of the switch in a villager's windows.</summary>
+        public const string SwitchTip = "Default crafts, for every crafter in this settlement\nOn: they make the usual things of their craft by themselves.\n"
+            + "Off: they make only what you've added on the Stock tab or a building's list, and what villagers ask for.";
+
+        /// <summary>
+        /// Crafters here make their usual things by themselves (meals, meads, bars, gear). Off until a player turns it on: then
+        /// they make only what's asked for, on a building's list, or given an amount on the Stock tab.
+        /// </summary>
+        public static bool Defaults(SettlementBanner b) =>
+            b != null && b.NView != null && b.NView.IsValid() && b.NView.GetZDO().GetBool(K_Defaults, false);
+
+        public static bool Defaults(Settlement s) => s != null && Defaults(SettlementBanner.FindAtHome(s.Center));
+
+        /// <summary>The default crafts are off and no item has been given an amount.</summary>
+        public static bool NothingOn(Settlement s)
+        {
+            if (Defaults(s)) return false;
+            foreach (KeyValuePair<string, StockRule> kv in Rules(s)) if (kv.Value.Max > 0) return false;
+            return true;
+        }
+
+        /// <summary>The jobs the default crafts are for.</summary>
+        public static bool IsCrafter(Villager v) => v.Holds(Villager.JobType.Cook) || v.Holds(Villager.JobType.Brewer)
+            || v.Holds(Villager.JobType.Blacksmith) || v.Holds(Villager.JobType.Tanner) || v.Holds(Villager.JobType.Stoker);
+
+        /// <summary>The stone of the settlement a crafter works at, or null when they aren't one or don't work at any.</summary>
+        public static SettlementBanner CraftsAt(Villager v) =>
+            v != null && v.IsValid && v.CurrentMode == Villager.Mode.Work && v.HasHome && IsCrafter(v) ? SettlementBanner.FindAtHome(v.HomePos) : null;
+
+        private static readonly RoleSign.Role[] s_craftLists = { RoleSign.Role.Tavern, RoleSign.Role.Brewery, RoleSign.Role.Blacksmith, RoleSign.Role.Tannery };
+
+        /// <summary>A player put this item on the Tavern's, Brewery's, Blacksmith's or Tannery's list.</summary>
+        public static bool Listed(Settlement s, string prefab)
+        {
+            if (s == null || prefab == null) return false;
+            foreach (RoleSign sign in s.Signs)
+                if (sign && sign.TargetsText.Length > 0 && Array.IndexOf(s_craftLists, sign.CurrentRole) >= 0 && sign.ListOrDefault().ContainsKey(prefab)) return true;
+            return false;
+        }
+
+        /// <summary>Whether crafters here make this crafted item without being asked for it.</summary>
+        public static bool MayMake(Settlement s, string prefab) =>
+            StockRules.MayMake(Max(s, prefab), true, Listed(s, prefab), Defaults(s));
 
         public static StockRule RuleOf(Settlement s, string prefab) =>
             prefab != null && Of(s).Rules.TryGetValue(prefab, out StockRule r) ? r : StockRule.None;
@@ -167,13 +217,40 @@ namespace Villagers
             b.NView.InvokeRPC(ZNetView.Everybody, Rpc, $"{prefab}:never:{(never ? 1 : 0)}");
         }
 
+        /// <summary>The default crafts, on or off.</summary>
+        public static void RequestDefaults(SettlementBanner b, bool on)
+        {
+            if (b == null || b.NView == null || !b.NView.IsValid()) return;
+            b.NView.InvokeRPC(ZNetView.Everybody, Rpc, $"{AnyItem}:defaults:{(on ? 1 : 0)}");
+        }
+
+        /// <summary>The switch in a villager's window: turns the default crafts of their settlement on or off.</summary>
+        public static void ToggleDefaults(Villager v)
+        {
+            SettlementBanner b = CraftsAt(v);
+            Player p = Player.m_localPlayer;
+            if (b == null || p == null) return;
+            if (!PrivateArea.CheckAccess(b.transform.position, 0f, true, false))
+            {
+                p.Message(MessageHud.MessageType.Center, "You can't change that here (a ward keeps you out)");
+                return;
+            }
+            bool on = !Defaults(b);
+            RequestDefaults(b, on);
+            p.Message(MessageHud.MessageType.Center, on ? "Crafters here now make their default crafts" : "Crafters here now make only what you've added");
+        }
+
+        private const string AnyItem = "*";
+
         /// <summary>On the game that owns the stone.</summary>
         internal static void RPC_Step(SettlementBanner b, string text)
         {
             ZNetView nv = b != null ? b.NView : null;
             if (nv == null || !nv.IsValid() || !nv.IsOwner()) return;
             string[] f = (text ?? "").Split(':');
-            if (f.Length != 3 || !int.TryParse(f[2], out int by) || StockItems.Of(f[0]) == null) return;
+            if (f.Length != 3 || !int.TryParse(f[2], out int by)) return;
+            if (f[0] == AnyItem && f[1] == "defaults") { nv.GetZDO().Set(K_Defaults, by != 0); return; }
+            if (StockItems.Of(f[0]) == null) return;
             by = Mathf.Clamp(by, -StockRules.Top, StockRules.Top);
             Dictionary<string, StockRule> rules = StockRules.Parse(nv.GetZDO().GetString(K_Rules, ""));
             if (!rules.TryGetValue(f[0], out StockRule r)) r = StockRule.None;

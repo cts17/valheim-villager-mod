@@ -8,7 +8,7 @@ namespace Villagers
     /// <summary>
     /// Fishes from a spot on the shore within FishRange of the banner. The fisher needs a fishing rod and the
     /// bait the water there takes (FishTable: the biome of the water decides the fish and the bait), fetched from the
-    /// settlement's chests. Standing at the water with the rod, each cast takes FishSeconds and one bait, and lands a fish
+    /// settlement's chests or made by the fisher from what the chests hold (the Bait part below). Standing at the water with the rod, each cast takes FishSeconds and one bait, and lands a fish
     /// with FishChance. (The game's own reeling can't be played by a villager, so the catch is rolled.) With nothing to
     /// fish for at home, or with another fisher there, they go on work camp trips (CampTrips).
     /// </summary>
@@ -27,6 +27,10 @@ namespace Villagers
         public override void Leave()
         {
             m_castStart = -1f;
+            m_homeBait = null;
+            m_campBait = null;
+            m_baitBy = 0f;
+            DropCraft(0f);
             base.Leave();
         }
 
@@ -37,8 +41,14 @@ namespace Villagers
 
         public override void Tick(float dt)
         {
-            if (CampTrip(dt, IsFish)) { m_castStart = -1f; return; } // work camp trips
+            if (CampTrip(dt, IsFish)) // work camp trips
+            {
+                m_castStart = -1f;
+                if (Crafting) DropCraft(5f); // off they go: the cauldron is free for others
+                return;
+            }
             if (HandleStore(dt, IsFish, false)) return;
+            if (MakeBait(dt)) { m_castStart = -1f; return; }
 
             // with fishing markers, only the shore around them.
             if (Time.time >= m_markerCheck)
@@ -98,9 +108,19 @@ namespace Villagers
             {
                 m_castStart = -1f;
                 if (FetchFromChests(dt, c.BaitShared, Mathf.Max(1, VillagerConfig.FishBaitFetch.Value))) return;
+                if (Time.time >= m_baitRetry) // none in the chests: make some
+                {
+                    m_baitRetry = Time.time + Perf.Wait(15f);
+                    m_homeBait = new List<Expedition.BaitNeed>
+                    {
+                        new Expedition.BaitNeed { Fish = c.Fish, Bait = c.Bait, Shared = c.BaitShared, N = Mathf.Max(1, VillagerConfig.FishBaitFetch.Value) }
+                    };
+                    m_baitBy = Time.time + BaitWait;
+                    return;
+                }
                 if (StoreWhenIdle(dt, IsFish)) return;
                 NothingAtHome();
-                Idle(AndTrip($"needs {Loc.Of(c.BaitShared)} in their pack or a chest"), dt);
+                Idle(AndTrip($"needs {Loc.Of(c.BaitShared)} in their pack or a chest{(m_baitWhy.Length > 0 ? " (to make some: " + m_baitWhy + ")" : "")}"), dt);
                 return;
             }
 
@@ -145,6 +165,99 @@ namespace Villagers
                     if (UnityEngine.Random.value < LevelPerks.SecondFish(V)) ItemUtil.Add(V.Pack, c.Fish, 1);
                 }
             }
+        }
+
+        // ---------- making bait ----------
+        // Out of bait with none in the chests, they make a batch at the station its recipe asks for (the cauldron), with
+        // recipes their owner knows. It stays in their pack. The bait has to be turned on, by an amount on the Stock tab or
+        // with the default crafts. The Stock tab's minimum on a material is left alone.
+
+        private const float BaitWait = 8f;             // longer than the wait between two crafts (CraftTick)
+        private List<Expedition.BaitNeed> m_homeBait;  // for the water at home
+        private List<Expedition.BaitNeed> m_campBait;  // for a work camp's
+        private float m_baitBy;                        // the next batch is planned before then: stay for it
+        private float m_baitRetry;
+        private float m_campBaitTried = -1000f;
+        private string m_baitWhy = "";
+
+        /// <summary>True while making bait, or about to make more.</summary>
+        private bool MakeBait(float dt)
+        {
+            if (!Crafting && m_homeBait == null && m_campBait == null) return false;
+            if (m_campBait != null) NothingAtHome(); // still free to go once it's made
+            if (CraftTick(dt, PlanBait)) return true;
+            if (Time.time >= m_baitBy) { m_homeBait = null; m_campBait = null; return false; }
+            V.SetStatus("making bait");
+            V.StopMoving();
+            return true;
+        }
+
+        private CraftPlan PlanBait()
+        {
+            CraftPlan p = NextBait(m_campBait) ?? NextBait(m_homeBait);
+            if (p == null) { m_homeBait = null; m_campBait = null; m_baitBy = 0f; }
+            return p;
+        }
+
+        protected override bool MakesCampBait(List<Expedition.BaitNeed> plan)
+        {
+            if (Crafting || Time.time < m_baitBy) return true; // the first list asked for is seen through
+            // one go at it now and then: what can't be made doesn't keep them from a trip there's bait enough for
+            if (Time.time - m_campBaitTried < 120f || NextBait(plan) == null) return false;
+            m_campBaitTried = Time.time;
+            m_campBait = plan;
+            m_baitBy = Time.time + BaitWait;
+            return true;
+        }
+
+        /// <summary>The next batch for the first bait there's too little of and that can be made, or null.</summary>
+        private CraftPlan NextBait(List<Expedition.BaitNeed> needs)
+        {
+            if (needs == null || !V.PackReady) return null;
+            m_baitWhy = "";
+            Dictionary<string, int> have = null;
+            foreach (Expedition.BaitNeed b in needs)
+            {
+                if (InReach(b.Shared) >= StockRules.Goal(b.N, StockControl.Max(Here, b.Bait))) continue;
+                if (!StockControl.MayMake(Here, b.Bait)) { m_baitWhy = $"{Loc.Of(b.Shared)} is off on the Stock tab"; continue; }
+                if (have == null) have = AllInReach();
+                CraftPlan p = BaitPlanFor(b.Bait, have, true);
+                if (p != null) return p;
+            }
+            return null;
+        }
+
+        /// <summary>One batch of a bait. Other waters' baits are made from plain bait: with too little of that, it's made first.</summary>
+        private CraftPlan BaitPlanFor(string bait, Dictionary<string, int> have, bool deeper)
+        {
+            Recipe r = CraftUtil.RecipeFor(bait);
+            if (!CraftUtil.Makes(r) || !KnownRecipes.Knows(V.OwnerId, r) || StockControl.AtMax(Here, bait)) return null;
+            if (!CraftUtil.Affordable(r, have))
+            {
+                string why = $"{CraftUtil.Name(r)} is short of {CraftUtil.ShortText(r, have, s: Here)}";
+                CraftPlan first = null;
+                bool oneOf = CraftUtil.OneOf(r);
+                foreach (Piece.Requirement req in r.m_resources)
+                {
+                    if (!CraftUtil.Paid(req)) continue;
+                    have.TryGetValue(req.m_resItem.m_itemData.m_shared.m_name, out int n);
+                    if (n >= req.GetAmount(1)) continue;
+                    string part = CraftUtil.Prefab(req.m_resItem);
+                    CraftPlan p = deeper && part != bait && FishSpots.Table.Values.Any(x => x.Bait == part) ? BaitPlanFor(part, have, false) : null;
+                    if (p == null && oneOf) continue; // another one may do
+                    if (p == null) { if (m_baitWhy.Length == 0 || deeper) m_baitWhy = why; return null; } // something they can't make
+                    if (first == null) first = p;
+                }
+                if (first == null) m_baitWhy = why;
+                return first;
+            }
+            CraftingStation st = CraftUtil.StationFor(Here, r, V.transform.position, RoleSign.Role.Tavern);
+            if (st == null || !Free(st))
+            {
+                m_baitWhy = st == null ? $"{CraftUtil.Name(r)} needs {CraftUtil.StationText(r)}" : $"{CraftUtil.Name(r)}: the station is in use";
+                return null;
+            }
+            return new CraftPlan { Recipe = r, Station = st, Why = "bait for fishing", Done = it => m_baitBy = Time.time + BaitWait };
         }
 
         /// <summary>A place at the end of a dock in this settlement (each fisher keeps to one side), or null.</summary>

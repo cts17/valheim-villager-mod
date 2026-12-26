@@ -127,7 +127,7 @@ namespace Villagers
             // The group's items, two to a row.
             List<StockItem> rows = StockRows();
             float cellW = (BodyW - 18f - 10f) / 2f;
-            const float cellH = 54f, cg = 6f, top = 80f, foot = 28f;
+            const float cellH = 54f, cg = 6f, top = 80f, foot = 38f;
             const float xMin = 256f, xMax = 378f, stepW = 116f;
             Text head = UiKit.Heading(b, StockGroupName(StockGroup), 0f, 50f, xMin - 8f, UiKit.SizeBody + 1);
             UiKit.Tip(head, StockGroupName(StockGroup) + "\nWhat you've discovered, know how to make, or the settlement holds.\n"
@@ -140,7 +140,8 @@ namespace Villagers
                 keep.color = upTo.color = UiKit.Dim;
                 UiKit.Tip(keep, "Keep at least\nVillagers leave this many in the chests. They won't craft with them, burn them, eat them or sell them.");
                 UiKit.Tip(upTo, "Make up to\nVillagers stop making or gathering it once the settlement has this many.\n"
-                    + "Smiths make materials and arrows up to this amount. Cooks and brewers still go by the Tavern's and Brewery's lists, if you've set any.\n"
+                    + "\"off\" means nobody makes it by themselves. Click + to turn it on, or turn on the default crafts below.\n"
+                    + "\"list\" means it's made to the amount on a building's own list.\n"
                     + "A dim number is the server's own limit. A dash means there's none. Go below 0 to take yours off.\nThe X beside an item means never: villagers don't make or gather any.");
             }
 
@@ -155,7 +156,17 @@ namespace Villagers
                 StockRow(UiKit.Group(content, (i % 2) * (cellW + 10f), (i / 2) * (cellH + cg), cellW, cellH), rows[i], cellW, cellH, xMin, xMax, stepW);
             UiKit.SetContentHeight(content, ((rows.Count + 1) / 2) * (cellH + cg));
 
-            Text how = UiKit.Label(b, "Click + or - to change by 1. Hold Shift for 10, Ctrl for 100. X: never make it.", 0f, BodyH - 22f, BodyW, 22f, UiKit.SizeSmall - 1, TextAnchor.MiddleCenter);
+            // everything crafters usually make, on or off in one click
+            const float dw = 190f;
+            Button usual = UiKit.Switch(b, "Default crafts", 0f, BodyH - 30f, dw, () =>
+            {
+                if (!MayStock()) return;
+                StockControl.RequestDefaults(m_banner, !StockControl.Defaults(m_banner));
+                StockSoon();
+            }, "Default crafts\nOn: cooks, brewers, smiths, tanners and fishers make their usual things by themselves, and ore gets smelted.\n"
+                + "Off: they make only what you've given an amount here, what's on a building's list, and what villagers ask for.\nGathering, hunting and farming go on either way.");
+            m_refreshers.Add(() => UiKit.SetSwitch(usual, StockControl.Defaults(m_banner)));
+            Text how = UiKit.Label(b, "Click + or - to change by 1. Hold Shift for 10, Ctrl for 100. X: never make it.", dw, BodyH - 27f, BodyW - dw, 22f, UiKit.SizeSmall - 1, TextAnchor.MiddleCenter);
             how.color = UiKit.Dim;
         }
 
@@ -180,16 +191,21 @@ namespace Villagers
                 place.Stock().TryGetValue(key, out int have);
                 StockRule r = StockControl.RuleOf(place, key);
                 bool held = r.Min > 0 && have <= r.Min, full = StockRules.Full(have, r.Max);
+                // crafted things nobody has turned on
+                bool listed = item.Crafted && r.Max < 0 && StockControl.Listed(place, key);
+                bool off = item.Crafted && r.Max < 0 && !listed && !StockControl.Defaults(m_banner);
                 count.text = $"{have} in stock" + (r.Max == 0 ? ", never" : full ? ", enough" : held ? ", kept" : "");
                 count.color = r.Max == 0 ? UiKit.Red : full ? UiKit.Green : held ? UiKit.Yellow : have > 0 ? UiKit.Beige : UiKit.Dim;
                 min.text = r.Min.ToString();
                 min.color = r.Min > 0 ? UiKit.Orange : UiKit.Dim;
-                max.text = r.Max >= 0 ? r.Max.ToString() : normal > 0 ? normal.ToString() : "-";
+                max.text = r.Max >= 0 ? r.Max.ToString() : off ? "off" : listed ? "list" : normal > 0 ? normal.ToString() : "-";
                 max.color = r.Max == 0 ? UiKit.Red : r.Max >= 0 ? UiKit.Orange : UiKit.Dim;
                 if (cross != null) cross.color = r.Max == 0 ? UiKit.Red : UiKit.Dim;
                 string neverText = r.Max == 0 ? "Let them make this again" : "Never make this\nVillagers don't make or gather any";
                 if (neverTip != null && neverTip.Text != neverText) neverTip.Text = neverText;
                 string text = name + (item.Tier >= 0 ? $"\n{BiomeInfo.Names[Mathf.Clamp(item.Tier, 0, BiomeInfo.Names.Length - 1)]}" : "");
+                if (off) text += "\nOff: nobody makes it by themselves. Click + under Make up to, or turn on the default crafts.";
+                if (listed) text += "\nMade to the amount on a building's own list.";
                 if (held) text += "\nVillagers leave these alone until there are more than " + r.Min + ".";
                 if (full) text += r.Max == 0 ? "\nVillagers never make or gather it." : "\nVillagers have stopped making or gathering it.";
                 if (r.Max > 0 && r.Max < r.Min) text += "\nThey stop before there are any to use: the maximum is below the minimum.";

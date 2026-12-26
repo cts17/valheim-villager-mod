@@ -51,6 +51,18 @@ namespace Villagers.Tests
             T.Eq(10, StockRules.ExtraReserve(10, 0), "no minimum: the reserve as it was");
         }
 
+        private static void Defaults()
+        {
+            T.False(StockRules.MayMake(StockRule.NoMax, true, false, false), "a crafted item starts off");
+            T.True(StockRules.MayMake(StockRule.NoMax, true, false, true), "the default crafts turn it on");
+            T.True(StockRules.MayMake(5, true, false, false), "so does an amount of its own");
+            T.True(StockRules.MayMake(StockRule.NoMax, true, true, false), "so does a building's list");
+            T.False(StockRules.MayMake(0, true, true, true), "never is never");
+            T.True(StockRules.MayMake(StockRule.NoMax, false, false, false), "gathering goes on by itself");
+            T.False(StockRules.MayMake(0, false, false, false), "unless it's set to never");
+            T.Eq(1, StockRules.StepMax(StockRule.NoMax, 1, 0), "one click on + turns a crafted item on");
+        }
+
         private static void Kinds()
         {
             T.Eq(StockKind.Metal, StockRules.KindOf("Bronze", StockTrait.None), "bars");
@@ -69,6 +81,7 @@ namespace Villagers.Tests
             to.Add(new KeyValuePair<string, Action>("stock: a click is 1, Shift 10, Ctrl 100", Steps));
             to.Add(new KeyValuePair<string, Action>("stock: setting a maximum and taking it off", StepsMax));
             to.Add(new KeyValuePair<string, Action>("stock: what may be used or made", Meaning));
+            to.Add(new KeyValuePair<string, Action>("stock: crafted items are off until turned on", Defaults));
             to.Add(new KeyValuePair<string, Action>("stock: items by type", Kinds));
         }
     }

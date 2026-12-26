@@ -355,7 +355,7 @@ namespace Villagers
                 if (it != null && i <= Back) armor += it.m_shared.m_armor + Mathf.Max(0, it.m_quality - 1) * it.m_shared.m_armorPerLevel;
             }
             if (s_armor != null) s_armor.text = $"{armor:0}";
-            VillagerFrame.SetJuts($"{armor:0}", $"{Mathf.CeilToInt(inv.GetTotalWeight())}/{Mathf.RoundToInt(VillagerConfig.MaxCarryWeight.Value)}");
+            VillagerFrame.SetJuts($"{armor:0}", $"{Mathf.CeilToInt(inv.GetTotalWeight())}/{Mathf.RoundToInt(GearSlots.CarryLimit(inv))}");
 
             // Quick slots: the item set in each, with how many the pack holds.
             ZDO vz = ZDOMan.instance != null ? ZDOMan.instance.GetZDO(pack.VillagerId) : null;

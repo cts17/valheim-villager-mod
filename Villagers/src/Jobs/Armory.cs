@@ -240,6 +240,7 @@ namespace Villagers
             if (recipe == null) { why = "no recipe makes it"; return null; }
             if (Excluded(prefab)) { why = "Recycle_N_Reclaim leaves it out"; return null; }
             if (!On(s_unknown, false) && !KnownRecipes.Knows(owner, recipe)) { why = "its owner doesn't know the recipe"; return null; }
+            if (CraftUtil.OneOf(recipe)) { why = "it can be made from different things"; return null; } // which one went in isn't known
             float rate = Rate(prefab);
             int crafts = Mathf.Max(1, it.m_stack / Mathf.Max(1, recipe.m_amount));
             var list = new List<Yield>();

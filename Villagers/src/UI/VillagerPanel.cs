@@ -102,7 +102,12 @@ namespace Villagers
                     + $"\n{m_v.m_humanoid.GetHealth():0}/{m_v.m_humanoid.GetMaxHealth():0} health");
             });
 
+            // experience towards the next level, under the name
+            var xp = new UiKit.XpBar(t, (W - 560f) / 2f, 64f, 560f, 120f);
+            m_refreshers.Add(() => xp.Show(m_v));
+
             BuildJobs(t);
+            BuildDefaults(t);
             BuildOrders(t);
             BuildGear(t);
             BuildFood(t);
@@ -151,6 +156,19 @@ namespace Villagers
             SlotBox(t, Villager.Slot.Night, ex, Top + 34f + (bh + gy), bw);
             SlotBox(t, Villager.Slot.Help, ex, Top + 34f + 2f * (bh + gy), bw);
             UiKit.Tip(heading, "By day they do this job\nBeside it: their evening, their night, and whom they help when their own job has nothing for them");
+        }
+
+        /// <summary>A crafter's switch for the usual things of their craft. It's the whole settlement's, as on its Stock tab.</summary>
+        private void BuildDefaults(Transform t)
+        {
+            Transform g = UiKit.Group(t, ColA, 424f, ColAW, 28f);
+            Button b = UiKit.Switch(g, "Default crafts", 0f, 0f, ColAW, () => { StockControl.ToggleDefaults(m_v); Soon(); }, StockControl.SwitchTip);
+            m_refreshers.Add(() =>
+            {
+                SettlementBanner stone = StockControl.CraftsAt(m_v);
+                if (g.gameObject.activeSelf != (stone != null)) g.gameObject.SetActive(stone != null);
+                if (stone != null) UiKit.SetSwitch(b, StockControl.Defaults(stone));
+            });
         }
 
         /// <summary>The evening, the night or the help as one square: click for the next choice they'd take, Shift-click for

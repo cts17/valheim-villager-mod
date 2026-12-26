@@ -321,8 +321,12 @@ namespace Villagers
             Settlement s = Settlement.For(V.Center, V.Radius);
             Dictionary<string, int> have = AllInReach();
             SmithWhy = "";
-            // villagers' requests first, then the armory list.
-            return PlanRequested(s, have) ?? PlanOrder(s, have) ?? PlanStock(s, have) ?? PlanGear(s, have) ?? PlanUpgrade(s, have);
+            // villagers' requests first, then the armory list; gear and upgrades nobody asked for are the default crafts.
+            CraftPlan p = PlanRequested(s, have) ?? PlanOrder(s, have) ?? PlanStock(s, have);
+            if (p != null) return p;
+            if (StockControl.Defaults(s)) return PlanGear(s, have) ?? PlanUpgrade(s, have);
+            if (SmithWhy.Length == 0) SmithWhy = "no orders or requests, and their default crafts are off";
+            return null;
         }
 
         /// <summary>Why the first unmet order can't be made, e.g. "order Bronze: Copper 4/2, Tin 0/1".</summary>
@@ -334,15 +338,21 @@ namespace Villagers
             shortOf = "";
             int keep = Mathf.Max(0, VillagerConfig.ArmoryReserve.Value);
             if (keep == 0) return true;
+            bool oneOf = CraftUtil.OneOf(r); // any one ingredient with enough left over will do
             // 'have' is without what the Stock tab keeps back: only the part of the reserve that doesn't cover is asked for
             foreach (Piece.Requirement req in r.m_resources)
             {
                 if (!CraftUtil.Paid(req)) continue;
                 int need = req.GetAmount(1);
                 have.TryGetValue(req.m_resItem.m_itemData.m_shared.m_name, out int x);
-                if (need > 0 && x - need < StockRules.ExtraReserve(keep, StockControl.MinOf(s, req.m_resItem.m_itemData.m_shared.m_name))) { shortOf = Loc.Of(req.m_resItem.m_itemData.m_shared.m_name); return false; }
+                if (need > 0 && x - need < StockRules.ExtraReserve(keep, StockControl.MinOf(s, req.m_resItem.m_itemData.m_shared.m_name)))
+                {
+                    if (shortOf.Length == 0) shortOf = Loc.Of(req.m_resItem.m_itemData.m_shared.m_name);
+                    if (!oneOf) return false;
+                }
+                else if (oneOf && need > 0) { shortOf = ""; return true; }
             }
-            return true;
+            return !oneOf;
         }
 
         private CraftPlan PlanOrder(Settlement s, Dictionary<string, int> have)

@@ -90,6 +90,14 @@ namespace Villagers
         /// <summary>The maximum is reached.</summary>
         public static bool Full(int held, int max) => max >= 0 && held >= max;
 
+        /// <summary>
+        /// Whether villagers make an item without being asked for it. A maximum of 0 is never. What isn't crafted (gathered,
+        /// hunted, farmed) always may be. Crafted things need a maximum of their own, a place on a building's list, or the
+        /// settlement's default crafts turned on.
+        /// </summary>
+        public static bool MayMake(int max, bool crafted, bool listed, bool defaults) =>
+            max != 0 && (!crafted || max > 0 || listed || defaults);
+
         /// <summary>How many more may be made.</summary>
         public static int Room(int held, int max) => max < 0 ? int.MaxValue : Math.Max(0, max - held);
 

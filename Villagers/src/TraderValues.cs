@@ -170,6 +170,17 @@ namespace Villagers
                 recipeCount[to] = (recipeCount.TryGetValue(to, out int n) ? n : 0) + 1;
                 if (!r.m_enabled || r.m_resources == null || r.m_resources.Length == 0) continue;
                 enabledCount[to] = (enabledCount.TryGetValue(to, out int e) ? e : 0) + 1;
+                if (CraftUtil.OneOf(r)) // any one ingredient: each is a way of its own
+                {
+                    foreach (Piece.Requirement q in r.m_resources)
+                    {
+                        if (q?.m_resItem == null || q.m_amount <= 0) continue;
+                        var one = new Way { Out = Mathf.Max(1, r.m_amount + q.m_extraAmountOnlyOneIngredient) };
+                        one.In.Add(new KeyValuePair<string, float>(q.m_resItem.gameObject.name, q.m_amount));
+                        AddWay(to, one);
+                    }
+                    continue;
+                }
                 var w = new Way { Out = Mathf.Max(1, r.m_amount) };
                 foreach (Piece.Requirement q in r.m_resources)
                     if (q?.m_resItem != null && q.m_amount > 0) w.In.Add(new KeyValuePair<string, float>(q.m_resItem.gameObject.name, q.m_amount));

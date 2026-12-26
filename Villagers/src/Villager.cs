@@ -656,7 +656,7 @@ namespace Villagers
         internal bool PackNearlyFull()
         {
             Inventory inv = Pack;
-            return GearSlots.EmptySlots(inv) <= 1 || inv.GetTotalWeight() >= VillagerConfig.MaxCarryWeight.Value;
+            return GearSlots.EmptySlots(inv) <= 1 || inv.GetTotalWeight() >= GearSlots.CarryLimit(inv);
         }
 
         internal bool HasItems(System.Func<ItemDrop.ItemData, bool> pred)
@@ -837,6 +837,9 @@ namespace Villagers
             if (m_job == null) { IdleNearHome(dt); return; }
             m_job.Run(dt);
         }
+
+        /// <summary>Spots a farmer has picked and not sown again yet.</summary>
+        internal readonly List<FarmerJob.Replant> ToReplant = new List<FarmerJob.Replant>();
 
         /// <summary>On watch now: the job from an earlier shift lets go of what it was at.</summary>
         internal void LayDownWork() { if (m_job != null) LeaveJob(); }

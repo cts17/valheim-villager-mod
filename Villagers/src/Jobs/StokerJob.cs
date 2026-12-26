@@ -249,7 +249,7 @@ namespace Villagers
                 {
                     var inputs = new List<string>();
                     int room = oreRoom;
-                    string enough = "";
+                    string enough = "", off = "";
                     var coming = new Dictionary<string, int>(); // what this load makes, towards the Stock tab's maximums
                     foreach (Smelter.ItemConversion conv in s.m_conversion)
                     {
@@ -258,6 +258,7 @@ namespace Villagers
                         string name = conv.m_from.m_itemData.m_shared.m_name;
                         if (task.Carries(name)) continue;
                         string makes = conv.m_to ? conv.m_to.gameObject.name : "";
+                        if (conv.m_to && !StockControl.MayMake(here, makes)) { off = L(conv.m_to.m_itemData.m_shared.m_name); continue; }
                         coming.TryGetValue(makes, out int onWay);
                         int more = StockControl.Room(here, makes);
                         if (more <= onWay) { enough = conv.m_to ? L(conv.m_to.m_itemData.m_shared.m_name) : ""; continue; }
@@ -272,6 +273,7 @@ namespace Villagers
                         else if (inputs.Count < 4) inputs.Add(L(name));
                     }
                     if (oreLow && room == oreRoom && inputs.Count == 0 && enough.Length > 0) why.Add($"the chests hold the most {enough} the Stock tab allows");
+                    if (oreLow && room == oreRoom && inputs.Count == 0 && enough.Length == 0 && off.Length > 0) why.Add($"{off} is off on the Stock tab");
                     if (oreLow && room == oreRoom && inputs.Count > 0) why.Add($"no {string.Join(" or ", inputs)} in the chests for the {L(s.m_name)}");
                 }
                 // Worth a trip only if it fills what ran out (fuel alone for a station out of ore isn't: with nothing to

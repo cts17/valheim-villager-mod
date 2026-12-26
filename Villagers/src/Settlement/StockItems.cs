@@ -12,6 +12,7 @@ namespace Villagers
         public int Tier = -1;       // its biome, as the traders count it (-1: they don't know it)
         public StockKind Kind;
         public bool Made;           // made or farmed, so the config's StockLimit doesn't count for it
+        public bool Crafted;        // made by a crafter: off until it's turned on (StockControl.MayMake)
     }
 
     /// <summary>
@@ -97,6 +98,7 @@ namespace Villagers
                 Pickable p = go.GetComponent<Pickable>();
                 if (p != null) MarkGo(p.m_itemPrefab, StockTrait.Picked);
             }
+            var crafted = new HashSet<string>(made, StringComparer.OrdinalIgnoreCase);
             if (PlantTable.Ready)
                 foreach (string name in PlantTable.Produce)
                 {
@@ -115,11 +117,14 @@ namespace Villagers
                 if (sh.m_itemType == ItemDrop.ItemData.ItemType.Ammo || sh.m_itemType == ItemDrop.ItemData.ItemType.AmmoNonEquipable) t |= StockTrait.Ammo;
                 if (sh.m_food > 0f || sh.m_foodStamina > 0f || sh.m_foodEitr > 0f) t |= StockTrait.Eaten;
                 else if (go.name.StartsWith("Mead", StringComparison.OrdinalIgnoreCase)) t |= StockTrait.Brewed;
+                bool recipe = CraftUtil.RecipeFor(go.name) != null;
+                bool gathered = VillagerConfig.WoodSet.Contains(go.name) || VillagerConfig.MineSet.Contains(go.name) || VillagerConfig.GatherSet.Contains(go.name);
                 var i = new StockItem
                 {
                     Prefab = go.name, Shared = sh.m_name, Tier = TraderValues.TierOf(go.name),
                     Kind = StockRules.KindOf(go.name, t),
-                    Made = made.Contains(go.name) || CraftUtil.RecipeFor(go.name) != null
+                    Made = made.Contains(go.name) || recipe,
+                    Crafted = crafted.Contains(go.name) || (recipe && !gathered) // a recipe for something they also gather doesn't stop that
                 };
                 s_all.Add(i);
                 s_by[go.name] = i;

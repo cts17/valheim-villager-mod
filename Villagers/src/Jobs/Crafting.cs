@@ -235,8 +235,52 @@ namespace Villagers
             return have;
         }
 
+        /// <summary>A recipe that takes any one of its ingredients, not all of them (raw fish).</summary>
+        public static bool OneOf(Recipe r) => r && r.m_requireOnlyOneIngredient;
+
+        /// <summary>For a OneOf recipe: the ingredient to use of what there is, or null when there's too little of each.</summary>
+        public static Piece.Requirement PickOne(Recipe r, Func<string, int> have, int times = 1, int quality = 1)
+        {
+            Piece.Requirement[] reqs = r.m_resources;
+            var need = new int[reqs.Length];
+            var held = new int[reqs.Length];
+            for (int i = 0; i < reqs.Length; i++)
+            {
+                if (!Paid(reqs[i])) continue;
+                need[i] = reqs[i].GetAmount(quality) * times;
+                held[i] = have(reqs[i].m_resItem.m_itemData.m_shared.m_name);
+            }
+            int at = OneOfRules.Pick(need, held);
+            return at < 0 ? null : reqs[at];
+        }
+
+        public static Piece.Requirement PickOne(Recipe r, Dictionary<string, int> have, int times = 1, int quality = 1) =>
+            PickOne(r, n => have.TryGetValue(n, out int x) ? x : 0, times, quality);
+
+        /// <summary>The ingredient a OneOf recipe uses from the pack: the one that was fetched, else any there's enough of.</summary>
+        private static Piece.Requirement InPack(Recipe r, Inventory pack, int quality, Piece.Requirement picked) =>
+            picked != null && pack.CountItems(picked.m_resItem.m_itemData.m_shared.m_name) >= picked.GetAmount(quality)
+                ? picked : PickOne(r, n => pack.CountItems(n), 1, quality);
+
+        /// <summary>
+        /// Works a OneOf recipe from the pack, as Consume does for the others: takes one ingredient out, all of the same
+        /// quality where there's enough, and says how many come out. 0 when the pack has none of them.
+        /// </summary>
+        public static int ConsumeOne(Recipe r, Inventory pack, Piece.Requirement picked, int quality = 1, float keep = 0f)
+        {
+            Piece.Requirement req = InPack(r, pack, quality, picked);
+            if (req == null) return 0;
+            ItemDrop.ItemData.SharedData sh = req.m_resItem.m_itemData.m_shared;
+            int need = req.GetAmount(quality), of = -1;
+            for (int q = 1; q <= sh.m_maxQuality && of < 0; q++) if (pack.CountItems(sh.m_name, q) >= need) of = q;
+            int kept = keep >= 1f ? need : need > 1 && keep > 0f ? Mathf.Clamp(Mathf.RoundToInt(need * keep), 1, need - 1) : 0;
+            if (need > kept) pack.RemoveItem(sh.m_name, need - kept, of);
+            return OneOfRules.Made(r.m_amount, of, r.m_qualityResultAmountMultiplier, req.m_extraAmountOnlyOneIngredient);
+        }
+
         public static bool Affordable(Recipe r, Dictionary<string, int> have, int times = 1, int quality = 1)
         {
+            if (OneOf(r)) return PickOne(r, have, times, quality) != null;
             foreach (Piece.Requirement req in r.m_resources)
             {
                 if (!Paid(req)) continue;
@@ -248,10 +292,20 @@ namespace Villagers
             return true;
         }
 
-        /// <summary>The first ingredient the pack is short of: its $name and how many more are needed. Null when it has everything.</summary>
-        public static Piece.Requirement Missing(Recipe r, Inventory pack, out int more, int quality = 1)
+        /// <summary>
+        /// The first ingredient the pack is short of: its $name and how many more are needed. Null when it has everything.
+        /// For a OneOf recipe that's the picked ingredient (else its first), unless the pack has enough of any of them.
+        /// </summary>
+        public static Piece.Requirement Missing(Recipe r, Inventory pack, out int more, int quality = 1, Piece.Requirement picked = null)
         {
             more = 0;
+            if (OneOf(r))
+            {
+                if (InPack(r, pack, quality, picked) != null) return null;
+                Piece.Requirement one = picked ?? r.m_resources.FirstOrDefault(q => Paid(q) && q.GetAmount(quality) > 0);
+                if (one != null) more = one.GetAmount(quality) - pack.CountItems(one.m_resItem.m_itemData.m_shared.m_name);
+                return one;
+            }
             foreach (Piece.Requirement req in r.m_resources)
             {
                 if (!Paid(req)) continue;
@@ -270,6 +324,7 @@ namespace Villagers
         /// </summary>
         public static int Consume(Recipe r, Inventory pack, int quality = 1, float keep = 0f)
         {
+            if (OneOf(r)) { ConsumeOne(r, pack, null, quality, keep); return 0; }
             List<string> names = new List<string>();
             List<int> needs = new List<int>(), kept = new List<int>();
             foreach (Piece.Requirement req in r.m_resources)
@@ -332,6 +387,17 @@ namespace Villagers
         public static string ShortText(Recipe r, Dictionary<string, int> have, int times = 1, int quality = 1, Settlement s = null)
         {
             var parts = new List<string>();
+            if (OneOf(r))
+            {
+                foreach (Piece.Requirement req in r.m_resources)
+                {
+                    if (!Paid(req) || req.GetAmount(quality) <= 0) continue;
+                    int need = req.GetAmount(quality) * times;
+                    parts.Add((need > 1 ? need + " " : "") + Loc.Of(req.m_resItem.m_itemData.m_shared.m_name));
+                }
+                int others = parts.Count - 3;
+                return "any one of " + string.Join(", ", parts.Take(3)) + (others > 0 ? $" or {others} others" : "");
+            }
             foreach (Piece.Requirement req in r.m_resources)
             {
                 if (!Paid(req)) continue;
@@ -366,6 +432,8 @@ namespace Villagers
             public Action<ItemDrop.ItemData> Done;
             /// <summary>It's for someone: Done marks or carries the item itself, so it needs a stack of its own in the pack.</summary>
             public bool ForSomeone;
+            /// <summary>For a recipe that takes any one of its ingredients: the one to fetch (CraftTick picks it).</summary>
+            public Piece.Requirement Pick;
             /// <summary>The quality the recipe is worked at (above 1 = an upgrade's cost and station level).</summary>
             public int Quality = 1;
             /// <summary>Set for work that doesn't make a new item (an upgrade): called when the work at the station
@@ -412,13 +480,14 @@ namespace Villagers
                 if (m_craft == null) { m_nullStamp = stamp; m_nullAt = Time.time; return false; }
                 m_nullStamp = 0L;
                 m_craftStarted = -1f;
+                if (CraftUtil.OneOf(m_craft.Recipe)) m_craft.Pick = CraftUtil.PickOne(m_craft.Recipe, AllInReach(), 1, m_craft.Quality);
                 Claims.Claim(V, m_craft.Station);
                 Progress();
             }
             if (!m_craft.Station || !CraftUtil.CanMakeAt(m_craft.Recipe, m_craft.Station, m_craft.Quality)) { DropCraft(5f); return false; }
 
             // 1. Ingredients into the pack, one kind at a time.
-            Piece.Requirement missing = CraftUtil.Missing(m_craft.Recipe, V.Pack, out int more, m_craft.Quality);
+            Piece.Requirement missing = CraftUtil.Missing(m_craft.Recipe, V.Pack, out int more, m_craft.Quality, m_craft.Pick);
             if (missing != null)
             {
                 string shared = missing.m_resItem.m_itemData.m_shared.m_name;
@@ -469,8 +538,10 @@ namespace Villagers
             bool lucky = UnityEngine.Random.value < LevelPerks.DoubleCraft(V);
             bool stacks = m_craft.Recipe.m_item.m_itemData.m_shared.m_maxStackSize > 1;
             float keep = lucky && !stacks ? 1f : LevelPerks.KeepMaterials(V); // level 15: 15 % of crafts keep back 30 %
-            int saved = CraftUtil.Consume(m_craft.Recipe, V.Pack, 1, keep);
             ItemDrop.ItemData made = CraftUtil.Make(m_craft.Recipe, V.VName);
+            if (CraftUtil.OneOf(m_craft.Recipe))
+                made.m_stack = Mathf.Clamp(CraftUtil.ConsumeOne(m_craft.Recipe, V.Pack, m_craft.Pick, 1, keep), 1, Mathf.Max(1, made.m_shared.m_maxStackSize));
+            else CraftUtil.Consume(m_craft.Recipe, V.Pack, 1, keep);
             bool doubled = lucky && stacks;
             if (doubled) made.m_stack = Mathf.Min(made.m_shared.m_maxStackSize, made.m_stack * 2);
             int batch = made.m_stack;

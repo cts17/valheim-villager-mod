@@ -376,7 +376,7 @@ namespace Villagers
             RegenMultiplier = Admin(cfg, "10 - Needs, routine and levels", "RegenMultiplier", 1f, "Multiplies healing from food (applied every 10 seconds).");
             CalmRegen = Admin(cfg, "10 - Needs, routine and levels", "CalmRegen", 0.1f, "The share of their max health a villager gets back for every 10 seconds out of combat (0.1 = 10%), on top of what food, rest and Epic Loot give. 0: none.");
             MeadHealthThreshold = Admin(cfg, "10 - Needs, routine and levels", "MeadHealthThreshold", 0.4f, "Drink a healing mead below this share of max health (0 to 1).");
-            MaxCarryWeight = Admin(cfg, "10 - Needs, routine and levels", "MaxCarryWeight", 300f, "Workers go store their haul once the pack is this heavy.");
+            MaxCarryWeight = Admin(cfg, "10 - Needs, routine and levels", "MaxCarryWeight", 300f, "Workers go store their haul once the pack is this heavy. Worn gear that lets them carry more, such as Megingjord, adds to it.");
             RespawnMinutes = Admin(cfg, "10 - Needs, routine and levels", "RespawnMinutes", 10f, "Minutes before a dead villager comes back.");
             ReclaimTombstone = Admin(cfg, "10 - Needs, routine and levels", "ReclaimTombstone", true,
                 "A villager who comes back after dying walks to their tombstone and takes their things back. Off: you loot it yourself.");
@@ -639,7 +639,7 @@ namespace Villagers
                 "Cooks make meals at the cauldron (in the Tavern if there is one) when the ingredients are in the chests.");
             CauldronMeals = Admin(cfg, "05 - Work, all jobs", "CauldronMeals",
                 "QueensJam:10, CarrotSoup:10, Sausages:10, TurnipStew:10, BlackSoup:10, OnionSoup:10, ShocklateSmoothie:10, MinceMeatSauce:10",
-                "Meals the cook keeps made, as Item:amount. A Tavern sign's list (Shift+E on it) replaces this for its settlement.");
+                "Meals the cook keeps made while the settlement's default crafts are on, as Item:amount. A Tavern sign's list (Shift+E on it) replaces this for its settlement.");
             BlacksmithRepairs = Admin(cfg, "05 - Work, all jobs", "BlacksmithRepairs", true, "The Blacksmith (and the Tanner, at the workbench) repairs the settlement workers' gear once it's fully broken, not before.");
             ArmoryReserve = Admin(cfg, "05 - Work, all jobs", "ArmoryReserve", 10,
                 "The Blacksmith makes armory gear (ticked in the Armory window) only while the chests keep at least this many of every material it takes. Requests from villagers don't wait for this.");
@@ -648,7 +648,7 @@ namespace Villagers
             ArmoryRecycle = Admin(cfg, "05 - Work, all jobs", "ArmoryRecycle", true,
                 "With Azumatt's Recycle_N_Reclaim installed, the Blacksmith recycles handed-back pieces by its rules and settings (rate, at least one back, unknown recipes, items it leaves out). Without it, or with this off, they're stored in the Blacksmith's chests.");
             BlacksmithMakesGear = Admin(cfg, "05 - Work, all jobs", "BlacksmithMakesGear", true,
-                "The Blacksmith makes better armor, or a missing axe or pickaxe, for workers who need it when the materials are in the chests.");
+                "The Blacksmith makes better armor, or a missing axe or pickaxe, for workers who need it when the materials are in the chests. What nobody asked for waits until the settlement's default crafts are on.");
             GearCooldownSeconds = Admin(cfg, "05 - Work, all jobs", "GearCooldownSeconds", 300f,
                 "After making something for a villager, the Blacksmith waits this long before making them something else.");
             BlacksmithUpgrades = Admin(cfg, "05 - Work, all jobs", "BlacksmithUpgrades", true,
@@ -1137,7 +1137,7 @@ namespace Villagers
             CookPrepTarget = Admin(cfg, c28, "CookPrepTarget", 10,
                 "The cook makes what the oven and other cooking stations here bake (bread dough, uncooked pies) at the food preparation table or cauldron until this many of the finished food are kept (or the amount on the meals list). 0 turns it off.");
             CookOtherFoods = Admin(cfg, c28, "CookOtherFoods", 5,
-                "The cook also makes every other food their owner knows at the CookStations, until this many of each are kept. 0 = only the meals list.");
+                "While the settlement's default crafts are on, the cook also makes every other food their owner knows at the CookStations, until this many of each are kept. 0 = only the meals list.");
             CookStations = Admin(cfg, c28, "CookStations", "$piece_cauldron, $piece_preptable",
                 "The crafting stations the cook makes food at, by the game's station name.");
 
