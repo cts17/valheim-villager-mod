@@ -74,6 +74,9 @@ namespace Villagers
             Step("swing watch", SwingWatch.ResetWorld);
             Step("damage elements", DamageWatch.ResetWorld);
             Step("fight log", FightLog.ResetWorld);
+#if VILLAGERS_TEST
+            Step("helm test", HelmTest.ResetWorld);
+#endif
             Step("knock-outs", KnockOut.ResetWorld);
             Step("beams over the fallen", DownBeacon.ResetWorld);
             Step("players down", PlayerDown.ResetWorld);

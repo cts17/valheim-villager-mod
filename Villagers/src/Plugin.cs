@@ -46,6 +46,7 @@ namespace Villagers
             AddCommand(new LevelVillagerCommand());
 #if VILLAGERS_TEST
             AddCommand(new FightLogCommand()); // test builds only
+            AddCommand(new HelmTestCommand()); // steering a ship with nobody at the rudder
 #endif
 
             _harmony = new Harmony(PluginGUID);
@@ -67,6 +68,9 @@ namespace Villagers
             Safe("missing pieces", () => MissingPieces.Patch(_harmony)); // MissingPieces' drawers take chest labels
             Safe("wards", () => WardIsLove.Patch(_harmony)); // WardIsLove asks about a villager's owner, not the player at this PC
             Safe("fight log", () => FightLog.Patch(_harmony));     // test builds only (VILLAGERS_TEST): counts per fight
+#if VILLAGERS_TEST
+            Safe("helm test", () => HelmTest.Patch(_harmony));
+#endif
             Safe("armor", () => VillagerArmor.Patch(_harmony)); // armor works on villagers
             Safe("leveling", () => Leveling.Patch(_harmony));   // levels drive villagers' skills
             Safe("knock-out", () => KnockOut.Patch(_harmony));
@@ -207,6 +211,9 @@ namespace Villagers
             Step("help up", p, q => PlayerHelpUp.Tick(q));
             Step("players down", p, q => PlayerDown.Tick(q)); // on a server too: it runs creatures, who leave them alone
             Step("the fight log", () => FightLog.Tick()); // test builds only
+#if VILLAGERS_TEST
+            Step("the helm test", () => HelmTest.Tick());
+#endif
             if (p == null) return;
             Step("portals and dungeon doors", p, q => Travel.Tick(q));
             Step("the raven's tips", () => Hugin.Tick());

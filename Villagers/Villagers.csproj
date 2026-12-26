@@ -25,7 +25,7 @@
     <ManagedPath>$(GamePath)/valheim_Data/Managed</ManagedPath>
     <JotunnDll Condition="'$(JotunnDll)' == '' And Exists('$(BepInExPath)/plugins/ValheimModding-Jotunn/Jotunn.dll')">$(BepInExPath)/plugins/ValheimModding-Jotunn/Jotunn.dll</JotunnDll>
     <JotunnDll Condition="'$(JotunnDll)' == ''">$(BepInExPath)/plugins/Jotunn.dll</JotunnDll>
-    <!-- For a test build with the fight log (Combat/FightLog.cs) and vlg_fightlog, build with -p:FightLog=true -->
+    <!-- For a test build with the fight log (Combat/FightLog.cs, vlg_fightlog) and the helm test (Move/Helm/HelmTest.cs, vlg_helmtest), build with -p:FightLog=true -->
     <DefineConstants Condition="'$(FightLog)' == 'true'">$(DefineConstants);VILLAGERS_TEST</DefineConstants>
   </PropertyGroup>
 

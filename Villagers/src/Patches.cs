@@ -58,6 +58,9 @@ namespace Villagers
             YourTiers.Register(); // your highest settlement tier, for the jobs villagers will take
             Omens.Register();
             Expedition.Register();
+#if VILLAGERS_TEST
+            HelmTest.Register(); // orders to a ship under test
+#endif
             GuardCall.Register(); // workers in danger call the guards
             LevelAsk.Register(); // vlg_level, checked by the server
             Pickup.Register(); // gear set aside for a villager who's gone
