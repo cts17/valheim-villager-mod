@@ -114,6 +114,19 @@ namespace Villagers
             Progress();
         }
 
+        /// <summary>The mead requests that may be brewed for, and how many wait for a player's approval with none in the chests.</summary>
+        private List<VillagerRequest> Asked(Settlement s, out int unapproved)
+        {
+            List<VillagerRequest> all = Requests.Ranked(V.Center, V.Radius, RequestKind.Mead);
+            unapproved = 0;
+            if (all.Count == 0 || StockControl.Defaults(s)) return all;
+            // one that's in a chest or this pack only has to be fetched
+            all = all.Where(q => !V.Pack.GetAllItems().Any(q.Matches) && ChestUtil.FindChestWith(V.Center, V.Radius, q.Matches, V.Center) == null).ToList();
+            List<VillagerRequest> may = all.Where(q => Requests.MayMakeFor(s, q)).ToList();
+            unapproved = all.Count - may.Count;
+            return may;
+        }
+
         /// <summary>The base for this fermenter whose mead the settlement has least of; with inStock, only bases the pack or chests hold.</summary>
         private Fermenter.ItemConversion BestBase(Fermenter f, bool inStock)
         {
@@ -121,7 +134,7 @@ namespace Villagers
             Dictionary<string, int> stock = s.Stock();
             Fermenter.ItemConversion best = null;
             int fewest = int.MaxValue;
-            List<VillagerRequest> asked = Requests.Ranked(V.Center, V.Radius, RequestKind.Mead); // asked-for meads first
+            List<VillagerRequest> asked = Asked(s, out _); // asked-for meads first
             Dictionary<string, int> list = KeepLists.SignList(s, RoleSign.Role.Brewery); // the Brewery's meads
             foreach (Fermenter.ItemConversion c in f.m_conversion)
             {
@@ -137,8 +150,8 @@ namespace Villagers
         }
 
         /// <summary>
-        /// Whether this fermenter conversion may be brewed. A mead a villager asks for or one given an amount on the Stock
-        /// tab always may. With a Brewery list, listed meads below their amount; without one, the config's BrewSet while the
+        /// Whether this fermenter conversion may be brewed. A mead a villager asks for (approved, or with the default crafts
+        /// on) or one given an amount on the Stock tab always may. With a Brewery list, listed meads below their amount; without one, the config's BrewSet while the
         /// default crafts are on.
         /// </summary>
         private bool Brews(Settlement s, Fermenter.ItemConversion c, Dictionary<string, int> list, Dictionary<string, int> stock, List<VillagerRequest> asked)
@@ -151,7 +164,8 @@ namespace Villagers
                 stock.TryGetValue(mead, out int held);
                 if (StockRules.Full(held + Fermenting(c), max)) return false;
             }
-            if (asked.Any(q => Wants(q, c.m_to))) return true;
+            // with the default crafts off an approval is for one batch, not for every empty fermenter
+            if (asked.Any(q => Wants(q, c.m_to)) && (StockControl.Defaults(s) || !Brewing(asked, c))) return true;
             if (list.Count > 0)
             {
                 if (!list.TryGetValue(c.m_to.gameObject.name, out int want)) return max > 0;
@@ -160,6 +174,20 @@ namespace Villagers
             }
             if (max > 0) return true;
             return StockControl.Defaults(s) && (VillagerConfig.BrewSet.Count == 0 || VillagerConfig.BrewSet.Contains(c.m_from.gameObject.name));
+        }
+
+        /// <summary>A fermenter here already holds a mead that fills the same requests as this one.</summary>
+        private bool Brewing(List<VillagerRequest> asked, Fermenter.ItemConversion c)
+        {
+            List<VillagerRequest> forIt = asked.Where(q => Wants(q, c.m_to)).ToList();
+            foreach (Fermenter f in Fermenters())
+            {
+                if (f.GetStatus() == Fermenter.Status.Empty) continue;
+                int hash = f.GetContent();
+                foreach (Fermenter.ItemConversion x in f.m_conversion)
+                    if (x.m_from && x.m_from.gameObject.name.GetStableHashCode() == hash && forIt.All(q => Wants(q, x.m_to))) return true;
+            }
+            return false;
         }
 
         /// <summary>How many meads of this kind the fermenters here are making or hold ready.</summary>
@@ -235,10 +263,11 @@ namespace Villagers
             Dictionary<string, int> have = AllInReach();
             Dictionary<string, int> stock = s.Stock();
             bool breweryOnly = s.HasRole(RoleSign.Role.Brewery);
-            List<VillagerRequest> asked = Requests.Ranked(V.Center, V.Radius, RequestKind.Mead);
+            List<VillagerRequest> asked = Asked(s, out int unapproved);
             Dictionary<string, int> list = KeepLists.SignList(s, RoleSign.Role.Brewery);
             List<Fermenter.ItemConversion> brews = empty.m_conversion.Where(x => Brews(s, x, list, stock, asked)).ToList();
             if (brews.Count == 0 && list.Count == 0 && StockControl.NothingOn(s)) m_baseWhy = StockControl.OffWhy;
+            if (brews.Count == 0 && unapproved > 0) m_baseWhy = Requests.WaitingText(unapproved);
             foreach (Fermenter.ItemConversion c in brews
                 .OrderBy(x => asked.Any(q => Wants(q, x.m_to)) ? 0 : 1)
                 .ThenBy(x => { stock.TryGetValue(x.m_to.gameObject.name, out int n); return n; }))

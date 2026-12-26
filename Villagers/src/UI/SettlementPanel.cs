@@ -348,7 +348,8 @@ namespace Villagers
                         // The rows' words, waiting minutes included, are written when the page is built.
                         foreach (VillagerRequest q in Requests.Ranked(Center, Radius, k))
                             sb.Append(q.Key).Append(':').Append(q.Label).Append(':').Append(GearChoice.Of(q.From, q.What)).Append(':').Append((int)q.MinutesWaiting).Append(':')
-                              .Append(Requests.IsPinned(m_banner, q) ? 'p' : 'o').Append(';');
+                              .Append(Requests.IsPinned(m_banner, q) ? 'p' : 'o')
+                              .Append(!Requests.NeedsApproval(Place, q) ? '-' : Requests.IsApproved(q) ? 'y' : 'n').Append(';');
                     }
                     break;
                 }
@@ -483,19 +484,22 @@ namespace Villagers
             n.color = UiKit.Orange;
             UiKit.Icon(r, VillagerIcons.Request(q), 28f, 10f, 26f); // what they want
             bool choose = q.Kind == RequestKind.Gear && GearChoice.Choosable(q.What);
-            float textW = rowW - (choose ? 636f : 400f);
+            const float bw = 62f, bh = 36f, g = 4f, okW = 96f;
+            float x = rowW - 4f * (bw + g) - 8f, y = (rowH - bh) / 2f;
+            bool ask = Requests.NeedsApproval(Place, q);
+            float left = ask ? x - okW - 8f : x; // where the buttons begin
+            if (choose) left -= 236f;
+            float textW = left - 58f - 8f;
             UiKit.Label(r, $"<b>{q.From.VName}</b> wants {q.Label}", 58f, 6f, textW, 28f, UiKit.SizeBody);
             Text sub = UiKit.Label(r, SubLine(q, pinned), 58f, 32f, textW, 24f, UiKit.SizeSmall - 1);
             sub.color = UiKit.Dim;
 
-            const float bw = 76f, bh = 36f, g = 4f;
-            float x = rowW - 4f * (bw + g) - 8f, y = (rowH - bh) / 2f;
             const int fs = UiKit.SizeSmall;
             if (choose)
             {
                 Villager from = q.From;
                 string what = q.What;
-                UiKit.Btn(r, GearChoice.Label(from, what), x - 236f, y, 228f, bh, () =>
+                UiKit.Btn(r, GearChoice.Label(from, what), left, y, 228f, bh, () =>
                 {
                     Player p = Player.m_localPlayer;
                     if (!from || !from.IsValid) return;
@@ -503,6 +507,21 @@ namespace Villagers
                     from.m_nview.InvokeRPC(GearChoice.Rpc, what, GearChoice.Next(from, what));
                     Soon();
                 }, fs);
+            }
+            if (ask)
+            {
+                bool ok = Requests.IsApproved(q);
+                Button approve = UiKit.Tab(r, ok ? "Approved" : "Approve", x - okW - 8f, y, okW, bh, () =>
+                {
+                    Player p = Player.m_localPlayer;
+                    if (!q.From || !q.From.IsValid) return;
+                    if (!q.From.IsMine(p)) { p?.Message(MessageHud.MessageType.Center, $"{q.From.VName} works for {q.From.OwnerName}"); return; }
+                    Requests.Approve(q, !ok);
+                    Soon();
+                });
+                UiKit.SetTabSelected(approve, ok);
+                UiKit.Hint(approve, ok ? "Approved\nIt gets made when the materials are there. Click to take it back"
+                    : "Approve\nHave it made for them" + (ApprovalRules.IsUpgrade(q.What) ? ". For this one step in quality" : "") + "\nTurn on the default crafts to approve everything by itself");
             }
             UiKit.Btn(r, "Top", x, y, bw, bh, () => { Requests.Top(m_banner, q); Soon(); }, fs);
             UiKit.Btn(r, "Up", x + (bw + g), y, bw, bh, () => { Requests.Move(m_banner, list, i, -1); Soon(); }, fs);
@@ -518,6 +537,8 @@ namespace Villagers
             if (pinned) parts.Add(UiKit.Col(UiKit.HexOrange, "order set by you"));
             string on = Requests.WhoIsOnIt(q);
             if (on != null) parts.Add(UiKit.Col(UiKit.HexGreen, $"{on} is on it"));
+            else if (Requests.NeedsApproval(Place, q) && !Requests.IsApproved(q) && ChestUtil.FindChestWith(Center, Radius, q.Matches, Center) == null)
+                parts.Add(UiKit.Col(UiKit.HexYellow, "waits for you"));
             else if (q.What.StartsWith("upgrade:")) parts.Add("done at the forge, then fitted on them");
             else if (ChestUtil.FindChestWith(Center, Radius, q.Matches, Center) != null) parts.Add("one is in the chests");
             else parts.Add(q.Kind == RequestKind.Gear ? "none in the chests, so it gets made"

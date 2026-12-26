@@ -90,6 +90,8 @@ namespace Villagers
     {
         private static readonly int K_Req = "vlg_req".GetStableHashCode();
         private static readonly int K_Pins = "vlg_req_pins".GetStableHashCode();
+        private static readonly int K_Approved = "vlg_req_ok".GetStableHashCode(); // on the villager who asks
+        public const string ApproveRpc = "VLG_Approve";
 
         private class Parsed { public string Raw; public List<VillagerRequest> List; }
         private static readonly Dictionary<ZDOID, Parsed> s_cache = new Dictionary<ZDOID, Parsed>();
@@ -181,6 +183,41 @@ namespace Villagers
                 .ToList();
         }
 
+        // ---------- approving ----------
+
+        private static string ApprovalKey(VillagerRequest r) => ApprovalRules.Key((int)r.Kind, r.What, r.Why);
+
+        /// <summary>
+        /// Whether something new has to be approved for this request: gear, upgrades and meads, while the settlement's default
+        /// crafts are off. Food never waits, nor does what's only handed out of the armory's stock.
+        /// </summary>
+        internal static bool NeedsApproval(Settlement s, VillagerRequest r) =>
+            r.Kind != RequestKind.Food && !r.What.StartsWith(Armory.BetterPrefix) && !StockControl.Defaults(s);
+
+        /// <summary>A player pressed Approve on it.</summary>
+        internal static bool IsApproved(VillagerRequest r) =>
+            r.From != null && r.From.IsValid && ApprovalRules.Has(r.From.Zdo.GetString(K_Approved, ""), ApprovalKey(r));
+
+        /// <summary>Crafters may make something for this request.</summary>
+        internal static bool MayMakeFor(Settlement s, VillagerRequest r) => !NeedsApproval(s, r) || IsApproved(r);
+
+        /// <summary>What idle crafters say while requests wait.</summary>
+        internal static string WaitingText(int n) =>
+            $"{n} request{(n == 1 ? " waits" : "s wait")} for your approval (settlement panel, Requests)";
+
+        internal static void Approve(VillagerRequest r, bool on)
+        {
+            if (r.From == null || !r.From.IsValid) return;
+            r.From.m_nview.InvokeRPC(ApproveRpc, ApprovalKey(r), on);
+        }
+
+        /// <summary>On the game that runs the villager.</summary>
+        internal static void RPC_Approve(Villager v, string key, bool on)
+        {
+            if (!v.IsRunHere || string.IsNullOrEmpty(key) || key.IndexOf('|') < 0) return;
+            v.Zdo.Set(K_Approved, ApprovalRules.Set(v.Zdo.GetString(K_Approved, ""), key, on));
+        }
+
         // ---------- who is on it (this game only) ----------
 
         internal static void OnIt(VillagerRequest r, string worker) => s_onIt[r.Key] = new KeyValuePair<string, float>(worker, Time.time);
@@ -216,6 +253,13 @@ namespace Villagers
             }
             string now = Write(want);
             if (now != old) v.Zdo.Set(K_Req, now);
+            // an approval goes once its request is filled; one who's away from work asks for less, which fills nothing
+            string ok = v.Zdo.GetString(K_Approved, "");
+            if (ok.Length > 0 && VillagerConfig.VillagerRequests.Value && v.CurrentMode == Villager.Mode.Work && v.PackReady && !v.IsDown)
+            {
+                string kept = ApprovalRules.Keep(ok, want.Select(ApprovalKey).ToList());
+                if (kept != ok) v.Zdo.Set(K_Approved, kept);
+            }
         }
 
         private static readonly ItemDrop.ItemData.ItemType[] s_armor =
@@ -273,7 +317,7 @@ namespace Villagers
                         .Where(it => { Recipe r = CraftUtil.RecipeFor(ItemUtil.PrefabName(it)); return r != null && KnownRecipes.Knows(v.OwnerId, r); })
                         .OrderBy(it => it.m_quality).FirstOrDefault();
                     if (up != null)
-                        Add(RequestKind.Gear, "upgrade:" + ItemUtil.PrefabName(up), $"it's quality {up.m_quality}", 100);
+                        Add(RequestKind.Gear, "upgrade:" + ItemUtil.PrefabName(up), ApprovalRules.UpgradeWhy(up.m_quality), 100);
                 }
             }
 

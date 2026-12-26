@@ -219,6 +219,7 @@ namespace Villagers
             m_nview.Register<int, Vector3>("VLG_SetMode", RPC_SetMode);
             m_nview.Register<int>("VLG_SetJob", RPC_SetJob);
             m_nview.Register<Vector3, long, Vector3>(Expedition.EscortRpc, (s, camp, back, board) => Expedition.RPC_Escort(this, camp, back, board));
+            m_nview.Register<string, bool>(Requests.ApproveRpc, (s, key, on) => Requests.RPC_Approve(this, key, on));
             m_nview.Register<string, string>(GearChoice.Rpc, (s, what, prefab) => GearChoice.RPC_Set(this, what, prefab));
             m_nview.Register<int>(Wages.PaidRpc, (s, n) => Wages.RPC_Paid(this, n)); // the steward pays in person
             m_nview.Register<int>(Wages.PayRpc, (s, n) => Wages.RPC_Pay(this, s, n)); // you pay from the villager panel

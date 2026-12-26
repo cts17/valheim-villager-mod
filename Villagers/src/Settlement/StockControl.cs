@@ -79,11 +79,12 @@ namespace Villagers
 
         /// <summary>The hover of the switch in a villager's windows.</summary>
         public const string SwitchTip = "Default crafts, for every crafter in this settlement\nOn: they make the usual things of their craft by themselves.\n"
-            + "Off: they make only what you've added on the Stock tab or a building's list, and what villagers ask for.";
+            + "Off: they make only what you've added on the Stock tab or a building's list, and what you approve on the Requests tab. Meals for the hungry don't wait.";
 
         /// <summary>
         /// Crafters here make their usual things by themselves (meals, meads, bars, gear). Off until a player turns it on: then
-        /// they make only what's asked for, on a building's list, or given an amount on the Stock tab.
+        /// they make only what a player approved, put on a building's list, or gave an amount on the Stock tab, and a meal for
+        /// someone hungry.
         /// </summary>
         public static bool Defaults(SettlementBanner b) =>
             b != null && b.NView != null && b.NView.IsValid() && b.NView.GetZDO().GetBool(K_Defaults, false);
@@ -237,7 +238,7 @@ namespace Villagers
             }
             bool on = !Defaults(b);
             RequestDefaults(b, on);
-            p.Message(MessageHud.MessageType.Center, on ? "Crafters here now make their default crafts" : "Crafters here now make only what you've added");
+            p.Message(MessageHud.MessageType.Center, on ? "Crafters here now make their default crafts" : "Crafters here now make only what you've added or approved");
         }
 
         private const string AnyItem = "*";

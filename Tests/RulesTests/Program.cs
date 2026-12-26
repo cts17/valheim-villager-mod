@@ -46,6 +46,7 @@ namespace Villagers.Tests
             CampRulesTests.Register(tests);
             SowRulesTests.Register(tests);
             OneOfRulesTests.Register(tests);
+            ApprovalRulesTests.Register(tests);
             int failed = 0;
             foreach (KeyValuePair<string, Action> t in tests)
             {

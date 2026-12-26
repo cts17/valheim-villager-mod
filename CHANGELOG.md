@@ -22,10 +22,11 @@ Everyone needs this version, including a dedicated server.
 - **Fishers make their own bait.** When the chests have none, a fisher makes a batch at the cauldron from what's stored there, if you know the recipe. They stock up before a work camp trip too. They only do so once that bait is turned on, on the Stock tab or with the default crafts.
 - **Any one will do.** Villagers can now make things from a recipe that takes any one of its ingredients. Cooks turn whichever fish you have most of into Raw Fish, more from a bigger fish. Before, they waited until they had every kind.
 - **See their experience.** A bar under a villager's name shows how far they are to the next level. Hover over it for what's left.
-- **Crafters wait for you.** Cooks, brewers, smiths, tanners and fishers no longer make things by themselves, nor does ore get smelted, until you say so. Give an item an amount on the Stock tab, or put it on a building's list. They still make what a villager asks for.
-- **Default crafts, in one click.** With Default crafts on, everyone works on their usual things, as they did before this version. The switch is on the Stock tab. Anyone who crafts has it in their window too. It counts for the whole settlement.
+- **Crafters wait for you.** Cooks, brewers, smiths, tanners and fishers no longer make things by themselves, nor does ore get smelted, until you say so. Give an item an amount on the Stock tab, or put it on a building's list.
+- **You approve requests.** When a villager asks for gear, an upgrade or a mead, nothing gets made until you click Approve on the Requests tab. Each step of an upgrade asks again. What's already in the chests they still collect by themselves. Food doesn't wait, so nobody goes hungry over it.
+- **Default crafts, in one click.** With Default crafts on, everyone works on their usual things, as they did before this version. It approves every request too. The switch is on the Stock tab. Anyone who crafts has it in their window too. It counts for the whole settlement.
 - **Your settlements start with it off too.** Click it once in each to carry on as you were. Your building lists keep working without it. So do amounts you've set.
-- **Meads for quick slots.** A brewer now brews the mead a villager's empty quick slot asks for.
+- **Meads for quick slots.** A brewer now brews the mead a villager's empty quick slot asks for, once you approve it.
 - **Off on the Stock tab.** Crafted items read "off" until you turn them on. Click + to do so. What's gathered, hunted or farmed goes on as it did.
 - **Make up to, for food and meads.** Give a food or mead an amount on the Stock tab, then a cook or brewer makes it up to that, even when it isn't on their building's list.
 

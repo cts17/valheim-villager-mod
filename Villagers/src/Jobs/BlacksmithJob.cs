@@ -310,8 +310,11 @@ namespace Villagers
             if (s == null) return 0L;
             unchecked
             {
-                return (CraftUtil.ChestStampOf(s) * 31 + V.Pack.NrOfItems()) * 31
-                    + Requests.Ranked(V.Center, V.Radius, RequestKind.Gear).Count * 7 + (PartnerHere ? 3 : 1) + StockControl.StampOf(s) * 13L;
+                List<VillagerRequest> asked = Requests.Ranked(V.Center, V.Radius, RequestKind.Gear);
+                long approved = 0L; // whose, and for what: one filled while another is approved isn't the same
+                foreach (VillagerRequest q in asked) if (Requests.IsApproved(q)) approved += (q.Key + q.What + (ApprovalRules.IsUpgrade(q.What) ? q.Why : "")).GetHashCode();
+                return (CraftUtil.ChestStampOf(s) * 31 + V.Pack.NrOfItems()) * 31 + approved * 17L
+                    + asked.Count * 7 + (PartnerHere ? 3 : 1) + StockControl.StampOf(s) * 13L;
             }
         }
 
@@ -325,12 +328,13 @@ namespace Villagers
             CraftPlan p = PlanRequested(s, have) ?? PlanOrder(s, have) ?? PlanStock(s, have);
             if (p != null) return p;
             if (StockControl.Defaults(s)) return PlanGear(s, have) ?? PlanUpgrade(s, have);
-            if (SmithWhy.Length == 0) SmithWhy = "no orders or requests, and their default crafts are off";
+            if (SmithWhy.Length == 0) SmithWhy = m_unapproved > 0 ? Requests.WaitingText(m_unapproved) : "no orders or requests, and their default crafts are off";
             return null;
         }
 
         /// <summary>Why the first unmet order can't be made, e.g. "order Bronze: Copper 4/2, Tin 0/1".</summary>
         private string SmithWhy = "";
+        private int m_unapproved; // gear requests nobody has approved
 
         /// <summary>Making this leaves at least ArmoryReserve of every material in the chests.</summary>
         private static bool KeepsReserve(Settlement s, Recipe r, Dictionary<string, int> have, out string shortOf)
@@ -558,9 +562,11 @@ namespace Villagers
         /// The villagers' gear requests, in the order they're served: a tool or a piece of armor is made (with the best
         /// recipe their owner knows and the chests can pay for) and carried to them; an upgrade is done as below.
         /// Requests skip the gift wait (GearCooldownSeconds), since the villager asked.
+        /// While the default crafts are off, only what a player approved is made: one piece for each approval.
         /// </summary>
         private CraftPlan PlanRequested(Settlement s, Dictionary<string, int> have)
         {
+            m_unapproved = 0;
             List<VillagerRequest> list = Requests.Ranked(V.Center, V.Radius, RequestKind.Gear);
             if (list.Count == 0) return null;
             List<Recipe> recipes = null;
@@ -571,12 +577,16 @@ namespace Villagers
                 if (Pickup.Waiting(o)) continue; // it's in the pickup chest for them already
                 string onIt = Requests.WhoIsOnIt(q); // the Blacksmith or the Tanner has it in hand already
                 if (onIt != null && onIt != V.VName) continue;
+                bool approved = Requests.MayMakeFor(s, q);
                 if (q.What.StartsWith("upgrade:"))
                 {
+                    if (!approved) { m_unapproved++; continue; }
                     if (!VillagerConfig.BlacksmithUpgrades.Value || !o.IsRunHere || !o.PackReady) continue;
                     string prefab = q.What.Substring(8);
                     ItemDrop.ItemData it = o.Pack.GetAllItems().Where(x => ItemUtil.PrefabName(x) == prefab && x.m_quality < x.m_shared.m_maxQuality)
                         .OrderByDescending(x => x.m_equipped).ThenBy(x => x.m_quality).FirstOrDefault();
+                    // done already, and not asked about again yet: the approval was for that step
+                    if (it != null && Requests.NeedsApproval(s, q) && q.Why != ApprovalRules.UpgradeWhy(it.m_quality)) continue;
                     CraftPlan up = it != null ? UpgradeFor(s, have, o, it) : null;
                     if (up != null) { Requests.OnIt(q, V.VName); return up; }
                     continue;
@@ -584,6 +594,7 @@ namespace Villagers
                 if (q.What.StartsWith(Armory.BetterPrefix)) continue; // served from the armory's stock, never made
                 // one is in a chest already: they come and take it themselves.
                 if (ChestUtil.FindChestWith(V.Center, V.Radius, q.Matches, V.transform.position) != null) continue;
+                if (!approved) { m_unapproved++; continue; }
                 if (!VillagerConfig.BlacksmithMakesGear.Value) continue;
                 if (recipes == null)
                     recipes = CraftUtil.Makeable.Where(r => CraftUtil.Affordable(r, have)).ToList();
@@ -614,7 +625,15 @@ namespace Villagers
                         .FirstOrDefault(x => CraftUtil.StationFor(s, x, V.transform.position, s_where) != null);
                 if (pick == null) continue;
                 CraftPlan p = Gift(s, o, pick, $"{o.VName} asked for {q.Label}");
-                if (p != null) { Requests.OnIt(q, V.VName); return p; }
+                if (p == null) continue;
+                // the approval is used up with the piece; arrows and bolts keep theirs until they have enough
+                if (Requests.NeedsApproval(s, q) && !q.What.StartsWith("ammo:"))
+                {
+                    System.Action<ItemDrop.ItemData> done = p.Done;
+                    p.Done = it => { done(it); Requests.Approve(q, false); };
+                }
+                Requests.OnIt(q, V.VName);
+                return p;
             }
             return null;
         }

@@ -285,11 +285,11 @@ The full list, in 17 areas. Everything is on from the start unless its line says
 - **Stock limits:** Workers stop gathering once there's plenty, 500 of each by default.
 - **Keep at least:** On the panel's Stock tab, set how many of an item villagers must leave in the chests.
 - **Make up to:** Set how many of an item they make or gather before they stop. Crafted items are off until you give them an amount.
-- **Default crafts:** One switch sets every crafter in a settlement to work on their usual things. Off by default, so they make only what you've added or what villagers ask for.
+- **Default crafts:** One switch sets every crafter in a settlement to work on their usual things. Off by default, so they make only what you've added or approved.
 - **Never make this:** Click the X beside an item on the Stock tab to stop villagers making or gathering it, such as Queen's Jam.
 - **Sorting the Stock tab:** See your items by biome or by type. Click + or - to change an amount by 1, with Shift for 10, Ctrl for 100.
 - **Junk clearing:** Extra stone and resin are dropped when every chest is full.
-- **Gear and supply requests:** Villagers ask for the gear, food and meads they need, in an order you set.
+- **Gear and supply requests:** Villagers ask for the gear, food and meads they need, in an order you set. New gear, upgrades and meads wait until you click Approve. Food doesn't.
 - **Building lists:** Tick what the Tavern cooks, the Brewery brews, the armory keeps and the Market sells.
 - **Pickup chest:** Finished gear is set aside at the Blacksmith for the villager it was made for.
 

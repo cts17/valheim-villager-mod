@@ -164,7 +164,7 @@ namespace Villagers
                 StockControl.RequestDefaults(m_banner, !StockControl.Defaults(m_banner));
                 StockSoon();
             }, "Default crafts\nOn: cooks, brewers, smiths, tanners and fishers make their usual things by themselves, and ore gets smelted.\n"
-                + "Off: they make only what you've given an amount here, what's on a building's list, and what villagers ask for.\nGathering, hunting and farming go on either way.");
+                + "Off: they make only what you've given an amount here, what's on a building's list, and what you approve on the Requests tab. Meals for the hungry don't wait.\nGathering, hunting and farming go on either way.");
             m_refreshers.Add(() => UiKit.SetSwitch(usual, StockControl.Defaults(m_banner)));
             Text how = UiKit.Label(b, "Click + or - to change by 1. Hold Shift for 10, Ctrl for 100. X: never make it.", dw, BodyH - 27f, BodyW - dw, 22f, UiKit.SizeSmall - 1, TextAnchor.MiddleCenter);
             how.color = UiKit.Dim;
