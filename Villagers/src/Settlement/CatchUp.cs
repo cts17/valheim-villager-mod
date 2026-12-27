@@ -124,7 +124,9 @@ namespace Villagers
                 StockItem kind = StockItems.Of(item);
                 if (kind != null && kind.Crafted && !StockControl.MayMake(s, item)) continue; // not turned on
                 int want = Mathf.RoundToInt(o.PerDay * days * shift.Value.Value * XpScale(v));
-                if (StockControl.Max(s, item) >= 0) { s.StockChanged(); want = Mathf.Min(want, StockControl.Room(s, item)); } // the Stock tab's maximum
+                bool gathered = kind != null && !kind.Crafted;
+                if (gathered && StockControl.Max(s, item) == 0) continue; // never
+                if (!gathered && StockControl.Max(s, item) >= 0) { s.StockChanged(); want = Mathf.Min(want, StockControl.Room(s, item)); } // the Stock tab's maximum
                 if (input != null)
                 {
                     int have = chests.Sum(c => c.GetInventory().GetAllItems().Where(i => ItemUtil.PrefabName(i) == input).Sum(i => i.m_stack));
@@ -134,7 +136,9 @@ namespace Villagers
                     int took = Remove(s, chests, i => ItemUtil.PrefabName(i) == input, needIn);
                     if (took > 0) Add(used, input, took);
                 }
-                int put = Store(chests, item, want);
+                // gathered goes in the chests labelled for it alone, when there are any
+                List<Container> labelled = gathered && ChestLabels.On ? chests.Where(c => ChestLabels.Labels(c).Contains(item)).ToList() : null;
+                int put = Store(labelled != null && labelled.Count > 0 ? labelled : chests, item, want);
                 if (put > 0) Add(made, item, put);
             }
 
@@ -142,8 +146,9 @@ namespace Villagers
 
             int meals = 0;
             int perVillager = Mathf.RoundToInt(VillagerConfig.CatchUpMealsPerDay.Value * days);
+            Func<ItemDrop.ItemData, bool> menu = TableMeals.MenuIfOn(s, at, radius); // meals from the menu only
             if (VillagerConfig.WorkersNeedFood.Value && perVillager > 0)
-                meals = Remove(s, chests, i => i.m_shared.m_food > 0f && i.m_shared.m_itemType == ItemDrop.ItemData.ItemType.Consumable, perVillager * workers.Count);
+                meals = Remove(s, chests, i => ItemUtil.IsFood(i) && (menu == null || menu(i)), perVillager * workers.Count);
 
             int moved = 0;
             foreach (Villager v in workers)

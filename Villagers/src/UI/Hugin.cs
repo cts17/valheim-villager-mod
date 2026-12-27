@@ -36,7 +36,7 @@ namespace Villagers
             new T { Key = Chest, Topic = "Settlement chests", Text =
                 "Workers store here and take from here. Use an item on a chest to label it for that item. Shift and use keeps a chest for you alone. In the Tavern, once more sets it aside for guests who sleep there." },
             new T { Key = ChestLabel, Topic = "Chest labels", Text =
-                "Workers bring that item here first, and nothing else. A chest that holds one kind of thing only is treated as that thing's chest." },
+                "Workers bring that item here first, and nothing else. Once every chest labelled for it is full, they stop gathering it. A chest that holds one kind of thing only is treated as that thing's chest." },
             new T { Key = Board, Topic = "The quest board", Text =
                 "Hunts and trophies for you to bring in. Each one done cheers up the settlement and teaches its workers." },
             new T { Key = Feast, Topic = "A feast", Text =

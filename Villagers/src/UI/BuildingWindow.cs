@@ -29,6 +29,7 @@ namespace Villagers
         private readonly List<UiKit.IconButton> m_roles = new List<UiKit.IconButton>();
         private readonly List<Button> m_reach = new List<Button>();
         private Button m_draw, m_nearest;
+        private Button m_menuOnly;
         private Button m_nordic, m_church;
         private Text m_faith;
         private RoleSign.Role m_builtFor;
@@ -45,7 +46,7 @@ namespace Villagers
         private static float HeightFor(RoleSign.Role r) =>
             396f + (r == RoleSign.Role.Guardhouse ? 190f : 0f) + (RoleSign.IsArmory(r) ? 60f : 0f)
             + (r == RoleSign.Role.ReligiousSite ? 60f : 0f) // the site's style and gathering day
-            + (r == RoleSign.Role.Tavern ? 56f : 0f);       // the Bard's songs
+            + (r == RoleSign.Role.Tavern ? 112f : 0f);      // meals from the menu only, and the Bard's songs
 
         protected override bool StillWanted(Player p) =>
             m_sign != null && m_sign.IsValid && Vector3.Distance(p.transform.position, m_sign.transform.position) < 12f;
@@ -120,10 +121,21 @@ namespace Villagers
             if (RoleSign.HasList(m_builtFor))
             {
                 UiKit.Label(t, "List", Pad, y + 12f, 90f, 28f, UiKit.SizeBody).color = UiKit.Dim;
+                bool meads = m_sign.HoldsMeads;
                 Button menu = UiKit.IconBtn(t, MenuIcon(m_builtFor), RoleSign.ListAction(m_builtFor), Pad + 90f, y, 56f, 52f, OpenMenu,
                     "Open the " + RoleSign.ListAction(m_builtFor).ToLowerInvariant());
-                Text what = UiKit.Label(t, RoleSign.ListAction(m_builtFor) + ": " + ListLine(m_builtFor), Pad + 156f, y + 4f, W - 2f * Pad - 156f, 46f, UiKit.SizeSmall);
+                Text what = UiKit.Label(t, RoleSign.ListAction(m_builtFor) + ": " + ListLine(m_builtFor), Pad + 156f, y + 4f, (meads ? 236f : W - 2f * Pad - 156f), 46f, UiKit.SizeSmall);
                 what.color = UiKit.Dim;
+                if (meads) // no Brewery: the brewer's list is here
+                {
+                    UiKit.IconBtn(t, MenuIcon(RoleSign.Role.Brewery), "Meads", Pad + 402f, y, 56f, 52f, () =>
+                    {
+                        RoleSign s = m_sign;
+                        Close();
+                        if (!s.EditMeads()) Player.m_localPlayer?.Message(MessageHud.MessageType.Center, "You can't change that here (there's a Brewery now, or a ward keeps you out)");
+                    }, "Open the meads to brew\nKept here while the settlement has no Brewery");
+                    UiKit.Label(t, "Meads to brew: " + ListLine(RoleSign.Role.Brewery), Pad + 468f, y + 4f, W - 2f * Pad - 468f, 46f, UiKit.SizeSmall).color = UiKit.Dim;
+                }
                 y += 52f + RowGap;
             }
             else
@@ -161,6 +173,20 @@ namespace Villagers
                 UiKit.Hint(m_church, "A Priest, the Service every third morning, \"Peace be with you.\"");
                 m_faith = UiKit.Label(t, "", Pad + 372f, y + 2f, W - 2f * Pad - 372f, 44f, UiKit.SizeSmall);
                 m_faith.color = UiKit.Dim;
+                y += 44f + RowGap;
+            }
+
+            // whether workers eat only what's on the menu, from the dining table.
+            if (m_builtFor == RoleSign.Role.Tavern)
+            {
+                UiKit.Label(t, "Meals", Pad, y + 8f, 90f, 28f, UiKit.SizeBody).color = UiKit.Dim;
+                m_menuOnly = UiKit.Switch(t, "Only from the dining table and the Tavern menu", Pad + 90f, y + 6f, W - 2f * Pad - 90f, () =>
+                {
+                    if (!TableMeals.Set(m_sign, !m_sign.MenuOnly)) Say("You can't change that sign here (a ward keeps you out)", UiKit.Red);
+                    Refresh();
+                }, "Only from the dining table and the Tavern menu\nOn: the cook sets the table only with food ticked on the menu, and workers at home eat only there. "
+                    + "They leave food in their packs alone, but for what you put in their quick slots.\n"
+                    + "With nothing ticked, any food may go on the table. Without a dining table this does nothing.\nCompanions and workers at a camp eat what they carry.");
                 y += 44f + RowGap;
             }
 
@@ -276,6 +302,7 @@ namespace Villagers
             }
             for (int k = 0; k < m_reach.Count; k++) UiKit.SetTabSelected(m_reach[k], s.ReachLevel == k);
             UiKit.SetTabSelected(m_draw, s.Drawn);
+            if (m_menuOnly != null) UiKit.SetSwitch(m_menuOnly, s.MenuOnly);
             if (m_nearest != null) UiKit.SetTabSelected(m_nearest, !Pickup.IsChosen(s));
             if (m_nordic != null)
             {

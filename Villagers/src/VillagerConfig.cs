@@ -115,7 +115,6 @@ namespace Villagers
         public static ConfigEntry<bool> UiLayer;
         public static ConfigEntry<int> UiSortingOrder;
         public static ConfigEntry<bool> UiBuildOnce, UiPrebuild;
-        public static ConfigEntry<string> PanelPositions;
         public static ConfigEntry<bool> ResetPanelPositions;
         public static ConfigEntry<int> TraderSellAllLimit;
         public static ConfigEntry<float> MapMsPerFrame;
@@ -340,9 +339,6 @@ namespace Villagers
         public static ConfigEntry<string> CookStations;
         public static HashSet<string> CookStationSet = new HashSet<string>();
         // "05 - Work, all jobs", when to stop
-        public static ConfigEntry<int> StockLimit;
-        public static ConfigEntry<string> StockLimits;
-        public static Dictionary<string, int> StockLimitMap = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         public static ConfigEntry<bool> DropJunk;
         public static ConfigEntry<string> JunkItems;
         public static HashSet<string> JunkSet = new HashSet<string>();
@@ -461,7 +457,7 @@ namespace Villagers
                 "Once every FeastEveryDays days, or after a boss falls, the cook makes one of the game's Feasts and sets it on a dining table in the Tavern. Workers eat from it that evening and stay cheered for three days.");
             FeastEveryDays = Admin(cfg, "10 - Needs, routine and levels", "FeastEveryDays", 7, "Days between feasts (2 to 30).");
             ChestLabels = Admin(cfg, "04 - Settlement", "ChestLabels", true,
-                "Use an item on a settlement chest to label it for that item (up to 4); workers store labelled items there and nothing else. A chest holding one kind of thing only is treated as that thing's chest. Shift+E on a chest keeps it for you: workers leave it alone. In a Tavern, Shift+E again sets it aside for guests: each one goes to a villager who sleeps there.");
+                "Use an item on a settlement chest to label it for that item (up to 4); workers store labelled items there and nothing else, and stop gathering an item once every chest labelled for it is full. A chest holding one kind of thing only is treated as that thing's chest. Shift+E on a chest keeps it for you: workers leave it alone. In a Tavern, Shift+E again sets it aside for guests: each one goes to a villager who sleeps there.");
             BardCarries = Admin(cfg, "06 - Work, single jobs", "BardCarries", true,
                 "Between errands, the Bard carries what a crafter went looking for from other chests into that crafter's building (the Tavern, Blacksmith, Brewery, Tannery, Smelter), and brings news of finished quests and work camp trips to the Tavern.");
             HuginTips = cfg.Bind("01 - General", "HuginTips", true,
@@ -854,7 +850,7 @@ namespace Villagers
             const string c22 = "03 - Panels";
             MapPins = cfg.Bind(c22, "MapPins", true,
                 "Pins on your map for every villager you've hired, wherever they are (and fallen ones, with when they'll be back). " +
-                "The pins aren't saved into your map; they're redrawn from the server's list.");
+                "The pins aren't saved into your map; they're redrawn from the server's list. Off: only companions who were left behind.");
             PinIcon = cfg.Bind(c22, "PinIcon", 3, "Which of the map's five pin icons the villager pins use (0 to 4, as in the map's pin menu, left to right).");
             FollowerHud = cfg.Bind(c22, "FollowerHud", true,
                 "While villagers follow you, a card for each at the left of the screen: combat role, stance, what they're doing in a fight, health and stamina.");
@@ -864,7 +860,7 @@ namespace Villagers
                 "Villager pins on the map show what they do: a worker's job (an axe for a woodcutter...) or a follower's combat role (a sword, a shield...). Off: the PinIcon pin.");
             ZoneMapShaded = cfg.Bind(c22, "ZoneMapShaded", true,
                 "The settlement panel's Zones map shows hills and water. Off: flat ground colours, if the shaded one looks wrong. Buildings, trees and paths show either way.");
-            RosterSeconds = cfg.Bind(c22, "RosterSeconds", 10f, "How often your game asks the server for your villager list while pins are on or the list is open.");
+            RosterSeconds = cfg.Bind(c22, "RosterSeconds", 10f, "How often your game asks the server for your villager list.");
             RosterKey = cfg.Bind("02 - Keys", "RosterKey", new KeyboardShortcut(KeyCode.O, KeyCode.LeftShift), "Opens or closes the list of every villager you've hired.");
             const string c23 = "06 - Work, single jobs";
             KeeperFoodFetch = Admin(cfg, c23, "KeeperFoodFetch", 10,
@@ -920,12 +916,10 @@ namespace Villagers
                 "(This game only) the drawing order of that layer. 0 = just above the highest of the game's canvases (the menu and console stay above). Raise it if another mod's window covers ours.");
             UiBuildOnce = cfg.Bind(c16, "BuildWindowsOnce", true,
                 "(This game only) the companion wheel and the settlement panel are built once, then hidden and shown again. The wheel reuses its slices, and each panel tab keeps its page until what it lists changes (a villager comes or goes, a job or work changes, a stock item gets short or full, a request comes in or moves). Off = built fresh each time.");
-            PanelPositions = cfg.Bind(c16, "PanelPositions", "",
-                "(This game only) where you've dragged the Villagers panels, as Name=x,y offsets from their usual place. Written for you when you drag one; empty = every panel in its usual place.");
             ResetPanelPositions = cfg.Bind(c16, "ResetPanelPositions", false,
                 "(This game only) turn on to put every dragged panel back in its usual place (it turns itself off again). The console command vlg_panels_reset does the same.");
             ResetPanelPositions.SettingChanged += (_, __) => { if (ResetPanelPositions.Value) { ResetPanelPositions.Value = false; PanelMover.ResetAll(); } };
-            if (ResetPanelPositions.Value) { ResetPanelPositions.Value = false; PanelPositions.Value = ""; }
+            if (ResetPanelPositions.Value) { ResetPanelPositions.Value = false; PanelMover.ResetAll(); }
             UiPrebuild = cfg.Bind(c16, "PrebuildWindows", true,
                 "(This game only) with BuildWindowsOnce on, the wheel and the settlement panel's frame are built hidden a few seconds after you spawn, one at a time, so their first use doesn't stutter.");
             TraderSellAllLimit = cfg.Bind("06 - Work, single jobs", "TraderSellAllLimit", 200,
@@ -946,7 +940,7 @@ namespace Villagers
             FollowThroughPortals = Admin(cfg, c19, "FollowThroughPortals", true,
                 "Your followers come with you through portals and dungeon doors.");
             DungeonMainFloor = Admin(cfg, c19, "DungeonMainFloor", true,
-                "In a dungeon, companions go straight to the first room behind the entrance and wait for you there, instead of landing in the entrance room. Calling them (RecallKey) still brings them to your side.");
+                "In a dungeon, companions go straight to the first room behind the entrance and wait for you there, instead of landing in the entrance room. Calling them (SummonKey) still brings them to your side.");
             FollowThroughRange = Admin(cfg, c19, "FollowThroughRange", 25f,
                 "Followers within this many metres of you when you step through come along.");
             FollowersObeyPortalRules = Admin(cfg, c19, "FollowersObeyPortalRules", true,
@@ -1141,12 +1135,8 @@ namespace Villagers
             CookStations = Admin(cfg, c28, "CookStations", "$piece_cauldron, $piece_preptable",
                 "The crafting stations the cook makes food at, by the game's station name.");
 
-            StockLimit = Admin(cfg, c28, "StockLimit", 500,
-                "Gatherers, woodcutters, miners, hunters and fishers leave a bush, tree, rock, animal or fishing spot alone once the settlement's chests hold this many of everything it gives. 0 = no limit.");
-            StockLimits = Admin(cfg, c28, "StockLimits", "",
-                "Limits for single items that replace StockLimit, as Item:amount, for example Wood:1000, Stone:200, Resin:100. 0 = no limit for that item.");
             DropJunk = Admin(cfg, c28, "DropJunk", true,
-                "When no chest has room, a worker drops the JunkItems and anything already at its stock limit from their pack and carries on, and leaves those on the ground for 10 minutes.");
+                "When no chest has room, a worker drops the JunkItems from their pack and carries on, and leaves those on the ground for 10 minutes.");
             JunkItems = Admin(cfg, c28, "JunkItems", "Stone, Resin",
                 "Items a worker may drop when every chest is full.");
             CookRawReserve = Admin(cfg, c28, "CookRawReserve", 10,
@@ -1186,7 +1176,7 @@ namespace Villagers
                 "A working villager trying to walk somewhere that hasn't moved 1 m or done any work for this long is noted as stuck (the villager panel's Job view). 0 turns the watcher off.");
 
             VillagerPanel = cfg.Bind("03 - Panels", "VillagerPanel", true, "The big villager panel (the More button beside a villager's pack).");
-            RecallKey = cfg.Bind("02 - Keys", "RecallKey", new KeyboardShortcut(KeyCode.G, KeyCode.LeftShift), "Summons everyone following you to your side at once, wherever they are.");
+            RecallKey = cfg.Bind("02 - Keys", "SummonKey", new KeyboardShortcut(KeyCode.Quote, KeyCode.LeftShift), "Summons everyone following you to your side at once, wherever they are. One far off with something a portal won't take stays; press the key three times within 5 seconds and they drop it and come.");
             FormPartyKey = cfg.Bind("02 - Keys", "FormPartyKey", new KeyboardShortcut(KeyCode.P, KeyCode.LeftShift),
                 "Forms your party: brings every villager you've marked as a companion to you, wherever they are. With all of them there, press it twice to send them home.");
             // the rest of our keys, so every one can be set here. E on a villager, and E and Shift+E on a sign or board, are the
@@ -1268,16 +1258,6 @@ namespace Villagers
             if (KeeperHatch != null) KeeperHatchRules = ParseHatch(KeeperHatch.Value);
             if (BrewBases != null) BrewSet = ToSet(BrewBases.Value);
             if (CookStations != null) CookStationSet = ToSet(CookStations.Value);
-            if (StockLimits != null)
-            {
-                var m = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-                foreach (string part in Split(StockLimits.Value))
-                {
-                    int colon = part.LastIndexOf(':');
-                    if (colon > 0 && int.TryParse(part.Substring(colon + 1).Trim(), out int n)) m[part.Substring(0, colon).Trim()] = Mathf.Max(0, n);
-                }
-                StockLimitMap = m;
-            }
             if (JunkItems != null) JunkSet = ToSet(JunkItems.Value);
         }
 

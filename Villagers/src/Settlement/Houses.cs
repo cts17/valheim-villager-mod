@@ -96,7 +96,7 @@ namespace Villagers
         /// <summary>A work building whose beds its workers may have.</summary>
         public static bool IsWorkBedRole(RoleSign.Role r) =>
             r == RoleSign.Role.Blacksmith || r == RoleSign.Role.Tannery || r == RoleSign.Role.Smelter || r == RoleSign.Role.Tavern || r == RoleSign.Role.Brewery
-            || r == RoleSign.Role.Farm || r == RoleSign.Role.Market;
+            || r == RoleSign.Role.Farm || r == RoleSign.Role.Market || r == RoleSign.Role.ReligiousSite;
 
         /// <summary>The building holding a villager bed: a House or Guardhouse, or a work building.</summary>
         public static RoleSign BedBuildingAt(Vector3 pos)
@@ -305,7 +305,7 @@ namespace Villagers
         {
             if (home == null) return "a house";
             string role = home.CurrentRole == RoleSign.Role.Guardhouse ? "the Guardhouse" : home.CurrentRole == RoleSign.Role.House ? "a House"
-                : "the " + home.CurrentRole; // a work building
+                : "the " + RoleSign.RoleName(home.CurrentRole); // a work building
             return home.BuildingName.Length > 0 ? $"{role} \"{home.BuildingName}\"" : role;
         }
 
@@ -385,7 +385,7 @@ namespace Villagers
                     stored += n;
                 }
             }
-            else if (food < keep)
+            else if (food < keep && !v.m_food.TableOnly) // they eat at the table, not from what they carry
             {
                 ChestUtil.Take(chest, pack, ItemUtil.IsFood, keep - food);
             }

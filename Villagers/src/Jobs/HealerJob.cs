@@ -102,8 +102,12 @@ namespace Villagers
             if (!m_knelt) { m_knelt = true; Emotes.Play(V, "kneel|comehere"); }
             if (m_patient.IsDown)
             {
-                // it takes a healer 2 s (a Reviver 1 s), unhit
-                if (m_upSince < 0f || (V.m_combat != null && V.m_combat.LastHitAt > m_upSince)) m_upSince = Time.time;
+                // it takes a healer 2 s (a Reviver 1 s), unless they are hurt too much meanwhile
+                if (m_upSince < 0f || m_upHits.TooMuch(V.m_humanoid.GetHealth(), V.m_humanoid.GetMaxHealth()))
+                {
+                    m_upSince = Time.time;
+                    m_upHits.Start(V.m_humanoid.GetHealth());
+                }
                 float need = KnockOut.HelpSeconds(V, true);
                 V.SetStatus($"helping {m_patient.VName} up ({Mathf.Max(0f, need - (Time.time - m_upSince)):0.0} s)");
                 if (Time.time - m_upSince < need) return true;
@@ -125,6 +129,7 @@ namespace Villagers
         }
 
         private float m_upSince = -1f; // when it knelt to help a knocked-out patient up
+        private HelpHits m_upHits;      // and what it has lost since
 
         internal const string HealRpc = "VLG_Heal";
 

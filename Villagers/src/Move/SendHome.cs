@@ -14,12 +14,13 @@ namespace Villagers
     /// </summary>
     internal static class SendHome
     {
-        private const string AskRpc = "VLG_HomeAsk", GoRpc = "VLG_HomeGo";
+        private const string AskRpc = "VLG_HomeAsk", GoRpc = "VLG_HomeGo", FarRpc = "VLG_HomeFar";
 
         public static void Register()
         {
             ZRoutedRpc.instance.Register<long, string, Vector3>(AskRpc, RPC_Ask);
             ZRoutedRpc.instance.Register<long, long, Vector3>(GoRpc, RPC_Go);
+            ZRoutedRpc.instance.Register<long, long, long, Vector3>(FarRpc, RPC_Far);
         }
 
         /// <summary>The wheel's "Send home".</summary>
@@ -50,6 +51,33 @@ namespace Villagers
                 return;
             }
             ZRoutedRpc.instance.InvokeRoutedRPC(Net.ServerUid, AskRpc, p.GetPlayerID(), ids.ToString(), p.transform.position);
+        }
+
+        /// <summary>One your game doesn't have loaded, from the settlement's list: the server looks at what could hold them up.</summary>
+        public static void AskFar(Player p, ZDOID id)
+        {
+            if (p == null || ZRoutedRpc.instance == null || id.IsNone()) return;
+            ZRoutedRpc.instance.InvokeRoutedRPC(Net.ServerUid, FarRpc, p.GetPlayerID(), id.UserID, (long)id.ID, p.transform.position);
+        }
+
+        private static void RPC_Far(long sender, long playerId, long user, long uid, Vector3 from)
+        {
+            if (!Net.IsServer || ZDOMan.instance == null || !Net.SentBy(sender, playerId)) return;
+            var id = new ZDOID(user, (uint)uid);
+            ZDO z = ZDOMan.instance.GetZDO(id);
+            if (z == null || !z.IsValid() || z.GetPrefab() != VillagerPrefab.PrefabName.GetStableHashCode() || z.GetLong(Villager.K_Owner, 0L) != playerId) return;
+            string name = z.GetString(Villager.K_Name, "Villager"), why = null;
+            ZDO pack = ZDOMan.instance.GetZDO(ZdoLinks.Get(z, Villager.K_Pack));
+            if (z.GetInt(Expedition.K_State, Expedition.Home) == Expedition.Away) why = $"{name} is out at a work camp";
+            else if (z.GetLong(KnockOut.K_DownAt, 0L) != 0L) why = $"{name} is knocked out";
+            else if (pack != null && VillagerPack.HeldOpen(pack)) why = $"{name}'s pack is open";
+            else if (VillagerConfig.FollowersObeyPortalRules.Value && !Travel.PortalsTakeEverything())
+            {
+                string blocked = Party.Blocked(z, pack);
+                if (blocked != null) why = $"{name} carries {blocked}, which can't go through a portal";
+            }
+            if (why != null) { Net.Tell(playerId, why, true); return; }
+            RPC_Ask(sender, playerId, $"{id.UserID},{id.ID}", from);
         }
 
         private static void RPC_Ask(long sender, long playerId, string ids, Vector3 from)

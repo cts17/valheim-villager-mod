@@ -435,6 +435,52 @@ namespace Villagers
 
         private readonly List<Container> m_openChests = new List<Container>();
 
+        // ---------- full labelled chests ----------
+
+        private readonly Dictionary<string, int[]> m_labelled = new Dictionary<string, int[]>(StringComparer.OrdinalIgnoreCase); // item: chests labelled for it, of those with room
+        private float m_labelledUntil = -1f;
+
+        /// <summary>
+        /// The settlement has chests labelled for this item and none has room for another full stack: nobody gathers more of
+        /// it. Chests someone has open count too. Looked at every 2 s.
+        /// </summary>
+        public bool LabelsFull(string prefab)
+        {
+            LookAtLabels();
+            return prefab != null && m_labelled.TryGetValue(prefab, out int[] n) && GatherRules.Full(n[0], n[1]);
+        }
+
+        /// <summary>The items whose labelled chests are all full.</summary>
+        public IEnumerable<string> FullLabels()
+        {
+            LookAtLabels();
+            return m_labelled.Where(kv => GatherRules.Full(kv.Value[0], kv.Value[1])).Select(kv => kv.Key);
+        }
+
+        private void LookAtLabels()
+        {
+            if (Time.time < m_labelledUntil) return;
+            m_labelledUntil = Time.time + 2f;
+            m_labelled.Clear();
+            if (!ChestLabels.On || ObjectDB.instance == null) return;
+            foreach (Container c in Chests()) LookAtLabels(c);
+            foreach (Container c in OpenChests()) LookAtLabels(c);
+        }
+
+        private void LookAtLabels(Container c)
+        {
+            if (!c) return;
+            foreach (string item in ChestLabels.Labels(c))
+            {
+                GameObject go = ObjectDB.instance.GetItemPrefab(item);
+                ItemDrop d = go ? go.GetComponent<ItemDrop>() : null;
+                if (d == null) continue;
+                if (!m_labelled.TryGetValue(item, out int[] n)) m_labelled[item] = n = new int[2];
+                n[0]++;
+                if (c.GetInventory().CanAddItem(go, Mathf.Max(1, d.m_itemData.m_shared.m_maxStackSize))) n[1]++;
+            }
+        }
+
         /// <summary>
         /// The settlement's chests someone has open right now. Only for counting what the settlement has: left out, a look
         /// through the armory made the smith forge everything in it again. Shared: read it, never change it.

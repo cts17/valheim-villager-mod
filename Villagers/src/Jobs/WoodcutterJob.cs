@@ -23,7 +23,7 @@ namespace Villagers
         {
             if (CampTrip(dt, IsWood)) return; // work camp trips
             if (HandleStore(dt, IsWood, false)) return;
-            if (HandlePickup(dt, n => VillagerConfig.WoodSet.Contains(n))) return;
+            if (HandlePickup(dt, n => VillagerConfig.WoodSet.Contains(n) && !Full(n))) return;
 
             if (!FindTree())
             {
@@ -92,8 +92,8 @@ namespace Villagers
                 if (log != null) return log;
                 var stump = NearestOnBoard<Destructible>("stump", d => d.m_nview && d.m_nview.IsValid() && d.m_destructibleType == DestructibleType.Tree, false);
                 if (stump != null) return stump;
-                m_limitSkipped = "";
-                return NearestOnBoard<TreeBase>("tree", t => t.m_nview && t.m_nview.IsValid() && MayFell(t) && UnderLimit(t)); // stock limit (logs and stumps are cleared anyway)
+                m_skipped = "";
+                return NearestOnBoard<TreeBase>("tree", t => t.m_nview && t.m_nview.IsValid() && MayFell(t) && MayGather(t, VillagerConfig.WoodSet)); // full labelled chests, or never (logs and stumps are cleared anyway)
             });
         }
 

@@ -288,7 +288,7 @@ namespace Villagers
         }
 
         /// <summary>What they carry that a portal won't take (the game's own word for it, put in your language on your game), or null.</summary>
-        private static string Blocked(ZDO z, ZDO pack)
+        internal static string Blocked(ZDO z, ZDO pack)
         {
             Villager v = Net.Find<Villager>(z.m_uid);
             Inventory here = v != null ? v.PackToRead : null;

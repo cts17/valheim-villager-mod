@@ -85,6 +85,26 @@ namespace Villagers
     }
 
     /// <summary>
+    /// What a helper has lost while helping a friend up. Small hits are borne; it stops once they add up to a fifth of the
+    /// helper's full health. Mending in between doesn't make up for them.
+    /// </summary>
+    internal struct HelpHits
+    {
+        public const float Bears = 0.2f;
+        private float m_last, m_lost;
+
+        public void Start(float health) { m_last = health; m_lost = 0f; }
+
+        /// <summary>Call as it goes on. True once it's too much.</summary>
+        public bool TooMuch(float health, float max)
+        {
+            if (health < m_last) m_lost += m_last - health;
+            m_last = health;
+            return m_lost > 0f && m_lost >= max * Bears;
+        }
+    }
+
+    /// <summary>
     /// A key held on purpose. It counts from a press seen while watching: one held already when the watching began, or while
     /// typing, does nothing until it's been let go. Letting go starts it over.
     /// </summary>

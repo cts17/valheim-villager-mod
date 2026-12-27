@@ -11,7 +11,7 @@ namespace Villagers
         public string Shared = "";  // its $name
         public int Tier = -1;       // its biome, as the traders count it (-1: they don't know it)
         public StockKind Kind;
-        public bool Made;           // made or farmed, so the config's StockLimit doesn't count for it
+        public bool CanCraft;       // some crafter can make it: "Make up to" is for these
         public bool Crafted;        // made by a crafter: off until it's turned on (StockControl.MayMake)
     }
 
@@ -36,13 +36,6 @@ namespace Villagers
             return prefab != null && s_by.TryGetValue(prefab, out StockItem i) ? i : null;
         }
 
-        /// <summary>The limit that counts while no maximum is set: the config's, for what's gathered (0: none).</summary>
-        public static int NormalMax(string prefab)
-        {
-            StockItem i = Of(prefab);
-            return i == null || i.Made ? 0 : VillagerJob.ConfigLimit(prefab);
-        }
-
         private static void Refresh()
         {
             ObjectDB db = ObjectDB.instance;
@@ -54,7 +47,7 @@ namespace Villagers
             s_by.Clear();
 
             var traits = new Dictionary<string, StockTrait>(StringComparer.OrdinalIgnoreCase);
-            var made = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var crafted = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             void Mark(ItemDrop d, StockTrait t) { if (d) MarkGo(d.gameObject, t); }
             void MarkGo(GameObject go, StockTrait t)
             {
@@ -72,7 +65,7 @@ namespace Villagers
                         // a smelter burns fuel; a kiln, windmill or spinning wheel doesn't
                         if (c == null) continue;
                         if (sm.m_fuelItem != null && sm.m_maxFuel > 0) { Mark(c.m_from, StockTrait.Smelted); Mark(c.m_to, StockTrait.Smelted); }
-                        if (c.m_to) made.Add(c.m_to.gameObject.name);
+                        if (c.m_to) crafted.Add(c.m_to.gameObject.name);
                     }
                 CookingStation cs = go.GetComponent<CookingStation>();
                 if (cs != null && cs.m_conversion != null)
@@ -81,7 +74,7 @@ namespace Villagers
                         if (c == null) continue;
                         Mark(c.m_from, StockTrait.Cooked);
                         Mark(c.m_to, StockTrait.Cooked);
-                        if (c.m_to) made.Add(c.m_to.gameObject.name);
+                        if (c.m_to) crafted.Add(c.m_to.gameObject.name);
                     }
                 Fermenter f = go.GetComponent<Fermenter>();
                 if (f != null && f.m_conversion != null)
@@ -90,7 +83,7 @@ namespace Villagers
                         if (c == null) continue;
                         Mark(c.m_from, StockTrait.Brewed);
                         Mark(c.m_to, StockTrait.Brewed);
-                        if (c.m_to) made.Add(c.m_to.gameObject.name);
+                        if (c.m_to) crafted.Add(c.m_to.gameObject.name);
                     }
                 CharacterDrop cd = go.GetComponent<CharacterDrop>();
                 if (cd != null && cd.m_drops != null)
@@ -98,13 +91,11 @@ namespace Villagers
                 Pickable p = go.GetComponent<Pickable>();
                 if (p != null) MarkGo(p.m_itemPrefab, StockTrait.Picked);
             }
-            var crafted = new HashSet<string>(made, StringComparer.OrdinalIgnoreCase);
             if (PlantTable.Ready)
                 foreach (string name in PlantTable.Produce)
                 {
                     traits.TryGetValue(name, out StockTrait had);
                     traits[name] = had | StockTrait.Grown;
-                    made.Add(name);
                 }
 
             foreach (GameObject go in db.m_items)
@@ -123,7 +114,7 @@ namespace Villagers
                 {
                     Prefab = go.name, Shared = sh.m_name, Tier = TraderValues.TierOf(go.name),
                     Kind = StockRules.KindOf(go.name, t),
-                    Made = made.Contains(go.name) || recipe,
+                    CanCraft = crafted.Contains(go.name) || recipe,
                     Crafted = crafted.Contains(go.name) || (recipe && !gathered) // a recipe for something they also gather doesn't stop that
                 };
                 s_all.Add(i);

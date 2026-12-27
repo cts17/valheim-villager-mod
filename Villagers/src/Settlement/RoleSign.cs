@@ -48,6 +48,8 @@ namespace Villagers
         private static readonly int K_Name = "vlg_bname".GetStableHashCode();
         private static readonly int K_Reach = "vlg_reach".GetStableHashCode();
         private static readonly int K_Targets = "vlg_targets".GetStableHashCode();
+        private static readonly int K_Meads = "vlg_tavern_meads".GetStableHashCode();
+        private static readonly int K_MenuOnly = "vlg_menu_only".GetStableHashCode();
         private static readonly int K_Outline = "vlg_outline".GetStableHashCode(); // the building's kept outline (see EnsureBuilding)
 
         public static readonly List<RoleSign> All = new List<RoleSign>();
@@ -61,6 +63,10 @@ namespace Villagers
         public Role CurrentRole => IsValid ? (Role)Mathf.Clamp(Zdo.GetInt(K_Role, 0), 0, RoleCount - 1) : Role.House;
         public string BuildingName => IsValid ? Zdo.GetString(K_Name, "") : "";
         public string TargetsText => IsValid ? Zdo.GetString(K_Targets, "") : "";
+        /// <summary>A Tavern's meads, for the brewer of a settlement without a Brewery (KeepLists.SignList).</summary>
+        public string MeadsText => IsValid ? Zdo.GetString(K_Meads, "") : "";
+        /// <summary>A Tavern's switch: workers eat only what's on the menu, from the dining tables (TableMeals).</summary>
+        public bool MenuOnly => IsValid && Zdo.GetBool(K_MenuOnly, false);
         private int ReachIndex => IsValid ? Mathf.Clamp(Zdo.GetInt(K_Reach, 1), 0, 2) : 1;
         /// <summary>
         /// How far the building reaches from the sign: as far as its connected pieces go (see Building), or, when the
@@ -759,6 +765,23 @@ namespace Villagers
             return s_noList;
         }
 
+        /// <summary>The list this sign holds for a role: its own, or a Tavern's meads. "" when it has none.</summary>
+        public string ListText(Role list) =>
+            list == CurrentRole ? TargetsText : list == Role.Brewery && CurrentRole == Role.Tavern ? MeadsText : "";
+
+        /// <summary>A Tavern keeps the brewer's list while the settlement has no Brewery.</summary>
+        public bool HoldsMeads => CurrentRole == Role.Tavern && !TableMeals.PlaceOf(this).HasRole(Role.Brewery);
+
+        /// <summary>The Tavern's switch. False when a ward keeps this player out.</summary>
+        public bool SetMenuOnly(bool on)
+        {
+            if (!CanEdit || CurrentRole != Role.Tavern) return false;
+            if (on == MenuOnly) return true;
+            m_nview.ClaimOwnership();
+            Zdo.Set(K_MenuOnly, on);
+            return true;
+        }
+
         private string m_listText;
         private Dictionary<string, int> m_list;
         private static readonly Dictionary<string, int> s_noList = new Dictionary<string, int>();
@@ -797,6 +820,8 @@ namespace Villagers
             if (!Tiers.RoleOpen(r, tier)) { p?.Message(MessageHud.MessageType.Center, $"{RoleName(r)}: {Tiers.OpensAt(Tiers.RoleTier(r))}"); return false; }
             Write(K_Role, (int)r);
             if (TargetsText.Length > 0) Write(K_Targets, "");
+            if (MeadsText.Length > 0) Write(K_Meads, "");
+            if (MenuOnly) Zdo.Set(K_MenuOnly, false);
             WriteLabel();
             MarkStale(false);
             Settlement.PieceChanged(transform.position);
@@ -846,7 +871,7 @@ namespace Villagers
         public bool EditList()
         {
             if (!IsValid || !HasList(CurrentRole) || !PrivateArea.CheckAccess(transform.position)) return false;
-            if (HasMenuWindow(CurrentRole)) return KeepListWindow.Open(this); // brewery and market too
+            if (HasMenuWindow(CurrentRole)) return KeepListWindow.Open(this, CurrentRole); // brewery and market too
             m_editingTargets = true;
             TextInput.instance.RequestText(this, ListPrompt(CurrentRole), 400);
             return true;
@@ -855,11 +880,15 @@ namespace Villagers
         /// <summary>This player may change the sign (no ward keeps them out). Checked without flashing the ward.</summary>
         public bool CanEdit => IsValid && PrivateArea.CheckAccess(transform.position, 0f, false, false);
 
+        /// <summary>The brewer's list, kept on a Tavern.</summary>
+        public bool EditMeads() => IsValid && HoldsMeads && PrivateArea.CheckAccess(transform.position) && KeepListWindow.Open(this, Role.Brewery);
+
         /// <summary>The list from the Tavern menu or armory window. False when a ward keeps this player out.</summary>
-        public bool SetList(Dictionary<string, int> list)
+        public bool SetList(Dictionary<string, int> list, Role role)
         {
-            if (!CanEdit || !HasList(CurrentRole)) return false;
-            Write(K_Targets, list != null && list.Count > 0 ? VillagerConfig.TargetsToText(list) : "");
+            bool meads = role == Role.Brewery && CurrentRole == Role.Tavern;
+            if (!CanEdit || !(meads || (role == CurrentRole && HasList(role)))) return false;
+            Write(meads ? K_Meads : K_Targets, list != null && list.Count > 0 ? VillagerConfig.TargetsToText(list) : "");
             return true;
         }
 

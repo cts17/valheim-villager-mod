@@ -120,6 +120,21 @@ namespace Villagers
             m_container.m_name = v.VName;
         }
 
+        /// <summary>Their new name, for the pack's window and the tombstone. On whoever runs them.</summary>
+        internal void Rename(string name)
+        {
+            if (m_nview == null || !m_nview.IsValid()) return;
+            if (!m_nview.IsOwner()) m_nview.ClaimOwnership();
+            m_nview.GetZDO().Set(K_Name, name);
+            SetTitle(name);
+        }
+
+        /// <summary>Taken over from the game that still has it, unless someone has it open.</summary>
+        internal void TakeOver()
+        {
+            if (IsValid && !IsOpen && !m_nview.IsOwner()) m_nview.ClaimOwnership();
+        }
+
         internal void SetTitle(string name)
         {
             if (m_container) m_container.m_name = name;

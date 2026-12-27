@@ -87,7 +87,7 @@ namespace Villagers
         }
 
         public static string HoverText(Player p) => Localization.instance.Localize(
-            $"{p.GetPlayerName()}\n<color=#ff8080>Down: {SecondsLeft(p):0} s left</color>\n[<color=yellow><b>Hold $KEY_Use</b></color>] Help up (3 s, unhit)");
+            $"{p.GetPlayerName()}\n<color=#ff8080>Down: {SecondsLeft(p):0} s left</color>\n[<color=yellow><b>Hold $KEY_Use</b></color>] Help up (3 s)");
 
         // ---------- setting up ----------
 

@@ -32,22 +32,30 @@ namespace Villagers
         /// <summary>From Fresh, when the saved data has changed.</summary>
         private void ReadShifts(ZDO z)
         {
-            int Job(int j) => j >= 0 && j < JobCount ? (int)Choosable(j) : j; // folded jobs
             int main = (int)m_jobC;
-            int evening = Job(z.GetInt(K_Evening, ShiftRules.Unset));
-            int third = Job(z.GetInt(K_Job3, -1));
-            bool willing = evening == ShiftRules.Unset && ShiftRules.InEvening(third) && WillEvening(third, main, out _) != ShiftRules.Will.Refuses;
-            ShiftRules.Slots s = ShiftRules.Read(main, evening, z.GetInt(K_Night, ShiftRules.Unset), Job(z.GetInt(K_Help, ShiftRules.Unset)),
-                Job(z.GetInt(K_Job2, -1)), third, z.GetInt(Patrol.K_Shift, -1), willing);
+            ShiftRules.Slots s = ShiftsOf(z);
             bool off = z.GetInt(K_EveningsOff, 0) == 1 && Needs.On;
             if (!s.Equals(m_shiftsC) || off != m_eveningsOff || m_jobsC.Count == 0) m_clockAt = 0f;
-            m_beforeShifts = evening == ShiftRules.Unset;
+            m_beforeShifts = z.GetInt(K_Evening, ShiftRules.Unset) == ShiftRules.Unset;
             m_eveningsOff = off;
             m_shiftsC = s;
             // the jobs they hold, into one list kept for this villager, so asking for it makes nothing new
             m_jobsC.Clear();
             m_jobsC.Add(m_jobC);
             if (s.Evening >= 0 && s.Evening != main) m_jobsC.Add((JobType)s.Evening);
+        }
+
+        /// <summary>A villager's shifts from the saved data alone, loaded or not.</summary>
+        internal static ShiftRules.Slots ShiftsOf(ZDO z)
+        {
+            int Job(int j) => j >= 0 && j < JobCount ? (int)Choosable(j) : j; // folded jobs
+            int main = (int)Choosable(z.GetInt(K_Job, 0));
+            int evening = Job(z.GetInt(K_Evening, ShiftRules.Unset));
+            int third = Job(z.GetInt(K_Job3, -1));
+            bool willing = evening == ShiftRules.Unset && ShiftRules.InEvening(third)
+                && WillEvening(third, main, Having(Traits.Of(z)), out _) != ShiftRules.Will.Refuses;
+            return ShiftRules.Read(main, evening, z.GetInt(K_Night, ShiftRules.Unset), Job(z.GetInt(K_Help, ShiftRules.Unset)),
+                Job(z.GetInt(K_Job2, -1)), third, z.GetInt(Patrol.K_Shift, -1), willing);
         }
 
         /// <summary>Their day, evening and night, and whom they help.</summary>
@@ -166,21 +174,23 @@ namespace Villagers
 
         // ---------- who's willing ----------
 
-        private bool HasTrait(string name) => System.Enum.TryParse(name, out Traits.T t) && Traits.Has(this, t);
+        /// <summary>Whether these traits hold one, by its name, as ShiftRules asks for it.</summary>
+        internal static System.Func<string, bool> Having(Traits.T[] traits) =>
+            name => System.Enum.TryParse(name, out Traits.T t) && System.Array.IndexOf(traits, t) >= 0;
 
         /// <summary>What they think of an evening job, and the trait that decides it.</summary>
-        internal ShiftRules.Will WillEvening(int job, out Traits.T? because) => WillEvening(job, Shifts.Day, out because);
+        internal ShiftRules.Will WillEvening(int job, out Traits.T? because) => WillEvening(job, Shifts.Day, Having(Traits.Of(this)), out because);
 
-        private ShiftRules.Will WillEvening(int job, int day, out Traits.T? because)
+        private static ShiftRules.Will WillEvening(int job, int day, System.Func<string, bool> has, out Traits.T? because)
         {
-            ShiftRules.Will w = VillagerConfig.ShiftRefusals.Value ? ShiftRules.Evening(job, day, HasTrait, out string trait) : Fine(out trait);
+            ShiftRules.Will w = VillagerConfig.ShiftRefusals.Value ? ShiftRules.Evening(job, day, has, out string trait) : Fine(out trait);
             because = System.Enum.TryParse(trait, out Traits.T t) ? t : (Traits.T?)null;
             return w;
         }
 
-        internal ShiftRules.Will WillNight(out Traits.T? because)
+        private static ShiftRules.Will WillNight(System.Func<string, bool> has, out Traits.T? because)
         {
-            ShiftRules.Will w = VillagerConfig.ShiftRefusals.Value ? ShiftRules.Night(HasTrait, out string trait) : Fine(out trait);
+            ShiftRules.Will w = VillagerConfig.ShiftRefusals.Value ? ShiftRules.Night(has, out string trait) : Fine(out trait);
             because = System.Enum.TryParse(trait, out Traits.T t) ? t : (Traits.T?)null;
             return w;
         }
@@ -188,11 +198,15 @@ namespace Villagers
         private static ShiftRules.Will Fine(out string trait) { trait = ""; return ShiftRules.Will.Fine; }
 
         /// <summary>"Nervous: won't stand guard", or "" when they would.</summary>
-        internal string RefusesEvening(int job) =>
-            WillEvening(job, out Traits.T? t) == ShiftRules.Will.Refuses && t.HasValue ? $"{Traits.Name(t.Value)}: {Refusal(t.Value, job)}" : "";
+        internal string RefusesEvening(int job) => RefusesEvening(job, Shifts.Day, Having(Traits.Of(this)));
 
-        internal string RefusesNight() =>
-            WillNight(out Traits.T? t) == ShiftRules.Will.Refuses && t.HasValue ? $"{Traits.Name(t.Value)}: {(t.Value == Traits.T.LightSleeper ? "can't sleep by day" : t.Value == Traits.T.EarlyRiser ? "won't stay up all night" : "won't stand watch at night")}" : "";
+        internal static string RefusesEvening(int job, int day, System.Func<string, bool> has) =>
+            WillEvening(job, day, has, out Traits.T? t) == ShiftRules.Will.Refuses && t.HasValue ? $"{Traits.Name(t.Value)}: {Refusal(t.Value, job)}" : "";
+
+        internal string RefusesNight() => RefusesNight(Having(Traits.Of(this)));
+
+        internal static string RefusesNight(System.Func<string, bool> has) =>
+            WillNight(has, out Traits.T? t) == ShiftRules.Will.Refuses && t.HasValue ? $"{Traits.Name(t.Value)}: {(t.Value == Traits.T.LightSleeper ? "can't sleep by day" : t.Value == Traits.T.EarlyRiser ? "won't stay up all night" : "won't stand watch at night")}" : "";
 
         private static string Refusal(Traits.T t, int job)
         {
@@ -248,17 +262,35 @@ namespace Villagers
 
         private void RPC_SetSlot(long sender, int slot, int job)
         {
-            if (!m_nview.IsOwner()) return;
+            if (m_nview.IsOwner() && (Slot)slot != Slot.Day) SetSlotHere((Slot)slot, job);
+        }
+
+        /// <summary>Sets one slot, on the game that runs them.</summary>
+        internal void SetSlotHere(Slot slot, int job)
+        {
+            if (IsRunHere) ApplyShifts(With(Shifts, slot, job, Zdo));
+        }
+
+        /// <summary>The same for one nobody has loaded, in the saved data (FarOrders).</summary>
+        internal static void SetSlotUnloaded(ZDO z, Slot slot, int job)
+        {
+            if (z == null || !z.IsValid()) return;
+            ShiftRules.Slots was = ShiftsOf(z), s = With(was, slot, job, z);
+            if (!z.IsOwner()) z.SetOwner(Net.MyUid); // nobody runs it
+            WriteShifts(z, was, s);
+        }
+
+        private static ShiftRules.Slots With(ShiftRules.Slots s, Slot slot, int job, ZDO z)
+        {
             job = job >= 0 && job < JobCount ? (int)Choosable(job) : ShiftRules.None;
-            ShiftRules.Slots s = Shifts;
-            switch ((Slot)slot)
+            switch (slot)
             {
-                case Slot.Evening: s = ShiftRules.SetEvening(s, job); break;
-                case Slot.Night: s = ShiftRules.SetNight(s, job == ShiftRules.Guard, Zdo.GetInt(K_DayJob, ShiftRules.None)); break;
-                case Slot.Help: s = ShiftRules.SetHelp(s, job); break;
-                default: return;
+                case Slot.Day: return job >= 0 ? ShiftRules.SetDay(s, job) : s;
+                case Slot.Evening: return ShiftRules.SetEvening(s, job);
+                case Slot.Night: return ShiftRules.SetNight(s, job == ShiftRules.Guard, z.GetInt(K_DayJob, ShiftRules.None));
+                case Slot.Help: return ShiftRules.SetHelp(s, job);
+                default: return s;
             }
-            ApplyShifts(s);
         }
 
         private void RPC_SetShifts(long sender, int day, int evening, int night, int help)
@@ -278,18 +310,23 @@ namespace Villagers
         private void ApplyShifts(ShiftRules.Slots s)
         {
             ShiftRules.Slots was = Shifts;
-            if (s.Holds(ShiftRules.Priest) && !was.Holds(ShiftRules.Priest)) Faith.JobSet(this, ShiftRules.Priest);
-            if (s.NightWatch && was.Day >= 0) Zdo.Set(K_DayJob, was.Day);
-            Zdo.Set(K_Job, s.NightWatch ? ShiftRules.Guard : s.Day);
-            Zdo.Set(K_Evening, s.Evening);
-            Zdo.Set(K_Night, s.Night);
-            Zdo.Set(K_Help, s.Help);
+            WriteShifts(Zdo, was, s);
             if (was.Equals(s)) return;
-            if (s.Evening != was.Evening) Zdo.Set(K_EveningsOff, 0); // a new start; Needs looks again soon
             LeaveJob();
             m_scheduler.Reset();
             SetStatus("");
             ApplyModeToAI();
+        }
+
+        private static void WriteShifts(ZDO z, ShiftRules.Slots was, ShiftRules.Slots s)
+        {
+            if (s.Holds(ShiftRules.Priest) && !was.Holds(ShiftRules.Priest)) Faith.JobSet(z, ShiftRules.Priest);
+            if (s.NightWatch && was.Day >= 0) z.Set(K_DayJob, was.Day);
+            z.Set(K_Job, s.NightWatch ? ShiftRules.Guard : s.Day);
+            z.Set(K_Evening, s.Evening);
+            z.Set(K_Night, s.Night);
+            z.Set(K_Help, s.Help);
+            if (s.Evening != was.Evening) z.Set(K_EveningsOff, 0); // a new start; Needs looks again soon
         }
 
         /// <summary>The day job of a new hire until you give them another: open in any settlement, a Camp too.</summary>
@@ -312,9 +349,10 @@ namespace Villagers
         // ---------- in words ----------
 
         /// <summary>"Farmer, Steward in the evening", for a panel.</summary>
-        internal string ShiftText(bool help = true)
+        internal string ShiftText(bool help = true) => ShiftText(Shifts, help);
+
+        internal static string ShiftText(ShiftRules.Slots s, bool help)
         {
-            ShiftRules.Slots s = Shifts;
             var parts = new List<string>();
             if (s.Day >= 0) parts.Add(JobName((JobType)s.Day));
             else parts.Add("Night guard");
@@ -325,9 +363,10 @@ namespace Villagers
         }
 
         /// <summary>What a slot shows: a job's name, "Free" or "Bed".</summary>
-        internal string SlotText(Slot slot)
+        internal string SlotText(Slot slot) => SlotText(Shifts, slot);
+
+        internal static string SlotText(ShiftRules.Slots s, Slot slot)
         {
-            ShiftRules.Slots s = Shifts;
             int j = slot == Slot.Day ? s.Day : slot == Slot.Evening ? s.Evening : slot == Slot.Night ? s.Night : s.Help;
             return j >= 0 ? JobName((JobType)j) : slot == Slot.Evening ? "Free" : slot == Slot.Help ? "Nobody" : "Bed";
         }

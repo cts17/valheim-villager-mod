@@ -85,10 +85,11 @@ namespace Villagers
 
         private bool m_vanilla;
 
+        // a wanderer with a bow or staff fights with it: the game's AI would only shoot from arm's length.
         // followers always fight with it, however far from a player (a follower sent off or left behind fought
         // with the game's simple AI before); guards do too while an enemy is near, in any PerformanceMode.
-        private bool UseDriver => VillagerConfig.SmartCombat.Value && V.CurrentMode != Villager.Mode.Wild
-                                  && (V.CurrentMode == Villager.Mode.Follow || Expedition.IsAway(V)
+        private bool UseDriver => VillagerConfig.SmartCombat.Value && (V.CurrentMode != Villager.Mode.Wild || V.WildShooter)
+                                  && (V.CurrentMode == Villager.Mode.Follow || V.WildShooter || Expedition.IsAway(V)
                                       || Players.AnyWithin(V.transform.position, 60f)
                                       || ((Perf.High || V.Guarding) && Threats.Near(V.transform.position, Perf.FarFightRange).Count > 0));
 
@@ -253,7 +254,7 @@ namespace Villagers
             if (V.m_foodErrand.Tick(dt)) return false;
             if (V.m_food.IsHungry)
             {
-                V.SetStatus("hungry, no food in the chests");
+                V.SetStatus(V.m_food.TableOnly ? "hungry, nothing from the menu on the dining table" : "hungry, no food in the chests");
                 V.IdleNearHome(dt);
                 return false;
             }

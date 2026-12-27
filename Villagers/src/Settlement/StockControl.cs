@@ -5,7 +5,7 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// The Stock tab's rules: for each item, how many villagers leave in the chests and how many they make or gather up to.
+    /// The Stock tab's rules: for each item, how many villagers leave in the chests and how many they craft up to.
     /// Kept on the settlement stone, so everyone's game has them. Players change them by a step at a time, sent to whichever
     /// game owns the stone: two players at the same item, or quick clicks, add up.
     ///
@@ -115,7 +115,7 @@ namespace Villagers
             if (s == null || prefab == null) return false;
             foreach (RoleSign sign in s.Signs)
                 if (sign && sign.TargetsText.Length > 0 && Array.IndexOf(s_craftLists, sign.CurrentRole) >= 0 && sign.ListOrDefault().ContainsKey(prefab)) return true;
-            return false;
+            return !s.HasRole(RoleSign.Role.Brewery) && KeepLists.SignList(s, RoleSign.Role.Brewery).ContainsKey(prefab); // the meads on the Tavern's sign
         }
 
         /// <summary>Whether crafters here make this crafted item without being asked for it.</summary>
@@ -255,7 +255,7 @@ namespace Villagers
             by = Mathf.Clamp(by, -StockRules.Top, StockRules.Top);
             Dictionary<string, StockRule> rules = StockRules.Parse(nv.GetZDO().GetString(K_Rules, ""));
             if (!rules.TryGetValue(f[0], out StockRule r)) r = StockRule.None;
-            if (f[1] == "max") r.Max = StockRules.StepMax(r.Max, by, StockItems.NormalMax(f[0]));
+            if (f[1] == "max") r.Max = StockRules.StepMax(r.Max, by);
             else if (f[1] == "never") r.Max = by != 0 ? 0 : StockRule.NoMax;
             else if (f[1] == "min") r.Min = StockRules.StepMin(r.Min, by);
             else return;

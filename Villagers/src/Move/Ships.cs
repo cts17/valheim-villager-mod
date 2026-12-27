@@ -164,7 +164,8 @@ namespace Villagers
         private int m_index;
         private float m_lastOnShip;
         private bool m_leaving; // the leader is ashore: getting off on foot
-        private float m_helped, m_helpFrom; // helping someone aboard up, and since when
+        private float m_helped; // helping someone aboard up, this long
+        private HelpHits m_helpHits;
 
         public override bool Wants()
         {
@@ -266,8 +267,8 @@ namespace Villagers
         }
 
         /// <summary>
-        /// A player down on the deck. Nobody walks about aboard, so the companion nearest to them helps from its own place, unhit
-        /// and as long as it would take kneeling.
+        /// A player down on the deck. Nobody walks about aboard, so the companion nearest to them helps from its own place, for
+        /// as long as it would take kneeling, on the same terms.
         /// </summary>
         private bool HelpAboard(float dt)
         {
@@ -279,7 +280,11 @@ namespace Villagers
             }
             V.m_pose.Keep();
             PlayerDown.Claim(V.m_humanoid, down);
-            if (m_helped <= 0f || (V.m_combat != null && V.m_combat.LastHitAt > m_helpFrom)) { m_helped = 0f; m_helpFrom = Time.time; }
+            if (m_helped <= 0f || m_helpHits.TooMuch(V.m_humanoid.GetHealth(), V.m_humanoid.GetMaxHealth()))
+            {
+                m_helped = 0f;
+                m_helpHits.Start(V.m_humanoid.GetHealth());
+            }
             m_helped += dt;
             V.SetStatus($"helping {down.GetPlayerName()} up");
             if (m_helped < KnockOut.HelpSeconds(V)) return true;

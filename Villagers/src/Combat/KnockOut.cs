@@ -222,7 +222,7 @@ namespace Villagers
         public static bool JustRaised(Villager v) => v != null && Time.time - v.RaisedAt < VillagerConfig.HelpUpWaitSeconds.Value;
 
         /// <summary>
-        /// How long helping a friend up takes, unhit the whole time: 3 s for you or a villager, 2 s for a healer
+        /// How long helping a friend up takes, without losing too much health meanwhile (HelpHits): 3 s for you or a villager, 2 s for a healer
         /// (the Healer role or a healer at home), 1 s for a Reviver.
         /// </summary>
         public static float HelpSeconds(Villager helper, bool healer = false)
@@ -264,7 +264,7 @@ namespace Villagers
 
     /// <summary>
     /// You helping a knocked-out villager, or a player who is down, up: hold the Use key beside them (within
-    /// 2.5 m) for 3 s without being hit. Letting go, moving away, being hit, or them getting up some other way stops it; you
+    /// 2.5 m) for 3 s. Letting go, moving away, losing a fifth of your health (HelpHits), or them getting up some other way stops it; you
     /// can start again. "Help up" on the wheel or in their panel has no key to hold, so it says how.
     /// </summary>
     internal static class PlayerHelpUp
@@ -272,7 +272,8 @@ namespace Villagers
         private const float Reach = 2.5f;
         private static Villager s_v;
         private static Player s_p; // one of the two
-        private static float s_start, s_health;
+        private static float s_start;
+        private static HelpHits s_hits;
 
         // a ring round the crosshair that fills as you help them up
         private static GameObject s_ring;
@@ -338,7 +339,7 @@ namespace Villagers
             s_v = v;
             s_p = down;
             s_start = Time.time;
-            s_health = p.GetHealth();
+            s_hits.Start(p.GetHealth());
             try { p.StartEmote("kneel", false); } catch { }
         }
 
@@ -365,10 +366,8 @@ namespace Villagers
             string name = v is null ? o.GetPlayerName() : v.VName;
             if (Vector3.Distance(p.transform.position, (v is null ? o.transform : v.transform).position) > Reach) { Stop(p, $"You stopped helping {name} up"); return; }
             if (!PlayerDown.UseHeld) { Stop(p, HowTo(name)); return; }
-            float hp = p.GetHealth();
-            if (hp < s_health - 0.5f) { Stop(p, $"Hit! Start again to help {name} up"); return; }
+            if (s_hits.TooMuch(p.GetHealth(), p.GetMaxHealth())) { Stop(p, $"Hit too hard! Start again to help {name} up"); return; }
             if (o) PlayerDown.Claim(p, o);
-            s_health = Mathf.Max(s_health, hp);
             float left = KnockOut.PlayerHelpSeconds - (Time.time - s_start);
             if (left <= 0f)
             {
@@ -423,7 +422,7 @@ namespace Villagers
         private Player m_player;       // a player who is down goes before a villager who is
         private float m_with;
         private bool m_knelt;  // on its knees beside the friend
-        private float m_since; // when it started helping (a hit after that starts it over)
+        private HelpHits m_hits; // what it lost while helping (too much starts it over)
 
         public override bool Wants()
         {
@@ -463,9 +462,9 @@ namespace Villagers
             }
             V.StopMoving();
             V.m_ai.LookAt(at);
-            if (m_with <= 0f) { m_since = Time.time; if (!m_knelt) { m_knelt = true; Emotes.Play(V, "kneel|comehere"); } }
-            // hit while helping: start again
-            if (V.m_combat != null && V.m_combat.LastHitAt > m_since) { m_with = 0f; m_since = Time.time; V.SetStatus($"hit while helping {name} up"); return false; }
+            if (m_with <= 0f) { m_hits.Start(V.m_humanoid.GetHealth()); if (!m_knelt) { m_knelt = true; Emotes.Play(V, "kneel|comehere"); } }
+            // hurt too much while helping: start again
+            if (m_hits.TooMuch(V.m_humanoid.GetHealth(), V.m_humanoid.GetMaxHealth())) { m_with = 0f; V.SetStatus($"hit while helping {name} up"); return false; }
             m_with += dt;
             float need = KnockOut.HelpSeconds(V);
             V.SetStatus($"helping {name} up ({Mathf.Max(0f, need - m_with):0.0} s)");

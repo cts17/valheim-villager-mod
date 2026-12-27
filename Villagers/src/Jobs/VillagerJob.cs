@@ -88,6 +88,8 @@ namespace Villagers
             m_target = null;
             m_targetCollider = null;
             m_fetchFrom = null;
+            if (m_hive) Ignore(m_hive, 120f);
+            m_hive = null;
             Claims.Release(V);
         }
 
@@ -543,11 +545,11 @@ namespace Villagers
         /// </summary>
         protected Component NearestOnBoard<T>(string rule, Func<T, bool> shared, bool cached = true) where T : Component
         {
-            string before = m_limitSkipped;
-            m_limitSkipped = "";
+            string before = m_skipped;
+            m_skipped = "";
             T found = Scan.NearestOnBoard(V.Center, V.Radius, V.transform.position, rule, shared, (T c) => Free(c), out Collider col, cached,
-                                          () => m_limitSkipped, out string note);
-            m_limitSkipped = note.Length > 0 ? note : before;
+                                          () => m_skipped, out string note);
+            m_skipped = note.Length > 0 ? note : before;
             if (found != null) { m_scanCollider = col; return found; }
             foreach (AreaMarker m in ExtraAreas()) // also inside this job's markers where they reach past the settlement's edge
             {
@@ -855,8 +857,8 @@ namespace Villagers
         private int SeedReserve(PlantInfo i, bool tree) =>
             tree ? 0 : StockRules.ExtraReserve(VillagerConfig.FarmerSeedReserve.Value, StockControl.MinOf(Here, i.SeedShared));
 
-        /// <summary>The settlement holds the maximum set on its Stock tab of what this grows into: no more of it is planted.</summary>
-        protected bool EnoughGrown(PlantInfo i) => i.Yield.Length > 0 && StockControl.AtMax(Here, i.Yield);
+        /// <summary>The Stock tab says never to what this grows into: it isn't planted.</summary>
+        protected bool EnoughGrown(PlantInfo i) => i.Yield.Length > 0 && StockControl.Max(Here, i.Yield) == 0;
 
         private int Available(string sharedName) => InReach(sharedName);
 

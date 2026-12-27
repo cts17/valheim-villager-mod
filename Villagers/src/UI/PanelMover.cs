@@ -12,8 +12,9 @@ namespace Villagers
     /// Player Inventory, Quick Slots and the like) push the inventory and the HUD about, so a panel placed beside them can
     /// end up off screen: drag it back, and the place is kept for next time.
     ///
-    /// Each panel has a key (its name). The offset from where the mod would put it is kept per key in the config
-    /// (PanelPositions), so it holds whatever the screen size. A panel that would still be off the screen, even in part,
+    /// Each panel has a key (its name). The offset from where the mod would put it is kept per key in this computer's own
+    /// settings for the game (PlayerPrefs). A config file is no place for it: a mod manager that updates or syncs a profile
+    /// writes over those. An offset holds whatever the screen size. A panel that would still be off the screen, even in part,
     /// is pulled back onto it every frame (without changing what's saved, so it goes back if the other mod goes).
     ///
     /// Dragging starts anywhere on the panel that doesn't take a drag itself: a scroll list scrolls and a slider slides as
@@ -28,7 +29,8 @@ namespace Villagers
 
         private static readonly Dictionary<string, Vector2> s_offsets = new Dictionary<string, Vector2>(StringComparer.Ordinal);
         private static readonly List<PanelMover> s_live = new List<PanelMover>();
-        private static string s_loadedFrom;
+        private const string Pref = "VLG_PanelPositions";
+        private static bool s_loaded;
         private static readonly Vector3[] s_corners = new Vector3[4], s_rootCorners = new Vector3[4];
 
         // ---------- attaching ----------
@@ -56,7 +58,7 @@ namespace Villagers
         }
 
         private void OnEnable() { if (!s_live.Contains(this)) s_live.Add(this); }
-        private void OnDisable() { m_dragging = false; s_live.Remove(this); }
+        private void OnDisable() { if (m_dragging) { m_dragging = false; Save(); } s_live.Remove(this); }
 
         // ---------- dragging ----------
 
@@ -76,7 +78,11 @@ namespace Villagers
             if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(parent, e.position - e.delta, cam, out Vector2 before)) return;
             Vector2 d = now - before;
             if (d.sqrMagnitude < 0.0001f) return;
-            m_rt.anchoredPosition += d;
+            // only as far as it really goes: a place past the screen's edge isn't one to remember
+            Vector2 from = m_rt.anchoredPosition;
+            m_rt.anchoredPosition = from + d;
+            KeepOnScreen(m_rt);
+            d = m_rt.anchoredPosition - from;
             Load();
             s_offsets[Key] = Offset(Key) + d;
         }
@@ -122,10 +128,9 @@ namespace Villagers
 
         private static void Load()
         {
-            string text = VillagerConfig.PanelPositions != null ? VillagerConfig.PanelPositions.Value ?? "" : "";
-            if (ReferenceEquals(text, s_loadedFrom) || text == s_loadedFrom) return;
-            s_loadedFrom = text;
-            s_offsets.Clear();
+            if (s_loaded) return;
+            s_loaded = true;
+            string text = PlayerPrefs.GetString(Pref, "");
             foreach (string part in text.Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries))
             {
                 int eq = part.IndexOf('=');
@@ -140,16 +145,14 @@ namespace Villagers
 
         private static void Save()
         {
-            if (VillagerConfig.PanelPositions == null) return;
             var parts = new List<string>();
             foreach (var kv in s_offsets)
             {
                 if (kv.Value.sqrMagnitude < 0.25f) continue;
                 parts.Add(kv.Key + "=" + kv.Value.x.ToString("0", CultureInfo.InvariantCulture) + "," + kv.Value.y.ToString("0", CultureInfo.InvariantCulture));
             }
-            string text = string.Join(";", parts);
-            s_loadedFrom = text;
-            VillagerConfig.PanelPositions.Value = text;
+            PlayerPrefs.SetString(Pref, string.Join(";", parts));
+            PlayerPrefs.Save(); // now, not when the game closes (it may crash first)
         }
 
         /// <summary>Moves a key's saved offset by d (for a panel the game owns, like the pack window).</summary>

@@ -116,7 +116,9 @@ namespace Villagers
                     string want = q;
                     l.Add(new ReadyNeed { Label = UiKit.ItemName(want), Is = it => ItemUtil.PrefabName(it) == want, Want = 5 });
                 }
-            l.Add(new ReadyNeed { Label = "food", Is = it => ItemUtil.IsFood(it) && !Feasts.IsFeast(it), Want = 12 });
+            Vector3 at = m_readyAt.transform.position;
+            System.Func<ItemDrop.ItemData, bool> menu = TableMeals.MenuIfOn(Settlement.For(at, m_readyAt.Range), at, m_readyAt.Range); // only what's on the menu there
+            l.Add(new ReadyNeed { Label = "food", Is = it => ItemUtil.IsFood(it) && !Feasts.IsFeast(it) && (menu == null || menu(it)), Want = 12 });
             return l;
         }
 

@@ -17,6 +17,9 @@ namespace Villagers
         public int ArmorChance = 100;                       // percent
         public List<KeyValuePair<string, int>> Extras = new List<KeyValuePair<string, int>>(); // always (shield, arrows)
         public List<KeyValuePair<string, int>> Food = new List<KeyValuePair<string, int>>();
+        public List<Loadout> Loadouts = new List<Loadout>(); // some carry one of these instead: archers, mages
+        public bool LoadoutsSet;                            // the file gave this biome's loadouts (replacing the defaults)
+        public int LoadoutChance = 60;                      // percent of wanderers with one
         public int Cost = 500;                              // coins to hire
         public List<string> Quests = new List<string>();    // "fetch Item:amount" or "slay Creature:count"
         public bool QuestsSet;                              // the file gave this biome's quests (replacing the defaults)
@@ -169,11 +172,19 @@ namespace Villagers
             return true;
         }
 
-        /// <summary>Cost and errands. "quest" lines add up; the first one replaces the built-in list.</summary>
+        /// <summary>Cost, errands and loadouts. "quest" lines add up, as "loadout" lines do; the first one replaces the built-in list.</summary>
         private bool TakeMore(BiomeHire b, string key, string value)
         {
             switch (key)
             {
+                case "loadout":
+                {
+                    if (!b.LoadoutsSet) { b.Loadouts.Clear(); b.LoadoutsSet = true; }
+                    Loadout l = LoadoutRules.Parse(value);
+                    if (l != null) b.Loadouts.Add(l);
+                    return true;
+                }
+                case "loadout_chance": if (int.TryParse(value, out int lc)) b.LoadoutChance = Mathf.Clamp(lc, 0, 100); return true;
                 case "cost": if (int.TryParse(value, out int c)) b.Cost = Mathf.Max(0, c); return true;
                 case "quest":
                 case "quests":
@@ -252,6 +263,62 @@ namespace Villagers
             "PiquantPie:3, ScorchingMedley:3, SizzlingBerryBroth:3",
         };
 
+        // one line per loadout: a tower shield makes a tank, a bow an archer, a staff with eitr food a mage (StaffShield: a healer)
+        private const string MistMage = "HelmetMage, ArmorMageChest, ArmorMageLegs, CapeFeather, KnifeBlackMetal, MagicallyStuffedShroom:3, YggdrasilPorridge:3, SeekerAspic:3";
+        private const string AshMage = "HelmetMage_Ashlands, ArmorMageChest_Ashlands, ArmorMageLegs_Ashlands, CapeAsh, KnifeSkollAndHati, SparklingShroomshake:3, MarinatedGreens:3, YggdrasilPorridge:3";
+        private const string Flametal = "HelmetFlametal, ArmorFlametalChest, ArmorFlametalLegs, CapeAsh";
+        private const string AskHide = "HelmetAshlandsMediumHood, ArmorAshlandsMediumChest, ArmorAshlandsMediumlegs, CapeAsksvin, KnifeSkollAndHati";
+        private static readonly string[] AshlandsLoadouts =
+        {
+            "archer = BowAshlands, ArrowCharred:40, " + AskHide,
+            "crossbow = CrossbowRipper, BoltCharred:40, " + AskHide,
+            "shieldbearer = MaceEldner, ShieldFlametalTower, " + Flametal,
+            "fire mage = StaffFireball, " + AshMage,
+            "frost mage = StaffIceShards, " + AshMage,
+            "healer = StaffShield, " + AshMage,
+        };
+        private static readonly string[][] DefaultLoadouts =
+        {
+            new[]
+            {
+                "archer = Bow, ArrowFlint:30, KnifeFlint, HelmetLeather, ArmorLeatherChest, ArmorLeatherLegs",
+                "shieldbearer = Club, ShieldWoodTower, ArmorLeatherChest, ArmorLeatherLegs",
+            },
+            new[]
+            {
+                "archer = BowFineWood, ArrowBronze:40, KnifeCopper, HelmetTrollLeather, ArmorTrollLeatherChest, ArmorTrollLeatherLegs, CapeTrollHide",
+                "shieldbearer = MaceBronze, ShieldBoneTower, HelmetBronze, ArmorBronzeChest, ArmorBronzeLegs, CapeDeerHide",
+            },
+            new[]
+            {
+                "archer = BowHuntsman, ArrowIron:40, KnifeChitin, HelmetRoot, ArmorRootChest, ArmorRootLegs, CapeTrollHide",
+                "shieldbearer = MaceIron, ShieldIronTower, HelmetIron, ArmorIronChest, ArmorIronLegs, CapeTrollHide",
+                "axeman = Battleaxe, HelmetIron, ArmorIronChest, ArmorIronLegs, CapeTrollHide",
+            },
+            new[]
+            {
+                "archer = BowDraugrFang, ArrowObsidian:40, KnifeSilver, HelmetFenring, ArmorFenringChest, ArmorFenringLegs, CapeWolf",
+                "shieldbearer = MaceSilver, ShieldSerpentscale, HelmetDrake, ArmorWolfChest, ArmorWolfLegs, CapeWolf",
+                "axeman = BattleaxeCrystal, HelmetDrake, ArmorWolfChest, ArmorWolfLegs, CapeWolf",
+            },
+            new[]
+            {
+                "archer = BowDraugrFang, ArrowNeedle:40, KnifeBlackMetal, HelmetLox, ArmorLoxChest, ArmorLoxLegs, CapeLox",
+                "shieldbearer = MaceNeedle, ShieldBlackmetalTower, HelmetPadded, ArmorPaddedCuirass, ArmorPaddedGreaves, CapeLinen",
+                "axeman = BattleaxeBlackmetal, HelmetPadded, ArmorPaddedCuirass, ArmorPaddedGreaves, CapeLinen",
+            },
+            new[]
+            {
+                "archer = BowSpineSnap, ArrowCarapace:40, KnifeSkollAndHati, HelmetCarapace, ArmorCarapaceChest, ArmorCarapaceLegs, CapeFeather",
+                "crossbow = CrossbowArbalest, BoltCarapace:40, KnifeBlackMetal, HelmetCarapace, ArmorCarapaceChest, ArmorCarapaceLegs, CapeFeather",
+                "fire mage = StaffFireball, " + MistMage,
+                "frost mage = StaffIceShards, " + MistMage,
+                "healer = StaffShield, " + MistMage,
+            },
+            AshlandsLoadouts,
+            AshlandsLoadouts,
+        };
+
         /// <summary>Levels 1-3 in the Meadows and 3 more for each biome after it, up to level 20.</summary>
         public static int DefaultLevelMin(int tier) => Mathf.Min(1 + 3 * tier, Leveling.MaxLevel);
         public static int DefaultLevelMax(int tier) => Mathf.Min(3 + 3 * tier, Leveling.MaxLevel);
@@ -270,6 +337,7 @@ namespace Villagers
                 ArmorChance = DefaultArmorChance[tier],
                 Extras = Amounts(DefaultExtras[tier]),
                 Food = Amounts(DefaultFood[tier]),
+                Loadouts = DefaultLoadouts[tier].Select(LoadoutRules.Parse).Where(l => l != null).ToList(),
                 Cost = DefaultCost(tier),
                 Quests = DefaultQuests[tier].Split(';').Select(x => x.Trim()).Where(x => x.Length > 0).ToList(),
             };
@@ -285,6 +353,11 @@ namespace Villagers
             sb.Append("#   armor:        and each of these pieces, with armor_chance percent chance each\n");
             sb.Append("#   extras:       always carried (shields, arrows), Item:amount\n");
             sb.Append("#   food:         always carried, Item:amount\n");
+            sb.Append("#   loadout:      a full set some carry instead of the weapons, armor and extras above, one per line:\n");
+            sb.Append("#                 name = Item, Item:amount. A bow with arrows makes an archer, a tower shield a tank, a staff with\n");
+            sb.Append("#                 eitr food a mage. Food in a loadout replaces the biome's food. Armor in it is always worn.\n");
+            sb.Append("#                 A biome without these lines uses the built-in ones.\n");
+            sb.Append("#   loadout_chance: percent of wanderers who carry one, shared evenly among them (60). 0: nobody does\n");
             sb.Append("#   cost:         coins to hire one\n");
             sb.Append("#   quest:        an errand a wanderer can give, one per line: slay Creature:count, or fetch Trophy:amount\n");
             sb.Append("#                 (slay counts creatures whose game name starts with Creature; fetch takes trophies only,\n");
@@ -305,6 +378,8 @@ namespace Villagers
                 sb.Append($"  armor_chance: {b.ArmorChance}\n");
                 if (b.Extras.Count > 0) sb.Append($"  extras: {string.Join(", ", b.Extras.Select(kv => kv.Value > 1 ? $"{kv.Key}:{kv.Value}" : kv.Key))}\n");
                 sb.Append($"  food: {string.Join(", ", b.Food.Select(kv => $"{kv.Key}:{kv.Value}"))}\n");
+                sb.Append($"  loadout_chance: {b.LoadoutChance}\n");
+                foreach (string l in DefaultLoadouts[t]) sb.Append($"  loadout: {l}\n");
                 sb.Append($"  cost: {b.Cost}\n");
                 foreach (string q in b.Quests) sb.Append($"  quest: {q}\n");
                 if (t == Ids.Length - 1) sb.Append("  # the game has no Deep North gear yet, so this uses the Ashlands set\n");

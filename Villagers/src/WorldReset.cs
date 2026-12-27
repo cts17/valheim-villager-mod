@@ -64,6 +64,7 @@ namespace Villagers
             Step("fires", FireZones.ResetWorld);
             Step("ships", ShipSeats.ResetWorld);
             Step("travel", Travel.ResetWorld);
+            Step("left behind", LeftBehind.ResetWorld);
             Step("your party", Party.ResetWorld);
             Step("follower catch-up", FollowerCatchUp.ResetWorld);
             Step("poses", Pose.ResetWorld);

@@ -91,8 +91,11 @@ namespace Villagers
         {
             Transform t = transform;
             m_grid.Clear(); m_tints.Clear(); m_tintMarks.Clear(); m_hairMarks.Clear(); m_skinMarks.Clear();
-            m_title = UiKit.Title(t, "", Pad, 20f, W - 2f * Pad);
+            m_title = UiKit.Title(t, "", Pad, 20f, W - 2f * Pad - 70f);
             m_title.color = UiKit.Orange;
+            // their name, for whoever hired them
+            Button quill = UiKit.IconBtn(t, "Feathers", "Rename", W - Pad - 56f, 20f, 52f, 48f, () => RenameBox.Ask(m_v), "Give them another name");
+            quill.gameObject.SetActive(Mine);
             UiKit.Divider(t, Pad, 80f, W - 2f * Pad);
 
             // the villager as everyone sees them now

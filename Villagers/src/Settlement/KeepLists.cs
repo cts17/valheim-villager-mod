@@ -40,16 +40,19 @@ namespace Villagers
 
         /// <summary>
         /// Every list on the settlement's signs of this role, merged (the larger amount wins). Empty when no such
-        /// sign has a list. Built new on each call.
+        /// sign has a list. Built new on each call. The meads are on the Tavern's sign while there's no Brewery.
         /// </summary>
         public static Dictionary<string, int> SignList(Settlement s, RoleSign.Role role)
         {
             var d = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
             if (s == null) return d;
+            RoleSign.Role on = role == RoleSign.Role.Brewery && !s.HasRole(role) ? RoleSign.Role.Tavern : role;
             foreach (RoleSign sign in s.Signs)
             {
-                if (!sign || sign.CurrentRole != role || sign.TargetsText.Length == 0) continue;
-                foreach (var kv in sign.ListOrDefault())
+                if (!sign || sign.CurrentRole != on) continue;
+                string text = sign.ListText(role);
+                if (text.Length == 0) continue;
+                foreach (var kv in on == role ? sign.ListOrDefault() : VillagerConfig.ParseTargets(text))
                     if (!d.TryGetValue(kv.Key, out int n) || kv.Value > n) d[kv.Key] = kv.Value;
             }
             return d;

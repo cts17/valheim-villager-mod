@@ -99,6 +99,20 @@ namespace Villagers.Tests
             T.Eq(-1, Hold(ref k, true, false, 50), "and still holding it when the chat closes");
         }
 
+        private static void SmallHits()
+        {
+            var h = new HelpHits();
+            h.Start(80f);
+            T.False(h.TooMuch(80f, 100f), "unhurt");
+            T.False(h.TooMuch(61f, 100f), "19 of 100 lost");
+            T.False(h.TooMuch(70f, 100f), "mended a little");
+            T.True(h.TooMuch(69f, 100f), "20 lost in all, mending aside");
+            h.Start(69f);
+            T.False(h.TooMuch(50f, 100f), "a new start counts afresh");
+            h.Start(50f);
+            T.True(h.TooMuch(30f, 100f), "a fifth at once, of full health and not of what's left");
+        }
+
         internal static void Register(List<KeyValuePair<string, Action>> to)
         {
             to.Add(new KeyValuePair<string, Action>("player down: when, and when not", Down));
@@ -108,6 +122,7 @@ namespace Villagers.Tests
             to.Add(new KeyValuePair<string, Action>("player down: the last seconds", LastChance));
             to.Add(new KeyValuePair<string, Action>("player down: with no fight on", Quiet));
             to.Add(new KeyValuePair<string, Action>("player down: whose turn", Order));
+            to.Add(new KeyValuePair<string, Action>("helping up: small hits don't stop it", SmallHits));
         }
     }
 }

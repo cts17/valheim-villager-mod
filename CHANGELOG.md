@@ -1,5 +1,27 @@
 # Changelog
 
+## 1.4.0
+
+Everyone needs this version, including a dedicated server.
+
+- **Your party still lives at home.** A villager in your party stays on their settlement's Villagers tab, however far away they are. So does one out at a work camp. Before, they dropped off the list once they weren't near you.
+- **Orders from the list.** Change a far villager's shifts there, mark them as a companion, find them on the map or send them home.
+- **Work here means here.** Clicking it for someone in your party sends them back to that settlement from wherever they are. Before, they had to be standing in it. One who carries something a portal won't take stays put, as with Send home.
+- **Small hits don't stop a rescue.** Helping someone up now carries on until you've lost 20% of your full health during it. Before, any hit made you start over. The same goes for villagers who help.
+- **Meals from the menu only.** A new switch on the Tavern's sign, off by default. With it on, the cook sets the dining table only with food ticked on the Tavern menu. Workers at home eat only from that table, not from the chests or their own packs. Food you put in their quick slots still counts. Companions eat what they carry, as do workers at a camp. The switch needs a dining table to work.
+- **Brew without a Brewery.** While a settlement has no Brewery, the Tavern's sign holds the list of meads to brew. The Stock tab opens it too. Once you put up a Brewery, its own list counts instead.
+- **Experience at a glance.** Each companion's card has a thin white bar below the stamina. It fills as they near their next level.
+- **"Make up to" is for crafting.** An amount there no longer stops anyone gathering, chopping, mining, hunting, fishing or farming. Items nobody can craft don't have that amount any more. The X still means never.
+- **Gathering stops when the labelled chests are full.** Workers used to stop at 500 of an item. Now they go on until every chest labelled for that item is full, even if other chests have room. Crops stay in the ground, trees stay standing. Loose items stay where they lie. An item without a labelled chest is gathered until no chest has room. Work camp trips follow the same rule. The `StockLimit` setting is gone, as is `StockLimits`.
+- **Rename your villagers.** Click the feather at the top of a villager's panel, or in their Looks window, to give them another name. Only whoever hired them can.
+- **Summon is Shift+' now.** Shift+G also opened the game's own G wheel. The setting is called `SummonKey`. If you had picked your own key for `RecallKey`, set it again there.
+- **Left behind? You'll know.** When a companion can't keep up or gets stopped at a portal, a yellow message says who it is. It names what they carry if a portal won't take it. A pin marks where they were last seen until they're back with you, even with map pins turned off.
+- **Summon three times and they come.** From more than 300 m away, a companion with ore now stays behind when you summon, as at a portal. Press Shift+' three times within 5 seconds to insist. They drop what a portal won't take where they stand, then come to you. This works for one who waits at a portal too. Pick up what they dropped within an hour: like anything left on the ground away from a base, it disappears after that. Only someone knocked out still can't come, or someone whose pack is open.
+- **Panels stay where you put them.** Places are now kept with the game's own settings on your computer, not in the config file, which a mod manager can overwrite. The party cards no longer jump back up when you drag them low on the screen. Drag your panels into place once more after this update.
+- **Hives get emptied.** Nobody collected from beehives or birds' nests. Now Herders do, as do Gatherers, once one is half full. They stop when every chest labelled for honey or feathers is full.
+- **Priests sleep at their site.** A Priest could never take a bed in a Religious site. Now one moves in by themselves when a bed there is free, even if they already have a bed elsewhere.
+- **Wanderers of every kind.** Six in ten now carry a full set of their own. You'll meet archers in every biome, shieldbearers in all but the Mistlands, axemen from the Swamp to the Plains. From the Mistlands on there are crossbows, mages and healers. Those with a bow or staff shoot from a distance, even before you hire them. Add your own in `villagers.hiring.yaml` with `loadout` lines. `loadout_chance: 0` turns them off for a biome. Wanderers already in your world keep what they carry.
+
 ## 1.3.5
 
 Everyone needs this version, including a dedicated server.

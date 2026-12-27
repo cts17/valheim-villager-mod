@@ -34,7 +34,6 @@ namespace Villagers
         private Character m_lastAttacker;
         private float m_lastHitAt = -100f;
         internal bool HitLately => Time.time - m_lastHitAt < 15f;
-        internal float LastHitAt => m_lastHitAt; // helping a friend up stops when it is hit
 
         private float m_helpedUpAt = -100f;
         internal const float RecoverSeconds = 15f;

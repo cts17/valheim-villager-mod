@@ -13,7 +13,7 @@ namespace Villagers
     /// Every villager you've hired, wherever they are in the world, with pins on your map.
     ///
     /// Only the server has every villager (most are in areas nobody has loaded), so your game asks it for your list:
-    /// every RosterSeconds while pins are on or the list is open. The server answers from the list of villagers it
+    /// every RosterSeconds. The server answers from the list of villagers it
     /// already keeps for deciding who runs them (and from the fallen villagers waiting to come back), so asking costs
     /// it almost nothing. Positions are where each villager was last saved, which is live for anyone near a player.
     /// Pins are made by this mod and not saved into your map: they come back each time the list does.
@@ -35,6 +35,11 @@ namespace Villagers
             public int RaiseCost;
             public ZDOID Id;                     // the villager, or the fallen's marker
             public bool Companion;               // marked (Party)
+            public bool HasShifts;               // the two below were sent (not for the fallen)
+            public ShiftRules.Slots Shifts;
+            public Traits.T[] Traits = new Traits.T[0]; // for the shifts they refuse
+            public bool Held;                    // stopped at a portal by what they carry
+            public string Why = "";              // following but far off: the item a portal won't take, or "down"
             public bool Waiting => Fallen && BackInSeconds < 0;
         }
 
@@ -65,11 +70,9 @@ namespace Villagers
 
         // ---------- your game ----------
 
-        /// <summary>From Plugin.Update: asks for the list while pins are on or the list is open, and keeps the pins current.</summary>
+        /// <summary>From Plugin.Update: asks for the list, for the pins, the windows and companions left behind.</summary>
         public static void Tick(Player p)
         {
-            bool want = VillagerConfig.MapPins.Value || RosterWindow.IsOpen || SettlementPanel.IsOpen; // the panel lists the fallen
-            if (!want) { ClearPins(); return; }
             if (Time.time >= s_askAt) Ask(p);
         }
 
@@ -82,13 +85,17 @@ namespace Villagers
         }
 
         /// <summary>Asks again in a moment (something on the list was just changed).</summary>
-        public static void AskSoon() => s_askAt = Mathf.Min(s_askAt, Time.time + 0.6f);
+        public static void AskSoon(float seconds = 0.6f) => s_askAt = Mathf.Min(s_askAt, Time.time + seconds);
+
+        /// <summary>One of your villagers on the list as it is now, or null.</summary>
+        public static Entry Find(ZDOID id) => s_list.Find(e => e.Id == id);
 
         private static void RPC_List(long sender, string data)
         {
             if (sender != Net.ServerUid && !Net.IsServer) return;
             s_list = Parse(data);
             s_lastAnswer = Time.time;
+            LeftBehind.Listed();
             UpdatePins();
         }
 
@@ -104,6 +111,7 @@ namespace Villagers
         {
             var sb = new StringBuilder();
             List<ZDO> all = Ownership.AllVillagers ?? ZdoScan.All(VillagerPrefab.PrefabName);
+            bool known = Players.TryFind(playerId, out Vector3 asker);
             foreach (ZDO z in all)
             {
                 if (z == null || z.GetLong(Villager.K_Owner, 0L) != playerId) continue;
@@ -113,7 +121,7 @@ namespace Villagers
                 Row(sb, z.GetString(Villager.K_Name, "Villager"), z.GetInt(Villager.K_Job, 0), mode,
                     Mathf.Max(1, z.GetInt(Leveling.K_Level, VillagerConfig.StartLevel.Value)), z.GetPosition(),
                     z.GetBool(Villager.K_HasHome, false), z.GetVec3(Villager.K_Home, Vector3.zero), false, 0, z.GetString(Villager.K_Status, ""),
-                    z.GetInt(CombatRole.K_Role, 0), ZDOID.None, 0, z.m_uid, Party.Marked(z));
+                    z.GetInt(CombatRole.K_Role, 0), ZDOID.None, 0, z.m_uid, Party.Marked(z), z, WhyBehind(z, mode, known, asker));
             }
             List<ZDO> spirits = Respawner.Spirits;
             if (spirits != null && ZNet.instance != null)
@@ -135,14 +143,31 @@ namespace Villagers
             return sb.ToString();
         }
 
+        /// <summary>For one who follows but isn't near: what keeps them.</summary>
+        private static string WhyBehind(ZDO z, int mode, bool known, Vector3 asker)
+        {
+            if (mode != (int)Villager.Mode.Follow && !LeftBehind.IsHeld(z)) return "";
+            if (z.GetLong(KnockOut.K_DownAt, 0L) != 0L) return LeftBehind.Down;
+            if (!known || !LeftBehind.PortalRule(z.GetPosition(), asker)) return "";
+            return Party.Blocked(z, ZDOMan.instance.GetZDO(ZdoLinks.Get(z, Villager.K_Pack))) ?? "";
+        }
+
         private static void Row(StringBuilder sb, string name, int job, int mode, int level, Vector3 pos, bool hasHome, Vector3 home,
-            bool fallen, int backIn, string status, int role, ZDOID spirit, int cost, ZDOID id, bool companion)
+            bool fallen, int backIn, string status, int role, ZDOID spirit, int cost, ZDOID id, bool companion, ZDO living = null, string why = "")
         {
             sb.Append(Clean(name)).Append('|').Append(job.ToString(CI)).Append('|').Append(mode.ToString(CI)).Append('|')
               .Append(level.ToString(CI)).Append('|').Append(V(pos)).Append('|').Append(hasHome ? "1" : "0").Append('|').Append(V(home))
               .Append('|').Append(fallen ? "1" : "0").Append('|').Append(backIn.ToString(CI)).Append('|').Append(Clean(status)).Append('|').Append(role.ToString(CI))
               .Append('|').Append(spirit.UserID.ToString(CI)).Append('|').Append(((long)spirit.ID).ToString(CI)).Append('|').Append(cost.ToString(CI))
-              .Append('|').Append(id.UserID.ToString(CI)).Append('|').Append(((long)id.ID).ToString(CI)).Append('|').Append(companion ? "1" : "0").Append('\n');
+              .Append('|').Append(id.UserID.ToString(CI)).Append('|').Append(((long)id.ID).ToString(CI)).Append('|').Append(companion ? "1" : "0");
+            if (living != null)
+            {
+                ShiftRules.Slots s = Villager.ShiftsOf(living);
+                sb.Append('|').Append(string.Join(",", new[] { s.Day, s.Evening, s.Night, s.Help }.Select(n => n.ToString(CI)).ToArray()))
+                  .Append('|').Append(string.Join(",", Traits.Of(living).Select(t => ((int)t).ToString(CI)).ToArray()))
+                  .Append('|').Append(LeftBehind.IsHeld(living) ? "1" : "0").Append('|').Append(Clean(why));
+            }
+            sb.Append('\n');
         }
 
         private static List<Entry> Parse(string data)
@@ -154,7 +179,7 @@ namespace Villagers
                 if (f.Length < 17) continue;
                 try
                 {
-                    list.Add(new Entry
+                    var e = new Entry
                     {
                         Name = f[0],
                         Job = int.Parse(f[1], CI),
@@ -172,7 +197,16 @@ namespace Villagers
                         RaiseCost = int.Parse(f[13], CI),
                         Id = new ZDOID(long.Parse(f[14], CI), (uint)long.Parse(f[15], CI)),
                         Companion = f[16] == "1",
-                    });
+                    };
+                    if (f.Length >= 19)
+                    {
+                        int[] s = f[17].Split(',').Select(n => int.Parse(n, CI)).ToArray();
+                        e.Shifts = new ShiftRules.Slots { Day = s[0], Evening = s[1], Night = s[2], Help = s[3] };
+                        e.Traits = f[18].Split(',').Where(n => n.Length > 0).Select(n => (Traits.T)int.Parse(n, CI)).ToArray();
+                        e.HasShifts = true;
+                        if (f.Length >= 21) { e.Held = f[19] == "1"; e.Why = f[20]; }
+                    }
+                    list.Add(e);
                 }
                 catch { }
             }
@@ -193,6 +227,7 @@ namespace Villagers
         public static string JobOrMode(Entry e)
         {
             if (e.Fallen) return "fallen";
+            if (e.Held) return "left behind";
             switch ((Villager.Mode)e.Mode)
             {
                 case Villager.Mode.Follow: return "following";
@@ -228,16 +263,21 @@ namespace Villagers
 
         private static void UpdatePins()
         {
-            if (!VillagerConfig.MapPins.Value || Minimap.instance == null) { ClearPins(); return; }
+            if (Minimap.instance == null) { ClearPins(); return; }
+            // one left behind is on the map whatever MapPins says
+            Player me = Player.m_localPlayer;
+            var left = new HashSet<ZDOID>(s_list.Where(e => LeftBehind.Behind(e, me)).Select(e => e.Id));
+            List<Entry> shown = VillagerConfig.MapPins.Value ? s_list : s_list.Where(e => left.Contains(e.Id)).ToList();
+            if (shown.Count == 0) { ClearPins(); return; }
             // Only rebuild when something that shows changed (pins don't move on their own, so small moves are skipped).
-            string key = string.Join(";", s_list.Select(e => $"{e.Name}{e.Job}{e.Mode}{e.Role}{e.Fallen}{Mathf.RoundToInt(e.Pos.x / 4f)},{Mathf.RoundToInt(e.Pos.z / 4f)}{BackIn(e)}"));
+            string key = string.Join(";", shown.Select(e => $"{left.Contains(e.Id)}{e.Name}{e.Job}{e.Mode}{e.Role}{e.Fallen}{Mathf.RoundToInt(e.Pos.x / 4f)},{Mathf.RoundToInt(e.Pos.z / 4f)}{BackIn(e)}"));
             if (key == s_pinKey && s_pins.Count > 0) return;
             ClearPins();
             s_pinKey = key;
             int icon = Mathf.Clamp(VillagerConfig.PinIcon.Value, 0, 4);
             // The enum runs Icon0, Icon1, Icon2, Icon3, Death, Bed, Icon4, so the fifth icon is named, not counted.
             Minimap.PinType type = icon == 4 ? Minimap.PinType.Icon4 : (Minimap.PinType)icon;
-            foreach (Entry e in s_list)
+            foreach (Entry e in shown)
             {
                 string label = e.Fallen ? $"{e.Name} (fallen, {BackIn(e)})" : $"{e.Name} ({JobOrMode(e)})";
                 try
@@ -245,6 +285,7 @@ namespace Villagers
                     // the job's or combat role's icon (the pin's picture is made from this on the map's next update).
                     Sprite look = VillagerConfig.PinJobIcons.Value && !e.Fallen ? VillagerIcons.For(e.Mode, e.Job, e.Role) : null;
                     if (look != null) label = e.Name; // the icon says the role; just the name
+                    if (left.Contains(e.Id)) label = LeftBehind.Yellow($"{e.Name} (left behind)");
                     Minimap.PinData pin = Minimap.instance.AddPin(e.Pos, type, label, false, false);
                     if (look != null && pin != null) pin.m_icon = look;
                     s_pins.Add(pin);

@@ -82,6 +82,9 @@ namespace Villagers
             finally { s_picker = null; }
         }
 
+        /// <summary>Whether a villager may take from a beehive or nest here.</summary>
+        public static bool MayTake(Villager v, Vector3 pos) => s_access == null || Allowed(v, pos, false);
+
         /// <summary>Whether a villager's owner may do this here. Plants may also be open to everyone in a ward's own settings.</summary>
         private static bool Allowed(Villager v, Vector3 pos, bool plant)
         {

@@ -11,10 +11,10 @@ namespace Villagers
     /// Your game watches you. When a teleport starts (a portal, a dungeon door, anything that teleports you), it notes
     /// your followers within FollowThroughRange. When you arrive, it tells every game which followers those were:
     /// whoever runs each one moves it behind you, and the server moves the ones nobody has loaded any more, pack and all,
-    /// the same way the call key (G) already does.
+    /// the same way the call key already does.
     ///
     /// Portals keep their rule: a follower carrying something that can't go through a portal (ore, metal, eggs...)
-    /// stays where they are and waits, and you get a message naming the item. Dungeon doors have no such rule.
+    /// stays where they are and waits, and you get a message naming the item (LeftBehind). Dungeon doors have no such rule.
     /// </summary>
     internal static class Travel
     {
@@ -30,6 +30,7 @@ namespace Villagers
             s_wasTeleporting = false;
             s_pending = "";
             s_pendingPlayer = 0L;
+            ForgetHeld();
         }
 
 
@@ -50,6 +51,7 @@ namespace Villagers
         private static void Started(Player p)
         {
             s_pending = "";
+            ForgetHeld();
             if (!VillagerConfig.FollowThroughPortals.Value) return;
             bool portal = p.m_distantTeleport;
             bool rules = portal && VillagerConfig.FollowersObeyPortalRules.Value && !PortalsTakeEverything();
@@ -69,8 +71,8 @@ namespace Villagers
                     string blocked = BlockedItem(v);
                     if (blocked != null)
                     {
-                        v.RequestMode(p, Villager.Mode.Wait, true);
-                        p.Message(MessageHud.MessageType.TopLeft, $"{v.VName} waits here: they carry {blocked}, which can't go through a portal");
+                        v.m_nview.InvokeRPC(LeftBehind.HeldRpc);
+                        s_heldIds.Add(v.Zdo.m_uid); s_heldNames.Add(v.VName); s_heldItems.Add(blocked);
                         continue;
                     }
                 }
@@ -82,8 +84,15 @@ namespace Villagers
             s_pendingPlayer = me;
         }
 
+        // stopped by what they carry, told once you've arrived
+        private static readonly List<ZDOID> s_heldIds = new List<ZDOID>();
+        private static readonly List<string> s_heldNames = new List<string>(), s_heldItems = new List<string>();
+
+        private static void ForgetHeld() { s_heldIds.Clear(); s_heldNames.Clear(); s_heldItems.Clear(); }
+
         private static void Arrived(Player p)
         {
+            if (s_heldIds.Count > 0) { LeftBehind.AtPortal(p, s_heldIds, s_heldNames, s_heldItems); ForgetHeld(); }
             if (s_pending.Length == 0 || ZRoutedRpc.instance == null) return;
             string ids = s_pending;
             s_pending = "";

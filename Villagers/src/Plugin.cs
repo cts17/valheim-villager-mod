@@ -27,7 +27,7 @@ namespace Villagers
 
         public const string PluginGUID = "villagers.valheim";
         public const string PluginName = "Villagers";
-        public const string PluginVersion = "1.3.5";
+        public const string PluginVersion = "1.4.0";
 
         internal static Plugin Instance;
         internal static BepInEx.Logging.ManualLogSource Log;
@@ -213,6 +213,7 @@ namespace Villagers
             Step("the raven's tips", () => Hugin.Tick());
             Step("slot colours", () => GameUi.Tick());   // the real slot colour, read off your inventory
             Step("follower catch-up", p, q => FollowerCatchUp.Tick(q)); // followers left behind come to you
+            Step("companions left behind", p, q => LeftBehind.Tick(q)); // a message and a pin
             Step("hires", p, q => HirePending.Tick(q)); // hires paid here: noted once taken on, else paid back
             Step("asking for the trader file", () => TraderConfig.Tick()); // asks the server for its trader file
             Step("asking for the looks file", () => Looks.Tick());

@@ -217,6 +217,7 @@ namespace Villagers
             m_nview.Register<long, bool>(Approach.AttendRpc, (s, id, window) => Approach.RPC_Attend(this, id, window)); // a player looks at them
             m_nview.Register<int>("VLG_QuestGive", (s, n) => Errands.RPC_Give(this, n));
             m_nview.Register<int, Vector3>("VLG_SetMode", RPC_SetMode);
+            m_nview.Register(LeftBehind.HeldRpc, RPC_HeldBack);
             m_nview.Register<int>("VLG_SetJob", RPC_SetJob);
             m_nview.Register<Vector3, long, Vector3>(Expedition.EscortRpc, (s, camp, back, board) => Expedition.RPC_Escort(this, camp, back, board));
             m_nview.Register<string, bool>(Requests.ApproveRpc, (s, key, on) => Requests.RPC_Approve(this, key, on));
@@ -466,6 +467,20 @@ namespace Villagers
 
         private void GiveStarterItems(BiomeHire b)
         {
+            int kit = LoadoutRules.Pick(b.Loadouts.Count, b.LoadoutChance, Random.Range(0f, 100f));
+            if (kit >= 0)
+            {
+                bool fed = false;
+                foreach (var kv in b.Loadouts[kit].Items)
+                {
+                    GameObject prefab = ObjectDB.instance ? ObjectDB.instance.GetItemPrefab(kv.Key) : null;
+                    ItemDrop drop = prefab ? prefab.GetComponent<ItemDrop>() : null;
+                    fed |= drop && ItemUtil.IsFood(drop.m_itemData);
+                    ItemUtil.Add(Pack, kv.Key, kv.Value);
+                }
+                if (!fed) foreach (var kv in b.Food) ItemUtil.Add(Pack, kv.Key, kv.Value);
+                return;
+            }
             if (b.Weapons.Count > 0) ItemUtil.Add(Pack, b.Weapons[Random.Range(0, b.Weapons.Count)], 1);
             foreach (string armor in b.Armor)
                 if (Random.Range(0, 100) < b.ArmorChance) ItemUtil.Add(Pack, armor, 1);
@@ -473,12 +488,20 @@ namespace Villagers
             foreach (var kv in b.Food) ItemUtil.Add(Pack, kv.Key, kv.Value);
         }
 
-        /// <summary>From the Looks window, on whoever runs them: hair, beard, hair colour or skin.</summary>
+        /// <summary>From the Looks window, on whoever runs them: their name, hair, beard, hair colour or skin.</summary>
         internal void SetLook(string what, string value)
         {
             if (!IsRunHere) return;
             switch (what)
             {
+                case "name":
+                {
+                    string name = NameRules.Clean(value);
+                    if (name.Length == 0) return;
+                    Zdo.Set(K_Name, name);
+                    if (m_packObj != null) m_packObj.Rename(name);
+                    return;
+                }
                 case "hair": Zdo.Set(K_Hair, value ?? ""); break;
                 case "beard": Zdo.Set(K_Beard, value ?? ""); break;
                 case "haircolor": case "skin":
@@ -595,20 +618,23 @@ namespace Villagers
                 return false;
             }
             SettlementBanner home = Tiers.HomeOf(this);
+            string full = j == JobType.Trader && !Holds(JobType.Trader) ? NoTraderRoom(home, this) : "";
+            if (full.Length == 0) return true;
+            p?.Message(MessageHud.MessageType.Center, full);
+            return false;
+        }
+
+        /// <summary>Why this settlement has no room for another trader, or "".</summary>
+        internal static string NoTraderRoom(SettlementBanner home, Villager except)
+        {
             int tier = Tiers.Of(home);
-            if (j == JobType.Trader && !Holds(JobType.Trader) && home != null && Tiers.JobOpen(j, tier))
-            {
-                int traders = 0;
-                foreach (Villager w in Tiers.Workers(home)) if (w != this && w.Holds(JobType.Trader)) traders++;
-                int cap = Tiers.TraderCap(tier);
-                if (traders >= cap)
-                {
-                    p?.Message(MessageHud.MessageType.Center, tier < Tiers.Top ? $"A {Tiers.Name(tier)} has room for {cap} trader{(cap == 1 ? "" : "s")}; a {Tiers.Name(tier + 1)} has room for {Tiers.TraderCap(tier + 1)}"
-                        : $"A {Tiers.Name(tier)} has room for {cap} traders");
-                    return false;
-                }
-            }
-            return true;
+            if (!Tiers.On || home == null || !Tiers.JobOpen(JobType.Trader, tier)) return "";
+            int traders = 0;
+            foreach (Villager w in Tiers.Workers(home)) if (w != except && w.Holds(JobType.Trader)) traders++;
+            int cap = Tiers.TraderCap(tier);
+            if (traders < cap) return "";
+            return tier < Tiers.Top ? $"A {Tiers.Name(tier)} has room for {cap} trader{(cap == 1 ? "" : "s")}; a {Tiers.Name(tier + 1)} has room for {Tiers.TraderCap(tier + 1)}"
+                : $"A {Tiers.Name(tier)} has room for {cap} traders";
         }
 
         /// <summary>
@@ -624,11 +650,13 @@ namespace Villagers
         }
 
         /// <summary>Why no settlement has opened this job for them yet, or "".</summary>
-        internal string JobClosed(JobType j)
+        internal string JobClosed(JobType j) => JobClosed(j, CurrentMode == Mode.Work ? Tiers.HomeOf(this) : null);
+
+        /// <summary>The same by the settlement they're at work in, or null for one who isn't.</summary>
+        internal static string JobClosed(JobType j, SettlementBanner home)
         {
             if (!Tiers.On) return "";
             int need = Tiers.JobTier(j);
-            SettlementBanner home = CurrentMode == Mode.Work ? Tiers.HomeOf(this) : null;
             if (home != null) return Tiers.JobOpen(j, Tiers.Of(home)) ? "" : Tiers.OpensAt(need);
             int best = YourTiers.Best(Player.m_localPlayer);
             if (best >= need) return "";

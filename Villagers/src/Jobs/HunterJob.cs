@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 
 namespace Villagers
@@ -90,7 +91,7 @@ namespace Villagers
                 m_nextLook = Time.time + Perf.Wait(3f);
                 // first, what's lying about nearby: kills made while fighting, or left when the pack was full
                 if (FindStrayLoot()) return;
-                m_limitSkipped = "";
+                m_skipped = "";
                 m_prey = FindPrey();
                 m_nothingLastLook = m_prey == null;
                 if (m_prey == null) { IdleOrStore(dt); return; }
@@ -174,23 +175,23 @@ namespace Villagers
                 Character c = e.C;
                 if (c == null || e.Player || c.GetHealth() <= 0f || c.IsTamed() || c.InWater()) continue;
                 if (!VillagerConfig.HuntTargetSet.Contains(Utils.GetPrefabName(c.gameObject))) continue;
-                if (!InGrounds(e.Pos) || IsIgnored(c) || Claims.TakenByOther(V, c) || e.Villager || PreyAtLimit(c)) continue;
+                if (!InGrounds(e.Pos) || IsIgnored(c) || Claims.TakenByOther(V, c) || e.Villager || PreyUnwanted(c)) continue;
                 float d = Vector3.Distance(e.Pos, me);
                 if (d < bestD) { best = c; bestD = d; }
             }
             return best;
         }
 
-        /// <summary>The chests already hold the stock limit of everything this animal drops.</summary>
-        private bool PreyAtLimit(Character c)
+        /// <summary>Nothing this animal is hunted for is wanted now. A trophy is a stroke of luck, so it doesn't count.</summary>
+        private bool PreyUnwanted(Character c)
         {
             CharacterDrop cd = c.GetComponent<CharacterDrop>();
-            if (cd == null || cd.m_drops == null || cd.m_drops.Count == 0) return false;
-            foreach (CharacterDrop.Drop d in cd.m_drops)
-                if (d != null && d.m_prefab != null && !AtLimit(d.m_prefab.name)) return false;
-            m_limitSkipped = Clean(c.name);
-            return true;
+            if (cd == null || cd.m_drops == null) return false;
+            return !MayGather(cd.m_drops.Where(d => d != null && d.m_prefab != null && !IsTrophy(d.m_prefab)).Select(d => d.m_prefab.name), VillagerConfig.HuntSet);
         }
+
+        private static bool IsTrophy(GameObject go) =>
+            go.GetComponent<ItemDrop>() is ItemDrop d && d.m_itemData.m_shared.m_itemType == ItemDrop.ItemData.ItemType.Trophy;
 
         private bool ClearShot(Character c)
         {
@@ -199,7 +200,8 @@ namespace Villagers
         }
 
         private bool IsLoot(ItemDrop d) =>
-            ItemUtil.Loose(d) && !IsIgnored(d) && !Junked(ItemUtil.PrefabName(d)) && VillagerConfig.HuntSet.Contains(ItemUtil.PrefabName(d));
+            ItemUtil.Loose(d) && !IsIgnored(d) && !Junked(ItemUtil.PrefabName(d)) && VillagerConfig.HuntSet.Contains(ItemUtil.PrefabName(d))
+            && !Full(ItemUtil.PrefabName(d));
 
         /// <summary>Hunted things lying within StrayRadius of the hunter, in its hunting grounds. True when one was found.</summary>
         private bool FindStrayLoot()

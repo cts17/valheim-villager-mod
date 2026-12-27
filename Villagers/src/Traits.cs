@@ -81,8 +81,16 @@ namespace Villagers
         public static T[] Of(Villager v)
         {
             if (!On || v == null || !v.IsValid) return new T[0];
-            int seed = Seed(v);
-            string swaps = v.Zdo.GetString(K_Swaps, ""); // traits changed by a prestige
+            if (v.IsRunHere && v.Zdo.GetInt(K_Seed, 0) == 0) v.Zdo.Set(K_Seed, Seed(v.Zdo));
+            return Of(v.Zdo);
+        }
+
+        /// <summary>The same from the saved data alone, for one nobody has loaded.</summary>
+        internal static T[] Of(ZDO z)
+        {
+            if (!On || z == null) return new T[0];
+            int seed = Seed(z);
+            string swaps = z.GetString(K_Swaps, ""); // traits changed by a prestige
             int key = swaps.Length == 0 ? seed : seed ^ swaps.GetStableHashCode();
             if (s_cache.TryGetValue(key, out T[] got)) return got;
             int count = Mathf.Clamp(VillagerConfig.TraitsPerVillager.Value, 0, 5);
@@ -134,15 +142,13 @@ namespace Villagers
             return true;
         }
 
-        private static int Seed(Villager v)
+        private static int Seed(ZDO z)
         {
-            int seed = v.Zdo.GetInt(K_Seed, 0);
+            int seed = z.GetInt(K_Seed, 0);
             if (seed != 0) return seed;
-            ZDOID id = v.Zdo.m_uid;
+            ZDOID id = z.m_uid;
             seed = $"vlg-traits:{id.UserID}:{id.ID}".GetStableHashCode();
-            if (seed == 0) seed = 1;
-            if (v.IsRunHere) v.Zdo.Set(K_Seed, seed);
-            return seed;
+            return seed == 0 ? 1 : seed;
         }
 
         private static bool OppositeOf(T a, T b) => Opposites.Any(pair => pair.Contains(a) && pair.Contains(b));
@@ -238,7 +244,8 @@ namespace Villagers
         public static bool IsNightBard(Villager v) => v.Holds(Villager.JobType.Bard) && v.Shifts.Evening == ShiftRules.Bard && Has(v, T.NightOwl);
 
         /// <summary>Added to the wake, stop-work and bed times (Routine), in fractions of a day: about an hour.</summary>
-        public static float DayShift(Villager v) => Has(v, T.EarlyRiser) ? -0.04f : Has(v, T.NightOwl) ? 0.04f : 0f;
+        public static float DayShift(Villager v) => DayShift(Of(v));
+        internal static float DayShift(T[] traits) => traits.Contains(T.EarlyRiser) ? -0.04f : traits.Contains(T.NightOwl) ? 0.04f : 0f;
 
         /// <summary>How far they spot enemies and loose items, against the usual.</summary>
         public static float SightFactor(Villager v) => Has(v, T.SharpEyed) ? 1.25f : Has(v, T.ShortSighted) ? 0.8f : 1f;

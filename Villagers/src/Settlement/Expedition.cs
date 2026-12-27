@@ -123,6 +123,11 @@ namespace Villagers
             // and of that, what lies in a biome that takes guards: by kind, then biome (null: none), then tier
             private readonly int[][][] m_held = new int[KindCount][][];
             public readonly List<FishHere> Fish = new List<FishHere>();
+            public readonly List<string>[] Gives = new List<string>[KindCount]; // what a trip of each kind is for (null: not known)
+
+            /// <summary>Every chest at home labelled for what this kind of trip brings is full.</summary>
+            public bool HomeIsFull(int kind, Settlement home) =>
+                kind >= 0 && kind < KindCount && Gives[kind] != null && GatherRules.LeaveIt(Gives[kind], home.LabelsFull);
 
             public Camp()
             {
@@ -206,10 +211,16 @@ namespace Villagers
             waits = "";
             waitsAt = null;
             if (!On || v == null || !KindOn(kind)) return null;
+            Settlement home = Settlement.For(v.Center, v.Radius);
             foreach (Camp c in s_camps.Where(x => x.Open && x.Creator == v.OwnerId && x.Allows(kind)).OrderBy(x => Vector3.Distance(x.Pos, v.Center)))
             {
                 Trek best = null;
-                if (kind == KindOre && c.Crypt && Can(v, c, 2, kind, true, null, ref waits, ref waitsAt)) best = new Trek { Camp = c, Biome = 2, Crypt = true };
+                if (kind == KindOre && c.Crypt && !home.LabelsFull("IronScrap") && Can(v, c, 2, kind, true, null, ref waits, ref waitsAt)) best = new Trek { Camp = c, Biome = 2, Crypt = true };
+                if (best == null && c.HomeIsFull(kind, home))
+                {
+                    if (waitsAt == null) { waits = $"every chest at home labelled for {string.Join(" or ", c.Gives[kind].Select(Name))} is full"; waitsAt = c; }
+                    continue;
+                }
                 for (int b = 7; b > 0 && best == null; b--)
                     if (c.Held(kind, b, tier) > 0 && Can(v, c, b, kind, false, more, ref waits, ref waitsAt)) best = new Trek { Camp = c, Biome = b };
                 if (best == null && c.Free(kind, tier) > 0 && Can(v, c, 0, kind, false, more, ref waits, ref waitsAt)) best = new Trek { Camp = c };
@@ -740,6 +751,7 @@ namespace Villagers
             z.Set(K_Trek, mark);
             z.Set(K_Bait, kind == KindFish ? TakeBait(v, camp, mark) : "");
             z.Set(K_TripNotYet, string.Join(",", camp.NotYet));
+            z.Set(K_TripFull, FullAtHome(v));
             NoteWaiting(v, null, "");
             z.Set(K_DockAt, ride.Board);
             z.Set(K_BySea, ride.Sea); // ShipOre or CartOre
@@ -909,6 +921,7 @@ namespace Villagers
             z.Set(K_Trek, mark);
             z.Set(K_Bait, kind == KindFish ? TakeBait(v, c, mark) : "");
             z.Set(K_TripNotYet, string.Join(",", c.NotYet));
+            z.Set(K_TripFull, FullAtHome(v));
             NoteWaiting(v, null, "");
             z.Set(K_BySea, true);
             z.Set(K_Kind, kind);
@@ -1115,6 +1128,8 @@ namespace Villagers
         private const string NotYetRpc = "VLG_CampNotYet";
         internal static readonly int K_NotYet = "vlg_camp_notyet".GetStableHashCode(); // on a camp: those ores (a,b,c)
         private static readonly int K_TripNotYet = "vlg_exp_notyet".GetStableHashCode(); // on a miner away: those they were told to leave as they set off
+        private static readonly int K_TripFull = "vlg_exp_full".GetStableHashCode(); // on a worker away: what the labelled chests at home had no room for as they set off
+        private static string FullAtHome(Villager v) => string.Join(",", Settlement.For(v.Center, v.Radius).FullLabels());
         private static readonly Dictionary<long, string> s_notYet = new Dictionary<long, string>(); // on the server, by player
         private static string s_notYetSent;
         private static float s_notYetAt, s_notYetAgain;
@@ -1188,6 +1203,7 @@ namespace Villagers
                 var ores = new Dictionary<string, int>();
                 var held = new SortedDictionary<int, int[]>(); // by kind * 8 + the guarded biome
                 HashSet<string> skip = Skipped(c);
+                var amounts = new SortedDictionary<int, Dictionary<string, float>>(); // of each kind, how much of what
                 foreach (Vein vein in ParseVeins(c.GetString(K_Veins, "")))
                 {
                     vein.Refill(now); // what has grown back counts
@@ -1199,6 +1215,9 @@ namespace Villagers
                         int n = Mathf.FloorToInt(kv.Value);
                         int t = Mathf.Clamp(vein.Tier, 0, 7);
                         if (vein.Kind == KindOre && notYet.Contains(kv.Key)) { if (n > 0) lacking.Add(kv.Key); continue; }
+                        if (!amounts.TryGetValue(vein.Kind, out Dictionary<string, float> of)) amounts[vein.Kind] = of = new Dictionary<string, float>();
+                        of.TryGetValue(kv.Key, out float sum);
+                        of[kv.Key] = sum + kv.Value;
                         if (vein.Kind == KindFish)
                         {
                             if (!fish.TryGetValue(needs, out Dictionary<string, int> here)) fish[needs] = here = new Dictionary<string, int>();
@@ -1248,10 +1267,16 @@ namespace Villagers
                   .Append('|').Append(waiting)
                   .Append('|').Append(string.Join("/", fish.Select(kv => kv.Key + ":" + string.Join("+", kv.Value.Select(x => x.Key + "=" + x.Value)))))
                   .Append('|').Append(string.Join(",", lacking))
+                  .Append('|').Append(string.Join("/", amounts.Select(kv => kv.Key + ":" + string.Join("+", TripIsFor(kv.Key, kv.Value)))))
                   .Append(';');
             }
             return sb.ToString();
         }
+
+        /// <summary>What a trip of this kind goes for: a forest's wood, a deposit's ore, and any plant, game or fish.</summary>
+        private static List<string> TripIsFor(int kind, Dictionary<string, float> amounts) =>
+            GatherRules.WorkedFor(kind == KindWood ? GatherRules.Plenty(amounts) : amounts.Where(kv => kv.Value >= 1f).Select(kv => kv.Key).ToList(), x => true,
+                x => kind == KindOre && GatherRules.Filler(x));
 
         private static void RPC_Camps(long sender, string text)
         {
@@ -1306,6 +1331,13 @@ namespace Villagers
                                 c.Add(KindFish, 0, n);
                                 c.AddHeld(KindFish, needs, 0, n);
                             }
+                        }
+                    if (f.Length > 16)
+                        foreach (string part in f[16].Split(new[] { '/' }, StringSplitOptions.RemoveEmptyEntries))
+                        {
+                            string[] kv = part.Split(':');
+                            if (kv.Length == 2 && int.TryParse(kv[0], out int k) && k >= 0 && k < KindCount)
+                                c.Gives[k] = kv[1].Split(new[] { '+' }, StringSplitOptions.RemoveEmptyEntries).ToList();
                         }
                     if (f.Length > 15) c.NotYet.AddRange(f[15].Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries));
                     list.Add(c);
@@ -1423,6 +1455,7 @@ namespace Villagers
                     told.IntersectWith(NotYet(camp));
                     skip.UnionWith(told);
                 }
+                skip.UnionWith(NotYetAt(v, K_TripFull)); // no room for it at home
                 int mark = v.GetInt(K_Trek, 0); // what it had guards for (0: a trip from before 1.3.4, for anything)
                 // metal first, whichever deposit it's in, and then the stone that fills up the rest
                 var worked = new HashSet<Vein>();

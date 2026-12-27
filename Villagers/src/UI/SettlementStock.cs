@@ -10,7 +10,7 @@ namespace Villagers
     /// <summary>
     /// The settlement panel's Stock tab. Every item you've discovered or the settlement holds, a group at a time: by biome,
     /// as the traders have them, or by type. Each has two amounts with - and +: how many villagers leave in the chests, and
-    /// how many they make or gather up to (StockControl). A click changes one by 1, with Shift by 10, with Ctrl by 100.
+    /// how many crafters make up to (StockControl). What's only gathered has no such amount. A click changes one by 1, with Shift by 10, with Ctrl by 100.
     /// The first group holds only the items somebody has set.
     /// </summary>
     internal partial class SettlementPanel
@@ -60,7 +60,7 @@ namespace Villagers
             int g = StockGroup;
             foreach (StockItem i in StockItems.All)
             {
-                bool set = rules.ContainsKey(i.Prefab);
+                bool set = rules.TryGetValue(i.Prefab, out StockRule rule) && (i.CanCraft || rule.Min > 0 || rule.Max == 0); // a maximum means nothing for what's only gathered
                 if (g == 0)
                 {
                     if (set) m_stockSeen.Add(i.Prefab);
@@ -88,7 +88,7 @@ namespace Villagers
             foreach (StockItem i in StockRows()) sb.Append(i.Prefab).Append(';');
             foreach (RoleSign.Role role in s_listRoles)
             {
-                RoleSign s = Place.SignOf(role);
+                RoleSign s = ListSign(Place, role);
                 sb.Append(s != null ? s.GetInstanceID() : 0).Append(',');
             }
             return sb.ToString();
@@ -139,10 +139,10 @@ namespace Villagers
                 Text upTo = UiKit.Label(b, "Make up to", x + xMax, 54f, stepW, 22f, UiKit.SizeSmall - 1, TextAnchor.MiddleCenter);
                 keep.color = upTo.color = UiKit.Dim;
                 UiKit.Tip(keep, "Keep at least\nVillagers leave this many in the chests. They won't craft with them, burn them, eat them or sell them.");
-                UiKit.Tip(upTo, "Make up to\nVillagers stop making or gathering it once the settlement has this many.\n"
+                UiKit.Tip(upTo, "Make up to\nCrafters stop making it once the settlement has this many. It doesn't limit gathering, hunting or farming.\n"
                     + "\"off\" means nobody makes it by themselves. Click + to turn it on, or turn on the default crafts below.\n"
                     + "\"list\" means it's made to the amount on a building's own list.\n"
-                    + "A dim number is the server's own limit. A dash means there's none. Go below 0 to take yours off.\nThe X beside an item means never: villagers don't make or gather any.");
+                    + "A dash means there's no limit. Go below 0 to take yours off.\nThe X beside an item means never: villagers don't make or gather any.");
             }
 
             RectTransform content = UiKit.ScrollArea(b, 0f, top, BodyW, BodyH - top - foot, out m_scroll);
@@ -174,7 +174,6 @@ namespace Villagers
         {
             string key = item.Prefab;
             string name = UiKit.ItemName(key);
-            int normal = StockItems.NormalMax(key);
             UiKit.Inset(c, 0f, 0f, w, h, 0.38f);
             UiKit.Icon(c, UiKit.ItemIcon(key), 6f, 7f, 40f);
             Button never = UiKit.Btn(c, "X", xMin - 38f, (h - 30f) / 2f, 30f, 30f, () => NeverStock(key), UiKit.SizeBody);
@@ -184,13 +183,19 @@ namespace Villagers
             Text count = UiKit.Label(c, "", 54f, 29f, xMin - 96f, 20f, UiKit.SizeSmall - 1);
             HoverHint tip = UiKit.Tip(title, name);
             Text min = Stepper(c, key, false, xMin, h, stepW, "Keep at least");
-            Text max = Stepper(c, key, true, xMax, h, stepW, "Make up to");
+            Text max;
+            if (item.CanCraft) max = Stepper(c, key, true, xMax, h, stepW, "Make up to");
+            else
+            {
+                max = UiKit.Label(c, "", xMax, (h - 30f) / 2f, stepW, 30f, UiKit.SizeSmall, TextAnchor.MiddleCenter);
+                UiKit.Tip(max, "Gathered, not crafted\nVillagers go on until every chest labelled for it is full. With no labelled chest, until every chest is.");
+            }
             m_refreshers.Add(() =>
             {
                 Settlement place = Place;
                 place.Stock().TryGetValue(key, out int have);
                 StockRule r = StockControl.RuleOf(place, key);
-                bool held = r.Min > 0 && have <= r.Min, full = StockRules.Full(have, r.Max);
+                bool held = r.Min > 0 && have <= r.Min, full = (item.CanCraft || r.Max == 0) && StockRules.Full(have, r.Max);
                 // crafted things nobody has turned on
                 bool listed = item.Crafted && r.Max < 0 && StockControl.Listed(place, key);
                 bool off = item.Crafted && r.Max < 0 && !listed && !StockControl.Defaults(m_banner);
@@ -198,8 +203,8 @@ namespace Villagers
                 count.color = r.Max == 0 ? UiKit.Red : full ? UiKit.Green : held ? UiKit.Yellow : have > 0 ? UiKit.Beige : UiKit.Dim;
                 min.text = r.Min.ToString();
                 min.color = r.Min > 0 ? UiKit.Orange : UiKit.Dim;
-                max.text = r.Max >= 0 ? r.Max.ToString() : off ? "off" : listed ? "list" : normal > 0 ? normal.ToString() : "-";
-                max.color = r.Max == 0 ? UiKit.Red : r.Max >= 0 ? UiKit.Orange : UiKit.Dim;
+                max.text = r.Max == 0 && !item.CanCraft ? "never" : !item.CanCraft ? "gathered" : r.Max >= 0 ? r.Max.ToString() : off ? "off" : listed ? "list" : "-";
+                max.color = r.Max == 0 ? UiKit.Red : item.CanCraft && r.Max >= 0 ? UiKit.Orange : UiKit.Dim;
                 if (cross != null) cross.color = r.Max == 0 ? UiKit.Red : UiKit.Dim;
                 string neverText = r.Max == 0 ? "Let them make this again" : "Never make this\nVillagers don't make or gather any";
                 if (neverTip != null && neverTip.Text != neverText) neverTip.Text = neverText;
@@ -207,8 +212,8 @@ namespace Villagers
                 if (off) text += "\nOff: nobody makes it by themselves. Click + under Make up to, or turn on the default crafts.";
                 if (listed) text += "\nMade to the amount on a building's own list.";
                 if (held) text += "\nVillagers leave these alone until there are more than " + r.Min + ".";
-                if (full) text += r.Max == 0 ? "\nVillagers never make or gather it." : "\nVillagers have stopped making or gathering it.";
-                if (r.Max > 0 && r.Max < r.Min) text += "\nThey stop before there are any to use: the maximum is below the minimum.";
+                if (full) text += r.Max == 0 ? "\nVillagers never make or gather it." : "\nCrafters have stopped making it.";
+                if (item.CanCraft && r.Max > 0 && r.Max < r.Min) text += "\nThey stop before there are any to use: the maximum is below the minimum.";
                 if (place.Targets(out string from).TryGetValue(key, out int target)) text += $"\nStock target {target}, from {from}. Traders sell only what's above it.";
                 if (tip.Text != text) tip.Text = text;
             });
@@ -256,6 +261,10 @@ namespace Villagers
 
         private float m_stockSoon = -1f; // a change is on its way until then: the numbers are read every moment
 
+        /// <summary>The sign that holds a role's list. The brewer's is on the Tavern while there's no Brewery.</summary>
+        private static RoleSign ListSign(Settlement place, RoleSign.Role role) =>
+            place.SignOf(role) ?? (role == RoleSign.Role.Brewery ? place.SignOf(RoleSign.Role.Tavern) : null);
+
         /// <summary>The buildings' own lists, one icon each at the right; greyed when no such building has a sign yet.</summary>
         private void BuildingLists(Transform b, Settlement place, float size)
         {
@@ -263,19 +272,19 @@ namespace Villagers
             for (int i = 0; i < s_listRoles.Length; i++)
             {
                 RoleSign.Role role = s_listRoles[i];
-                bool there = place.SignOf(role) != null;
+                bool there = ListSign(place, role) != null;
                 string what = RoleSign.ListAction(role);
                 string hint = $"{RoleSign.RoleName(role)}\n" + (there ? "Open the " + what.ToLowerInvariant() : $"{what}: put up a {RoleSign.RoleName(role)} sign first");
                 var ib = new UiKit.IconButton(b, VillagerIcons.Find(BuildingWindow.MenuIcon(role)), RoleSign.RoleName(role), x0 + i * (size + 2f), 0f, size, size, () =>
                 {
-                    RoleSign sg = Place.SignOf(role);
+                    RoleSign sg = ListSign(Place, role);
                     if (sg == null)
                     {
                         Player.m_localPlayer?.Message(MessageHud.MessageType.Center, $"Put up a {RoleSign.RoleName(role)} sign first");
                         return;
                     }
                     Close();
-                    if (!sg.EditList()) Player.m_localPlayer?.Message(MessageHud.MessageType.Center, "You can't change that sign here (a ward keeps you out)");
+                    if (!(sg.CurrentRole == role ? sg.EditList() : sg.EditMeads())) Player.m_localPlayer?.Message(MessageHud.MessageType.Center, "You can't change that sign here (a ward keeps you out)");
                 }, hint, UiKit.SizeSmall - 2);
                 ib.Dim(!there);
             }

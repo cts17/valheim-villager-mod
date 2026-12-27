@@ -23,6 +23,7 @@ namespace Villagers
     /// exactly as when you feed it yourself, breeding included.
     /// Collecting: they pick up what the animals leave (KeeperCollect, eggs by default) and store it, but leave eggs
     /// to hatch while there are fewer of that animal than KeeperHatch allows.
+    /// They also empty the settlement's beehives and birds' nests (Hives.cs), as gatherers do.
     /// Food they put down is marked so gatherers on this game leave it alone for a minute.
     /// </summary>
     internal class KeeperJob : VillagerJob
@@ -57,7 +58,7 @@ namespace Villagers
         }
 
         private static bool IsProduct(string prefab) => VillagerConfig.KeeperCollectSet.Contains(prefab) || VillagerConfig.HerderDropSet.Contains(prefab);
-        private bool IsProduct(ItemDrop.ItemData it) => IsProduct(ItemUtil.PrefabName(it));
+        private bool IsProduct(ItemDrop.ItemData it) => IsProduct(ItemUtil.PrefabName(it)) || HiveGood(ItemUtil.PrefabName(it));
 
         protected override RoleSign.Role[] StoreIn => new[] { RoleSign.Role.Farm, RoleSign.Role.Storehouse };
         protected override bool Busy => m_animal != null || m_cull != null;
@@ -91,8 +92,10 @@ namespace Villagers
             }
 
             // What the animals leave (eggs), and for two minutes after a cut, what the butchered one left.
-            if (HandlePickup(dt, n => (VillagerConfig.KeeperCollectSet.Contains(n) && !LeaveToHatch(n))
-                                      || (Time.time - m_lastCut < 120f && VillagerConfig.HerderDropSet.Contains(n)))) return;
+            if (HandlePickup(dt, n => !Full(n) && ((VillagerConfig.KeeperCollectSet.Contains(n) && !LeaveToHatch(n))
+                                      || (HiveGood(n) && !Never(n))
+                                      || (Time.time - m_lastCut < 120f && VillagerConfig.HerderDropSet.Contains(n))))) return;
+            if (HandleHives(dt)) return; // beehives and birds' nests
             if (StoreWhenIdle(dt, IsProduct)) return;
             Idle(Animals().Count == 0 ? (InPens ? "no tamed animals in the pens" : "no tamed animals here")
                 : m_noFoodLastLook ? "no food the animals eat in the chests"

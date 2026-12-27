@@ -10,7 +10,7 @@ namespace Villagers
     {
         /// <summary>Villagers leave this many in the chests (0: they may use them all).</summary>
         public int Min;
-        /// <summary>They stop making or gathering it at this many (NoMax: not set, 0: never).</summary>
+        /// <summary>Crafters stop making it at this many (NoMax: not set, 0: never made or gathered).</summary>
         public int Max;
 
         public const int NoMax = -1;
@@ -69,16 +69,8 @@ namespace Villagers
 
         public static int StepMin(int min, int by) => Clamp(min + by);
 
-        /// <summary>
-        /// The maximum after a click. One that isn't set starts from 'normal', the config's limit for the item (0: it has
-        /// none). Going down from 0 takes the maximum off again.
-        /// </summary>
-        public static int StepMax(int max, int by, int normal)
-        {
-            if (max < 0) return by < 0 && normal <= 0 ? StockRule.NoMax : Clamp(normal + by);
-            if (max == 0 && by < 0) return StockRule.NoMax;
-            return Clamp(max + by);
-        }
+        /// <summary>The maximum after a click. One that isn't set starts from 0. Going down from 0 takes the maximum off again.</summary>
+        public static int StepMax(int max, int by) => max <= 0 && by < 0 ? StockRule.NoMax : Clamp(Math.Max(0, max) + by);
 
         private static int Clamp(int n) => Math.Max(0, Math.Min(Top, n));
 
@@ -97,6 +89,9 @@ namespace Villagers
         /// </summary>
         public static bool MayMake(int max, bool crafted, bool listed, bool defaults) =>
             max != 0 && (!crafted || max > 0 || listed || defaults);
+
+        /// <summary>A maximum of 0: neither made nor gathered. Any other maximum is for crafting only, and gathering has no limit.</summary>
+        public static bool Never(int max) => max == 0;
 
         /// <summary>How many more may be made.</summary>
         public static int Room(int held, int max) => max < 0 ? int.MaxValue : Math.Max(0, max - held);

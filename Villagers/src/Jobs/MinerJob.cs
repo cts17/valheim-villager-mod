@@ -29,17 +29,17 @@ namespace Villagers
             if (Expedition.State(V) == Expedition.Back && CarryIn(dt)) return;
             if (ExpeditionTick(dt)) return;
             if (HandleStore(dt, IsMined, false)) return;
-            if (HandlePickup(dt, n => VillagerConfig.MineSet.Contains(n))) return;
+            if (HandlePickup(dt, n => VillagerConfig.MineSet.Contains(n) && !Full(n))) return;
 
             bool found = KeepOrFindTarget(StillThere, () =>
             {
-                m_limitSkipped = "";
-                var r5 = NearestOnBoard<MineRock5>("mine", r => r.m_nview && r.m_nview.IsValid() && NameMatches(r) && UnderLimit(r));
+                m_skipped = "";
+                var r5 = NearestOnBoard<MineRock5>("mine", r => r.m_nview && r.m_nview.IsValid() && NameMatches(r) && MayGather(r, VillagerConfig.MineSet));
                 if (r5 != null) return r5;
-                var r = NearestOnBoard<MineRock>("mine", x => x.m_nview && x.m_nview.IsValid() && NameMatches(x) && UnderLimit(x));
+                var r = NearestOnBoard<MineRock>("mine", x => x.m_nview && x.m_nview.IsValid() && NameMatches(x) && MayGather(x, VillagerConfig.MineSet));
                 if (r != null) return r;
                 return NearestOnBoard<Destructible>("mine", d => d.m_nview && d.m_nview.IsValid()
-                    && d.m_destructibleType != DestructibleType.Tree && d.GetComponent<Piece>() == null && NameMatches(d) && UnderLimit(d));
+                    && d.m_destructibleType != DestructibleType.Tree && d.GetComponent<Piece>() == null && NameMatches(d) && MayGather(d, VillagerConfig.MineSet));
             });
             if (!found)
             {

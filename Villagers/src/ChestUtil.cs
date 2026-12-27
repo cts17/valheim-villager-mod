@@ -582,7 +582,7 @@ namespace Villagers
         /// <summary>
         /// The nearest T on the board for this area and rule. 'rule' names the shared test (and anything it depends on,
         /// such as a tool tier); 'shared' must give the same answer for every worker, 'mine' is this worker's own test.
-        /// 'note' is read after a rebuild (the job's "skipped for the stock limit" text) and handed to every worker as boardNote.
+        /// 'note' is read after a rebuild (the job's why it passed some over text) and handed to every worker as boardNote.
         /// </summary>
         public static T NearestOnBoard<T>(Vector3 center, float radius, Vector3 from, string rule, Func<T, bool> shared, Func<T, bool> mine,
                                           out Collider hit, bool cached, Func<string> note, out string boardNote) where T : Component

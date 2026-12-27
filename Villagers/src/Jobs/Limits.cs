@@ -6,53 +6,27 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// Knowing when to stop. Gatherers, woodcutters, miners, hunters and fishers leave a tree, rock, bush, animal or
-    /// fishing spot alone once the settlement's chests hold StockLimit of everything it gives (StockLimits sets amounts per
-    /// item). When no chest has room, a worker drops what's junk from its pack (JunkItems, and anything already at its limit)
-    /// so it doesn't stand still with a full pack, and doesn't pick those up again for 10 minutes.
-    /// Idea from Offline Companions Reborn (MIT, Maddhattr), which stops gathering at 500 of an item; our own code.
+    /// What workers leave alone. An item that has chests labelled for it is gathered until those are full, whatever room other
+    /// chests have. One without a labelled chest is gathered until no chest has room. There's no limit by number. An item the
+    /// Stock tab says never to is left too. A tree, rock, bush, crop, animal or fishing spot is passed over when nothing it's
+    /// worked for is wanted, and loose items of a full kind stay on the ground. What's already in a pack still goes to any
+    /// chest that takes it. When no chest has room, a worker drops what's junk from its pack (JunkItems, and anything they're
+    /// never to gather) so it doesn't stand still with a full pack, and doesn't pick those up again for 10 minutes.
     /// </summary>
     internal abstract partial class VillagerJob
     {
-        /// <summary>The most of this item a settlement keeps by the config: StockLimits' amount for it, else StockLimit. 0 = no limit.</summary>
-        internal static int ConfigLimit(string prefab)
-        {
-            if (VillagerConfig.StockLimitMap.TryGetValue(prefab, out int n)) return n;
-            return Mathf.Max(0, VillagerConfig.StockLimit.Value);
-        }
+        /// <summary>The Stock tab says never to this item. Its other amounts are for crafting and don't stop anyone gathering.</summary>
+        protected bool Never(string prefab) => StockRules.Never(StockControl.Max(Here, prefab));
 
         protected int Stocked(string prefab) { Here.Stock().TryGetValue(prefab, out int n); return n; }
 
-        /// <summary>The limit that counts here: the maximum set on the settlement's Stock tab, else the config's.</summary>
-        private int LimitFor(string prefab)
-        {
-            int max = StockControl.Max(Here, prefab);
-            return max >= 0 ? max : ConfigLimit(prefab);
-        }
+        /// <summary>Every chest labelled for this item is full.</summary>
+        protected bool Full(string prefab) => Here.LabelsFull(prefab);
 
-        protected bool AtLimit(string prefab)
-        {
-            int max = StockControl.Max(Here, prefab);
-            if (max >= 0) return StockRules.Full(Stocked(prefab), max); // 0 here means none at all
-            int l = ConfigLimit(prefab);
-            return l > 0 && Stocked(prefab) >= l;
-        }
+        /// <summary>Not to be gathered now.</summary>
+        protected bool Unwanted(string prefab) => Never(prefab) || Full(prefab);
 
-        /// <summary>True when the table drops something and every item it drops is at its limit.</summary>
-        protected bool AllAtLimit(DropTable t)
-        {
-            if (t == null || t.m_drops == null) return false;
-            bool any = false;
-            foreach (DropTable.DropData d in t.m_drops)
-            {
-                if (d.m_item == null) continue;
-                any = true;
-                if (!AtLimit(d.m_item.name)) return false;
-            }
-            return any;
-        }
-
-        /// <summary>What a tree, log, rock or stump drops when it breaks, or null if unknown.</summary>
+        /// <summary>What a tree, log, rock or stump drops when it breaks itself, or null if unknown.</summary>
         protected static DropTable DropsOf(Component c)
         {
             switch (c)
@@ -66,27 +40,60 @@ namespace Villagers
             return dd != null ? dd.m_dropWhenDestroyed : null;
         }
 
-        /// <summary>True when the settlement already keeps enough of everything this target gives.</summary>
-        protected bool TargetAtLimit(Component c) => VillagerConfig.StockLimit.Value > 0 || VillagerConfig.StockLimitMap.Count > 0 || StockControl.Rules(Here).Count > 0
-            ? AllAtLimit(DropsOf(c)) : false;
+        private static readonly List<string> s_gives = new List<string>();
 
-        /// <summary>The last target a scan passed over because of the stock limit, for the idle reason.</summary>
-        protected string m_limitSkipped = "";
-
-        /// <summary>For scans: true when the target may be worked; remembers one skipped for the limit.</summary>
-        protected bool UnderLimit(Component c)
+        private static void Gives(DropTable t)
         {
-            if (!TargetAtLimit(c)) return true;
-            m_limitSkipped = Clean(c.name);
+            if (t?.m_drops == null) return;
+            foreach (DropTable.DropData d in t.m_drops) if (d.m_item != null) s_gives.Add(d.m_item.name);
+        }
+
+        /// <summary>What a tree or rock gives when it breaks, into s_gives. A tree gives its wood as the logs it falls into, so those count, not its seeds.</summary>
+        private static void GivesOf(Component c)
+        {
+            s_gives.Clear();
+            GameObject log = c is TreeBase t ? t.m_logPrefab : null;
+            for (int depth = 0; log != null && depth < 3; depth++)
+            {
+                TreeLog l = log.GetComponent<TreeLog>();
+                if (l == null) break;
+                Gives(l.m_dropWhenDestroyed);
+                log = l.m_subLogPrefab;
+            }
+            if (s_gives.Count == 0) Gives(DropsOf(c));
+            // a deposit nobody has hit yet gives nothing itself: the first blow turns it into the rock that does
+            if (s_gives.Count == 0 && c is Destructible whole && whole.m_spawnWhenDestroyed)
+            {
+                Component rock = whole.m_spawnWhenDestroyed.GetComponentInChildren<MineRock5>(true);
+                if (!rock) rock = whole.m_spawnWhenDestroyed.GetComponentInChildren<MineRock>(true);
+                if (rock) Gives(DropsOf(rock));
+            }
+        }
+
+        /// <summary>Why the last target a scan passed over was left, for the idle reason.</summary>
+        protected string m_skipped = "";
+
+        /// <summary>For scans: true when a tree or rock may be worked; remembers why one was passed over.</summary>
+        protected bool MayGather(Component c, ICollection<string> stored)
+        {
+            GivesOf(c);
+            return MayGather(s_gives, stored);
+        }
+
+        /// <param name="stored">What this job picks up. The rest of what a source gives doesn't count.</param>
+        protected bool MayGather(IEnumerable<string> gives, ICollection<string> stored)
+        {
+            List<string> main = GatherRules.WorkedFor(gives, stored.Contains, GatherRules.Filler);
+            if (!GatherRules.LeaveIt(main, Unwanted)) return true;
+            m_skipped = WhyNot(main.FirstOrDefault(Full) ?? main[0]);
             return false;
         }
 
-        /// <summary>The idle reason when a scan found nothing: the limit if that's why, else the usual reason.</summary>
-        protected string NothingLeft(string usual) => m_limitSkipped.Length > 0
-            ? $"the chests hold the stock limit of everything {m_limitSkipped} and the like give ({usual} otherwise)" : usual;
+        protected string WhyNot(string prefab) =>
+            Full(prefab) ? $"every chest labelled for {UiKit.ItemName(prefab)} is full" : $"the Stock tab says never to {UiKit.ItemName(prefab)}";
 
-        /// <summary>For idle reasons: "500 Wood".</summary>
-        protected string LimitText(string prefab) => $"{LimitFor(prefab)} {prefab}";
+        /// <summary>The idle reason when a scan found nothing: why something was passed over, else the usual reason.</summary>
+        protected string NothingLeft(string usual) => m_skipped.Length > 0 ? $"{m_skipped} ({usual} otherwise)" : usual;
 
         // ---------- dropping junk when every chest is full ----------
 
@@ -98,7 +105,7 @@ namespace Villagers
         protected bool IsJunk(ItemDrop.ItemData it)
         {
             string p = ItemUtil.PrefabName(it);
-            return VillagerConfig.JunkSet.Contains(p) || AtLimit(p);
+            return VillagerConfig.JunkSet.Contains(p) || Never(p);
         }
 
         /// <summary>
@@ -122,7 +129,7 @@ namespace Villagers
             }
             if (stacks > 0)
             {
-                JobReport.Problem(V, $"every chest is full: dropped {string.Join(", ", names)}{(stacks > 3 ? "..." : "")} (junk or already at the stock limit)");
+                JobReport.Problem(V, $"every chest is full: dropped {string.Join(", ", names)}{(stacks > 3 ? "..." : "")} (junk, or never to be gathered)");
             }
             return stacks;
         }

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
@@ -125,6 +126,16 @@ namespace Villagers
 
         private static bool TableFood(ItemDrop.ItemData it) => !it.m_equipped && ItemUtil.IsFood(it) && !Feasts.IsFeast(it);
 
+        private Func<ItemDrop.ItemData, bool> m_menu; // meals from the menu only: what may go on the tables (null: any food)
+
+        private bool Settable(ItemDrop.ItemData it) => TableFood(it) && (m_menu == null || m_menu(it));
+
+        /// <summary>Food on the table that isn't on the menu, while meals are from the menu only and there's room to take it along.</summary>
+        private bool ToClear(Container table) =>
+            m_menu != null && V.Pack.GetEmptySlots() > 0 && table.GetInventory().GetAllItems().Any(OffMenu);
+
+        private bool OffMenu(ItemDrop.ItemData it) => TableFood(it) && m_menu != null && !m_menu(it);
+
         // ---------- feasts ----------
         private Container m_feastTable;
         private float m_feastCheckAt;
@@ -208,11 +219,12 @@ namespace Villagers
             {
                 if (Time.time < m_tableCheckAt) return false;
                 m_tableCheckAt = Time.time + Perf.Wait(10f);
+                m_menu = TableMeals.MenuIfOn(Here, V.Center, V.Radius);
                 Container best = null;
                 float bestD = float.MaxValue;
                 foreach (Container t in DiningTable.In(Here, V.Center, V.Radius))
                 {
-                    if (t.GetInventory().GetEmptySlots() <= 0 || IsIgnored(t)) continue;
+                    if ((t.GetInventory().GetEmptySlots() <= 0 && !ToClear(t)) || IsIgnored(t)) continue;
                     float d = (t.transform.position - V.transform.position).sqrMagnitude;
                     if (d < bestD) { bestD = d; best = t; }
                 }
@@ -220,9 +232,10 @@ namespace Villagers
                 m_table = best;
                 m_tableFood = null;
             }
-            if (!ChestUtil.IsUsableChest(m_table) || m_table.GetInventory().GetEmptySlots() <= 0) { m_table = null; return false; }
+            bool clear = ChestUtil.IsUsableChest(m_table) && ToClear(m_table);
+            if (!ChestUtil.IsUsableChest(m_table) || (!clear && m_table.GetInventory().GetEmptySlots() <= 0)) { m_table = null; return false; }
 
-            if (!V.HasItems(TableFood))
+            if (!clear && !V.HasItems(Settable))
             {
                 if (m_tableFood == null) m_tableFood = FoodToSet(m_table);
                 if (m_tableFood == null || !FetchFromChests(dt, m_tableFood, 20)) { m_table = null; m_tableFood = null; return false; }
@@ -234,7 +247,12 @@ namespace Villagers
             if (g == Go.GaveUp) { Ignore(m_table, 120f); m_table = null; return false; }
             if (g != Go.Arrived) return true;
             V.StopMoving();
-            ChestUtil.Deposit(m_table, V.Pack, TableFood);
+            if (clear)
+            {
+                foreach (ItemDrop.ItemData it in m_table.GetInventory().GetAllItems()) if (OffMenu(it)) m_outputs.Add(ItemUtil.PrefabName(it)); // back into the chests
+                ChestUtil.Take(m_table, V.Pack, OffMenu, int.MaxValue);
+            }
+            ChestUtil.Deposit(m_table, V.Pack, Settable);
             Progress();
             m_table = null;
             m_tableFood = null;
@@ -248,7 +266,7 @@ namespace Villagers
             var count = new Dictionary<string, int>();
             foreach (Container c in Here.Chests())
                 foreach (ItemDrop.ItemData it in c.GetInventory().GetAllItems())
-                    if (ItemUtil.IsFood(it) && !Pickup.Reserved(it) && StockControl.MayUse(Here, it))
+                    if (Settable(it) && !Pickup.Reserved(it) && StockControl.MayUse(Here, it))
                         count[it.m_shared.m_name] = (count.TryGetValue(it.m_shared.m_name, out int n) ? n : 0) + it.m_stack;
             var onTable = new HashSet<string>();
             foreach (ItemDrop.ItemData it in table.GetInventory().GetAllItems()) onTable.Add(it.m_shared.m_name);

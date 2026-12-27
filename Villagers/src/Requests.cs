@@ -328,7 +328,7 @@ namespace Villagers
             if (quickMead != null) Add(RequestKind.Mead, "item:" + quickMead, "a quick slot is empty", 220);
 
             // Food, from the Cook.
-            if (quickFood == null && !v.Holds(Villager.JobType.Cook) && v.m_food.SlotCount < 2 && !items.Any(ItemUtil.IsFood))
+            if (quickFood == null && !v.Holds(Villager.JobType.Cook) && v.m_food.SlotCount < 2 && !items.Any(v.m_food.MayEatFromPack))
                 Add(RequestKind.Food, "food", v.m_food.IsHungry ? "is hungry" : "has eaten only one meal", v.m_food.IsHungry ? 300 : 200);
 
             // Meads, from the Brewer: fighters want a healing mead; anyone hurt by an element lately wants a mead against it.
@@ -482,6 +482,7 @@ namespace Villagers
                         break;
                     }
                     if (!r.From || r.From == V || IsIgnored(r.From)) continue;
+                    if (r.What == "food" && r.From.m_food.TableOnly) continue; // they eat at the dining table
                     if (kind == RequestKind.Gear && Pickup.Waiting(r.From)) continue; // it's in the pickup chest already
                     if (V.Pack.GetAllItems().Any(r.Matches)) { m_req = r; m_reqChest = null; break; }
                     Container c = ChestUtil.FindChestWith(V.Center, V.Radius, r.Matches, V.transform.position, IsIgnored);

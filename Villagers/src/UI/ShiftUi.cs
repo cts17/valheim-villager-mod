@@ -19,9 +19,10 @@ namespace Villagers
         // ---------- what a slot holds, and what it may ----------
 
         /// <summary>The job in a slot, or -1 (in bed, the evening off, nobody to help).</summary>
-        public static int JobIn(Villager v, Villager.Slot s)
+        public static int JobIn(Villager v, Villager.Slot s) => JobIn(v.Shifts, s);
+
+        public static int JobIn(ShiftRules.Slots t, Villager.Slot s)
         {
-            ShiftRules.Slots t = v.Shifts;
             return s == Villager.Slot.Day ? t.Day : s == Villager.Slot.Evening ? t.Evening : s == Villager.Slot.Night ? t.Night : t.Help;
         }
 
@@ -63,9 +64,9 @@ namespace Villagers
         }
 
         /// <summary>The slot's picture: the job's, or a bed; null for a free evening (the slot then says "Free").</summary>
-        public static Sprite Picture(Villager v, Villager.Slot s)
+        public static Sprite Picture(ShiftRules.Slots t, Villager.Slot s)
         {
-            int j = JobIn(v, s);
+            int j = JobIn(t, s);
             return j >= 0 ? VillagerIcons.Job((Villager.JobType)j)
                 : s == Villager.Slot.Day || s == Villager.Slot.Night ? VillagerIcons.Find(VillagerIcons.Bed) : null;
         }
@@ -116,7 +117,7 @@ namespace Villagers
                 Villager v = who();
                 if (!v || !v.IsValid) return;
                 int j = JobIn(v, s);
-                b.Set(Picture(v, s), v.SlotText(s));
+                b.Set(Picture(v.Shifts, s), v.SlotText(s));
                 // off now, though it's set: too unhappy, or not open yet at this tier
                 bool off = j >= 0 && s != Villager.Slot.Help && (s == Villager.Slot.Evening && v.EveningsOff || v.JobClosed((Villager.JobType)j).Length > 0);
                 b.Dim(off || (j < 0 && s != Villager.Slot.Evening && s != Villager.Slot.Help));

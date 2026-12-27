@@ -326,6 +326,8 @@ namespace Villagers
                 case 1:
                     foreach (Villager v in People())
                         sb.Append(v.Zdo.m_uid.ID).Append(':').Append(v.VName).Append(':').Append((int)v.CurrentMode).Append(':').Append(v.Holds(Villager.JobType.Guard) ? 'g' : 'w').Append(';');
+                    foreach (Roster.Entry e in Far())
+                        sb.Append('A').Append(e.Id.UserID).Append(',').Append(e.Id.ID).Append(':').Append(e.Name).Append(':').Append(e.Mode).Append(e.HasShifts ? 's' : 'n').Append(';');
                     foreach (Roster.Entry e in Fallen())
                         sb.Append('F').Append(e.SpiritId).Append(':').Append(e.Name).Append(':').Append(e.Waiting ? 'w' : 't').Append(';');
                     break;
@@ -382,8 +384,10 @@ namespace Villagers
         private string SubtitleText()
         {
             List<Villager> people = People();
-            int working = people.Count(v => v.CurrentMode == Villager.Mode.Work);
-            return $"{people.Count} villager{(people.Count == 1 ? "" : "s")} live here, {working} working";
+            List<Roster.Entry> far = Far();
+            int all = people.Count + far.Count;
+            int working = people.Count(v => v.CurrentMode == Villager.Mode.Work) + far.Count(e => e.Mode == (int)Villager.Mode.Work);
+            return $"{all} villager{(all == 1 ? " lives" : "s live")} here, {working} working" + (all > working ? $", {all - working} in a party" : "");
         }
 
         private static string ModeName(Villager v)
@@ -798,7 +802,7 @@ namespace Villagers
         {
             var o = new Overview();
             List<Villager> people = People();
-            o.People = people.Count;
+            o.People = people.Count + Far().Count;
             o.Alarm = RaidAlarm.On(Center, Radius, out Vector3 trouble);
             if (o.Alarm)
             {
@@ -870,7 +874,8 @@ namespace Villagers
         {
             List<Villager> people = People();
             List<Roster.Entry> fallen = Fallen();
-            if (people.Count == 0 && fallen.Count == 0)
+            List<Roster.Entry> far = Far();
+            if (people.Count == 0 && far.Count == 0 && fallen.Count == 0)
             {
                 UiKit.Inset(m_body, 0f, 0f, BodyW, 90f);
                 UiKit.Tip(UiKit.Label(m_body, "Nobody lives here yet", 20f, 18f, BodyW - 40f, 60f, UiKit.SizeBody),
@@ -889,6 +894,12 @@ namespace Villagers
             {
                 Transform r = UiKit.Group(content, 0f, row * (rowH + gap), rowW, rowH);
                 BuildRow(r, v, rowW, rowH);
+                row++;
+            }
+            foreach (Roster.Entry e in far)
+            {
+                Transform r = UiKit.Group(content, 0f, row * (rowH + gap), rowW, rowH);
+                BuildFarRow(r, e, rowW, rowH);
                 row++;
             }
             // the fallen, with the Raise button while they wait.
@@ -1069,9 +1080,12 @@ namespace Villagers
             bool working = v.CurrentMode == Villager.Mode.Work;
             UiKit.IconBtn(parent, working ? VillagerIcons.Wait : VillagerIcons.WorkHere, working ? "Stop work" : "Work here", X(), y, S, S, () =>
             {
-                v.RequestMode(Me(), v.CurrentMode == Villager.Mode.Work ? Villager.Mode.Wait : Villager.Mode.Work);
+                if (v.CurrentMode == Villager.Mode.Work) v.RequestMode(Me(), Villager.Mode.Wait);
+                // in your party somewhere outside this settlement: straight home, not to work at whichever one they stand in
+                else if (v.IsMine(Me()) && !Villager.InTownArea(m_banner, v.transform.position, 5f)) SendHome.Ask(Me(), new[] { v });
+                else v.RequestMode(Me(), Villager.Mode.Work);
                 Soon();
-            }, working ? $"Stop work\n{v.VName} waits where they stand" : $"Work here\n{v.VName} starts their jobs at this settlement");
+            }, working ? $"Stop work\n{v.VName} waits where they stand" : $"Work here\n{v.VName} leaves your party and starts their jobs at this settlement, wherever they are now");
             UiKit.IconBtn(parent, VillagerIcons.Bed, "Bed", X(), y, S, S, () =>
             {
                 Close();

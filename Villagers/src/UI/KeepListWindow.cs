@@ -43,11 +43,11 @@ namespace Villagers
         private static readonly string[] s_filters = { "All", "On the list", "Can make now" };
         private static readonly string[] s_filterIcons = { "piece:piece_chest_wood|piece:piece_chest", "Feathers|Raspberry", "Hammer" };
 
-        public static bool Open(RoleSign sign)
+        /// <param name="role">Which list: the sign's own, or the Brewery's on a Tavern.</param>
+        public static bool Open(RoleSign sign, RoleSign.Role role)
         {
             Player p = Player.m_localPlayer;
             if (sign == null || p == null || !sign.IsValid) return false;
-            RoleSign.Role role = sign.CurrentRole;
             if (!RoleSign.HasMenuWindow(role)) return false; // the Brewery and the Market too
             if (!sign.CanEdit)
             {
@@ -61,7 +61,7 @@ namespace Villagers
         protected override void Build()
         {
             Transform t = transform;
-            m_titleText = UiKit.Title(t, m_sign.BuildingName.Length > 0 ? m_sign.BuildingName : RoleSign.ListAction(m_role), Pad, 18f, W - 2f * Pad);
+            m_titleText = UiKit.Title(t, m_sign.BuildingName.Length > 0 && !OnTavern ? m_sign.BuildingName : OnTavern ? "Meads to brew" : RoleSign.ListAction(m_role), Pad, 18f, W - 2f * Pad);
 
             for (int i = 0; i < s_filters.Length; i++)
             {
@@ -82,9 +82,12 @@ namespace Villagers
         }
 
         /// <summary>The sign's list as it is now: another player may have changed it since the window opened.</summary>
-        private void ReadList() => m_keep = VillagerConfig.ParseTargets(m_sign.TargetsText);
+        private void ReadList() => m_keep = VillagerConfig.ParseTargets(m_sign.ListText(m_role));
 
-        protected override bool StillWanted(Player p) => m_sign != null && m_sign.IsValid && m_sign.CurrentRole == m_role;
+        /// <summary>The brewer's list, on a Tavern's sign.</summary>
+        private bool OnTavern => m_role == RoleSign.Role.Brewery && m_sign.CurrentRole == RoleSign.Role.Tavern;
+
+        protected override bool StillWanted(Player p) => m_sign != null && m_sign.IsValid && (m_sign.CurrentRole == m_role || (OnTavern && m_sign.HoldsMeads));
 
         protected override void OnHide() => HoverHint.Hide();
 
@@ -110,12 +113,7 @@ namespace Villagers
         }
 
         /// <summary>The settlement the sign stands in, as its workers see it (round the stone, not round the sign).</summary>
-        private Settlement Place()
-        {
-            Vector3 at = m_sign.transform.position;
-            SettlementBanner b = SettlementBanner.FindCovering(at);
-            return b != null ? Settlement.For(b.transform.position, b.Range) : Settlement.For(at, SettlementBanner.RangeAt(at));
-        }
+        private Settlement Place() => TableMeals.PlaceOf(m_sign);
 
         private Text m_titleText;
 
@@ -129,7 +127,8 @@ namespace Villagers
                     how = "Tick a food to keep that many made. The cook prepares only what's on the menu.\nNothing ticked: the cook makes the config's meals and a few of everything else.";
                     break;
                 case RoleSign.Role.Brewery:
-                    how = "Tick a mead to keep that many brewed. The brewer fills fermenters only for ticked meads that are short.\nNothing ticked: the brewer keeps every mead topped up. Meads villagers ask for still come first.";
+                    how = "Tick a mead to keep that many brewed. The brewer fills fermenters only for ticked meads that are short.\nNothing ticked: the brewer keeps every mead topped up. Meads villagers ask for still come first."
+                        + (OnTavern ? "\nThis list counts while the settlement has no Brewery. A Brewery keeps a list of its own." : "");
                     break;
                 case RoleSign.Role.Market:
                     how = "Tick what the market sells to other players, and how many of each to keep back.\nNothing ticked: it sells what the Storehouse holds above the stock targets.";
@@ -373,7 +372,7 @@ namespace Villagers
 
         private void Save()
         {
-            if (!m_sign.SetList(m_keep))
+            if (!m_sign.SetList(m_keep, m_role))
             {
                 Say("You can't change that here (a ward keeps you out)");
                 ReadList();

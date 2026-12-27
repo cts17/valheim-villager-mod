@@ -25,7 +25,7 @@ namespace Villagers
             // anyone can help a knocked-out villager up, a wanderer too (before hiring them); finishing a patrol route.
             if (IsDown)
             {
-                PlayerHelpUp.Begin(p, this); // while the key is held: 3 s, unhit
+                PlayerHelpUp.Begin(p, this); // while the key is held, for 3 s
                 return true;
             }
             if (Patrol.IsEditing(this) && IsMine(p))
@@ -173,6 +173,7 @@ namespace Villagers
             m_social.Release();
             if (sender != 0L && mode != (int)CurrentMode) Reactions.Order(this, (Mode)mode);
             Zdo.Set(K_Mode, mode);
+            Zdo.Set(LeftBehind.K_Held, 0);
             if ((Mode)mode == Mode.Work)
             {
                 Zdo.Set(K_HasHome, true);
@@ -369,25 +370,41 @@ namespace Villagers
 
         public const string RecallRpc = "VLG_Recall";
 
+        private static readonly SummonPresses s_presses = new SummonPresses();
+
         /// <summary>
         /// The call key: everyone following you comes to your side at once, however near or stuck they are, and fights on
         /// from there. Your PC only sends the request; whoever runs each follower moves it, and the server also moves
-        /// followers in areas nobody has loaded.
+        /// followers in areas nobody has loaded. From further than a portal would be needed for, one carrying what a portal
+        /// won't take stays, until you press it three times within 5 seconds: then it drops that and comes.
         /// </summary>
         public static void RecallAll(Player p)
         {
+            bool insist = s_presses.Press(Time.time);
             int n = 0;
             foreach (Villager v in Instances)
                 if (v && v.IsValid && v.OwnerId == p.GetPlayerID() && v.CurrentMode == Mode.Follow) n++;
             p.Message(MessageHud.MessageType.TopLeft, n == 1 ? "Your companion comes to you" : "Your companions come to you");
             ZRoutedRpc.instance.InvokeRoutedRPC(ZRoutedRpc.Everybody, RecallRpc,
-                p.GetPlayerID(), p.transform.position, p.transform.forward);
+                p.GetPlayerID(), p.transform.position, p.transform.forward, insist);
+            Roster.AskSoon(2f); // the pins of those left behind
         }
 
-        internal static void RPC_Recall(long sender, long playerId, Vector3 pos, Vector3 forward)
+        /// <summary>Stopped at a portal by what they carry, and waiting there.</summary>
+        internal bool HeldBack => IsValid && LeftBehind.IsHeld(Zdo);
+
+        /// <summary>Left at the portal, on the game that runs them.</summary>
+        private void RPC_HeldBack(long sender)
+        {
+            if (!m_nview.IsOwner() || CurrentMode != Mode.Follow) return;
+            SetModeHere(Mode.Wait);
+            if (CurrentMode == Mode.Wait) Zdo.Set(LeftBehind.K_Held, 1);
+        }
+
+        internal static void RPC_Recall(long sender, long playerId, Vector3 pos, Vector3 forward, bool insist)
         {
             if (!Net.SentBy(sender, playerId)) return; // only you call your own followers
-            int n = 0;
+            var news = new List<string>(); // who can't come, and what was dropped
             foreach (Villager v in Instances.ToList())
             {
                 if (!v || !v.IsValid || !v.m_nview.IsOwner()) continue;
@@ -397,8 +414,13 @@ namespace Villagers
                     Pointing.Forget(v);
                     v.SetModeHere(Mode.Follow);
                 }
-                if (v.OwnerId != playerId || v.CurrentMode != Mode.Follow) continue;
-                if (v.IsDown || !v.PackReady) continue;
+                if (v.OwnerId != playerId || (v.CurrentMode != Mode.Follow && !v.HeldBack)) continue;
+                if (v.IsDown) { if (insist) news.Add($"{v.VName} is knocked out"); continue; }
+                if (v.PackOpen) { if (insist) news.Add($"{v.VName}'s pack is open"); continue; }
+                if (!v.PackReady && insist && v.m_packObj != null) v.m_packObj.TakeOver();
+                if (!v.PackReady && !insist) continue;
+                if (LeftBehind.PortalRule(v.transform.position, pos) && !LetGo(v.Zdo, v, insist, news)) continue;
+                if (v.HeldBack) v.SetModeHere(Mode.Follow);
                 v.TownOff(); // called out of the Tavern: with you round the settlement until you leave
                 v.CalledAt = Time.time;
                 if (Vector3.Distance(v.transform.position, pos) < 3f) continue; // beside you already
@@ -409,10 +431,25 @@ namespace Villagers
                 v.m_combat?.Nudge();
                 CatchUpSprint.Start(v);
                 v.StartDash(playerId);
-                n++;
             }
-            if (Net.IsServer) n += MoveUnloadedFollowers(playerId, pos, forward);
-            // no message; you see them arrive
+            if (Net.IsServer) MoveUnloadedFollowers(playerId, pos, forward, insist, news);
+            // no message for those who come; you see them arrive
+            if (news.Count > 0) Net.Tell(playerId, LeftBehind.Yellow(string.Join("\n", news)), true);
+        }
+
+        /// <summary>Whether what they carry lets them come that far. Insisting, they drop what doesn't.</summary>
+        private static bool LetGo(ZDO z, Villager v, bool insist, List<string> news)
+        {
+            ZDO pack = ZDOMan.instance.GetZDO(ZdoLinks.Get(z, K_Pack));
+            string blocked = Party.Blocked(z, pack);
+            if (blocked == null) return true;
+            string name = z.GetString(K_Name, "Villager");
+            if (!insist) { news.Add($"{name} stays behind, carrying {blocked}"); return false; }
+            string dropped = "";
+            try { dropped = LeftBehind.Drop(z, v); }
+            catch (System.Exception e) { VLog.Once("summon-drop", "A companion couldn't drop what a portal won't take: " + e); }
+            if (dropped.Length > 0) news.Add($"{name} dropped {dropped} to come to you");
+            return true; // come they must
         }
 
         /// <summary>
@@ -570,21 +607,27 @@ namespace Villagers
         }
 
         /// <summary>Server only: followers whose area isn't loaded are moved in the save data, pack and all.</summary>
-        private static int MoveUnloadedFollowers(long playerId, Vector3 pos, Vector3 forward)
+        private static void MoveUnloadedFollowers(long playerId, Vector3 pos, Vector3 forward, bool insist, List<string> news)
         {
-            int n = 0;
             int villager = VillagerPrefab.PrefabName.GetStableHashCode();
-            foreach (ZDO z in Ownership.AllVillagers ?? ZdoScan.All(VillagerPrefab.PrefabName)) // the running list; reading the world at once was a hitch
+            foreach (ZDO z in (Ownership.AllVillagers ?? ZdoScan.All(VillagerPrefab.PrefabName)).ToList()) // the running list; reading the world at once was a hitch
             {
                 if (z == null || !z.IsValid() || z.GetPrefab() != villager) continue; // gone since that pass
                 if (ZNetScene.instance.FindInstance(z.m_uid) != null || Net.RunsThere(z)) continue; // the game running it moves it
-                if (z.GetLong(K_Owner, 0L) != playerId || z.GetInt(K_Mode, 0) != (int)Mode.Follow) continue;
-                if (z.GetLong(KnockOut.K_DownAt, 0L) != 0L) continue;
+                bool held = LeftBehind.IsHeld(z);
+                if (z.GetLong(K_Owner, 0L) != playerId || (z.GetInt(K_Mode, 0) != (int)Mode.Follow && !held)) continue;
+                string name = z.GetString(K_Name, "Villager");
+                if (z.GetLong(KnockOut.K_DownAt, 0L) != 0L) { if (insist) news.Add($"{name} is knocked out"); continue; }
+                if (LeftBehind.PortalRule(z.GetPosition(), pos))
+                {
+                    ZDO pack = ZDOMan.instance.GetZDO(ZdoLinks.Get(z, K_Pack));
+                    if (pack != null && VillagerPack.HeldOpen(pack)) { if (insist) news.Add($"{name}'s pack is open"); continue; }
+                    if (!LetGo(z, null, insist, news)) continue;
+                }
+                if (held) { z.Set(LeftBehind.K_Held, 0); z.Set(K_Mode, (int)Mode.Follow); }
                 MoveZdo(z, SpotInFront(pos, forward, FollowerSlot(z.m_uid, playerId)));
                 CatchUpSprint.Mark(z);
-                n++;
             }
-            return n;
         }
 
         /// <summary>Sent home (SendHome), on the game that runs it: works at that settlement from now on, and is there.</summary>
@@ -612,6 +655,7 @@ namespace Villagers
             z.Set(K_HasHome, true);
             z.Set(K_Home, home);
             z.Set(K_Mode, (int)Mode.Work);
+            z.Set(LeftBehind.K_Held, 0);
         }
 
         private static Vector3 HomeSpot(Vector3 home) => home + new Vector3(Random.Range(-2f, 2f), 0.5f, Random.Range(-2f, 2f));
@@ -692,7 +736,7 @@ namespace Villagers
             if (IsDown)
             {
                 sb.Append($"\n<color=#ff8080>Knocked out: {KnockOut.SecondsLeft(this):0} s left</color>");
-                sb.Append("\n[<color=yellow><b>Hold $KEY_Use</b></color>] Help up (3 s, unhit)");
+                sb.Append("\n[<color=yellow><b>Hold $KEY_Use</b></color>] Help up (3 s)");
                 return Localization.instance.Localize(sb.ToString());
             }
             if (Party.Marked(this) && IsMine(Player.m_localPlayer)) sb.Append(" <color=#ffa13c>(companion)</color>");

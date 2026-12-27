@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
@@ -26,9 +27,14 @@ namespace Villagers
             if (v == null || !v.IsValid || p == null) return;
             if (!v.IsMine(p)) { p.Message(MessageHud.MessageType.Center, $"{v.VName} works for {v.OwnerName}"); return; }
 
-            // The choices.
+            ShowPicker(v.VName, slot, ShiftUi.JobIn(v, slot), job => ShiftUi.Why(v, slot, job), job => ShiftUi.ChoiceTip(v, slot, job), job => PickJob(v, slot, job));
+        }
+
+        /// <summary>The picker itself: the job they have now, why one can't be picked (or ""), a choice's hover, and what a click does.</summary>
+        private void ShowPicker(string who, Villager.Slot slot, int current, Func<int, string> why, Func<int, string> tip, Action<int> pick)
+        {
+            CloseJobPicker();
             List<int> jobs = ShiftUi.Choices(slot);
-            int current = ShiftUi.JobIn(v, slot);
 
             // A shade over the whole panel that catches clicks, and a box in the middle.
             m_picker = UiKit.Box(transform, new Color(0f, 0f, 0f, 0.6f));
@@ -50,7 +56,7 @@ namespace Villagers
             GameUi.DressPanel(back.gameObject); // the game's dark panel art, not the light settings wood
             UiKit.Inset(box, 6f, 6f, boxW - 12f, boxH - 12f, 0.55f);
             string what = slot == Villager.Slot.Evening ? "evening job" : "day job";
-            Text title = UiKit.Label(box, $"Choose {v.VName}'s {what}", pad, 18f, boxW - 2f * pad, 36f, UiKit.SizeHeading);
+            Text title = UiKit.Label(box, $"Choose {who}'s {what}", pad, 18f, boxW - 2f * pad, 36f, UiKit.SizeHeading);
             title.color = UiKit.Orange;
             if (slot == Villager.Slot.Evening) UiKit.Tip(title, "Evening jobs run from the end of the day's work until bedtime. A villager who isn't keen on one misses their evening off, and it costs half a day's wage more");
 
@@ -60,10 +66,10 @@ namespace Villagers
                 float x = pad + (i % cols) * (bw + gx);
                 float y = head + (i / cols) * (bh + gy);
                 string name = ShiftUi.ChoiceName(slot, job);
-                Button b = UiKit.Tab(box, name, x, y, bw, bh, () => PickJob(v, slot, job));
+                Button b = UiKit.Tab(box, name, x, y, bw, bh, () => pick(job));
                 UiKit.SetTabSelected(b, job == current);
-                if (ShiftUi.Why(v, slot, job).Length > 0) UiKit.Greyed(b, true);
-                UiKit.Hint(b, ShiftUi.ChoiceTip(v, slot, job));
+                if (why(job).Length > 0) UiKit.Greyed(b, true);
+                UiKit.Hint(b, tip(job));
                 // the icon through ButtonIcon, which moves the name over, instead of spaces in front of it.
                 Sprite icon = job < 0 ? null : VillagerIcons.For((int)Villager.Mode.Work, job, 0);
                 if (icon != null) UiKit.ButtonIcon(b, icon, bh - 12f);

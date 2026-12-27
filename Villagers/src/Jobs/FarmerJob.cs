@@ -47,7 +47,7 @@ namespace Villagers
             }
 
             if (HandleStore(dt, IsProduce, false)) return;
-            if (HandlePickup(dt, IsProduce)) return;
+            if (HandlePickup(dt, n => IsProduce(n) && !Full(n))) return;
             if (Spots.Count == 0) m_sowing = false;
             if (!m_sowing && DoHarvest(dt)) return;
             if (DoReplant(dt)) return;
@@ -55,7 +55,7 @@ namespace Villagers
             if (StoreWhenIdle(dt, IsProduce)) return;
 
             if (Waiting) return;
-            Idle(AreaMarker.In(AreaMarker.Kind.Field, V.Center, V.Radius).Count > 0
+            Idle(m_skipped.Length > 0 ? m_skipped : AreaMarker.In(AreaMarker.Kind.Field, V.Center, V.Radius).Count > 0
                 ? "crops are growing" : "crops are growing (build a field gate in a fence for more)", dt);
         }
 
@@ -66,11 +66,14 @@ namespace Villagers
         private bool Ripe(Pickable p) => p && !IsIgnored(p) && RipeShared(p);
 
         /// <summary>The part of Ripe that's the same for every farmer (for the work board).</summary>
-        private static bool RipeShared(Pickable p)
+        private bool RipeShared(Pickable p)
         {
             if (!p || !p.m_nview || !p.m_nview.IsValid() || p.m_picked) return false;
             PlantInfo info = PlantTable.ByGrown(Utils.GetPrefabName(p.gameObject));
-            return info != null && !info.IsTree;
+            if (info == null || info.IsTree) return false;
+            if (!Full(info.Yield)) return true;
+            m_skipped = WhyNot(info.Yield); // it keeps in the ground
+            return false;
         }
 
         /// <summary>Picks what's ripe. Once a field is started, true until all of it is picked.</summary>
@@ -82,8 +85,10 @@ namespace Villagers
                 m_harvest = null;
                 if (Time.time < m_scanAt || !TakeSearch()) return started;
                 m_scanAt = Time.time + Perf.Wait(3f);
+                m_skipped = "";
                 m_harvest = Scan.NearestOnBoard<Pickable>(V.Center, V.Radius, V.transform.position, "ripe", RipeShared,
-                    p => (!started || InStartedField(p)) && Free(p), out _, false, null, out _);
+                    p => (!started || InStartedField(p)) && Free(p), out _, false, () => m_skipped, out string note);
+                if (note.Length > 0) m_skipped = note;
                 if (m_harvest == null) { m_sowing = started; return false; }
                 Claims.Claim(V, m_harvest);
                 Progress();

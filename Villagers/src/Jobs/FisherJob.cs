@@ -97,11 +97,11 @@ namespace Villagers
                 Idle("the fish table has nothing for this water", dt);
                 return;
             }
-            if (AtLimit(c.Fish))
+            if (Unwanted(c.Fish))
             {
                 if (StoreWhenIdle(dt, IsFish)) return;
                 NothingAtHome();
-                Idle(AndTrip($"the chests hold {LimitText(c.Fish)} or more (stock limit)"), dt);
+                Idle(AndTrip(WhyNot(c.Fish)), dt);
                 return;
             }
             if (V.Pack.CountItems(c.BaitShared) <= 0)

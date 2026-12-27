@@ -56,7 +56,7 @@ namespace Villagers
         {
             m_mining = false;
             ItemDrop.ItemData best = V.Pack.GetAllItems().Where(it => PickScore(it) > 0f).OrderByDescending(PickScore).FirstOrDefault();
-            if (best == null || AtLimit("Stone")) return false;
+            if (best == null || Unwanted("Stone")) return false;
             int tier = best.m_shared.m_toolTier;
             bool found = KeepOrFindTarget(c => StoneOk(c, tier), () =>
             {
@@ -83,6 +83,9 @@ namespace Villagers
 
         private static bool IsGathered(ItemDrop.ItemData it) => VillagerConfig.GatherSet.Contains(ItemUtil.PrefabName(it));
 
+        /// <summary>At home: what's gathered, and what the settlement's hives and nests give.</summary>
+        private bool Stores(ItemDrop.ItemData it) => IsGathered(it) || HiveGood(ItemUtil.PrefabName(it));
+
         // whether a kind of pickable is on the exclude list, worked out once per kind (by its prefab number) and
         // again only when the list changes.
         private static readonly System.Collections.Generic.Dictionary<int, bool> s_excluded = new System.Collections.Generic.Dictionary<int, bool>();
@@ -107,15 +110,16 @@ namespace Villagers
         private bool CanPickShared(Pickable p)
         {
             if (p == null || !p.m_nview || !p.m_nview.IsValid() || p.m_picked) return false;
-            if (p.m_itemPrefab != null && AtLimit(p.m_itemPrefab.name)) { m_limitSkipped = Clean(p.name); return false; }
+            if (p.m_itemPrefab != null && Unwanted(p.m_itemPrefab.name)) { m_skipped = WhyNot(p.m_itemPrefab.name); return false; }
             return !Excluded(p);
         }
 
         public override void Tick(float dt)
         {
             if (CampTrip(dt, IsGathered)) return; // work camp trips
-            if (HandleStore(dt, IsGathered, false)) return;
-            if (HandlePickup(dt, n => VillagerConfig.GatherSet.Contains(n))) return;
+            if (HandleStore(dt, Stores, false)) return;
+            if (HandlePickup(dt, n => (VillagerConfig.GatherSet.Contains(n) && !Full(n)) || (HiveGood(n) && !Unwanted(n)))) return;
+            if (m_pick == null && HandleHives(dt)) return; // beehives and birds' nests
 
             if (m_pick == null || !CanPick(m_pick))
             {
@@ -123,10 +127,10 @@ namespace Villagers
                 if (Time.time >= m_scan && TakeSearch())
                 {
                     m_scan = Time.time + Perf.Wait(3f);
-                    m_limitSkipped = "";
+                    m_skipped = "";
                     m_pick = Scan.NearestOnBoard<Pickable>(V.Center, V.Radius, V.transform.position, "pick", CanPickShared, p => Free(p), out m_pickCollider,
-                                                           false, () => m_limitSkipped, out string note);
-                    if (note.Length > 0) m_limitSkipped = note;
+                                                           false, () => m_skipped, out string note);
+                    if (note.Length > 0) m_skipped = note;
                     m_foundNothing = m_pick == null;
                     if (m_pick != null) { Claims.Claim(V, m_pick); Progress(); }
                 }
@@ -141,7 +145,7 @@ namespace Villagers
                     return;
                 }
                 if (BreakStone(dt)) return;
-                if (StoreWhenIdle(dt, IsGathered)) return;
+                if (StoreWhenIdle(dt, Stores)) return;
                 NothingAtHome();
                 Idle(NothingLeft(TripNote.Length > 0 ? "nothing left to gather; " + TripNote : "nothing left to gather"), dt);
                 return;

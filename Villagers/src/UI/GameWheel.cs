@@ -223,7 +223,7 @@ namespace Villagers
 
                 list.Add(Act("Send home", HomeTip, Ico(IcoHome), () => SendHome.Ask(p, group)));
 
-                list.Add(Act("Summon to me", $"Everyone following you is brought to your side at once, as {VillagerConfig.RecallKey.Value} does", Emote(global::Emotes.Wave) ?? Ico(IcoCallBack), () => Villager.RecallAll(p)));
+                list.Add(Act("Summon to me", $"Everyone following you is brought to your side at once, as {LeftBehind.KeyName} does. Three times within 5 seconds brings even those who have to drop ore for it", Emote(global::Emotes.Wave) ?? Ico(IcoCallBack), () => Villager.RecallAll(p)));
 
                 list.Add(Act("Break off", $"Everyone with you stops fighting and comes back to you for {VillagerConfig.BreakOffSeconds.Value:0} s, unless something hits them up close",
                     Emote(global::Emotes.NoNoNo) ?? Ico(IcoBreakOff), () =>

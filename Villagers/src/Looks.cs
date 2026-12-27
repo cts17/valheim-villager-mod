@@ -375,7 +375,7 @@ jobs:
         /// <summary>
         /// On whoever runs the villager, from the Looks window. what: a slot (value "" the job's look, "real", or an item),
         /// "tint:slot" ("" the job's colour, "none", or a colour), "capestyle" (a number, "" the first), "hair", "beard"
-        /// (an item, "" none), "haircolor" / "skin" ("r,g,b"), "shield" (the held shield's style).
+        /// (an item, "" none), "haircolor" / "skin" ("r,g,b"), "name", "shield" (the held shield's style).
         /// </summary>
         internal static void RPC_Pick(Villager v, string what, string value)
         {
@@ -397,7 +397,7 @@ jobs:
                 z.Set(K_PTint[s], value.Length == 0 ? 0 : value == "none" ? -1 : TryColour(value, out Color col) ? Pack(col) : 0);
             }
             else if (what == "capestyle") z.Set(K_PVarCape, int.TryParse(value, out int n) ? n + 1 : 0);
-            else if (what == "hair" || what == "beard" || what == "haircolor" || what == "skin")
+            else if (what == "hair" || what == "beard" || what == "haircolor" || what == "skin" || what == "name")
             {
                 v.SetLook(what, value);
                 return;

@@ -74,6 +74,7 @@ namespace Villagers
             foreach (VillagerRequest r in mine.OrderByDescending(x => x.Urgency))
             {
                 if (r.What.StartsWith("upgrade:")) continue; // the Blacksmith fits those in person
+                if (r.What == "food" && m_v.m_food.TableOnly) continue; // the dining table is for that (FoodErrand)
                 Vector3 me = m_v.transform.position;
                 Container best = null;
                 float bd = float.MaxValue;

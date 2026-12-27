@@ -746,7 +746,7 @@ namespace Villagers
                 Say(p, n > 0 ? $"{n} gather around you" : "Nobody to gather");
             });
             page[NE] = Do("Form my party", FormTip, Party.Icon, () => Party.Form(p));
-            page[S] = Do("Summon to me", $"Everyone following you is brought to your side at once, as {VillagerConfig.RecallKey.Value} does", IcoCallBack, () => Villager.RecallAll(p));
+            page[S] = Do("Summon to me", $"Everyone following you is brought to your side at once, as {LeftBehind.KeyName} does. Three times within 5 seconds brings even those who have to drop ore for it", IcoCallBack, () => Villager.RecallAll(p));
             page[SW] = Do("Send home", HomeTip, IcoHome, () => SendHome.Ask(p, group));
             // "Do as I do"
             if (VillagerConfig.MimicOrders.Value)

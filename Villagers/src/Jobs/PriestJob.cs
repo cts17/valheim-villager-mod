@@ -205,10 +205,10 @@ namespace Villagers
         /// On the game that runs the villager, just before their job changes: someone made a Priest during the day has
         /// missed the morning, so nobody can be made one for a quick blessing and then sent back to their own work.
         /// </summary>
-        internal static void JobSet(Villager v, int job)
+        internal static void JobSet(ZDO z, int job)
         {
             if (job != (int)Villager.JobType.Priest) return;
-            v.Zdo.Set(K_FirstPrayers, DayRules.FirstPrayers(Pastimes.Today, Routine.DayFraction(), VillagerConfig.WakeAt.Value + Traits.DayShift(v)));
+            z.Set(K_FirstPrayers, DayRules.FirstPrayers(Pastimes.Today, Routine.DayFraction(), VillagerConfig.WakeAt.Value + Traits.DayShift(Traits.Of(z))));
         }
 
         /// <summary>A Priest since before this morning.</summary>

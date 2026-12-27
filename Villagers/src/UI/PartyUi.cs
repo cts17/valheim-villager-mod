@@ -24,6 +24,13 @@ namespace Villagers
             Show(b, e.Name, e.Companion);
         }
 
+        /// <summary>On the settlement's list, for one who isn't near you.</summary>
+        public static void Make(Transform parent, Func<Roster.Entry> who, float x, float y, float size, Action after, out Action refresh)
+        {
+            UiKit.IconButton b = New(parent, x, y, size, () => { Party.Toggle(who()); after?.Invoke(); });
+            refresh = () => { Roster.Entry e = who(); Show(b, e.Name, e.Companion); };
+        }
+
         private static UiKit.IconButton New(Transform parent, float x, float y, float size, Action click) =>
             new UiKit.IconButton(parent, VillagerIcons.Find(Party.Icon), "Companion", x, y, size, size, click, "", UiKit.SizeSmall);
 

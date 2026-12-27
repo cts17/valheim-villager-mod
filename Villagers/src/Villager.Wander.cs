@@ -20,6 +20,23 @@ namespace Villagers
         /// <summary>Not hired: E opens their panel (WandererWindow).</summary>
         internal bool IsWanderer => IsValid && CurrentMode == Mode.Wild;
 
+        private float m_shooterAt = -1f;
+        private bool m_shooter;
+
+        /// <summary>Not hired, and carries a bow with arrows or a staff (looked at every 3 s).</summary>
+        internal bool WildShooter
+        {
+            get
+            {
+                if (CurrentMode != Mode.Wild) return false;
+                if (Time.time < m_shooterAt) return m_shooter;
+                m_shooterAt = Time.time + 3f;
+                CombatRole.Role r = CombatRole.Effective(this);
+                m_shooter = r == CombatRole.Role.Archer || r == CombatRole.Role.Mage || r == CombatRole.Role.Healer;
+                return m_shooter;
+            }
+        }
+
         /// <summary>From their panel, for coins.</summary>
         internal void HireFromPanel(Player p)
         {

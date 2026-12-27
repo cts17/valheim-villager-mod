@@ -163,7 +163,7 @@ The full list, in 17 areas. Everything is on from the start unless its line says
 
 ### Meeting and hiring
 
-- **Wandering Vikings:** Strangers turn up now and then in every biome, and harder biomes bring higher levels, better gear and higher prices.
+- **Wandering Vikings:** Strangers turn up now and then in every biome, and harder biomes bring higher levels, better gear and higher prices. Some are archers, some carry a tower shield, and from the Mistlands on you may meet a mage.
 - **Hiring with coins:** Press E on a wanderer to open their panel. Once you pay their price, they're yours to take along or settle.
 - **Wanderer quests:** Each one has a small job for you, like a hunt or a trophy, that halves their price. Accept it in their panel, where you also hand over the trophy.
 - **Hiring with food:** Wanderers can take a meal in place of coins. Off by default.
@@ -174,8 +174,10 @@ The full list, in 17 areas. Everything is on from the start unless its line says
 ### Giving orders
 
 - **Orders wheel:** One key opens a wheel with follow, wait, work here, go home, attack, break off, come to me, gather round, open pack and help up.
+- **Summon:** Shift+' brings everyone following you to your side at once. Press it three times quickly and even one stuck with ore comes, leaving the ore behind.
 - **Party of four:** Up to four companions follow you at once, and settled workers don't count.
 - **Marked companions:** Mark your favourites once, and Shift+P brings them all from anywhere. Press it again to send them home. One far off with ore stays, as at a portal.
+- **Still on the list:** Companions stay on their settlement's Villagers tab while they travel. Change their shifts or send them home from there, however far off they are.
 - **Stances:** Normal, Aggressive, Defensive or Passive sets how readily they fight. New hires start as Defensive: they attack what you attack, otherwise they let enemies come to them.
 - **Formations:** They walk in a column, wedge, two lines, single file, ring or wide line, or choose for themselves by the terrain.
 - **Point orders:** Point at a creature, spot, seat, chest, tree or rock and they deal with it.
@@ -183,11 +185,11 @@ The full list, in 17 areas. Everything is on from the start unless its line says
 - **Do as I do:** Companions chop, mine and pick alongside you when you start.
 - **Get ready:** One order has them mend gear, fill quivers and pack food and meads before a trip.
 - **Personal switches:** Set for each companion whether they drink meads, throw spears, catch up or start fights on their own.
-- **Party cards:** Each companion's role, stance, health, stamina and eitr show at the side of your screen.
+- **Party cards:** Each companion's role, stance, health, stamina and eitr show at the side of your screen. Drag them where you like, they stay there next time you play.
 
 ### Travelling together
 
-- **Through portals and dungeons:** Companions go through portals and dungeon doors with you. One who carries ore can't use a portal, as for players, and waits.
+- **Through portals and dungeons:** Companions go through portals and dungeon doors with you. One who carries ore can't use a portal, as for players. They wait there, with a message for you and a pin on your map.
 - **Catching up:** Anyone left far behind is brought to you, then sprints the last stretch.
 - **Finding their way:** They open and close doors, climb stairs and ladders, prefer paths and keep clear of fire, lava and long drops.
 - **Remembered routes:** They learn good routes, trouble spots and the way between your settlements.
@@ -220,7 +222,7 @@ The full list, in 17 areas. Everything is on from the start unless its line says
 - **Fair awareness:** They only fight what they can see or reach, so enemies behind walls don't pull them away.
 - **Protecting others:** They defend other players and their villagers, and pull ticks off anyone caught.
 - **No friendly fire:** Villagers can't hurt you or your tame animals, nor can you hurt them.
-- **Knocked out, not dead:** A fallen companion can be helped up for 2 minutes, by you (hold E for 3 seconds) or by another villager. A beam of light marks the spot for anyone who's down.
+- **Knocked out, not dead:** A fallen companion can be helped up for 2 minutes, by you (hold E for 3 seconds) or by another villager. A beam of light marks the spot for anyone who's down. Whoever helps can take small hits meanwhile, but starts over after losing 20% of their health.
 - **A moment to recover:** Nothing can hurt a villager for 5 seconds after they've been helped up or raised.
 - **Players go down too:** A killing blow puts you on the ground for 2 minutes instead, at 1 health. Another player (holding E beside you for 3 seconds) or a companion can help you up. Creatures leave you alone, but one that hits you again after the first 3 seconds finishes you. Hold E for 1 second to die at once. There's no limit on how often you can be helped up. Can be switched off.
 - **Who comes for you:** The nearest companion who isn't being attacked breaks off to help, and healers and Revivers go first. With 35 seconds left, someone comes whatever they're fighting.
@@ -231,7 +233,7 @@ The full list, in 17 areas. Everything is on from the start unless its line says
 
 ### Levels and paths
 
-- **Levels 1 to 20:** Fighting, work and boss kills give experience, and each level improves all their skills. A bar in their window shows how far along they are.
+- **Levels 1 to 20:** Fighting, work and boss kills give experience, and each level improves all their skills. A bar in their window shows how far along they are, as does a thin white one on a companion's card.
 - **Boss cap:** Levelling slows down past a point until you beat the next boss.
 - **Steady gains:** Higher levels make swings and spells cheaper, crafting quicker and running faster.
 - **Milestones:** Levels 5, 10, 15 and 20 each add a combat bonus, such as a stronger hit after a parry.
@@ -282,15 +284,15 @@ The full list, in 17 areas. Everything is on from the start unless its line says
 - **Private chests:** Mark a chest as yours and villagers leave it alone.
 - **Guest chests:** Set aside a Tavern chest for a villager who sleeps there.
 - **Stock targets:** Say how much of something you want kept. The Stock tab shows a target when you hover over its item. A trader sells only what's left over.
-- **Stock limits:** Workers stop gathering once there's plenty, 500 of each by default.
+- **Gathering until it's full:** Workers bring in more of an item until every chest you've labelled for it is full. Without a labelled chest, they go on until no chest has room.
 - **Keep at least:** On the panel's Stock tab, set how many of an item villagers must leave in the chests.
-- **Make up to:** Set how many of an item they make or gather before they stop. Crafted items are off until you give them an amount.
+- **Make up to:** Set how many of an item they craft before they stop. It doesn't limit gathering. Crafted items are off until you give them an amount.
 - **Default crafts:** One switch sets every crafter in a settlement to work on their usual things. Off by default, so they make only what you've added or approved.
 - **Never make this:** Click the X beside an item on the Stock tab to stop villagers making or gathering it, such as Queen's Jam.
 - **Sorting the Stock tab:** See your items by biome or by type. Click + or - to change an amount by 1, with Shift for 10, Ctrl for 100.
 - **Junk clearing:** Extra stone and resin are dropped when every chest is full.
 - **Gear and supply requests:** Villagers ask for the gear, food and meads they need, in an order you set. New gear, upgrades and meads wait until you click Approve. Food doesn't.
-- **Building lists:** Tick what the Tavern cooks, the Brewery brews, the armory keeps and the Market sells.
+- **Building lists:** Tick what the Tavern cooks, the Brewery brews, the armory keeps and the Market sells. Without a Brewery, the Tavern has the list of meads.
 - **Pickup chest:** Finished gear is set aside at the Blacksmith for the villager it was made for.
 
 ### Jobs
@@ -303,11 +305,11 @@ The full list, in 17 areas. Everything is on from the start unless its line says
 - **Helping out:** A worker whose own job has nothing to do helps with another by day, one you can choose.
 - **Woodcutter:** Fells trees and replants in marked forests.
 - **Miner:** Digs ore and stone, near home or at a work camp.
-- **Gatherer:** Picks up berries, mushrooms and other wild goods, and breaks loose rocks. New hires start with this job.
+- **Gatherer:** Picks up berries, mushrooms and other wild goods, breaks loose rocks, and empties beehives or birds' nests. New hires start with this job.
 - **Hunter:** Hunts game for meat, hides and other drops.
 - **Farmer:** Prepares ground, plants, harvests and replants fenced fields.
 - **Fisher:** Catches fish with a rod and the right bait for the biome, near home or at a work camp. Out of bait, they make their own at the cauldron, once you've turned that bait on.
-- **Herder:** Feeds and breeds tame animals, collects and hatches eggs, and butchers only the surplus.
+- **Herder:** Feeds and breeds tame animals, collects and hatches eggs, empties beehives or birds' nests, and butchers only the surplus.
 - **Cook:** Makes meals, sets the dining table and lays out feasts.
 - **Brewer:** Brews meads and taps the barrels.
 - **Blacksmith:** Smelts ore, makes, upgrades, mends and recycles gear, and keeps fires fuelled.
@@ -364,6 +366,7 @@ The full list, in 17 areas. Everything is on from the start unless its line says
 - **Evening pastimes:** They toast, spar, tell stories and listen to music.
 - **Feasts:** A weekly feast, or one after a boss falls, cheers everyone for days.
 - **Dining table:** The cook sets it with food you can see, for Tavern meals and feasts.
+- **Meals from the menu only:** A switch on the Tavern's sign has workers eat only at the dining table, with only what you've ticked on the menu. Off by default.
 - **Spare time:** Idle villagers tidy, sit or wander, and can tell you why they have nothing to do.
 - **Chatter:** They greet you, chat with each other and comment on what happens.
 - **Answering emotes:** Wave, cheer or dance and they respond.
@@ -382,6 +385,7 @@ The full list, in 17 areas. Everything is on from the start unless its line says
 ### Looks and screens
 
 - **Job outfits:** Villagers dress for their work, while their real armor still protects them.
+- **New names:** Call anyone you've hired whatever you like, with the feather on their panel.
 - **Custom looks:** Choose clothes, dyes, hair, beard, colours, shield and cape, with a live preview.
 - **Villager list and map pins:** Find anyone and see their job from a list or on the map.
 - **Villager panel:** One screen shows a person's gear, food, needs and work done.

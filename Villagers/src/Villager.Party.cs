@@ -47,6 +47,7 @@ namespace Villagers
             MoveZdo(z, to);
             if (z.GetInt(K_Mode, 0) == (int)Mode.Work) z.Set(K_FromWorkAt, Orders.Now);
             z.Set(K_Mode, (int)Mode.Follow);
+            z.Set(LeftBehind.K_Held, 0);
             z.Set(K_Status, ""); // what they were busy with at work
         }
 

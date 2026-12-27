@@ -8,12 +8,13 @@ namespace Villagers
     /// <summary>
     /// Party frames. While villagers follow you, a small card for each sits at the left of the screen: their
     /// combat role's icon, name and level, role and stance, what they're doing in a fight, and bars for health and
-    /// stamina like the game's. A large role icon with the name and health, stamina and eitr bars beside it. Hidden when the game's HUD is hidden, under the menu, or with FollowerHud off.
+    /// stamina like the game's, with a thin white one for experience under them. A large role icon with the name and health, stamina and eitr bars beside it. Hidden when the game's HUD is hidden, under the menu, or with FollowerHud off.
     /// Cards are made once and reused; they update five times a second.
     /// </summary>
     internal static class FollowerHud
     {
         private const float CardW = 270f, CardH = 66f, CardGap = 6f;
+        private const float XpY = 51f, XpH = 5f;
         private const int MaxCards = 8;
 
         private class Card
@@ -21,7 +22,7 @@ namespace Villagers
             public GameObject Root;
             public Image Icon;
             public Text Name, Line;
-            public UiKit.Bar Health, Stamina, Eitr;
+            public UiKit.Bar Health, Stamina, Eitr, Xp;
             public Text HealthText;
         }
 
@@ -81,7 +82,7 @@ namespace Villagers
             rt.anchorMin = rt.anchorMax = new Vector2(0f, 1f);
             rt.pivot = new Vector2(0f, 1f);
             rt.anchoredPosition = new Vector2(VillagerConfig.FollowerHudX.Value, -VillagerConfig.FollowerHudY.Value) + PanelMover.Offset("VLG_FollowerHud");
-            rt.sizeDelta = new Vector2(CardW, MaxCards * (CardH + CardGap));
+            rt.sizeDelta = new Vector2(CardW, s_shown.Count * (CardH + CardGap) - CardGap); // only the cards shown, so they can stand low on the screen
 
             while (s_cards.Count < s_shown.Count) s_cards.Add(MakeCard(s_root.transform, s_cards.Count));
             for (int i = 0; i < s_cards.Count; i++)
@@ -118,7 +119,8 @@ namespace Villagers
             c.Health = new UiKit.Bar(t, x, 23f, w, 13f, UiKit.HealthColor(1f));
             c.HealthText = UiKit.Label(c.Health.Root.transform, "", 0f, -2f, w - 4f, 16f, UiKit.SizeSmall - 3, TextAnchor.MiddleRight);
             c.Stamina = new UiKit.Bar(t, x, 40f, w, 9f, UiKit.StaminaColor);
-            c.Eitr = new UiKit.Bar(t, x, 53f, w, 9f, UiKit.EitrColor);
+            c.Eitr = new UiKit.Bar(t, x, 51f, w, 8f, UiKit.EitrColor);
+            c.Xp = new UiKit.Bar(t, x, XpY, w, XpH, Color.white); // experience to the next level
             return c;
         }
 
@@ -146,6 +148,14 @@ namespace Villagers
             float maxEitr = v.m_food != null ? v.m_food.MaxEitr : 0f;
             c.Eitr.Show(maxEitr > 0f);
             if (maxEitr > 0f) c.Eitr.Set(v.m_food.Eitr / maxEitr, UiKit.EitrColor);
+
+            // right under the stamina, or under the eitr for one who has some
+            c.Xp.Show(Leveling.On);
+            if (Leveling.On)
+            {
+                ((RectTransform)c.Xp.Root.transform).anchoredPosition = new Vector2(CardH + 2f, -(maxEitr > 0f ? XpY + 9f : XpY));
+                c.Xp.Set(level >= Leveling.MaxLevel ? 1f : Leveling.Xp(v) / Mathf.Max(1f, Leveling.XpToNext(level)), Color.white);
+            }
         }
 
         /// <summary>A few words on their state: knocked out, fighting, backing off.</summary>

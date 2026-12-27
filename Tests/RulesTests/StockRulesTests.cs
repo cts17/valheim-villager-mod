@@ -29,12 +29,11 @@ namespace Villagers.Tests
 
         private static void StepsMax()
         {
-            T.Eq(10, StockRules.StepMax(StockRule.NoMax, 10, 0), "first click up");
-            T.Eq(StockRule.NoMax, StockRules.StepMax(StockRule.NoMax, -10, 0), "down from no maximum: still none");
-            T.Eq(490, StockRules.StepMax(StockRule.NoMax, -10, 500), "from the config's limit, down");
-            T.Eq(600, StockRules.StepMax(StockRule.NoMax, 100, 500), "from the config's limit, up");
-            T.Eq(0, StockRules.StepMax(50, -100, 500), "stops at none first");
-            T.Eq(StockRule.NoMax, StockRules.StepMax(0, -1, 500), "then it's off");
+            T.Eq(10, StockRules.StepMax(StockRule.NoMax, 10), "first click up");
+            T.Eq(StockRule.NoMax, StockRules.StepMax(StockRule.NoMax, -10), "down from no maximum: still none");
+            T.Eq(60, StockRules.StepMax(50, 10), "up");
+            T.Eq(0, StockRules.StepMax(50, -100), "stops at none first");
+            T.Eq(StockRule.NoMax, StockRules.StepMax(0, -1), "then it's off");
         }
 
         private static void Meaning()
@@ -51,6 +50,13 @@ namespace Villagers.Tests
             T.Eq(10, StockRules.ExtraReserve(10, 0), "no minimum: the reserve as it was");
         }
 
+        private static void Gathering()
+        {
+            T.False(StockRules.Never(50), "an amount to make up to doesn't stop gathering");
+            T.False(StockRules.Never(StockRule.NoMax), "nothing set: they go on");
+            T.True(StockRules.Never(0), "never is never");
+        }
+
         private static void Defaults()
         {
             T.False(StockRules.MayMake(StockRule.NoMax, true, false, false), "a crafted item starts off");
@@ -60,7 +66,7 @@ namespace Villagers.Tests
             T.False(StockRules.MayMake(0, true, true, true), "never is never");
             T.True(StockRules.MayMake(StockRule.NoMax, false, false, false), "gathering goes on by itself");
             T.False(StockRules.MayMake(0, false, false, false), "unless it's set to never");
-            T.Eq(1, StockRules.StepMax(StockRule.NoMax, 1, 0), "one click on + turns a crafted item on");
+            T.Eq(1, StockRules.StepMax(StockRule.NoMax, 1), "one click on + turns a crafted item on");
         }
 
         private static void Kinds()
@@ -81,6 +87,7 @@ namespace Villagers.Tests
             to.Add(new KeyValuePair<string, Action>("stock: a click is 1, Shift 10, Ctrl 100", Steps));
             to.Add(new KeyValuePair<string, Action>("stock: setting a maximum and taking it off", StepsMax));
             to.Add(new KeyValuePair<string, Action>("stock: what may be used or made", Meaning));
+            to.Add(new KeyValuePair<string, Action>("stock: a maximum is for crafting, not gathering", Gathering));
             to.Add(new KeyValuePair<string, Action>("stock: crafted items are off until turned on", Defaults));
             to.Add(new KeyValuePair<string, Action>("stock: items by type", Kinds));
         }
