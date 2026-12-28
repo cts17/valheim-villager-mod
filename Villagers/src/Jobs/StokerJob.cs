@@ -263,6 +263,12 @@ namespace Villagers
                         int more = StockControl.Room(here, makes);
                         if (more <= onWay) { enough = conv.m_to ? L(conv.m_to.m_itemData.m_shared.m_name) : ""; continue; }
                         int have = Available(name);
+                        if (conv.m_from.gameObject.name == HomeMenu.Rye && StockControl.Max(here, makes) < 0)
+                        {
+                            here.Stock().TryGetValue(makes, out int flour);
+                            have = Mathf.Min(have, HomeMenu.ToMill(have, flour + onWay));
+                            if (have <= 0) continue; // the rest is for porridge, beer or sowing
+                        }
                         if (have > 0)
                         {
                             int take = Mathf.Min(Mathf.Min(room, have), more - onWay);

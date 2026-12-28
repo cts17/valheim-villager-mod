@@ -495,6 +495,7 @@ namespace Villagers
                 ItemUtil.Add(Pack, kv.Key, kv.Value);
             }
             if (!fed) foreach (var kv in b.Food) ItemUtil.Add(Pack, kv.Key, kv.Value);
+            ItemUtil.Add(Pack, HomeMenu.Rye, Random.Range(HomeMenu.CarriedLeast, HomeMenu.CarriedMost + 1)); // how players come by their first
         }
 
         private static ItemDrop.ItemData ItemOf(string prefabName)

@@ -9,13 +9,13 @@ namespace Villagers
 {
     /// <summary>
     /// The home dishes and beers (HomeMenu) as items of the game: each a copy of a game item, in its own colours, with its
-    /// recipe. Skewers are cut by hand and roasted at a cooking station, other dishes come from the cauldron,
-    /// beer bases from the mead ketill, and Dandelion beer from the workbench.
+    /// recipe. Skewers are cut by hand and roasted at a cooking station. Porridge and pottage come from the cauldron, bread from
+    /// the oven by way of a dough, beer from a base made at the mead ketill. The rye itself is RyeCrop's.
     /// </summary>
     internal static class HomeFoods
     {
-        private const string Cook = "piece_cauldron", Ketill = "piece_MeadCauldron", Bench = "piece_workbench";
-        private const float RoastSeconds = 25f; // as the game's own small pieces of meat
+        private const string Cook = "piece_cauldron", Ketill = "piece_MeadCauldron", Oven = "piece_oven";
+        private const float RoastSeconds = 25f, BakeSeconds = 50f; // as the game's own small pieces of meat, and its bread
         private const float BeerSeconds = 30f, BeerStamina = 1.25f; // a Tasty mead doubles it for 10 seconds
         private static readonly Color s_plain = Color.white;
         private static Mesh s_foam;
@@ -26,6 +26,7 @@ namespace Villagers
 
         public static void Register()
         {
+            Try("rye", RyeCrop.Register);
             foreach (HomeDish d in HomeMenu.Dishes) Try(d.Name, () => AddDish(d));
             foreach (HomeBeer b in HomeMenu.Beers) Try(b.Name, () => AddBeer(b));
         }
@@ -51,9 +52,9 @@ namespace Villagers
             sh.m_foodRegen = HomeMenu.DishRegen;
             sh.m_consumeStatusEffect = null;
             sh.m_isDrink = false;
-            bool roasted = d.RawLook != null;
-            Add(go, d.Name, d.Text, d.Makes, 20, 0.5f, d.Look, roasted ? null : Cook, roasted ? null : d.Needs, d.CauldronLevel);
-            if (!roasted) return;
+            bool twice = d.RawLook != null;
+            Add(go, d.Name, d.Text, d.Makes, 20, 0.5f, d.Look, twice ? null : Cook, twice ? null : d.Needs, d.CauldronLevel);
+            if (!twice) return;
 
             GameObject raw = Copy(d.RawPrefab, d.RawLook.Model, d.RawLook);
             if (raw == null) return;
@@ -63,11 +64,11 @@ namespace Villagers
             rs.m_itemType = ItemDrop.ItemData.ItemType.Material;
             rs.m_food = rs.m_foodStamina = rs.m_foodEitr = rs.m_foodBurnTime = rs.m_foodRegen = 0f;
             rs.m_consumeStatusEffect = null;
-            Add(raw, d.RawName, d.RawText, d.Makes, 20, 0.5f, d.RawLook, "", d.Needs);
-            foreach (string station in new[] { "piece_cookingstation", "piece_cookingstation_iron" })
+            Add(raw, d.RawName, d.RawText, d.Makes, 20, 0.5f, d.RawLook, d.ByHand ? "" : Cook, d.Needs, d.CauldronLevel);
+            foreach (string station in d.ByHand ? new[] { "piece_cookingstation", "piece_cookingstation_iron" } : new[] { Oven })
                 ItemManager.Instance.AddItemConversion(new CustomItemConversion(new CookingConversionConfig
                 {
-                    Station = station, FromItem = d.RawPrefab, ToItem = d.Prefab, CookTime = RoastSeconds
+                    Station = station, FromItem = d.RawPrefab, ToItem = d.Prefab, CookTime = d.ByHand ? RoastSeconds : BakeSeconds
                 }));
         }
 
@@ -79,21 +80,19 @@ namespace Villagers
             bool first = s_cheer == null;
             if (first) s_cheer = Cheer();
             sh.m_consumeStatusEffect = s_cheer;
-            bool ready = b.BaseLook == null;
-            Add(go, b.Name, b.Text, b.Makes, 20, 0.5f, b.Look, ready ? Bench : null, ready ? b.Needs : null);
+            Add(go, b.Name, b.Text, HomeMenu.Batch, 20, 0.5f, b.Look, null, null);
             if (first)
             {
                 if (sh.m_icons != null && sh.m_icons.Length > 0) s_cheer.m_icon = sh.m_icons[0];
                 ItemManager.Instance.AddStatusEffect(new CustomStatusEffect(s_cheer, false));
             }
-            if (ready) return;
 
             GameObject from = Copy(b.BasePrefab, b.BaseLook.Model, b.BaseLook);
             if (from == null) return;
             ItemDrop.ItemData.SharedData bs = from.GetComponent<ItemDrop>().m_itemData.m_shared;
             bs.m_consumeStatusEffect = null;
             Add(from, b.BaseName, "Needs to ferment.", 1, bs.m_maxStackSize, bs.m_weight, b.BaseLook, Ketill, b.Needs);
-            ItemManager.Instance.AddItemConversion(new CustomItemConversion(new FermenterConversionConfig { FromItem = b.BasePrefab, ToItem = b.Prefab, ProducedItems = b.Makes }));
+            ItemManager.Instance.AddItemConversion(new CustomItemConversion(new FermenterConversionConfig { FromItem = b.BasePrefab, ToItem = b.Prefab, ProducedItems = HomeMenu.Batch }));
         }
 
         /// <summary>What a beer does, one for all of them: a second beer doesn't add to the first.</summary>
@@ -109,7 +108,7 @@ namespace Villagers
         }
 
         /// <summary>Hands the item to the game. Station null: no recipe; "": made by hand.</summary>
-        private static void Add(GameObject go, string name, string text, int makes, int stack, float weight, FoodLook look, string station, Ingredient[] needs, int level = 1)
+        internal static void Add(GameObject go, string name, string text, int makes, int stack, float weight, FoodLook look, string station, Ingredient[] needs, int level = 1)
         {
             ItemDrop.ItemData.SharedData sh = go.GetComponent<ItemDrop>().m_itemData.m_shared;
             sh.m_maxQuality = 1;
@@ -139,7 +138,7 @@ namespace Villagers
                 Rotation = Quaternion.Euler(above, 0f, 0f) * Quaternion.Euler(0f, turned, 0f), Width = 128, Height = 128, ParticleSimulationTime = -1f
             });
 
-        private static GameObject Copy(string prefab, string of, FoodLook look)
+        internal static GameObject Copy(string prefab, string of, FoodLook look)
         {
             GameObject go = PrefabManager.Instance.CreateClonedPrefab(prefab, of);
             if (go == null) { VLog.Once(prefab, $"Couldn't make {prefab}: the game's {of} wasn't found"); return null; }
@@ -148,11 +147,12 @@ namespace Villagers
             return go;
         }
 
-        /// <summary>The model's own picture in our colours, on each part that shows it.</summary>
+        /// <summary>The model's own picture in our colours, on each part that shows it. Each material keeps its own tint: a crop's healthy and unhealthy plants share a picture.</summary>
         private static void Repaint(GameObject go, FoodLook look, string name)
         {
             Texture main = null;
-            Material painted = null, was = null;
+            Texture2D picture = null;
+            var painted = new Dictionary<Material, Material>();
             foreach (MeshRenderer r in go.GetComponentsInChildren<MeshRenderer>(true))
             {
                 Material[] mats = r.sharedMaterials;
@@ -160,18 +160,20 @@ namespace Villagers
                 for (int i = 0; i < mats.Length; i++)
                 {
                     if (mats[i] == null || !mats[i].HasProperty("_MainTex") || mats[i].mainTexture == null) continue;
-                    if (main == null) { main = mats[i].mainTexture; was = mats[i]; painted = Painted(was, look, name); }
-                    if (painted == null || mats[i].mainTexture != main) continue;
-                    mats[i] = painted;
+                    if (main == null) { main = mats[i].mainTexture; picture = Picture(main, look, name); }
+                    if (mats[i].mainTexture != main) continue;
+                    if (!painted.TryGetValue(mats[i], out Material ours)) painted[mats[i]] = ours = new Material(mats[i]) { name = name, mainTexture = picture };
+                    mats[i] = ours;
                     changed = true;
                 }
                 if (changed) r.sharedMaterials = mats;
             }
         }
 
-        private static Material Painted(Material from, FoodLook look, string name)
+        private static Material Painted(Material from, FoodLook look, string name) => new Material(from) { name = name, mainTexture = Picture(from.mainTexture, look, name) };
+
+        private static Texture2D Picture(Texture src, FoodLook look, string name)
         {
-            Texture src = from.mainTexture;
             int w = src.width, h = src.height;
             // drawn onto a canvas first: the game's pictures can't be read as they are
             RenderTexture canvas = RenderTexture.GetTemporary(w, h, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB), before = RenderTexture.active;
@@ -194,7 +196,7 @@ namespace Villagers
             for (int i = 0; i < px.Length; i++) px[i] = new Color32(raw[i * 4], raw[i * 4 + 1], raw[i * 4 + 2], raw[i * 4 + 3]);
             tex.SetPixels32(px);
             tex.Apply();
-            return new Material(from) { name = name, mainTexture = tex };
+            return tex;
         }
 
         /// <summary>The game's tankard in place of the mead's pouch, full and with foam on top, on the ground as in the hand.</summary>
@@ -315,7 +317,7 @@ namespace Villagers
                 {
                     if (!r || !r.m_enabled || !r.m_item || r.m_craftingStation) continue;
                     foreach (HomeDish d in HomeMenu.Dishes)
-                        if (d.RawLook != null && r.m_item.gameObject.name == d.RawPrefab) s_byHand[d.RawPrefab] = r;
+                        if (d.ByHand && r.m_item.gameObject.name == d.RawPrefab) s_byHand[d.RawPrefab] = r;
                 }
             }
             return s_byHand.TryGetValue(prefab, out Recipe found) ? found : null;

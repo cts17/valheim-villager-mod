@@ -243,6 +243,20 @@ namespace Villagers
                     fromFile[l.Prefab] = i;
                 }
 
+            // rye and what's made of it, each with a biome. Traders of the Black Forest sell the rye as they do carrots, whatever
+            // the age of the file; none stocks the rest.
+            fromFile.TryGetValue("Carrot", out Info carrot);
+            if (!fromFile.ContainsKey(HomeMenu.Rye))
+                s_auto[BiomeInfo.Ids[HomeMenu.RyeBiome]] = new List<VillagerConfig.StockLine> { new VillagerConfig.StockLine { Prefab = HomeMenu.Rye, Stack = HomeMenu.RyeSold, Kind = "common", GlobalKey = "" } };
+            void Ours(string name, int tier, float value)
+            {
+                if (!fromFile.ContainsKey(name)) fromFile[name] = new Info { Tier = tier, Value = value };
+            }
+            Ours(HomeMenu.Rye, HomeMenu.RyeBiome, carrot != null && carrot.Value > 0f ? carrot.Value : BiomeValueOfTier(c, HomeMenu.RyeBiome));
+            Ours(HomeMenu.Flour, HomeMenu.FlourBiome, -2f);
+            foreach (HomeDish d in HomeMenu.Dishes) Ours(d.Prefab, d.Biome, -2f);
+            foreach (HomeBeer b in HomeMenu.Beers) Ours(b.Prefab, b.Biome, -2f);
+
             var busy = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             float craft = Mathf.Max(0.01f, c.CraftMarkup);
 

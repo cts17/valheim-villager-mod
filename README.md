@@ -17,7 +17,7 @@ Tavern, then come home from your adventures to a village that got on with things
 - **Roles:** Melee, Tank, Archer, Mage or Healer, each with its own set of gear.
 - **Levels and paths:** They grow to level 20, choose two specialisations along the way, and can prestige.
 - **Gear and food:** They have their own pack, wear the best they have, eat three foods and drink meads.
-- **Home cooking:** Cheap dishes keep a settlement fed, with a beer for every biome.
+- **Home cooking:** Skewers, porridge, pottage, bread or beer keeps a settlement fed cheaply.
 - **Knockouts and death:** Villagers and players go down for 2 minutes before they die, and can be helped up. Dead villagers can be brought back at your settlement, or where they fell.
 - **Settlements:** Place a stone to claim land, then grow through seven tiers from Camp to Town.
 - **Buildings:** Hang a sign to make a House, Tavern, Blacksmith, Market, Farm, Dock and more.
@@ -254,8 +254,9 @@ The full list, in 17 areas. Everything is on from the start unless its line says
 - **Stack button:** One click puts what you carry on top of what they already have. With AzuAutoStore, its store key does it for every companion near you.
 - **Quick slots:** Four slots beside their gear hold the foods and meads they reach for first.
 - **Food:** They eat three foods for health, stamina and eitr, as players do. For a worker at home, each one lasts all day.
-- **Home dishes:** Two cheap dishes for each biome, good for 45 minutes. They feed workers well enough at home, but make a poor meal for an adventure.
-- **Beers:** One for every biome, brewed with honey. A fermenter gives 18 at a time. Dandelion Beer only needs a workbench.
+- **Rye:** Every wanderer carries one or two, yours once you hire them. A Black Forest trader sells it too. Plant it wherever carrots grow, then make it into porridge, pottage, bread or beer.
+- **Home dishes:** Mushroom or neck skewers in the Meadows, roasted over a fire. A porridge or a pottage for each biome from the Black Forest on, a rye bread for each from the Plains on. The rye dishes come ten at a time. All are good for 45 minutes. They feed workers well enough at home, but make a poor meal for an adventure.
+- **Beers:** A rye beer for each biome from the Black Forest on, brewed with honey. A fermenter gives 10 at a time.
 - **Daily drink:** Each worker has a beer a day, or else a Tasty mead. A change of beer cheers them up.
 - **Meads when needed:** They drink for healing, stamina, eitr, or protection from whatever is hurting them.
 - **Healing on their own:** Out of combat, they get back a tenth of their health every 10 seconds, on top of what food, rest and enchanted gear give.

@@ -233,7 +233,7 @@ namespace Villagers
             return item.Length > 0;
         }
 
-        private static readonly string[] Crops = { "Carrot", "Turnip", "Onion", "Barley", "Flax" };
+        private static readonly string[] Crops = { "Carrot", "Turnip", "Onion", "Barley", "Flax", HomeMenu.Rye };
 
         private static string BestCrop(List<Container> chests)
         {

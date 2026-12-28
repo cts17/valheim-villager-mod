@@ -153,8 +153,8 @@ namespace Villagers
         // crafting and the trader
         public static ConfigEntry<float> CraftSeconds;
         public static ConfigEntry<bool> CookUsesCauldron;
-        public static ConfigEntry<string> CookDefaults;
-        public static ConfigEntry<string> BrewDefaults;
+        public static ConfigEntry<string> AutoCraftDishes;
+        public static ConfigEntry<string> AutoCraftBeers;
         public static ConfigEntry<bool> BlacksmithRepairs;
         public static ConfigEntry<int> ArmoryReserve;
         public static ConfigEntry<bool> ArmorySwaps;
@@ -398,7 +398,7 @@ namespace Villagers
             if (ToSet(MineItems.Value).SetEquals(ToSet(oldMine))) MineItems.Value = (string)MineItems.DefaultValue;
             MineTargets = Admin(cfg, "05 - Work, all jobs", "MineTargets", "rock, copper, tin, silver, obsidian, marble, grausten", "Name parts of rocks and ore deposits miners will break.");
             GatherItems = Admin(cfg, "05 - Work, all jobs", "GatherItems", "Raspberry, Blueberries, Cloudberry, Mushroom, MushroomYellow, MushroomBlue, Thistle, Dandelion, Flint, Stone, Wood, Feathers", "What gatherers pick up and store.");
-            GatherExclude = Admin(cfg, "05 - Work, all jobs", "GatherExclude", "Barley, Flax, Carrot, Turnip, Onion, Seed, Magecap, Jotun, Vineberry, Fiddlehead", "Gatherers leave pickables whose name contains any of these (your crops).");
+            GatherExclude = Admin(cfg, "05 - Work, all jobs", "GatherExclude", "Barley, Flax, Carrot, Turnip, Onion, Seed, Magecap, Jotun, Vineberry, Fiddlehead", "Gatherers leave pickables whose name contains any of these (your crops). They always leave rye.");
             StokerFillFires = Admin(cfg, "05 - Work, all jobs", "StokerFillFires", true, "Stokers also refuel campfires, hearths and torches.");
             StokerKilnWood = Admin(cfg, "05 - Work, all jobs", "StokerKilnWood", "Wood",
                 "Item prefab names, comma separated, that stokers put in charcoal kilns. Fine wood, core wood and the rest stay in the chests. Smelters and furnaces are fed whatever they accept.");
@@ -582,7 +582,7 @@ namespace Villagers
             JobProducts = Admin(cfg, "05 - Work, all jobs", "JobProducts",
                 "Woodcutter: Wood FineWood RoundLog ElderBark; Miner: Stone CopperOre TinOre IronScrap SilverOre; " +
                 "Gatherer: Raspberry Blueberries Cloudberry Mushroom MushroomYellow Thistle Dandelion; " +
-                "Stoker: Coal Copper Tin Bronze Iron Silver BlackMetal; Farmer: Carrot Turnip Onion Barley Flax; " +
+                "Stoker: Coal Copper Tin Bronze Iron Silver BlackMetal; Farmer: Carrot Turnip Onion Barley Flax " + HomeMenu.Rye + "; " +
                 "Cook: CookedMeat CookedDeerMeat CookedLoxMeat SerpentMeatCooked CookedWolfMeat CookedChickenMeat CookedHareMeat QueensJam CarrotSoup Sausages TurnipStew; " +
                 HunterProducts + "; " + FisherProducts + "; " + KeeperProducts + "; " + BrewerProducts,
                 "Which items each job makes. A trader's settlement counts them as its own. Job: items separated by spaces; jobs separated by semicolons.");
@@ -627,10 +627,10 @@ namespace Villagers
             CraftSeconds = Admin(cfg, "05 - Work, all jobs", "CraftSeconds", 3f, "Seconds a villager works at a station to make one thing.");
             CookUsesCauldron = Admin(cfg, "05 - Work, all jobs", "CookUsesCauldron", true,
                 "Cooks make meals at the cauldron (in the Tavern if there is one) when the ingredients are in the chests.");
-            CookDefaults = Admin(cfg, "05 - Work, all jobs", "CookDefaults",
+            AutoCraftDishes = Admin(cfg, "05 - Work, all jobs", "AutoCraftDishes",
                 string.Join(", ", HomeMenu.Dishes.Select(d => d.Prefab + ":10")),
                 "The only foods cooks make by themselves while Auto-craft is on for the settlement, as Item:amount: the home dishes. They make the ones their owner knows. A Tavern's menu (a tab of its sign's window) replaces this for its settlement. With it off and no menu, cooks make nothing they aren't asked for.");
-            BrewDefaults = Admin(cfg, "05 - Work, all jobs", "BrewDefaults",
+            AutoCraftBeers = Admin(cfg, "05 - Work, all jobs", "AutoCraftBeers",
                 string.Join(", ", HomeMenu.Beers.Select(b => b.Prefab + ":10")),
                 "The only drinks brewers make by themselves while Auto-craft is on for the settlement, as Item:amount: the beers. They make the ones their owner knows, and more when there are too few for a day. A list on the Brewery's sign (or the Tavern's) replaces this for its settlement.");
             BlacksmithRepairs = Admin(cfg, "05 - Work, all jobs", "BlacksmithRepairs", true, "The Blacksmith (and the Tanner, at the workbench) repairs the settlement workers' gear once it's fully broken, not before.");
@@ -1219,9 +1219,10 @@ namespace Villagers
             GatherSet = ToSet(GatherItems.Value);
             MineTargetParts = Split(MineTargets.Value).Select(s => s.ToLowerInvariant()).ToList();
             GatherExcludeParts = Split(GatherExclude.Value).Select(s => s.ToLowerInvariant()).ToList();
+            GatherExcludeParts.Add(HomeMenu.Plant);
             DefaultTargets = ParseTargets(StockTargets.Value);
-            DefaultMeals = ParseTargets(CookDefaults.Value);
-            DefaultBeers = ParseTargets(BrewDefaults.Value);
+            DefaultMeals = ParseTargets(AutoCraftDishes.Value);
+            DefaultBeers = ParseTargets(AutoCraftBeers.Value);
             Products = ParseProducts(JobProducts.Value);
             HuntSet = ToSet(HuntItems.Value);
             HuntTargetSet = ToSet(HuntTargets.Value);

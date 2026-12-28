@@ -112,14 +112,6 @@ namespace Villagers
                         Sort = sh.m_value, RawPrefab = c.m_from.gameObject.name, RawName = Loc.Of(bsh.m_name), StationName = Loc.Of(f.m_name)
                     });
                 }
-            foreach (HomeBeer b in HomeMenu.Beers) // and the one that needs no fermenter
-            {
-                Recipe r = b.BasePrefab.Length > 0 ? null : CraftUtil.RecipeFor(b.Prefab);
-                if (r == null || !seen.Add(b.Prefab)) continue;
-                string name = r.m_item.m_itemData.m_shared.m_name;
-                if (p.IsRecipeKnown(name) || p.IsMaterialKnown(name))
-                    list.Add(new KeepEntry { Prefab = b.Prefab, Name = Loc.Of(name), Recipe = r, Group = Beers, GroupSort = -1f, Detail = $"{r.m_amount} at a time, {Loc.Of(r.m_craftingStation.m_name)}" });
-            }
             list.Sort((a, b) => a.GroupSort != b.GroupSort ? a.GroupSort.CompareTo(b.GroupSort) : string.CompareOrdinal(a.Name, b.Name));
             return list;
         }

@@ -9,29 +9,58 @@ namespace Villagers.Tests
     {
         private static void Menu()
         {
-            T.Eq(16, HomeMenu.Dishes.Length, "dishes");
-            T.Eq(8, HomeMenu.Beers.Length, "beers");
-            var names = new HashSet<string>();
+            T.Eq(20, HomeMenu.Dishes.Length, "dishes");
+            T.Eq(7, HomeMenu.Beers.Length, "beers");
+            var names = new HashSet<string> { HomeMenu.Rye, HomeMenu.Flour, HomeMenu.Plant, HomeMenu.Sapling };
             foreach (HomeDish d in HomeMenu.Dishes)
             {
                 T.True(names.Add(d.Prefab), d.Prefab + " only once");
                 T.True(HomeMenu.IsDish(d.Prefab) && HomeMenu.IsOurs(d.Prefab) && !HomeMenu.IsBeer(d.Prefab), d.Prefab + " is a dish");
                 T.True(d.Needs.Length > 0 && d.Needs.All(n => n.Amount > 0), d.Prefab + " has ingredients");
+                T.Eq(d.ByHand ? 3 : 10, d.Makes, d.Prefab + " at a time");
                 T.True(d.Makes > d.Needs.Sum(n => n.Amount), d.Prefab + " makes more than it takes");
-                T.Eq(d.RawLook != null, d.RawPrefab.Length > 0, d.Prefab + " raw");
+                T.Eq(d.ByHand ? "" : d.RawLook != null ? HomeMenu.Flour + " 5" : HomeMenu.Rye + " 4", d.ByHand ? "" : d.Needs[0].Item + " " + d.Needs[0].Amount, d.Prefab + " takes rye");
+                T.True(d.Needs.Skip(1).All(n => n.Amount == 2), d.Prefab + " takes two of the rest");
+                T.Eq(d.RawLook != null, d.RawPrefab.Length > 0, d.Prefab + " made in two steps");
                 if (d.RawLook != null) T.True(names.Add(d.RawPrefab) && HomeMenu.IsOurs(d.RawPrefab) && !HomeMenu.IsDish(d.RawPrefab), d.RawPrefab + " isn't a dish");
             }
             foreach (HomeBeer b in HomeMenu.Beers)
             {
-                T.True(names.Add(b.Prefab), b.Prefab + " only once");
+                T.True(names.Add(b.Prefab) && names.Add(b.BasePrefab), b.Prefab + " only once");
                 T.True(HomeMenu.IsBeer(b.Prefab) && HomeMenu.IsOurs(b.Prefab) && !HomeMenu.IsDish(b.Prefab), b.Prefab + " is a beer");
-                T.True(b.Needs.Any(n => n.Item == "Honey"), b.Prefab + " takes honey");
-                T.Eq(b.BaseLook != null, b.BasePrefab.Length > 0, b.Prefab + " base");
-                T.Eq(b.BaseLook != null ? HomeMenu.Fermented : 6, b.Makes, b.Prefab + " makes");
+                T.True(HomeMenu.IsOurs(b.BasePrefab) && !HomeMenu.IsBeer(b.BasePrefab), b.BasePrefab + " isn't one yet");
+                T.True(b.Needs.Any(n => n.Item == "Honey") && b.Needs.Any(n => n.Item == HomeMenu.Rye), b.Prefab + " takes honey with rye");
             }
+            for (int biome = 0; biome <= 7; biome++) T.Eq(biome == 0 ? 0 : 1, HomeMenu.Beers.Count(b => b.Biome == biome), "beers in biome " + biome);
+            T.Eq("Mushroom | NeckTail", Kind(" skewers"), "skewers");
+            T.Eq("Blueberries | Honey Thistle | Onion Honey | Cloudberry | MushroomMagecap | Fiddleheadfern Honey | Lingonberry", Kind(" porridge"), "porridge from the Black Forest on");
+            T.Eq("Mushroom Carrot | Mushroom Turnip | Onion Turnip | Cloudberry Carrot | MushroomJotunPuffs | MushroomSmokePuff Onion | Kale", Kind(" pottage"), "pottage from the Black Forest on");
+            T.Eq(" | MushroomMagecap | Fiddleheadfern | Oat", Kind(" bread"), "bread from the Plains on");
+            T.Eq("1 2 3 4 5 6 7", Biomes(" porridge"), "a porridge each");
+            T.Eq("1 2 3 4 5 6 7", Biomes(" pottage"), "a pottage each");
+            T.Eq("4 5 6 7", Biomes(" bread"), "a bread each");
+            T.True(HomeMenu.CarriedLeast == 1 && HomeMenu.CarriedMost == 2, "a wanderer carries one or two rye");
             T.False(HomeMenu.IsDish(null) || HomeMenu.IsBeer(null) || HomeMenu.IsOurs(null) || HomeMenu.IsOurs("CookedMeat"), "others aren't");
-            T.Eq("14 14 18 18 26 26 27 27 32 32 34 34 39 39 44 44", string.Join(" ", HomeMenu.Dishes.Select(d => (int)d.Good)), "health and stamina by biome");
-            T.Eq("1 1 2 2 3 3 4 4 5 5 6 6 7 7", string.Join(" ", HomeMenu.Dishes.Where(d => d.RawLook == null).Select(d => d.CauldronLevel)), "cauldron level by biome");
+            T.Eq("14 14 18 18 26 26 27 27 32 32 32 34 34 34 39 39 39 44 44 44", string.Join(" ", HomeMenu.Dishes.Select(d => (int)d.Good)), "health and stamina by biome");
+            T.Eq("1 1 1 1 2 2 3 3 4 4 4 5 5 5 6 6 6 7 7 7", string.Join(" ", HomeMenu.Dishes.Select(d => d.CauldronLevel)), "cauldron level by biome");
+        }
+
+        /// <summary>What goes into each dish of a kind besides the grain, biome by biome.</summary>
+        private static string Kind(string kind) => string.Join(" | ", HomeMenu.Dishes.Where(d => d.Name.EndsWith(kind))
+            .Select(d => string.Join(" ", d.Needs.Where(n => n.Item != HomeMenu.Rye && n.Item != HomeMenu.Flour).Select(n => n.Item))));
+
+        private static string Biomes(string kind) => string.Join(" ", HomeMenu.Dishes.Where(d => d.Name.EndsWith(kind)).Select(d => d.Biome));
+
+        private static void Rye()
+        {
+            T.Eq(0, HomeMenu.ToMill(0, 0), "no rye");
+            T.Eq(0, HomeMenu.ToMill(20, 0), "the last of it isn't milled");
+            T.Eq(5, HomeMenu.ToMill(25, 0), "what's over is");
+            T.Eq(10, HomeMenu.ToMill(500, 0), "enough for bread");
+            T.Eq(3, HomeMenu.ToMill(500, 7), "topped up");
+            T.Eq(0, HomeMenu.ToMill(500, 60), "plenty of flour");
+            T.Eq(StockKind.Crop, StockRules.KindOf(HomeMenu.Rye, StockTrait.None), "a crop");
+            T.Eq(StockKind.Crop, StockRules.KindOf(HomeMenu.Flour, StockTrait.None), "its flour too");
         }
 
         private static void Day()
@@ -65,11 +94,11 @@ namespace Villagers.Tests
 
         private static void Drinks()
         {
-            const string a = "vlg_beer_bog", b = "vlg_beer_frost";
+            const string a = "vlg_beer_thistle", b = "vlg_beer_frost";
             string first = new[] { EatRules.Tasty, a, b }.OrderBy(x => EatRules.DrinkRank(x, a)).First();
             T.Eq(b, first, "another beer than last time");
             T.True(EatRules.DrinkRank(a, a) < EatRules.DrinkRank(EatRules.Tasty, a), "the same beer before a mead");
-            foreach (string m in new[] { "MeadHealthMinor", "MeadStaminaMinor", "MeadPoisonResist", "vlg_beerbase_bog", null })
+            foreach (string m in new[] { "MeadHealthMinor", "MeadStaminaMinor", "MeadPoisonResist", "vlg_beerbase_thistle", null })
                 T.True(EatRules.DrinkRank(m, "") < 0, (m ?? "nothing") + " isn't for every day");
             T.True(EatRules.Change(b, a), "a change");
             T.False(EatRules.Change(a, a), "the same again");
@@ -118,6 +147,7 @@ namespace Villagers.Tests
         internal static void Register(List<KeyValuePair<string, Action>> to)
         {
             to.Add(new KeyValuePair<string, Action>("home food: the dishes and beers", Menu));
+            to.Add(new KeyValuePair<string, Action>("home food: rye for the mill", Rye));
             to.Add(new KeyValuePair<string, Action>("home food: how long a meal lasts", Day));
             to.Add(new KeyValuePair<string, Action>("home food: the same dish in several slots", Same));
             to.Add(new KeyValuePair<string, Action>("home food: what meals do for the mood", Cheer));

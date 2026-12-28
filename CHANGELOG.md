@@ -22,8 +22,12 @@
 - **Down but not stuck.** While you're knocked out, two buttons let you call your followers or give up. Hold the right mouse button to look round.
 - **A tidier wheel.** Eight orders, always in the same places, each with its name under it. Look at one villager first to see theirs.
 - **Buy several at once.** A trader's window lets you pick how many. The price goes up a little with each.
-- **Beer starts at the mead ketill.** The seven beers that ferment have their bases there now, beside the game's own meads. Before, they were made at the cauldron. Dandelion Beer is still stirred at a workbench.
-- **Home dishes need a better cauldron as you go.** Black Forest dishes take a plain cauldron. Each biome after that needs one more upgrade, up to level 7 for the Deep North. Skewers are still cut by hand, so they need no cauldron. A cook leaves out any dish the cauldron isn't ready for.
+- **Rye.** A new grain. Every new wanderer carries one or two in their pack, which you can open once you've hired them. A trader dealing in Black Forest goods sells it at the price of carrots, once you've found some or beaten the Elder. Plant it with a cultivator wherever carrots grow, the Meadows included. It ripens like barley, giving two for each one you plant. Your farmers plant and harvest it too.
+- **Porridge or pottage, ten at a time.** These replace the home dishes from 1.4.0, apart from the Meadows' skewers, which stay as they were. Either is four rye with two each of one or two other things, cooked at the cauldron. Each biome from the Black Forest on has both. Porridge runs from blueberry to lingonberry, pottage from carrot with mushroom to kale. They're still cheap food for home: 45 minutes, with little health or stamina.
+- **Rye bread.** From the Plains on, grind rye in a windmill. Five flour make ten doughs at the cauldron, which go in the oven. The Plains have a plain loaf. The Mistlands add magecap to it, the Ashlands fiddlehead, the Deep North oats. Stokers keep a little flour ready by themselves with Auto-craft on. They leave at least 20 rye for porridge, pottage, beer or sowing, unless you set your own Max for flour.
+- **Rye beer.** One for each biome from the Black Forest on, in place of the old eight. Five rye, five honey, two of something from that biome make a base at the mead ketill. A fermenter turns it into ten.
+- **A better cauldron as you go.** Black Forest dishes take a plain cauldron. Each biome after that needs one more upgrade, up to level 7 for the Deep North. A cook leaves out any dish the cauldron isn't ready for.
+- **Before you update:** eat or drink up your old home dishes, beers or beer bases. Most of them no longer exist, so they vanish from packs or chests. Skewers are safe. Tick the new ones on your Tavern menu or Brewery list. The settings for Auto-craft are now `AutoCraftDishes` and `AutoCraftBeers`, in place of `CookDefaults` and `BrewDefaults`.
 
 ## 1.4.0
 
