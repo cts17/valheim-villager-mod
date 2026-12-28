@@ -55,6 +55,10 @@ in it, then reach for the quick slots first when they need a bite or a mead.
 Up to four companions travel with you: through portals, down into crypts, or aboard your ship. They block, parry, roll,
 flank, and back off for a mead when they're hurt. After a few stomps from the Elder, they know what's coming.
 
+![Four companions fighting a five-star Elder, their health shown at the side of the screen](https://raw.githubusercontent.com/cts17/valheim-villager-mod/main/docs/images/boss-fight.jpg)
+
+*Njal, Geir, Ingrid, and Ulfhild take on a five-star Elder.*
+
 - **Melee** fighters get stuck in, using each weapon the way it wants to be used.
 - **Tanks** plant a shield in front of whatever is trying to eat you.
 - **Archers** lead their shots from wherever they can find a clear line.
