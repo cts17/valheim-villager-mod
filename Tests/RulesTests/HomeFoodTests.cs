@@ -39,6 +39,7 @@ namespace Villagers.Tests
             T.Eq("1 2 3 4 5 6 7", Biomes(" porridge"), "a porridge each");
             T.Eq("1 2 3 4 5 6 7", Biomes(" pottage"), "a pottage each");
             T.Eq("4 5 6 7", Biomes(" bread"), "a bread each");
+            T.True(HomeMenu.Batch == 10 && HomeMenu.BeerBatch == 20, "dishes in tens, beer in twenties");
             T.True(HomeMenu.CarriedLeast == 1 && HomeMenu.CarriedMost == 2, "a wanderer carries one or two rye");
             T.False(HomeMenu.IsDish(null) || HomeMenu.IsBeer(null) || HomeMenu.IsOurs(null) || HomeMenu.IsOurs("CookedMeat"), "others aren't");
             T.Eq("14 14 18 18 26 26 27 27 32 32 32 34 34 34 39 39 39 44 44 44", string.Join(" ", HomeMenu.Dishes.Select(d => (int)d.Good)), "health and stamina by biome");

@@ -256,7 +256,7 @@ The full list, in 17 areas. Everything is on from the start unless its line says
 - **Food:** They eat three foods for health, stamina and eitr, as players do. For a worker at home, each one lasts all day.
 - **Rye:** Every wanderer carries one or two, yours once you hire them. A Black Forest trader sells it too. Plant it wherever carrots grow, then make it into porridge, pottage, bread or beer.
 - **Home dishes:** Mushroom or neck skewers in the Meadows, roasted over a fire. A porridge or a pottage for each biome from the Black Forest on, a rye bread for each from the Plains on. The rye dishes come ten at a time. All are good for 45 minutes. They feed workers well enough at home, but make a poor meal for an adventure.
-- **Beers:** A rye beer for each biome from the Black Forest on, brewed with honey. A fermenter gives 10 at a time.
+- **Beers:** A rye beer for each biome from the Black Forest on, brewed with honey. A fermenter gives 20 at a time.
 - **Daily drink:** Each worker has a beer a day, or else a Tasty mead. A change of beer cheers them up.
 - **Meads when needed:** They drink for healing, stamina, eitr, or protection from whatever is hurting them.
 - **Healing on their own:** Out of combat, they get back a tenth of their health every 10 seconds, on top of what food, rest and enchanted gear give.

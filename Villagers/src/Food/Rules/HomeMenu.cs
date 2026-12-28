@@ -3,14 +3,6 @@ using System.Collections.Generic;
 
 namespace Villagers
 {
-    /// <summary>Which game model something borrows, and its colours.</summary>
-    internal class FoodLook
-    {
-        public string Model = "";
-        public Dab[] Dabs = new Dab[0];
-        public int Drink = -1, Foam = -1; // a tankard's beer and the foam on it, each a colour of its own (-1: none)
-    }
-
     internal class Ingredient
     {
         public readonly string Item;
@@ -46,14 +38,15 @@ namespace Villagers
 
     /// <summary>
     /// Food to keep a settlement fed. The Meadows have skewers, three from one mushroom or neck tail. The rest is rye, ten at a
-    /// time: a porridge, a pottage and a beer for each biome from the Black Forest on, a bread for each from the Plains
-    /// on. No game is in here, so the tests can run it.
+    /// time, a porridge or a pottage for each biome from the Black Forest on, a bread for each from the Plains
+    /// on, then a beer for each biome too, twenty at a time. No game is in here, so the tests can run it.
     /// </summary>
     internal static class HomeMenu
     {
         public const float DishSeconds = 2700f; // 45 minutes, a day and a half: two a day keep someone fed
         public const float DishRegen = 1f;
-        public const int Batch = 10;            // of every rye dish, and of every beer from one base
+        public const int Batch = 10;            // of every rye dish
+        public const int BeerBatch = 20;        // of every beer, from one base
 
         // the crop: every new wanderer carries a little of the grain, which is its own seed, and traders of the Black Forest sell it
         public const string Rye = "vlg_rye", Flour = "vlg_rye_flour", Sapling = "vlg_sapling_rye", Plant = "vlg_pickable_rye";
@@ -85,87 +78,86 @@ namespace Villagers
             return l.ToArray();
         }
 
-        private static FoodLook Skewer(int capLow, int capHigh, int sliceLow, int sliceHigh, int ballLow, int ballHigh) => new FoodLook
-        {
-            Model = "WolfMeatSkewer",
-            Dabs = new[]
-            {
-                new Dab(0f, 0f, 0.32f, 0.44f, sliceLow, sliceHigh), new Dab(0.46f, 0f, 0.76f, 0.28f, ballLow, ballHigh),
-                new Dab(0f, 0.36f, 0.72f, 0.88f, capLow, capHigh)
-            }
-        };
-
-        private static FoodLook Oatmeal(int bowlLow, int bowlHigh, int mealLow, int mealHigh, int jamLow, int jamHigh) => new FoodLook
-        {
-            Model = "OatmealLingonberryJam",
-            Dabs = new[]
-            {
-                new Dab(0f, 0f, 0.26f, 1f, bowlLow, bowlHigh), new Dab(0.26f, 0.62f, 0.62f, 1f, mealLow, mealHigh), new Dab(0.48f, 0.05f, 0.9f, 0.45f, jamLow, jamHigh)
-            }
-        };
-
-        private static FoodLook Bowl(int bowlLow, int bowlHigh, int soupLow, int soupHigh) => new FoodLook
-        {
-            Model = "CarrotSoup", Dabs = new[] { new Dab(0f, 0f, 1f, 1f, bowlLow, bowlHigh), new Dab(0.44f, 0f, 1f, 0.56f, soupLow, soupHigh, true) }
-        };
-
-        private static FoodLook All(string model, int low, int high) => new FoodLook { Model = model, Dabs = new[] { new Dab(0f, 0f, 1f, 1f, low, high) } };
-
-        private static FoodLook Tankard(int woodLow, int woodHigh, int drink, int foam) => new FoodLook
-        {
-            Model = "Tankard", Drink = drink, Foam = foam, Dabs = new[] { new Dab(0.1f, 0.18f, 0.8f, 0.35f, woodLow, woodHigh) }
-        };
-
-        private static FoodLook Base(int low, int high) => new FoodLook { Model = "MeadBaseTasty", Dabs = new[] { new Dab(0.44f, 0f, 1f, 0.56f, low, high, true) } };
-
-        public static readonly FoodLook RyeLook = All("Barley", 0x4c4a2c, 0xc4bc8c), FlourLook = All("BarleyFlour", 0x6a5c4c, 0xd8ccb8);
-        public static readonly Dab[] PlantDabs = { new Dab(0f, 0f, 1f, 1f, 0x3c4a34, 0xb4b88c) };
-
         /// <summary>Health and stamina, by biome.</summary>
         private static readonly int[] s_good = { 14, 18, 26, 27, 32, 34, 39, 44 };
 
         public static readonly HomeDish[] Dishes =
         {
             Skewers("mushroom", "Mushroom", "Mushroom", "One mushroom goes a long way when it's shared out on sticks.",
-                Skewer(0x7a2412, 0xc4552a, 0xb58a55, 0xe8c48c, 0x8a2c14, 0xc85a30), Skewer(0xa82412, 0xe8432a, 0xc9bca4, 0xf2e8d4, 0xb02a16, 0xe8482e)),
+                FoodLooks.Skewer(0x5c2014, 0xa84a2c, 0xa07c50, 0xe0c090, 0x5c2014, 0xa84a2c), FoodLooks.Skewer(0x8c2418, 0xc83c28, 0xbcaa8c, 0xece0c8, 0x8c2418, 0xc83c28)),
             Skewers("neck", "Neck", "NeckTail", "Small bites of neck tail, crisp at the edges.",
-                Skewer(0x4a5a2a, 0x8a8a48, 0xa8683c, 0xdc9c62, 0x5a4a24, 0x94783c), Skewer(0x4a7038, 0x86b068, 0xb05048, 0xdc8878, 0x4a7038, 0x86b068)),
+                FoodLooks.Skewer(0x6a3c22, 0xb87a4c, 0x3c4424, 0x7c7c44, 0x6a3c22, 0xb87a4c), FoodLooks.Skewer(0x94443c, 0xd0827a, 0x3c5a34, 0x78965c, 0x94443c, 0xd0827a)),
 
-            Porridge("blueberry", "Blueberry", 1, "Blueberries", null, "Rye boiled soft, blue all the way down.", Oatmeal(0x5a3c22, 0x94683c, 0xa89070, 0xd8c8a8, 0x2c3a90, 0x7080dc)),
-            Pottage("carrot", "Carrot", 1, "Mushroom", "Carrot", "The pot never leaves the fire. Someone keeps adding carrots.", Bowl(0x3e2a1a, 0x7a5636, 0x7c3c14, 0xd88c3c)),
+            Porridge("blueberry", "Blueberry", 1, "Blueberries", null, "Rye boiled soft, blue all the way down.", FoodLooks.Porridge(1, 0x2c2850, 0x5c5490,
+                Berry(-0.03f, 0.206f, -0.04f), Berry(0.05f, 0.207f, 0.0f), Berry(0.03f, 0.201f, -0.08f), Berry(0.12f, 0.191f, -0.05f), Berry(-0.02f, 0.185f, -0.125f))),
+            Pottage("carrot", "Carrot", 1, "Mushroom", "Carrot", "The pot never leaves the fire. Someone keeps adding carrots.", new FoodLook
+            {
+                Model = "CarrotSoup", Dabs = new[] { new Dab(0f, 0f, 1f, 1f, 0x3a2a1e, 0x8c6846), new Dab(0.44f, 0f, 1f, 0.56f, 0x7a4c1c, 0xb8843c, true) },
+                On = new[] { new Topping("Mushroom", 0.02f, 0.126f, 0.07f, 0.12f, 20f, 40f), new Topping("Mushroom", -0.06f, 0.117f, -0.01f, 0.11f, -30f, 100f, 20f) }
+            }),
 
-            Porridge("thistle", "Thistle", 2, "Honey", "Thistle", "The thistles are boiled first. The honey hides the rest.", Oatmeal(0x2e2a22, 0x6a5e48, 0x9c9070, 0xd0c8a4, 0x4a5a9c, 0x9cb0e8)),
-            Pottage("turnip", "Turnip", 2, "Mushroom", "Turnip", "Turnips from the bog, mushrooms from wherever it's dry.", Bowl(0x2e2a22, 0x6a5e48, 0x6a5a1c, 0xd8c85c)),
+            Porridge("thistle", "Thistle", 2, "Honey", "Thistle", "The thistles are boiled first. The honey hides the rest.", FoodLooks.Porridge(2, 0x9c6414, 0xe0a83c,
+                new Topping("Thistle", 0.05f, 0.210f, -0.05f, 0.25f, 84f, 50f), new Topping("Thistle", 0.0f, 0.215f, -0.01f, 0.22f, 84f, 200f))),
+            Pottage("turnip", "Turnip", 2, "Mushroom", "Turnip", "Turnips from the bog, mushrooms from wherever it's dry.", FoodLooks.Pottage(2, 0x6a5a24, 0xf0e6bc,
+                new Topping("Mushroom", 0.09f, 0.145f, 0.0f, 0.13f, 20f, 40f), new Topping("Turnip", 0.0f, 0.152f, -0.02f, 0.30f, 84f, 40f))),
 
-            Porridge("onion", "Onion", 3, "Onion", "Honey", "Onions fried in honey. Worth coming in out of the snow for.", Oatmeal(0x4c5560, 0x8c98a4, 0xb0a488, 0xe0d8c0, 0x9c6428, 0xe0b070)),
-            Pottage("onion", "Onion", 3, "Onion", "Turnip", "Onions, with whatever root is left in the cellar.", Bowl(0x4c5560, 0x8c98a4, 0x8a7450, 0xe8dcb4)),
+            Porridge("onion", "Onion", 3, "Onion", "Honey", "Onions fried in honey. Worth coming in out of the snow for.", FoodLooks.Porridge(3, 0x9c6414, 0xe0a83c,
+                new Topping("Onion", 0.05f, 0.186f, -0.06f, 0.10f, 10f, 20f, 20f), new Topping("Onion", -0.04f, 0.194f, -0.02f, 0.09f, -10f, 140f), new Topping("Onion", 0.05f, 0.193f, 0.05f, 0.09f, 20f, 250f, -10f))),
+            Pottage("onion", "Onion", 3, "Onion", "Turnip", "Onions, with whatever root is left in the cellar.", FoodLooks.Ringed(3, 0x8a6c3c, 0xd0b078)),
 
-            Porridge("cloudberry", "Cloudberry", 4, "Cloudberry", null, "A cloudberry in the middle, for whoever eats fastest.", Oatmeal(0x6a4a2a, 0xa07a4a, 0xb8a078, 0xe4d4ac, 0xe08418, 0xffc050)),
-            Pottage("cloudberry", "Cloudberry", 4, "Cloudberry", "Carrot", "Thick enough to stand a spoon in.", Bowl(0x6a4a2a, 0xa07a4a, 0x9c6c20, 0xecc878)),
-            Bread("rye", "Rye", 4, null, "Dark, dense, good for days.", 0x2c1a10, 0x8a5c38, 0x6a5644, 0xc4b098),
+            Porridge("cloudberry", "Cloudberry", 4, "Cloudberry", null, "A cloudberry in the middle, for whoever eats fastest.", FoodLooks.Porridge(4, 0x9c4a10, 0xd8842c,
+                new Topping("Cloudberry", 0f, 0.198f, -0.01f, 0.12f, 0f, 30f), new Topping("Cloudberry", 0.115f, 0.188f, -0.05f, 0.075f, 20f, 100f), new Topping("Cloudberry", -0.03f, 0.176f, -0.12f, 0.07f, 0f, 200f))),
+            Pottage("cloudberry", "Cloudberry", 4, "Cloudberry", "Carrot", "Thick enough to stand a spoon in.", new FoodLook
+            {
+                Model = "CarrotSoup", Dabs = new[] { new Dab(0f, 0f, 1f, 1f, 0x5e3826, 0xb07a54), new Dab(0.44f, 0f, 1f, 0.56f, 0xa86820, 0xdca44c, true) },
+                On = new[] { new Topping("Cloudberry", 0.0f, 0.121f, -0.05f, 0.10f, 0f, 30f), new Topping("Cloudberry", -0.02f, 0.121f, 0.07f, 0.09f, 0f, 160f) }
+            }),
+            Bread("rye", "Rye", 4, null, "Dark, dense, good for days.", FoodLooks.Loaf(0x2e1a0c, 0xb47c44), FoodLooks.Dough(0x7c6850, 0xccb898)),
 
-            Porridge("magecap", "Magecap", 5, "MushroomMagecap", null, "Blue, and a little loud.", Oatmeal(0x3c4452, 0x707c90, 0xb0a084, 0xdcd0b4, 0x3c3c9c, 0x8898f0)),
-            Pottage("jotunpuff", "Jotun puff", 5, "MushroomJotunPuffs", null, "It glows a little. Eat it anyway.", Bowl(0x3c4452, 0x707c90, 0x284c94, 0x80b0e0)),
-            Bread("magecap", "Magecap rye", 5, "MushroomMagecap", "Blue in the middle. Don't ask it questions.", 0x1c1c34, 0x6c6890, 0x4c4c68, 0xb0acc8),
+            Porridge("magecap", "Magecap", 5, "MushroomMagecap", null, "Blue, and a little loud.", FoodLooks.Porridge(5, 0x5a5a70, 0x9c9cb4,
+                new Topping("MushroomMagecap", 0.06f, 0.190f, -0.06f, 0.27f, 84f, 60f), new Topping("MushroomMagecap", 0.0f, 0.199f, 0.0f, 0.24f, 84f, 230f))),
+            Pottage("jotunpuff", "Jotun puff", 5, "MushroomJotunPuffs", null, "It glows a little. Eat it anyway.", FoodLooks.Pottage(5, 0x6a4a28, 0xe4c088,
+                new Topping("MushroomJotunPuffs", 0.05f, 0.138f, -0.05f, 0.22f, 48f, 60f), new Topping("MushroomJotunPuffs", -0.08f, 0.139f, 0.06f, 0.20f, 48f, 200f))),
+            Bread("magecap", "Magecap rye", 5, "MushroomMagecap", "Blue in the middle. Don't ask it questions.",
+                FoodLooks.Loaf(0x2a201c, 0x947a68, new Topping("MushroomMagecap", 0.06f, 0.252f, -0.05f, 0.32f, 93f, 190f), new Topping("MushroomMagecap", -0.04f, 0.254f, 0.05f, 0.32f, 93f, 350f)),
+                FoodLooks.Dough(0x6c6660, 0xbcb4aa, new Topping("MushroomMagecap", 0.01f, 0.186f, -0.02f, 0.28f, 88f, 200f))),
 
-            Porridge("fiddlehead", "Fiddlehead", 6, "Fiddleheadfern", "Honey", "Curled ferns in honey, on rye.", Oatmeal(0x2c2826, 0x5a5048, 0xa89878, 0xd8ccac, 0x4c7428, 0xa4cc68)),
-            Pottage("smokepuff", "Smoke puff", 6, "MushroomSmokePuff", "Onion", "Smoke puffs with onion. It tastes of campfire.", Bowl(0x2c2826, 0x5a5048, 0x9c2c1c, 0xe0683c)),
-            Bread("fiddlehead", "Fiddlehead rye", 6, "Fiddleheadfern", "Green where it's cut.", 0x20240f, 0x74783c, 0x545c38, 0xb8bc8c),
+            Porridge("fiddlehead", "Fiddlehead", 6, "Fiddleheadfern", "Honey", "Curled ferns in honey, on rye.", FoodLooks.Porridge(6, 0x9c6414, 0xe0a83c,
+                new Topping("Fiddleheadfern", 0f, 0.199f, 0f, 0.13f, 0f, 30f), new Topping("Fiddleheadfern", 0.10f, 0.170f, -0.10f, 0.09f, 0f, 160f))),
+            Pottage("smokepuff", "Smoke puff", 6, "MushroomSmokePuff", "Onion", "Smoke puffs with onion. It tastes of campfire.", FoodLooks.Ringed(6, 0x4c2c1c, 0x94603c,
+                new Topping("MushroomSmokePuff", 0.05f, 0.166f, -0.07f, 0.13f, 15f, 30f), new Topping("MushroomSmokePuff", -0.10f, 0.171f, 0.03f, 0.11f, -20f, 120f))),
+            Bread("fiddlehead", "Fiddlehead rye", 6, "Fiddleheadfern", "Green where it's cut.",
+                FoodLooks.Loaf(0x2c2012, 0xa07c40, new Topping("Fiddleheadfern", 0.02f, 0.241f, -0.17f, 0.16f, 0f, 30f), new Topping("Fiddleheadfern", 0f, 0.257f, 0.04f, 0.17f, 0f, 150f)),
+                FoodLooks.Dough(0x70684c, 0xbcb490, new Topping("Fiddleheadfern", 0f, 0.187f, 0f, 0.13f, 0f, 30f))),
 
-            Porridge("lingonberry", "Lingonberry", 7, "Lingonberry", null, "Sour red berries on warm rye.", Oatmeal(0x7a828a, 0xb8c0c8, 0xb8a88c, 0xe8dcc0, 0xa01020, 0xe03040)),
-            Pottage("kale", "Kale", 7, "Kale", null, "Kale thickened with rye, for the longest nights.", Bowl(0x7a828a, 0xb8c0c8, 0x2c5a24, 0x8cc868)),
-            Bread("oat", "Oat rye", 7, "Oat", "Oats on the crust, oats in the crumb.", 0x4c3820, 0xc09c68, 0x8c7858, 0xdcccac)
+            Porridge("lingonberry", "Lingonberry", 7, "Lingonberry", null, "Sour red berries on warm rye.", FoodLooks.Porridge(7, 0x6c0c14, 0xb42028,
+                new Topping("Lingonberry", 0f, 0.206f, -0.02f, 0.13f, 0f, 30f), new Topping("Lingonberry", 0.115f, 0.192f, -0.045f, 0.09f, 0f, 120f), new Topping("Lingonberry", -0.02f, 0.182f, -0.118f, 0.08f, 0f, 220f))),
+            Pottage("kale", "Kale", 7, "Kale", null, "Kale thickened with rye, for the longest nights.", FoodLooks.Pottage(7, 0x4c5c20, 0xd8d8a0,
+                new Topping("Kale", 0.05f, 0.155f, -0.04f, 0.25f, -14f, 330f), new Topping("Kale", -0.06f, 0.156f, 0.04f, 0.26f, -18f, 290f), new Topping("Kale", 0.0f, 0.152f, -0.10f, 0.18f, -14f, 20f))),
+            Bread("oat", "Oat rye", 7, "Oat", "Oats on the crust, oats in the crumb.",
+                FoodLooks.Loaf(0x4c3018, 0xcc9854, Oats(0f, 0.250f, -0.2f, 30f), Oats(0.02f, 0.268f, 0f, 100f), Oats(0f, 0.248f, 0.2f, 200f)),
+                FoodLooks.Dough(0x8c785c, 0xd8c8a8, Oats(0f, 0.182f, -0.09f, 30f), Oats(0f, 0.182f, 0.09f, 120f)))
         };
+
+        private static Topping Berry(float x, float y, float z) => new Topping("Blueberries", x, y, z, 0.065f, 20f, x * 900f, 0f, true);
+        private static Topping Oats(float x, float y, float z, float yaw) => new Topping("Oat", x, y, z, 0.19f, 0f, yaw);
 
         public static readonly HomeBeer[] Beers =
         {
-            Beer("blueberry", "Blueberry rye beer", 1, "Blueberries", "It turns your teeth blue.", Tankard(0x3c3a44, 0x8c8498, 0x5850c8, 0xd4ccf4), Base(0x342c80, 0x7c78e0)),
-            Beer("thistle", "Thistle rye beer", 2, "Thistle", "Dark, bitter, a little bit alive.", Tankard(0x2a2a1c, 0x6c6844, 0x5a6420, 0xd0cc9c), Base(0x2c3010, 0x748030)),
-            Beer("frost", "Frost rye beer", 3, "FreezeGland", "Cold to the last drop.", Tankard(0x6c7884, 0xd4e0e8, 0xa8e0f8, 0xf4fcff), Base(0x5ca0c8, 0xd0f0fc)),
-            Beer("cloudberry", "Cloudberry rye beer", 4, "Cloudberry", "What every other beer is measured against.", Tankard(0x7a4c1c, 0xdca048, 0xf0a020, 0xfff4d8), Base(0xb87010, 0xf8c040)),
-            Beer("sap", "Sap rye beer", 5, "Sap", "Black as the mist at night, with a shine in it.", Tankard(0x241c20, 0x64505a, 0x3c1c14, 0xc89c70), Base(0x201010, 0x643828)),
-            Beer("vineberry", "Vineberry rye beer", 6, "Vineberry", "Green as the berries, twice as sharp.", Tankard(0x4a1c14, 0x9c4c38, 0x98d858, 0xe4f8d0), Base(0x4c8028, 0xacec70)),
-            Beer("lingonberry", "Lingonberry rye beer", 7, "Lingonberry", "Pale, smooth, with a red berry at the bottom.", Tankard(0x5c2c2c, 0xb06a60, 0xe8c890, 0xfffaf0), Base(0xc8a878, 0xf8ecc8))
+            Beer("blueberry", "Blueberry rye beer", 1, "Blueberries", "It turns your teeth blue.", FoodLooks.Tankard(1, 0x4a2844, 0xe4d8dc,
+                new Topping("Blueberries", 0.035f, 0.294f, -0.03f, 0.042f, 20f, 0f, 0f, true), new Topping("Blueberries", 0f, 0.287f, -0.045f, 0.038f, 0f, 90f, 0f, true)),
+                FoodLooks.Wort(0x3a2438, 0x7c5a7c, new Topping("Blueberries", 0.06f, 0.199f, -0.06f, 0.07f, 20f, 0f, 0f, true), new Topping("Blueberries", -0.08f, 0.197f, 0f, 0.07f, 0f, 50f, 0f, true), new Topping("Blueberries", 0.02f, 0.197f, 0.09f, 0.07f, 0f, 90f, 0f, true))),
+            Beer("thistle", "Thistle rye beer", 2, "Thistle", "Dark, bitter, a little bit alive.", FoodLooks.Tankard(2, 0x4a3a14, 0xd8c8a0, new Topping("Thistle", 0.02f, 0.300f, -0.02f, 0.15f, 84f, 50f)),
+                FoodLooks.Wort(0x3a3214, 0x86743c, new Topping("Thistle", 0f, 0.210f, 0f, 0.34f, 84f, 60f))),
+            Beer("frost", "Frost rye beer", 3, "FreezeGland", "Cold to the last drop.", FoodLooks.Tankard(3, 0xc8b878, 0xf0f0ec, new Topping("FreezeGland", 0.02f, 0.292f, -0.02f, 0.06f, 20f, 30f)),
+                FoodLooks.Wort(0x8c8258, 0xd8d0a4, new Topping("FreezeGland", 0.02f, 0.196f, -0.02f, 0.17f, 0f, 30f))),
+            Beer("cloudberry", "Cloudberry rye beer", 4, "Cloudberry", "What every other beer is measured against.", FoodLooks.Tankard(4, 0xd08a1c, 0xf6e8c8, new Topping("Cloudberry", 0.02f, 0.290f, -0.02f, 0.055f, 0f, 30f)),
+                FoodLooks.Wort(0x945c14, 0xe0a840, new Topping("Cloudberry", 0.05f, 0.187f, -0.05f, 0.11f, 0f, 30f), new Topping("Cloudberry", -0.07f, 0.188f, 0.05f, 0.10f, 0f, 160f))),
+            Beer("sap", "Sap rye beer", 5, "Sap", "Black as the mist at night, with a shine in it.", FoodLooks.Tankard(5, 0x24140c, 0xc49c6c), FoodLooks.Wort(0x1e120c, 0x5c3c24)),
+            Beer("vineberry", "Vineberry rye beer", 6, "Vineberry", "Green as the berries, twice as sharp.", FoodLooks.Tankard(6, 0x98a83c, 0xe8ecc8, new Topping("Vineberry", 0.01f, 0.294f, -0.01f, 0.13f, 0f, 100f)),
+                FoodLooks.Wort(0x5c6424, 0xb0b860, new Topping("Vineberry", 0f, 0.198f, 0f, 0.26f, 0f, 60f))),
+            Beer("lingonberry", "Lingonberry rye beer", 7, "Lingonberry", "Pale, smooth, with a red berry at the bottom.", FoodLooks.Tankard(7, 0xd8a868, 0xf8ece0, new Topping("Lingonberry", 0.02f, 0.295f, -0.02f, 0.065f, 0f, 30f)),
+                FoodLooks.Wort(0x9c6844, 0xd8b080, new Topping("Lingonberry", 0.05f, 0.196f, -0.05f, 0.11f, 0f, 30f), new Topping("Lingonberry", -0.07f, 0.196f, 0.05f, 0.10f, 0f, 160f)))
         };
 
         private static Ingredient[] With(string grain, int n, string a, string b) => a == null ? Of(grain, n) : b == null ? Of(grain, n, a, 2) : Of(grain, n, a, 2, b, 2);
@@ -180,10 +172,10 @@ namespace Villagers
             Prefab = "vlg_" + id + "_pottage", Name = of + " pottage", Biome = biome, Good = s_good[biome], Needs = With(Rye, 4, a, b), Text = text, Look = look
         };
 
-        private static HomeDish Bread(string id, string of, int biome, string a, string text, int low, int high, int doughLow, int doughHigh) => new HomeDish
+        private static HomeDish Bread(string id, string of, int biome, string a, string text, FoodLook look, FoodLook dough) => new HomeDish
         {
-            Prefab = "vlg_" + id + "_bread", Name = of + " bread", Biome = biome, Good = s_good[biome], Needs = With(Flour, 5, a, null), Text = text, Look = All("Bread", low, high),
-            RawPrefab = "vlg_" + id + "_dough", RawName = of + " dough", RawText = "Bake it in a stone oven.", RawLook = All("BreadDough", doughLow, doughHigh)
+            Prefab = "vlg_" + id + "_bread", Name = of + " bread", Biome = biome, Good = s_good[biome], Needs = With(Flour, 5, a, null), Text = text, Look = look,
+            RawPrefab = "vlg_" + id + "_dough", RawName = of + " dough", RawText = "Bake it in a stone oven.", RawLook = dough
         };
 
         private static HomeDish Skewers(string id, string of, string needs, string text, FoodLook look, FoodLook raw) => new HomeDish

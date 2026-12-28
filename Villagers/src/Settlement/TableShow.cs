@@ -171,7 +171,8 @@ namespace Villagers
             return look;
         }
 
-        private static ItemLook Read(GameObject prefab)
+        /// <summary>One: only the first of its pieces, such as a single berry of a bunch.</summary>
+        internal static ItemLook Read(GameObject prefab, bool one = false)
         {
             var far = new HashSet<Renderer>(); // the simpler models for a distance
             foreach (LODGroup g in prefab.GetComponentsInChildren<LODGroup>(true))
@@ -192,13 +193,14 @@ namespace Villagers
                     Mesh = f.sharedMesh, Materials = r.sharedMaterials,
                     At = back * (r.transform.position - root.position), Turn = back * r.transform.rotation, Scale = r.transform.lossyScale
                 });
+                if (one) break;
             }
             if (look.m_parts.Count == 0) return null;
             look.Measure();
             return look;
         }
 
-        private static bool Shown(Transform t, Transform root)
+        internal static bool Shown(Transform t, Transform root)
         {
             for (; t != null && t != root; t = t.parent) if (!t.gameObject.activeSelf) return false;
             return true;

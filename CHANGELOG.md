@@ -2,6 +2,8 @@
 
 ## 1.5.0
 
+Everyone needs this version, including a dedicated server.
+
 - **Every screen is new.** They were hard to read, with too much to hunt for. All of them now work like the build menu you already know: things on the left, the one you picked on the right, one button that says what it does.
 - **Less to read.** The screens show names, amounts, what's wrong. How something works is a mouseover away: rest the mouse on a line, or on the small ? beside the name of what you picked. Most buttons are now a single word, with the longer wording on the mouseover.
 - **A settlement that tells you what it needs.** Its Overview starts with the things that need you, each with a button to deal with it. Villagers, Buildings, Stock, Requests, then the Map have a tab each. Type a few letters to find anything.
@@ -15,6 +17,7 @@
 - **From a villager to what they work with.** Farmers open the fields, woodcutters the forests, fishers their shore, herders the pens. Stewards open the Storehouse's list, Priests the Religious site, guards the night watch or the alarm. Gatherers, miners, hunters, smiths open their goods on the Stock tab. Everyone has a way to their workplace, the house they sleep in, the settlement, your other companions. Send one companion to something, or have just that one get ready.
 - **From a building to who works there.** Its sign lists its workers, with what they're doing. Click one, then open their window. The settlement's Buildings tab lists them too.
 - **Name your settlements.** Press E on the settlement stone, then choose "Name, range" on the Overview. The name shows on the stone, in its window, in your list of villagers. Change it whenever you like.
+- **Naming boxes in front.** The box for a name or a number opens over the other windows now, no longer behind them.
 - **Amounts are sliders.** "Keep at least" is now "Keep", "Make up to" is now "Max", Default crafts is now "Auto-craft".
 - **No key to remember.** Everything a key does can now be clicked too. The wolf's head on the side of your own pack opens Companions: orders for all or one of them, what to attack or pick up, everyone you've hired, every key to see or change. It sits between your armor and weight, with a count of who's with you, such as 2/4. The tab above your armor opens the settlement you stand in, with its name on it.
 - **Chests.** Open one in a settlement. Beside it you choose who it's for, then what goes in. The Crafting button brings the crafting window back.
@@ -25,7 +28,8 @@
 - **Rye.** A new grain. Every new wanderer carries one or two in their pack, which you can open once you've hired them. A trader dealing in Black Forest goods sells it at the price of carrots, once you've found some or beaten the Elder. Plant it with a cultivator wherever carrots grow, the Meadows included. It ripens like barley, giving two for each one you plant. Your farmers plant and harvest it too.
 - **Porridge or pottage, ten at a time.** These replace the home dishes from 1.4.0, apart from the Meadows' skewers, which stay as they were. Either is four rye with two each of one or two other things, cooked at the cauldron. Each biome from the Black Forest on has both. Porridge runs from blueberry to lingonberry, pottage from carrot with mushroom to kale. They're still cheap food for home: 45 minutes, with little health or stamina.
 - **Rye bread.** From the Plains on, grind rye in a windmill. Five flour make ten doughs at the cauldron, which go in the oven. The Plains have a plain loaf. The Mistlands add magecap to it, the Ashlands fiddlehead, the Deep North oats. Stokers keep a little flour ready by themselves with Auto-craft on. They leave at least 20 rye for porridge, pottage, beer or sowing, unless you set your own Max for flour.
-- **Rye beer.** One for each biome from the Black Forest on, in place of the old eight. Five rye, five honey, two of something from that biome make a base at the mead ketill. A fermenter turns it into ten.
+- **Rye beer.** One for each biome from the Black Forest on, in place of the old eight. Five rye, five honey, two of something from that biome make a base at the mead ketill. A fermenter turns it into twenty.
+- **Food that looks like what it is.** Bowls, crusts and tankards have natural colours now. On top lie the things that went in: blueberries, puffs, kale leaves, oats. Beer has a proper head of foam. Rye stands taller than barley, in paler straw.
 - **A better cauldron as you go.** Black Forest dishes take a plain cauldron. Each biome after that needs one more upgrade, up to level 7 for the Deep North. A cook leaves out any dish the cauldron isn't ready for.
 - **Before you update:** eat or drink up your old home dishes, beers or beer bases. Most of them no longer exist, so they vanish from packs or chests. Skewers are safe. Tick the new ones on your Tavern menu or Brewery list. The settings for Auto-craft are now `AutoCraftDishes` and `AutoCraftBeers`, in place of `CookDefaults` and `BrewDefaults`.
 

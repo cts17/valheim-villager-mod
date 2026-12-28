@@ -14,14 +14,14 @@ namespace Villagers
     {
         public static void Register()
         {
-            GameObject grain = HomeFoods.Copy(HomeMenu.Rye, HomeMenu.RyeLook.Model, HomeMenu.RyeLook);
+            GameObject grain = HomeFoods.Copy(HomeMenu.Rye, FoodLooks.Rye.Model, FoodLooks.Rye);
             if (grain == null) return;
-            HomeFoods.Add(grain, "Rye", "Wanderers carry a little, some traders sell it. Plant it with a cultivator wherever carrots grow.", 1, 100, 0.2f, HomeMenu.RyeLook, null, null);
+            HomeFoods.Add(grain, "Rye", "Wanderers carry a little, some traders sell it. Plant it with a cultivator wherever carrots grow.", 1, 100, 0.2f, FoodLooks.Rye, null, null);
 
-            GameObject flour = HomeFoods.Copy(HomeMenu.Flour, HomeMenu.FlourLook.Model, HomeMenu.FlourLook);
+            GameObject flour = HomeFoods.Copy(HomeMenu.Flour, FoodLooks.Flour.Model, FoodLooks.Flour);
             if (flour != null)
             {
-                HomeFoods.Add(flour, "Rye flour", "Ground in a windmill, for bread.", 1, 50, 0.2f, HomeMenu.FlourLook, null, null);
+                HomeFoods.Add(flour, "Rye flour", "Ground in a windmill, for bread.", 1, 50, 0.2f, FoodLooks.Flour, null, null);
                 ItemManager.Instance.AddItemConversion(new CustomItemConversion(new SmelterConversionConfig { Station = "windmill", FromItem = HomeMenu.Rye, ToItem = HomeMenu.Flour }));
             }
             AddCrop(grain.GetComponent<ItemDrop>());
@@ -29,9 +29,11 @@ namespace Villagers
 
         private static void AddCrop(ItemDrop grain)
         {
-            var look = new FoodLook { Dabs = HomeMenu.PlantDabs };
-            GameObject ripe = HomeFoods.Copy(HomeMenu.Plant, "Pickable_Barley", look), sapling = HomeFoods.Copy(HomeMenu.Sapling, "sapling_barley", look);
+            GameObject ripe = HomeFoods.Copy(HomeMenu.Plant, "Pickable_Barley", FoodLooks.Ripe), sapling = HomeFoods.Copy(HomeMenu.Sapling, "sapling_barley", FoodLooks.Young);
             if (ripe == null || sapling == null) return;
+
+            foreach (MeshRenderer r in ripe.GetComponentsInChildren<MeshRenderer>(true)) // the stalks only: the game sizes the whole plant itself
+                r.transform.localScale = Vector3.Scale(r.transform.localScale, new Vector3(1f, FoodLooks.Taller, 1f));
 
             // both when it's picked and when it's trampled
             ripe.GetComponent<Pickable>().m_itemPrefab = grain.gameObject;

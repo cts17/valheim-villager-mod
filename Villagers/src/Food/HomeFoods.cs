@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using Jotunn.Configs;
 using Jotunn.Entities;
 using Jotunn.Managers;
@@ -80,7 +81,7 @@ namespace Villagers
             bool first = s_cheer == null;
             if (first) s_cheer = Cheer();
             sh.m_consumeStatusEffect = s_cheer;
-            Add(go, b.Name, b.Text, HomeMenu.Batch, 20, 0.5f, b.Look, null, null);
+            Add(go, b.Name, b.Text, HomeMenu.BeerBatch, 20, 0.5f, b.Look, null, null);
             if (first)
             {
                 if (sh.m_icons != null && sh.m_icons.Length > 0) s_cheer.m_icon = sh.m_icons[0];
@@ -92,7 +93,7 @@ namespace Villagers
             ItemDrop.ItemData.SharedData bs = from.GetComponent<ItemDrop>().m_itemData.m_shared;
             bs.m_consumeStatusEffect = null;
             Add(from, b.BaseName, "Needs to ferment.", 1, bs.m_maxStackSize, bs.m_weight, b.BaseLook, Ketill, b.Needs);
-            ItemManager.Instance.AddItemConversion(new CustomItemConversion(new FermenterConversionConfig { FromItem = b.BasePrefab, ToItem = b.Prefab, ProducedItems = HomeMenu.Batch }));
+            ItemManager.Instance.AddItemConversion(new CustomItemConversion(new FermenterConversionConfig { FromItem = b.BasePrefab, ToItem = b.Prefab, ProducedItems = HomeMenu.BeerBatch }));
         }
 
         /// <summary>What a beer does, one for all of them: a second beer doesn't add to the first.</summary>
@@ -144,7 +145,41 @@ namespace Villagers
             if (go == null) { VLog.Once(prefab, $"Couldn't make {prefab}: the game's {of} wasn't found"); return null; }
             if (look.Drink >= 0) IntoTankard(go, look);
             else if (Draws) Repaint(go, look, prefab);
+            if (Draws && look.On.Length > 0) LayOn(go, look, prefab);
             return go;
+        }
+
+        /// <summary>Puts the toppings on: the meshes of other game items, in their own materials. They belong to the dish's own mesh, so they go wherever it's shown.</summary>
+        private static void LayOn(GameObject go, FoodLook look, string name)
+        {
+            MeshRenderer dish = null;
+            foreach (MeshRenderer r in go.GetComponentsInChildren<MeshRenderer>(true))
+                if (dish == null && r.enabled && ItemLook.Shown(r.transform, go.transform)) dish = r;
+            if (dish == null) { VLog.Once(name + "_on", $"Nothing to lay anything on in {name}"); return; }
+            Transform root = go.transform;
+            foreach (Topping t in look.On)
+            {
+                GameObject from = PrefabManager.Instance.GetPrefab(t.Item); // the item itself, not a model of the same name
+                ItemLook what = from != null ? ItemLook.Read(from, t.One) : null;
+                if (what == null) { VLog.Once(name + t.Item, $"Couldn't lay {t.Item} on {name}: its model wasn't found"); continue; }
+                float size = t.Size / Mathf.Max(0.01f, Mathf.Max(what.Size.x, Mathf.Max(what.Size.y, what.Size.z)));
+                Quaternion turn = Quaternion.Euler(t.Pitch, t.Yaw, t.Roll);
+                var on = new GameObject("topping") { layer = dish.gameObject.layer };
+                on.transform.SetPositionAndRotation(root.TransformPoint(new Vector3(t.X, t.Y, t.Z) - turn * ((what.Foot + Vector3.up * (what.Size.y / 2f)) * size)), root.rotation * turn);
+                on.transform.localScale = Vector3.one * size;
+                what.Build(on.transform);
+                foreach (Transform part in on.transform) part.gameObject.layer = on.layer;
+                on.transform.SetParent(dish.transform, true);
+            }
+            // out of sight at the same distance as the dish
+            Renderer[] laid = dish.GetComponentsInChildren<Renderer>(true).Where(r => r != dish && r.transform.parent.name == "topping").ToArray();
+            foreach (LODGroup g in go.GetComponentsInChildren<LODGroup>(true))
+            {
+                LOD[] lods = g.GetLODs();
+                for (int i = 0; i < lods.Length; i++)
+                    if (lods[i].renderers.Contains(dish)) lods[i].renderers = lods[i].renderers.Concat(laid).ToArray();
+                g.SetLODs(lods);
+            }
         }
 
         /// <summary>The model's own picture in our colours, on each part that shows it. Each material keeps its own tint: a crop's healthy and unhealthy plants share a picture.</summary>
