@@ -2,9 +2,12 @@
 
 Valheim is a big, beautiful, but lonely place. Villagers puts some people in it.
 
-You'll meet them out in the wild: wandering Vikings have a name, a temperament, and a price. Hire one to follow you into
-the Black Forest, hold the line against a troll, and drag you out of trouble. Or give them a bed, a job, and a warm
-Tavern, then come home from your adventures to a village that got on with things while you were out.
+Hire a wandering Viking to hold the line beside you against a troll. Or give them a bed, a job, a warm Tavern, then come
+home from your adventures to a village that got on with things while you were out.
+
+![The village of Oriton, with the list of everyone who lives there](https://raw.githubusercontent.com/cts17/valheim-villager-mod/main/docs/images/settlement-villagers.jpg)
+
+*Oriton, home to thirteen. Alfhild is fighting a Greyling. Torbjorn is hungry.*
 
 ## Summary
 
@@ -37,96 +40,97 @@ Tavern, then come home from your adventures to a village that got on with things
 - **Easy to talk to:** Villagers stop and turn to you for a moment when you walk up to them.
 - **Multiplayer and mods:** Works in multiplayer and with modded gear and food, and supports mods like Epic Loot.
 
-## Finding your first friend
+## Find your people
 
-Wanderers are rare, but they turn up in every biome. The further from the Meadows you find one, the more experienced
-they are. They cost more, too. Press E to talk to one. Short on coin? Every wanderer has a quest they'd like done: a few
-creatures killed or a trophy. Help them out to have them join you for half the price.
+Wanderers turn up in every biome, each with a name, a temperament, and a price. The further from the Meadows you meet
+one, the more experienced they are. Press E to talk. Short on coin? Do the quest they ask of you, then hire them for half.
 
-After that they're yours to look after. Hand them a decent weapon, some armor, and good food. They'll take it from
-there. They live on food just as you do, so a hungry villager is a fragile one.
+Give your new friend a decent weapon, some armor, and good food. They have a pack of their own, wear the best of what's
+in it, then reach for the quick slots first when they need a bite or a mead.
 
-## On the road
+![Torbjorn's pack, with slots for worn gear below it](https://raw.githubusercontent.com/cts17/valheim-villager-mod/main/docs/images/villager-pack.jpg)
 
-Up to four companions can travel with you. They fight a lot like players do: they block, parry, roll, circle round behind
-whatever is busy with you, and back off for a mead when they're hurt. They learn, too. After a few stomps from the Elder,
-they know what's coming.
+## Take them adventuring
 
-Their gear shapes how they fight, or you can choose for them:
+Up to four companions travel with you: through portals, down into crypts, or aboard your ship. They block, parry, roll,
+flank, and back off for a mead when they're hurt. After a few stomps from the Elder, they know what's coming.
 
 - **Melee** fighters get stuck in, using each weapon the way it wants to be used.
 - **Tanks** plant a shield in front of whatever is trying to eat you.
 - **Archers** lead their shots from wherever they can find a clear line.
 - **Mages** bring the staffs, as long as someone feeds them eitr food.
-- **Healers** keep everyone standing, pouring meads into whoever needs one. Later on you can craft them **Eir's
-  staffs**, three relics that let them reach friends further away.
+- **Healers** pour meads into whoever needs one.
 
-Got favourites? Turn on **One of my companions** in their window. From then on, Shift+P brings them all
-to your side, whichever settlement they're working in. Once everyone's there, press it again to send them home. In
-between, they go back to their jobs like anyone else.
+Hold Y for a wheel of orders. If you'd rather click, the wolf's head beside your own pack has every order as a button. Tick
+**Companion** for your favourites, so Shift+P brings them to your side from wherever they are.
 
-They come with you through portals, down into crypts, and aboard your ship. To direct them, press Y to use a wheel of orders. When you get home, they
-patch up their gear, restock, and find a seat in the Tavern until you head out again.
+Nobody has to die at the first mistake. A villager who falls can be helped back up for 2 minutes. So can you, if a friend
+or a companion reaches you in time. Those you couldn't save can be raised later at a settlement, or at their tombstone for
+a higher price.
 
-If one goes down, you have a little while to get them back on their feet. It works the other way round, too. When you would
-have died, you go down instead, and a friend or a companion has 2 minutes to reach you and help you up. Your companions
-won't throw themselves at a troll to do it: the nearest one who's free comes, while the rest keep it busy. To help
-someone up yourself, hold E beside them for 3 seconds. If you're the one on the ground and would rather not wait, hold E for
-a second to die then and there. If nobody could come, you simply die, as always.
+## Found a settlement
 
-A villager you couldn't save isn't gone for good. The fallen can be raised again at a settlement, either for a price or by
-the grace of a Priest. Can't wait? Pay more at their tombstone (Shift+E) to have them stand up right there, dressed, fed,
-and carrying everything they had.
+Put down a **settlement stone**, bring a few people home, and you have a Camp. Beat bosses, look after your people, and it
+grows through seven tiers into a proper Town. The stone always shows what the next tier is waiting for.
 
-## A place to call home
+![The Tier page: four of seven stars earned, with a checklist for the next](https://raw.githubusercontent.com/cts17/valheim-villager-mod/main/docs/images/settlement-tiers.jpg)
 
-Put down a **settlement stone**, bring a few people home, and you have a Camp. It isn't much: someone chopping wood,
-someone picking berries, someone minding the cookpot. As you beat the bosses, it can grow through seven stages into a
-proper Town. Each step brings new trades, new buildings, or room for more folk.
+You build the village however you like. Hang a sign on a building to say what it is, then people start using it that way.
+There are twelve kinds, from a simple House to a Dock for your ships.
 
-There are sixteen trades to fill:
+![A Guardhouse sign, with all twelve kinds of building to choose from](https://raw.githubusercontent.com/cts17/valheim-villager-mod/main/docs/images/building-kinds.jpg)
 
-- **Out in the open:** woodcutters, miners, gatherers, farmers, hunters, fishers, and herders.
-- **At the workbench or the hearth:** cooks, brewers, blacksmiths, and tanners.
-- **Holding it all together:** traders, guards, stewards, priests, and bards.
+The map draws your village as you built it. Mark out fields, forests, fishing spots, or pens right there, then move them
+whenever your plans change.
 
-You build the village however you like. Hang a sign to designate a building as a tavern or smithy, and people start
-using it that way. Fence in a field for the farmer to plant. Label a chest to keep it tidy. Set up a work camp by a
-distant ore vein, leave a cart or a ship at home, and your miners will make the trip themselves.
+![The settlement map, showing real buildings inside the settlement's border](https://raw.githubusercontent.com/cts17/valheim-villager-mod/main/docs/images/settlement-map.jpg)
 
-When someone is standing around, they'll tell you why. Usually they need a better pickaxe.
+## Give everyone a job
 
-## Village life
+There are sixteen trades. Some work outdoors, some at the hearth or the forge, while others keep the whole place
+running. Everyone has a day, an evening, and a night. You choose what they do with each, though not everyone will agree to
+it: the lazy want their evenings, whereas the nervous won't stand guard.
+
+![The Work tab, with Torbjorn's shifts beside the sixteen trades](https://raw.githubusercontent.com/cts17/valheim-villager-mod/main/docs/images/villager-jobs.jpg)
+
+When someone is standing around, **Doing now** tells you why. Usually they need a better pickaxe.
+
+Workers share your chests. The **Stock** tab counts what's in them, so you can say how much to keep, how much to craft, or
+what to leave alone.
+
+![The Stock tab, with everything the settlement has in its chests](https://raw.githubusercontent.com/cts17/valheim-villager-mod/main/docs/images/settlement-stock.jpg)
+
+A **Storehouse** has a list of what you want on hand. Anything you're short of shows at a glance.
+
+![A Storehouse list, with how much there is of each thing you want](https://raw.githubusercontent.com/cts17/valheim-villager-mod/main/docs/images/storehouse-wanted.jpg)
+
+Your crafters won't burn through your bronze behind your back. When a guard wants a helmet, they ask. You pick which one,
+approve it, or let them wait.
+
+![The Requests tab, where villagers ask for gear](https://raw.githubusercontent.com/cts17/valheim-villager-mod/main/docs/images/settlement-requests.jpg)
+
+Want ore from far away? Set up a **work camp** by the vein, leave a cart or a ship at home, and your miners will make the
+trip themselves.
+
+## Come home to village life
+
+As dusk falls, work winds down. The Tavern fills up. The **Bard** plays Valheim's own music, others tell stories, spar,
+dance, or stare into the fire. You decide what's on the menu, from neck skewers to a proper feast.
+
+![Outside the Tavern, choosing what goes on the menu](https://raw.githubusercontent.com/cts17/valheim-villager-mod/main/docs/images/tavern-menu.jpg)
 
 Everyone has three personality traits, so you'll get to know the early riser, the glutton, the coward, or the one who
-mostly wants to be left alone. Some become friends, whereas others never get along. They gossip about the weather, the last raid,
-and each other. They notice when you walk up. If you wave, toast, or dance at them, they'll answer in their own way.
+mostly wants to be left alone. Some become friends. Others never get along. Wave, toast, or dance at them, they'll answer in
+their own way.
 
-A villager's day has three parts: day, evening and night. Give everyone a day job. In the evening, let them rest, or hand
-someone a second job: minding the town's books, tending the brews, standing guard. Not everyone will say yes. The lazy
-want their evenings, and the nervous won't stand guard. At night they sleep, all but the one or two you put on the **night
-watch**, who sleep by day. A settlement with nobody on watch sleeps badly, and it shows in people's moods. When you sleep
-the night through, so do they: everyone is in bed, and up rested in the morning.
+Treat them well to see them work harder. Their **Mood** page adds it all up: a bed, a chest, music, comfort, and whatever
+is still missing. A happy village draws strangers who'd like to stay. Neglect your people for too long, though, and they'll
+warn you before they pack up to leave.
 
-Work winds down before dusk as the Tavern fills up. The **Bard** gets there early, takes out a lyre, and plays Valheim's own
-music into the night. Others tell stories, spar, dance, or stare into the fire. Every so often the cook lays on a feast
-that people are still smiling about days later. In the mornings the **Priest** prays. After that, there's a blessing for
-you if you ask.
+![The Life tab, showing what lifts Torbjorn's mood, with what's missing](https://raw.githubusercontent.com/cts17/valheim-villager-mod/main/docs/images/villager-mood.jpg)
 
-Treat people well to see them work harder. Strangers may even turn up at your settlement stone. If the Tavern has a free
-bed for them, with something from the cook to go with it, they'll offer to stay for a third of the usual price. Neglect your
-people for too long, though, or they'll pack up to leave. They will warn you first. The village remembers all of it in its own **saga**: the raids,
-the bosses, the fallen, and the names people earned along the way.
-
-## Growing together
-
-Villagers get better at what they do, whether that's swinging an axe at a troll or at a tree. Seasoned fighters choose
-paths that give them a style of their own, such as a berserker, a sharpshooter, or a protector. The most experienced can
-start over with prestige, carrying something special with them.
-
-There's always something to do for them as well. The **quest board** has hunts or trophies to bring in, while companions who
-know the world better post requests of their own. Your **traders** deal in the goods of the biome they know. If you care how
-your people look, which you will, you can dress them, dye their clothes, and fuss over their hair.
+The village remembers all of it in its own **saga**: the raids, the bosses, the fallen, and the names people earned along
+the way.
 
 ## Playing with friends
 
@@ -139,9 +143,9 @@ player, or on a world you host, the village catches up on as much as three days 
 ## Getting it running
 
 **Other mods.** Weapons, armor, and food from other mods work like the game's own. Trader prices follow whatever your
-recipes are. Villagers also gets along especially well with Epic Loot, Seasons, Better Archery, Azumatt's Extended Player
-Inventory, AzuAutoStore, Recycle_N_Reclaim, Useful Paths, MissingPieces, Oris Networking, and Fire's Ghetto Networking. Just don't run
-it beside another companion or villager mod, since they'd be fighting over the same parts of the game.
+recipes are. Villagers gets along especially well with Epic Loot, Seasons, Better Archery, Azumatt's Extended Player
+Inventory, AzuAutoStore, Recycle_N_Reclaim, Useful Paths, MissingPieces, Oris Networking, and Fire's Ghetto Networking.
+Just don't run it beside another companion or villager mod, since they'd be fighting over the same parts of the game.
 
 **Making it yours.** Almost everything can be changed, from how many companions you can bring to how chatty the village
 is. With Configuration Manager you can do it in the game (F1). Otherwise, look for the files starting with `villagers.`
@@ -150,8 +154,8 @@ in `BepInEx/config/`, where every setting is explained. If your PC is struggling
 ## When something goes wrong
 
 Villagers do odd things sometimes, not always on purpose. If one does, tell me what you did, what you expected, and what
-happened instead. Include `BepInEx/LogOutput.log` from that session. If it's about someone's work, the **Job now** tab in
-their window usually knows what they were thinking.
+happened instead. Include `BepInEx/LogOutput.log` from that session. If it's about someone's work, **Doing now** on the
+Work tab of their window usually knows what they were thinking.
 
 ## Thanks
 
