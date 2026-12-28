@@ -821,7 +821,7 @@ namespace Villagers
         public void Rename()
         {
             if (!IsValid || !CanEdit) return;
-            TextInput.instance.RequestText(this, "Building name", 40);
+            UiKit.AskText(this, "Building name", 40);
         }
 
         /// <summary>What the building holds, as the sign counts it.</summary>

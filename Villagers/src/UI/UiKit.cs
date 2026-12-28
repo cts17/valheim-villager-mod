@@ -110,7 +110,7 @@ namespace Villagers
             int max = 0;
             foreach (Canvas c in UnityEngine.Object.FindObjectsByType<Canvas>(FindObjectsSortMode.None))
             {
-                if (c == null || c == s_layerCanvas || !c.isActiveAndEnabled) continue;
+                if (c == null || c == s_layerCanvas || c == s_textCanvas || !c.isActiveAndEnabled) continue;
                 if (c.renderMode == RenderMode.WorldSpace) continue;
                 // not our own hover-label canvas (or any other of ours): counting it put the windows above it
                 // once a label had been shown, so labels drew under the panels.
@@ -121,6 +121,35 @@ namespace Villagers
                 max = Mathf.Max(max, c.sortingOrder);
             }
             return Mathf.Min(max + 1, HoverHint.Order - 1); // always under the hover labels
+        }
+
+        private static Canvas s_textCanvas;
+
+        /// <summary>
+        /// The game's text box, in front of our windows. It belongs to the game's HUD, which our layer is drawn over, so its
+        /// panel gets a drawing order of its own, one above the layer.
+        /// </summary>
+        public static void AskText(TextReceiver to, string topic, int most)
+        {
+            TextInput box = TextInput.instance;
+            if (box == null) return;
+            box.RequestText(to, topic, most);
+            try
+            {
+                GameObject panel = box.m_panel.gameObject;
+                Canvas c = panel.GetComponent<Canvas>();
+                if (c == null)
+                {
+                    Canvas parent = panel.GetComponentInParent<Canvas>();
+                    c = panel.AddComponent<Canvas>();
+                    if (parent != null) c.additionalShaderChannels = parent.additionalShaderChannels;
+                }
+                if (panel.GetComponent<GraphicRaycaster>() == null) panel.AddComponent<GraphicRaycaster>(); // or it takes no clicks
+                s_textCanvas = c;
+                c.overrideSorting = true; // only holds while the panel is showing, so each time anew
+                c.sortingOrder = (s_layerCanvas != null ? s_layerCanvas.sortingOrder : Order()) + 1;
+            }
+            catch (Exception e) { VLog.Once("ui-textbox", "Couldn't bring the game's text box to the front: " + e.Message); }
         }
 
         private static bool Holds(Canvas c, Component thing) => thing != null && thing.transform.IsChildOf(c.transform);
@@ -134,7 +163,7 @@ namespace Villagers
             if (Time.unscaledTime < s_orderCheck) return;
             s_orderCheck = Time.unscaledTime + 5f;
             int order = Order();
-            if (order != s_order) { s_order = order; s_layerCanvas.sortingOrder = order; }
+            if (order != s_order) { s_order = order; s_layerCanvas.sortingOrder = order; if (s_textCanvas != null) s_textCanvas.sortingOrder = order + 1; }
         }
 
         /// <summary>How often the wheel, the settlement panel's frame and its pages were built.</summary>

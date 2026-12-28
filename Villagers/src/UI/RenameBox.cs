@@ -10,7 +10,7 @@ namespace Villagers
         public static void Ask(Villager v)
         {
             if (v == null || !v.IsMine(Player.m_localPlayer) || TextInput.instance == null) return;
-            TextInput.instance.RequestText(new RenameBox(v), "Name", NameRules.MaxLength);
+            UiKit.AskText(new RenameBox(v), "Name", NameRules.MaxLength);
         }
 
         public string GetText() => m_v != null ? m_v.VName : "";
@@ -33,7 +33,7 @@ namespace Villagers
 
         public static void Ask(SettlementBanner b)
         {
-            if (b != null && TextInput.instance != null) TextInput.instance.RequestText(new SettlementNameBox(b), "Settlement name", NameRules.MaxLength);
+            if (b != null && TextInput.instance != null) UiKit.AskText(new SettlementNameBox(b), "Settlement name", NameRules.MaxLength);
         }
 
         public string GetText() => m_stone ? m_stone.GivenName : "";

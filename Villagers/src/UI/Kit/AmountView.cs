@@ -114,7 +114,7 @@ namespace Villagers
 
         public static void Ask(string topic, float was, System.Action<float> set)
         {
-            if (TextInput.instance != null) TextInput.instance.RequestText(new NumberBox(was, set), topic, 6);
+            if (TextInput.instance != null) UiKit.AskText(new NumberBox(was, set), topic, 6);
         }
 
         public string GetText() => m_was.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
