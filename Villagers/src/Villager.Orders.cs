@@ -173,7 +173,7 @@ namespace Villagers
                     banner = SettlementBanner.FindCovering(transform.position);
                 if (banner == null)
                 {
-                    if (!quiet) p.Message(MessageHud.MessageType.Center, $"{VName} needs to stand inside a settlement stone's area to work");
+                    if (!quiet) p.Message(MessageHud.MessageType.Center, "Not in a settlement");
                     return;
                 }
                 home = banner.transform.position;
@@ -185,14 +185,14 @@ namespace Villagers
                     foreach (Villager w in Tiers.Workers(banner)) if (w != this) working++;
                     if (working >= cap)
                     {
-                        if (!quiet) p.Message(MessageHud.MessageType.Center, $"A {Tiers.Name(tier)} has work for {cap} villagers. Raise the settlement for more");
+                        if (!quiet) p.Message(MessageHud.MessageType.Center, $"{Tiers.Name(tier)} limit: {cap} workers");
                         return;
                     }
                 }
             }
             if (next == Mode.Follow && !CanLeadMore(p))
             {
-                if (!quiet) p.Message(MessageHud.MessageType.Center, $"You already lead {VillagerConfig.MaxFollowers.Value} companions");
+                if (!quiet) p.Message(MessageHud.MessageType.Center, $"Party full ({VillagerConfig.MaxFollowers.Value})");
                 return;
             }
             m_nview.InvokeRPC("VLG_SetMode", (int)next, home);

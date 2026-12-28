@@ -75,16 +75,11 @@ namespace Villagers
         // ---------- the default crafts ----------
 
         /// <summary>For idle reasons, when nothing they could make is turned on.</summary>
-        public const string OffWhy = "nothing to make is turned on (see the Stock tab, or turn on their default crafts)";
-
-        /// <summary>The hover of the switch in a villager's windows.</summary>
-        public const string SwitchTip = "Default crafts, for every crafter in this settlement\nOn: they make the usual things of their craft by themselves.\n"
-            + "Off: they make only what you've added on the Stock tab or a building's list, and what you approve on the Requests tab. Meals for the hungry don't wait.";
+        public const string OffWhy = "nothing to make is turned on (see the Stock tab, or turn on Auto-craft)";
 
         /// <summary>
-        /// Crafters here make their usual things by themselves (meals, meads, bars, gear). Off until a player turns it on: then
-        /// they make only what a player approved, put on a building's list, or gave an amount on the Stock tab, and a meal for
-        /// someone hungry.
+        /// Crafters here make their usual things by themselves (home dishes, beers, bars, gear). Off until a player turns it on: then
+        /// they make only what a player approved, put on a building's list, or gave an amount on the Stock tab.
         /// </summary>
         public static bool Defaults(SettlementBanner b) =>
             b != null && b.NView != null && b.NView.IsValid() && b.NView.GetZDO().GetBool(K_Defaults, false);
@@ -120,7 +115,15 @@ namespace Villagers
 
         /// <summary>Whether crafters here make this crafted item without being asked for it.</summary>
         public static bool MayMake(Settlement s, string prefab) =>
-            StockRules.MayMake(Max(s, prefab), true, Listed(s, prefab), Defaults(s));
+            StockRules.MayMake(Max(s, prefab), true, Listed(s, prefab), Usual(Defaults(s), prefab));
+
+        /// <summary>Whether the default crafts, when on, cover this item. Of food and drink that's only what the config names.</summary>
+        public static bool Usual(bool defaults, string prefab)
+        {
+            if (!defaults) return false;
+            StockItem i = StockItems.Of(prefab);
+            return StockRules.Usual(true, Feasts.IsFeast(prefab) ? StockKind.Food : i != null ? i.Kind : StockKind.Other, VillagerConfig.DefaultMeals.ContainsKey(prefab) || VillagerConfig.DefaultBeers.ContainsKey(prefab));
+        }
 
         public static StockRule RuleOf(Settlement s, string prefab) =>
             prefab != null && Of(s).Rules.TryGetValue(prefab, out StockRule r) ? r : StockRule.None;
@@ -204,11 +207,11 @@ namespace Villagers
 
         // ---------- changing ----------
 
-        /// <summary>A click on + or -: the minimum or the maximum of one item, by this much.</summary>
-        public static void Request(SettlementBanner b, string prefab, bool max, int by)
+        /// <summary>A slider or a typed number: the amount itself. A maximum below 0 takes it off.</summary>
+        public static void RequestSet(SettlementBanner b, string prefab, bool max, int to)
         {
-            if (b == null || b.NView == null || !b.NView.IsValid() || by == 0) return;
-            b.NView.InvokeRPC(ZNetView.Everybody, Rpc, $"{prefab}:{(max ? "max" : "min")}:{by}");
+            if (b == null || b.NView == null || !b.NView.IsValid()) return;
+            b.NView.InvokeRPC(ZNetView.Everybody, Rpc, $"{prefab}:{(max ? "setmax" : "setmin")}:{to}");
         }
 
         /// <summary>The "never" button: a maximum of 0, or none set again.</summary>
@@ -233,18 +236,18 @@ namespace Villagers
             if (b == null || p == null) return;
             if (!PrivateArea.CheckAccess(b.transform.position, 0f, true, false))
             {
-                p.Message(MessageHud.MessageType.Center, "You can't change that here (a ward keeps you out)");
+                p.Message(MessageHud.MessageType.Center, "Warded");
                 return;
             }
             bool on = !Defaults(b);
             RequestDefaults(b, on);
-            p.Message(MessageHud.MessageType.Center, on ? "Crafters here now make their default crafts" : "Crafters here now make only what you've added or approved");
+            p.Message(MessageHud.MessageType.Center, on ? "Auto-craft on" : "Auto-craft off");
         }
 
         private const string AnyItem = "*";
 
         /// <summary>On the game that owns the stone.</summary>
-        internal static void RPC_Step(SettlementBanner b, string text)
+        internal static void RPC_Set(SettlementBanner b, string text)
         {
             ZNetView nv = b != null ? b.NView : null;
             if (nv == null || !nv.IsValid() || !nv.IsOwner()) return;
@@ -255,9 +258,9 @@ namespace Villagers
             by = Mathf.Clamp(by, -StockRules.Top, StockRules.Top);
             Dictionary<string, StockRule> rules = StockRules.Parse(nv.GetZDO().GetString(K_Rules, ""));
             if (!rules.TryGetValue(f[0], out StockRule r)) r = StockRule.None;
-            if (f[1] == "max") r.Max = StockRules.StepMax(r.Max, by);
+            if (f[1] == "setmax") r.Max = StockRules.SetMax(by);
             else if (f[1] == "never") r.Max = by != 0 ? 0 : StockRule.NoMax;
-            else if (f[1] == "min") r.Min = StockRules.StepMin(r.Min, by);
+            else if (f[1] == "setmin") r.Min = StockRules.SetMin(by);
             else return;
             rules[f[0]] = r;
             nv.GetZDO().Set(K_Rules, StockRules.ToText(rules));

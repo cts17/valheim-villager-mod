@@ -210,15 +210,15 @@ namespace Villagers
 
         private static string Refusal(Traits.T t, int job)
         {
-            if (t == Traits.T.Lazy) return "won't give up an evening";
+            if (t == Traits.T.Lazy) return "keeps evenings free";
             if (t == Traits.T.EarlyRiser) return "goes to bed too early";
             switch (job)
             {
                 case ShiftRules.Bard: return "won't play for a crowd";
-                case ShiftRules.Steward: return "no head for the town's books";
+                case ShiftRules.Steward: return "no head for books";
                 case ShiftRules.Guard: return "won't stand guard";
                 case ShiftRules.Trader: return "won't deal with strangers";
-                case ShiftRules.Brewer: return "wants nothing to do with mead";
+                case ShiftRules.Brewer: return "dislikes mead";
                 default: return "won't do it";
             }
         }
@@ -247,7 +247,7 @@ namespace Villagers
         {
             bool on = !Shifts.NightWatch;
             if (!RequestSlot(p, Slot.Night, on ? ShiftRules.Guard : ShiftRules.None)) return false;
-            p?.Message(MessageHud.MessageType.Center, on ? $"{VName} takes the night watch, and sleeps by day" : $"{VName} is off the night watch");
+            p?.Message(MessageHud.MessageType.Center, on ? $"{VName}: night watch" : $"{VName}: off the night watch");
             return true;
         }
 

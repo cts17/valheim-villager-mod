@@ -232,13 +232,13 @@ namespace Villagers
             int tier = Of(b);
             int cap = WorkerCap(tier);
             int rank = Rank(b, v, w => true, s_ranks);
-            if (rank >= cap) return $"one too many at work for a {Name(tier)} ({cap})";
+            if (rank >= cap) return $"{Name(tier)} limit: {cap}";
             if (!JobOpen(job, tier)) return $"{Villager.JobName(job)} opens at {Name(JobTier(job))}";
             if (job == Villager.JobType.Trader)
             {
                 int traders = TraderCap(tier);
                 int at = Rank(b, v, w => w.Holds(Villager.JobType.Trader), s_traderRanks);
-                if (traders <= 0 || at >= traders) return traders <= 0 ? "Traders open at " + Name(JobTier(Villager.JobType.Trader)) : $"a {Name(tier)} has room for {traders} trader{(traders == 1 ? "" : "s")}";
+                if (traders <= 0 || at >= traders) return traders <= 0 ? "Traders open at " + Name(JobTier(Villager.JobType.Trader)) : $"{Name(tier)}: {traders} trader{(traders == 1 ? "" : "s")}";
             }
             return "";
         }
@@ -306,7 +306,7 @@ namespace Villagers
                 float happy = 0f;
                 foreach (Villager w in workers) happy += Needs.Happiness(w);
                 int avg = workers.Count > 0 ? Mathf.RoundToInt(happy / workers.Count) : 0;
-                Need($"Average happiness {pct}% ({avg}%)", VillagerConfig.NeedsOn.Value ? workers.Count > 0 && avg >= pct : true);
+                Need($"Happiness {avg}/{pct} %", VillagerConfig.NeedsOn.Value ? workers.Count > 0 && avg >= pct : true);
             }
 
             switch (next)
@@ -315,49 +315,49 @@ namespace Villagers
                 {
                     int beds = 0;
                     foreach (RoleSign sign in s.Signs) if (sign && sign.CurrentRole == RoleSign.Role.House) beds += sign.BedCount;
-                    Need($"A House with 4 beds ({beds})", beds >= 4);
-                    Need($"3 villagers at work ({workers.Count})", workers.Count >= 3);
+                    Need($"House, beds {beds}/4", beds >= 4);
+                    Need($"Workers {workers.Count}/3", workers.Count >= 3);
                     break;
                 }
                 case Homestead:
                 {
-                    Need("A Tavern", s.HasRole(RoleSign.Role.Tavern));
-                    Need("A Blacksmith with a forge", HasForge(s));
-                    Need($"6 villagers at work ({workers.Count})", workers.Count >= 6);
+                    Need("Tavern", s.HasRole(RoleSign.Role.Tavern));
+                    Need("Blacksmith, forge", HasForge(s));
+                    Need($"Workers {workers.Count}/6", workers.Count >= 6);
                     Happy(60);
                     break;
                 }
                 case Hamlet:
                 {
-                    Need("A Market with a trader at work", s.HasRole(RoleSign.Role.Market) && Count(Villager.JobType.Trader) > 0);
+                    Need("Market, trader", s.HasRole(RoleSign.Role.Market) && Count(Villager.JobType.Trader) > 0);
                     int guards = Count(Villager.JobType.Guard);
-                    Need($"A Guardhouse with 2 guards ({guards})", s.HasRole(RoleSign.Role.Guardhouse) && guards >= 2);
-                    Need($"10 villagers at work ({workers.Count})", workers.Count >= 10);
+                    Need($"Guardhouse, guards {guards}/2", s.HasRole(RoleSign.Role.Guardhouse) && guards >= 2);
+                    Need($"Workers {workers.Count}/10", workers.Count >= 10);
                     break;
                 }
                 // the three new tiers
                 case Settled:
                 {
-                    Need("A religious site with a Priest at work", s.HasRole(RoleSign.Role.ReligiousSite) && Count(Villager.JobType.Priest) > 0);
-                    Need("A Bard at work", Count(Villager.JobType.Bard) > 0);
-                    Need($"12 villagers at work ({workers.Count})", workers.Count >= 12);
+                    Need("Religious site, Priest", s.HasRole(RoleSign.Role.ReligiousSite) && Count(Villager.JobType.Priest) > 0);
+                    Need("Bard", Count(Villager.JobType.Bard) > 0);
+                    Need($"Workers {workers.Count}/12", workers.Count >= 12);
                     Happy(65);
                     break;
                 }
                 case Village:
                 {
                     int traders = Count(Villager.JobType.Trader), guards = Count(Villager.JobType.Guard);
-                    Need($"3 traders at work ({traders})", traders >= 3);
-                    Need($"3 guards at work ({guards})", guards >= 3);
-                    Need("A Dock", s.HasRole(RoleSign.Role.Dock));
-                    Need($"14 villagers at work ({workers.Count})", workers.Count >= 14);
+                    Need($"Traders {traders}/3", traders >= 3);
+                    Need($"Guards {guards}/3", guards >= 3);
+                    Need("Dock", s.HasRole(RoleSign.Role.Dock));
+                    Need($"Workers {workers.Count}/14", workers.Count >= 14);
                     break;
                 }
                 case Town:
                 {
                     int guards = Count(Villager.JobType.Guard);
-                    Need($"4 guards at work ({guards})", guards >= 4);
-                    Need($"16 villagers at work ({workers.Count})", workers.Count >= 16);
+                    Need($"Guards {guards}/4", guards >= 4);
+                    Need($"Workers {workers.Count}/16", workers.Count >= 16);
                     Happy(75);
                     break;
                 }
@@ -406,7 +406,7 @@ namespace Villagers
         public static Item PrestigeItem(Player p, SettlementBanner b, int next)
         {
             int need = PrestigeRules.Needed(next);
-            string text = $"A companion with Prestige {Prestige.Roman(need)}";
+            string text = $"Prestige {Prestige.Roman(need)} companion";
             bool done = ByPrestigeOn && BestPrestige(p, b) >= need;
             BossFor(next, out string boss, out string key);
             if (PrestigeRules.BossToo(next) && key.Length > 0)
@@ -437,14 +437,14 @@ namespace Villagers
             if (p == null || b == null || b.NView == null || !b.NView.IsValid()) return;
             int now = Stored(b), next = now + 1;
             if (!On) { p.Message(MessageHud.MessageType.Center, "Settlement tiers are off (SettlementTiers)"); return; }
-            if (next > Top) { p.Message(MessageHud.MessageType.Center, $"This settlement is already a {Name(Top)}"); return; }
-            if (!CanRaise(p, b)) { p.Message(MessageHud.MessageType.Center, "Only the stone's builder or someone with villagers working here can raise it"); return; }
-            if (!ReadyFor(p, b, next)) { p.Message(MessageHud.MessageType.Center, $"Not ready to become a {Name(next)}: see the checklist"); return; }
+            if (next > Top) { p.Message(MessageHud.MessageType.Center, $"Already a {Name(Top)}"); return; }
+            if (!CanRaise(p, b)) { p.Message(MessageHud.MessageType.Center, "Builder or employers only"); return; }
+            if (!ReadyFor(p, b, next)) { p.Message(MessageHud.MessageType.Center, $"Not ready for {Name(next)}"); return; }
 
             b.NView.InvokeRPC(ZNetView.Everybody, RaiseRpc, next);
-            Saga.Note(b.transform.position, $"{p.GetPlayerName()} raised the settlement to a {Name(next)}");
+            Saga.Note(b.transform.position, $"{p.GetPlayerName()}: now a {Name(next)}");
             if (p == Player.m_localPlayer) Hugin.Tip(Hugin.Tier);
-            p.Message(MessageHud.MessageType.Center, $"The settlement is now a {Name(next)}!");
+            p.Message(MessageHud.MessageType.Center, $"Now a {Name(next)}!");
             foreach (Villager v in Workers(b)) Emotes.Play(v, "cheer|thumbsup|wave");
         }
 

@@ -137,6 +137,11 @@ namespace Villagers
             return Utils.GetPrefabName(c.gameObject);
         }
 
+        /// <summary>The tamed animals in a pen, by kind.</summary>
+        internal static List<KeyValuePair<string, List<Character>>> InPen(AreaMarker pen) =>
+            Character.GetAllCharacters().Where(c => IsTame(c) && pen.Covers(c.transform.position)).GroupBy(KindOf)
+                .Select(g => new KeyValuePair<string, List<Character>>(g.Key, g.ToList())).OrderBy(g => g.Key).ToList();
+
         /// <summary>For a pen's hover text: "Boar 4, Hen 7 (2 young)".</summary>
         internal static string PenSummary(AreaMarker pen)
         {

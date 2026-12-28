@@ -933,7 +933,7 @@ namespace Villagers
             return !FloorBetween(a, b);
         }
 
-        private static readonly float[] s_landRings = { 1.2f, 2f, 0.7f }, s_clearHeights = { 0.5f, 1.4f }; // made once
+        private static readonly float[] s_landRings = { 1.2f, 2f, 0.7f, 3f }, s_clearHeights = { 0.5f, 1.4f }; // made once
 
         internal static bool FloorBetween(Vector3 a, Vector3 b)
         {
@@ -952,10 +952,12 @@ namespace Villagers
 
         /// <summary>
         /// Where to land a teleport: a free spot on the goal's own floor, on this side of it, with no wall between,
-        /// not the roof above it. Falls back to the ground height outdoors.
+        /// not the roof above it. A goal up on a roof counts as the floor beneath it, unless roofs is true (a companion
+        /// going to you up there).
         /// </summary>
-        internal static Vector3 LandingNear(Vector3 goal, Vector3 from)
+        internal static Vector3 LandingNear(Vector3 goal, Vector3 from, bool roofs = false)
         {
+            if (!roofs && Floors.OnRoof(goal)) goal = Floors.Under(goal, from.y);
             Vector3 away = from - goal;
             away.y = 0f;
             Vector3 first = away.sqrMagnitude > 0.01f ? away.normalized : Vector3.forward;
@@ -964,7 +966,9 @@ namespace Villagers
                 for (int i = 0; i < 8; i++)
                 {
                     Vector3 p = goal + Quaternion.Euler(0f, (i % 2 == 0 ? 1 : -1) * ((i + 1) / 2) * 45f, 0f) * first * r;
-                    if (!Physics.Raycast(new Vector3(p.x, goal.y + 1.6f, p.z), Vector3.down, out RaycastHit hit, 3.2f, SolidMask, QueryTriggerInteraction.Ignore)) continue;
+                    RaycastHit hit;
+                    if (roofs ? !Physics.Raycast(p + Vector3.up * 1.6f, Vector3.down, out hit, 3.2f, SolidMask, QueryTriggerInteraction.Ignore)
+                              : !Floors.Down(p, 1.6f, 1.6f, out hit)) continue;
                     if (Mathf.Abs(hit.point.y - goal.y) > 1.2f || hit.normal.y < 0.7f) continue;
                     if (Physics.CheckCapsule(hit.point + Vector3.up * 0.5f, hit.point + Vector3.up * 1.7f, 0.35f, SolidMask, QueryTriggerInteraction.Ignore)) continue;
                     if (FireZones.Inside(hit.point, out _)) continue;
@@ -975,9 +979,11 @@ namespace Villagers
                     return hit.point + Vector3.up * 0.2f;
                 }
             }
+            // No free spot: a step toward where it comes from, or the goal itself when a wall is in the way (put down inside
+            // a wall, the game pushes them out of it, on top as easily as beside it).
             Vector3 to = goal + first * 1.2f;
-            if (ZoneSystem.instance != null && ZoneSystem.instance.GetSolidHeight(to, out float h) && h < goal.y + 1.5f) to.y = h + 0.2f;
-            else to.y = goal.y + 0.3f;
+            if (!Clear(goal, to)) to = goal;
+            to.y = (roofs || !Floors.Down(to, 1f, 2f, out RaycastHit under) ? goal.y + 0.1f : under.point.y) + 0.2f;
             return to;
         }
 
@@ -1167,7 +1173,10 @@ namespace Villagers
                 return;
             }
 
-            Vector3 to = LandingNear(m_goal, me); // on the goal's floor, not its roof
+            bool follow = V.CurrentMode == Villager.Mode.Follow; // you may be up on a roof yourself
+            Vector3 to = LandingNear(m_goal, me, follow); // on the goal's floor, not its roof
+            // the goal is up on a roof and they're under it already: nothing to gain by moving
+            if (!follow && Geo.FlatLen(to - me) < 3f && SameFloor(to, me) && !SameFloor(m_goal, me) && Floors.OnRoof(m_goal)) return;
             if (FireZones.Inside(to, out _)) to = FireZones.SafeGoal(to, me);
             V.TeleportTo(to);
             Teleports++;

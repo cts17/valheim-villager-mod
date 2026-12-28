@@ -58,6 +58,15 @@ namespace Villagers
             return d;
         }
 
+        /// <summary>The Tavern sign a player has set a menu on, or null.</summary>
+        public static RoleSign TavernMenu(Settlement s)
+        {
+            if (s == null) return null;
+            for (int i = 0; i < s.Signs.Count; i++) // a loop, not LINQ
+                if (s.Signs[i] && s.Signs[i].CurrentRole == RoleSign.Role.Tavern && s.Signs[i].TargetsText.Length > 0) return s.Signs[i];
+            return null;
+        }
+
         // ---------- the Brewery's meads ----------
 
         private static readonly List<Fermenter> s_fermenters = new List<Fermenter>();
@@ -78,6 +87,8 @@ namespace Villagers
             return s_fermenters;
         }
 
+        private const string Beers = "Beers";
+
         /// <summary>Every mead a fermenter makes whose base or mead this player has discovered.</summary>
         public static List<KeepEntry> Meads(Player p)
         {
@@ -93,14 +104,22 @@ namespace Villagers
                     if (seen.Contains(prefab)) continue;
                     if (!p.IsMaterialKnown(sh.m_name) && !p.IsMaterialKnown(bsh.m_name) && !p.IsRecipeKnown(bsh.m_name)) continue;
                     seen.Add(prefab);
-                    bool food = IsFood(sh);
+                    bool food = IsFood(sh), beer = HomeMenu.IsBeer(prefab);
                     list.Add(new KeepEntry
                     {
-                        Prefab = prefab, Name = Loc.Of(sh.m_name), Group = food ? "Meads to eat" : "Meads and potions",
-                        GroupSort = food ? 1f : 0f, Detail = $"{c.m_producedItems} from a fermenter",
+                        Prefab = prefab, Name = Loc.Of(sh.m_name), Group = beer ? Beers : food ? "Meads to eat" : "Other meads",
+                        GroupSort = beer ? -1f : food ? 1f : 0f, Detail = $"{c.m_producedItems} from a fermenter",
                         Sort = sh.m_value, RawPrefab = c.m_from.gameObject.name, RawName = Loc.Of(bsh.m_name), StationName = Loc.Of(f.m_name)
                     });
                 }
+            foreach (HomeBeer b in HomeMenu.Beers) // and the one that needs no fermenter
+            {
+                Recipe r = b.BasePrefab.Length > 0 ? null : CraftUtil.RecipeFor(b.Prefab);
+                if (r == null || !seen.Add(b.Prefab)) continue;
+                string name = r.m_item.m_itemData.m_shared.m_name;
+                if (p.IsRecipeKnown(name) || p.IsMaterialKnown(name))
+                    list.Add(new KeepEntry { Prefab = b.Prefab, Name = Loc.Of(name), Recipe = r, Group = Beers, GroupSort = -1f, Detail = $"{r.m_amount} at a time, {Loc.Of(r.m_craftingStation.m_name)}" });
+            }
             list.Sort((a, b) => a.GroupSort != b.GroupSort ? a.GroupSort.CompareTo(b.GroupSort) : string.CompareOrdinal(a.Name, b.Name));
             return list;
         }
@@ -126,7 +145,7 @@ namespace Villagers
                 ItemDrop.ItemData.ItemType t = sh.m_itemType;
                 string group; float gs;
                 if (IsArmor(t) || IsWeapon(t) || t == ItemDrop.ItemData.ItemType.Shield || t == ItemDrop.ItemData.ItemType.Tool) { group = "Gear"; gs = 2f; }
-                else if (t == ItemDrop.ItemData.ItemType.Consumable) { group = "Food and meads"; gs = 1f; }
+                else if (t == ItemDrop.ItemData.ItemType.Consumable) { group = "Food, meads"; gs = 1f; }
                 else if (t == ItemDrop.ItemData.ItemType.Material) { group = "Materials"; gs = 0f; }
                 else { group = "Other"; gs = 3f; }
                 list.Add(new KeepEntry
@@ -199,7 +218,8 @@ namespace Villagers
                     ItemDrop.ItemData.SharedData sh = conv.m_to.m_itemData.m_shared;
                     string prefab = conv.m_to.gameObject.name;
                     if (!IsFood(sh) || seen.Contains(prefab)) continue;
-                    if (!p.IsMaterialKnown(sh.m_name) && !p.IsMaterialKnown(conv.m_from.m_itemData.m_shared.m_name)) continue;
+                    string rawName = conv.m_from.m_itemData.m_shared.m_name;
+                    if (!p.IsMaterialKnown(sh.m_name) && !p.IsMaterialKnown(rawName) && !(HomeMenu.IsDish(prefab) && p.IsRecipeKnown(rawName))) continue;
                     seen.Add(prefab);
                     list.Add(new KeepEntry
                     {
@@ -325,24 +345,24 @@ namespace Villagers
             {
                 stock.TryGetValue(e.Prefab, out int n);
                 colour = n > 0 ? UiKit.Green : UiKit.Yellow;
-                return n > 0 ? $"{n} in the chests" : "none in the chests";
+                return n > 0 ? $"{n} in stock" : "none in stock";
             }
-            if (role == RoleSign.Role.Brewery)
+            if (role == RoleSign.Role.Brewery && e.Recipe == null)
             {
                 bool any = false;
                 foreach (Fermenter f in s.PiecesWith<Fermenter>()) if (f) { any = true; break; }
                 if (!any) { colour = UiKit.Red; return $"needs a {e.StationName}"; }
                 stock.TryGetValue(e.RawPrefab ?? "", out int bases);
-                if (bases > 0) { colour = UiKit.Green; return $"can brew ({bases} {e.RawName} in the chests)"; }
+                if (bases > 0) { colour = UiKit.Green; return $"can brew ({bases} {e.RawName} in stock)"; }
                 Recipe r = CraftUtil.RecipeFor(e.RawPrefab ?? "");
-                if (r == null) { colour = UiKit.Yellow; return $"no {e.RawName} in the chests"; }
+                if (r == null) { colour = UiKit.Yellow; return $"no {e.RawName} in stock"; }
                 if (!CraftUtil.Affordable(r, have)) { colour = UiKit.Yellow; return $"{e.RawName} is short of " + CraftUtil.ShortText(r, have, s: s); }
                 colour = UiKit.Green;
-                return $"the brewer makes the {e.RawName} first";
+                return $"needs {e.RawName}";
             }
             if (e.Recipe != null)
             {
-                if (CraftUtil.StationFor(s, e.Recipe, near, role) == null)
+                if (CraftUtil.StationFor(s, e.Recipe, near, role) == null && (role != RoleSign.Role.Brewery || CraftUtil.StationFor(s, e.Recipe, near) == null))
                 {
                     colour = UiKit.Red;
                     return $"needs {CraftUtil.StationText(e.Recipe)} in the {RoleSign.RoleName(role)}";
@@ -374,10 +394,10 @@ namespace Villagers
                 return $"needs a {e.StationName} in the Tavern";
             }
             stock.TryGetValue(e.RawPrefab ?? "", out int raw);
-            if (raw > 0) { colour = UiKit.Green; return $"can cook ({raw} {e.RawName} in the chests)"; }
-            if (CraftUtil.RecipeFor(e.RawPrefab ?? "") != null) { colour = UiKit.Green; return $"the cook makes the {e.RawName} first"; }
+            if (raw > 0) { colour = UiKit.Green; return $"can cook ({raw} {e.RawName} in stock)"; }
+            if (CraftUtil.RecipeFor(e.RawPrefab ?? "") != null || HomeFoods.HandRecipe(e.RawPrefab) != null) { colour = UiKit.Green; return $"needs {e.RawName}"; }
             colour = UiKit.Yellow;
-            return $"no {e.RawName} in the chests";
+            return $"no {e.RawName} in stock";
         }
     }
 }

@@ -78,11 +78,11 @@ namespace Villagers
         {
             if (p == null || v == null || !v.IsMine(p)) return;
             int owed = Owed(v);
-            if (owed <= 0) { p.Message(MessageHud.MessageType.Center, $"{v.VName} isn't owed any wages"); return; }
+            if (owed <= 0) { p.Message(MessageHud.MessageType.Center, "No wages owed"); return; }
             if (!v.m_nview.HasOwner()) return; // no game runs them just now, so nobody could take the coins
             Inventory inv = p.GetInventory();
             int pay = Mathf.Min(owed, inv.CountItems("$item_coins"));
-            if (pay <= 0) { p.Message(MessageHud.MessageType.Center, $"You have no coins on you. {v.VName} is owed {owed}"); return; }
+            if (pay <= 0) { p.Message(MessageHud.MessageType.Center, $"No coins (owed {owed})"); return; }
             inv.RemoveItem("$item_coins", pay);
             v.m_nview.InvokeRPC(PayRpc, pay);
         }
@@ -104,8 +104,8 @@ namespace Villagers
             if (p == null) return;
             if (back > 0) TraderMarket.Give(p, "Coins", back);
             p.Message(MessageHud.MessageType.Center, took > 0
-                ? $"You paid {v.VName} {took} coins" + (back > 0 ? $". They weren't owed the other {back}, so you have those back" : "")
-                : $"{v.VName} took no wages. Your {back} coins are back");
+                ? $"Paid {took} coins" + (back > 0 ? $", {back} back" : "")
+                : $"No wages owed. {back} coins back");
         }
 
         public static bool OnStrike(Villager v)

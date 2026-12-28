@@ -61,7 +61,7 @@ namespace Villagers
             }
         }
 
-        private static bool Takes(Villager v, Player p) =>
+        internal static bool Takes(Villager v, Player p) =>
             v && v.IsValid && v.IsMine(p) && (v.CurrentMode == Villager.Mode.Follow || v.CurrentMode == Villager.Mode.Wait);
 
         private static void Press(Player p)
@@ -93,14 +93,14 @@ namespace Villagers
             group = group.Where(v => Takes(v, p)).ToList();
             if (group.Count == 0)
             {
-                Say(p, one != null ? $"{one.VName} only takes these orders while following or waiting" : "None of your villagers are with you");
+                Say(p, one != null ? $"{one.VName} isn't with you" : "Nobody with you");
                 return;
             }
 
             Character c = col.GetComponentInParent<Character>();
             if (c != null)
             {
-                if (c is Player || c.IsDead()) { Say(p, "Point at a creature, a tree, a rock, a seat, a chest or the ground"); return; }
+                if (c is Player || c.IsDead()) { Say(p, "Nothing to point at"); return; }
                 if (c.IsTamed()) { Say(p, "That one is tame"); return; }
                 Attack(p, group, c);
                 return;
@@ -111,21 +111,21 @@ namespace Villagers
             if (chest != null) { Store(p, group, chest); return; }
             Component work = Workable(col); // a tree, log, stump, rock or ore vein
             if (work != null) { Work(p, group, one, work); return; }
-            if (hit.normal.y < 0.5f) { Say(p, "Point at the ground or a floor to send them there"); return; }
+            if (hit.normal.y < 0.5f) { Say(p, "Point at the ground"); return; }
             GoTo(p, group, hit.point);
         }
 
         private static void Select(Player p, Villager v)
         {
-            if (Selected == v) { s_selected = null; Say(p, $"{v.VName} is no longer picked"); return; }
-            if (!Takes(v, p)) { Say(p, $"{v.VName} only takes pointing orders while following or waiting; the settlement panel is for workers"); return; }
+            if (Selected == v) { s_selected = null; Say(p, "Unpicked"); return; }
+            if (!Takes(v, p)) { Say(p, $"{v.VName} isn't with you"); return; }
             s_selected = v;
             s_selectedUntil = Time.time + SelectSeconds;
-            Say(p, $"{v.VName}: now point at a spot, a seat, a chest, a tree, a rock or a creature ({VillagerConfig.PointKey.Value})");
+            Say(p, $"{v.VName} picked. Point, press {VillagerConfig.PointKey.Value}");
         }
 
         /// <summary>What the crosshair is on, within PointRange, skipping you.</summary>
-        private static bool Aim(Player p, out RaycastHit best)
+        internal static bool Aim(Player p, out RaycastHit best)
         {
             best = default;
             Transform cam = GameCamera.instance != null ? GameCamera.instance.transform : null;
@@ -146,42 +146,42 @@ namespace Villagers
             return bestD < float.MaxValue;
         }
 
-        private static ZDOID IdOf(Component c)
+        internal static ZDOID IdOf(Component c)
         {
             ZNetView nv = c != null ? c.GetComponentInParent<ZNetView>() : null;
             return nv != null && nv.IsValid() ? nv.GetZDO().m_uid : ZDOID.None;
         }
 
-        private static void Attack(Player p, List<Villager> group, Character c)
+        internal static void Attack(Player p, List<Villager> group, Character c)
         {
             ZDOID id = IdOf(c);
             if (id.IsNone()) return;
             string name = Localization.instance.Localize(c.m_name);
             int n = group.Count(v => Orders.Send(p, v, Orders.Cmd.Attack, Vector3.zero, id));
-            Say(p, n == 1 ? $"{group[0].VName} goes after the {name}" : $"{n} villagers go after the {name}");
+            Say(p, n == 1 ? $"{group[0].VName} attacks {name}" : $"{n} attack {name}");
         }
 
-        private static void Sit(Player p, List<Villager> group, Villager one, Chair chair)
+        internal static void Sit(Player p, List<Villager> group, Villager one, Chair chair)
         {
             ZDOID id = IdOf(chair);
             if (id.IsNone()) return;
             Villager v = one ?? group.Where(x => !(x.m_pose != null && x.m_pose.On == chair))
                                      .OrderBy(x => Vector3.Distance(x.transform.position, chair.transform.position)).FirstOrDefault();
-            if (v == null) { Say(p, "Somebody already sits there"); return; }
-            if (Orders.Send(p, v, Orders.Cmd.Sit, chair.transform.position, id)) Say(p, $"{v.VName} goes to sit there");
+            if (v == null) { Say(p, "Seat taken"); return; }
+            if (Orders.Send(p, v, Orders.Cmd.Sit, chair.transform.position, id)) Say(p, $"{v.VName} sits there");
         }
 
-        private static void Store(Player p, List<Villager> group, Container chest)
+        internal static void Store(Player p, List<Villager> group, Container chest)
         {
             if (!ChestUtil.IsUsableChest(chest) || !chest.CheckAccess(p.GetPlayerID()) || !PrivateArea.CheckAccess(chest.transform.position, 0f, true, false))
             {
-                Say(p, "They can't use that chest (it's private, open or behind a ward you can't open)");
+                Say(p, "Chest is private, open or warded");
                 return;
             }
             ZDOID id = IdOf(chest);
             if (id.IsNone()) return;
             int n = group.Count(v => Orders.Send(p, v, Orders.Cmd.Store, chest.transform.position, id));
-            Say(p, n == 1 ? $"{group[0].VName} puts what they gathered in that chest" : $"{n} villagers put what they gathered in that chest");
+            Say(p, n == 1 ? $"{group[0].VName} stores their load" : $"{n} store their load");
         }
 
         // ---------- chop or break what you point at ----------
@@ -225,10 +225,10 @@ namespace Villagers
             }
         }
 
-        private static void Work(Player p, List<Villager> group, Villager one, Component target)
+        internal static void Work(Player p, List<Villager> group, Villager one, Component target)
         {
             Vector3 at = target.transform.position;
-            if (Wards.Blocks(at, p.GetPlayerID())) { Say(p, "That's inside a ward you can't use"); return; }
+            if (Wards.Blocks(at, p.GetPlayerID())) { Say(p, "Warded"); return; }
             ZDOID id = IdOf(target);
             if (id.IsNone()) return;
             string what = Chopped(target) ? "chop" : "break";
@@ -240,7 +240,7 @@ namespace Villagers
             Say(p, sent.Count == 1 ? $"{sent[0].VName} goes to {what} that" : $"{sent.Count} villagers go to {what} that");
         }
 
-        private static void GoTo(Player p, List<Villager> group, Vector3 spot)
+        internal static void GoTo(Player p, List<Villager> group, Vector3 spot)
         {
             int n = 0;
             foreach (Villager v in group)
@@ -249,7 +249,7 @@ namespace Villagers
                 Vector3 to = group.Count == 1 ? spot : spot + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * (1.2f + 0.35f * n);
                 if (Orders.Send(p, v, Orders.Cmd.GoTo, to, ZDOID.None)) n++;
             }
-            Say(p, n == 1 ? $"{group[0].VName} goes there and waits" : $"{n} villagers go there and wait");
+            Say(p, n == 1 ? $"{group[0].VName} goes there" : $"{n} go there");
         }
 
         // ---------- the villager's side (the game that runs it) ----------

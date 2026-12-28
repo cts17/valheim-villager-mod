@@ -115,12 +115,11 @@ namespace Villagers
         {
             if (!VillagerConfig.ReclaimTombstone.Value || !Pending(v)) return "";
             float d = Geo.FlatDist(v.transform.position, Pos(v));
-            if (InReach(v)) return $"\n<color=#bbbbbb>Getting their things back from their tombstone ({d:0} m)</color>";
-            if (Now < v.Zdo.GetLong(K_Retry, 0L)) return $"\n<color=#ffcc66>Couldn't reach their tombstone ({d:0} m away); they'll try again later</color>";
+            if (InReach(v)) return $"\n<color=#bbbbbb>Fetching their things ({d:0} m)</color>";
+            if (Now < v.Zdo.GetLong(K_Retry, 0L)) return $"\n<color=#ffcc66>Tombstone out of reach ({d:0} m)</color>";
             string how = v.CurrentMode == Villager.Mode.Work && v.HasHome
-                ? $"more than {VillagerConfig.ReclaimHomeRange.Value:0} m from the settlement; take them there as a follower"
-                : $"take them within {VillagerConfig.ReclaimFollowRange.Value:0} m of it";
-            return $"\n<color=#ffcc66>Their tombstone is {d:0} m away ({how})</color>";
+                ? "take them near it" : $"take them within {VillagerConfig.ReclaimFollowRange.Value:0} m";
+            return $"\n<color=#ffcc66>Tombstone {d:0} m away: {how}</color>";
         }
 
         /// <summary>The villager's tombstone, if it's loaded within radius of pos.</summary>
@@ -169,8 +168,8 @@ namespace Villagers
             Clear(v);
             v.SetStatus("");
             Net.Tell(v.OwnerId, left == 0
-                ? $"{v.VName} got their things back from their tombstone"
-                : $"{v.VName} took back what fit in their pack; {left} stack{(left == 1 ? " is" : "s are")} still in their tombstone");
+                ? $"{v.VName} has their gear back"
+                : $"{v.VName}'s pack is full: {left} stack{(left == 1 ? "" : "s")} left in the tombstone");
             return true;
         }
 
@@ -213,13 +212,13 @@ namespace Villagers
         public static void Gone(Villager v)
         {
             Clear(v);
-            Net.Tell(v.OwnerId, $"{v.VName} found their tombstone already emptied");
+            Net.Tell(v.OwnerId, $"{v.VName}'s tombstone was empty");
         }
 
         public static void GiveUp(Villager v)
         {
             v.Zdo.Set(K_Retry, (long)Now + 300L);
-            Net.Tell(v.OwnerId, $"{v.VName} couldn't reach their tombstone and will try again later");
+            Net.Tell(v.OwnerId, $"{v.VName}: tombstone out of reach");
         }
     }
 

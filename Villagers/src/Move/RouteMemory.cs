@@ -312,10 +312,10 @@ namespace Villagers
             Book book = BookOf(b);
             int spots = book == null ? 0 : book.Trouble.Count(kv => kv.Value >= VillagerConfig.TroubleCount.Value);
             int paths = book == null ? 0 : book.Routes.Count(r => !r.Road);
-            return $"Paths villagers have learned: {paths}\nTrouble spots: {spots}";
+            return $"Paths learned: {paths}\nTrouble spots: {spots}";
         }
 
-        /// <summary>Where villagers keep getting stuck, worst first, as "12 m north-east of the banner (stuck 7 times)".</summary>
+        /// <summary>Where villagers keep getting stuck, worst first, as "12 m NE (7x)".</summary>
         public static List<string> TroubleLines(SettlementBanner b, int max)
         {
             var lines = new List<string>();
@@ -326,18 +326,9 @@ namespace Villagers
             {
                 Vector3 d = CellCenter(kv.Key) - c;
                 d.y = 0f;
-                lines.Add($"{d.magnitude:0} m {Compass(d)} of the stone (stuck {kv.Value} times)");
+                lines.Add($"{(d.magnitude < 2f ? "At the stone" : $"{d.magnitude:0} m {CompassWords.Point(d.x, d.z)}")} ({kv.Value}x)");
             }
             return lines;
-        }
-
-        private static string Compass(Vector3 d)
-        {
-            if (d.magnitude < 2f) return "from";
-            float a = Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg;
-            if (a < 0f) a += 360f;
-            string[] names = { "north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west" };
-            return names[Mathf.RoundToInt(a / 45f) % 8];
         }
 
         // ---------- saving on the banner ----------

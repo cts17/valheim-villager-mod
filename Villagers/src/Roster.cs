@@ -31,6 +31,7 @@ namespace Villagers
             public bool HasHome, Fallen;
             public int BackInSeconds;            // -1 while they wait to be raised
             public string Status = "";
+            public string HomeName = "";         // what their settlement is called, "" without a name
             public long SpiritUser, SpiritId;    // the fallen's marker, for the Raise button
             public int RaiseCost;
             public ZDOID Id;                     // the villager, or the fallen's marker
@@ -167,6 +168,7 @@ namespace Villagers
                   .Append('|').Append(string.Join(",", Traits.Of(living).Select(t => ((int)t).ToString(CI)).ToArray()))
                   .Append('|').Append(LeftBehind.IsHeld(living) ? "1" : "0").Append('|').Append(Clean(why));
             }
+            sb.Append('|').Append(hasHome ? Clean(SendHome.NameAt(home, Respawner.Stones)) : "");
             sb.Append('\n');
         }
 
@@ -205,7 +207,9 @@ namespace Villagers
                         e.Traits = f[18].Split(',').Where(n => n.Length > 0).Select(n => (Traits.T)int.Parse(n, CI)).ToArray();
                         e.HasShifts = true;
                         if (f.Length >= 21) { e.Held = f[19] == "1"; e.Why = f[20]; }
+                        if (f.Length >= 22) e.HomeName = f[21];
                     }
+                    else if (f.Length == 18) e.HomeName = f[17]; // the fallen
                     list.Add(e);
                 }
                 catch { }
@@ -242,20 +246,17 @@ namespace Villagers
             if (!e.Fallen) return "";
             if (e.Waiting) return "waiting to be raised";
             int m = Mathf.CeilToInt(e.BackInSeconds / 60f);
-            return m <= 0 ? "back when someone is near" : $"back in about {m} min";
+            return m <= 0 ? "When someone's near" : $"back in {m} min";
         }
 
-        /// <summary>"120 m north-east" from you.</summary>
+        /// <summary>"120 m NE" from you.</summary>
         public static string Where(Entry e, Vector3 from)
         {
             Vector3 d = e.Pos - from;
             d.y = 0f;
             float dist = d.magnitude;
-            if (dist < 15f) return "next to you";
-            string[] dirs = { "north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west" };
-            float ang = Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg;
-            if (ang < 0f) ang += 360f;
-            string dir = dirs[Mathf.RoundToInt(ang / 45f) % 8];
+            if (dist < 15f) return "Here";
+            string dir = CompassWords.Point(d.x, d.z);
             return dist >= 1000f ? $"{dist / 1000f:0.0} km {dir}" : $"{dist:0} m {dir}";
         }
 
@@ -319,100 +320,6 @@ namespace Villagers
             catch (Exception e) { VLog.Once("roster-map", "Couldn't centre the map on a villager: " + e.Message); }
             try { Minimap.instance.SetMapMode(Minimap.MapMode.Large); }
             catch { }
-        }
-    }
-
-    /// <summary>
-    /// The villager list window (RosterKey, O by default, or the panel's "All my villagers" button).
-    /// One row per villager you've hired: name, level, job or what they're doing, how far and which way from you,
-    /// and a Map button. Fallen villagers show when they'll be back.
-    /// </summary>
-    internal class RosterWindow : UiWindow<RosterWindow>
-    {
-        private const float W = 900f, H = 640f, Pad = 30f;
-
-        private RectTransform m_content;
-        private Text m_title;
-        private float m_refreshAt;
-        private int m_shownCount = -1;
-        private float m_shownAge = -2f;
-
-        public static void Toggle(Player p)
-        {
-            if (IsOpen) { Close(); return; }
-            if (Show("VLG_RosterWindow", W, H, "villager list", null) != null) Roster.Ask(p);
-        }
-
-        protected override bool ClosesWithInventory => false;
-
-        protected override void Build()
-        {
-            Transform t = transform;
-            m_title = UiKit.Title(t, "Your villagers", Pad, 20f, 600f);
-            m_title.color = UiKit.Orange;
-            // how many and how fresh the list is are on the title's hover; Esc closes it.
-            UiKit.IconBtn(t, "Wishbone|YagluthDrop", "Refresh", W - Pad - 52f, 20f, 52f, 44f, () => Roster.Ask(Player.m_localPlayer), "Ask again where everyone is");
-            m_content = UiKit.ScrollArea(t, Pad, 76f, W - 2f * Pad, H - 76f - 24f, out _);
-        }
-
-        protected override void Tick(Player p)
-        {
-            if (Time.time < m_refreshAt) return;
-            m_refreshAt = Time.time + 1f;
-            float age = Roster.Age;
-            if (Roster.List.Count != m_shownCount || (age >= 0f && age < m_shownAge) || m_shownAge == -2f) Fill(p);
-            m_shownAge = age;
-            UiKit.Tip(m_title, "Your villagers\n" + (age < 0f ? "Asking the server..." : $"{Roster.List.Count} villager{(Roster.List.Count == 1 ? "" : "s")}, updated {age:0} s ago"));
-        }
-
-        private void Fill(Player p)
-        {
-            for (int i = m_content.childCount - 1; i >= 0; i--) Destroy(m_content.GetChild(i).gameObject);
-            m_shownCount = Roster.List.Count;
-            float rowW = W - 2f * Pad - 18f;
-            const float rowH = 64f, gap = 5f;
-            int row = 0;
-            if (Roster.List.Count == 0)
-            {
-                Text none = UiKit.Label(m_content, Roster.Age < 0f ? "" : "You haven't hired anyone yet.", 10f, 10f, rowW - 20f, 30f);
-                none.color = UiKit.Dim;
-            }
-            foreach (Roster.Entry e in Roster.List)
-            {
-                Transform r = UiKit.Group(m_content, 0f, row * (rowH + gap), rowW, rowH);
-                UiKit.Inset(r, 0f, 0f, rowW, rowH, 0.38f);
-                // their job's icon in an item slot (level in its corner), the name and where they are; what
-                // they're doing is on the slot's hover.
-                GameSlot slot = GameSlot.Make(r, 6f, 4f, 56f);
-                slot.SetItem(VillagerIcons.For(e.Mode, e.Job, e.Role), "", Leveling.On ? e.Level.ToString() : "", -1f, Color.white);
-                slot.Dim(e.Fallen);
-                string lvl = Leveling.On ? $"Level {e.Level}, " : "";
-                string doing = lvl + Roster.JobOrMode(e) + (e.Fallen ? ", " + Roster.BackIn(e) : "");
-                string status = e.Fallen ? "" : (e.Status.Length > 0 ? e.Status : (e.HasHome ? "Lives at a settlement" : "No settlement"));
-                slot.Tip(e.Name, char.ToUpperInvariant(doing[0]) + doing.Substring(1) + (status.Length > 0 ? "\n" + status : ""));
-                Text name = UiKit.Label(r, $"<b>{e.Name}</b>", 74f, 18f, 300f, 28f, 19);
-                name.color = e.Fallen ? UiKit.Red : UiKit.Orange;
-                Text where = UiKit.Label(r, Roster.Where(e, p.transform.position), 380f, 20f, 260f, 24f, UiKit.SizeSmall);
-                where.color = UiKit.Beige;
-                PartyUi.Make(r, e, rowW - 168f, 8f, 48f); // your companion, or not
-                Vector3 pos = e.Pos;
-                // a map-table picture, named on hover.
-                UiKit.IconBtn(r, "piece:piece_cartographytable|Wishbone", "Map", rowW - 58f, 12f, 46f, 38f, () => { Close(); Roster.ShowOnMap(pos); }, "Show where they are on the map");
-                if (!e.Fallen) // their villager panel, when they're loaded near you
-                {
-                    string who = e.Name;
-                    UiKit.IconBtn(r, VillagerIcons.TabVillagers, "Open", rowW - 110f, 12f, 46f, 38f, () =>
-                    {
-                        Player me = Player.m_localPlayer;
-                        Villager v = Villager.Instances.Where(x => x && x.IsValid && x.IsMine(me) && (x.VName == who || x.FullName == who))
-                            .OrderBy(x => Vector3.Distance(x.transform.position, pos)).FirstOrDefault();
-                        if (v == null) { me?.Message(MessageHud.MessageType.Center, $"{who} is too far away to open their panel; Map shows where they are"); return; }
-                        SettlementPanel.OpenVillager(v);
-                    }, "Open their panel");
-                }
-                row++;
-            }
-            UiKit.SetContentHeight(m_content, Mathf.Max(1, row) * (rowH + gap));
         }
     }
 }

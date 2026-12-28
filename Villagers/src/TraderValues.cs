@@ -271,7 +271,7 @@ namespace Villagers
                         if (info.Value <= 0f || v < info.Value) { info.Value = v; info.Tier = top; fermented = w.Fermented; }
                     }
                 if (listed != null && listed.Tier >= 0 && info.Value > 0f) info.Tier = Mathf.Max(info.Tier, listed.Tier);
-                if (fermented && info.Value > 0f && info.Tier >= 0)
+                if (fermented && !HomeMenu.IsBeer(name) && info.Value > 0f && info.Tier >= 0)
                     info.Value = Mathf.Max(info.Value, BiomeValueOfTier(c, info.Tier) * c.MeadFloor);
                 busy.Remove(name);
                 s_info[name] = info;
@@ -287,7 +287,7 @@ namespace Villagers
                 ItemDrop d = go != null ? go.GetComponent<ItemDrop>() : null;
                 if (d == null) continue;
                 string name = go.name;
-                if (fromFile.ContainsKey(name) || !IsModded(name) || s_retired.Contains(name) || !Sellable(d.m_itemData.m_shared)) continue;
+                if (fromFile.ContainsKey(name) || !IsModded(name) || HomeMenu.IsOurs(name) || s_retired.Contains(name) || !Sellable(d.m_itemData.m_shared)) continue;
                 if (!s_info.TryGetValue(name, out Info i) || i.Value <= 0f || i.Tier < 0) continue;
                 int stack = d.m_itemData.m_shared.m_maxStackSize >= 20 ? 10 : 1;
                 string id = BiomeInfo.Ids[Mathf.Clamp(i.Tier, 0, BiomeInfo.Ids.Length - 1)];

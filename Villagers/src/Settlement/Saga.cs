@@ -164,7 +164,7 @@ namespace Villagers
             }
             if (total == 0) return "";
             var top = counts.OrderByDescending(kv => kv.Value).First();
-            return $"{top.Value} {top.Key}{(top.Value == 1 ? "" : "s")}{(total > top.Value ? " and others" : "")}";
+            return $"{top.Value} {top.Key}{(top.Value == 1 ? "" : "s")}{(total > top.Value ? ", with others" : "")}";
         }
 
         private static void WatchBosses(SettlementBanner b)

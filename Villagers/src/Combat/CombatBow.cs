@@ -11,9 +11,9 @@ namespace Villagers
     /// Before this, a villager's arrow went off at once with no draw, which the game shoots as a weak, wide arrow. Now:
     /// - The draw: Attack.StartDraw, then the game's own draw timer (Humanoid.m_attackDrawTime) counts up every frame with the
     ///   draw pose, and the arrow is let go with StartAttack, so the game sets the spread, speed and damage from the draw.
-    ///   Their Levels skill shortens the draw.
-    /// - How far to draw: a full draw at range; close in, just enough that the spread still lands; when the enemy is rushing
-    ///   in, or stamina is low and the enemy is close, the least draw (`BowMinDraw`).
+    ///   Their Levels skill shortens the draw as a player's does (the game asks it through GetSkillFactor).
+    /// - How far to draw: in full, for the arrow's whole damage; when the enemy is rushing in, or stamina is low and the
+    ///   enemy is close, the least draw (`BowMinDraw`).
     /// - Stamina: drawing costs stamina each second (half once fully drawn). A villager that can't afford the draw waits for
     ///   stamina for three draws first; running dry mid-draw lets the arrow go if it's drawn enough, otherwise drops it.
     /// - Aim: only lets go when facing the enemy and nothing solid is between its eyes or bow hand and the enemy; aims ahead
@@ -36,13 +36,13 @@ namespace Villagers
         private Vector3 m_shotAim;
         private float m_shotAimAt = -10f, m_shotDraw;
 
-        /// <summary>For ArrowAim: where the arrow being let go now was aimed, and how far the bow was drawn.</summary>
+        /// <summary>For ArrowAim: a shot was aimed just now, and how far the bow was drawn.</summary>
         internal bool HasShotAim => Time.time - m_shotAimAt < 1f; // the arrow leaves at the release's hit moment, a little after
-        internal Vector3 ShotAim => m_shotAim;
         internal float ShotDraw => m_shotDraw;
         /// <summary>The weapon the aimed shot is from (only its shot is turned to the aim).</summary>
         internal ItemDrop.ItemData ShotWeapon => m_shotWeapon;
         private ItemDrop.ItemData m_shotWeapon;
+        private Character m_shotTarget;
 
         /// <summary>
         /// A crossbow bolt or a staff's shot: aimed ahead of a moving enemy and up for its drop, like an arrow
@@ -56,12 +56,12 @@ namespace Villagers
             m_shotAimAt = Time.time;
             m_shotDraw = 1f;
             m_shotWeapon = w;
+            m_shotTarget = Target;
         }
 
         /// <summary>The ammo this weapon fires (arrows, bolts), or null for a staff.</summary>
         private ItemDrop.ItemData AmmoOf(ItemDrop.ItemData w) =>
             string.IsNullOrEmpty(w?.m_shared?.m_ammoType) ? null : V.m_humanoid.GetAmmoItem();
-        private float m_drawJitter = 1f;
         private bool m_looseNow;
         private bool m_bowResting;
         private Vector3 m_shotSpot;
@@ -75,9 +75,9 @@ namespace Villagers
 
         private float StamShare => V.m_food.MaxStamina > 0f ? V.m_food.Stamina / V.m_food.MaxStamina : 1f;
 
-        /// <summary>Seconds to a full draw: the bow's own time, shortened up to 60 % by their skill (with `Levels` on).</summary>
-        private float FullDrawSeconds(ItemDrop.ItemData w) => Mathf.Max(0.1f, w.m_shared.m_attack.m_drawDurationMin) *
-            (Leveling.On ? Mathf.Lerp(1f, 0.4f, Leveling.Factor(V)) : 1f);
+        /// <summary>Seconds to a full draw, as GetAttackDrawPercentage counts it: the bow's own time, shortened by their skill.</summary>
+        private float FullDrawSeconds(ItemDrop.ItemData w) =>
+            ShotRules.DrawSeconds(w.m_shared.m_attack.m_drawDurationMin, V.m_humanoid.GetSkillFactor(w.m_shared.m_skillType));
 
         private float DrawDrain(ItemDrop.ItemData w)
         {
@@ -118,9 +118,8 @@ namespace Villagers
                 }
                 V.m_food.UseStamina(use);
             }
-            // The game reads the draw from this timer against the bow's own draw time; the skill makes it run faster.
-            float scale = Mathf.Max(0.1f, w.m_shared.m_attack.m_drawDurationMin) / FullDrawSeconds(w);
-            s_drawTime(h) = s_drawTime(h) + dt * scale;
+            // Plain seconds: the game already counts the skill in when it reads the draw from this timer.
+            s_drawTime(h) = s_drawTime(h) + dt;
             pct = DrawPct();
             ZSyncAnimation anim = h.GetComponent<ZSyncAnimation>();
             string state = w.m_shared.m_attack.m_drawAnimationState;
@@ -171,67 +170,49 @@ namespace Villagers
         private float ReleaseAt(ItemDrop.ItemData w, float dist)
         {
             if (m_looseNow) return 0f;
-            float min = MinDraw;
-            float fullRange = VillagerConfig.BowFullDrawRange.Value;
-            if (dist < fullRange && VillagerConfig.Stamina.Value && StamShare < Mathf.Clamp01(VillagerConfig.StaminaReserve.Value)) return min; // low on breath, close
             Vector3 toMe = Flat(V.transform.position - Target.transform.position);
             float closing = Vector3.Dot(Target.GetVelocity(), toMe);
-            if (dist < 8f && closing > 1f)
-            {
-                float left = (1f - DrawPct()) * FullDrawSeconds(w);
-                if ((dist - 2f) / closing < left) return min; // it's rushing in: shoot now
-            }
-            if (dist >= fullRange) return 1f;
-            // Close: just enough draw that the spread (the game's, from the bow and arrow) still lands on it.
-            Attack a = w.m_shared.m_attack;
-            ItemDrop.ItemData ammo = V.m_humanoid.GetAmmoItem();
-            float drawn = a.m_projectileAccuracy + (ammo?.m_shared?.m_attack?.m_projectileAccuracy ?? 0f);
-            float undrawn = a.m_projectileAccuracyMin + (ammo?.m_shared?.m_attack?.m_projectileAccuracyMin ?? 0f);
-            float allowed = Mathf.Atan2(Mathf.Max(0.3f, Target.GetRadius()), Mathf.Max(0.5f, dist)) * Mathf.Rad2Deg;
-            float need = 1f;
-            if (undrawn > drawn + 0.01f && allowed > drawn)
-            {
-                float s = Mathf.Clamp01((undrawn - allowed) / (undrawn - drawn));
-                need = s * s;
-            }
-            return Mathf.Clamp(need * m_drawJitter, min, 1f);
+            bool lowBreath = VillagerConfig.Stamina.Value && StamShare < Mathf.Clamp01(VillagerConfig.StaminaReserve.Value);
+            return ShotRules.ReleaseAt(dist, VillagerConfig.BowFullDrawRange.Value, closing, (1f - DrawPct()) * FullDrawSeconds(w), lowBreath, MinDraw);
         }
 
         /// <summary>
         /// Where to aim: ahead of a moving enemy, and high enough for the arrow's drop. From the arrow's real
         /// speed at the draw it will let go at and its real gravity (BetterArchery's, when villagers' arrows match it;
-        /// ArrowFlight), solving the launch angle and flight time instead of a rough allowance, twice over so the lead
-        /// uses the true flight time.
+        /// ArrowFlight), solving the launch angle and flight time, a few times over so the lead uses the true flight time.
         /// </summary>
         private Vector3 AimPoint(ItemDrop.ItemData w)
         {
-            Vector3 at = Target.GetCenterPoint();
-            if (Pinned && Target.InWater()) at += Vector3.up * 0.4f; // a serpent half under water
-            if (!VillagerConfig.BowLead.Value) return at;
             Vector3 eye = V.m_humanoid.GetEyePoint();
-            float dist = Vector3.Distance(eye, at);
-            bool draws = NeedsDraw(w);
-            float speed = draws ? ArrowFlight.Speed(w, Mathf.Max(DrawPct(), ReleaseAt(w, dist))) : ArrowFlight.ShotSpeed(w, AmmoOf(w));
-            if (speed < 1f) return at; // nothing flies: straight at it
-            float g = ArrowFlight.Gravity(w, AmmoOf(w));
-            Vector3 vel = Target.GetVelocity();
+            float dist = Vector3.Distance(eye, Target.GetCenterPoint());
+            ItemDrop.ItemData ammo = AmmoOf(w);
+            float speed = NeedsDraw(w) ? ArrowFlight.Speed(w, ammo, Mathf.Max(DrawPct(), ReleaseAt(w, dist))) : ArrowFlight.ShotSpeed(w, ammo);
+            return AimFrom(Target, eye, speed, ArrowFlight.Gravity(w, ammo));
+        }
+
+        /// <summary>
+        /// For ArrowAim, as the shot leaves: where to send it from this point at its real speed, at where the enemy is now
+        /// (it was let go a moment ago). The aim it was let go with, when the enemy is gone.
+        /// </summary>
+        internal Vector3 AimNow(Vector3 from, float speed, ItemDrop.ItemData ammo) =>
+            m_shotTarget == null || m_shotTarget.IsDead() ? m_shotAim : AimFrom(m_shotTarget, from, speed, ArrowFlight.Gravity(m_shotWeapon, ammo));
+
+        private Vector3 AimFrom(Character c, Vector3 from, float speed, float gravity)
+        {
+            Vector3 at = c.GetCenterPoint();
+            if (Pinned && c.InWater()) at += Vector3.up * 0.4f; // a serpent half under water
+            if (!VillagerConfig.BowLead.Value || speed < 1f) return at; // nothing flies: straight at it
+            Vector3 vel = c.GetVelocity();
             vel.y = 0f;
             Vector3 aim = at;
-            float t = dist / speed;
-            for (int pass = 0; pass < 2; pass++)
+            float t = Vector3.Distance(from, at) / speed;
+            for (int pass = 0; pass < 3; pass++)
             {
                 aim = at + vel * Mathf.Min(2f, t);
-                Vector3 flat = aim - eye;
+                Vector3 flat = aim - from;
                 float y = flat.y;
                 flat.y = 0f;
-                float x = flat.magnitude;
-                if (x < 0.5f || g <= 0.01f) { t = Vector3.Distance(eye, aim) / speed; continue; }
-                // the lower of the two angles that reach (x, y) at this speed and gravity
-                float v2 = speed * speed;
-                float root = v2 * v2 - g * (g * x * x + 2f * y * v2);
-                float angle = root >= 0f ? Mathf.Atan((v2 - Mathf.Sqrt(root)) / (g * x)) : Mathf.PI / 4f; // out of reach: the farthest angle
-                t = x / (speed * Mathf.Max(0.05f, Mathf.Cos(angle)));
-                aim.y = eye.y + x * Mathf.Tan(angle);
+                aim.y = from.y + ShotRules.AimRise(flat.magnitude, y, speed, gravity, out t);
             }
             return aim;
         }
@@ -296,7 +277,6 @@ namespace Villagers
                 SetBlock(false);
                 m_drawing = true;
                 m_looseNow = false;
-                m_drawJitter = Random.Range(0.9f, 1.1f);
                 s_drawTime(h) = 0.0001f;
                 try { w.m_shared.m_holdStartEffect.Create(h.transform.position, Quaternion.identity, h.transform); } catch { }
             }
@@ -327,6 +307,7 @@ namespace Villagers
             m_shotAimAt = Time.time;
             m_shotDraw = pct;
             m_shotWeapon = w;
+            m_shotTarget = Target;
             bool shot = h.StartAttack(Target, false);
             BowCancel();
             FightLog.BowStep(V, shot ? "shots" : "shots the game refused");

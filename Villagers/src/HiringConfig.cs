@@ -14,7 +14,7 @@ namespace Villagers
         public int LevelMin = 1, LevelMax = 3;
         public List<string> Weapons = new List<string>();   // one of these
         public List<string> Armor = new List<string>();     // each piece with ArmorChance
-        public int ArmorChance = 100;                       // percent
+        public int ArmorChance = 100;                       // percent; the Meadows only (LoadoutRules.ArmorChance)
         public List<KeyValuePair<string, int>> Extras = new List<KeyValuePair<string, int>>(); // always (shield, arrows)
         public List<KeyValuePair<string, int>> Food = new List<KeyValuePair<string, int>>();
         public List<Loadout> Loadouts = new List<Loadout>(); // some carry one of these instead: archers, mages
@@ -239,7 +239,7 @@ namespace Villagers
             new[] { "HelmetFlametal", "ArmorFlametalChest", "ArmorFlametalLegs", "CapeAsh" },
             new[] { "HelmetFlametal", "ArmorFlametalChest", "ArmorFlametalLegs", "CapeAsh" },
         };
-        private static readonly int[] DefaultArmorChance = { 35, 60, 100, 100, 100, 100, 100, 100 };
+        private static readonly int[] DefaultArmorChance = { 35, 100, 100, 100, 100, 100, 100, 100 };
         private static readonly string[] DefaultExtras =
         {
             "",
@@ -350,8 +350,8 @@ namespace Villagers
             sb.Append("#   spawn:        whether wanderers spawn in this biome (read when the game starts)\n");
             sb.Append("#   levels:       the levels a new wanderer starts at, low-high (1 to 20)\n");
             sb.Append("#   weapons:      a wanderer carries one of these\n");
-            sb.Append("#   armor:        and each of these pieces, with armor_chance percent chance each\n");
-            sb.Append("#   extras:       always carried (shields, arrows), Item:amount\n");
+            sb.Append("#   armor:        and all of these pieces. In the Meadows, each with armor_chance percent chance\n");
+            sb.Append("#   extras:       always carried (shields, arrows), Item:amount. No shield with a two-handed weapon\n");
             sb.Append("#   food:         always carried, Item:amount\n");
             sb.Append("#   loadout:      a full set some carry instead of the weapons, armor and extras above, one per line:\n");
             sb.Append("#                 name = Item, Item:amount. A bow with arrows makes an archer, a tower shield a tank, a staff with\n");
@@ -375,7 +375,7 @@ namespace Villagers
                 sb.Append($"  levels: {b.LevelMin}-{b.LevelMax}\n");
                 sb.Append($"  weapons: {string.Join(", ", b.Weapons)}\n");
                 sb.Append($"  armor: {string.Join(", ", b.Armor)}\n");
-                sb.Append($"  armor_chance: {b.ArmorChance}\n");
+                if (t == 0) sb.Append($"  armor_chance: {b.ArmorChance}\n");
                 if (b.Extras.Count > 0) sb.Append($"  extras: {string.Join(", ", b.Extras.Select(kv => kv.Value > 1 ? $"{kv.Key}:{kv.Value}" : kv.Key))}\n");
                 sb.Append($"  food: {string.Join(", ", b.Food.Select(kv => $"{kv.Key}:{kv.Value}"))}\n");
                 sb.Append($"  loadout_chance: {b.LoadoutChance}\n");

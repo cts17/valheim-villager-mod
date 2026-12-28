@@ -202,26 +202,26 @@ namespace Villagers
         {
             if (s_editing != null)
             {
-                p.Message(MessageHud.MessageType.Center, $"Stopped setting {s_editing.VName}'s patrol route");
+                p.Message(MessageHud.MessageType.Center, "Patrol route cancelled");
                 s_editing = null;
                 s_new.Clear();
                 return;
             }
             if (v == null) return;
-            if (!v.IsMine(p)) { p.Message(MessageHud.MessageType.Center, $"{v.VName} works for {v.OwnerName}"); return; }
+            if (!v.IsMine(p)) { p.Message(MessageHud.MessageType.Center, $"Owner: {v.OwnerName}"); return; }
             if (!v.Holds(Villager.JobType.Guard))
             {
-                p.Message(MessageHud.MessageType.Center, $"{v.VName} isn't a guard. Make them a Guard first (in their panel)");
+                p.Message(MessageHud.MessageType.Center, $"{v.VName} isn't a Guard");
                 return;
             }
-            if (Tiers.Of(v) < Tiers.Homestead) { p.Message(MessageHud.MessageType.Center, "Patrol routes open at " + Tiers.Name(Tiers.Homestead)); return; }
+            if (Tiers.Of(v) < Tiers.Homestead) { p.Message(MessageHud.MessageType.Center, "Routes open at " + Tiers.Name(Tiers.Homestead)); return; }
             s_editing = v;
             s_new.Clear();
             p.Message(MessageHud.MessageType.Center,
-                $"Setting {v.VName}'s patrol: press E on up to {MaxPoints} lights in order, then E on {v.VName} or the Guardhouse sign. Esc cancels");
+                $"E on lights in order, then on {v.VName}. Esc cancels");
         }
 
-        private static int MaxPoints => Mathf.Clamp(VillagerConfig.MaxPatrolPoints.Value, 1, 30);
+        internal static int MaxPoints => Mathf.Clamp(VillagerConfig.MaxPatrolPoints.Value, 1, 30);
 
         /// <summary>E on a light while setting a route. True = handled (the light isn't fuelled or lit).</summary>
         public static bool OnLight(Fireplace f, Humanoid user, bool hold)
@@ -233,11 +233,11 @@ namespace Villagers
             if (nv == null || !nv.IsValid()) return true;
             ZDOID id = nv.GetZDO().m_uid;
             int at = s_new.IndexOf(id);
-            if (at >= 0) { p.Message(MessageHud.MessageType.Center, $"That light is already point {at + 1}"); return true; }
-            if (s_new.Count >= MaxPoints) { p.Message(MessageHud.MessageType.Center, $"That's {MaxPoints} points. Press E on {s_editing.VName} or the Guardhouse sign to finish"); return true; }
+            if (at >= 0) { p.Message(MessageHud.MessageType.Center, $"Already point {at + 1}"); return true; }
+            if (s_new.Count >= MaxPoints) { p.Message(MessageHud.MessageType.Center, $"{MaxPoints} at most. E on {s_editing.VName} finishes"); return true; }
             if (s_new.Count > 0 && Vector3.Distance(f.transform.position, s_editing.Center) > s_editing.Radius + 40f)
             {
-                p.Message(MessageHud.MessageType.Center, "That light is too far from the settlement");
+                p.Message(MessageHud.MessageType.Center, "Too far");
                 return true;
             }
             s_new.Add(id);
@@ -254,12 +254,12 @@ namespace Villagers
             if (v == null || !v.IsValid) return;
             string route = Format(s_new);
             v.RequestPatrol(route);
-            if (s_new.Count == 0) p.Message(MessageHud.MessageType.Center, $"{v.VName}'s patrol route is cleared");
+            if (s_new.Count == 0) p.Message(MessageHud.MessageType.Center, "Patrol cleared");
             else
             {
                 List<Vector3> pts = Resolve(Parse(route), out _);
                 Curve(pts, out _, out bool loop);
-                p.Message(MessageHud.MessageType.Center, $"{v.VName} will patrol {s_new.Count} point{(s_new.Count == 1 ? "" : "s")} ({(loop ? "in a loop" : "there and back")})");
+                p.Message(MessageHud.MessageType.Center, $"Round saved: {s_new.Count} point{(s_new.Count == 1 ? "" : "s")}{(loop ? ", loop" : "")}");
             }
             s_new.Clear();
         }
@@ -303,8 +303,8 @@ namespace Villagers
             if (s_editing != null)
             {
                 int at = s_new.IndexOf(id);
-                lines.Add(at >= 0 ? $"<color=yellow>Point {at + 1} of {s_editing.VName}'s new route</color>"
-                                  : $"[<color=yellow><b>$KEY_Use</b></color>] Add as patrol point {s_new.Count + 1}");
+                lines.Add(at >= 0 ? $"<color=yellow>Point {at + 1}</color>"
+                                  : $"[<color=yellow><b>$KEY_Use</b></color>] Add point {s_new.Count + 1}");
             }
             return lines.Count == 0 ? "" : "\n" + string.Join("\n", lines);
         }

@@ -23,7 +23,8 @@ namespace Villagers
             imgGo.transform.SetParent(ui, false);
             UiKit.Place(imgGo, x, y, w, h);
             RawImage img = imgGo.AddComponent<RawImage>();
-            img.raycastTarget = false;
+            img.raycastTarget = true;
+            PreviewTurn drag = imgGo.AddComponent<PreviewTurn>();
             var rt = new RenderTexture(Mathf.RoundToInt(w * 2f), Mathf.RoundToInt(h * 2f), 24, RenderTextureFormat.ARGB32) { antiAliasing = 2, name = "vlg_preview" };
             img.texture = rt;
 
@@ -43,12 +44,13 @@ namespace Villagers
             pc.m_rt = rt;
             pc.m_img = img;
             pc.m_v = v;
+            drag.Cam = pc;
             pc.LateUpdate();
             return pc;
         }
 
-        /// <summary>A quarter turn round them.</summary>
-        public void Turn() => m_angle = (m_angle + 90f) % 360f;
+        /// <summary>Walks the camera round them, in degrees.</summary>
+        public void Turn(float by) => m_angle = (m_angle + by) % 360f;
 
         private void LateUpdate()
         {
@@ -65,5 +67,13 @@ namespace Villagers
             if (m_rt != null) { m_rt.Release(); Destroy(m_rt); }
             if (m_img != null) Destroy(m_img.gameObject);
         }
+    }
+
+    /// <summary>A drag across the picture turns whoever is on it.</summary>
+    internal class PreviewTurn : MonoBehaviour, UnityEngine.EventSystems.IDragHandler, UnityEngine.EventSystems.IBeginDragHandler
+    {
+        public PreviewCam Cam;
+        public void OnBeginDrag(UnityEngine.EventSystems.PointerEventData e) { }
+        public void OnDrag(UnityEngine.EventSystems.PointerEventData e) { if (Cam != null) Cam.Turn(e.delta.x * 0.5f); }
     }
 }

@@ -108,6 +108,9 @@ namespace Villagers
 
         private static readonly Collider[] s_hits = new Collider[32];
 
+        /// <summary>A feast stands on it, whoever put it there.</summary>
+        internal static bool IsLaidOn(DiningTable t) => LaidOn(t) != null;
+
         private static Feast LaidOn(DiningTable t)
         {
             int n = Physics.OverlapSphereNonAlloc(t.transform.position + Vector3.up, 1.6f, s_hits, ~0, QueryTriggerInteraction.Collide);

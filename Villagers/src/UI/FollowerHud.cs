@@ -6,9 +6,9 @@ using UnityEngine.UI;
 namespace Villagers
 {
     /// <summary>
-    /// Party frames. While villagers follow you, a small card for each sits at the left of the screen: their
-    /// combat role's icon, name and level, role and stance, what they're doing in a fight, and bars for health and
-    /// stamina like the game's, with a thin white one for experience under them. A large role icon with the name and health, stamina and eitr bars beside it. Hidden when the game's HUD is hidden, under the menu, or with FollowerHud off.
+    /// Party cards. A small card for each villager with you, at the left of the screen: their party role's picture, name,
+    /// level, one word when there's something to know (down, low stamina, waiting), then bars for health, stamina, eitr
+    /// (for one who has some) and a thin one for experience. Hidden with the game's HUD, or with FollowerHud off.
     /// Cards are made once and reused; they update five times a second.
     /// </summary>
     internal static class FollowerHud
@@ -21,7 +21,7 @@ namespace Villagers
         {
             public GameObject Root;
             public Image Icon;
-            public Text Name, Line;
+            public Text Name, State;
             public UiKit.Bar Health, Stamina, Eitr, Xp;
             public Text HealthText;
         }
@@ -64,8 +64,10 @@ namespace Villagers
         {
             s_shown.Clear();
             if (VillagerConfig.FollowerHud.Value && p != null && !p.IsDead() && !Hud.IsUserHidden())
-                foreach (Villager v in Villager.Instances)
-                    if (v && v.IsValid && v.IsMine(p) && v.CurrentMode == Villager.Mode.Follow && s_shown.Count < MaxCards) s_shown.Add(v);
+            {
+                CompanionWheel.CompanionsInto(p, s_shown); // the waiting ones near you too
+                if (s_shown.Count > MaxCards) s_shown.RemoveRange(MaxCards, s_shown.Count - MaxCards);
+            }
             if (s_shown.Count == 0) { Hide(); return; }
 
             if (s_root == null)
@@ -114,13 +116,14 @@ namespace Villagers
             c.Name = UiKit.Label(t, "", x, 1f, w, 20f, UiKit.SizeSmall);
             c.Name.color = UiKit.Beige;
             c.Name.horizontalOverflow = HorizontalWrapMode.Overflow;
-            c.Line = c.Name; // no second line; a few words on their state follow the name
+            c.State = UiKit.Label(t, "", x, 1f, w, 20f, UiKit.SizeSmall - 2, TextAnchor.MiddleRight);
+            c.State.color = KitLook.Soft;
 
             c.Health = new UiKit.Bar(t, x, 23f, w, 13f, UiKit.HealthColor(1f));
             c.HealthText = UiKit.Label(c.Health.Root.transform, "", 0f, -2f, w - 4f, 16f, UiKit.SizeSmall - 3, TextAnchor.MiddleRight);
             c.Stamina = new UiKit.Bar(t, x, 40f, w, 9f, UiKit.StaminaColor);
             c.Eitr = new UiKit.Bar(t, x, 51f, w, 8f, UiKit.EitrColor);
-            c.Xp = new UiKit.Bar(t, x, XpY, w, XpH, Color.white); // experience to the next level
+            c.Xp = new UiKit.Bar(t, x, XpY, w, XpH, UiKit.Orange); // experience to the next level
             return c;
         }
 
@@ -132,9 +135,9 @@ namespace Villagers
 
             int level = Leveling.Level(v);
             string doing = Doing(v);
-            string name = $"{v.FullName} <color={UiKit.HexDim}><size={UiKit.SizeSmall - 2}>lv {level}</size></color>"
-                          + (doing.Length > 0 ? $" <size={UiKit.SizeSmall - 2}>{doing}</size>" : "");
+            string name = $"<b>{v.VName}</b> {(Leveling.On ? UiKit.Col(KitLook.HexSoft, level.ToString()) : "")}";
             if (c.Name.text != name) c.Name.text = name;
+            if (c.State.text != doing) c.State.text = doing;
 
             float max = Mathf.Max(1f, v.m_humanoid.GetMaxHealth());
             float hp = Mathf.Max(0f, v.m_humanoid.GetHealth());
@@ -154,22 +157,24 @@ namespace Villagers
             if (Leveling.On)
             {
                 ((RectTransform)c.Xp.Root.transform).anchoredPosition = new Vector2(CardH + 2f, -(maxEitr > 0f ? XpY + 9f : XpY));
-                c.Xp.Set(level >= Leveling.MaxLevel ? 1f : Leveling.Xp(v) / Mathf.Max(1f, Leveling.XpToNext(level)), Color.white);
+                c.Xp.Set(level >= Leveling.MaxLevel ? 1f : Leveling.Xp(v) / Mathf.Max(1f, Leveling.XpToNext(level)), UiKit.Orange);
             }
         }
 
-        /// <summary>A few words on their state: knocked out, fighting, backing off.</summary>
+        /// <summary>What there is to know about them now; "" when all is well.</summary>
         private static string Doing(Villager v)
         {
-            if (v.IsDown) return UiKit.Col(UiKit.HexRed, "knocked out");
+            if (v.IsDown) return UiKit.Col(KitLook.HexBad, $"Down, {KnockOut.SecondsLeft(v):0} s");
+            if (v.CurrentMode == Villager.Mode.Wait) return "Waiting";
             CombatDriver cd = v.m_combat;
-            if ((cd == null || cd.Target == null) && CatchUpSprint.Left(v) > 0f) return UiKit.Col(UiKit.HexGreen, "catching up");
-            if (cd == null || cd.Target == null) return "";
+            bool foe = cd != null && cd.Target != null;
+            if (VillagerConfig.Stamina.Value && v.m_food != null && v.m_food.MaxStamina > 0f && v.m_food.Stamina < v.m_food.MaxStamina * 0.2f) return UiKit.Col(KitLook.HexNeeds, "Low stamina");
+            if (!foe) return CatchUpSprint.Left(v) > 0f ? "Catching up" : "";
             switch (cd.Now)
             {
-                case CombatDriver.Stance.Retreat: return UiKit.Col(UiKit.HexYellow, "backing off");
-                case CombatDriver.Stance.HoldBack: return "holding back";
-                case CombatDriver.Stance.Fight: return UiKit.Col(UiKit.HexOrange, "fighting");
+                case CombatDriver.Stance.Retreat: return UiKit.Col(KitLook.HexNeeds, "Backing off");
+                case CombatDriver.Stance.HoldBack: return "Holding back";
+                case CombatDriver.Stance.Fight: return "Fighting";
                 default: return "";
             }
         }

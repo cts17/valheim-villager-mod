@@ -85,8 +85,8 @@ namespace Villagers
             }
             string paid = h.What == "coins" ? "coins" : UiKit.ItemName(h.What);
             p.Message(MessageHud.MessageType.Center, someoneElse
-                ? $"{h.Name} was hired by someone else just before you. Your {paid} are back"
-                : $"{h.Name} didn't join you after all. Your {paid} are back");
+                ? $"Already hired. Your {paid} are back"
+                : $"Didn't join. Your {paid} are back");
         }
 
         /// <summary>Leaving a world.</summary>

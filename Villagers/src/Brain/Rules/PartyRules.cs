@@ -79,12 +79,12 @@ namespace Villagers
         {
             switch (f)
             {
-                case Fate.Fallen: return $"{o.Name} has fallen, and has to be raised first";
-                case Fate.Down: return $"{o.Name} is knocked out";
-                case Fate.Away: return $"{o.Name} is out at a work camp";
+                case Fate.Fallen: return $"{o.Name} has fallen";
+                case Fate.Down: return $"{o.Name} is down";
+                case Fate.Away: return $"{o.Name} is at a camp";
                 case Fate.PackOpen: return $"{o.Name}'s pack is open";
-                case Fate.Carrying: return $"{o.Name} carries {o.Carrying}, which can't go through a portal";
-                case Fate.Full: return $"no room for {o.Name}, you already lead {max}";
+                case Fate.Carrying: return $"{o.Name} carries {o.Carrying} (no portal)";
+                case Fate.Full: return $"no room for {o.Name} ({max})";
                 default: return "";
             }
         }

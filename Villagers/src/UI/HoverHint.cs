@@ -53,7 +53,9 @@ namespace Villagers
             // tooltip turns them into words, so we do too.
             m_topic = Words(topic);
             m_body = Words(body);
-            if (s_owner == this && s_box != null && s_box.activeSelf) Fill(); // shown now: follow the change
+            if (s_owner != this || s_box == null || !s_box.activeSelf) return;
+            if (m_topic.Length == 0 && m_body.Length == 0) Hide();
+            else Fill(); // shown now: follow the change
         }
 
         /// <summary>The box sizes.</summary>

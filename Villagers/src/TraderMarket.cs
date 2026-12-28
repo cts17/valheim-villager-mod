@@ -84,8 +84,8 @@ namespace Villagers
             if (units <= 0)
             {
                 p.Message(MessageHud.MessageType.Center, carried < Lot(line.Value)
-                    ? $"{v.VName} buys {itemName} {Lot(line.Value)} at a time"
-                    : $"{v.VName} has bought all the {itemName} they want for now");
+                    ? $"Sold by {Lot(line.Value)}"
+                    : $"Full: no more {itemName}");
                 return;
             }
 
@@ -157,6 +157,9 @@ namespace Villagers
         /// <summary>Sales of one item (sellLimit, 500) that take its price to nothing; they recover steadily over sellLimitDays (10).</summary>
         private static int Limit => Mathf.Max(1, VillagerConfig.MarketSellLimit.Value);
 
+        /// <summary>How many more of an item the trader takes with each day that passes (50).</summary>
+        internal static int RoomPerDay => Mathf.Max(1, Mathf.RoundToInt(Limit / Mathf.Max(0.1f, VillagerConfig.MarketRecoveryDays.Value)));
+
         /// <summary>One thing you carry that the trader will buy, with what they'd pay right now.</summary>
         public class SellLine
         {
@@ -167,6 +170,8 @@ namespace Villagers
             public int OneCoins;        // what the next one would fetch
             public int FiveCoins; // five of them (fewer if you carry fewer, or they want fewer)
             public int AllUnits;        // how many of what you carry they'd take
+            public int Room;            // how many more of it they'd take now, whatever you carry
+            public int Limit;           // ...of this many when you've sold none lately
             public bool Dropped;        // the price is down from earlier sales (it recovers over a few days)
             public int Lot = 1;         // bought this many at a time (10 for what's worth less than a coin)
         }
@@ -203,6 +208,8 @@ namespace Villagers
                     OneCoins = one,
                     FiveCoins = five,
                     AllUnits = units,
+                    Room = MarketRules.Room(used, line.Value.Stack, lot),
+                    Limit = line.Value.Stack,
                     Dropped = MarketRules.Share(used, Grace, line.Value.Stack) < 1f,
                     Lot = lot
                 });
@@ -216,7 +223,7 @@ namespace Villagers
             message = "";
             Inventory inv = p.GetInventory();
             ItemDrop.ItemData item = inv.GetAllItems().FirstOrDefault(it => !it.m_equipped && ItemUtil.PrefabName(it) == prefab);
-            if (item == null) { message = "You don't have that any more"; return false; }
+            if (item == null) { message = "None left"; return false; }
             string itemName = Localization.instance.Localize(item.m_shared.m_name);
             VillagerConfig.StockLine? line = BuyLine(item);
             if (line == null || !Progression.Has(line.Value.GlobalKey)) { message = $"{v.VName} doesn't buy {itemName}"; return false; }
@@ -229,8 +236,8 @@ namespace Villagers
             int units = QuoteLine(line.Value, used, Mathf.Min(count, carried), change, out int coins, out float left);
             if (units <= 0)
             {
-                message = Mathf.Min(count, carried) < Lot(line.Value) ? $"{v.VName} buys {itemName} {Lot(line.Value)} at a time"
-                    : $"{v.VName} has bought all the {itemName} they want for now";
+                message = Mathf.Min(count, carried) < Lot(line.Value) ? $"Sold by {Lot(line.Value)}"
+                    : $"Full: no more {itemName}";
                 return false;
             }
 
@@ -239,8 +246,8 @@ namespace Villagers
             SetChange(p, left); // part of a coin is kept for next time, so selling one at a time pays the same as all at once
             market[prefab] = new Entry { Used = used + units, At = Now };
             Save(p, market);
-            message = coins > 0 ? $"Sold {units} {itemName} to {v.VName} for {coins} coin{(coins == 1 ? "" : "s")}"
-                : $"Sold {units} {itemName} to {v.VName} (part of a coin; it adds up)";
+            message = coins > 0 ? $"Sold {units} {itemName}, {coins} coin{(coins == 1 ? "" : "s")}"
+                : $"Sold {units} {itemName}, part of a coin";
             return true;
         }
 

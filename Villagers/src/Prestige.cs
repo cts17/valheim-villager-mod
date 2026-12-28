@@ -63,9 +63,9 @@ namespace Villagers
             if (p == null || !v.IsMine(p)) { why = "Only their owner can"; return false; }
             int n = Count(v);
             int[] needs = Needs();
-            if (n >= needs.Length) { why = $"{v.VName} has prestiged as often as anyone can ({needs.Length})"; return false; }
+            if (n >= needs.Length) { why = "Highest prestige"; return false; }
             if (Leveling.Level(v) < Leveling.MaxLevel) { why = $"Reach level {Leveling.MaxLevel} first"; return false; }
-            if (!TierFor(v, p, out int tier)) { why = "Stand in one of your settlements (they have no home)"; return false; }
+            if (!TierFor(v, p, out int tier)) { why = "Needs a settlement"; return false; }
             int need = PrestigeRules.TierForNext(n, needs[n], Tiers.ByPrestigeOn);
             if (tier < need) { why = $"Prestige {Roman(n + 1)} needs a {Tiers.Name(need)}"; return false; }
             return true;
@@ -105,7 +105,7 @@ namespace Villagers
             foreach (string k in BossXp.CountKeys) v.Zdo.Set(k, 0);
             Leveling.Set(v, Mathf.Clamp(VillagerConfig.PrestigeLevel.Value, 1, Leveling.MaxLevel - 1));
 
-            string news = $"{v.VName} took prestige {Roman(n + 1)}" + (gift.Length > 0 ? $" and {gift}" : "");
+            string news = $"{v.VName} took prestige {Roman(n + 1)}" + (gift.Length > 0 ? $", then {gift}" : "");
             if (v.HasHome) Saga.Note(v.HomePos, news);
             Mood.Add(v, Mood.Level, $"took prestige {Roman(n + 1)}", 10f, 2f);
             Net.Tell(v.OwnerId, news, true);

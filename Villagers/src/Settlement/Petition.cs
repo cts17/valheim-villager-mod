@@ -54,7 +54,7 @@ namespace Villagers
             Look(v);
             if (Offers(v)) return; // Look has told the owner
             Speech.Say(v, "Quite a place you have here. I'll rest my feet a while.");
-            Net.Tell(owner, $"{v.VName}, a wanderer from the {HiringConfig.Names[v.BiomeTier]}, is at your settlement stone");
+            Net.Tell(owner, $"Wanderer at your stone: {v.VName}");
         }
 
         /// <summary>No longer a visitor, on the game that runs them: hired, sent off, moved on, or joined (who keeps the bed).</summary>
@@ -80,7 +80,7 @@ namespace Villagers
             if (p == null || !Offers(v) || v.IsDown || HirePending.Has(v.Zdo.m_uid)) return;
             if (!MayAnswer(v, p))
             {
-                p.Message(MessageHud.MessageType.Center, $"{v.VName} is asking {OwnerName(v)} to join their settlement");
+                p.Message(MessageHud.MessageType.Center, $"{v.VName} asks {OwnerName(v)} to join");
                 return;
             }
             int cost = Cost(v);
@@ -93,7 +93,7 @@ namespace Villagers
             inv.RemoveItem("$item_coins", cost);
             HirePending.Add(v, p, cost, "coins", true); // before the call: it's answered at once when they run here
             v.m_nview.InvokeRPC(Rpc, p.GetPlayerID(), cost);
-            p.Message(MessageHud.MessageType.Center, $"{v.VName} moves into the settlement");
+            p.Message(MessageHud.MessageType.Center, $"{v.VName} moves into {(SettlementBanner.FindCovering(v.transform.position)?.NameOr("the settlement") ?? "the settlement")}");
         }
 
         public static void RPC_Accept(Villager v, long payer, int paid)
@@ -140,7 +140,7 @@ namespace Villagers
                 Speech.Say(v, "A bed at the inn, a cook who knows their trade... Mind if I stay?");
                 if (z.GetBool(K_Told, false)) return;
                 z.Set(K_Told, true);
-                Net.Tell(z.GetLong(K_Owner, 0L), $"{v.VName}, a stranger at your settlement stone, offers to join for {Cost(v)} coins");
+                Net.Tell(z.GetLong(K_Owner, 0L), $"{v.VName} offers to join ({Cost(v)} coins)");
                 return;
             }
             if (z.GetBool(K_Offer, false))

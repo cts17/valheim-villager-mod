@@ -92,7 +92,8 @@ namespace Villagers
             if (!m_haveAnchor)
             {
                 // Near where the job left it, so it's right there when work comes up again; home if that's outside the settlement.
-                m_anchor = Vector3.Distance(V.transform.position, V.Center) <= V.Radius ? V.transform.position : V.Center;
+                // Left up on a roof: home, so it doesn't idle about up there.
+                m_anchor = Vector3.Distance(V.transform.position, V.Center) <= V.Radius && !Floors.OnRoof(V.transform.position) ? V.transform.position : V.Center;
                 m_haveAnchor = true;
                 m_act = IdleAct.None;
             }
@@ -247,7 +248,8 @@ namespace Villagers
             {
                 Vector2 r = Random.insideUnitCircle * radius;
                 Vector3 p = m_anchor + new Vector3(r.x, 0f, r.y);
-                if (!Physics.Raycast(p + Vector3.up * 3f, Vector3.down, out RaycastHit hit, 6f, Mover.SolidMask, QueryTriggerInteraction.Ignore)) continue;
+                if (!Floors.Down(p, 1.8f, 3f, out RaycastHit hit)) continue; // from below the ceiling, never a roof
+                if (!Mover.SameFloor(hit.point, m_anchor)) continue;
                 if (hit.normal.y < 0.7f || Mathf.Abs(hit.point.y - m_anchor.y) > 2f || Vector3.Distance(hit.point, me) < 2f) continue;
                 if (FireZones.Inside(hit.point, out _)) continue;
                 if (ZoneSystem.instance != null && hit.point.y < ZoneSystem.instance.m_waterLevel - 0.3f) continue;

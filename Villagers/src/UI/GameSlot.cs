@@ -28,7 +28,7 @@ namespace Villagers
         private GameObject m_barGo, m_selected;
         private string m_amount, m_quality; // null at first, so the first SetItem clears the game slot's sample text
         private Text m_label;
-        private bool m_ours;
+        private bool m_ours, m_magic; // m_magic: an Epic Loot rarity shows behind the icon
         private Color m_frameColor = Color.white;
         private readonly float m_size;
 
@@ -140,6 +140,7 @@ namespace Villagers
         /// </summary>
         public void SetItem(Sprite icon, string amount, string quality, float durability, Color barColor)
         {
+            if (m_magic) { m_magic = false; if (Icon != null) EpicLootShow.Background(Icon.gameObject, null); }
             if (Icon != null)
             {
                 if (Icon.sprite != icon) Icon.sprite = icon;
@@ -179,6 +180,9 @@ namespace Villagers
                 if (d >= 0.999f) d = -1f; // the game only shows the bar once it's worn
             }
             SetItem(it.GetIcon(), amount, q, d, c);
+            if (Icon == null || !EpicLoot.HasMagic(it)) return;
+            EpicLootShow.Background(Icon.gameObject, it);
+            m_magic = true;
         }
 
         public void SetAmount(string amount)
@@ -289,7 +293,7 @@ namespace Villagers
             string stats = "";
             try { stats = it.GetTooltip(); } catch { }
             string text = string.IsNullOrEmpty(extra) ? stats : string.IsNullOrEmpty(stats) ? extra : stats + "\n\n" + extra;
-            Tip(Localization.instance.Localize(it.m_shared.m_name), text);
+            Tip(EpicLootShow.NameOf(it), text);
         }
 
         /// <summary>Runs click(button) when the slot is clicked, any mouse button.</summary>

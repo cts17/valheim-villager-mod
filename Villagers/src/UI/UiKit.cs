@@ -319,23 +319,6 @@ namespace Villagers
             return img;
         }
 
-        /// <summary>The game's braided divider line, or a thin orange line.</summary>
-        public static void Divider(Transform parent, float x, float y, float w)
-        {
-            Sprite s = GameSprite("BraidLineHorisontalMedium");
-            GameObject go = Box(parent, new Color(Orange.r, Orange.g, Orange.b, 0.35f));
-            go.name = "divider";
-            if (s != null)
-            {
-                Image img = go.GetComponent<Image>();
-                img.sprite = s;
-                img.type = Image.Type.Simple;
-                img.color = Color.white;
-                Place(go, x, y - 5f, w, 12f);
-            }
-            else Place(go, x, y, w, 2f);
-        }
-
         /// <summary>An empty child to hold a group of pieces, placed like everything else (top left, y down).</summary>
         public static Transform Group(Transform parent, float x, float y, float w, float h)
         {
@@ -579,23 +562,6 @@ namespace Villagers
 
         private static Color Lift(Color c) => new Color(Mathf.Min(1f, c.r * 1.6f + 0.08f), Mathf.Min(1f, c.g * 1.55f + 0.07f), Mathf.Min(1f, c.b * 1.4f + 0.05f), Mathf.Min(1f, c.a + 0.1f));
 
-        /// <summary>A small icon at the left of a button or tab, its label moved over to make room.</summary>
-        public static Image ButtonIcon(Button b, Sprite s, float size = 24f)
-        {
-            if (b == null || s == null) return null;
-            RectTransform br = b.GetComponent<RectTransform>();
-            float h = br.rect.height > 1f ? br.rect.height : br.sizeDelta.y;
-            Image img = Icon(b.transform, s, 8f, Mathf.Max(0f, (h - size) / 2f), size);
-            img.raycastTarget = false;
-            Text t = b.GetComponentInChildren<Text>(true);
-            if (t != null)
-            {
-                RectTransform tr = t.GetComponent<RectTransform>();
-                tr.offsetMin = new Vector2(tr.offsetMin.x + size + 6f, tr.offsetMin.y);
-            }
-            return img;
-        }
-
         /// <summary>Greys a button (still clickable, so it can say why) for something the settlement's tier hasn't opened.</summary>
         public static void Greyed(Component c, bool grey)
         {
@@ -622,24 +588,6 @@ namespace Villagers
             if (t == null) return null;
             t.raycastTarget = true;
             return Hint(t, text);
-        }
-
-        /// <summary>
-        /// A tab that shows only a game icon, its name on hover; the name shows on the tab itself when the icon
-        /// is missing. Drawn as one of the game's item slots (as its equipment slots are), the chosen one gold.
-        /// </summary>
-        public static Button IconTab(Transform parent, Sprite icon, string name, float x, float y, float w, float h, Action onClick, string hint = null)
-        {
-            var ib = new IconButton(parent, icon, name, x, y, w, h, onClick, hint ?? name, SizeSmall);
-            return ib.B;
-        }
-
-        /// <summary>A plain button that shows only a game icon, with its name on hover (or as text when the
-        /// icon is missing).</summary>
-        public static Button IconBtn(Transform parent, string iconSpec, string name, float x, float y, float w, float h, Action onClick, string hint = null, int size = SizeSmall)
-        {
-            var ib = new IconButton(parent, VillagerIcons.Find(iconSpec), name, x, y, w, h, onClick, hint ?? name, size);
-            return ib.B;
         }
 
         /// <summary>
@@ -718,26 +666,6 @@ namespace Villagers
             else img.color = on ? ButtonHot : ButtonColor;
             Text t = ButtonText(b);
             if (t != null) t.color = on ? Orange : ButtonTextColor;
-        }
-
-        /// <summary>
-        /// An on/off switch: a small tab that reads On (drawn selected) or Off, with its label beside it. Click
-        /// calls onClick; the caller sets the look with SetSwitch once the change is made.
-        /// </summary>
-        public static Button Switch(Transform parent, string label, float x, float y, float w, Action onClick, string hint = null)
-        {
-            Button b = Tab(parent, "On", x, y, 54f, 28f, onClick);
-            Label(parent, label, x + 62f, y + 4f, w - 62f, 24f, SizeSmall);
-            if (hint != null) Hint(b, hint);
-            return b;
-        }
-
-        public static void SetSwitch(Button b, bool on)
-        {
-            if (b == null) return;
-            SetTabSelected(b, on);
-            Text t = ButtonText(b);
-            if (t != null && t.text != (on ? "On" : "Off")) t.text = on ? "On" : "Off";
         }
 
         /// <summary>
@@ -895,9 +823,9 @@ namespace Villagers
                 string level = "Level " + l, amount = top ? "highest" : $"{Mathf.FloorToInt(xp)} / {need:0}";
                 if (m_level.text != level) m_level.text = level;
                 if (m_amount.text != amount) m_amount.text = amount;
-                string tip = top ? "Experience\nThey've reached the highest level"
+                string tip = top ? "Experience\nHighest level"
                     : $"Experience\n{Mathf.CeilToInt(Mathf.Max(0f, need - xp))} more to level {l + 1}\n"
-                        + (slow ? $"Past level {cap}: learns slowly until the next boss falls" : $"Learns in full up to level {cap}");
+                        + (slow ? "Slow until the next boss" : $"Full speed to {cap}");
                 if (m_tip != null && m_tip.Text != tip) m_tip.Text = tip;
             }
         }
@@ -983,34 +911,6 @@ namespace Villagers
         public static void SetContentHeight(RectTransform content, float h)
         {
             if (content != null) content.sizeDelta = new Vector2(content.sizeDelta.x, Mathf.Max(1f, h));
-        }
-
-        /// <summary>A block of text that scrolls when it runs long. Set it with SetScrollText so the scroll length follows.</summary>
-        public static Text ScrollText(Transform parent, float x, float y, float w, float h, int size = SizeBody)
-        {
-            RectTransform content = ScrollArea(parent, x, y, w, h, out _);
-            var go = new GameObject("text", typeof(RectTransform));
-            go.transform.SetParent(content, false);
-            RectTransform rt = (RectTransform)go.transform;
-            rt.anchorMin = new Vector2(0f, 1f);
-            rt.anchorMax = new Vector2(1f, 1f);
-            rt.pivot = new Vector2(0f, 1f);
-            rt.anchoredPosition = new Vector2(4f, -2f);
-            rt.sizeDelta = new Vector2(-8f, h);
-            Text t = Setup(go, "", size, TextAnchor.UpperLeft);
-            t.verticalOverflow = VerticalWrapMode.Overflow;
-            return t;
-        }
-
-        public static void SetScrollText(Text t, string s)
-        {
-            if (t == null) return;
-            s = s ?? "";
-            if (t.text != s) t.text = s;
-            float hgt = t.preferredHeight + 8f;
-            RectTransform rt = t.rectTransform;
-            rt.sizeDelta = new Vector2(rt.sizeDelta.x, hgt);
-            SetContentHeight(rt.parent as RectTransform, hgt + 4f);
         }
 
         // ---------- input ----------

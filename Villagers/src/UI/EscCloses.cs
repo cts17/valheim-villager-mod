@@ -6,10 +6,8 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// Esc closes every Villagers window that's open (the settlement panel, a villager's panel, the shop, the
-    /// quest board, the villager list, a building sign's window, a building's list and the companion wheel), and stops
-    /// setting a patrol route, without the game's menu opening on the same press. With none of ours open, Esc does what
-    /// it always does.
+    /// Esc closes every Villagers window that's open, then stops setting a patrol route, without the game's menu
+    /// opening on the same press. With none of ours open, Esc does what it always does.
     /// </summary>
     [HarmonyPatch(typeof(Menu), "Update")]
     internal static class EscCloses
@@ -24,7 +22,9 @@ namespace Villagers
             if (GameMenuUp() || !Pressed()) return true;
             if (s_frame == Time.frameCount) return false; // already handled this press
             if (global::Console.IsVisible() || TextBoxUp() || (Chat.instance != null && Chat.instance.HasFocus())) return true;
-            bool any = CloseAll();
+            if (KitWindows.StopTyping()) { s_frame = Time.frameCount; return false; } // out of the search box first
+            bool any = OpenWindows.CloseAll();
+            if (CompanionWheel.IsOpen) { CompanionWheel.Close(); any = true; }
             if (Patrol.Editing && Player.m_localPlayer != null) { Patrol.StartOrCancel(Player.m_localPlayer, null); any = true; }
             if (!any) return true;
             s_frame = Time.frameCount;
@@ -51,31 +51,6 @@ namespace Villagers
             if (k.MainKey == KeyCode.None) return false;
             if (k.MainKey == KeyCode.Escape && !k.Modifiers.Any()) return ZInput.GetKeyDown(KeyCode.Escape);
             return k.IsDown();
-        }
-
-        /// <summary>Closes every Villagers window that's open. True when one was.</summary>
-        internal static bool CloseAll()
-        {
-            bool any = SettlementPanel.IsOpen || VillagerPanel.IsOpen || TradeWindow.IsOpen || QuestWindow.IsOpen || RosterWindow.IsOpen
-                       || BuildingWindow.IsOpen || KeepListWindow.IsOpen || CompanionWheel.IsOpen || CommandsWindow.IsOpen || SongWindow.IsOpen
-                       || SpecWindow.IsOpen || LooksWindow.IsOpen || CampWindow.IsOpen || PrestigeWindow.IsOpen || WandererWindow.IsOpen;
-            if (!any) return false;
-            SettlementPanel.Close();
-            VillagerPanel.Close();
-            TradeWindow.Close();
-            QuestWindow.Close();
-            RosterWindow.Close();
-            BuildingWindow.Close();
-            KeepListWindow.Close();
-            CompanionWheel.Close();
-            CommandsWindow.Close();
-            SongWindow.Close(); // the Close buttons are gone, so Esc closes every window
-            SpecWindow.Close();
-            LooksWindow.Close();
-            CampWindow.Close();
-            PrestigeWindow.Close();
-            WandererWindow.Close();
-            return true;
         }
     }
 }

@@ -97,8 +97,8 @@ namespace Villagers
             if (!IsAway(v)) return false;
             float left = MinutesLeft(v.Zdo);
             p?.Message(MessageHud.MessageType.Center, left > 0f
-                ? $"{v.VName} is working at the camp, and back in about {Mathf.CeilToInt(left)} min"
-                : $"{v.VName} is packing up at the camp, and sails home once you leave");
+                ? $"{v.VName}: back in {Mathf.CeilToInt(left)} min"
+                : $"{v.VName} is packing up");
             return true;
         }
 
@@ -409,8 +409,7 @@ namespace Villagers
                 PieceManager.Instance.AddPiece(new CustomPiece(camp, false, new PieceConfig
                 {
                     Name = "Work camp",
-                    Description = "A camp for your miners, built near ore deposits anywhere in the world. Miners of yours go on expeditions to it " +
-                                  "and come back with ore. Visit it once so it can see the deposits around it.",
+                    Description = "A far-off camp. Workers bring home what's around it. Visit it once so it can see what's there.",
                     PieceTable = "Hammer",
                     Category = "Misc",
                     Requirements = new[]
@@ -1034,7 +1033,7 @@ namespace Villagers
             string what = got.Count > 0 ? string.Join(", ", got) : "nothing: the camp had nothing ready";
             Speech.Say(v, got.Count > 0 ? $"That's the last of it: {what}." : "Nothing left out there for now.");
             Saga.Note(v.Center, $"{v.FullName} came back from the work camp with {what}");
-            Supplies.Tell(v.Center, $"{v.VName} is back from the work camp with {what}"); // the Bard brings it to the Tavern
+            Supplies.Tell(v.Center, $"{v.VName} is back: {what}"); // the Bard brings it to the Tavern
         }
 
         /// <summary>Back with a different job than miner: the load goes into their pack (what doesn't fit, at their feet).</summary>
@@ -2011,52 +2010,15 @@ namespace Villagers
         {
             if (!IsValid) return "Work camp";
             Hugin.Tip(Hugin.Camp);
-            var sb = new StringBuilder("Work camp");
             ZDO z = m_nview.GetZDO();
             bool closed = z.GetBool(Expedition.K_Closed, false);
-            var ores = new Dictionary<string, float>();
-            int veins = 0;
-            int kinds = z.GetInt(Expedition.K_Kinds, 0);
-            double now = ZNet.instance != null ? ZNet.instance.GetTimeSeconds() : 0.0;
-            var other = new Dictionary<int, Dictionary<string, float>>(); // by kind
-            var nextReady = new Dictionary<int, double>();
-            List<Expedition.Vein> all = Expedition.ParseVeins(z.GetString(Expedition.K_Veins, ""));
-            foreach (Expedition.Vein v in all)
-            {
-                if (v.Kind != Expedition.KindOre)
-                {
-                    v.Refill(now);
-                    if (!other.TryGetValue(v.Kind, out Dictionary<string, float> d)) other[v.Kind] = d = new Dictionary<string, float>();
-                    foreach (KeyValuePair<string, float> kv in v.Ore) { d.TryGetValue(kv.Key, out float h); d[kv.Key] = h + kv.Value; }
-                    if (v.ReadyAt > now && (!nextReady.TryGetValue(v.Kind, out double nr) || v.ReadyAt < nr)) nextReady[v.Kind] = v.ReadyAt;
-                    continue;
-                }
-                veins++;
-                foreach (KeyValuePair<string, float> kv in v.Ore) { ores.TryGetValue(kv.Key, out float had); ores[kv.Key] = had + kv.Value; }
-            }
-            string Who() => kinds == 0 ? "your workers'" : string.Join(", ", Enumerable.Range(0, Expedition.KindCount).Where(k => (kinds & (1 << k)) != 0).Select(k => Expedition.KindWorkers[k].ToLowerInvariant())) + "'s";
-            sb.Append(closed ? "\n<color=orange>Closed: no expeditions come here</color>" : $"\nOpen for {Who()} trips");
-            if (z.GetBool(Expedition.K_Crypt, false))
-                sb.Append($"\nBy a sunken crypt: a miner brings back {VillagerConfig.ExpeditionCryptIron.Value:0} scrap iron");
-            foreach (string need in Expedition.NeedsOf(z, all)) sb.Append("\n" + need);
-            sb.Append(veins == 0 ? "\nNo ore deposits seen within " + VillagerConfig.ExpeditionCampRadius.Value.ToString("0") + " m"
-                : $"\n{veins} deposit{(veins == 1 ? "" : "s")}: " + string.Join(", ", ores.Select(kv => $"about {kv.Value:0} {UiKit.ItemName(kv.Key)}")));
-            // the other kinds, their main things first; grey when the camp is kept to other kinds
-            foreach (int k in new[] { Expedition.KindWood, Expedition.KindGather, Expedition.KindGame, Expedition.KindFish })
-            {
-                if (!other.TryGetValue(k, out Dictionary<string, float> d)) continue;
-                bool allowed = kinds == 0 || (kinds & (1 << k)) != 0;
-                string items = string.Join(", ", d.Where(kv => kv.Value >= 1f).OrderByDescending(kv => kv.Value).Take(3).Select(kv => $"{kv.Value:0} {UiKit.ItemName(kv.Key)}"));
-                if (items.Length == 0)
-                    items = nextReady.TryGetValue(k, out double at) ? $"{(k == Expedition.KindFish ? "more" : "grows back")} in {Mathf.Max(1f, (float)(at - now) / 60f):0} min" : "used up";
-                sb.Append($"\n{(allowed ? "" : "<color=#888888>")}{Expedition.KindWorkers[k]}: {items}{(allowed ? "" : "</color>")}");
-            }
             Expedition.Camp camp = Expedition.CampAt(transform.position);
-            if (!closed && camp != null && camp.Waiting.Length > 0) sb.Append($"\n<color=orange>{char.ToUpperInvariant(camp.Waiting[0])}{camp.Waiting.Substring(1)}</color>");
-            if (camp != null && camp.Miners > 0)
-                sb.Append($"\n{camp.Miners} worker{(camp.Miners == 1 ? "" : "s")} here, the next back in {Mathf.CeilToInt(Mathf.Max(0f, camp.NextBack))} min");
-            if (!Expedition.On) sb.Append("\n<color=orange>Expeditions are off (Expeditions in the config)</color>");
-            sb.Append("\n[<color=yellow><b>$KEY_Use</b></color>] Open the camp");
+            int here = camp != null ? camp.Miners : 0;
+            var sb = new StringBuilder("Work camp");
+            sb.Append($"\n<color={KitLook.HexSoft}>In the {CampSources.BiomeName(transform.position)}, ").Append(here == 0 ? "empty" : $"{here} here, next back in {Mathf.CeilToInt(Mathf.Max(0f, camp.NextBack))} min").Append("</color>");
+            string bad = !Expedition.On ? "Trips are off" : closed ? "Closed" : camp != null ? VillagerPanel.Sure(camp.Waiting) : "";
+            if (bad.Length > 0) sb.Append($"\n<color={KitLook.HexNeeds}>{bad}</color>");
+            sb.Append("\n[<color=yellow><b>$KEY_Use</b></color>] Open");
             return Localization.instance.Localize(sb.ToString());
         }
 
@@ -2080,7 +2042,7 @@ namespace Villagers
             if (kind < 0) return false;
             if (m_piece != null && m_piece.GetCreator() != 0L && m_piece.GetCreator() != p.GetPlayerID())
             {
-                p.Message(MessageHud.MessageType.Center, "Only whoever built this camp can say what it's for");
+                p.Message(MessageHud.MessageType.Center, "Builder only");
                 return true;
             }
             if (!m_nview.IsOwner()) m_nview.ClaimOwnership();
@@ -2088,8 +2050,8 @@ namespace Villagers
             if (kinds == Expedition.AllKinds) kinds = 0;
             m_nview.GetZDO().Set(Expedition.K_Kinds, kinds);
             Expedition.Notice(m_nview);
-            p.Message(MessageHud.MessageType.Center, kinds == 0 ? "The camp serves every kind of work again"
-                : (kinds & (1 << kind)) != 0 ? $"The camp now serves {Expedition.KindWorkers[kind].ToLowerInvariant()}" : $"{Expedition.KindWorkers[kind]} no longer go to this camp");
+            p.Message(MessageHud.MessageType.Center, kinds == 0 ? "Open to all work"
+                : (kinds & (1 << kind)) != 0 ? $"Now for {Expedition.KindWorkers[kind].ToLowerInvariant()}" : $"No more {Expedition.KindWorkers[kind].ToLowerInvariant()}");
             return true;
         }
     }

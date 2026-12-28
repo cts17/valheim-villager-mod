@@ -12,6 +12,7 @@ namespace Villagers
     [BepInDependency("randyknapp.mods.epicloot", BepInDependency.DependencyFlags.SoftDependency)] // load after Epic Loot when it's there
     [BepInDependency("com.Bento.MissingPieces", BepInDependency.DependencyFlags.SoftDependency)] // its drawers take chest labels
     [BepInDependency("Azumatt.WardIsLove", BepInDependency.DependencyFlags.SoftDependency)] // its wards ask about a villager's owner
+    [BepInDependency("Azumatt.AzuAutoStore", BepInDependency.DependencyFlags.SoftDependency)] // its store key reaches companions' packs
     [NetworkCompatibility(CompatibilityLevel.EveryoneMustHaveMod, VersionStrictness.Minor)]
     public class Plugin : BaseUnityPlugin
     {
@@ -27,7 +28,7 @@ namespace Villagers
 
         public const string PluginGUID = "villagers.valheim";
         public const string PluginName = "Villagers";
-        public const string PluginVersion = "1.4.0";
+        public const string PluginVersion = "1.5.0";
 
         internal static Plugin Instance;
         internal static BepInEx.Logging.ManualLogSource Log;
@@ -65,7 +66,9 @@ namespace Villagers
             Safe("arrow aim", () => ArrowAim.Patch(_harmony));     // villagers' arrows go where they aimed
             Safe("arrow watch", () => ProjectileWatch.Patch(_harmony)); // enemies' arrows fired on another game are seen here too
             Safe("epic loot", () => EpicLootEffects.Patch(_harmony)); // Epic Loot's fighting enchantments work on villagers
+            Safe("epic loot looks", () => EpicLootShow.Patch(_harmony)); // and they show on villagers
             Safe("missing pieces", () => MissingPieces.Patch(_harmony)); // MissingPieces' drawers take chest labels
+            Safe("auto store", () => AutoStore.Patch(_harmony)); // AzuAutoStore's store key reaches companions' packs
             Safe("wards", () => WardIsLove.Patch(_harmony)); // WardIsLove asks about a villager's owner, not the player at this PC
             Safe("fight log", () => FightLog.Patch(_harmony));     // test builds only (VILLAGERS_TEST): counts per fight
             Safe("armor", () => VillagerArmor.Patch(_harmony)); // armor works on villagers
@@ -150,12 +153,14 @@ namespace Villagers
             catch (Exception e) { Log.LogError($"Could not create the building sign: {e}"); }
             try { QuestBoard.RegisterPiece(); }
             catch (Exception e) { Log.LogError($"Could not create the quest board: {e}"); }
-            try { DiningTable.RegisterPiece(); }
-            catch (Exception e) { Log.LogError($"Could not create the dining table: {e}"); }
+            try { DiningTable.RegisterPieces(); }
+            catch (Exception e) { Log.LogError($"Could not create the dining tables: {e}"); }
             try { Expedition.RegisterPieces(); }
             catch (Exception e) { Log.LogError($"Could not create the work camp: {e}"); }
             try { EirStaffs.Register(); }
             catch (Exception e) { Log.LogError($"Could not create the healing staffs: {e}"); }
+            try { HomeFoods.Register(); }
+            catch (Exception e) { Log.LogError($"Could not create the home dishes and beers: {e}"); }
             try { Respawner.RegisterSpiritPrefab(); }
             catch (Exception e) { Log.LogError($"Could not create the respawn marker: {e}"); }
         }
@@ -223,9 +228,11 @@ namespace Villagers
             Step("the villager list", p, q => Roster.Tick(q)); // the villager list and its map pins
             Step("your settlements' tiers", p, q => YourTiers.Tick(q)); // which jobs villagers will take
             Step("the villager's window", () => VillagerFrame.Tick()); // the villager's own window, with the pack grid moved into it
-            Step("worn gear", () => GearView.Tick()); // what a villager wears and their quick slots, beside their pack
-            Step("the villager's settings", p, q => VillagerSide.Tick(q)); // their settings, on the other side of the pack
-            Step("the villager's window's layout", () => VillagerFrame.Layout()); // places the three parts in it
+            Step("worn gear", () => GearView.Tick()); // what they wear, what they use first, under it
+            Step("the villager's settings", p, q => VillagerSide.Tick(q)); // their own window, beside it
+            Step("the tabs on your pack", p, q => PackTabs.Tick(q)); // your companions, the settlement
+            Step("the villager's window's layout", () => VillagerFrame.Layout()); // places the parts in it
+            Step("stacking into packs", p, q => PackStacking.Tick(q)); // packs another game had to hand over first
             Step("the followers' cards", p, q => FollowerHud.Tick(q));
             Step("the Bards' music", p, q => BardMusic.Tick(q)); // the Bards' music near you
             Step("blessings", p, q => Faith.PlayerTick(q)); // blessed at a gathering
@@ -247,21 +254,15 @@ namespace Villagers
             // Esc is now handled before the game's menu sees it (EscCloses).
             Step("the call key", p, q => { if (Pressed(VillagerConfig.RecallKey.Value)) Villager.RecallAll(q); });
             Step("the party key", p, q => { if (Pressed(VillagerConfig.FormPartyKey.Value)) Party.Key(q); });
-            // the console commands as buttons (no key unless you set one).
-            Step("the commands window key", () =>
-            {
-                if (!ChatOrConsole() && !Menu.IsVisible() && VillagerConfig.ConsolePanelKey.Value.MainKey != KeyCode.None
-                    && VillagerConfig.ConsolePanelKey.Value.IsDown()) CommandsWindow.Toggle();
-            });
         }
 
-        /// <summary>The keys of the villager list and the settlement panel.</summary>
+        /// <summary>The keys of the companions window and the settlement's.</summary>
         private static void WindowKeys(Player p)
         {
-            if (!ChatOrConsole() && !SettlementPanel.IsOpen && !VillagerPanel.IsOpen && !CompanionWheel.IsOpen && !TradeWindow.IsOpen && !WandererWindow.IsOpen && !QuestWindow.IsOpen && !Menu.IsVisible()
-                && VillagerConfig.RosterKey.Value.IsDown()) RosterWindow.Toggle(p);
-            // the settlement panel key works while the panel is open (to close it).
-            if (!ChatOrConsole() && !CompanionWheel.IsOpen && !TradeWindow.IsOpen && !WandererWindow.IsOpen && !QuestWindow.IsOpen && !VillagerPanel.IsOpen && VillagerConfig.PanelKey.Value.IsDown())
+            if (ChatOrConsole() || CompanionWheel.IsOpen) return;
+            // each key closes its own window again
+            if (!OpenWindows.AnyBut<CompanionsWindow>() && (CompanionsWindow.IsOpen || !Menu.IsVisible()) && VillagerConfig.RosterKey.Value.IsDown()) CompanionsWindow.Toggle(p);
+            if (!OpenWindows.AnyBut<SettlementPanel>() && VillagerConfig.PanelKey.Value.IsDown())
             {
                 // on a Blacksmith, Cook or Brewer, the panel opens on what others ask of them.
                 Villager talk = SettlementPanel.IsOpen ? null : Villager.FromHover(p);
@@ -273,21 +274,24 @@ namespace Villagers
         /// The key went down with its modifiers held, whatever else is held too. (KeyboardShortcut.IsDown says no while any
         /// other key is down, so a call for help did nothing while you were running.)
         /// </summary>
-        private static bool Pressed(BepInEx.Configuration.KeyboardShortcut k)
+        internal static bool Pressed(BepInEx.Configuration.KeyboardShortcut k)
         {
             if (k.MainKey == KeyCode.None || !UnityInput.Current.GetKeyDown(k.MainKey)) return false;
             foreach (KeyCode m in k.Modifiers) if (!UnityInput.Current.GetKey(m)) return false;
             return true;
         }
 
-        private static bool ChatOrConsole()
+        /// <summary>The console or the chat has the keys. (Not the game's text box: Jötunn says that's open while a window of ours is.)</summary>
+        internal static bool ChatOpen() => global::Console.IsVisible() || (Chat.instance != null && Chat.instance.HasFocus());
+
+        internal static bool ChatOrConsole()
         {
-            return global::Console.IsVisible() || (Chat.instance != null && Chat.instance.HasFocus()) || TextInput.IsVisible();
+            return KitWindows.IsTyping || global::Console.IsVisible() || (Chat.instance != null && Chat.instance.HasFocus()) || TextInput.IsVisible();
         }
 
         private static bool OtherWindowOpen()
         {
-            return SettlementPanel.IsOpen || VillagerPanel.IsOpen || TradeWindow.IsOpen || QuestWindow.IsOpen || RosterWindow.IsOpen || BuildingWindow.IsOpen || KeepListWindow.IsOpen || WandererWindow.IsOpen || ChatOrConsole() || Menu.IsVisible() || InventoryGui.IsVisible()
+            return OpenWindows.AnyBut<CompanionWheel>() || ChatOrConsole() || Menu.IsVisible() || InventoryGui.IsVisible()
                 || Minimap.IsOpen() || StoreGui.IsVisible() || InPlacement();
         }
 
@@ -300,8 +304,7 @@ namespace Villagers
 
         private static bool IsTyping()
         {
-            return SettlementPanel.IsOpen || VillagerPanel.IsOpen || CompanionWheel.IsOpen || TradeWindow.IsOpen || QuestWindow.IsOpen || RosterWindow.IsOpen
-                || BuildingWindow.IsOpen || KeepListWindow.IsOpen || WandererWindow.IsOpen
+            return OpenWindows.Any || CompanionWheel.IsOpen
                 || global::Console.IsVisible()
                 || (Chat.instance != null && Chat.instance.HasFocus())
                 || TextInput.IsVisible()

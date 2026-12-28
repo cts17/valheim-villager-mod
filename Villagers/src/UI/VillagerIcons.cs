@@ -190,8 +190,6 @@ namespace Villagers
 
         /// <summary>The Settlement window's own tabs.</summary>
         internal const string TabVillagers = "HelmetCelebration|ArmorRagsChest";
-        internal const string TabBuildings = "piece:darkwood_gate|piece:wood_roof";
-        internal const string TabRequests = "piece:sign|piece:piece_throne02|piece:piece_throne01"; // a sign, as a notice
 
         /// <summary>A building sign's type (moved here from the settlement panel, for the zones map too). Your picks.</summary>
         public static Sprite Building(RoleSign.Role r)

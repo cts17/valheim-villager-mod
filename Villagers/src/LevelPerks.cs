@@ -188,13 +188,13 @@ namespace Villagers
             List<string> p = new List<string>();
             switch (level)
             {
-                case 5: p.Add("Guard up (blocks give back stamina)"); break;
+                case 5: p.Add("Guard up: blocks return stamina"); break;
                 case 10:
                     p.Add("Ambush (bigger sneak attacks)"); p.Add("lighter falls");
                     if (CombatRole.Effective(v) == CombatRole.Role.Healer) p.Add("quicker support staff");
                     break;
-                case 15: p.Add("Riposte (a parry sets up a harder hit)"); break;
-                case 20: p.Add("Seasoned (half the stamina for swings and bows)"); break;
+                case 15: p.Add("Riposte: parry, then hit harder"); break;
+                case 20: p.Add("Seasoned: half stamina use"); break;
             }
             string job = JobPerk(v.ActiveJob, level);
             if (job.Length > 0) p.Add(job);
@@ -206,24 +206,24 @@ namespace Villagers
             switch (j)
             {
                 case Villager.JobType.Woodcutter:
-                    return level == 5 ? "more wood stored" : level == 10 ? "heavy chops now and then" : "";
+                    return level == 5 ? "more wood stored" : level == 10 ? "some heavy chops" : "";
                 case Villager.JobType.Miner:
                     return level == 5 ? "heavy swings now and then" : level == 10 ? "more ore stored, quicker sea trips" : "";
                 case Villager.JobType.Farmer:
-                    return level == 10 ? "bigger harvests stored" : level == 15 ? "sometimes keeps the seed" : "";
+                    return level == 10 ? "bigger harvests stored" : level == 15 ? "may keep the seed" : "";
                 case Villager.JobType.Gatherer:
                     return level == 10 ? "more gathered" : "";
                 case Villager.JobType.Cook:
                 case Villager.JobType.Blacksmith:
                 case Villager.JobType.Tanner:
                 case Villager.JobType.Brewer:
-                    return level == 10 ? "sometimes makes double (gear: free)" : level == 15 ? "sometimes saves materials" : "";
+                    return level == 10 ? "may make double (gear: free)" : level == 15 ? "sometimes saves materials" : "";
                 case Villager.JobType.Fisher:
-                    return level == 10 ? "a second fish now and then" : "";
+                    return level == 10 ? "may catch 2 fish" : "";
                 case Villager.JobType.Hunter:
                     return level == 15 ? "more stored from the hunt" : "";
                 case Villager.JobType.Keeper:
-                    return level == 5 ? "more meat and hides from butchering" : "";
+                    return level == 5 ? "more from butchering" : "";
                 default: return "";
             }
         }

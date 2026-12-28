@@ -28,6 +28,24 @@ namespace Villagers
         public static float MaxRange => Mathf.Max(MinRange, VillagerConfig.SettlementRadiusMax.Value);
         public static float DefaultRange => Mathf.Clamp(VillagerConfig.SettlementRadius.Value, MinRange, MaxRange);
 
+        // ---------- the settlement's name ----------
+
+        internal static readonly int K_Name = "vlg_settlement_name".GetStableHashCode();
+
+        /// <summary>What you called this settlement, or "".</summary>
+        public string GivenName => m_nview != null && m_nview.IsValid() ? m_nview.GetZDO().GetString(K_Name, "") : "";
+
+        /// <summary>Its name, or this when it has none.</summary>
+        public string NameOr(string none) { string s = GivenName; return s.Length > 0 ? s : none; }
+
+        /// <summary>Anyone the wards here let in may name it. "" takes the name away.</summary>
+        internal void GiveName(string name)
+        {
+            if (m_nview == null || !m_nview.IsValid() || !PrivateArea.CheckAccess(transform.position, 0f, false, false)) return;
+            m_nview.ClaimOwnership();
+            m_nview.GetZDO().Set(K_Name, NameRules.Clean(name));
+        }
+
         /// <summary>This stone's range: the radius of its area, in meters.</summary>
         public float Range
         {
@@ -99,7 +117,7 @@ namespace Villagers
             var config = new PieceConfig
             {
                 Name = DisplayName,
-                Description = "Marks your settlement. Villagers set to Work inside its area do their jobs here, store what they gather in its chests and eat from them.",
+                Description = "Marks your settlement. Villagers work inside its ring.",
                 PieceTable = "Hammer",
                 Category = "Misc",
                 CraftingStation = CraftingStations.Workbench,
@@ -141,7 +159,7 @@ namespace Villagers
             if (!m_ghost) m_nview.Register<string>(Saga.Rpc, (s, text) => Saga.RPC_Note(this, text));
             if (!m_ghost) m_nview.Register<bool>(KeepLoaded.Rpc, (s, off) => KeepLoaded.RPC_SetOff(this, s, off));
             if (!m_ghost) m_nview.Register<float>(RangeRpc, RPC_SetRange);
-            if (!m_ghost) m_nview.Register<string>(StockControl.Rpc, (s, text) => StockControl.RPC_Step(this, text));
+            if (!m_ghost) m_nview.Register<string>(StockControl.Rpc, (s, text) => StockControl.RPC_Set(this, text));
             if (!m_ghost) m_nview.Register<int>(Tiers.RaiseRpc, (s, to) => Tiers.RPC_Raise(this, to));
             if (!m_ghost) m_nview.Register<int>(Feasts.Rpc, (s, day) => Feasts.RPC_Laid(this, day));
         }
@@ -222,15 +240,15 @@ namespace Villagers
 
         public string GetHoverText()
         {
-            // short, as the game's own hovers are: the range, the tier and what happened while you were away
-            // are on the settlement panel.
-            int n = Workers().Count;
+            int n = Workers().Count, need = SettlementPanel.NeedCount(this);
+            string at = $"{n} at work";
             return Localization.instance.Localize(
-                $"{DisplayName}\n{n} villager{(n == 1 ? "" : "s")} working here" +
-                "\n[<color=yellow><b>$KEY_Use</b></color>] Open the settlement panel");
+                $"{NameOr(DisplayName)}\n<color={KitLook.HexSoft}>{(Tiers.On ? $"{Tiers.Name(Tiers.Stored(this))}, {at}" : at)}</color>" +
+                (need > 0 ? $"\n<color={KitLook.HexNeeds}>{(need == 1 ? "1 need" : $"{need} needs")}</color>" : "") +
+                "\n[<color=yellow><b>$KEY_Use</b></color>] Open");
         }
 
-        public string GetHoverName() => DisplayName;
+        public string GetHoverName() => NameOr(DisplayName);
 
         // Required by Hoverable in current Valheim: extra height for the hover text.
         public float GetHoverOffset() => 0f;
@@ -238,18 +256,18 @@ namespace Villagers
         public bool Interact(Humanoid user, bool hold, bool alt)
         {
             if (hold) return false;
-            // the settlement panel; the list below is what you get if the panel can't open.
+            // the settlement's window; the list below is what you get if it can't open.
             if (user == Player.m_localPlayer && SettlementPanel.Open(this)) return true;
             var workers = Workers();
             if (workers.Count == 0)
             {
-                user.Message(MessageHud.MessageType.Center, "Nobody works here yet. Bring a companion inside the area, then choose Work here in their panel (E) or on the companion wheel.");
+                user.Message(MessageHud.MessageType.Center, "Nobody yet");
                 return true;
             }
             var sb = new StringBuilder();
             foreach (Villager v in workers)
             {
-                string status = v.Status;
+                string status = StatusWords.Short(v.Status);
                 sb.AppendLine($"{v.VName}: {Villager.JobName(v.ActiveJob)}{(status.Length > 0 ? ", " + status : "")}");
             }
             user.Message(MessageHud.MessageType.Center, sb.ToString().TrimEnd());

@@ -130,6 +130,15 @@ namespace Villagers
 
         private bool Settable(ItemDrop.ItemData it) => TableFood(it) && (m_menu == null || m_menu(it));
 
+        /// <summary>The daily drink goes on the tables too.</summary>
+        private static bool TableDrink(ItemDrop.ItemData it) => !it.m_equipped && Needs.IsDrink(it);
+
+        /// <summary>Food or drink this table has room for: a quarter of its places are for drinks.</summary>
+        private bool Suits(Container table, ItemDrop.ItemData it) =>
+            TableDrink(it) ? DiningTable.RoomFor(table, true) : Settable(it) && DiningTable.RoomFor(table, false);
+
+        private static bool HasRoom(Container table) => DiningTable.RoomFor(table, false) || DiningTable.RoomFor(table, true);
+
         /// <summary>Food on the table that isn't on the menu, while meals are from the menu only and there's room to take it along.</summary>
         private bool ToClear(Container table) =>
             m_menu != null && V.Pack.GetEmptySlots() > 0 && table.GetInventory().GetAllItems().Any(OffMenu);
@@ -210,7 +219,7 @@ namespace Villagers
         }
 
         /// <summary>
-        /// A dining table in the settlement with a free place gets food: what the cook carries, else the food there's most
+        /// A dining table in the settlement with a free place gets food or drink: what the cook carries, else what there's most
         /// of in the settlement's chests (a kind the table doesn't have yet first), up to 20 at a time. True while busy.
         /// </summary>
         private bool SetTables(float dt)
@@ -224,7 +233,7 @@ namespace Villagers
                 float bestD = float.MaxValue;
                 foreach (Container t in DiningTable.In(Here, V.Center, V.Radius))
                 {
-                    if ((t.GetInventory().GetEmptySlots() <= 0 && !ToClear(t)) || IsIgnored(t)) continue;
+                    if ((!HasRoom(t) && !ToClear(t)) || IsIgnored(t) || (!ToClear(t) && !V.HasItems(it => Suits(t, it)) && FoodToSet(t) == null)) continue;
                     float d = (t.transform.position - V.transform.position).sqrMagnitude;
                     if (d < bestD) { bestD = d; best = t; }
                 }
@@ -233,12 +242,12 @@ namespace Villagers
                 m_tableFood = null;
             }
             bool clear = ChestUtil.IsUsableChest(m_table) && ToClear(m_table);
-            if (!ChestUtil.IsUsableChest(m_table) || (!clear && m_table.GetInventory().GetEmptySlots() <= 0)) { m_table = null; return false; }
+            if (!ChestUtil.IsUsableChest(m_table) || (!clear && !HasRoom(m_table))) { m_table = null; return false; }
 
-            if (!clear && !V.HasItems(Settable))
+            if (!clear && !V.HasItems(it => Suits(m_table, it)))
             {
                 if (m_tableFood == null) m_tableFood = FoodToSet(m_table);
-                if (m_tableFood == null || !FetchFromChests(dt, m_tableFood, 20)) { m_table = null; m_tableFood = null; return false; }
+                if (m_tableFood == null || !FetchFromChests(dt, m_tableFood, m_tableDrink ? 10 : 20)) { m_table = null; m_tableFood = null; return false; }
                 return true;
             }
 
@@ -252,7 +261,12 @@ namespace Villagers
                 foreach (ItemDrop.ItemData it in m_table.GetInventory().GetAllItems()) if (OffMenu(it)) m_outputs.Add(ItemUtil.PrefabName(it)); // back into the chests
                 ChestUtil.Take(m_table, V.Pack, OffMenu, int.MaxValue);
             }
-            ChestUtil.Deposit(m_table, V.Pack, Settable);
+            foreach (ItemDrop.ItemData it in V.Pack.GetAllItems().ToList()) // a stack at a time: there may be room for one and not the next
+            {
+                if (!Suits(m_table, it)) continue;
+                if (TableDrink(it)) m_outputs.Add(ItemUtil.PrefabName(it)); // what doesn't fit goes back into the chests
+                ChestUtil.Deposit(m_table, V.Pack, x => x == it);
+            }
             Progress();
             m_table = null;
             m_tableFood = null;
@@ -260,23 +274,43 @@ namespace Villagers
             return true;
         }
 
-        /// <summary>The food there's most of in the settlement's chests, a kind not on this table yet first.</summary>
+        private bool m_tableDrink; // what's being fetched for the table is a drink
+
+        /// <summary>The food or drink there's most of in the settlement's chests that this table has room for, a kind not on it yet first.
+        /// Without a Tavern menu that's home dishes and beers before others, but two places are left for other foods: guards eat those.</summary>
         private string FoodToSet(Container table)
         {
             var count = new Dictionary<string, int>();
+            HashSet<string> drinks = new HashSet<string>(), ours = new HashSet<string>();
+            MealsToKeep(Here, out bool menu);
+            bool food = DiningTable.RoomFor(table, false), drink = DiningTable.RoomFor(table, true);
             foreach (Container c in Here.Chests())
                 foreach (ItemDrop.ItemData it in c.GetInventory().GetAllItems())
-                    if (Settable(it) && !Pickup.Reserved(it) && StockControl.MayUse(Here, it))
-                        count[it.m_shared.m_name] = (count.TryGetValue(it.m_shared.m_name, out int n) ? n : 0) + it.m_stack;
+                {
+                    bool isDrink = TableDrink(it);
+                    if (!(isDrink ? drink : food && Settable(it)) || Pickup.Reserved(it) || !StockControl.MayUse(Here, it)) continue;
+                    if (isDrink) drinks.Add(it.m_shared.m_name);
+                    if (HomeMenu.IsOurs(ItemUtil.PrefabName(it))) ours.Add(it.m_shared.m_name);
+                    count[it.m_shared.m_name] = (count.TryGetValue(it.m_shared.m_name, out int n) ? n : 0) + it.m_stack;
+                }
             var onTable = new HashSet<string>();
-            foreach (ItemDrop.ItemData it in table.GetInventory().GetAllItems()) onTable.Add(it.m_shared.m_name);
+            int dishes = 0, beers = 0;
+            foreach (ItemDrop.ItemData it in table.GetInventory().GetAllItems())
+            {
+                if (!onTable.Add(it.m_shared.m_name)) continue;
+                if (HomeFoods.IsDish(it)) dishes++;
+                else if (HomeMenu.IsBeer(ItemUtil.PrefabName(it))) beers++;
+            }
+            int slots = table.GetInventory().GetWidth() * table.GetInventory().GetHeight(), forDrinks = TableSetting.DrinkSlots(slots);
             string best = null;
             int bestScore = 0;
             foreach (KeyValuePair<string, int> kv in count)
             {
-                int score = kv.Value + (onTable.Contains(kv.Key) ? 0 : 100000);
+                bool isDrink = drinks.Contains(kv.Key);
+                int score = EatRules.TableScore(menu, ours.Contains(kv.Key), onTable.Contains(kv.Key), isDrink ? beers : dishes, isDrink ? forDrinks : slots - forDrinks - 2, kv.Value);
                 if (score > bestScore) { bestScore = score; best = kv.Key; }
             }
+            m_tableDrink = best != null && drinks.Contains(best);
             return best;
         }
 
@@ -302,16 +336,20 @@ namespace Villagers
         private static readonly List<VillagerRequest> s_noneAsked = new List<VillagerRequest>();
 
         /// <summary>
-        /// The requests for food nothing in the chests or the pack fills, while the default crafts are off and there's no menu:
-        /// the cook makes one of what's asked for.
+        /// The approved requests for food nothing in the chests or the pack fills, while the default crafts are off and there's
+        /// no menu: the cook makes one of what's asked for. Also how many still wait for a player's approval.
         /// </summary>
-        private List<VillagerRequest> Unfilled(Settlement s, bool menu)
+        private List<VillagerRequest> Unfilled(Settlement s, bool menu, out int unapproved)
         {
+            unapproved = 0;
             if (menu || StockControl.Defaults(s)) return s_noneAsked;
             List<VillagerRequest> asked = Requests.Ranked(V.Center, V.Radius, RequestKind.Food);
             if (asked.Count == 0) return asked;
-            return asked.Where(q => !V.Pack.GetAllItems().Any(it => m_outputs.Contains(ItemUtil.PrefabName(it)) && q.Matches(it))
+            asked = asked.Where(q => !V.Pack.GetAllItems().Any(it => m_outputs.Contains(ItemUtil.PrefabName(it)) && q.Matches(it))
                 && ChestUtil.FindChestWith(V.Center, V.Radius, q.Matches, V.Center) == null).ToList();
+            List<VillagerRequest> may = asked.Where(q => Requests.MayMakeFor(s, q)).ToList();
+            unapproved = asked.Count - may.Count;
+            return may;
         }
 
         private static bool AsksFor(List<VillagerRequest> asked, ItemDrop food)
@@ -324,26 +362,30 @@ namespace Villagers
 
         /// <summary>
         /// Menu is true when a Tavern menu is set: then the cook prepares what's on it, with anything given an amount on the
-        /// Stock tab. Without one it's the config's meals, while the default crafts are on.
+        /// Stock tab. Without one it's the config's home dishes while the default crafts are on, else nothing.
         /// </summary>
         private static Dictionary<string, int> MealsToKeep(Settlement s, out bool menu)
         {
-            RoleSign tavern = null; // a loop, not LINQ
-            for (int i = 0; i < s.Signs.Count && tavern == null; i++)
-                if (s.Signs[i] && s.Signs[i].CurrentRole == RoleSign.Role.Tavern && s.Signs[i].TargetsText.Length > 0) tavern = s.Signs[i];
+            RoleSign tavern = KeepLists.TavernMenu(s);
             menu = tavern != null;
             return tavern != null ? tavern.ListOrDefault() : StockControl.Defaults(s) ? VillagerConfig.DefaultMeals : s_noMeals;
         }
+
+        private const string AskedFor = "asked for";
+
+        /// <summary>The recipe for a food at a station, or for raw skewers, which are cut by hand.</summary>
+        private static Recipe RecipeOf(string prefab) => CraftUtil.RecipeFor(prefab) ?? HomeFoods.HandRecipe(prefab);
 
         private class Want { public string Prefab; public int Target; public int Now; public bool Prep; public string For; }
 
         /// <summary>
         /// What to make at the cook's crafting stations (the cauldron and the food preparation table), most needed first:
-        /// 1. the meals to keep (the Tavern sign's list, else CauldronMeals while the default crafts are on);
-        /// 2. What the ovens and other cooking stations here turn into food (bread dough, uncooked pies...), kept to
-        ///    the cooked food's amount on that list, else CookPrepTarget; these stay in the pack and go into the oven;
-        /// 3. Every other food the owner knows how to make at those stations: up to its amount on the Stock tab, else
-        ///    CookOtherFoods of each while the default crafts are on, else one of what a villager asks for.
+        /// 1. the meals to keep (the Tavern sign's list, else the config's DefaultMeals while the default crafts are on);
+        /// 2. What the ovens and other cooking stations here turn into food (bread dough, uncooked pies, skewers cut by
+        ///    hand...), kept to the cooked food's amount on that list or the Stock tab; these stay in the pack and go
+        ///    into the oven;
+        /// 3. Any other food given an amount on the Stock tab, or one of what a player approved for a villager.
+        /// Nothing else is ever made.
         /// </summary>
         private CraftPlan PlanMeal()
         {
@@ -364,8 +406,7 @@ namespace Villagers
             string L(string n) => Loc.Of(n);
             var wants = new List<Want>();
             var seen = new HashSet<string>();
-            bool defaults = StockControl.Defaults(s);
-            List<VillagerRequest> asked = Unfilled(s, menu);
+            List<VillagerRequest> asked = Unfilled(s, menu, out _);
 
             foreach (var kv in keep)
             {
@@ -375,7 +416,6 @@ namespace Villagers
                 wants.Add(new Want { Prefab = kv.Key, Target = !menu && max >= 0 ? max : StockRules.Goal(kv.Value, max), Now = Stock(kv.Key), For = "kept" });
             }
 
-            if (VillagerConfig.CookPrepTarget.Value > 0)
             {
                 foreach (CookingStation cs in s.PiecesWith<CookingStation>())
                 {
@@ -385,7 +425,7 @@ namespace Villagers
                         if (!conv.m_from || !conv.m_to) continue;
                         string from = conv.m_from.gameObject.name, to = conv.m_to.gameObject.name;
                         if (seen.Contains(from)) continue;
-                        Recipe r = CraftUtil.RecipeFor(from);
+                        Recipe r = RecipeOf(from);
                         if (r == null) continue; // raw meat and fish come from hunters and fishers
                         int max = StockControl.Max(s, to);
                         bool onList = keep.TryGetValue(to, out int k);
@@ -393,7 +433,6 @@ namespace Villagers
                         if (max == 0) target = 0;
                         else if (onList) target = !menu && max > 0 ? max : StockRules.Goal(k, max);
                         else if (max > 0) target = max;
-                        else if (!menu && defaults) target = VillagerConfig.CookPrepTarget.Value;
                         else target = AsksFor(asked, conv.m_to) ? 1 : 0;
                         int inPack = V.Pack.CountItems(conv.m_from.m_itemData.m_shared.m_name);
                         int ownMax = StockControl.Max(s, from);
@@ -413,7 +452,6 @@ namespace Villagers
             }
 
             {
-                int others = defaults && !menu ? VillagerConfig.CookOtherFoods.Value : 0; // with a menu, only what has an amount of its own
                 foreach (string station in VillagerConfig.CookStationSet)
                     foreach (Recipe r in CraftUtil.RecipesAtStation(station))
                     {
@@ -423,26 +461,26 @@ namespace Villagers
                         if (sh.m_food <= 0f && sh.m_foodStamina <= 0f && sh.m_foodEitr <= 0f) continue; // mead bases and the like
                         seen.Add(prefab);
                         int max = StockControl.Max(s, prefab); // set on the Stock tab: made up to that instead
-                        int target = max >= 0 ? max : others > 0 ? others : AsksFor(asked, r.m_item) ? Stock(prefab) + 1 : 0;
+                        int target = max >= 0 ? max : AsksFor(asked, r.m_item) ? Stock(prefab) + 1 : 0;
                         if (target <= 0) continue;
-                        wants.Add(new Want { Prefab = prefab, Target = target, Now = Stock(prefab),
-                            For = max > 0 ? VillagerConfig.DefaultMeals.ContainsKey(prefab) ? "kept" : "stock" : "other food" });
+                        wants.Add(new Want { Prefab = prefab, Target = target, Now = Stock(prefab), For = max > 0 ? "stock" : AskedFor });
                     }
             }
 
-            // The one furthest below its amount goes first.
-            foreach (Want w in wants.Where(x => x.Now < x.Target).OrderBy(x => (float)x.Now / Mathf.Max(1, x.Target)))
+            // The one furthest below its amount goes first. When any food will do for whoever asked, that's a home dish.
+            foreach (Want w in wants.Where(x => x.Now < x.Target).OrderBy(x => (float)x.Now / Mathf.Max(1, x.Target)).ThenBy(x => HomeMenu.IsDish(x.Prefab) || x.Prep && HomeMenu.IsOurs(x.Prefab) ? 0 : 1))
             {
-                Recipe r = CraftUtil.RecipeFor(w.Prefab);
+                Recipe r = RecipeOf(w.Prefab);
                 if (r == null) continue;
-                if (w.For != "kept" && !KnownRecipes.Knows(V.OwnerId, r)) continue; // only what the owner has learned
+                if (!(menu && w.For == "kept") && !KnownRecipes.Knows(V.OwnerId, r)) continue; // only what the owner has learned
                 if (!CraftUtil.Affordable(r, have))
                 {
-                    if (m_mealWhy.Length == 0 && w.For != "other food") m_mealWhy = $"{CraftUtil.Name(r)} ({w.Now} of {w.Target}) is short of {CraftUtil.ShortText(r, have, s: s)}";
+                    if (m_mealWhy.Length == 0 && w.For != AskedFor) m_mealWhy = $"{CraftUtil.Name(r)} ({w.Now} of {w.Target}) is short of {CraftUtil.ShortText(r, have, s: s)}";
                     continue;
                 }
-                CraftingStation st = CraftUtil.StationFor(s, r, V.transform.position, RoleSign.Role.Tavern);
-                if (st == null || !Free(st))
+                bool byHand = !r.m_craftingStation;
+                CraftingStation st = byHand ? null : CraftUtil.StationFor(s, r, V.transform.position, RoleSign.Role.Tavern);
+                if (!byHand && (st == null || !Free(st)))
                 {
                     if (m_mealWhy.Length == 0) m_mealWhy = st == null ? $"{CraftUtil.Name(r)} needs {CraftUtil.StationText(r)}" : $"{CraftUtil.Name(r)}: the station is in use";
                     continue;
@@ -450,7 +488,7 @@ namespace Villagers
                 bool prep = w.Prep;
                 return new CraftPlan
                 {
-                    Recipe = r, Station = st, Why = $"{w.Now} of {w.Target} {w.Prefab} ({w.For})",
+                    Recipe = r, Station = st, ByHand = byHand, Why = $"{w.Now} of {w.Target} {w.Prefab} ({w.For})",
                     // Oven and station inputs stay in the pack for the station; finished food goes to the Tavern.
                     Done = it => { if (!prep) m_outputs.Add(ItemUtil.PrefabName(it)); }
                 };
@@ -497,16 +535,16 @@ namespace Villagers
             bool cooking = false;
             string L(string n) => Loc.Of(n);
             Dictionary<string, int> keepNow = MealsToKeep(here, out bool menu);
-            bool defaults = StockControl.Defaults(here), anyOff = false;
-            List<VillagerRequest> asked = Unfilled(here, menu);
+            bool anyOff = false;
+            List<VillagerRequest> asked = Unfilled(here, menu, out int unapproved);
             if (asked.Count > 0 && stations.Any(s => FreeSlots(s) < s.m_slots.Length)) asked = s_noneAsked; // something's cooking: see if that will do
-            // on the menu, given an amount on the Stock tab, one of the default crafts while they're on, or asked for
+            // on the menu, given an amount on the Stock tab, one of the config's while the default crafts are on, or asked for
             bool Wanted(CookingStation.ItemConversion conv)
             {
-                if (!conv.m_to) return defaults && !menu;
+                if (!conv.m_to) return false;
                 string made = conv.m_to.gameObject.name;
                 int max = StockControl.Max(here, made);
-                return max != 0 && (max > 0 || (menu ? keepNow.ContainsKey(made) : defaults || AsksFor(asked, conv.m_to)));
+                return max != 0 && (max > 0 || keepNow.ContainsKey(made) || AsksFor(asked, conv.m_to));
             }
 
             // Taking finished food off comes first, so nothing burns.
@@ -538,15 +576,12 @@ namespace Villagers
                     string raw = conv.m_from.m_itemData.m_shared.m_name;
                     // enough of the cooked food kept, or only the reserve of raw left (bread dough and pies the cook
                     // made itself, in its pack, have no reserve)
-                    int cooked = conv.m_to ? Stocked(conv.m_to.gameObject.name) : 0;
-                    int limit = VillagerConfig.CookCookedLimit.Value;
-                    int onMenu = 0;
-                    bool listed = menu && conv.m_to && keepNow.TryGetValue(conv.m_to.gameObject.name, out onMenu);
-                    if (listed) limit = onMenu; // up to the menu's amount
-                    int max = conv.m_to ? StockControl.Max(here, conv.m_to.gameObject.name) : StockRule.NoMax;
-                    if (max >= 0 && !listed) limit = 0; // the Stock tab's maximum replaces the config's; a menu's amount still counts
-                    bool justOne = !listed && max < 0 && !defaults; // a villager asked for it
-                    if (StockRules.Full(cooked, max) || limit > 0 && cooked >= limit) { limited.Add(conv.m_to ? L(conv.m_to.m_itemData.m_shared.m_name) : L(raw)); continue; }
+                    string made = conv.m_to.gameObject.name;
+                    int cooked = Stocked(made), max = StockControl.Max(here, made);
+                    // your own amount on the Stock tab replaces the config's; a menu's amount still counts below it
+                    bool listed = keepNow.TryGetValue(made, out int limit) && (menu || max < 0);
+                    bool justOne = !listed && max < 0; // a villager asked for it
+                    if (StockRules.Full(cooked, max) || listed && cooked >= limit) { limited.Add(L(conv.m_to.m_itemData.m_shared.m_name)); continue; }
                     int inPack = V.Pack.CountItems(raw);
                     int spare = inPack + Mathf.Max(0, Available(raw) - inPack - StockRules.ExtraReserve(VillagerConfig.CookRawReserve.Value, StockControl.MinOf(here, raw)));
                     if (spare > 0)
@@ -558,7 +593,7 @@ namespace Villagers
             }
             if (limited.Count > 0) why.Insert(0, $"the chests hold enough {string.Join(", ", limited.Distinct().Take(3))} (cooked food limit)");
             if (reserved.Count > 0) why.Insert(0, $"only the reserve of {VillagerConfig.CookRawReserve.Value} raw {string.Join(", ", reserved.Distinct().Take(3))} is left");
-            if (why.Count == 0 && anyOff && !menu && StockControl.NothingOn(here)) why.Add(StockControl.OffWhy);
+            if (why.Count == 0 && anyOff && !menu && StockControl.NothingOn(here)) why.Add(unapproved > 0 ? Requests.WaitingText(unapproved) : "nothing to cook has been asked for (set a Tavern menu, or see the Stock tab)");
             m_why = cooking ? "food is cooking" : why.Count > 0 ? why[0] + (why.Count > 1 ? $" (and {why.Count - 1} more)" : "") : "";
             return null;
         }

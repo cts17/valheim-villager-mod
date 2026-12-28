@@ -18,22 +18,32 @@ namespace Villagers.Tests
             T.Eq(0, StockRules.Parse(null).Count, "nothing set");
         }
 
-        private static void Steps()
+        private static void Setting()
         {
-            T.Eq(1, StockRules.Step(false, false), "a click");
-            T.Eq(10, StockRules.Step(true, false), "Shift");
-            T.Eq(100, StockRules.Step(false, true), "Ctrl");
-            T.Eq(0, StockRules.StepMin(5, -10), "no less than none");
-            T.Eq(StockRules.Top, StockRules.StepMin(9950, 100), "nor past the top");
+            T.Eq(0, StockRules.SetMin(-5), "no less than none left for you");
+            T.Eq(StockRules.Top, StockRules.SetMin(99999), "nor past the top");
+            T.Eq(60, StockRules.SetMax(60), "a maximum as typed");
+            T.Eq(StockRule.NoMax, StockRules.SetMax(0), "none is no maximum, never has its own switch");
+            T.Eq(StockRules.Top, StockRules.SetMax(99999), "a maximum stops at the top too");
         }
 
-        private static void StepsMax()
+        private static void Slider()
         {
-            T.Eq(10, StockRules.StepMax(StockRule.NoMax, 10), "first click up");
-            T.Eq(StockRule.NoMax, StockRules.StepMax(StockRule.NoMax, -10), "down from no maximum: still none");
-            T.Eq(60, StockRules.StepMax(50, 10), "up");
-            T.Eq(0, StockRules.StepMax(50, -100), "stops at none first");
-            T.Eq(StockRule.NoMax, StockRules.StepMax(0, -1), "then it's off");
+            T.Eq(20, StockRules.SliderTop(1, 0), "gear goes to 20");
+            T.Eq(100, StockRules.SliderTop(10, 0), "small stacks to 100");
+            T.Eq(1000, StockRules.SliderTop(50, 0), "big stacks to 1000");
+            T.Eq(1000, StockRules.SliderTop(10, 450), "further once the number is there");
+            T.Eq(StockRules.Top, StockRules.SliderTop(50, 5000), "never past the top");
+        }
+
+        private static void RunningLow()
+        {
+            T.True(StockRules.Low(9, 0, 20, 0), "less than half of what's made up to");
+            T.False(StockRules.Low(10, 0, 20, 0), "half is enough");
+            T.True(StockRules.Low(4, 0, StockRule.NoMax, 10), "no maximum: the stock wanted counts");
+            T.True(StockRules.Low(50, 50, StockRule.NoMax, 0), "down to what's left for you");
+            T.False(StockRules.Low(0, 50, 0, 50), "what's never made isn't short");
+            T.False(StockRules.Low(0, 0, StockRule.NoMax, 0), "nothing asked: nothing short");
         }
 
         private static void Meaning()
@@ -66,7 +76,7 @@ namespace Villagers.Tests
             T.False(StockRules.MayMake(0, true, true, true), "never is never");
             T.True(StockRules.MayMake(StockRule.NoMax, false, false, false), "gathering goes on by itself");
             T.False(StockRules.MayMake(0, false, false, false), "unless it's set to never");
-            T.Eq(1, StockRules.StepMax(StockRule.NoMax, 1), "one click on + turns a crafted item on");
+            T.True(StockRules.MayMake(StockRules.SetMax(1), true, false, false), "any amount turns a crafted item on");
         }
 
         private static void Kinds()
@@ -84,8 +94,9 @@ namespace Villagers.Tests
         internal static void Register(List<KeyValuePair<string, Action>> to)
         {
             to.Add(new KeyValuePair<string, Action>("stock: rules as text and back", Text));
-            to.Add(new KeyValuePair<string, Action>("stock: a click is 1, Shift 10, Ctrl 100", Steps));
-            to.Add(new KeyValuePair<string, Action>("stock: setting a maximum and taking it off", StepsMax));
+            to.Add(new KeyValuePair<string, Action>("stock: setting what's left for you, what's made", Setting));
+            to.Add(new KeyValuePair<string, Action>("stock: how far a slider goes", Slider));
+            to.Add(new KeyValuePair<string, Action>("stock: running low", RunningLow));
             to.Add(new KeyValuePair<string, Action>("stock: what may be used or made", Meaning));
             to.Add(new KeyValuePair<string, Action>("stock: a maximum is for crafting, not gathering", Gathering));
             to.Add(new KeyValuePair<string, Action>("stock: crafted items are off until turned on", Defaults));

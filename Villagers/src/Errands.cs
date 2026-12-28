@@ -257,11 +257,14 @@ namespace Villagers
             return e.Slay ? MyKills(v, p, e) >= e.Amount : Delivered(v) >= e.Amount;
         }
 
-        public static int Cost(Villager v, Player p)
+        public static int Cost(Villager v, Player p) => Price(v, Done(v, p));
+
+        /// <summary>What hiring them costs with their errand done, or without it.</summary>
+        public static int Price(Villager v, bool done)
         {
             HiringConfig c = HiringConfig.Current;
             int full = c.Tier(v.BiomeTier).Cost;
-            return Done(v, p) ? Mathf.RoundToInt(full * (100 - c.QuestDiscount) / 100f) : full;
+            return done ? Mathf.RoundToInt(full * (100 - c.QuestDiscount) / 100f) : full;
         }
 
         public static string Describe(Errand e)
@@ -270,23 +273,23 @@ namespace Villagers
             return $"bring {e.Amount} {ItemName(e.Target)}";
         }
 
-        /// <summary>Their errand as a button in their panel: what it says, a note below it, and whether there's something to do.</summary>
-        public static void ForPanel(Villager v, Player p, out string label, out string note, out bool can)
+        /// <summary>Their errand in their window: the button's words, how much is done or carried, whether there's something to do.</summary>
+        public static void ForPanel(Villager v, Player p, out string label, out int so, out bool can)
         {
-            label = note = "";
+            label = "";
+            so = 0;
             can = false;
             Errand e = Of(v);
             if (!e.Valid || p == null) return;
             int carried = Carried(p, e), given = Delivered(v);
-            string off = $"{HiringConfig.Current.QuestDiscount}% off";
-            label = "Quest: " + Describe(e);
+            so = e.Slay ? Mathf.Clamp(MyKills(v, p, e), 0, e.Amount) : Mathf.Min(e.Amount, given + carried);
             switch (Next(v, p, e, carried))
             {
-                case ErrandRules.Step.Done: label = "Quest done"; note = $"{off} their price"; break;
-                case ErrandRules.Step.TakeOn: label = "Accept quest: " + Describe(e); note = $"For {off} their price"; can = true; break;
-                case ErrandRules.Step.Hunting: note = $"{MyKills(v, p, e)} of {e.Amount} so far, for {off}"; break;
-                case ErrandRules.Step.HandOver: label = $"Quest: hand over {ErrandRules.Hand(e.Amount, given, carried)} {ItemName(e.Target)}"; note = $"For {off} their price"; can = true; break;
-                default: note = $"{given} of {e.Amount} so far, for {off}. You have none on you"; break;
+                case ErrandRules.Step.Done: label = "Done"; break;
+                case ErrandRules.Step.TakeOn: label = "Accept"; can = true; break;
+                case ErrandRules.Step.Hunting: label = "Not done yet"; break;
+                case ErrandRules.Step.HandOver: label = $"Deliver {ErrandRules.Hand(e.Amount, given, carried)}"; can = true; break;
+                default: label = "None carried"; break;
             }
         }
 
@@ -320,12 +323,12 @@ namespace Villagers
         public static void TakeOn(Villager v, Player p)
         {
             Errand e = Of(v);
-            if (!e.Valid) { p.Message(MessageHud.MessageType.Center, $"{v.VName} has no errand for you"); return; }
+            if (!e.Valid) { p.Message(MessageHud.MessageType.Center, "No errand"); return; }
             if (HirePending.Has(v.Zdo.m_uid)) { p.Message(MessageHud.MessageType.Center, $"{v.VName} is just joining you"); return; }
             switch (Next(v, p, e, Carried(p, e)))
             {
                 case ErrandRules.Step.Done:
-                    p.Message(MessageHud.MessageType.Center, $"Errand done: {v.VName} will join you for {Cost(v, p)} coins");
+                    p.Message(MessageHud.MessageType.Center, $"Done: {v.VName} joins for {Cost(v, p)}");
                     return;
                 case ErrandRules.Step.Hunting:
                     p.Message(MessageHud.MessageType.Center, $"You're on it: {Describe(e)} ({MyKills(v, p, e)}/{e.Amount})");
@@ -356,7 +359,7 @@ namespace Villagers
             if (!e.Valid || e.Slay || !string.Equals(ItemUtil.PrefabName(item), e.Target, StringComparison.OrdinalIgnoreCase)) return false;
             if (Time.time - s_gave < 1f) return true; // pressed twice: the first may not have been counted yet
             int left = e.Amount - Delivered(v);
-            if (left <= 0) { p.Message(MessageHud.MessageType.Center, $"{v.VName} has all they asked for"); return true; }
+            if (left <= 0) { p.Message(MessageHud.MessageType.Center, $"{v.VName} has enough"); return true; }
             Inventory inv = p.GetInventory();
             var stacks = ItemUtil.SameLoose(inv, item); // loose ones of this quality: never worn or better ones
             int have = 0;
@@ -367,8 +370,8 @@ namespace Villagers
             n = ItemUtil.RemoveFrom(inv, stacks, n);
             v.m_nview.InvokeRPC("VLG_QuestGive", n);
             p.Message(MessageHud.MessageType.Center, n >= left
-                ? $"{v.VName} has everything: {HiringConfig.Current.QuestDiscount}% off hiring them"
-                : $"You hand over {n}; {left - n} to go");
+                ? $"Done: {HiringConfig.Current.QuestDiscount}% off"
+                : $"Delivered {n}, {left - n} to go");
             return true;
         }
 

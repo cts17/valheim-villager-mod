@@ -1,8 +1,34 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace Villagers
 {
+    /// <summary>Every window of ours that's open now, whichever kind it is.</summary>
+    internal static class OpenWindows
+    {
+        private class Entry { public object Win; public bool Keys; public Action Close; }
+
+        private static readonly List<Entry> s_all = new List<Entry>();
+
+        internal static void Add(object win, bool keys, Action close) => s_all.Add(new Entry { Win = win, Keys = keys, Close = close });
+        internal static void Remove(object win) => s_all.RemoveAll(e => ReferenceEquals(e.Win, win));
+
+        /// <summary>One is open that has the keys. (One beside the inventory leaves them to it.)</summary>
+        public static bool Any => s_all.Exists(e => e.Keys);
+
+        /// <summary>As Any, for windows of other kinds than T.</summary>
+        public static bool AnyBut<T>() => s_all.Exists(e => e.Keys && !(e.Win is T));
+
+        /// <summary>Closes them all when one of them has the keys. True when it did.</summary>
+        public static bool CloseAll()
+        {
+            if (!Any) return false;
+            foreach (Entry e in s_all.ToArray()) e.Close();
+            return true;
+        }
+    }
+
     /// <summary>
     /// What every window and panel of ours does the same way: one open at a time per kind, game input blocked while
     /// it's up, closed when the player dies, a menu opens or (by default) the inventory does, or when the window no
@@ -46,7 +72,20 @@ namespace Villagers
         protected static void MarkShown(TSelf win)
         {
             s_open = win;
-            UiKit.Block(true);
+            win.m_blocks = win.TakesKeys;
+            if (win.m_blocks) UiKit.Block(true);
+            OpenWindows.Remove(win);
+            OpenWindows.Add(win, win.m_blocks, Close);
+        }
+
+        private bool m_blocks;
+
+        /// <summary>Lets go of the keys, once.</summary>
+        private void Unblock()
+        {
+            if (!m_blocks) return;
+            m_blocks = false;
+            UiKit.Block(false);
         }
 
         // ---------- kept between uses (BuildWindowsOnce) ----------
@@ -77,7 +116,8 @@ namespace Villagers
             if (s_open == null) return;
             TSelf win = s_open;
             s_open = null;
-            UiKit.Block(false);
+            OpenWindows.Remove(win);
+            win.Unblock();
             if (win) win.Hide();
         }
 
@@ -97,7 +137,8 @@ namespace Villagers
         protected virtual void OnDestroy()
         {
             if (s_built == this) s_built = null;
-            if (s_open == this) { s_open = null; UiKit.Block(false); }
+            if (s_open == this) { s_open = null; Unblock(); }
+            OpenWindows.Remove(this);
         }
 
         // ---------- each kind's own ----------
@@ -110,6 +151,9 @@ namespace Villagers
 
         /// <summary>Closes when the inventory opens.</summary>
         protected virtual bool ClosesWithInventory => true;
+
+        /// <summary>The game's keys wait while it's open. Not for one that stands beside the inventory, which sees to them.</summary>
+        protected virtual bool TakesKeys => true;
 
         /// <summary>Every frame while open and wanted.</summary>
         protected virtual void Tick(Player p) { }

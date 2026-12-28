@@ -22,7 +22,7 @@ namespace Villagers
 
         // Common keys (a fixed name each, so the same event refreshes)
         public const string Feast = "feast", News = "news", Quest = "quest", QuestLost = "questlost", Fell = "fell",
-            Raid = "raid", Level = "level", Down = "down", Tier = "tier", Pastime = "pastime", Leaving = "leaving";
+            Raid = "raid", Level = "level", Down = "down", Tier = "tier", Pastime = "pastime", Leaving = "leaving", Beer = "beer";
 
         private static double Now => ZNet.instance != null ? ZNet.instance.GetTimeSeconds() : 0.0;
 

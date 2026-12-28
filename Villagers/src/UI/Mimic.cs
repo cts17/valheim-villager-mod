@@ -30,8 +30,8 @@ namespace Villagers
         {
             s_on = !s_on;
             p.Message(MessageHud.MessageType.Center, s_on
-                ? "Your followers copy you: chop, mine or pick and they do the same nearby"
-                : "Your followers stop copying you");
+                ? "Copying you"
+                : "Copying stopped");
         }
 
         private static bool Recently(ZDOID id) => s_sent.TryGetValue(id, out float until) && Time.time < until;

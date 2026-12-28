@@ -14,6 +14,7 @@ namespace Villagers
             Step("window input block", UiKit.ResetBlocks);
             Step("chests", ChestUtil.ResetWorld);
             Step("stock rules", StockControl.ResetWorld);
+            Step("dining tables", DiningTable.ResetWorld);
             Step("smithy calls", SmithyCall.ResetWorld);
             Step("projectiles", ProjectileWatch.ResetWorld);
             Step("damage memory", DamageMemory.ResetWorld);
@@ -115,6 +116,7 @@ namespace Villagers
             Step("object links", ZdoLinks.ResetWorld);
             Step("loaded places", Net.ResetWorld);
             Step("hires", HirePending.ResetWorld);
+            Step("stacking into packs", PackStacking.ResetWorld);
             Step("log", VLog.ResetWorld);
         }
 

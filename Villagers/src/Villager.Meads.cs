@@ -33,7 +33,7 @@ namespace Villagers
         private void TellNoMeads()
         {
             m_toldNoMeads = true;
-            string text = $"{VName} is out of healing meads!";
+            string text = $"{VName} : no healing meads!";
             // with a support staff it goes on as a healer; otherwise it's a melee fighter till it gets more
             if (m_combat != null && m_combat.Target != null && CombatRole.Effective(this) != CombatRole.Role.Healer)
                 text += $" Fighting with {MeleeInPack()}";

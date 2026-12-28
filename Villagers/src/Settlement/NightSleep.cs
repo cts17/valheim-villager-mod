@@ -68,8 +68,7 @@ namespace Villagers
             if (!Net.AreaLoaded(home, 4f) || Vector3.Distance(v.transform.position, home) <= 5.5f) return;
             Vector2 off = Random.insideUnitCircle.normalized * 3f;
             Vector3 to = home + new Vector3(off.x, 0f, off.y);
-            if (ZoneSystem.instance != null && ZoneSystem.instance.GetSolidHeight(to, out float h)) to.y = h + 0.2f;
-            v.TeleportTo(to);
+            v.TeleportTo(Mover.LandingNear(home, to)); // on the stone's floor, not the roof over it
         }
     }
 }

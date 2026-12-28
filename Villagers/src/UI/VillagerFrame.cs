@@ -8,20 +8,19 @@ using UnityEngine.UI;
 namespace Villagers
 {
     /// <summary>
-    /// A villager's pack, gear view and settings column as one panel (OnePanel).
-    /// Its own window, not the game's chest window. While a villager's pack is open the chest window is hidden
-    /// (so no other mod's chest buttons show on it) and its item grid is moved into this window, right of the settings
-    /// column with the gear strip under it. The game still runs the pack as a container (who has it open, saving,
-    /// dragging items, shift-click); only the window is ours. Everything goes back as it was when anything else opens
-    /// or the inventory closes. Drag the window by its background; it's kept on screen.
+    /// A villager's open pack, as a window of its own under your inventory: their pack, what they wear, what they use
+    /// first (GearView). Their own window (VillagerPanel) stands at the right of it.
+    ///
+    /// While it's open the game's chest window is hidden (so no other mod's chest buttons show on it) and its item grid is
+    /// lent to this one. The game still runs the pack as a container (who has it open, saving, dragging items,
+    /// shift-click). Everything goes back as it was when anything else opens or the inventory closes. Drag the window by
+    /// its background; it's kept on screen.
     /// </summary>
     internal static class VillagerFrame
     {
-        public const float Gap = 10f, Pad = 18f;
-        private static float TitleH => Leveling.On ? 70f : 50f; // the name over the whole window, and their experience under it
-        private const float NameH = 50f, XpW = 440f;
-        private static UiKit.XpBar s_xp;
-        private static float s_xpAt;
+        public const float Gap = 6f, Pad = 16f;
+        private const float TitleH = 52f, StackW = 130f;
+        private static RectTransform s_stack;
         private static Text s_title;
         private const string Key = "VLG_VillagerWindow";
 
@@ -31,25 +30,13 @@ namespace Villagers
         private static bool s_open;
         private static readonly Vector3[] s_c = new Vector3[4];
 
-        public static bool On => VillagerConfig.OnePanel != null && VillagerConfig.OnePanel.Value;
-
-        /// <summary>The window the gear view and settings column are built in while a villager's pack is open, else null.</summary>
+        /// <summary>The window, for the gear under the pack, while a villager's pack is open; else null.</summary>
         public static Transform Root => s_open && s_win != null ? s_win.transform : null;
 
         /// <summary>The width of the pack grid in the window (for the gear strip under it).</summary>
         public static float GridW { get; private set; }
 
-        /// <summary>A piece of the one panel: its own wood made see-through (still catching the mouse, so a drag on it moves the window).</summary>
-        public static void Clear(GameObject panel)
-        {
-            Image img = panel != null ? panel.GetComponent<Image>() : null;
-            if (img == null) return;
-            Color c = img.color;
-            img.color = new Color(c.r, c.g, c.b, 0f);
-            img.raycastTarget = true;
-        }
-
-        /// <summary>From Plugin.Update, before GearView.Tick and VillagerSide.Tick: opens or closes the window and moves the grid.</summary>
+        /// <summary>From Plugin.Update, before GearView.Tick: opens or closes the window and moves the grid.</summary>
         public static void Tick()
         {
             try { TickInner(); }
@@ -64,7 +51,7 @@ namespace Villagers
         {
             // only while the pack is ours: once another game has it, what you move in this window isn't saved
             InventoryGui gui = InventoryGui.instance;
-            bool open = On && gui != null && gui.m_container != null && gui.m_containerGrid != null && f_container != null
+            bool open = gui != null && gui.m_container != null && gui.m_containerGrid != null && f_container != null
                         && InventoryGui.IsVisible() && f_container.GetValue(gui) is Container c && c != null && c.GetComponent<VillagerPack>() is VillagerPack vp && vp != null && vp.OwnedHere;
             if (!open)
             {
@@ -72,7 +59,7 @@ namespace Villagers
                 if (gui != null && f_container != null && InventoryGui.IsVisible() && f_container.GetValue(gui) is Container oc && oc != null
                     && (oc.GetComponent<VillagerPack>() != null || oc.GetComponentInParent<Villager>() != null))
                     VLog.Once("villager-frame-skip-" + oc.name, $"Villager window: not used for {oc.name} (pack {oc.GetComponent<VillagerPack>() != null}, "
-                        + $"OnePanel {On}, chest window {gui.m_container != null}, grid {gui.m_containerGrid != null})");
+                        + $"chest window {gui.m_container != null}, grid {gui.m_containerGrid != null})");
                 Close();
                 return;
             }
@@ -84,39 +71,24 @@ namespace Villagers
             if (s_win.transform.GetSiblingIndex() != parent.childCount - 1) s_win.transform.SetAsLastSibling();
             Take(gui);
             s_open = true;
+            if (AutoStore.KeyDown) PackStacking.IntoOpen(VillagerSide.Current);
         }
 
-        /// <summary>From Plugin.Update, after GearView.Tick and VillagerSide.Tick: places the three parts and sizes the window.</summary>
+        /// <summary>From Plugin.Update, after GearView.Tick: places the parts and sizes the window.</summary>
         public static void Layout()
         {
             if (!s_open || s_win == null || s_grid == null) return;
             try
             {
-                RectTransform side = VillagerSide.Rect, gear = GearView.Rect;
-                bool hasSide = side != null && side.gameObject.activeSelf && side.parent == s_win.transform;
-                bool hasGear = gear != null && gear.gameObject.activeSelf && gear.parent == s_win.transform;
-                float sideW = hasSide ? side.sizeDelta.x : 0f, sideH = hasSide ? side.sizeDelta.y : 0f;
-                float gearW = hasGear ? gear.sizeDelta.x : 0f, gearH = hasGear ? gear.sizeDelta.y : 0f;
-                float gx = Pad + (hasSide ? sideW + Gap : 0f), gy = TitleH;
-
-                if (hasSide) Put(side, Pad, TitleH);
-                Title();
-                Put(s_grid, gx, gy);
+                RectTransform gear = GearView.Rect;
+                bool hasGear = gear != null && gear.parent == s_win.transform;
+                Put(s_grid, Pad, TitleH);
                 s_grid.sizeDelta = new Vector2(GridW, s_gridH);
-                if (hasGear) Put(gear, gx, gy + s_gridH + Gap);
+                if (hasGear) Put(gear, Pad, TitleH + s_gridH + Gap);
+                float w = Pad + Mathf.Max(GridW, hasGear ? gear.sizeDelta.x : 0f) + Pad;
+                s_rt.sizeDelta = new Vector2(w, TitleH + s_gridH + (hasGear ? Gap + gear.sizeDelta.y : 0f) + Pad);
 
-                float w = gx + Mathf.Max(GridW, gearW) + Pad;
-                float h = Mathf.Max(TitleH + sideH + Pad, gy + s_gridH + (hasGear ? Gap + gearH : 0f) + Pad);
-                s_rt.sizeDelta = new Vector2(w, h);
-
-                if (s_title != null)
-                {
-                    RectTransform tr = s_title.rectTransform;
-                    tr.sizeDelta = new Vector2(w, NameH);
-                }
-                if (s_xp == null) { s_xp = new UiKit.XpBar(s_win.transform, 0f, 0f, XpW, 110f); s_xpAt = 0f; }
-                Put(s_xp.Root, (w - XpW) / 2f, 44f);
-                if (Time.unscaledTime >= s_xpAt) { s_xpAt = Time.unscaledTime + 0.5f; s_xp.Show(VillagerSide.Current); }
+                Title(w);
                 // where the chest window would be (its top-left corner); then wherever you dragged the window.
                 InventoryGui gui = InventoryGui.instance;
                 RectTransform parent = s_rt.parent as RectTransform;
@@ -132,27 +104,20 @@ namespace Villagers
             catch (Exception e) { VLog.Once("villager-frame-layout", "The villager window couldn't lay itself out: " + e.Message); }
         }
 
-        /// <summary>The villager's name, centred over the window in the game's Norse capitals; what they're doing on its hover.</summary>
-        private static void Title()
+        /// <summary>Whose pack it is, and the button that fills up the stacks they have.</summary>
+        private static void Title(float w)
         {
-            Villager v = VillagerSide.Current;
             if (s_title == null)
             {
-                s_title = UiKit.Title(s_win.transform, "", 0f, 6f, 300f, false);
-                s_title.alignment = TextAnchor.MiddleCenter;
-                RectTransform tr = s_title.rectTransform;
-                tr.anchorMin = tr.anchorMax = new Vector2(0f, 1f);
-                tr.pivot = new Vector2(0f, 1f);
-                tr.anchoredPosition = new Vector2(0f, -2f);
+                s_title = KitLook.Words(s_win.transform, 26, KitLook.Title);
+                s_title.font = UiKit.TitleFont;
+                s_stack = (RectTransform)UiKit.Btn(s_win.transform, "Place stacks", 0f, 0f, StackW, 32f, () => PackStacking.IntoOpen(VillagerSide.Current)).transform;
+                s_stack.gameObject.AddComponent<HoverHint>().Set("Place stacks", "Tops up their stacks. Hotbar, favorites, worn gear stay");
             }
-            string name = v != null ? v.VName : "";
-            if (s_title.text != name) s_title.text = name;
-            if (v == null) return;
-            string level = Leveling.On ? Leveling.Label(v, false) : "";
-            HoverHint h = s_title.GetComponent<HoverHint>() ?? s_title.gameObject.AddComponent<HoverHint>();
-            s_title.raycastTarget = true;
-            string body = (level.Length > 0 ? level + "\n" : "") + VillagerSide.Doing + (GearView.StatsLine.Length > 0 ? "\n" + GearView.StatsLine : "");
-            h.Set(v.FullName, body);
+            Villager v = VillagerSide.Current;
+            KitLook.Say(s_title, v != null ? v.VName + "'s pack" : "Their pack");
+            UiKit.Place(s_title.gameObject, Pad + 4f, 12f, w - 2f * Pad - StackW - 12f, 34f);
+            Put(s_stack, w - Pad - StackW, 13f);
         }
 
         private static void Put(RectTransform r, float x, float y)
@@ -168,7 +133,7 @@ namespace Villagers
             if (s_win != null) UnityEngine.Object.Destroy(s_win);
             s_win = UiKit.WoodPanel(parent, Key, 0f, 0f, 400f, 300f, false);
             s_title = null;
-            s_xp = null;
+            s_stack = null;
             GameUi.DressPanel(s_win); // the chest window's own art
             s_rt = s_win.GetComponent<RectTransform>();
             Image img = s_win.GetComponent<Image>();
@@ -180,7 +145,6 @@ namespace Villagers
         }
 
         private static GameUi.Jut s_armorJut, s_weightJut;
-        public static bool HasJuts => s_win != null && s_armorJut != null;
 
         /// <summary>The villager's armor and their pack's weight on the tabs at the window's side.</summary>
         public static void SetJuts(string armor, string weight)

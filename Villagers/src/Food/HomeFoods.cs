@@ -1,0 +1,324 @@
+using System.Collections.Generic;
+using Jotunn.Configs;
+using Jotunn.Entities;
+using Jotunn.Managers;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace Villagers
+{
+    /// <summary>
+    /// The home dishes and beers (HomeMenu) as items of the game: each a copy of a game item, in its own colours, with its
+    /// recipe. Skewers are cut by hand and roasted at a cooking station, other dishes come from the cauldron,
+    /// beer bases from the mead ketill, and Dandelion beer from the workbench.
+    /// </summary>
+    internal static class HomeFoods
+    {
+        private const string Cook = "piece_cauldron", Ketill = "piece_MeadCauldron", Bench = "piece_workbench";
+        private const float RoastSeconds = 25f; // as the game's own small pieces of meat
+        private const float BeerSeconds = 30f, BeerStamina = 1.25f; // a Tasty mead doubles it for 10 seconds
+        private static readonly Color s_plain = Color.white;
+        private static Mesh s_foam;
+        private static SE_Stats s_cheer;
+
+        /// <summary>False on a server without a screen: there's nothing to draw with, nor anyone to see it.</summary>
+        private static bool Draws => SystemInfo.graphicsDeviceType != GraphicsDeviceType.Null;
+
+        public static void Register()
+        {
+            foreach (HomeDish d in HomeMenu.Dishes) Try(d.Name, () => AddDish(d));
+            foreach (HomeBeer b in HomeMenu.Beers) Try(b.Name, () => AddBeer(b));
+        }
+
+        private static void Try(string name, System.Action make)
+        {
+            try { make(); }
+            catch (System.Exception e) { Plugin.Log.LogError($"Could not create {name}: {e}"); }
+        }
+
+        // ---------- the items ----------
+
+        private static void AddDish(HomeDish d)
+        {
+            GameObject go = Copy(d.Prefab, d.Look.Model, d.Look);
+            if (go == null) return;
+            ItemDrop.ItemData.SharedData sh = go.GetComponent<ItemDrop>().m_itemData.m_shared;
+            sh.m_itemType = ItemDrop.ItemData.ItemType.Consumable;
+            sh.m_food = d.Good;
+            sh.m_foodStamina = d.Good;
+            sh.m_foodEitr = 0f;
+            sh.m_foodBurnTime = HomeMenu.DishSeconds;
+            sh.m_foodRegen = HomeMenu.DishRegen;
+            sh.m_consumeStatusEffect = null;
+            sh.m_isDrink = false;
+            bool roasted = d.RawLook != null;
+            Add(go, d.Name, d.Text, d.Makes, 20, 0.5f, d.Look, roasted ? null : Cook, roasted ? null : d.Needs, d.CauldronLevel);
+            if (!roasted) return;
+
+            GameObject raw = Copy(d.RawPrefab, d.RawLook.Model, d.RawLook);
+            if (raw == null) return;
+            foreach (ParticleSystem p in raw.GetComponentsInChildren<ParticleSystem>(true))
+                if (p != null && p.name.StartsWith("fx_FoodSteam")) Object.DestroyImmediate(p.gameObject); // raw food doesn't steam
+            ItemDrop.ItemData.SharedData rs = raw.GetComponent<ItemDrop>().m_itemData.m_shared;
+            rs.m_itemType = ItemDrop.ItemData.ItemType.Material;
+            rs.m_food = rs.m_foodStamina = rs.m_foodEitr = rs.m_foodBurnTime = rs.m_foodRegen = 0f;
+            rs.m_consumeStatusEffect = null;
+            Add(raw, d.RawName, d.RawText, d.Makes, 20, 0.5f, d.RawLook, "", d.Needs);
+            foreach (string station in new[] { "piece_cookingstation", "piece_cookingstation_iron" })
+                ItemManager.Instance.AddItemConversion(new CustomItemConversion(new CookingConversionConfig
+                {
+                    Station = station, FromItem = d.RawPrefab, ToItem = d.Prefab, CookTime = RoastSeconds
+                }));
+        }
+
+        private static void AddBeer(HomeBeer b)
+        {
+            GameObject go = Copy(b.Prefab, EatRules.Tasty, b.Look); // drunk as a mead is, from a tankard
+            if (go == null) return;
+            ItemDrop.ItemData.SharedData sh = go.GetComponent<ItemDrop>().m_itemData.m_shared;
+            bool first = s_cheer == null;
+            if (first) s_cheer = Cheer();
+            sh.m_consumeStatusEffect = s_cheer;
+            bool ready = b.BaseLook == null;
+            Add(go, b.Name, b.Text, b.Makes, 20, 0.5f, b.Look, ready ? Bench : null, ready ? b.Needs : null);
+            if (first)
+            {
+                if (sh.m_icons != null && sh.m_icons.Length > 0) s_cheer.m_icon = sh.m_icons[0];
+                ItemManager.Instance.AddStatusEffect(new CustomStatusEffect(s_cheer, false));
+            }
+            if (ready) return;
+
+            GameObject from = Copy(b.BasePrefab, b.BaseLook.Model, b.BaseLook);
+            if (from == null) return;
+            ItemDrop.ItemData.SharedData bs = from.GetComponent<ItemDrop>().m_itemData.m_shared;
+            bs.m_consumeStatusEffect = null;
+            Add(from, b.BaseName, "Needs to ferment.", 1, bs.m_maxStackSize, bs.m_weight, b.BaseLook, Ketill, b.Needs);
+            ItemManager.Instance.AddItemConversion(new CustomItemConversion(new FermenterConversionConfig { FromItem = b.BasePrefab, ToItem = b.Prefab, ProducedItems = b.Makes }));
+        }
+
+        /// <summary>What a beer does, one for all of them: a second beer doesn't add to the first.</summary>
+        private static SE_Stats Cheer()
+        {
+            var se = ScriptableObject.CreateInstance<SE_Stats>();
+            se.name = "vlg_se_beer";
+            se.m_name = "Beer";
+            se.m_tooltip = "Stamina comes back a little faster.";
+            se.m_ttl = BeerSeconds;
+            se.m_staminaRegenMultiplier = BeerStamina;
+            return se;
+        }
+
+        /// <summary>Hands the item to the game. Station null: no recipe; "": made by hand.</summary>
+        private static void Add(GameObject go, string name, string text, int makes, int stack, float weight, FoodLook look, string station, Ingredient[] needs, int level = 1)
+        {
+            ItemDrop.ItemData.SharedData sh = go.GetComponent<ItemDrop>().m_itemData.m_shared;
+            sh.m_maxQuality = 1;
+            sh.m_value = 0;
+            sh.m_teleportable = true;
+            sh.m_name = name;
+            sh.m_description = text;
+            sh.m_maxStackSize = stack;
+            sh.m_weight = weight;
+            Sprite icon = Draws ? Picture(go, look.Drink >= 0 ? 32f : 30f, look.Drink >= 0 ? 225f : 210f) : null;
+            if (icon != null) sh.m_icons = new[] { icon };
+            if (station == null) { ItemManager.Instance.AddItem(new CustomItem(go, true)); return; }
+            var config = new ItemConfig { Name = name, Description = text, Amount = makes, StackSize = stack, Weight = weight, MinStationLevel = level };
+            if (icon != null) config.Icon = icon;
+            if (station.Length > 0) config.CraftingStation = station;
+            config.Requirements = new RequirementConfig[needs.Length];
+            for (int i = 0; i < needs.Length; i++) config.Requirements[i] = new RequirementConfig(needs[i].Item, needs[i].Amount);
+            ItemManager.Instance.AddItem(new CustomItem(go, true, config));
+        }
+
+        // ---------- how they look ----------
+
+        /// <summary>Drawn from a little above, without the steam and sparkles of an item on the ground.</summary>
+        private static Sprite Picture(GameObject go, float above, float turned) =>
+            RenderManager.Instance.Render(new RenderManager.RenderRequest(go)
+            {
+                Rotation = Quaternion.Euler(above, 0f, 0f) * Quaternion.Euler(0f, turned, 0f), Width = 128, Height = 128, ParticleSimulationTime = -1f
+            });
+
+        private static GameObject Copy(string prefab, string of, FoodLook look)
+        {
+            GameObject go = PrefabManager.Instance.CreateClonedPrefab(prefab, of);
+            if (go == null) { VLog.Once(prefab, $"Couldn't make {prefab}: the game's {of} wasn't found"); return null; }
+            if (look.Drink >= 0) IntoTankard(go, look);
+            else if (Draws) Repaint(go, look, prefab);
+            return go;
+        }
+
+        /// <summary>The model's own picture in our colours, on each part that shows it.</summary>
+        private static void Repaint(GameObject go, FoodLook look, string name)
+        {
+            Texture main = null;
+            Material painted = null, was = null;
+            foreach (MeshRenderer r in go.GetComponentsInChildren<MeshRenderer>(true))
+            {
+                Material[] mats = r.sharedMaterials;
+                bool changed = false;
+                for (int i = 0; i < mats.Length; i++)
+                {
+                    if (mats[i] == null || !mats[i].HasProperty("_MainTex") || mats[i].mainTexture == null) continue;
+                    if (main == null) { main = mats[i].mainTexture; was = mats[i]; painted = Painted(was, look, name); }
+                    if (painted == null || mats[i].mainTexture != main) continue;
+                    mats[i] = painted;
+                    changed = true;
+                }
+                if (changed) r.sharedMaterials = mats;
+            }
+        }
+
+        private static Material Painted(Material from, FoodLook look, string name)
+        {
+            Texture src = from.mainTexture;
+            int w = src.width, h = src.height;
+            // drawn onto a canvas first: the game's pictures can't be read as they are
+            RenderTexture canvas = RenderTexture.GetTemporary(w, h, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB), before = RenderTexture.active;
+            var tex = new Texture2D(w, h, TextureFormat.RGBA32, src.mipmapCount > 1) { name = name, filterMode = src.filterMode, wrapMode = src.wrapMode };
+            try
+            {
+                Graphics.Blit(src, canvas);
+                RenderTexture.active = canvas;
+                tex.ReadPixels(new Rect(0, 0, w, h), 0, 0);
+            }
+            finally
+            {
+                RenderTexture.active = before;
+                RenderTexture.ReleaseTemporary(canvas);
+            }
+            Color32[] px = tex.GetPixels32();
+            var raw = new byte[px.Length * 4];
+            for (int i = 0; i < px.Length; i++) { raw[i * 4] = px[i].r; raw[i * 4 + 1] = px[i].g; raw[i * 4 + 2] = px[i].b; raw[i * 4 + 3] = px[i].a; }
+            PaintRules.Paint(raw, w, h, look.Dabs);
+            for (int i = 0; i < px.Length; i++) px[i] = new Color32(raw[i * 4], raw[i * 4 + 1], raw[i * 4 + 2], raw[i * 4 + 3]);
+            tex.SetPixels32(px);
+            tex.Apply();
+            return new Material(from) { name = name, mainTexture = tex };
+        }
+
+        /// <summary>The game's tankard in place of the mead's pouch, full and with foam on top, on the ground as in the hand.</summary>
+        private static void IntoTankard(GameObject go, FoodLook look)
+        {
+            GameObject from = PrefabManager.Cache.GetPrefab<GameObject>(look.Model);
+            MeshFilter mug = null;
+            if (from != null)
+                foreach (MeshFilter f in from.GetComponentsInChildren<MeshFilter>(true))
+                    if (mug == null && f.sharedMesh != null && f.GetComponent<MeshRenderer>() != null) mug = f;
+            if (mug == null) { VLog.Once("tankard", "The game's tankard wasn't found: beers look like meads"); return; }
+            Quaternion turn = Quaternion.identity; // as it stands in its own item
+            for (Transform t = mug.transform; t != null && t != from.transform; t = t.parent) turn = t.localRotation * turn;
+            float size = mug.transform.localScale.x;
+
+            Material[] own = mug.GetComponent<MeshRenderer>().sharedMaterials, mats = own;
+            Material foam = null;
+            if (Draws && own.Length > 1)
+            {
+                Material wood = Painted(own[0], look, go.name), beer = new Material(own[1]) { name = go.name + "_beer", color = Of(look.Drink) };
+                foam = new Material(own[1]) { name = go.name + "_foam", color = Of(look.Foam) };
+                mats = new[] { wood, beer };
+            }
+            foreach (MeshFilter f in go.GetComponentsInChildren<MeshFilter>(true))
+            {
+                MeshRenderer r = f.GetComponent<MeshRenderer>();
+                if (r == null) continue;
+                f.sharedMesh = mug.sharedMesh;
+                r.sharedMaterials = mats;
+                f.transform.localRotation = f.transform.localRotation * turn;
+                f.transform.localScale = Vector3.one * size;
+                if (foam != null)
+                {
+                    var top = new GameObject("foam") { layer = f.gameObject.layer };
+                    top.transform.SetParent(f.transform, false);
+                    top.AddComponent<MeshFilter>().sharedMesh = Foam();
+                    top.AddComponent<MeshRenderer>().sharedMaterials = new[] { mats[1], foam };
+                }
+                Collider hit = f.GetComponent<Collider>();
+                if (hit == null) continue;
+                Object.DestroyImmediate(hit); // the pouch's
+                Bounds b = mug.sharedMesh.bounds;
+                BoxCollider box = f.gameObject.AddComponent<BoxCollider>();
+                box.center = b.center;
+                box.size = b.size;
+            }
+            // the pouch's near and far models are gone: one for every distance
+            foreach (LODGroup g in go.GetComponentsInChildren<LODGroup>(true)) Object.DestroyImmediate(g);
+        }
+
+        /// <summary>The tankard's plain material in a colour of our own. Null when the game's tankard isn't there.</summary>
+        internal static Material PlainMaterial(string name, Color color)
+        {
+            GameObject from = PrefabManager.Cache.GetPrefab<GameObject>("Tankard");
+            if (from == null) return null;
+            foreach (MeshRenderer r in from.GetComponentsInChildren<MeshRenderer>(true))
+                foreach (Material m in r.sharedMaterials)
+                    if (m != null && m.HasProperty("_Color") && (!m.HasProperty("_MainTex") || m.mainTexture == null)) return new Material(m) { name = name, color = color };
+            return null;
+        }
+
+        private static Mesh Foam()
+        {
+            if (s_foam != null) return s_foam;
+            var shape = new FoamShape();
+            int n = shape.Points.Count / 3;
+            var verts = new List<Vector3>(n);
+            var normals = new List<Vector3>(n);
+            var beer = new List<int>();
+            var foam = new List<int>();
+            for (int i = 0; i < n; i++)
+            {
+                verts.Add(new Vector3(shape.Points[i * 3], shape.Points[i * 3 + 1], shape.Points[i * 3 + 2]));
+                normals.Add(new Vector3(shape.Normals[i * 3], shape.Normals[i * 3 + 1], shape.Normals[i * 3 + 2]));
+                (i < shape.BeerCount ? beer : foam).Add(i);
+            }
+            s_foam = new Mesh { name = "vlg_foam", subMeshCount = 2 };
+            s_foam.SetVertices(verts);
+            s_foam.SetNormals(normals);
+            s_foam.SetTriangles(beer, 0);
+            s_foam.SetTriangles(foam, 1);
+            s_foam.RecalculateBounds();
+            return s_foam;
+        }
+
+        private static Color Of(int rgb) => rgb < 0 ? s_plain : new Color(((rgb >> 16) & 255) / 255f, ((rgb >> 8) & 255) / 255f, (rgb & 255) / 255f);
+
+        // ---------- what villagers ask about a food ----------
+
+        public static bool IsDish(ItemDrop.ItemData it) => it != null && HomeMenu.IsDish(ItemUtil.PrefabName(it));
+
+        /// <summary>A home dish, a proper meal (made or cooked by someone), or raw.</summary>
+        public static MealKind KindOf(string prefab)
+        {
+            if (HomeMenu.IsDish(prefab)) return MealKind.Home;
+            if (prefab != null && prefab.StartsWith("Feast", System.StringComparison.Ordinal)) return MealKind.Proper;
+            StockItem i = StockItems.Of(prefab);
+            return i != null && i.CanCraft ? MealKind.Proper : MealKind.Raw;
+        }
+
+        // ---------- cut by hand ----------
+
+        private static ObjectDB s_db;
+        private static int s_count = -1;
+        private static readonly Dictionary<string, Recipe> s_byHand = new Dictionary<string, Recipe>();
+
+        /// <summary>The recipe for raw skewers, which takes no crafting station. Null for anything else.</summary>
+        public static Recipe HandRecipe(string prefab)
+        {
+            ObjectDB db = ObjectDB.instance;
+            if (db == null || prefab == null) return null;
+            if (!ReferenceEquals(db, s_db) || s_count != db.m_recipes.Count)
+            {
+                s_db = db;
+                s_count = db.m_recipes.Count;
+                s_byHand.Clear();
+                foreach (Recipe r in db.m_recipes)
+                {
+                    if (!r || !r.m_enabled || !r.m_item || r.m_craftingStation) continue;
+                    foreach (HomeDish d in HomeMenu.Dishes)
+                        if (d.RawLook != null && r.m_item.gameObject.name == d.RawPrefab) s_byHand[d.RawPrefab] = r;
+                }
+            }
+            return s_byHand.TryGetValue(prefab, out Recipe found) ? found : null;
+        }
+    }
+}

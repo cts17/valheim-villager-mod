@@ -91,8 +91,8 @@ namespace Villagers
                 s_townToldAt = Time.time;
                 bool tavern = Routine.TavernSpot(this, Settlement.For(at.transform.position, at.Range), out _, out _) != null;
                 local.Message(MessageHud.MessageType.TopLeft, tavern
-                    ? "Your companions see to their gear, then wait for you in the Tavern"
-                    : "Your companions see to their gear, then wait for you by the settlement stone");
+                    ? "Off to the Tavern"
+                    : "Waiting at the stone");
             }
         }
 

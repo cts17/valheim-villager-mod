@@ -7,9 +7,10 @@ namespace Villagers
     /// <summary>
     /// A worker's four needs, their happiness, and what both do.
     ///
-    /// The needs: food (something eaten that hasn't worn off), a drink (a mead today or yesterday; each worker has one a
-    /// day, a Tasty mead first, from their pack or else from a settlement chest, the Tavern's first), a bed of their own,
-    /// and pay (nothing owed; always met while DailyWage is 0).
+    /// The needs: food (something eaten that hasn't worn off), a drink (today or yesterday; each worker has one a day, a beer
+    /// first, then a Tasty mead, from their pack, else a dining table, else a chest, the Tavern's first), a bed of their own,
+    /// and pay (nothing owed; always met while DailyWage is 0). Healing, stamina and resistance meads are left for when
+    /// they're needed.
     ///
     /// Happiness (0 to 100) drifts toward 20 + 20 for each need met, so a worker with all four met heads for 100 and one
     /// with none heads for 20. It is what makes them productive: at 75 or more their tool swings cost a fifth less
@@ -17,14 +18,16 @@ namespace Villagers
     /// Skill gain from work depends on the needs themselves: 25% of the usual with none met, up to 125% with all
     /// of those that their settlement's tier expects.
     ///
-    /// Runs every 10 s on the game that runs a working villager; kept on the villager (vlg_happy, vlg_drankday).
+    /// Runs every 10 s on the game that runs a working villager; kept on the villager (vlg_happy, vlg_drankday, vlg_lastbeer).
     /// Idea from Vikings for Hire's needs and morale; our own code. Cody chose meads as the drink.
     /// </summary>
     internal static class Needs
     {
         internal static readonly int K_Happy = "vlg_happy".GetStableHashCode();
         internal static readonly int K_DrankDay = "vlg_drankday".GetStableHashCode();
-        internal static readonly int K_DrinksToday = "vlg_drinks".GetStableHashCode(); // meads on K_DrankDay (heavy drinkers want two)
+        internal static readonly int K_DrinksToday = "vlg_drinks".GetStableHashCode(); // drinks on K_DrankDay (heavy drinkers want two)
+        internal static readonly int K_LastBeer = "vlg_lastbeer".GetStableHashCode(); // the last beer they had, by its prefab name
+        private const float BeerChange = 2f;
         private static readonly Dictionary<int, float> s_lazyAt = new Dictionary<int, float>();
         private static readonly Dictionary<int, string> s_breakWhy = new Dictionary<int, string>();
         private static readonly Dictionary<int, float> s_breakAt = new Dictionary<int, float>();
@@ -52,7 +55,7 @@ namespace Villagers
         public enum Need { Food, Clothing, Bed, Chest, Drink, Pay, Protection, Music, Religion }
         public static readonly Need[] All = { Need.Food, Need.Clothing, Need.Bed, Need.Chest, Need.Drink, Need.Pay, Need.Protection, Need.Music, Need.Religion };
         private static readonly string[] Word = { "food", "clothes", "a bed", "a chest", "a drink", "pay", "guards", "music", "a priest" };
-        private static readonly string[] Good = { "fed", "clothed", "a bed of their own", "a chest of their own", "a drink", "paid", "guarded", "music", "a priest and a site" };
+        private static readonly string[] Good = { "fed", "clothed", "Own bed", "Own chest", "a drink", "paid", "guarded", "music", "Priest, site" };
         /// <summary>The tier from which each need is expected: Camp food, clothes and a bed; Outpost a chest; Homestead a drink and pay; Hamlet guards and music; Settlement a priest.</summary>
         private static readonly int[] From = { Tiers.Camp, Tiers.Camp, Tiers.Camp, Tiers.Outpost, Tiers.Homestead, Tiers.Homestead, Tiers.Hamlet, Tiers.Hamlet, Tiers.Settled };
 
@@ -124,13 +127,14 @@ namespace Villagers
         }
 
         /// <summary>Kinds of food the worker has in them now (1 to 3).</summary>
-        public static int Variety(Villager v) => v.m_food != null ? v.m_food.SlotCount : 0;
+        public static int Variety(Villager v) => v.m_food != null ? v.m_food.Kinds : 0;
 
         private const float NightBard = 10f;
 
         /// <summary>
         /// The lasting parts of happiness: a base, each need met, the comfort round their bed (up to +8), food of more than
-        /// one kind (+3 for two, +6 for three), their traits, a job that suits them. Moods (Mood) come on top.
+        /// one kind (+3 for two, +6 for three), proper meals (up to +6; home dishes up to +3), their traits, a job that suits
+        /// them. Moods (Mood) come on top.
         /// </summary>
         public static List<KeyValuePair<string, float>> Parts(Villager v)
         {
@@ -147,18 +151,19 @@ namespace Villagers
                 else if (met) Add(Good[(int)n] + " (a bonus)", Extra);
             }
             int comfort = Comfort(v);
-            Add($"comfort {comfort} by their bed", Mathf.Clamp(comfort - 1, 0, 8));
+            Add($"comfort {comfort}", Mathf.Clamp(comfort - 1, 0, 8));
             int kinds = Variety(v);
-            Add($"{kinds} kinds of food", kinds >= 3 ? 6f : kinds == 2 ? 3f : 0f);
+            Add($"{kinds} food{(kinds == 1 ? "" : "s")}", kinds >= 3 ? 6f : kinds == 2 ? 3f : 0f);
+            Add("cooked meals", v.m_food != null ? v.m_food.MealMood : 0f);
             Add("their nature", Traits.HappyBonus(v));
-            if (Traits.IsNightBard(v)) Add("an evening job, for a night owl", NightBard);
+            if (Traits.IsNightBard(v)) Add("Night owl", NightBard);
             else if (v.Shifts.Evening >= 0 && !v.EveningsOff && !v.EveningIsTheirTrade && Routine.Enabled && Tiers.JobOpen((Villager.JobType)v.Shifts.Evening, Tiers.Of(v)))
             {
                 // an evening's work is an evening without a pastime: those who like the job don't mind
-                if (v.WillEvening(v.Shifts.Evening, out _) == ShiftRules.Will.Keen) Add("an evening job they like", VillagerConfig.PastimeCheer.Value);
+                if (v.WillEvening(v.Shifts.Evening, out _) == ShiftRules.Will.Keen) Add("Liked evening job", VillagerConfig.PastimeCheer.Value);
                 else Add("no evening off", -VillagerConfig.EveningJobPenalty.Value);
             }
-            if (Around(v).NoWatch) Add("nobody on the night watch", -NightWatch.Penalty);
+            if (Around(v).NoWatch) Add("no night watch", -NightWatch.Penalty);
             return l;
         }
 
@@ -173,7 +178,7 @@ namespace Villagers
 
         public static bool Fed(Villager v) => !v.m_food.IsHungry;
         /// <summary>
-        /// A mead today or yesterday. Always for a teetotaller; a heavy drinker needs two the same day (yesterday's
+        /// A drink today or yesterday. Always for a teetotaller; a heavy drinker needs two the same day (yesterday's
         /// two count until today's first).
         /// </summary>
         public static bool Drank(Villager v)
@@ -185,11 +190,12 @@ namespace Villagers
             return !Traits.Has(v, Traits.T.HeavyDrinker) || v.Zdo.GetInt(K_DrinksToday, 1) >= 2;
         }
 
-        private static int MeadsWanted(Villager v) => Traits.Has(v, Traits.T.Teetotal) ? 0 : Traits.Has(v, Traits.T.HeavyDrinker) ? 2 : 1;
+        /// <summary>Drinks a day this villager wants.</summary>
+        internal static int DrinksWanted(Villager v) => Traits.Has(v, Traits.T.Teetotal) ? 0 : Traits.Has(v, Traits.T.HeavyDrinker) ? 2 : 1;
 
         private static bool WantsDrink(Villager v)
         {
-            int want = MeadsWanted(v);
+            int want = DrinksWanted(v);
             if (want <= 0) return false;
             int today = Wages.Today;
             if (v.Zdo.GetInt(K_DrankDay, -10) < today) return true;
@@ -276,51 +282,59 @@ namespace Villagers
             Bonds.Tick(v); // friends and rivals
         }
 
-        private static bool IsDrink(ItemDrop.ItemData it)
-        {
-            if (it == null || it.m_shared.m_consumeStatusEffect == null) return false;
-            string n = ItemUtil.PrefabName(it);
-            return n.StartsWith("Mead", System.StringComparison.OrdinalIgnoreCase);
-        }
+        private static string LastBeer(Villager v) => v.Zdo.GetString(K_LastBeer, "");
 
-        private static int DrinkRank(ItemDrop.ItemData it) => ItemUtil.PrefabName(it) == "MeadTasty" ? 0 : 1;
+        internal static bool IsDrink(ItemDrop.ItemData it) => it != null && EatRules.DrinkRank(ItemUtil.PrefabName(it), "") >= 0;
 
         /// <summary>Today's drink: from the pack, else one taken from a settlement chest (the Tavern's first).</summary>
         private static void TryDrink(Villager v)
         {
             if (!v.PackReady || v.InCombat) return;
-            ItemDrop.ItemData it = v.Pack.GetAllItems().Where(IsDrink).OrderBy(DrinkRank).FirstOrDefault();
+            string last = LastBeer(v);
+            int Rank(ItemDrop.ItemData i) => EatRules.DrinkRank(ItemUtil.PrefabName(i), last);
+            ItemDrop.ItemData it = v.Pack.GetAllItems().Where(IsDrink).OrderBy(Rank).FirstOrDefault();
             if (it == null)
             {
                 Settlement s = Settlement.For(v.Center, v.Radius);
-                List<Container> chests = s.ChestsIn(RoleSign.Role.Tavern);
+                List<Container> chests = DiningTable.In(s, v.Center, v.Radius); // what the cook set out for them first
+                chests.AddRange(s.ChestsIn(RoleSign.Role.Tavern));
                 chests.AddRange(s.Chests().Where(c => !chests.Contains(c)));
                 foreach (Container c in chests)
                 {
-                    ItemDrop.ItemData Drink() => c.GetInventory().GetAllItems().Where(i => IsDrink(i) && StockControl.MayUse(s, i)).OrderBy(DrinkRank).FirstOrDefault();
+                    ItemDrop.ItemData Drink() => c.GetInventory().GetAllItems().Where(i => IsDrink(i) && (DiningTable.Is(c) || StockControl.MayUse(s, i))).OrderBy(Rank).FirstOrDefault();
                     if (Drink() == null || !ChestUtil.Claim(c)) continue;
                     ItemDrop.ItemData there = Drink();
                     if (there == null) continue; // another game had just taken it
-                    string name = there.m_shared.m_name;
-                    c.GetInventory().RemoveItem(name, 1);
-                    Finish(v, there.m_shared.m_consumeStatusEffect);
+                    string prefab = ItemUtil.PrefabName(there);
+                    c.GetInventory().RemoveItem(there, 1);
+                    Finish(v, prefab, there.m_shared.m_consumeStatusEffect);
                     return;
                 }
                 return;
             }
-            string shared = it.m_shared.m_name;
+            string own = ItemUtil.PrefabName(it);
             StatusEffect se = it.m_shared.m_consumeStatusEffect;
             v.Pack.RemoveOneItem(it);
-            Finish(v, se);
+            Finish(v, own, se);
         }
 
-        private static void Finish(Villager v, StatusEffect se)
+        private static void Finish(Villager v, string prefab, StatusEffect se)
         {
+            if (EatRules.Change(prefab, LastBeer(v))) Mood.Add(v, Mood.Beer, "a change of beer", BeerChange, 1f);
+            if (HomeMenu.IsBeer(prefab)) v.Zdo.Set(K_LastBeer, prefab);
             SEMan seman = v.m_humanoid.GetSEMan();
             if (se != null && !seman.HaveStatusEffect(se.NameHash())) seman.AddStatusEffect(se, true);
             int today = Wages.Today;
             v.Zdo.Set(K_DrinksToday, v.Zdo.GetInt(K_DrankDay, -10) == today ? v.Zdo.GetInt(K_DrinksToday, 1) + 1 : 1);
             v.Zdo.Set(K_DrankDay, today);
+        }
+
+        /// <summary>Had their drinks on the last day of a time away (CatchUp). They still want today's.</summary>
+        internal static void DrankYesterday(Villager v)
+        {
+            if (!v.IsRunHere || DrinksWanted(v) <= 0 || v.Zdo.GetInt(K_DrankDay, -10) >= Wages.Today - 1) return;
+            v.Zdo.Set(K_DrinksToday, DrinksWanted(v));
+            v.Zdo.Set(K_DrankDay, Wages.Today - 1);
         }
 
         public static string Describe(Villager v)

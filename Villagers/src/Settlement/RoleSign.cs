@@ -9,7 +9,7 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// A building sign. Hang it in a building and press E to say what the building is for.
+    /// A building sign. Hang it in a building, then press E to say what the building is for.
     /// The building is every piece within the sign's reach that is under a roof (Farm and Market skip the roof check)
     /// and closer to this sign than to any other. Once a settlement has signs, villagers only use chests in signed
     /// buildings (never a House's), cooks cook in the Tavern, the trader stands at the Market, farmers store in the Farm,
@@ -27,16 +27,16 @@ namespace Villagers
         {
             switch (r)
             {
-                case Role.Tavern: return "Cooks use only the cooking stations and cauldrons in a Tavern once there is one";
-                case Role.Blacksmith: return "Blacksmiths craft at the forges in a Blacksmith (and the Tanner at its workbenches when there is no Tannery)";
-                case Role.Tannery: return "Tanners craft leather, troll and fur gear at the workbenches in a Tannery and leave it in its pickup chest";
-                case Role.Market: return "Traders stand and sell at the Market";
-                case Role.Farm: return "Farmers and herders store their harvest here first";
-                case Role.Storehouse: return "Everyone stores here when their own building has no room";
-                case Role.Smelter: return "Stokers feed only the smelters, kilns and furnaces in a Smelter once there is one";
-                case Role.Brewery: return "Brewers use only the fermenters and cauldrons in a Brewery once there is one";
-                case Role.Dock: return "Fishers fish off its edges; miners leave from it for the work camp and come back here by boat";
-                case Role.ReligiousSite: return "The Priest (Godi at a Nordic shrine) tends its fires, blesses players, leads the gathering every third morning and raises the fallen at dusk";
+                case Role.Tavern: return "Cooks work here";
+                case Role.Blacksmith: return "Blacksmiths work here";
+                case Role.Tannery: return "Tanners work here";
+                case Role.Market: return "Traders keep shop here";
+                case Role.Farm: return "Holds the harvest";
+                case Role.Storehouse: return "Holds everything else";
+                case Role.Smelter: return "Stokers work here";
+                case Role.Brewery: return "Brewers work here";
+                case Role.Dock: return "For fishers, camp trips by boat";
+                case Role.ReligiousSite: return "Blessings, gatherings, the dusk rite";
                 default: return "";
             }
         }
@@ -57,7 +57,6 @@ namespace Villagers
         private ZNetView m_nview;
         private Sign m_sign;
         private bool m_ghost;
-        private bool m_editingTargets;
 
         public bool IsValid => m_nview != null && m_nview.IsValid();
         public Role CurrentRole => IsValid ? (Role)Mathf.Clamp(Zdo.GetInt(K_Role, 0), 0, RoleCount - 1) : Role.House;
@@ -81,11 +80,11 @@ namespace Villagers
 
         internal bool SetStyle(Player p, Faith.Style style)
         {
-            if (!IsValid || !CanEdit) { p?.Message(MessageHud.MessageType.Center, "You can't change that sign here (a ward keeps you out)"); return false; }
+            if (!IsValid || !CanEdit) { p?.Message(MessageHud.MessageType.Center, "Warded"); return false; }
             if (style == Style) return true;
             Write(K_Faith, (int)style);
             WriteLabel();
-            p?.Message(MessageHud.MessageType.Center, $"This Religious site is now a {Faith.Titles(style).Site}");
+            p?.Message(MessageHud.MessageType.Center, $"Now a {Faith.Titles(style).Site}");
             return true;
         }
 
@@ -96,8 +95,7 @@ namespace Villagers
             var config = new PieceConfig
             {
                 Name = "Building sign",
-                Description = "Hang it in a building and press E to say what it's for: House, Tavern, Blacksmith, Market, Farm, Storehouse or Guardhouse. " +
-                              "Villagers then use that building's chests and stations for the right jobs.",
+                Description = "Hang it in a building. Press E to say what it's for.",
                 PieceTable = "Hammer",
                 Category = "Misc",
                 Requirements = new[] { new RequirementConfig { Item = "Wood", Amount = 2, Recover = true } }
@@ -401,7 +399,7 @@ namespace Villagers
             m_kind = '\0';
             EnsureBuilding();
             Settlement.PieceChanged(transform.position);
-            p?.Message(MessageHud.MessageType.Center, m_cells.Count > 0 ? $"Traced again: {m_traced} connected pieces" : "Found no building around the sign: it covers a circle");
+            p?.Message(MessageHud.MessageType.Center, m_cells.Count > 0 ? $"Rescanned: {m_traced} pieces" : "No building: using a circle");
         }
 
         /// <summary>Zones map: adds a drawn rectangle (world x/z corners) to the outline, which is then kept as drawn.</summary>
@@ -707,24 +705,22 @@ namespace Villagers
 
         private string Label() => BuildingName.Length > 0 ? $"{FaceName}\n{BuildingName}" : FaceName;
 
+        /// <summary>Its name, what it is, one line when it misses something. The rest is in its window.</summary>
         public string HoverText()
         {
             if (!IsValid) return "";
-            // the role, its name and a warning if it found nothing; the details are in its window (E).
             ScanContents();
-            var sb = new StringBuilder();
-            sb.Append(RoleName(CurrentRole));
-            if (CurrentRole == Role.ReligiousSite) sb.Append($" ({Faith.Titles(Style).Site})");
-            if (BuildingName.Length > 0) sb.Append($" \"{BuildingName}\"");
-            if (m_pieces == 0) sb.Append("\n<color=#ffaa55>Not on a building</color>");
-            sb.Append(Patrol.Editing && CurrentRole == Role.Guardhouse
-                ? "\n[<color=yellow><b>$KEY_Use</b></color>] Finish the patrol route"
-                : "\n[<color=yellow><b>$KEY_Use</b></color>] Open");
+            string kind = CurrentRole == Role.ReligiousSite ? Faith.Titles(Style).Site : RoleName(CurrentRole);
+            var sb = new StringBuilder(BuildingName.Length > 0 ? BuildingName : kind);
+            if (BuildingName.Length > 0) sb.Append($"\n<color={KitLook.HexSoft}>{kind}</color>");
+            string bad = m_pieces == 0 ? "Not on a building" : CurrentRole == Role.Tavern && TableCount == 0 ? "No dining table" : "";
+            if (bad.Length > 0) sb.Append($"\n<color={KitLook.HexNeeds}>{bad}</color>");
+            sb.Append("\n[<color=yellow><b>$KEY_Use</b></color>] ").Append(Patrol.Editing && CurrentRole == Role.Guardhouse ? "Finish route" : "Open");
             return Localization.instance.Localize(sb.ToString());
         }
 
         /// <summary>
-        /// Signs that hold a list (Shift+E): the Storehouse's stock targets, the Tavern's meals to keep
+        /// Signs that hold a list (a tab of their window): the Storehouse's stock targets, the Tavern's meals to keep
         /// and the Blacksmith's orders. All are Item:amount lists, counted against the settlement's stock.
         /// </summary>
         /// And the Brewery's meads and the Market's goods.
@@ -733,18 +729,10 @@ namespace Villagers
         /// <summary>A building that keeps an Armory list: the Blacksmith (forge gear) and the Tannery (workbench gear).</summary>
         public static bool IsArmory(Role r) => r == Role.Blacksmith || r == Role.Tannery;
 
-        /// <summary>Lists kept in the menu window (KeepListWindow); the Storehouse's targets are typed.</summary>
-        public static bool HasMenuWindow(Role r) => r == Role.Tavern || IsArmory(r) || r == Role.Brewery || r == Role.Market;
-
-        /// <summary>What the role's list is called, for buttons' hover labels and the window's title.</summary>
+        /// <summary>The words on a button that opens the role's list.</summary>
         public static string ListAction(Role r) =>
-            r == Role.Tavern ? "Tavern menu" : IsArmory(r) ? "Armory" : r == Role.Brewery ? "Brewery meads"
-            : r == Role.Market ? "Market goods" : "Stock targets"; // windows
-
-        private static string ListPrompt(Role r) =>
-            r == Role.Tavern ? "Meals to keep made, as Item:amount (for example CarrotSoup:10, QueensJam:10)"
-            : IsArmory(r) ? "Orders, as Item:amount (for example ArmorBronzeChest:2, AxeBronze:1)"
-            : "Stock targets, as Item:amount, Item:amount";
+            r == Role.Tavern ? "Menu" : IsArmory(r) ? "Armory" : r == Role.Brewery ? "Meads"
+            : r == Role.Market ? "Goods" : "Wanted";
 
         /// <summary>This sign's list. The Storehouse falls back to the config's stock targets, the Tavern to its meals; the Blacksmith has none.</summary>
         /// The parsed list is kept until the sign's text changes, and shared: read it, never change it.
@@ -814,7 +802,7 @@ namespace Villagers
         /// </summary>
         public bool SetRole(Player p, Role r)
         {
-            if (!IsValid || !CanEdit) { p?.Message(MessageHud.MessageType.Center, "You can't change that sign here (a ward keeps you out)"); return false; }
+            if (!IsValid || !CanEdit) { p?.Message(MessageHud.MessageType.Center, "Warded"); return false; }
             if (r == CurrentRole) return true;
             int tier = Tiers.At(transform.position);
             if (!Tiers.RoleOpen(r, tier)) { p?.Message(MessageHud.MessageType.Center, $"{RoleName(r)}: {Tiers.OpensAt(Tiers.RoleTier(r))}"); return false; }
@@ -825,29 +813,14 @@ namespace Villagers
             WriteLabel();
             MarkStale(false);
             Settlement.PieceChanged(transform.position);
-            p?.Message(MessageHud.MessageType.Center, $"This building is now a {RoleName(r)}");
+            p?.Message(MessageHud.MessageType.Center, $"Now a {RoleName(r)}");
             return true;
-        }
-
-        /// <summary>The next or previous role (by is 1 or -1).</summary>
-        /// Roles the settlement's tier hasn't opened are skipped.
-        public bool StepRole(Player p, int by)
-        {
-            int tier = Tiers.At(transform.position);
-            int r = (int)CurrentRole;
-            for (int i = 0; i < RoleCount; i++)
-            {
-                r = ((r + by) % RoleCount + RoleCount) % RoleCount;
-                if (Tiers.RoleOpen((Role)r, tier)) break;
-            }
-            return SetRole(p, (Role)r);
         }
 
         /// <summary>Asks for the building's name (the game's text box).</summary>
         public void Rename()
         {
             if (!IsValid || !CanEdit) return;
-            m_editingTargets = false;
             TextInput.instance.RequestText(this, "Building name", 40);
         }
 
@@ -857,33 +830,15 @@ namespace Villagers
         public int BedCount { get { ScanContents(); return m_beds; } }
         public int TableCount { get { ScanContents(); return m_tables; } } // dining tables
 
-        /// <summary>A short line on what the building's area is: traced, drawn, or a circle.</summary>
-        public string AreaLine()
-        {
-            EnsureBuilding();
-            if (m_cells.Count == 0) return $"Not on a building: everything within {s_reach[ReachIndex]:0} m";
-            return m_kind == 'd' ? $"Area drawn on the Zones map ({m_cells.Count} m²)" : $"Traced from {m_traced} connected pieces";
-        }
-
         public static string ReachName(int level) => s_reachName[Mathf.Clamp(level, 0, s_reachName.Length - 1)];
 
-        /// <summary>Opens the list editor (stock targets, meals, orders, meads or goods).</summary>
-        public bool EditList()
-        {
-            if (!IsValid || !HasList(CurrentRole) || !PrivateArea.CheckAccess(transform.position)) return false;
-            if (HasMenuWindow(CurrentRole)) return KeepListWindow.Open(this, CurrentRole); // brewery and market too
-            m_editingTargets = true;
-            TextInput.instance.RequestText(this, ListPrompt(CurrentRole), 400);
-            return true;
-        }
+        /// <summary>Opens the building's window on its list.</summary>
+        public bool EditList() => IsValid && HasList(CurrentRole) && PrivateArea.CheckAccess(transform.position) && BuildingWindow.OpenList(this, CurrentRole);
 
         /// <summary>This player may change the sign (no ward keeps them out). Checked without flashing the ward.</summary>
         public bool CanEdit => IsValid && PrivateArea.CheckAccess(transform.position, 0f, false, false);
 
-        /// <summary>The brewer's list, kept on a Tavern.</summary>
-        public bool EditMeads() => IsValid && HoldsMeads && PrivateArea.CheckAccess(transform.position) && KeepListWindow.Open(this, Role.Brewery);
-
-        /// <summary>The list from the Tavern menu or armory window. False when a ward keeps this player out.</summary>
+        /// <summary>The list from the building's window. False when a ward keeps this player out.</summary>
         public bool SetList(Dictionary<string, int> list, Role role)
         {
             bool meads = role == Role.Brewery && CurrentRole == Role.Tavern;
@@ -904,30 +859,18 @@ namespace Villagers
             if (Zdo.GetString(K_Outline, "").StartsWith("t")) { Zdo.Set(K_Outline, ""); m_parsed = null; m_ensuredZdo = null; m_localTried = false; }
             MarkStale();
             Settlement.PieceChanged(transform.position);
-            p.Message(MessageHud.MessageType.Center, Drawn ? "This building's area is drawn on the Zones map; the size only matters for tracing"
-                : $"Building size: {s_reachName[next]} (spreads up to {s_spread[next]:0} m; {s_reach[next]:0} m circle when not on a building)");
+            p.Message(MessageHud.MessageType.Center, Drawn ? "Drawn: size only matters for a rescan"
+                : $"Size: {s_reachName[next]}");
         }
 
-        public string GetText() => m_editingTargets ? VillagerConfig.TargetsToText(ListOrDefault()) : BuildingName;
+        public string GetText() => BuildingName;
 
         public void SetText(string text)
         {
             if (!IsValid) return;
             text = (text ?? "").Trim();
-            if (m_editingTargets)
-            {
-                Dictionary<string, int> parsed = VillagerConfig.ParseTargets(text);
-                string clean = parsed.Count > 0 ? VillagerConfig.TargetsToText(parsed) : "";
-                Write(K_Targets, clean);
-                string what = CurrentRole == Role.Tavern ? "meals to keep" : CurrentRole == Role.Blacksmith ? "orders" : "stock targets";
-                Player.m_localPlayer?.Message(MessageHud.MessageType.Center,
-                    parsed.Count > 0 ? $"{parsed.Count} {what} set" : CurrentRole == Role.Blacksmith ? "Orders cleared" : $"Cleared; the config default {what} apply");
-            }
-            else
-            {
-                Write(K_Name, text);
-                WriteLabel();
-            }
+            Write(K_Name, text);
+            WriteLabel();
         }
 
         /// <summary>A link to another object (the pickup chest), or None to clear it.</summary>

@@ -108,12 +108,15 @@ namespace Villagers
             }
         }
 
+        /// <summary>The pack, once PackLoaded has found it. Null before that.</summary>
+        internal VillagerPack PackObject => PackLoaded ? m_packObj : null;
+
         /// <summary>Opens the pack for you. The server hands the pack (not the villager) to your PC while it's open.</summary>
         private bool OpenPack(Player p)
         {
             if (!HasPackLink)
             {
-                p.Message(MessageHud.MessageType.Center, $"{VName} is still packing their things. Try again in a moment.");
+                p.Message(MessageHud.MessageType.Center, "Still packing");
                 return true;
             }
             if (m_packObj == null || !m_packObj.IsValid)
@@ -122,7 +125,7 @@ namespace Villagers
             }
             if (m_packObj == null)
             {
-                p.Message(MessageHud.MessageType.Center, $"{VName}'s pack hasn't loaded yet. Try again in a moment.");
+                p.Message(MessageHud.MessageType.Center, "Pack still loading");
                 return true;
             }
             m_packObj.SetTitle(VName);

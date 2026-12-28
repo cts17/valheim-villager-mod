@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using BepInEx;
 using BepInEx.Bootstrap;
 using BepInEx.Configuration;
@@ -19,16 +20,24 @@ namespace Villagers
     /// accuracy as yours, read from BetterArchery's own settings (so a change there carries over). The crosshair nudge
     /// isn't copied: villagers don't aim with a crosshair. Either way, an archer aims from the arrow's real speed and
     /// drop (CombatBow's AimPoint), so it hits with vanilla arrows or BetterArchery's. Ideas only: no BetterArchery code.
+    ///
+    /// BetterArchery also gives a player part of their arrows back; ArrowReturns does so for villagers, by the same settings.
     /// </summary>
     internal static class ArrowFlight
     {
         private const string BetterArcheryGuid = "ishid4.mods.betterarchery";
         private const string Section = "Arrow Improvements";
+        private const string Returns = "Retrievable Arrows";
         private const float VanillaGravity = 5f;
 
         private static bool s_looked;
         private static ConfigEntry<bool> s_on;
         private static ConfigEntry<float> s_vel, s_grav, s_acc;
+        private static ConfigEntry<bool> s_back;
+        private static ConfigEntry<string> s_backList;
+        private static ConfigEntry<float> s_backOther;
+        private static string s_backText;
+        private static Dictionary<string, ShotRules.Return> s_backs;
 
         private static void Look()
         {
@@ -42,6 +51,9 @@ namespace Villagers
                 cfg.TryGetEntry(Section, "Set Arrow Velocity", out s_vel);
                 cfg.TryGetEntry(Section, "Set Arrow Gravity", out s_grav);
                 cfg.TryGetEntry(Section, "Set Arrow Accuracy", out s_acc);
+                cfg.TryGetEntry(Returns, "Enable Retrievable Arrows", out s_back);
+                cfg.TryGetEntry(Returns, "Arrow Retrieve List", out s_backList);
+                cfg.TryGetEntry(Returns, "Unlisted Ammo Retrieve Chance", out s_backOther);
                 Plugin.Log.LogInfo($"BetterArchery found: villagers' arrows {(VillagerConfig.ArrowsLikeBetterArchery.Value ? "match" : "don't match")} its arrow settings (ArrowsLikeBetterArchery).");
             }
             catch (Exception e) { Plugin.Log.LogWarning("Couldn't read BetterArchery's settings: " + e.Message); }
@@ -60,15 +72,42 @@ namespace Villagers
         /// <summary>Villagers' arrows take BetterArchery's speed, gravity and accuracy.</summary>
         internal static bool Matching => VillagerConfig.ArrowsLikeBetterArchery.Value && BetterArcheryOn;
 
+        /// <summary>The item this arrow comes back as, by BetterArchery's own chance for it, or null when it's gone.</summary>
+        internal static string ComesBackAs(ItemDrop.ItemData ammo)
+        {
+            Look();
+            if (!VillagerConfig.ArrowsLikeBetterArchery.Value || s_back == null || !s_back.Value || s_backList == null) return null;
+            string name = ammo != null && ammo.m_dropPrefab ? ammo.m_dropPrefab.name : null;
+            if (string.IsNullOrEmpty(name)) return null;
+            string text = s_backList.Value ?? "";
+            if (s_backs == null || text != s_backText) { s_backs = ShotRules.ReadReturns(text); s_backText = text; }
+            if (!s_backs.TryGetValue(name, out ShotRules.Return r))
+            {
+                if (s_backOther == null || ammo.m_shared.m_itemType != ItemDrop.ItemData.ItemType.Ammo) return null;
+                r = new ShotRules.Return { Chance = s_backOther.Value, Item = name };
+            }
+            return UnityEngine.Random.value < r.Chance ? r.Item : null;
+        }
+
         private static bool IsBow(ItemDrop.ItemData w) => w?.m_shared != null && w.m_shared.m_itemType == ItemDrop.ItemData.ItemType.Bow;
 
-        /// <summary>The arrow's speed at this much draw (0 to 1), as the game will launch it.</summary>
-        internal static float Speed(ItemDrop.ItemData w, float drawPct)
+        /// <summary>The arrow's speed at this much draw (0 to 1), as the game will launch it: the bow's and the arrow's together.</summary>
+        internal static float Speed(ItemDrop.ItemData w, ItemDrop.ItemData ammo, float drawPct)
         {
             Attack a = w.m_shared.m_attack;
             float max = a.m_projectileVel;
             if (Matching && IsBow(w) && s_vel != null) max = s_vel.Value;
-            return Mathf.Lerp(Mathf.Max(5f, a.m_projectileVelMin), Mathf.Max(5f, max), Mathf.Clamp01(drawPct));
+            float min = a.m_projectileVelMin;
+            AnimationCurve curve = a.m_drawVelocityCurve;
+            Attack am = ammo?.m_shared?.m_attack;
+            if (am != null && am.m_attackProjectile != null)
+            {
+                max += am.m_projectileVel;
+                min += am.m_projectileVelMin;
+                curve = am.m_drawVelocityCurve;
+            }
+            drawPct = Mathf.Clamp01(drawPct);
+            return Mathf.Max(5f, Mathf.Lerp(min, max, curve != null ? curve.Evaluate(drawPct) : drawPct));
         }
 
         /// <summary>

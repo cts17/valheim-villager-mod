@@ -45,14 +45,21 @@ namespace Villagers.Tests
             ApproachRulesTests.Register(tests);
             CampRulesTests.Register(tests);
             SowRulesTests.Register(tests);
+            FloorRulesTests.Register(tests);
+            PackRulesTests.Register(tests);
             OneOfRulesTests.Register(tests);
             ApprovalRulesTests.Register(tests);
             MealRulesTests.Register(tests);
+            HomeFoodTests.Register(tests);
+            TableSettingTests.Register(tests);
             GatherRulesTests.Register(tests);
             LoadoutRulesTests.Register(tests);
             NameRulesTests.Register(tests);
+            StatusWordsTests.Register(tests);
+            HuginTextsTests.Register(tests);
             HiveRulesTests.Register(tests);
             SummonRulesTests.Register(tests);
+            ShotRulesTests.Register(tests);
             int failed = 0;
             foreach (KeyValuePair<string, Action> t in tests)
             {

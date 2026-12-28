@@ -91,7 +91,10 @@ namespace Villagers
         {
             Player local = Player.m_localPlayer;
             if (local != null && Vector3.Distance(local.transform.position, center) < radius + 80f)
-                local.Message(MessageHud.MessageType.Center, "Raid alarm! The villagers are taking cover");
+            {
+                local.Message(MessageHud.MessageType.Center, "Raid alarm!");
+                Hugin.Tip(Hugin.Alarm);
+            }
         }
 
     }

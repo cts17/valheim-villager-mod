@@ -197,7 +197,7 @@ namespace Villagers
         public static float MeadRestore(ItemDrop.ItemData mead, bool eitr) =>
             mead != null && mead.m_shared.m_consumeStatusEffect is SE_Stats se ? VillagerFood.Restores(se, eitr) : 0f;
 
-        private static bool TwoHanded(ItemDrop.ItemData it) => it != null &&
+        internal static bool TwoHanded(ItemDrop.ItemData it) => it != null &&
             (it.m_shared.m_itemType == ItemDrop.ItemData.ItemType.TwoHandedWeapon
              || it.m_shared.m_itemType == ItemDrop.ItemData.ItemType.TwoHandedWeaponLeft
              || it.m_shared.m_itemType == ItemDrop.ItemData.ItemType.Bow);

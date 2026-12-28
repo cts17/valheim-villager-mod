@@ -216,7 +216,7 @@ namespace Villagers
             SetReady(stopped != null ? (lacks.Length > 0 ? lacks + ", time" : "time") : lacks.Length > 0 ? lacks : "ok");
             if (stopped != null)
             {
-                if (!m_readyQuiet) Net.Tell(OwnerId, $"{VName} didn't finish getting ready: {stopped}" + (lacks.Length > 0 ? $". Short of {lacks} so far" : ""));
+                if (!m_readyQuiet) Net.Tell(OwnerId, $"{VName} isn't ready: {stopped}" + (lacks.Length > 0 ? $". Short of {lacks}" : ""));
             }
             else if (lacks.Length > 0) Net.Tell(OwnerId, $"{VName} is ready, short of {lacks}");
             else if (!m_readyQuiet) Net.Tell(OwnerId, $"{VName} is ready");

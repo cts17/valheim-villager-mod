@@ -12,7 +12,7 @@ namespace Villagers
     ///
     /// A hired villager's pack is 8 by 6. The top four rows are the pack you see; the bottom two rows are gear
     /// cells, one per slot (right hand, left hand, helmet, chest, legs, back, utility, ammo, then trinket, ring and
-    /// belt). What they wear sits in its cell. Because it stays in the same container, saving, loading, multiplayer
+    /// belt), then the quick slots: a food or mead chosen for one sits there, not in the pack. What they wear sits in its cell. Because it stays in the same container, saving, loading, multiplayer
     /// and death drops work as they did: only the window hides the gear rows, and the pack's free space counts only
     /// the rows you see. The gear view beside the pack shows the gear cells.
     ///
@@ -42,6 +42,25 @@ namespace Villagers
         public enum Kind { None, Utility, Ring, Belt, Trinket }
 
         public static Vector2i Pos(int cell) => new Vector2i(cell % Width, PackRows + cell / Width);
+
+        /// <summary>The spare cells after the gear hold what's in the quick slots.</summary>
+        public const int QuickCells = Width * GearRows - Cells;
+
+        public static Vector2i QuickPos(int slot) => Pos(Cells + slot);
+
+        /// <summary>The quick slot at a grid spot, or -1.</summary>
+        public static int QuickAt(Vector2i p)
+        {
+            if (p.y < PackRows || p.y >= Height || p.x < 0 || p.x >= Width) return -1;
+            return Mathf.Max(-1, (p.y - PackRows) * Width + p.x - Cells);
+        }
+
+        public static ItemDrop.ItemData InQuick(Inventory inv, int slot)
+        {
+            if (inv == null || slot < 0 || slot >= QuickCells) return null;
+            Vector2i p = QuickPos(slot);
+            return inv.GetItemAt(p.x, p.y);
+        }
 
         /// <summary>The gear cell at a grid spot, or -1 in the pack rows or a spare cell.</summary>
         public static int CellAt(Vector2i p)
@@ -247,9 +266,10 @@ namespace Villagers
 
         /// <summary>
         /// While a player has the pack open: anything in the gear rows that doesn't fit its cell goes back in the pack,
-        /// and the equipped marks follow the rows (gear cells worn, pack rows not). Only on the game that holds the pack.
+        /// and the equipped marks follow the rows (gear cells worn, pack rows not). Then the quick slots, of which the
+        /// window shows the first few. Only on the game that holds the pack.
         /// </summary>
-        public static void Tidy(Inventory inv, ItemDrop.ItemData onCursor)
+        public static void Tidy(Inventory inv, ItemDrop.ItemData onCursor, string[] quick, int shown)
         {
             if (!Is(inv)) return;
             bool changed = false;
@@ -259,6 +279,7 @@ namespace Villagers
                 ItemDrop.ItemData it = all[i];
                 if (it == onCursor) continue; // picked up: it reads as a pack item until it lands
                 if (it.m_gridPos.y < PackRows) { if (it.m_equipped) { it.m_equipped = false; changed = true; } continue; }
+                if (QuickAt(it.m_gridPos) >= 0) continue; // FileQuick's
                 int c = CellAt(it.m_gridPos);
                 if (c >= 0 && FitsCell(c, it)) { if (!it.m_equipped) { it.m_equipped = true; changed = true; } continue; }
                 Vector2i free = FreeInPack(inv);
@@ -267,8 +288,61 @@ namespace Villagers
                 it.m_equipped = false;
                 changed = true;
             }
+            if (FileQuick(inv, quick, shown, onCursor)) changed = true;
             if (changed) inv.Changed();
         }
+
+        /// <summary>
+        /// Puts a stack of what's chosen for each quick slot in its cell, filled up from the pack, and what's no longer
+        /// chosen back in the pack. With no room there it waits in its cell. True when anything moved; the caller saves.
+        /// </summary>
+        internal static bool FileQuick(Inventory inv, string[] quick, int slots, ItemDrop.ItemData onCursor)
+        {
+            bool changed = false;
+            // first out, then in: one slot's leftover may be what another one asks for
+            for (int i = 0; i < QuickCells; i++)
+            {
+                ItemDrop.ItemData it = InQuick(inv, i);
+                if (it == null || it == onCursor) continue;
+                if (it.m_equipped) { it.m_equipped = false; changed = true; }
+                if (ItemUtil.PrefabName(it) == Wanted(quick, i, slots)) continue;
+                Vector2i free = FreeInPack(inv);
+                if (free.x < 0) continue;
+                it.m_gridPos = free;
+                changed = true;
+            }
+            for (int i = 0; i < QuickCells; i++)
+            {
+                string want = Wanted(quick, i, slots);
+                if (want.Length == 0) continue;
+                ItemDrop.ItemData held = InQuick(inv, i);
+                if (held != null && (held == onCursor || ItemUtil.PrefabName(held) != want)) continue;
+                List<ItemDrop.ItemData> all = inv.GetAllItems();
+                if (held == null)
+                {
+                    foreach (ItemDrop.ItemData it in all)
+                        if (it != onCursor && it.m_gridPos.y < PackRows && !it.m_equipped && ItemUtil.PrefabName(it) == want && (held == null || it.m_stack > held.m_stack)) held = it;
+                    if (held == null) continue;
+                    held.m_gridPos = QuickPos(i);
+                    changed = true;
+                }
+                ItemUtil.CurrentStackSize(held);
+                for (int k = all.Count - 1; k >= 0; k--)
+                {
+                    ItemDrop.ItemData it = all[k];
+                    int n = Mathf.Min(held.m_shared.m_maxStackSize - held.m_stack, it.m_stack);
+                    if (n <= 0 || it == held || it == onCursor || it.m_gridPos.y >= PackRows || ItemUtil.PrefabName(it) != want
+                        || it.m_cheated != held.m_cheated || !held.IsSameType(it)) continue;
+                    held.m_stack += n;
+                    it.m_stack -= n;
+                    if (it.m_stack <= 0) all.RemoveAt(k);
+                    changed = true;
+                }
+            }
+            return changed;
+        }
+
+        private static string Wanted(string[] quick, int slot, int slots) => quick != null && slot < slots && slot < quick.Length ? quick[slot] ?? "" : "";
 
         /// <summary>Before a tombstone: everything in the gear rows into the pack rows, and what won't fit on the ground.</summary>
         public static void Unfile(Inventory inv, Vector3 spill)
@@ -370,18 +444,19 @@ namespace Villagers
         }
 
         /// <summary>Room for the whole stack: in the free squares of the pack rows, and on top of stacks AddItem would top up.</summary>
-        private static bool HasRoom(Inventory inv, ItemDrop.ItemData it, int stack)
+        private static bool HasRoom(Inventory inv, ItemDrop.ItemData it, int stack) =>
+            it != null && Room(inv, it) >= (stack <= 0 ? it.m_stack : stack);
+
+        /// <summary>How many more of an item a pack has squares for.</summary>
+        internal static int Room(Inventory inv, ItemDrop.ItemData it)
         {
-            if (it == null) return false;
-            if (stack <= 0) stack = it.m_stack;
             int max = Mathf.Max(1, it.m_shared.m_maxStackSize);
             int room = EmptySlots(inv) * max;
-            if (room >= stack) return true;
             if (max > 1)
                 foreach (ItemDrop.ItemData o in inv.GetAllItems())
                     if (o.m_shared.m_name == it.m_shared.m_name && o.m_quality == it.m_quality && o.m_worldLevel == it.m_worldLevel && o.m_stack < max)
                         room += max - o.m_stack;
-            return room >= stack;
+            return room;
         }
 
         private const int OldWidth = 8, OldHeight = 6;

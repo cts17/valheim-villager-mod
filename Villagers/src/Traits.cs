@@ -176,21 +176,21 @@ namespace Villagers
         // What each does, in short, in T order.
         private static readonly string[] s_about =
         {
-            "learns faster from work", "learns faster from everything",
+            "learns faster from work", "learns faster",
             "slow to get unhappy", "quick to get unhappy",
-            "hits harder", "hits softer, tires faster",
+            "hits harder", "weaker, tires faster",
             "quick on their feet", "slow, rarely dodges",
             "fights on when hurt", "backs off early",
             "happiest with company", "happiest alone",
             "cheers up those nearby", "brings down those nearby",
-            "short breaks, tires less at work", "takes idle spells",
+            "short breaks, tires less", "takes idle spells",
             "more health", "less health",
-            "asks less in wages", "asks more in wages, strikes sooner",
+            "asks less in wages", "higher wages, strikes sooner",
             "up and to bed early", "up and to bed late",
             "spots things further off", "spots things late",
             "food lasts longer", "food runs out sooner",
-            "needs no mead", "needs two meads a day, loves them",
-            "wakes at any danger", "sleeps through alarms, wakes happy",
+            "needs no mead", "needs two meads a day",
+            "wakes at any danger", "sleeps through alarms, happier",
             "others nearby learn faster", "defends other villagers",
         };
 

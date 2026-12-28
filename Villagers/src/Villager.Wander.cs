@@ -71,12 +71,12 @@ namespace Villagers
         internal void AskToLeave(Player p)
         {
             if (p == null || !IsWanderer) return;
-            if (IsDown) { p.Message(MessageHud.MessageType.Center, $"{VName} is knocked out. Help them up first"); return; }
+            if (IsDown) { p.Message(MessageHud.MessageType.Center, $"Help {VName} up first"); return; }
             if (HirePending.Has(Zdo.m_uid)) { p.Message(MessageHud.MessageType.Center, $"{VName} is just joining you"); return; }
             if (IsLeaving) { p.Message(MessageHud.MessageType.Center, $"{VName} is already leaving"); return; }
-            if (Petition.Visiting(this) && !Petition.MayAnswer(this, p)) { p.Message(MessageHud.MessageType.Center, $"{VName} is visiting {Petition.OwnerName(this)}'s settlement"); return; }
+            if (Petition.Visiting(this) && !Petition.MayAnswer(this, p)) { p.Message(MessageHud.MessageType.Center, $"{VName} visits {Petition.OwnerName(this)}"); return; }
             m_nview.InvokeRPC(LeaveRpc);
-            p.Message(MessageHud.MessageType.Center, $"You send {VName} on their way");
+            p.Message(MessageHud.MessageType.Center, $"{VName} leaves");
         }
 
         private void RPC_WandererLeave(long sender)

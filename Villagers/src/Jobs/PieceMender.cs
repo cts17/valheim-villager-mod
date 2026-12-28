@@ -13,6 +13,8 @@ namespace Villagers
         public override Villager.JobType Type => Villager.JobType.Steward;
 
         private WearNTear m_visit;
+        private WearNTear m_mendFor;
+        private Vector3 m_mendAt; // where to stand to fix it: a roof or an upper wall is fixed from the floor below
         private float m_planAt;
 
         public override void Tick(float dt)
@@ -46,7 +48,12 @@ namespace Villagers
             if (m_visit == null) return false;
 
             V.SetStatus("fixing a building");
-            Go g = GoTo(m_visit, m_visit.transform.position, 2.2f, dt);
+            if (m_mendFor != m_visit)
+            {
+                m_mendFor = m_visit;
+                m_mendAt = Floors.Under(m_visit.transform.position, V.transform.position.y);
+            }
+            Go g = GoTo(m_visit, m_mendAt, 2.2f, dt);
             if (g == Go.GaveUp) { m_visit = null; return true; }
             if (g != Go.Arrived) return true;
 
@@ -61,6 +68,7 @@ namespace Villagers
         public override void Leave()
         {
             m_visit = null;
+            m_mendFor = null;
             m_scan = null; m_scanBest = null;
             base.Leave();
         }

@@ -43,5 +43,11 @@ namespace Villagers
             if (count <= 0 || chance <= 0 || roll >= chance) return -1;
             return Math.Min(count - 1, Math.Max(0, (int)(roll * count / chance)));
         }
+
+        /// <summary>The percent chance of each armor piece: past the Meadows (tier 0) everyone wears the whole set.</summary>
+        public static int ArmorChance(int tier, int chance) => tier > 0 ? 100 : chance;
+
+        /// <summary>Whether a shield goes with the weapons someone carries: not when all of them take both hands.</summary>
+        public static bool TakesShield(bool oneHanded, bool twoHanded) => oneHanded || !twoHanded;
     }
 }

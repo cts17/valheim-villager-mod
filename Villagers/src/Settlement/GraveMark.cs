@@ -8,8 +8,8 @@ namespace Villagers
     /// Raising a fallen villager where they fell. Every fallen villager leaves an unseen marker with their record
     /// there (Respawner's spirit); this is what makes it something you can walk up to.
     ///
-    /// While their tombstone stands, Shift+E on it pays (E still takes their things). Without one, because they had nothing on
-    /// them or it's been emptied, a gravestone of our own shows at the spot, and E on that pays. It has a price of its own
+    /// While their tombstone stands, Shift+E on it opens the grave's window (E still takes their things). Without one, because
+    /// they had nothing on them or it's been emptied, a gravestone of our own shows at the spot, and E on that opens it. It has a price of its own
     /// (TombRaiseCost). Any player may pay. The server decides, so of two who pay at once the
     /// second gets their coins back; see Respawner and RaiseRules for where they stand up.
     /// </summary>
@@ -38,9 +38,11 @@ namespace Villagers
         private bool Valid => m_nview != null && m_nview.IsValid();
 
         /// <summary>Still waiting to be raised (nobody has paid, and no Priest has).</summary>
+        internal bool Open => this && On && Waiting && Rec != null;
+
         private bool Waiting => Valid && m_nview.GetZDO().GetBool(Respawner.K_Wait, false) && !m_nview.GetZDO().GetBool(Respawner.K_Raised, false);
 
-        private DeathRecord Rec
+        internal DeathRecord Rec
         {
             get
             {
@@ -59,14 +61,14 @@ namespace Villagers
             return null;
         }
 
-        /// <summary>"[E] Raise Astrid here (375 coins)", for a hover.</summary>
+        /// <summary>"[E] Raise for 450 coins", for a hover.</summary>
         internal string Line(string keys)
         {
             DeathRecord rec = Rec;
             if (rec == null) return "";
             Player p = Player.m_localPlayer;
-            string whose = p != null && rec.OwnerId != p.GetPlayerID() ? $", who works for {rec.OwnerName}," : "";
-            return $"\n[<color=yellow><b>{keys}</b></color>] Raise {rec.Name}{whose} here ({Respawner.TombCost} coins)";
+            string whose = p != null && rec.OwnerId != p.GetPlayerID() ? $"\n<color={KitLook.HexSoft}>Owner: {rec.OwnerName}</color>" : "";
+            return $"{whose}\n[<color=yellow><b>{keys}</b></color>] Raise for {Respawner.TombCost} coins";
         }
 
         /// <summary>Pays, on the game of whoever does.</summary>
@@ -126,7 +128,7 @@ namespace Villagers
         public string GetHoverText()
         {
             if (!On || !Waiting || Rec == null) return "";
-            return Localization.instance.Localize($"{Rec.Name} fell here" + Line("$KEY_Use"));
+            return Localization.instance.Localize($"{Rec.Name}'s grave\n<color={KitLook.HexSoft}>{GraveWindow.JobOf(Rec)}</color>" + Line("$KEY_Use"));
         }
 
         public string GetHoverName() => Rec != null ? Rec.Name : "";
@@ -136,9 +138,8 @@ namespace Villagers
 
         public bool Interact(Humanoid user, bool hold, bool alt)
         {
-            if (hold || !On || !Waiting) return false;
-            Pay(user as Player);
-            return true;
+            if (hold || user != Player.m_localPlayer) return false;
+            return GraveWindow.Open(this, null);
         }
 
         public bool UseItem(Humanoid user, ItemDrop.ItemData item) => false;
@@ -156,17 +157,16 @@ namespace Villagers
         }
     }
 
-    /// <summary>Shift+E on it raises them; E takes their things, as on any tombstone.</summary>
+    /// <summary>Shift+E on it opens the grave's window; E takes their things, as on any tombstone.</summary>
     [HarmonyPatch(typeof(TombStone), "Interact")]
     internal static class TombStone_Interact_Raise
     {
         // positional: who, hold, alt
         private static bool Prefix(TombStone __instance, Humanoid __0, bool __1, bool __2, ref bool __result)
         {
-            if (__1 || !__2) return true;
+            if (__1 || !__2 || __0 != Player.m_localPlayer) return true;
             GraveMark m = GraveMark.For(__instance);
-            if (m == null) return true;
-            m.Pay(__0 as Player);
+            if (m == null || !GraveWindow.Open(m, __instance)) return true;
             __result = true;
             return false;
         }

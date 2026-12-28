@@ -4,7 +4,8 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// Doors closed to villagers. Point at a door (V) to close it to villagers, and again to open it to them.
+    /// Doors closed to villagers. Point at a door (V) to close it to villagers, and again to open it to them, or set it in
+    /// the door's own window (DoorWindow).
     /// Working villagers and villagers you sent somewhere by pointing don't open it or walk through it, open or shut;
     /// a trip that needs it is given up with a note in the job report. Followers with you still come through,
     /// since you're letting them in. The mark is kept on the door itself, so everyone on a server sees and keeps it.
@@ -33,8 +34,8 @@ namespace Villagers
             door.m_nview.ClaimOwnership();
             door.m_nview.GetZDO().Set(K_KeepOut, now);
             p.Message(MessageHud.MessageType.Center, now
-                ? "This door is closed to villagers (followers with you still come through)"
-                : "Villagers may use this door again");
+                ? "Players only"
+                : "Open to all");
         }
 
         /// <summary>True when going from me toward goal crosses the doorway (the two sides of the door's face differ).</summary>
@@ -53,7 +54,8 @@ namespace Villagers
     {
         private static void Postfix(Door __instance, ref string __result)
         {
-            if (KeepOut.Closed(__instance)) __result += "\n<color=orange>Closed to villagers</color>";
+            if (KeepOut.Closed(__instance)) __result += "\n<color=orange>Players only</color>";
+            if (!string.IsNullOrEmpty(__result) && DoorWindow.Has(__instance)) __result += Localization.instance.Localize("\n[<color=yellow><b>$KEY_AltPlace + $KEY_Use</b></color>] Access");
         }
     }
 }

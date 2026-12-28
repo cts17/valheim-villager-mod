@@ -171,8 +171,7 @@ namespace Villagers
             var config = new PieceConfig
             {
                 Name = "Quest board",
-                Description = "A notice board for a settlement: it gives each player hunts and trophies to bring in. " +
-                              "Finishing one cheers up and teaches the settlement's workers.",
+                Description = "Hunts, trophies. Pays in coins.",
                 PieceTable = "Hammer",
                 Category = "Misc",
                 CraftingStation = board ? CraftingStations.Workbench : null,
@@ -207,7 +206,7 @@ namespace Villagers
             if (!IsValid || !m_nview.IsOwner() || Time.time < m_nextTick || !VillagerConfig.QuestBoardOn.Value) return;
             m_nextTick = Time.time + 5f;
             if (Uid == 0L) Zdo.Set(K_Uid, ((long)UnityEngine.Random.Range(1, int.MaxValue) << 31) ^ UnityEngine.Random.Range(1, int.MaxValue));
-            Face(Banner == null ? "Quest board\nPut me inside a settlement" : "Quest board\nHunts and trophies");
+            Face(Banner == null ? "Quest board\nNeeds a settlement" : "Quest board\nHunts, trophies");
         }
 
         private void Face(string text)
@@ -431,11 +430,13 @@ namespace Villagers
         internal struct Note
         {
             public string Id, Title, Biome, Icon;
-            public string Reward;  // what finishing it gives, for the row's hover
-            public string Pay;     // the same in short, on the row
+            public string Name;    // the creature or trophy
+            public string By;      // the worker who asks for it, or ""
+            public int Coins;      // a notice's pay
+            public float Xp;       // what the one who asks learns
             public bool Elite;
             public bool Hunt, Taken;
-            public bool Villager;  // a worker's request (the Villagers tab), else official
+            public bool Villager;  // a worker's request, else official
             public int Done, Amount, Carried; // Carried: a trophy quest's trophies in the player's pack
             public bool Ready => Taken && (Hunt ? Done >= Amount : Carried > 0);
         }
@@ -451,8 +452,8 @@ namespace Villagers
         internal bool Usable(out string why)
         {
             why = !IsValid ? "The board is gone" : !VillagerConfig.QuestBoardOn.Value ? "Quest boards are off (QuestBoardOn)"
-                : Banner == null ? "Put the quest board inside a settlement (near its settlement stone) to get quests"
-                : Uid == 0L ? "The first notices are going up. Try again in a moment" : "";
+                : Banner == null ? "Needs a settlement"
+                : Uid == 0L ? "Loading, try again" : "";
             return why.Length == 0;
         }
 
@@ -464,15 +465,15 @@ namespace Villagers
                 notes.Add(new Note
                 {
                     Id = IdOf(q), Title = Describe(q), Biome = Where(q), Hunt = q.Kind == Kind.Hunt, Taken = q.Taken,
-                    Villager = !string.IsNullOrEmpty(q.By), Reward = RewardOf(q), Elite = IsElite(q),
-                    Pay = string.IsNullOrEmpty(q.By) ? $"{CoinsFor(q)} coins" : $"{XpFor(q):0} experience",
+                    Villager = !string.IsNullOrEmpty(q.By), By = q.By ?? "", Elite = IsElite(q),
+                    Name = VillagerPanel.Sure(q.Kind == Kind.Hunt ? Errands.CreatureName(q.Target, q.Amount) : Errands.ItemName(q.Target)),
+                    Coins = CoinsFor(q), Xp = XpFor(q),
                     Icon = q.Kind == Kind.Hunt ? Errands.TrophyOf(q.Target) : q.Target,
                     Done = Done(q, p), Amount = q.Amount, Carried = q.Kind == Kind.Trophy ? Trophies(p, q.Target).Sum(it => it.m_stack) : 0,
                 });
             return notes;
         }
 
-        internal static string Biomes(Player p) => string.Join(" and ", TiersFor(p).Select(t => BiomeInfo.Names[t]));
         internal static int NewPerDay => PerDay;
 
         private bool Find(Player p, string id, out List<Quest> all, out int i, out string msg)
@@ -481,7 +482,7 @@ namespace Villagers
             if (!Usable(out msg) || p == null || p != Player.m_localPlayer) return false;
             all = Mine(p);
             i = all.FindIndex(q => IdOf(q) == id);
-            if (i < 0) { msg = "That quest isn't on the board any more"; return false; }
+            if (i < 0) { msg = "Quest gone"; return false; }
             return true;
         }
 
@@ -490,7 +491,7 @@ namespace Villagers
         {
             if (!Find(p, id, out List<Quest> all, out int i, out msg)) return false;
             Quest q = all[i];
-            if (q.Taken) { msg = "You already took that one"; return false; }
+            if (q.Taken) { msg = "Already taken"; return false; }
             q.Taken = true;
             if (q.Kind == Kind.Hunt) q.Count = Errands.KillCount(p, q.Target);
             all[i] = q;
@@ -504,14 +505,14 @@ namespace Villagers
         {
             if (!Find(p, id, out List<Quest> all, out int i, out msg)) return false;
             Quest q = all[i];
-            if (!q.Taken) { msg = "Take the quest first"; return false; }
+            if (!q.Taken) { msg = "Not taken yet"; return false; }
             if (q.Kind == Kind.Trophy)
             {
                 ItemDrop.ItemData.SharedData shared = Errands.ItemShared(q.Target);
                 if (shared == null) { all.RemoveAt(i); Save(p, all); msg = "That trophy isn't in this game; the quest is gone"; return false; }
                 List<ItemDrop.ItemData> mine = Trophies(p, q.Target);
                 int give = Mathf.Min(mine.Sum(it => it.m_stack), q.Amount - q.Count);
-                if (give <= 0) { msg = $"You have no {Localization.instance.Localize(shared.m_name)} to hand over"; return false; }
+                if (give <= 0) { msg = "None carried"; return false; }
                 int left = give;
                 Inventory inv = p.GetInventory();
                 foreach (ItemDrop.ItemData it in mine) // handed-over trophies are destroyed, not stored
@@ -526,14 +527,14 @@ namespace Villagers
                 {
                     all[i] = q;
                     Save(p, all);
-                    msg = $"Handed over {give}: {q.Count} of {q.Amount}";
+                    msg = $"Delivered {give}: {q.Count}/{q.Amount}";
                     return true;
                 }
             }
             else
             {
                 int done = Done(q, p);
-                if (done < q.Amount) { msg = $"{done} of {q.Amount} so far"; return false; }
+                if (done < q.Amount) { msg = $"{done}/{q.Amount} so far"; return false; }
             }
             all.RemoveAt(i);
             Save(p, all);
@@ -545,25 +546,19 @@ namespace Villagers
 
         public string GetHoverText()
         {
-            if (!Usable(out string why)) return $"Quest board\n<color=#ffd966>{why}</color>";
+            if (!Usable(out string why)) return $"Quest board\n<color={KitLook.HexNeeds}>{why}</color>";
             Player p = Player.m_localPlayer;
             if (p == null) return "Quest board";
             List<Quest> all = Mine(p);
             int taken = all.Count(q => q.Taken);
             int ready = all.Count(q => q.Taken && (q.Kind == Kind.Hunt ? Done(q, p) >= q.Amount : Trophies(p, q.Target).Count > 0));
-            var sb = new System.Text.StringBuilder("Quest board");
-            sb.Append($"\n<color=#bbbbbb>{all.Count - taken} on offer, {taken} taken{(ready > 0 ? $", <color=#88dd66>{ready} ready to hand in</color>" : "")}</color>");
-            sb.Append("\n[<color=yellow><b>$KEY_Use</b></color>] Read the board");
-            return Localization.instance.Localize(sb.ToString());
+            return Localization.instance.Localize($"Quest board\n<color={KitLook.HexSoft}>{all.Count - taken} new, {taken} taken</color>"
+                + (ready > 0 ? $"\n<color={KitLook.HexGood}>{ready} ready</color>" : "") + "\n[<color=yellow><b>$KEY_Use</b></color>] Open");
         }
 
         public string GetHoverName() => "Quest board";
         public float GetHoverOffset() => 0f;
         public bool UseItem(Humanoid user, ItemDrop.ItemData item) => false;
-
-        internal static string RewardText() =>
-            "an official quest pays coins and cheers the settlement up a little; a villager's request cheers that villager up and teaches them. " +
-            "Tougher, harder-hitting and rarer creatures give more, as do bigger hunts. About one quest in three is elite: a dangerous creature or one with 2 stars or more, for a bonus on top";
 
         // ---------- rewards ----------
 
@@ -598,11 +593,6 @@ namespace Villagers
         private static float XpFor(Quest q) =>
             QuestRules.Xp(ByBiome(VillagerConfig.QuestXpByBiome.Value, DefaultXp, q.Tier), QuestRules.Size(TotalOf(q), CreatureWorth.Ordinary(q.Tier)));
 
-        private static string RewardOf(Quest q) =>
-            string.IsNullOrEmpty(q.By)
-                ? $"{CoinsFor(q)} coins, and the settlement cheers up a little"
-                : $"{q.By} cheers up and learns {XpFor(q):0} experience";
-
         /// <summary>The worker who asked for this quest, if they're about the settlement.</summary>
         private static Villager Asker(Vector3 home, string name) =>
             Requests.Around(home, SettlementBanner.RangeAt(home)).FirstOrDefault(v => v.IsValid && Clean(v.VName) == name);
@@ -623,15 +613,12 @@ namespace Villagers
         private static float OfficialMood => Mathf.Max(0f, VillagerConfig.QuestHappiness.Value);
         private static float AskerMood => Mathf.Max(0f, VillagerConfig.QuestAskerHappiness.Value);
 
-        internal static string AbandonCostText() =>
-            Needs.On ? "costs some cheer: the settlement's for an official quest, the asker's for a villager's request" : "costs nothing";
-
         /// <summary>Gives up a taken quest: the settlement's workers lose half an official quest's cheer, or the asker half of theirs.</summary>
         internal bool Abandon(Player p, string id, out string msg)
         {
             if (!Find(p, id, out List<Quest> all, out int i, out msg)) return false;
             Quest q = all[i];
-            if (!q.Taken) { msg = "You haven't taken that one"; return false; }
+            if (!q.Taken) { msg = "Not taken"; return false; }
             Vector3 home = Banner.transform.position;
             if (string.IsNullOrEmpty(q.By))
             {
@@ -646,7 +633,7 @@ namespace Villagers
             }
             all.RemoveAt(i);
             Save(p, all);
-            msg = $"Quest abandoned: {Describe(q)}";
+            msg = $"Quest given up: {Describe(q)}";
             return true;
         }
 

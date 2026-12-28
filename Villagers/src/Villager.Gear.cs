@@ -186,7 +186,7 @@ namespace Villagers
             {
                 // anything outside the grid (a pack saved when it was 8 wide) goes back in the pack too.
                 bool outside = it.m_gridPos.x < 0 || it.m_gridPos.x >= inv.GetWidth() || it.m_gridPos.y < 0 || it.m_gridPos.y >= inv.GetHeight();
-                if (!outside && it.m_gridPos.y < GearSlots.PackRows) continue;
+                if (!outside && (it.m_gridPos.y < GearSlots.PackRows || GearSlots.QuickAt(it.m_gridPos) >= 0)) continue;
                 int c = outside ? -1 : GearSlots.CellAt(it.m_gridPos);
                 if (c < 0 || WornIn(c) != it) s_strays.Add(it);
             }
@@ -200,6 +200,7 @@ namespace Villagers
                 changed = true;
             }
             s_strays.Clear();
+            if (GearSlots.FileQuick(inv, QuickSlots.Of(this), QuickSlots.Max, null)) changed = true;
             m_wornKey = WornKey();
             if (changed) inv.Changed();
         }

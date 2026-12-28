@@ -8,7 +8,8 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// Three food slots like a player's. Each slot adds max health and healing until it runs out.
+    /// Three food slots like a player's. Each slot adds max health and healing until it runs out. A worker eats three foods
+    /// a day (EatRules): each lasts a whole day, home dishes a day and a half.
     /// Also stamina (base plus each food's stamina; running and tool swings use it), being rested after a night
     /// in bed (faster stamina and health regen), and meads picked by need.
     /// Runs only on the client that simulates the villager; everything is saved to the villager's ZDO.
@@ -69,7 +70,30 @@ namespace Villagers
         public bool MayEatFromPack(ItemDrop.ItemData it) =>
             ItemUtil.IsFood(it) && MealRules.FromPack(TableOnly, TableOnly && QuickSlots.Has(m_v, it));
 
-        public bool HasSlotFor(string prefab) => Load().Any(s => s.Item == prefab);
+        /// <summary>A worker: a food lasts them a day, and one kind of home dish will do for all three slots.</summary>
+        private bool Works => m_v.CurrentMode == Villager.Mode.Work;
+
+        /// <summary>This food could go in a slot now, as far as what's in the others goes.</summary>
+        public bool Fits(string prefab) => Fits(Load(), prefab);
+
+        private bool Fits(List<Slot> slots, string prefab) => EatRules.FitsSlot(slots.Count(s => s.Item == prefab), Works, HomeMenu.IsDish(prefab));
+
+        /// <summary>How many kinds of food they have in them.</summary>
+        public int Kinds => Load().Select(s => s.Item).Distinct().Count();
+
+        /// <summary>What their food does for their mood, besides how many kinds there are.</summary>
+        public float MealMood => EatRules.MealMood(Load().Select(s => HomeFoods.KindOf(s.Item)));
+
+        /// <summary>Workers eat home dishes first and leave the rest for those who fight: guards and companions take the best there is.</summary>
+        public bool HomeFirst(ItemDrop.ItemData it) => Works && HomeFoods.IsDish(it) && !m_v.Holds(Villager.JobType.Guard);
+
+        private Slot Eaten(ItemDrop.ItemData food)
+        {
+            string prefab = ItemUtil.PrefabName(food);
+            ItemDrop.ItemData.SharedData sh = food.m_shared;
+            float lasts = EatRules.Lasts(sh.m_foodBurnTime, Works, HomeMenu.IsDish(prefab));
+            return new Slot { Item = prefab, Display = Loc.Of(sh.m_name), Burn = lasts, Time = lasts, Health = sh.m_food, Regen = sh.m_foodRegen, Stamina = sh.m_foodStamina };
+        }
 
         public void Tick(float dt)
         {
@@ -133,13 +157,9 @@ namespace Villagers
             if (food == null || food.m_shared.m_food <= 0f) return;
             List<Slot> slots = Load();
             string prefab = ItemUtil.PrefabName(food);
-            slots.RemoveAll(s => s.Item == prefab);
+            if (!Fits(slots, prefab)) slots.Remove(slots.Where(s => s.Item == prefab).OrderBy(s => s.Time).First());
             if (slots.Count >= MaxSlots) slots.Remove(slots.OrderBy(s => s.Health * (s.Time / Mathf.Max(1f, s.Burn))).First());
-            slots.Add(new Slot
-            {
-                Item = prefab, Display = Loc.Of(food.m_shared.m_name), Burn = food.m_shared.m_foodBurnTime, Time = food.m_shared.m_foodBurnTime,
-                Health = food.m_shared.m_food, Regen = food.m_shared.m_foodRegen, Stamina = food.m_shared.m_foodStamina
-            });
+            slots.Add(Eaten(food));
             Save(slots);
         }
 
@@ -152,7 +172,7 @@ namespace Villagers
             // Top up a slot that is nearly gone with the same food, like a player can.
             foreach (Slot s in slots)
             {
-                if (s.Time > s.Burn * 0.25f) continue;
+                if (!EatRules.TopUp(s.Time, s.Burn, Works)) continue;
                 ItemDrop.ItemData same = inv.GetAllItems().FirstOrDefault(it => ItemUtil.PrefabName(it) == s.Item && MayEatFromPack(it));
                 if (same == null) continue;
                 inv.RemoveOneItem(same);
@@ -164,22 +184,14 @@ namespace Villagers
             while (slots.Count < MaxSlots)
             {
                 ItemDrop.ItemData best = inv.GetAllItems()
-                    .Where(it => MayEatFromPack(it) && !Feasts.IsFeast(it) && slots.All(s => s.Item != ItemUtil.PrefabName(it)))
+                    .Where(it => MayEatFromPack(it) && !Feasts.IsFeast(it) && Fits(slots, ItemUtil.PrefabName(it)))
                     .OrderByDescending(it => QuickSlots.Has(m_v, it)) // what you put in a quick slot first
+                    .ThenByDescending(HomeFirst)
                     .ThenByDescending(it => it.m_shared.m_food)
                     .FirstOrDefault();
                 if (best == null) break;
 
-                slots.Add(new Slot
-                {
-                    Item = ItemUtil.PrefabName(best),
-                    Display = Loc.Of(best.m_shared.m_name),
-                    Burn = best.m_shared.m_foodBurnTime,
-                    Time = best.m_shared.m_foodBurnTime,
-                    Health = best.m_shared.m_food,
-                    Regen = best.m_shared.m_foodRegen,
-                    Stamina = best.m_shared.m_foodStamina
-                });
+                slots.Add(Eaten(best));
                 WorkLog.Add(m_v, "e:" + ItemUtil.PrefabName(best), 1);
                 inv.RemoveOneItem(best);
                 ate = true;
@@ -519,7 +531,8 @@ namespace Villagers
 
         public FoodErrand(Villager v) { m_v = v; }
 
-        private bool Wanted(ItemDrop.ItemData it) => ItemUtil.IsFood(it) && !Feasts.IsFeast(it) && !m_v.m_food.HasSlotFor(ItemUtil.PrefabName(it));
+        private bool Wanted(ItemDrop.ItemData it) => ItemUtil.IsFood(it) && !Feasts.IsFeast(it) && m_v.m_food.Fits(ItemUtil.PrefabName(it));
+        private bool WantedHome(ItemDrop.ItemData it) => m_v.m_food.HomeFirst(it) && Wanted(it);
 
         /// <summary>Found nothing at the last look, and it isn't time for the next.</summary>
         public bool Waiting => m_chest == null && Time.time < m_retry;
@@ -532,25 +545,28 @@ namespace Villagers
 
         /// <summary>
         /// Its own chest first, then the Tavern's, then any settlement chest. Once the settlement has a
-        /// dining table, only the tables (the cook sets them), so nobody looks through every chest.
+        /// dining table, only the tables (the cook sets them), so nobody looks through every chest. A worker looks for home
+        /// dishes in all of those before any other food.
         /// </summary>
-        private Container PickChest()
+        private Container PickChest() => PickChest(WantedHome) ?? PickChest(Wanted);
+
+        private Container PickChest(System.Func<ItemDrop.ItemData, bool> wanted)
         {
             if (DiningTable.Any(m_v.Center, m_v.Radius))
             {
                 Settlement here = Settlement.For(m_v.Center, m_v.Radius);
                 System.Func<ItemDrop.ItemData, bool> menu = m_v.m_food.TableOnly ? TableMeals.Menu(here) : null;
-                return DiningTable.NearestWith(DiningTable.In(here, m_v.Center, m_v.Radius), it => Wanted(it) && (menu == null || menu(it)), m_v.transform.position);
+                return DiningTable.NearestWith(DiningTable.In(here, m_v.Center, m_v.Radius), it => wanted(it) && (menu == null || menu(it)), m_v.transform.position);
             }
             Container own = Houses.ChestOf(m_v);
-            if (own != null && own.GetInventory().GetAllItems().Any(Wanted)) return own;
+            if (own != null && own.GetInventory().GetAllItems().Any(wanted)) return own;
             Settlement s = Settlement.For(m_v.Center, m_v.Radius);
             Container tavern = s.ChestsIn(RoleSign.Role.Tavern)
-                .Where(c => c.GetInventory().GetAllItems().Any(it => Wanted(it) && StockControl.MayUse(s, it)))
+                .Where(c => c.GetInventory().GetAllItems().Any(it => wanted(it) && StockControl.MayUse(s, it)))
                 .OrderBy(c => Vector3.Distance(c.transform.position, m_v.transform.position))
                 .FirstOrDefault();
             if (tavern != null) return tavern;
-            return ChestUtil.FindChestWith(m_v.Center, m_v.Radius, Wanted, m_v.transform.position);
+            return ChestUtil.FindChestWith(m_v.Center, m_v.Radius, wanted, m_v.transform.position);
         }
 
         /// <summary>Returns true while busy with the errand.</summary>
@@ -582,11 +598,12 @@ namespace Villagers
                 m_chest = null;
                 return true;
             }
-            // Up to three kinds of food, a few of each.
+            // Up to three kinds of food, a few of each: only home dishes where there are any for a worker.
             var kinds = new HashSet<string>();
+            bool home = m_chest.GetInventory().GetAllItems().Any(WantedHome);
             ChestUtil.Take(m_chest, m_v.Pack, it =>
             {
-                if (!Wanted(it)) return false;
+                if (home ? !WantedHome(it) : !Wanted(it)) return false;
                 string n = ItemUtil.PrefabName(it);
                 if (kinds.Count >= 3 && !kinds.Contains(n)) return false;
                 kinds.Add(n);
@@ -596,7 +613,7 @@ namespace Villagers
             return true;
         }
 
-        /// <summary>One of each kind from the table for every empty slot, the most filling first.</summary>
+        /// <summary>Something from the table for every empty slot: a worker's home dishes first, then the most filling.</summary>
         private void EatAtTable()
         {
             if (!ChestUtil.Claim(m_chest)) return;
@@ -604,7 +621,7 @@ namespace Villagers
             Inventory table = m_chest.GetInventory();
             while (m_v.m_food.SlotCount < 3)
             {
-                ItemDrop.ItemData best = table.GetAllItems().Where(it => Wanted(it) && menu(it)).OrderByDescending(it => it.m_shared.m_food).FirstOrDefault();
+                ItemDrop.ItemData best = table.GetAllItems().Where(it => Wanted(it) && menu(it)).OrderByDescending(m_v.m_food.HomeFirst).ThenByDescending(it => it.m_shared.m_food).FirstOrDefault();
                 if (best == null) return;
                 WorkLog.Add(m_v, "e:" + ItemUtil.PrefabName(best), 1);
                 m_v.m_food.EatNow(best);

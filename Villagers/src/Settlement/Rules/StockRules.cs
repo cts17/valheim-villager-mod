@@ -62,15 +62,30 @@ namespace Villagers
         private static bool Number(string s, out int n) =>
             int.TryParse(s.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out n);
 
-        // ---------- the + and - buttons ----------
+        // ---------- setting them ----------
 
-        /// <summary>How much one click changes: 1, with Shift 10, with Ctrl 100.</summary>
-        public static int Step(bool shift, bool ctrl) => ctrl ? 100 : shift ? 10 : 1;
+        public static int SetMin(int to) => Clamp(to);
 
-        public static int StepMin(int min, int by) => Clamp(min + by);
+        /// <summary>A maximum below 1 is none of your own; "never" has a switch of its own.</summary>
+        public static int SetMax(int to) => to <= 0 ? StockRule.NoMax : Clamp(to);
 
-        /// <summary>The maximum after a click. One that isn't set starts from 0. Going down from 0 takes the maximum off again.</summary>
-        public static int StepMax(int max, int by) => max <= 0 && by < 0 ? StockRule.NoMax : Clamp(Math.Max(0, max) + by);
+        /// <summary>How far a slider goes: enough for what's usual for a stack this size, more once the number is there.</summary>
+        public static int SliderTop(int stack, int now)
+        {
+            int top = stack <= 1 ? 20 : stack <= 20 ? 100 : 1000;
+            while (top < now) top *= 10;
+            return Math.Min(Top, top);
+        }
+
+        /// <summary>
+        /// Running low: less than half of what it's made up to (or of the stock wanted when no maximum is set), or down to what's left for you.
+        /// </summary>
+        public static bool Low(int held, int min, int max, int wanted)
+        {
+            if (max == 0) return false;
+            int goal = max > 0 ? max : wanted;
+            return (goal > 0 && held * 2 < goal) || (min > 0 && held <= min);
+        }
 
         private static int Clamp(int n) => Math.Max(0, Math.Min(Top, n));
 
@@ -89,6 +104,10 @@ namespace Villagers
         /// </summary>
         public static bool MayMake(int max, bool crafted, bool listed, bool defaults) =>
             max != 0 && (!crafted || max > 0 || listed || defaults);
+
+        /// <summary>What the default crafts cover: of food and drink only what the config names, of anything else all of it.</summary>
+        public static bool Usual(bool defaults, StockKind kind, bool named) =>
+            defaults && (named || (kind != StockKind.Food && kind != StockKind.Mead));
 
         /// <summary>A maximum of 0: neither made nor gathered. Any other maximum is for crafting only, and gathering has no limit.</summary>
         public static bool Never(int max) => max == 0;

@@ -43,6 +43,7 @@ namespace Villagers
         private void SlowTick()
         {
             m_food.Tick(1f);
+            EpicLootShow.Tick(this); // auras of what they wear
             Leveling.Tick(this); // writes experience that has waited
             Requests.OwnerTick(this); // posts what it needs, every 20 s
             Bonds.BackTick(this);     // just raised: their friends and rivals

@@ -434,6 +434,8 @@ namespace Villagers
             public bool ForSomeone;
             /// <summary>For a recipe that takes any one of its ingredients: the one to fetch (CraftTick picks it).</summary>
             public Piece.Requirement Pick;
+            /// <summary>Made in the hands, wherever they stand: there's no station.</summary>
+            public bool ByHand;
             /// <summary>The quality the recipe is worked at (above 1 = an upgrade's cost and station level).</summary>
             public int Quality = 1;
             /// <summary>Set for work that doesn't make a new item (an upgrade): called when the work at the station
@@ -481,10 +483,10 @@ namespace Villagers
                 m_nullStamp = 0L;
                 m_craftStarted = -1f;
                 if (CraftUtil.OneOf(m_craft.Recipe)) m_craft.Pick = CraftUtil.PickOne(m_craft.Recipe, AllInReach(), 1, m_craft.Quality);
-                Claims.Claim(V, m_craft.Station);
+                if (!m_craft.ByHand) Claims.Claim(V, m_craft.Station);
                 Progress();
             }
-            if (!m_craft.Station || !CraftUtil.CanMakeAt(m_craft.Recipe, m_craft.Station, m_craft.Quality)) { DropCraft(5f); return false; }
+            if (!m_craft.ByHand && (!m_craft.Station || !CraftUtil.CanMakeAt(m_craft.Recipe, m_craft.Station, m_craft.Quality))) { DropCraft(5f); return false; }
 
             // 1. Ingredients into the pack, one kind at a time.
             Piece.Requirement missing = CraftUtil.Missing(m_craft.Recipe, V.Pack, out int more, m_craft.Quality, m_craft.Pick);
@@ -512,15 +514,19 @@ namespace Villagers
 
             // 2. To the station.
             CraftingStation st = m_craft.Station;
-            Go at = GoTo(st, st.transform.position, 2.5f, dt);
-            if (at == Go.GaveUp) { DropCraft(20f); return false; }
-            if (at != Go.Arrived) return true;
+            if (st)
+            {
+                Go at = GoTo(st, st.transform.position, 2.5f, dt);
+                if (at == Go.GaveUp) { DropCraft(20f); return false; }
+                if (at != Go.Arrived) return true;
+            }
+            else V.StopMoving();
 
             // 3. Work at it for a few seconds, then make it.
             if (m_craftStarted < 0f) m_craftStarted = Time.time;
-            V.m_ai.LookAt(st.transform.position);
+            if (st) V.m_ai.LookAt(st.transform.position);
             V.SetStatus(m_craft.Worked != null ? $"working on {m_craft.Why}" : $"making {CraftUtil.Name(m_craft.Recipe)}");
-            Claims.Claim(V, st);
+            if (st) Claims.Claim(V, st);
             if (Time.time - m_craftStarted < LevelPerks.CraftSeconds(V)) return true; // quicker with level
 
             if (m_craft.Worked != null)
@@ -550,8 +556,8 @@ namespace Villagers
             bool inPack = ItemUtil.AddWhole(V.Pack, made);
             if (!inPack)
             {
-                // Pack full: drop it at the station rather than lose it.
-                ItemDrop.DropItem(made, made.m_stack, st.transform.position + Vector3.up, Quaternion.identity);
+                // Pack full: drop it here rather than lose it.
+                ItemDrop.DropItem(made, made.m_stack, (st ? st.transform : V.transform).position + Vector3.up, Quaternion.identity);
             }
             WorkLog.Add(V, "c:" + ItemUtil.PrefabName(made), batch);
             Leveling.Work(V, 2f);

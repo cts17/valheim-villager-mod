@@ -32,6 +32,9 @@ namespace Villagers
         /// <summary>The picture of a marked companion, on every button and on the wheel.</summary>
         internal const string Icon = "TrophyWolf|WolfFang|TrophyDeer";
 
+        /// <summary>What being marked means, on the mouseover of every tick box for it.</summary>
+        internal const string About = "Party calls them to you from anywhere, asleep or at work. Do it again to send them home.";
+
         private const float Beside = 20f;      // a follower this close is with you
         private const float TownMargin = 15f;  // as for a town visit
 
@@ -145,8 +148,8 @@ namespace Villagers
                     .Concat(FallenOf(playerId).Where(o => o.Key.m_uid != id).Select(o => o.Value.Name)).ToList();
                 if (!PartyRules.RoomToMark(have.Count, Max))
                 {
-                    Net.Tell(playerId, Max == 0 ? "Nobody can follow you on this server"
-                        : $"You have {have.Count} companion{(have.Count == 1 ? "" : "s")} already: {PartyRules.Names(have)}. Unmark one first", true);
+                    Net.Tell(playerId, Max == 0 ? "No followers on this server"
+                        : $"{have.Count} already: {PartyRules.Names(have)}. Unmark one", true);
                     return;
                 }
             }
@@ -340,7 +343,7 @@ namespace Villagers
                 if (left.Count < NightWatch.Enough || left.Any(Watch)) continue;
                 ZDO stone = ZdoScan.All(SettlementBanner.PrefabName).FirstOrDefault(s => s != null && s.IsValid() && Vector3.Distance(s.GetPosition(), home) < 3f);
                 if (stone == null || !Tiers.JobOpen(Villager.JobType.Guard, stone.GetInt(Tiers.K_Tier, Tiers.Camp))) continue;
-                return $"with {g.GetString(Villager.K_Name, "Villager")} along, nobody is on the night watch at home";
+                return "no night watch at home now";
             }
             return "";
         }
@@ -359,18 +362,18 @@ namespace Villagers
                 case Told.Came: Say(text); break;
                 case Told.AllHere:
                     // in a fight, a key pressed over and over never sends them off
-                    if (Villager.Instances.Any(v => v && Marked(v) && v.IsMine(p) && v.CurrentMode == Villager.Mode.Follow && v.InCombat)) { Say("Your companions are with you"); break; }
+                    if (Villager.Instances.Any(v => v && Marked(v) && v.IsMine(p) && v.CurrentMode == Villager.Mode.Follow && v.InCombat)) { Say("All here"); break; }
                     s_homeFrom = Time.time + 0.6f;
                     s_homeUntil = Time.time + AgainSeconds;
-                    Say($"Your companions are with you. Press {KeyName} again to send them home");
+                    Say($"All here. {KeyName} again: home");
                     break;
-                case Told.NobodyCame: Say("None of your companions can come"); break;
-                case Told.NobodyMarked: Say("You have no companions yet. Open a villager's panel and click the wolf's head"); break;
+                case Told.NobodyCame: Say("Nobody can come"); break;
+                case Told.NobodyMarked: Say("None marked"); break;
                 case Told.MarkedOne:
-                    Say($"{text} is your companion now. {KeyName} brings them to you");
+                    Say($"{text} marked. {KeyName} calls them");
                     Hugin.Tip(Hugin.Party);
                     break;
-                case Told.UnmarkedOne: Say($"{text} is no longer your companion"); break;
+                case Told.UnmarkedOne: Say($"{text} unmarked"); break;
             }
             if (notes.Length > 0) p.Message(MessageHud.MessageType.TopLeft, Localization.instance.Localize(char.ToUpperInvariant(notes[0]) + notes.Substring(1)));
         }

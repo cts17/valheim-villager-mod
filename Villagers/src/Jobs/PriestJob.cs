@@ -92,20 +92,18 @@ namespace Villagers
             return t.position;
         }
 
-        /// <summary>For the building window: who serves here, the next gathering and the fallen waiting for the rite.</summary>
-        public static string SiteLine(RoleSign site)
+        /// <summary>For the building window: whether anyone serves here, then how many fallen wait for the rite.</summary>
+        public static void SiteFacts(Parts b, RoleSign site)
         {
             Words w = Titles(site.Style);
             SettlementBanner banner = SettlementBanner.FindCovering(site.transform.position);
             Vector3 c = banner != null ? banner.transform.position : site.transform.position;
             float r = banner != null ? banner.Range : 40f;
             bool priest = PriestJob.Present(c, r);
-            string who = priest ? $"A {w.Job} is at work here." : $"No {w.Job} at work yet: make a resident a Priest.";
-            int next = NextGathering();
-            string when = !VillagerConfig.Gatherings.Value ? "Gatherings are off." : next == Pastimes.Today ? $"The {w.Gathering} is this morning." : $"Next {w.Gathering}: day {next}.";
+            b.Fact(w.Job, priest ? "At work" : "Nobody yet", priest ? (Color?)null : KitLook.Needs);
             int waiting = Roster.List.Count(e => e.Waiting && e.HasHome && Vector3.Distance(e.Home, c) < 3f);
-            string fallen = waiting > 0 ? $" {waiting} of your fallen wait for the dusk rite." : "";
-            return who + " " + when + fallen;
+            b.Fact("Fallen who wait for dusk", waiting > 0 ? waiting.ToString() : "None");
+            if (!priest) b.Text("Give a villager the Priest's job.");
         }
 
         // ---------- the gathering ----------
@@ -276,8 +274,8 @@ namespace Villagers
         private static string NotYet(Villager priest)
         {
             if (HasPrayed(priest)) return null;
-            if (!MayPray(priest)) return $"{priest.VName} is new to this. They can bless you once they've said their first morning prayers, tomorrow.";
-            return $"{priest.VName} hasn't said the morning prayers yet. Come back when they have.";
+            if (!MayPray(priest)) return "Blessings start tomorrow";
+            return "After morning prayers";
         }
 
         private static float s_playerCheck;
@@ -296,7 +294,7 @@ namespace Villagers
             if (Vector3.Distance(p.transform.position, at) > 12f && !site.Covers(p.transform.position)) return;
             Words w = Titles(site.Style);
             Apply(p);
-            p.Message(MessageHud.MessageType.Center, $"You joined the {w.Gathering}. Blessed for {VillagerConfig.BlessMinutes.Value:0} minutes: you lose no skills if you die.");
+            p.Message(MessageHud.MessageType.Center, $"You joined the {w.Gathering}. Blessed {VillagerConfig.BlessMinutes.Value:0} min: no skill loss");
         }
 
         // ---------- Blessed ----------
@@ -312,7 +310,7 @@ namespace Villagers
             s_effect = ScriptableObject.CreateInstance<StatusEffect>();
             s_effect.name = EffectName;
             s_effect.m_name = "Blessed";
-            s_effect.m_tooltip = "You lose no skills if you die.";
+            s_effect.m_tooltip = "No skill loss";
             s_effect.m_ttl = 20f * 60f;
             Jotunn.Managers.ItemManager.Instance.AddStatusEffect(new Jotunn.Entities.CustomStatusEffect(s_effect, false));
         }
@@ -340,7 +338,7 @@ namespace Villagers
             }
             if (BlessedToday(p))
             {
-                p.Message(MessageHud.MessageType.Center, "You've had your blessing today. Come back tomorrow.");
+                p.Message(MessageHud.MessageType.Center, "Blessed already today");
                 return;
             }
             string notYet = priest != null ? NotYet(priest) : null;
@@ -355,7 +353,7 @@ namespace Villagers
                 Speech.Say(priest, w.Greeting);
                 priest.m_ai.LookAt(p.transform.position);
             }
-            p.Message(MessageHud.MessageType.Center, $"{w.Greeting} You are blessed for {VillagerConfig.BlessMinutes.Value:0} minutes: you lose no skills if you die.");
+            p.Message(MessageHud.MessageType.Center, $"{w.Greeting} Blessed {VillagerConfig.BlessMinutes.Value:0} min: no skill loss");
         }
 
         private static void Apply(Player p)

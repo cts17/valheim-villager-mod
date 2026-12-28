@@ -7,14 +7,15 @@ namespace Villagers
     /// <summary>
     /// A villager's quick slots: foods and meads you choose for them to keep at hand, as your own quick slots do.
     /// Set them in the gear view beside the villager's pack (drop a food or mead on a slot; right-click clears it).
-    ///  - Each slot names an item (by prefab), not a stack. It shows how many of it the pack holds.
+    ///  - Each slot names an item (by prefab). A stack of it sits in the slot itself, a cell of the pack that its grid
+    ///    doesn't show (GearSlots.FileQuick), topped up from the pack. Only what's over one stack is in the pack's grid.
     ///  - The villager eats and drinks quick-slot items before others of the same use.
     ///  - At work, a quick-slot food or mead they've run out of becomes a request to the Cook or Brewer for that item.
     /// Kept on the villager's saved data ("vlg_quick", prefab names split by ';'), set by the game that runs it.
     /// </summary>
     internal static class QuickSlots
     {
-        public const int Max = 8;
+        public const int Max = GearSlots.QuickCells; // as many as fit beside the gear on its second row
         internal const string K_QuickName = "vlg_quick"; // by name, for Carry
         private static readonly int K_Quick = K_QuickName.GetStableHashCode();
         public const string Rpc = "VLG_SetQuick";

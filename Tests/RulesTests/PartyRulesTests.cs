@@ -74,7 +74,7 @@ namespace Villagers.Tests
                 T.Eq("Leif joins your party", PartyRules.Came(new[] { W("Leif") }, new[] { Fate.Comes }), "one");
                 T.Eq("", PartyRules.Came(new[] { F("Leif") }, new[] { Fate.WithYou }), "nobody came");
                 One ore = W("Leif"); ore.Carrying = "Copper ore";
-                T.Eq("Leif carries Copper ore, which can't go through a portal", PartyRules.Why(ore, Fate.Carrying, 4), "ore");
+                T.Eq("Leif carries Copper ore (no portal)", PartyRules.Why(ore, Fate.Carrying, 4), "ore");
                 T.Eq("", PartyRules.Why(ore, Fate.Comes, 4), "no reason for one who comes");
                 foreach (Fate f in Enum.GetValues(typeof(Fate)))
                     T.Eq(f == Fate.Comes || f == Fate.WithYou, PartyRules.Why(ore, f, 4).Length == 0, "a reason for " + f);

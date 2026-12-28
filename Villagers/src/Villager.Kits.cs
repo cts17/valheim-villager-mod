@@ -17,7 +17,7 @@ namespace Villagers
     /// </summary>
     public partial class Villager
     {
-        internal const string SaveKitRpc = "VLG_SaveKit";
+        internal const string SaveKitRpc = "VLG_SaveKit", FetchRpc = "VLG_FetchPick";
         internal static string KitKey(int role) => "vlg_kit" + role;
         internal static readonly int K_KitShort = "vlg_kit_short".GetStableHashCode();
 
@@ -49,6 +49,23 @@ namespace Villagers
             if (!IsMine(p) || CurrentMode == Mode.Wild) return false;
             m_nview.InvokeRPC(SaveKitRpc, (int)r);
             return true;
+        }
+
+        /// <summary>A piece you picked that they don't carry: they fetch it from the settlement's chests, as for a kit.</summary>
+        internal bool RequestFetch(Player p, string prefab)
+        {
+            if (!IsMine(p) || CurrentMode == Mode.Wild || string.IsNullOrEmpty(prefab)) return false;
+            m_nview.InvokeRPC(FetchRpc, prefab);
+            return true;
+        }
+
+        private void RPC_Fetch(long sender, string prefab)
+        {
+            if (!m_nview.IsOwner() || string.IsNullOrEmpty(prefab) || ObjectDB.instance == null || ObjectDB.instance.GetItemPrefab(prefab) == null) return;
+            if (!m_kitFetch.Contains(prefab)) m_kitFetch.Add(prefab);
+            m_kitShort.Clear();
+            m_kitUntil = Time.time + 150f;
+            Zdo.Set(K_KitShort, "");
         }
 
         private void RPC_SaveKit(long sender, int role)
@@ -149,7 +166,7 @@ namespace Villagers
             Zdo.Set(K_KitShort, shortOf);
             m_packDirty = true;
             m_gearForce = true;
-            if (shortOf.Length > 0) Net.Tell(OwnerId, $"{VName}'s kit is missing {shortOf}");
+            if (shortOf.Length > 0) Net.Tell(OwnerId, $"{VName}'s kit is missing: {shortOf}");
         }
     }
 }

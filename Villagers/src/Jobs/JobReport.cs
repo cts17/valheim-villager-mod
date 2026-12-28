@@ -115,15 +115,15 @@ namespace Villagers
             sb.Append($"\nDoing: {(v.Status.Length > 0 ? v.Status : "nothing")}");
             if (r.Blocker.Length > 0) sb.Append($"\nWaiting {Time.time - r.BlockerSince:0} s because: {r.Blocker}");
             if (r.Target.Length > 0) sb.Append($"\nOn: {r.Target}{(r.TargetDist >= 0f ? $", {r.TargetDist:0.0} m away" : "")}");
-            sb.Append($"\nLast work done: {r.SinceProgress:0} s ago");
-            sb.Append($"\nGave up: {r.GiveUps} times · stuck: {r.Stucks} times");
+            sb.Append($"\nLast work: {r.SinceProgress:0} s ago");
+            sb.Append($"\nGave up {r.GiveUps}x, stuck {r.Stucks}x");
             if (v.m_scheduler != null) sb.Append($"\nJobs: {v.m_scheduler.Describe()}");
             // borrowed tools, and what another player's ward keeps them from
             string loans = v.IsValid ? v.Zdo.GetString(VillagerJob.K_Loans, "") : "";
             if (loans.Length > 0)
-                sb.Append($"\nBorrowed from the chests: {string.Join(", ", loans.Split(';').Select(x => x.Split('@')[0]))}");
+                sb.Append($"\nBorrowed: {string.Join(", ", loans.Split(';').Select(x => x.Split('@')[0]))}");
             Settlement s = Settlement.For(v.Center, v.Radius);
-            if (s.Warded.Count > 0) sb.Append($"\nLeft alone: {s.Warded.Count} chests, stations or doors behind another player's ward");
+            if (s.Warded.Count > 0) sb.Append($"\nWarded: {s.Warded.Count}");
             if (r.Problems.Count > 0)
             {
                 sb.Append("\n\nLately:");

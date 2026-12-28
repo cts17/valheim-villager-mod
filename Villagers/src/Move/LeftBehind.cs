@@ -83,27 +83,24 @@ namespace Villagers
             for (int i = 0; i < names.Count; i++)
             {
                 string w = why[i] ?? "";
-                parts.Add(w == Down ? $"{names[i]} was left behind, knocked out"
-                    : w.Length > 0 ? $"{names[i]} was left behind, carrying {w}" : $"{names[i]} was left behind");
+                parts.Add($"Left behind: {names[i]}" + (w == Down ? " (down)" : w.Length > 0 ? $" ({w})" : ""));
                 come |= w != Down;
                 items |= w.Length > 0 && w != Down;
             }
             string text = string.Join("\n", parts);
-            if (come) text += $"\nPress {KeyName} three times to bring them" + (items ? ". What a portal won't take gets dropped" : "");
+            if (come) text += $"\n3x {KeyName} brings them" + (items ? ". Drops their ore" : "");
             p.Message(MessageHud.MessageType.Center, Yellow(text));
+            if (come) Hugin.Tip(Hugin.LeftBehind);
         }
 
         internal static string Yellow(string text) => "<color=yellow>" + text + "</color>";
 
         /// <summary>The summon key as it's written on the keyboard: "Shift+'".</summary>
-        internal static string KeyName
-        {
-            get
-            {
-                var k = VillagerConfig.RecallKey.Value;
-                return string.Join("+", k.Modifiers.Concat(new[] { k.MainKey }).Select(One).ToArray());
-            }
-        }
+        internal static string KeyName => KeyText(VillagerConfig.RecallKey.Value);
+
+        /// <summary>A key as it's written on the keyboard, "" for none.</summary>
+        internal static string KeyText(BepInEx.Configuration.KeyboardShortcut k) =>
+            k.MainKey == KeyCode.None ? "" : string.Join("+", k.Modifiers.Concat(new[] { k.MainKey }).Select(One).ToArray());
 
         private static string One(KeyCode k)
         {
@@ -113,7 +110,21 @@ namespace Villagers
                 case KeyCode.LeftControl: case KeyCode.RightControl: return "Ctrl";
                 case KeyCode.LeftAlt: case KeyCode.RightAlt: return "Alt";
                 case KeyCode.Quote: return "'";
-                default: return k.ToString();
+                case KeyCode.Escape: return "Esc";
+                case KeyCode.Return: return "Enter";
+                case KeyCode.BackQuote: return "`";
+                case KeyCode.Comma: return ",";
+                case KeyCode.Period: return ".";
+                case KeyCode.Slash: return "/";
+                case KeyCode.Semicolon: return ";";
+                case KeyCode.LeftBracket: return "[";
+                case KeyCode.RightBracket: return "]";
+                case KeyCode.Mouse2: return "Middle click";
+                case KeyCode.Mouse3: return "Mouse 4";
+                case KeyCode.Mouse4: return "Mouse 5";
+                default:
+                    string s = k.ToString();
+                    return s.StartsWith("Alpha", System.StringComparison.Ordinal) ? s.Substring(5) : s;
             }
         }
 

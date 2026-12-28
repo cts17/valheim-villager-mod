@@ -258,6 +258,7 @@ namespace Villagers
             m_nview.Register<string, int>(WorkLog.Rpc, (sender, key, n) => { if (m_nview.IsOwner()) WorkLog.Add(this, key, n); });
             m_nview.Register<int, string>(GearLocks.Rpc, RPC_SetLock);
             m_nview.Register<int>(SaveKitRpc, RPC_SaveKit); // gear kits
+            m_nview.Register<string>(FetchRpc, RPC_Fetch);
             m_nview.Register<int, string>(Wages.HiredRpc, (sender, price, what) => { if (m_nview.IsOwner()) Wages.Hired(Zdo, price, what); });
             Leveling.Register(this); // experience from hits that land on another game
             m_nview.Register(JobReport.AskRpc, sender => JobReport.RPC_Ask(this, sender));
@@ -375,7 +376,7 @@ namespace Villagers
             bool owner = m_nview.IsOwner();
             if (!owner)
             {
-                if (m_wasOwner) { m_wasOwner = false; LoseReady(); m_food.ForgetCache(); m_pose.Release(false); m_combat.Reset(); }
+                if (m_wasOwner) { m_wasOwner = false; EpicLootShow.Drop(this); LoseReady(); m_food.ForgetCache(); m_pose.Release(false); m_combat.Reset(); }
                 return;
             }
             if (!m_wasOwner)
@@ -467,25 +468,40 @@ namespace Villagers
 
         private void GiveStarterItems(BiomeHire b)
         {
+            var gear = new List<KeyValuePair<string, int>>();
             int kit = LoadoutRules.Pick(b.Loadouts.Count, b.LoadoutChance, Random.Range(0f, 100f));
-            if (kit >= 0)
+            if (kit >= 0) gear.AddRange(b.Loadouts[kit].Items);
+            else
             {
-                bool fed = false;
-                foreach (var kv in b.Loadouts[kit].Items)
-                {
-                    GameObject prefab = ObjectDB.instance ? ObjectDB.instance.GetItemPrefab(kv.Key) : null;
-                    ItemDrop drop = prefab ? prefab.GetComponent<ItemDrop>() : null;
-                    fed |= drop && ItemUtil.IsFood(drop.m_itemData);
-                    ItemUtil.Add(Pack, kv.Key, kv.Value);
-                }
-                if (!fed) foreach (var kv in b.Food) ItemUtil.Add(Pack, kv.Key, kv.Value);
-                return;
+                if (b.Weapons.Count > 0) gear.Add(new KeyValuePair<string, int>(b.Weapons[Random.Range(0, b.Weapons.Count)], 1));
+                int chance = LoadoutRules.ArmorChance(b.Tier, b.ArmorChance);
+                foreach (string armor in b.Armor)
+                    if (Random.Range(0, 100) < chance) gear.Add(new KeyValuePair<string, int>(armor, 1));
+                gear.AddRange(b.Extras);
             }
-            if (b.Weapons.Count > 0) ItemUtil.Add(Pack, b.Weapons[Random.Range(0, b.Weapons.Count)], 1);
-            foreach (string armor in b.Armor)
-                if (Random.Range(0, 100) < b.ArmorChance) ItemUtil.Add(Pack, armor, 1);
-            foreach (var kv in b.Extras) ItemUtil.Add(Pack, kv.Key, kv.Value);
-            foreach (var kv in b.Food) ItemUtil.Add(Pack, kv.Key, kv.Value);
+            bool fed = false, one = false, two = false;
+            foreach (var kv in gear)
+            {
+                ItemDrop.ItemData it = ItemOf(kv.Key);
+                if (it == null) continue;
+                fed |= kit >= 0 && ItemUtil.IsFood(it); // a loadout's own food replaces the biome's
+                one |= it.m_shared.m_itemType == ItemDrop.ItemData.ItemType.OneHandedWeapon;
+                two |= CombatRole.TwoHanded(it);
+            }
+            bool shield = LoadoutRules.TakesShield(one, two);
+            foreach (var kv in gear)
+            {
+                if (!shield && ItemOf(kv.Key)?.m_shared.m_itemType == ItemDrop.ItemData.ItemType.Shield) continue;
+                ItemUtil.Add(Pack, kv.Key, kv.Value);
+            }
+            if (!fed) foreach (var kv in b.Food) ItemUtil.Add(Pack, kv.Key, kv.Value);
+        }
+
+        private static ItemDrop.ItemData ItemOf(string prefabName)
+        {
+            GameObject prefab = ObjectDB.instance ? ObjectDB.instance.GetItemPrefab(prefabName) : null;
+            ItemDrop drop = prefab ? prefab.GetComponent<ItemDrop>() : null;
+            return drop ? drop.m_itemData : null;
         }
 
         /// <summary>From the Looks window, on whoever runs them: their name, hair, beard, hair colour or skin.</summary>
@@ -614,7 +630,7 @@ namespace Villagers
             if (!Tiers.On) return true;
             if (!JobOpen(j, out string why))
             {
-                p?.Message(MessageHud.MessageType.Center, $"{VName} won't take this job yet\n{why}");
+                p?.Message(MessageHud.MessageType.Center, $"Not yet\n{why}");
                 return false;
             }
             SettlementBanner home = Tiers.HomeOf(this);
@@ -633,8 +649,8 @@ namespace Villagers
             foreach (Villager w in Tiers.Workers(home)) if (w != except && w.Holds(JobType.Trader)) traders++;
             int cap = Tiers.TraderCap(tier);
             if (traders < cap) return "";
-            return tier < Tiers.Top ? $"A {Tiers.Name(tier)} has room for {cap} trader{(cap == 1 ? "" : "s")}; a {Tiers.Name(tier + 1)} has room for {Tiers.TraderCap(tier + 1)}"
-                : $"A {Tiers.Name(tier)} has room for {cap} traders";
+            return tier < Tiers.Top ? $"{Tiers.Name(tier)}: {cap} trader{(cap == 1 ? "" : "s")}. {Tiers.Name(tier + 1)}: {Tiers.TraderCap(tier + 1)}"
+                : $"{Tiers.Name(tier)}: {cap} traders";
         }
 
         /// <summary>
@@ -660,7 +676,7 @@ namespace Villagers
             if (home != null) return Tiers.JobOpen(j, Tiers.Of(home)) ? "" : Tiers.OpensAt(need);
             int best = YourTiers.Best(Player.m_localPlayer);
             if (best >= need) return "";
-            return best == YourTiers.None && need == Tiers.Camp ? "needs a settlement. Place a settlement stone first"
+            return best == YourTiers.None && need == Tiers.Camp ? "Needs a settlement"
                 : $"opens once a settlement of yours is {(need == Tiers.Outpost ? "an" : "a")} {Tiers.Name(need)}";
         }
 

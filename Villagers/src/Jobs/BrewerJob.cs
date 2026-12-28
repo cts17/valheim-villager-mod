@@ -8,8 +8,10 @@ namespace Villagers
     /// The brewer keeps the settlement's fermenters going.
     ///   1. Taps fermenters whose mead is ready, picks up the mead and stores it (Brewery first, then the Storehouse).
     ///   2. Fills empty fermenters with a mead base from the chests: the base whose mead the settlement has least of.
-    ///   3. With an empty fermenter and no base in the chests, makes a base at a cauldron from what the chests hold.
-    /// Once the settlement has a Brewery sign, they only use the fermenters and cauldrons inside a Brewery.
+    ///   3. With an empty fermenter and no base in the chests, makes a base at a mead ketill from what the chests hold.
+    /// Only what's on the Brewery's list, given an amount on the Stock tab or approved for a villager gets made, and the config's
+    /// beers while the default crafts are on. Dandelion beer is stirred at a workbench: it needs no fermenter.
+    /// Once the settlement has a Brewery sign, they only use the fermenters and mead ketills inside a Brewery.
     /// The fermenter calls (RPC_Tap, RPC_AddItem) and its status are the game's own. RPC_AddItem takes the base's prefab
     /// hash and a flag (checked in the game's code at build time), not its name.
     /// </summary>
@@ -28,7 +30,7 @@ namespace Villagers
         private string m_baseWhy = "";
         private readonly HashSet<string> m_outputs = new HashSet<string>();
 
-        private bool IsMead(ItemDrop.ItemData it) => m_outputs.Contains(ItemUtil.PrefabName(it));
+        private bool IsMead(ItemDrop.ItemData it) => m_outputs.Contains(ItemUtil.PrefabName(it)) || HomeMenu.IsBeer(ItemUtil.PrefabName(it));
         protected override RoleSign.Role[] StoreIn => new[] { RoleSign.Role.Brewery, RoleSign.Role.Storehouse };
         protected override bool Busy => m_station != null || Crafting;
         protected override string BusyWith => m_station ? m_station.m_name : "a fermenter";
@@ -134,6 +136,7 @@ namespace Villagers
             Dictionary<string, int> stock = s.Stock();
             Fermenter.ItemConversion best = null;
             int fewest = int.MaxValue;
+            bool thirsty = Thirsty(stock);
             List<VillagerRequest> asked = Asked(s, out _); // asked-for meads first
             Dictionary<string, int> list = KeepLists.SignList(s, RoleSign.Role.Brewery); // the Brewery's meads
             foreach (Fermenter.ItemConversion c in f.m_conversion)
@@ -142,8 +145,7 @@ namespace Villagers
                 stock.TryGetValue(c.m_from.gameObject.name, out int bases);
                 bases += V.Pack.CountItems(c.m_from.m_itemData.m_shared.m_name);
                 if (inStock && bases <= 0) continue;
-                stock.TryGetValue(c.m_to.gameObject.name, out int meads);
-                if (asked.Any(q => Wants(q, c.m_to))) meads -= 100000;
+                int meads = Count(c, stock) + 100000 * Order(c, asked, list, thirsty);
                 if (meads < fewest) { fewest = meads; best = c; }
             }
             return best;
@@ -151,8 +153,8 @@ namespace Villagers
 
         /// <summary>
         /// Whether this fermenter conversion may be brewed. A mead a villager asks for (approved, or with the default crafts
-        /// on) or one given an amount on the Stock tab always may. With a Brewery list, listed meads below their amount; without one, the config's BrewSet while the
-        /// default crafts are on.
+        /// on) or one given an amount on the Stock tab always may. With a Brewery list, listed meads below their amount; without one, the config's
+        /// DefaultBeers while the default crafts are on, and past those amounts while the daily drink is low.
         /// </summary>
         private bool Brews(Settlement s, Fermenter.ItemConversion c, Dictionary<string, int> list, Dictionary<string, int> stock, List<VillagerRequest> asked)
         {
@@ -173,7 +175,51 @@ namespace Villagers
                 return have < want;
             }
             if (max > 0) return true;
-            return StockControl.Defaults(s) && (VillagerConfig.BrewSet.Count == 0 || VillagerConfig.BrewSet.Contains(c.m_from.gameObject.name));
+            return StockControl.Defaults(s) && VillagerConfig.DefaultBeers.TryGetValue(mead, out int usual) && usual > 0 && (Count(c, stock) < usual || Daily(c) && Thirsty(stock));
+        }
+
+        private static int Order(Fermenter.ItemConversion c, List<VillagerRequest> asked, Dictionary<string, int> list, bool thirsty) =>
+            EatRules.BrewOrder(asked.Any(q => Wants(q, c.m_to)), list.Count > 0, thirsty && Daily(c));
+
+        /// <summary>How many of a drink there are, to even them out. A beer counts what's fermenting and set out too.</summary>
+        private int Count(Fermenter.ItemConversion c, Dictionary<string, int> stock)
+        {
+            string drink = c.m_to.gameObject.name;
+            if (HomeMenu.IsBeer(drink)) return Held(drink, stock) + Fermenting(c);
+            stock.TryGetValue(drink, out int n);
+            return n;
+        }
+
+        /// <summary>How many there are in the chests and on the dining tables.</summary>
+        private int Held(string drink, Dictionary<string, int> stock)
+        {
+            stock.TryGetValue(drink, out int n);
+            foreach (Container t in DiningTable.In(Settlement.For(V.Center, V.Radius), V.Center, V.Radius)) // what's set out isn't in the stock
+                foreach (ItemDrop.ItemData it in t.GetInventory().GetAllItems()) if (ItemUtil.PrefabName(it) == drink) n += it.m_stack;
+            return n;
+        }
+
+        /// <summary>A beer or a Tasty mead: what everyone has one of each day.</summary>
+        private static bool Daily(Fermenter.ItemConversion c) => c.m_to && EatRules.DrinkRank(c.m_to.gameObject.name, "") >= 0;
+
+        /// <summary>The daily drinks in the chests and the fermenters won't last long.</summary>
+        private bool Thirsty(Dictionary<string, int> stock)
+        {
+            int people = 0;
+            foreach (Villager v in Requests.Around(V.Center, V.Radius)) if (v.CurrentMode == Villager.Mode.Work) people += Needs.DrinksWanted(v);
+            if (!Needs.On || people == 0) return false;
+            int held = 0;
+            foreach (KeyValuePair<string, int> kv in stock) if (EatRules.DrinkRank(kv.Key, "") >= 0) held += kv.Value;
+            foreach (Container t in DiningTable.In(Settlement.For(V.Center, V.Radius), V.Center, V.Radius)) // what's set out isn't in the stock
+                foreach (ItemDrop.ItemData it in t.GetInventory().GetAllItems()) if (Needs.IsDrink(it)) held += it.m_stack;
+            foreach (Fermenter f in Fermenters())
+            {
+                if (f.GetStatus() == Fermenter.Status.Empty) continue;
+                int hash = f.GetContent();
+                foreach (Fermenter.ItemConversion c in f.m_conversion)
+                    if (c.m_from && Daily(c) && c.m_from.gameObject.name.GetStableHashCode() == hash) held += c.m_producedItems;
+            }
+            return held < EatRules.DrinksWanted(people);
         }
 
         /// <summary>A fermenter here already holds a mead that fills the same requests as this one.</summary>
@@ -251,7 +297,7 @@ namespace Villagers
 
         // ---------- making a mead base ----------
 
-        /// <summary>With an empty fermenter and no base in the chests: a base the chests have the ingredients for, at a cauldron.</summary>
+        /// <summary>With an empty fermenter and no base in the chests: a base the chests have the ingredients for, at a mead ketill.</summary>
         private CraftPlan PlanBase()
         {
             if (!V.PackReady) return null;
@@ -259,21 +305,24 @@ namespace Villagers
             Fermenter empty = all.FirstOrDefault(f => Free(f) && f.GetStatus() == Fermenter.Status.Empty);
             m_baseWhy = "";
             Settlement s = Settlement.For(V.Center, V.Radius);
-            if (empty == null) return PlanStockBase(s, all);
+            if (empty == null) return PlanReadyBeer(s) ?? PlanStockBase(s, all);
             Dictionary<string, int> have = AllInReach();
             Dictionary<string, int> stock = s.Stock();
-            bool breweryOnly = s.HasRole(RoleSign.Role.Brewery);
+            bool breweryOnly = s.HasRole(RoleSign.Role.Brewery), thirsty = Thirsty(stock);
             List<VillagerRequest> asked = Asked(s, out int unapproved);
             Dictionary<string, int> list = KeepLists.SignList(s, RoleSign.Role.Brewery);
             List<Fermenter.ItemConversion> brews = empty.m_conversion.Where(x => Brews(s, x, list, stock, asked)).ToList();
             if (brews.Count == 0 && list.Count == 0 && StockControl.NothingOn(s)) m_baseWhy = StockControl.OffWhy;
             if (brews.Count == 0 && unapproved > 0) m_baseWhy = Requests.WaitingText(unapproved);
+            CraftPlan stirred = brews.Any(x => asked.Any(q => Wants(q, x.m_to))) ? null : PlanReadyBeer(s); // what's asked for has first call on the honey
+            if (stirred != null) return stirred;
             foreach (Fermenter.ItemConversion c in brews
-                .OrderBy(x => asked.Any(q => Wants(q, x.m_to)) ? 0 : 1)
-                .ThenBy(x => { stock.TryGetValue(x.m_to.gameObject.name, out int n); return n; }))
+                .OrderBy(x => Order(x, asked, list, thirsty))
+                .ThenBy(x => Count(x, stock)))
             {
                 Recipe r = CraftUtil.RecipeFor(c.m_from.gameObject.name);
                 if (r == null || StockControl.AtMax(s, c.m_from.gameObject.name)) continue;
+                if (list.Count == 0 && HomeMenu.IsBeer(c.m_to.gameObject.name) && !KnownRecipes.Knows(V.OwnerId, r)) continue; // only what the owner has learned
                 if (!CraftUtil.Affordable(r, have))
                 {
                     if (m_baseWhy.Length == 0) m_baseWhy = $"an empty fermenter, no base in the chests, and {CraftUtil.Name(r)} is short of {CraftUtil.ShortText(r, have, s: s)}";
@@ -289,7 +338,38 @@ namespace Villagers
                 }
                 return new CraftPlan { Recipe = r, Station = st, Why = "an empty fermenter and no base in the chests" };
             }
-            return PlanStockBase(s, all);
+            return PlanReadyBeer(s) ?? PlanStockBase(s, all);
+        }
+
+        /// <summary>
+        /// A beer that needs no fermenting: up to its amount on the Stock tab or the Brewery's list, else while the default
+        /// crafts are on up to its amount in DefaultBeers, or more when there's little of the daily drink, or one batch for whoever asks. At the Brewery's workbench, or any other.
+        /// </summary>
+        private CraftPlan PlanReadyBeer(Settlement s)
+        {
+            Dictionary<string, int> have = null;
+            foreach (HomeBeer b in HomeMenu.Beers)
+            {
+                if (b.BasePrefab.Length > 0) continue;
+                int max = StockControl.Max(s, b.Prefab);
+                Recipe r = max == 0 ? null : CraftUtil.RecipeFor(b.Prefab);
+                if (r == null || !KnownRecipes.Knows(V.OwnerId, r)) continue;
+                Dictionary<string, int> stock = s.Stock(), list = KeepLists.SignList(s, RoleSign.Role.Brewery);
+                int held = Held(b.Prefab, stock);
+                held += V.Pack.CountItems(r.m_item.m_itemData.m_shared.m_name);
+                int target;
+                if (list.Count > 0) target = list.TryGetValue(b.Prefab, out int want) ? StockRules.Goal(want, max) : Mathf.Max(0, max);
+                else if (max > 0) target = max;
+                else if (!StockControl.Defaults(s) || !VillagerConfig.DefaultBeers.TryGetValue(b.Prefab, out int usual) || usual <= 0) target = 0;
+                else target = Thirsty(stock) ? Mathf.Max(held + 1, usual) : usual;
+                if (held >= target && (held > 0 || !Asked(s, out _).Any(q => Wants(q, r.m_item)))) continue;
+                if (have == null) have = AllInReach();
+                if (!CraftUtil.Affordable(r, have)) continue;
+                CraftingStation st = CraftUtil.StationFor(s, r, V.transform.position, RoleSign.Role.Brewery) ?? CraftUtil.StationFor(s, r, V.transform.position);
+                if (st == null || !Free(st)) continue;
+                return new CraftPlan { Recipe = r, Station = st, Why = "beer for the settlement", Done = it => m_outputs.Add(ItemUtil.PrefabName(it)) };
+            }
+            return null;
         }
 
         /// <summary>A mead base given an amount of its own on the Stock tab: made up to that, with the fermenters busy or not.</summary>

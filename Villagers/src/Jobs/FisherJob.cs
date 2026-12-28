@@ -79,7 +79,7 @@ namespace Villagers
                 if (searching) { V.SetStatus("looking for water"); V.IdleNearHome(dt); return; }
                 if (StoreWhenIdle(dt, IsFish)) return;
                 NothingAtHome();
-                Idle(AndTrip(m_markers.Count > 0 ? "no water by the fishing markers" : $"no water within {VillagerConfig.FishRange.Value:0} m of the stone"), dt);
+                Idle(AndTrip(m_markers.Count > 0 ? "no water by the fishing markers" : $"no water within {VillagerConfig.FishRange.Value:0} m"), dt);
                 return;
             }
 

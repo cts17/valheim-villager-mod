@@ -86,10 +86,11 @@ namespace Villagers
         }
 
         /// <summary>The price multiplier for an item: 1 plus 10% per recent purchase, at most 1.5.</summary>
-        public static float Markup(Villager v, string prefab)
+        /// more: after this many further purchases.
+        public static float Markup(Villager v, string prefab, int more = 0)
         {
             Read(v).TryGetValue(prefab, out Line l);
-            float steps = (l != null ? StepsNow(l, Today) : 0f) + Pending(v, prefab);
+            float steps = (l != null ? StepsNow(l, Today) : 0f) + Pending(v, prefab) + more;
             return 1f + Mathf.Min(VillagerConfig.TraderMaxRise.Value, VillagerConfig.TraderRisePerBuy.Value * steps);
         }
 

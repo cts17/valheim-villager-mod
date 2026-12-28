@@ -35,7 +35,7 @@ namespace Villagers
                 if (warned > 0f)
                 {
                     z.Set(K_Warned, 0f);
-                    if (On) Tell(v, $"{v.VName} is happier now and staying", false);
+                    if (On) Tell(v, $"{v.VName} stays", false);
                 }
                 return;
             }
@@ -47,7 +47,7 @@ namespace Villagers
                 if (now - since < Days * Day || OwnerHere(v) == null) return;
                 z.Set(K_Warned, (float)now);
                 string why = Needs.Missing(v);
-                Tell(v, $"{v.VName} is thinking of leaving{(why.Length > 0 ? ": no " + why : "")}", true);
+                Tell(v, $"{v.VName} may leave{(why.Length > 0 ? ": no " + why : "")}", true);
                 Speech.Say(v, why.Length > 0 ? $"I can't go on like this. No {why}..." : "I can't go on like this...");
                 Saga.Note(v.HomePos, $"{v.FullName} spoke of leaving");
                 return;
@@ -105,9 +105,9 @@ namespace Villagers
                 }
                 bool left = pack.NrOfItems() > 0;
                 if (left && m_packObj != null) m_packObj.TurnIntoTombstone();
-                string line = $"{FullName} left the settlement, unhappy{(why.Length > 0 ? " (no " + why + ")" : "")}";
+                string line = $"{FullName} left {(SettlementBanner.FindAtHome(HomePos)?.NameOr("the settlement") ?? "the settlement")}, unhappy{(why.Length > 0 ? " (no " + why + ")" : "")}";
                 Saga.Note(HomePos, line);
-                Leaving.Tell(this, line + (left ? ". What didn't fit in the chests is in a tombstone" : ""), false);
+                Leaving.Tell(this, line + (left ? ". The rest: in a tombstone" : ""), false);
                 Mood.AddAll(HomePos, Mood.Leaving, $"{VName} left", -4f, 2f, this);
                 Bonds.Left(this);
                 ZNetScene.instance.Destroy(gameObject);

@@ -107,8 +107,8 @@ namespace Villagers
                 traits.TryGetValue(go.name, out StockTrait t);
                 if (sh.m_itemType == ItemDrop.ItemData.ItemType.Ammo || sh.m_itemType == ItemDrop.ItemData.ItemType.AmmoNonEquipable) t |= StockTrait.Ammo;
                 if (sh.m_food > 0f || sh.m_foodStamina > 0f || sh.m_foodEitr > 0f) t |= StockTrait.Eaten;
-                else if (go.name.StartsWith("Mead", StringComparison.OrdinalIgnoreCase)) t |= StockTrait.Brewed;
-                bool recipe = CraftUtil.RecipeFor(go.name) != null;
+                else if (go.name.StartsWith("Mead", StringComparison.OrdinalIgnoreCase) || HomeMenu.IsBeer(go.name)) t |= StockTrait.Brewed;
+                bool recipe = CraftUtil.RecipeFor(go.name) != null || HomeFoods.HandRecipe(go.name) != null;
                 bool gathered = VillagerConfig.WoodSet.Contains(go.name) || VillagerConfig.MineSet.Contains(go.name) || VillagerConfig.GatherSet.Contains(go.name);
                 var i = new StockItem
                 {

@@ -55,12 +55,11 @@ namespace Villagers
                 return true;
             }
             if (alt) return false; // orders are on the wheel and in their panel, not on Shift+E
-            // E opens their panel: the pack, with their gear on one side and their settings on the other
-            // (VillagerSide). With no pack to open yet, the big villager panel instead.
+            // E opens their pack with their own window beside it (VillagerSide). With no pack to open yet, the window alone.
             return OpenOwnPanel(p);
         }
 
-        /// <summary>Their own panel, for their owner: the pack with the sides, or the big villager panel with no pack yet.</summary>
+        /// <summary>Their own window, for their owner: beside their pack, or alone with no pack yet.</summary>
         internal bool OpenOwnPanel(Player p)
         {
             if (p == null || !IsMine(p)) return false;
@@ -92,13 +91,13 @@ namespace Villagers
             int cost = Errands.Cost(this, p); // by biome, less once their errand is done
             if (!CanLeadMore(p))
             {
-                p.Message(MessageHud.MessageType.Center, $"You already lead {VillagerConfig.MaxFollowers.Value} villagers. Settle one at a settlement stone first.");
+                p.Message(MessageHud.MessageType.Center, $"Party full ({VillagerConfig.MaxFollowers.Value})");
                 return;
             }
             Inventory inv = p.GetInventory();
             if (inv.CountItems("$item_coins") < cost)
             {
-                p.Message(MessageHud.MessageType.Center, $"{VName} wants {cost} coins.");
+                p.Message(MessageHud.MessageType.Center, $"Costs {cost}");
                 return;
             }
             inv.RemoveItem("$item_coins", cost);
@@ -112,7 +111,7 @@ namespace Villagers
             int need = VillagerConfig.HireFoodAmount.Value;
             if (!CanLeadMore(p))
             {
-                p.Message(MessageHud.MessageType.Center, $"You already lead {VillagerConfig.MaxFollowers.Value} villagers. Settle one at a settlement stone first.");
+                p.Message(MessageHud.MessageType.Center, $"Party full ({VillagerConfig.MaxFollowers.Value})");
                 return;
             }
             Inventory inv = p.GetInventory();
@@ -378,13 +377,15 @@ namespace Villagers
         /// followers in areas nobody has loaded. From further than a portal would be needed for, one carrying what a portal
         /// won't take stays, until you press it three times within 5 seconds: then it drops that and comes.
         /// </summary>
-        public static void RecallAll(Player p)
+        public static void RecallAll(Player p) => RecallAll(p, s_presses.Press(Time.time));
+
+        /// <summary>insist: whoever carries what a portal won't take drops it, then comes.</summary>
+        internal static void RecallAll(Player p, bool insist)
         {
-            bool insist = s_presses.Press(Time.time);
             int n = 0;
             foreach (Villager v in Instances)
                 if (v && v.IsValid && v.OwnerId == p.GetPlayerID() && v.CurrentMode == Mode.Follow) n++;
-            p.Message(MessageHud.MessageType.TopLeft, n == 1 ? "Your companion comes to you" : "Your companions come to you");
+            p.Message(MessageHud.MessageType.TopLeft, "Followers called");
             ZRoutedRpc.instance.InvokeRoutedRPC(ZRoutedRpc.Everybody, RecallRpc,
                 p.GetPlayerID(), p.transform.position, p.transform.forward, insist);
             Roster.AskSoon(2f); // the pins of those left behind
@@ -415,7 +416,7 @@ namespace Villagers
                     v.SetModeHere(Mode.Follow);
                 }
                 if (v.OwnerId != playerId || (v.CurrentMode != Mode.Follow && !v.HeldBack)) continue;
-                if (v.IsDown) { if (insist) news.Add($"{v.VName} is knocked out"); continue; }
+                if (v.IsDown) { if (insist) news.Add($"{v.VName} is down"); continue; }
                 if (v.PackOpen) { if (insist) news.Add($"{v.VName}'s pack is open"); continue; }
                 if (!v.PackReady && insist && v.m_packObj != null) v.m_packObj.TakeOver();
                 if (!v.PackReady && !insist) continue;
@@ -617,7 +618,7 @@ namespace Villagers
                 bool held = LeftBehind.IsHeld(z);
                 if (z.GetLong(K_Owner, 0L) != playerId || (z.GetInt(K_Mode, 0) != (int)Mode.Follow && !held)) continue;
                 string name = z.GetString(K_Name, "Villager");
-                if (z.GetLong(KnockOut.K_DownAt, 0L) != 0L) { if (insist) news.Add($"{name} is knocked out"); continue; }
+                if (z.GetLong(KnockOut.K_DownAt, 0L) != 0L) { if (insist) news.Add($"{name} is down"); continue; }
                 if (LeftBehind.PortalRule(z.GetPosition(), pos))
                 {
                     ZDO pack = ZDOMan.instance.GetZDO(ZdoLinks.Get(z, K_Pack));
@@ -707,7 +708,7 @@ namespace Villagers
                 else more++;
             }
             if (first == null) return "";
-            return more > 0 ? $"{first} (and {more} more)" : first;
+            return more > 0 ? $"{first}, {more} more" : first;
         }
 
         /// <summary>A trader by trade, or one for the evening while it lasts.</summary>
@@ -728,46 +729,46 @@ namespace Villagers
             }
         }
 
+        /// <summary>Who they are, what they do now, one line when something's wrong, then what E does.</summary>
         public string GetHoverText()
         {
             if (!IsValid) return "";
+            Player local = Player.m_localPlayer;
             var sb = new StringBuilder();
             sb.Append(FullName); // with their byname
+            void Dim(string s) => sb.Append($"\n<color={KitLook.HexSoft}>{s}</color>");
+            void Note(string s) => sb.Append($"\n<color={KitLook.HexNeeds}>{s}</color>");
+            void E(string s, string key = "$KEY_Use") => sb.Append($"\n[<color=yellow><b>{key}</b></color>] {s}");
             if (IsDown)
             {
-                sb.Append($"\n<color=#ff8080>Knocked out: {KnockOut.SecondsLeft(this):0} s left</color>");
-                sb.Append("\n[<color=yellow><b>Hold $KEY_Use</b></color>] Help up (3 s)");
+                sb.Append($"\n<color={KitLook.HexBad}>Down, {KnockOut.SecondsLeft(this):0} s left</color>");
+                E("Help up", "Hold $KEY_Use");
                 return Localization.instance.Localize(sb.ToString());
             }
-            if (Party.Marked(this) && IsMine(Player.m_localPlayer)) sb.Append(" <color=#ffa13c>(companion)</color>");
             if (CurrentMode == Mode.Wild)
             {
-                sb.Append($"\n<color=#bbbbbb>Wandering villager from the {HiringConfig.Names[BiomeTier]}, {Leveling.Label(this, false)}</color>");
-                if (Traits.Of(this).Length > 0) sb.Append($"\n<color=#bbbbbb>{Traits.Names(this)}</color>");
-                if (Petition.Offers(this)) sb.Append($"\n<color=#ffd27f>Offers to join {Petition.OwnerName(this)}'s settlement</color>");
-                if (IsLeaving) sb.Append("\n<color=#bbbbbb>On their way out</color>");
-                sb.Append("\n[<color=yellow><b>$KEY_Use</b></color>] Talk to them");
+                Dim($"{HiringConfig.Names[BiomeTier]} wanderer, {Leveling.Label(this, false)}");
+                if (Petition.Offers(this)) Note($"Wants to join {Petition.OwnerName(this)}");
+                else if (IsLeaving) Dim("Leaving");
+                E("Talk");
                 return Localization.instance.Localize(sb.ToString());
             }
-
-            // only their role, what they're doing now and what they want; the rest is in their panel.
-            string role = CurrentMode == Mode.Work ? JobName(ActiveJob)
-                : VillagerConfig.SmartCombat.Value ? CombatRole.Label(this) : ModeLabel();
-            string now = Status;
-            if (now.Length == 0) now = ModeLabel();
-            sb.Append($"\n<color=#bbbbbb>{role}:</color> {now}");
-            string want = FirstWant();
-            if (want.Length > 0) sb.Append($"\n<color=#e8c070>{want}</color>");
-            // one key on your own villager; everything else is in their panel or on the wheel.
-            Player local = Player.m_localPlayer;
-            if (IsMine(local)) sb.Append("\n[<color=yellow><b>$KEY_Use</b></color>] Open their panel");
+            bool mine = IsMine(local), shop = !mine && CurrentMode == Mode.Work && KeepsShop;
+            string role = CurrentMode == Mode.Work ? JobName(ActiveJob) : VillagerConfig.SmartCombat.Value ? CombatRole.Label(this) : "";
+            string now = shop ? $"{TraderBiomes.NameOf(TraderBiomes.IdOf(this))} goods" : Status.Length > 0 ? StatusWords.Short(Status) : CurrentMode == Mode.Work ? "" : ModeLabel().ToLowerInvariant();
+            Dim(role.Length == 0 ? VillagerPanel.Sure(now) : now.Length == 0 ? role : $"{role}, {now}");
+            if (mine)
+            {
+                string want = FirstWant();
+                if (CurrentMode == Mode.Work && m_food.IsHungry) Note("Hungry");
+                else if (want.Length > 0) Note(want);
+                E("Open");
+            }
             else
             {
-                if (CurrentMode == Mode.Work && KeepsShop)
-                    sb.Append("\n[<color=yellow><b>$KEY_Use</b></color>] Buy\nUse an item on them to sell it");
-                else if (CurrentMode == Mode.Work && Holds(JobType.Priest))
-                    sb.Append("\n[<color=yellow><b>$KEY_Use</b></color>] Ask for a blessing");
-                sb.Append($"\nWorks for {OwnerName}");
+                Dim($"Owner: {OwnerName}");
+                if (shop) E("Buy or sell");
+                else if (CurrentMode == Mode.Work && Holds(JobType.Priest)) E("Blessing");
             }
             return Localization.instance.Localize(sb.ToString());
         }

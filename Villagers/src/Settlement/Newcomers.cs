@@ -215,6 +215,11 @@ namespace Villagers
                 Vector3 p = home + dir * r;
                 if (ZoneSystem.instance == null || !ZoneSystem.instance.GetSolidHeight(p, out float y)) continue;
                 if (y < ZoneSystem.instance.m_waterLevel + 0.3f) continue;
+                if (Floors.OnRoof(new Vector3(p.x, y, p.z))) // a house at the edge: in under its roof
+                {
+                    if (!Floors.Down(new Vector3(p.x, y, p.z), 0.5f, 30f, out RaycastHit floor) || !Floors.Room(floor.point)) continue;
+                    y = floor.point.y;
+                }
                 at = new Vector3(p.x, y + 0.3f, p.z);
                 found = true;
             }

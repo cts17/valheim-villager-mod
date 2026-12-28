@@ -53,7 +53,7 @@ namespace Villagers
             string bossName = BiomeInfo.BossNames[boss];
             if (xp <= 0f)
             {
-                Net.Tell(v.OwnerId, $"{v.VName} learned nothing more from {bossName}");
+                Net.Tell(v.OwnerId, $"Nothing new from {bossName} for {v.VName}");
                 return;
             }
             Net.Tell(v.OwnerId, $"{v.VName} gained {xp:0} experience from {bossName}");

@@ -740,11 +740,11 @@ ages:                     # the boss each item's age opens with. A trader never 
             string id = IdOf(v);
             if (!TraderConfig.Current.Biomes.ContainsKey(id)) return $"The trader file has no {NameOf(id)} list.";
             string g = TraderConfig.Current.Gate;
-            if (IsDiscovered(g)) return $"{v.VName} only sells {NameOf(id)} goods you've found yourself. {FullNote(id)}";
+            if (IsDiscovered(g)) return $"Only {NameOf(id)} goods you've found. {FullNote(id)}";
             if (g != "bosses" && g != "either") return "";
             string key = UnlockOf(id);
             if (Progression.Has(key)) return "";
-            return $"{v.VName} sells {NameOf(id)} goods once {BossName(key)} is beaten.";
+            return $"Opens after {BossName(key)}";
         }
 
         public static bool IsDiscovered(string gate) => gate == "discovered" || gate == "discovery" || gate == "found";
@@ -755,7 +755,7 @@ ages:                     # the boss each item's age opens with. A trader never 
             if (!IsDiscovered(TraderConfig.Current.Gate)) return "";
             string key = TraderConfig.Current.Biomes.TryGetValue(id, out BiomeStock b) ? FullOf(b) : DefaultFull(id);
             if (key == Never || string.IsNullOrEmpty(key)) return "Only what you've found.";
-            return Progression.Has(key) ? "" : $"Everything once {BossName(key)} is beaten.";
+            return Progression.Has(key) ? "" : $"All of it after {BossName(key)}";
         }
 
         public static string BossName(string key)

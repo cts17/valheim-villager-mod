@@ -328,7 +328,7 @@ namespace Villagers
             CraftPlan p = PlanRequested(s, have) ?? PlanOrder(s, have) ?? PlanStock(s, have);
             if (p != null) return p;
             if (StockControl.Defaults(s)) return PlanGear(s, have) ?? PlanUpgrade(s, have);
-            if (SmithWhy.Length == 0) SmithWhy = m_unapproved > 0 ? Requests.WaitingText(m_unapproved) : "no orders or requests, and their default crafts are off";
+            if (SmithWhy.Length == 0) SmithWhy = m_unapproved > 0 ? Requests.WaitingText(m_unapproved) : "no orders or requests, with Auto-craft off";
             return null;
         }
 

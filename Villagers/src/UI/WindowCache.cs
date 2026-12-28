@@ -4,9 +4,8 @@ using UnityEngine;
 namespace Villagers
 {
     /// <summary>
-    /// Builds the companion wheel and the settlement panel's frame ahead of time, hidden, a few seconds after
-    /// the local player spawns: one window per step, a few seconds apart, so neither the spawn nor the first use of a
-    /// window stutters. Only with BuildWindowsOnce and PrebuildWindows on. Stops trying after three failures.
+    /// Builds the companion wheel ahead of time, hidden, a few seconds after the local player spawns, so neither the
+    /// spawn nor its first use stutters. Only with BuildWindowsOnce and PrebuildWindows on. Stops trying after three failures.
     /// </summary>
     internal static class WindowCache
     {
@@ -21,16 +20,15 @@ namespace Villagers
             if (p == null) { s_next = Time.unscaledTime + 3f; return; }
             if (Time.unscaledTime < s_next) return;
             s_next = Time.unscaledTime + 4f;
-            if (CompanionWheel.IsOpen || SettlementPanel.IsOpen) return;
+            if (CompanionWheel.IsOpen || OpenWindows.Any) return;
             try
             {
                 if (VillagerConfig.CompanionWheel.Value && !CompanionWheel.IsBuilt) { CompanionWheel.Prewarm(); if (!CompanionWheel.IsBuilt) s_fails++; return; }
-                if (VillagerConfig.ShowSettlementPanel.Value && !SettlementPanel.IsBuilt) { SettlementPanel.Prewarm(); if (!SettlementPanel.IsBuilt) s_fails++; }
             }
             catch (Exception e)
             {
                 s_fails++;
-                VLog.Once("ui-prebuild", "Couldn't build the villagers' windows ahead of time: " + e.Message);
+                VLog.Once("ui-prebuild", "Couldn't build the companion wheel ahead of time: " + e.Message);
             }
         }
 

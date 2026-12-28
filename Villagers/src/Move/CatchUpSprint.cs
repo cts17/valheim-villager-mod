@@ -28,7 +28,7 @@ namespace Villagers
             s_effect = ScriptableObject.CreateInstance<StatusEffect>();
             s_effect.name = EffectName;
             s_effect.m_name = "Catching up";
-            s_effect.m_tooltip = "Running faster to keep up with their leader, at no cost in stamina.";
+            s_effect.m_tooltip = "Runs faster, no stamina used";
             s_effect.m_ttl = 10f;
             Jotunn.Managers.ItemManager.Instance.AddStatusEffect(new Jotunn.Entities.CustomStatusEffect(s_effect, false));
         }

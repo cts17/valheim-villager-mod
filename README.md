@@ -11,12 +11,13 @@ Tavern, then come home from your adventures to a village that got on with things
 - **Hiring:** Meet wandering Vikings in every biome and hire them with coins, or do them a quest to halve the price.
 - **Newcomers:** Strangers visit a happy settlement, and offer to join for less if the Tavern can put them up.
 - **Party:** Mark up to four companions, call them all to your side with one key, and take them through portals, into dungeons and aboard your ship.
-- **Orders:** Command them from a wheel, or point at an enemy, tree, chest or seat.
+- **Orders:** Command them from a wheel, point at an enemy, tree, chest or seat, or click it all in one window.
 - **Stances and formations:** Choose how readily they fight and how they walk with you.
 - **Smart combat:** They block, parry, dodge, flank and pick the weapon that hurts the enemy most.
 - **Roles:** Melee, Tank, Archer, Mage or Healer, each with its own set of gear.
 - **Levels and paths:** They grow to level 20, choose two specialisations along the way, and can prestige.
 - **Gear and food:** They have their own pack, wear the best they have, eat three foods and drink meads.
+- **Home cooking:** Cheap dishes keep a settlement fed, with a beer for every biome.
 - **Knockouts and death:** Villagers and players go down for 2 minutes before they die, and can be helped up. Dead villagers can be brought back at your settlement, or where they fell.
 - **Settlements:** Place a stone to claim land, then grow through seven tiers from Camp to Town.
 - **Buildings:** Hang a sign to make a House, Tavern, Blacksmith, Market, Farm, Dock and more.
@@ -60,7 +61,7 @@ Their gear shapes how they fight, or you can choose for them:
 - **Healers** keep everyone standing, pouring meads into whoever needs one. Later on you can craft them **Eir's
   staffs**, three relics that let them reach friends further away.
 
-Got favourites? Click the **wolf's head** on their panel to make them your companions. From then on, Shift+P brings them all
+Got favourites? Turn on **One of my companions** in their window. From then on, Shift+P brings them all
 to your side, whichever settlement they're working in. Once everyone's there, press it again to send them home. In
 between, they go back to their jobs like anyone else.
 
@@ -139,7 +140,7 @@ player, or on a world you host, the village catches up on as much as three days 
 
 **Other mods.** Weapons, armor, and food from other mods work like the game's own. Trader prices follow whatever your
 recipes are. Villagers also gets along especially well with Epic Loot, Seasons, Better Archery, Azumatt's Extended Player
-Inventory, Recycle_N_Reclaim, Useful Paths, MissingPieces, Oris Networking, and Fire's Ghetto Networking. Just don't run
+Inventory, AzuAutoStore, Recycle_N_Reclaim, Useful Paths, MissingPieces, Oris Networking, and Fire's Ghetto Networking. Just don't run
 it beside another companion or villager mod, since they'd be fighting over the same parts of the game.
 
 **Making it yours.** Almost everything can be changed, from how many companions you can bring to how chatty the village
@@ -150,7 +151,7 @@ in `BepInEx/config/`, where every setting is explained. If your PC is struggling
 
 Villagers do odd things sometimes, not always on purpose. If one does, tell me what you did, what you expected, and what
 happened instead. Include `BepInEx/LogOutput.log` from that session. If it's about someone's work, the **Job now** tab in
-their full window usually knows what they were thinking.
+their window usually knows what they were thinking.
 
 ## Thanks
 
@@ -163,17 +164,17 @@ The full list, in 17 areas. Everything is on from the start unless its line says
 
 ### Meeting and hiring
 
-- **Wandering Vikings:** Strangers turn up now and then in every biome, and harder biomes bring higher levels, better gear and higher prices. Some are archers, some carry a tower shield, and from the Mistlands on you may meet a mage.
-- **Hiring with coins:** Press E on a wanderer to open their panel. Once you pay their price, they're yours to take along or settle.
-- **Wanderer quests:** Each one has a small job for you, like a hunt or a trophy, that halves their price. Accept it in their panel, where you also hand over the trophy.
+- **Wandering Vikings:** Strangers turn up now and then in every biome, and harder biomes bring higher levels, better gear and higher prices. Some are archers, some carry a tower shield, and from the Mistlands on you may meet a mage. Past the Meadows they all wear a whole set of armor.
+- **Hiring with coins:** Press E on a wanderer to see what they ask. Once you pay their price, they're yours to take along or settle.
+- **Wanderer quests:** Each one has a small job for you, like a hunt or a trophy, that halves their price. Accept it in their window, where you also hand over the trophy.
 - **Hiring with food:** Wanderers can take a meal in place of coins. Off by default.
 - **Newcomers:** A happy settlement with room to grow draws strangers from the two biomes you're working through. With a free bed at the Tavern plus food from your cook, they offer to join for a third of the usual price.
 - **They wait for you:** Wanderers stop for 5 seconds when you come within 30 yards, and again as you walk up.
-- **Turning wanderers away:** Their panel also lets you send them off.
+- **Turning wanderers away:** Their window also lets you send them off.
 
 ### Giving orders
 
-- **Orders wheel:** One key opens a wheel with follow, wait, work here, go home, attack, break off, come to me, gather round, open pack and help up.
+- **Orders wheel:** Hold one key for follow, attack, stance, formation, wait, work, stop fighting and party orders. Look at one villager first to give them orders of their own.
 - **Summon:** Shift+' brings everyone following you to your side at once. Press it three times quickly and even one stuck with ore comes, leaving the ore behind.
 - **Party of four:** Up to four companions follow you at once, and settled workers don't count.
 - **Marked companions:** Mark your favourites once, and Shift+P brings them all from anywhere. Press it again to send them home. One far off with ore stays, as at a portal.
@@ -182,7 +183,7 @@ The full list, in 17 areas. Everything is on from the start unless its line says
 - **Formations:** They walk in a column, wedge, two lines, single file, ring or wide line, or choose for themselves by the terrain.
 - **Point orders:** Point at a creature, spot, seat, chest, tree or rock and they deal with it.
 - **Closed doors:** Point at a door to keep villagers from using it.
-- **Do as I do:** Companions chop, mine and pick alongside you when you start.
+- **Copy:** Companions chop, mine and pick alongside you when you start.
 - **Get ready:** One order has them mend gear, fill quivers and pack food and meads before a trip.
 - **Personal switches:** Set for each companion whether they drink meads, throw spears, catch up or start fights on their own.
 - **Party cards:** Each companion's role, stance, health, stamina and eitr show at the side of your screen. Drag them where you like, they stay there next time you play.
@@ -233,7 +234,7 @@ The full list, in 17 areas. Everything is on from the start unless its line says
 
 ### Levels and paths
 
-- **Levels 1 to 20:** Fighting, work and boss kills give experience, and each level improves all their skills. A bar in their window shows how far along they are, as does a thin white one on a companion's card.
+- **Levels 1 to 20:** Fighting, work and boss kills give experience, and each level improves all their skills. A bar in their window shows how far along they are, as does a thin one on a companion's card.
 - **Boss cap:** Levelling slows down past a point until you beat the next boss.
 - **Steady gains:** Higher levels make swings and spells cheaper, crafting quicker and running faster.
 - **Milestones:** Levels 5, 10, 15 and 20 each add a combat bonus, such as a stronger hit after a parry.
@@ -250,8 +251,12 @@ The full list, in 17 areas. Everything is on from the start unless its line says
 
 - **Own pack:** Every villager has an inventory you can open, with separate slots for worn gear and accessories.
 - **Gear choice:** They wear the best they have, or the exact piece you choose for each slot.
-- **Quick slots:** Four slots hold the foods and meads they should reach for first.
-- **Food:** They eat three foods for health, stamina and eitr, as players do.
+- **Stack button:** One click puts what you carry on top of what they already have. With AzuAutoStore, its store key does it for every companion near you.
+- **Quick slots:** Four slots beside their gear hold the foods and meads they reach for first.
+- **Food:** They eat three foods for health, stamina and eitr, as players do. For a worker at home, each one lasts all day.
+- **Home dishes:** Two cheap dishes for each biome, good for 45 minutes. They feed workers well enough at home, but make a poor meal for an adventure.
+- **Beers:** One for every biome, brewed with honey. A fermenter gives 18 at a time. Dandelion Beer only needs a workbench.
+- **Daily drink:** Each worker has a beer a day, or else a Tasty mead. A change of beer cheers them up.
 - **Meads when needed:** They drink for healing, stamina, eitr, or protection from whatever is hurting them.
 - **Healing on their own:** Out of combat, they get back a tenth of their health every 10 seconds, on top of what food, rest and enchanted gear give.
 - **Rested bonus:** A night in bed gives them quicker health and stamina.
@@ -260,14 +265,14 @@ The full list, in 17 areas. Everything is on from the start unless its line says
 ### Death and coming back
 
 - **Raising the fallen:** Dead villagers wait at the settlement stone, where 250 coins bring any of them back, whatever biome they came from. One with no settlement, or whose stone is gone, can be raised at any stone.
-- **Raising them on the spot:** Shift+E on a villager's tombstone brings them back right there, for 375 coins. They get up with everything that was in it, wearing their gear, and eat their food at once. A gravestone marks the place when there's no tombstone. Any player can pay.
+- **Raising them on the spot:** Shift+E on a villager's tombstone shows what raising them there costs, 375 coins from the start. They get up with everything that was in it, wearing their gear, and eat their food at once. A gravestone marks the place when there's no tombstone. Any player can pay.
 - **Free return:** A Priest can bring someone back at dusk at no cost.
 - **Nothing forgotten:** They return with their level, traits, looks and friendships.
 - **Tombstones:** They leave a tombstone and walk back to fetch their things.
 
 ### Building a settlement
 
-- **Settlement stone:** Place it to claim an area with a range you can adjust, and run everything from its panel.
+- **Settlement stone:** Place it to claim an area with a range you can adjust, then run everything from its window.
 - **Seven tiers:** Grow from Camp to Outpost, Homestead, Hamlet, Settlement, Village and Town by beating bosses and meeting a checklist, or by raising a companion's prestige. Can be switched off.
 - **Tier rewards:** Each tier allows more workers and a bigger area, and most open new jobs or features.
 - **Building signs:** Hang a sign to make a building a House, Tavern, Blacksmith, Market, Farm, Storehouse, Guardhouse, Smelter, Brewery, Dock, Religious site or Tannery.
@@ -275,23 +280,24 @@ The full list, in 17 areas. Everything is on from the start unless its line says
 - **Shrine or church:** A Religious site can be a Nordic shrine or a church.
 - **Field and pen gates:** Fence in ground behind one of these gates to mark a crop field or an animal pen.
 - **Forest and fishing markers:** Place one to say where to fell and replant, or where to fish.
-- **Zones map:** See your work areas on a map, and move, resize or pause them.
+- **Settlement map:** See your work areas on a map. Move, resize or pause them there.
 
 ### Storage and supplies
 
+- **Names:** Give each settlement a name from its stone, then change it whenever you like.
 - **Shared chests:** Workers store what they gather in the settlement's chests, and take tools, food and materials from them.
-- **Chest labels:** Use an item on a chest to say what belongs there, up to four kinds.
-- **Private chests:** Mark a chest as yours and villagers leave it alone.
+- **What goes in a chest:** Open a chest in your settlement, then choose up to four things that belong there.
+- **Private chests:** In the same place, keep a chest for you alone.
 - **Guest chests:** Set aside a Tavern chest for a villager who sleeps there.
-- **Stock targets:** Say how much of something you want kept. The Stock tab shows a target when you hover over its item. A trader sells only what's left over.
+- **Stock targets:** Say how much of something you want kept. A trader sells only what's left over.
 - **Gathering until it's full:** Workers bring in more of an item until every chest you've labelled for it is full. Without a labelled chest, they go on until no chest has room.
-- **Keep at least:** On the panel's Stock tab, set how many of an item villagers must leave in the chests.
-- **Make up to:** Set how many of an item they craft before they stop. It doesn't limit gathering. Crafted items are off until you give them an amount.
-- **Default crafts:** One switch sets every crafter in a settlement to work on their usual things. Off by default, so they make only what you've added or approved.
-- **Never make this:** Click the X beside an item on the Stock tab to stop villagers making or gathering it, such as Queen's Jam.
-- **Sorting the Stock tab:** See your items by biome or by type. Click + or - to change an amount by 1, with Shift for 10, Ctrl for 100.
+- **Keep:** On the Stock tab, set how many of an item villagers must leave in the chests.
+- **Max:** Set how many of an item they craft before they stop. It doesn't limit gathering. Crafted items are off until you give them an amount.
+- **Auto-craft:** One switch sets every crafter in a settlement to work on their usual things. For cooks that's home dishes only, for brewers beers only. Off by default, so they make only what you've added or approved.
+- **Never make:** One click on the Stock tab stops villagers making or gathering an item, such as Queen's Jam.
+- **Finding things on the Stock tab:** Look by kind, or type a few letters. Drag a slider to set an amount.
 - **Junk clearing:** Extra stone and resin are dropped when every chest is full.
-- **Gear and supply requests:** Villagers ask for the gear, food and meads they need, in an order you set. New gear, upgrades and meads wait until you click Approve. Food doesn't.
+- **Gear and supply requests:** Villagers ask for the gear, food and meads they need, in an order you set. Nothing new gets made until you click Approve. Food needs no approval once you've made a Tavern menu.
 - **Building lists:** Tick what the Tavern cooks, the Brewery brews, the armory keeps and the Market sells. Without a Brewery, the Tavern has the list of meads.
 - **Pickup chest:** Finished gear is set aside at the Blacksmith for the villager it was made for.
 
@@ -310,8 +316,8 @@ The full list, in 17 areas. Everything is on from the start unless its line says
 - **Farmer:** Prepares ground, plants, harvests and replants fenced fields.
 - **Fisher:** Catches fish with a rod and the right bait for the biome, near home or at a work camp. Out of bait, they make their own at the cauldron, once you've turned that bait on.
 - **Herder:** Feeds and breeds tame animals, collects and hatches eggs, empties beehives or birds' nests, and butchers only the surplus.
-- **Cook:** Makes meals, sets the dining table and lays out feasts.
-- **Brewer:** Brews meads and taps the barrels.
+- **Cook:** Makes the meals you've picked, sets the dining table and lays out feasts.
+- **Brewer:** Brews the beers or meads you've picked, then taps the barrels.
 - **Blacksmith:** Smelts ore, makes, upgrades, mends and recycles gear, and keeps fires fuelled.
 - **Tanner:** Makes and mends leather gear and other workbench items.
 - **Trader:** Runs your Market stall by day, in the evening or both, from a seat you can choose.
@@ -326,7 +332,7 @@ The full list, in 17 areas. Everything is on from the start unless its line says
 - **Biome goods:** Each trader deals in one biome's goods, unlocked by the bosses you've beaten.
 - **Daily stock:** Goods change every day, with one item of the week at 25% off.
 - **Moving prices:** Prices rise as you buy, then settle back over time. The first 100 of anything you sell fetch the full price. After that, it falls.
-- **Selling to the trader:** Traders buy materials, valuables and trophies. The mightier the creature, the more its trophy fetches.
+- **Selling to the trader:** Traders buy materials, valuables and trophies. The mightier the creature, the more its trophy fetches. The Sell side shows how many more of each item they want.
 - **Selling your surplus:** Other players can buy your spare stock, and the coins go to your treasury.
 
 ### Work camps and trips
@@ -357,15 +363,16 @@ The full list, in 17 areas. Everything is on from the start unless its line says
 - **Sleeping when you do:** When you sleep through the night, everyone who sleeps at night is in bed too, wakes rested and starts the day.
 - **Sheltering from rain:** Workers go inside in heavy rain.
 - **Beds and chests:** Each villager claims a bed and a chest, or you choose for them. Without a House, they stay at the Tavern.
-- **Needs:** As the settlement grows they want food, clothes, a bed, a chest, a mead, pay, guards, music and a priest.
-- **Happiness:** Needs, comfort, varied food and recent events set each mood, and happy villagers work and learn better.
+- **Needs:** As the settlement grows they want food, clothes, a bed, a chest, a daily drink, pay, guards, music and a priest.
+- **Happiness:** Needs, comfort, varied food, cooked meals and recent events set each mood, and happy villagers work and learn better.
 - **Leaving:** Someone unhappy for days warns you first, then goes if nothing improves.
 - **Wages:** Villagers can be paid daily, and stop working when unpaid. You can also pay them from your own coins. Off by default.
 - **Traits:** Each has three of 32 traits that shape how they work, fight and feel.
 - **Friends and rivals:** Friends sit together, spar and grieve for each other, while rivals argue and keep apart.
 - **Evening pastimes:** They toast, spar, tell stories and listen to music.
 - **Feasts:** A weekly feast, or one after a boss falls, cheers everyone for days.
-- **Dining table:** The cook sets it with food you can see, for Tavern meals and feasts.
+- **Dining tables:** The cook sets them with food and drink for Tavern meals. You can see it all laid out, as if people are in the middle of eating. Feasts go on them too.
+- **Finer dining tables:** A round one, a long one, black marble or runed frostwood. They hold more than the plain table.
 - **Meals from the menu only:** A switch on the Tavern's sign has workers eat only at the dining table, with only what you've ticked on the menu. Off by default.
 - **Spare time:** Idle villagers tidy, sit or wander, and can tell you why they have nothing to do.
 - **Chatter:** They greet you, chat with each other and comment on what happens.
@@ -385,11 +392,12 @@ The full list, in 17 areas. Everything is on from the start unless its line says
 ### Looks and screens
 
 - **Job outfits:** Villagers dress for their work, while their real armor still protects them.
-- **New names:** Call anyone you've hired whatever you like, with the feather on their panel.
+- **New names:** Call anyone you've hired whatever you like, in their window.
 - **Custom looks:** Choose clothes, dyes, hair, beard, colours, shield and cape, with a live preview.
 - **Villager list and map pins:** Find anyone and see their job from a list or on the map.
-- **Villager panel:** One screen shows a person's gear, food, needs and work done.
-- **Work reports:** A villager's panel says what they're doing now, or what is stopping them.
+- **One kind of window:** Everything works like the build menu you know: pick a thing on the left, see it on the right, then click one worded button. Rest the mouse on a line or a small ? to read how it works. The settlement, each villager, every sign, chest, door, gate, camp and grave has its own.
+- **Your companions, all in one place:** The wolf's head on the side of your own pack opens every order as a button, everyone you've hired, plus the keys to see or change. Nothing needs a key you have to remember.
+- **Work reports:** A villager's window says what they're doing now, or what is stopping them.
 - **Hugin's tips:** The raven explains features as you meet them.
 
 ### Playing with others and other mods
@@ -399,6 +407,6 @@ The full list, in 17 areas. Everything is on from the start unless its line says
 - **Wards:** Villagers respect other players' warded areas. Inside a WardIsLove ward, they only pick plants if it lets their owner.
 - **Winter:** With the Seasons mod, farmers hold off planting crops that winter would kill.
 - **Other mods' items:** Modded weapons, armor and food work, and traders can sell modded goods.
-- **Built-in support:** Works with Epic Loot, Better Archery, Recycle_N_Reclaim, Useful Paths and several others.
-- **Tuning:** Performance modes, movable panels and editable hiring, trader and looks lists let you adjust the mod.
+- **Built-in support:** Works with Epic Loot, Better Archery, AzuAutoStore, Recycle_N_Reclaim, Useful Paths and several others.
+- **Tuning:** Performance modes, movable windows and editable lists let you adjust the mod.
 - **Admin commands:** Server admins can spawn a wanderer or set a villager's level.

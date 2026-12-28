@@ -385,7 +385,7 @@ namespace Villagers
             {
                 if (b.Score > Rival && b.Score < Friend) continue;
                 Villager o = Find(b.Uid);
-                string name = o != null ? o.VName : "someone not here";
+                string name = o != null ? o.VName : "someone away";
                 if (b.Score >= Friend) { friends++; sb.Append($"<color={UiKit.HexGreen}>Friends</color> with {name}\n"); }
                 else
                 {

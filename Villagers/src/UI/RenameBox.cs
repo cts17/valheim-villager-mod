@@ -23,4 +23,26 @@ namespace Villagers
             else m_v.m_nview.InvokeRPC(Looks.PickRpc, "name", name);
         }
     }
+
+    /// <summary>The same for a settlement. Left empty, it goes back to having no name.</summary>
+    internal class SettlementNameBox : TextReceiver
+    {
+        private readonly SettlementBanner m_stone;
+
+        private SettlementNameBox(SettlementBanner b) { m_stone = b; }
+
+        public static void Ask(SettlementBanner b)
+        {
+            if (b != null && TextInput.instance != null) TextInput.instance.RequestText(new SettlementNameBox(b), "Settlement name", NameRules.MaxLength);
+        }
+
+        public string GetText() => m_stone ? m_stone.GivenName : "";
+
+        public void SetText(string text)
+        {
+            if (!m_stone) return;
+            m_stone.GiveName(text);
+            Roster.AskSoon(1.5f);
+        }
+    }
 }

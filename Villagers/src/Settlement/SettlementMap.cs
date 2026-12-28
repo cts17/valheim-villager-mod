@@ -218,7 +218,8 @@ namespace Villagers
 
         /// <summary>
         /// A well-joined spot (three or more ways on) near this point on the map, outdoors ground first: for guards'
-        /// patrol points. Looks outward square by square up to 'search' metres. False with no map or nothing near.
+        /// patrol points. Looks outward square by square up to 'search' metres. Where there's no open ground, the lowest
+        /// floor nearest the point: never the roof of a building that covers it. False with no map or nothing near.
         /// </summary>
         public bool WalkableNear(Vector3 p, int search, out Vector3 at)
         {
@@ -228,25 +229,32 @@ namespace Villagers
             if (g == null) return false;
             int cx = Mathf.RoundToInt((p.x - S.Center.x) / Cell), cz = Mathf.RoundToInt((p.z - S.Center.z) / Cell);
             int squares = Squares(search); // search is in metres
+            int indoors = -1; // the nearest floor, for when there's no ground
             for (int r = 0; r <= squares; r++)
             {
-                int best = -1;
+                int best = -1, floor = -1;
+                float floorD = float.MaxValue;
                 float bestD = float.MaxValue;
                 for (int dx = -r; dx <= r; dx++)
                     for (int dz = -r; dz <= r; dz++)
                     {
                         if (Mathf.Max(Mathf.Abs(dx), Mathf.Abs(dz)) != r) continue;
                         if (!d.ByColumn.TryGetValue(ColumnKey(cx + dx, cz + dz), out ColRange col)) continue;
-                        for (int i = col.Start; i < col.Start + col.Count; i++)
+                        for (int i = col.Start + col.Count - 1; i >= col.Start; i--) // a column goes top down: lowest first
                         {
                             if (g.Ways(i) < 3) continue;
-                            float score = (dx * dx + dz * dz) * Cell * Cell + (g.Spots[i].Piece ? 50f : 0f);
-                            if (score < bestD) { bestD = score; best = i; }
+                            float dist = dx * dx + dz * dz;
+                            if (!g.Spots[i].Piece) { if (dist < bestD) { bestD = dist; best = i; } }
+                            else if (dist < floorD) { floorD = dist; floor = i; }
+                            break;
                         }
                     }
                 if (best >= 0) { at = Pos(g.Spots[best]); return true; }
+                if (indoors < 0) indoors = floor;
             }
-            return false;
+            if (indoors < 0) return false;
+            at = Pos(g.Spots[indoors]);
+            return true;
         }
 
         /// <summary>How many times this map has been built (a new one means new patrol points).</summary>

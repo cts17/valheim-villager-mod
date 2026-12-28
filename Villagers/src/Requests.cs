@@ -188,11 +188,11 @@ namespace Villagers
         private static string ApprovalKey(VillagerRequest r) => ApprovalRules.Key((int)r.Kind, r.What, r.Why);
 
         /// <summary>
-        /// Whether something new has to be approved for this request: gear, upgrades and meads, while the settlement's default
-        /// crafts are off. Food never waits, nor does what's only handed out of the armory's stock.
+        /// Whether something new has to be approved for this request: anything, while the settlement's default crafts are off.
+        /// What's only handed out of the armory's stock never waits. With a Tavern menu the cook makes what's on that, so food has nothing to approve.
         /// </summary>
         internal static bool NeedsApproval(Settlement s, VillagerRequest r) =>
-            r.Kind != RequestKind.Food && !r.What.StartsWith(Armory.BetterPrefix) && !StockControl.Defaults(s);
+            !(r.Kind == RequestKind.Food && KeepLists.TavernMenu(s) != null) && !r.What.StartsWith(Armory.BetterPrefix) && !StockControl.Defaults(s);
 
         /// <summary>A player pressed Approve on it.</summary>
         internal static bool IsApproved(VillagerRequest r) =>
@@ -203,7 +203,7 @@ namespace Villagers
 
         /// <summary>What idle crafters say while requests wait.</summary>
         internal static string WaitingText(int n) =>
-            $"{n} request{(n == 1 ? " waits" : "s wait")} for your approval (settlement panel, Requests)";
+            $"{n} request{(n == 1 ? " waits" : "s wait")} for you, on the settlement's Requests tab";
 
         internal static void Approve(VillagerRequest r, bool on)
         {

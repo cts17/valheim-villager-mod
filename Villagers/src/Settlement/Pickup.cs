@@ -13,7 +13,7 @@ namespace Villagers
     /// </summary>
     internal static class Pickup
     {
-        private const string K_Chest = "vlg_pickup";          // on the sign: the chosen chest (ZdoLinks)
+        internal const string K_Chest = "vlg_pickup";          // on the sign: the chosen chest (ZdoLinks)
         internal const string K_For = "vlg_for";              // on the item's custom data: the villager's lasting id
         internal const string K_ForName = "vlg_forname";      // and their name, for the chest's hover text
 
@@ -172,7 +172,7 @@ namespace Villagers
             if (sign == null || p == null || !PrivateArea.CheckAccess(sign.transform.position)) return;
             s_choosing = sign;
             s_choosingUntil = Time.time + 60f;
-            p.Message(MessageHud.MessageType.Center, "Press E on a chest in the building to make it the pickup chest");
+            p.Message(MessageHud.MessageType.Center, "Press E on a chest");
         }
 
         /// <summary>From the Buildings tab: back to the chest nearest the sign.</summary>
@@ -180,7 +180,7 @@ namespace Villagers
         {
             if (sign == null || !sign.IsValid || !PrivateArea.CheckAccess(sign.transform.position)) return;
             sign.SetLink(K_Chest, ZDOID.None);
-            p?.Message(MessageHud.MessageType.Center, "Pickup chest: the one nearest the sign");
+            p?.Message(MessageHud.MessageType.Center, "Pickup chest: nearest the sign");
         }
 
         internal static bool TryChoose(Container c, Humanoid user)
@@ -190,16 +190,16 @@ namespace Villagers
             s_choosing = null;
             if (RoleSign.Owning(c.transform.position) != sign)
             {
-                user?.Message(MessageHud.MessageType.Center, "That chest isn't in this building");
+                user?.Message(MessageHud.MessageType.Center, "Not in this building");
                 return true;
             }
             if (!ChestUtil.IsUsableChest(c))
             {
-                user?.Message(MessageHud.MessageType.Center, "Villagers can't use that chest (private, or in use)");
+                user?.Message(MessageHud.MessageType.Center, "Private or in use");
                 return true;
             }
             sign.SetLink(K_Chest, Houses.IdOf(c));
-            user?.Message(MessageHud.MessageType.Center, $"This is now the {RoleSign.RoleName(sign.CurrentRole)}'s pickup chest");
+            user?.Message(MessageHud.MessageType.Center, "Pickup chest set");
             return true;
         }
 
@@ -320,7 +320,7 @@ namespace Villagers
             RoleSign choosing = Pickup.Choosing;
             if (choosing != null)
             {
-                __result += $"\n[<color=yellow><b>{Loc.Of("$KEY_Use")}</b></color>] Make this the {RoleSign.RoleName(choosing.CurrentRole)}'s pickup chest";
+                __result += $"\n[<color=yellow><b>{Loc.Of("$KEY_Use")}</b></color>] Set as pickup chest";
                 return;
             }
             RoleSign sign = RoleSign.Owning(__instance.transform.position);

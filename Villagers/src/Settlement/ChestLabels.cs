@@ -9,6 +9,7 @@ namespace Villagers
     /// nothing else in it. A chest with no label that holds one kind of thing only counts as that thing's chest: others go
     /// there last. Shift+E keeps a chest for you: workers neither take from it nor store in it. In a
     /// Tavern, Shift+E goes on to set it aside for guests: a chest for a villager who sleeps there (Houses.PairChest).
+    /// Opening the chest shows all of it in a panel beside it (ChestPanel).
     ///
     /// Kept on the chest (vlg_labels: prefab names, comma-separated; vlg_mine: the player's id; vlg_guests).
     /// </summary>
@@ -119,9 +120,55 @@ namespace Villagers
             return 2;
         }
 
-        /// <summary>A chest in a settlement that a player built (not a dining table, a villager's pack, a ship's hold).</summary>
+        /// <summary>A chest in a settlement that a player built (not a dining table, a villager's pack, a ship's hold), open just now or not.</summary>
+        internal static bool CanLabel(Container c) =>
+            On && ChestUtil.IsChest(c) && !DiningTable.Is(c) && !MissingPieces.IsDrawer(c) && SettlementBanner.FindCovering(c.transform.position) != null;
+
         private static bool Labellable(Container c) =>
             On && ChestUtil.IsUsableChest(c) && !DiningTable.Is(c) && SettlementBanner.FindCovering(c.transform.position) != null;
+
+        // ---------- from the panel beside the chest, while you have it open ----------
+
+        internal enum Who { Everyone, Me, Guest }
+
+        internal static Who WhoFor(Container c) => IsKept(c) ? Who.Me : InTavern(c) && IsGuest(c) ? Who.Guest : Who.Everyone;
+        internal static bool MayHaveGuest(Container c) => InTavern(c);
+
+        /// <summary>Kept by another player, so only they can change it.</summary>
+        internal static bool KeptByOther(Container c, Player p)
+        {
+            ZDO z = Zdo(c);
+            long keeper = z != null ? z.GetLong(K_Mine, 0L) : 0L;
+            return keeper != 0L && keeper != p.GetPlayerID();
+        }
+
+        private static bool MayChange(Container c, Player p)
+        {
+            if (!CanLabel(c) || KeptByOther(c, p) || !PrivateArea.CheckAccess(c.transform.position)) return false;
+            if (!c.m_nview.IsOwner()) c.m_nview.ClaimOwnership();
+            return true;
+        }
+
+        internal static void SetWho(Container c, Player p, Who who)
+        {
+            if (!MayChange(c, p) || (who == Who.Guest && !InTavern(c))) return;
+            Zdo(c).Set(K_Mine, who == Who.Me ? p.GetPlayerID() : 0L);
+            Zdo(c).Set(K_Guests, who == Who.Guest);
+        }
+
+        /// <summary>Puts a label on or takes it off. False when there's no room for another.</summary>
+        internal static bool SetLabel(Container c, Player p, string prefab, bool on)
+        {
+            if (!MayChange(c, p)) return true;
+            var l = new List<string>(Labels(c));
+            if (!on) l.Remove(prefab);
+            else if (l.Count >= Max) return false;
+            else if (!l.Contains(prefab)) l.Add(prefab);
+            Zdo(c).Set(K_Labels, string.Join(",", l));
+            return true;
+        }
+
+        internal static void ClearLabels(Container c, Player p) { if (MayChange(c, p)) Zdo(c).Set(K_Labels, ""); }
 
         internal static bool Toggle(Container c, Player p, ItemDrop.ItemData it)
         {
@@ -134,7 +181,7 @@ namespace Villagers
             if (l.Remove(n)) p.Message(MessageHud.MessageType.Center, $"{name}: label off");
             else
             {
-                if (l.Count >= Max) { p.Message(MessageHud.MessageType.Center, $"A chest takes {Max} labels at most"); return true; }
+                if (l.Count >= Max) { p.Message(MessageHud.MessageType.Center, $"{Max} labels at most"); return true; }
                 l.Add(n);
                 p.Message(MessageHud.MessageType.Center, $"Workers store {name} here");
                 Hugin.Tip(Hugin.ChestLabel);
@@ -150,7 +197,7 @@ namespace Villagers
             long keeper = Zdo(c).GetLong(K_Mine, 0L);
             if (keeper != 0L && keeper != p.GetPlayerID())
             {
-                p.Message(MessageHud.MessageType.Center, "Another player keeps this chest: only they can share it");
+                p.Message(MessageHud.MessageType.Center, "Someone else's chest");
                 return true;
             }
             if (!ChestUtil.Claim(c, wait: false)) return false; // your own click: at once
@@ -161,8 +208,8 @@ namespace Villagers
             z.Set(K_Mine, kept || wasGuests ? 0L : p.GetPlayerID());
             bool shared = kept ? !guests : wasGuests;
             z.Set(K_Guests, guests);
-            p.Message(MessageHud.MessageType.Center, shared ? "Workers may use this chest again"
-                : guests ? "Set aside for a guest: a villager who sleeps here gets it" : "Kept for you: workers leave it alone");
+            p.Message(MessageHud.MessageType.Center, shared ? "For everyone"
+                : guests ? "For a guest" : "Yours");
             return true;
         }
 
@@ -172,7 +219,7 @@ namespace Villagers
             var sb = new System.Text.StringBuilder();
             bool tavern = InTavern(c), guest = tavern && IsGuest(c);
             bool kept = IsKept(c), yours = kept && Player.m_localPlayer != null && Zdo(c).GetLong(K_Mine, 0L) == Player.m_localPlayer.GetPlayerID();
-            if (kept) sb.Append(yours ? "\n<color=#ffaa55>Kept for you</color>" : "\n<color=#ffaa55>Kept for another player</color>");
+            if (kept) sb.Append(yours ? "\n<color=#ffaa55>Yours</color>" : "\n<color=#ffaa55>Someone else's</color>");
             else if (guest) sb.Append("\n<color=#ffaa55>For a guest</color>");
             else
             {
@@ -190,7 +237,7 @@ namespace Villagers
                 }
             }
             if (!MissingPieces.IsDrawer(c) && (yours || !kept)) // a drawer's Shift+E edits its sign
-                sb.Append("\n[<color=yellow><b>$KEY_AltPlace + $KEY_Use</b></color>] ").Append(kept ? (tavern ? "Set aside for guests" : "Share") : guest ? "Share" : "Keep for me");
+                sb.Append("\n[<color=yellow><b>$KEY_AltPlace + $KEY_Use</b></color>] ").Append(kept ? (tavern ? "For a guest" : "For everyone") : guest ? "For everyone" : "For me");
             return sb.ToString();
         }
     }

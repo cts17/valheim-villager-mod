@@ -168,7 +168,7 @@ namespace Villagers
         /// Copies the player inventory's armor (or weight) tab into a window, sticking out of its right edge just
         /// as the game's sticks out of the player's inventory, the same distance from the top. Null when it isn't there.
         /// </summary>
-        public static Jut MakeJut(RectTransform window, bool weight, float extraDown = 0f)
+        public static Jut MakeJut(RectTransform window, bool weight)
         {
             InventoryGui gui = InventoryGui.instance;
             if (window == null || gui == null || gui.m_player == null) return null;
@@ -184,7 +184,7 @@ namespace Villagers
             rr.GetWorldCorners(c);
             Vector3 bl = pr.InverseTransformPoint(c[0]), tr = pr.InverseTransformPoint(c[2]);
             var size = new Vector2(tr.x - bl.x, tr.y - bl.y);
-            var at = new Vector2(bl.x - pr.rect.xMax, tr.y - pr.rect.yMax - extraDown);
+            var at = new Vector2(bl.x - pr.rect.xMax, tr.y - pr.rect.yMax);
 
             GameObject go = UnityEngine.Object.Instantiate(root.gameObject, window, false);
             go.name = weight ? "VLG_Weight" : "VLG_Armor";
@@ -204,33 +204,19 @@ namespace Villagers
         }
 
         /// <summary>
-        /// A button sticking out of a window's side in the style of the inventory's armor tab: its background,
-        /// our icon in place of the shield and no number. Index 0 is level with the armor tab, 1 with the weight tab, and
-        /// so on down. Null when the tab can't be copied.
+        /// A button sticking out of a window's side in the style of the inventory's armor tab: our icon in the shield's
+        /// place at the shield's size, yellow text under it as the armor's number is. It starts level with the armor tab:
+        /// PlaceJut moves it. Null when the tab can't be copied.
         /// </summary>
-        public static Jut MakeJutButton(RectTransform window, int index, Sprite icon, Action click)
+        public static Jut MakeJutButton(RectTransform window, string name, Sprite icon, Action click)
         {
-            float step = JutStep();
-            Jut j = MakeJut(window, false, index * (step > 1f ? step : 64f));
+            Jut j = MakeJut(window, false);
             if (j == null) return null;
-            j.Go.name = "VLG_JutButton" + index;
-            if (j.Text != null) j.Text.gameObject.SetActive(false);
+            j.Go.name = name;
+            if (j.Text != null) { j.Text.text = ""; j.Text.color = UiKit.Yellow; j.Text.raycastTarget = false; }
             foreach (Component c in j.Go.GetComponentsInChildren<Component>(true))
                 if (c != null && (c.GetType().Name == "UITooltip")) UnityEngine.Object.Destroy(c);
             if (j.Icon != null && icon != null) { j.Icon.sprite = icon; j.Icon.preserveAspect = true; }
-            if (j.Icon != null)
-            {
-                // the icon fills most of the tab, centred (the armor tab keeps its shield small, beside the number)
-                RectTransform it = (RectTransform)j.Icon.transform;
-                RectTransform box = (RectTransform)j.Go.transform;
-                if (it.parent != box) it.SetParent(box, false);
-                float side = Mathf.Min(box.sizeDelta.x, box.sizeDelta.y) * 0.78f;
-                it.anchorMin = it.anchorMax = it.pivot = new Vector2(0.5f, 0.5f);
-                it.anchoredPosition = Vector2.zero;
-                it.sizeDelta = new Vector2(side, side);
-                it.localScale = Vector3.one;
-                it.SetAsLastSibling();
-            }
             Image back = j.Go.GetComponent<Image>();
             if (back == null) { back = j.Go.AddComponent<Image>(); back.color = new Color(0f, 0f, 0f, 0f); }
             back.raycastTarget = true;
@@ -240,12 +226,73 @@ namespace Villagers
             return j;
         }
 
-        /// <summary>The vertical spacing between the player inventory's armor and weight tabs (0 if not found).</summary>
-        public static float JutStep()
+        /// <summary>
+        /// Fits a name on a tab, where the game has room for a number only: clear of the pack's edge, which covers the
+        /// tab's left side, smaller or on two lines when it's long.
+        /// </summary>
+        public static void NameOnJut(Jut j)
+        {
+            if (j == null || j.Text == null) return;
+            TMPro.TMP_Text t = j.Text;
+            RectTransform rt = t.rectTransform;
+            float top = rt.anchoredPosition.y + rt.sizeDelta.y * (1f - rt.pivot.y);
+            rt.pivot = new Vector2(0.5f, 1f);
+            rt.anchoredPosition = new Vector2(6f, top);
+            rt.sizeDelta = new Vector2(60f, 34f);
+            t.alignment = TMPro.TextAlignmentOptions.Top;
+            t.fontSizeMax = Mathf.Min(t.fontSize, 16f);
+            t.fontSizeMin = 9f;
+            t.enableAutoSizing = true;
+            t.textWrappingMode = TMPro.TextWrappingModes.Normal;
+            t.overflowMode = TMPro.TextOverflowModes.Ellipsis;
+        }
+
+        /// <summary>How far a tab's icon stands above the tab, and how far one may reach above the pack (the game leaves 40 there).</summary>
+        private const float JutIconOver = 14f, JutOverPack = 36f;
+
+        /// <summary>
+        /// Puts one of our tabs on your own pack by where the game's armor and weight tabs are now (another mod may move
+        /// them): halfway between the two, or above the armor. Drawn before them, so the pack's edge covers it as it
+        /// does theirs.
+        /// </summary>
+        public static void PlaceJut(Jut j, bool aboveArmor)
         {
             InventoryGui gui = InventoryGui.instance;
-            if (gui == null || gui.m_armor == null || gui.m_weight == null) return 0f;
-            return Mathf.Abs(gui.m_armor.transform.position.y - gui.m_weight.transform.position.y) / Mathf.Max(0.0001f, gui.m_player.lossyScale.y);
+            if (j == null || j.Go == null || gui == null || gui.m_player == null) return;
+            RectTransform pack = gui.m_player, rt = (RectTransform)j.Go.transform;
+            Transform armorTab = PackTab(gui.m_armor, pack), weightTab = PackTab(gui.m_weight, pack);
+            if (armorTab == null || weightTab == null) return;
+
+            int behind = Mathf.Min(armorTab.GetSiblingIndex(), weightTab.GetSiblingIndex());
+            Transform wood = pack.Find("Bkg");
+            if (wood != null) behind = Mathf.Min(behind, wood.GetSiblingIndex());
+            if (rt.GetSiblingIndex() > behind) rt.SetSiblingIndex(behind);
+
+            Vector2 armor = TopLeft(armorTab, pack), weight = TopLeft(weightTab, pack);
+            Vector2 at = (armor + weight) / 2f;
+            if (aboveArmor)
+            {
+                float y = armor.y + Mathf.Min(rt.sizeDelta.y + JutIconOver, Mathf.Abs(armor.y - weight.y) / 2f);
+                at = new Vector2(armor.x, Mathf.Max(armor.y, Mathf.Min(y, pack.rect.yMax + JutOverPack - JutIconOver)));
+            }
+            at -= new Vector2(pack.rect.xMax, pack.rect.yMax);
+            if ((rt.anchoredPosition - at).sqrMagnitude > 0.01f) rt.anchoredPosition = at;
+        }
+
+        /// <summary>The part right on the pack that holds this text, or null.</summary>
+        private static Transform PackTab(TMPro.TMP_Text text, RectTransform pack)
+        {
+            Transform root = text != null ? text.transform : null;
+            while (root != null && root.parent != pack) root = root.parent;
+            return root;
+        }
+
+        /// <summary>A tab's top left corner in the pack's own units.</summary>
+        private static Vector2 TopLeft(Transform tab, RectTransform pack)
+        {
+            Vector3[] c = new Vector3[4];
+            ((RectTransform)tab).GetWorldCorners(c);
+            return pack.InverseTransformPoint(c[1]);
         }
 
         private static string PathFrom(Transform root, Transform t)
@@ -397,9 +444,6 @@ namespace Villagers
                 return s_store;
             }
         }
-
-        /// <summary>The store's list row (icon, name, price), or null.</summary>
-        public static GameObject StoreRow => StoreGui.instance != null ? StoreGui.instance.m_listElement : null;
 
         /// <summary>The store's Buy button, or null.</summary>
         public static Button StoreButton => StoreGui.instance != null ? StoreGui.instance.m_buyButton : null;

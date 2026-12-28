@@ -1,9 +1,47 @@
 # Changelog
 
+## 1.5.0
+
+- **Every screen is new.** They were hard to read, with too much to hunt for. All of them now work like the build menu you already know: things on the left, the one you picked on the right, one button that says what it does.
+- **Less to read.** The screens show names, amounts, what's wrong. How something works is a mouseover away: rest the mouse on a line, or on the small ? beside the name of what you picked. Most buttons are now a single word, with the longer wording on the mouseover.
+- **A settlement that tells you what it needs.** Its Overview starts with the things that need you, each with a button to deal with it. Villagers, Buildings, Stock, Requests, then the Map have a tab each. Type a few letters to find anything.
+- **Short and to the point.** Nearly every line got shorter, from buttons to messages. Lists say "On patrol", "Relaxing" or "Fighting Greyling". Places read as 6 m NW. A villager's own window still has the whole story under "Doing now".
+- **Know where they fell.** When a villager dies, the message gives the way to their tombstone, with the price to raise them: "Torvald has fallen. Tombstone 389 m NW. 250 coins to raise at a stone."
+- **Hugin has more to say.** Every tip is rewritten to match the new screens. There are 15 new ones, such as what to do when a companion is struck down, how to set what crafters make, when to choose a path. Tips name your own keys, even if you've changed them. He still tells you each thing once. To hear them again, reset the tutorials in the game's settings.
+- **Tiers in gold.** The next tier's page shows a gold star for each tier you've reached. Rest the mouse on Workers, Range or Needs to see what the next one brings.
+- **One window for a villager.** It opens beside their pack, with Orders, Work, Fighting, Gear, Life as tabs.
+- **Quick slots beside the gear.** They share its second row now, five at most. A food or mead you put in one sits there, no longer in the pack as well. It fills up from the pack by itself.
+- **Order from the one who makes it.** A cook, brewer, smith, tanner or trader has their building's list in their own window. Press E on them, then choose the meals, meads, gear or goods. No need to walk to the sign.
+- **From a villager to what they work with.** Farmers open the fields, woodcutters the forests, fishers their shore, herders the pens. Stewards open the Storehouse's list, Priests the Religious site, guards the night watch or the alarm. Gatherers, miners, hunters, smiths open their goods on the Stock tab. Everyone has a way to their workplace, the house they sleep in, the settlement, your other companions. Send one companion to something, or have just that one get ready.
+- **From a building to who works there.** Its sign lists its workers, with what they're doing. Click one, then open their window. The settlement's Buildings tab lists them too.
+- **Name your settlements.** Press E on the settlement stone, then choose "Name, range" on the Overview. The name shows on the stone, in its window, in your list of villagers. Change it whenever you like.
+- **Amounts are sliders.** "Keep at least" is now "Keep", "Make up to" is now "Max", Default crafts is now "Auto-craft".
+- **No key to remember.** Everything a key does can now be clicked too. The wolf's head on the side of your own pack opens Companions: orders for all or one of them, what to attack or pick up, everyone you've hired, every key to see or change. It sits between your armor and weight, with a count of who's with you, such as 2/4. The tab above your armor opens the settlement you stand in, with its name on it.
+- **Chests.** Open one in a settlement. Beside it you choose who it's for, then what goes in. The Crafting button brings the crafting window back.
+- **Doors, gates, graves.** Shift+E on a door says who may use it. Shift+E on a field or pen gate says what grows or lives there. Forest or fishing markers open with E. A grave shows what raising someone costs before you pay.
+- **Down but not stuck.** While you're knocked out, two buttons let you call your followers or give up. Hold the right mouse button to look round.
+- **A tidier wheel.** Eight orders, always in the same places, each with its name under it. Look at one villager first to see theirs.
+- **Buy several at once.** A trader's window lets you pick how many. The price goes up a little with each.
+- **Beer starts at the mead ketill.** The seven beers that ferment have their bases there now, beside the game's own meads. Before, they were made at the cauldron. Dandelion Beer is still stirred at a workbench.
+- **Home dishes need a better cauldron as you go.** Black Forest dishes take a plain cauldron. Each biome after that needs one more upgrade, up to level 7 for the Deep North. Skewers are still cut by hand, so they need no cauldron. A cook leaves out any dish the cauldron isn't ready for.
+
 ## 1.4.0
 
 Everyone needs this version, including a dedicated server.
 
+- **Home dishes.** Sixteen cheap dishes, two for each biome, to feed a settlement. One mushroom makes three Mushroom Skewers. A carrot with a piece of boar meat makes four bowls of Forest Soup. They last 45 minutes, but give far less health or stamina than a proper meal, so pack something better for an adventure. Skewers are cut by hand, then roasted over a fire. The rest come from the cauldron.
+- **Beer.** One for every biome, all made with honey. Stir six Dandelion Beers at a workbench. The other seven go through the fermenter, which gives 18 at a time. For you, a beer brings stamina back a little faster for 30 seconds.
+- **Three meals a day.** An ordinary food now lasts a worker the whole day. They eat home dishes first, of which two a day will do. Guards still take the best food there is, as do companions.
+- **Proper meals cheer people up.** Three cooked meals add up to 6 to a worker's happiness, three home dishes add 3. Raw berries or mushrooms add nothing. This comes on top of the bonus for eating different foods.
+- **A drink a day.** Workers have a beer first, else a Tasty mead. They leave healing, stamina, eitr or resistance meads for when they're needed. A different beer from the last one cheers them up for a day.
+- **Life goes on while you're away.** Workers eat three foods a day from the chests then, instead of two. They have their daily drink too, if there's any. The setting is now called `AwayMealsPerDay`.
+- **See what's for dinner.** The food in a dining table now shows on top of it, laid out as if a few people are in the middle of a meal. Plates, knives, spoons, a tankard by each hand. It changes as the cook adds food or workers eat. It's only for show, so nothing can be knocked off. Press E on the table to open it. While a feast is on the table, the rest is cleared away. Switch it off with `TablesLookSet`.
+- **Four finer dining tables.** Round (12 things), long (16), black marble (12), runed (16). Each costs the same as the game's own table of that kind, with the same materials to unlock it. The plain one still holds 8.
+- **Drinks on the table.** A quarter of a table's room is for beer or mead. The cook sets out beer or Tasty mead there. Workers take their daily drink from it before they look in the chests.
+- **Cooks and brewers wait to be asked.** They make only what's on your Tavern menu or Brewery list, what you've given an amount on the Stock tab, or what you approve on the Requests tab. A hungry villager's request for food now needs your approval too, unless you've made a Tavern menu. Feasts are made only once you give one an amount on the Stock tab.
+- **Default crafts means home food only.** With that switch on, cooks make home dishes, brewers make beers. Ten of each one you know, none of the game's own meals or meads. A mead a villager asks for still gets brewed. Your own menu or list replaces this. The settings are called `CookDefaults` and `BrewDefaults`. The old `CauldronMeals`, `CookPrepTarget`, `CookOtherFoods`, `CookCookedLimit` and `BrewBases` are gone.
+- **Epic Loot enchantments show on villagers.** What they wear has its rarity's colour in their gear slots, with the item's name in that colour too. In the world, enchanted weapons glow in their hands. Legendary looks or auras show as they do on you. In multiplayer, the glow shows only on the game that runs the villager.
+- **Stack your loot onto companions.** A villager's window has a Stack button. It puts what you carry on top of what they already have, as far as they have room for it. With AzuAutoStore, its store key does this for every companion near you at once, after it has filled the chests. The same key works the button while a villager's window is open. Your gear stays with you, as does your hotbar. So do your AzuAutoStore favorites.
 - **Your party still lives at home.** A villager in your party stays on their settlement's Villagers tab, however far away they are. So does one out at a work camp. Before, they dropped off the list once they weren't near you.
 - **Orders from the list.** Change a far villager's shifts there, mark them as a companion, find them on the map or send them home.
 - **Work here means here.** Clicking it for someone in your party sends them back to that settlement from wherever they are. Before, they had to be standing in it. One who carries something a portal won't take stays put, as with Send home.
@@ -21,6 +59,13 @@ Everyone needs this version, including a dedicated server.
 - **Hives get emptied.** Nobody collected from beehives or birds' nests. Now Herders do, as do Gatherers, once one is half full. They stop when every chest labelled for honey or feathers is full.
 - **Priests sleep at their site.** A Priest could never take a bed in a Religious site. Now one moves in by themselves when a bed there is free, even if they already have a bed elsewhere.
 - **Wanderers of every kind.** Six in ten now carry a full set of their own. You'll meet archers in every biome, shieldbearers in all but the Mistlands, axemen from the Swamp to the Plains. From the Mistlands on there are crossbows, mages and healers. Those with a bow or staff shoot from a distance, even before you hire them. Add your own in `villagers.hiring.yaml` with `loadout` lines. `loadout_chance: 0` turns them off for a biome. Wanderers already in your world keep what they carry.
+- **Fully dressed past the Meadows.** Every new wanderer from the Black Forest on wears a whole set of armor. Before, some there had pieces missing. `armor_chance` in `villagers.hiring.yaml` now counts for the Meadows only.
+- **No spare shields.** A wanderer whose only weapon takes both hands, like an atgeir or a battleaxe, no longer carries a shield.
+- **See what a trader still wants.** Each item on the Sell side shows how many more they'll take, such as 350/500. Hover over it to see how many more they'll take each day.
+- **Off the roof.** Villagers no longer end up on roofs. When they can't reach a place, they get moved to the floor there, not to the roof over it. Stewards fix roofs from the ground. Guards patrol round a house, not over it.
+- **Archers waste fewer arrows.** Their skill sped up the draw twice over, so they shot up to 2.5 times as fast as a player with the same skill. Now they draw at a player's speed. They draw fully too, unless an enemy rushes them or they're low on stamina.
+- **Archers hit more.** Most arrows flew straight at the enemy, with nothing for its movement or the arrow's drop. Now every arrow or bolt goes where the archer aimed.
+- **Arrows come back.** With BetterArchery's retrievable arrows on, villagers get theirs back as often as you do, by the same settings. They go straight into the pack. One who runs out mid-fight finds the last ones on the ground.
 
 ## 1.3.5
 

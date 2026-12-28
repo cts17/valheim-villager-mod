@@ -81,7 +81,7 @@ namespace Villagers
             return s != null && IsHomeRole(s.CurrentRole) ? s : null;
         }
 
-        private static bool PlayerOwned(Bed b)
+        internal static bool PlayerOwned(Bed b)
         {
             try { return b.GetOwner() != 0L; }
             catch { return false; }
@@ -340,9 +340,9 @@ namespace Villagers
                 Villager o = OwnerOfBed(IdOf(b));
                 if (o != null) names.Add(o.VName); else free++;
             }
-            string who = names.Count > 0 ? "Lives here: " + string.Join(", ", names) : "Nobody lives here yet";
+            string who = names.Count > 0 ? "Residents: " + string.Join(", ", names) : "Nobody yet";
             string beds = free == 1 ? "1 free bed" : $"{free} free beds";
-            string pl = players > 0 ? $", {players} bed{(players == 1 ? "" : "s")} claimed by players" : "";
+            string pl = players > 0 ? $", {players} player{(players == 1 ? "'s bed" : "s' beds")}" : "";
             return $"{who}\n{beds}{pl}";
         }
 
@@ -413,8 +413,7 @@ namespace Villagers
             s_moving = v;
             s_movingUntil = Time.time + 30f;
             p.Message(MessageHud.MessageType.Center, v.Holds(Villager.JobType.Trader)
-                ? $"Press E on a chair in the Market for {v.VName}'s seat, or on a bed in a House or the Tavern"
-                : $"Press E on a bed in a House, the Tavern or where they work, to give it to {v.VName}");
+                ? "Press E on a chair or bed" : "Press E on a bed");
         }
 
         /// <summary>Called from the bed's Interact. True when the press was used for Move to.</summary>
@@ -427,20 +426,20 @@ namespace Villagers
             if (!PlayerOwned(bed) && !IsBedFor(v, bed))
             {
                 p.Message(MessageHud.MessageType.Center, BedBuildingAt(bed.transform.position) == null
-                    ? "That bed isn't in a House or the Tavern. Hang a building sign set to House in that room."
-                    : $"That bed is for the building's own workers. {v.VName} can have one in a House, the Tavern or where they work.");
+                    ? "Not in a House or Tavern"
+                    : "For that building's workers");
                 return true;
             }
             if (PlayerOwned(bed))
             {
-                p.Message(MessageHud.MessageType.Center, "A player has claimed that bed");
+                p.Message(MessageHud.MessageType.Center, "A player's bed");
                 return true;
             }
             ZDOID id = IdOf(bed);
             v.RequestBed(id);
             Villager old = OwnerOfBed(id);
-            string note = old != null && old != v ? $" ({old.VName} will find another bed)" : "";
-            p.Message(MessageHud.MessageType.Center, $"{v.VName} now sleeps here{note}");
+            string note = old != null && old != v ? $" ({old.VName} moves)" : "";
+            p.Message(MessageHud.MessageType.Center, $"Bed set{note}");
             return true;
         }
     }
@@ -476,16 +475,16 @@ namespace Villagers
             if (!v || !v.IsValid) return true;
             if (!v.Holds(Villager.JobType.Trader))
             {
-                p.Message(MessageHud.MessageType.Center, $"Only a trader takes a seat. {v.VName} is a {Villager.JobName(v.MainJob)}.");
+                p.Message(MessageHud.MessageType.Center, "Traders only");
                 return true;
             }
             if (!InMarket(chair))
             {
-                p.Message(MessageHud.MessageType.Center, "That chair isn't in the Market. Hang a building sign set to Market next to it.");
+                p.Message(MessageHud.MessageType.Center, "Not in the Market");
                 return true;
             }
             v.RequestSeat(Houses.IdOf(chair));
-            p.Message(MessageHud.MessageType.Center, $"{v.VName} will trade from this seat while the shop is open");
+            p.Message(MessageHud.MessageType.Center, "Seat set");
             return true;
         }
     }
@@ -511,7 +510,7 @@ namespace Villagers
             if (o != null) __result += $"\n<color=#bbbbbb>{o.VName}'s trading seat</color>";
             Villager moving = Houses.Moving;
             if (moving != null && moving.Holds(Villager.JobType.Trader) && Seats.InMarket(__instance))
-                __result += $"\n[<color=yellow><b>{Localization.instance.Localize("$KEY_Use")}</b></color>] Make this {moving.VName}'s seat";
+                __result += $"\n[<color=yellow><b>{Localization.instance.Localize("$KEY_Use")}</b></color>] {moving.VName}'s seat";
         }
     }
 
@@ -535,9 +534,9 @@ namespace Villagers
         {
             if (!VillagerConfig.Houses.Value || Houses.BedBuildingAt(__instance.transform.position) == null) return;
             Villager o = Houses.OwnerOfBed(Houses.IdOf(__instance));
-            string line = o != null ? $"\n<color=#bbbbbb>{o.VName}'s bed</color>" : "\n<color=#bbbbbb>Free villager bed</color>";
+            string line = o != null ? $"\n<color=#bbbbbb>{o.VName}'s bed</color>" : "\n<color=#bbbbbb>Free bed</color>";
             Villager moving = Houses.Moving;
-            if (moving != null) line += $"\n[<color=yellow><b>{Localization.instance.Localize("$KEY_Use")}</b></color>] Give this bed to {moving.VName}";
+            if (moving != null) line += $"\n[<color=yellow><b>{Localization.instance.Localize("$KEY_Use")}</b></color>] {moving.VName}'s bed";
             __result += line;
         }
     }

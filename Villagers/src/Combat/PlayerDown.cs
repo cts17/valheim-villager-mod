@@ -87,7 +87,7 @@ namespace Villagers
         }
 
         public static string HoverText(Player p) => Localization.instance.Localize(
-            $"{p.GetPlayerName()}\n<color=#ff8080>Down: {SecondsLeft(p):0} s left</color>\n[<color=yellow><b>Hold $KEY_Use</b></color>] Help up (3 s)");
+            $"{p.GetPlayerName()}\n<color={KitLook.HexBad}>Down, {SecondsLeft(p):0} s left</color>\n[<color=yellow><b>Hold $KEY_Use</b></color>] Help up");
 
         // ---------- setting up ----------
 
@@ -106,6 +106,8 @@ namespace Villagers
             Hook(h, typeof(Player), "SetControls", nameof(StillPrefix), null);
             Hook(h, typeof(Player), "TakeInput", null, nameof(InputPostfix));
             Hook(h, typeof(InventoryGui), "Show", nameof(StillPrefix), null);
+            Hook(h, typeof(GameCamera), "UpdateMouseCapture", null, nameof(MousePostfix));
+            Hook(h, typeof(PlayerController), "TakeInput", null, nameof(LookPostfix));
             MethodInfo hover = AccessTools.DeclaredMethod(typeof(Player), "GetHoverText"); // else the one on Character (Patches) does it
             if (hover != null) h.Patch(hover, postfix: new HarmonyMethod(typeof(PlayerDown), nameof(HoverPostfix)));
         }
@@ -123,6 +125,19 @@ namespace Villagers
         }
 
         private static bool StillPrefix() => !Me;
+
+        /// <summary>The mouse is free for the two buttons on the screen, and looks round while its right button is held.</summary>
+        internal static bool MouseFree => Me && !s_finishing && !ZInput.IsGamepadActive() && !ZInput.GetMouseButton(1);
+
+        private static void MousePostfix()
+        {
+            if (!MouseFree) return;
+            ZCursor.LockState = CursorLockMode.None;
+            ZCursor.Show();
+        }
+
+        // positional: look
+        private static void LookPostfix(bool __0, ref bool __result) { if (__0 && MouseFree) __result = false; }
 
         private static void InputPostfix(ref bool __result) { if (Me) __result = false; }
 
@@ -238,7 +253,7 @@ namespace Villagers
             }
             Call(p, "HideHandItems");
             if (InventoryGui.instance != null && InventoryGui.IsVisible()) InventoryGui.instance.Hide();
-            EscCloses.CloseAll();
+            OpenWindows.CloseAll();
         }
 
         // what SetControls last wrote: it isn't called again until you're up
@@ -282,6 +297,22 @@ namespace Villagers
         }
 
         /// <summary>Nobody came, or you gave up: health to 0, and the game's own check does the rest.</summary>
+        /// <summary>From the button on the screen, once it's been pressed twice.</summary>
+        internal static void GiveUp(Player p)
+        {
+            if (p == null || p != s_me || !s_isDown || s_finishing) return;
+            Finish(p);
+            PlayerDownHud.Hide();
+        }
+
+        /// <summary>How many of this player's followers can come back to them.</summary>
+        internal static int Followers(Player p)
+        {
+            int n = 0;
+            foreach (Villager v in Villager.Instances) if (Willing(v, p) && Follows(v, p)) n++;
+            return n;
+        }
+
         private static void Finish(Player p)
         {
             s_finishing = true;

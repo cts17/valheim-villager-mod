@@ -118,6 +118,9 @@ namespace Villagers
             }
         }
 
+        /// <summary>Its assembly, or null without it.</summary>
+        internal static Assembly Mod => Chainloader.PluginInfos.TryGetValue(Guid, out var info) && info?.Instance != null ? info.Instance.GetType().Assembly : null;
+
         /// <summary>True when Epic Loot is installed and linked (its API answers).</summary>
         public static bool Available { get { Read(); return s_total != null; } }
 

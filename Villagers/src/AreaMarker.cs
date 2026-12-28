@@ -9,10 +9,10 @@ namespace Villagers
 {
     /// <summary>
     /// A marker post you build inside a settlement to give a job an area: a forest marker for the woodcutter to cut and
-    /// replant trees, and markers for fishing, hunting, mining and pens. Use a seed on a forest marker to choose what grows
-    /// there; press E to let the worker choose by what's in the chests.
+    /// replant trees, and markers for fishing, hunting, mining and pens. E opens its window (AreaWindow), and a seed used on a
+    /// forest marker chooses what grows there.
     /// Fields are made with the field gate (m_fenced): the game's fence gate, whose field is the ground fenced in on one
-    /// side of it (FenceField) instead of a circle. It opens like any gate; Shift+E lets the farmer choose the crop.
+    /// side of it (FenceField) instead of a circle. It opens like any gate; Shift+E opens its window.
     /// </summary>
     public class AreaMarker : MonoBehaviour, Hoverable, Interactable
     {
@@ -50,7 +50,7 @@ namespace Villagers
             }
         }
 
-        private bool Plants => m_kind == Kind.Field || m_kind == Kind.Forest;
+        internal bool Plants => m_kind == Kind.Field || m_kind == Kind.Forest;
 
         /// <summary>
         /// How far from the banner a marker of this kind counts. Fields and forests stand inside the settlement;
@@ -84,7 +84,7 @@ namespace Villagers
         {
             if (!IsValid || m_fenced) return; // a field gate's field is its fence
             Own();
-            m_nview.GetZDO().Set(K_Radius, r <= 0f ? 0f : Mathf.Clamp(r, 2f, m_kind == Kind.Forest ? 80f : 40f)); // forests up to 80 m
+            m_nview.GetZDO().Set(K_Radius, r <= 0f ? 0f : Mathf.Clamp(r, SmallestRadius, LargestRadius));
             if (m_ring != null) m_ring.m_radius = Radius;
         }
 
@@ -119,14 +119,12 @@ namespace Villagers
         public static void RegisterPieces()
         {
             Register(ForestPrefab, Kind.Forest, "Forest marker",
-                "Marks a forest inside your settlement. A woodcutter working there only cuts trees inside it, and plants saplings where there's room.");
+                "Woodcutters fell, replant inside it.");
             Register(FishingPrefab, Kind.Fishing, "Fishing marker",
-                "Put it on a shore near your settlement. Fishers fish only from the shore around fishing markers when there are any.");
-            RegisterGate(GatePrefab, Kind.Field, "Field gate", "A gate for a fenced field inside your settlement. Farmers plant and harvest the ground fenced in behind it, " +
-                                                                "whatever its shape. Use a seed on it to choose the crop.");
+                "Put it on a shore. Fishers use only marked shores.");
+            RegisterGate(GatePrefab, Kind.Field, "Field gate", "A gate for a fenced field. Use a seed on it to choose the crop.");
             // pens for the herder
-            RegisterGate(PenGatePrefab, Kind.Pen, "Pen gate", "A gate for a fenced pen inside your settlement. Herders look after the tamed animals " +
-                                                              "fenced in behind it: they feed them so they breed, and butcher the extra ones.");
+            RegisterGate(PenGatePrefab, Kind.Pen, "Pen gate", "A gate for a fenced pen. Herders tend the animals inside.");
         }
 
         /// <summary>The field gate and the pen gate: the game's fence gate with a marker on it.</summary>
@@ -208,7 +206,7 @@ namespace Villagers
             if (m_ghost || m_ring == null) return;
             Player p = Player.m_localPlayer;
             GameObject hover = p ? p.GetHoverObject() : null;
-            bool show = hover != null && hover.GetComponentInParent<AreaMarker>() == this;
+            bool show = AreaWindow.Of == this || (hover != null && hover.GetComponentInParent<AreaMarker>() == this);
             if (m_ring.gameObject.activeSelf != show)
             {
                 m_ring.m_radius = Radius;
@@ -252,79 +250,32 @@ namespace Villagers
 
         public string GetHoverText()
         {
-            if (m_kind == Kind.Pen) return PenHoverText();
-            if (!Plants)
-            {
-                // a fishing marker only marks an area.
-                string t = $"{GetHoverName()} ({Radius:0} m)\nFishers fish from the shore only inside markers like this one";
-                if (SettlementBanner.FindCovering(transform.position) == null && !NearAnyBanner())
-                    t += "\n<color=orange>Too far from any settlement, so nobody works here</color>";
-                return Localization.instance.Localize(t);
-            }
-            string seed = Seed;
-            PlantInfo info = seed.Length > 0 ? PlantTable.BySeed(seed) : null;
-            string what = info != null ? info.Label : (m_kind == Kind.Field ? "any crop there are seeds for" : "any tree there are seeds for");
-            if (m_fenced) return GateHoverText(what, seed.Length > 0);
-            string text = $"{GetHoverName()} ({Radius:0} m)\nPlants: {what}";
-            if (SettlementBanner.FindCovering(transform.position) == null)
-                text += "\n<color=orange>Not inside a settlement, so nobody works here</color>";
-            text += "\nUse a seed on it to choose what grows here";
-            if (seed.Length > 0) text += "\n[<color=yellow><b>$KEY_Use</b></color>] Let the worker choose";
-            return Localization.instance.Localize(text);
-        }
-
-        /// <summary>The gate's part of its hover text (the game's own "open" line follows it).</summary>
-        private string GateHoverText(string what, bool chosen)
-        {
-            string text = "Field gate";
-            if (m_field == null || m_field.Working && !m_field.Closed) text += "\n<color=#bbbbbb>Checking the fence...</color>";
-            else if (!m_field.Closed) text += $"\n<color=orange>No field: {m_field.Why}</color>";
-            else text += $"\nField: {m_field.Area:0} m² fenced in\nPlants: {what}";
-            if (Paused) text += "\n<color=orange>Paused from the settlement panel</color>";
-            if (SettlementBanner.FindCovering(transform.position) == null)
-                text += "\n<color=orange>Not inside a settlement, so nobody works here</color>";
-            text += "\nUse a seed on it to choose what grows here";
-            if (chosen) text += "\n[<color=yellow><b>$KEY_AltPlace + $KEY_Use</b></color>] Let the farmer choose";
-            return Localization.instance.Localize(text);
-        }
-
-        /// <summary>A pen's hover text: its size (or why a gate has no pen) and the animals in it.</summary>
-        private string PenHoverText()
-        {
-            string text = GetHoverName();
-            if (m_fenced)
-            {
-                if (m_field == null || m_field.Working && !m_field.Closed) text += "\n<color=#bbbbbb>Checking the fence...</color>";
-                else if (!m_field.Closed) text += $"\n<color=orange>No pen: {m_field.Why.Replace("plant", "keep animals in")}</color>";
-                else text += $"\nPen: {m_field.Area:0} m² fenced in";
-            }
-            else text += $" ({Radius:0} m)";
-            if (!m_fenced || (m_field != null && m_field.Closed))
+            var sb = new System.Text.StringBuilder($"{AreaParts.Name(this)}\n<color={KitLook.HexSoft}>");
+            if (m_kind == Kind.Pen)
             {
                 string animals = KeeperJob.PenSummary(this);
-                text += "\n" + (animals.Length > 0 ? animals : "No tamed animals in it");
-                text += $"\n<color=#bbbbbb>Herders keep {VillagerConfig.HerderMin.Value} to {VillagerConfig.HerderMax.Value} of each kind</color>";
+                sb.Append(animals.Length > 0 ? animals : "No tamed animals");
             }
-            if (Paused) text += "\n<color=orange>Paused from the settlement panel</color>";
-            if (SettlementBanner.FindCovering(transform.position) == null)
-                text += "\n<color=orange>Not inside a settlement, so nobody works here</color>";
-            return Localization.instance.Localize(text);
+            else if (Plants)
+            {
+                PlantInfo info = Seed.Length > 0 ? PlantTable.BySeed(Seed) : null;
+                sb.Append(info != null ? info.Label : $"{AreaParts.Worker(this)} choose what grows");
+            }
+            else sb.Append("Fishers fish here");
+            sb.Append("</color>");
+            string bad = AreaParts.Trouble(this);
+            if (bad.Length > 0) sb.Append($"\n<color={KitLook.HexNeeds}>{bad}</color>");
+            else if (Paused) sb.Append($"\n<color={KitLook.HexNeeds}>Off</color>");
+            sb.Append(m_fenced ? "\n[<color=yellow><b>$KEY_AltPlace + $KEY_Use</b></color>] " : "\n[<color=yellow><b>$KEY_Use</b></color>] ").Append(m_fenced ? Plants ? "The field" : "The pen" : "Open");
+            return Localization.instance.Localize(sb.ToString());
         }
 
-        private bool NearAnyBanner()
-        {
-            foreach (SettlementBanner b in SettlementBanner.All)
-                if (b && Vector3.Distance(b.transform.position, transform.position) <= RangeFor(m_kind, b.Range)) return true;
-            return false;
-        }
-
+        /// <summary>Its window. On a gate, Shift+E: E opens the gate.</summary>
         public bool Interact(Humanoid user, bool hold, bool alt)
         {
-            if (hold || !IsValid || !Plants || Seed.Length == 0) return false;
-            if (!PrivateArea.CheckAccess(transform.position)) return true; // behind a ward that doesn't let you: nothing changes
-            SetSeed("");
-            user.Message(MessageHud.MessageType.Center, "The worker will plant whatever there are most seeds for");
-            return true;
+            if (hold || !IsValid || user != Player.m_localPlayer) return false;
+            if (!PrivateArea.CheckAccess(transform.position)) return true;
+            return AreaWindow.Open(this);
         }
 
         public bool UseItem(Humanoid user, ItemDrop.ItemData item)
@@ -335,7 +286,7 @@ namespace Villagers
             bool fits = info != null && info.IsTree == (m_kind == Kind.Forest);
             if (!fits)
             {
-                user.Message(MessageHud.MessageType.Center, m_kind == Kind.Field ? "That isn't a crop seed" : "That isn't a tree seed");
+                user.Message(MessageHud.MessageType.Center, m_kind == Kind.Field ? "Not a crop seed" : "Not a tree seed");
                 return true;
             }
             if (!PlantTable.GrowsIn(info, transform.position))
@@ -347,6 +298,26 @@ namespace Villagers
             user.Message(MessageHud.MessageType.Center, $"This {(m_kind == Kind.Field ? "field" : "forest")} will grow {info.Label}");
             return true;
         }
+
+        /// <summary>From its panel: what grows here, or "" to let the worker choose. False when a ward keeps you out.</summary>
+        internal bool Choose(string seed)
+        {
+            if (!IsValid || !Plants || !PrivateArea.CheckAccess(transform.position)) return false;
+            SetSeed(seed ?? "");
+            return true;
+        }
+
+        /// <summary>Takes the post down as the hammer would, with what it was built from. False when a ward keeps you out.</summary>
+        internal bool TakeDown()
+        {
+            WearNTear w = GetComponent<WearNTear>();
+            if (!IsValid || m_fenced || w == null || !PrivateArea.CheckAccess(transform.position)) return false;
+            w.Remove(false);
+            return true;
+        }
+
+        public const float SmallestRadius = 2f;
+        public float LargestRadius => m_kind == Kind.Forest ? 80f : 40f;
 
         private void SetSeed(string seed)
         {

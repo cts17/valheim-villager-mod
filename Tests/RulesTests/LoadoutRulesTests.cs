@@ -29,10 +29,26 @@ namespace Villagers.Tests
             T.Eq(2, LoadoutRules.Pick(3, 100, 100f - 0.01f), "chance 100: always one");
         }
 
+        private static void WholeSets()
+        {
+            T.Eq(35, LoadoutRules.ArmorChance(0, 35), "the Meadows keep their chance");
+            for (int t = 1; t <= 7; t++) T.Eq(100, LoadoutRules.ArmorChance(t, 60), "a whole set, tier " + t);
+        }
+
+        private static void Shields()
+        {
+            T.True(LoadoutRules.TakesShield(true, false), "a sword");
+            T.False(LoadoutRules.TakesShield(false, true), "an atgeir");
+            T.True(LoadoutRules.TakesShield(true, true), "a bow, with a knife for up close");
+            T.True(LoadoutRules.TakesShield(false, false), "no weapon we know");
+        }
+
         internal static void Register(List<KeyValuePair<string, Action>> to)
         {
             to.Add(new KeyValuePair<string, Action>("loadouts: reading a line", Line));
             to.Add(new KeyValuePair<string, Action>("loadouts: who gets which", Picks));
+            to.Add(new KeyValuePair<string, Action>("loadouts: whole sets past the Meadows", WholeSets));
+            to.Add(new KeyValuePair<string, Action>("loadouts: no shield with a two-hander", Shields));
         }
     }
 }

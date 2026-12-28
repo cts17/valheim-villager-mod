@@ -17,6 +17,7 @@ namespace Villagers
         public string Prefab;
         public int Stack;
         public int Price;
+        public float Exact;     // the same before rounding
         public TraderShop.Source From;
         public string Key;      // the sales-book key: the prefab, "week:" + prefab, or "store:" + prefab
         public int Left = -1;   // how many more can be bought today (this week for the item of the week); -1 = no limit
@@ -61,14 +62,14 @@ namespace Villagers
             if (v == null) return false;
             if (!v.OnDuty(Villager.JobType.Trader))
             {
-                p?.Message(MessageHud.MessageType.Center, v.Shifts.Day == ShiftRules.Trader ? $"{v.VName} has closed the shop for the day. Come back in the morning"
-                    : $"{v.VName} keeps shop in the evening. Come back then");
+                p?.Message(MessageHud.MessageType.Center, v.Shifts.Day == ShiftRules.Trader ? "Closed until morning"
+                    : "Open in the evening");
                 return false;
             }
             // anywhere at the Market will do, not only the exact spot by the stall
             if (!AtMarket(v))
             {
-                p?.Message(MessageHud.MessageType.Center, $"{v.VName} trades only at the market");
+                p?.Message(MessageHud.MessageType.Center, "Only at the Market");
                 return false;
             }
             return true;
@@ -99,7 +100,7 @@ namespace Villagers
             trader.m_items = BuildStock(v, p, out string weekly);
             if (trader.m_items.Count == 0)
             {
-                p.Message(MessageHud.MessageType.Center, $"{v.VName} has nothing to sell today");
+                p.Message(MessageHud.MessageType.Center, "Nothing today");
                 return;
             }
             StoreGui.instance.Show(trader);
@@ -171,6 +172,7 @@ namespace Villagers
                     Prefab = drop.gameObject.name,
                     Stack = Mathf.Max(1, stack),
                     Price = Mathf.Max(1, Mathf.RoundToInt(price)),
+                    Exact = price,
                     From = from,
                     Key = key,
                     Left = left
@@ -322,6 +324,12 @@ namespace Villagers
         }
 
         /// <summary>
+        /// What this line costs after 'more' further purchases: each one puts the price up a little.
+        /// </summary>
+        public static int PriceAfter(Villager v, ShopLine line, int more) =>
+            Mathf.Max(1, Mathf.RoundToInt(line.Exact / TraderBook.Markup(v, line.Prefab) * TraderBook.Markup(v, line.Prefab, more)));
+
+        /// <summary>
         /// A purchase in the trade window: checks coins and room, takes Storehouse goods out of their chest,
         /// takes the coins, gives the item and books the sale. Returns what to tell the buyer.
         /// </summary>
@@ -330,16 +338,16 @@ namespace Villagers
             message = "";
             Inventory inv = p.GetInventory();
             ItemDrop coin = Drop("Coins");
-            if (coin == null || line == null || line.Drop == null) { message = "That can't be bought right now"; return false; }
+            if (coin == null || line == null || line.Drop == null) { message = "Not for sale now"; return false; }
             string coinName = coin.m_itemData.m_shared.m_name;
-            if (inv.CountItems(coinName) < line.Price) { message = $"You need {line.Price} coins for that"; return false; }
-            if (!inv.CanAddItem(line.Drop.gameObject, line.Stack)) { message = "Your inventory is full"; return false; }
+            if (inv.CountItems(coinName) < line.Price) { message = $"Costs {line.Price}"; return false; }
+            if (!inv.CanAddItem(line.Drop.gameObject, line.Stack)) { message = "Pack full"; return false; }
 
             if (line.From == Source.Storehouse)
             {
                 if (!TakeSold(v, line.Prefab))
                 {
-                    message = $"{v.VName} couldn't get that out of its chest just now. Try again in a moment (and close its chests)";
+                    message = "Chest in use, try again";
                     return false;
                 }
             }
@@ -347,7 +355,7 @@ namespace Villagers
             inv.RemoveItem(coinName, line.Price);
             TraderMarket.Give(p, line.Prefab, line.Stack);
             Booked(v, line, line.Price, p);
-            message = $"Bought {line.Stack} {line.Name} for {line.Price} coins";
+            message = $"{line.Stack} {line.Name}, -{line.Price} coins";
             return true;
         }
 
@@ -364,7 +372,7 @@ namespace Villagers
                     // made one from nothing: take it back and return the coins.
                     if (!UndoPurchase(buyer, item))
                         Plugin.Log.LogWarning($"[Villagers] sold {line.Prefab} from the settlement's chests but couldn't take it out of a chest, nor back from the buyer");
-                    buyer?.Message(MessageHud.MessageType.Center, $"{v.VName} couldn't get that out of its chest just now, so your coins are back. Try again in a moment (and close its chests)");
+                    buyer?.Message(MessageHud.MessageType.Center, "Chest in use, try again. Coins back");
                     trader.m_items = BuildStock(v, buyer, out _);
                     return false;
                 }
@@ -414,7 +422,7 @@ namespace Villagers
             if (line.From == Source.Stock && daily > 0)
             {
                 int left = daily - TraderBook.Sold(v, line.Key);
-                buyer?.Message(MessageHud.MessageType.TopLeft, left > 0 ? $"{v.VName}: {left} more of those today" : $"{v.VName}: that's the last of those until tomorrow");
+                buyer?.Message(MessageHud.MessageType.TopLeft, left > 0 ? $"{left} left today" : "Sold out until tomorrow");
             }
         }
 

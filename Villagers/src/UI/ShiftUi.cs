@@ -52,17 +52,6 @@ namespace Villagers
             return "";
         }
 
-        /// <summary>A choice's hover: its name, why not, or that they'd like it.</summary>
-        public static string ChoiceTip(Villager v, Villager.Slot s, int job)
-        {
-            string name = ChoiceName(s, job), why = Why(v, s, job);
-            if (why.Length > 0) return $"{name}\n{why}";
-            if (s == Villager.Slot.Evening && job >= 0 && Needs.On && !(job == ShiftRules.Bard && v.Shifts.Day == ShiftRules.Bard))
-                return v.WillEvening(job, out Traits.T? t) == ShiftRules.Will.Keen && t.HasValue ? $"{name}\n{Traits.Name(t.Value)}: keen on it"
-                    : $"{name}\nThey'd miss their evening off ({-VillagerConfig.EveningJobPenalty.Value:0} happiness)";
-            return name;
-        }
-
         /// <summary>The slot's picture: the job's, or a bed; null for a free evening (the slot then says "Free").</summary>
         public static Sprite Picture(ShiftRules.Slots t, Villager.Slot s)
         {
@@ -78,20 +67,20 @@ namespace Villagers
             switch (s)
             {
                 case Villager.Slot.Day:
-                    more = v.Shifts.Day < 0 ? "Asleep by day, for the night watch\nPick a day job to take them off it" : "Click to pick their day job";
+                    more = v.Shifts.Day < 0 ? "Asleep by day, for the night watch\nPick a day job to end it" : "Change day job";
                     break;
                 case Villager.Slot.Evening:
-                    more = v.Shifts.Evening < 0 ? "The evening off, at the Tavern\nClick to give them an evening job"
-                        : (v.EveningsOff ? $"Too unhappy to work evenings now: they take it up again at 60 happiness\n" : "") + "Click to pick another, or give them the evening off";
+                    more = v.Shifts.Evening < 0 ? "Off, at the Tavern\nAdd evening job"
+                        : (v.EveningsOff ? $"Too unhappy: back at 60 happiness\n" : "") + "Change";
                     break;
                 case Villager.Slot.Night:
                     string no = v.RefusesNight();
-                    more = v.Shifts.NightWatch ? "On the night watch, and in bed by day\nClick to give them their nights back"
+                    more = v.Shifts.NightWatch ? "On the night watch, in bed by day\nTake off night watch"
                         : no.Length > 0 ? no : v.JobClosed(Villager.JobType.Guard).Length > 0 ? "The night watch: " + v.JobClosed(Villager.JobType.Guard)
-                        : "Click to put them on the night watch: they'd sleep by day";
+                        : "Put on night watch (sleeps by day)";
                     break;
                 default:
-                    more = "What they do by day when their own job has nothing for them\nClick to pick another";
+                    more = "When their day job runs out\nClick to pick another";
                     break;
             }
             h.Set($"{Name(s)}: {what}", more);

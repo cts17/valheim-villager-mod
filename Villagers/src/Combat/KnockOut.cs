@@ -181,7 +181,7 @@ namespace Villagers
             string who = by != null ? Localization.instance.Localize(by.m_name) : "something";
             v.SetStatus("knocked out");
             string whom = v.CurrentMode == Villager.Mode.Wild ? v.VName + ", a wanderer," : v.VName;
-            TellDown(v, $"{whom} is down! Hold E beside them for 3 s to help them up, within {VillagerConfig.DownSeconds.Value:0} s");
+            TellDown(v, $"{whom} is down! Hold E to help, {VillagerConfig.DownSeconds.Value:0} s left");
             Reactions.Down(v);
         }
 
@@ -332,7 +332,7 @@ namespace Villagers
         {
             if (Vector3.Distance(p.transform.position, at) > Reach)
             {
-                p.Message(MessageHud.MessageType.Center, $"Get to {name} first to help them up");
+                p.Message(MessageHud.MessageType.Center, "Get closer");
                 return;
             }
             if (!PlayerDown.UseHeld) { p.Message(MessageHud.MessageType.Center, HowTo(name)); return; }
@@ -364,9 +364,9 @@ namespace Villagers
             if (p == null || p.IsDead() || !there) { Stop(p, null); return; }
             if (PlayerDown.Me || !(v is null ? PlayerDown.IsDown(o) : v.IsDown)) { Stop(p, null); return; }
             string name = v is null ? o.GetPlayerName() : v.VName;
-            if (Vector3.Distance(p.transform.position, (v is null ? o.transform : v.transform).position) > Reach) { Stop(p, $"You stopped helping {name} up"); return; }
+            if (Vector3.Distance(p.transform.position, (v is null ? o.transform : v.transform).position) > Reach) { Stop(p, "Stopped helping"); return; }
             if (!PlayerDown.UseHeld) { Stop(p, HowTo(name)); return; }
-            if (s_hits.TooMuch(p.GetHealth(), p.GetMaxHealth())) { Stop(p, $"Hit too hard! Start again to help {name} up"); return; }
+            if (s_hits.TooMuch(p.GetHealth(), p.GetMaxHealth())) { Stop(p, "Hit too hard! Start again"); return; }
             if (o) PlayerDown.Claim(p, o);
             float left = KnockOut.PlayerHelpSeconds - (Time.time - s_start);
             if (left <= 0f)

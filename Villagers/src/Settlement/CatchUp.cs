@@ -13,7 +13,7 @@ namespace Villagers
     ///   - each worker's job adds its daily output to the settlement chests, as far as they have room
     ///     (a job with an input, like the cook, uses that input from the chests and makes no more than it allows);
     ///   - stokers top the settlement's fires and smelters' fuel back up from the chests;
-    ///   - every worker eats CatchUpMealsPerDay food a day from the chests;
+    ///   - every worker eats AwayMealsPerDay foods a day from the chests, home dishes first, and has their daily drink;
     ///   - workers found outside the settlement (stuck somewhere odd) are moved back to the banner.
     /// The settlement panel shows what happened. Only villagers run on the banner's game can be moved.
     /// </summary>
@@ -145,10 +145,18 @@ namespace Villagers
             int fuelled = stokers > 0 ? RefuelAll(s, chests) : 0;
 
             int meals = 0;
-            int perVillager = Mathf.RoundToInt(VillagerConfig.CatchUpMealsPerDay.Value * days);
             Func<ItemDrop.ItemData, bool> menu = TableMeals.MenuIfOn(s, at, radius); // meals from the menu only
-            if (VillagerConfig.WorkersNeedFood.Value && perVillager > 0)
-                meals = Remove(s, chests, i => ItemUtil.IsFood(i) && (menu == null || menu(i)), perVillager * workers.Count);
+            if (VillagerConfig.WorkersNeedFood.Value && VillagerConfig.AwayMealsPerDay.Value > 0f)
+            {
+                bool Eats(ItemDrop.ItemData i) => ItemUtil.IsFood(i) && (menu == null || menu(i));
+                bool Dish(ItemDrop.ItemData i) => Eats(i) && HomeFoods.IsDish(i);
+                float perDay = VillagerConfig.AwayMealsPerDay.Value;
+                EatRules.AwayMeals(workers.Count, days, perDay, int.MaxValue, out int dishes, out int _);
+                int took = Remove(s, chests, Dish, dishes);
+                EatRules.AwayMeals(workers.Count, days, perDay, took, out _, out int ordinary);
+                meals = took + Remove(s, chests, i => Eats(i) && !HomeFoods.IsDish(i), ordinary);
+            }
+            int drinks = AwayDrinks(s, chests, workers, days);
 
             int moved = 0;
             foreach (Villager v in workers)
@@ -156,22 +164,36 @@ namespace Villagers
                 if (!v.IsRunHere || Vector3.Distance(v.transform.position, at) <= radius) continue;
                 Vector2 off = UnityEngine.Random.insideUnitCircle * 3f;
                 Vector3 to = at + new Vector3(off.x, 0f, off.y);
-                if (ZoneSystem.instance != null && ZoneSystem.instance.GetSolidHeight(to, out float h)) to.y = h + 0.2f;
-                v.TeleportTo(to);
+                v.TeleportTo(Mover.LandingNear(at, to)); // on the stone's floor, not the roof over it
                 moved++;
             }
 
             var parts = new List<string>();
             foreach (var kv in made) parts.Add($"{Display(kv.Key)} +{kv.Value}");
             foreach (var kv in used) parts.Add($"{Display(kv.Key)} -{kv.Value}");
-            if (fuelled > 0) parts.Add($"fuel added {fuelled}");
-            if (meals > 0) parts.Add($"meals eaten {meals}");
+            if (fuelled > 0) parts.Add($"Fuel {fuelled}");
+            if (meals > 0) parts.Add($"Meals {meals}");
+            if (drinks > 0) parts.Add($"Drinks {drinks}");
             if (moved > 0) parts.Add($"{moved} brought home");
-            string summary = $"While you were away ({days:0.0} days): " + (parts.Count > 0 ? string.Join(", ", parts) : "nothing to add");
+            string summary = $"{days:0.0} days: " + (parts.Count > 0 ? string.Join(", ", parts) : "nothing to add");
             nv.GetZDO().Set(K_Summary, summary);
             Player local = Player.m_localPlayer;
             if (local != null && Vector3.Distance(local.transform.position, at) < radius + 80f)
                 local.Message(MessageHud.MessageType.TopLeft, summary);
+        }
+
+        /// <summary>Everyone's daily drink for the whole days away, beer first, as far as the chests go. Returns how many were drunk.</summary>
+        private static int AwayDrinks(Settlement s, List<Container> chests, List<Villager> workers, float days)
+        {
+            int whole = Mathf.FloorToInt(days + 0.01f);
+            if (!Needs.On || whole <= 0) return 0;
+            List<int> each = workers.Select(Needs.DrinksWanted).ToList();
+            int want = each.Sum() * whole;
+            int took = Remove(s, chests, i => HomeMenu.IsBeer(ItemUtil.PrefabName(i)), want);
+            took += Remove(s, chests, i => Needs.IsDrink(i) && !HomeMenu.IsBeer(ItemUtil.PrefabName(i)), want - took);
+            int served = EatRules.ServedLast(each, whole, took);
+            for (int i = 0; i < served; i++) Needs.DrankYesterday(workers[i]);
+            return took;
         }
 
         /// <summary>How much more a worker makes while away for their level (1 = the configured amount).</summary>

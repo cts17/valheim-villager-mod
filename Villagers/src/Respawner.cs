@@ -124,6 +124,8 @@ namespace Villagers
 
         private static ZdoScan s_spirits;
         private static ZdoScan s_banners;
+        /// <summary>Every settlement stone in the world (server; empty until the first pass).</summary>
+        internal static List<ZDO> Stones => s_banners != null ? s_banners.Last : new List<ZDO>();
         private static readonly HashSet<ZDOID> s_done = new HashSet<ZDOID>();
         private static float s_timer;
 
@@ -185,15 +187,18 @@ namespace Villagers
             {
                 // no timer. They wait at the settlement stone to be raised, for coins or at the Priest's dusk rite.
                 z.Set(K_Wait, true);
-                Net.Tell(rec.OwnerId,
-                    $"{rec.Name} has fallen. Their gear is in a tombstone where they fell. Raise them at a settlement stone for {Cost} coins"
-                    + (VillagerConfig.RaiseAtTombstone.Value ? $", or right there for {TombCost}" : "")
-                    + (rec.HasHome ? ", or a Priest raises them free at the next dusk rite." : "."));
+                Net.Tell(rec.OwnerId, Fallen(rec, where) + $" {Cost} coins to raise at a stone.");
                 return;
             }
-            Net.Tell(rec.OwnerId,
-                $"{rec.Name} has fallen. Their gear is in a tombstone where they fell. They'll be back in about {VillagerConfig.RespawnMinutes.Value:0} minutes"
-                + (VillagerConfig.ReclaimTombstone.Value && rec.HasTomb ? " and will go and get it." : "."));
+            Net.Tell(rec.OwnerId, Fallen(rec, where) + $" Back in {VillagerConfig.RespawnMinutes.Value:0} min.");
+        }
+
+        /// <summary>"Torvald has fallen. Tombstone 389 m NW." The way is from where their owner stands now.</summary>
+        private static string Fallen(DeathRecord rec, Vector3 where)
+        {
+            string s = $"{rec.Name} has fallen.";
+            if (!rec.HasTomb || !Players.TryFind(rec.OwnerId, out Vector3 from)) return s;
+            return $"{s} Tombstone {CompassWords.Way(where.x - from.x, where.z - from.z)}.";
         }
 
         /// <summary>Runs every frame on the server.</summary>
@@ -295,11 +300,11 @@ namespace Villagers
             Inventory inv = p.GetInventory();
             if (inv.CountItems("$item_coins") < cost)
             {
-                p.Message(MessageHud.MessageType.Center, $"Raising {name} costs {cost} coins, carried");
+                p.Message(MessageHud.MessageType.Center, $"Costs {cost} carried coins");
                 return false;
             }
             if (cost > 0) inv.RemoveItem("$item_coins", cost);
-            p.Message(MessageHud.MessageType.Center, $"You paid {cost} coins to raise {name}");
+            p.Message(MessageHud.MessageType.Center, $"Paid {cost} coins");
             return true;
         }
 
@@ -334,13 +339,13 @@ namespace Villagers
             if (where == RaiseRules.Stand.AsUsual)
             {
                 Raise(z, rec, "raised by coin");
-                Net.Tell(playerId, home ? $"{rec.Name} will stand up at their settlement" : $"{rec.Name} will stand up beside {rec.OwnerName}");
+                Net.Tell(playerId, home ? $"{rec.Name} rises at home" : $"{rec.Name} rises beside {rec.OwnerName}");
                 return;
             }
             if (!home) rec.HasHome = false;
             if (!Stand(rec, spot, where == RaiseRules.Stand.Work ? Villager.Mode.Work : where == RaiseRules.Stand.Follow ? Villager.Mode.Follow : Villager.Mode.Wait))
             {
-                Refund(sender, paid, $"{rec.Name} couldn't be raised here, so your coins are back");
+                Refund(sender, paid, "Can't be raised here. Coins back");
                 return;
             }
             Remove(z);
@@ -358,10 +363,10 @@ namespace Villagers
             rec = RecordOf(z);
             if (rec == null || !z.GetBool(K_Wait, false) || z.GetBool(K_Raised, false))
             {
-                Refund(sender, paid, "They had already been raised, so your coins are back");
+                Refund(sender, paid, "Already raised. Coins back");
                 return false;
             }
-            if (atTomb && !VillagerConfig.RaiseAtTombstone.Value) { Refund(sender, paid, "The fallen are only raised at a settlement stone here, so your coins are back"); return false; }
+            if (atTomb && !VillagerConfig.RaiseAtTombstone.Value) { Refund(sender, paid, "Only at a stone. Coins back"); return false; }
             int cost = atTomb ? TombCost : Cost;
             if (paid < cost) { Refund(sender, paid, $"Raising {rec.Name} costs {cost} coins, so your coins are back"); return false; }
             if (paid > cost) Refund(sender, paid - cost, $"{paid - cost} coins back");
@@ -413,7 +418,7 @@ namespace Villagers
         {
             z.SetOwner(Net.MyUid);
             z.Set(K_Raised, true);
-            Net.Tell(rec.OwnerId, $"{rec.Name} has been {how}" + (HomeStands(rec) ? " and will stand up at the settlement stone." : " and will stand up beside you."));
+            Net.Tell(rec.OwnerId, $"{rec.Name}, {how}, rises " + (HomeStands(rec) ? "at home" : "beside you"));
             if (TryBringBack(rec)) Remove(z);
         }
 
