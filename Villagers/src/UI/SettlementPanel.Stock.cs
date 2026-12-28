@@ -121,7 +121,7 @@ namespace Villagers
             Dictionary<string, int> stock = place.Stock();
             foreach (Piece.Requirement q in r.m_resources)
             {
-                if (q == null || q.m_resItem == null) continue;
+                if (!CraftUtil.Paid(q)) continue;
                 int n = q.GetAmount(1);
                 if (n <= 0) continue;
                 string prefab = q.m_resItem.gameObject.name;

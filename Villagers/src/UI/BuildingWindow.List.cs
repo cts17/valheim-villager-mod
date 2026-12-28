@@ -210,7 +210,7 @@ namespace Villagers
                 if (e.Recipe != null)
                     foreach (Piece.Requirement q in e.Recipe.m_resources)
                     {
-                        if (q == null || q.m_resItem == null || q.GetAmount(1) <= 0) continue;
+                        if (!CraftUtil.Paid(q) || q.GetAmount(1) <= 0) continue;
                         string k = q.m_resItem.gameObject.name;
                         sum.TryGetValue(k, out int n);
                         sum[k] = n + q.GetAmount(1);
