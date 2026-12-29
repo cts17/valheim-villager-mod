@@ -106,7 +106,7 @@ namespace Villagers
             if (Expedition.State(V) == Expedition.Back) return TripCarryIn(dt, stored);
             if (Tiers.Of(V) < Tiers.Outpost) return false;
             if (Expedition.RidingOut(V)) { V.SetStatus("sailing out with the crew"); return true; }
-            if (!Expedition.CrewShip(V).IsNone() && Expedition.FollowCrew(V, Mathf.Max(0, TripToolTier())))
+            if (Expedition.InCrew(V) && Expedition.FollowCrew(V, Mathf.Max(0, TripToolTier())))
             {
                 m_tripCamp = null; m_tripRide = null; m_tripLaunch = null;
                 return true;

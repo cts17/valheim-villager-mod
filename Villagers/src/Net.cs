@@ -493,6 +493,15 @@ namespace Villagers
             }
         }
 
+        /// <summary>The same, for something whose own data here may be out of date: what it is and where it stands are given.</summary>
+        public static void Set(ZDO z, string key, ZDOID value, int prefab, Vector3 at)
+        {
+            Set(z, key, value);
+            Keys k = KeysOf(key);
+            z.Set(k.Prefab, prefab);
+            z.Set(k.Pos, at);
+        }
+
         /// <summary>Where the linked object stood when the link was made; false when that wasn't kept.</summary>
         public static bool PlaceOf(ZDO z, string key, out Vector3 at)
         {

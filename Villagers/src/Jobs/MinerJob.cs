@@ -98,7 +98,7 @@ namespace Villagers
             if (Tiers.Of(V) < Tiers.Outpost) return false; // work camps open at Hamlet
             // crewing someone else's ship: riding out on deck, then off to its camp once it has sailed.
             if (Expedition.RidingOut(V)) { V.SetStatus("sailing out with the crew"); return true; }
-            if (!Expedition.CrewShip(V).IsNone() && Expedition.FollowCrew(V, PickInPack()))
+            if (Expedition.InCrew(V) && Expedition.FollowCrew(V, PickInPack()))
             {
                 m_camp = null; m_ride = null; m_launch = null;
                 return true;

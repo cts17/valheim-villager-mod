@@ -55,6 +55,7 @@ namespace Villagers
             K_WaitAt = "vlg_wait_at".GetStableHashCode();
         internal static readonly int K_Crypt = "vlg_camp_crypt".GetStableHashCode(); // the camp stands by a sunken crypt
         internal const string EscortRpc = "VLG_Escort";
+        internal const string SailsRpc = "VLG_CrewSails"; // to each of a ship's crew, from the captain's game
         // ship crews. On a miner: the ship they're crewing (its id, kept raw: the ship moves, so a ZdoLinks link
         // would go looking for it) and when they got to the Dock (0 while walking there). On the ship, once it sails: the
         // camp and when it comes back, so the rest of the crew go too. On a miner away: whether the trip was by sea.
@@ -361,6 +362,35 @@ namespace Villagers
             SendAway(g, camp, backAt);
         }
 
+        /// <summary>What a ship's crew is told as it sails. Their own game may not hear of the ship again once it's far off.</summary>
+        private sealed class Sailed { public ZDOID Ship; public int Prefab, Mark; public Vector3 Park, Camp; public long BackAt; public float At; }
+        private static readonly Dictionary<ZDOID, Sailed> s_sailed = new Dictionary<ZDOID, Sailed>(); // by crew member
+
+        /// <summary>The ship they crew has sailed: they follow on their job's next run (FollowCrew), which knows what tools they have.</summary>
+        internal static void RPC_Sails(Villager v, ZPackage pkg)
+        {
+            if (!v.IsRunHere || pkg == null || State(v) != Home) return;
+            Sailed s;
+            try
+            {
+                s = new Sailed { Ship = new ZDOID(pkg.ReadLong(), (uint)pkg.ReadLong()), Prefab = pkg.ReadInt(), Park = pkg.ReadVector3(),
+                    Camp = pkg.ReadVector3(), BackAt = pkg.ReadLong(), Mark = pkg.ReadInt(), At = Time.time };
+            }
+            catch { return; } // a malformed message
+            s_sailed[v.Zdo.m_uid] = s;
+        }
+
+        private static Sailed Told(Villager v)
+        {
+            if (s_sailed.Count == 0 || v == null || !v.IsValid || !s_sailed.TryGetValue(v.Zdo.m_uid, out Sailed s)) return null;
+            if (Time.time - s.At < 120f) return s;
+            s_sailed.Remove(v.Zdo.m_uid);
+            return null;
+        }
+
+        /// <summary>In a ship's crew, or just told that it has sailed.</summary>
+        public static bool InCrew(Villager v) => !CrewShip(v).IsNone() || Told(v) != null;
+
         public static Camp CampAt(Vector3 pos) => s_camps.FirstOrDefault(c => (c.Pos - pos).sqrMagnitude < 4f);
 
         // ---------- registration ----------
@@ -383,6 +413,7 @@ namespace Villagers
             s_notYetAt = 0f;
             s_sendAt = 0f;
             s_launches.Clear();
+            s_sailed.Clear();
             s_needAt.Clear();
             foreach (ZdoScan s in s_vehScans) s.Reset();
         }
@@ -551,7 +582,7 @@ namespace Villagers
         }
 
         /// <summary>On a trip that isn't over: in a ship's crew, riding out, or back with a load to carry in.</summary>
-        public static bool MidTrip(Villager v) => State(v) == Back || !CrewShip(v).IsNone() || RidingOut(v);
+        public static bool MidTrip(Villager v) => State(v) == Back || InCrew(v) || RidingOut(v);
 
         /// <summary>This miner is riding out on deck in someone else's launch.</summary>
         public static bool RidingOut(Villager v)
@@ -760,6 +791,7 @@ namespace Villagers
             ZNetView nv = ride.Vehicle;
             nv.ClaimOwnership();
             ZDO vz = nv.GetZDO();
+            List<Villager> crew = ride.Sea && !crypt ? Crew(vz.m_uid).Where(c => c != v && c.Zdo.GetLong(K_AboardAt, 0L) > 0L && WantsCamp(c, camp.Pos)).ToList() : null;
             vz.Set(K_VehHome, nv.transform.position);
             vz.Set(K_VehRot, nv.transform.rotation.eulerAngles);
             vz.Set(K_VehAway, true);
@@ -773,6 +805,14 @@ namespace Villagers
             nv.transform.position = park;
             vz.SetPosition(park);
             ZdoLinks.Set(z, K_VehicleLink, vz.m_uid);
+            if (crew != null)
+                foreach (Villager c in crew)
+                {
+                    var pkg = new ZPackage();
+                    pkg.Write(vz.m_uid.UserID); pkg.Write((long)vz.m_uid.ID); pkg.Write(vz.GetPrefab()); pkg.Write(park);
+                    pkg.Write(camp.Pos); pkg.Write(backAt); pkg.Write(mark);
+                    c.m_nview.InvokeRPC(SailsRpc, pkg);
+                }
             vz.SetOwner(0L);
 
             Speech.Say(v, crypt ? $"Down into the crypt for iron. Guards, to the {ride.Name}!"
@@ -785,7 +825,7 @@ namespace Villagers
         // ---------- ship crews ----------
         // A karve takes 2 miners and a longship 4. Miners walking to a ship join its crew; it sails when everyone who can go
         // is at the Dock, up to a full crew. The crew member with the lowest id is the captain: they launch it, and the
-        // rest go when they see it has left. Crypt runs keep to one miner and their guards.
+        // rest are told that it has left, whichever game runs them. Crypt runs keep to one miner and their guards.
 
         public static int Seats(ZNetView ship) => ship != null && ship.IsValid() && ship.GetZDO().GetPrefab() == s_ships[0] ? 2 : 4;
 
@@ -844,7 +884,9 @@ namespace Villagers
         /// </summary>
         public static void GiveUpPlace(Villager v)
         {
-            if (v == null || !v.IsRunHere || CrewShip(v).IsNone()) return;
+            if (v == null || !v.IsRunHere) return;
+            if (s_sailed.Count > 0) s_sailed.Remove(v.Zdo.m_uid);
+            if (CrewShip(v).IsNone()) return;
             foreach (Launch l in s_launches)
                 if (l.V != v && l.Crew.Remove(v) && !l.Taken) v.TeleportTo(l.Ride.Board + Vector3.up * 0.3f);
             ClearCrew(v.Zdo);
@@ -917,16 +959,20 @@ namespace Villagers
         /// <summary>The ship this miner crews has sailed: they go to its camp too. On the game that runs the miner.</summary>
         public static bool FollowCrew(Villager v, int tier)
         {
-            ZDOID id = CrewShip(v);
-            if (id.IsNone() || !v.IsRunHere || ZDOMan.instance == null) return false;
+            if (!v.IsRunHere || ZDOMan.instance == null) return false;
+            // told by the captain's game, or (run by that game too) seen from the ship
+            Sailed told = Told(v);
+            if (told != null) s_sailed.Remove(v.Zdo.m_uid);
+            ZDOID id = told != null ? told.Ship : CrewShip(v);
+            if (id.IsNone()) return false;
             ZDO ship = ZDOMan.instance.GetZDO(id);
-            if (ship == null || !ship.GetBool(K_VehAway, false)) return false;
-            Vector3 camp = ship.GetVec3(K_CrewCamp, Vector3.zero);
-            long backAt = ship.GetLong(K_CrewBack, 0L);
+            if (told == null && (ship == null || !ship.GetBool(K_VehAway, false))) return false;
+            Vector3 camp = told != null ? told.Camp : ship.GetVec3(K_CrewCamp, Vector3.zero);
+            long backAt = told != null ? told.BackAt : ship.GetLong(K_CrewBack, 0L);
             Camp c = CampAt(camp);
             int kind = KindOfJob(v.MainJob);
-            bool aboard = v.Zdo.GetLong(K_AboardAt, 0L) > 0L; // else it sailed without them
-            int mark = ship.GetInt(K_Trek, 0); // what it has guards for
+            bool aboard = told != null || v.Zdo.GetLong(K_AboardAt, 0L) > 0L; // else it sailed without them
+            int mark = told != null ? told.Mark : ship.GetInt(K_Trek, 0); // what it has guards for
             if (!aboard || camp == Vector3.zero || backAt <= Orders.Now || c == null || !c.Open || c.Creator != v.OwnerId || !KindOn(kind)
                 || c.On(kind, tier, mark) <= 0)
             {
@@ -949,7 +995,8 @@ namespace Villagers
             z.Set(K_BySea, true);
             z.Set(K_Kind, kind);
             z.Set(K_Weak, false);
-            ZdoLinks.Set(z, K_VehicleLink, id);
+            if (told != null) ZdoLinks.Set(z, K_VehicleLink, id, told.Prefab, told.Park);
+            else ZdoLinks.Set(z, K_VehicleLink, id);
             LeaveCrew(v);
             SendAway(v, camp, backAt);
             return true;
