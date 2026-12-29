@@ -339,7 +339,8 @@ namespace Villagers
             // in between they fight on, however hurt (RetreatRules).
             float low = RetreatLine;
             // its own worst hit lately, or what an enemy close by is known to land through its armor
-            float worst = Mathf.Max(WorstHitLately(), RetreatRules.KnownThreat(m_sit, m_cands.IndexOf(Target), VillagerArmor.BodyArmor(V.m_humanoid)));
+            float worst = Mathf.Max(WorstHitLately(), RetreatRules.KnownThreat(m_sit, m_cands.IndexOf(Target), VillagerArmor.BodyArmor(V.m_humanoid))
+                                                      * KnockOut.DamageShare(V.transform.position)); // less with more players near
             RetreatChange change = RetreatRules.Update(ref m_retreat, Time.time, V.m_humanoid.GetHealth(), V.m_humanoid.GetMaxHealth(),
                 low, worst, VillagerConfig.RetreatSeconds.Value, VillagerConfig.RetreatCooldown.Value);
             if (FightLog.Active)

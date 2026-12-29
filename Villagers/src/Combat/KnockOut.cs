@@ -106,6 +106,17 @@ namespace Villagers
 
         public static void Forget(Villager v) { if (v.m_humanoid != null) s_down.Remove(v.m_humanoid); }
 
+        /// <summary>
+        /// The share of a hit that a villager really takes here. After this check the game's ApplyDamage cuts it for anyone who
+        /// isn't a player: for each further player nearby, and by the world's setting for the damage players do.
+        /// </summary>
+        internal static float DamageShare(Vector3 at)
+        {
+            if (Game.instance == null) return 1f;
+            float share = Game.instance.GetDifficultyDamageScaleEnemy(at) * Game.m_playerDamageRate;
+            return share > 0f ? share : 1f;
+        }
+
         // Positional arguments: __0 is the hit.
         private static bool DamagePrefix(Character __instance, HitData __0)
         {
@@ -119,7 +130,8 @@ namespace Villagers
                 if (Spares(v, __0)) return false; // fire and poison from before come straight here
                 // the hit as it lands (after armor and blocks): one more like the worst, and it backs off (RetreatRules)
                 Character by = __0.GetAttacker();
-                if (!v.IsDown && by != null && !(by is Player)) v.m_combat?.NoteHitTaken(__0.GetTotalDamage());
+                float lands = __0.GetTotalDamage() * DamageShare(__instance.transform.position);
+                if (!v.IsDown && by != null && !(by is Player)) v.m_combat?.NoteHitTaken(lands);
                 if (!Enabled) return true;
 
                 if (v.IsDown)
@@ -131,7 +143,7 @@ namespace Villagers
                     return true; // at 1 health this kills
                 }
 
-                if (__instance.GetHealth() - __0.GetTotalDamage() > 0f) return true;
+                if (__instance.GetHealth() - lands > 0f) return true;
                 GoDown(v, __0.GetAttacker());
                 return false;
             }
