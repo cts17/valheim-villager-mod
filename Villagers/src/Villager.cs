@@ -902,9 +902,10 @@ namespace Villagers
         /// <summary>On watch now: the job from an earlier shift lets go of what it was at.</summary>
         internal void LayDownWork() { if (m_job != null) LeaveJob(); }
 
-        /// <summary>Stops the job they were doing (a tier limit sent them home).</summary>
+        /// <summary>Stops the job they were doing (a tier limit sent them home, or a new job or order), and gives up their place on a ship.</summary>
         private void LeaveJob()
         {
+            Expedition.GiveUpPlace(this);
             if (m_job == null) return;
             m_job.Leave();
             m_job = null;

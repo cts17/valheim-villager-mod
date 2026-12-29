@@ -827,19 +827,43 @@ namespace Villagers
         public static void LeaveCrew(Villager v)
         {
             if (v == null || !v.IsRunHere || CrewShip(v).IsNone()) return;
-            v.Zdo.Set(K_CrewU, 0L);
-            v.Zdo.Set(K_CrewI, 0L);
-            v.Zdo.Set(K_AboardAt, 0L);
-            v.Zdo.Set(K_CrewFor, Vector3.zero);
+            ClearCrew(v.Zdo);
         }
 
-        /// <summary>Miners at home crewing this ship (loaded on this game), captain first.</summary>
+        internal static void ClearCrew(ZDO z)
+        {
+            z.Set(K_CrewU, 0L);
+            z.Set(K_CrewI, 0L);
+            z.Set(K_AboardAt, 0L);
+            z.Set(K_CrewFor, Vector3.zero);
+        }
+
+        /// <summary>
+        /// A new job or order: someone else may have their place on the ship, and it doesn't wait for them. Riding out on deck
+        /// already, they're put back ashore. (The captain's own launch is called off when their job stops asking after it.)
+        /// </summary>
+        public static void GiveUpPlace(Villager v)
+        {
+            if (v == null || !v.IsRunHere || CrewShip(v).IsNone()) return;
+            foreach (Launch l in s_launches)
+                if (l.V != v && l.Crew.Remove(v) && !l.Taken) v.TeleportTo(l.Ride.Board + Vector3.up * 0.3f);
+            ClearCrew(v.Zdo);
+        }
+
+        /// <summary>Their day job is one that goes on trips: miners, woodcutters, gatherers, hunters and fishers.</summary>
+        private static bool GoesOut(Villager v)
+        {
+            Villager.JobType j = v.MainJob;
+            return j == Villager.JobType.Miner || KindOfJob(j) != KindOre;
+        }
+
+        /// <summary>Those at home crewing this ship (loaded on this game), captain first.</summary>
         public static List<Villager> Crew(ZDOID ship)
         {
             var list = new List<Villager>();
             if (ship.IsNone()) return list;
             foreach (Villager w in Villager.Instances)
-                if (w && w.IsValid && w.CurrentMode == Villager.Mode.Work && State(w) == Home && CrewShip(w) == ship) list.Add(w);
+                if (w && w.IsValid && w.CurrentMode == Villager.Mode.Work && State(w) == Home && CrewShip(w) == ship && GoesOut(w)) list.Add(w);
             list.Sort((a, b) => a.Zdo.m_uid.UserID != b.Zdo.m_uid.UserID ? a.Zdo.m_uid.UserID.CompareTo(b.Zdo.m_uid.UserID) : a.Zdo.m_uid.ID.CompareTo(b.Zdo.m_uid.ID));
             return list;
         }
@@ -857,7 +881,7 @@ namespace Villagers
                 if (!w || !w.IsValid || w.OwnerId != v.OwnerId || w.CurrentMode != Villager.Mode.Work || State(w) != Home) continue;
                 if (!w.HasHome || Vector3.Distance(w.HomePos, v.HomePos) > 3f) continue;
                 ZDOID other = CrewShip(w);
-                if (other == ship.GetZDO().m_uid) { if (WantsCamp(w, camp.Pos)) could++; continue; } // already crewing it, whatever their job
+                if (other == ship.GetZDO().m_uid) { if (GoesOut(w) && WantsCamp(w, camp.Pos)) could++; continue; } // already crewing it, whichever of the jobs that go out
                 if (w.ActiveJob != Villager.JobType.Miner) continue;
                 if (w.Zdo.GetLong(K_NoPick, 0L) > noPickSince) continue;
                 // the nearest with ore for them: this one, unless one that takes no guards is nearer

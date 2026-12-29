@@ -49,6 +49,7 @@ namespace Villagers
             z.Set(K_Mode, (int)Mode.Follow);
             z.Set(LeftBehind.K_Held, 0);
             z.Set(K_Status, ""); // what they were busy with at work
+            Expedition.ClearCrew(z);
         }
 
         /// <summary>
