@@ -221,7 +221,7 @@ namespace Villagers
             foreach (Container c in SoldFrom(s))
                 foreach (ItemDrop.ItemData it in c.GetInventory().GetAllItems())
                 {
-                    if (Pickup.Reserved(it)) continue;
+                    if (Pickup.Reserved(it) || !AsNew(it)) continue;
                     string n = ItemUtil.PrefabName(it);
                     inStore.TryGetValue(n, out int x);
                     inStore[n] = x + it.m_stack;
@@ -273,10 +273,16 @@ namespace Villagers
         {
             Settlement s = Settlement.For(v.Center, v.Radius);
             // not from a chest another game was using a moment ago: this takes it over, so a second try goes through
-            if (!ChestUtil.TakeOne(SoldFrom(s), prefab)) return false;
+            if (!ChestUtil.TakeOne(SoldFrom(s), prefab, only: AsNew)) return false;
             s.StockChanged();
             return true;
         }
+
+        /// <summary>
+        /// As it was made: not upgraded, and nothing another mod keeps on it (Epic Loot's enchantment, for one). A buyer gets a
+        /// new one of the same kind, so anything better stays in the chest.
+        /// </summary>
+        private static bool AsNew(ItemDrop.ItemData it) => it.m_quality <= 1 && (it.m_customData == null || it.m_customData.Count == 0);
 
         /// <summary>What one of an item is worth: its TraderBuys price, else the game's own value.</summary>
         public static float SellPrice(string prefab)

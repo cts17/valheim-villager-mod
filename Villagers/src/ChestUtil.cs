@@ -330,11 +330,12 @@ namespace Villagers
         }
 
         /// <summary>Takes one of an item (by prefab name) out of the first of these chests that has one.</summary>
-        public static bool TakeOne(IEnumerable<Container> chests, string prefab, bool wait = true)
+        /// <param name="only">Not any of that name, but one like this.</param>
+        public static bool TakeOne(IEnumerable<Container> chests, string prefab, bool wait = true, Func<ItemDrop.ItemData, bool> only = null)
         {
             foreach (Container c in chests)
             {
-                ItemDrop.ItemData First() => c.GetInventory().GetAllItems().FirstOrDefault(i => !Pickup.Reserved(i) && ItemUtil.PrefabName(i) == prefab);
+                ItemDrop.ItemData First() => c.GetInventory().GetAllItems().FirstOrDefault(i => !Pickup.Reserved(i) && ItemUtil.PrefabName(i) == prefab && (only == null || only(i)));
                 if (First() == null || !Claim(c, wait)) continue;
                 ItemDrop.ItemData it = First();
                 if (it == null) continue; // another game had just taken it
