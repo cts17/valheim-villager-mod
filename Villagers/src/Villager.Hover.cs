@@ -773,6 +773,13 @@ namespace Villagers
                 E("Talk");
                 return Localization.instance.Localize(sb.ToString());
             }
+            if (Collector.Is(this))
+            {
+                Dim("Tax collector");
+                Note(Collector.About(this));
+                E("Talk");
+                return Localization.instance.Localize(sb.ToString());
+            }
             if (IsResident)
             {
                 string does = ResidentRole == Residents.Elder ? "Elder" : ResidentRole == Residents.Guard ? "Guard" : ResidentRole == Residents.Trader ? "Trader" : "Villager";

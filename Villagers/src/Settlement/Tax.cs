@@ -166,6 +166,7 @@ namespace Villagers
             }
             if (k.Open && k.Left > 0 && lived)
             {
+                if (!k.Sent) k.Sent = Collector.Send(b);
                 if (now.Left == 1 && Time.time >= seen.DrawUntil && VillagerConfig.TaxSteward.Value && StewardJob.Present(b.transform.position, b.Range) && InChests(b) >= k.Left)
                 {
                     seen.DrawUntil = Time.time + DrawFor;

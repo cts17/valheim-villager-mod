@@ -182,7 +182,7 @@ namespace Villagers
         }
 
         /// <summary>One of the biomes the settlement's owner is working through; the world's bosses when theirs aren't known yet.</summary>
-        private static int PickTier(ZDO stone)
+        internal static int PickTier(ZDO stone)
         {
             int boss = stone != null ? stone.GetInt(K_Boss, 0) - 2 : -2;
             if (boss < -1)
@@ -198,17 +198,11 @@ namespace Villagers
         /// <summary>One of whoever owns most of the settlement's villagers: whose settlement it is.</summary>
         private static Villager OwnerOf(List<Villager> people) => people.GroupBy(v => v.OwnerId).OrderByDescending(g => g.Count()).First().First();
 
-        private static bool Arrive(Vector3 home, List<Villager> people)
+        /// <summary>Where strangers come in: at a settlement's edge, on dry ground.</summary>
+        internal static bool AtEdge(Vector3 home, out Vector3 at)
         {
-            GameObject prefab = ZNetScene.instance.GetPrefab(VillagerPrefab.PrefabName);
-            if (prefab == null) return false;
-
-            Villager owner = OwnerOf(people);
-            SettlementBanner stone = SettlementBanner.FindAtHome(home);
-
-            // In from the edge, on dry ground.
             float r = Mathf.Max(5f, SettlementBanner.RangeAt(home) - 4f);
-            Vector3 at = Vector3.zero;
+            at = Vector3.zero;
             bool found = false;
             float start = Random.Range(0f, 360f);
             for (int i = 0; i < 12 && !found; i++)
@@ -225,7 +219,18 @@ namespace Villagers
                 at = new Vector3(p.x, y + 0.3f, p.z);
                 found = true;
             }
-            if (!found) return false;
+            return found;
+        }
+
+        private static bool Arrive(Vector3 home, List<Villager> people)
+        {
+            GameObject prefab = ZNetScene.instance.GetPrefab(VillagerPrefab.PrefabName);
+            if (prefab == null) return false;
+
+            Villager owner = OwnerOf(people);
+            SettlementBanner stone = SettlementBanner.FindAtHome(home);
+
+            if (!AtEdge(home, out Vector3 at)) return false;
 
             int tier = Tiers.Of(stone); // a job the settlement has opened
             Villager.JobType[] open = Starters.Where(j => Tiers.JobOpen(j, tier)).ToArray();

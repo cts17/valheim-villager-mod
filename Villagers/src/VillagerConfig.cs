@@ -84,7 +84,7 @@ namespace Villagers
         public static ConfigEntry<bool> SettlementWinter, WinterDeaths;
         public static ConfigEntry<int> WinterWood, WinterSickDays, WinterDeathDays, WinterDeathsADay, WinterWarnDays, WinterGoodDay, WinterBadDay, WinterDeathReputation;
         public static ConfigEntry<float> WinterColdUnhappiness;
-        public static ConfigEntry<bool> SpringTax, TaxSteward;
+        public static ConfigEntry<bool> SpringTax, TaxSteward, TaxCollector;
         public static ConfigEntry<string> TaxRates;
         public static ConfigEntry<int> TaxPaid, TaxUnpaid, TaxWarnDays;
         public static ConfigEntry<CouplesMode> Couples;
@@ -95,7 +95,7 @@ namespace Villagers
             ChildDays, ChildAfterDays, ChildChance, ChildGapDays, ChildrenPerCouple, ChildrenPerSettlement, ChildrenPerWorld, ChildLevelShare;
         public static ConfigEntry<bool> SettlementTiers, TierChecklist, PrestigeRaises; public static ConfigEntry<string> TierWorkerCaps, TierRanges, TierBosses; public static ConfigEntry<int> LateBossWorkers;
         public static ConfigEntry<float> ExpeditionCryptIron; public static ConfigEntry<int> ExpeditionCryptGuards, CryptHolds; public static ConfigEntry<bool> CampWorldRate, CampCarts;
-        public static ConfigEntry<bool> SettlementReputation; public static ConfigEntry<string> ReputationMarks; public static ConfigEntry<int> ReputationQuest, ReputationRaid, ReputationFeast, ReputationBoss, ReputationLeaver, ReputationSeasonMax, ReputationSeasonDays;
+        public static ConfigEntry<bool> SettlementReputation; public static ConfigEntry<string> ReputationMarks; public static ConfigEntry<int> ReputationQuest, ReputationRaid, ReputationFeast, ReputationNeighbour, ReputationBoss, ReputationLeaver, ReputationSeasonMax, ReputationSeasonDays;
         public static ConfigEntry<bool> KeepLoadedServer, KeepLoadedHost, KeepLoadedWorkers; public static ConfigEntry<int> KeepLoadedMax, KeepLoadedZones;
         public static ConfigEntry<bool> KeepLoadedViaFgn;
         public static ConfigEntry<bool> KeepLoadedVcp;
@@ -1144,9 +1144,10 @@ namespace Villagers
             ReputationQuest = Admin(cfg, c39, "ReputationQuest", 2, "Reputation for each quest handed in at the settlement's board.");
             ReputationRaid = Admin(cfg, c39, "ReputationRaid", 3, "Reputation for each of the game's raids held off at the settlement.");
             ReputationFeast = Admin(cfg, c39, "ReputationFeast", 2, "Reputation for each feast the cook lays in the Tavern.");
+            ReputationNeighbour = Admin(cfg, c39, "ReputationNeighbour", 5, "Reputation for each delivery or errand for a village of another mod (NPC Villages 0.5.0). It goes to your settlement nearest that village.");
             ReputationBoss = Admin(cfg, c39, "ReputationBoss", 30, "Reputation for each boss, the first time it falls, for every settlement. ReputationSeasonMax doesn't limit it.");
             ReputationLeaver = Admin(cfg, c39, "ReputationLeaver", 10, "Reputation lost when a worker leaves because they're unhappy. 0: none.");
-            ReputationSeasonMax = Admin(cfg, c39, "ReputationSeasonMax", 40, "The most that quests, raids and feasts together give in a season of 10 days. A shorter or longer season gives as much less or more. 0: no limit.");
+            ReputationSeasonMax = Admin(cfg, c39, "ReputationSeasonMax", 40, "The most that quests, raids, feasts and neighbour villages together give in a season of 10 days. A shorter or longer season gives as much less or more. 0: no limit.");
             ReputationSeasonDays = Admin(cfg, c39, "ReputationSeasonDays", 10, "Game days in a season, for ReputationSeasonMax. With the Seasons mod, set it to the days your seasons last, and both begin on the same day.");
             const string c40 = "12 - Families";
             Families = Admin(cfg, c40, "Families", false,
@@ -1209,6 +1210,7 @@ namespace Villagers
             TaxPaid = Admin(cfg, c41, "TaxPaid", 20, "With SettlementReputation, the reputation for a spring tax paid in full before summer, for a spring of 10 days. A shorter or longer one gives as much less or more. ReputationSeasonMax doesn't limit it.");
             TaxUnpaid = Admin(cfg, c41, "TaxUnpaid", 20, "With SettlementReputation, the reputation lost when summer comes and the tax isn't all paid, for a spring of 10 days.");
             TaxSteward = Admin(cfg, c41, "TaxSteward", true, "A Steward at work pays the tax on the last day of spring, if the settlement's chests hold all of it.");
+            TaxCollector = Admin(cfg, c41, "TaxCollector", true, "A tax collector walks in when there's a bill, waits at the settlement stone and goes once it's paid or summer comes. Off: pay from the Year page all the same.");
             TaxWarnDays = Admin(cfg, c41, "TaxWarnDays", 3, "In the last days of spring, this many, you're reminded each day of tax still to pay. 0: no reminders.");
             const string c35 = "04 - Settlement";
             KeepLoadedServer = Admin(cfg, c35, "KeepLoadedServer", true,

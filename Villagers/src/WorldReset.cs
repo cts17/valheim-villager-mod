@@ -65,6 +65,7 @@ namespace Villagers
             Step("seasons", Seasons.ResetWorld);
             Step("winter", Winter.ResetWorld);
             Step("spring tax", Tax.ResetWorld);
+            Step("tax collectors", Collector.ResetWorld);
             Step("emotes", Emotes.ResetWorld);
             Step("chatter", Chatter.ResetWorld);
             Step("approach", Approach.ResetWorld);

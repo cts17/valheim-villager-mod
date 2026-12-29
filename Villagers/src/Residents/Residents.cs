@@ -174,6 +174,19 @@ namespace Villagers
                 if (v && v.IsValid && Utils.DistanceXZ(v.transform.position, centre) <= radius) Mood.Add(v, key, label, value, days);
         }
 
+        /// <summary>
+        /// A player did something for a village at this place: a delivery that's complete, an errand that's done. With
+        /// SettlementReputation on, their settlement nearest the village gets ReputationNeighbour for each of them, within the
+        /// season's limit, and they hear of it. Call it once, on one game. False when nothing comes of it here.
+        /// </summary>
+        public static bool Helped(Vector3 village, string name, long player, int times) => Reputation.Help(village, name, player, times);
+
+        /// <summary>
+        /// Days left of a winter that's hard on settlements (SettlementWinter, with the Seasons mod), today included; 0 at any other
+        /// time. For a village that wants to ask for firewood then.
+        /// </summary>
+        public static int WinterLeft() => Winter.On(out YearRules.Now now) && now.Season == YearRules.Winter ? Math.Max(1, now.Left) : 0;
+
         /// <summary>The slots of a village that have someone in them within radius of a place, loaded here or only known to this game.</summary>
         public static List<string> Slots(string village, Vector3 centre, float radius)
         {
@@ -221,6 +234,9 @@ namespace Villagers
         /// <summary>One listener that throws doesn't stop the others, or the game.</summary>
         private static void Failed(string what, Exception e) =>
             VLog.Once("resident-" + what, $"Villagers: another mod failed when a resident {what}: {e}");
+
+        /// <summary>Another mod looks after villages in this game.</summary>
+        internal static bool Heard => Talk != null;
 
         internal static bool RaiseTalk(Villager v, Player p)
         {

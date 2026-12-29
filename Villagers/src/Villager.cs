@@ -476,6 +476,7 @@ namespace Villagers
         /// <summary>The biome a stranger just made comes from, whatever ground they stand on. Before their Start.</summary>
         internal void ComesFrom(int tier) => Zdo.Set(K_From, tier + 1);
 
+        internal int m_collectorMisses; // looks in a row at which the tax collector had no stone or season to go by (Collector)
         internal int m_innMisses; // looks in a row at which the inn couldn't have them (Petition)
 
         /// <summary>The tier of the biome this villager came from (0, Meadows, if not known).</summary>
@@ -959,7 +960,7 @@ namespace Villagers
 
         private void OnDeath()
         {
-            if (IsResident) Residents.RaiseFell(Zdo.GetString(Residents.K_Village, ""), Zdo.GetString(Residents.K_Slot, ""), transform.position);
+            if (IsResident && !Collector.Is(this)) Residents.RaiseFell(Zdo.GetString(Residents.K_Village, ""), Zdo.GetString(Residents.K_Slot, ""), transform.position);
             if (!IsValid || CurrentMode == Mode.Wild) return;
             m_humanoid.UnequipAllItems();
             ClearExtras();

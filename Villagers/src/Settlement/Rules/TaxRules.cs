@@ -43,13 +43,15 @@ namespace Villagers
             public int Lived;
             /// <summary>The last day its people were reminded.</summary>
             public int Told = -1;
+            /// <summary>This spring's collector was sent.</summary>
+            public bool Sent;
 
             public int Total => Tax + Debt;
             public int Left => Math.Max(0, Total - Paid);
             /// <summary>There was something to pay this spring and it's all paid.</summary>
             public bool Settled => Open && Total > 0 && Left == 0;
 
-            public string Write() => string.Join(";", new[] { 1, Met ? 1 : 0, Open ? 1 : 0, Spring, Billed, Tax, Debt, Paid, Lived, Told }.Select(n => n.ToString(CultureInfo.InvariantCulture)).ToArray());
+            public string Write() => string.Join(";", new[] { 1, Met ? 1 : 0, Open ? 1 : 0, Spring, Billed, Tax, Debt, Paid, Lived, Told, Sent ? 1 : 0 }.Select(n => n.ToString(CultureInfo.InvariantCulture)).ToArray());
 
             public static Book Read(string text)
             {
@@ -66,6 +68,7 @@ namespace Villagers
                 k.Paid = Math.Max(0, I(7, 0));
                 k.Lived = Math.Max(0, I(8, 0));
                 k.Told = I(9, -1);
+                k.Sent = f.Length > 10 && f[10] == "1"; // not there before 1.11.0
                 return k;
             }
         }
@@ -102,6 +105,7 @@ namespace Villagers
                 return News.None;
             }
             k.Open = true;
+            k.Sent = false;
             k.Spring = now.Began;
             k.Tax = k.Paid = k.Lived = 0;
             if (!k.Met) { k.Met = true; k.Billed = -1; return News.Free; }

@@ -43,6 +43,9 @@ namespace Villagers
             if (Winter.Wanted) WinterParts(m, b, now);
         }
 
+        /// <summary>From the tax collector: the Year page.</summary>
+        public static void OpenYear(SettlementBanner b) => OpenAt(b, Tab.Overview, "year");
+
         private void TaxParts(Parts m, Parts b, Parts f, YearRules.Now now)
         {
             TaxRules.Book k = Tax.BookOf(m_banner);

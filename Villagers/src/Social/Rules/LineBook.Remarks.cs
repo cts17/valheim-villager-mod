@@ -44,6 +44,11 @@ namespace Villagers
             k.Each(g, "resident night", "Late to be on the road. Stay by the fire.", "You gave me a start, stranger.");
             k.Each(g, "resident rain", "Come in out of the wet, traveller.");
 
+            // the tax collector, by the stone
+            k.Each(g, "collector", "Good day. You know why I'm here.", "Take your time. You have all spring.", "A tidy place. Tidy places pay on time, I find.", "I only count the coins. I don't keep them.");
+            k.Each(g, "collector night", "I'll be here in the morning too.");
+            k.Each(g, "collector rain", "They could have sent me in summer.");
+
             const string b = "bye";
             k.Each(b, "", "Safe roads, <p>.", "Until next time, <p>.", "Off again, <p>?", "Mind yourself out there, <p>.");
             k.Each(b, "owner", "We'll keep the fire going, <p>.", "Bring something back for the pot, <p>!");

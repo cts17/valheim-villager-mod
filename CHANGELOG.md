@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.11.0
+
+Everyone needs this version, including a dedicated server.
+
+Nothing changes until you turn on `SpringTax` or `SettlementReputation`.
+
+- **A tax collector.** Once there's a bill, a stranger walks in from the edge by day and waits by the settlement stone. Talk to them to open the Year page, where you pay. They go once it's paid, or when summer comes. If they're killed or can't get there, nothing changes about the bill, and you can still pay from the Year page. Turn them off with `TaxCollector`.
+- **Neighbours.** With NPC Villages 0.5.0 and `SettlementReputation` on, helping a village gives your settlement 5 reputation: for each thing it asked for once all of it is there, for each errand, and for each request you pay for with goods. It goes to your settlement nearest that village, also when nobody is home. It counts towards the season's limit of 40, along with quests, raids and feasts. The amount is `ReputationNeighbour`.
+- **Neighbours in winter.** With `SettlementWinter` on, those villages ask for firewood and food in winter.
+- **For mod makers:** `Villagers.Residents` has two new calls, `Helped` and `WinterLeft`. `Api` is still 1, and mods made for 1.7.0 work as they did.
+
 ## 1.10.0
 
 Everyone needs this version, including a dedicated server.

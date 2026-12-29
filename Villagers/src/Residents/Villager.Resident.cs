@@ -43,6 +43,7 @@ namespace Villagers
         /// <summary>E on a resident. The mod whose village it is comes first.</summary>
         private bool TalkToResident(Player p)
         {
+            if (Collector.Is(this)) return Collector.Talk(this, p);
             if (HirePending.Has(Zdo.m_uid)) { p.Message(MessageHud.MessageType.Center, $"{VName} is just joining you"); return true; }
             if (ResidentOffered) return ResidentWindow.Open(this, p);
             if (Residents.RaiseTalk(this, p)) return true;

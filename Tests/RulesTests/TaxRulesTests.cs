@@ -154,6 +154,21 @@ namespace Villagers.Tests
             foreach (string bad in new[] { null, "", "2;1", "1;x;y;z;a;b;c;d;e;f" }) T.Eq(0, TaxRules.Book.Read(bad).Total, "nothing owed by a book that can't be read");
         }
 
+        private static void OneCollector()
+        {
+            TaxRules.Book k = Second();
+            T.False(k.Sent, "none yet");
+            k.Sent = true;
+            T.True(TaxRules.Book.Read(k.Write()).Sent, "remembered");
+            TaxRules.Pay(k, k.Left, out _);
+            T.True(k.Sent, "paying doesn't bring another");
+            T.False(TaxRules.Book.Read("1;1;1;41;41;50;0;0;3;41").Sent, "a book from 1.10.0 had none");
+            T.Eq(50, TaxRules.Book.Read("1;1;1;41;41;50;0;0;3;41").Left, "and is still read");
+            k.Open = false;
+            TaxRules.Begin(k, new YearRules.Now { Season = YearRules.Spring, Day = 1, World = 400, Lengths = new[] { 10, 10, 10, 10 } }, 60);
+            T.False(k.Sent, "the next spring has its own");
+        }
+
         public static void Register(List<KeyValuePair<string, Action>> to)
         {
             void Add(string name, Action a) => to.Add(new KeyValuePair<string, Action>(name, a));
@@ -161,6 +176,7 @@ namespace Villagers.Tests
             Add("tax: the first spring is free", FirstIsFree);
             Add("tax: paid in parts", PaidInParts);
             Add("tax: carried over", CarriedOver);
+            Add("tax: one collector a spring", OneCollector);
             Add("tax: springs nobody saw", NobodyThere);
             Add("tax: may rise on the first day", RisesTheFirstDay);
             Add("tax: one bill a spring", SeasonsThatShift);

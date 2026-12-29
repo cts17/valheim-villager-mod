@@ -7,7 +7,7 @@ namespace Villagers
 {
     /// <summary>
     /// A settlement's reputation, which raises its tiers in place of bosses (SettlementReputation, off by default). Each
-    /// settlement has its own. It gains from quests handed in at its board, raids held off and feasts, together at most
+    /// settlement has its own. It gains from quests handed in at its board, raids held off, feasts and help for another mod's villages, together at most
     /// ReputationSeasonMax a season, and from each boss the first time it falls. It loses some when a worker leaves because
     /// they're unhappy. A tier never goes down; newcomers stay away while the reputation is under what the tier needs.
     ///
@@ -20,8 +20,8 @@ namespace Villagers
     /// </summary>
     internal static class Reputation
     {
-        internal const string Rpc = "VLG_Rep", SetRpc = "VLG_RepSet";
-        private const string AskRpc = "VLG_RepAsk";
+        internal const string Rpc = "VLG_Rep", SetRpc = "VLG_RepSet", HelpedRpc = "VLG_RepHelped";
+        private const string AskRpc = "VLG_RepAsk", HelpRpc = "VLG_RepHelp";
 
         private static readonly int K_Points = "vlg_rep".GetStableHashCode();
         private static readonly int K_Best = "vlg_rep_best".GetStableHashCode();
@@ -98,6 +98,7 @@ namespace Villagers
             Add("Quest", VillagerConfig.ReputationQuest.Value);
             Add("Raid held off", VillagerConfig.ReputationRaid.Value);
             Add("Feast", VillagerConfig.ReputationFeast.Value);
+            if (Residents.Heard) Add("Helping a neighbour village", VillagerConfig.ReputationNeighbour.Value);
             Add("Boss, first time", VillagerConfig.ReputationBoss.Value);
             if (Winter.Wanted)
             {
@@ -119,7 +120,7 @@ namespace Villagers
         public static string SeasonAbout()
         {
             int left = ReputationRules.DaysLeft(Today, Days);
-            return $"From quests, raids, feasts\nCounts anew in {left} day{(left == 1 ? "" : "s")}";
+            return $"From quests, raids, feasts{(Residents.Heard ? ", neighbours" : "")}\nCounts anew in {left} day{(left == 1 ? "" : "s")}";
         }
 
         // ---------- writing, on the stone's game ----------
@@ -138,10 +139,10 @@ namespace Villagers
             BiomeInfo.BossKeys.Where(key => ZoneSystem.instance != null && ZoneSystem.instance.GetGlobalKey(key)).ToList();
 
         /// <summary>Its reputation, ready to change. The first time, the bosses beaten so far are noted: they don't count.</summary>
-        private static ReputationRules.Kept Open(SettlementBanner b, ZDO z)
+        private static ReputationRules.Kept Open(ZDO z)
         {
             if (z.GetString(K_Bosses, null) == null) z.Set(K_Bosses, ReputationRules.WithBosses(NoBoss, Beaten()));
-            return ReputationRules.Settle(Load(z), Tiers.Stored(b), Marks());
+            return ReputationRules.Settle(Load(z), Mathf.Clamp(z.GetInt(Tiers.K_Tier, Tiers.Camp), Tiers.Camp, Tiers.Top), Marks());
         }
 
         private static bool Mine(SettlementBanner b) => b != null && b.NView != null && b.NView.IsValid() && b.NView.IsOwner();
@@ -149,7 +150,7 @@ namespace Villagers
         private static void Earn(SettlementBanner b, int amount)
         {
             ZDO z = b.NView.GetZDO();
-            ReputationRules.Kept k = Open(b, z);
+            ReputationRules.Kept k = Open(z);
             ReputationRules.Earn(ref k, amount, Today, Days, Max);
             Save(z, k);
         }
@@ -159,7 +160,7 @@ namespace Villagers
             if (what == What.Quest) { Earn(b, VillagerConfig.ReputationQuest.Value); return; }
             if (what != What.Left) return;
             ZDO z = b.NView.GetZDO();
-            ReputationRules.Kept k = Open(b, z);
+            ReputationRules.Kept k = Open(z);
             ReputationRules.Lose(ref k, VillagerConfig.ReputationLeaver.Value);
             Save(z, k);
         }
@@ -190,6 +191,50 @@ namespace Villagers
             if (On && v != null && v.HasHome && Players.ZdoOf(v.OwnerId) != null) Send(SettlementBanner.FindAtHome(v.HomePos), What.Left);
         }
 
+        // ---------- a village of another mod ----------
+
+        /// <summary>
+        /// A player did something for a village of another mod (Residents.Helped), on whichever game saw it. The server knows
+        /// every stone, also those nobody is near: it picks that player's settlement nearest the village.
+        /// </summary>
+        internal static bool Help(Vector3 village, string name, long player, int times)
+        {
+            if (!On || player == 0L || times < 1 || VillagerConfig.ReputationNeighbour.Value <= 0 || ZRoutedRpc.instance == null) return false;
+            ZRoutedRpc.instance.InvokeRoutedRPC(Net.ServerUid, HelpRpc, village, NameRules.Clean(name ?? ""), player, Mathf.Min(times, 10));
+            return true;
+        }
+
+        private static void RPC_Help(long sender, Vector3 village, string name, long player, int times)
+        {
+            if (!Net.IsServer || !On || times < 1 || times > 10) return;
+            ZDO z = ZdoScan.All(SettlementBanner.PrefabName).Where(s => s != null && s.IsValid() && SendHome.IsYours(s, player))
+                .OrderBy(s => Utils.DistanceXZ(s.GetPosition(), village)).FirstOrDefault();
+            if (z == null) return; // no settlement to be known by
+            long holder = z.GetOwner();
+            if (holder != 0L && holder != Net.MyUid) { ZRoutedRpc.instance.InvokeRoutedRPC(holder, z.m_uid, HelpedRpc, player, name, times); return; }
+            if (holder == 0L) z.SetOwner(Net.MyUid); // nobody is near it: written here, and given back
+            Helped(z, player, name, times);
+            if (holder == 0L) z.SetOwner(0L);
+        }
+
+        /// <summary>On the stone's game, from the server only.</summary>
+        internal static void RPC_Helped(SettlementBanner b, long sender, long player, string name, int times)
+        {
+            if (sender != Net.ServerUid && !(Net.IsServer && sender == Net.MyUid)) return;
+            if (On && Mine(b)) Helped(b.NView.GetZDO(), player, name, times);
+        }
+
+        private static void Helped(ZDO z, long player, string name, int times)
+        {
+            ReputationRules.Kept k = Open(z);
+            int got = ReputationRules.Earn(ref k, VillagerConfig.ReputationNeighbour.Value * Mathf.Clamp(times, 1, 10), Today, Days, Max);
+            Save(z, k);
+            string place = z.GetString(SettlementBanner.K_Name, "");
+            if (place.Length == 0) place = "Your settlement";
+            if (name.Length == 0) name = "a neighbour";
+            Net.Tell(player, got > 0 ? $"{place}: reputation +{got} for helping {name}" : $"{place}: no more reputation for this until next season");
+        }
+
         /// <summary>The cook laid a feast (on the stone's game).</summary>
         internal static void FeastLaid(SettlementBanner b)
         {
@@ -217,7 +262,7 @@ namespace Villagers
         {
             if (!On || !Mine(b) || amount <= 0) return;
             ZDO z = b.NView.GetZDO();
-            ReputationRules.Kept k = Open(b, z);
+            ReputationRules.Kept k = Open(z);
             ReputationRules.Give(ref k, amount);
             Save(z, k);
         }
@@ -226,7 +271,7 @@ namespace Villagers
         {
             if (!On || !Mine(b) || amount <= 0) return;
             ZDO z = b.NView.GetZDO();
-            ReputationRules.Kept k = Open(b, z);
+            ReputationRules.Kept k = Open(z);
             ReputationRules.Lose(ref k, amount);
             Save(z, k);
         }
@@ -263,7 +308,7 @@ namespace Villagers
         private static void Look(SettlementBanner b)
         {
             ZDO z = b.NView.GetZDO();
-            ReputationRules.Kept k = Open(b, z);
+            ReputationRules.Kept k = Open(z);
             string had = z.GetString(K_Bosses, NoBoss);
             List<string> fresh = ReputationRules.NewBosses(had, Beaten());
             if (fresh.Count > 0)
@@ -321,7 +366,11 @@ namespace Villagers
                 + (want > 0 ? $" No newcomers under {want}." : "");
         }
 
-        internal static void Register() => ZRoutedRpc.instance.Register<ZDOID, int>(AskRpc, RPC_Ask);
+        internal static void Register()
+        {
+            ZRoutedRpc.instance.Register<ZDOID, int>(AskRpc, RPC_Ask);
+            ZRoutedRpc.instance.Register<Vector3, string, long, int>(HelpRpc, RPC_Help);
+        }
 
         /// <summary>Through the server, which checks you're an admin, as vlg_level does (LevelAsk).</summary>
         internal static void AskSet(SettlementBanner b, int points)
@@ -350,7 +399,7 @@ namespace Villagers
             if (sender != Net.ServerUid && !(Net.IsServer && sender == Net.MyUid)) return;
             if (!On || !Mine(b)) return;
             ZDO z = b.NView.GetZDO();
-            ReputationRules.Kept k = Open(b, z);
+            ReputationRules.Kept k = Open(z);
             k.Points = Mathf.Clamp(points, 0, ReputationRules.Most);
             k.Best = Mathf.Max(k.Best, k.Points);
             Save(z, k);

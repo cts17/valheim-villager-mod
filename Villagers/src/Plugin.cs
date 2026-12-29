@@ -28,7 +28,7 @@ namespace Villagers
 
         public const string PluginGUID = "villagers.valheim";
         public const string PluginName = "Villagers";
-        public const string PluginVersion = "1.10.0";
+        public const string PluginVersion = "1.11.0";
 
         internal static Plugin Instance;
         internal static BepInEx.Logging.ManualLogSource Log;
@@ -124,6 +124,7 @@ namespace Villagers
             VillageClock.Add("family homes", FamilyHome.Tick, true);   // beds and meals for children, on each stone's game
             VillageClock.Add("winter", Winter.Tick, true);             // firewood, warm houses, who falls ill, with that on
             VillageClock.Add("spring tax", Tax.Tick, true);            // the bill, the Steward, what's still owed
+            VillageClock.Add("tax collectors", Collector.Tick, true);  // they wait by the stone, and go once it's paid
             VillageClock.Add("emotes", Emotes.Tick, true);
             VillageClock.Add("shared rest", SharedRest.Tick, true);   // companions leave a settlement as rested as you
             VillageClock.Add("approach", Approach.Tick);               // they stop for a player who walks up to them
