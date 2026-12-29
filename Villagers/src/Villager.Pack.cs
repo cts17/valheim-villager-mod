@@ -67,6 +67,7 @@ namespace Villagers
                     if (it.m_equipped && !Wears(it)) it.m_equipped = false;
                 m_packDirty = true;
                 m_gearForce = true;
+                m_packObj?.Rename(VName); // a name they got while the pack was in a player's hands
                 int due = Zdo.GetInt(K_CoinsDue, 0);
                 if (due > 0)
                 {

@@ -190,7 +190,9 @@ namespace Villagers
         /// <summary>Called on the buyer's game; the coins appear in the villager's pack on the villager's owner.</summary>
         internal void SendTradeIncome(int coins)
         {
-            if (IsValid && coins > 0) m_nview.InvokeRPC("VLG_TradeIncome", coins);
+            if (!IsValid || coins <= 0) return;
+            if (Zdo.GetOwner() == 0L) { ItemUtil.AddOrDrop(null, "Coins", coins, transform.position); return; } // see RequestGive
+            m_nview.InvokeRPC("VLG_TradeIncome", coins);
         }
 
         private void RPC_TradeIncome(long sender, int coins)
@@ -217,6 +219,13 @@ namespace Villagers
         internal void RequestGive(ItemDrop.ItemData it)
         {
             if (!IsValid || it == null) return;
+            // Nobody runs them this moment (between two games): a message to nobody goes to everyone, and every game put its
+            // own copy on the ground. It's put at their feet once, from here.
+            if (Zdo.GetOwner() == 0L)
+            {
+                ItemDrop.DropItem(it.Clone(), it.m_stack, transform.position + Vector3.up, Quaternion.identity);
+                return;
+            }
             var pkg = new ZPackage();
             pkg.Write(ItemUtil.PrefabName(it));
             pkg.Write(it.m_stack);

@@ -120,12 +120,19 @@ namespace Villagers
             m_container.m_name = v.VName;
         }
 
-        /// <summary>Their new name, for the pack's window and the tombstone. On whoever runs them.</summary>
+        /// <summary>
+        /// Their new name, for the pack's window and the tombstone. On whoever runs them. While another player has the pack
+        /// open it keeps the old one: taking it over would close it on them. It's named when it comes back (UpdatePack).
+        /// </summary>
         internal void Rename(string name)
         {
             if (m_nview == null || !m_nview.IsValid()) return;
-            if (!m_nview.IsOwner()) m_nview.ClaimOwnership();
-            m_nview.GetZDO().Set(K_Name, name);
+            if (!m_nview.IsOwner())
+            {
+                if (IsOpen) return;
+                m_nview.ClaimOwnership();
+            }
+            if (m_nview.GetZDO().GetString(K_Name, "") != name) m_nview.GetZDO().Set(K_Name, name);
             SetTitle(name);
         }
 
@@ -183,17 +190,28 @@ namespace Villagers
             }
         }
 
-        /// <summary>A pack whose villager is gone turns into a tombstone (if it holds anything) after 15 seconds.</summary>
+        /// <summary>
+        /// A pack whose villager is gone turns into a tombstone (if it holds anything) after 15 seconds. So does one whose
+        /// villager has another pack by now: nobody could open it, and it went along with them unseen.
+        /// </summary>
         private void CheckOrphan()
         {
             if (IsOpen) { m_orphanStrikes = 0; return; }
             bool away = m_nview.GetZDO().GetBool(Expedition.K_PackAway, false); // out at a camp with them, where they may load after it: a minute
             ZDOID vid = VillagerId;
-            bool gone = vid.IsNone() || ZDOMan.instance.GetZDO(vid) == null;
+            ZDO villager = vid.IsNone() ? null : ZDOMan.instance.GetZDO(vid);
+            bool gone = villager == null || HasAnother(villager);
             if (gone && RelinkByUid()) gone = false; // its villager may be loaded with a new id (world reloaded)
             m_orphanStrikes = gone ? m_orphanStrikes + 1 : 0;
             if (m_orphanStrikes < (away ? 12 : 3)) return;
             TurnIntoTombstone();
+        }
+
+        /// <summary>This villager's own link is to a pack other than this one (none at all isn't: they're about to be linked).</summary>
+        private bool HasAnother(ZDO villager)
+        {
+            ZDOID theirs = ZdoLinks.Get(villager, Villager.K_Pack);
+            return !theirs.IsNone() && theirs != ZdoId;
         }
 
         /// <summary>Finds this pack's villager among those loaded here by their lasting id, and links to them again.</summary>
@@ -203,7 +221,7 @@ namespace Villagers
             if (uid == 0L) return false;
             foreach (Villager v in Villager.Instances)
             {
-                if (v == null || !v.IsValid || v.Zdo.GetLong(TombReclaim.K_Uid, 0L) != uid) continue;
+                if (v == null || !v.IsValid || v.Zdo.GetLong(TombReclaim.K_Uid, 0L) != uid || HasAnother(v.Zdo)) continue;
                 ZdoLinks.Set(m_nview.GetZDO(), K_Villager, v.Zdo.m_uid);
                 return true;
             }
