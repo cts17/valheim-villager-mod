@@ -32,7 +32,8 @@ namespace Villagers
         internal static readonly int K_Range = "vlg_res_range".GetStableHashCode();
         internal static readonly int K_Goods = "vlg_res_goods".GetStableHashCode();
         internal static readonly int K_Offer = "vlg_res_offer".GetStableHashCode(); // ResidentRules.SaveOffer
-        internal const string KeepRpc = "VLG_ResidentKeep";
+        internal static readonly int K_Lead = "vlg_res_lead".GetStableHashCode(); // the player they walk with; 0 for nobody
+        internal const string KeepRpc = "VLG_ResidentKeep", LeadRpc = "VLG_ResidentLead";
 
         /// <summary>E on a resident: village, slot, role, who pressed. True when the other mod has dealt with it.</summary>
         public static event Func<string, string, int, Player, bool> Talk;
@@ -91,6 +92,41 @@ namespace Villagers
             pkg.Write(saved);
             v.m_nview.InvokeRPC(KeepRpc, pkg);
             return true;
+        }
+
+        /// <summary>
+        /// A resident who's loaded here walks with this player from now on (0: with nobody, and back to their home spot). While
+        /// the player isn't near they wait where they are. They stay their village's. False when no such resident is loaded here.
+        /// </summary>
+        public static bool Lead(string village, string slot, long player)
+        {
+            Villager v = Find(village, slot);
+            if (v == null) return false;
+            if (v.Zdo.GetLong(K_Lead, 0L) != player) v.m_nview.InvokeRPC(LeadRpc, player);
+            return true;
+        }
+
+        /// <summary>
+        /// The names of players' own hired villagers who were told to wait within radius of a place, whether their player is here
+        /// or not. Nothing about them changes: they stay whose they are, with all they carry.
+        /// </summary>
+        public static List<string> Guests(Vector3 centre, float radius)
+        {
+            var list = new List<string>();
+            foreach (ZDO z in ZdoLinks.Around(VillagerPrefab.PrefabName.GetStableHashCode(), centre, radius))
+                if (z.GetInt(Villager.K_Mode, 0) == (int)Villager.Mode.Wait && z.GetLong(Villager.K_Owner, 0L) != 0L && z.GetLong(KnockOut.K_DownAt, 0L) == 0L)
+                    list.Add(z.GetString(Villager.K_Name, "a villager"));
+            return list;
+        }
+
+        /// <summary>
+        /// Something every hired villager within radius of a place remembers for so many days, as part of how happy they are (a feast).
+        /// key: one word of the caller's own, so the same thing again takes the place of the last. Call it on one game.
+        /// </summary>
+        public static void Cheer(Vector3 centre, float radius, string key, string label, float value, float days)
+        {
+            foreach (Villager v in Villager.Instances)
+                if (v && v.IsValid && Utils.DistanceXZ(v.transform.position, centre) <= radius) Mood.Add(v, key, label, value, days);
         }
 
         /// <summary>The slots of a village that have someone in them within radius of a place, loaded here or only known to this game.</summary>

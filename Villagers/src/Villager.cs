@@ -214,6 +214,7 @@ namespace Villagers
 
             m_nview.Register<long, string>("VLG_Hire", RPC_Hire);
             m_nview.Register<ZPackage>(Residents.KeepRpc, RPC_ResidentKeep); // a village another mod looks after
+            m_nview.Register<long>(Residents.LeadRpc, RPC_ResidentLead);
             m_nview.Register(LeaveRpc, RPC_WandererLeave); // a wanderer told to leave
             m_nview.Register<long, int>("VLG_QuestStart", (s, id, n) => Errands.RPC_Start(this, id, n));
             m_nview.Register<long, bool>(Approach.AttendRpc, (s, id, window) => Approach.RPC_Attend(this, id, window)); // a player looks at them

@@ -81,6 +81,7 @@ namespace Villagers
             Zdo.Set(Residents.K_Role, 0);
             Zdo.Set(Residents.K_Goods, "");
             Zdo.Set(Residents.K_Offer, 0);
+            Zdo.Set(Residents.K_Lead, 0L);
             Residents.RaiseJoined(village, slot, playerId, playerName);
         }
 
@@ -96,6 +97,34 @@ namespace Villagers
             ApplyModeToAI();
         }
 
+        private void RPC_ResidentLead(long sender, long player)
+        {
+            if (!m_nview.IsOwner() || !IsResident) return;
+            Zdo.Set(Residents.K_Lead, player);
+            ApplyModeToAI();
+        }
+
+        /// <summary>Whom a resident walks with, when that player is near enough to be loaded here.</summary>
+        private Player ResidentLeader()
+        {
+            long id = Zdo.GetLong(Residents.K_Lead, 0L);
+            if (id == 0L) return null;
+            foreach (Player p in Player.GetAllPlayers())
+                if (p && p.GetPlayerID() == id) return p.IsDead() ? null : p;
+            return null;
+        }
+
+        /// <summary>Where the game's AI takes a resident: after whoever leads them, else to wait there, else round their home.</summary>
+        private void ApplyResidentToAI()
+        {
+            Player leader = ResidentLeader();
+            m_ai.SetFollowTarget(leader ? leader.gameObject : null);
+            if (leader) { m_ai.ResetPatrolPoint(); return; }
+            bool waits = Zdo.GetLong(Residents.K_Lead, 0L) != 0L;
+            m_ai.SetPatrolPoint(waits ? transform.position : ResidentHome);
+            m_ai.m_randomMoveRange = waits ? 2f : ResidentRange;
+        }
+
         private float m_residentAt;
 
         /// <summary>
@@ -104,6 +133,11 @@ namespace Villagers
         /// </summary>
         private void ResidentTick()
         {
+            if (IsResident && Zdo.GetLong(Residents.K_Lead, 0L) != 0L)
+            {
+                Player leader = ResidentLeader(); // came back, went off, or a new body after a death
+                if (m_ai.GetFollowTarget() != (leader ? leader.gameObject : null)) ApplyModeToAI();
+            }
             if (Time.time < m_residentAt || !IsResident || InCombat || IsDown) return;
             m_residentAt = Time.time + 60f;
             bool food = false;

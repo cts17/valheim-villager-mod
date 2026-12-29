@@ -350,7 +350,7 @@ namespace Villagers
             {
                 case Mode.Wild:
                     m_ai.SetFollowTarget(null);
-                    if (IsResident) { m_ai.SetPatrolPoint(ResidentHome); m_ai.m_randomMoveRange = ResidentRange; } // round home
+                    if (IsResident) ApplyResidentToAI(); // round home, or after whoever leads them
                     else if (Petition.Visiting(this)) { m_ai.SetPatrolPoint(Petition.WaitSpot(this)); m_ai.m_randomMoveRange = 3f; }
                     else { m_ai.ResetPatrolPoint(); m_ai.m_randomMoveRange = 20f; }
                     break;
