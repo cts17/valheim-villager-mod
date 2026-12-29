@@ -141,6 +141,10 @@ namespace Villagers
             finally { m_continuing = false; }
         }
 
+        /// <summary>A step from here to there ends in lava, or in a fire they aren't standing by already.</summary>
+        internal static bool Burns(Vector3 me, Vector3 at) =>
+            Lava.At(at) || (FireZones.Inside(at, out _) && !FireZones.Inside(me, out _));
+
         public bool MoveTo(Vector3 pos, float reach, float dt)
         {
             if (!m_continuing) { m_want = true; m_wantPos = pos; m_wantReach = reach; }
@@ -185,7 +189,7 @@ namespace Villagers
                 : dist > 12f && V.m_food.CanRun(dt);
             if (Time.time < m_detourUntil)
             {
-                if (VillagerConfig.LedgeCheck.Value && DropAhead(me, m_detourDir, 0.8f) > MaxStep) m_detourUntil = 0f;
+                if ((VillagerConfig.LedgeCheck.Value && DropAhead(me, m_detourDir, 0.8f) > MaxStep) || Burns(me, me + m_detourDir)) m_detourUntil = 0f;
                 else
                 {
                     m_ai.MoveTowards(m_detourDir, false);
@@ -201,7 +205,7 @@ namespace Villagers
             if (dir.sqrMagnitude < 0.0001f) return false;
             dir = FireZones.Deflect(me, dir);
             dir = Lava.Deflect(me, dir);
-            if (dir.sqrMagnitude < 0.0001f) return false;
+            if (dir.sqrMagnitude < 0.0001f) { m_ai.StopMoving(); return false; } // nowhere firm ahead: or they'd keep going the way they last went
             if (VillagerConfig.LedgeCheck.Value && !LedgeOk(me, next, dir)) return false;
             // don't run into a sharp corner: within 3 m of a turn of more than 60 degrees, walk round it.
             if (run && next != goal)
@@ -1104,7 +1108,7 @@ namespace Villagers
             bool lowBlocked = Physics.Raycast(me + Vector3.up * 0.35f, fwd, 1.2f, SolidMask, QueryTriggerInteraction.Ignore);
             bool highClear = !Physics.Raycast(me + Vector3.up * 1.6f, fwd, 1.2f, SolidMask, QueryTriggerInteraction.Ignore);
 
-            if (lowBlocked && highClear && m_stuckCount <= 2 && m_char.IsOnGround())
+            if (lowBlocked && highClear && m_stuckCount <= 2 && m_char.IsOnGround() && !Burns(me, me + fwd * 1.5f))
             {
                 m_char.Jump();
                 m_arrived = false;
@@ -1119,6 +1123,9 @@ namespace Villagers
                 if (rightOpen && DropAhead(me, right, 1.5f) > MaxStep) rightOpen = false;
                 if (leftOpen && DropAhead(me, -right, 1.5f) > MaxStep) leftOpen = false;
             }
+            // nor into lava or a fire: the step is about this long
+            if (rightOpen && Burns(me, me + right * 1.5f)) rightOpen = false;
+            if (leftOpen && Burns(me, me - right * 1.5f)) leftOpen = false;
             if (rightOpen || leftOpen)
             {
                 // Alternate sides on repeated tries so it doesn't bounce on the same spot.
@@ -1126,7 +1133,7 @@ namespace Villagers
                 m_detourDir = ((goRight ? right : -right) + fwd * 0.3f).normalized;
                 m_arrived = false;
             }
-            else if (!VillagerConfig.LedgeCheck.Value || DropAhead(me, -fwd, 1.2f) <= MaxStep)
+            else if ((!VillagerConfig.LedgeCheck.Value || DropAhead(me, -fwd, 1.2f) <= MaxStep) && !Burns(me, me - fwd * 1.5f))
             {
                 m_detourDir = -fwd;
                 m_arrived = false;

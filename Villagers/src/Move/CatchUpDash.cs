@@ -57,9 +57,9 @@ namespace Villagers
             Vector3 rel = me - lp; rel.y = 0f;
             if (Vector3.Dot(rel, m_dashDir) > -FollowRules.Closest) { m_dashUntil = 0f; return false; } // near enough: takes its place
 
-            // Clear and solid ground 2 m ahead, or stop and find the way.
+            // Clear and solid ground 2 m ahead, and no lava or fire, or stop and find the way.
             Vector3 ahead = me + m_dashDir * 2f;
-            if (!Mover.Clear(me, ahead)
+            if (!Mover.Clear(me, ahead) || Mover.Burns(me, ahead)
                 || !Physics.Raycast(ahead + Vector3.up * 1.5f, Vector3.down, 3.5f, Mover.SolidMask, QueryTriggerInteraction.Ignore))
             {
                 m_dashUntil = 0f;
