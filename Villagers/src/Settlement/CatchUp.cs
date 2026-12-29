@@ -8,7 +8,7 @@ namespace Villagers
     /// <summary>
     /// Catch-up while away. A settlement only runs while someone is near enough for the game to load it.
     /// The game that holds the banner notes the time every 10 s, from 10 s after it loads. When the banner loads again after at
-    /// least CatchUpMinDays of game time, it waits those 10 s for the villagers to load, then turns the time away into a set amount
+    /// least CatchUpMinDays of game time, it waits for the settlement and its villagers to load (10 s to a minute), then turns the time away into a set amount
     /// of work per in-game day (CatchUpOutput, at most CatchUpMaxDays):
     ///   - each worker's job adds its daily output to the settlement chests, as far as they have room
     ///     (a job with an input, like the cook, uses that input from the chests and makes no more than it allows);
@@ -22,7 +22,8 @@ namespace Villagers
         internal static readonly int K_LastSeen = "vlg_lastseen".GetStableHashCode();
         internal static readonly int K_Summary = "vlg_catchup".GetStableHashCode();
 
-        private class State { public float LoadedAt; public bool Checked; public float StampAt; }
+        private class State { public float LoadedAt; public bool Checked; public float StampAt, LookAt; }
+        private const float LoadWait = 60f; // the far side of a settlement may not load at all from where the player stands
         private static readonly Dictionary<int, State> s_states = new Dictionary<int, State>();
 
         /// <summary>Leaving a world (see WorldReset).</summary>
@@ -48,7 +49,12 @@ namespace Villagers
             // since the work was last done.
             if (!st.Checked)
             {
-                if (Time.time - st.LoadedAt < 10f) return;
+                float waited = Time.time - st.LoadedAt;
+                if (waited < 10f || Time.time < st.LookAt) return;
+                st.LookAt = Time.time + 1f;
+                // In a large base the villagers and chests come in last: worked out before that, the days of those still on
+                // their way were lost.
+                if (waited < LoadWait && !Net.AreaLoaded(b.transform.position, b.Range)) return;
                 st.Checked = true;
                 long before = nv.GetZDO().GetLong(K_LastSeen, 0L); // read now: another game may have done the work meanwhile
                 nv.GetZDO().Set(K_LastSeen, Now); // first, so an error below can't have the same days made up again and again
@@ -129,17 +135,22 @@ namespace Villagers
                 if (!gathered && StockControl.Max(s, item) >= 0) { s.StockChanged(); want = Mathf.Min(want, StockControl.Room(s, item)); } // the Stock tab's maximum
                 if (input != null)
                 {
-                    int have = chests.Sum(c => c.GetInventory().GetAllItems().Where(i => ItemUtil.PrefabName(i) == input).Sum(i => i.m_stack));
+                    // only from chests this game may use now: from one someone has open, nothing could be taken for it
+                    int have = 0;
+                    foreach (Container c in chests)
+                        if (CountOf(c, input) > 0 && ChestUtil.Claim(c, wait: false)) have += CountOf(c, input); // again: taking it over reads it again
                     have = Mathf.Min(have, StockControl.SpareOf(s, input));
                     want = Mathf.Min(want, have * o.PerDay / Mathf.Max(1, inputPerDay));
-                    int needIn = Mathf.CeilToInt(want * inputPerDay / (float)Mathf.Max(1, o.PerDay));
-                    int took = Remove(s, chests, i => ItemUtil.PrefabName(i) == input, needIn);
-                    if (took > 0) Add(used, input, took);
                 }
                 // gathered goes in the chests labelled for it alone, when there are any
                 List<Container> labelled = gathered && ChestLabels.On ? chests.Where(c => ChestLabels.Labels(c).Contains(item)).ToList() : null;
                 int put = Store(labelled != null && labelled.Count > 0 ? labelled : chests, item, want);
-                if (put > 0) Add(made, item, put);
+                if (put <= 0) continue;
+                Add(made, item, put);
+                if (input == null) continue;
+                // what went into those that fitted, and no more
+                int took = Remove(s, chests, i => ItemUtil.PrefabName(i) == input, Mathf.CeilToInt(put * inputPerDay / (float)Mathf.Max(1, o.PerDay)));
+                if (took > 0) Add(used, input, took);
             }
 
             int fuelled = stokers > 0 ? RefuelAll(s, chests) : 0;
@@ -250,6 +261,14 @@ namespace Villagers
         }
 
         // ---------- chests ----------
+
+        private static int CountOf(Container c, string prefab)
+        {
+            int n = 0;
+            foreach (ItemDrop.ItemData it in c.GetInventory().GetAllItems()) if (ItemUtil.PrefabName(it) == prefab) n += it.m_stack;
+            return n;
+        }
+
 
         private static void Add(Dictionary<string, int> d, string k, int n) { d.TryGetValue(k, out int x); d[k] = x + n; }
 
