@@ -71,6 +71,20 @@ namespace Villagers
             return raw.Split(';').Contains(prefab);
         }
 
+        /// <summary>
+        /// This stack is their own to eat or drink: it sits in one of their quick slots, or is about to (it isn't filed there
+        /// yet). More of the same in the pack's grid isn't, so a cook who makes what's in their own slot still stores it.
+        /// </summary>
+        public static bool Keeps(Villager v, ItemDrop.ItemData it)
+        {
+            if (!Has(v, it)) return false;
+            if (GearSlots.QuickAt(it.m_gridPos) >= 0) return true;
+            string prefab = ItemUtil.PrefabName(it);
+            foreach (ItemDrop.ItemData x in v.Pack.GetAllItems())
+                if (GearSlots.QuickAt(x.m_gridPos) >= 0 && ItemUtil.PrefabName(x) == prefab) return false;
+            return true;
+        }
+
         /// <summary>Only foods and drinks that do something can go in a quick slot.</summary>
         public static bool Fits(ItemDrop.ItemData it) =>
             it != null && it.m_shared != null && (ItemUtil.IsFood(it) || it.m_shared.m_consumeStatusEffect is SE_Stats);

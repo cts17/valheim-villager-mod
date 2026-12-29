@@ -415,7 +415,7 @@ namespace Villagers
                     got[prefab] = (got.TryGetValue(prefab, out int had) ? had : 0) + n;
                 });
                 StoreBonus(m_storeChest, got);
-                if (stored > 0) { Progress(); Leveling.Work(V, stored * 0.25f); }
+                if (stored > 0) { Progress(); Leveling.Work(V, stored * 0.25f); Here.StockChanged(); } // counted in the chests from now on, not in the pack
                 m_storedAt = ZNet.instance != null ? ZNet.instance.GetTimeSeconds() : Time.time;
                 m_storeChest = null;
                 if (!V.HasItems(pred)) m_storing = false;

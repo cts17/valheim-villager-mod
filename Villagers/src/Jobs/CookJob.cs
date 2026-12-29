@@ -34,7 +34,16 @@ namespace Villagers
         private float m_planAt;
         private readonly HashSet<string> m_outputs = new HashSet<string>();
 
-        private bool IsOutput(ItemDrop.ItemData it) => m_outputs.Contains(ItemUtil.PrefabName(it));
+        private bool IsOutput(ItemDrop.ItemData it) => m_outputs.Contains(ItemUtil.PrefabName(it)) && !QuickSlots.Keeps(V, it); // their own quick slots stay as they are
+
+        /// <summary>How many of this dish the cook carries for the settlement. The stock counts only what's in the chests and on the fire.</summary>
+        private int Carried(string prefab)
+        {
+            int n = 0;
+            foreach (ItemDrop.ItemData it in V.Pack.GetAllItems())
+                if (!it.m_equipped && ItemUtil.PrefabName(it) == prefab && !QuickSlots.Keeps(V, it)) n += it.m_stack;
+            return n;
+        }
 
         public override void Tick(float dt)
         {
@@ -233,7 +242,7 @@ namespace Villagers
                 float bestD = float.MaxValue;
                 foreach (Container t in DiningTable.In(Here, V.Center, V.Radius))
                 {
-                    if ((!HasRoom(t) && !ToClear(t)) || IsIgnored(t) || (!ToClear(t) && !V.HasItems(it => Suits(t, it)) && FoodToSet(t) == null)) continue;
+                    if ((!HasRoom(t) && !ToClear(t)) || IsIgnored(t) || (!ToClear(t) && !V.HasItems(it => Suits(t, it) && !QuickSlots.Keeps(V, it)) && FoodToSet(t) == null)) continue;
                     float d = (t.transform.position - V.transform.position).sqrMagnitude;
                     if (d < bestD) { bestD = d; best = t; }
                 }
@@ -244,7 +253,7 @@ namespace Villagers
             bool clear = ChestUtil.IsUsableChest(m_table) && ToClear(m_table);
             if (!ChestUtil.IsUsableChest(m_table) || (!clear && !HasRoom(m_table))) { m_table = null; return false; }
 
-            if (!clear && !V.HasItems(it => Suits(m_table, it)))
+            if (!clear && !V.HasItems(it => Suits(m_table, it) && !QuickSlots.Keeps(V, it)))
             {
                 if (m_tableFood == null) m_tableFood = FoodToSet(m_table);
                 if (m_tableFood == null || !FetchFromChests(dt, m_tableFood, m_tableDrink ? 10 : 20)) { m_table = null; m_tableFood = null; return false; }
@@ -263,7 +272,7 @@ namespace Villagers
             }
             foreach (ItemDrop.ItemData it in V.Pack.GetAllItems().ToList()) // a stack at a time: there may be room for one and not the next
             {
-                if (!Suits(m_table, it)) continue;
+                if (!Suits(m_table, it) || QuickSlots.Keeps(V, it)) continue;
                 if (TableDrink(it)) m_outputs.Add(ItemUtil.PrefabName(it)); // what doesn't fit goes back into the chests
                 ChestUtil.Deposit(m_table, V.Pack, x => x == it);
             }
@@ -402,7 +411,7 @@ namespace Villagers
             m_mealWhy = "";
             Dictionary<string, int> stock = s.Stock();
             Dictionary<string, int> have = AllInReach();
-            int Stock(string prefab) { stock.TryGetValue(prefab, out int x); return x; }
+            int Stock(string prefab) { stock.TryGetValue(prefab, out int x); return x + Carried(prefab); } // with what's still in the pack, or a batch is made again before it's stored
             string L(string n) => Loc.Of(n);
             var wants = new List<Want>();
             var seen = new HashSet<string>();
@@ -434,17 +443,16 @@ namespace Villagers
                         else if (onList) target = !menu && max > 0 ? max : StockRules.Goal(k, max);
                         else if (max > 0) target = max;
                         else target = AsksFor(asked, conv.m_to) ? 1 : 0;
-                        int inPack = V.Pack.CountItems(conv.m_from.m_itemData.m_shared.m_name);
                         int ownMax = StockControl.Max(s, from);
                         if (target <= 0 && ownMax > 0) // the dough or raw pie itself, given an amount on the Stock tab: for the chests
                         {
                             seen.Add(from);
-                            wants.Add(new Want { Prefab = from, Target = ownMax, Now = Stock(from) + inPack, For = "stock" });
+                            wants.Add(new Want { Prefab = from, Target = ownMax, Now = Stock(from), For = "stock" });
                             continue;
                         }
                         if (StockControl.AtMax(s, from)) target = 0;
                         if (target <= 0) { if (max == 0) seen.Add(from); continue; }
-                        int now = Stock(to) + Stock(from) + inPack;
+                        int now = Stock(to) + Stock(from);
                         seen.Add(from);
                         wants.Add(new Want { Prefab = from, Target = target, Now = now, Prep = true, For = $"for the {L(cs.m_name)}" });
                     }
@@ -577,7 +585,7 @@ namespace Villagers
                     // enough of the cooked food kept, or only the reserve of raw left (bread dough and pies the cook
                     // made itself, in its pack, have no reserve)
                     string made = conv.m_to.gameObject.name;
-                    int cooked = Stocked(made), max = StockControl.Max(here, made);
+                    int cooked = Stocked(made) + Carried(made), max = StockControl.Max(here, made);
                     // your own amount on the Stock tab replaces the config's; a menu's amount still counts below it
                     bool listed = keepNow.TryGetValue(made, out int limit) && (menu || max < 0);
                     bool justOne = !listed && max < 0; // a villager asked for it

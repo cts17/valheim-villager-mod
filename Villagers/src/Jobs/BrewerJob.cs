@@ -30,7 +30,8 @@ namespace Villagers
         private string m_baseWhy = "";
         private readonly HashSet<string> m_outputs = new HashSet<string>();
 
-        private bool IsMead(ItemDrop.ItemData it) => m_outputs.Contains(ItemUtil.PrefabName(it)) || HomeMenu.IsBeer(ItemUtil.PrefabName(it));
+        private bool IsMead(ItemDrop.ItemData it) => (m_outputs.Contains(ItemUtil.PrefabName(it)) || HomeMenu.IsBeer(ItemUtil.PrefabName(it)))
+            && !QuickSlots.Keeps(V, it); // what's in their own quick slots stays there
         protected override RoleSign.Role[] StoreIn => new[] { RoleSign.Role.Brewery, RoleSign.Role.Storehouse };
         protected override bool Busy => m_station != null || Crafting;
         protected override string BusyWith => m_station ? m_station.m_name : "a fermenter";
