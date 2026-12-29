@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.6.0
+
+Everyone needs this version, including a dedicated server.
+
+Your world carries on as it was. These five fixes save or send something new, so they come apart from 1.5.1.
+
+- **Falling twice.** A villager who dies again on the way back to their tombstone still goes for it. If they left a second one, they fetch the newer first, or whichever is close by. They keep up to four in mind.
+- **The whole crew sails.** With more players about, some of a ship's crew could be left standing at the Dock once it had sailed. Now each of them is told.
+- **Away, not gone.** A marked companion's bed is kept while they're with you, whoever's game runs the settlement. A worker's on a camp trip is too. Their chest stays theirs as well, even that of a companion you haven't marked. Beds and chests show the name of whoever is away.
+- **A field gets finished.** If a farmer had picked a field and you left, or called them to you before it was sown, it stayed bare. They remember it now, and sow the rest when they're back at work.
+- **Paths they've learned.** Villagers keep the paths they learn, also on a server that runs the settlement itself, where they started from nothing after each restart. Clearing them clears them for everyone.
+
 ## 1.5.1
 
 Fixes only. It works on a server with 1.5.0, but update everyone, the server too: whichever game runs a villager needs the fixes.
