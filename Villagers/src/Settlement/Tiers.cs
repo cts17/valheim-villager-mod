@@ -5,7 +5,8 @@ namespace Villagers
 {
     /// <summary>
     /// Settlement tiers: Camp, Outpost, Homestead, Hamlet, Settlement, Village, Town. A settlement starts as a Camp and is
-    /// raised a tier at a time, each after a boss (TierBosses) and a short checklist, or by a companion's prestige (PrestigeRaises). Each tier opens jobs and building
+    /// raised a tier at a time, each after a boss (TierBosses) and a short checklist, or by a companion's prestige (PrestigeRaises).
+    /// With SettlementReputation on, the settlement's own reputation takes the boss's place (Reputation). Each tier opens jobs and building
     /// roles, more villagers at work, a bigger Range, and some of the settlement's systems (newcomers and evenings at
     /// Outpost; patrol routes, ships, crypt runs and the first trader at Homestead; the Priest, the Bard, a second trader
     /// and better Steward training at Hamlet). A tier never goes down.
@@ -148,7 +149,8 @@ namespace Villagers
         public static int LateBosses()
         {
             int n = 0;
-            // a boss needed to raise a tier counts there, not again here (by default only Fader is left)
+            // a boss needed to raise a tier counts there, not again here (by default only Fader is left). With reputation in the
+            // bosses' place it's still these, so a Town has work for as many either way
             var used = new HashSet<string>();
             for (int t = Outpost; t <= Top; t++) { BossFor(t, out _, out string key); if (key.Length > 0) used.Add(key); }
             foreach (string k in s_lateBosses) if (!used.Contains(k) && Progression.Has(k)) n++;
@@ -292,8 +294,16 @@ namespace Villagers
         {
             var list = new List<Item>();
             if (b == null || next < Outpost || next > Top) return list;
-            BossFor(next, out string boss, out string key);
-            if (key.Length > 0) list.Add(new Item { Text = $"{boss} beaten", Done = Progression.Has(key) });
+            if (Reputation.On)
+            {
+                int mark = Reputation.MarkOf(next), have = Reputation.Of(b);
+                if (mark > 0) list.Add(new Item { Text = $"Reputation {have}/{mark}", Done = have >= mark });
+            }
+            else
+            {
+                BossFor(next, out string boss, out string key);
+                if (key.Length > 0) list.Add(new Item { Text = $"{boss} beaten", Done = Progression.Has(key) });
+            }
             if (!VillagerConfig.TierChecklist.Value) return list;
 
             Settlement s = Settlement.For(b.transform.position, b.Range);
@@ -402,12 +412,22 @@ namespace Villagers
             return best;
         }
 
-        /// <summary>The one line that stands in for the whole checklist: a companion's prestige, and from Settlement on the boss.</summary>
+        /// <summary>The one line that stands in for the whole checklist: a companion's prestige, and from Settlement on the boss (or the reputation).</summary>
         public static Item PrestigeItem(Player p, SettlementBanner b, int next)
         {
             int need = PrestigeRules.Needed(next);
             string text = $"Prestige {Prestige.Roman(need)} companion";
             bool done = ByPrestigeOn && BestPrestige(p, b) >= need;
+            if (Reputation.On)
+            {
+                int mark = Reputation.MarkOf(next), have = Reputation.Of(b);
+                if (PrestigeRules.BossToo(next) && mark > 0)
+                {
+                    text += $", reputation {have}/{mark}";
+                    done &= have >= mark;
+                }
+                return new Item { Text = text, Done = done };
+            }
             BossFor(next, out string boss, out string key);
             if (PrestigeRules.BossToo(next) && key.Length > 0)
             {
@@ -457,6 +477,7 @@ namespace Villagers
             if (to == now + 1 && to <= Top)
             {
                 z.Set(K_Tier, to);
+                Reputation.Raised(b, to);
                 Mood.AddAll(b.transform.position, Mood.Tier, $"the settlement became a {Name(to)}", 8f, 3f);
             }
         }

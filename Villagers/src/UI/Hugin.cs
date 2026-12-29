@@ -13,7 +13,7 @@ namespace Villagers
         public const string Wanderer = "vlg_wanderer", Stranger = "vlg_stranger", Follower = "vlg_follower", Wheel = "vlg_wheel", Party = "vlg_party",
             Ready = "vlg_ready", LeftBehind = "vlg_leftbehind", Path = "vlg_path", Prestige = "vlg_prestige",
             Down = "vlg_down", Fallen = "vlg_fallen", Alarm = "vlg_alarm", ShipFight = "vlg_shipfight",
-            Stone = "vlg_stone", Tier = "vlg_tier", Shifts = "vlg_shifts", Stock = "vlg_stock", Requests = "vlg_requests", Sign = "vlg_sign",
+            Stone = "vlg_stone", Tier = "vlg_tier", Reputation = "vlg_reputation", Shifts = "vlg_shifts", Stock = "vlg_stock", Requests = "vlg_requests", Sign = "vlg_sign",
             Chest = "vlg_chest", ChestLabel = "vlg_chestlabel", Meals = "vlg_meals", Table = "vlg_table", Feast = "vlg_feast",
             Leaving = "vlg_leaving", Friends = "vlg_friends", FieldGate = "vlg_fieldgate", Pen = "vlg_pen", Forest = "vlg_forest",
             Fishing = "vlg_fishing", Camp = "vlg_camp", CampKinds = "vlg_campkinds", Board = "vlg_board", Trader = "vlg_trader";

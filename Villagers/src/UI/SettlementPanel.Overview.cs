@@ -410,6 +410,13 @@ namespace Villagers
                 workers.About = next + Tiers.WorkerCap(n);
                 range.About = next + $"{Tiers.RangeCap(n):0} m";
             }
+            if (Reputation.On)
+            {
+                int low = Reputation.NewcomersWant(m_banner);
+                Fact rep = b.Fact("Reputation", Reputation.Of(m_banner).ToString(), low > 0 ? KitLook.Bad : (Color?)null);
+                rep.About = (low > 0 ? $"No newcomers under {low}\n" : "") + Reputation.Earns();
+                b.Fact("This season", Reputation.Season(m_banner)).About = Reputation.SeasonAbout();
+            }
             if (Needs.On)
             {
                 string now = string.Join(", ", Needs.All.Where(x => Needs.TierOf(x) <= t).Select(Needs.NameOf).ToArray());
