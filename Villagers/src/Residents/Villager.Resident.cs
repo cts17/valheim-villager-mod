@@ -111,7 +111,7 @@ namespace Villagers
         private bool m_works;       // looked at every second
         private int m_holds;        // the item shown in their hand for it; 0 for none
         private float m_workMoveAt;
-        private string m_workSwing = "";
+        private string m_workSwing; // of what they hold; null before that's been looked up
 
         /// <summary>Their village has something for them to do now. For show: enemies come first (CombatLayer).</summary>
         internal bool ResidentWorks => m_works && IsResident;
@@ -145,7 +145,7 @@ namespace Villagers
         {
             GameObject go = prefab.Length > 0 && ObjectDB.instance != null ? ObjectDB.instance.GetItemPrefab(prefab) : null;
             int want = go != null ? prefab.GetStableHashCode() : 0;
-            if (want == m_holds && (want == 0 || Zdo.GetInt(ZDOVars.s_rightItem, 0) == want)) return;
+            if (want == m_holds && (want == 0 || (m_workSwing != null && Zdo.GetInt(ZDOVars.s_rightItem, 0) == want))) return;
             m_holds = want;
             ItemDrop.ItemData real = m_humanoid.m_rightItem;
             Zdo.Set(ZDOVars.s_rightItem, want != 0 ? want : real != null && real.m_dropPrefab != null ? real.m_dropPrefab.name.GetStableHashCode() : 0);
@@ -165,7 +165,7 @@ namespace Villagers
             float every = Zdo.GetFloat(Residents.K_WorkEvery, 0f);
             if (every <= 0f || Time.time < m_workMoveAt || m_humanoid.InAttack()) return true;
             m_workMoveAt = Time.time + every * Random.Range(0.85f, 1.15f);
-            string move = m_holds != 0 ? m_workSwing : "interact";
+            string move = m_holds != 0 ? m_workSwing ?? "" : "interact";
             if (m_humanoid.m_zanim != null && move.Length > 0) m_humanoid.m_zanim.SetTrigger(move); // the movement only, nothing is hit
             return true;
         }
