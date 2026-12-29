@@ -262,7 +262,7 @@ namespace Villagers
             if (ChatOrConsole() || CompanionWheel.IsOpen) return;
             // each key closes its own window again
             if (!OpenWindows.AnyBut<CompanionsWindow>() && (CompanionsWindow.IsOpen || !Menu.IsVisible()) && VillagerConfig.RosterKey.Value.IsDown()) CompanionsWindow.Toggle(p);
-            if (!OpenWindows.AnyBut<SettlementPanel>() && VillagerConfig.PanelKey.Value.IsDown())
+            if (!OpenWindows.AnyBut<SettlementPanel>() && (SettlementPanel.IsOpen || !Menu.IsVisible()) && VillagerConfig.PanelKey.Value.IsDown())
             {
                 // on a Blacksmith, Cook or Brewer, the panel opens on what others ask of them.
                 Villager talk = SettlementPanel.IsOpen ? null : Villager.FromHover(p);
@@ -284,9 +284,13 @@ namespace Villagers
         /// <summary>The console or the chat has the keys. (Not the game's text box: Jötunn says that's open while a window of ours is.)</summary>
         internal static bool ChatOpen() => global::Console.IsVisible() || (Chat.instance != null && Chat.instance.HasFocus());
 
+        /// <summary>
+        /// Someone is typing: in the console, the chat, the name of a map pin, a text box or a field of ours. (Not
+        /// TextInput.IsVisible, which says yes while a window of ours is open: its own key never closed it again.)
+        /// </summary>
         internal static bool ChatOrConsole()
         {
-            return KitWindows.IsTyping || global::Console.IsVisible() || (Chat.instance != null && Chat.instance.HasFocus()) || TextInput.IsVisible();
+            return KitWindows.IsTyping || ChatOpen() || Minimap.InTextInput() || EscCloses.TextBoxUp();
         }
 
         private static bool OtherWindowOpen()

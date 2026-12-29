@@ -38,7 +38,8 @@ namespace Villagers
             return (m.m_root != null && m.m_root.gameObject.activeInHierarchy) || m.m_settingsInstance != null;
         }
 
-        private static bool TextBoxUp()
+        /// <summary>The game's text box is really up (a sign, a portal's name), whatever Jötunn says.</summary>
+        internal static bool TextBoxUp()
         {
             TextInput t = TextInput.instance;
             return t != null && t.m_panel != null && t.m_panel.gameObject.activeInHierarchy;
