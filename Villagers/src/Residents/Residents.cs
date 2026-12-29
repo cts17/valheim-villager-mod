@@ -33,7 +33,16 @@ namespace Villagers
         internal static readonly int K_Goods = "vlg_res_goods".GetStableHashCode();
         internal static readonly int K_Offer = "vlg_res_offer".GetStableHashCode(); // ResidentRules.SaveOffer
         internal static readonly int K_Lead = "vlg_res_lead".GetStableHashCode(); // the player they walk with; 0 for nobody
+        internal static readonly int K_WorkUntil = "vlg_res_workuntil".GetStableHashCode(); // world time in seconds; past it, no work
+        internal static readonly int K_WorkAt = "vlg_res_workat".GetStableHashCode();
+        internal static readonly int K_WorkLook = "vlg_res_worklook".GetStableHashCode();
+        internal static readonly int K_WorkHold = "vlg_res_workhold".GetStableHashCode();
+        internal static readonly int K_WorkEvery = "vlg_res_workevery".GetStableHashCode();
+        internal const string WorkRpc = "VLG_ResidentWork";
         internal const string KeepRpc = "VLG_ResidentKeep", LeadRpc = "VLG_ResidentLead";
+
+        /// <summary>World time in whole seconds.</summary>
+        internal static long Now => ZNet.instance != null ? (long)ZNet.instance.GetTimeSeconds() : 0L;
 
         /// <summary>E on a resident: village, slot, role, who pressed. True when the other mod has dealt with it.</summary>
         public static event Func<string, string, int, Player, bool> Talk;
@@ -104,6 +113,42 @@ namespace Villagers
             if (v == null) return false;
             if (v.Zdo.GetLong(K_Lead, 0L) != player) v.m_nview.InvokeRPC(LeadRpc, player);
             return true;
+        }
+
+        /// <summary>
+        /// Something to be seen doing, for a resident who's loaded here: they walk to a spot, turn to look, hold an item's looks in
+        /// their hand (a prefab's name, or empty; it isn't in their pack) and move their hands every so many seconds: the item's own
+        /// swing, or a reach when they hold none (0: just stand there). It's for show: what comes of it is the caller's business.
+        /// They see to enemies first. It ends by itself after so many seconds (at most ten minutes), so say it again while it goes on;
+        /// 0 ends it now. Said again with nothing new, it only lasts longer. A guard or someone who walks with a player does no work.
+        /// False when no such resident is loaded here.
+        /// </summary>
+        public static bool Work(string village, string slot, Vector3 at, Vector3 look, string hold, float every, float seconds)
+        {
+            Villager v = Find(village, slot);
+            if (v == null) return false;
+            ZDO z = v.Zdo;
+            hold = hold ?? "";
+            seconds = Mathf.Clamp(seconds, 0f, 600f);
+            long now = Now, until = z.GetLong(K_WorkUntil, 0L);
+            if (seconds <= 0f) { if (until <= now) return true; }
+            else if (ResidentRules.StillGood(until, now, seconds) && (z.GetVec3(K_WorkAt, Vector3.zero) - at).sqrMagnitude < 0.01f
+                && (z.GetVec3(K_WorkLook, Vector3.zero) - look).sqrMagnitude < 0.01f && z.GetString(K_WorkHold, "") == hold && Mathf.Abs(z.GetFloat(K_WorkEvery, 0f) - every) < 0.01f) return true;
+            var pkg = new ZPackage();
+            pkg.Write(seconds > 0f ? now + (long)Mathf.Ceil(seconds) : 0L);
+            pkg.Write(at);
+            pkg.Write(look);
+            pkg.Write(hold);
+            pkg.Write(Mathf.Max(0f, every));
+            v.m_nview.InvokeRPC(WorkRpc, pkg);
+            return true;
+        }
+
+        /// <summary>Where a resident who's loaded here is now; the zero vector when there's no such resident here.</summary>
+        public static Vector3 Where(string village, string slot)
+        {
+            Villager v = Find(village, slot);
+            return v != null ? v.transform.position : Vector3.zero;
         }
 
         /// <summary>

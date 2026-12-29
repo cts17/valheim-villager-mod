@@ -82,6 +82,8 @@ namespace Villagers
             Zdo.Set(Residents.K_Goods, "");
             Zdo.Set(Residents.K_Offer, 0);
             Zdo.Set(Residents.K_Lead, 0L);
+            Zdo.Set(Residents.K_WorkUntil, 0L);
+            WorkSecond();
             Residents.RaiseJoined(village, slot, playerId, playerName);
         }
 
@@ -102,6 +104,70 @@ namespace Villagers
             if (!m_nview.IsOwner() || !IsResident) return;
             Zdo.Set(Residents.K_Lead, player);
             ApplyModeToAI();
+        }
+
+        // ---------- something to be seen doing (Residents.Work) ----------
+
+        private bool m_works;       // looked at every second
+        private int m_holds;        // the item shown in their hand for it; 0 for none
+        private float m_workMoveAt;
+        private string m_workSwing = "";
+
+        /// <summary>Their village has something for them to do now. For show: enemies come first (CombatLayer).</summary>
+        internal bool ResidentWorks => m_works && IsResident;
+
+        private void RPC_ResidentWork(long sender, ZPackage pkg)
+        {
+            if (!m_nview.IsOwner() || !IsResident) return;
+            Zdo.Set(Residents.K_WorkUntil, pkg.ReadLong());
+            Zdo.Set(Residents.K_WorkAt, pkg.ReadVector3());
+            Zdo.Set(Residents.K_WorkLook, pkg.ReadVector3());
+            Zdo.Set(Residents.K_WorkHold, pkg.ReadString());
+            Zdo.Set(Residents.K_WorkEvery, pkg.ReadSingle());
+            WorkSecond();
+        }
+
+        /// <summary>Whether they've something to do; and once they haven't, or an enemy is about, their hand shows what they really hold.</summary>
+        private void WorkSecond()
+        {
+            m_works = IsResident && ResidentRole != Residents.Guard && Zdo.GetLong(Residents.K_Lead, 0L) == 0L
+                && ResidentRules.Works(Zdo.GetLong(Residents.K_WorkUntil, 0L), Residents.Now);
+            if (m_holds == 0 && Zdo.GetString(Residents.K_WorkHold, "") is string left && left.Length > 0 && Zdo.GetInt(ZDOVars.s_rightItem, 0) == left.GetStableHashCode())
+                m_holds = left.GetStableHashCode(); // shown by the game that ran them before
+            if (m_holds != 0 && (!m_works || InCombat || IsDown)) Hold("");
+        }
+
+        /// <summary>
+        /// Shows an item in their hand to everyone, without them having it: nothing to drop, lose or take. The game draws hands from
+        /// what's saved there, and writes it anew itself whenever they take up something else.
+        /// </summary>
+        private void Hold(string prefab)
+        {
+            GameObject go = prefab.Length > 0 && ObjectDB.instance != null ? ObjectDB.instance.GetItemPrefab(prefab) : null;
+            int want = go != null ? prefab.GetStableHashCode() : 0;
+            if (want == m_holds && (want == 0 || Zdo.GetInt(ZDOVars.s_rightItem, 0) == want)) return;
+            m_holds = want;
+            ItemDrop.ItemData real = m_humanoid.m_rightItem;
+            Zdo.Set(ZDOVars.s_rightItem, want != 0 ? want : real != null && real.m_dropPrefab != null ? real.m_dropPrefab.name.GetStableHashCode() : 0);
+            ItemDrop drop = go != null ? go.GetComponent<ItemDrop>() : null;
+            Attack a = drop != null ? drop.m_itemData.m_shared.m_attack : null;
+            m_workSwing = a != null ? ResidentRules.Swing(a.m_attackAnimation, a.m_attackChainLevels, a.m_attackRandomAnimations) : "";
+        }
+
+        /// <summary>From the brain's orders layer: goes to the spot and does what there is to do. False when there's nothing.</summary>
+        internal bool ResidentWorkTick(float dt)
+        {
+            if (!ResidentWorks) return false;
+            if (!MoveTo(Zdo.GetVec3(Residents.K_WorkAt, transform.position), 0.7f, dt)) return true;
+            StopMoving();
+            TurnTo(Zdo.GetVec3(Residents.K_WorkLook, transform.position));
+            Hold(Zdo.GetString(Residents.K_WorkHold, ""));
+            float every = Zdo.GetFloat(Residents.K_WorkEvery, 0f);
+            if (every <= 0f || Time.time < m_workMoveAt || m_humanoid.InAttack()) return true;
+            m_workMoveAt = Time.time + every * Random.Range(0.85f, 1.15f);
+            string move = m_holds != 0 ? m_workSwing : "interact";
+            if (m_humanoid.m_zanim != null && move.Length > 0) m_humanoid.m_zanim.SetTrigger(move); // the movement only, nothing is hit
+            return true;
         }
 
         /// <summary>Whom a resident walks with, when that player is near enough to be loaded here.</summary>
@@ -133,6 +199,7 @@ namespace Villagers
         /// </summary>
         private void ResidentTick()
         {
+            WorkSecond();
             if (IsResident && Zdo.GetLong(Residents.K_Lead, 0L) != 0L)
             {
                 Player leader = ResidentLeader(); // came back, went off, or a new body after a death

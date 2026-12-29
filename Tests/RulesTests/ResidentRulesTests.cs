@@ -43,12 +43,28 @@ namespace Villagers.Tests
             T.True(ResidentRules.FightRange(0f, false) > 10f, "nobody lets themselves be hit at home");
         }
 
+        private static void Work()
+        {
+            T.False(ResidentRules.Works(0, 100), "never asked");
+            T.True(ResidentRules.Works(101, 100), "a second more");
+            T.False(ResidentRules.Works(100, 100), "over");
+            T.False(ResidentRules.Works(5000, 100), "a clock that ran back: over too, not for hours");
+            T.True(ResidentRules.StillGood(190, 100, 120f), "asked again soon: nothing to send");
+            T.False(ResidentRules.StillGood(150, 100, 120f), "half over: said again");
+            T.False(ResidentRules.StillGood(300, 100, 120f), "longer than asked for: said again");
+            T.Eq("swing", ResidentRules.Swing("swing", 1, 0), "one swing");
+            T.Eq("swing0", ResidentRules.Swing("swing", 3, 0), "the first of a combo");
+            T.Eq("swing0", ResidentRules.Swing("swing", 1, 2), "one of several");
+            T.Eq("", ResidentRules.Swing(null, 3, 2), "an item without one");
+        }
+
         internal static void Register(List<KeyValuePair<string, Action>> to)
         {
             to.Add(new KeyValuePair<string, Action>("residents: what their trader sells", Goods));
             to.Add(new KeyValuePair<string, Action>("residents: when the stall is open", Hours));
             to.Add(new KeyValuePair<string, Action>("residents: who may take one on", Offers));
             to.Add(new KeyValuePair<string, Action>("residents: how far they go for a fight", Range));
+            to.Add(new KeyValuePair<string, Action>("residents: something to be seen doing", Work));
         }
     }
 }

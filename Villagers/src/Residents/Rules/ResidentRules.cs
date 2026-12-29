@@ -49,6 +49,16 @@ namespace Villagers
         /// <summary>A hire is only taken for a wanderer, or a resident whose village has offered them.</summary>
         public static bool MayHire(bool resident, int savedOffer) => !resident || savedOffer > 0;
 
+        /// <summary>Something to do that was asked for until then still goes on (a clock that ran back can't make it last).</summary>
+        public static bool Works(long until, long now) => until > now && until - now <= 610L;
+
+        /// <summary>Asked for again, with this many seconds: what's saved lasts for more than half of that, so nothing has to be sent.</summary>
+        public static bool StillGood(long until, long now, float seconds) => Works(until, now) && until - now > seconds * 0.5f && until - now <= seconds + 1f;
+
+        /// <summary>The name of one swing: the game numbers those of a combo, and of a tool with more than one.</summary>
+        public static string Swing(string animation, int chain, int random) =>
+            string.IsNullOrEmpty(animation) ? "" : chain > 1 || random >= 2 ? animation + "0" : animation;
+
         /// <summary>How far from their home spot a resident goes after an enemy: past where they walk, but not off into the wild.</summary>
         public static float FightRange(float walks, bool guard) => Math.Max(5f, walks) + (guard ? 30f : 12f);
     }

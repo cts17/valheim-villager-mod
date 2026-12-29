@@ -112,8 +112,8 @@ namespace Villagers
                 return false;
             }
             if (V.InCombat) return true;
-            // Workers look up from their work for enemies (the game's AI does this itself in other modes).
-            if (V.CurrentMode == Villager.Mode.Work && !V.Guarding)
+            // Workers look up from their work for enemies (the game's AI does this itself in other modes, but not while a resident is at work).
+            if ((V.CurrentMode == Villager.Mode.Work && !V.Guarding) || V.ResidentWorks)
             {
                 Character enemy = V.m_ai.FindEnemy();
                 if (enemy != null)
@@ -193,6 +193,7 @@ namespace Villagers
                 return false;
             }
             if (V.LeaveTick(dt)) return false; // a wanderer told to leave
+            if (V.ResidentWorkTick(dt)) return false; // something their village has them do (Residents.Work)
             // an order by pointing (go there, sit there, empty your pack into that chest).
             if (V.CurrentMode == Villager.Mode.Wait && Pointing.Tick(V, dt)) return false;
             // "come here" from the panel or the wheel, for 20 s.

@@ -10,6 +10,7 @@ Nothing changes in your own settlements. This version lets another mod have vill
 - **They do their part.** A village's trader sells by day from the village's own list. Its guards fight as well as yours do, but don't chase anyone far from home. Knocked out, anyone can help them up.
 - **Some may come with you.** When their village offers one, press E on them to take them along. From then on they're yours, like anyone you've hired.
 - **Out of the village and back.** Such a mod can have a resident walk with a player for a while. It can also see how many of your own villagers wait in one of its villages, and let them remember a feast there. Nothing about yours changes: they stay yours, with all they carry.
+- **They work, for all to see.** Such a mod can have a resident go somewhere and do something there: hoe a field, stir a pot, stand at the water with a rod. It's for show. Enemies come first.
 - **For mod makers:** the public class is `Villagers.Residents`. It takes and gives plain values, so a mod can bind to it by name and do without it when it isn't there.
 
 ## 1.6.0
