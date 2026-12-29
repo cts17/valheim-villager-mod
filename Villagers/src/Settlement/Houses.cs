@@ -170,8 +170,9 @@ namespace Villagers
                 return;
             }
 
-            // a free bed in the building where it works comes first, even for a villager already housed.
-            if (bed != null && !InWorkBuilding(v, bed) && WorkRole(v.MainJob).HasValue)
+            // a free bed in the building where it works comes first, even for a villager already housed, but not over the bed
+            // you gave them.
+            if (bed != null && !v.Zdo.GetBool(K_BedPlaced, false) && !InWorkBuilding(v, bed) && WorkRole(v.MainJob).HasValue)
             {
                 Bed better = FindFreeBed(v, true);
                 if (better != null)
