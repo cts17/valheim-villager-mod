@@ -21,14 +21,14 @@ namespace Villagers
         }
 
         /// <summary>It's on, and there's a table to eat from.</summary>
-        public static bool On(Settlement s, Vector3 center, float radius) => Chosen(s) && DiningTable.Any(center, radius);
+        public static bool On(Settlement s, Vector3 center, float radius) => Chosen(s) && DiningTable.Any(s, center, radius);
 
         /// <summary>Whether this villager eats only from the tables now.</summary>
         public static bool For(Villager v)
         {
             if (v == null || !v.IsValid || v.CurrentMode != Villager.Mode.Work || !v.HasHome) return false;
             Settlement s = Settlement.For(v.Center, v.Radius);
-            return Chosen(s) && MealRules.TableOnly(true, DiningTable.Any(v.Center, v.Radius), true, !Expedition.IsAway(v) && s.Contains(v.transform.position));
+            return Chosen(s) && MealRules.TableOnly(true, DiningTable.Any(s, v.Center, v.Radius), true, !Expedition.IsAway(v) && s.Contains(v.transform.position));
         }
 
         /// <summary>What may be eaten here while it's on.</summary>

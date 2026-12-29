@@ -16,5 +16,28 @@ namespace Villagers
         /// Companions and workers out at a camp eat what they carry.
         /// </summary>
         public static bool TableOnly(bool on, bool table, bool works, bool atHome) => on && table && works && atHome;
+
+        // ---------- once there's a dining table ----------
+        // What's on the tables is what the player gave their people to eat. When it runs out they stop until the player sees to
+        // it. Only the cook goes to the chests then, so a settlement never stops for a cook too hungry to set the tables.
+
+        /// <summary>
+        /// Whether someone counts as the settlement's cook: it's their trade, they're on a cook's shift now, or they help out as
+        /// one now in a settlement where nobody else holds the job.
+        /// </summary>
+        public static bool IsCook(bool trade, bool onShift, bool helps, bool otherCook) => trade || onShift || (helps && !otherCook);
+
+        /// <summary>
+        /// Whether someone may eat from the settlement's chests: everyone while there's no table, and after that only the cook
+        /// with nothing in them, once the tables had nothing.
+        /// </summary>
+        public static bool FromChests(bool table, bool cook, bool hungry) => !table || (cook && hungry);
+
+        /// <summary>Whether a worker with nothing in them gets on with their work between looks for food: the cook, who has to fill the tables.</summary>
+        public static bool WorksHungry(bool table, bool cook) => table && cook;
+
+        /// <summary>What a hungry worker says when their last look found nothing.</summary>
+        public static string HungryWhy(bool table, bool menuOnly) =>
+            menuOnly ? "hungry, nothing from the menu on the dining table" : table ? "hungry, nothing I may eat on the dining table" : "hungry, no food in the chests";
     }
 }

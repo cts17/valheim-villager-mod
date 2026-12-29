@@ -233,7 +233,10 @@ namespace Villagers
         public override void Leave() => V.StopMoving();
     }
 
-    /// <summary>Needs: fetching food when it has none: its own chest first, then the Tavern, then any settlement chest.</summary>
+    /// <summary>
+    /// Needs: fetching food when it has none: its own chest first, then the Tavern, then any settlement chest. With a dining
+    /// table, only what's set out on the tables (FoodErrand); a worker who finds nothing there stops until there is.
+    /// </summary>
     internal class NeedsLayer : BrainLayer
     {
         public NeedsLayer(Villager v) : base(v) { }
@@ -246,8 +249,9 @@ namespace Villagers
             // At night only a villager with nothing at all to eat gets up for food.
             if (Routine.IsSleepTime(V) && (!V.m_food.IsHungry || NightSleep.On)) return false;
             if (BardJob.OnStage(V)) return false; // the music first; they eat after it
-            // between looks in the chests, a villager who isn't hungry gets on with their day (work, or the evening)
-            return V.m_foodErrand.Needed() && (V.m_food.IsHungry || !V.m_foodErrand.Waiting);
+            // between looks for food, a villager who isn't hungry gets on with their day (work, or the evening). So does a
+            // hungry cook where there's a dining table: it's the cook who sets it.
+            return V.m_foodErrand.Needed() && (!V.m_foodErrand.Waiting || (V.m_food.IsHungry && !V.m_foodErrand.WorksHungry));
         }
 
         public override bool Tick(float dt)
@@ -255,7 +259,9 @@ namespace Villagers
             if (V.m_foodErrand.Tick(dt)) return false;
             if (V.m_food.IsHungry)
             {
-                V.SetStatus(V.m_food.TableOnly ? "hungry, nothing from the menu on the dining table" : "hungry, no food in the chests");
+                string why = MealRules.HungryWhy(V.m_food.HasTable, V.m_food.TableOnly);
+                V.SetStatus(why);
+                JobReport.Blocked(V, why);
                 V.IdleNearHome(dt);
                 return false;
             }

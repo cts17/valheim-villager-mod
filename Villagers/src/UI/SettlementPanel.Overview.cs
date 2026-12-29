@@ -184,15 +184,17 @@ namespace Villagers
                 Villager v = x;
                 if (!v.m_food.IsHungry) continue;
                 RoleSign menu = place.SignOf(RoleSign.Role.Tavern);
-                string why = menu != null ? "Nothing allowed to eat" : "No food";
+                bool table = v.m_food.HasTable; // they eat from the tables, not the chests
+                string why = table ? "Nothing on the table for them" : "No food";
                 l.Add(new Issue
                 {
                     Id = "hungry" + v.Zdo.m_uid, Icon = VillagerIcons.Find("CookedMeat"), Name = $"{v.VName} is hungry", Sub = why,
-                    About = "Hungry villagers are weaker, slower" + (menu != null ? "\nThe Tavern may allow menu food only" : ""),
+                    About = "Hungry villagers are weaker, slower" + (table ? "\nThey eat only what's set out on the dining tables" + (v.m_food.TableOnly ? ", from the menu" : "") : ""),
                     Show = (b, f) =>
                     {
                         b.Head(VillagerIcons.For(v), $"{v.VName} is hungry", Villager.JobName(v.DutyJob));
-                        b.Text("Add food to a chest");
+                        b.Text(table ? "Give the Cook what the menu needs, or put food on a table" : "Add food to a chest");
+                        if (table) b.More("With a dining table, only the Cook eats from the chests");
                         f.Big($"Open\nOpen {v.VName}'s window", () => OpenVillager(v), v.IsMine(Me));
                         if (menu != null) f.Small("Menu", () => Away(() => menu.EditList()));
                     }

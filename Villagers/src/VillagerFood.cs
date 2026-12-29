@@ -51,20 +51,42 @@ namespace Villagers
         public bool IsHungry => Load().Count == 0;
         public int SlotCount => Load().Count;
         /// <summary>They eat only from the dining tables now (TableMeals), looked at once a second.</summary>
-        public bool TableOnly
+        public bool TableOnly { get { LookAtTables(); return m_tableOnly; } }
+
+        /// <summary>They work where there's a dining table: they eat what's set out on it, and only the cook may eat from the chests.</summary>
+        public bool HasTable { get { LookAtTables(); return m_hasTable; } }
+
+        private void LookAtTables()
+        {
+            if (UnityEngine.Time.time < m_tablesAt) return;
+            m_tablesAt = UnityEngine.Time.time + 1f;
+            m_tableOnly = TableMeals.For(m_v);
+            m_hasTable = m_tableOnly || (Works && m_v.IsValid && m_v.HasHome && DiningTable.Any(Settlement.For(m_v.Center, m_v.Radius), m_v.Center, m_v.Radius));
+        }
+        private bool m_tableOnly, m_hasTable;
+        private float m_tablesAt;
+
+        /// <summary>The settlement's cook (MealRules.IsCook), looked at every 5 s.</summary>
+        public bool IsCook
         {
             get
             {
-                if (UnityEngine.Time.time >= m_tableOnlyAt)
-                {
-                    m_tableOnlyAt = UnityEngine.Time.time + 1f;
-                    m_tableOnly = TableMeals.For(m_v);
-                }
-                return m_tableOnly;
+                if (UnityEngine.Time.time < m_cookAt) return m_cook;
+                m_cookAt = UnityEngine.Time.time + 5f;
+                bool helps = m_v.HelpNow == (int)Villager.JobType.Cook;
+                return m_cook = MealRules.IsCook(m_v.MainJob == Villager.JobType.Cook, m_v.OnDuty(Villager.JobType.Cook), helps, helps && OtherCook());
             }
         }
-        private bool m_tableOnly;
-        private float m_tableOnlyAt;
+        private bool m_cook;
+        private float m_cookAt;
+
+        private bool OtherCook()
+        {
+            foreach (Villager o in Villager.Instances)
+                if (o && o != m_v && o.IsValid && o.CurrentMode == Villager.Mode.Work && o.Holds(Villager.JobType.Cook)
+                    && Vector3.Distance(o.Center, m_v.Center) < 1f) return true;
+            return false;
+        }
 
         /// <summary>Food in their pack they'd eat now.</summary>
         public bool MayEatFromPack(ItemDrop.ItemData it) =>
@@ -517,8 +539,9 @@ namespace Villagers
     }
 
     /// <summary>
-    /// A worker with an empty food slot and no food in the pack walks to a settlement chest for some. Where meals are from the
-    /// menu only, they eat at the dining table instead and carry nothing off.
+    /// A worker with an empty food slot and no food in the pack walks to a settlement chest for some. Where there's a dining
+    /// table they go to that instead, and only the cook goes on to the chests once the tables have nothing (MealRules). Where
+    /// meals are from the menu only, they eat at the table and carry nothing off.
     /// </summary>
     internal class FoodErrand
     {
@@ -528,6 +551,7 @@ namespace Villagers
         private float m_since;
         private Vector3? m_spot;
         private bool m_looked;
+        private bool m_cooks; // the cook, at a chest because the tables have nothing
 
         public FoodErrand(Villager v) { m_v = v; }
 
@@ -537,6 +561,9 @@ namespace Villagers
         /// <summary>Found nothing at the last look, and it isn't time for the next.</summary>
         public bool Waiting => m_chest == null && Time.time < m_retry;
 
+        /// <summary>The cook works on between looks, hungry or not: nobody else can fill the tables.</summary>
+        public bool WorksHungry => MealRules.WorksHungry(m_v.m_food.HasTable, m_v.m_food.IsCook);
+
         public bool Needed()
         {
             if (m_v.m_food.SlotCount >= 3 || !m_v.PackReady) return false;
@@ -544,23 +571,35 @@ namespace Villagers
         }
 
         /// <summary>
-        /// Its own chest first, then the Tavern's, then any settlement chest. Once the settlement has a
-        /// dining table, only the tables (the cook sets them), so nobody looks through every chest. A worker looks for home
-        /// dishes in all of those before any other food.
+        /// Its own chest first, then the Tavern's, then any settlement chest. Once the settlement has a dining table, only the
+        /// tables (the cook sets them): what's on them is what the player gave their people to eat. A cook with nothing in them
+        /// goes on to the chests, or nobody would set the tables again. A worker looks for home dishes in all of those before
+        /// any other food.
         /// </summary>
-        private Container PickChest() => PickChest(WantedHome) ?? PickChest(Wanted);
-
-        private Container PickChest(System.Func<ItemDrop.ItemData, bool> wanted)
+        private Container PickChest()
         {
-            if (DiningTable.Any(m_v.Center, m_v.Radius))
+            m_cooks = false;
+            Settlement s = Settlement.For(m_v.Center, m_v.Radius);
+            bool table = DiningTable.Any(s, m_v.Center, m_v.Radius);
+            System.Func<ItemDrop.ItemData, bool> menu = m_v.m_food.TableOnly ? TableMeals.Menu(s) : null;
+            bool Home(ItemDrop.ItemData it) => WantedHome(it) && (menu == null || menu(it));
+            bool Any(ItemDrop.ItemData it) => Wanted(it) && (menu == null || menu(it));
+            if (table)
             {
-                Settlement here = Settlement.For(m_v.Center, m_v.Radius);
-                System.Func<ItemDrop.ItemData, bool> menu = m_v.m_food.TableOnly ? TableMeals.Menu(here) : null;
-                return DiningTable.NearestWith(DiningTable.In(here, m_v.Center, m_v.Radius), it => wanted(it) && (menu == null || menu(it)), m_v.transform.position);
+                List<Container> tables = DiningTable.In(s, m_v.Center, m_v.Radius);
+                Container set = DiningTable.NearestWith(tables, Home, m_v.transform.position) ?? DiningTable.NearestWith(tables, Any, m_v.transform.position);
+                if (set != null) return set;
             }
+            if (!MealRules.FromChests(table, m_v.m_food.IsCook, m_v.m_food.IsHungry)) return null;
+            Container c = InChests(s, Home) ?? InChests(s, Any);
+            m_cooks = table && c != null;
+            return c;
+        }
+
+        private Container InChests(Settlement s, System.Func<ItemDrop.ItemData, bool> wanted)
+        {
             Container own = Houses.ChestOf(m_v);
             if (own != null && own.GetInventory().GetAllItems().Any(wanted)) return own;
-            Settlement s = Settlement.For(m_v.Center, m_v.Radius);
             Container tavern = s.ChestsIn(RoleSign.Role.Tavern)
                 .Where(c => c.GetInventory().GetAllItems().Any(it => wanted(it) && StockControl.MayUse(s, it)))
                 .OrderBy(c => Vector3.Distance(c.transform.position, m_v.transform.position))
@@ -592,16 +631,16 @@ namespace Villagers
             if (!ChestWalk.Reach(m_v, m_chest, ref m_spot, ref m_looked, dt)) return true;
 
             m_v.StopMoving();
-            if (m_v.m_food.TableOnly)
+            if (m_v.m_food.TableOnly || m_cooks)
             {
-                if (DiningTable.Is(m_chest)) EatAtTable();
-                m_chest = null;
+                // at the table; or the cook at a chest, who eats there and then goes back to cooking
+                Done(DiningTable.Is(m_chest) || m_cooks ? EatHere(m_v.m_food.TableOnly) : 0);
                 return true;
             }
             // Up to three kinds of food, a few of each: only home dishes where there are any for a worker.
             var kinds = new HashSet<string>();
             bool home = m_chest.GetInventory().GetAllItems().Any(WantedHome);
-            ChestUtil.Take(m_chest, m_v.Pack, it =>
+            int took = ChestUtil.Take(m_chest, m_v.Pack, it =>
             {
                 if (home ? !WantedHome(it) : !Wanted(it)) return false;
                 string n = ItemUtil.PrefabName(it);
@@ -609,24 +648,41 @@ namespace Villagers
                 kinds.Add(n);
                 return true;
             }, 9);
-            m_chest = null;
+            // no room in the pack: they eat where they stand, or they'd be at this chest for good
+            if (took <= 0) Done(EatHere(false));
+            else m_chest = null;
             return true;
         }
 
-        /// <summary>Something from the table for every empty slot: a worker's home dishes first, then the most filling.</summary>
-        private void EatAtTable()
+        /// <summary>After eating at a chest or table: the next look comes a while later, whether there was anything or not.</summary>
+        private void Done(int ate)
         {
-            if (!ChestUtil.Claim(m_chest)) return;
-            System.Func<ItemDrop.ItemData, bool> menu = TableMeals.Menu(Settlement.For(m_v.Center, m_v.Radius));
-            Inventory table = m_chest.GetInventory();
+            m_chest = null;
+            m_retry = Time.time + (ate > 0 ? 20f : 10f);
+        }
+
+        /// <summary>
+        /// Something from this table or chest for every empty slot: a worker's home dishes first, then the most filling. What's
+        /// set aside for someone and what the Stock tab keeps back stay. Returns how many they ate.
+        /// </summary>
+        private int EatHere(bool menuOnly)
+        {
+            if (!ChestUtil.Claim(m_chest)) return 0;
+            System.Func<ItemDrop.ItemData, bool> menu = menuOnly ? TableMeals.Menu(Settlement.For(m_v.Center, m_v.Radius)) : null;
+            Settlement limits = StockControl.Guarding(m_chest);
+            Inventory from = m_chest.GetInventory();
+            int ate = 0;
             while (m_v.m_food.SlotCount < 3)
             {
-                ItemDrop.ItemData best = table.GetAllItems().Where(it => Wanted(it) && menu(it)).OrderByDescending(m_v.m_food.HomeFirst).ThenByDescending(it => it.m_shared.m_food).FirstOrDefault();
-                if (best == null) return;
+                ItemDrop.ItemData best = from.GetAllItems().Where(it => Wanted(it) && !Pickup.Reserved(it) && (menu == null || menu(it)) && (limits == null || StockControl.MayUse(limits, it)))
+                    .OrderByDescending(m_v.m_food.HomeFirst).ThenByDescending(it => it.m_shared.m_food).FirstOrDefault();
+                if (best == null) break;
                 WorkLog.Add(m_v, "e:" + ItemUtil.PrefabName(best), 1);
                 m_v.m_food.EatNow(best);
-                table.RemoveItem(best, 1);
+                from.RemoveItem(best, 1);
+                ate++;
             }
+            return ate;
         }
     }
 }

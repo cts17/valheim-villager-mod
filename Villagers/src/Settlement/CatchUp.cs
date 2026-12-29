@@ -146,7 +146,9 @@ namespace Villagers
 
             int meals = 0;
             Func<ItemDrop.ItemData, bool> menu = TableMeals.MenuIfOn(s, at, radius); // meals from the menu only
-            if (VillagerConfig.WorkersNeedFood.Value && VillagerConfig.AwayMealsPerDay.Value > 0f)
+            // with a dining table, food leaves the chests only by way of a cook
+            bool served = !DiningTable.Any(s, at, radius) || workers.Any(v => v.Holds(Villager.JobType.Cook) || v.Shifts.Help == ShiftRules.Cook);
+            if (served && VillagerConfig.WorkersNeedFood.Value && VillagerConfig.AwayMealsPerDay.Value > 0f)
             {
                 bool Eats(ItemDrop.ItemData i) => ItemUtil.IsFood(i) && (menu == null || menu(i));
                 bool Dish(ItemDrop.ItemData i) => Eats(i) && HomeFoods.IsDish(i);

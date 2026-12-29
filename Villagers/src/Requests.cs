@@ -482,7 +482,7 @@ namespace Villagers
                         break;
                     }
                     if (!r.From || r.From == V || IsIgnored(r.From)) continue;
-                    if (r.What == "food" && r.From.m_food.TableOnly) continue; // they eat at the dining table
+                    if (r.What == "food" && r.From.m_food.HasTable) continue; // they eat at the dining table
                     if (kind == RequestKind.Gear && Pickup.Waiting(r.From)) continue; // it's in the pickup chest already
                     if (V.Pack.GetAllItems().Any(r.Matches)) { m_req = r; m_reqChest = null; break; }
                     Container c = ChestUtil.FindChestWith(V.Center, V.Radius, r.Matches, V.transform.position, IsIgnored);

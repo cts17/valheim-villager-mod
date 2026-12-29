@@ -45,25 +45,29 @@ namespace Villagers
 
         public static bool Is(Container c) => c != null && c.GetComponent<DiningTable>() != null;
 
+        /// <summary>A table the settlement has: built (not still in someone's hands), in reach, not behind another player's ward.</summary>
+        private static bool Stands(DiningTable t, Settlement s, Vector3 center, float radius) =>
+            t && ChestUtil.IsChest(t.Box) && Vector3.Distance(t.transform.position, center) <= radius && !(s != null && s.IsWarded(t.Box));
+
         /// <summary>Usable tables within the settlement's reach (not open, not behind another player's ward).</summary>
         public static List<Container> In(Settlement s, Vector3 center, float radius)
         {
             var list = new List<Container>();
             foreach (DiningTable t in All)
             {
-                if (!t || t.Box == null || !ChestUtil.IsUsableChest(t.Box)) continue;
-                if (Vector3.Distance(t.transform.position, center) > radius) continue;
-                if (s != null && s.IsWarded(t.Box)) continue;
-                list.Add(t.Box);
+                if (Stands(t, s, center, radius) && !ChestUtil.IsOpen(t.Box)) list.Add(t.Box);
             }
             return list;
         }
 
-        /// <summary>True when there's at least one table in the settlement (then hungry workers eat only from tables).</summary>
-        public static bool Any(Vector3 center, float radius)
+        /// <summary>
+        /// True when there's at least one table in the settlement (then hungry workers eat only from tables). The same tables
+        /// as In, with those a player has open: a look at the table doesn't send anyone to the chests.
+        /// </summary>
+        public static bool Any(Settlement s, Vector3 center, float radius)
         {
             foreach (DiningTable t in All)
-                if (t && Vector3.Distance(t.transform.position, center) <= radius) return true;
+                if (Stands(t, s, center, radius)) return true;
             return false;
         }
 
