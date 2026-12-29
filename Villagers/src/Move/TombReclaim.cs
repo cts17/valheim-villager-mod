@@ -152,8 +152,14 @@ namespace Villagers
                 v.SetStatus("waiting, someone has my tombstone open");
                 return false;
             }
-            if (!c.m_nview.IsOwner()) c.m_nview.ClaimOwnership();
-            if (!c.m_nview.IsOwner()) return false;
+            if (!c.m_nview.IsOwner())
+            {
+                c.m_nview.ClaimOwnership();
+                if (!c.m_nview.IsOwner()) return false;
+                // The game reads a chest's saved contents about once a second. Emptied before that, the list from before was
+                // saved over what a player had just put in or taken out.
+                c.Load();
+            }
 
             Inventory from = c.GetInventory();
             Inventory pack = v.Pack;
