@@ -18,7 +18,7 @@ namespace Villagers
             Vector3 p = transform.position;
             bool jumped = (p - m_lastPos).sqrMagnitude > 900f;
             m_lastPos = p;
-            if (!VillagerConfig.FallDamage.Value || jumped || m_humanoid.InWater() || KnockOut.IsDown(this) || m_pose.Active)
+            if (!VillagerConfig.FallDamage.Value || IsChild || jumped || m_humanoid.InWater() || KnockOut.IsDown(this) || m_pose.Active)
             {
                 m_fallTop = float.NaN;
                 return;
@@ -42,6 +42,7 @@ namespace Villagers
 
         private void SlowTick()
         {
+            if (IsChild) ChildLook.RunnerTick(this);
             m_food.Tick(1f);
             EpicLootShow.Tick(this); // auras of what they wear
             Leveling.Tick(this); // writes experience that has waited
@@ -118,6 +119,7 @@ namespace Villagers
                 WorkLog.Flush(this);
                 Wages.Tick(this);
                 Needs.Tick(this);
+                FamilyHome.RunnerTick(this); // married: their beds and their wedding
                 Bynames.Tick(this, m_brain != null && m_brain.ActiveName == "work", 10f);
             }
             // the pack carries the villager's id, so a tombstone it turns into later is still theirs.

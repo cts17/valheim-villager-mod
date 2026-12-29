@@ -79,6 +79,14 @@ namespace Villagers
         public static ConfigEntry<bool> Expeditions, CampVoyages, CampSupplies, CampTrouble, CampGrowth, CampReplant; public static ConfigEntry<int> CampShaft; public static ConfigEntry<float> CampScanRadius;
         public static ConfigEntry<bool> CampWood, CampGathering, CampGame, CampFish; public static ConfigEntry<int> CampGameShare, CampFishShare;
         public static ConfigEntry<float> CartOre, ShipOre; // in place of ExpeditionOre
+        public enum CouplesMode { ManAndWoman, Any }
+        public static ConfigEntry<bool> Families, MarriageBlessing, PlayerMarriage, FamilyNames, FamilyChildren, ChildBodies, OneParentStays;
+        public static ConfigEntry<CouplesMode> Couples;
+        public static ConfigEntry<string> CourtGifts;
+        public static ConfigEntry<float> MarriedHappiness, ApartUnhappiness, QuarrelUnhappiness, GriefUnhappiness;
+        public static ConfigEntry<int> CourtFriendship, CourtChance, CourtDays, MarriedLearning, SpouseDefence, QuarrelChance, PartDays, GriefDays, PlayerCourtPoints, PlayerCourtDays,
+            CourtGiftPoints, CourtTalkPoints, CourtTimePoints, CourtErrandPoints, AskAgainDays, RefusalDays, WeddingTries,
+            ChildDays, ChildAfterDays, ChildChance, ChildGapDays, ChildrenPerCouple, ChildrenPerSettlement, ChildrenPerWorld, ChildLevelShare;
         public static ConfigEntry<bool> SettlementTiers, TierChecklist, PrestigeRaises; public static ConfigEntry<string> TierWorkerCaps, TierRanges, TierBosses; public static ConfigEntry<int> LateBossWorkers;
         public static ConfigEntry<float> ExpeditionCryptIron; public static ConfigEntry<int> ExpeditionCryptGuards, CryptHolds; public static ConfigEntry<bool> CampWorldRate, CampCarts;
         public static ConfigEntry<bool> SettlementReputation; public static ConfigEntry<string> ReputationMarks; public static ConfigEntry<int> ReputationQuest, ReputationRaid, ReputationFeast, ReputationBoss, ReputationLeaver, ReputationSeasonMax, ReputationSeasonDays;
@@ -1134,6 +1142,46 @@ namespace Villagers
             ReputationLeaver = Admin(cfg, c39, "ReputationLeaver", 10, "Reputation lost when a worker leaves because they're unhappy. 0: none.");
             ReputationSeasonMax = Admin(cfg, c39, "ReputationSeasonMax", 40, "The most that quests, raids and feasts together give in a season of 10 days. A shorter or longer season gives as much less or more. 0: no limit.");
             ReputationSeasonDays = Admin(cfg, c39, "ReputationSeasonDays", 10, "Game days in a season, for ReputationSeasonMax. With the Seasons mod, set it to the days your seasons last, and both begin on the same day.");
+            const string c40 = "12 - Families";
+            Families = Admin(cfg, c40, "Families", false,
+                "Villagers court, marry and have children, who grow up and take up work, and you can marry one yourself. Off: none of it happens or is shown, and children aren't seen; the families you had are kept for when it's on again. Villagers' own courting needs Friendships.");
+            MarriageBlessing = Admin(cfg, c40, "MarriageBlessing", true, "Couples ask your blessing before they marry (the Villagers tab, Families). Off: they marry on their own.");
+            PlayerMarriage = Admin(cfg, c40, "PlayerMarriage", true, "Players can court and marry a villager who works for them, from the Family line of that villager's window.");
+            Couples = Admin(cfg, c40, "Couples", CouplesMode.ManAndWoman, "Who may court and marry: ManAndWoman or Any. Only a man and a woman are blessed with children.");
+            FamilyNames = Admin(cfg, c40, "FamilyNames", true, "Villagers born in a settlement are called after their father (Torvaldsson, Torvaldsdottir) until they earn a byname.");
+            CourtFriendship = Admin(cfg, c40, "CourtFriendship", 60, "The friendship two villagers need before one may court the other (friends are at 40, the most is 100).");
+            CourtChance = Admin(cfg, c40, "CourtChance", 35, "The chance in percent, each day, that two such friends who care for each other begin to court.");
+            CourtDays = Admin(cfg, c40, "CourtDays", 6, "Days of courting before two villagers ask to marry.");
+            MarriedHappiness = Admin(cfg, c40, "MarriedHappiness", 8f, "Happiness of a married villager who shares a House with their husband or wife, or is married to a player.");
+            ApartUnhappiness = Admin(cfg, c40, "ApartUnhappiness", 6f, "Happiness lost by a married villager whose husband or wife sleeps in another House or settlement.");
+            MarriedLearning = Admin(cfg, c40, "MarriedLearning", 10, "How much faster happily married villagers learn from work, in percent.");
+            SpouseDefence = Admin(cfg, c40, "SpouseDefence", 15, "More damage, in percent, to whatever just hurt a villager's husband or wife.");
+            QuarrelChance = Admin(cfg, c40, "QuarrelChance", 5, "The chance in percent, each day, that a married couple quarrels. Traits that clash, unhappiness and living apart each add as much again. 0: never.");
+            QuarrelUnhappiness = Admin(cfg, c40, "QuarrelUnhappiness", 8f, "Happiness lost over a quarrel, a refusal or a broken heart.");
+            PartDays = Admin(cfg, c40, "PartDays", 4, "Days in a row with no friendship left (0 or less) before a couple parts. You're warned on the first. 0: they never part.");
+            GriefUnhappiness = Admin(cfg, c40, "GriefUnhappiness", 20f, "Happiness lost when a husband, wife or child falls, for some days.");
+            GriefDays = Admin(cfg, c40, "GriefDays", 20, "Days after which someone whose husband or wife fell, and wasn't raised, may court again.");
+            PlayerCourtPoints = Admin(cfg, c40, "PlayerCourtPoints", 80, "How fond of you a villager must be to say yes. Gifts, talks, time together and errands add to it, as the next four settings say.");
+            PlayerCourtDays = Admin(cfg, c40, "PlayerCourtDays", 5, "Days you must have courted a villager before they say yes.");
+            CourtGiftPoints = Admin(cfg, c40, "CourtGiftPoints", 12, "What a gift adds to how fond of you they are, once a day, times its worth in CourtGifts.");
+            CourtTalkPoints = Admin(cfg, c40, "CourtTalkPoints", 5, "What a talk adds, once a day.");
+            CourtTimePoints = Admin(cfg, c40, "CourtTimePoints", 5, "What two minutes together add, once a day.");
+            CourtErrandPoints = Admin(cfg, c40, "CourtErrandPoints", 20, "What an errand of theirs from the quest board adds.");
+            RefusalDays = Admin(cfg, c40, "RefusalDays", 10, "Days before a villager who was turned down may ask the same person again.");
+            AskAgainDays = Admin(cfg, c40, "AskAgainDays", 5, "Days after your \"Not yet\" before a couple asks for your blessing again.");
+            WeddingTries = Admin(cfg, c40, "WeddingTries", 3, "Evenings on which a wedding couldn't be held before two villagers marry quietly. A player's own wedding waits.");
+            CourtGifts = Admin(cfg, c40, "CourtGifts", "Dandelion:1, Thistle:1, Honey:1, Amber:1.25, AmberPearl:1.5, Ruby:2, SilverNecklace:2.5", "Gifts for the one you court or are married to, by item name, and what each is worth.");
+            FamilyChildren = Admin(cfg, c40, "Children", true, "Married couples may be blessed with children. Off: no new ones; those there are grow up.");
+            ChildBodies = Admin(cfg, c40, "ChildBodies", true, "Children are seen about the settlement: they play, eat, sleep and follow their parents. Off: they're only in the windows until they're grown. Turn it off if children look or behave wrong, or for performance.");
+            OneParentStays = Admin(cfg, c40, "OneParentStays", true, "While a couple has children under age, the Dock doesn't send both parents on a trip at once. Off: it may.");
+            ChildDays = Admin(cfg, c40, "ChildDays", 40, "Game days from birth to grown (a game day is 30 minutes). Only days with a meal count, and only while somebody runs the settlement.");
+            ChildAfterDays = Admin(cfg, c40, "ChildAfterDays", 8, "Days married before a couple may have a child.");
+            ChildChance = Admin(cfg, c40, "ChildChance", 35, "The chance in percent, each day, once they share a House with a free bed in it or another House, get on well and are content.");
+            ChildGapDays = Admin(cfg, c40, "ChildGapDays", 15, "Days between two children of one couple.");
+            ChildrenPerCouple = Admin(cfg, c40, "ChildrenPerCouple", 3, "The most children under age a couple has at once (0 to 20).");
+            ChildrenPerSettlement = Admin(cfg, c40, "ChildrenPerSettlement", 4, "The most children under age in a settlement (0 to 20).");
+            ChildrenPerWorld = Admin(cfg, c40, "ChildrenPerWorld", 12, "The most children under age in the world (0 to 100).");
+            ChildLevelShare = Admin(cfg, c40, "ChildLevelShare", 50, "The level a grown child starts with, in percent of the parent's whose trade they learned. Never over what the bosses beaten allow at full speed.");
             const string c35 = "04 - Settlement";
             KeepLoadedServer = Admin(cfg, c35, "KeepLoadedServer", true,
                 "A dedicated server keeps settlements running while no player is near: it loads the area round each settlement stone and runs it itself, until a player comes. While a worker is out of reach of the players there, it goes on running that part. Needs this mod on the server. With nobody online at all they rest, as the world's clock stands still then.");

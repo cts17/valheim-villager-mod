@@ -220,7 +220,7 @@ namespace Villagers
                 var residents = new List<ZDO>();
                 if (villagers != null)
                     foreach (ZDO v in villagers)
-                        if (v != null && v.IsValid() && v.GetBool(Villager.K_HasHome, false)
+                        if (v != null && v.IsValid() && v.GetBool(Villager.K_HasHome, false) && !v.GetBool(Families.K_Child, false)
                             && Vector3.Distance(v.GetVec3(Villager.K_Home, Vector3.zero), at) < 3f)
                             residents.Add(v);
                 if (residents.Count == 0) continue;

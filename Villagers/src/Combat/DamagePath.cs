@@ -43,6 +43,7 @@ namespace Villagers
         private static bool Steps(Character __instance, HitData __1, ref int __state)
         {
             Villager hurt = __instance is Player ? null : __instance.GetComponent<Villager>();
+            if (hurt != null && hurt.IsChild) return false; // nothing hurts a child
             if (hurt != null && KnockOut.Spares(hurt, __1)) return false; // no fire, poison, stagger or push either
 
             if (hurt != null) DamageWatch.OnDamage(hurt, __1);

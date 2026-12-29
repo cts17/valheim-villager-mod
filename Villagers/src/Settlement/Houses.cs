@@ -179,7 +179,7 @@ namespace Villagers
 
             // a free bed in the building where it works comes first, even for a villager already housed, but not over the bed
             // you gave them.
-            if (bed != null && !v.Zdo.GetBool(K_BedPlaced, false) && !InWorkBuilding(v, bed) && WorkRole(v.MainJob).HasValue)
+            if (bed != null && !v.Zdo.GetBool(K_BedPlaced, false) && !InWorkBuilding(v, bed) && WorkRole(v.MainJob).HasValue && !FamilyHome.KeepsBed(v))
             {
                 Bed better = FindFreeBed(v, true);
                 if (better != null)
@@ -278,6 +278,9 @@ namespace Villagers
             v.m_bedLost = 0;
             PairChest(v, bed);
         }
+
+        /// <summary>You gave them the bed they have.</summary>
+        internal static bool Placed(Villager v) => v.IsValid && v.Zdo.GetBool(K_BedPlaced, false);
 
         /// <summary>A bed at the inn kept for a stranger who offers to join (Petition). Its chest is found once they live here.</summary>
         internal static void Keep(Villager v, Bed bed)

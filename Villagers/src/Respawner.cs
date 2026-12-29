@@ -128,6 +128,8 @@ namespace Villagers
         private static ZdoScan s_banners;
         /// <summary>Every settlement stone in the world (server; empty until the first pass).</summary>
         internal static List<ZDO> Stones => s_banners != null ? s_banners.Last : new List<ZDO>();
+        /// <summary>The server has seen every stone and spirit in the world at least once.</summary>
+        internal static bool Looked => s_spirits != null && s_spirits.Ready && s_banners != null && s_banners.Ready;
         private static readonly HashSet<ZDOID> s_done = new HashSet<ZDOID>();
         private static float s_timer;
 
@@ -261,6 +263,19 @@ namespace Villagers
                 if (rec.HasTomb) v.Zdo.Set(TombReclaim.K_AtOnce, 1); // with their things
             }
             return true;
+        }
+
+        /// <summary>A child who has grown up stands at their settlement as a worker (Families).</summary>
+        internal static bool StandNew(DeathRecord rec, Vector3 pos, out ZDO made)
+        {
+            made = null;
+            GameObject prefab = ZNetScene.instance.GetPrefab(VillagerPrefab.PrefabName);
+            if (prefab == null) return false;
+            Villager v = Object.Instantiate(prefab, pos, Quaternion.identity).GetComponent<Villager>();
+            v.ApplyRecord(rec);
+            KnockOut.MakeSafe(v);
+            made = v.Zdo;
+            return made != null;
         }
 
         /// <summary>They have a settlement, and its stone still stands. With it gone any stone will do, as for one who never had a settlement.</summary>

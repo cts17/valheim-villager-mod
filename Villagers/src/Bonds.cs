@@ -44,6 +44,15 @@ namespace Villagers
             if (v == null || !v.IsValid) return new List<Bond>();
             string t = v.Zdo.GetString(K_Bonds, "");
             if (s_cache.TryGetValue(v.Zdo.m_uid, out KeyValuePair<string, List<Bond>> had) && had.Key == t) return had.Value;
+            List<Bond> list = Read(t);
+            if (s_cache.Count > 200) s_cache.Clear();
+            s_cache[v.Zdo.m_uid] = new KeyValuePair<string, List<Bond>>(t, list);
+            return list;
+        }
+
+        /// <summary>The bonds in a villager's saved text.</summary>
+        internal static List<Bond> Read(string t)
+        {
             var list = new List<Bond>();
             foreach (string part in t.Split(new[] { '|' }, System.StringSplitOptions.RemoveEmptyEntries))
             {
@@ -53,8 +62,6 @@ namespace Villagers
                     && int.TryParse(f[2], NumberStyles.Integer, CI, out int day))
                     list.Add(new Bond { Uid = uid, Score = sc, Day = day });
             }
-            if (s_cache.Count > 200) s_cache.Clear();
-            s_cache[v.Zdo.m_uid] = new KeyValuePair<string, List<Bond>>(t, list);
             return list;
         }
 
@@ -136,6 +143,11 @@ namespace Villagers
         {
             new[] { Traits.T.Sociable, Traits.T.Sociable }, new[] { Traits.T.Cheerful, Traits.T.Cheerful }, new[] { Traits.T.Mentor, Traits.T.Curious },
         };
+
+        /// <summary>How many of their traits clash, or match, from the traits alone (as numbers).</summary>
+        internal static int ClashCount(int[] a, int[] b) => Clashes.Count(c => PairOf(a, b, (int)c[0], (int)c[1]));
+        internal static int MatchCount(int[] a, int[] b) => Matches.Count(m => PairOf(a, b, (int)m[0], (int)m[1])) + (a.Concat(b).Contains((int)Traits.T.Patient) ? 1 : 0);
+        private static bool PairOf(int[] a, int[] b, int x, int y) => (a.Contains(x) && b.Contains(y)) || (a.Contains(y) && b.Contains(x));
 
         private static bool Pair(Villager a, Villager b, Traits.T x, Traits.T y) =>
             (Traits.Has(a, x) && Traits.Has(b, y)) || (Traits.Has(a, y) && Traits.Has(b, x));
@@ -266,7 +278,8 @@ namespace Villagers
         /// <summary>A chair beside a friend's in the Tavern comes first; 0 means no friend near it, less is closer.</summary>
         public static float SeatScore(Villager v, Vector3 chair)
         {
-            if (!On) return 0f;
+            float love = Families.SeatScore(v, chair);
+            if (!On) return love;
             float best = 0f;
             foreach (Villager f in Friends(v))
             {
@@ -275,7 +288,7 @@ namespace Villagers
             }
             foreach (Villager r in Rivals(v))
                 if (Vector3.Distance(r.transform.position, chair) < 3f) best += 2f;
-            return best;
+            return best + love;
         }
 
         /// <summary>The Houses a villager's rivals sleep in, for choosing a bed.</summary>

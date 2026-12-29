@@ -44,7 +44,7 @@ namespace Villagers
             for (int i = 0; i < Villager.Instances.Count; i++)
             {
                 Villager v = Villager.Instances[i];
-                if (v == null || !v.IsValid || !v.IsRunHere) continue;
+                if (v == null || !v.IsValid || !v.IsRunHere || v.IsChild) continue;
                 try { Look(v, now); }
                 catch (System.Exception e) { VLog.Once("approach", "A villager couldn't stop for a player: " + e.Message); }
             }
@@ -128,7 +128,7 @@ namespace Villagers
 
         /// <summary>Calm and not hired: at a walk, not a jog. Not one visiting a settlement (on the way to your stone) or told to leave.</summary>
         internal static bool Strolls(Villager v) =>
-            v.IsValid && v.CurrentMode == Villager.Mode.Wild && !v.IsDown && !v.InCombat && !v.IsLeaving && !Petition.Visiting(v);
+            v.IsValid && v.CurrentMode == Villager.Mode.Wild && !v.IsChild && !v.IsDown && !v.InCombat && !v.IsLeaving && !Petition.Visiting(v);
 
         // ---------- looking at them, or with their window open ----------
 
@@ -161,7 +161,7 @@ namespace Villagers
         /// <summary>On the game that runs them. A look only keeps one who has stopped; an open window stops them too.</summary>
         internal static void RPC_Attend(Villager v, long player, bool window)
         {
-            if (!v.m_nview.IsOwner() || !MayStop(v)) return;
+            if (!v.m_nview.IsOwner() || v.IsChild || !MayStop(v)) return;
             bool wild = v.CurrentMode == Villager.Mode.Wild;
             if ((wild ? VillagerConfig.WandererStopSeconds.Value : VillagerConfig.StopSeconds.Value) <= 0f) return;
             if (window) v.m_social.StopFor(1.2f, player);

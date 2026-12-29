@@ -62,12 +62,13 @@ namespace Villagers
             if (g == null || !CanSail(b)) return;
             Expedition.Ride with = PickShip(b);
             if (with == null) return;
-            List<Villager> able = Ready(people, Villager.JobType.Fisher);
+            List<Villager> able = Families.OneOfEach(Ready(people, Villager.JobType.Fisher));
             int most = Mathf.Min(able.Count, Expedition.Seats(with.Vehicle)), crew = Mathf.Clamp(m_boatCrew, 1, Mathf.Max(1, most));
             b.Line();
             b.Amount("Days of fishing", m_boatDays, 1f, TripPlanRules.MostDays, v => m_boatDays = Mathf.RoundToInt(v));
             if (most > 1) b.Amount("Fishers", crew, 1f, most, v => m_boatCrew = Mathf.RoundToInt(v));
             else b.Fact("Fishers", most == 0 ? "Nobody free" : able[0].VName, most == 0 ? KitLook.Bad : (Color?)null);
+            StayHome(b, people.Where(v => v.IsMine(Me) && v.MainJob == Villager.JobType.Fisher));
             List<Villager> going = able.Take(crew).ToList();
             string stop = most == 0 ? "None of your fishers here can go" : "";
 

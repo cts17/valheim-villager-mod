@@ -281,6 +281,7 @@ namespace Villagers
             FaithRules.Site c = Count(site);
             b.Fact("Gathering", $"+{CheerAt(site):0} happiness");
             b.Fact("Blessing", $"{BlessMinutes(site):0} min");
+            if (Families.Ready) b.Fact("Wedding guests", $"+{Families.GuestJoy + Families.SiteJoy(site):0} happiness");
             FaithRules.Grade to = g == FaithRules.Grade.Hallowed ? g : g + 1;
             b.Cap(to == g ? "Keeps it" : $"For {to}");
             b.Done(to == FaithRules.Grade.Kept ? "Stand, brazier, fire or table" : site.Style == Style.Church ? "Table or item stand under a roof" : "Boss trophy on an item stand", FaithRules.Centre(c, to));
@@ -756,7 +757,7 @@ namespace Villagers
 
         private int m_firesDay = -1; // the last day a look round the site found every fire lit, or out of reach
         private float m_gradeAt;
-        private Villager m_soul, m_rival; // whom they're going to see, and the one that person has fallen out with
+        private Villager m_soul, m_rival; // whom they're going to see, and the one that person has fallen out with, or their husband or wife
         private FaithRules.Visit m_why = FaithRules.Visit.None;
         private float m_visitAt = Time.time + 20f, m_visitTick;
         private float m_talkTill = -1f; // -1: not with them yet
@@ -805,7 +806,10 @@ namespace Villagers
 
         private static Villager RivalOf(Villager o, List<Villager> near)
         {
-            if (!Bonds.On || VillagerConfig.VisitMends.Value <= 0f) return null;
+            if (VillagerConfig.VisitMends.Value <= 0f) return null;
+            foreach (Villager r in near) // a husband and wife who quarrelled, before any other two
+                if (r != o && Vector3.Distance(r.transform.position, o.transform.position) < RivalsNear && Families.AtOdds(o, r)) return r;
+            if (!Bonds.On) return null;
             foreach (Villager r in near)
                 if (r != o && Vector3.Distance(r.transform.position, o.transform.position) < RivalsNear && Bonds.MayMend(o, r)) return r;
             return null;
@@ -874,7 +878,12 @@ namespace Villagers
             switch (m_why)
             {
                 case FaithRules.Visit.Grief: Mood.EaseGrief(o); break;
-                case FaithRules.Visit.Rivals: if (MayVisit(m_rival)) Bonds.Mend(o, m_rival, VillagerConfig.VisitMends.Value); break;
+                case FaithRules.Visit.Rivals:
+                    if (!MayVisit(m_rival)) break;
+                    bool wed = Families.AtOdds(o, m_rival); // a husband and wife: the server keeps their quarrel
+                    if (wed) Families.Ask(Families.Do.Comfort, Bonds.Id(o));
+                    if (!wed || Bonds.MayMend(o, m_rival)) Bonds.Mend(o, m_rival, VillagerConfig.VisitMends.Value);
+                    break;
                 default:
                     if (VillagerConfig.VisitCheer.Value > 0f)
                         Mood.Add(o, Mood.Visit, $"a visit from the {Faith.Titles(site.Style).Job}", Mathf.Min(VillagerConfig.VisitCheer.Value, 30f), FaithRules.VisitDays);

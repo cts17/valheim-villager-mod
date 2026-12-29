@@ -156,6 +156,7 @@ namespace Villagers
             Add($"{kinds} food{(kinds == 1 ? "" : "s")}", kinds >= 3 ? 6f : kinds == 2 ? 3f : 0f);
             Add("cooked meals", v.m_food != null ? v.m_food.MealMood : 0f);
             Add("their nature", Traits.HappyBonus(v));
+            if (Families.Happiness(v) is KeyValuePair<string, float> love) Add(love.Key, love.Value);
             if (Traits.IsNightBard(v)) Add("Night owl", NightBard);
             else if (v.Shifts.Evening >= 0 && !v.EveningsOff && !v.EveningIsTheirTrade && Routine.Enabled && Tiers.JobOpen((Villager.JobType)v.Shifts.Evening, Tiers.Of(v)))
             {

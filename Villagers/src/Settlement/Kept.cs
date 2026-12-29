@@ -163,6 +163,19 @@ namespace Villagers
             return null;
         }
 
+        /// <summary>The chest of one who lives here and isn't loaded, like someone out on a trip. None when there's none, or two go by that name.</summary>
+        internal static ZDOID ChestOfOne(string name, Vector3 home)
+        {
+            ZDOID found = ZDOID.None;
+            foreach (Place p in s_list)
+            {
+                if (p.Chest.IsNone() || p.Name != name || Vector3.Distance(p.Home, home) >= 3f || Here(p)) continue;
+                if (!found.IsNone()) return ZDOID.None;
+                found = p.Chest;
+            }
+            return found;
+        }
+
         /// <summary>Adds the chests of all who aren't loaded here.</summary>
         internal static void Chests(HashSet<ZDOID> to)
         {

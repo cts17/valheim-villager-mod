@@ -29,14 +29,14 @@ namespace Villagers.Tests
         private static HashSet<string> KnownFacts()
         {
             var known = F("night", "evening", "day", "morning", "rain", "storm", "snow", "clear", "bard", "road", "wild", "resident", "home", "camp", "town", "tavern",
-                "samejob", "friend", "rival", "owner", "longaway", "p:hurt", "order:follow", "order:wait", "order:work",
+                "samejob", "friend", "rival", "couple", "owner", "longaway", "p:hurt", "order:follow", "order:wait", "order:work",
                 "shrine", "church", "visit:grief", "visit:rivals", "visit:low");
             foreach (string b in new[] { "meadows", "blackforest", "swamp", "mountain", "plains", "mistlands", "ashlands", "deepnorth", "ocean" }) known.Add("biome:" + b);
-            foreach (string n in new[] { "boss", "raid", "quest", "friends", "rivals", "fell", "fellto", "fell:b", "newcomer", "newcomer:b", "byname", "byname:b", "level", "level:b" }) known.Add("news:" + n);
+            foreach (string n in new[] { "boss", "raid", "quest", "friends", "rivals", "fell", "fellto", "fell:b", "newcomer", "newcomer:b", "byname", "byname:b", "level", "level:b", "courting", "married", "child" }) known.Add("news:" + n);
             foreach (string e in EmoteRules.Known) known.Add("did:" + e);
             foreach (string who in new[] { "a:", "b:" })
             {
-                foreach (string s in new[] { "hungry", "hurt", "nobed", "happy", "unhappy", "grieving" }) known.Add(who + s);
+                foreach (string s in new[] { "hungry", "hurt", "nobed", "happy", "unhappy", "grieving", "sweetheart", "married", "quarrel", "parent", "baby" }) known.Add(who + s);
                 foreach (string t in EnumNames("Traits.cs", "T")) known.Add(who + t);
                 foreach (string j in EnumNames("Villager.cs", "JobType")) known.Add(who + "job:" + j);
             }
@@ -69,10 +69,10 @@ namespace Villagers.Tests
                 case "talk":
                     if (x.Asks("road")) n.Add("p");
                     if (x.Asks("news:boss")) n.Add("boss");
-                    if (x.Needs.Any(f => f == "news:fell" || f == "news:fellto" || f == "news:newcomer" || f == "news:byname" || f == "news:level" || f == "news:friends" || f == "news:rivals")) n.Add("who");
-                    if (x.Asks("news:fellto")) n.Add("what");
+                    if (x.Needs.Any(f => f == "news:fell" || f == "news:fellto" || f == "news:newcomer" || f == "news:byname" || f == "news:level" || f == "news:friends" || f == "news:rivals" || f == "news:courting" || f == "news:married" || f == "news:child")) n.Add("who");
+                    if (x.Asks("news:fellto") || x.Asks("news:child")) n.Add("what");
                     if (x.Needs.Any(f => f.StartsWith("news:byname"))) n.Add("full");
-                    if (x.Needs.Any(f => f == "news:friends" || f == "news:rivals")) n.Add("other");
+                    if (x.Needs.Any(f => f == "news:friends" || f == "news:rivals" || f == "news:courting" || f == "news:married" || f == "news:child")) n.Add("other");
                     break;
                 case "visit": if (x.Asks("visit:rivals")) n.Add("other"); break;
                 case "greet": if (!x.Asks("wild") && !x.Asks("resident")) n.Add("p"); break;
@@ -235,6 +235,10 @@ namespace Villagers.Tests
             News("Word came that Moder has been slain", "news:boss", "boss", "Moder");
             News("A raid of 7 Greydwarfs was held off after 3 minutes", "news:raid");
             News("Bjorn fell", "news:fell", "who", "Bjorn");
+            News("Leif and Liv are courting", "news:courting", "who", "Leif", "other", "Liv");
+            News("Leif and Liv are married", "news:married", "who", "Leif", "other", "Liv");
+            News("Leif and Liv married quietly", "news:married", "who", "Leif", "other", "Liv");
+            News("Leif and Liv are blessed with a child, Orm", "news:child", "who", "Leif", "other", "Liv", "what", "Orm");
             News("Bjorn the Slayer fell to Troll", "news:fellto", "who", "Bjorn the Slayer", "what", "Troll");
             News("Sigrid fell to Troll", "news:fell:b");
             News("Halvard fell to Troll", null); // A doesn't gossip about themselves, byname or not

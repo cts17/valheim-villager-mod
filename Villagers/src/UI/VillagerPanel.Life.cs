@@ -20,6 +20,7 @@ namespace Villagers
             ids.Add("pay");
             ids.Add("food");
             if (Bonds.On) ids.Add("bonds");
+            if (Families.Ready) ids.Add("family");
             if (Traits.On) ids.Add("traits");
             if (Leveling.On) ids.Add("level");
             ids.Add("done");
@@ -38,6 +39,7 @@ namespace Villagers
             Line(page, "pay", "Coins", "Pay", owed > 0 ? $"Owed {owed}" : wage > 0 ? "Paid" : "None", owed > 0 ? Wages.OnStrike(v) ? KitLook.Bad : KitLook.Needs : (Color?)null, "Paid from any chest. Unpaid, they strike");
             Line(page, "food", "CookedMeat|Raspberry", "Food", $"{foods.Count}/3", foods.Count == 0 ? KitLook.Bad : (Color?)null, "Three at once, best first\nSlots under the pack are used first");
             if (Bonds.On) Line(page, "bonds", "Tankard", "Friends", rivals > 0 ? $"{friends}, rivals {rivals}" : friends.ToString(), null, "Friends cheer each other. Keep rivals apart");
+            if (Families.Ready) FamilyLine(page);
             if (Traits.On) Line(page, "traits", "Thistle|Dandelion", "Traits", traits.Length.ToString(), null, Prestige.On ? "Prestige can swap one" : null);
             page.Left.Cap("Record");
             if (Leveling.On) Line(page, "level", KitLook.Star, "Level", $"{Leveling.Level(v)}", null, $"Better at work, better in fights\nFull speed to {Leveling.SoftCap(v)}. Bosses raise it" + (Prestige.On ? $"\nPrestige at {Leveling.MaxLevel}" : ""));
@@ -86,6 +88,7 @@ namespace Villagers
                     b.Head(VillagerIcons.Find("Tankard"), "Friends", friends + rivals == 0 ? "None yet" : "");
                     foreach (string line in Bonds.Describe(v, out _, out _).Split('\n')) if (line.Length > 0) b.Text(line);
                     break;
+                case "family": FamilyBody(page); break;
                 case "traits":
                     b.Head(VillagerIcons.Find("Thistle|Dandelion"), "Traits");
                     foreach (Traits.T t in traits) { b.Text(KitLook.Bold(Traits.Name(t))); b.Text(Sure(Traits.Describe(t)), true); }

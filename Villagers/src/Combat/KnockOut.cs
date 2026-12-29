@@ -93,7 +93,8 @@ namespace Villagers
         /// <summary>Keeps the list that the enemy check reads up to date (on every game).</summary>
         public static void Track(Villager v)
         {
-            if (v.IsDown) { if (s_down.Add(v.m_humanoid)) Fallen++; }
+            if (v.IsChild) s_down.Add(v.m_humanoid); // no enemy ever sees a child
+            else if (v.IsDown) { if (s_down.Add(v.m_humanoid)) Fallen++; }
             else s_down.Remove(v.m_humanoid);
         }
 
@@ -125,6 +126,7 @@ namespace Villagers
                 if (__instance is Player hurt) return PlayerDown.Lands(hurt, __0); // burning, poison and falls come straight here
                 if (s_finishing || __0 == null) return true;
                 Villager v = __instance.GetComponent<Villager>();
+                if (v != null && v.IsChild) return false; // nothing hurts a child
                 if (v != null && FriendlyFire.Stops(__instance, __0)) return false; // some Epic Loot effects come straight here
                 if (v == null || !v.IsRunHere || __instance.IsDead()) return true;
                 if (Spares(v, __0)) return false; // fire and poison from before come straight here

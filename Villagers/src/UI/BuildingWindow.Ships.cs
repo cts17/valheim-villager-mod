@@ -192,7 +192,7 @@ namespace Villagers
         private Villager PickSailor(Parts b, List<Villager> people)
         {
             List<Villager> free = people
-                .Where(v => v.IsMine(Me) && v.CurrentMode == Villager.Mode.Work && Expedition.State(v) == Expedition.Home && !v.IsDown && !TripOrders.Resting(v) && !TripOrders.Has(v))
+                .Where(v => v.IsMine(Me) && v.CurrentMode == Villager.Mode.Work && Expedition.State(v) == Expedition.Home && !v.IsDown && !TripOrders.Resting(v) && !TripOrders.Has(v) && Families.StaysHome(v).Length == 0)
                 .OrderBy(v => v.MainJob == Villager.JobType.Fisher ? 0 : v.MainJob == Villager.JobType.Guard ? 2 : 1).ThenBy(v => v.VName).ToList();
             Villager who = free.Find(v => v.Zdo.m_uid == m_cargoWho) ?? free.FirstOrDefault();
             b.Cap("Who sails her");
@@ -202,6 +202,7 @@ namespace Villagers
                 ZDOID id = x.Zdo.m_uid;
                 b.Choice(x.VName, 3, x == who, () => m_cargoWho = id);
             }
+            StayHome(b, people.Where(v => v.IsMine(Me)));
             return who;
         }
 

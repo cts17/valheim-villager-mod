@@ -72,9 +72,12 @@ namespace Villagers
                     Add(v, key, label, value, days);
         }
 
-        private static bool IsGrief(Entry e) => e.Value < 0f && (e.Key == Grief || e.Key == Missed || e.Key == Fell);
+        private static bool IsGrief(Entry e) => (e.Value < 0f && (e.Key == Grief || e.Key == Missed || e.Key == Fell)) || IsKinGrief(e);
 
-        /// <summary>What grief takes from their happiness now: a friend or neighbour who fell, or a friend who left (0 or less).</summary>
+        /// <summary>For a husband or wife, a parent or a child who fell (FamilyLife.Fell). The same keys are glad ones once they're back.</summary>
+        internal static bool IsKinGrief(Entry e) => e.Value < 0f && e.Key.StartsWith("grief-", System.StringComparison.Ordinal);
+
+        /// <summary>What grief takes from their happiness now: a friend, neighbour or one of their family who fell, or a friend who left (0 or less).</summary>
         public static float GriefOf(Villager v)
         {
             float s = 0f;

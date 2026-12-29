@@ -139,8 +139,16 @@ namespace Villagers
 
         /// <summary>Those living here who do this and could leave now, the best first.</summary>
         internal static List<Villager> Ready(List<Villager> people, Villager.JobType job) => people
-            .Where(v => v.IsMine(Me) && v.CurrentMode == Villager.Mode.Work && v.MainJob == job && Expedition.State(v) == Expedition.Home && !v.IsDown && !TripOrders.Resting(v) && !TripOrders.Has(v))
+            .Where(v => v.IsMine(Me) && v.CurrentMode == Villager.Mode.Work && v.MainJob == job && Expedition.State(v) == Expedition.Home && !v.IsDown && !TripOrders.Resting(v) && !TripOrders.Has(v) && Families.StaysHome(v).Length == 0)
             .OrderByDescending(v => Leveling.Level(v)).ToList();
+
+        /// <summary>Who isn't offered for their family's sake, and why.</summary>
+        private static void StayHome(Parts b, IEnumerable<Villager> who)
+        {
+            if (!Families.Ready) return;
+            foreach (Villager v in who)
+                if (Expedition.State(v) == Expedition.Home && Families.StaysHome(v) is string why && why.Length > 0) b.Text($"{v.VName} {why}", true);
+        }
 
         private void TripForm(Parts b, Parts f, Expedition.Camp c, List<Villager> people)
         {
@@ -186,20 +194,25 @@ namespace Villagers
             }
 
             // who, and for how long
-            List<Villager> able = Ready(people, s_tripJobs[m_tripKind]), guardsHere = Ready(people, Villager.JobType.Guard);
+            List<Villager> able = Ready(people, s_tripJobs[m_tripKind]), guardsHere = Families.OneOfEach(Ready(people, Villager.JobType.Guard));
+            if (Families.Ready) able = Families.OneOfEach(able.OrderBy(v => guardsHere.Any(g => Families.NotBoth(g, v))).ToList()); // one whose husband or wife may guard them goes last
             int most = Mathf.Min(able.Count, m_tripCrypt || !with.Sea ? 1 : Expedition.Seats(with.Vehicle));
             int needs = m_tripCrypt ? 2 : Enumerable.Range(1, 7).Reverse().FirstOrDefault(x => c.Held(m_tripKind, x, 7) > 0);
             bool must = m_tripCrypt || (needs > 0 && c.Free(m_tripKind, 7) <= 0);
             if (needs > 0) guardsHere = guardsHere.OrderByDescending(g => Expedition.InArmor(g, CampRules.Of(needs).ArmorTier)).ToList();
             if (m_tripGuards < 0) m_tripGuards = needs > 0 ? Expedition.GuardsNeeded : 0;
-            int workers = Mathf.Clamp(m_tripWorkers, 1, Mathf.Max(1, most)), guards = Mathf.Clamp(m_tripGuards, 0, guardsHere.Count);
+            int workers = Mathf.Clamp(m_tripWorkers, 1, Mathf.Max(1, most));
+            List<Villager> going = able.Take(workers).ToList();
+            if (Families.Ready) guardsHere.RemoveAll(g => going.Any(v => Families.NotBoth(g, v)));
+            int guards = Mathf.Clamp(m_tripGuards, 0, guardsHere.Count);
             b.Amount("Days of work", m_tripDays, 1f, TripPlanRules.MostDays, v => m_tripDays = Mathf.RoundToInt(v));
             string crew = Expedition.KindWorkers[m_tripKind];
             if (most > 1) b.Amount(crew, workers, 1f, most, v => m_tripWorkers = Mathf.RoundToInt(v));
             else b.Fact(crew, most == 0 ? "Nobody free" : "1", most == 0 ? KitLook.Bad : (Color?)null);
             if (guardsHere.Count > 0) b.Amount("Guards", guards, 0f, guardsHere.Count, v => m_tripGuards = Mathf.RoundToInt(v));
             else b.Fact("Guards", "None free", must && Expedition.GuardsNeeded > 0 ? KitLook.Bad : (Color?)null);
-            List<Villager> going = able.Take(workers).ToList(), along = guardsHere.Take(guards).ToList();
+            List<Villager> along = guardsHere.Take(guards).ToList();
+            StayHome(b, people.Where(v => v.IsMine(Me) && (v.MainJob == s_tripJobs[m_tripKind] || v.MainJob == Villager.JobType.Guard)));
 
             float load = going.Sum(v => Expedition.Load(c, v, with.Sea, m_tripKind));
             int props = 0;
