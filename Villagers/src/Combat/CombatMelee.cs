@@ -332,19 +332,28 @@ namespace Villagers
 
         private static int s_pieceMask;
         private Vector3 m_wallSpot;
-        private float m_wallUntil, m_wallCheckAt;
+        private float m_wallUntil, m_wallCheckAt; // m_wallUntil: 0 = no step under way
+        private Character m_wallFor;
 
-        /// <summary>True while it's stepping to a clear spot instead of swinging.</summary>
+        /// <summary>
+        /// Goes on with a step round a wall once it's begun. Before the enemy is faced again: the way there leads past it, and
+        /// turned back each tick they neither got there nor swung. True while on the way.
+        /// </summary>
+        private bool WallStep()
+        {
+            if (m_wallUntil <= 0f) return false;
+            bool there = Vector3.Distance(V.transform.position, m_wallSpot) <= 0.6f;
+            if (!there && Target == m_wallFor && Time.time < m_wallUntil) { Steer(m_wallSpot, 0.4f, Time.deltaTime); return true; }
+            m_wallUntil = 0f;
+            if (!there && Target == m_wallFor) m_wallCheckAt = Time.time + 2f; // it couldn't get there: swing anyway for a while
+            return false;
+        }
+
+        /// <summary>True when it begins a step to a clear spot instead of swinging (WallStep goes on with it).</summary>
         private bool WallInTheWay(ItemDrop.ItemData weapon)
         {
-            if (!SightOn || Target == null || weapon?.m_shared?.m_attack == null) return false;
+            if (Pinned || !SightOn || Target == null || weapon?.m_shared?.m_attack == null) return false;
             Vector3 me = V.transform.position;
-            if (Time.time < m_wallUntil)
-            {
-                if (Vector3.Distance(me, m_wallSpot) > 0.6f) { Steer(m_wallSpot, 0.4f, Time.deltaTime); return true; }
-                m_wallUntil = 0f; // there: swing
-                return false;
-            }
             if (Time.time < m_wallCheckAt) return false; // checked a moment ago and it was clear, or nowhere better
             m_wallCheckAt = Time.time + 0.5f;
             Vector3 t = Target.transform.position;
@@ -360,6 +369,7 @@ namespace Villagers
                 if (!SafeGround(spot) || !Mover.Clear(me, spot)) continue;
                 if (ArcBlocked(spot, -dir, weapon)) continue;
                 m_wallSpot = spot;
+                m_wallFor = Target;
                 m_wallUntil = Time.time + 1.5f;
                 Steer(spot, 0.4f, Time.deltaTime);
                 return true;

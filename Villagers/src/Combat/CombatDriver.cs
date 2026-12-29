@@ -970,6 +970,7 @@ namespace Villagers
             if (MeleeCantReach(Target)) { CantReach(Target); if (Target == null) return false; }
             if (m_throwAt == Target) return false;          // lining up the throw
             if (Tactics && MeleeTick(weapon, d, reach)) return false; // stepping, spacing, getting its breath
+            if (WallStep()) { V.SetStatus($"fighting {Name(Target)} ({Why})"); return false; } // on its way round a wall
 
             Vector3 from = me;
             if (Role == CombatRole.Role.Tank)
