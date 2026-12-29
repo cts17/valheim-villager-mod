@@ -74,6 +74,23 @@ namespace Villagers
         /// </summary>
         public static Vector3 Focal(RoleSign site, out Vector3 forward)
         {
+            // looked for every 10 s, and again once something is built there: everyone at a gathering asks four times a second
+            if (Time.time >= site.FocalUntil || (site.Focal == null && !ReferenceEquals(site.Focal, null)))
+            {
+                site.Focal = FindFocal(site);
+                site.FocalUntil = Time.time + 10f;
+            }
+            Piece best = site.Focal;
+            Transform t = best != null ? best.transform : site.transform;
+            forward = t.forward;
+            forward.y = 0f;
+            if (forward.sqrMagnitude < 0.01f) forward = Vector3.forward;
+            forward.Normalize();
+            return t.position;
+        }
+
+        private static Piece FindFocal(RoleSign site)
+        {
             Piece best = null;
             int rank = int.MaxValue;
             foreach (Piece p in site.PiecesInside())
@@ -84,12 +101,7 @@ namespace Villagers
                       : n.Contains("table") ? 3 : int.MaxValue;
                 if (r < rank) { rank = r; best = p; }
             }
-            Transform t = best != null ? best.transform : site.transform;
-            forward = t.forward;
-            forward.y = 0f;
-            if (forward.sqrMagnitude < 0.01f) forward = Vector3.forward;
-            forward.Normalize();
-            return t.position;
+            return best;
         }
 
         /// <summary>For the building window: whether anyone serves here, then how many fallen wait for the rite.</summary>

@@ -38,13 +38,10 @@ namespace Villagers
             if (leader == null) return null;
             Ship standing = leader.GetStandingOnShip();
             if (standing != null) return standing;
-            int n = Physics.OverlapSphereNonAlloc(leader.transform.position, 4f, s_cols);
-            for (int i = 0; i < n; i++)
-            {
-                Collider c = s_cols[i];
-                Ship s = c != null ? c.GetComponentInParent<Ship>() : null;
-                if (s != null && s.m_players.Contains(leader)) return s;
-            }
+            // Through the few ships there are: every follower asks each time it thinks, on dry land too, and in a crowded base the
+            // ship could be left out of what a search round the leader holds. (Near it: a list may still have one who teleported off.)
+            foreach (IMonoUpdater u in Ship.Instances)
+                if (u is Ship s && s && s.m_players.Contains(leader) && (s.transform.position - leader.transform.position).sqrMagnitude < 25f * 25f) return s;
             return null;
         }
 

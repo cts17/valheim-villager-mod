@@ -629,13 +629,17 @@ namespace Villagers
         private int m_scannedAs = -1; // role and reach at the last look
         private int m_pieces, m_chests, m_beds, m_tables;
 
+        /// <summary>A Religious site's focal piece (Faith.Focal), null for the sign itself, and until when that's good.</summary>
+        internal Piece Focal;
+        internal float FocalUntil;
+
         /// <summary>Goes up each time something was built or removed around the building (or its reach changed).</summary>
         public int Changes { get; private set; }
 
         /// <summary>Something was built or removed around here: look again when next asked. The building's contents are
         /// read again; with shape, its outline is traced again too (only when pieces were added, removed or moved, since
         /// tracing it is the costly part).</summary>
-        public void MarkStale(bool shape = true) { m_stale = true; m_insideStale = true; if (shape) m_buildingStale = true; Changes++; }
+        public void MarkStale(bool shape = true) { m_stale = true; m_insideStale = true; FocalUntil = 0f; if (shape) m_buildingStale = true; Changes++; }
 
         private void ScanContents()
         {

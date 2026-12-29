@@ -389,6 +389,22 @@ namespace Villagers
             return false;
         }
 
+        /// <summary>What a worker's last look round found, kept for half a second: the order runs every time they think.</summary>
+        private sealed class Look
+        {
+            public ItemDrop Drop;                      // what they're walking to
+            public Component Target;                   // the tree or rock the rest is about
+            public Vector3 Part;                       // its part nearest to them
+            public float DropUntil, PartUntil, ToolUntil;
+        }
+        private const float LookEvery = 0.5f;
+        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Villager, Look> s_looks =
+            new System.Runtime.CompilerServices.ConditionalWeakTable<Villager, Look>();
+        private static Look LookOf(Villager v) => s_looks.GetValue(v, _ => new Look());
+
+        /// <summary>Still lying there, and looked for a moment ago.</summary>
+        private static bool Fresh(Look l) => Time.time < l.DropUntil && l.Drop && ItemUtil.Loose(l.Drop);
+
         /// <summary>
         /// Chop or break what you pointed at. The villager takes the right tool from their pack (axe or pickaxe, of
         /// the tier the thing needs), walks up and swings until it's gone, then carries on with what it left behind within
@@ -398,7 +414,8 @@ namespace Villagers
         {
             Component target = FindWorkTarget(v);
             Vector3 area = v.Zdo.GetVec3(K_Pos, v.transform.position);
-            if (target == null)
+            Look look = LookOf(v);
+            if (target == null && !Fresh(look))
             {
                 target = Leftover(v, area);
                 if (target != null)
@@ -414,8 +431,13 @@ namespace Villagers
             {
                 if (VillagerConfig.PointPickup.Value && !v.PackNearlyFull())
                 {
-                    ItemDrop drop = Scan.Nearest<ItemDrop>(area, VillagerConfig.PointWorkArea.Value, v.transform.position,
-                        d => ItemUtil.Loose(d) && Haul(d.m_itemData), out _);
+                    if (!Fresh(look))
+                    {
+                        look.Drop = Scan.Nearest<ItemDrop>(area, VillagerConfig.PointWorkArea.Value, v.transform.position,
+                            d => ItemUtil.Loose(d) && Haul(d.m_itemData), out _);
+                        look.DropUntil = Time.time + LookEvery;
+                    }
+                    ItemDrop drop = look.Drop;
                     if (drop != null)
                     {
                         v.Zdo.Set(K_At, Orders.Now);
@@ -431,14 +453,20 @@ namespace Villagers
 
             bool chop = Chopped(target);
             int tier = TierOf(target);
-            bool have = v.EquipTool(it =>
+            if (look.Target != target) { look.Target = target; look.PartUntil = look.ToolUntil = 0f; }
+            if (Time.time >= look.ToolUntil)
             {
-                float dmg = chop ? it.m_shared.m_damages.m_chop : it.m_shared.m_damages.m_pickaxe;
-                return dmg > 0f && it.m_shared.m_toolTier >= tier ? dmg + it.m_shared.m_toolTier : 0f;
-            });
-            if (!have) { Done(v, chop ? $"needs an axe of tier {tier} or better for that" : $"needs a pickaxe of tier {tier} or better for that"); return false; }
+                look.ToolUntil = Time.time + LookEvery;
+                bool have = v.EquipTool(it =>
+                {
+                    float dmg = chop ? it.m_shared.m_damages.m_chop : it.m_shared.m_damages.m_pickaxe;
+                    return dmg > 0f && it.m_shared.m_toolTier >= tier ? dmg + it.m_shared.m_toolTier : 0f;
+                });
+                if (!have) { Done(v, chop ? $"needs an axe of tier {tier} or better for that" : $"needs a pickaxe of tier {tier} or better for that"); return false; }
+            }
 
-            Vector3 p = ClosestPart(target, v.transform.position);
+            if (Time.time >= look.PartUntil) { look.PartUntil = Time.time + LookEvery; look.Part = ClosestPart(target, v.transform.position); }
+            Vector3 p = look.Part;
             if (!v.MoveTo(p, v.Reach(), dt))
             {
                 v.SetStatus(chop ? "going to chop what you pointed at" : "going to break what you pointed at");
@@ -475,8 +503,14 @@ namespace Villagers
             }
             if (!string.IsNullOrEmpty(item) && !v.PackNearlyFull())
             {
-                ItemDrop drop = Scan.Nearest<ItemDrop>(at, 4f, v.transform.position,
-                    d => ItemUtil.Loose(d) && ItemUtil.PrefabName(d) == item, out _);
+                Look look = LookOf(v);
+                if (!Fresh(look) || ItemUtil.PrefabName(look.Drop) != item)
+                {
+                    look.Drop = Scan.Nearest<ItemDrop>(at, 4f, v.transform.position,
+                        d => ItemUtil.Loose(d) && ItemUtil.PrefabName(d) == item, out _);
+                    look.DropUntil = Time.time + LookEvery;
+                }
+                ItemDrop drop = look.Drop;
                 if (drop != null && Orders.SecondsSince(v.Zdo.GetLong(K_At, 0L)) < 15f)
                 {
                     v.SetStatus("picking up what dropped");

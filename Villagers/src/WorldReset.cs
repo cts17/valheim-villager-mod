@@ -60,6 +60,7 @@ namespace Villagers
             Step("chatter", Chatter.ResetWorld);
             Step("approach", Approach.ResetWorld);
             Step("omens", Omens.ResetWorld);
+            Step("pastimes", Pastimes.ResetWorld);
             Step("nearby", Nearby.ResetWorld);
             Step("enemy targets", EnemyTargets.ResetWorld);
             Step("fires", FireZones.ResetWorld);

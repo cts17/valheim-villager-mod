@@ -75,13 +75,29 @@ namespace Villagers
 
         public void Reset() { m_day = -1; m_spent = 0f; m_cheered = false; m_status = ""; }
 
+        // Everyone's pick for the day, made once: at the fire each asks for all the others', four times a second.
+        private static readonly Dictionary<ZDOID, Kind> s_tonight = new Dictionary<ZDOID, Kind>();
+        private static int s_tonightDay = -1;
+
+        /// <summary>Leaving a world (see WorldReset).</summary>
+        internal static void ResetWorld() { s_tonight.Clear(); s_tonightDay = -1; }
+
+        private static Kind Tonight(Villager v, int day)
+        {
+            if (!v.IsValid) return Kind.Quiet;
+            if (day != s_tonightDay) { s_tonight.Clear(); s_tonightDay = day; }
+            ZDOID id = v.Zdo.m_uid;
+            if (!s_tonight.TryGetValue(id, out Kind k)) s_tonight[id] = k = Pick(v, day);
+            return k;
+        }
+
         public string Status => m_status;
 
         /// <summary>From the evening routine. False: a quiet evening (the Tavern), as before.</summary>
         public bool Tick(float dt)
         {
             int day = Today;
-            if (day != m_day) { m_day = day; m_kind = Pick(V, day); m_spent = 0f; m_cheered = false; m_nextAct = Time.time + Random.Range(3f, 8f); }
+            if (day != m_day) { m_day = day; m_kind = Tonight(V, day); m_lookAt = 0f; m_spent = 0f; m_cheered = false; m_nextAct = Time.time + Random.Range(3f, 8f); }
             if (m_kind == Kind.Quiet || !V.HasHome || V.OnDuty(Villager.JobType.Bard)) return false;
             bool busy;
             switch (m_kind)
@@ -120,16 +136,31 @@ namespace Villagers
             return tavern ?? fires.OrderBy(f => Vector3.Distance(f.transform.position, v.Center)).First();
         }
 
-        private static Piece Dummy(Villager v) =>
-            Settlement.For(v.Center, v.Radius).Pieces.FirstOrDefault(p => p != null && p.gameObject.name.IndexOf("dummy", System.StringComparison.OrdinalIgnoreCase) >= 0);
+        // the training dummy and the others at it, looked for every 5 s
+        private float m_lookAt;
+        private Piece m_dummy;
+        private List<Villager> m_fellows = new List<Villager>();
 
-        /// <summary>Villagers of this settlement who picked this pastime tonight and are in their evening, by id.</summary>
-        private List<Villager> Fellows(Kind k)
+        private void Look()
         {
+            if (Time.time < m_lookAt) return;
+            m_lookAt = Time.time + 5f;
+            m_dummy = null;
+            if (m_kind == Kind.Spar)
+                foreach (Piece p in Settlement.For(V.Center, V.Radius).Pieces)
+                    if (p != null && p.gameObject.name.IndexOf("dummy", System.StringComparison.OrdinalIgnoreCase) >= 0) { m_dummy = p; break; }
             Vector3 home = V.HomePos;
-            return Villager.Instances.Where(o => o && o.IsValid && o.CurrentMode == Villager.Mode.Work && o.HasHome && Vector3.Distance(o.HomePos, home) < 1f
-                    && !o.IsDown && Routine.PhaseOf(o) == Routine.Phase.Evening && Pick(o, m_day) == k)
+            m_fellows = Villager.Instances.Where(o => o && o.IsValid && o.CurrentMode == Villager.Mode.Work && o.HasHome && Vector3.Distance(o.HomePos, home) < 1f
+                    && !o.IsDown && Routine.PhaseOf(o) == Routine.Phase.Evening && Tonight(o, m_day) == m_kind)
                 .OrderBy(o => o.Zdo.m_uid.ID).ToList();
+        }
+
+        /// <summary>Villagers of this settlement who picked the same pastime tonight and are in their evening, by id.</summary>
+        private List<Villager> Fellows()
+        {
+            Look();
+            m_fellows.RemoveAll(o => !o || !o.IsValid);
+            return m_fellows;
         }
 
         /// <summary>A place in the ring round the fire, a different one for each villager.</summary>
@@ -190,7 +221,8 @@ namespace Villagers
 
         private bool Spar(float dt)
         {
-            Piece dummy = Dummy(V);
+            Look();
+            Piece dummy = m_dummy;
             if (dummy != null)
             {
                 Vector3 front = dummy.transform.position + dummy.transform.forward * 1.6f;
@@ -200,7 +232,7 @@ namespace Villagers
                 Swing(1.6f, 3f);
                 return true;
             }
-            List<Villager> sparrers = Bonds.Pairs(Fellows(Kind.Spar)); // friends together, rivals apart
+            List<Villager> sparrers = Bonds.Pairs(Fellows()); // friends together, rivals apart
             int i = sparrers.IndexOf(V);
             if (i < 0) return false;
             int partnerIdx = i % 2 == 0 ? i + 1 : i - 1;
@@ -243,7 +275,7 @@ namespace Villagers
             Fireplace fire = Fire(V);
             if (fire == null) return false;
             if (!GoTo(RingSpot(fire), dt, "evening: going to the fire for stories")) return true;
-            List<Villager> circle = Fellows(Kind.Stories).Where(o => Vector3.Distance(o.transform.position, fire.transform.position) < 5f).ToList();
+            List<Villager> circle = Fellows().Where(o => Vector3.Distance(o.transform.position, fire.transform.position) < 5f).ToList();
             Villager teller = circle.OrderByDescending(Leveling.Level).ThenBy(o => o.Zdo.m_uid.ID).FirstOrDefault() ?? V;
             // no tales over the music: the circle waits while a Bard plays near the fire.
             if (BardMusic.PlayingNear(fire.transform.position, 20f) != null)

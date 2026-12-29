@@ -35,9 +35,9 @@ namespace Villagers
         {
             Vector3 me = V.transform.position;
             if (m_since < 0f) { m_since = Time.time; m_lookAt = 0f; }
-            if (!m_has || Time.time >= m_lookAt)
+            if (Time.time >= m_lookAt) // also with no shore found yet: 192 rays each time
             {
-                m_lookAt = Time.time + 4f;
+                m_lookAt = Time.time + (m_has ? 4f : 2f);
                 if (FindExit(me, toward, out Vector3 s))
                 {
                     if (!m_has || Geo.FlatLen(s - m_spot) > 2f) { m_progressAt = Time.time; m_bestDist = float.MaxValue; }
