@@ -99,7 +99,7 @@ namespace Villagers
             return p != null && (p.Father != 0L || p.Mother != 0L) ? $"Born here on day {p.Born + 1}" : "";
         }
 
-        /// <summary>Facts for the chatter: "a:married", "a:sweetheart", "a:parent", "a:mourning"; and between two, "couple".</summary>
+        /// <summary>Facts for the chatter: "a:married", "a:sweetheart", "a:parent", "a:baby", "a:quarrel". Chatter adds "couple" for two who are one.</summary>
         internal static void Facts(Villager v, string who, HashSet<string> f)
         {
             if (!Ready) return;

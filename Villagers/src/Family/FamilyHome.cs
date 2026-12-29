@@ -137,8 +137,8 @@ namespace Villagers
             FamilyBook book = Families.Book;
             if (!Families.Ready || book.Wedding == 0L || !Feasts.On) return;
             FamilyCouple c = book.CoupleOf(book.Wedding);
-            if (c == null || c.Stage != FamilyCouple.Step.Married || book.Find(c.A)?.Home != home || z.GetLong(K_Feast, 0L) == c.A) return;
-            z.Set(K_Feast, c.A);
+            if (c == null || c.Stage != FamilyCouple.Step.Married || book.Find(c.A)?.Home != home || z.GetLong(K_Feast, 0L) == c.A + c.Since) return;
+            z.Set(K_Feast, c.A + c.Since);
             z.Set(Feasts.K_Boss, true);
         }
 
@@ -238,7 +238,7 @@ namespace Villagers
         {
             FamilyBook book = Families.Book;
             FamilyCouple c = book.CoupleOf(Bonds.Id(v));
-            if (c == null || c.A != Bonds.Id(v) || book.Wedding != 0L || !FamilyLife.WeddingDue(c, Families.Today) || !Families.Evening || Time.time < s_calledAt) return;
+            if (c == null || c.A != Bonds.Id(v) || book.Wedding != 0L || !FamilyLife.WeddingDue(c, Families.Today) || !Families.HourFor(c) || Time.time < s_calledAt) return;
             if (v.InCombat || v.IsDown || RaidAlarm.On(v.Center, v.Radius)) return;
             if (book.Find(c.B)?.Player == true) { if (!Players.TryFind(c.B, out Vector3 you) || Vector3.Distance(you, v.Center) > v.Radius + 20f) return; }
             else if (!(Bonds.Find(c.B) is Villager other) || other.IsDown || other.CurrentMode != Villager.Mode.Work) return;

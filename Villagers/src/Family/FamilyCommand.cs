@@ -81,14 +81,14 @@ namespace Villagers
                 }
                 if (what == "wed" && had.Stage != FamilyCouple.Step.Married)
                 {
-                    had.Stage = FamilyCouple.Step.Betrothed; // the wedding this evening
+                    had.Stage = FamilyCouple.Step.Betrothed; // at once, whatever the hour (HourFor)
                     had.Since = had.Next = Today;
-                    had.Fails = 0;
+                    had.Fails = -1;
                 }
                 float up = s.CourtBond + 15 - (v != null && y != null ? Mathf.Min(v.Bond(y.Id), y.Bond(v.Id)) : 0f);
                 if (up > 0f && Book.Find(had.B)?.Player != true) news.Move(had.A, had.B, up);
                 news.Changed = true;
-                return $"{Book.NameOf(had.A)} and {Book.NameOf(had.B)}: {(what == "wed" ? "the wedding is this evening" : "courting")}";
+                return $"{Book.NameOf(had.A)} and {Book.NameOf(had.B)}: {(what == "wed" ? "the wedding is about to begin" : "courting")}";
             }
             FamilyCouple c = Book.CoupleOf(id);
             FamilyPerson p = Book.Find(id);
@@ -145,7 +145,7 @@ namespace Villagers
     internal class FamilyCommand : Jotunn.Entities.ConsoleCommand
     {
         public override string Name => "vlg_family";
-        public override string Help => "Shows the families of the settlement you stand in. As an admin, moves them along, for the villager you look at or name: court <name>, wed <name> (this evening), married (at once), child, grow [days], days [number], points, quarrel, unhappy. " +
+        public override string Help => "Shows the families of the settlement you stand in. As an admin, moves them along, for the villager you look at or name: court <name>, wed <name> (a wedding now), married (without one), child, grow [days], days [number], points, quarrel, unhappy. " +
             "Usage: vlg_family [list | wed Leif Liv | child Leif | grow Orm 10 | days 5]";
 
         public override void Run(string[] args)

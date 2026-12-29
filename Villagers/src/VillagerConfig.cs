@@ -84,6 +84,7 @@ namespace Villagers
         public static ConfigEntry<string> CourtGifts;
         public static ConfigEntry<float> MarriedHappiness, ApartUnhappiness, QuarrelUnhappiness, GriefUnhappiness;
         public static ConfigEntry<int> CourtFriendship, CourtChance, CourtDays, MarriedLearning, SpouseDefence, QuarrelChance, PartDays, GriefDays, PlayerCourtPoints, PlayerCourtDays,
+            CourtGiftPoints, CourtTalkPoints, CourtTimePoints, CourtErrandPoints, AskAgainDays, RefusalDays, WeddingTries,
             ChildDays, ChildAfterDays, ChildChance, ChildGapDays, ChildrenPerCouple, ChildrenPerSettlement, ChildrenPerWorld, ChildLevelShare;
         public static ConfigEntry<bool> SettlementTiers, TierChecklist, PrestigeRaises; public static ConfigEntry<string> TierWorkerCaps, TierRanges, TierBosses; public static ConfigEntry<int> LateBossWorkers;
         public static ConfigEntry<bool> SettlementReputation; public static ConfigEntry<string> ReputationMarks; public static ConfigEntry<int> ReputationQuest, ReputationRaid, ReputationFeast, ReputationBoss, ReputationLeaver, ReputationSeasonMax, ReputationSeasonDays;
@@ -1111,8 +1112,15 @@ namespace Villagers
             PartDays = Admin(cfg, c40, "PartDays", 4, "Days in a row with no friendship left (0 or less) before a couple parts. You're warned on the first. 0: they never part.");
             GriefUnhappiness = Admin(cfg, c40, "GriefUnhappiness", 20f, "Happiness lost when a husband, wife or child falls, for some days.");
             GriefDays = Admin(cfg, c40, "GriefDays", 20, "Days after which someone whose husband or wife fell, and wasn't raised, may court again.");
-            PlayerCourtPoints = Admin(cfg, c40, "PlayerCourtPoints", 80, "How fond of you a villager must be to say yes. A gift gives 12 (times its worth in CourtGifts), a talk 5, two minutes together 5, each once a day, and an errand of theirs from the quest board 20.");
+            PlayerCourtPoints = Admin(cfg, c40, "PlayerCourtPoints", 80, "How fond of you a villager must be to say yes. Gifts, talks, time together and errands add to it, as the next four settings say.");
             PlayerCourtDays = Admin(cfg, c40, "PlayerCourtDays", 5, "Days you must have courted a villager before they say yes.");
+            CourtGiftPoints = Admin(cfg, c40, "CourtGiftPoints", 12, "What a gift adds to how fond of you they are, once a day, times its worth in CourtGifts.");
+            CourtTalkPoints = Admin(cfg, c40, "CourtTalkPoints", 5, "What a talk adds, once a day.");
+            CourtTimePoints = Admin(cfg, c40, "CourtTimePoints", 5, "What two minutes together add, once a day.");
+            CourtErrandPoints = Admin(cfg, c40, "CourtErrandPoints", 20, "What an errand of theirs from the quest board adds.");
+            RefusalDays = Admin(cfg, c40, "RefusalDays", 10, "Days before a villager who was turned down may ask the same person again.");
+            AskAgainDays = Admin(cfg, c40, "AskAgainDays", 5, "Days after your \"Not yet\" before a couple asks for your blessing again.");
+            WeddingTries = Admin(cfg, c40, "WeddingTries", 3, "Evenings on which a wedding couldn't be held before two villagers marry quietly. A player's own wedding waits.");
             CourtGifts = Admin(cfg, c40, "CourtGifts", "Dandelion:1, Thistle:1, Honey:1, Amber:1.25, AmberPearl:1.5, Ruby:2, SilverNecklace:2.5", "Gifts for the one you court or are married to, by item name, and what each is worth.");
             FamilyChildren = Admin(cfg, c40, "Children", true, "Married couples may be blessed with children. Off: no new ones; those there are grow up.");
             ChildBodies = Admin(cfg, c40, "ChildBodies", true, "Children are seen about the settlement: they play, eat, sleep and follow their parents. Off: they're only in the windows until they're grown. Turn it off if children look or behave wrong, or for performance.");

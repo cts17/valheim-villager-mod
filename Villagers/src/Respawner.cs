@@ -128,6 +128,8 @@ namespace Villagers
         private static ZdoScan s_banners;
         /// <summary>Every settlement stone in the world (server; empty until the first pass).</summary>
         internal static List<ZDO> Stones => s_banners != null ? s_banners.Last : new List<ZDO>();
+        /// <summary>The server has seen every stone and spirit in the world at least once.</summary>
+        internal static bool Looked => s_spirits != null && s_spirits.Ready && s_banners != null && s_banners.Ready;
         private static readonly HashSet<ZDOID> s_done = new HashSet<ZDOID>();
         private static float s_timer;
 

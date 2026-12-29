@@ -11,6 +11,7 @@ namespace Villagers
             NewsTalks(b);
             RivalTalks(b);
             RoadTalks(b);
+            Family(b);
             Tales(b);
             Remarks(b);
             Reactions(b);

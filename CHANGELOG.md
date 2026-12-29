@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.8.5
+
+Everyone needs this version, including a dedicated server.
+
+Nothing changes until you turn `Families` on. It works without the Seasons mod and in a world you already have.
+
+- **Courting.** Two villagers of one settlement who have become close friends may begin to court. Not everyone is taken with everyone: some are turned down, and two can have an eye on the same person.
+- **Your blessing.** After six days they ask you if they may marry. Say Bless or Not yet on the Villagers page, under Families.
+- **The wedding.** That evening the settlement gathers at the Religious site, or the Tavern, or the stone. A Priest speaks if you have one. Vows, a dance, and a feast to follow. If nobody could come three evenings running, they marry quietly.
+- **Married life.** They move into one House, side by side. They're happier for it, learn a little faster and hit harder at whatever hurts the other. They quarrel now and then, too. Talk with them if it goes wrong for days, or they'll part.
+- **Loss.** A villager grieves for a husband, wife or child who falls. Raise the fallen and they are together again.
+- **Courting one yourself.** In a villager's window, the Family line lets you court them. Bring gifts, talk, spend time near them, do their errands from the board, then ask. Married to you, they work for you without a wage.
+- **Children.** A man and a woman who are married, content and share a House with a free bed may be blessed with a child. It's a baby in the house first, then a small one who plays about, then a youth who follows a parent to work. Each child needs a bed in a House and one meal a day from a dining table or a parent's chest. On a day without one, they don't grow.
+- **Safe.** Nothing can hurt a child and no enemy sees one. In a raid they run indoors. Nobody can court, hire or order them.
+- **Growing up.** After 40 days of meals they're grown and take up work, if the settlement has room for one more worker. They have a trait from each parent, a mix of their looks, and half the level of the parent whose trade they learned.
+- **The family line.** Each villager's window shows who they're married to, their parents and their children. Those born to a settlement are called after their father, until they earn a byname. Weddings and births go into the saga.
+- **Limits.** Three children under age to a couple, four to a settlement, twelve to a world. Every amount is a setting, under `12 - Families`.
+- **If children look wrong.** Turn `ChildBodies` off. They then live only in the windows until they're grown.
+- **Going back to 1.8.0.** Turn `Families` off and let the world save first. Children walking about would look like strangers for hire to an older version.
+- **For testing.** Server admins can type `vlg_family` in the console to see everyone, or skip the waiting with `vlg_family wed`, `child`, `grow` or `days`.
+
 ## 1.8.0
 
 Everyone needs this version, including a dedicated server.

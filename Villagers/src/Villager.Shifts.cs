@@ -81,6 +81,7 @@ namespace Villagers
         /// <summary>Has this job on any shift, on duty now or not. One too unhappy for evenings doesn't have an evening job.</summary>
         internal bool Holds(JobType j)
         {
+            if (IsChild) return false;
             ShiftRules.Slots s = Shifts;
             return s.Day == (int)j || s.Night == (int)j || (s.Evening == (int)j && !m_eveningsOff);
         }

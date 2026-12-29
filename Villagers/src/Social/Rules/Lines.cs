@@ -189,6 +189,14 @@ namespace Villagers
             int i;
             if ((i = entry.IndexOf(" became friends", StringComparison.Ordinal)) > 0) return Two(entry.Substring(0, i), a, b, names, "news:friends");
             if ((i = entry.IndexOf(" fell out", StringComparison.Ordinal)) > 0) return Two(entry.Substring(0, i), a, b, names, "news:rivals");
+            if ((i = entry.IndexOf(" are courting", StringComparison.Ordinal)) > 0) return Two(entry.Substring(0, i), a, b, names, "news:courting");
+            if ((i = entry.IndexOf(" are married", StringComparison.Ordinal)) > 0 || (i = entry.IndexOf(" married quietly", StringComparison.Ordinal)) > 0)
+                return Two(entry.Substring(0, i), a, b, names, "news:married");
+            if ((i = entry.IndexOf(" are blessed with a child, ", StringComparison.Ordinal)) > 0)
+            {
+                names["what"] = entry.Substring(i + 27);
+                return Two(entry.Substring(0, i), a, b, names, "news:child");
+            }
             if ((i = entry.IndexOf(" fell", StringComparison.Ordinal)) > 0)
             {
                 string kind = About(entry.Substring(0, i), a, b, names, "news:fell");

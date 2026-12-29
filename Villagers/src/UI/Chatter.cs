@@ -278,6 +278,7 @@ namespace Villagers
             bool time = Social.Free(v) && Social.Free(other);
             Social.About(other, "b:", f);
             if (v.DutyJob == other.DutyJob) f.Add("samejob");
+            if (Families.Love(v, other)) f.Add("couple");
             bool rival = Bonds.IsRival(v, other);
             if (rival) f.Add("rival"); else if (Bonds.IsFriend(v, other)) f.Add("friend");
             var names = new Dictionary<string, string> { ["a"] = v.VName, ["b"] = other.VName };

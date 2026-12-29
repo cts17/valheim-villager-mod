@@ -187,7 +187,8 @@ namespace Villagers
         {
             foreach (FamilyPerson p in book.People.Values.ToList())
             {
-                if (p.Player || p.Young || p.State == FamilyPerson.Life.Gone || w.Find(p.Id) != null || w.Fallen.Contains(p.Id)) continue;
+                if (p.Player || p.Young || p.State == FamilyPerson.Life.Gone || w.Find(p.Id) != null) continue;
+                if (w.Fallen.Contains(p.Id)) { p.Missing = 0; continue; }
                 if (++p.Missing < 2) continue;
                 p.State = FamilyPerson.Life.Gone;
                 p.Since = w.Day;

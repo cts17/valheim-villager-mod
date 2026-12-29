@@ -86,6 +86,9 @@ namespace Villagers
             }
         }
 
+        /// <summary>It's the hour for this couple's wedding: any hour for one the test command asked for.</summary>
+        internal static bool HourFor(FamilyCouple c) => Evening || c.Fails < 0;
+
         // ---------- the settings ----------
 
         internal static FamilySettings Settings()
@@ -103,6 +106,13 @@ namespace Villagers
                 GriefDays = Mathf.Max(1, VillagerConfig.GriefDays.Value),
                 CourtNeeds = Mathf.Clamp(VillagerConfig.PlayerCourtPoints.Value, 1, 900),
                 CourtDays = Mathf.Max(0, VillagerConfig.PlayerCourtDays.Value),
+                GiftPoints = Mathf.Clamp(VillagerConfig.CourtGiftPoints.Value, 0, 900),
+                TalkPoints = Mathf.Clamp(VillagerConfig.CourtTalkPoints.Value, 0, 900),
+                NearPoints = Mathf.Clamp(VillagerConfig.CourtTimePoints.Value, 0, 900),
+                ErrandPoints = Mathf.Clamp(VillagerConfig.CourtErrandPoints.Value, 0, 900),
+                RefusalDays = Mathf.Max(1, VillagerConfig.RefusalDays.Value),
+                AskAgain = Mathf.Max(1, VillagerConfig.AskAgainDays.Value),
+                WeddingTries = Mathf.Max(1, VillagerConfig.WeddingTries.Value),
                 ChildAfter = Mathf.Max(0, VillagerConfig.ChildAfterDays.Value),
                 ChildChance = Mathf.Clamp(VillagerConfig.ChildChance.Value, 0, 100),
                 ChildGap = Mathf.Max(0, VillagerConfig.ChildGapDays.Value),
@@ -135,7 +145,7 @@ namespace Villagers
                 }
                 return;
             }
-            if (Ownership.AllVillagers == null) return; // still looking round the world
+            if (Ownership.AllVillagers == null || !Respawner.Looked) return; // still looking round the world
             if (!On)
             {
                 if (s_have) { s_have = false; s_zdo = null; Book = new FamilyBook(); }
