@@ -128,6 +128,7 @@ namespace Villagers
         /// <summary>Whether the inn would have them now. An offer is only taken back after two looks in a row say no.</summary>
         private static void Look(Villager v)
         {
+            if (!Kept.Ready) return; // who has which bed isn't known yet
             Vector3 home = Home(v);
             JoinRules.Lacks lacks = Newcomers.InnLacks(v, home, out Bed bed);
             ZDO z = v.Zdo;

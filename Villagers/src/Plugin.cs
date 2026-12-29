@@ -109,6 +109,7 @@ namespace Villagers
             VillageClock.Add("nights slept through", NightSleep.Tick); // the players sleep: so do the villagers
             VillageClock.Add("expeditions", ExpeditionTick);           // miners' expeditions to work camps
             VillageClock.Add("tames", TamePass.Tick, true);            // villagers walk through tames
+            VillageClock.Add("beds kept", Kept.Tick);                  // whose beds and chests are whose, also of those away
             VillageClock.Add("newcomers", Newcomers.Tick, true);       // strangers moving in
             VillageClock.Add("saga", Saga.Tick, true);                 // raids and bosses for the saga
             VillageClock.Add("emotes", Emotes.Tick, true);

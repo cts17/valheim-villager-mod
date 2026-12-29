@@ -424,8 +424,11 @@ namespace Villagers
             m_chestIn.Clear();
             m_ownChests.Clear();
             if (VillagerConfig.Houses.Value)
+            {
                 foreach (Villager v in Villager.Instances)
                     if (v && v.IsValid) { ZDOID id = Houses.ChestId(v); if (!id.IsNone()) m_ownChests.Add(id); }
+                Kept.Chests(m_ownChests); // and of those who are away
+            }
             bool workSigns = HasWorkSigns;
             foreach (Container c in AllChests)
             {

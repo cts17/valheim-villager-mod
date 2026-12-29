@@ -382,24 +382,8 @@ namespace Villagers
 
         private static bool AwayFromWork(int mode) => mode == (int)Villager.Mode.Follow || mode == (int)Villager.Mode.Wait;
 
-        /// <summary>
-        /// Marked companions of this settlement who are off with their leader. The server knows them all; another
-        /// game only those near it.
-        /// </summary>
-        private static IEnumerable<ZDO> AwayFrom(Vector3 home)
-        {
-            int prefab = VillagerPrefab.PrefabName.GetStableHashCode();
-            IEnumerable<ZDO> all = Net.IsServer && Ownership.AllVillagers != null ? Ownership.AllVillagers
-                : Villager.Instances.Where(v => v && v.IsValid).Select(v => v.Zdo);
-            return all.Where(z => z != null && z.IsValid() && z.GetPrefab() == prefab && z.GetInt(K_Mark, 0) == 1 && AwayFromWork(z.GetInt(Villager.K_Mode, 0))
-                && z.GetBool(Villager.K_HasHome, false) && Vector3.Distance(z.GetVec3(Villager.K_Home, Vector3.zero), home) < 3f);
-        }
-
-        /// <summary>How many places here are kept for companions who are away.</summary>
-        public static int PlacesKept(Vector3 home) => AwayFrom(home).Count();
-
-        /// <summary>This bed here is kept for a companion who is away.</summary>
-        public static bool BedKept(Vector3 home, ZDOID bed) => !bed.IsNone() && AwayFrom(home).Any(z => ZdoLinks.Get(z, Houses.K_Bed) == bed);
+        /// <summary>How many places here are kept for marked companions who are off with their leader (Kept: every game knows).</summary>
+        public static int PlacesKept(Vector3 home) => Kept.Companions(home);
 
         /// <summary>Marked companions of this settlement who are in it with you: they count for its next tier.</summary>
         public static IEnumerable<Villager> Visiting(SettlementBanner b)

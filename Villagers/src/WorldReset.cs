@@ -54,6 +54,7 @@ namespace Villagers
             Step("dungeon ways", DungeonWays.ResetWorld);
             Step("tames", TamePass.ResetWorld);
             Step("newcomers", Newcomers.ResetWorld);
+            Step("beds kept", Kept.ResetWorld);
             Step("saga", Saga.ResetWorld);
             Step("tiers", Tiers.ResetWorld);
             Step("emotes", Emotes.ResetWorld);

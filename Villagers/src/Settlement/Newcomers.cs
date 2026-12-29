@@ -124,7 +124,7 @@ namespace Villagers
                 if (x == null || !Houses.IsVillagerBed(x) || !AtInn(s, x)) continue;
                 ZDOID id = Houses.IdOf(x);
                 Villager holder = Houses.OwnerOfBed(id);
-                if ((holder != null && holder != v) || Party.BedKept(home, id)) continue; // a companion away with their leader has it
+                if ((holder != null && holder != v) || Kept.BedOf(id) != null) continue; // someone who's away has it
                 bed = x;
                 if (id == kept) break; // the one they have already
             }

@@ -55,13 +55,20 @@ namespace Villagers
             return best;
         }
 
+        /// <summary>Whose chest this is, of the villagers loaded here (Kept has the rest).</summary>
         public static Villager OwnerOfChest(ZDOID chest)
         {
             if (chest.IsNone()) return null;
-            return Villager.Instances.FirstOrDefault(v => v && v.IsValid && ChestId(v) == chest);
+            Villager best = null;
+            foreach (Villager v in Villager.Instances)
+            {
+                if (!v || !v.IsValid || ChestId(v) != chest) continue;
+                if (best == null || Wins(v, best)) best = v;
+            }
+            return best;
         }
 
-        /// <summary>a keeps the bed over b: moved there more recently, or the lower id when given at the same moment.</summary>
+        /// <summary>a keeps the bed or chest over b: moved there more recently, or the lower id when given at the same moment.</summary>
         private static bool Wins(Villager a, Villager b)
         {
             long ta = a.Zdo.GetLong(K_BedAt, 0L), tb = b.Zdo.GetLong(K_BedAt, 0L);
@@ -200,6 +207,12 @@ namespace Villagers
 
             // a new chest only when it has none or its own is gone, never because someone is just looking in it
             ZDOID chestId = ChestId(v);
+            Villager with = OwnerOfChest(chestId);
+            if (with != null && with != v) // given to two, in a world from before 1.6
+            {
+                ZdoLinks.Clear(v.Zdo, K_Chest);
+                chestId = ZDOID.None;
+            }
             if (bed != null && (chestId.IsNone() || (Net.Find<Container>(chestId) == null && Net.AreaLoaded(bed.transform.position, RoleSign.MaxSpread))))
                 PairChest(v, bed);
         }
@@ -217,6 +230,7 @@ namespace Villagers
         /// <summary>The bed they'd rather have (BedRules). workOnly: only where they work; movingOut: for a guest leaving the Tavern.</summary>
         public static Bed FindFreeBed(Villager v, bool workOnly = false, bool movingOut = false)
         {
+            if (!Kept.Ready) return null; // who has which bed isn't known yet
             Settlement s = Settlement.For(v.Center, v.Radius);
             bool guard = v.MainJob == Villager.JobType.Guard;
             RoleSign.Role? work = WorkRole(v.MainJob);
@@ -239,7 +253,7 @@ namespace Villagers
                 if (movingOut && !BedRules.MovesOut(rank)) continue;
                 float d = Vector3.Distance(b.transform.position, v.transform.position) + (rivals.Contains(home) ? 40f : 0f);
                 if (rank == bestRank && d >= bestD) continue;
-                if (Party.BedKept(v.Center, IdOf(b))) continue; // a companion away with their leader has it
+                if (Kept.BedOf(IdOf(b)) != null) continue; // someone who's away has it
                 Villager holder = OwnerOfBed(IdOf(b)); // the dearest check last
                 if (holder != null)
                 {
@@ -287,6 +301,7 @@ namespace Villagers
         /// <summary>The nearest chest in the bed's building that no other villager has.</summary>
         private static void PairChest(Villager v, Bed bed)
         {
+            if (!Kept.Ready) return; // on a later look
             RoleSign home = BedBuildingAt(bed.transform.position);
             if (home == null) return;
             // a work building's chests are the work's, but the Tavern can set some aside for whoever sleeps there
@@ -295,7 +310,7 @@ namespace Villagers
             Settlement s = Settlement.For(v.Center, v.Radius);
             Container chest = s.AllChests
                 .Where(c => c != null && ChestUtil.IsUsableChest(c) && (!inn || ChestLabels.IsGuest(c)) && RoleSign.Owning(c.transform.position) == home)
-                .Where(c => { Villager o = OwnerOfChest(IdOf(c)); return o == null || o == v; })
+                .Where(c => { ZDOID id = IdOf(c); Villager o = OwnerOfChest(id); return (o == null || o == v) && Kept.ChestOf(id) == null; })
                 .OrderBy(c => Vector3.Distance(c.transform.position, bed.transform.position))
                 .FirstOrDefault();
             if (chest == null) return;
@@ -310,6 +325,13 @@ namespace Villagers
             return home.BuildingName.Length > 0 ? $"{role} \"{home.BuildingName}\"" : role;
         }
 
+        /// <summary>The name of whoever has this bed, here or away. Null when it's free.</summary>
+        internal static string SleeperOf(ZDOID bed)
+        {
+            Villager v = OwnerOfBed(bed);
+            return v != null ? v.VName : Kept.BedOf(bed);
+        }
+
         /// <summary>The names of the villagers whose beds are in this building (players' beds left out).</summary>
         public static List<string> ResidentNames(RoleSign sign)
         {
@@ -320,8 +342,8 @@ namespace Villagers
                 if (!p) continue;
                 Bed b = p.GetComponent<Bed>();
                 if (b == null || RoleSign.Owning(b.transform.position) != sign || PlayerOwned(b)) continue;
-                Villager o = OwnerOfBed(IdOf(b));
-                if (o != null) names.Add(o.VName);
+                string who = SleeperOf(IdOf(b));
+                if (who != null) names.Add(who);
             }
             return names;
         }
@@ -338,13 +360,13 @@ namespace Villagers
                 Bed b = p.GetComponent<Bed>();
                 if (b == null || RoleSign.Owning(b.transform.position) != sign) continue;
                 if (PlayerOwned(b)) { players++; continue; }
-                Villager o = OwnerOfBed(IdOf(b));
-                if (o != null) names.Add(o.VName); else free++;
+                string who = SleeperOf(IdOf(b));
+                if (who != null) names.Add(who); else free++;
             }
-            string who = names.Count > 0 ? "Residents: " + string.Join(", ", names) : "Nobody yet";
+            string live = names.Count > 0 ? "Residents: " + string.Join(", ", names) : "Nobody yet";
             string beds = free == 1 ? "1 free bed" : $"{free} free beds";
             string pl = players > 0 ? $", {players} player{(players == 1 ? "'s bed" : "s' beds")}" : "";
-            return $"{who}\n{beds}{pl}";
+            return $"{live}\n{beds}{pl}";
         }
 
         // ---------- the villager's own chest ----------
@@ -534,8 +556,8 @@ namespace Villagers
         private static void Postfix(Bed __instance, ref string __result)
         {
             if (!VillagerConfig.Houses.Value || Houses.BedBuildingAt(__instance.transform.position) == null) return;
-            Villager o = Houses.OwnerOfBed(Houses.IdOf(__instance));
-            string line = o != null ? $"\n<color=#bbbbbb>{o.VName}'s bed</color>" : "\n<color=#bbbbbb>Free bed</color>";
+            string o = Houses.SleeperOf(Houses.IdOf(__instance));
+            string line = o != null ? $"\n<color=#bbbbbb>{o}'s bed</color>" : "\n<color=#bbbbbb>Free bed</color>";
             Villager moving = Houses.Moving;
             if (moving != null) line += $"\n[<color=yellow><b>{Localization.instance.Localize("$KEY_Use")}</b></color>] {moving.VName}'s bed";
             __result += line;
@@ -548,8 +570,10 @@ namespace Villagers
         private static void Postfix(Container __instance, ref string __result)
         {
             if (!VillagerConfig.Houses.Value) return;
-            Villager o = Houses.OwnerOfChest(Houses.IdOf(__instance));
-            if (o != null) __result += $"\n<color=#bbbbbb>{o.VName}'s chest</color>";
+            ZDOID id = Houses.IdOf(__instance);
+            Villager o = Houses.OwnerOfChest(id);
+            string who = o != null ? o.VName : Kept.ChestOf(id);
+            if (who != null) __result += $"\n<color=#bbbbbb>{who}'s chest</color>";
         }
     }
 }
