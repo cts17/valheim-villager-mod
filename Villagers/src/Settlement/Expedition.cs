@@ -1111,10 +1111,17 @@ namespace Villagers
 
         private static void AddCamp(ZDO z)
         {
-            if (z == null || !z.IsValid()) return;
+            if (!IsCamp(z)) return;
             for (int i = 0; i < s_campList.Count; i++) if (s_campList[i] == z) return;
             s_campList.Add(z);
         }
+
+        /// <summary>
+        /// Still a camp: the game reuses a destroyed object's record for the next new one, so a camp taken down could come back
+        /// as an open, empty one where someone had just put up a wall.
+        /// </summary>
+        private static bool IsCamp(ZDO z) => z != null && z.IsValid() && z.GetPrefab() == s_campHash;
+        private static readonly int s_campHash = CampPrefab.GetStableHashCode();
         private static float s_sendAt, s_returnAt;
         private static readonly HashSet<ZoneSystem.SectorIndex> s_visited = new HashSet<ZoneSystem.SectorIndex>();
 
@@ -1209,7 +1216,7 @@ namespace Villagers
         {
             List<ZDO> villagers = Ownership.AllVillagers ?? new List<ZDO>();
             var sb = new StringBuilder();
-            s_campList.RemoveAll(z => z == null || !z.IsValid()); // taken down
+            s_campList.RemoveAll(z => !IsCamp(z)); // taken down
             foreach (ZDO c in s_campList)
             {
                 if (c == null || !c.IsValid()) continue;
@@ -1451,7 +1458,7 @@ namespace Villagers
         private static void Return(ZDO v)
         {
             Vector3 campPos = v.GetVec3(K_Camp, Vector3.zero);
-            ZDO camp = s_campList.FirstOrDefault(c => c != null && c.IsValid() && (c.GetPosition() - campPos).sqrMagnitude < 4f);
+            ZDO camp = s_campList.FirstOrDefault(c => IsCamp(c) && (c.GetPosition() - campPos).sqrMagnitude < 4f);
             var load = new Dictionary<string, int>();
             bool escort = v.GetBool(K_Escort, false), crypt = v.GetBool(K_CryptTrip, false);
             Dictionary<string, BaitNeed> bait = BaitOf(v);
