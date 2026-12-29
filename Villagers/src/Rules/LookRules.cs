@@ -235,8 +235,8 @@ jobs:
     legs: ArmorLeatherLegs darkwalnut
     cape: none
   Brewer:
-    helmet: HelmetHat7            # twisted headscarf, red
-    chest: ArmorTunic10 man | ArmorDress1 woman # dark brown, tan or gold band
+    helmet: HelmetHat2            # twisted headscarf, green
+    chest: ArmorTunic10 deepberry man | ArmorDress10 deepberry woman # stained with berry mead
     legs: ArmorLeatherLegs
     cape: none
   Bard:
