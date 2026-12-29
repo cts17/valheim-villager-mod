@@ -15,8 +15,10 @@ namespace Villagers
     /// corners before each use (doors don't count as blocking), and dropped when something now stands in the way or a
     /// villager gets stuck on it. Places where villagers get stuck again and again are counted as trouble spots, which
     /// the settlement panel lists, so you can see where to clear a path.
-    /// The routes are kept on the settlement banner (written by the game that runs the banner, every minute when changed),
-    /// so they last between sessions.
+    /// The routes are kept on the settlement banner, so they last between sessions. The game that runs the banner writes
+    /// them, every minute when changed. Every other game tells that one what its own villagers learned (LearnedRpc), and
+    /// reads the banner again whenever what's on it has changed. Clearing raises a number on the banner, and what a game
+    /// learned before that is dropped.
     /// </summary>
     internal static class RouteMemory
     {
@@ -27,6 +29,18 @@ namespace Villagers
             public int Uses;
             public float LastUsed;
             public bool Road;   // from this settlement to another one
+            public int Told;    // of Uses: what the game that runs the banner knows of
+        }
+
+        /// <summary>One thing learned here that the game that runs the banner is still to be told.</summary>
+        internal class News
+        {
+            public Kind What;
+            public List<Vector3> Pts;   // Learned: the corners. Dropped, Used: both ends
+            public bool Road;
+            public long Cell;           // Trouble
+            public int N;               // Trouble: how often. Used: how often. Learned: uses so far
+            public enum Kind { Learned = 1, Dropped = 2, Used = 3, Trouble = 4 }
         }
 
         internal class Book
@@ -35,6 +49,9 @@ namespace Villagers
             public readonly Dictionary<long, int> Trouble = new Dictionary<long, int>();
             public bool Dirty;
             public float SavedAt;
+            public string Seen = "";    // what's on the banner, as last read or written here
+            public int Cleared;         // the banner's number of clearings then
+            public readonly List<News> News = new List<News>();
         }
 
         /// <summary>What a trip on a remembered route holds on to, so it can be dropped if it fails.</summary>
@@ -45,7 +62,10 @@ namespace Villagers
             public bool Road;   // the trip searches the last stretch itself
         }
 
+        internal const string LearnedRpc = "VLG_Routes"; // to the game that runs the banner
+        private const int MostNews = 60;
         private static readonly int K_Routes = "vlg_routes".GetStableHashCode();
+        private static readonly int K_Cleared = "vlg_routes_cleared".GetStableHashCode(); // how often it was cleared
         private const float Cell = 4f;
         private const int MaxPoints = 32;
         private const int MaxRoadPoints = 64;
@@ -67,18 +87,76 @@ namespace Villagers
         {
             if (b == null) return null;
             int key = b.GetInstanceID();
-            if (s_books.TryGetValue(key, out Book book)) return book;
-            book = new Book { SavedAt = Time.time };
-            try { Load(b, book); }
+            if (!s_books.TryGetValue(key, out Book book)) s_books[key] = book = new Book { SavedAt = Time.time };
+            try { Refresh(b, book); }
             catch (Exception e) { VLog.Once("routes-load", "Couldn't read the remembered routes on a banner: " + e.Message); }
-            s_books[key] = book;
             return book;
+        }
+
+        /// <summary>Reads the banner again when another game has written on it since. What was learned here and not told yet stays.</summary>
+        private static void Refresh(SettlementBanner b, Book book)
+        {
+            ZNetView nv = b.NView;
+            if (nv == null || !nv.IsValid()) return;
+            string there = nv.GetZDO().GetString(K_Routes, "");
+            int cleared = nv.GetZDO().GetInt(K_Cleared, 0);
+            if (there == book.Seen && cleared == book.Cleared) { book.Seen = there; return; }
+            if (cleared != book.Cleared) book.News.Clear();
+            book.Seen = there;
+            book.Cleared = cleared;
+            book.Routes.Clear();
+            book.Trouble.Clear();
+            book.Dirty = false;
+            Load(b, book, there);
+            foreach (News n in book.News) Apply(book, n);
+        }
+
+        private static void Note(Book book, News n)
+        {
+            if (book.News.Count >= MostNews) book.News.RemoveAt(0);
+            book.News.Add(n);
+        }
+
+        private static List<Vector3> Ends(Route r) => new List<Vector3> { r.From, r.To };
+
+        /// <summary>Forgets a route, also when the book was read again since it was picked.</summary>
+        private static bool Drop(Book book, Vector3 from, Vector3 to, bool road) =>
+            book.Routes.RemoveAll(r => r.Road == road && SameTrip(r, from, to)) > 0;
+
+        private static void Drop(Book book, Route r)
+        {
+            if (!Drop(book, r.From, r.To, r.Road)) return;
+            book.Dirty = true;
+            Note(book, new News { What = News.Kind.Dropped, Pts = Ends(r), Road = r.Road });
+        }
+
+        /// <summary>What another game learned (or this one, before the book was read again).</summary>
+        private static void Apply(Book book, News n)
+        {
+            switch (n.What)
+            {
+                case News.Kind.Learned:
+                    if (n.Pts.Count >= 2) Add(book, n.Pts[0], n.Pts[n.Pts.Count - 1], n.Pts, n.Road, n.N);
+                    break;
+                case News.Kind.Dropped:
+                    if (n.Pts.Count == 2 && Drop(book, n.Pts[0], n.Pts[1], n.Road)) book.Dirty = true;
+                    break;
+                case News.Kind.Used:
+                    Route used = n.Pts.Count == 2 ? book.Routes.FirstOrDefault(r => r.Road == n.Road && SameTrip(r, n.Pts[0], n.Pts[1])) : null;
+                    if (used != null) { used.Uses += n.N; used.Told = used.Uses; used.LastUsed = Time.time; }
+                    break;
+                case News.Kind.Trouble:
+                    book.Trouble.TryGetValue(n.Cell, out int had);
+                    book.Trouble[n.Cell] = had + n.N;
+                    if (had + n.N >= VillagerConfig.TroubleCount.Value) book.Dirty = true;
+                    break;
+            }
         }
 
         public static void Forget(SettlementBanner b)
         {
             if (b == null) return;
-            try { Save(b, force: false); } catch { }
+            try { Save(b); } catch { }
             s_books.Remove(b.GetInstanceID());
         }
 
@@ -141,8 +219,7 @@ namespace Villagers
             for (int i = 0; i + 1 < bestPts.Count; i++)
             {
                 if (ClearPast(bestPts[i], bestPts[i + 1])) continue;
-                book.Routes.Remove(best);
-                book.Dirty = true;
+                Drop(book, best);
                 VLog.Once("routes-blocked-" + Time.frameCount, "Villagers: a remembered route is blocked now; forgetting it");
                 return null;
             }
@@ -205,8 +282,7 @@ namespace Villagers
             for (int i = 0; i + 1 < bestPts.Count; i++)
             {
                 if (ClearPast(bestPts[i], bestPts[i + 1])) continue;
-                bestBook.Routes.Remove(best);
-                bestBook.Dirty = true;
+                Drop(bestBook, best);
                 VLog.Once("roads-blocked-" + Time.frameCount, "Villagers: a remembered road between settlements is blocked now; forgetting it");
                 return null;
             }
@@ -222,7 +298,7 @@ namespace Villagers
         public static void Failed(Handle h)
         {
             if (h == null || h.Book == null) return;
-            if (h.Book.Routes.Remove(h.Route)) { h.Book.Dirty = true; }
+            Drop(h.Book, h.Route);
         }
 
         // ---------- learning ----------
@@ -247,24 +323,26 @@ namespace Villagers
 
             List<Vector3> pts = Simplify(trail);
             if (pts.Count > (road ? MaxRoadPoints : MaxPoints)) return;
+            // walked once already (this trip), so it doesn't start below every route that was used once
+            if (Add(book, from, goal, pts, road, 1)) Note(book, new News { What = News.Kind.Learned, Pts = pts, Road = road, N = 1 });
+        }
 
+        /// <summary>Adds a route, or a shorter way for one that's known. False when there was nothing new in it.</summary>
+        private static bool Add(Book book, Vector3 from, Vector3 goal, List<Vector3> pts, bool road, int uses)
+        {
             // Already known (either way round)? Keep the shorter.
             foreach (Route r in book.Routes)
             {
                 if (r.Road != road) continue;
-                bool same = (Same(r.From, from) && Same(r.To, goal)) || (Same(r.From, goal) && Same(r.To, from));
-                if (!same) continue;
-                if (Length(pts, 0) < Length(r.Pts, 0) - 2f)
-                {
-                    r.From = from; r.To = goal;
-                    r.Pts = pts;
-                    book.Dirty = true;
-                }
-                return;
+                if (!SameTrip(r, from, goal)) continue;
+                if (Length(pts, 0) >= Length(r.Pts, 0) - 2f) return false;
+                r.From = from; r.To = goal;
+                r.Pts = pts;
+                book.Dirty = true;
+                return true;
             }
 
-            // walked once already (this trip), so it doesn't start below every route that was used once
-            var added = new Route { From = from, To = goal, Pts = pts, Uses = 1, LastUsed = Time.time, Road = road };
+            var added = new Route { From = from, To = goal, Pts = pts, Uses = uses, Told = uses, LastUsed = Time.time, Road = road };
             book.Routes.Add(added);
             int max = road ? Mathf.Max(1, VillagerConfig.MaxRoads.Value) : Mathf.Max(1, VillagerConfig.MaxRoutes.Value);
             while (book.Routes.Count(r => r.Road == road) > max)
@@ -276,7 +354,12 @@ namespace Villagers
                 book.Routes.Remove(worst);
             }
             book.Dirty = true;
+            return true;
         }
+
+        /// <summary>The same trip, either way round.</summary>
+        private static bool SameTrip(Route r, Vector3 from, Vector3 to) =>
+            (Same(r.From, from) && Same(r.To, to)) || (Same(r.From, to) && Same(r.To, from));
 
         /// <summary>One end of a route: within 3 m, on the same floor.</summary>
         private static bool Same(Vector3 a, Vector3 b) => Geo.FlatLen(a - b) < 3f && Mover.SameFloor(a, b);
@@ -292,17 +375,22 @@ namespace Villagers
             book.Trouble.TryGetValue(c, out int n);
             book.Trouble[c] = n + 1;
             if (n + 1 >= VillagerConfig.TroubleCount.Value) book.Dirty = true;
+            News told = book.News.Find(x => x.What == News.Kind.Trouble && x.Cell == c);
+            if (told != null) told.N++;
+            else Note(book, new News { What = News.Kind.Trouble, Cell = c, N = 1 });
         }
 
-        /// <summary>Clears what a settlement remembers (the panel's button).</summary>
+        /// <summary>Clears what a settlement remembers (the panel's button), in every game.</summary>
         public static void Clear(SettlementBanner b)
         {
             Book book = BookOf(b);
-            if (book == null) return;
+            if (book == null || b.NView == null || !b.NView.IsValid()) return;
             book.Routes.Clear();
             book.Trouble.Clear();
-            book.Dirty = true;
-            Save(b, force: true);
+            book.News.Clear();
+            b.NView.ClaimOwnership();
+            b.NView.GetZDO().Set(K_Cleared, ++book.Cleared); // the others drop theirs when they see it
+            Write(b, book);
         }
 
         // ---------- reading it ----------
@@ -333,49 +421,100 @@ namespace Villagers
 
         // ---------- saving on the banner ----------
 
-        /// <summary>From the banner's Update: write the book at most once a minute, when it changed, if this game runs the banner.</summary>
+        /// <summary>From the banner's Update: once a minute at most, write the book when it changed, or tell the game that runs the banner.</summary>
         public static void SaveTick(SettlementBanner b)
         {
-            if (!s_books.TryGetValue(b.GetInstanceID(), out Book book) || !book.Dirty) return;
+            if (!s_books.TryGetValue(b.GetInstanceID(), out Book book)) return;
             if (Time.time - book.SavedAt < 60f) return;
-            Save(b, force: false);
+            book.SavedAt = Time.time;
+            Save(b);
         }
 
-        /// <summary>From ZNet.Shutdown, before the world is saved on the way out: write every changed book this game runs.</summary>
+        /// <summary>From ZNet.Shutdown, before the world is saved on the way out: write every changed book this game runs, and tell the rest.</summary>
         public static void SaveAll()
         {
             foreach (SettlementBanner b in SettlementBanner.All.ToArray())
-                if (b != null) Save(b, force: false);
+                if (b != null) Save(b);
         }
 
-        private static void Save(SettlementBanner b, bool force)
+        private static void Save(SettlementBanner b)
         {
             if (b == null || !s_books.TryGetValue(b.GetInstanceID(), out Book book)) return;
             ZNetView nv = b.NView;
             if (nv == null || !nv.IsValid()) return;
-            if (!nv.IsOwner() && !force) return;
-            if (!book.Dirty) return;
-            if (force) nv.ClaimOwnership();
+            Refresh(b, book); // never write over what another game wrote
+            if (!nv.IsOwner()) { Tell(nv, book); return; }
+            book.News.Clear(); // it's in the book
+            if (book.Dirty) Write(b, book);
+        }
+
+        /// <summary>What was learned here, to the game that runs the banner.</summary>
+        private static void Tell(ZNetView nv, Book book)
+        {
+            if (nv.GetZDO().GetOwner() == 0L) return; // nobody yet: next time
+            foreach (Route r in book.Routes)
+            {
+                if (r.Uses > r.Told) book.News.Add(new News { What = News.Kind.Used, Pts = Ends(r), Road = r.Road, N = r.Uses - r.Told });
+                r.Told = r.Uses;
+            }
+            if (book.News.Count == 0) return;
+            var pkg = new ZPackage();
+            pkg.Write(book.Cleared);
+            pkg.Write(book.News.Count);
+            foreach (News n in book.News)
+            {
+                pkg.Write((int)n.What);
+                pkg.Write(n.Road);
+                pkg.Write(n.Cell);
+                pkg.Write(n.N);
+                pkg.Write(n.Pts != null ? n.Pts.Count : 0);
+                if (n.Pts != null) foreach (Vector3 p in n.Pts) pkg.Write(p);
+            }
+            nv.InvokeRPC(LearnedRpc, pkg);
+            book.News.Clear();
+        }
+
+        internal static void RPC_Learned(SettlementBanner b, ZPackage pkg)
+        {
+            if (b == null || pkg == null || b.NView == null || !b.NView.IsValid() || !b.NView.IsOwner()) return;
+            Book book = BookOf(b);
+            try
+            {
+                if (pkg.ReadInt() != book.Cleared) return; // from before it was cleared
+                int count = pkg.ReadInt();
+                for (int i = 0; i < count; i++)
+                {
+                    var n = new News { What = (News.Kind)pkg.ReadInt(), Road = pkg.ReadBool(), Cell = pkg.ReadLong(), N = pkg.ReadInt(), Pts = new List<Vector3>() };
+                    int pts = pkg.ReadInt();
+                    if (pts > MaxRoadPoints) return;
+                    for (int k = 0; k < pts; k++) n.Pts.Add(pkg.ReadVector3());
+                    Apply(book, n);
+                }
+            }
+            catch (Exception e) { VLog.Once("routes-told", "Couldn't read the routes another game learned: " + e.Message); }
+        }
+
+        private static void Write(SettlementBanner b, Book book)
+        {
             book.SavedAt = Time.time;
             book.Dirty = false;
             var sb = new StringBuilder("v1");
             foreach (Route r in book.Routes)
             {
+                r.Told = r.Uses;
                 sb.Append('|').Append(r.Uses);
                 foreach (Vector3 p in r.Pts) sb.Append(';').Append(F(p.x)).Append(',').Append(F(p.y)).Append(',').Append(F(p.z));
             }
             sb.Append("|T");
             foreach (var kv in book.Trouble.OrderByDescending(kv => kv.Value).Take(40))
                 sb.Append(';').Append(kv.Key.ToString(CultureInfo.InvariantCulture)).Append(',').Append(kv.Value);
-            nv.GetZDO().Set(K_Routes, sb.ToString());
+            book.Seen = sb.ToString();
+            b.NView.GetZDO().Set(K_Routes, book.Seen);
         }
 
-        private static void Load(SettlementBanner b, Book book)
+        private static void Load(SettlementBanner b, Book book, string s)
         {
-            ZNetView nv = b.NView;
-            if (nv == null || !nv.IsValid()) return;
-            string s = nv.GetZDO().GetString(K_Routes, "");
-            if (!s.StartsWith("v1")) return;
+            if (!s.StartsWith("v1", StringComparison.Ordinal)) return;
             foreach (string part in s.Split('|').Skip(1))
             {
                 string[] f = part.Split(';');
@@ -392,6 +531,7 @@ namespace Villagers
                 }
                 var r = new Route();
                 int.TryParse(f[0], out r.Uses);
+                r.Told = r.Uses;
                 foreach (string p in f.Skip(1))
                 {
                     string[] xyz = p.Split(',');
