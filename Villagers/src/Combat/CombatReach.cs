@@ -133,12 +133,11 @@ namespace Villagers
             bool ordered = c == Orders.AttackTarget(V);
             if (V.PackReady && CombatRole.BestRanged(V.Pack.GetAllItems()) != null)
             {
-                if (m_shootFrom != c)
-                {
-                    m_shootFrom = c;
-                    EquipForFight(Dist(c));
-                }
-                return;
+                bool first = m_shootFrom != c;
+                m_shootFrom = c;
+                if (first) EquipForFight(Dist(c));
+                if (V.m_humanoid.InAttack() || CombatRole.IsRanged(V.m_humanoid.GetCurrentWeapon())) return;
+                // the weapon you picked for them stays in hand, bow in the pack or not: they can't shoot it either
             }
             if (ThrowInstead(c)) return; // a spear, with another weapon to fight on with
             if (ordered) return; // you said attack: keep trying
